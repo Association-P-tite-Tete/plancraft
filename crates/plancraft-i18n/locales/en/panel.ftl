@@ -24,3 +24,20 @@ panel-library-blocks-title = My blocks
 panel-library-blocks-name = Block name
 panel-library-blocks-save = Save selection
 panel-library-blocks-empty = No saved block.
+
+# Declared panels (S24.2)
+panel-inspector-name = Properties
+panel-library-name = Library
+panel-journal-name = Journal
+panel-phases-name = Phases
+panel-empty = No project open
+panel-close = Close panel
+
+# Sheets panel (S24.11)
+panel-sheets-name = Sheets
+panel-sheets-new = New sheet
+panel-sheets-new-name = Sheet
+panel-sheets-up = Move sheet up
+panel-sheets-down = Move sheet down
+panel-sheets-viewports = { $count } view(s)
+panel-sheets-place = Place on the sheet

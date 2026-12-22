@@ -33,7 +33,7 @@ impl CommandInfo for IfcValidate {
         "invalid_ids",
         "invalid_ifc",
         "unsupported_schema",
-        "document_not_found",
+        "doc_not_found",
         "file_not_found",
         "io_error",
         "invalid_input",

@@ -20,7 +20,7 @@ use crate::{CommandError, CommandInfo, Example, Query, Registry, Session};
 
 /// Mot-clé des marques de mode dans les schémas.
 pub const MARK: &str = "x-plancraft-mode";
-/// Clé du stockage de l'application où le mode choisi est gardé.
+/// Ancienne clé du stockage de l'application (avant S25.2), reprise par `prefs`.
 pub const PREFERENCE_KEY: &str = "preferences/mode.json";
 
 static MARKS: &str = include_str!("../../../data/modes/marks.json");
@@ -202,11 +202,9 @@ pub fn current(ws: &Workspace) -> Mode {
     if let Some(m) = ws.ui_mode {
         return m;
     }
-    ws.env()
-        .data_read(PREFERENCE_KEY)
-        .ok()
-        .and_then(|b| serde_json::from_slice::<SetInput>(&b).ok())
-        .map(|s| s.mode)
+    // Préférence commune (S25.2/REQ-07), anciens fichiers repris par `prefs`.
+    crate::prefs::stored_value(ws, "mode")
+        .and_then(|v| serde_json::from_value(v).ok())
         .unwrap_or_default()
 }
 
@@ -239,10 +237,11 @@ impl CommandInfo for ModeSet {
 
 impl Session<Workspace> for ModeSet {
     fn run(&self, input: SetInput, ws: &mut Workspace) -> Result<SetOutput, CommandError> {
-        let bytes = serde_json::to_vec(&input).expect("préférence sérialisable");
-        // Hôte sans stockage (navigateur sans persistance, tests) : le mode reste celui de la
-        // session.
-        let _ = ws.env().data_write(PREFERENCE_KEY, &bytes);
+        // Préférence commune (S25.2/REQ-07). Hôte sans stockage (navigateur sans persistance,
+        // tests) : le mode reste celui de la session.
+        let mut v = serde_json::Map::new();
+        v.insert("mode".into(), input.mode.name().into());
+        let _ = crate::prefs::store(ws, &v);
         ws.ui_mode = Some(input.mode);
         Ok(SetOutput { mode: input.mode })
     }

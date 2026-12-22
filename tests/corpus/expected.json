@@ -1,4 +1,28 @@
 {
+  "bcf/bcf-client-mur.bcf": {
+    "cameras": 2,
+    "comments": 1,
+    "ifc_guids": 2,
+    "snapshots": 1,
+    "topics": 2,
+    "viewpoints": 2
+  },
+  "bcf/bcf-client-orthogonal.bcf": {
+    "cameras": 1,
+    "comments": 2,
+    "ifc_guids": 1,
+    "snapshots": 0,
+    "topics": 1,
+    "viewpoints": 1
+  },
+  "bcf/plancraft-deux-remarques.bcf": {
+    "cameras": 2,
+    "comments": 1,
+    "ifc_guids": 2,
+    "snapshots": 0,
+    "topics": 2,
+    "viewpoints": 2
+  },
   "dxf/ezdxf-ascii-r12.dxf": {
     "bbox_mm": [
       10.5,
@@ -527,5 +551,34 @@
     "room_area_m2": 143.63,
     "rooms": 6,
     "walls": 15
+  },
+  "sh3d/atelier-mur-courbe.sh3d": {
+    "doors_windows": 2,
+    "furniture": 0,
+    "ignored": {
+      "dimensionLine": 1,
+      "label": 1
+    },
+    "levels": 1,
+    "rooms": 1,
+    "walls": 5
+  },
+  "sh3d/maison-deux-niveaux.sh3d": {
+    "doors_windows": 10,
+    "furniture": 3,
+    "ignored": {
+      "label": 1
+    },
+    "levels": 2,
+    "rooms": 5,
+    "walls": 12
+  },
+  "sh3d/studio-sans-niveau.sh3d": {
+    "doors_windows": 0,
+    "furniture": 3,
+    "ignored": {},
+    "levels": 0,
+    "rooms": 1,
+    "walls": 4
   }
 }

@@ -73,7 +73,7 @@
       },
       "view": {
         "default": "plan",
-        "description": "Vue : `plan` (vue plan du document), `3d` (vue 3D du document, S06.2), identifiant d'une\nélévation (S06.3), d'une vue enregistrée (S06.6), d'une feuille de mise en page (S11.1) ou\nd'une autre vue ouverte.",
+        "description": "Vue : `plan` (vue plan du document), `3d` (vue 3D du document, S06.2), identifiant d'une\nélévation (S06.3), d'une vue enregistrée (S06.6), d'une feuille de mise en page (S11.1),\nd'un plan de masse (S20.3) ou d'une autre vue ouverte.",
         "type": "string",
         "x-plancraft-mode": "simple"
       },

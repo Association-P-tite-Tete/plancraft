@@ -3,7 +3,7 @@
   "description": "Contrôle le projet exporté en IFC, ou un fichier IFC, avec un fichier IDS 1.0 : objets conformes et non conformes par spécification, avec la facette en défaut.",
   "errors": [
     "command_not_found",
-    "document_not_found",
+    "doc_not_found",
     "file_not_found",
     "invalid_ids",
     "invalid_ifc",

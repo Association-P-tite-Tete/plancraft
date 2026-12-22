@@ -1,5 +1,34 @@
 // État d'application de test : un mur sélectionné, inspecteur de `wall.update`.
+import panelsData from "../../../../data/ui/panels.json";
+import palettes from "./palette.generated.json";
 export const strings = {
+  "panel-sheets-name": "Feuilles",
+  "panel-sheets-new": "Nouvelle feuille",
+  "panel-sheets-new-name": "Feuille",
+  "panel-sheets-viewports": "{ $count } vue(s)",
+  "sheet-editor-scale": "Échelle",
+  "sheet-editor-clipped": "La vue dépasse son cadre",
+  "sheet-editor-revision-add": "Ajouter",
+  "views-tab-plan": "Plan",
+  "views-tab-3d": "3D",
+  "views-split": "Partager la vue",
+  "views-close": "Fermer l'onglet",
+  "views-tabs": "Vues ouvertes",
+  "variant-label": "Variante",
+  "variant-compare": "Comparer",
+  "variant-compare-title": "Comparer les variantes",
+  "variant-compare-pick": "Variantes comparées (2 à 4)",
+  "variant-compare-count": "Choisir de 2 à 4 variantes à comparer ({ $count } choisie(s)).",
+  "variant-compare-habitable": "Surface habitable",
+  "variant-compare-floor": "Surface de plancher",
+  "variant-compare-rooms": "Pièces",
+  "variant-compare-cost": "Coût estimé",
+  "variant-compare-area": "{ $value } m²",
+  "variant-compare-amount": "{ $value } € HT",
+  "variant-compare-missing": "non calculé",
+  "variant-compare-no-image": "Pas d'image du plan sur cette machine.",
+  "variant-compare-show": "Afficher cette variante",
+  "variant-compare-active": "Variante affichée",
   "app-level": "Niveau",
   "app-assistant-connected": "Assistant connecté",
   "app-toolbar": "Outils",
@@ -110,6 +139,24 @@ export const wallForm = {
   ],
 };
 
+/** Palettes du registre (générées par le test `s14_9_palette_de_l_interface_a_jour`). */
+export { palettes };
+
+/** Panneaux déclarés (data/ui/panels.json) tels que `ui.panels.list` les rend dans `mode`. */
+export function declaredPanels(mode = "advanced") {
+  return panelsData.panels
+    .filter((p) => mode === "advanced" || p.mode === "simple")
+    .map((p) => ({ id: p.id, component: p.component, name: strings[`panel-${p.id}-name`] ?? p.id, icon: p.icon, slot: p.slot, refresh: p.refresh }));
+}
+
+/** Disposition par défaut : panneaux déclarés ouverts, dans leur emplacement. */
+export function defaultLayout() {
+  const slots = { left: [], right: [], bottom: [] };
+  for (const p of panelsData.panels.filter((p) => p.open)) slots[p.slot].push(p.id);
+  const active = Object.fromEntries(Object.entries(slots).filter(([, ids]) => ids.length).map(([s, ids]) => [s, ids[0]]));
+  return { slots, active, sizes: {} };
+}
+
 export function appState(over = {}) {
   return {
     lang: "fr",
@@ -117,12 +164,30 @@ export function appState(over = {}) {
     status: {
       project: "Maison", path: null, modified: true, tool: "select", scale: "1:50", zoom: 100,
       level_id: "L1", cursor: [1234.4, -50], drawing_length: null, assistants: 0, log_len: 3, history_len: 4, history_applied: 4,
-      mode: "advanced", tools: ["select", "wall", "place", "dimension", "section", "layer"],
+      mode: "advanced", tools: ["select", "wall", "partition", "place", "dimension", "section", "layer"],
+      palette: palettes.advanced,
     },
     levels: { levels: [{ level_id: "L0", name: "Rez-de-chaussée" }, { level_id: "L1", name: "Étage" }], active: "L1" },
     inspector: wallForm,
     selection_count: 1,
+    panels: declaredPanels(),
+    layout: defaultLayout(),
+    views: viewTabs(),
     ...over,
+  };
+}
+
+/** Onglets de vues (S24.3) : plan, 3D et une coupe, partagés plan | 3D. */
+export function viewTabs() {
+  return {
+    tabs: [
+      { tab_id: "plan", kind: "plan", title: "Plan", pane: "left" },
+      { tab_id: "3d", kind: "3d", id: "3d", title: "3D", pane: "right" },
+      { tab_id: "S1", kind: "section", id: "S1", title: "Coupe AA", pane: "left" },
+    ],
+    split: true,
+    ratio: 0.5,
+    active: { left: "plan", right: "3d" },
   };
 }
 
@@ -150,6 +215,7 @@ export function fakeBackend(state, logTotal = 3) {
     call: async (cmd, args) => {
       calls.push([cmd, args]);
       if (cmd === "ui_state") return state;
+      if (cmd === "ui_compare_variants") return fakeCompare(args.variantIds);
       if (cmd === "ui_thumbnail") return { item_id: args.itemId, png_base64: `PNG${args.size}`, source: "model" };
       if (cmd === "ui_library") return fakeLibrary(args.query, args.category);
       if (cmd === "ui_blocks") {
@@ -183,5 +249,27 @@ export function fakeBackend(state, logTotal = 3) {
       return null;
     },
     listen: async () => () => {},
+  };
+}
+
+/** Trois variantes : la principale, puis A (courante) et B. */
+export const variantsFixture = {
+  variants: [
+    { variant_id: "P0", name: "Principale", main: true, active: false, changes: 0 },
+    { variant_id: "VA", name: "Option A", main: false, active: true, changes: 3 },
+    { variant_id: "VB", name: "Option B", main: false, active: false, changes: 5 },
+  ],
+};
+
+/** Indicateurs factices de `variant.compare`, dans l'ordre demandé. */
+export function fakeCompare(ids) {
+  const byId = {
+    P0: { name: "Principale", habitable_mm2: 85_400_000, floor_mm2: 92_000_000, rooms: 5, estimate_ht_cents: 1_234_550 },
+    VA: { name: "Option A", habitable_mm2: 88_000_000, floor_mm2: 95_500_000, rooms: 6, estimate_ht_cents: null },
+    VB: { name: "Option B", habitable_mm2: null, floor_mm2: 90_000_000, rooms: 4, estimate_ht_cents: 980_000 },
+  };
+  return {
+    variants: ids.map((id) => ({ variant_id: id, ...byId[id], plan_png: id === "VB" ? null : "iVBORw0KGgo=" })),
+    warnings: [],
   };
 }

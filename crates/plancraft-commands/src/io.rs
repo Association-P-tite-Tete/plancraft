@@ -78,8 +78,7 @@ impl CommandInfo for ExportIfc {
     type Output = ExportIfcOutput;
     const NAME: &'static str = "export.ifc";
     const SUMMARY_KEY: &'static str = "export-ifc-summary";
-    const ERRORS: &'static [&'static str] =
-        &["document_not_found", "unsupported_schema", "io_error"];
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "unsupported_schema", "io_error"];
     const LONG_RUNNING: bool = true;
 }
 
