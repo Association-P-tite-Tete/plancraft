@@ -65,6 +65,7 @@ pub mod floor_layout;
 pub mod framing;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod fs;
+pub mod help;
 pub mod history;
 #[cfg(not(target_arch = "wasm32"))]
 mod http;
@@ -126,6 +127,7 @@ pub mod slab_opening;
 pub mod snap;
 pub mod spreadsheet;
 pub mod stair;
+pub mod sun;
 pub mod surface;
 pub mod table_export;
 pub mod takeoff;

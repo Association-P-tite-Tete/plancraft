@@ -74,3 +74,7 @@ crates/plancraft-mcp/src/auth/server.rs | Bearer resource_metadata=\"{}\"
 # Valeur de l'attribut `relation` du schéma IDS 1.0 (buildingSMART) : code du standard.
 crates/plancraft-io/src/ids/check.rs | IFCRELVOIDSELEMENT IFCRELFILLSELEMENT
 crates/plancraft-io/src/ids/mod.rs | IFCRELVOIDSELEMENT IFCRELFILLSELEMENT
+
+# Sorties d'exemples du catalogue des commandes (EXAMPLES) : réponses attendues, vérifiées par
+# les tests, jamais affichées par l'application.
+crates/plancraft-commands/src/help.rs | Guide utilisateur

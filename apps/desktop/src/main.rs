@@ -199,6 +199,8 @@ struct UiState {
     views: Value,
     /// Éditeur de la feuille ouverte (S24.11).
     sheet_edit: Value,
+    /// Page demandée au panneau Aide par F1 (S25.4).
+    help: plancraft_desktop::help::HelpRequest,
 }
 
 #[tauri::command]
@@ -235,7 +237,30 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
         layout: d.layout().unwrap_or_default(),
         views: d.views_state(),
         sheet_edit: d.sheet_state(),
+        help: d.help_state().clone(),
     })
+}
+
+/// F1 dans un panneau (S25.4/REQ-02) : aide de l'outil actif, sinon du panneau `panel` qui a
+/// le focus, sinon le sommaire ; le panneau Aide est ouvert sur cette page.
+#[tauri::command]
+fn ui_help(
+    shell: tauri::State<'_, Arc<Shell>>,
+    panel: Option<String>,
+) -> Result<plancraft_desktop::help::HelpRequest, String> {
+    let r = shell.desktop().help(panel.as_deref()).map_err(err);
+    shell.refresh();
+    r
+}
+
+/// Lien « Lire cette page en ligne » du panneau Aide (S25.4/REQ-08) : seules les pages du site
+/// du projet sont ouvertes, dans le navigateur du système.
+#[tauri::command]
+fn ui_open_url(url: String) {
+    let site = format!("{}/", plancraft_commands::help::ONLINE);
+    if url.starts_with(&site) {
+        actions::open_external(&url);
+    }
 }
 
 /// Appel générique d'un panneau (S24.2/REQ-04) : une commande du registre, sa sortie JSON ou
@@ -595,6 +620,8 @@ fn main() {
             ui_reset_prefs,
             ui_action,
             ui_call,
+            ui_help,
+            ui_open_url,
             ui_sheet_place
         ])
         .setup(move |app| {

@@ -30,6 +30,7 @@ panel-inspector-name = Inspecteur
 panel-library-name = Bibliothèque
 panel-journal-name = Journal
 panel-phases-name = Phases
+panel-help-name = Aide
 panel-empty = Aucun projet ouvert
 panel-close = Fermer le panneau
 
@@ -55,3 +56,20 @@ panel-diagnostics-date = Date de réalisation
 panel-diagnostics-usage = Usage
 panel-diagnostics-path = Chemin du rapport (PDF), facultatif
 panel-diagnostics-alerts = { $count } diagnostic(s) expiré(s) ou bientôt expiré(s).
+
+# Panneau Dossier acquéreur (S11.4)
+panel-dossier-name = Dossier acquéreur
+panel-dossier-hint = Un PDF : page de garde, sommaire, plans, surfaces par lot, descriptif, visuels et diagnostics.
+panel-dossier-lots = Lots
+panel-dossier-no-lots = Aucun lot : les surfaces portent sur l'ensemble du bien.
+panel-dossier-renders = Visuels
+panel-dossier-renders-hint = Un chemin d'image (PNG, JPEG) par ligne ; le premier illustre la page de garde.
+panel-dossier-path = Fichier PDF
+panel-dossier-path-hint = /chemin/dossier-acquereur.pdf
+panel-dossier-generate = Générer le dossier
+panel-dossier-busy = Génération en cours…
+panel-dossier-done = { $pages } pages écrites dans { $path }.
+panel-dossier-missing = Sections omises faute de données :
+panel-dossier-warning-rule-unverified = Surface calculée avec une règle non vérifiée
+panel-dossier-warning-ai-render = Visuel généré par IA, mention ajoutée
+panel-dossier-warning-diagnostic-expired = Diagnostic expiré, à refaire avant la signature

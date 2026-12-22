@@ -9,6 +9,8 @@ export const PANELS = {
   phases: () => import("../../../desktop/ui/src/panels/PhasesPanel.svelte"),
   sheets: () => import("./sheets/SheetsPanel.svelte"),
   diagnostics: () => import("./diagnostics/DiagnosticsPanel.svelte"),
+  dossier: () => import("./dossier/DossierPanel.svelte"),
+  help: () => import("../help/HelpPanel.svelte"),
 };
 
 /** Chargeur du composant `component`, ou `null` s'il n'est pas enregistré. */

@@ -3489,6 +3489,37 @@
       ],
       "type": "object"
     },
+    "Location": {
+      "additionalProperties": false,
+      "description": "Position géographique du projet (S06.8/REQ-01).",
+      "properties": {
+        "lat": {
+          "description": "Latitude en degrés (nord positif).",
+          "format": "double",
+          "maximum": 90.0,
+          "minimum": -90.0,
+          "type": "number"
+        },
+        "lon": {
+          "description": "Longitude en degrés (est positif).",
+          "format": "double",
+          "maximum": 180.0,
+          "minimum": -180.0,
+          "type": "number"
+        },
+        "timezone": {
+          "description": "Fuseau horaire IANA, par exemple `Europe/Paris`.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "lat",
+        "lon",
+        "timezone"
+      ],
+      "type": "object"
+    },
     "Lot": {
       "additionalProperties": false,
       "description": "Lot (S05.5) : groupe de pièces d'un ou de plusieurs niveaux, vendu ou décrit ensemble.",
@@ -5651,6 +5682,17 @@
             "null"
           ]
         },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Location"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Position géographique du projet pour le calcul du soleil (S06.8)."
+        },
         "north_deg": {
           "description": "Direction du nord en plan, en degrés dans `[0, 360)`, comptés dans le sens horaire depuis\nl'axe +Y du plan (haut de la feuille) : 0 = nord en haut, 90 = nord à droite.",
           "format": "double",
@@ -5685,6 +5727,17 @@
             "$ref": "#/$defs/ReferenceBuilding"
           },
           "type": "array"
+        },
+        "sun": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SunSetting"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Instant d'ensoleillement montré en 3D (S06.8) ; absent : lumière par défaut."
         }
       },
       "type": "object"
@@ -6227,6 +6280,21 @@
           "type": "string"
         }
       ]
+    },
+    "SunSetting": {
+      "additionalProperties": false,
+      "description": "Instant d'ensoleillement (S06.8/REQ-03).",
+      "properties": {
+        "datetime": {
+          "description": "Date et heure locales au fuseau du projet, `AAAA-MM-JJTHH:MM[:SS]`.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "datetime"
+      ],
+      "type": "object"
     },
     "TakeoffShape": {
       "additionalProperties": false,
@@ -6868,6 +6936,17 @@
           ],
           "description": "Ligne de référence sur la partie porteuse du type (S03.2/REQ-08) ; prime sur `alignment`."
         },
+        "shape": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WallShape"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Forme d'un mur ancien (S03.7) : épaisseur variable, faux aplombs ; absente : mur droit\nd'épaisseur constante."
+        },
         "start": {
           "description": "Début de la ligne tracée `[x, y]`, en millimètres dans le repère du niveau.",
           "items": {
@@ -6977,6 +7056,32 @@
         "top",
         "material_id"
       ],
+      "type": "object"
+    },
+    "WallShape": {
+      "additionalProperties": false,
+      "description": "Forme irrégulière d'un mur existant (S03.7).",
+      "properties": {
+        "batter_left": {
+          "description": "Fruit de la face gauche : retrait horizontal de la face en tête de mur, en mm (positif :\nla face penche vers l'intérieur du mur).",
+          "format": "double",
+          "type": "number"
+        },
+        "batter_right": {
+          "description": "Fruit de la face droite.",
+          "format": "double",
+          "type": "number"
+        },
+        "thickness_end": {
+          "description": "Épaisseur à l'extrémité de fin, en mm (mur simple) : l'épaisseur varie linéairement\ndepuis `thickness` au départ ; absente : constante.",
+          "format": "double",
+          "minimum": 0.001,
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
       "type": "object"
     },
     "WallSide": {
