@@ -71,6 +71,11 @@ pub fn run(app: &AppHandle, name: &str) {
                 });
         }
         "crash_reports" => crash_reports(app, false),
+        // Menu Aide (S25.4) : aide du contexte, panneau Aide ouvert.
+        "help" => {
+            let r = s.desktop().help(None);
+            report(app, r);
+        }
         "save" => save(app, |_| {}),
         "save_as" => save_as(app, |_| {}),
         "close" => {

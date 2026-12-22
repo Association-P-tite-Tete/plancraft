@@ -190,6 +190,13 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                     Key::Character(c) if ctrl && *c == "\\" => Some("split"),
                     _ => None,
                 };
+                // F1 dans la vue (S25.4/REQ-02) : aide de l'outil actif, sinon le sommaire.
+                if k.logical_key == Key::F1 {
+                    let r = self.shell.desktop().help(None).map(|_| ());
+                    self.report(r);
+                    self.shell.refresh();
+                    return false;
+                }
                 if let Some(action) = shortcut {
                     let r = self.shell.desktop().view_shortcut(action);
                     self.report(r);

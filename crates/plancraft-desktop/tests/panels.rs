@@ -104,7 +104,8 @@ fn req09_req10_disposition_gardee() {
             "levels",
             "sheets",
             "diagnostics",
-            "dossier"
+            "dossier",
+            "help"
         ]
     );
     d.ui_call(

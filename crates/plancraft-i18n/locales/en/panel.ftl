@@ -31,6 +31,7 @@ panel-library-name = Library
 panel-journal-name = Journal
 panel-phases-name = Phases
 panel-levels-name = Levels and layers
+panel-help-name = Help
 panel-empty = No project open
 panel-close = Close panel
 
