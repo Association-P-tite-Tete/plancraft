@@ -4,6 +4,7 @@
 import "virtual:plancraft-tokens.css";
 import { mount, tick } from "svelte";
 import init, { PlanCraft, openRenderer } from "../pkg/plancraft_web.js";
+import wasmUrl from "../pkg/plancraft_web_bg.wasm?url";
 import { setBackend } from "../../desktop/ui/src/lib/api.js";
 import { webBackend } from "./backend.js";
 import { pagePrinter } from "./print.js";
@@ -13,8 +14,19 @@ import * as prefsStore from "./prefs.js";
 import Shell from "./Shell.svelte";
 import tokens from "../../../design/tokens.json";
 
+/** Cœur compilé une fois, partagé avec le worker d'export (S14.22/REQ-11). */
+async function compile(url) {
+  try {
+    return await WebAssembly.compileStreaming(fetch(url));
+  } catch {
+    // Serveur sans le type `application/wasm`.
+    return WebAssembly.compile(await (await fetch(url)).arrayBuffer());
+  }
+}
+
 async function start() {
-  await init();
+  const module = await compile(wasmUrl);
+  await init({ module_or_path: module });
   const app = new PlanCraft(navigator.language || "fr");
   let shell;
   let frame = 0;
@@ -43,16 +55,21 @@ async function start() {
     onopenstored: null,
     ondropfiles: null,
     dialog: null,
+    status: null,
   });
   const files = pageFiles(app, () => props.backend, storage, async () => {
     props.projects = await storage.list();
   });
-  const printer = pagePrinter(app, (name, args) => props.backend.raw(name, args));
+  const printer = pagePrinter(app, (name, args) => props.backend.raw(name, args), {
+    module,
+    openWorker: () => new Worker(new URL("./export.worker.js", import.meta.url), { type: "module" }),
+  });
   props.backend = webBackend(app, {
     redraw,
     file: files.run,
     dialog: (name) => (props.dialog = name),
     exportFile: printer.exportFile,
+    cancelExport: printer.cancelExport,
     print: printer.print,
   });
   // Boutons de fichiers de la page : les panneaux relisent l'état une fois le projet ouvert
@@ -77,7 +94,9 @@ async function start() {
   props.strings = props.backend.raw("ui_state").strings;
   // Langue changée à chaud (S22.2/REQ-02) : textes de la page repris après chaque changement.
   props.backend.listen("refresh", () => {
-    props.strings = props.backend.raw("ui_state").strings;
+    const state = props.backend.raw("ui_state");
+    props.strings = state.strings;
+    props.status = state.status;
     prefsStore.save(props.backend.raw("web_preferences"));
   });
   props.projects = await storage.list().catch(() => []);

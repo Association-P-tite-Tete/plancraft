@@ -38,6 +38,21 @@ impl WebEnv {
         self.files().get(path).cloned()
     }
 
+    /// Contenu d'un fichier, retiré de la mémoire.
+    pub fn take(&self, path: &str) -> Option<Vec<u8>> {
+        self.files().remove(path)
+    }
+
+    /// Entrées du stockage de l'application (`data:`) utiles à une commande d'export : tout sauf
+    /// les récupérations et archives des projets.
+    pub fn shared_data(&self) -> Vec<String> {
+        self.files()
+            .keys()
+            .filter(|k| k.starts_with("data:") && !k.starts_with("data:projects/"))
+            .cloned()
+            .collect()
+    }
+
     fn read(&self, key: &str) -> Result<Vec<u8>, IoError> {
         self.files().get(key).cloned().ok_or_else(|| not_found(key))
     }
@@ -113,8 +128,10 @@ fn now() -> i64 {
 #[cfg(target_arch = "wasm32")]
 fn random() -> [u8; 10] {
     let mut b = [0u8; 10];
-    let filled = web_sys::window()
-        .and_then(|w| w.crypto().ok())
+    // Lu sur l'objet global : un worker n'a pas de `window`.
+    let filled = js_sys::Reflect::get(&js_sys::global(), &"crypto".into())
+        .ok()
+        .and_then(|c| wasm_bindgen::JsCast::dyn_into::<web_sys::Crypto>(c).ok())
         .is_some_and(|c| c.get_random_values_with_u8_array(&mut b).is_ok());
     if !filled {
         for x in &mut b {

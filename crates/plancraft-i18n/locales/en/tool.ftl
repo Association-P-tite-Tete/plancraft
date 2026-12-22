@@ -30,6 +30,10 @@ tool-unavailable = Not yet available with the mouse: use the command line or an 
 tool-active = Tool: { $tool }
 tool-unavailable-named = Tool “{ $tool }” cannot be driven with the mouse yet.
 tool-partition = Partition
+tool-wall-split = Split
+tool-wall-join = Join
+tool-wall-extend = Extend
+tool-wall-offset = Offset
 tool-lining = Lining
 tool-slab = Slab
 tool-shaft = Floor opening
@@ -59,6 +63,11 @@ tool-cutout = Cutout
 tool-backsplash = Backsplash
 tool-kitchen = Appliance
 tool-dimension = Dimension
+tool-dimension-angular = Angular dimension
+tool-dimension-radius = Radius dimension
+tool-annotation-text = Text
+tool-annotation-leader = Leader
+tool-level-mark = Level mark
 tool-measure = Measure
 tool-section = Section
 tool-elevation = Elevation
@@ -67,3 +76,7 @@ tool-sheet = Sheet
 ## Active tool (S14.10)
 tool-set-summary = Activates an application tool with its parameters, checked against its command's schema; shared by the interface, the command line and the assistant.
 tool-get-summary = The application's active tool, its command and its parameters.
+
+# Context menu tools (S24.17)
+tool-edit-mirror = Mirror
+tool-edit-array = Array

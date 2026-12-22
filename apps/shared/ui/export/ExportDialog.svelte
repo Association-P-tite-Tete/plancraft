@@ -223,9 +223,10 @@
 </section>
 
 <style>
-  .export { display: flex; flex-direction: column; gap: 8px; padding: 12px; min-width: 520px; color: var(--ink); background: var(--paper); }
+  /* Beaucoup de feuilles ou d'options : la liste défile, les boutons restent à l'écran. */
+  .export { display: flex; flex-direction: column; gap: 8px; padding: 12px; min-width: 520px; max-height: 90vh; box-sizing: border-box; color: var(--ink); background: var(--paper); }
   h1 { font-family: var(--font-title); font-size: 18px; margin: 0; }
-  .columns { display: flex; gap: 12px; min-height: 0; }
+  .columns { display: flex; gap: 12px; min-height: 0; overflow-y: auto; }
   .formats { display: flex; flex-direction: column; gap: 2px; min-width: 160px; }
   .formats button { display: flex; justify-content: space-between; gap: 8px; text-align: left; }
   .formats button[aria-pressed="true"] { border-color: var(--accent); }

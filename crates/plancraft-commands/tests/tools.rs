@@ -223,9 +223,12 @@ fn s24_1_req01_chaque_outil_a_un_geste() {
         if t.gesture == Gesture::Host {
             let host = t.host.as_deref().expect("hôte");
             // Position le long de l'hôte facultative (élévation d'un mur, S24.3/REQ-10).
-            assert_eq!(t.fills[0], format!("{host}_id"), "{}", t.id);
+            // Mur cible d'un autre mur (`to_wall_id`), point de coupe `at` (S03.11).
+            let ids = [format!("{host}_id"), format!("to_{host}_id")];
+            assert!(ids.contains(&t.fills[0]), "{}", t.id);
             assert!(
-                t.fills.len() == 1 || (t.fills.len() == 2 && t.fills[1] == "offset"),
+                t.fills.len() == 1
+                    || (t.fills.len() == 2 && ["offset", "at"].contains(&t.fills[1].as_str())),
                 "{}",
                 t.id
             );
