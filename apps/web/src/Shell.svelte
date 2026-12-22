@@ -323,6 +323,8 @@
         </div>
       {/key}
     {/if}
+    <!-- Écran d'accueil (S25.1) : par-dessus la vue, monté seulement sans projet ouvert. -->
+    <div class="home"><App panel="home" /></div>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     {#if dropping}<div class="dropzone" data-dropzone>{dropping}</div>{/if}
     {#if dropErrors.length}
@@ -379,8 +381,10 @@
   .view { grid-area: view; position: relative; overflow: hidden; min-width: 0; min-height: 0; }
   .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
   .overlay { pointer-events: none; }
+  .home { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+  .home :global([data-panel="home"]:has([data-home], [data-newproject])) { pointer-events: auto; height: 100%; overflow: auto; background: var(--paper); }
   .inline { position: absolute; z-index: 2; transform: translateY(-50%); }
-  .nogpu { position: absolute; inset: auto 0 auto 0; top: 40%; text-align: center; z-index: 1; color: var(--warn); font-weight: 600; }
+  .nogpu { position: absolute; inset: auto 0 auto 0; top: 40%; text-align: center; z-index: 2; color: var(--warn); font-weight: 600; }
   .side { grid-area: side; min-height: 0; overflow: hidden; }
   .status { grid-area: status; }
   .error { position: absolute; bottom: 4px; left: 8px; z-index: 1; }
