@@ -57,7 +57,11 @@ class Donnees(unittest.TestCase):
         case = load("case.json")
         ids = {d["id"] for d in case["livrables"]}
         self.assertEqual(
-            ids, {"plan-cave", "plan-rdc", "plan-etage", "electricite", "plomberie", "cuisine", "a0", "ifc"}
+            ids,
+            {
+                "plan-cave", "plan-rdc", "plan-etage", "electricite", "schema", "plomberie", "cuisine",
+                "facades", "coupes", "masse", "a0", "ifc",
+            },
         )
         commands = {c["command"] for c in case["criteres"]}
         self.assertLessEqual({"stair.check", "plumb.check", "kitchen.check"}, commands)

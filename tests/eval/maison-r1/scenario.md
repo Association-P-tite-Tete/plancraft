@@ -10,7 +10,8 @@ des plans et `${out}` le dossier des livrables.
 
 Le projet `${doc}` est vide, avec un seul niveau (RDC, `${level}`). Passe la phase active à
 « existant », crée la cave et l'étage aux altitudes écrites sur les plans, puis trace les murs, les
-cloisons, les portes, les fenêtres, les deux escaliers et leurs trémies. Les plans sont dans
+cloisons, les portes, les fenêtres, les deux escaliers et leurs trémies, puis la composition des
+murs, la toiture, le terrain et ses raccordements décrits dans le cahier des charges. Les plans sont dans
 `${plans}` (`cave.pdf`, `rdc.pdf`, `etage.pdf`), au 1:50. Pose-les en fond de plan. Ajuste-toi aux
 cotes écrites, à moins de 20 mm.
 
@@ -43,11 +44,15 @@ décrits au point 4 du cahier des charges. Chaque point qui consomme est rattach
 ## 7. Préparer les vues
 
 Enregistre une vue cotée, une vue électrique et une vue de plomberie par niveau, au 1:50, et crée
-les élévations cotées de la cuisine, au 1:20.
+les élévations cotées de la cuisine, au 1:20. Ajoute les quatre façades, deux coupes dont une dans
+l'escalier, une coupe sur la chute d'eau, le plan de toiture et le plan de masse avec les distances
+aux limites.
 
 ## 8. Livrer le dossier
 
 Mets les vues en page avec un cartouche et exporte les fichiers du tableau « Dossier attendu » du
 cahier des charges dans `${out}`, avec ces noms exacts. Titres des feuilles : « Plan coté Cave »,
-« Plan coté RDC », « Plan coté R+1 », « Plan électrique », « Plan de plomberie », « Élévations de
-cuisine » et « Dossier complet ».
+« Plan coté RDC », « Plan coté R+1 », « Plan électrique », « Schéma unifilaire », « Plan de
+plomberie », « Élévations de cuisine », « Façades », « Coupes », « Plan de masse »,
+« Dossier 1 : architecture » et « Dossier 2 : réseaux ». Pose les légendes d'électricité et d'eau,
+et montre les réseaux sur les plans et les coupes techniques.

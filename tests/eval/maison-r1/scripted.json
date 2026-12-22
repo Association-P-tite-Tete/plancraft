@@ -234,6 +234,199 @@
     ]
    },
    {
+    "propose": "Relevé : composition des murs et toiture",
+    "steps": [
+     {
+      "command": "walltype.create",
+      "input": {
+       "name": "Maçonnerie enduite 25 cm",
+       "walltype_id": "${uuid:t-mac}",
+       "layers": [
+        {
+         "material_id": "render",
+         "thickness": 20,
+         "function": "finish",
+         "load_bearing": false
+        },
+        {
+         "material_id": "concrete_block",
+         "thickness": 200,
+         "function": "structure",
+         "load_bearing": true
+        },
+        {
+         "material_id": "render",
+         "thickness": 30,
+         "function": "finish",
+         "load_bearing": false
+        }
+       ]
+      }
+     },
+     {
+      "command": "walltype.create",
+      "input": {
+       "name": "Pierre 25 cm",
+       "walltype_id": "${uuid:t-pierre}",
+       "layers": [
+        {
+         "material_id": "stone",
+         "thickness": 250,
+         "function": "structure",
+         "load_bearing": true
+        }
+       ]
+      }
+     },
+     {
+      "command": "wall.set_type",
+      "input": {
+       "walltype_id": "${uuid:t-mac}",
+       "wall_ids": [
+        "${uuid:rdc-sud}",
+        "${uuid:rdc-est}",
+        "${uuid:rdc-nord}",
+        "${uuid:rdc-ouest}",
+        "${uuid:r1-sud}",
+        "${uuid:r1-est}",
+        "${uuid:r1-nord}",
+        "${uuid:r1-ouest}"
+       ]
+      }
+     },
+     {
+      "command": "wall.set_type",
+      "input": {
+       "walltype_id": "${uuid:t-pierre}",
+       "wall_ids": [
+        "${uuid:cave-sud}",
+        "${uuid:cave-est}",
+        "${uuid:cave-nord}",
+        "${uuid:cave-ouest}"
+       ]
+      }
+     },
+     {
+      "command": "roof.generate",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "shape": "gable",
+       "pitch_deg": 35,
+       "eave_overhang": 400,
+       "verge_overhang": 200,
+       "roof_id": "${uuid:toit}"
+      }
+     }
+    ]
+   },
+   {
+    "propose": "Relevé : terrain et raccordements",
+    "steps": [
+     {
+      "command": "site.parcel.set",
+      "input": {
+       "points": [
+        [
+         -6000,
+         -7000
+        ],
+        [
+         14000,
+         -7000
+        ],
+        [
+         14000,
+         15000
+        ],
+        [
+         -6000,
+         15000
+        ]
+       ],
+       "parcel_id": "${uuid:parcelle}"
+      }
+     },
+     {
+      "command": "site.feature.place",
+      "input": {
+       "kind": "access",
+       "position": [
+        3500,
+        -7000
+       ],
+       "props": {
+        "rotation_deg": 90,
+        "label": "Accès"
+       }
+      }
+     },
+     {
+      "command": "site.feature.place",
+      "input": {
+       "kind": "electricity",
+       "points": [
+        [
+         -600,
+         -7000
+        ],
+        [
+         -600,
+         -1500
+        ]
+       ],
+       "feature_id": "${uuid:r-elec}",
+       "props": {
+        "label": "Électricité"
+       }
+      }
+     },
+     {
+      "command": "site.feature.place",
+      "input": {
+       "kind": "water",
+       "points": [
+        [
+         -3800,
+         -7000
+        ],
+        [
+         -3800,
+         200
+        ],
+        [
+         0,
+         200
+        ]
+       ],
+       "feature_id": "${uuid:r-eau}",
+       "props": {
+        "label": "Eau"
+       }
+      }
+     },
+     {
+      "command": "site.feature.place",
+      "input": {
+       "kind": "sewer",
+       "points": [
+        [
+         7800,
+         0
+        ],
+        [
+         7800,
+         -7000
+        ]
+       ],
+       "feature_id": "${uuid:r-ass}",
+       "props": {
+        "label": "Assainissement"
+       }
+      }
+     }
+    ]
+   },
+   {
     "propose": "Relevé : portes et fenêtres",
     "steps": [
      {
@@ -2394,6 +2587,19 @@
      {
       "command": "view.save",
       "input": {
+       "name": "Plan de toiture",
+       "level_id": "${uuid:r1}",
+       "style_id": "toiture",
+       "scale": "1:50",
+       "view_id": "${uuid:v-toit}",
+       "layers": [
+        "${c-murs}"
+       ]
+      }
+     },
+     {
+      "command": "view.save",
+      "input": {
        "name": "Plan coté Cave",
        "level_id": "${uuid:cave}",
        "style_id": "standard",
@@ -2630,7 +2836,7 @@
       "input": {
        "view_id": "${uuid:ec-1}",
        "scale": 20,
-       "name": "A"
+       "name": "D"
       }
      },
      {
@@ -2638,7 +2844,134 @@
       "input": {
        "view_id": "${uuid:ec-2}",
        "scale": 20,
-       "name": "B"
+       "name": "E"
+      }
+     }
+    ]
+   },
+   {
+    "propose": "Façades, coupes et plan de masse",
+    "steps": [
+     {
+      "command": "elevation.create",
+      "input": {
+       "kind": "facade",
+       "direction": "south",
+       "name": "Façade sud (avant)",
+       "scale": 50,
+       "ids": [
+        "${uuid:fa-south}"
+       ]
+      }
+     },
+     {
+      "command": "elevation.create",
+      "input": {
+       "kind": "facade",
+       "direction": "north",
+       "name": "Façade nord (arrière)",
+       "scale": 50,
+       "ids": [
+        "${uuid:fa-north}"
+       ]
+      }
+     },
+     {
+      "command": "elevation.create",
+      "input": {
+       "kind": "facade",
+       "direction": "west",
+       "name": "Façade ouest (côté)",
+       "scale": 50,
+       "ids": [
+        "${uuid:fa-west}"
+       ]
+      }
+     },
+     {
+      "command": "elevation.create",
+      "input": {
+       "kind": "facade",
+       "direction": "east",
+       "name": "Façade est (côté)",
+       "scale": 50,
+       "ids": [
+        "${uuid:fa-east}"
+       ]
+      }
+     },
+     {
+      "command": "section.create",
+      "input": {
+       "level_id": "${level}",
+       "line": [
+        [
+         3500,
+         -2400
+        ],
+        [
+         3500,
+         8900
+        ]
+       ],
+       "look": "left",
+       "name": "A",
+       "scale": 50,
+       "view_id": "${uuid:co-a}"
+      }
+     },
+     {
+      "command": "section.create",
+      "input": {
+       "level_id": "${level}",
+       "line": [
+        [
+         6300,
+         -2400
+        ],
+        [
+         6300,
+         8900
+        ]
+       ],
+       "look": "right",
+       "name": "C",
+       "scale": 50,
+       "view_id": "${uuid:co-c}"
+      }
+     },
+     {
+      "command": "section.create",
+      "input": {
+       "level_id": "${level}",
+       "line": [
+        [
+         10400,
+         2900
+        ],
+        [
+         -2400,
+         2900
+        ]
+       ],
+       "look": "left",
+       "name": "B",
+       "scale": 50,
+       "view_id": "${uuid:co-b}"
+      }
+     },
+     {
+      "command": "siteplan.create",
+      "input": {
+       "name": "Plan de masse",
+       "scale": 200,
+       "view_id": "${uuid:masse}"
+      }
+     },
+     {
+      "command": "siteplan.setback_dims",
+      "input": {
+       "view_id": "${uuid:masse}"
       }
      }
     ]
@@ -2664,9 +2997,9 @@
        "view_id": "${uuid:v-cave}",
        "rect_mm": [
         15,
-        75,
+        62,
         390,
-        205
+        225
        ],
        "scale": "1:50"
       }
@@ -2706,9 +3039,9 @@
        "view_id": "${uuid:v-rdc}",
        "rect_mm": [
         15,
-        75,
+        62,
         390,
-        205
+        225
        ],
        "scale": "1:50"
       }
@@ -2748,9 +3081,9 @@
        "view_id": "${uuid:v-r1}",
        "rect_mm": [
         15,
-        75,
+        62,
         390,
-        205
+        225
        ],
        "scale": "1:50"
       }
@@ -2794,12 +3127,15 @@
        "sheet_id": "${uuid:f-elec}",
        "view_id": "${uuid:e-cave}",
        "rect_mm": [
-        15,
-        100,
-        184,
-        280
+        12,
+        190,
+        190,
+        215
        ],
-       "scale": "1:50"
+       "scale": "1:50",
+       "networks": [
+        "electrical"
+       ]
       }
      },
      {
@@ -2808,12 +3144,15 @@
        "sheet_id": "${uuid:f-elec}",
        "view_id": "${uuid:e-rdc}",
        "rect_mm": [
-        203,
-        100,
-        184,
-        280
+        202,
+        190,
+        190,
+        215
        ],
-       "scale": "1:50"
+       "scale": "1:50",
+       "networks": [
+        "electrical"
+       ]
       }
      },
      {
@@ -2822,12 +3161,15 @@
        "sheet_id": "${uuid:f-elec}",
        "view_id": "${uuid:e-r1}",
        "rect_mm": [
-        391,
-        100,
-        184,
-        280
+        392,
+        190,
+        190,
+        215
        ],
-       "scale": "1:50"
+       "scale": "1:50",
+       "networks": [
+        "electrical"
+       ]
       }
      },
      {
@@ -2850,6 +3192,37 @@
       }
      },
      {
+      "command": "legend.create",
+      "input": {
+       "view_id": "${uuid:f-elec}",
+       "categories": [
+        "electrical"
+       ],
+       "point": [
+        25,
+        180
+       ],
+       "size_mm": 2.5
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-elec}",
+       "view_id": "${uuid:co-b}",
+       "rect_mm": [
+        130,
+        15,
+        240,
+        175
+       ],
+       "scale": "1:75",
+       "networks": [
+        "electrical"
+       ]
+      }
+     },
+     {
       "command": "sheet.create",
       "input": {
        "name": "Plan de plomberie",
@@ -2864,10 +3237,10 @@
        "sheet_id": "${uuid:f-plomb}",
        "view_id": "${uuid:p-cave}",
        "rect_mm": [
-        15,
-        100,
-        184,
-        280
+        12,
+        190,
+        190,
+        215
        ],
        "scale": "1:50"
       }
@@ -2878,10 +3251,10 @@
        "sheet_id": "${uuid:f-plomb}",
        "view_id": "${uuid:p-rdc}",
        "rect_mm": [
-        203,
-        100,
-        184,
-        280
+        202,
+        190,
+        190,
+        215
        ],
        "scale": "1:50"
       }
@@ -2892,10 +3265,10 @@
        "sheet_id": "${uuid:f-plomb}",
        "view_id": "${uuid:p-r1}",
        "rect_mm": [
-        391,
-        100,
-        184,
-        280
+        392,
+        190,
+        190,
+        215
        ],
        "scale": "1:50"
       }
@@ -2920,6 +3293,37 @@
       }
      },
      {
+      "command": "legend.create",
+      "input": {
+       "view_id": "${uuid:f-plomb}",
+       "categories": [
+        "plumbing"
+       ],
+       "point": [
+        25,
+        180
+       ],
+       "size_mm": 2.5
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-plomb}",
+       "view_id": "${uuid:co-c}",
+       "rect_mm": [
+        130,
+        15,
+        240,
+        175
+       ],
+       "scale": "1:75",
+       "networks": [
+        "plumbing"
+       ]
+      }
+     },
+     {
       "command": "sheet.create",
       "input": {
        "name": "Élévations de cuisine",
@@ -2937,7 +3341,7 @@
         15,
         215,
         564,
-        185
+        190
        ],
        "scale": "1:20"
       }
@@ -2951,7 +3355,7 @@
         15,
         15,
         385,
-        185
+        190
        ],
        "scale": "1:20"
       }
@@ -2978,12 +3382,241 @@
     ]
    },
    {
-    "propose": "Planche A0",
+    "propose": "Feuilles des vues verticales",
     "steps": [
      {
       "command": "sheet.create",
       "input": {
-       "name": "Dossier complet",
+       "name": "Façades",
+       "format": "A2",
+       "orientation": "landscape",
+       "sheet_id": "${uuid:f-fac}"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-fac}",
+       "view_id": "${uuid:fa-south}",
+       "rect_mm": [
+        15,
+        215,
+        280,
+        190
+       ],
+       "scale": "1:75"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-fac}",
+       "view_id": "${uuid:fa-north}",
+       "rect_mm": [
+        299,
+        215,
+        280,
+        190
+       ],
+       "scale": "1:75"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-fac}",
+       "view_id": "${uuid:fa-west}",
+       "rect_mm": [
+        15,
+        20,
+        190,
+        190
+       ],
+       "scale": "1:75"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-fac}",
+       "view_id": "${uuid:fa-east}",
+       "rect_mm": [
+        205,
+        20,
+        190,
+        190
+       ],
+       "scale": "1:75"
+      }
+     },
+     {
+      "command": "titleblock.apply",
+      "input": {
+       "sheet_ids": [
+        "${uuid:f-fac}"
+       ],
+       "titleblock_id": "compact"
+      }
+     },
+     {
+      "command": "titleblock.set_fields",
+      "input": {
+       "sheet_id": "${uuid:f-fac}",
+       "fields": {
+        "phase": "Projet",
+        "drawn_by": "Agent témoin"
+       }
+      }
+     },
+     {
+      "command": "sheet.create",
+      "input": {
+       "name": "Coupes",
+       "format": "A2",
+       "orientation": "landscape",
+       "sheet_id": "${uuid:f-coupes}"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-coupes}",
+       "view_id": "${uuid:co-a}",
+       "rect_mm": [
+        15,
+        75,
+        280,
+        330
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-coupes}",
+       "view_id": "${uuid:co-b}",
+       "rect_mm": [
+        299,
+        75,
+        280,
+        330
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "titleblock.apply",
+      "input": {
+       "sheet_ids": [
+        "${uuid:f-coupes}"
+       ],
+       "titleblock_id": "compact"
+      }
+     },
+     {
+      "command": "titleblock.set_fields",
+      "input": {
+       "sheet_id": "${uuid:f-coupes}",
+       "fields": {
+        "phase": "Projet",
+        "drawn_by": "Agent témoin"
+       }
+      }
+     },
+     {
+      "command": "sheet.create",
+      "input": {
+       "name": "Plan de masse",
+       "format": "A3",
+       "orientation": "landscape",
+       "sheet_id": "${uuid:f-masse}"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-masse}",
+       "view_id": "${uuid:masse}",
+       "rect_mm": [
+        15,
+        62,
+        390,
+        225
+       ],
+       "scale": "1:100"
+      }
+     },
+     {
+      "command": "titleblock.apply",
+      "input": {
+       "sheet_ids": [
+        "${uuid:f-masse}"
+       ],
+       "titleblock_id": "compact"
+      }
+     },
+     {
+      "command": "titleblock.set_fields",
+      "input": {
+       "sheet_id": "${uuid:f-masse}",
+       "fields": {
+        "phase": "Projet",
+        "drawn_by": "Agent témoin"
+       }
+      }
+     },
+     {
+      "command": "sheet.create",
+      "input": {
+       "name": "Schéma unifilaire",
+       "format": "A2",
+       "orientation": "landscape",
+       "sheet_id": "${uuid:f-uni}"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-uni}",
+       "view_id": "${uuid:tableau}",
+       "rect_mm": [
+        15,
+        75,
+        564,
+        330
+       ],
+       "scale": "1:1"
+      }
+     },
+     {
+      "command": "titleblock.apply",
+      "input": {
+       "sheet_ids": [
+        "${uuid:f-uni}"
+       ],
+       "titleblock_id": "compact"
+      }
+     },
+     {
+      "command": "titleblock.set_fields",
+      "input": {
+       "sheet_id": "${uuid:f-uni}",
+       "fields": {
+        "phase": "Projet",
+        "drawn_by": "Agent témoin"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "propose": "Planche A0 architecture",
+    "steps": [
+     {
+      "command": "sheet.create",
+      "input": {
+       "name": "Dossier 1 : architecture",
        "format": "A0",
        "orientation": "landscape",
        "sheet_id": "${uuid:f-a0}"
@@ -2996,9 +3629,9 @@
        "view_id": "${uuid:v-cave}",
        "rect_mm": [
         20,
-        570,
-        380,
-        240
+        560,
+        384,
+        268
        ],
        "scale": "1:50"
       }
@@ -3009,10 +3642,10 @@
        "sheet_id": "${uuid:f-a0}",
        "view_id": "${uuid:v-rdc}",
        "rect_mm": [
-        405,
-        570,
-        380,
-        240
+        404,
+        560,
+        384,
+        268
        ],
        "scale": "1:50"
       }
@@ -3023,124 +3656,124 @@
        "sheet_id": "${uuid:f-a0}",
        "view_id": "${uuid:v-r1}",
        "rect_mm": [
-        790,
-        570,
-        380,
-        240
-       ],
-       "scale": "1:50"
-      }
-     },
-     {
-      "command": "viewport.add",
-      "input": {
-       "sheet_id": "${uuid:f-a0}",
-       "view_id": "${uuid:e-cave}",
-       "rect_mm": [
-        20,
-        350,
-        188,
-        190
-       ],
-       "scale": "1:50"
-      }
-     },
-     {
-      "command": "viewport.add",
-      "input": {
-       "sheet_id": "${uuid:f-a0}",
-       "view_id": "${uuid:e-rdc}",
-       "rect_mm": [
-        212,
-        350,
-        188,
-        190
-       ],
-       "scale": "1:50"
-      }
-     },
-     {
-      "command": "viewport.add",
-      "input": {
-       "sheet_id": "${uuid:f-a0}",
-       "view_id": "${uuid:e-r1}",
-       "rect_mm": [
-        404,
-        350,
-        188,
-        190
-       ],
-       "scale": "1:50"
-      }
-     },
-     {
-      "command": "viewport.add",
-      "input": {
-       "sheet_id": "${uuid:f-a0}",
-       "view_id": "${uuid:p-cave}",
-       "rect_mm": [
-        598,
-        350,
-        188,
-        190
-       ],
-       "scale": "1:50"
-      }
-     },
-     {
-      "command": "viewport.add",
-      "input": {
-       "sheet_id": "${uuid:f-a0}",
-       "view_id": "${uuid:p-rdc}",
-       "rect_mm": [
-        790,
-        350,
-        188,
-        190
-       ],
-       "scale": "1:50"
-      }
-     },
-     {
-      "command": "viewport.add",
-      "input": {
-       "sheet_id": "${uuid:f-a0}",
-       "view_id": "${uuid:p-r1}",
-       "rect_mm": [
-        982,
-        350,
-        188,
-        190
-       ],
-       "scale": "1:50"
-      }
-     },
-     {
-      "command": "viewport.add",
-      "input": {
-       "sheet_id": "${uuid:f-a0}",
-       "view_id": "${uuid:ec-1}",
-       "rect_mm": [
-        20,
-        110,
+        788,
         560,
-        200
+        384,
+        268
        ],
-       "scale": "1:20"
+       "scale": "1:50"
       }
      },
      {
       "command": "viewport.add",
       "input": {
        "sheet_id": "${uuid:f-a0}",
-       "view_id": "${uuid:ec-2}",
+       "view_id": "${uuid:co-a}",
+       "rect_mm": [
+        20,
+        290,
+        290,
+        260
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0}",
+       "view_id": "${uuid:co-b}",
+       "rect_mm": [
+        310,
+        290,
+        290,
+        260
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0}",
+       "view_id": "${uuid:fa-south}",
        "rect_mm": [
         600,
-        110,
-        560,
-        200
+        290,
+        285,
+        260
        ],
-       "scale": "1:20"
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0}",
+       "view_id": "${uuid:fa-north}",
+       "rect_mm": [
+        885,
+        290,
+        285,
+        260
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0}",
+       "view_id": "${uuid:fa-west}",
+       "rect_mm": [
+        20,
+        20,
+        250,
+        260
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0}",
+       "view_id": "${uuid:fa-east}",
+       "rect_mm": [
+        270,
+        20,
+        250,
+        260
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0}",
+       "view_id": "${uuid:v-toit}",
+       "rect_mm": [
+        520,
+        20,
+        230,
+        260
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0}",
+       "view_id": "${uuid:masse}",
+       "rect_mm": [
+        750,
+        85,
+        200,
+        195
+       ],
+       "scale": "1:200"
       }
      },
      {
@@ -3160,6 +3793,352 @@
         "phase": "Projet",
         "drawn_by": "Agent témoin"
        }
+      }
+     },
+     {
+      "command": "schedule.create",
+      "input": {
+       "category": "rooms",
+       "schedule_id": "${uuid:nom-rooms}",
+       "name": "Surfaces des pièces"
+      }
+     },
+     {
+      "command": "schedule.create",
+      "input": {
+       "category": "doors",
+       "schedule_id": "${uuid:nom-doors}",
+       "name": "Portes"
+      }
+     },
+     {
+      "command": "schedule.create",
+      "input": {
+       "category": "windows",
+       "schedule_id": "${uuid:nom-windows}",
+       "name": "Fenêtres"
+      }
+     },
+     {
+      "command": "schedule.place",
+      "input": {
+       "schedule_id": "${uuid:nom-rooms}",
+       "sheet_id": "${uuid:f-a0}",
+       "position": [
+        955,
+        280
+       ],
+       "text_mm": 2.2,
+       "table_id": "${uuid:tab-rooms}"
+      }
+     },
+     {
+      "command": "schedule.place",
+      "input": {
+       "schedule_id": "${uuid:nom-doors}",
+       "sheet_id": "${uuid:f-a0}",
+       "position": [
+        955,
+        220
+       ],
+       "text_mm": 2.2,
+       "table_id": "${uuid:tab-doors}"
+      }
+     },
+     {
+      "command": "schedule.place",
+      "input": {
+       "schedule_id": "${uuid:nom-windows}",
+       "sheet_id": "${uuid:f-a0}",
+       "position": [
+        955,
+        150
+       ],
+       "text_mm": 2.2,
+       "table_id": "${uuid:tab-windows}"
+      }
+     }
+    ]
+   },
+   {
+    "propose": "Planche A0 réseaux et cuisine",
+    "steps": [
+     {
+      "command": "sheet.create",
+      "input": {
+       "name": "Dossier 2 : réseaux",
+       "format": "A0",
+       "orientation": "landscape",
+       "sheet_id": "${uuid:f-a0b}"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:e-cave}",
+       "rect_mm": [
+        20,
+        575,
+        235,
+        250
+       ],
+       "scale": "1:50",
+       "networks": [
+        "electrical"
+       ]
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:e-rdc}",
+       "rect_mm": [
+        255,
+        575,
+        235,
+        250
+       ],
+       "scale": "1:50",
+       "networks": [
+        "electrical"
+       ]
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:e-r1}",
+       "rect_mm": [
+        490,
+        575,
+        235,
+        250
+       ],
+       "scale": "1:50",
+       "networks": [
+        "electrical"
+       ]
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:p-cave}",
+       "rect_mm": [
+        20,
+        320,
+        235,
+        250
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:p-rdc}",
+       "rect_mm": [
+        255,
+        320,
+        235,
+        250
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:p-r1}",
+       "rect_mm": [
+        490,
+        320,
+        235,
+        250
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:co-b}",
+       "rect_mm": [
+        20,
+        20,
+        258,
+        295
+       ],
+       "scale": "1:50",
+       "networks": [
+        "electrical"
+       ]
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:co-a}",
+       "rect_mm": [
+        278,
+        20,
+        228,
+        295
+       ],
+       "scale": "1:50",
+       "networks": [
+        "electrical"
+       ]
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:co-c}",
+       "rect_mm": [
+        506,
+        20,
+        228,
+        295
+       ],
+       "scale": "1:50",
+       "networks": [
+        "plumbing"
+       ]
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:ec-1}",
+       "rect_mm": [
+        735,
+        665,
+        435,
+        163
+       ],
+       "scale": "1:25"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:ec-2}",
+       "rect_mm": [
+        735,
+        498,
+        435,
+        163
+       ],
+       "scale": "1:25"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:tableau}",
+       "rect_mm": [
+        735,
+        85,
+        435,
+        150
+       ],
+       "scale": "1:1"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:p-r1}",
+       "rect_mm": [
+        860,
+        345,
+        145,
+        145
+       ],
+       "scale": "1:20",
+       "center": [
+        6750,
+        1150
+       ]
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:p-rdc}",
+       "rect_mm": [
+        1015,
+        345,
+        155,
+        145
+       ],
+       "scale": "1:20",
+       "center": [
+        6900,
+        1150
+       ]
+      }
+     },
+     {
+      "command": "titleblock.apply",
+      "input": {
+       "sheet_ids": [
+        "${uuid:f-a0b}"
+       ],
+       "titleblock_id": "compact"
+      }
+     },
+     {
+      "command": "titleblock.set_fields",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "fields": {
+        "phase": "Projet",
+        "drawn_by": "Agent témoin"
+       }
+      }
+     },
+     {
+      "command": "legend.create",
+      "input": {
+       "view_id": "${uuid:f-a0b}",
+       "categories": [
+        "electrical"
+       ],
+       "point": [
+        740,
+        485
+       ],
+       "size_mm": 2.5
+      }
+     },
+     {
+      "command": "legend.create",
+      "input": {
+       "view_id": "${uuid:f-a0b}",
+       "categories": [
+        "plumbing"
+       ],
+       "point": [
+        740,
+        375
+       ],
+       "size_mm": 2.5
       }
      }
     ]
@@ -3203,6 +4182,15 @@
    {
     "tool": "export.pdf",
     "input": {
+     "path": "${out}/schema-unifilaire.pdf",
+     "sheet_ids": [
+      "${uuid:f-uni}"
+     ]
+    }
+   },
+   {
+    "tool": "export.pdf",
+    "input": {
      "path": "${out}/plan-plomberie.pdf",
      "sheet_ids": [
       "${uuid:f-plomb}"
@@ -3221,9 +4209,37 @@
    {
     "tool": "export.pdf",
     "input": {
+     "path": "${out}/facades.pdf",
+     "sheet_ids": [
+      "${uuid:f-fac}"
+     ]
+    }
+   },
+   {
+    "tool": "export.pdf",
+    "input": {
+     "path": "${out}/coupes.pdf",
+     "sheet_ids": [
+      "${uuid:f-coupes}"
+     ]
+    }
+   },
+   {
+    "tool": "export.pdf",
+    "input": {
+     "path": "${out}/plan-masse.pdf",
+     "sheet_ids": [
+      "${uuid:f-masse}"
+     ]
+    }
+   },
+   {
+    "tool": "export.pdf",
+    "input": {
      "path": "${out}/dossier-a0.pdf",
      "sheet_ids": [
-      "${uuid:f-a0}"
+      "${uuid:f-a0}",
+      "${uuid:f-a0b}"
      ]
     }
    },

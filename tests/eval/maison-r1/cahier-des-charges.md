@@ -10,6 +10,11 @@ vers l'est (droite des plans), y vers le nord (haut des plans), cotes en mètres
 - Escaliers balancés demi-tournant, 90 cm de large, départ au nord : cave vers RDC et RDC vers R+1.
   Une trémie de 1,80 × 2,01 m les laisse passer dans les planchers du RDC et du R+1.
 
+- Murs extérieurs de 25 cm, hachurés : maçonnerie enduite au RDC et à l'étage, pierre dans la cave.
+- Toiture à deux pans, pente de 35°, faîtage est-ouest, débords de 40 cm à l'égout et 20 cm en rive.
+- Terrain fictif de 20 × 22 m, de (-6 ; -7) à (14 ; 15), accès au sud. Coffret électrique à
+  (-0,60 ; -1,50), arrivée d'eau à l'angle sud-ouest, assainissement à l'angle sud-est.
+
 ## Travaux
 
 1. **Salle d'eau à l'étage.** Dans l'angle sud-est du palier : cloison de 72/48 à x = 5,60 depuis le
@@ -29,12 +34,18 @@ vers l'est (droite des plans), y vers le nord (haut des plans), cotes en mètres
 
 ## Dossier attendu
 
+Chaque dessin porte son titre et son échelle.
+
 | Fichier | Contenu |
 | --- | --- |
 | `plan-cave.pdf`, `plan-rdc.pdf`, `plan-etage.pdf` | plan coté de chaque niveau, A3, 1:50 |
-| `plan-electrique.pdf` | les trois niveaux, A2, 1:50 |
-| `plan-plomberie.pdf` | les trois niveaux, A2, 1:50 |
+| `plan-electrique.pdf` | les trois niveaux au 1:50, légende, passage depuis l'arrivée en plan et en coupe, A2 |
+| `plan-plomberie.pdf` | les trois niveaux au 1:50, légende, réseaux en coupe, A2 |
+| `schema-unifilaire.pdf` | tableau, différentiels et circuits, A2 |
+| `facades.pdf` | avant (sud), arrière (nord) et les deux côtés, A2 |
+| `coupes.pdf` | deux coupes dont une dans l'escalier, A2, 1:50 |
+| `plan-masse.pdf` | terrain, nord, distances aux limites, raccordements, A3, 1:100 |
 | `elevations-cuisine.pdf` | les deux linéaires cotés, A2, 1:20 |
-| `dossier-a0.pdf` | tous les dessins sur une planche A0 |
+| `dossier-a0.pdf` | deux planches A0 : architecture, puis réseaux et cuisine |
 | `maison.ifc` | maquette IFC4 |
 | `maison.plancraft` | le projet |

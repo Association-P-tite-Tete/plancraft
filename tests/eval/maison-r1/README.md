@@ -1,9 +1,9 @@
 # Cas de référence : maison R+1 avec cave (S13.5)
 
 Un agent reçoit les plans d'une maison existante et un cahier des charges, puis produit seul, par le
-serveur MCP, le dossier de rénovation : plans cotés des trois niveaux, électricité, plomberie,
-élévations de cuisine, planche A0 et maquette IFC. La maison est **fictive**, dessinée par le projet
-(S12.9) : aucune donnée ne vient d'un bien réel.
+serveur MCP, le dossier de rénovation : plans cotés des trois niveaux, façades, coupes, plan de masse,
+électricité et eau depuis l'arrivée du terrain, élévations de cuisine, deux planches A0 et maquette
+IFC. La maison est **fictive**, dessinée par le projet (S12.9) : aucune donnée ne vient d'un bien réel.
 
 | Fichier | Rôle |
 | --- | --- |
