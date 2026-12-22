@@ -58,9 +58,9 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Lucarnes (`dormer.*`) | [`dormer.create`](#dormercreate), [`dormer.delete`](#dormerdelete), [`dormer.update`](#dormerupdate) |
-| Copier, coller, symétrie, réseau (`edit.*`) | [`edit.array`](#editarray), [`edit.clipboard`](#editclipboard), [`edit.copy`](#editcopy), [`edit.duplicate`](#editduplicate), [`edit.mirror`](#editmirror), [`edit.paste`](#editpaste), [`edit.restore`](#editrestore) |
 | Dossier acquéreur (`dossier.*`) | [`dossier.generate`](#dossiergenerate) |
 | Faux plafonds (`dropceiling.*`) | [`dropceiling.create`](#dropceilingcreate), [`dropceiling.delete`](#dropceilingdelete), [`dropceiling.list`](#dropceilinglist), [`dropceiling.restore`](#dropceilingrestore), [`dropceiling.update`](#dropceilingupdate) |
+| Copier, coller, symétrie, réseau (`edit.*`) | [`edit.array`](#editarray), [`edit.clipboard`](#editclipboard), [`edit.copy`](#editcopy), [`edit.duplicate`](#editduplicate), [`edit.mirror`](#editmirror), [`edit.paste`](#editpaste), [`edit.restore`](#editrestore) |
 | Électricité (`elec.*`) | [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild), [`estimate.export`](#estimateexport) |
@@ -2228,36 +2228,6 @@ Erreurs : `command_not_found`, `doc_not_found`, `dormer_not_found`, `dormer_out_
 
 Schéma : [`commands/dormer.update.schema.json`](commands/dormer.update.schema.json)
 
-## Copier, coller, symétrie, réseau (`edit.*`)
-
-Les commandes d'édition travaillent sur une sélection d'identifiants d'un même niveau : murs (avec
-leurs baies, niches et doublages), objets posés et appareils électriques. Une baie, une niche ou
-un doublage ne se copie qu'avec son mur. Les éléments accrochés à un mur copié suivent la copie ;
-ceux dont le mur n'est pas copié deviennent libres et sont listés dans `detached`. Les liaisons
-électriques internes à la sélection sont copiées, pas l'affectation aux circuits. Les pièces se
-redétectent : les pièces des copies reprennent le nom, l'usage et la couleur de la pièce copiée.
-Le presse-papiers vit dans la session (pas dans le document) ; il porte aussi les types de murs,
-matériaux et calques utilisés, ajoutés au document cible s'il ne les a pas. Toutes les commandes
-d'écriture s'annulent par `edit.restore` et se rejouent sans presse-papiers (l'extrait et les
-nouveaux identifiants sont enregistrés dans l'historique).
-
-| Commande | Nature | Résumé |
-| --- | --- | --- |
-| `edit.array` | write | Répète des éléments en réseau linéaire ou polaire. |
-| `edit.clipboard` | read | Décrit le contenu du presse-papiers de session (nombre d'éléments, document d'origine, emprise). |
-| `edit.copy` | session | Copie des murs, objets et appareils d'un niveau dans le presse-papiers de session. |
-| `edit.duplicate` | write | Duplique des éléments (comme copier puis coller, sans toucher au presse-papiers). |
-| `edit.mirror` | write | Retourne des éléments par symétrie autour d'un axe, sur place ou en copie. |
-| `edit.paste` | write | Colle le presse-papiers avec de nouveaux identifiants, décalé en plan, sur un niveau de ce document ou d'un autre. |
-| `edit.restore` | write | Remet les éléments d'un niveau tels qu'ils étaient (annulation des commandes edit.*). |
-
-### `edit.array`
-
-**write** : Répète des éléments en réseau linéaire ou polaire.
-
-- En bref : entrée `{doc, ids, kind: "linear"|"polar", count, step?, center?, angle?}` ; `count` compte l'original (2 à 500) ; linéaire : décalage `step` entre deux exemplaires ; polaire : rotation `angle` (degrés) autour de `center` ; sortie `{created, detached}`
-- Erreurs : `array_too_large` (plus de 500 exemplaires)
-- Story : S01.9
 ## Dossier acquéreur (`dossier.*`)
 
 Dossier de vente d'un bien rénové (S11.4) : un PDF qui assemble, dans l'ordre, la page de garde,
@@ -2286,14 +2256,6 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `angle` | nombre ou `null` | non | Réseau polaire : angle entre deux exemplaires, en degrés (sens trigonométrique). |
-| `center` | tableau de nombre ou `null` | non | Réseau polaire : centre de rotation, en mm. |
-| `count` | entier (min 0) | oui | Nombre d'exemplaires, original compris (2 à 500). |
-| `doc` | texte | oui |  |
-| `ids` | tableau de texte | oui | Murs, objets et appareils d'un même niveau. |
-| `kind` | `linear`, `polar` | oui |  |
-| `new_ids` | tableau de texte ou `null` | non | Rempli par l'historique : identifiants des copies. |
-| `step` | tableau de nombre ou `null` | non | Réseau linéaire : vecteur entre deux exemplaires, en mm. |
 | `doc` | texte | oui | Document visé. |
 | `language` | texte ou `null` | non | Langue du dossier (`fr`, `en`) ; absente : celle du projet. |
 | `lot_ids` | tableau de texte ou `null` | non | Lots du tableau des surfaces ; absents : tous. |
@@ -2306,43 +2268,6 @@ Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `created` | tableau de texte | oui | Éléments créés, exemplaire par exemplaire. |
-| `detached` | tableau de texte | oui | Copies décrochées d'un mur qui n'est pas répété. |
-
-Erreurs : `array_too_large`, `command_not_found`, `doc_not_found`, `element_not_found`, `invalid_input`.
-
-Schéma : [`commands/edit.array.schema.json`](commands/edit.array.schema.json)
-
-### `edit.clipboard`
-
-**read** : Décrit le contenu du presse-papiers de session (nombre d'éléments, document d'origine, emprise).
-
-- En bref : sortie `{empty, count?, kinds?, source_doc?}` : contenu du presse-papiers de session
-- Story : S01.9
-
-Entrée :
-
-Aucun champ.
-
-Sortie :
-
-| Champ | Type | Obligatoire | Description |
-| --- | --- | --- | --- |
-| `bbox` | tableau de nombre ou `null` | non |  |
-| `count` | entier (min 0) | oui | Nombre d'éléments dans le presse-papiers (0 s'il est vide). |
-| `source_doc` | texte ou `null` | non |  |
-
-Erreurs : `command_not_found`, `invalid_input`.
-
-Schéma : [`commands/edit.clipboard.schema.json`](commands/edit.clipboard.schema.json)
-
-### `edit.copy`
-
-**session** : Copie des murs, objets et appareils d'un niveau dans le presse-papiers de session.
-
-- En bref : entrée `{doc, ids}` ; remplit le presse-papiers de session ; sortie `{count, kinds}`
-- Erreurs : `doc_not_found`, `element_not_found`, `invalid_input` (niveaux différents, baie sans son mur)
-- Story : S01.9
 | `missing_sections` | tableau de `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics` | oui | Sections demandées omises faute de données (REQ-09). |
 | `pages` | entier (min 0) | oui | Pages du PDF, attributions comprises. |
 | `path` | texte | oui |  |
@@ -2435,10 +2360,177 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `doc` | texte | oui |  |
-| `ids` | tableau de texte | oui | Murs, objets et appareils d'un même niveau. |
 | `doc` | texte | oui | Document visé. |
 | `level_id` | texte ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ceilings` | tableau de ListedCeiling | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/dropceiling.list.schema.json`](commands/dropceiling.list.schema.json)
+
+### `dropceiling.restore`
+
+**write** : Remet un faux plafond tel qu'il était (annulation).
+
+- En bref : entrée `{doc, level_id, index?, ceiling}` (faux plafond complet) ; sert d'annulation ; sortie `{}`
+- Story : S04.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ceiling` | DropCeiling | oui | Faux plafond complet : remplace celui de même identifiant, ou est remis au rang donné. |
+| `doc` | texte | oui | Document visé. |
+| `index` | entier ou `null` (min 0) | non | Rang parmi les faux plafonds du niveau ; par défaut à la fin. |
+| `level_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/dropceiling.restore.schema.json`](commands/dropceiling.restore.schema.json)
+
+### `dropceiling.update`
+
+**write** : Modifie un faux plafond (hauteur, épaisseur, matériau, contour).
+
+- En bref : entrée `{doc, ceiling_id, height?, thickness?, type_id?, points?}` ; `points` remplace le contour et détache le faux plafond de sa pièce ; mêmes contrôles ; sortie `{ceiling_id}` ; inverse : `dropceiling.restore`
+- Story : S04.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ceiling_id` | texte | oui |  |
+| `doc` | texte | oui | Document visé. |
+| `height` | nombre ou `null` | non |  |
+| `points` | tableau de tableau de nombre ou `null` | non | Nouveau contour libre (détache le faux plafond de sa pièce). |
+| `thickness` | nombre ou `null` | non |  |
+| `type_id` | texte ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ceiling_id` | texte | oui |  |
+
+Erreurs : `above_structural_ceiling`, `ceiling_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/dropceiling.update.schema.json`](commands/dropceiling.update.schema.json)
+
+## Copier, coller, symétrie, réseau (`edit.*`)
+
+Les commandes d'édition travaillent sur une sélection d'identifiants d'un même niveau : murs (avec
+leurs baies, niches et doublages), objets posés et appareils électriques. Une baie, une niche ou
+un doublage ne se copie qu'avec son mur. Les éléments accrochés à un mur copié suivent la copie ;
+ceux dont le mur n'est pas copié deviennent libres et sont listés dans `detached`. Les liaisons
+électriques internes à la sélection sont copiées, pas l'affectation aux circuits. Les pièces se
+redétectent : les pièces des copies reprennent le nom, l'usage et la couleur de la pièce copiée.
+Le presse-papiers vit dans la session (pas dans le document) ; il porte aussi les types de murs,
+matériaux et calques utilisés, ajoutés au document cible s'il ne les a pas. Toutes les commandes
+d'écriture s'annulent par `edit.restore` et se rejouent sans presse-papiers (l'extrait et les
+nouveaux identifiants sont enregistrés dans l'historique).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `edit.array` | write | Répète des éléments en réseau linéaire ou polaire. |
+| `edit.clipboard` | read | Décrit le contenu du presse-papiers de session (nombre d'éléments, document d'origine, emprise). |
+| `edit.copy` | session | Copie des murs, objets et appareils d'un niveau dans le presse-papiers de session. |
+| `edit.duplicate` | write | Duplique des éléments (comme copier puis coller, sans toucher au presse-papiers). |
+| `edit.mirror` | write | Retourne des éléments par symétrie autour d'un axe, sur place ou en copie. |
+| `edit.paste` | write | Colle le presse-papiers avec de nouveaux identifiants, décalé en plan, sur un niveau de ce document ou d'un autre. |
+| `edit.restore` | write | Remet les éléments d'un niveau tels qu'ils étaient (annulation des commandes edit.*). |
+
+### `edit.array`
+
+**write** : Répète des éléments en réseau linéaire ou polaire.
+
+- En bref : entrée `{doc, ids, kind: "linear"|"polar", count, step?, center?, angle?}` ; `count` compte l'original (2 à 500) ; linéaire : décalage `step` entre deux exemplaires ; polaire : rotation `angle` (degrés) autour de `center` ; sortie `{created, detached}`
+- Erreurs : `array_too_large` (plus de 500 exemplaires)
+- Story : S01.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `angle` | nombre ou `null` | non | Réseau polaire : angle entre deux exemplaires, en degrés (sens trigonométrique). |
+| `center` | tableau de nombre ou `null` | non | Réseau polaire : centre de rotation, en mm. |
+| `count` | entier (min 0) | oui | Nombre d'exemplaires, original compris (2 à 500). |
+| `doc` | texte | oui |  |
+| `ids` | tableau de texte | oui | Murs, objets et appareils d'un même niveau. |
+| `kind` | `linear`, `polar` | oui |  |
+| `new_ids` | tableau de texte ou `null` | non | Rempli par l'historique : identifiants des copies. |
+| `step` | tableau de nombre ou `null` | non | Réseau linéaire : vecteur entre deux exemplaires, en mm. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `created` | tableau de texte | oui | Éléments créés, exemplaire par exemplaire. |
+| `detached` | tableau de texte | oui | Copies décrochées d'un mur qui n'est pas répété. |
+
+Erreurs : `array_too_large`, `command_not_found`, `doc_not_found`, `element_not_found`, `invalid_input`.
+
+Schéma : [`commands/edit.array.schema.json`](commands/edit.array.schema.json)
+
+### `edit.clipboard`
+
+**read** : Décrit le contenu du presse-papiers de session (nombre d'éléments, document d'origine, emprise).
+
+- En bref : sortie `{empty, count?, kinds?, source_doc?}` : contenu du presse-papiers de session
+- Story : S01.9
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bbox` | tableau de nombre ou `null` | non |  |
+| `count` | entier (min 0) | oui | Nombre d'éléments dans le presse-papiers (0 s'il est vide). |
+| `source_doc` | texte ou `null` | non |  |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command edit.clipboard '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "count": 0
+}
+```
+
+Schéma : [`commands/edit.clipboard.schema.json`](commands/edit.clipboard.schema.json)
+
+### `edit.copy`
+
+**session** : Copie des murs, objets et appareils d'un niveau dans le presse-papiers de session.
+
+- En bref : entrée `{doc, ids}` ; remplit le presse-papiers de session ; sortie `{count, kinds}`
+- Erreurs : `doc_not_found`, `element_not_found`, `invalid_input` (niveaux différents, baie sans son mur)
+- Story : S01.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `ids` | tableau de texte | oui | Murs, objets et appareils d'un même niveau. |
 
 Sortie :
 
@@ -2458,18 +2550,6 @@ Schéma : [`commands/edit.copy.schema.json`](commands/edit.copy.schema.json)
 
 - En bref : entrée `{doc, ids, offset}` ; copie et colle sans toucher au presse-papiers ; sortie `{created, detached}`
 - Story : S01.9
-| `ceilings` | tableau de ListedCeiling | oui |  |
-
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
-
-Schéma : [`commands/dropceiling.list.schema.json`](commands/dropceiling.list.schema.json)
-
-### `dropceiling.restore`
-
-**write** : Remet un faux plafond tel qu'il était (annulation).
-
-- En bref : entrée `{doc, level_id, index?, ceiling}` (faux plafond complet) ; sert d'annulation ; sortie `{}`
-- Story : S04.6
 
 Entrée :
 
@@ -2576,10 +2656,6 @@ Entrée :
 | `rooms` | tableau de Room | oui |  |
 | `wall_types` | tableau de WallType | oui |  |
 | `walls` | tableau de Wall | oui |  |
-| `ceiling` | DropCeiling | oui | Faux plafond complet : remplace celui de même identifiant, ou est remis au rang donné. |
-| `doc` | texte | oui | Document visé. |
-| `index` | entier ou `null` (min 0) | non | Rang parmi les faux plafonds du niveau ; par défaut à la fin. |
-| `level_id` | texte | oui |  |
 
 Sortie :
 
@@ -2588,35 +2664,6 @@ Aucun champ.
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
 
 Schéma : [`commands/edit.restore.schema.json`](commands/edit.restore.schema.json)
-Schéma : [`commands/dropceiling.restore.schema.json`](commands/dropceiling.restore.schema.json)
-
-### `dropceiling.update`
-
-**write** : Modifie un faux plafond (hauteur, épaisseur, matériau, contour).
-
-- En bref : entrée `{doc, ceiling_id, height?, thickness?, type_id?, points?}` ; `points` remplace le contour et détache le faux plafond de sa pièce ; mêmes contrôles ; sortie `{ceiling_id}` ; inverse : `dropceiling.restore`
-- Story : S04.6
-
-Entrée :
-
-| Champ | Type | Obligatoire | Description |
-| --- | --- | --- | --- |
-| `ceiling_id` | texte | oui |  |
-| `doc` | texte | oui | Document visé. |
-| `height` | nombre ou `null` | non |  |
-| `points` | tableau de tableau de nombre ou `null` | non | Nouveau contour libre (détache le faux plafond de sa pièce). |
-| `thickness` | nombre ou `null` | non |  |
-| `type_id` | texte ou `null` | non |  |
-
-Sortie :
-
-| Champ | Type | Obligatoire | Description |
-| --- | --- | --- | --- |
-| `ceiling_id` | texte | oui |  |
-
-Erreurs : `above_structural_ceiling`, `ceiling_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`.
-
-Schéma : [`commands/dropceiling.update.schema.json`](commands/dropceiling.update.schema.json)
 
 ## Électricité (`elec.*`)
 

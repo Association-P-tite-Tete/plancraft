@@ -1505,6 +1505,17 @@
             ],
             "description": "Ligne de référence sur la partie porteuse du type (S03.2/REQ-08) ; prime sur `alignment`."
           },
+          "shape": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/WallShape"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Forme d'un mur ancien (S03.7) : épaisseur variable, faux aplombs ; absente : mur droit\nd'épaisseur constante."
+          },
           "start": {
             "description": "Début de la ligne tracée `[x, y]`, en millimètres dans le repère du niveau.",
             "items": {
@@ -1575,6 +1586,32 @@
             "type": "string"
           }
         ]
+      },
+      "WallShape": {
+        "additionalProperties": false,
+        "description": "Forme irrégulière d'un mur existant (S03.7).",
+        "properties": {
+          "batter_left": {
+            "description": "Fruit de la face gauche : retrait horizontal de la face en tête de mur, en mm (positif :\nla face penche vers l'intérieur du mur).",
+            "format": "double",
+            "type": "number"
+          },
+          "batter_right": {
+            "description": "Fruit de la face droite.",
+            "format": "double",
+            "type": "number"
+          },
+          "thickness_end": {
+            "description": "Épaisseur à l'extrémité de fin, en mm (mur simple) : l'épaisseur varie linéairement\ndepuis `thickness` au départ ; absente : constante.",
+            "format": "double",
+            "minimum": 0.001,
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
       },
       "WallSide": {
         "description": "Face d'un mur, dans le sens du tracé.",

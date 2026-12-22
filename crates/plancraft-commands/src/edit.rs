@@ -28,7 +28,9 @@ use serde_json::Value;
 
 use crate::project::Workspace;
 use crate::wall::{invalid, level_not_found};
-use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry, Session};
+use crate::{
+    CommandError, CommandInfo, Done, Example, Inverse, Mutation, Query, Registry, Session,
+};
 
 /// Nombre d'éléments au plus produits par `edit.array` (REQ-17) : `count` ne dépasse pas cette
 /// valeur, pour borner le temps de détection des pièces.
@@ -701,6 +703,10 @@ impl CommandInfo for EditClipboard {
     type Output = ClipboardOutput;
     const NAME: &'static str = "edit.clipboard";
     const SUMMARY_KEY: &'static str = "edit-clipboard-summary";
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: "{}",
+        output: r#"{"count": 0}"#,
+    }];
 }
 
 impl Query<Workspace> for EditClipboard {
