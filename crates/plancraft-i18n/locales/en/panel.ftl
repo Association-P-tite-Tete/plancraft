@@ -42,3 +42,17 @@ panel-sheets-up = Move sheet up
 panel-sheets-down = Move sheet down
 panel-sheets-viewports = { $count } view(s)
 panel-sheets-place = Place on the sheet
+
+# Diagnostics panel (S21.1)
+panel-diagnostics-name = Diagnostics
+panel-diagnostics-empty = No diagnostic attached to the project.
+panel-diagnostics-until = valid until { $date } (excluded)
+panel-diagnostics-unlimited = no time limit
+panel-diagnostics-file = report attached
+panel-diagnostics-delete = Remove the diagnostic
+panel-diagnostics-add = Add a diagnostic
+panel-diagnostics-type = Diagnostic type
+panel-diagnostics-date = Date performed
+panel-diagnostics-usage = Use
+panel-diagnostics-path = Report path (PDF), optional
+panel-diagnostics-alerts = { $count } diagnostic(s) expired or expiring soon.

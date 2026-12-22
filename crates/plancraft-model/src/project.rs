@@ -192,6 +192,9 @@ pub struct Project {
     /// dans un seul lot.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lots: Vec<Lot>,
+    /// Diagnostics immobiliers (S21.1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub diagnostics: Vec<crate::Diagnostic>,
     /// Liaisons de commande (S08.2) : quelle commande (interrupteur, va-et-vient,
     /// bouton-poussoir…) pilote quel point (point lumineux, prise commandée). Au niveau du projet,
     /// car un va-et-vient d'escalier relie deux niveaux. Une liaison dont un appareil n'existe
@@ -2726,6 +2729,7 @@ impl Project {
             phases: BTreeMap::new(),
             phase_styles: BTreeMap::new(),
             lots: Vec::new(),
+            diagnostics: Vec::new(),
             electrical_links: Vec::new(),
             electrical_panels: Vec::new(),
             annotations: BTreeMap::new(),

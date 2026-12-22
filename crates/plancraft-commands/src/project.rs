@@ -783,6 +783,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::titleblock::register(reg)?;
     crate::defect::register(reg)?;
     crate::description::register(reg)?;
+    crate::diagnostic::register(reg)?;
     crate::site::register(reg)?;
     crate::cadastre::register(reg)?;
     crate::siteplan::register(reg)?;

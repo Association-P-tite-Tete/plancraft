@@ -52,6 +52,16 @@
       "help_id": "guide.sheets"
     },
     {
+      "id": "diagnostics",
+      "component": "diagnostics",
+      "icon": "alert",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["diagnostic.list"],
+      "help_id": "guide.start"
+    },
+    {
       "id": "help",
       "component": "help",
       "icon": "search",
