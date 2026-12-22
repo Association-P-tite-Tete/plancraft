@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les remarques avec leurs objets liés et les GlobalId IFC sans objet dans le projet.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "DocInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "IssueSummary": {
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "comments": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "issue_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "missing_guids": {
+            "description": "GlobalId sans objet dans le projet.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "object_ids": {
+            "description": "Objets du projet liés (tous points de vue confondus).",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "topic_type": {
+            "type": "string"
+          },
+          "viewpoints": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "issue_id",
+          "title",
+          "status",
+          "topic_type",
+          "author",
+          "created_at",
+          "comments",
+          "viewpoints",
+          "object_ids",
+          "missing_guids"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "issues": {
+        "items": {
+          "$ref": "#/$defs/IssueSummary"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "issues"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "issue.list"
+}

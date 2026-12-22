@@ -387,7 +387,13 @@ pub fn face_area(p: &Project, f: &FaceRef<'_>) -> f64 {
                     o.width * h
                 })
                 .sum();
-            (w.length() * w.height - holes).max(0.0)
+            // Face réelle (S03.7/REQ-06) : oblique d'un mur d'épaisseur variable, inclinée d'un
+            // faux aplomb.
+            let (len, h) = match side(f.face) {
+                Some(s) => (w.face_length(&p.wall_types, s), w.face_height(s)),
+                None => (w.length(), w.height),
+            };
+            (len * h - holes).max(0.0)
         }
         Holder::Room(l, id) => l
             .rooms
@@ -399,7 +405,6 @@ pub fn face_area(p: &Project, f: &FaceRef<'_>) -> f64 {
         }),
         Holder::Other(..) => 0.0,
     };
-    let _ = p;
     mm2 / 1e6
 }
 

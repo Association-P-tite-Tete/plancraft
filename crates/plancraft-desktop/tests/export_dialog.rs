@@ -73,7 +73,9 @@ fn req01_formats_de_l_application() {
     let (mut d, ..) = app(&dir, 0);
     let dialog = d.export_dialog().unwrap();
     let ids: Vec<&str> = dialog.formats.iter().map(|f| f.id.as_str()).collect();
-    for id in ["pdf", "dxf", "ifc4", "svg", "png_view", "gltf", "obj"] {
+    for id in [
+        "pdf", "dxf", "ifc4", "svg", "png_view", "gltf", "obj", "usdz", "print3d", "bcf",
+    ] {
         assert!(ids.contains(&id), "{id} absent : {ids:?}");
     }
     assert!(
@@ -125,6 +127,106 @@ fn req02_options_depuis_le_schema() {
     let view = svg.options.iter().find(|o| o.name == "view").unwrap();
     assert!(view.required);
     assert_eq!(view.value, "plan");
+}
+
+/// INV-6 : chaque format et chaque option du dialogue a son libellé en français et en anglais ;
+/// un nouvel export sans ses clés échoue ici.
+#[test]
+fn req02_libelles_traduits() {
+    let dir = Dir::new("libelles");
+    let (mut d, doc, _) = app(&dir, 1);
+    d.execute(
+        "elevation.create",
+        json!({ "doc": doc, "kind": "facade", "direction": "south" }),
+    )
+    .unwrap();
+    let dialog = d.export_dialog().unwrap();
+    for lang in ["fr", "en"] {
+        for f in &dialog.formats {
+            let key = format!("export-format-{}", f.id);
+            assert!(
+                plancraft_commands::i18n::has_key(lang, &key),
+                "{lang} {key}"
+            );
+            for o in &f.options {
+                let key =
+                    format!("export-option-{}-{}", f.command, o.name).replace(['.', '_'], "-");
+                assert!(
+                    plancraft_commands::i18n::has_key(lang, &key),
+                    "{lang} {key}"
+                );
+            }
+        }
+    }
+}
+
+/// REQ-02 : une façade se choisit par son nom, et la sorte de vue de l'export la suit.
+#[test]
+fn req02_facade_exportee() {
+    let dir = Dir::new("facade");
+    let (mut d, doc, _) = app(&dir, 0);
+    let svg = |d: &mut Desktop| {
+        let dialog = d.export_dialog().unwrap();
+        dialog.formats.into_iter().find(|f| f.id == "svg").unwrap()
+    };
+    // Sans façade ni coupe : seulement le plan.
+    let f = svg(&mut d);
+    assert!(f.options.iter().all(|o| o.name != "view_id"));
+    let view = f.options.iter().find(|o| o.name == "view").unwrap();
+    assert_eq!(view.choices.len(), 1);
+    let out = d
+        .execute(
+            "elevation.create",
+            json!({ "doc": doc, "kind": "facade", "direction": "south" }),
+        )
+        .unwrap();
+    let f = svg(&mut d);
+    let choice = &f
+        .options
+        .iter()
+        .find(|o| o.name == "view_id")
+        .unwrap()
+        .choices[0];
+    assert!(out.to_string().contains(choice.value.as_str().unwrap()));
+    assert!(!choice.label.is_empty());
+    let path = dir.file("facade.svg");
+    d.export_start(request(
+        "svg",
+        &path,
+        json!({ "view": "plan", "view_id": choice.value }),
+    ))
+    .unwrap();
+    let s = d.export_wait(60_000);
+    assert_eq!(s.state, ExportState::Done, "{s:?}");
+    assert!(std::fs::read_to_string(&path).unwrap().contains("<svg"));
+}
+
+/// REQ-04 : la maquette imprimable s'écrit en STL ou en 3MF, l'extension suit l'option.
+#[test]
+fn req04_extension_selon_l_option() {
+    let dir = Dir::new("maquette");
+    let (mut d, ..) = app(&dir, 0);
+    let dialog = d.export_dialog().unwrap();
+    let f = dialog.formats.iter().find(|f| f.id == "print3d").unwrap();
+    let ext = |o: Value| f.extension(o.as_object().unwrap()).to_owned();
+    assert_eq!(ext(json!({ "format": "3mf" })), ".3mf");
+    assert_eq!(ext(json!({ "format": "stl" })), ".stl");
+    assert_eq!(ext(json!({})), ".stl");
+    let scale = f.options.iter().find(|o| o.name == "scale").unwrap();
+    assert!(scale.required);
+    for name in ["maquette.stl", "maquette.3mf"] {
+        let path = dir.file(name);
+        let format = name.rsplit('.').next().unwrap();
+        d.export_start(request(
+            "print3d",
+            &path,
+            json!({ "format": format, "scale": 100.0 }),
+        ))
+        .unwrap();
+        let s = d.export_wait(60_000);
+        assert_eq!(s.state, ExportState::Done, "{s:?}");
+        assert!(std::path::Path::new(&path).exists());
+    }
 }
 
 /// REQ-03 : le PDF propose ses feuilles ; un export de 2 feuilles cochées sur 3 fait 2 pages.

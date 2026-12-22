@@ -71,10 +71,9 @@ pub async fn start(app: &AppHandle, request: Value) -> Result<Option<ExportStatu
         .find(|f| f.id == req.format)
         .ok_or_else(bad_request)?;
     let ext = format
-        .extensions
-        .first()
-        .map(|e| e.trim_start_matches('.').to_owned())
-        .unwrap_or_default();
+        .extension(&req.options)
+        .trim_start_matches('.')
+        .to_owned();
     let mut picker = app
         .dialog()
         .file()

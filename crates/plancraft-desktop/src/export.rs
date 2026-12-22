@@ -15,8 +15,10 @@ use crate::log::LogOrigin;
 use crate::{Desktop, UiError};
 
 /// Champs jamais montrés en option : document et chemin (posés par le dialogue), feuilles
-/// (cases à cocher à part, REQ-03), vue (celle de l'application).
-const HIDDEN: &[&str] = &["doc", "path", "sheet_ids", "view_id"];
+/// (cases à cocher à part, REQ-03).
+const HIDDEN: &[&str] = &["doc", "path", "sheet_ids"];
+/// Vue exportée : liste des façades et des coupes du projet (S06.3, S06.4).
+const VIEW_ID: &str = "view_id";
 /// Champ des feuilles exportées (REQ-03).
 pub const SHEETS: &str = "sheet_ids";
 /// Dossier des options retenues par projet, dans le stockage de l'application (REQ-11).
@@ -59,6 +61,39 @@ pub struct ExportFormat {
     pub sheets: bool,
     /// Tâche longue : progression et bouton Annuler (REQ-06).
     pub long_running: bool,
+}
+
+impl ExportFormat {
+    /// Extension du fichier écrit avec ces options : celle que nomme l'option `format` si la
+    /// commande en écrit plusieurs (STL, 3MF), sinon la première.
+    pub fn extension(&self, options: &Map<String, Value>) -> &str {
+        let chosen = options
+            .get("format")
+            .and_then(Value::as_str)
+            .map(|v| format!(".{v}"));
+        self.extensions
+            .iter()
+            .find(|e| Some(*e) == chosen.as_ref())
+            .or(self.extensions.first())
+            .map_or("", String::as_str)
+    }
+}
+
+/// Listes d'identifiants proposées dans les options : `(identifiant, nom)`.
+#[derive(Default)]
+struct Choices {
+    levels: Vec<(String, String)>,
+    sheets: Vec<(String, String)>,
+    /// Façades et coupes, avec leur sorte de vue (`elevation`, `section`).
+    views: Vec<(String, String, &'static str)>,
+}
+
+fn id_choices<'a>(list: impl Iterator<Item = (&'a String, &'a String)>) -> Vec<ExportChoice> {
+    list.map(|(id, name)| ExportChoice {
+        value: json!(id),
+        label: name.clone(),
+    })
+    .collect()
 }
 
 /// Feuille à cocher (REQ-03).
@@ -256,7 +291,7 @@ impl Desktop {
                 })
             })
             .collect();
-        let levels: Vec<(String, String)> = self
+        let levels = self
             .levels()
             .ok()
             .and_then(|l| l["levels"].as_array().cloned())
@@ -269,6 +304,14 @@ impl Desktop {
                 ))
             })
             .collect();
+        let choices = Choices {
+            levels,
+            sheets: sheets
+                .iter()
+                .map(|s| (s.sheet_id.clone(), s.name.clone()))
+                .collect(),
+            views: self.export_views(&doc),
+        };
         let mut formats = Vec::new();
         for f in listed["formats"].as_array().into_iter().flatten() {
             let Some(command) = f["export_command"].as_str() else {
@@ -281,7 +324,7 @@ impl Desktop {
             let id = f["id"].as_str().unwrap_or_default().to_owned();
             let fixed = f["export_input"].as_object().cloned().unwrap_or_default();
             let kept = memory.options.get(&id).and_then(Value::as_object);
-            let options = self.export_options(command, schema, &fixed, kept, &sheets, &levels);
+            let options = self.export_options(command, schema, &fixed, kept, &choices);
             formats.push(ExportFormat {
                 name: label(
                     &self.lang,
@@ -311,14 +354,32 @@ impl Desktop {
         })
     }
 
+    /// Façades et coupes du projet, dans l'ordre de leurs listes.
+    fn export_views(&mut self, doc: &str) -> Vec<(String, String, &'static str)> {
+        let mut views = Vec::new();
+        for (command, field, kind) in [
+            ("elevation.list", "elevations", "elevation"),
+            ("section.list", "sections", "section"),
+        ] {
+            let Ok(out) = self.execute(command, json!({ "doc": doc })) else {
+                continue;
+            };
+            for v in out[field].as_array().into_iter().flatten() {
+                if let (Some(id), Some(name)) = (v["id"].as_str(), v["name"].as_str()) {
+                    views.push((id.to_owned(), name.to_owned(), kind));
+                }
+            }
+        }
+        views
+    }
+
     fn export_options(
         &self,
         command: &str,
         schema: &Value,
         fixed: &Map<String, Value>,
         kept: Option<&Map<String, Value>>,
-        sheets: &[ExportSheet],
-        levels: &[(String, String)],
+        lists: &Choices,
     ) -> Vec<ExportOption> {
         let required: Vec<&str> = schema["required"]
             .as_array()
@@ -335,34 +396,35 @@ impl Desktop {
             .filter(|f| f.editable && !HIDDEN.contains(&f.name.as_str()))
             .filter(|f| !fixed.contains_key(&f.name))
             .filter_map(|f| {
-                // Identifiants : niveau et feuille se choisissent dans une liste ; les autres
-                // ne sont pas des options du dialogue.
+                // Identifiants : niveau, feuille, façade et coupe se choisissent dans une liste ;
+                // les autres ne sont pas des options du dialogue.
                 let (kind, choices): (FieldKind, Vec<ExportChoice>) = match f.name.as_str() {
                     "level_id" => (
                         FieldKind::Choice,
-                        levels
-                            .iter()
-                            .map(|(id, name)| ExportChoice {
-                                value: json!(id),
-                                label: name.clone(),
-                            })
-                            .collect(),
+                        id_choices(lists.levels.iter().map(|(i, n)| (i, n))),
                     ),
                     "sheet_id" => (
                         FieldKind::Choice,
-                        sheets
-                            .iter()
-                            .map(|s| ExportChoice {
-                                value: json!(s.sheet_id),
-                                label: s.name.clone(),
-                            })
-                            .collect(),
+                        id_choices(lists.sheets.iter().map(|(i, n)| (i, n))),
+                    ),
+                    VIEW_ID if lists.views.is_empty() => return None,
+                    VIEW_ID => (
+                        FieldKind::Choice,
+                        id_choices(lists.views.iter().map(|(i, n, _)| (i, n))),
                     ),
                     n if n.ends_with("_id") => return None,
                     _ => (
                         f.kind.clone(),
                         f.choices
                             .iter()
+                            // Façade et coupe : choisies par leur nom (`view_id`) ; pas de vue 3D
+                            // en dessin vectoriel.
+                            .filter(|c| {
+                                f.name != "view"
+                                    || !matches!(c.value.as_str(), Some("elevation" | "section"))
+                                        && (c.value != "3d"
+                                            || fixed.get("format") != Some(&json!("svg")))
+                            })
                             .map(|c| {
                                 let v = c
                                     .value
@@ -440,6 +502,17 @@ impl Desktop {
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
         input.extend(format.fixed.clone());
+        // Façade ou coupe choisie : elle décide de la sorte de vue de `view.export`.
+        if let Some(id) = input.get(VIEW_ID).and_then(Value::as_str) {
+            let kind = self
+                .export_views(&doc)
+                .into_iter()
+                .find(|(v, ..)| v == id)
+                .map(|(.., kind)| kind);
+            if let (Some(kind), true) = (kind, format.options.iter().any(|o| o.name == "view")) {
+                input.insert("view".into(), json!(kind));
+            }
+        }
         if format.sheets {
             if let Some(ids) = &req.sheet_ids {
                 input.insert(SHEETS.into(), json!(ids));

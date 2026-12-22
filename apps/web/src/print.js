@@ -14,6 +14,9 @@ const MIME = {
   ".ifc": "application/x-step",
   ".glb": "model/gltf-binary",
   ".obj": "model/obj",
+  ".stl": "model/stl",
+  ".3mf": "model/3mf",
+  ".usdz": "model/vnd.usdz+zip",
 };
 
 /** Propose le fichier `bytes` au téléchargement sous `name`. */
@@ -37,7 +40,7 @@ export function pagePrinter(app, raw, doc = document) {
   function exportFile(request) {
     const dialog = raw("ui_export_dialog");
     const format = dialog.formats.find((f) => f.id === request.format);
-    const name = fileName(dialog.file_stem, format);
+    const name = fileName(dialog.file_stem, format, request.options);
     const path = `/export/${name}`;
     const status = raw("ui_export_start", { request: { ...request, path } });
     if (status.state === "done") {
@@ -55,7 +58,9 @@ export function pagePrinter(app, raw, doc = document) {
     const bytes = app.file(path);
     const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
     const frame = doc.createElement("iframe");
-    frame.hidden = true;
+    // Hors de l'écran mais affiché : un cadre `display: none` ne s'imprime pas partout.
+    frame.style.cssText = "position: fixed; right: 100%; width: 1px; height: 1px; border: 0;";
+    frame.ariaHidden = "true";
     frame.dataset.print = "";
     frame.src = url;
     frame.addEventListener("load", () => {

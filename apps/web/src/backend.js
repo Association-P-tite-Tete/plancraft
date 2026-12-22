@@ -3,6 +3,8 @@
 // passe à `app.call`, prévient les panneaux après chaque changement et redemande l'image de la
 // vue. Ouvrir et enregistrer passent par la page (`files`), le reste par le cœur.
 
+import { isGuideUrl } from "../../shared/ui/help/help.js";
+
 /** Appels sans effet sur l'état : ni rafraîchissement des panneaux, ni nouvelle image. */
 const READS = new Set([
   "ui_state",
@@ -10,6 +12,7 @@ const READS = new Set([
   "ui_journal_rows",
   "ui_library",
   "ui_blocks",
+  "ui_prefs",
   "ui_export_dialog",
   "ui_export_status",
   "ui_export_cancel",
@@ -55,6 +58,11 @@ export function webBackend(app, page) {
   }
 
   async function call(name, args) {
+    // Lien vers le guide en ligne (S25.4) : la page l'ouvre dans un nouvel onglet.
+    if (name === "ui_open_url") {
+      if (isGuideUrl(args?.url)) globalThis.open?.(args.url, "_blank", "noopener");
+      return null;
+    }
     // Dialogue Exporter et imprimer (S24.16) : ouvert, fermé, fichier et impression par la page.
     if (name === "ui_action" && DIALOGS.has(args?.name)) {
       page.dialog?.(args.name);

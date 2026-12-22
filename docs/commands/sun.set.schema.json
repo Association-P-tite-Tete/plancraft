@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Règle la date et l'heure locales dont le soleil éclaire la vue 3D (azimut, hauteur, ombres).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "location_missing"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "datetime": {
+        "description": "Date et heure locales au fuseau du projet, `AAAA-MM-JJTHH:MM[:SS]` ; avec un décalage\n(`…+02:00`, `…Z`), convertie en heure locale.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "datetime"
+    ],
+    "title": "SunSetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "SunWarning": {
+        "description": "Avertissement de `sun.set`.",
+        "properties": {
+          "code": {
+            "description": "`sun_below_horizon` : soleil sous l'horizon, vue 3D en éclairage de nuit (REQ-06).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "azimuth_deg": {
+        "description": "Azimut du soleil, degrés depuis le nord géographique dans le sens horaire.",
+        "format": "double",
+        "type": "number"
+      },
+      "datetime": {
+        "description": "Heure locale enregistrée, `AAAA-MM-JJTHH:MM:SS`.",
+        "type": "string"
+      },
+      "elevation_deg": {
+        "description": "Hauteur du soleil au-dessus de l'horizon, degrés (réfraction comprise).",
+        "format": "double",
+        "type": "number"
+      },
+      "plan_bearing_deg": {
+        "description": "Azimut du soleil sur le plan, degrés dans le sens horaire depuis le haut de la feuille\n(nord du projet pris en compte).",
+        "format": "double",
+        "type": "number"
+      },
+      "warnings": {
+        "items": {
+          "$ref": "#/$defs/SunWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "datetime",
+      "azimuth_deg",
+      "elevation_deg",
+      "plan_bearing_deg",
+      "warnings"
+    ],
+    "title": "SunSetOutput",
+    "type": "object"
+  },
+  "title": "sun.set"
+}

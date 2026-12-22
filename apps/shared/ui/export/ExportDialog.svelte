@@ -123,7 +123,7 @@
             <legend>{t("export-dialog-options")}</legend>
             {#each format.options as o (o.name)}
               <label data-option={o.name}>
-                <span>{o.label}</span>
+                <span>{o.label}{#if o.required}&nbsp;*{/if}</span>
                 {#if o.kind === "boolean"}
                   <input
                     type="checkbox"
@@ -196,7 +196,7 @@
           type="button"
           class="primary"
           data-action="export"
-          disabled={running || !ready(format, checked, dialog.sheets)}
+          disabled={running || !ready(format, checked, dialog.sheets, values)}
           onclick={run}
         >
           {t("export-dialog-export")}

@@ -69,4 +69,7 @@ fn s24_16_commande_d_export_par_format() {
     assert_eq!(by("dwg")["export_input"], json!({ "format": "dwg" }));
     assert!(by("pdf_underlay").get("export_command").is_none());
     assert_eq!(by("gltf")["export_extension"], ".glb");
+    assert_eq!(by("usdz")["export_command"], "export.usdz");
+    assert_eq!(by("print3d")["export_command"], "export.print3d");
+    assert_eq!(by("bcf")["export_command"], "bcf.export");
 }

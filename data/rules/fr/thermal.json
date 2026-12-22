@@ -1,0 +1,1121 @@
+{
+  "comment": "Pack France, domaine thermique (S18.11) : exigences élément par élément pour les travaux sur bâtiments existants (arrêté du 3 mai 2007 et ses versions successives) et zones climatiques par département. Résumés reformulés. Corrigé après relecture du 19 décembre 2026.",
+  "rules": [
+    {
+      "id": "fr.thermal.opaque_min_r",
+      "country": "FR",
+      "domain": "thermal",
+      "summary": {
+        "fr": "Travaux d'isolation d'une paroi opaque d'un bâtiment existant : résistance thermique totale minimale de la paroi après travaux (m²·K/W), par type de paroi (mur extérieur ou rampant de plus de 60°, mur sur volume non chauffé, toiture-terrasse, combles perdus, rampant de moins de 60°, plancher bas) et, depuis 2018, par zone climatique (H1, H2 ou H3 au-dessus de 800 m, H3 au-dessous). La version applicable se lit à la date d'acceptation du devis ou de passation du marché, à défaut à celle de l'acquisition. Du 1er novembre 2007 à fin 2017, minima de base uniques pour toutes les zones. Adaptations : depuis 2023, une toiture-terrasse peut descendre à 3 dans les cas techniques prévus ; en H1, un rampant peut descendre à 4 si l'isolation fait perdre plus de 5 % de surface habitable dans les locaux concernés. Une paroi pile à 800 m en H3 ou à 60° est laissée à l'examen quand sa catégorie en dépend.",
+        "en": "Insulation work on an opaque wall of an existing building: minimum total thermal resistance of the wall after the work (m²·K/W), by type (external wall or roof slope over 60°, wall to an unheated space, flat roof, lost attic, roof slope under 60°, lower floor) and, since 2018, by climate zone (H1, H2 or H3 above 800 m, H3 below). The applicable version is read at the date the quote was accepted or the contract awarded, failing that the acquisition date. From 1 November 2007 to the end of 2017, single base minimums for all zones. Adaptations: since 2023, a flat roof may go down to 3 in the technical cases provided; in H1, a roof slope may go down to 4 if insulating loses more than 5 % of living area in the rooms concerned. A wall exactly at 800 m in H3 or at 60° is left for review when its category depends on it."
+      },
+      "versions": [
+        {
+          "valid_from": "2007-11-01",
+          "valid_until": "2008-07-01",
+          "parameters": {
+            "steep_roof_pitch_deg": {
+              "value": 60,
+              "unit": "deg"
+            },
+            "wall_ext_h1": {
+              "value": 2.3,
+              "unit": "m2.K/W"
+            },
+            "wall_unheated_h1": {
+              "value": 2,
+              "unit": "m2.K/W"
+            },
+            "roof_flat_h1": {
+              "value": 2,
+              "unit": "m2.K/W"
+            },
+            "attic_floor_h1": {
+              "value": 4.5,
+              "unit": "m2.K/W"
+            },
+            "roof_pitched_h1": {
+              "value": 4,
+              "unit": "m2.K/W"
+            },
+            "floor_low_h1": {
+              "value": 2,
+              "unit": "m2.K/W"
+            },
+            "floor_low_exterior_h1": {
+              "value": 2.3,
+              "unit": "m2.K/W"
+            },
+            "wall_ext_h2": {
+              "value": 2.3,
+              "unit": "m2.K/W"
+            },
+            "wall_unheated_h2": {
+              "value": 2,
+              "unit": "m2.K/W"
+            },
+            "roof_flat_h2": {
+              "value": 2,
+              "unit": "m2.K/W"
+            },
+            "attic_floor_h2": {
+              "value": 4.5,
+              "unit": "m2.K/W"
+            },
+            "roof_pitched_h2": {
+              "value": 4,
+              "unit": "m2.K/W"
+            },
+            "floor_low_h2": {
+              "value": 2,
+              "unit": "m2.K/W"
+            },
+            "floor_low_exterior_h2": {
+              "value": 2.3,
+              "unit": "m2.K/W"
+            },
+            "wall_ext_h3": {
+              "value": 2.3,
+              "unit": "m2.K/W"
+            },
+            "wall_unheated_h3": {
+              "value": 2,
+              "unit": "m2.K/W"
+            },
+            "roof_flat_h3": {
+              "value": 2,
+              "unit": "m2.K/W"
+            },
+            "attic_floor_h3": {
+              "value": 4.5,
+              "unit": "m2.K/W"
+            },
+            "roof_pitched_h3": {
+              "value": 4,
+              "unit": "m2.K/W"
+            },
+            "floor_low_h3": {
+              "value": 2,
+              "unit": "m2.K/W"
+            },
+            "floor_low_exterior_h3": {
+              "value": 2.3,
+              "unit": "m2.K/W"
+            },
+            "reference_date": {
+              "value": "quote_accepted_or_contract_else_acquisition"
+            },
+            "boundary_equal": {
+              "value": "manual_review"
+            }
+          },
+          "source": {
+            "text": "Arrêté du 3 mai 2007 relatif aux caractéristiques thermiques et à la performance énergétique des bâtiments existants",
+            "article": "art. 3 à 7 (version d'origine) et adaptations de l'article 3",
+            "version": "version d'origine du 17 mai 2007 ; toiture-terrasse portée à 2,5 au 1er juillet 2008",
+            "url": "https://www.legifrance.gouv.fr/loda/id/LEGIARTI000034290020/2007-05-17",
+            "consulted_on": "2026-12-19"
+          },
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
+        },
+        {
+          "valid_from": "2008-07-01",
+          "valid_until": "2018-01-01",
+          "parameters": {
+            "steep_roof_pitch_deg": {
+              "value": 60,
+              "unit": "deg"
+            },
+            "wall_ext_h1": {
+              "value": 2.3,
+              "unit": "m2.K/W"
+            },
+            "wall_unheated_h1": {
+              "value": 2,
+              "unit": "m2.K/W"
+            },
+            "roof_flat_h1": {
+              "value": 2.5,
+              "unit": "m2.K/W"
+            },
+            "attic_floor_h1": {
+              "value": 4.5,
+              "unit": "m2.K/W"
+            },
+            "roof_pitched_h1": {
+              "value": 4,
+              "unit": "m2.K/W"
+            },
+            "floor_low_h1": {
+              "value": 2,
+              "unit": "m2.K/W"
+            },
+            "floor_low_exterior_h1": {
+              "value": 2.3,
+              "unit": "m2.K/W"
+            },
+            "wall_ext_h2": {
+              "value": 2.3,
+              "unit": "m2.K/W"
+            },
+            "wall_unheated_h2": {
+              "value": 2,
+              "unit": "m2.K/W"
+            },
+            "roof_flat_h2": {
+              "value": 2.5,
+              "unit": "m2.K/W"
+            },
+            "attic_floor_h2": {
+              "value": 4.5,
+              "unit": "m2.K/W"
+            },
+            "roof_pitched_h2": {
+              "value": 4,
+              "unit": "m2.K/W"
+            },
+            "floor_low_h2": {
+              "value": 2,
+              "unit": "m2.K/W"
+            },
+            "floor_low_exterior_h2": {
+              "value": 2.3,
+              "unit": "m2.K/W"
+            },
+            "wall_ext_h3": {
+              "value": 2.3,
+              "unit": "m2.K/W"
+            },
+            "wall_unheated_h3": {
+              "value": 2,
+              "unit": "m2.K/W"
+            },
+            "roof_flat_h3": {
+              "value": 2.5,
+              "unit": "m2.K/W"
+            },
+            "attic_floor_h3": {
+              "value": 4.5,
+              "unit": "m2.K/W"
+            },
+            "roof_pitched_h3": {
+              "value": 4,
+              "unit": "m2.K/W"
+            },
+            "floor_low_h3": {
+              "value": 2,
+              "unit": "m2.K/W"
+            },
+            "floor_low_exterior_h3": {
+              "value": 2.3,
+              "unit": "m2.K/W"
+            },
+            "reference_date": {
+              "value": "quote_accepted_or_contract_else_acquisition"
+            },
+            "boundary_equal": {
+              "value": "manual_review"
+            }
+          },
+          "source": {
+            "text": "Arrêté du 3 mai 2007 relatif aux caractéristiques thermiques et à la performance énergétique des bâtiments existants",
+            "article": "art. 3 à 7 (version d'origine) et adaptations de l'article 3",
+            "version": "version d'origine du 17 mai 2007 ; toiture-terrasse portée à 2,5 au 1er juillet 2008",
+            "url": "https://www.legifrance.gouv.fr/loda/id/LEGIARTI000034290020/2007-05-17",
+            "consulted_on": "2026-12-19"
+          },
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
+        },
+        {
+          "valid_from": "2018-01-01",
+          "valid_until": "2023-01-01",
+          "parameters": {
+            "h3_altitude_m": {
+              "value": 800,
+              "unit": "m"
+            },
+            "steep_roof_pitch_deg": {
+              "value": 60,
+              "unit": "deg"
+            },
+            "wall_ext_h1": {
+              "value": 2.9,
+              "unit": "m2.K/W"
+            },
+            "wall_ext_h2": {
+              "value": 2.9,
+              "unit": "m2.K/W"
+            },
+            "wall_ext_h3": {
+              "value": 2.2,
+              "unit": "m2.K/W"
+            },
+            "wall_unheated_h1": {
+              "value": 2,
+              "unit": "m2.K/W"
+            },
+            "wall_unheated_h2": {
+              "value": 2,
+              "unit": "m2.K/W"
+            },
+            "wall_unheated_h3": {
+              "value": 2,
+              "unit": "m2.K/W"
+            },
+            "floor_low_h1": {
+              "value": 2.7,
+              "unit": "m2.K/W"
+            },
+            "floor_low_h2": {
+              "value": 2.7,
+              "unit": "m2.K/W"
+            },
+            "floor_low_h3": {
+              "value": 2.1,
+              "unit": "m2.K/W"
+            },
+            "attic_floor_h1": {
+              "value": 4.8,
+              "unit": "m2.K/W"
+            },
+            "attic_floor_h2": {
+              "value": 4.8,
+              "unit": "m2.K/W"
+            },
+            "attic_floor_h3": {
+              "value": 4.8,
+              "unit": "m2.K/W"
+            },
+            "roof_pitched_h1": {
+              "value": 4.4,
+              "unit": "m2.K/W"
+            },
+            "roof_pitched_h2": {
+              "value": 4.3,
+              "unit": "m2.K/W"
+            },
+            "roof_pitched_h3": {
+              "value": 4,
+              "unit": "m2.K/W"
+            },
+            "roof_flat_h1": {
+              "value": 3.3,
+              "unit": "m2.K/W"
+            },
+            "roof_flat_h2": {
+              "value": 3.3,
+              "unit": "m2.K/W"
+            },
+            "roof_flat_h3": {
+              "value": 3.3,
+              "unit": "m2.K/W"
+            },
+            "floor_low_reduced": {
+              "value": 2.1,
+              "unit": "m2.K/W"
+            },
+            "roof_pitched_reduced": {
+              "value": 4,
+              "unit": "m2.K/W"
+            },
+            "roof_flat_reduced": {
+              "value": 3,
+              "unit": "m2.K/W"
+            },
+            "reference_date": {
+              "value": "quote_accepted_or_contract_else_acquisition"
+            },
+            "boundary_equal": {
+              "value": "manual_review"
+            }
+          },
+          "source": {
+            "text": "Arrêté du 3 mai 2007 relatif aux caractéristiques thermiques et à la performance énergétique des bâtiments existants",
+            "article": "art. 3 à 7 et tableau des résistances minimales",
+            "version": "version applicable du 1er janvier 2018 au 31 décembre 2022 (arrêté du 22 mars 2017)",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000034310654/2021-04-14",
+            "consulted_on": "2026-12-19"
+          },
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
+        },
+        {
+          "valid_from": "2023-01-01",
+          "parameters": {
+            "h3_altitude_m": {
+              "value": 800,
+              "unit": "m"
+            },
+            "steep_roof_pitch_deg": {
+              "value": 60,
+              "unit": "deg"
+            },
+            "wall_ext_h1": {
+              "value": 3.2,
+              "unit": "m2.K/W"
+            },
+            "wall_ext_h2": {
+              "value": 3.2,
+              "unit": "m2.K/W"
+            },
+            "wall_ext_h3": {
+              "value": 2.2,
+              "unit": "m2.K/W"
+            },
+            "wall_unheated_h1": {
+              "value": 2.5,
+              "unit": "m2.K/W"
+            },
+            "wall_unheated_h2": {
+              "value": 2.5,
+              "unit": "m2.K/W"
+            },
+            "wall_unheated_h3": {
+              "value": 2.5,
+              "unit": "m2.K/W"
+            },
+            "floor_low_h1": {
+              "value": 3,
+              "unit": "m2.K/W"
+            },
+            "floor_low_h2": {
+              "value": 3,
+              "unit": "m2.K/W"
+            },
+            "floor_low_h3": {
+              "value": 2.1,
+              "unit": "m2.K/W"
+            },
+            "attic_floor_h1": {
+              "value": 5.2,
+              "unit": "m2.K/W"
+            },
+            "attic_floor_h2": {
+              "value": 5.2,
+              "unit": "m2.K/W"
+            },
+            "attic_floor_h3": {
+              "value": 5.2,
+              "unit": "m2.K/W"
+            },
+            "roof_pitched_h1": {
+              "value": 5.2,
+              "unit": "m2.K/W"
+            },
+            "roof_pitched_h2": {
+              "value": 4.5,
+              "unit": "m2.K/W"
+            },
+            "roof_pitched_h3": {
+              "value": 4,
+              "unit": "m2.K/W"
+            },
+            "roof_flat_h1": {
+              "value": 4.5,
+              "unit": "m2.K/W"
+            },
+            "roof_flat_h2": {
+              "value": 4.3,
+              "unit": "m2.K/W"
+            },
+            "roof_flat_h3": {
+              "value": 4,
+              "unit": "m2.K/W"
+            },
+            "floor_low_reduced": {
+              "value": 2.1,
+              "unit": "m2.K/W"
+            },
+            "roof_pitched_reduced": {
+              "value": 4,
+              "unit": "m2.K/W"
+            },
+            "roof_flat_reduced": {
+              "value": 3,
+              "unit": "m2.K/W"
+            },
+            "reference_date": {
+              "value": "quote_accepted_or_contract_else_acquisition"
+            },
+            "boundary_equal": {
+              "value": "manual_review"
+            },
+            "roof_pitched_reduced_h1": {
+              "value": 4,
+              "unit": "m2.K/W"
+            },
+            "roof_pitched_reduced_loss_share_min": {
+              "value": 0.05
+            }
+          },
+          "source": {
+            "text": "Arrêté du 3 mai 2007 relatif aux caractéristiques thermiques et à la performance énergétique des bâtiments existants",
+            "article": "art. 3 à 7 et tableau des résistances minimales",
+            "version": "version en vigueur au 1er décembre 2025 (valeurs à compter du 1er janvier 2023)",
+            "url": "https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000822199/2025-12-01",
+            "consulted_on": "2026-12-19"
+          },
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
+        }
+      ],
+      "cases": [
+        {
+          "name": "mur extérieur en H1 depuis 2023 : 3,2",
+          "date": "2026-12-19",
+          "parameters": {
+            "wall_ext_h1": 3.2,
+            "wall_ext_h3": 2.2,
+            "attic_floor_h2": 5.2
+          }
+        },
+        {
+          "name": "mur extérieur en H1 en 2018-2022 : 2,9",
+          "date": "2020-06-01",
+          "parameters": {
+            "wall_ext_h1": 2.9,
+            "floor_low_h1": 2.7,
+            "roof_flat_h3": 3.3
+          }
+        },
+        {
+          "name": "seuil exact : bascule du 1er janvier 2023",
+          "date": "2023-01-01",
+          "parameters": {
+            "roof_pitched_h1": 5.2,
+            "roof_pitched_h2": 4.5,
+            "roof_flat_h1": 4.5
+          }
+        },
+        {
+          "name": "seuil exact : dernier jour des valeurs 2018",
+          "date": "2022-12-31",
+          "parameters": {
+            "roof_pitched_h1": 4.4,
+            "wall_unheated_h2": 2,
+            "h3_altitude_m": 800
+          }
+        },
+        {
+          "name": "2007-2017 : mur extérieur 2,3 et combles 4,5 dans toutes les zones",
+          "date": "2015-06-01",
+          "parameters": {
+            "wall_ext_h1": 2.3,
+            "wall_ext_h3": 2.3,
+            "attic_floor_h2": 4.5,
+            "floor_low_exterior_h1": 2.3,
+            "floor_low_h1": 2
+          }
+        },
+        {
+          "name": "seuil exact : toiture-terrasse portée à 2,5 au 1er juillet 2008",
+          "date": "2008-07-01",
+          "parameters": {
+            "roof_flat_h1": 2.5
+          }
+        },
+        {
+          "name": "seuil exact : toiture-terrasse à 2 la veille",
+          "date": "2008-06-30",
+          "parameters": {
+            "roof_flat_h1": 2
+          }
+        },
+        {
+          "name": "depuis 2023 : rampant réduit à 4 en H1 au-delà de 5 % de surface perdue",
+          "date": "2026-12-19",
+          "parameters": {
+            "roof_pitched_reduced_h1": 4,
+            "roof_pitched_reduced_loss_share_min": 0.05,
+            "roof_flat_reduced": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.thermal.glazing",
+      "country": "FR",
+      "domain": "thermal",
+      "summary": {
+        "fr": "Pose ou remplacement d'une paroi vitrée ou d'une protection solaire dans un bâtiment existant (articles 8 à 13). Fenêtre de moins de 0,5 m² : vitrage Ug strictement inférieur à 1,5 (1,50 échoue) ; fenêtre de plus de 0,5 m², porte-fenêtre, double fenêtre et façade-rideau : Uw au plus 1,9, sans étendre à ces produits le seuil de surface des fenêtres ; une fenêtre de 0,5 m² exactement est laissée à l'examen. Porte d'entrée de maison individuelle donnant dehors : Ud au plus 2 ; verrière : Ucw au plus 2,5 ; véranda : U au plus 2,5 ; avec une fermeture prise en compte, calcul Ujn de l'annexe III. Protections solaires (depuis 2018) : conserver ou remplacer les fermetures et protections extérieures existantes, et une protection mobile remplacée vise un facteur solaire au plus 0,15 ; en non-résidentiel, fenêtres, portes-fenêtres et façades-rideaux posées ou remplacées : Sw au plus 0,35, sauf exposition nord ou baie masquée. Fenêtre de toit : Sw ou Sws au plus 0,15, une protection mobile extérieure étant réputée y satisfaire. Coffre entre ambiance chauffée et extérieur : Uc au plus 2,5, ou faces non latérales isolées par un matériau de R au moins 0,5 m²·K/W. Coefficients U en W/(m²·K), facteur solaire sans unité.",
+        "en": "Installing or replacing a glazed element or a solar protection in an existing building (articles 8 to 13). Window under 0.5 m²: glazing Ug strictly below 1.5 (1.50 fails); window over 0.5 m², French window, double window and curtain wall: Uw at most 1.9, without extending the window area threshold to those products; a window of exactly 0.5 m² is left for review. Entrance door of a single-family house opening outside: Ud at most 2; glass roof: Ucw at most 2.5; veranda: U at most 2.5; with a closure taken into account, Ujn calculation of annex III. Solar protection (since 2018): keep or replace existing external closures and protections, and a replaced mobile protection aims at a solar factor of at most 0.15; in non-residential buildings, windows, French windows and curtain walls installed or replaced: Sw at most 0.35, except north-facing or shaded bays. Roof window: Sw or Sws at most 0.15, an external mobile protection being deemed to comply. Shutter box between heated space and outside: Uc at most 2.5, or non-lateral faces insulated with a material of R at least 0.5 m²·K/W. U values in W/(m²·K), solar factor without unit."
+      },
+      "versions": [
+        {
+          "valid_from": "2018-01-01",
+          "valid_until": "2023-01-01",
+          "parameters": {
+            "window_uw_max": {
+              "value": 1.9,
+              "unit": "W/m2.K"
+            },
+            "small_window_area_max": {
+              "value": 0.5,
+              "unit": "m2"
+            },
+            "small_window_ug_max": {
+              "value": 1.5,
+              "unit": "W/m2.K"
+            },
+            "entrance_door_ud_max": {
+              "value": 2,
+              "unit": "W/m2.K"
+            },
+            "glass_roof_ucw_max": {
+              "value": 2.5,
+              "unit": "W/m2.K"
+            },
+            "veranda_u_max": {
+              "value": 2.5,
+              "unit": "W/m2.K"
+            },
+            "shutter_box_uc_max": {
+              "value": 2.5,
+              "unit": "W/m2.K"
+            },
+            "small_window_ug_strict": {
+              "value": true
+            },
+            "small_window_area_at_threshold": {
+              "value": "manual_review"
+            },
+            "window_area_threshold_products": {
+              "value": [
+                "window"
+              ]
+            },
+            "uw_products": {
+              "value": [
+                "window",
+                "french_window",
+                "double_window",
+                "curtain_wall"
+              ]
+            },
+            "ujn_with_closure": {
+              "value": true
+            },
+            "keep_external_closures": {
+              "value": true
+            },
+            "mobile_protection_sw_max": {
+              "value": 0.15
+            },
+            "nonres_window_sw_max": {
+              "value": 0.35
+            },
+            "nonres_window_sw_exempt": {
+              "value": [
+                "north",
+                "shaded"
+              ]
+            },
+            "roof_window_sw_max": {
+              "value": 0.15
+            },
+            "roof_window_external_mobile_protection_ok": {
+              "value": true
+            },
+            "shutter_box_insulation_r_min": {
+              "value": 0.5,
+              "unit": "m2.K/W"
+            }
+          },
+          "source": {
+            "text": "Arrêté du 3 mai 2007 relatif aux caractéristiques thermiques et à la performance énergétique des bâtiments existants",
+            "article": "art. 8 à 13 et annexe III",
+            "version": "version applicable du 1er janvier 2018 au 31 décembre 2022",
+            "url": "https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000822199/2025-12-01",
+            "consulted_on": "2026-12-19"
+          },
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
+        },
+        {
+          "valid_from": "2023-01-01",
+          "parameters": {
+            "window_uw_max": {
+              "value": 1.9,
+              "unit": "W/m2.K"
+            },
+            "small_window_area_max": {
+              "value": 0.5,
+              "unit": "m2"
+            },
+            "small_window_ug_max": {
+              "value": 1.5,
+              "unit": "W/m2.K"
+            },
+            "entrance_door_ud_max": {
+              "value": 2,
+              "unit": "W/m2.K"
+            },
+            "glass_roof_ucw_max": {
+              "value": 2.5,
+              "unit": "W/m2.K"
+            },
+            "veranda_u_max": {
+              "value": 2.5,
+              "unit": "W/m2.K"
+            },
+            "shutter_box_uc_max": {
+              "value": 2.5,
+              "unit": "W/m2.K"
+            },
+            "small_window_ug_strict": {
+              "value": true
+            },
+            "small_window_area_at_threshold": {
+              "value": "manual_review"
+            },
+            "window_area_threshold_products": {
+              "value": [
+                "window"
+              ]
+            },
+            "uw_products": {
+              "value": [
+                "window",
+                "french_window",
+                "double_window",
+                "curtain_wall"
+              ]
+            },
+            "ujn_with_closure": {
+              "value": true
+            },
+            "keep_external_closures": {
+              "value": true
+            },
+            "mobile_protection_sw_max": {
+              "value": 0.15
+            },
+            "nonres_window_sw_max": {
+              "value": 0.35
+            },
+            "nonres_window_sw_exempt": {
+              "value": [
+                "north",
+                "shaded"
+              ]
+            },
+            "roof_window_sw_max": {
+              "value": 0.15
+            },
+            "roof_window_external_mobile_protection_ok": {
+              "value": true
+            },
+            "shutter_box_insulation_r_min": {
+              "value": 0.5,
+              "unit": "m2.K/W"
+            }
+          },
+          "source": {
+            "text": "Arrêté du 3 mai 2007 relatif aux caractéristiques thermiques et à la performance énergétique des bâtiments existants",
+            "article": "art. 8 à 13 et annexe III",
+            "version": "version en vigueur au 1er décembre 2025",
+            "url": "https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000822199/2025-12-01",
+            "consulted_on": "2026-12-19"
+          },
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
+        }
+      ],
+      "cases": [
+        {
+          "name": "fenêtre : Uw au plus 1,9, Ug strict sous 0,5 m²",
+          "date": "2026-12-19",
+          "parameters": {
+            "window_uw_max": 1.9,
+            "small_window_area_max": 0.5,
+            "small_window_ug_max": 1.5,
+            "small_window_ug_strict": true
+          }
+        },
+        {
+          "name": "seuil exact : fenêtre de 0,5 m² laissée à l'examen",
+          "date": "2026-12-19",
+          "parameters": {
+            "small_window_area_at_threshold": "manual_review"
+          }
+        },
+        {
+          "name": "porte d'entrée et coffre",
+          "date": "2020-06-01",
+          "parameters": {
+            "entrance_door_ud_max": 2,
+            "shutter_box_uc_max": 2.5,
+            "shutter_box_insulation_r_min": 0.5
+          }
+        },
+        {
+          "name": "bureau, baie sud non masquée : Sw au plus 0,35, nord exclu",
+          "date": "2026-12-19",
+          "parameters": {
+            "nonres_window_sw_max": 0.35,
+            "nonres_window_sw_exempt": [
+              "north",
+              "shaded"
+            ]
+          }
+        },
+        {
+          "name": "seuil exact : protections solaires dès le 1er janvier 2018",
+          "date": "2018-01-01",
+          "parameters": {
+            "mobile_protection_sw_max": 0.15,
+            "roof_window_sw_max": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.thermal.climate_zone",
+      "country": "FR",
+      "domain": "thermal",
+      "summary": {
+        "fr": "Zone climatique de chaque département de France métropolitaine (huit sous-zones H1a à H3 ; la lettre se lit H1, H2 ou H3 pour les exigences par élément). En H3, au-dessus de 800 m d'altitude, on applique les valeurs de H2.",
+        "en": "Climate zone of each department of metropolitan France (eight sub-zones H1a to H3; the element-by-element requirements read only H1, H2 or H3). In H3 above 800 m altitude, H2 values apply."
+      },
+      "versions": [
+        {
+          "valid_from": "2007-11-01",
+          "parameters": {
+            "dept_01": {
+              "value": "H1c"
+            },
+            "dept_02": {
+              "value": "H1a"
+            },
+            "dept_03": {
+              "value": "H1c"
+            },
+            "dept_04": {
+              "value": "H2d"
+            },
+            "dept_05": {
+              "value": "H1c"
+            },
+            "dept_06": {
+              "value": "H3"
+            },
+            "dept_07": {
+              "value": "H2d"
+            },
+            "dept_08": {
+              "value": "H1b"
+            },
+            "dept_09": {
+              "value": "H2c"
+            },
+            "dept_10": {
+              "value": "H1b"
+            },
+            "dept_11": {
+              "value": "H3"
+            },
+            "dept_12": {
+              "value": "H2c"
+            },
+            "dept_13": {
+              "value": "H3"
+            },
+            "dept_14": {
+              "value": "H1a"
+            },
+            "dept_15": {
+              "value": "H1c"
+            },
+            "dept_16": {
+              "value": "H2b"
+            },
+            "dept_17": {
+              "value": "H2b"
+            },
+            "dept_18": {
+              "value": "H2b"
+            },
+            "dept_19": {
+              "value": "H1c"
+            },
+            "dept_21": {
+              "value": "H1c"
+            },
+            "dept_22": {
+              "value": "H2a"
+            },
+            "dept_23": {
+              "value": "H1c"
+            },
+            "dept_24": {
+              "value": "H2c"
+            },
+            "dept_25": {
+              "value": "H1c"
+            },
+            "dept_26": {
+              "value": "H2d"
+            },
+            "dept_27": {
+              "value": "H1a"
+            },
+            "dept_28": {
+              "value": "H1a"
+            },
+            "dept_29": {
+              "value": "H2a"
+            },
+            "dept_2A": {
+              "value": "H3"
+            },
+            "dept_2B": {
+              "value": "H3"
+            },
+            "dept_30": {
+              "value": "H3"
+            },
+            "dept_31": {
+              "value": "H2c"
+            },
+            "dept_32": {
+              "value": "H2c"
+            },
+            "dept_33": {
+              "value": "H2c"
+            },
+            "dept_34": {
+              "value": "H3"
+            },
+            "dept_35": {
+              "value": "H2a"
+            },
+            "dept_36": {
+              "value": "H2b"
+            },
+            "dept_37": {
+              "value": "H2b"
+            },
+            "dept_38": {
+              "value": "H1c"
+            },
+            "dept_39": {
+              "value": "H1c"
+            },
+            "dept_40": {
+              "value": "H2c"
+            },
+            "dept_41": {
+              "value": "H2b"
+            },
+            "dept_42": {
+              "value": "H1c"
+            },
+            "dept_43": {
+              "value": "H1c"
+            },
+            "dept_44": {
+              "value": "H2b"
+            },
+            "dept_45": {
+              "value": "H1b"
+            },
+            "dept_46": {
+              "value": "H2c"
+            },
+            "dept_47": {
+              "value": "H2c"
+            },
+            "dept_48": {
+              "value": "H2d"
+            },
+            "dept_49": {
+              "value": "H2b"
+            },
+            "dept_50": {
+              "value": "H2a"
+            },
+            "dept_51": {
+              "value": "H1b"
+            },
+            "dept_52": {
+              "value": "H1b"
+            },
+            "dept_53": {
+              "value": "H2b"
+            },
+            "dept_54": {
+              "value": "H1b"
+            },
+            "dept_55": {
+              "value": "H1b"
+            },
+            "dept_56": {
+              "value": "H2a"
+            },
+            "dept_57": {
+              "value": "H1b"
+            },
+            "dept_58": {
+              "value": "H1b"
+            },
+            "dept_59": {
+              "value": "H1a"
+            },
+            "dept_60": {
+              "value": "H1a"
+            },
+            "dept_61": {
+              "value": "H1a"
+            },
+            "dept_62": {
+              "value": "H1a"
+            },
+            "dept_63": {
+              "value": "H1c"
+            },
+            "dept_64": {
+              "value": "H2c"
+            },
+            "dept_65": {
+              "value": "H2c"
+            },
+            "dept_66": {
+              "value": "H3"
+            },
+            "dept_67": {
+              "value": "H1b"
+            },
+            "dept_68": {
+              "value": "H1b"
+            },
+            "dept_69": {
+              "value": "H1c"
+            },
+            "dept_70": {
+              "value": "H1b"
+            },
+            "dept_71": {
+              "value": "H1c"
+            },
+            "dept_72": {
+              "value": "H2b"
+            },
+            "dept_73": {
+              "value": "H1c"
+            },
+            "dept_74": {
+              "value": "H1c"
+            },
+            "dept_75": {
+              "value": "H1a"
+            },
+            "dept_76": {
+              "value": "H1a"
+            },
+            "dept_77": {
+              "value": "H1a"
+            },
+            "dept_78": {
+              "value": "H1a"
+            },
+            "dept_79": {
+              "value": "H2b"
+            },
+            "dept_80": {
+              "value": "H1a"
+            },
+            "dept_81": {
+              "value": "H2c"
+            },
+            "dept_82": {
+              "value": "H2c"
+            },
+            "dept_83": {
+              "value": "H3"
+            },
+            "dept_84": {
+              "value": "H2d"
+            },
+            "dept_85": {
+              "value": "H2b"
+            },
+            "dept_86": {
+              "value": "H2b"
+            },
+            "dept_87": {
+              "value": "H1c"
+            },
+            "dept_88": {
+              "value": "H1b"
+            },
+            "dept_89": {
+              "value": "H1b"
+            },
+            "dept_90": {
+              "value": "H1b"
+            },
+            "dept_91": {
+              "value": "H1a"
+            },
+            "dept_92": {
+              "value": "H1a"
+            },
+            "dept_93": {
+              "value": "H1a"
+            },
+            "dept_94": {
+              "value": "H1a"
+            },
+            "dept_95": {
+              "value": "H1a"
+            }
+          },
+          "source": {
+            "text": "Arrêté du 3 mai 2007 (art. 3) renvoyant à l'annexe I de l'arrêté du 13 juin 2008",
+            "article": "annexe I de l'arrêté du 13 juin 2008 (zones H1, H2, H3)",
+            "version": "décompte de l'annexe : 51 départements H1, 36 H2, 9 H3 ; Ardèche (07) H2d",
+            "url": "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000019323743",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "décompte par zone et Ardèche confirmés par la relecture ; les 96 correspondances département par département restent à recouper sur l'annexe (Légifrance refuse les lectures automatiques), sous-zones reprises du tableau notifié à la Commission européenne (TRIS 23191)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Côte-d'Or : H1c",
+          "date": "2026-12-19",
+          "parameters": {
+            "dept_21": "H1c",
+            "dept_75": "H1a"
+          }
+        },
+        {
+          "name": "Bouches-du-Rhône et Corse : H3",
+          "date": "2026-12-19",
+          "parameters": {
+            "dept_13": "H3",
+            "dept_2A": "H3",
+            "dept_2B": "H3"
+          }
+        },
+        {
+          "name": "seuil exact : date d'application de l'arrêté de 2007",
+          "date": "2007-11-01",
+          "parameters": {
+            "dept_33": "H2c",
+            "dept_29": "H2a"
+          }
+        }
+      ]
+    }
+  ]
+}

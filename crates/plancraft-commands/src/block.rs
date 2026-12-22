@@ -11,7 +11,7 @@
 //! indépendantes, accrochées au mur le plus proche comme une pose à la main.
 
 use std::collections::BTreeMap;
-use std::io::{Cursor, Read, Write};
+use std::io::{Cursor, Write};
 use std::sync::Arc;
 
 use plancraft_model::{
@@ -120,15 +120,23 @@ fn write_archive(s: &Stored) -> Vec<u8> {
     z.finish().expect("archive en mémoire").into_inner()
 }
 
+/// Lit et contrôle un fichier `.plancraft-block` (point d'entrée du fuzzing, S26.2) ; l'erreur
+/// `invalid_block` vise le champ `/path`.
+pub fn read_block_file(bytes: &[u8]) -> Result<(), CommandError> {
+    read_archive(bytes, "/path").map(|_| ())
+}
+
 /// Lit et contrôle une archive de bloc.
 fn read_archive(bytes: &[u8], at: &str) -> Result<Stored, CommandError> {
     let mut z = ZipArchive::new(Cursor::new(bytes)).map_err(|_| invalid_block("not_zip", at))?;
+    // Taille décompressée bornée, toutes entrées confondues (S26.2/REQ-05).
+    let mut budget = plancraft_model::MAX_DECOMPRESSED;
     let block: Block = {
         let mut f = z
             .by_name("block.json")
             .map_err(|_| invalid_block("block_json_missing", at))?;
-        let mut s = Vec::new();
-        f.read_to_end(&mut s)
+        let declared = f.size();
+        let s = plancraft_model::read_zip_entry(&mut f, declared, &mut budget)
             .map_err(|_| invalid_block("block_json_unreadable", at))?;
         serde_json::from_slice(&s).map_err(|e| invalid_block(e.to_string(), at))?
     };
@@ -146,8 +154,8 @@ fn read_archive(bytes: &[u8], at: &str) -> Result<Stored, CommandError> {
         let mut f = z
             .by_name(&format!("assets/{}", item.asset_id))
             .map_err(|_| invalid_block("asset_missing", at))?;
-        let mut b = Vec::new();
-        f.read_to_end(&mut b)
+        let declared = f.size();
+        let b = plancraft_model::read_zip_entry(&mut f, declared, &mut budget)
             .map_err(|_| invalid_block("asset_unreadable", at))?;
         assets.insert(item.asset_id.clone(), b);
     }

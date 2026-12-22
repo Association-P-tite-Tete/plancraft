@@ -1,0 +1,225 @@
+//! S24.3 : onglets de vues de la zone de dessin, pilotés comme le fait la coquille (pointeur en
+//! pixels, outils Coupe et Élévation).
+
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use plancraft_commands::SystemEnv;
+use plancraft_desktop::{Desktop, Pointer};
+use plancraft_render::gpu::Adapter;
+use serde_json::{json, Value};
+
+fn gpu() -> MutexGuard<'static, ()> {
+    static LOCK: Mutex<()> = Mutex::new(());
+    LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+struct Dir(std::path::PathBuf);
+impl Dir {
+    fn new(name: &str) -> Self {
+        let d =
+            std::env::temp_dir().join(format!("plancraft-onglets-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        Self(d)
+    }
+}
+impl Drop for Dir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Application avec un projet ouvert et un mur de 4 m, mode avancé.
+fn app(dir: &Dir) -> (Desktop, String, Value, String) {
+    let env = Arc::new(SystemEnv::with_data_dir(dir.0.join("donnees")));
+    let mut d = Desktop::with_adapter(env, "fr", Adapter::Software);
+    d.resize(800, 600);
+    d.new_project("Onglets").unwrap();
+    d.set_mode("advanced").unwrap();
+    let doc = d.doc().unwrap().to_owned();
+    let level = d.levels().unwrap()["active"].clone();
+    let out = d
+        .execute(
+            "wall.create",
+            json!({ "doc": doc, "level_id": level, "points": [[0.0, 0.0], [4000.0, 0.0]] }),
+        )
+        .unwrap();
+    let wall = out["wall_ids"][0].as_str().unwrap().to_owned();
+    d.execute("view.fit", json!({ "doc": doc })).ok();
+    (d, doc, level, wall)
+}
+
+/// Image de la zone de dessin ; `None` sans pilote graphique (sauf PLANCRAFT_REQUIRE_GPU).
+fn frame(d: &mut Desktop) -> Option<Vec<u8>> {
+    match d.frame() {
+        Ok(img) => img.map(|i| i.rgba.clone()),
+        Err(e) => {
+            assert!(
+                e.code == "render_unavailable"
+                    && std::env::var_os("PLANCRAFT_REQUIRE_GPU").is_none(),
+                "rendu : {e:?}"
+            );
+            None
+        }
+    }
+}
+
+fn click(d: &mut Desktop, world: [f64; 2]) {
+    let px = d.to_screen(world).unwrap();
+    d.pointer(Pointer::Move(px)).unwrap();
+    d.pointer(Pointer::Click(px)).unwrap();
+}
+
+fn active(d: &mut Desktop, doc: &str) -> Value {
+    d.execute("ui.views.list", json!({ "doc": doc })).unwrap()["active"].clone()
+}
+
+/// REQ-01, REQ-02, REQ-07 : plan seul sur toute la zone ; la 3D ouverte à droite partage la
+/// zone selon le ratio, et l'image change.
+#[test]
+fn req02_req07_moities() {
+    let _g = gpu();
+    let dir = Dir::new("moities");
+    let (mut d, doc, _, _) = app(&dir);
+    let panes = d.panes();
+    assert_eq!(panes.len(), 1);
+    assert_eq!((panes[0].x, panes[0].width), (0, 800));
+    let plan = frame(&mut d);
+    d.execute(
+        "ui.views.open",
+        json!({ "doc": doc, "view": { "kind": "3d" }, "pane": "right" }),
+    )
+    .unwrap();
+    d.execute(
+        "ui.views.split",
+        json!({ "doc": doc, "split": true, "ratio": 0.5 }),
+    )
+    .unwrap();
+    let panes = d.panes();
+    assert_eq!(panes.len(), 2);
+    assert_eq!((panes[0].x, panes[0].width), (0, 400));
+    assert_eq!((panes[1].x, panes[1].width), (400, 400));
+    // Le plan occupe la moitié gauche : son point (0, 0) y reste visible.
+    let p = d.to_screen([0.0, 0.0]).unwrap();
+    assert!(p[0] < 400.0, "{p:?}");
+    if let (Some(plan), Some(both)) = (plan, frame(&mut d)) {
+        assert_eq!(both.len(), 800 * 600 * 4);
+        assert_ne!(plan, both, "la 3D s'affiche à droite");
+    }
+}
+
+/// REQ-06 : glisser dans l'onglet 3D fait tourner la caméra, sans historique.
+#[test]
+fn req06_navigation_3d() {
+    let _g = gpu();
+    let dir = Dir::new("orbite");
+    let (mut d, doc, _, _) = app(&dir);
+    d.execute(
+        "ui.views.open",
+        json!({ "doc": doc, "view": { "kind": "3d" } }),
+    )
+    .unwrap();
+    let before = d.execute("view.3d.get", json!({ "doc": doc })).unwrap();
+    let history = d.history_len();
+    d.pointer(Pointer::Move([400.0, 300.0])).unwrap();
+    d.pan_px(100.0, 0.0).unwrap();
+    let after = d.execute("view.3d.get", json!({ "doc": doc })).unwrap();
+    assert_ne!(before["position"], after["position"], "{after}");
+    d.zoom_at(2.0, [400.0, 300.0]).unwrap();
+    let zoomed = d.execute("view.3d.get", json!({ "doc": doc })).unwrap();
+    assert_ne!(after["position"], zoomed["position"]);
+    assert_eq!(d.history_len(), history);
+}
+
+/// REQ-09 : deux clics avec l'outil Coupe créent la coupe et l'ouvrent en onglet actif.
+#[test]
+fn req09_coupe_depuis_le_plan() {
+    let _g = gpu();
+    let dir = Dir::new("coupe");
+    let (mut d, doc, _, _) = app(&dir);
+    d.set_tool("section").unwrap();
+    click(&mut d, [2000.0, -1000.0]);
+    click(&mut d, [2000.0, 1000.0]);
+    let out = d.execute("section.list", json!({ "doc": doc })).unwrap();
+    let id = out["sections"][0]["id"].clone();
+    assert!(id.is_string(), "{out}");
+    assert_eq!(active(&mut d, &doc)["left"], id);
+}
+
+/// REQ-10 : un clic sur un mur avec l'outil Élévation crée l'élévation de ce mur et l'ouvre.
+#[test]
+fn req10_elevation_depuis_le_plan() {
+    let _g = gpu();
+    let dir = Dir::new("elevation");
+    let (mut d, doc, _, wall) = app(&dir);
+    frame(&mut d);
+    d.set_tool("elevation").unwrap();
+    click(&mut d, [2000.0, 0.0]);
+    let out = d.execute("elevation.list", json!({ "doc": doc })).unwrap();
+    let e = &out["elevations"][0];
+    assert_eq!(e["wall_id"], json!(wall), "{out}");
+    assert_eq!(active(&mut d, &doc)["left"], e["id"]);
+}
+
+/// REQ-11, REQ-12 : la coupe affichée se redessine après une écriture ; supprimée, son
+/// onglet se ferme et le plan revient.
+#[test]
+fn req11_req12_mise_a_jour() {
+    let _g = gpu();
+    let dir = Dir::new("maj");
+    let (mut d, doc, level, wall) = app(&dir);
+    let section = d
+        .execute(
+            "section.create",
+            json!({ "doc": doc, "level_id": level, "line": [[2000, -1000], [2000, 1000]], "look": "left" }),
+        )
+        .unwrap()["view_id"]
+        .clone();
+    d.execute(
+        "ui.views.open",
+        json!({ "doc": doc, "view": { "kind": "section", "id": section } }),
+    )
+    .unwrap();
+    let before = frame(&mut d);
+    d.execute(
+        "wall.update",
+        json!({ "doc": doc, "wall_id": wall, "height": 3500 }),
+    )
+    .unwrap();
+    if let (Some(a), Some(b)) = (before, frame(&mut d)) {
+        assert_ne!(a, b, "coupe redessinée");
+    }
+    d.execute("section.delete", json!({ "doc": doc, "view_id": section }))
+        .unwrap();
+    assert_eq!(active(&mut d, &doc)["left"], "plan");
+    assert_eq!(d.panes().len(), 1);
+}
+
+/// Raccourcis : Ctrl+Tab passe à l'onglet suivant, Ctrl+W ferme l'onglet actif sauf le plan,
+/// Ctrl+\ partage la zone.
+#[test]
+fn raccourcis_des_onglets() {
+    let _g = gpu();
+    let dir = Dir::new("raccourcis");
+    let (mut d, doc, _, _) = app(&dir);
+    d.execute(
+        "ui.views.open",
+        json!({ "doc": doc, "view": { "kind": "3d" } }),
+    )
+    .unwrap();
+    d.view_shortcut("next").unwrap();
+    assert_eq!(active(&mut d, &doc)["left"], "plan");
+    d.view_shortcut("close").unwrap();
+    d.view_shortcut("next").unwrap();
+    assert_eq!(active(&mut d, &doc)["left"], "3d");
+    // Partage depuis la 3D : le plan à gauche, la 3D à droite.
+    d.view_shortcut("split").unwrap();
+    let panes = d.panes();
+    assert_eq!(panes.len(), 2);
+    assert_eq!(panes[1].tab.tab_id, "3d");
+    d.view_shortcut("split").unwrap();
+    d.view_shortcut("next").unwrap();
+    d.view_shortcut("close").unwrap();
+    let l = d.execute("ui.views.list", json!({ "doc": doc })).unwrap();
+    assert_eq!(l["tabs"].as_array().unwrap().len(), 1, "{l}");
+}
