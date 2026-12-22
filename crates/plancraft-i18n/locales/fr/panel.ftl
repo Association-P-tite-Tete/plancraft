@@ -30,6 +30,7 @@ panel-inspector-name = Inspecteur
 panel-library-name = Bibliothèque
 panel-journal-name = Journal
 panel-phases-name = Phases
+panel-help-name = Aide
 panel-empty = Aucun projet ouvert
 panel-close = Fermer le panneau
 

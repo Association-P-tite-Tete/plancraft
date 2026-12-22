@@ -218,3 +218,32 @@ test("S25.9 REQ-07, REQ-08, REQ-10 : dépôt d'un projet, puis d'un plan et d'un
   });
   expect(ops.map((o) => o.command)).toContain("underlay.import");
 });
+
+test("S25.4 REQ-02, REQ-04 : F1 ouvre le panneau Aide, page lue sans réseau", async ({ page, context, browserName }) => {
+  test.skip(browserName === "webkit", "service worker non pris en charge par WebKit sous Playwright");
+  await start(page);
+  // Hors ligne après un premier chargement : les fichiers viennent du service worker.
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await page.waitForSelector("html[data-ready=true]");
+  await newProject(page);
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await context.setOffline(true);
+  const failed = [];
+  page.on("requestfailed", (r) => failed.push(r.url()));
+  await page.locator("canvas[tabindex]").focus();
+  await page.keyboard.press("F1");
+  const help = await page.evaluate(() => JSON.parse(window.plancraft.app.call("ui_state", "{}")).help);
+  expect(help.help_id).toMatch(/^guide\./);
+  expect(help.seq).toBeGreaterThan(0);
+  const panel = page.locator("[data-help-panel]");
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText("guide");
+  await expect(panel.locator("a.help-online, .help-online a")).toHaveAttribute("href", /^https:\/\/plancraft\.ptitetete\.org\/guide\//);
+  // Aide d'un outil : page des murs, embarquée dans l'application.
+  const topic = await call(page, "web_execute", { name: "help.topic", input: { id: "tool:wall" } });
+  expect(topic.help_id).toBe("guide.walls");
+  expect(topic.html.length).toBeGreaterThan(100);
+  expect(failed).toEqual([]);
+  await context.setOffline(false);
+});

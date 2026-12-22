@@ -50,5 +50,9 @@ export const api = {
   openRecent: (path) => backend.call("ui_open_recent", { path }),
   /** Appel générique d'un panneau (S24.2) : une commande du registre, sa sortie JSON. */
   call: (command, args = {}) => backend.call("ui_call", { command, args }),
+  /** F1 (S25.4) : panneau Aide ouvert sur l'aide du contexte ; `panel` a le focus. */
+  help: (panel) => backend.call("ui_help", { panel: panel ?? null }),
+  /** Lien vers le guide publié en ligne (S25.4/REQ-08). */
+  openUrl: (url) => backend.call("ui_open_url", { url }),
   onRefresh: (handler) => backend.listen(REFRESH, handler),
 };
