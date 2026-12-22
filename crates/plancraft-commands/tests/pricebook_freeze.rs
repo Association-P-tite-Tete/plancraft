@@ -214,6 +214,21 @@ fn req08_une_operation() {
     assert_eq!(listed["items"], json!([]));
 }
 
+/// Rejouer l'opération rend les prix figés à l'origine, même si la bibliothèque a changé.
+#[test]
+fn req07_refaire_garde_les_prix_figes() {
+    let mut t = T::new();
+    user_price(&mut t, "A1", 100);
+    t.ok("pricebook.freeze", json!({"codes": ["A1", "X"]}));
+    let before = t.ok("pricebook.list", json!({"scope": "project"}));
+    t.ok("history.undo", json!({}));
+    user_price(&mut t, "A1", 999);
+    t.ok("history.redo", json!({}));
+    let after = t.ok("pricebook.list", json!({"scope": "project"}));
+    assert_eq!(after["items"][0]["unit_price_cents"], 100);
+    assert_eq!(after, before);
+}
+
 /// REQ-10 : rien à figer : erreur `nothing_to_freeze`, projet et historique inchangés.
 #[test]
 fn req10_rien_a_figer() {

@@ -13,6 +13,7 @@
 use plancraft_model::{Price, PriceUnit};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::project::Workspace;
 use crate::template::present;
@@ -679,6 +680,9 @@ pub struct FreezeInput {
     /// Codes à figer ; absents : tous les codes des lignes de `estimate.build`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub codes: Option<Vec<String>>,
+    /// Réservé à l'historique : prix déjà copiés, rejoués sans relire la bibliothèque.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved: Option<Vec<Price>>,
 }
 
 /// Prix copié dans le projet.
@@ -695,6 +699,9 @@ pub struct FreezeOutput {
     pub frozen: Vec<Frozen>,
     /// Codes sans prix dans la bibliothèque de l'utilisateur, laissés tels quels.
     pub skipped: Vec<String>,
+    #[serde(skip)]
+    #[schemars(skip)]
+    resolved: Vec<Price>,
 }
 
 /// Fige les prix (S24.12/REQ-07, REQ-08, REQ-10) : copie dans le projet, datés du jour, les prix
@@ -715,7 +722,10 @@ impl Mutation<Workspace> for PricebookFreeze {
         ws: &mut Workspace,
     ) -> Result<Done<FreezeOutput>, CommandError> {
         let mut prices = ws.doc(&input.doc)?.project.prices.clone();
+        let replayed = input.resolved.is_some();
+        let library = input.resolved.unwrap_or_else(|| user_prices(ws));
         let codes: Vec<String> = match input.codes {
+            _ if replayed => library.iter().map(|p| p.code.clone()).collect(),
             Some(codes) => codes.iter().map(|c| c.trim().to_owned()).collect(),
             None => {
                 let built = crate::estimate::EstimateBuild.run(
@@ -731,9 +741,9 @@ impl Mutation<Workspace> for PricebookFreeze {
             }
         };
         let mut seen = std::collections::BTreeSet::new();
-        let library = user_prices(ws);
         let today = ws.now().0[..10].to_owned();
         let mut frozen = Vec::new();
+        let mut resolved = Vec::new();
         let mut skipped = Vec::new();
         for code in codes {
             if !seen.insert(code.clone()) {
@@ -744,12 +754,17 @@ impl Mutation<Workspace> for PricebookFreeze {
                 continue;
             };
             let mut price = user.clone();
-            price.copied_on = Some(today.clone());
+            let copied_on = match price.copied_on.take() {
+                Some(day) if replayed => day,
+                _ => today.clone(),
+            };
+            price.copied_on = Some(copied_on.clone());
             frozen.push(Frozen {
                 code: code.clone(),
                 unit_price_cents: price.unit_price_cents,
-                copied_on: today.clone(),
+                copied_on,
             });
+            resolved.push(price.clone());
             match prices.iter().position(|p| p.code == code) {
                 Some(i) => prices[i] = price,
                 None => prices.push(price),
@@ -760,9 +775,19 @@ impl Mutation<Workspace> for PricebookFreeze {
         }
         let inverse = write(ws, Scope::Project, Some(input.doc), prices)?;
         Ok(Done {
-            output: FreezeOutput { frozen, skipped },
+            output: FreezeOutput {
+                frozen,
+                skipped,
+                resolved,
+            },
             inverse,
         })
+    }
+
+    fn recorded_input(&self, input: &Value, output: &FreezeOutput) -> Value {
+        let mut v = input.clone();
+        v["resolved"] = serde_json::to_value(&output.resolved).unwrap_or(Value::Null);
+        v
     }
 }
 

@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Exporte la maison en 3D au format USDZ pour la réalité augmentée des téléphones : grandeur réelle ou échelle de maquette, matériaux PBR et textures réduites pour tenir sous la taille maximale (25 Mo par défaut).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "export_too_large",
+    "invalid_input",
+    "io_error",
+    "level_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "ViewPhase": {
+        "description": "Phase montrée par une vue (E16) : état des lieux, démolition, projet, superposé.",
+        "enum": [
+          "existing",
+          "demolition",
+          "project",
+          "overlay"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "levels": {
+        "description": "Niveaux exportés ; par défaut tous.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "max_bytes": {
+        "description": "Taille maximale du fichier en octets (25 Mo par défaut) ; les textures sont réduites\npour tenir dessous.",
+        "format": "uint",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "path": {
+        "description": "Fichier écrit (`.usdz`).",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "phase": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ViewPhase"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Phase exportée ; par défaut tout le modèle.",
+        "x-plancraft-mode": "simple"
+      },
+      "scale": {
+        "description": "Échelle de maquette : 1 (défaut) pour la grandeur réelle, 50 pour le 1:50.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "path"
+    ],
+    "title": "ExportUsdzInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "bytes": {
+        "description": "Taille du fichier, en octets.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "path": {
+        "type": "string"
+      },
+      "texture_reductions": {
+        "description": "Nombre de réductions de moitié des textures faites pour tenir sous `max_bytes`.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "path",
+      "bytes"
+    ],
+    "title": "ExportUsdzOutput",
+    "type": "object"
+  },
+  "title": "export.usdz"
+}
