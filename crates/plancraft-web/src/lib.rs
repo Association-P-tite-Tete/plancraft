@@ -11,6 +11,7 @@ pub mod env;
 
 use std::sync::Arc;
 
+use base64::Engine;
 use plancraft_commands::{i18n, Progress};
 use plancraft_desktop::export::{DetachedExport, ExportRequest};
 use plancraft_desktop::{Desktop, Pointer, UiError};
@@ -223,6 +224,49 @@ impl App {
             "ui_library" => d.library(opt_text(args, "query"), opt_text(args, "category"))?,
             "ui_blocks" => d.blocks()?,
             "ui_save_block" => d.save_block(text(args, "name")?)?,
+            // Écran d'accueil et assistant (S25.1) : mêmes appels que le bureau.
+            "ui_home" => d.home()?,
+            "ui_create_project" => {
+                json!({ "doc": d.create_project(arg(args, "answers")?.clone())? })
+            }
+            "ui_forget_recent" => d.forget_recent(text(args, "path")?)?,
+            // Récents du navigateur (REQ-13) : projets gardés par la page, liste et vignettes
+            // rendues au lancement suivant (base64 par clé).
+            "web_stored" => {
+                let names = arg(args, "names")?
+                    .as_array()
+                    .ok_or_else(|| invalid(BAD_ARGUMENT, "names"))?
+                    .iter()
+                    .filter_map(|n| n.as_str().map(str::to_owned))
+                    .collect();
+                self.env.set_stored(names);
+                Value::Null
+            }
+            "web_recent" => {
+                let b64 = base64::engine::general_purpose::STANDARD;
+                let entries = self.env.data_entries("preferences/recent");
+                Value::Object(
+                    entries
+                        .into_iter()
+                        .map(|(k, v)| (k, Value::String(b64.encode(v))))
+                        .collect(),
+                )
+            }
+            "web_load_recent" => {
+                let b64 = base64::engine::general_purpose::STANDARD;
+                if let Some(map) = arg(args, "entries")?.as_object() {
+                    for (k, v) in map {
+                        let ok = k.starts_with("preferences/recent")
+                            && plancraft_commands::project::is_valid_data_key(k);
+                        if let (true, Some(bytes)) =
+                            (ok, v.as_str().and_then(|s| b64.decode(s).ok()))
+                        {
+                            self.env.put(&format!("data:{k}"), bytes);
+                        }
+                    }
+                }
+                Value::Null
+            }
             // Préférences (S25.2) : mêmes appels que la fenêtre du bureau.
             "ui_prefs" => d.prefs()?,
             "ui_set_pref" => {

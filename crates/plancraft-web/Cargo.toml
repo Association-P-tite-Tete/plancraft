@@ -10,6 +10,7 @@ description = "Application navigateur de PlanCraft (S14.2) : cœur de l'applicat
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+base64 = "0.23.1"
 plancraft-commands = { version = "0.0.1", path = "../plancraft-commands" }
 plancraft-desktop = { version = "0.0.1", path = "../plancraft-desktop" }
 plancraft-model = { version = "0.0.1", path = "../plancraft-model" }

@@ -278,6 +278,8 @@
     "proposal.create": "simple",
     "proposal.discard": "simple",
     "proposal.preview": "simple",
+    "recent.forget": "simple",
+    "recent.list": "simple",
     "revision_table.place": "advanced",
     "recovery.discard": "simple",
     "recovery.list": "simple",

@@ -5,6 +5,8 @@ test("REQ-09, REQ-12 : texte tapé au point cliqué, puis corrigé au double-cli
   page.on("pageerror", (e) => console.log("erreur de la page :", e.message));
   await page.goto("./");
   await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+  // L'application démarre sur l'écran d'accueil (S25.1).
+  await page.locator("[data-file=new]").click();
   const texts = () =>
     page.evaluate(() => {
       const p = window.plancraft;
