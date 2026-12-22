@@ -101,6 +101,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Pricebook (`pricebook.*`) | [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
+| Projets récents (`recent.*`) | [`recent.forget`](#recentforget), [`recent.list`](#recentlist) |
 | Reprise après plantage (`recovery.*`) | [`recovery.discard`](#recoverydiscard), [`recovery.list`](#recoverylist), [`recovery.open`](#recoveryopen) |
 | Rendus haute définition (`render.*`) | [`render.image`](#renderimage), [`render.panorama`](#renderpanorama), [`render.realistic`](#renderrealistic) |
 | Revision_table (`revision_table.*`) | [`revision_table.place`](#revision_tableplace) |
@@ -8800,7 +8801,7 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `keys` | tableau de `autosave.enabled`, `autosave.interval_s`, `autosave.keep_archives`, `files.default_dir`, `files.recent_max`, `grid.step_mm`, `grid.visible`, `language`, `mode`, `snap.angle_step_deg`, `snap.enabled`, `snap.tolerance_px`, `theme`, `units.area`, `units.length` ou `null` | non | Clés voulues ; absentes : toutes. |
+| `keys` | tableau de `autosave.enabled`, `autosave.interval_s`, `autosave.keep_archives`, `country`, `files.default_dir`, `files.recent_max`, `grid.step_mm`, `grid.visible`, `language`, `mode`, `snap.angle_step_deg`, `snap.enabled`, `snap.tolerance_px`, `theme`, `units.area`, `units.length` ou `null` | non | Clés voulues ; absentes : toutes. |
 
 Sortie :
 
@@ -8844,7 +8845,7 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `keys` | tableau de `autosave.enabled`, `autosave.interval_s`, `autosave.keep_archives`, `files.default_dir`, `files.recent_max`, `grid.step_mm`, `grid.visible`, `language`, `mode`, `snap.angle_step_deg`, `snap.enabled`, `snap.tolerance_px`, `theme`, `units.area`, `units.length` ou `null` | non | Clés à remettre à leur valeur par défaut ; absentes ou vides : toutes. |
+| `keys` | tableau de `autosave.enabled`, `autosave.interval_s`, `autosave.keep_archives`, `country`, `files.default_dir`, `files.recent_max`, `grid.step_mm`, `grid.visible`, `language`, `mode`, `snap.angle_step_deg`, `snap.enabled`, `snap.tolerance_px`, `theme`, `units.area`, `units.length` ou `null` | non | Clés à remettre à leur valeur par défaut ; absentes ou vides : toutes. |
 
 Sortie :
 
@@ -8861,7 +8862,7 @@ Schéma : [`commands/prefs.reset.schema.json`](commands/prefs.reset.schema.json)
 
 **read** : Donne le schéma de toutes les préférences de l'application, avec leur valeur par défaut, leur libellé et leurs groupes.
 
-- En bref : entrée `{}` ; sortie `{schema, groups: [{id, label_key, keys}]}` ; 15 préférences, chacune avec `default` et `x-plancraft-label` (clé `prefs-<clé>`) ; groupes Général, Unités, Apparence, Sauvegarde, Dessin, Fichiers
+- En bref : entrée `{}` ; sortie `{schema, groups: [{id, label_key, keys}]}` ; 16 préférences (dont `country`, pays des nouveaux projets, S25.1), chacune avec `default` et `x-plancraft-label` (clé `prefs-<clé>`) ; groupes Général, Unités, Apparence, Sauvegarde, Dessin, Fichiers
 - Story : S25.2
 
 Entrée :
@@ -8892,7 +8893,8 @@ Sortie de la commande :
       "id": "general",
       "keys": [
         "language",
-        "mode"
+        "mode",
+        "country"
       ],
       "label_key": "prefs-group-general"
     },
@@ -8961,6 +8963,12 @@ Sortie de la commande :
         "minimum": 0,
         "type": "integer",
         "x-plancraft-label": "prefs-autosave-keep-archives"
+      },
+      "country": {
+        "default": "FR",
+        "pattern": "^[A-Z]{2}$",
+        "type": "string",
+        "x-plancraft-label": "prefs-country"
       },
       "files.default_dir": {
         "default": "",
@@ -9342,9 +9350,11 @@ Schéma : [`commands/project.get_locale.schema.json`](commands/project.get_local
 
 **session** : Crée un projet d'un niveau « RDC » et l'ouvre dans l'espace de travail.
 
-- En bref : entrée `{name, country?, language?, template_id?}` (pays ISO 3166-1, défaut `FR` ; langue BCP 47, défaut celle du pays) ; sortie `{doc, project_id}` ; projet d'un niveau `RDC` aux unités par défaut du pays ; avec `template_id` (S01.6), niveaux, calques, préférences, bibliothèques et fiche concepteur viennent du gabarit (`maison-individuelle` : RDC et R+1), pays et langue aussi sauf s'ils sont donnés
-- Erreurs : `template_not_found`
-- Story : S01.1, S01.6
+- En bref : entrée `{name, country?, language?, template_id?, levels?, units?}` (pays ISO 3166-1, défaut `FR` ; langue BCP 47, défaut celle du pays) ; sortie `{doc, project_id}` ; projet d'un niveau `RDC` aux unités par défaut du pays ; avec `template_id` (S01.6), niveaux, calques, préférences, bibliothèques et fiche concepteur viennent du gabarit (`maison-individuelle` : RDC et R+1), pays et langue aussi sauf s'ils sont donnés
+- `levels: {count, basement}` (S25.1) : `count` niveaux hors sol, rez-de-chaussée compris (1 à 5), étages ajoutés au-dessus (`R+1`, `R+2`… en français, `Floor 1`… en anglais) ; `basement: true` ajoute une `Cave` sous le rez-de-chaussée ; hauteurs reprises du rez-de-chaussée. `{count: 2, basement: true}` donne Cave, RDC, R+1.
+- `units: {length?, area?}` (S25.1) : unités d'affichage (`millimeter`, `centimeter`, `meter`, `foot_inch` ; `square_meter`, `square_foot`) ; le fichier garde des millimètres (INV-8).
+- Erreurs : `template_not_found`, `invalid_input` (niveaux hors de 1 à 5)
+- Story : S01.1, S01.6, S25.1
 
 Entrée :
 
@@ -9352,8 +9362,10 @@ Entrée :
 | --- | --- | --- | --- |
 | `country` | texte ou `null` | non | Pays, code ISO 3166-1 alpha-2 (défaut `FR`). |
 | `language` | texte ou `null` | non | Langue des documents, BCP 47 (défaut : celle du pays). |
+| `levels` | NewLevels ou `null` | non | Niveaux à créer (S25.1/REQ-11) : niveaux hors sol, rez-de-chaussée compris, et cave. |
 | `name` | texte | oui | Nom du projet. |
 | `template_id` | texte ou `null` | non | Gabarit de départ (S01.6) : `maison-individuelle` ou identifiant d'un gabarit de l'utilisateur (`template.list`). |
+| `units` | NewUnits ou `null` | non | Unités d'affichage (S25.1/REQ-08) ; par défaut celles du pays. Le fichier garde des millimètres (INV-8). |
 
 Sortie :
 
@@ -9488,7 +9500,8 @@ Schéma : [`commands/project.restore_locale.schema.json`](commands/project.resto
 **session** : Enregistre le document dans un fichier .plancraft (écriture sûre).
 
 - En bref : entrée `{doc, path?}` (défaut : fichier du document) ; sortie `{path, bytes, warnings}` ; écriture dans un fichier temporaire puis renommage ; la version précédente du fichier devient une archive datée (`archive_failed` en avertissement si impossible) ; la récupération du projet est retirée
-- Story : S01.2
+- S25.1 : l'archive reçoit `thumbnail.png`, vignette du plan (rez-de-chaussée) de 256 × 192 pixels, et le projet passe en tête des projets récents (`recent.list`) ; `project.open` fait de même avec la vignette de l'archive
+- Story : S01.2, S25.1
 
 Entrée :
 
@@ -9705,6 +9718,95 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `level_not_found`, `proposal_not_found`, `render_unavailable`, `view_not_found`.
 
 Schéma : [`commands/proposal.preview.schema.json`](commands/proposal.preview.schema.json)
+
+## Projets récents (`recent.*`)
+
+Projets récents du poste (S25.1), rangés dans `preferences/recent.json` du stockage de
+l'application (`{version: 1, items: [{path, name, opened_at}]}`), jamais dans le projet : un chemin
+récent est une donnée personnelle locale. `project.open` et `project.save` mettent le projet en
+tête, sans doublon ; au-delà de 20, le plus ancien sort. La vignette de chaque récent
+(`thumbnail.png` de l'archive, 256 × 192 pixels) est copiée sous `preferences/recent/`. Dans le
+navigateur, la page garde ces entrées dans le stockage local de l'origine et un récent existe s'il
+est parmi les projets gardés. La préférence `files.recent_max` (S25.2) règle seulement la longueur
+du menu Fichier > Récents ; l'écran d'accueil montre les 20.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `recent.forget` | session | Retire un chemin des projets récents du poste. |
+| `recent.list` | read | Liste les projets récents (au plus 20), du plus récent au plus ancien, avec leur vignette. |
+
+### `recent.forget`
+
+**session** : Retire un chemin des projets récents du poste.
+
+- En bref : entrée `{path}` ; sortie `{removed}` ; retire le chemin et sa vignette ; préférence du poste, offerte à l'interface et à la CLI mais pas aux agents MCP (`command_not_found`)
+- Erreurs : `invalid_input` (chemin vide), `storage_failed`
+- Story : S25.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `path` | texte | oui | Chemin à retirer des récents. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `removed` | booléen | oui | Le chemin était dans les récents. |
+
+Erreurs : `command_not_found`, `invalid_input`, `storage_failed`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command recent.forget '{"path":"/projets/ancienne-maison.plancraft"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "removed": false
+}
+```
+
+Schéma : [`commands/recent.forget.schema.json`](commands/recent.forget.schema.json)
+
+### `recent.list`
+
+**read** : Liste les projets récents (au plus 20), du plus récent au plus ancien, avec leur vignette.
+
+- En bref : entrée `{}` ; sortie `{items: [{path, name, opened_at, exists, thumbnail?}]}`, au plus 20, du plus récent au plus ancien ; `exists: false` quand le fichier n'est plus à son chemin ; `thumbnail` = PNG en base64
+- Story : S25.1
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `items` | tableau de RecentItem | oui | Au plus 20 projets, du plus récent au plus ancien. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command recent.list '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "items": []
+}
+```
+
+Schéma : [`commands/recent.list.schema.json`](commands/recent.list.schema.json)
 
 ## Reprise après plantage (`recovery.*`)
 

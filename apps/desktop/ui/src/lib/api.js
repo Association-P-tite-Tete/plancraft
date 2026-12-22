@@ -46,6 +46,11 @@ export const api = {
   prefs: () => backend.call("ui_prefs"),
   setPref: (key, value) => backend.call("ui_set_pref", { key, value }),
   resetPrefs: (keys) => backend.call("ui_reset_prefs", { keys }),
+  /** Écran d'accueil (S25.1) : récents, gabarits, pays et valeurs par défaut de l'assistant. */
+  home: () => backend.call("ui_home"),
+  createProject: (answers) => backend.call("ui_create_project", { answers }),
+  forgetRecent: (path) => backend.call("ui_forget_recent", { path }),
+  openRecent: (path) => backend.call("ui_open_recent", { path }),
   /** Appel générique d'un panneau (S24.2) : une commande du registre, sa sortie JSON. */
   call: (command, args = {}) => backend.call("ui_call", { command, args }),
   /** F1 (S25.4) : panneau Aide ouvert sur l'aide du contexte ; `panel` a le focus. */

@@ -273,6 +273,8 @@
     "proposal.apply",
     "proposal.create",
     "proposal.discard",
+    "recent.forget",
+    "recent.list",
     "recovery.discard",
     "recovery.list",
     "recovery.open",
