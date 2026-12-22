@@ -224,6 +224,18 @@
       "story": "S11.5"
     },
     {
+      "name": "diagnostic.delete",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf sans diagnostic : rien à modifier ni à retirer (voir crates/plancraft-commands/tests/diagnostic.rs).",
+      "story": "S21.1"
+    },
+    {
+      "name": "diagnostic.update",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf sans diagnostic : rien à modifier ni à retirer (voir crates/plancraft-commands/tests/diagnostic.rs).",
+      "story": "S21.1"
+    },
+    {
       "name": "dimension.auto",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
@@ -294,6 +306,12 @@
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S15.1"
+    },
+    {
+      "name": "dossier.generate",
+      "check": "example",
+      "reason": "Écrit le dossier acquéreur PDF sur le disque, comme export.pdf : pas d'exemple rejoué dans le catalogue (voir crates/plancraft-render/tests/dossier.rs).",
+      "story": "S11.4"
     },
     {
       "name": "dropceiling.create",

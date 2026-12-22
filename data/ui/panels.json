@@ -45,6 +45,24 @@
       "mode": "simple",
       "open": false,
       "refresh": ["sheet.list", "view.list"]
+    },
+    {
+      "id": "diagnostics",
+      "component": "diagnostics",
+      "icon": "alert",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["diagnostic.list"]
+    },
+    {
+      "id": "dossier",
+      "component": "dossier",
+      "icon": "export",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["lot.report"]
     }
   ]
 }

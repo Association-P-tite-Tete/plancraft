@@ -14,6 +14,7 @@ pub mod app;
 pub mod command;
 pub mod defect;
 pub mod dimension;
+pub mod dossier;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod dxf;
 pub mod elec;
@@ -29,6 +30,7 @@ pub mod hatch;
 pub mod hd;
 pub mod index;
 pub mod interactive;
+pub mod iptc;
 pub mod kitchen;
 pub mod lot;
 pub mod material;

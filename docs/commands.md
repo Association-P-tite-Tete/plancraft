@@ -54,9 +54,11 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Rapports d'incident (`crash.*`) | [`crash.report`](#crashreport) |
 | Désordres de visite (`defect.*`) | [`defect.add`](#defectadd), [`defect.delete`](#defectdelete), [`defect.list`](#defectlist), [`defect.restore`](#defectrestore), [`defect.update`](#defectupdate) |
 | Description (`description.*`) | [`description.edit`](#descriptionedit), [`description.export`](#descriptionexport), [`description.generate`](#descriptiongenerate), [`description.restore`](#descriptionrestore) |
+| Diagnostic (`diagnostic.*`) | [`diagnostic.add`](#diagnosticadd), [`diagnostic.delete`](#diagnosticdelete), [`diagnostic.list`](#diagnosticlist), [`diagnostic.restore`](#diagnosticrestore), [`diagnostic.update`](#diagnosticupdate) |
 | Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Lucarnes (`dormer.*`) | [`dormer.create`](#dormercreate), [`dormer.delete`](#dormerdelete), [`dormer.update`](#dormerupdate) |
+| Dossier acquéreur (`dossier.*`) | [`dossier.generate`](#dossiergenerate) |
 | Faux plafonds (`dropceiling.*`) | [`dropceiling.create`](#dropceilingcreate), [`dropceiling.delete`](#dropceilingdelete), [`dropceiling.list`](#dropceilinglist), [`dropceiling.restore`](#dropceilingrestore), [`dropceiling.update`](#dropceilingupdate) |
 | Électricité (`elec.*`) | [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
@@ -1631,6 +1633,208 @@ Sortie de la commande :
 
 Schéma : [`commands/description.restore.schema.json`](commands/description.restore.schema.json)
 
+## Diagnostic (`diagnostic.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `diagnostic.add` | write | Rattache au projet un diagnostic (type, date, usage, résultat, lot, rapport joint) et rend sa fin de validité. |
+| `diagnostic.delete` | write | Retire un diagnostic du projet. |
+| `diagnostic.list` | read | Liste les diagnostics avec leur fin de validité, leur statut et les alertes d'expiration. |
+| `diagnostic.restore` | write | Remet les diagnostics et les ressources du projet (annulation). |
+| `diagnostic.update` | write | Modifie un diagnostic : type, date, usage, résultat, lot ou rapport joint. |
+
+### `diagnostic.add`
+
+**write** : Rattache au projet un diagnostic (type, date, usage, résultat, lot, rapport joint) et rend sa fin de validité.
+
+- En bref : entrée `{doc, type, date, usage?: "sale"|"rental", result?, below_threshold?, lot_id?, file_path?, asset_id?}` ; sortie `{diagnostic_id, valid_until?, file?}` ; inverse : `diagnostic.restore` (diagnostics et ressources précédents)
+- 9 types : `asbestos` (amiante), `lead` (plomb), `termites`, `electrical`, `gas`, `dpe`, `risks` (état des risques), `sanitation` (assainissement), `measurement` (mesurage) ; usage par défaut : vente
+- Fin de validité calculée à la lecture avec la règle `<pays>.diagnostics.<type>` du référentiel (S18.14), jamais enregistrée : version en vigueur à la date du diagnostic, sinon celle du jour (anciens DPE). Fin **exclue** (le diagnostic n'est plus valable ce jour-là), en mois calendaires
+- Plomb `below_threshold` : sans limite de durée ; amiante en vente fait avant la date du référentiel : à refaire ; amiante et mesurage : sans terme ; termites et assainissement en location : non exigés ; âge de l'installation (électricité, gaz) non contrôlé
+- Rapport joint (PDF, PNG, JPEG, WebP) rangé dans les ressources du paquet sous son empreinte SHA-256 ; le rejeu le désigne par `asset_id` sans relire le fichier
+- Erreurs : `unknown_diagnostic_type`, `lot_not_found`, `unsupported_media_type`, `asset_too_large`, `file_not_found`, `invalid_input` (date illisible)
+- Story : S21.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `asset_id` | texte ou `null` | non | Rapport déjà dans le projet (`asset.add`), à la place de `file_path`. |
+| `below_threshold` | booléen | non | Aucune valeur au-dessus des seuils (plomb : validité sans limite de durée). |
+| `date` | texte | oui | Date de réalisation `AAAA-MM-JJ`. |
+| `diagnostic_id` | texte ou `null` | non | Identifiant imposé (rejeu). |
+| `doc` | texte | oui | Document visé. |
+| `file_path` | texte ou `null` | non | Rapport à joindre : fichier de l'hôte (PDF, PNG, JPEG, WebP). |
+| `lot_id` | texte ou `null` | non | Lot concerné ; absent : tout le bien. |
+| `result` | texte ou `null` | non | Résultat résumé, en texte libre. |
+| `type` | texte | oui | Type de diagnostic : `asbestos`, `lead`, `termites`, `electrical`, `gas`, `dpe`, `risks`, `sanitation` ou `measurement` ; un autre type est refusé (`unknown_diagnostic_type`). |
+| `usage` | `sale`, `rental` | non | Usage ; absent : vente. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `diagnostic_id` | texte | oui |  |
+| `file` | texte ou `null` | non | Rapport joint (ressource du projet). |
+| `valid_until` | texte ou `null` | non | Fin de validité (exclue) à la date du jour ; absente : sans limite de durée, non exigé pour cet usage ou sans règle pour ce pays. |
+
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `lot_not_found`, `unknown_diagnostic_type`, `unsupported_media_type`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command diagnostic.add '{"date":"2025-01-10","type":"electrical","usage":"sale"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "diagnostic_id": "01a24f84-4c00-7000-8000-000000000003",
+  "valid_until": "2028-01-10"
+}
+```
+
+Schéma : [`commands/diagnostic.add.schema.json`](commands/diagnostic.add.schema.json)
+
+### `diagnostic.delete`
+
+**write** : Retire un diagnostic du projet.
+
+- En bref : entrée `{doc, diagnostic_id}` ; sortie `{}` ; inverse : `diagnostic.restore`
+- Erreurs : `diagnostic_not_found`
+- Story : S21.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `diagnostic_id` | texte | oui |  |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `diagnostic_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/diagnostic.delete.schema.json`](commands/diagnostic.delete.schema.json)
+
+### `diagnostic.list`
+
+**read** : Liste les diagnostics avec leur fin de validité, leur statut et les alertes d'expiration.
+
+- En bref : entrée `{doc, lot_id?}` ; sortie `{today, diagnostics: [{id, type, date, usage, valid_until, status, days_left?, note?, rule_id?, result?, lot_id?, file?}], alerts: [{diagnostic_id, type, status, valid_until}]}` ; lecture seule
+- Statuts à la date de l'horloge : `valid`, `expiring_soon` (fin dans moins de 30 jours), `expired` (à partir du jour de la fin), `not_required`, `unknown` (pas de règle pour ce pays)
+- `alerts` : diagnostics `expiring_soon` ou `expired` ; `lot_id` : ce lot et les diagnostics de tout le bien
+- Story : S21.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lot_id` | texte ou `null` | non | Seulement les diagnostics de ce lot et ceux de tout le bien. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `alerts` | tableau de Alert | oui | Diagnostics expirés ou dont la fin est dans moins de 30 jours. |
+| `diagnostics` | tableau de ListEntry | oui | Diagnostics par type puis par date. |
+| `today` | texte | oui | Date du jour utilisée pour les statuts. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command diagnostic.list '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "alerts": [],
+  "diagnostics": [],
+  "today": "2026-12-07"
+}
+```
+
+Schéma : [`commands/diagnostic.list.schema.json`](commands/diagnostic.list.schema.json)
+
+### `diagnostic.restore`
+
+**write** : Remet les diagnostics et les ressources du projet (annulation).
+
+- En bref : entrée `{doc, diagnostics, assets}` ; sortie `{}` ; remet les diagnostics et les ressources (annulation des commandes `diagnostic.*`)
+- Story : S21.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `assets` | objet | oui | Ressources du projet à remettre. |
+| `diagnostics` | tableau de Diagnostic | oui |  |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command diagnostic.restore '{"assets":{},"diagnostics":[]}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
+
+Schéma : [`commands/diagnostic.restore.schema.json`](commands/diagnostic.restore.schema.json)
+
+### `diagnostic.update`
+
+**write** : Modifie un diagnostic : type, date, usage, résultat, lot ou rapport joint.
+
+- En bref : entrée `{doc, diagnostic_id, type?, date?, usage?, result?, below_threshold?, lot_id?, file_path?, asset_id?, remove_file?}` ; sortie `{diagnostic_id, file?}` ; inverse : `diagnostic.restore`
+- `result` vide : effacé ; `lot_id: null` : tout le bien
+- Erreurs : `diagnostic_not_found`, `unknown_diagnostic_type`, `lot_not_found`, `unsupported_media_type`
+- Story : S21.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `asset_id` | texte ou `null` | non | Nouveau rapport, déjà dans le projet. |
+| `below_threshold` | booléen ou `null` | non |  |
+| `date` | texte ou `null` | non |  |
+| `diagnostic_id` | texte | oui |  |
+| `doc` | texte | oui | Document visé. |
+| `file_path` | texte ou `null` | non | Nouveau rapport : fichier de l'hôte. |
+| `lot_id` | texte ou `null` | non | Lot ; `null` : tout le bien. |
+| `remove_file` | booléen | non | Retire le rapport joint. |
+| `result` | texte ou `null` | non | Résultat résumé ; vide : effacé. |
+| `type` | texte ou `null` | non | Type de diagnostic (voir `diagnostic.add`). |
+| `usage` | `sale`, `rental` ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `diagnostic_id` | texte | oui |  |
+| `file` | texte ou `null` | non | Rapport joint après modification (ressource du projet). |
+
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `diagnostic_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `lot_not_found`, `unknown_diagnostic_type`, `unsupported_media_type`.
+
+Schéma : [`commands/diagnostic.update.schema.json`](commands/diagnostic.update.schema.json)
+
 ## Cotes (`dimension.*`)
 
 Cotation automatique (S07.1). Le projet garde, par niveau (vue plan) ou par élévation, les options
@@ -2023,6 +2227,55 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `invalid_input`, `invalid_slope`, `no_exterior_walls`.
 
 Schéma : [`commands/dormer.update.schema.json`](commands/dormer.update.schema.json)
+
+## Dossier acquéreur (`dossier.*`)
+
+Dossier de vente d'un bien rénové (S11.4) : un PDF qui assemble, dans l'ordre, la page de garde,
+le sommaire, les plans de chaque niveau, les surfaces par lot, le descriptif des travaux, les
+visuels et les diagnostics. Lecture seule : le projet n'est pas modifié.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `dossier.generate` | read | Assemble le dossier acquéreur en un PDF : page de garde, sommaire, plans existant et projeté, surfaces par lot, descriptif, visuels et diagnostics. |
+
+### `dossier.generate`
+
+**read** : Assemble le dossier acquéreur en un PDF : page de garde, sommaire, plans existant et projeté, surfaces par lot, descriptif, visuels et diagnostics.
+
+- En bref : entrée `{doc, path, template_id?, sections?, renders?, lot_ids?, language?}` ; sortie `{path, pages, missing_sections, warnings}` ; tâche longue par MCP
+- Sections : `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics` (toutes par défaut) ; une section sans donnée est omise et listée dans `missing_sections`
+- Plans : une feuille A4 paysage par niveau, existant puis projeté quand le projet a des phases, légendée au-dessus du cadre ; signets PDF pour chaque partie
+- Surfaces : habitable et Carrez par lot (ou pour l'ensemble du bien), méthode et règle citées sous le tableau ; une règle non vérifiée donne l'avertissement `rule_unverified`
+- Visuels : images PNG ou JPEG lues sur le disque ; une image marquée comme produite par IA porte une mention visible et donne `ai_generated_render`
+- Diagnostics : validité appréciée au jour de génération ; un diagnostic expiré est signalé dans le PDF et donne `diagnostic_expired`
+- Gabarit : `standard` seul pour l'instant
+- Erreurs : `doc_not_found`, `template_not_found`, `write_failed`, `file_not_found`, `unsupported_image`, `io_error`
+- Story : S11.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `language` | texte ou `null` | non | Langue du dossier (`fr`, `en`) ; absente : celle du projet. |
+| `lot_ids` | tableau de texte ou `null` | non | Lots du tableau des surfaces ; absents : tous. |
+| `path` | texte | oui | Fichier `.pdf` écrit. |
+| `renders` | tableau de texte | non | Visuels à joindre (fichiers PNG, JPEG ou WebP de l'hôte) ; le premier sert de visuel principal de la page de garde. |
+| `sections` | tableau de `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics` ou `null` | non | Sections voulues, dans l'ordre du modèle ; absentes : toutes. |
+| `template_id` | texte ou `null` | non | Modèle de dossier ; absent : `standard`. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `missing_sections` | tableau de `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics` | oui | Sections demandées omises faute de données (REQ-09). |
+| `pages` | entier (min 0) | oui | Pages du PDF, attributions comprises. |
+| `path` | texte | oui |  |
+| `warnings` | tableau de DossierWarning | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `template_not_found`, `unsupported_image`, `write_failed`.
+
+Schéma : [`commands/dossier.generate.schema.json`](commands/dossier.generate.schema.json)
 
 ## Faux plafonds (`dropceiling.*`)
 
@@ -12822,6 +13075,26 @@ Sortie de la commande :
         "view.list"
       ],
       "slot": "right"
+    },
+    {
+      "component": "diagnostics",
+      "icon": "alert",
+      "id": "diagnostics",
+      "name": "Diagnostics",
+      "refresh": [
+        "diagnostic.list"
+      ],
+      "slot": "right"
+    },
+    {
+      "component": "dossier",
+      "icon": "export",
+      "id": "dossier",
+      "name": "Dossier acquéreur",
+      "refresh": [
+        "lot.report"
+      ],
+      "slot": "right"
     }
   ]
 }
@@ -14573,19 +14846,23 @@ Schéma : [`commands/wall.set_type.schema.json`](commands/wall.set_type.schema.j
 
 **write** : Modifie un mur (extrémités, épaisseur, hauteur, alignement) ; les raccords suivent.
 
-- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?}` ; seules les propriétés fournies changent, les raccords suivent ; `thickness` refusée (`invalid_input`) sur un mur typé ; ouvertures et doublages gardent leur distance au départ du mur : `opening_out_of_wall` si le mur raccourci coupe une ouverture, `opening_too_high` si le mur abaissé passe sous un linteau de fenêtre, `wall_too_thin` si un galandage ne tient plus, `niche_too_deep` si une niche traverserait le mur aminci ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
-- Story : S03.1
+- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?, thickness_end?, batter?: {left?, right?}, shape?}` ; seules les propriétés fournies changent, les raccords suivent ; `thickness` refusée (`invalid_input`) sur un mur typé ; ouvertures et doublages gardent leur distance au départ du mur : `opening_out_of_wall` si le mur raccourci coupe une ouverture, `opening_too_high` si le mur abaissé passe sous un linteau de fenêtre, `wall_too_thin` si un galandage ne tient plus, `niche_too_deep` si une niche traverserait le mur aminci ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
+- Mur ancien (S03.7) : `thickness` est l'épaisseur au départ, `thickness_end` celle de la fin (interpolée entre les deux, mur simple seulement) ; `batter` = fruit de chaque face, retrait horizontal en tête en mm (positif vers l'intérieur du mur), montré en coupe et en 3D, surfaces de face réelles dans les métrés ; `shape` remplace toute la forme (`{}` : mur droit d'épaisseur constante) ; épaisseur nulle ou négative à une extrémité, en pied ou en tête : `invalid_thickness`. `wall.list` donne `thickness_end` et `batter` `[gauche, droite]`
+- Story : S03.1, S03.7
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `alignment` | `center`, `left`, `right` ou `null` | non |  |
+| `batter` | BatterInput ou `null` | non | Fruit de chaque face en mm (retrait horizontal en tête, positif vers l'intérieur). |
 | `doc` | texte | oui | Document visé. |
 | `end` | tableau de nombre ou `null` | non | Nouvelle fin `[x, y]` en mm. |
 | `height` | nombre ou `null` | non | Hauteur en mm. |
+| `shape` | WallShape ou `null` | non | Forme complète (remplace `thickness_end` et `batter`) ; `{}` rend le mur droit d'épaisseur constante. Sert surtout d'annulation. |
 | `start` | tableau de nombre ou `null` | non | Nouveau début `[x, y]` en mm. |
 | `thickness` | nombre ou `null` | non | Épaisseur en mm. |
+| `thickness_end` | nombre ou `null` | non | Épaisseur à l'extrémité de fin en mm (mur ancien, S03.7) : l'épaisseur varie depuis `thickness` au départ ; mur simple seulement. |
 | `wall_id` | texte | oui | Mur à modifier. |
 
 Sortie :
@@ -14594,7 +14871,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `wall_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `niche_too_deep`, `opening_out_of_wall`, `opening_too_high`, `wall_not_found`, `wall_too_short`, `wall_too_thin`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_thickness`, `niche_too_deep`, `opening_out_of_wall`, `opening_too_high`, `wall_not_found`, `wall_too_short`, `wall_too_thin`.
 
 Schéma : [`commands/wall.update.schema.json`](commands/wall.update.schema.json)
 

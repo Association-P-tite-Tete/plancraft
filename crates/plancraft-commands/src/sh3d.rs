@@ -387,6 +387,7 @@ impl Session<Workspace> for ImportSh3d {
                 linings: Vec::new(),
                 openings: Vec::new(),
                 niches: Vec::new(),
+                shape: None,
             });
             report.walls += 1;
         }
