@@ -26,6 +26,37 @@
   "kind": "read",
   "output": {
     "$defs": {
+      "Location": {
+        "additionalProperties": false,
+        "description": "Position géographique du projet (S06.8/REQ-01).",
+        "properties": {
+          "lat": {
+            "description": "Latitude en degrés (nord positif).",
+            "format": "double",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "type": "number"
+          },
+          "lon": {
+            "description": "Longitude en degrés (est positif).",
+            "format": "double",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "type": "number"
+          },
+          "timezone": {
+            "description": "Fuseau horaire IANA, par exemple `Europe/Paris`.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "lat",
+          "lon",
+          "timezone"
+        ],
+        "type": "object"
+      },
       "ParcelOutput": {
         "properties": {
           "area_m2": {
@@ -214,6 +245,21 @@
           "scale"
         ],
         "type": "object"
+      },
+      "SunSetting": {
+        "additionalProperties": false,
+        "description": "Instant d'ensoleillement (S06.8/REQ-03).",
+        "properties": {
+          "datetime": {
+            "description": "Date et heure locales au fuseau du projet, `AAAA-MM-JJTHH:MM[:SS]`.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "datetime"
+        ],
+        "type": "object"
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -241,6 +287,17 @@
           "null"
         ]
       },
+      "location": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Location"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Position géographique (S06.8)."
+      },
       "north_deg": {
         "description": "Direction du nord en degrés (sens horaire depuis le haut de la feuille), ou `null`.",
         "format": "double",
@@ -266,6 +323,17 @@
           "$ref": "#/$defs/SitePlan"
         },
         "type": "array"
+      },
+      "sun": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SunSetting"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Instant d'ensoleillement montré en 3D (S06.8)."
       }
     },
     "required": [

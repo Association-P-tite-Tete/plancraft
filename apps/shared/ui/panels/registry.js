@@ -7,9 +7,11 @@ export const PANELS = {
   library: () => import("../../../desktop/ui/src/panels/LibraryPanel.svelte"),
   journal: () => import("../../../desktop/ui/src/panels/JournalPanel.svelte"),
   phases: () => import("../../../desktop/ui/src/panels/PhasesPanel.svelte"),
+  levels: () => import("../../../desktop/ui/src/panels/LevelsPanel.svelte"),
   sheets: () => import("./sheets/SheetsPanel.svelte"),
   diagnostics: () => import("./diagnostics/DiagnosticsPanel.svelte"),
   dossier: () => import("./dossier/DossierPanel.svelte"),
+  help: () => import("../help/HelpPanel.svelte"),
 };
 
 /** Chargeur du composant `component`, ou `null` s'il n'est pas enregistré. */

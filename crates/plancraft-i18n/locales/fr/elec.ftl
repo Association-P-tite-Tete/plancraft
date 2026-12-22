@@ -63,6 +63,7 @@ elec-circuit-update-summary = Modifie un circuit : usage, section, calibre, diff
 elec-circuit-delete-summary = Supprime un circuit ; son numéro n'est pas redonné.
 elec-circuit-assign-summary = Rattache des appareils à un circuit ; un appareil déjà rattaché quitte son circuit.
 elec-circuit-unassign-summary = Détache des appareils de leur circuit.
+elec-bom-summary = Nomenclature électrique : appareils par type, protections du tableau et longueurs de câble par section, pour le chiffrage.
 elec-circuit-list-summary = Liste les circuits avec leurs points comparés au maximum du référentiel, et les points rattachés à aucun circuit.
 elec-panel-default-name = Tableau { $n }
 elec-panel-equipment-rcd = Interrupteur différentiel

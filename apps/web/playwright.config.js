@@ -22,7 +22,18 @@ export default defineConfig({
   workers: 1,
   reporter: [["list"]],
   use: { baseURL: "http://localhost:4173/", locale: "fr-FR", trace: "off" },
-  projects: wanted.filter((n) => all[n]).map((name) => ({ name, use: { ...all[name] } })),
+  projects: [
+    ...wanted
+      .filter((n) => all[n])
+      .map((name) => ({ name, use: { ...all[name] }, testIgnore: /captures\.spec\.js/ })),
+    // Captures du guide utilisateur (S25.5/REQ-03) : `npx playwright test --project=captures`,
+    // taille et thème fixes pour des images stables.
+    {
+      name: "captures",
+      testMatch: /captures\.spec\.js/,
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 }, colorScheme: "light" },
+    },
+  ],
   webServer: {
     command: "npx vite preview --port 4173 --strictPort",
     url: "http://localhost:4173/",
