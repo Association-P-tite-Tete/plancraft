@@ -2,15 +2,16 @@
 :root {
   --paper: var(--surface-paper);
   font-family: var(--font-text);
-  font-size: 13px;
+  /* 13 px par défaut ; suit la taille de texte choisie dans le système (S14.14/REQ-06). */
+  font-size: 81.25%;
   color: var(--ink);
   background: var(--paper);
 }
 * { box-sizing: border-box; }
 html, body, #app { margin: 0; height: 100%; overflow: hidden; }
 .panel { height: 100%; display: flex; flex-direction: column; }
-.panel.toolbar { flex-direction: row; align-items: center; gap: 4px; padding: 0 8px; border-bottom: 1px solid var(--line); }
-.panel.status { flex-direction: row; align-items: center; gap: 16px; padding: 0 10px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.panel.toolbar { flex-direction: row; align-items: center; gap: 4px; padding: 0 8px; overflow-x: auto; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.panel.status { flex-direction: row; align-items: center; gap: 16px; padding: 0 10px; overflow-x: auto; white-space: nowrap; border-top: 1px solid var(--line); font-size: 0.923rem; color: var(--muted); }
 .panel.side { border-left: 1px solid var(--line); }
 button { font: inherit; color: inherit; background: none; border: 1px solid transparent; border-radius: var(--radius-medium); padding: 4px 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
 button:hover { background: var(--surface-hover); }
@@ -20,9 +21,18 @@ button img { width: 20px; height: 20px; }
 .sep { width: 1px; align-self: stretch; margin: 8px 4px; background: var(--line); }
 .spacer { flex: 1; }
 select, input { font: inherit; border: 1px solid var(--line); border-radius: var(--radius-small); padding: 3px 5px; background: var(--surface-field); color: var(--ink); min-width: 0; }
-h2 { font-family: var(--font-title); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 10px 10px 6px; }
+h2 { font-family: var(--font-title); font-size: 0.923rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 10px 10px 6px; }
 .error { color: var(--warn); margin: 4px 10px; }
+/* Une erreur se reconnaît aussi sans la couleur (S14.14/REQ-04). */
+.error::before { content: "⚠ " / ""; }
 .assistant { color: var(--ok); font-weight: 600; }
 code, .mono { font-family: var(--font-mono); }
 /* Thème sombre : l'encre des icônes suit le jeton `ink` (composant Icône, S14.8/REQ-07). */
 
+/* Focus du clavier (S14.14/REQ-02) : contour de 2 px, contraste contrôlé dans design/tokens.json. */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.panel :focus-visible { outline-offset: -2px; }
+/* Le système demande moins d'animations (S14.14/REQ-07). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
+}

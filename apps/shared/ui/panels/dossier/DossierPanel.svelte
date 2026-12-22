@@ -108,8 +108,8 @@
 
 <style>
   .dossier { display: flex; flex-direction: column; gap: 4px; padding: 0 8px 8px; overflow: auto; }
-  h3 { font-size: 12px; color: var(--muted); margin: 8px 0 2px; }
-  .hint, .empty { color: var(--muted); margin: 2px 0; font-size: 12px; }
+  h3 { font-size: 0.923rem; color: var(--muted); margin: 8px 0 2px; }
+  .hint, .empty { color: var(--muted); margin: 2px 0; font-size: 0.923rem; }
   .lot { display: flex; gap: 6px; align-items: center; }
   textarea, input { font: inherit; width: 100%; box-sizing: border-box; }
   .error { color: var(--danger, #c62828); margin: 2px 0; }

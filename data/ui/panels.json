@@ -72,6 +72,16 @@
       "help_id": "guide.export"
     },
     {
+      "id": "outline",
+      "component": "outline",
+      "icon": "layers",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["project.describe", "selection.get"],
+      "help_id": "guide.start"
+    },
+    {
       "id": "help",
       "component": "help",
       "icon": "search",

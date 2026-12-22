@@ -72,6 +72,6 @@
   .menu { position: fixed; z-index: 5; min-width: 180px; padding: 4px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-medium); outline: none; }
   button { display: flex; gap: 12px; align-items: center; justify-content: space-between; width: 100%; padding: 4px 8px; border: 0; background: none; text-align: left; }
   button:hover:not(:disabled), button:focus-visible { background: var(--surface-pressed); }
-  kbd { color: var(--muted); font: inherit; font-size: 12px; }
+  kbd { color: var(--muted); font: inherit; font-size: 0.923rem; }
   .sub { padding-left: 12px; }
 </style>

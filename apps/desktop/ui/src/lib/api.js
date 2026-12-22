@@ -16,6 +16,9 @@ export function setBackend(b) {
 /** Évènement envoyé par l'application quand son état change. */
 export const REFRESH = "plancraft://refresh";
 
+/** Évènement : la webview nommée reçoit le focus du clavier (S14.14). */
+export const FOCUS_REGION = "plancraft://focus-region";
+
 export const api = {
   state: () => backend.call("ui_state"),
   setTool: (name) => backend.call("ui_set_tool", { name }),
@@ -49,5 +52,12 @@ export const api = {
   help: (panel) => backend.call("ui_help", { panel: panel ?? null }),
   /** Lien vers le guide publié en ligne (S25.4/REQ-08). */
   openUrl: (url) => backend.call("ui_open_url", { url }),
+  /** Touche passée à la vue de dessin par un panneau (S14.14/REQ-01). */
+  key: (key) => backend.call("ui_key", { key }),
+  /** F6 dans une webview (S14.14/REQ-01) : focus à la zone suivante de la fenêtre. */
+  focusRegion: (from, back) => backend.call("ui_focus_region", { from, back }),
+  /** Taille du texte mesurée dans la page (S14.14/REQ-06). */
+  textScale: (pixels) => backend.call("ui_text_scale", { pixels }),
+  onFocusRegion: (handler) => backend.listen(FOCUS_REGION, handler),
   onRefresh: (handler) => backend.listen(REFRESH, handler),
 };

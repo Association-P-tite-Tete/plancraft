@@ -7,10 +7,12 @@
   import App from "../../desktop/ui/src/App.svelte";
   import { translator } from "../../desktop/ui/src/lib/i18n.js";
   import { focusedPanel } from "../../shared/ui/help/help.js";
+  import { keptByControl, nextRegion, viewKey } from "../../shared/ui/a11y/keys.js";
 
   let { backend, strings, gpu, files, projects = [], onopenstored, ondropfiles } = $props();
   let t = $derived(translator(strings));
 
+  let page = $state();
   let host = $state();
   let canvas = $state();
   let overlay = $state();
@@ -138,8 +140,21 @@
       act("ui_action", { name: `edit:${edit}` });
       return;
     }
-    if (mod || e.altKey || typing(document.activeElement)) return;
-    act("web_key", { key: e.key });
+    // F6 (S14.14/REQ-01) : zone suivante de la page, Maj+F6 la précédente.
+    if (e.key === "F6") {
+      e.preventDefault();
+      nextRegion([...page.querySelectorAll("[data-region]")], document.activeElement, e.shiftKey)?.focus();
+      return;
+    }
+    const focused = document.activeElement;
+    if (typing(focused)) return;
+    // Un bouton ou une liste au focus garde Entrée, Espace et les flèches.
+    const inView = !focused || focused === document.body || focused === canvas;
+    if (!inView && keptByControl(e)) return;
+    const key = viewKey(e);
+    if (!key) return;
+    if (inView && keptByControl(e)) e.preventDefault();
+    act("web_key", { key });
   }
 
   /** Types qu'un dépôt importe dans le projet ouvert (le reste s'ouvre comme un projet). */
@@ -231,16 +246,18 @@
   }
 </script>
 
+<!-- Dépôt de fichiers sur toute la page : le même geste existe au clavier (Ouvrir). -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
+  bind:this={page}
   class="web"
   data-gpu={gpu ?? "none"}
-  role="application"
   ondragenter={dragenter}
   ondragover={dragover}
   ondragleave={dragleave}
   ondrop={drop}
 >
-  <header class="files" role="toolbar" aria-label={t("menu-file")}>
+  <header class="files" data-region="files">
     <button type="button" data-file="new" onclick={() => act("ui_action", { name: "new" })}>{t("menu-file-new")}</button>
     <button type="button" data-file="open" onclick={() => files("open")}>{t("menu-file-open")}</button>
     <button type="button" data-file="stored" onclick={() => (showStored = !showStored)} aria-expanded={showStored}>
@@ -262,17 +279,21 @@
       {/each}
     </ul>
   {/if}
-  <div class="toolbar"><App panel="toolbar" /></div>
-  <nav class="rail"><App panel="rail" /></nav>
-  <div class="viewtabs"><App panel="views" /></div>
-  <main bind:this={host} class="view">
+  <div class="toolbar" data-region="toolbar"><App panel="toolbar" /></div>
+  <div class="rail" data-region="rail"><App panel="rail" /></div>
+  <div class="viewtabs" data-region="views"><App panel="views" /></div>
+  <main bind:this={host} class="view" data-region="view">
     {#if !gpu}
       <p class="nogpu" role="alert" data-no-gpu>{t("web-no-gpu")}</p>
     {/if}
+    <!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
     <canvas
       bind:this={canvas}
       tabindex="0"
+      role="application"
       aria-label={t("web-view")}
+      aria-describedby="view-hint"
+      data-region-focus
       onpointerdown={pointerdown}
       onpointermove={pointermove}
       onpointerup={pointerup}
@@ -280,6 +301,7 @@
       onwheel={wheel}
       oncontextmenu={(e) => e.preventDefault()}
     ></canvas>
+    <p class="view-hint" id="view-hint" data-view-hint>{t("a11y-view-hint")}</p>
     <canvas bind:this={overlay} class="overlay" aria-hidden="true"></canvas>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     {#if dropping}<div class="dropzone" data-dropzone>{dropping}</div>{/if}
@@ -288,7 +310,7 @@
         {#each dropErrors as message, i (i)}
           <li role="alert" data-drop-error>
             {message}
-            <button type="button" aria-label="×" onclick={() => (dropErrors = dropErrors.filter((_, j) => j !== i))}>×</button>
+            <button type="button" aria-label={t("a11y-dismiss")} onclick={() => (dropErrors = dropErrors.filter((_, j) => j !== i))}>×</button>
           </li>
         {/each}
       </ul>
@@ -304,7 +326,7 @@
       onclose={closeMenu}
     />
   {/if}
-  <aside class="side"><App panel="side" /></aside>
+  <aside class="side" aria-label={t("menu-view-panels")} data-region="side"><App panel="side" /></aside>
   <footer class="status"><App panel="status" /></footer>
   {#if prefsOpen}
     <div class="modal" role="dialog" aria-modal="true" aria-label={t("prefs-title")} data-prefs-modal>
@@ -317,20 +339,23 @@
 <style>
   .web {
     display: grid;
-    grid-template-columns: 220px 1fr 320px;
-    grid-template-rows: auto 44px auto 1fr 26px;
+    grid-template-columns: clamp(220px, 17rem, 30vw) minmax(0, 1fr) clamp(320px, 24.6rem, 35vw);
+    grid-template-rows: auto minmax(44px, auto) auto minmax(0, 1fr) minmax(26px, auto);
     grid-template-areas: "files files files" "toolbar toolbar toolbar" "rail viewtabs side" "rail view side" "status status status";
     height: 100vh;
   }
-  .files { grid-area: files; display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
-  .local { font-size: 12px; color: var(--muted); }
+  .files { grid-area: files; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+  .local { font-size: 0.923rem; color: var(--muted); }
   .stored { position: absolute; top: 40px; left: 8px; z-index: 2; margin: 0; padding: 6px; list-style: none; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-medium); min-width: 240px; }
   .muted { color: var(--muted); padding: 4px 6px; }
   .toolbar { grid-area: toolbar; }
   .viewtabs { grid-area: viewtabs; min-width: 0; }
   .rail { grid-area: rail; min-height: 0; overflow: auto; }
   .view { grid-area: view; position: relative; overflow: hidden; min-width: 0; min-height: 0; }
-  .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+  .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .view canvas:focus-visible { outline-offset: -2px; }
+  .view-hint { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; margin: 0; padding: 4px 8px; background: var(--paper); color: var(--ink); border-top: 1px solid var(--line); visibility: hidden; pointer-events: none; }
+  canvas:focus-visible + .view-hint { visibility: visible; }
   .overlay { pointer-events: none; }
   .nogpu { position: absolute; inset: auto 0 auto 0; top: 40%; text-align: center; z-index: 1; color: var(--warn); font-weight: 600; }
   .side { grid-area: side; min-height: 0; overflow: hidden; }
@@ -338,7 +363,7 @@
   .error { position: absolute; bottom: 4px; left: 8px; z-index: 1; }
   .modal { position: fixed; top: 8vh; left: 50%; transform: translateX(-50%); z-index: 3; width: min(560px, 94vw); max-height: 84vh; overflow: auto; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-medium); }
   .modal .close { position: absolute; top: 8px; right: 8px; }
-  .dropzone { position: absolute; inset: 8px; z-index: 3; display: grid; place-items: center; border: 2px dashed var(--accent, var(--line)); border-radius: var(--radius-medium); background: color-mix(in srgb, var(--paper) 80%, transparent); font-size: 20px; font-weight: 600; pointer-events: none; }
+  .dropzone { position: absolute; inset: 8px; z-index: 3; display: grid; place-items: center; border: 2px dashed var(--accent, var(--line)); border-radius: var(--radius-medium); background: color-mix(in srgb, var(--paper) 80%, transparent); font-size: 1.538rem; font-weight: 600; pointer-events: none; }
   .drop-errors { position: absolute; top: 8px; right: 8px; z-index: 3; margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; max-width: 60%; }
   .drop-errors li { display: flex; gap: 8px; align-items: start; padding: 6px 8px; background: var(--paper); border: 1px solid var(--warn); border-radius: var(--radius-medium); }
   .drop-errors button { border: 0; background: none; cursor: pointer; }

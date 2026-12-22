@@ -8,12 +8,14 @@
   import Rail from "../../../shared/ui/rail/Rail.svelte";
   import CommandBar from "../../../shared/ui/commandbar/CommandBar.svelte";
   import VariantCompare from "../../../shared/ui/variant/VariantCompare.svelte";
+  import ViewKeys from "../../../shared/ui/a11y/ViewKeys.svelte";
   import Side from "./Side.svelte";
   import StatusBar from "./StatusBar.svelte";
   import Preferences from "../../../shared/ui/prefs/Preferences.svelte";
   import "./app.css";
 
-  let { panel = "side" } = $props();
+  /** `viewKeys` : la vue de dessin est hors de la page (bureau), un relais prend son focus. */
+  let { panel = "side", viewKeys = false } = $props();
   let state = $state(null);
   let error = $state(null);
   let t = $derived(translator(state?.strings));
@@ -65,6 +67,9 @@
         {t}
         call={(command, args) => run(api.call(command, args))}
       />
+      {#if viewKeys && state.status.project}
+        <ViewKeys {t} onkey={(key) => run(api.key(key))} />
+      {/if}
     {:else if panel === "rail"}
       <Rail
         trades={state.status.palette ?? []}
