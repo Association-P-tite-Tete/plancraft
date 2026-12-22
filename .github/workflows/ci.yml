@@ -14,10 +14,12 @@ on:
 # Condition répétée dans les matrices (le contexte env n'y est pas disponible) :
 #   github.event_name != 'pull_request'
 
-# Une seule exécution par branche ou PR : une nouvelle poussée annule la précédente.
+# Une seule exécution par branche ou PR : une nouvelle poussée annule la précédente. Sur main,
+# l'exécution en cours va au bout (seules celles en attente sont remplacées) : sinon des fusions
+# rapprochées annulent tout et une régression macOS reste invisible pendant des heures.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   CARGO_TERM_COLOR: always
