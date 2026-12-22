@@ -59,7 +59,9 @@ test("S14.22 REQ-02 à REQ-04, REQ-09 : DXF, SVG et PNG téléchargés sans rés
   await expect(dialog).toBeVisible();
   const requests = [];
   page.on("request", (r) => {
-    if (!/^(blob|data):/.test(r.url())) requests.push(r.url());
+    // Les fichiers de l'application elle-même (police au premier usage) ne sont pas des envois.
+    const own = new URL(r.url()).pathname.includes("/assets/");
+    if (!/^(blob|data):/.test(r.url()) && !own) requests.push(r.url());
   });
   for (const [format, ext, head] of [["dxf", "dxf", "SECTION"], ["svg", "svg", "<svg"], ["png_view", "png", "PNG"]]) {
     await dialog.locator(`[data-format=${format}]`).click();
