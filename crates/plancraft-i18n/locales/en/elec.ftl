@@ -63,6 +63,7 @@ elec-circuit-update-summary = Changes a circuit: use, cross-section, rating, res
 elec-circuit-delete-summary = Deletes a circuit; its number is not given again.
 elec-circuit-assign-summary = Assigns devices to a circuit; a device already assigned leaves its circuit.
 elec-circuit-unassign-summary = Detaches devices from their circuit.
+elec-bom-summary = Electrical bill of materials: devices by type, panel protections and cable lengths by cross-section, for pricing.
 elec-circuit-list-summary = Lists circuits with their outlets compared to the referential maximum, and outlets on no circuit.
 elec-panel-default-name = Panel { $n }
 elec-panel-equipment-rcd = Residual current device

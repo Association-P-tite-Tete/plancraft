@@ -77,6 +77,7 @@
     "edit.paste",
     "edit.restore",
     "edit.rotate",
+    "elec.bom",
     "elec.circuit.assign",
     "elec.circuit.create",
     "elec.circuit.delete",

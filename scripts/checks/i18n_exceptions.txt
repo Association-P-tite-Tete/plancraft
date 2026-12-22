@@ -7,6 +7,11 @@ crates/plancraft-cli/src/catalogue.rs
 crates/plancraft-io/src/registry.rs | # Formats lus et écrits\n\n
 crates/plancraft-io/src/registry.rs | \n## Manques des formats partiels\n\n
 
+# Banc de performance (S00.5) : rapport et annotations du job CI pour les développeurs,
+# jamais montrés dans l'application.
+crates/plancraft-bench/src/lib.rs
+crates/plancraft-bench/src/bin/plancraft-bench.rs
+
 # Identifiants de licence SPDX : codes, jamais traduits.
 crates/plancraft-io/src/registry.rs | MIT OR Apache-2.0
 crates/plancraft-commands/src/library.rs | MIT OR Apache-2.0
