@@ -93,7 +93,10 @@ pub fn strokes(p: &Project, level: &Level, d: &ElecDevice) -> Vec<Vec<Point>> {
             origin[1] + right[1] * q[0] + up[1] * q[1],
         ]
     };
-    let (mut out, top) = primitive_strokes(symbol(&p.country, d.kind), world);
+    let (mut out, top) = primitive_strokes(
+        symbol(&plancraft_commands::elec::convention(p), d.kind),
+        world,
+    );
     if d.quantity > 1 {
         let c = world([0.0, top + QUANTITY_GAP_MM + QUANTITY_TEXT_MM / 2.0]);
         out.extend(text::strokes(

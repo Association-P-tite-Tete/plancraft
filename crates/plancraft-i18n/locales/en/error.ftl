@@ -30,6 +30,8 @@ error-rule-not-found = Rule "{ $id }" does not exist.
 error-rule-missing-for-country = No rule "{ $id }" for country { $country } on { $date }.
 error-unsupported-schema = Unsupported schema: only IFC4 is written.
 error-lot-not-found = Lot "{ $lot_id }" does not exist.
+error-diagnostic-not-found = Diagnostic "{ $diagnostic_id }" does not exist.
+error-unknown-diagnostic-type = Diagnostic type "{ $type }" does not exist (asbestos, lead, termites, electrical, gas, dpe, risks, sanitation, measurement).
 error-shape-not-found = Takeoff shape "{ $shape_id }" does not exist.
 error-lot-number-taken = Lot number "{ $number }" is already taken.
 error-point-outside-room = The point is outside room "{ $room_id }".
@@ -48,6 +50,7 @@ error-invalid-profile = Unknown regulatory profile: "{ $profile }". Allowed prof
 error-invalid-date = Invalid date: "{ $date }". Expected format: YYYY-MM-DD.
 error-template-name-taken = A template named "{ $name }" already exists.
 error-template-not-found = Template "{ $template_id }" does not exist.
+error-sample-unavailable = The sample project is not available ({ $detail }).
 error-cancelled = The command was stopped on request.
 error-input-required = The user must confirm before the command is applied.
 error-confirmation-declined = The proposal was declined: the project is unchanged.
@@ -166,6 +169,17 @@ error-invalid-value = Value "{ $value }" cannot be read: expected a number, an I
 error-op-not-found = Operation "{ $op_id }" is not in the history: nothing was undone.
 error-host-too-small = The { $width } mm appliance does not fit in a { $host_width } mm cabinet.
 error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
+error-invalid-thickness = Impossible wall thickness ({ $thickness } mm): each end must keep a positive thickness, at the foot and at the top once the batters are taken off.
+error-invalid-format = Invalid layout format: the piece dimensions must be positive ({ $w } × { $h } mm) and the joint zero or more ({ $joint } mm).
+error-layout-not-found = Room "{ $room_id }" has no floor layout.
+error-defect-not-found = Defect "{ $defect_id }" does not exist.
+error-unsupported-image = The file "{ $path }" is not a recognised image (PNG, JPEG, WebP, TIFF).
+error-paragraph-not-found = Paragraph "{ $paragraph_id }" does not exist in the description.
+error-revision-description-required = The revision description is empty: describe the change.
+error-revision-scheme-locked = Sheet "{ $sheet_id }" already has revisions in another scheme.
+error-zone-out-of-wall = The zone goes beyond the face of wall "{ $wall_id }" (length { $length } mm, height { $height } mm).
+error-walls-not-contiguous = Wall "{ $wall_id }" does not touch the previous one: a zone only continues across adjoining walls.
+error-zone-not-found = Wall covering zone "{ $zone_id }" does not exist.
 error-above-structural-ceiling = The suspended ceiling ({ $height } mm, { $thickness } mm thick) is above the structural ceiling ({ $structural } mm).
 error-ceiling-not-found = Suspended ceiling "{ $ceiling_id }" not found.
 error-boxing-not-found = Boxing "{ $boxing_id }" not found.
@@ -178,6 +192,18 @@ error-tool-not-found = No tool “{ $tool }” in the registry.
 error-tool-gesture-invalid = The “{ $gesture }” gesture of tool “{ $tool }” does not find its fields in command “{ $command }”.
 error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.
 error-last-level = Level "{ $name }" is the only one in the project: it cannot be deleted.
+error-export-too-large = The file would exceed { $max_bytes } bytes ({ $bytes } bytes), even with textures reduced to the smallest size.
+error-issue-not-found = Issue “{ $issue_id }” does not exist.
+error-viewpoint-not-found = Viewpoint “{ $viewpoint_id }” does not exist in this issue.
+error-invalid-bcf = Unreadable BCF file: { $detail }
+error-tab-not-found = The tab "{ $tab_id }" is not open.
+error-tab-not-closable = The plan tab cannot be closed.
+error-invalid-sh3d = Unreadable .sh3d file: { $detail }
+error-unknown-method = Method "{ $method }" does not exist in the project's pack (methods: { $allowed }).
+
+error-anchor-not-found = Dimension anchor “{ $field }” points to no object of the view.
+error-dimension-not-found = Dimension “{ $dimension_id }” does not exist.
+error-unsupported-view = View “{ $view }” cannot be exported as { $format }.
 
 # S25.10
 error-recovery-not-found = No recovery for project "{ $project_id }".
@@ -186,3 +212,6 @@ error-recovery-unreadable = The project recovery cannot be read; it is kept in t
 # S25.9
 error-format-unknown = Unrecognized format for "{ $name }": this file can be neither opened nor imported.
 error-format-not-supported = "{ $name }" is in the { $format_id } format, which PlanCraft cannot read yet.
+
+# S25.2
+error-storage-failed = The preferences cannot be saved to "{ $path }".

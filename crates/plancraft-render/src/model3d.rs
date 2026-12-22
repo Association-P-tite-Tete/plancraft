@@ -333,11 +333,40 @@ fn walls(p: &Project, level: &Level, parts: &mut Vec<Part>) {
     let geom = plancraft_geom::level_walls_typed(&solid, types);
     let base = level.elevation;
     for (i, w) in level.walls.iter().enumerate() {
+        let first = parts.len();
+        wall_parts(p, level, w, &geom.layers[i], parts);
+        // Faux aplombs (S03.7/REQ-04) : sommets décalés selon leur hauteur.
+        if plancraft_geom::batter::has_batter(w) {
+            let n = plancraft_geom::batter::normal(w);
+            for part in &mut parts[first..] {
+                for q in &mut part.positions {
+                    let d = plancraft_geom::batter::shift(w, types, [q[0], q[1]], q[2] - base);
+                    q[0] += n[0] * d;
+                    q[1] += n[1] * d;
+                }
+            }
+        }
+    }
+
+    linings_3d(p, level, &solid, &geom, parts);
+}
+
+/// Morceaux d'un mur : couches percées des baies, menuiseries, pellicules de finition.
+fn wall_parts(
+    p: &Project,
+    level: &Level,
+    w: &plancraft_model::Wall,
+    layers: &[plancraft_geom::LayerShape],
+    parts: &mut Vec<Part>,
+) {
+    let types = &p.wall_types;
+    let base = level.elevation;
+    {
         let f = WallFrame::of(w, types);
         // Baies : bande traversant le mur, de l'allège au linteau ; niches : creux depuis leur
         // face (S03.6).
         let cuts = wall_cuts(&f, w);
-        for layer in &geom.layers[i] {
+        for layer in layers {
             let region: Region = layer.polygons.iter().flat_map(|q| ring_region(q)).collect();
             let mut part = Part::new(w.id, level.id, "wall", layer.material_id.clone());
             pierced(&mut part, &region, &cuts, base, w.height);
@@ -366,15 +395,58 @@ fn walls(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             pierced(&mut part, &region, &cuts, base, w.height);
             parts.push(part);
         }
+        // Zones de revêtement (S03.9/REQ-06) : pellicule devant la finition, de la hauteur basse
+        // à la haute, percée des baies.
+        for z in &level.wall_finish_zones {
+            let rgba = plancraft_commands::material::color(p, &z.material_id)
+                .as_deref()
+                .and_then(plancraft_commands::phase::parse_color);
+            for seg in z.segments.iter().filter(|s| s.wall_id == w.id) {
+                let sgn = match seg.side {
+                    WallSide::Left => 1.0,
+                    WallSide::Right => -1.0,
+                };
+                let o1 = f.face(seg.side)
+                    + sgn * (lining_depth(w, seg.side) + 2.0 * FINISH_GAP + FINISH_FILM);
+                let o2 = o1 + sgn * FINISH_FILM;
+                let region = ring_region(&f.rect(seg.start, seg.end, o1.min(o2), o1.max(o2)));
+                let shifted: Vec<(Region, f64, f64)> = cuts
+                    .iter()
+                    .map(|(r, a, b)| (r.clone(), a - z.bottom, b - z.bottom))
+                    .collect();
+                let mut part = Part::new(z.id, level.id, "finish_zone", None);
+                part.rgba = rgba;
+                part.look = Some(Look::Finish(z.material_id.clone()));
+                pierced(
+                    &mut part,
+                    &region,
+                    &shifted,
+                    base + z.bottom,
+                    z.top - z.bottom,
+                );
+                parts.push(part);
+            }
+        }
     }
-    // Doublages (S03.3) : interrompus au droit des baies, sur la hauteur du mur.
+}
+
+/// Doublages (S03.3) : interrompus au droit des baies, sur la hauteur du mur.
+fn linings_3d(
+    p: &Project,
+    level: &Level,
+    solid: &[plancraft_model::Wall],
+    geom: &plancraft_geom::LevelWalls,
+    parts: &mut Vec<Part>,
+) {
+    let types = &p.wall_types;
+    let base = level.elevation;
     if level.walls.iter().any(|w| !w.linings.is_empty()) {
         let spans: Vec<Vec<[f64; 2]>> = level
             .walls
             .iter()
             .map(|w| w.openings.iter().map(Opening::span).collect())
             .collect();
-        for s in plancraft_geom::level_linings(&solid, types, &geom, &spans) {
+        for s in plancraft_geom::level_linings(solid, types, geom, &spans) {
             let w = &level.walls[s.wall];
             let lining = &w.linings[s.lining];
             for layer in &s.layers {
@@ -392,7 +464,7 @@ const ARCH_SLICES: usize = 8;
 
 /// Découpes d'un mur `(bande en plan, bas, haut)` : baies sur toute l'épaisseur (un haut cintré
 /// en tranches de largeur décroissante), niches depuis leur face.
-fn wall_cuts(f: &WallFrame, w: &plancraft_model::Wall) -> Vec<(Region, f64, f64)> {
+pub(crate) fn wall_cuts(f: &WallFrame, w: &plancraft_model::Wall) -> Vec<(Region, f64, f64)> {
     let mut cuts = Vec::new();
     for o in &w.openings {
         let [s, e] = o.span();
@@ -725,6 +797,23 @@ fn floors(p: &Project, level: &Level, parts: &mut Vec<Part>) {
         part.face = Some("floor");
         part.one_sided = true;
         part.surface(&room.polygon, |_| level.elevation + FINISH_GAP, false);
+        parts.push(part);
+    }
+    // Calepinages (S04.5/REQ-04) : éléments posés au-dessus de la finition du sol, joints vides.
+    for l in &level.floor_layouts {
+        let Some((l, room)) = plancraft_commands::floor_layout::of_room(level, l.room_id) else {
+            continue;
+        };
+        let mut part = Part::new(l.id, level.id, "floor_layout", None);
+        part.rgba = plancraft_commands::material::color(p, &l.material_id)
+            .as_deref()
+            .and_then(plancraft_commands::phase::parse_color);
+        part.look = Some(Look::Finish(l.material_id.clone()));
+        part.face = Some("floor");
+        part.one_sided = true;
+        for piece in plancraft_commands::floor_layout::pieces(l, room) {
+            part.surface(&piece.region, |_| level.elevation + 2.0 * FINISH_GAP, false);
+        }
         parts.push(part);
     }
 }

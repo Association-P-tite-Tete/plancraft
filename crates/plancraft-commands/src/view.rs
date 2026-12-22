@@ -391,6 +391,9 @@ fn pipe_styles(grey: Option<[u8; 4]>) -> [(&'static str, CategoryStyle); 3] {
     ]
 }
 
+/// Repères de désordres (S21.3).
+const DEFECT_RED: [u8; 4] = [200, 30, 30, 255];
+
 /// Formes de métré (S17.2) : trait orange, aplat orange clair.
 const TAKEOFF: [u8; 4] = [214, 104, 0, 255];
 const TAKEOFF_FILL: [u8; 4] = [255, 222, 186, 255];
@@ -441,6 +444,7 @@ pub fn styles() -> Vec<Style> {
             ("appliance", solid(0.18, CABINET_GREY, None)),
             ("appliance_wall", cabinet_wall(CABINET_GREY)),
             ("slab_opening", solid(0.25, BLACK, None)),
+            ("floor_layout", solid(0.1, [150, 150, 150, 255], None)),
             ("guardrail", solid(0.8, BLACK, None)),
             ("stair", solid(0.25, BLACK, None)),
             // Toitures (S15.1) : au-dessus du plan de coupe, en tirets fins.
@@ -509,6 +513,9 @@ pub fn styles() -> Vec<Style> {
             // Textes, repères et légendes (S07.3) : noirs dans tous les styles.
             ("annotation", solid(0.18, BLACK, None)),
             ("annotation_mark", solid(0.18, BLACK, Some(BLACK))),
+            // Désordres de visite (S21.3) : repères rouges dans tous les styles.
+            ("defect", solid(0.3, DEFECT_RED, Some(WHITE))),
+            ("defect_mark", solid(0.3, DEFECT_RED, Some(DEFECT_RED))),
             // Cotes temporaires (S07.4) : couleur d'interface, jamais imprimées comme cotes.
             ("temporary", solid(0.25, TEMPORARY_BLUE, None)),
             (
@@ -577,6 +584,9 @@ pub fn styles() -> Vec<Style> {
             // Textes, repères et légendes (S07.3) : noirs dans tous les styles.
             ("annotation", solid(0.18, BLACK, None)),
             ("annotation_mark", solid(0.18, BLACK, Some(BLACK))),
+            // Désordres de visite (S21.3) : repères rouges dans tous les styles.
+            ("defect", solid(0.3, DEFECT_RED, Some(WHITE))),
+            ("defect_mark", solid(0.3, DEFECT_RED, Some(DEFECT_RED))),
             ("temporary", solid(0.25, TEMPORARY_BLUE, None)),
             (
                 "temporary_mark",

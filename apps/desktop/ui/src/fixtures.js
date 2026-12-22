@@ -2,6 +2,30 @@
 import panelsData from "../../../../data/ui/panels.json";
 import palettes from "./palette.generated.json";
 export const strings = {
+  "panel-sheets-name": "Feuilles",
+  "panel-diagnostics-name": "Diagnostics",
+  "panel-diagnostics-alerts": "{ $count } diagnostic(s) expiré(s) ou bientôt expiré(s).",
+  "panel-diagnostics-until": "valable jusqu'au { $date } (exclu)",
+  "diagnostic-type-electrical": "Électricité",
+  "diagnostic-type-dpe": "DPE",
+  "diagnostic-status-valid": "Valide",
+  "diagnostic-status-expiring-soon": "Expire bientôt",
+  "diagnostic-status-expired": "Expiré",
+  "panel-dossier-name": "Dossier acquéreur",
+  "panel-dossier-done": "{ $pages } pages écrites dans { $path }.",
+  "dossier-section-diagnostics": "Diagnostics",
+  "panel-dossier-warning-rule-unverified": "Surface calculée avec une règle non vérifiée",
+  "panel-sheets-new": "Nouvelle feuille",
+  "panel-sheets-new-name": "Feuille",
+  "panel-sheets-viewports": "{ $count } vue(s)",
+  "sheet-editor-scale": "Échelle",
+  "sheet-editor-clipped": "La vue dépasse son cadre",
+  "sheet-editor-revision-add": "Ajouter",
+  "views-tab-plan": "Plan",
+  "views-tab-3d": "3D",
+  "views-split": "Partager la vue",
+  "views-close": "Fermer l'onglet",
+  "views-tabs": "Vues ouvertes",
   "variant-label": "Variante",
   "variant-compare": "Comparer",
   "variant-compare-title": "Comparer les variantes",
@@ -160,7 +184,22 @@ export function appState(over = {}) {
     selection_count: 1,
     panels: declaredPanels(),
     layout: defaultLayout(),
+    views: viewTabs(),
     ...over,
+  };
+}
+
+/** Onglets de vues (S24.3) : plan, 3D et une coupe, partagés plan | 3D. */
+export function viewTabs() {
+  return {
+    tabs: [
+      { tab_id: "plan", kind: "plan", title: "Plan", pane: "left" },
+      { tab_id: "3d", kind: "3d", id: "3d", title: "3D", pane: "right" },
+      { tab_id: "S1", kind: "section", id: "S1", title: "Coupe AA", pane: "left" },
+    ],
+    split: true,
+    ratio: 0.5,
+    active: { left: "plan", right: "3d" },
   };
 }
 

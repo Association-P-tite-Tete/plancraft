@@ -6,7 +6,68 @@ use crate::Project;
 
 /// Version courante du schéma de `project.json`. Tout champ ajouté l'incrémente, avec une
 /// migration testée dans [`MIGRATIONS`] (INV-9).
-pub const SCHEMA_VERSION: u32 = 54;
+pub const SCHEMA_VERSION: u32 = 64;
+
+/// Version 63 → 64 (S03.7) : forme des murs anciens (`Wall.shape` : épaisseur variable, faux
+/// aplombs), champ facultatif ; un fichier v63 n'a rien à réécrire.
+pub fn v63_to_v64(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 62 → 63 (S21.1) : diagnostics immobiliers (`diagnostics`), champ facultatif ; un
+/// fichier v62 n'a rien à réécrire.
+pub fn v62_to_v63(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 61 → 62 (S04.5) : calepinages des sols (`Level.floor_layouts`), champ facultatif ;
+/// un fichier v61 n'a rien à réécrire.
+pub fn v61_to_v62(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 60 → 61 (S21.3) : désordres constatés en visite (`defects`), champ facultatif ; un
+/// fichier v60 n'a rien à réécrire.
+pub fn v60_to_v61(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 59 → 60 (S11.5) : descriptif des travaux (`description`), champ facultatif ; un
+/// fichier v59 n'a rien à réécrire.
+pub fn v59_to_v60(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 58 → 59 (S11.9) : références cadastrales du projet (`info.cadastral_refs`), champ
+/// facultatif ; un fichier v58 n'a rien à réécrire.
+pub fn v58_to_v59(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 57 → 58 (S11.8) : auteur des indices (`author`), suite des indices
+/// (`revision_scheme`) et tables des révisions posées (`revision_tables`) des feuilles ; champs
+/// facultatifs, un fichier v57 n'a rien à réécrire.
+pub fn v57_to_v58(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 56 → 57 (S03.9) : zones de revêtement mural des niveaux (`wall_finish_zones`) ; champ
+/// facultatif, rien à réécrire.
+pub fn v56_to_v57(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 55 → 56 (S24.18) : réglages d'accrochage (`snap`) et repères des niveaux
+/// (`guides`) ; champs facultatifs, valeurs par défaut posées à la lecture.
+pub fn v55_to_v56(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 54 → 55 (S12.11) : remarques échangées en BCF (`issues`), champ facultatif ; un
+/// fichier v54 n'a rien à réécrire.
+pub fn v54_to_v55(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
 
 /// Version 52 → 53 (S15.2) : charpente des toitures (`framing`), champ facultatif ; un fichier
 /// v52 n'a rien à réécrire.
@@ -378,7 +439,8 @@ pub const MIGRATIONS: &[Migration] = &[
     v26_to_v27, v27_to_v28, v28_to_v29, v29_to_v30, v30_to_v31, v31_to_v32, v32_to_v33, v33_to_v34,
     v34_to_v35, v35_to_v36, v36_to_v37, v37_to_v38, v38_to_v39, v39_to_v40, v40_to_v41, v41_to_v42,
     v42_to_v43, v43_to_v44, v44_to_v45, v45_to_v46, v46_to_v47, v47_to_v48, v48_to_v49, v49_to_v50,
-    v50_to_v51, v51_to_v52, v52_to_v53, v53_to_v54,
+    v50_to_v51, v51_to_v52, v52_to_v53, v53_to_v54, v54_to_v55, v55_to_v56, v56_to_v57, v57_to_v58,
+    v58_to_v59, v59_to_v60, v60_to_v61, v61_to_v62, v62_to_v63, v63_to_v64,
 ];
 
 /// Version 1 → 2 (S01.4) : chaque niveau reçoit un type et une épaisseur de plancher, et

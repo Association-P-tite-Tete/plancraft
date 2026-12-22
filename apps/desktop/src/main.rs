@@ -33,8 +33,10 @@ use crate::layout::Layout;
 pub const REFRESH: &str = "plancraft://refresh";
 /// Libellé de la fenêtre principale.
 pub const MAIN: &str = "main";
+/// Fenêtre Préférences (S25.2).
+pub const PREFS: &str = "preferences";
 /// Panneaux (webviews enfants) et leur ancre dans `index.html`.
-pub const PANELS: [&str; 5] = ["toolbar", "rail", "side", "commandbar", "status"];
+pub const PANELS: [&str; 6] = ["toolbar", "views", "rail", "side", "commandbar", "status"];
 
 /// État partagé par la boucle d'évènements, le fil de rendu et les panneaux.
 pub struct Shell {
@@ -193,6 +195,10 @@ struct UiState {
     /// Panneaux déclarés visibles et leur disposition (S24.2).
     panels: Value,
     layout: Value,
+    /// Onglets de vues de la zone de dessin (S24.3).
+    views: Value,
+    /// Éditeur de la feuille ouverte (S24.11).
+    sheet_edit: Value,
 }
 
 #[tauri::command]
@@ -227,6 +233,8 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
         },
         panels: d.panels().unwrap_or_default(),
         layout: d.layout().unwrap_or_default(),
+        views: d.views_state(),
+        sheet_edit: d.sheet_state(),
     })
 }
 
@@ -249,6 +257,20 @@ fn ui_call(
         shell.refresh();
     }
     out
+}
+
+/// Pose d'une vue ou d'une nomenclature au prochain clic sur la feuille ouverte (S24.11).
+#[tauri::command]
+fn ui_sheet_place(
+    shell: tauri::State<'_, Arc<Shell>>,
+    kind: Option<String>,
+    id: Option<String>,
+) -> Result<(), UiError> {
+    let r = shell
+        .desktop()
+        .sheet_place_ui(kind.as_deref(), id.as_deref());
+    shell.refresh();
+    r
 }
 
 /// Montre et édite une autre variante (S13.3/REQ-05).
@@ -436,6 +458,34 @@ fn ui_replace_all(
     r.map_err(err)
 }
 
+/// Fenêtre Préférences (S25.2) : schéma, groupes et valeurs.
+#[tauri::command]
+fn ui_prefs(shell: tauri::State<'_, Arc<Shell>>) -> Result<Value, String> {
+    shell.desktop().prefs().map_err(err)
+}
+
+/// Règle une préférence ; la langue s'applique tout de suite (REQ-11).
+#[tauri::command]
+fn ui_set_pref(
+    shell: tauri::State<'_, Arc<Shell>>,
+    key: String,
+    value: Value,
+) -> Result<(), String> {
+    let r = shell.desktop().set_pref(&key, value);
+    shell.sync_language();
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Rétablit les valeurs par défaut d'un groupe.
+#[tauri::command]
+fn ui_reset_prefs(shell: tauri::State<'_, Arc<Shell>>, keys: Vec<String>) -> Result<(), String> {
+    let r = shell.desktop().reset_prefs(&keys);
+    shell.sync_language();
+    shell.refresh();
+    r.map_err(err)
+}
+
 #[tauri::command]
 fn ui_action(app: tauri::AppHandle, name: String) {
     actions::run(&app, &name);
@@ -460,6 +510,7 @@ fn place_panels(shell: &Shell, window: &tauri::Window) {
     };
     for (label, r) in [
         ("toolbar", l.toolbar()),
+        ("views", l.views()),
         ("rail", l.rail()),
         ("side", l.side()),
         ("commandbar", l.commandbar()),
@@ -539,8 +590,12 @@ fn main() {
             ui_switch_variant,
             ui_compare_variants,
             ui_replace_all,
+            ui_prefs,
+            ui_set_pref,
+            ui_reset_prefs,
             ui_action,
-            ui_call
+            ui_call,
+            ui_sheet_place
         ])
         .setup(move |app| {
             let shell = setup_shell.clone();
@@ -577,6 +632,7 @@ fn main() {
             let l = shell.layout(&window).expect("taille de la fenêtre");
             for (label, r) in [
                 ("toolbar", l.toolbar()),
+                ("views", l.views()),
                 ("rail", l.rail()),
                 ("side", l.side()),
                 ("commandbar", l.commandbar()),

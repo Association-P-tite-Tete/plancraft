@@ -1,0 +1,245 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Renvoie les poignées de la toiture en vue plan : pente de chaque pan, débord de chaque côté et direction du faîtage, avec la commande et le champ que chacune règle.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "no_exterior_walls",
+    "roof_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "roof_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "roof_id"
+    ],
+    "title": "HandlesInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "HandleMotion": {
+        "description": "Mouvement d'une poignée, compris par le moteur de poignées de l'application.",
+        "oneOf": [
+          {
+            "const": "slide",
+            "description": "Glissement le long de `axis`.",
+            "type": "string"
+          },
+          {
+            "const": "rotate",
+            "description": "Rotation autour de `center`.",
+            "type": "string"
+          }
+        ]
+      },
+      "HandleRole": {
+        "description": "Rôle d'une poignée de toiture.",
+        "oneOf": [
+          {
+            "const": "slope",
+            "description": "Pente d'un pan (losange).",
+            "type": "string"
+          },
+          {
+            "const": "eave",
+            "description": "Débord d'égout d'un côté (carré).",
+            "type": "string"
+          },
+          {
+            "const": "verge",
+            "description": "Débord de rive d'un pignon (carré).",
+            "type": "string"
+          },
+          {
+            "const": "ridge",
+            "description": "Direction du faîtage (cercle de rotation).",
+            "type": "string"
+          }
+        ]
+      },
+      "HandleUnit": {
+        "description": "Unité de la valeur d'une poignée.",
+        "oneOf": [
+          {
+            "const": "length",
+            "description": "Longueur en mm (saisie avec unité possible).",
+            "type": "string"
+          },
+          {
+            "const": "angle",
+            "description": "Angle en degrés.",
+            "type": "string"
+          }
+        ]
+      },
+      "RoofHandleOut": {
+        "description": "Poignée : contrat du moteur de poignées (S24.1) `{kind, point, axis?, command, field, step?,\ninput}`, complété de la valeur de départ (`base`), du facteur entre déplacement et valeur\n(`scale`), des bornes (`range`) et, pour la toiture, du rôle et du pan ou côté visé.",
+        "properties": {
+          "axis": {
+            "description": "Direction où la valeur augmente (`slide`).",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "base": {
+            "description": "Valeur au début du glissement : la valeur envoyée est absolue.",
+            "format": "double",
+            "type": "number"
+          },
+          "center": {
+            "description": "Centre de rotation (`rotate`).",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "command": {
+            "description": "Commande appelée au relâchement.",
+            "type": "string"
+          },
+          "field": {
+            "description": "Champ d'entrée qui reçoit la valeur.",
+            "type": "string"
+          },
+          "input": {
+            "additionalProperties": true,
+            "description": "Autres valeurs de l'entrée de la commande.",
+            "type": "object"
+          },
+          "kind": {
+            "$ref": "#/$defs/HandleMotion"
+          },
+          "plane_index": {
+            "description": "Numéro du côté qui porte le pan (`slope`).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "point": {
+            "description": "Position de la poignée, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "range": {
+            "description": "Bornes de la valeur ; au-delà, la borne est gardée et `range_error` signalé.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "range_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "$ref": "#/$defs/HandleRole"
+          },
+          "scale": {
+            "description": "Valeur par mm de déplacement (`slide`).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "side": {
+            "description": "Numéro du côté du contour (`eave`, `verge`).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "step": {
+            "description": "Pas d'arrondi de la valeur.",
+            "format": "double",
+            "type": "number"
+          },
+          "unit": {
+            "$ref": "#/$defs/HandleUnit"
+          },
+          "value": {
+            "description": "Valeur courante (degrés ou mm).",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "point",
+          "command",
+          "field",
+          "step",
+          "base",
+          "unit",
+          "input",
+          "role",
+          "value"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "handles": {
+        "items": {
+          "$ref": "#/$defs/RoofHandleOut"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "handles"
+    ],
+    "title": "HandlesOutput",
+    "type": "object"
+  },
+  "title": "roof.handles"
+}

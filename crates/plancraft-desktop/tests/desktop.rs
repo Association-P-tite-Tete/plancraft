@@ -1287,3 +1287,35 @@ fn s22_2_langue_changee_a_chaud() {
     let d2 = Desktop::with_adapter(env(), "en-GB", Adapter::Software);
     assert_eq!(d2.lang(), "fr");
 }
+
+/// S25.2 : préférences relues au démarrage (sauvegarde automatique) et langue à chaud.
+#[test]
+fn s25_2_preferences_au_demarrage() {
+    let _g = gpu();
+    let dir = Dir::new("prefs");
+    let env = || Arc::new(SystemEnv::with_data_dir(dir.0.join("donnees")));
+    let mut d = Desktop::with_adapter(env(), "fr-FR", Adapter::Software);
+    d.execute(
+        "prefs.set",
+        json!({"values": {"autosave.interval_s": 300, "autosave.keep_archives": 3}}),
+    )
+    .unwrap();
+    // REQ-11 : la langue change sans redémarrer.
+    d.execute("prefs.set", json!({"values": {"language": "en"}}))
+        .unwrap();
+    assert_eq!(d.lang(), "en");
+    assert_eq!(d.strings()["menu-file"], "File");
+    // REQ-13 : fenêtre générée depuis le schéma, un groupe par `groups`.
+    let form = d.prefs().unwrap();
+    assert_eq!(form["groups"].as_array().unwrap().len(), 6);
+    assert_eq!(form["values"]["autosave.interval_s"], 300);
+    d.set_pref("theme", json!("dark")).unwrap();
+    d.reset_prefs(&["theme".to_owned()]).unwrap();
+    assert_eq!(d.prefs().unwrap()["values"]["theme"], "system");
+    // REQ-04, REQ-10 : relu et appliqué au lancement suivant.
+    let mut d = Desktop::with_adapter(env(), "fr-FR", Adapter::Software);
+    assert_eq!(d.lang(), "en");
+    let s = d.execute("autosave.configure", json!({})).unwrap();
+    assert_eq!(s["interval_s"], 300);
+    assert_eq!(s["keep_archives"], 3);
+}

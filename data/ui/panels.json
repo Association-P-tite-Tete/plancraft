@@ -8,9 +8,7 @@
       "slot": "right",
       "mode": "simple",
       "open": true,
-      "refresh": [
-        "selection.get"
-      ]
+      "refresh": ["selection.get"]
     },
     {
       "id": "library",
@@ -19,10 +17,7 @@
       "slot": "right",
       "mode": "simple",
       "open": true,
-      "refresh": [
-        "library.search",
-        "block.list"
-      ]
+      "refresh": ["library.search", "block.list"]
     },
     {
       "id": "journal",
@@ -31,9 +26,7 @@
       "slot": "right",
       "mode": "simple",
       "open": true,
-      "refresh": [
-        "history.list"
-      ]
+      "refresh": ["history.list"]
     },
     {
       "id": "phases",
@@ -42,9 +35,7 @@
       "slot": "right",
       "mode": "advanced",
       "open": false,
-      "refresh": [
-        "phase.list"
-      ]
+      "refresh": ["phase.list"]
     },
     {
       "id": "levels",
@@ -53,10 +44,34 @@
       "slot": "right",
       "mode": "simple",
       "open": false,
-      "refresh": [
-        "level.list",
-        "layer.list"
-      ]
+      "refresh": ["level.list", "layer.list"]
+    },
+    {
+      "id": "sheets",
+      "component": "sheets",
+      "icon": "sheet",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["sheet.list", "view.list"]
+    },
+    {
+      "id": "diagnostics",
+      "component": "diagnostics",
+      "icon": "alert",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["diagnostic.list"]
+    },
+    {
+      "id": "dossier",
+      "component": "dossier",
+      "icon": "export",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["lot.report"]
     }
   ]
 }
