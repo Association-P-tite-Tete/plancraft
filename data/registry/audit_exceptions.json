@@ -308,6 +308,12 @@
       "story": "S15.1"
     },
     {
+      "name": "dossier.generate",
+      "check": "example",
+      "reason": "Écrit le dossier acquéreur PDF sur le disque, comme export.pdf : pas d'exemple rejoué dans le catalogue (voir crates/plancraft-render/tests/dossier.rs).",
+      "story": "S11.4"
+    },
+    {
       "name": "dropceiling.create",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",

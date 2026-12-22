@@ -169,6 +169,7 @@ error-unknown-locale = La locale « { $locale } » n'est pas disponible (langues
 error-invalid-value = La valeur « { $value } » est illisible : nombre, date ISO 8601 (AAAA-MM-JJ) ou code de devise ISO 4217 attendu.
 error-host-too-small = L'appareil de { $width } mm ne tient pas dans un meuble de { $host_width } mm.
 error-appliance-not-found = L'appareil « { $appliance_id } » n'existe pas.
+error-invalid-thickness = Épaisseur de mur impossible ({ $thickness } mm) : chaque extrémité doit garder une épaisseur positive, en pied comme en tête une fois les fruits retranchés.
 error-invalid-format = Format de pose invalide : les dimensions de l'élément doivent être positives ({ $w } × { $h } mm) et le joint positif ou nul ({ $joint } mm).
 error-layout-not-found = La pièce « { $room_id } » n'a pas de calepinage.
 error-defect-not-found = Le désordre « { $defect_id } » n'existe pas.

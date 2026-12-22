@@ -39,7 +39,7 @@ pub use format::{
     v3_to_v4, v40_to_v41, v41_to_v42, v42_to_v43, v43_to_v44, v44_to_v45, v45_to_v46, v46_to_v47,
     v47_to_v48, v48_to_v49, v49_to_v50, v4_to_v5, v50_to_v51, v51_to_v52, v52_to_v53, v53_to_v54,
     v54_to_v55, v55_to_v56, v56_to_v57, v57_to_v58, v58_to_v59, v59_to_v60, v5_to_v6, v60_to_v61,
-    v61_to_v62, v62_to_v63, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10,
+    v61_to_v62, v62_to_v63, v63_to_v64, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10,
 };
 pub use locale::{
     jurisdiction_country, primary_language, LocaleDefaults, LocaleField, LocaleProfile, PaperSize,
@@ -67,9 +67,9 @@ pub use project::{
     SlabOpening, SlabOpeningUsage, Stair, StairShape, TakeoffShape, TextAlign, TextAnnotation,
     TimberSection, Timestamp, Underlay, VectorLayer, VectorPath, VectorUnderlay, ViewAnnotations,
     ViewDimensions, ViewPhase, Wall, WallAlignment, WallCategory, WallFinishZone, WallLayer,
-    WallSide, WallType, WindowSetting, Worktop, ZoneSegment, DEFAULT_DROP_CEILING_THICKNESS,
-    DEFAULT_FLOOR_THICKNESS, DEFAULT_MIN_CUT, DEFAULT_VIEW_SCALE, DEFAULT_WALL_THICKNESS,
-    MIN_POCKET_WALL, PERSONAL_FIELDS,
+    WallShape, WallSide, WallType, WindowSetting, Worktop, ZoneSegment,
+    DEFAULT_DROP_CEILING_THICKNESS, DEFAULT_FLOOR_THICKNESS, DEFAULT_MIN_CUT, DEFAULT_VIEW_SCALE,
+    DEFAULT_WALL_THICKNESS, MIN_POCKET_WALL, PERSONAL_FIELDS,
 };
 pub use room_label::{RoomLabelField, RoomLabelFont, RoomLabelStyle, DEFAULT_ROOM_LABEL_MM};
 pub use schedule::{

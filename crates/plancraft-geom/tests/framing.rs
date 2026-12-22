@@ -26,6 +26,7 @@ fn wall(n: u128, a: Point, b: Point) -> Wall {
         linings: Vec::new(),
         openings: Vec::new(),
         niches: Vec::new(),
+        shape: None,
     }
 }
 

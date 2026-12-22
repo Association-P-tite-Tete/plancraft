@@ -260,10 +260,21 @@ impl Cut {
 
     /// Partie coupée convexe quelconque `[u, z]` (pan de toiture, pignon).
     fn polygon_part(&mut self, polygon: Vec<Point>, thickness: f64, object_id: ProjectId) {
+        self.material_part(polygon, None, thickness, object_id);
+    }
+
+    /// Partie coupée quelconque d'un matériau donné (mur à faux aplomb, S03.7).
+    fn material_part(
+        &mut self,
+        polygon: Vec<Point>,
+        material_id: Option<String>,
+        thickness: f64,
+        object_id: ProjectId,
+    ) {
         self.occluders.push(polygon.clone());
         self.parts.push(CutPart {
             polygon,
-            material_id: None,
+            material_id,
             object_id,
             thickness,
         });
@@ -619,7 +630,11 @@ fn walls(
                 for sub in &parts {
                     let u = span(*sub);
                     for [za, zb] in heights(*sub, u, false) {
-                        outline.push(rect([u[0], za, u[1], zb]));
+                        // Faux aplombs (S03.7/REQ-04) : quadrilatère incliné.
+                        outline.push(
+                            battered(w, &p.wall_types, a, b, span, *sub, [za, zb], z0)
+                                .unwrap_or_else(|| rect([u[0], za, u[1], zb])),
+                        );
                     }
                     // Linteau (S03.6/REQ-04) : partie coupée en béton, contour fort.
                     if let Some(([za, zb], oid)) = lintel_at(s_of(*sub)) {
@@ -683,7 +698,17 @@ fn walls(
                             continue;
                         }
                         for [za, zb] in heights(sub, u, true) {
-                            out.part([u[0], za, u[1], zb], layer.material_id.clone(), w.id);
+                            match battered(w, &p.wall_types, a, b, span, sub, [za, zb], z0) {
+                                Some(q) => out.material_part(
+                                    q,
+                                    layer.material_id.clone(),
+                                    (u[1] - u[0]).min(zb - za),
+                                    w.id,
+                                ),
+                                None => {
+                                    out.part([u[0], za, u[1], zb], layer.material_id.clone(), w.id)
+                                }
+                            }
                         }
                     }
                 }
@@ -947,6 +972,47 @@ fn subtract(ivs: Vec<[f64; 2]>, cuts: &[[f64; 2]]) -> Vec<[f64; 2]> {
 /// Rectangle `[u0, z0, u1, z1]`, sens trigonométrique.
 fn rect(r: [f64; 4]) -> Vec<Point> {
     vec![[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]]
+}
+
+/// Contour coupé d'un morceau de mur à faux aplomb (S03.7/REQ-04) : les coins du rectangle
+/// `iv × z` glissent le long de la coupe du déplacement de la matière à leur hauteur ; `None`
+/// pour un mur d'aplomb ou une coupe presque parallèle au mur.
+#[allow(clippy::too_many_arguments)]
+fn battered(
+    w: &Wall,
+    types: &[plancraft_model::WallType],
+    a: Point,
+    b: Point,
+    span: &dyn Fn([f64; 2]) -> [f64; 2],
+    iv: [f64; 2],
+    z: [f64; 2],
+    z0: f64,
+) -> Option<Vec<Point>> {
+    if !crate::batter::has_batter(w) {
+        return None;
+    }
+    let ab = sub(b, a);
+    let len = ab[0].hypot(ab[1]);
+    let n = crate::batter::normal(w);
+    let c = dot([ab[0] / len, ab[1] / len], n);
+    if len < 1e-9 || c.abs() < 0.2 {
+        return None;
+    }
+    let corner = |t: f64, zz: f64| {
+        let d = crate::batter::shift(w, types, lerp2(a, b, t), zz - z0);
+        let t2 = t + d / (c * len);
+        [span([t2, t2])[0], zz]
+    };
+    let mut q = vec![
+        corner(iv[0], z[0]),
+        corner(iv[1], z[0]),
+        corner(iv[1], z[1]),
+        corner(iv[0], z[1]),
+    ];
+    if crate::signed_area(&q) < 0.0 {
+        q.reverse();
+    }
+    Some(q)
 }
 
 fn rect_lines(r: [f64; 4], id: ProjectId, lines: &mut Vec<Line>) {

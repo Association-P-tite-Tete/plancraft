@@ -62,6 +62,16 @@
       "help_id": "guide.start"
     },
     {
+      "id": "dossier",
+      "component": "dossier",
+      "icon": "export",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["lot.report"],
+      "help_id": "guide.export"
+    },
+    {
       "id": "help",
       "component": "help",
       "icon": "search",

@@ -103,6 +103,7 @@ fn req09_req10_disposition_gardee() {
             "journal",
             "sheets",
             "diagnostics",
+            "dossier",
             "help"
         ]
     );
