@@ -188,6 +188,54 @@
    "site.geo",
    "site.parcel.source",
    "site.reference_buildings"
+  ],
+  "v52": [
+   "levels[].boxings",
+   "levels[].drop_ceilings"
+  ],
+  "v53": [
+   "levels[].roofs[].framing"
+  ],
+  "v54": [
+   "site.features",
+   "site.plans"
+  ],
+  "v55": [
+   "issues"
+  ],
+  "v56": [
+   "levels[].guides",
+   "snap"
+  ],
+  "v57": [
+   "levels[].wall_finish_zones"
+  ],
+  "v58": [
+   "sheets[].revision_scheme",
+   "sheets[].revision_tables",
+   "sheets[].revisions[].author"
+  ],
+  "v59": [
+   "info.cadastral_refs"
+  ],
+  "v60": [
+   "description"
+  ],
+  "v61": [
+   "defects"
+  ],
+  "v62": [
+   "levels[].floor_layouts"
+  ],
+  "v63": [
+   "diagnostics"
+  ],
+  "v64": [
+   "levels[].walls[].shape"
+  ],
+  "v65": [
+   "site.location",
+   "site.sun"
   ]
  },
  "exempt": {

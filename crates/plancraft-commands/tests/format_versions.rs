@@ -51,7 +51,7 @@ fn req09_historique_v13_rejoue_apres_migration() {
 
 /// Versions dont l'enregistrement perdait le plan DXF source d'un calque (`image/vnd.dxf` absent
 /// de l'archive, corrigé par S26.4) : leur historique ne peut plus rejouer `import.dxf`.
-const DXF_SOURCE_LOST: std::ops::RangeInclusive<u32> = 37..=48;
+const DXF_SOURCE_LOST: std::ops::RangeInclusive<u32> = 37..=64;
 
 #[test]
 fn req09_historiques_de_toutes_les_versions() {

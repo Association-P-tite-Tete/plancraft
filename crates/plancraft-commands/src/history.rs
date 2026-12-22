@@ -307,10 +307,27 @@ fn parse_jsonl(bytes: &[u8]) -> Result<Vec<Op>, String> {
         .enumerate()
         .filter(|(_, line)| !line.iter().all(u8::is_ascii_whitespace))
         .map(|(i, line)| {
-            serde_json::from_slice(line)
-                .map_err(|e| format!("{HISTORY_FILE}, ligne {} : {e}", i + 1))
+            let mut op: Op = serde_json::from_slice(line)
+                .map_err(|e| format!("{HISTORY_FILE}, ligne {} : {e}", i + 1))?;
+            upgrade_input(&op.command, &mut op.input);
+            Ok(op)
         })
         .collect()
+}
+
+/// Entrée enregistrée sous la forme d'une version passée de la commande, remise à la forme
+/// courante (S26.4/REQ-09). À compléter quand une commande renomme ou retire un champ d'entrée :
+/// le rejeu et le rétablissement des anciens projets en dépendent.
+fn upgrade_input(command: &str, input: &mut Value) {
+    let Some(o) = input.as_object_mut() else {
+        return;
+    };
+    // Avant S11.8, un indice de révision visait une seule feuille : `sheet_id`.
+    if command == "sheet.revision.add" && !o.contains_key("sheet_ids") {
+        if let Some(id) = o.remove("sheet_id") {
+            o.insert("sheet_ids".into(), json!([id]));
+        }
+    }
 }
 
 fn read_chunk(env: &dyn Env, chunk: &Chunk) -> Result<Vec<Op>, CommandError> {
