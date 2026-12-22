@@ -41,4 +41,8 @@ Le script `scripts/cloud-setup.sh` prépare une session Claude Code cloud : Rust
 2. Écrire les tests d'abord, puis le code.
 3. Si le registre change : remarques dans `docs/commands-notes.md`, puis
    `cargo run -p plancraft-cli -- docs commands` (régénère `docs/commands.md` et `docs/commands/`).
-4. `fmt` + `clippy` + `test` verts, puis PR avec la case clean-room cochée.
+4. Si `SCHEMA_VERSION` change : étape `since` dans `tests/corpus/format/scripts/steps.json`, commit,
+   `cargo run -p plancraft-cli -- dev corpus-format --version NN`, puis
+   `python3 scripts/checks/format_corpus.py fields` et
+   `PLANCRAFT_UPDATE_CORPUS=1 cargo test -p plancraft-model --test format_versions` (S26.4 ; clone complet).
+5. `fmt` + `clippy` + `test` verts, puis PR avec la case clean-room cochée.
