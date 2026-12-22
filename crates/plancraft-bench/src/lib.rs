@@ -17,6 +17,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+pub mod immeuble;
+pub use immeuble::immeuble;
 use plancraft_commands::view::PlanView;
 use plancraft_commands::view3d::View3d;
 use plancraft_commands::{CommandError, Env, IoError, Registry, Workspace};
@@ -52,6 +54,18 @@ pub const VIEWPORT: [u32; 2] = [1280, 720];
 pub struct BenchEnv {
     ids: AtomicU64,
     data: Mutex<BTreeMap<String, Vec<u8>>>,
+    /// Horloge figée (S26.1/REQ-02 : fichier identique à chaque génération) ; sinon l'heure.
+    fixed_clock: Option<i64>,
+}
+
+impl BenchEnv {
+    /// Environnement à horloge figée au 2026-12-07 08:00 UTC.
+    pub fn fixed() -> Self {
+        Self {
+            fixed_clock: Some(1_796_630_400_000),
+            ..Self::default()
+        }
+    }
 }
 
 fn io_error(path: &str, e: &std::io::Error) -> IoError {
@@ -68,6 +82,9 @@ fn io_error(path: &str, e: &std::io::Error) -> IoError {
 
 impl Env for BenchEnv {
     fn now_millis(&self) -> i64 {
+        if let Some(t) = self.fixed_clock {
+            return t;
+        }
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_millis() as i64)
@@ -139,8 +156,13 @@ pub struct Builder {
 impl Builder {
     /// Nouveau projet français.
     pub fn new(name: &str) -> Self {
+        Self::with_env(name, BenchEnv::default())
+    }
+
+    /// Nouveau projet français dans l'environnement `env`.
+    pub fn with_env(name: &str, env: BenchEnv) -> Self {
         let reg = plancraft_render::command::registry();
-        let mut ws = Workspace::new(Arc::new(BenchEnv::default()));
+        let mut ws = Workspace::new(Arc::new(env));
         let doc = reg
             .execute(
                 "project.new",
