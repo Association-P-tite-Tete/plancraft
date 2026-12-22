@@ -5,11 +5,13 @@
   import { onMount } from "svelte";
   import ContextMenu from "../../shared/ui/context/ContextMenu.svelte";
   import App from "../../desktop/ui/src/App.svelte";
+  import ExportDialog from "../../shared/ui/export/ExportDialog.svelte";
+  import { exporter } from "../../desktop/ui/src/lib/api.js";
   import { translator } from "../../desktop/ui/src/lib/i18n.js";
   import InlineText from "../../shared/ui/annotate/InlineText.svelte";
   import { focusedPanel } from "../../shared/ui/help/help.js";
 
-  let { backend, strings, gpu, files, projects = [], onopenstored, ondropfiles, status = null } = $props();
+  let { backend, strings, gpu, files, projects = [], onopenstored, ondropfiles, dialog = null, status = null } = $props();
   /** Champ de texte en place (S24.10) : posé au point cliqué de la vue. */
   let inline = $derived(status?.inline_text);
   let t = $derived(translator(strings));
@@ -127,6 +129,12 @@
       return;
     }
     const mod = e.ctrlKey || e.metaKey;
+    if (mod && ["e", "p"].includes(e.key.toLowerCase())) {
+      // Exporter (Ctrl+E), Imprimer (Ctrl+P) : le dialogue de PlanCraft, pas celui de la page.
+      e.preventDefault();
+      act("ui_action", { name: e.key.toLowerCase() === "e" ? "export" : "print" });
+      return;
+    }
     if (mod && e.key === ",") {
       e.preventDefault();
       prefsOpen = !prefsOpen;
@@ -267,6 +275,8 @@
     </button>
     <button type="button" data-file="save" onclick={() => files("save")}>{t("menu-file-save")}</button>
     <button type="button" data-file="save_as" onclick={() => files("save_as")}>{t("menu-file-save_as")}</button>
+    <button type="button" data-file="export" onclick={() => act("ui_action", { name: "export" })}>{t("menu-file-export")}</button>
+    <button type="button" data-file="print" onclick={() => act("ui_action", { name: "print" })}>{t("menu-file-print")}</button>
     <span class="spacer"></span>
     <span class="local" title={t("web-local-hint")}>{t("web-local")}</span>
   </header>
@@ -344,6 +354,11 @@
       <button type="button" class="close" onclick={() => (prefsOpen = false)}>{t("web-close")}</button>
     </div>
   {/if}
+  {#if dialog}
+    <div class="dialog-modal" role="dialog" aria-modal="true">
+      {#key dialog}<ExportDialog {exporter} {t} mode={dialog} />{/key}
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -375,4 +390,5 @@
   .drop-errors { position: absolute; top: 8px; right: 8px; z-index: 3; margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; max-width: 60%; }
   .drop-errors li { display: flex; gap: 8px; align-items: start; padding: 6px 8px; background: var(--paper); border: 1px solid var(--warn); border-radius: var(--radius-medium); }
   .drop-errors button { border: 0; background: none; cursor: pointer; }
+  .dialog-modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 30%, transparent); }
 </style>
