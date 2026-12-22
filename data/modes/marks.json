@@ -58,6 +58,7 @@
     "dimension.restore": "simple",
     "dimension.temporary": "simple",
     "dimension.update": "advanced",
+    "dossier.generate": "simple",
     "door.place": "simple",
     "dormer.create": "simple",
     "dormer.delete": "simple",

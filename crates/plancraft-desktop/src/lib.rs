@@ -77,6 +77,10 @@ pub const UI_PREFIXES: &[&str] = &[
     "recovery-",
     "crash-",
     "drop-",
+    "diagnostic-type-",
+    "diagnostic-status-",
+    "diagnostic-usage-",
+    "dossier-section-",
 ];
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).

@@ -14,6 +14,7 @@ pub mod app;
 pub mod command;
 pub mod defect;
 pub mod dimension;
+pub mod dossier;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod dxf;
 pub mod elec;
