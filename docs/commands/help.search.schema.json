@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Cherche dans le guide embarqué et renvoie au plus 20 pages classées, avec un extrait.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "language": {
+        "default": null,
+        "description": "Langue des pages ; absente du guide : français.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "limit": {
+        "default": 10,
+        "description": "Nombre de pages renvoyées au plus (1 à 20, 10 par défaut).",
+        "format": "uint32",
+        "maximum": 20,
+        "minimum": 1,
+        "type": "integer",
+        "x-plancraft-mode": "simple"
+      },
+      "text": {
+        "description": "Mots cherchés (accents et majuscules indifférents, début de mot).",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "text"
+    ],
+    "title": "SearchInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "SearchResult": {
+        "properties": {
+          "excerpt": {
+            "type": "string"
+          },
+          "help_id": {
+            "type": "string"
+          },
+          "score": {
+            "description": "Occurrences pondérées (titre × 3).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "help_id",
+          "title",
+          "excerpt",
+          "score"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "results": {
+        "description": "Pages classées par score décroissant, puis dans l'ordre du sommaire.",
+        "items": {
+          "$ref": "#/$defs/SearchResult"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "results"
+    ],
+    "title": "SearchOutput",
+    "type": "object"
+  },
+  "title": "help.search"
+}

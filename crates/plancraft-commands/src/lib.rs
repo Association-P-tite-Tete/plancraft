@@ -65,6 +65,7 @@ pub mod floor_layout;
 pub mod framing;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod fs;
+pub mod help;
 pub mod history;
 #[cfg(not(target_arch = "wasm32"))]
 mod http;

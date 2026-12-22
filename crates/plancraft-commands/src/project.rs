@@ -807,7 +807,8 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::selection::register(reg)?;
     crate::active_tool::register(reg)?;
     crate::history::register(reg)?;
-    crate::audit::register(reg)
+    crate::audit::register(reg)?;
+    crate::help::register(reg)
 }
 
 /// Registre complet de PlanCraft : commandes intégrées et commandes métier.
