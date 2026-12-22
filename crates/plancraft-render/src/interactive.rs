@@ -62,6 +62,11 @@ impl PlanFrame {
             .collect()
     }
 
+    /// Objets choisis par un rectangle de sélection, au niveau montré (S24.17).
+    pub fn pick_box(&self, area: &crate::selection_box::SelectionBox) -> Vec<ProjectId> {
+        area.pick(&self.scene, self.level)
+    }
+
     /// Trace les objets sélectionnés par-dessus l'image.
     pub fn draw_selection(&mut self, ids: &[ProjectId]) {
         for line in self.outlines(ids) {

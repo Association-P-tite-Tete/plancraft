@@ -815,6 +815,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::dxf::register(reg)?;
     crate::selection::register(reg)?;
     crate::edit::register(reg)?;
+    crate::edit_move::register(reg)?;
     crate::active_tool::register(reg)?;
     crate::history::register(reg)?;
     crate::audit::register(reg)?;
