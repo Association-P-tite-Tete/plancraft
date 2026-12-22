@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les faux plafonds avec leur contour, leur surface et le plafond porteur au-dessus.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "ListedCeiling": {
+        "properties": {
+          "area_m2": {
+            "description": "Surface couverte en m².",
+            "format": "double",
+            "type": "number"
+          },
+          "ceiling_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "height": {
+            "description": "Hauteur sous faux plafond en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "polygon": {
+            "description": "Contour couvert (celui de la pièce suivie).",
+            "items": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "structural_height": {
+            "description": "Plafond porteur le plus bas au-dessus, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "thickness": {
+            "format": "double",
+            "type": "number"
+          },
+          "type_id": {
+            "description": "Matériau de la sous-face.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ceiling_id",
+          "level_id",
+          "polygon",
+          "height",
+          "thickness",
+          "type_id",
+          "area_m2",
+          "structural_height"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "ceilings": {
+        "items": {
+          "$ref": "#/$defs/ListedCeiling"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "ceilings"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "dropceiling.list"
+}

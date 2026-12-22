@@ -27,6 +27,12 @@ pub fn resolve(
     jurisdiction: &str,
     current: &LocaleProfile,
 ) -> Option<LocaleProfile> {
+    // Le pack sans pays (S23.3) n'a pas de régions.
+    if plancraft_rules::is_no_jurisdiction(jurisdiction)
+        && jurisdiction != plancraft_rules::NO_JURISDICTION
+    {
+        return None;
+    }
     let chain = refs.chain(jurisdiction);
     if chain.is_empty() {
         return None;
@@ -99,8 +105,9 @@ fn output(p: &Project) -> LocaleOutput {
 pub struct SetInput {
     /// Document visé.
     pub doc: String,
-    /// Juridiction : ISO 3166-1 alpha-2 (`FR`) ou ISO 3166-2 (`CA-QC`) ; ses valeurs par défaut
-    /// remplacent les champs non fixés. Absente : inchangée.
+    /// Juridiction : ISO 3166-1 alpha-2 (`FR`) ou ISO 3166-2 (`CA-QC`), ou `none` (pack sans
+    /// pays, juridiction `ZZ`) ; ses valeurs par défaut remplacent les champs non fixés. Absente :
+    /// inchangée.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub jurisdiction: Option<String>,
     /// Langue des documents (`fr`, `en`) ; `null` : celle du pack ; absente : inchangée.
@@ -188,7 +195,15 @@ impl CommandInfo for ProjectSetLocale {
 }
 
 impl Mutation<Workspace> for ProjectSetLocale {
-    fn run(&self, input: SetInput, ws: &mut Workspace) -> Result<Done<LocaleOutput>, CommandError> {
+    fn run(
+        &self,
+        mut input: SetInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<LocaleOutput>, CommandError> {
+        // `none` : pack sans pays (S23.3), juridiction ZZ.
+        if let Some(j) = &mut input.jurisdiction {
+            *j = plancraft_rules::canonical_jurisdiction(j).to_owned();
+        }
         // Contrôles avant toute modification (REQ-05 : profil inchangé en cas d'erreur).
         if let Some(j) = &input.jurisdiction {
             if !is_jurisdiction(j) {
@@ -452,6 +467,10 @@ impl CommandInfo for LocaleFormat {
     const NAME: &'static str = "locale.format";
     const SUMMARY_KEY: &'static str = "locale-format-summary";
     const ERRORS: &'static [&'static str] = &["unknown_locale", "invalid_value"];
+    const EXAMPLES: &'static [crate::command::Example] = &[crate::command::Example {
+        input: r#"{"locale": "fr-FR", "kind": "currency", "value": "1234.5", "currency": "EUR"}"#,
+        output: r#"{"text": "1\u202f234,50\u00a0€"}"#,
+    }];
 }
 
 impl Query<Workspace> for LocaleFormat {
@@ -505,6 +524,10 @@ impl CommandInfo for LocaleParse {
     const NAME: &'static str = "locale.parse";
     const SUMMARY_KEY: &'static str = "locale-parse-summary";
     const ERRORS: &'static [&'static str] = &["unknown_locale", "invalid_value"];
+    const EXAMPLES: &'static [crate::command::Example] = &[crate::command::Example {
+        input: r#"{"locale": "fr-FR", "text": "1 234,5"}"#,
+        output: r#"{"value": "1234.5"}"#,
+    }];
 }
 
 impl Query<Workspace> for LocaleParse {

@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Nomenclature des bois de charpente : pièces par type, section et longueur, avec le volume de bois.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "framing_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "framing_id": {
+        "description": "Charpente ; par défaut toutes celles du projet.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "BomInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "BomLine": {
+        "description": "Ligne de nomenclature : pièces de même type, section et longueur (au mm).",
+        "properties": {
+          "h_mm": {
+            "format": "double",
+            "type": "number"
+          },
+          "label": {
+            "description": "Nom du type de pièce dans la langue du projet.",
+            "type": "string"
+          },
+          "length_mm": {
+            "description": "Longueur de l'axe, arrondie au mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "qty": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "section": {
+            "description": "Section `largeur x hauteur`, en mm (`63x175`).",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/$defs/MemberKind"
+          },
+          "volume_mm3": {
+            "description": "Volume de bois de la ligne, en mm³.",
+            "format": "double",
+            "type": "number"
+          },
+          "w_mm": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "type",
+          "label",
+          "section",
+          "w_mm",
+          "h_mm",
+          "length_mm",
+          "qty",
+          "volume_mm3"
+        ],
+        "type": "object"
+      },
+      "MemberKind": {
+        "description": "Type de pièce de charpente.",
+        "oneOf": [
+          {
+            "const": "wall_plate",
+            "description": "Sablière.",
+            "type": "string"
+          },
+          {
+            "const": "ridge",
+            "description": "Faîtière.",
+            "type": "string"
+          },
+          {
+            "const": "purlin",
+            "description": "Panne intermédiaire.",
+            "type": "string"
+          },
+          {
+            "const": "rafter",
+            "description": "Chevron.",
+            "type": "string"
+          },
+          {
+            "const": "hip",
+            "description": "Arêtier.",
+            "type": "string"
+          },
+          {
+            "const": "valley",
+            "description": "Noue.",
+            "type": "string"
+          },
+          {
+            "const": "trimmer",
+            "description": "Chevêtre.",
+            "type": "string"
+          },
+          {
+            "const": "top_chord",
+            "description": "Arbalétrier de fermette.",
+            "type": "string"
+          },
+          {
+            "const": "bottom_chord",
+            "description": "Entrait de fermette.",
+            "type": "string"
+          },
+          {
+            "const": "web",
+            "description": "Diagonale de fermette.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "members": {
+        "items": {
+          "$ref": "#/$defs/BomLine"
+        },
+        "type": "array"
+      },
+      "volume_mm3": {
+        "description": "Volume de bois total, en mm³ (somme des lignes).",
+        "format": "double",
+        "type": "number"
+      },
+      "warnings": {
+        "description": "`framing_not_sized` (toujours) et `framing_partial`.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "members",
+      "volume_mm3",
+      "warnings"
+    ],
+    "title": "BomOutput",
+    "type": "object"
+  },
+  "title": "framing.bom"
+}
