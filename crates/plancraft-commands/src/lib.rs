@@ -152,6 +152,7 @@ pub mod variant;
 pub mod view;
 pub mod view3d;
 pub mod wall;
+pub mod wall_edit;
 pub mod walltype;
 pub mod worktop;
 

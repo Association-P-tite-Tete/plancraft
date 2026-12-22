@@ -302,7 +302,7 @@
 </section>
 
 <style>
-  .levels-panel { display: grid; gap: 6px; padding: 6px; font-size: 12px; }
+  .levels-panel { display: grid; gap: 6px; padding: 6px; font-size: 0.923rem; }
   .tabs { display: flex; gap: 4px; }
   .tabs button[aria-selected="true"] { border-bottom: 2px solid var(--accent); }
   table { border-collapse: collapse; width: 100%; }

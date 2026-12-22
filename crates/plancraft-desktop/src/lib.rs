@@ -1547,8 +1547,15 @@ impl Desktop {
                     .collect();
                 (!ids.is_empty()).then(|| json!(ids))
             } else if let Some(cat) = name.strip_suffix("_id") {
-                hit.filter(|_| hit_category == Some(cat))
-                    .or_else(|| selection.iter().find(|o| o.category == cat).map(|o| o.id))
+                // L'objet cliqué déjà rempli par le geste (`to_wall_id`) ne sert pas deux fois.
+                let taken = |id: &ProjectId| input.values().any(|v| *v == json!(id));
+                hit.filter(|id| hit_category == Some(cat) && !taken(id))
+                    .or_else(|| {
+                        selection
+                            .iter()
+                            .find(|o| o.category == cat && !taken(&o.id))
+                            .map(|o| o.id)
+                    })
                     .map(|id| json!(id))
             } else if name == "center" || name == "point" {
                 at.map(|p| json!(p))

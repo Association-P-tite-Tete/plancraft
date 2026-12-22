@@ -135,7 +135,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.app`](#viewapp), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.pick`](#viewplanpick), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
 | Fenêtres de vue (`viewport.*`) | [`viewport.add`](#viewportadd), [`viewport.delete`](#viewportdelete), [`viewport.update`](#viewportupdate) |
 | Rapport de visite (`visit.*`) | [`visit.report`](#visitreport) |
-| Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.finish_zone.create`](#wallfinish_zonecreate), [`wall.finish_zone.delete`](#wallfinish_zonedelete), [`wall.finish_zone.list`](#wallfinish_zonelist), [`wall.finish_zone.restore`](#wallfinish_zonerestore), [`wall.finish_zone.update`](#wallfinish_zoneupdate), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
+| Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.edit_restore`](#walledit_restore), [`wall.extend`](#wallextend), [`wall.finish_zone.create`](#wallfinish_zonecreate), [`wall.finish_zone.delete`](#wallfinish_zonedelete), [`wall.finish_zone.list`](#wallfinish_zonelist), [`wall.finish_zone.restore`](#wallfinish_zonerestore), [`wall.finish_zone.update`](#wallfinish_zoneupdate), [`wall.join`](#walljoin), [`wall.list`](#walllist), [`wall.offset`](#walloffset), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.split`](#wallsplit), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
 | Fenêtres (`window.*`) | [`window.place`](#windowplace) |
 
@@ -15238,14 +15238,19 @@ la face gauche (corps à droite dans le sens du tracé) ; `right`, l'inverse.
 | --- | --- | --- |
 | `wall.create` | write | Trace des murs droits suivant une ligne de points, raccordés en L, T et X. |
 | `wall.delete` | write | Supprime un ou plusieurs murs ; les raccords des murs voisins sont recalculés. |
+| `wall.edit_restore` | write | Remet les murs d'un niveau et leurs éléments accrochés (annulation de l'édition des murs). |
+| `wall.extend` | write | Prolonge ou raccourcit un mur jusqu'au tracé d'un mur cible. |
 | `wall.finish_zone.create` | write | Pose un revêtement (faïence, crédence, soubassement) sur une partie de face de mur, entre deux hauteurs, éventuellement sur plusieurs murs contigus. |
 | `wall.finish_zone.delete` | write | Supprime une zone de revêtement mural. |
 | `wall.finish_zone.list` | read | Liste les zones de revêtement mural avec leurs surfaces brute et nette. |
 | `wall.finish_zone.restore` | write | Remet une zone de revêtement mural (annulation). |
 | `wall.finish_zone.update` | write | Modifie les limites ou le matériau d'une zone de revêtement mural. |
+| `wall.join` | write | Réunit deux murs alignés bout à bout, de même type, en un seul mur portant toutes leurs baies. |
 | `wall.list` | read | Liste les murs avec leurs paramètres et leur contour calculé, raccords compris. |
+| `wall.offset` | write | Décale perpendiculairement une chaîne de murs raccordés ; les murs voisins raccordés suivent. |
 | `wall.restore` | write | Remet des murs supprimés avec leurs identifiants et leur rang (annulation). |
 | `wall.set_type` | write | Applique un type de mur (ou aucun) à des murs, avec une ligne de référence. |
+| `wall.split` | write | Coupe un mur en deux à une distance de son départ ; baies, niches, doublages et accroches rejoignent leur morceau. |
 | `wall.update` | write | Modifie un mur (extrémités, épaisseur, hauteur, alignement) ; les raccords suivent. |
 
 ### `wall.create`
@@ -15319,6 +15324,65 @@ Aucun champ.
 Erreurs : `command_not_found`, `confirmation_declined`, `doc_not_found`, `input_required`, `invalid_input`, `wall_not_found`.
 
 Schéma : [`commands/wall.delete.schema.json`](commands/wall.delete.schema.json)
+
+### `wall.edit_restore`
+
+**write** : Remet les murs d'un niveau et leurs éléments accrochés (annulation de l'édition des murs).
+
+- En bref : remet les murs d'un niveau, ses objets, appareils et meubles, les élévations, calques, phases et finitions ; inverse des quatre commandes d'édition des murs (les pièces et planchers sont remis par la suite commune)
+- Story : S03.11
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `cabinets` | tableau de Cabinet | oui |  |
+| `doc` | texte | oui |  |
+| `electrical_devices` | tableau de ElecDevice | oui |  |
+| `elevations` | tableau de Elevation | oui |  |
+| `finishes` | Finishes | oui |  |
+| `level_id` | texte | oui |  |
+| `object_layers` | objet | oui |  |
+| `objects` | tableau de PlacedObject | oui |  |
+| `phases` | objet | oui |  |
+| `wall_finish_zones` | tableau de WallFinishZone | non | Zones de revêtement mural du niveau (S03.9). |
+| `walls` | tableau de Wall | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/wall.edit_restore.schema.json`](commands/wall.edit_restore.schema.json)
+
+### `wall.extend`
+
+**write** : Prolonge ou raccourcit un mur jusqu'au tracé d'un mur cible.
+
+- En bref : entrée `{doc, wall_id, to_wall_id, end?: "start"|"end"}` ; déplace l'extrémité (par défaut la plus proche) jusqu'au tracé du mur cible : prolonge ou raccourcit ; quand le départ bouge, baies et accroches gardent leur place dans le plan ; sortie `{start, end}`
+- Erreurs : `no_intersection` (parallèle, ou rencontre hors du tracé de la cible), `opening_out_of_wall` (une baie sortirait du mur)
+- Story : S03.11
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `end` | `start`, `end` ou `null` | non | Extrémité déplacée ; par défaut la plus proche du tracé de la cible. |
+| `to_wall_id` | texte | oui | Mur cible : l'extrémité va jusqu'à son tracé. |
+| `wall_id` | texte | oui | Mur à prolonger ou raccourcir. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `end` | tableau de nombre | oui |  |
+| `start` | tableau de nombre | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `no_intersection`, `opening_out_of_wall`, `wall_not_found`, `wall_too_short`.
+
+Schéma : [`commands/wall.extend.schema.json`](commands/wall.extend.schema.json)
 
 ### `wall.finish_zone.create`
 
@@ -15448,6 +15512,31 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `material_not_f
 
 Schéma : [`commands/wall.finish_zone.update.schema.json`](commands/wall.finish_zone.update.schema.json)
 
+### `wall.join`
+
+**write** : Réunit deux murs alignés bout à bout, de même type, en un seul mur portant toutes leurs baies.
+
+- En bref : entrée `{doc, wall_ids: [a, b]}` ; réunit deux murs alignés (0,5° et 1 mm) qui se touchent bout à bout, de mêmes type, épaisseur (ou même pente, S03.7), hauteur, catégorie et alignement ; deux murs typés doivent être tracés dans le même sens ; le premier est gardé, dans son sens ; les éléments du second suivent (côtés et charnières échangés s'il était tracé à l'envers) ; doublages identiques contigus fusionnés ; sortie `{wall_id}`
+- Erreurs : `walls_not_aligned`, `walls_differ`, `walls_not_touching`
+- Story : S03.11
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `wall_ids` | tableau de texte | oui | Les deux murs à réunir ; le premier est gardé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `wall_id` | texte | oui | Mur réuni (identifiant du premier). |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `wall_not_found`, `walls_differ`, `walls_not_aligned`, `walls_not_touching`.
+
+Schéma : [`commands/wall.join.schema.json`](commands/wall.join.schema.json)
+
 ### `wall.list`
 
 **read** : Liste les murs avec leurs paramètres et leur contour calculé, raccords compris.
@@ -15471,6 +15560,32 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
 
 Schéma : [`commands/wall.list.schema.json`](commands/wall.list.schema.json)
+
+### `wall.offset`
+
+**write** : Décale perpendiculairement une chaîne de murs raccordés ; les murs voisins raccordés suivent.
+
+- En bref : entrée `{doc, wall_ids, distance}` ; les murs doivent former une seule chaîne raccordée bout à bout (ouverte ou fermée), dont le sens est celui du premier mur ; `distance` positive vers sa droite (son extérieur) ; les sommets intérieurs sont recalculés ; un mur voisin dont une extrémité est sur un sommet suit ce sommet, un mur raccordé en T est prolongé ou raccourci jusqu'au tracé décalé ; sortie `{changed}`
+- Erreurs : `walls_not_chained`, `opening_out_of_wall`
+- Story : S03.11
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `distance` | nombre | oui | Décalage en mm, perpendiculaire aux tracés : positif vers la droite du premier mur (son extérieur), négatif vers sa gauche. |
+| `doc` | texte | oui | Document visé. |
+| `wall_ids` | tableau de texte | oui | Murs de la chaîne, raccordés bout à bout ; le sens du premier donne celui de la chaîne. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `changed` | tableau de texte | oui | Murs modifiés : ceux de la chaîne, puis les voisins raccordés qui ont suivi. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `wall_not_found`, `wall_too_short`, `walls_not_chained`.
+
+Schéma : [`commands/wall.offset.schema.json`](commands/wall.offset.schema.json)
 
 ### `wall.restore`
 
@@ -15520,6 +15635,33 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `wall_not_found`, `walltype_not_found`.
 
 Schéma : [`commands/wall.set_type.schema.json`](commands/wall.set_type.schema.json)
+
+### `wall.split`
+
+**write** : Coupe un mur en deux à une distance de son départ ; baies, niches, doublages et accroches rejoignent leur morceau.
+
+- En bref : entrée `{doc, wall_id, at}` ; coupe à `at` mm du départ ; le premier morceau garde l'identifiant, le second en reçoit un neuf ; baies, niches, accroches au-delà de la coupe passent au second morceau (distance diminuée de `at`) ; un doublage ou une zone de revêtement à cheval est coupé en deux ; l'épaisseur variable (S03.7) est partagée au point de coupe ; sortie `{wall_ids: [id, id]}` ; inverse : `wall.edit_restore`
+- Erreurs : `split_out_of_range` (à moins de 1 mm d'une extrémité), `split_through_opening` (coupe dans une baie, un logement de galandage ou une niche)
+- Story : S03.11
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `at` | nombre | oui | Distance du point de coupe depuis le départ du mur, en mm. |
+| `doc` | texte | oui | Document visé. |
+| `new_ids` | tableau de texte ou `null` | non | Identifiants imposés (rejeu) : second morceau puis doublages coupés. |
+| `wall_id` | texte | oui | Mur à scinder. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `wall_ids` | tableau de texte | oui | Les deux morceaux : le premier garde l'identifiant d'origine. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `split_out_of_range`, `split_through_opening`, `wall_not_found`.
+
+Schéma : [`commands/wall.split.schema.json`](commands/wall.split.schema.json)
 
 ### `wall.update`
 

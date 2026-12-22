@@ -2318,6 +2318,18 @@
       "story": "S03.1"
     },
     {
+      "name": "wall.edit_restore",
+      "check": "example",
+      "reason": "Annulation de l'édition des murs : les exemples sont rejoués sur un projet vide, sans mur.",
+      "story": "S03.11"
+    },
+    {
+      "name": "wall.extend",
+      "check": "example",
+      "reason": "Vise des murs existants : les exemples sont rejoués sur un projet vide, sans mur.",
+      "story": "S03.11"
+    },
+    {
       "name": "wall.finish_zone.create",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
@@ -2348,10 +2360,22 @@
       "story": "S03.9"
     },
     {
+      "name": "wall.join",
+      "check": "example",
+      "reason": "Vise des murs existants : les exemples sont rejoués sur un projet vide, sans mur.",
+      "story": "S03.11"
+    },
+    {
       "name": "wall.list",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S03.1"
+    },
+    {
+      "name": "wall.offset",
+      "check": "example",
+      "reason": "Vise des murs existants : les exemples sont rejoués sur un projet vide, sans mur.",
+      "story": "S03.11"
     },
     {
       "name": "wall.restore",
@@ -2364,6 +2388,12 @@
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S03.2"
+    },
+    {
+      "name": "wall.split",
+      "check": "example",
+      "reason": "Vise des murs existants : les exemples sont rejoués sur un projet vide, sans mur.",
+      "story": "S03.11"
     },
     {
       "name": "wall.update",
