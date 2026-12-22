@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Copie des murs, objets et appareils d'un niveau dans le presse-papiers de session.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "element_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "ids": {
+        "description": "Murs, objets et appareils d'un même niveau.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "ids"
+    ],
+    "title": "CopyInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "bbox": {
+        "description": "Emprise `[xmin, ymin, xmax, ymax]` en mm.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 4,
+        "minItems": 4,
+        "type": "array"
+      },
+      "count": {
+        "description": "Nombre d'éléments copiés (murs, baies, niches, objets, appareils).",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "kinds": {
+        "additionalProperties": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "description": "Nombre par type : `wall`, `opening`, `niche`, `object`, `device`.",
+        "type": "object"
+      }
+    },
+    "required": [
+      "count",
+      "kinds",
+      "bbox"
+    ],
+    "title": "CopyOutput",
+    "type": "object"
+  },
+  "title": "edit.copy"
+}

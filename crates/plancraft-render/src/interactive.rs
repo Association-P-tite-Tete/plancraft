@@ -70,6 +70,14 @@ impl PlanFrame {
         }
     }
 
+    /// Trace des traits (mm) par-dessus l'image, d'une couleur et d'une épaisseur en pixels.
+    pub fn draw_strokes(&mut self, strokes: &[Vec<Point>], width: f64, rgba: [u8; 4]) {
+        for line in strokes {
+            let px: Vec<[f64; 2]> = line.iter().map(|p| self.view.to_screen(*p)).collect();
+            draw_polyline(&mut self.image, &px, width, rgba);
+        }
+    }
+
     /// Trace l'aperçu d'un outil (points en mm) par-dessus l'image.
     pub fn draw_preview(&mut self, points: &[Point]) {
         let px: Vec<[f64; 2]> = points.iter().map(|p| self.view.to_screen(*p)).collect();

@@ -283,6 +283,28 @@ pub const TOOLS: &[ToolSpec] = &[
         ),
         r#"{"kind": "french_door", "width": 1200.0, "height": 2150.0}"#,
     ),
+    // S24.4 : ouverture libre et niche, posées sur un mur comme les baies.
+    with(
+        on(
+            tool(
+                "opening-free",
+                "opening.free.place",
+                "openings",
+                "opening-free",
+                40,
+                Advanced,
+            ),
+            "wall",
+        ),
+        r#"{"width": 900.0, "height": 2100.0}"#,
+    ),
+    with(
+        on(
+            tool("niche", "niche.place", "openings", "niche", 50, Advanced),
+            "wall",
+        ),
+        r#"{"width": 600.0, "height": 600.0, "sill": 1000.0, "depth": 100.0}"#,
+    ),
     // Pièces et surfaces
     tool("rooms", "room.detect", "rooms", "rooms", 10, Simple),
     by(

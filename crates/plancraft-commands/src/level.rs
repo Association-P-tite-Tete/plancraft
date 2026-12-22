@@ -395,8 +395,12 @@ impl CommandInfo for LevelDelete {
     type Output = Nothing;
     const NAME: &'static str = "level.delete";
     const SUMMARY_KEY: &'static str = "level-delete-summary";
-    const ERRORS: &'static [&'static str] =
-        &["doc_not_found", "level_not_found", "level_not_empty"];
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "level_not_found",
+        "level_not_empty",
+        "last_level",
+    ];
 }
 impl Mutation<Workspace> for LevelDelete {
     fn run(&self, input: DeleteInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
@@ -426,6 +430,13 @@ impl Mutation<Workspace> for LevelDelete {
             return Err(CommandError::new("level_not_empty")
                 .param("name", p.levels[i].name.clone())
                 .param("objects", objects as u64)
+                .at("/level_id"));
+        }
+        // S24.6/REQ-07 : un projet garde toujours au moins un niveau (après `level_not_empty`,
+        // pour que la confirmation d'un niveau occupé reste la première réponse).
+        if p.levels.len() == 1 {
+            return Err(CommandError::new("last_level")
+                .param("name", p.levels[i].name.clone())
                 .at("/level_id"));
         }
         let level = p.levels.remove(i);
