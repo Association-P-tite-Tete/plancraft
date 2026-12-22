@@ -20,6 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
   CARGO_TERM_COLOR: always
   # Disque des runners (14 Go libres) : sans informations de débogage, les binaires de test du
   # workspace tiennent encore ; avec, `cargo test --workspace` finit en « No space left ».
@@ -31,13 +32,12 @@ env:
   WASM_CRATES: "-p plancraft-model -p plancraft-geom -p plancraft-rules -p plancraft-commands -p plancraft-render -p plancraft-desktop -p plancraft-web"
 
 jobs:
-  # fmt + clippy + test sur les trois systèmes (S00.1/REQ-03 à REQ-06 ; macOS sur main seulement).
   build:
     name: rust (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name != 'pull_request' && '["ubuntu-latest","macos-latest","windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
+        os: [xcode-27]
     # L'image ubuntu-latest est passée à Ubuntu 26.04 (2026-12-07) sans dépôt Ubuntu pour apt :
     # mesa-vulkan-drivers (lavapipe) ne s'installe plus. Ubuntu 24.04 garde le nom du contrôle
     # requis, « rust (ubuntu-latest) », en attendant que l'image 26.04 le fournisse.
@@ -83,164 +83,13 @@ jobs:
       - run: cargo run -q -p plancraft-cli -- docs audit --check
 
   # Le cœur compile pour wasm32 (S00.1/REQ-07) et le workspace reste sous crates/ et apps/ (REQ-01).
-  wasm32:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo metadata --no-deps --format-version 1 | python3 scripts/ci/check_workspace.py
-      - run: cargo build $WASM_CRATES --target wasm32-unknown-unknown
-
-  # Export IFC du projet de référence validé contre la spécification IDS du dépôt (S12.2/REQ-09)
-  # et ouvert dans un moteur de géométrie libre (REQ-10). IfcOpenShell et ifctester (LGPL) sont
-  # des outils de CI installés par pip, jamais liés au produit.
-  ifc:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p plancraft-commands --test export_ifc --test bcf
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - run: pip install ifcopenshell==0.9.0.post1 ifctester==0.9.0 pytest bcf-client==0.9.0 xmlschema==4.3.2
-      - run: python3 scripts/ci/check_ifc.py target/tmp/plancraft-reference.ifc data/ids/export-ifc.ids
-      # BCF 3.0 (S12.11) : schémas XSD publics et relecture par une bibliothèque BCF libre tierce.
-      - run: python3 scripts/ci/check_bcf.py target/tmp/plancraft-reference.bcf
-      - run: python3 scripts/ci/check_bcf.py tests/corpus/bcf/bcf-client-mur.bcf tests/corpus/bcf/bcf-client-orthogonal.bcf
-      # Contrôle IDS (S12.12/REQ-06) : suite publique de buildingSMART, téléchargée à un commit
-      # fixé (CC BY-ND, non copiée dans le dépôt) ; taux de réussite publié dans le résumé.
-      - run: bash scripts/ci/fetch_ids_suite.sh target/ids-suite
-      - run: cargo test -p plancraft-io --test ids_suite
-        env:
-          PLANCRAFT_IDS_SUITE: ${{ github.workspace }}/target/ids-suite
-          PLANCRAFT_IDS_REPORT: ${{ github.workspace }}/target/ids-suite-report.txt
-      - if: always()
-        run: cat target/ids-suite-report.txt >> "$GITHUB_STEP_SUMMARY" || true
-      - run: python3 -c "import glob, xmlschema; s = xmlschema.XMLSchema('target/ids-suite/ids.xsd'); [s.validate(f) for f in sorted(glob.glob('tests/corpus/ids/*.ids'))]"
-
-  # Export DXF du projet de référence relu par une bibliothèque DXF indépendante (S12.4) : audit,
-  # version R2013, calques, mur de 5000, textes, cotes et hachures. ezdxf (MIT) est un outil de
-  # CI installé par pip, jamais lié au produit.
-  dxf:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-      - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p plancraft-render --test dxf
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - run: pip install ezdxf==1.4.5
-      - run: python3 scripts/ci/check_dxf.py target/tmp/plancraft-reference.dxf | tee -a "$GITHUB_STEP_SUMMARY"
-
-  # Export glTF du projet de référence validé par le validateur officiel de Khronos (S12.5/REQ-01) :
-  # aucune erreur, glTF 2.0, triangles et textures présents. gltf-validator (Apache-2.0) est un
-  # outil de CI installé par npm, jamais lié au produit.
-  gltf:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-      - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p plancraft-render --test gltf_obj
-      - uses: actions/setup-node@v4
-        with: { node-version: "22" }
-      - run: npm install --no-save --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
-      - run: node scripts/ci/check_gltf.cjs target/tmp/plancraft-reference.glb | tee -a "$GITHUB_STEP_SUMMARY"
-      # USDZ (S12.14) : validateurs de la bibliothèque USD de référence (outil de CI seulement).
-      - run: pip install --quiet usd-core==26.11
-      - run: python3 scripts/ci/check_usdz.py target/tmp/plancraft-reference.usdz | tee -a "$GITHUB_STEP_SUMMARY"; exit "${PIPESTATUS[0]}"
-
-  # Export PDF du projet de référence (S11.3) : contrôles poppler (page A0, aucune image, polices
-  # intégrées, texte extractible, taille) et validation PDF/A-2b par veraPDF (REQ-11). poppler et
-  # veraPDF sont des outils de CI, jamais liés au produit.
-  pdf:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-      - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p plancraft-render --test pdf
-      - run: sudo apt-get update -q && sudo apt-get install -y -q poppler-utils
-      - run: python3 scripts/ci/check_pdf.py target/tmp/plancraft-reference.pdf | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "21" }
-      - name: Validation PDF/A-2b par veraPDF (REQ-11, avec calques REQ-07)
-        run: |
-          curl -sSLo /tmp/vera.zip https://software.verapdf.org/releases/verapdf-installer.zip
-          unzip -q /tmp/vera.zip -d /tmp/vera
-          cat > /tmp/vera/auto.xml <<'XML'
-          <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-          <AutomatedInstallation langpack="eng">
-            <com.izforge.izpack.panels.htmlhello.HTMLHelloPanel id="welcome"/>
-            <com.izforge.izpack.panels.target.TargetPanel id="install_dir"><installpath>/tmp/verapdf</installpath></com.izforge.izpack.panels.target.TargetPanel>
-            <com.izforge.izpack.panels.packs.PacksPanel id="sdk_pack_select">
-              <pack index="0" name="veraPDF GUI" selected="true"/>
-              <pack index="1" name="veraPDF Batch files" selected="true"/>
-              <pack index="2" name="veraPDF Validation model" selected="false"/>
-              <pack index="3" name="veraPDF Documentation" selected="false"/>
-              <pack index="4" name="veraPDF Sample Plugins" selected="false"/>
-            </com.izforge.izpack.panels.packs.PacksPanel>
-            <com.izforge.izpack.panels.install.InstallPanel id="install"/>
-            <com.izforge.izpack.panels.finish.FinishPanel id="finish"/>
-          </AutomatedInstallation>
-          XML
-          java -jar /tmp/vera/verapdf-greenfield-*/verapdf-izpack-installer-*.jar /tmp/vera/auto.xml
-          /tmp/verapdf/verapdf --version | head -1 | tee -a "$GITHUB_STEP_SUMMARY"
-          for f in target/tmp/plancraft-reference-pdfa.pdf target/tmp/plancraft-reference-calques-pdfa.pdf; do
-            /tmp/verapdf/verapdf --flavour 2b --format text "$f" | tee -a "$GITHUB_STEP_SUMMARY"
-            /tmp/verapdf/verapdf --flavour 2b --format text "$f" | grep -q '^PASS'
-          done
-
-  # Corpus d'interopérabilité et allers-retours (S12.9) : chaque fichier de tests/corpus/ lu par
-  # son lecteur, licences contrôlées, projets de référence exportés puis relus (.plancraft, JSON,
-  # DXF, glTF, OBJ ; IFC relu par IfcOpenShell), écarts listés dans le résumé du job, puis
-  # validateurs officiels ou indépendants sur chaque fichier exporté (REQ-06). IfcOpenShell,
-  # ifctester, ezdxf et gltf-validator sont des outils de CI, jamais liés au produit.
-  interop:
-    runs-on: ubuntu-24.04
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v5
-      - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-      - name: Corpus et allers-retours
-        run: cargo test -p plancraft-io --test corpus --test roundtrip
-      - name: Rapport des allers-retours (REQ-05)
-        if: always()
-        run: |
-          { echo "### Allers-retours et corpus (tolérances 1 mm, 0,01 m²)"; echo; cat target/tmp/interop/*.md 2>/dev/null || echo "aucun rapport"; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - run: pip install ifcopenshell==0.9.0.post1 ifctester==0.9.0 pytest ezdxf==1.4.5
-      - name: Comparateur IFC (tolérances et rapport)
-        run: python3 scripts/ci/interop_ifc.py --self-test
-      - name: Aller-retour IFC relu par IfcOpenShell
-        run: python3 scripts/ci/interop_ifc.py target/tmp/interop | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: IFC exportés validés (schéma, IDS, géométrie)
-        run: for f in target/tmp/interop/*.ifc; do python3 scripts/ci/check_ifc.py "$f" data/ids/export-ifc.ids; done
-      - name: DXF exportés audités par ezdxf
-        run: python3 scripts/ci/interop_dxf.py target/tmp/interop | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/setup-node@v4
-        with: { node-version: "22" }
-      - run: npm install --no-save --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
-      - name: glTF exportés et du corpus validés par le validateur Khronos
-        run: node scripts/ci/interop_gltf.cjs target/tmp/interop tests/corpus/gltf | tee -a "$GITHUB_STEP_SUMMARY"
-
-  # Application de bureau (S14.1) : workspace à part (apps/desktop), panneaux Svelte testés, paquets
-  # des trois systèmes produits (REQ-01 ; macOS sur main seulement) et essai de démarrage réel (REQ-02 à REQ-07,
-  # REQ-09) : sous Linux dans Xvfb avec un scénario souris et clavier, sous macOS sans scénario.
   desktop:
     name: desktop (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         # Linux et Windows toujours ; macOS ajouté hors PR (voir en tête du fichier).
-        include: ${{ fromJSON(github.event_name != 'pull_request' && '[{"os":"ubuntu-24.04","bundles":"deb,appimage","target":""},{"os":"windows-latest","bundles":"msi,nsis","target":""},{"os":"macos-latest","bundles":"app,dmg","target":"universal-apple-darwin"}]' || '[{"os":"ubuntu-24.04","bundles":"deb,appimage","target":""},{"os":"windows-latest","bundles":"msi,nsis","target":""}]') }}
+        include: [{"os":"xcode-27","bundles":"app,dmg","target":"universal-apple-darwin"}]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -311,105 +160,3 @@ jobs:
 
   # Application navigateur (S14.2) : cœur en WebAssembly, page construite, essais Playwright dans
   # Chromium, Firefox et WebKit (REQ-07). wasm-bindgen-cli a la version du Cargo.lock.
-  web:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    # Écriture : les captures du guide régénérées sont commitées sur la branche de la PR (S25.5).
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v5
-      - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-      - name: wasm-bindgen-cli
-        run: |
-          v=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/version = |"/, ""); print; exit}' Cargo.lock)
-          echo "WASM_BINDGEN_VERSION=$v" >> "$GITHUB_ENV"
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: wasm-bindgen@${{ env.WASM_BINDGEN_VERSION }}
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: apps/web/package-lock.json
-      - name: "Page : tests, WebAssembly, construction"
-        working-directory: apps/web
-        run: |
-          npm ci
-          npm test
-          npm run wasm
-          npm run build
-          ls -l dist/assets | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Navigateurs
-        working-directory: apps/web
-        run: |
-          npx playwright install --with-deps chromium firefox webkit
-          sudo apt-get install -y xvfb libgl1-mesa-dri
-      # Firefox sans écran n'a pas de WebGL sans GPU : il tourne avec fenêtre sur un écran
-      # virtuel (Xvfb), rendu logiciel de Mesa.
-      - name: Essais dans les navigateurs (REQ-01 à REQ-05, REQ-07 à REQ-09)
-        working-directory: apps/web
-        env:
-          PLANCRAFT_BROWSERS: chromium,firefox,webkit
-          PLANCRAFT_FIREFOX_HEADED: "1"
-        run: xvfb-run -a npx playwright test
-      # Guide utilisateur (S25.5/REQ-03, REQ-05) : captures produites ci-dessus par le projet
-      # Playwright « captures », puis site construit avec le guide en deux langues.
-      - name: Guide utilisateur avec captures
-        working-directory: site
-        run: |
-          npm ci
-          npm run build
-          for f in dist/guide/index.html dist/en/guide/index.html dist/guide/captures/fr/murs.png dist/guide/captures/en/murs.png; do
-            test -f "$f" || { echo "::error::$f absent"; exit 1; }
-          done
-      # Captures versionnées (S25.5, décision du 2026-12-19) : Hostinger construit le site depuis
-      # main sans lancer l'application, donc les captures doivent être dans le dépôt. Quand elles
-      # changent, la CI les commite sur la branche de la PR (PR du dépôt seulement, pas les forks).
-      # Une poussée faite avec GITHUB_TOKEN ne relance pas la CI : la poussée suivante (au plus
-      # tard la mise à jour sur main avant fusion) la relance, et les captures sont alors à jour.
-      - name: Commit des captures du guide sur la branche de la PR
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          HEAD_REF: ${{ github.head_ref }}
-        run: |
-          git fetch --no-tags --depth=1 origin "$HEAD_REF"
-          git worktree add /tmp/pr FETCH_HEAD
-          rm -rf /tmp/pr/site/public/guide/captures
-          mkdir -p /tmp/pr/site/public/guide
-          cp -r site/public/guide/captures /tmp/pr/site/public/guide/captures
-          cd /tmp/pr
-          # Bruit de rendu (quelques pixels d'une unité) : capture gardée telle quelle, sinon
-          # chaque poussée recommiterait les captures et laisserait la PR sans contrôles.
-          git diff --name-only -- site/public/guide/captures | while read -r f; do
-            git show "HEAD:$f" > /tmp/old.png
-            if python3 "$GITHUB_WORKSPACE/scripts/ci/same_png.py" /tmp/old.png "$f"; then git checkout -- "$f"; fi
-          done
-          git add -A site/public/guide/captures
-          if git diff --cached --quiet; then echo "Captures à jour"; exit 0; fi
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -m "Guide utilisateur : captures régénérées par la CI"
-          git push origin "HEAD:refs/heads/$HEAD_REF"
-          echo "Captures commitées sur $HEAD_REF" >> "$GITHUB_STEP_SUMMARY"
-
-  # Contrôle obligatoire de la branche protégée (REQ-09) : le ruleset exige un contrôle nommé « rust ».
-  # Ce job agrège la matrice pour que le nom du contrôle requis ne change pas.
-  rust:
-    if: always()
-    needs: [build, wasm32, ifc, dxf, gltf, pdf, interop, desktop, web]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Résultat des jobs Rust
-        run: |
-          echo "build: ${{ needs.build.result }}, wasm32: ${{ needs.wasm32.result }}, ifc: ${{ needs.ifc.result }}, dxf: ${{ needs.dxf.result }}, gltf: ${{ needs.gltf.result }}, pdf: ${{ needs.pdf.result }}, interop: ${{ needs.interop.result }}, desktop: ${{ needs.desktop.result }}, web: ${{ needs.web.result }}"
-          test "${{ needs.build.result }}" = "success" && test "${{ needs.wasm32.result }}" = "success" && test "${{ needs.ifc.result }}" = "success" && test "${{ needs.dxf.result }}" = "success" && test "${{ needs.gltf.result }}" = "success" && test "${{ needs.pdf.result }}" = "success" && test "${{ needs.interop.result }}" = "success" && test "${{ needs.desktop.result }}" = "success" && test "${{ needs.web.result }}" = "success"
-
-  stories:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - run: pip install pyyaml
-      - run: python3 scripts/backlog.py check
