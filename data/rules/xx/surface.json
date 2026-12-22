@@ -1,0 +1,101 @@
+{
+  "comment": "Exemple (S23.10) : règles fictives du pays XX.",
+  "rules": [
+    {
+      "id": "xx.surface.min_height",
+      "country": "XX",
+      "domain": "surface",
+      "summary": {
+        "fr": "Exemple : seules les parties d'au moins cette hauteur sous plafond comptent dans la surface habitable.",
+        "en": "Example: only parts with at least this ceiling height count in the living area."
+      },
+      "versions": [
+        {
+          "valid_from": "2010-01-01",
+          "valid_until": "2024-01-01",
+          "parameters": {
+            "min_height": {
+              "value": 1900,
+              "unit": "mm"
+            }
+          },
+          "source": {
+            "text": "Code fictif de la construction du pays XX (exemple)",
+            "article": "S-1",
+            "version": "2024-01-01",
+            "url": "https://example.org/xx/building-code"
+          },
+          "status": "unverified"
+        },
+        {
+          "valid_from": "2024-01-01",
+          "parameters": {
+            "min_height": {
+              "value": 1800,
+              "unit": "mm"
+            }
+          },
+          "source": {
+            "text": "Code fictif de la construction du pays XX (exemple)",
+            "article": "S-1",
+            "version": "2024-01-01",
+            "url": "https://example.org/xx/building-code"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "ancienne version",
+          "date": "2023-06-01",
+          "parameters": {
+            "min_height": 1900
+          }
+        },
+        {
+          "name": "version en vigueur",
+          "date": "2026-12-19",
+          "parameters": {
+            "min_height": 1800
+          }
+        }
+      ]
+    },
+    {
+      "id": "xx.surface.min_room_area",
+      "country": "XX",
+      "domain": "surface",
+      "summary": {
+        "fr": "Exemple : surface minimale d'une pièce principale.",
+        "en": "Example: minimum area of a main room."
+      },
+      "versions": [
+        {
+          "valid_from": "2024-01-01",
+          "parameters": {
+            "min_area": {
+              "value": 9,
+              "unit": "m2"
+            }
+          },
+          "source": {
+            "text": "Code fictif de la construction du pays XX (exemple)",
+            "article": "S-2",
+            "version": "2024-01-01",
+            "url": "https://example.org/xx/building-code"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "version en vigueur",
+          "date": "2026-12-19",
+          "parameters": {
+            "min_area": 9
+          }
+        }
+      ]
+    }
+  ]
+}

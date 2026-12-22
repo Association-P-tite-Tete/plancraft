@@ -52,6 +52,10 @@ impl CommandInfo for DimensionAnchorAt {
     const NAME: &'static str = "dimension.anchor_at";
     const SUMMARY_KEY: &'static str = "dimension-anchor-at-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found", "invalid_input"];
+    const EXAMPLES: &'static [crate::Example] = &[crate::Example {
+        input: r#"{"doc": "doc-1", "view_id": "plan", "point": [3980.0, 1500.0], "tolerance_mm": 100.0}"#,
+        output: r#"{"point": [3980.0, 1500.0]}"#,
+    }];
 }
 
 /// Points d'accroche candidats d'un niveau : extrémités, coins et milieu des murs, bords et

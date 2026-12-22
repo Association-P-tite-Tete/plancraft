@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne la langue active de l'interface et les langues livrées.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "title": "GetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "available": {
+        "description": "Langues livrées.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "lang": {
+        "description": "Langue active de l'interface.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "lang",
+      "available"
+    ],
+    "title": "GetOutput",
+    "type": "object"
+  },
+  "title": "app.language.get"
+}

@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet la liste des repères d'un niveau (annulation des commandes guide.*).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Guide": {
+        "additionalProperties": false,
+        "description": "Repère de construction (REQ-08) : droite infinie passant par `from`, de direction unitaire\n`direction`. Jamais imprimé ni exporté (REQ-09).",
+        "properties": {
+          "direction": {
+            "description": "Direction unitaire `[dx, dy]`.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "from": {
+            "description": "Point de passage `[x, y]`, en millimètres dans le repère du niveau.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "from",
+          "direction"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "guides": {
+        "description": "Repères du niveau à remettre (liste complète).",
+        "items": {
+          "$ref": "#/$defs/Guide"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "description": "Niveau visé.",
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "level_id",
+      "guides"
+    ],
+    "title": "RestoreInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "restored": {
+        "description": "Nombre de repères du niveau après la remise.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "restored"
+    ],
+    "title": "RestoreOutput",
+    "type": "object"
+  },
+  "title": "guide.restore"
+}

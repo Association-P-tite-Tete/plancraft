@@ -32,8 +32,8 @@ pub struct RenderInput {
     /// Document visé.
     pub doc: String,
     /// Vue : `plan` (vue plan du document), `3d` (vue 3D du document, S06.2), identifiant d'une
-    /// élévation (S06.3), d'une vue enregistrée (S06.6), d'une feuille de mise en page (S11.1) ou
-    /// d'une autre vue ouverte.
+    /// élévation (S06.3), d'une vue enregistrée (S06.6), d'une feuille de mise en page (S11.1),
+    /// d'un plan de masse (S20.3) ou d'une autre vue ouverte.
     #[serde(default = "plan")]
     pub view: String,
     /// Niveau ; par défaut celui de la vue (ou celui des objets cadrés). En 3D : seul ce niveau
@@ -130,20 +130,7 @@ impl ViewRender {
         scale: u32,
         viewport: [u32; 2],
     ) -> Result<RenderOutput, CommandError> {
-        let mut v = PlanView {
-            level_id: Some(id),
-            scale,
-            grid: false,
-            viewport,
-            ..PlanView::default()
-        };
-        let margin = 0.05 * (bbox[2] - bbox[0]).max(bbox[3] - bbox[1]).max(1000.0);
-        v.fit([
-            bbox[0] - margin,
-            bbox[1] - margin,
-            bbox[2] + margin,
-            bbox[3] + margin,
-        ]);
+        let v = framed(bbox, id, scale, viewport);
         let mut guard = self.renderer()?;
         let img = guard
             .as_mut()
@@ -292,6 +279,45 @@ fn label(text: &str, at: [f64; 2], h: f64) -> Vec<Vec<[f64; 2]>> {
         .collect()
 }
 
+/// Vue d'un dessin (élévation, coupe) d'emprise `bbox`, cadrée avec sa marge.
+fn framed(bbox: [f64; 4], id: ProjectId, scale: u32, viewport: [u32; 2]) -> PlanView {
+    let mut v = PlanView {
+        level_id: Some(id),
+        scale,
+        grid: false,
+        viewport,
+        ..PlanView::default()
+    };
+    let margin = 0.05 * (bbox[2] - bbox[0]).max(bbox[3] - bbox[1]).max(1000.0);
+    v.fit([
+        bbox[0] - margin,
+        bbox[1] - margin,
+        bbox[2] + margin,
+        bbox[3] + margin,
+    ]);
+    v
+}
+
+/// Cadrage que `view.render` donne à l'élévation ou à la coupe `view` dans une image de
+/// `viewport` pixels : pixel → point `[u, z]` du dessin (S24.10/REQ-13) ; `None` pour une autre
+/// vue.
+pub fn drawing_view(
+    p: &plancraft_model::Project,
+    view: &str,
+    viewport: [u32; 2],
+) -> Result<Option<PlanView>, CommandError> {
+    let viewport = [viewport[0].max(1), viewport[1].max(1)];
+    if let Some(e) = plancraft_commands::elevation::by_view(p, view) {
+        let (_, bbox) = crate::elevation::elevation_scene(p, e)?;
+        return Ok(Some(framed(bbox, e.id, e.scale, viewport)));
+    }
+    if let Some(s) = plancraft_commands::section::by_view(p, view) {
+        let (_, bbox) = crate::section::section_scene(p, s)?;
+        return Ok(Some(framed(bbox, s.id, s.scale, viewport)));
+    }
+    Ok(None)
+}
+
 fn union(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
     [
         a[0].min(b[0]),
@@ -362,6 +388,11 @@ impl Query<Workspace> for ViewRender {
         if let Some(s) = plancraft_commands::section::by_view(p, &input.view) {
             let (scene, bbox) = crate::section::section_scene(p, s)?;
             return self.render_drawing(scene, bbox, s.id, s.scale, [w.max(1), h.max(1)]);
+        }
+        // Plan de masse (S20.3) : son identifiant sert de vue.
+        if let Some(sp) = plancraft_commands::siteplan::by_view(p, &input.view) {
+            let (scene, bbox) = crate::siteplan::siteplan_scene(p, sp)?;
+            return self.render_drawing(scene, bbox, sp.id, sp.scale, [w.max(1), h.max(1)]);
         }
         // Schéma unifilaire d'un tableau (S08.3/REQ-07) : l'identifiant du tableau sert de vue.
         if let Some(x) = plancraft_commands::elec_circuit::by_view(p, &input.view) {
@@ -483,6 +514,8 @@ fn plan_drawing_framed<'w>(
     scene
         .items
         .extend(crate::annotation::plan_items(p, v.scale, &v.hidden_layers));
+    // Désordres de visite (S21.3).
+    scene.items.extend(crate::defect::plan_items(p, v.scale));
     // Repères des objets numérotés par les nomenclatures (S17.3/REQ-06).
     scene.items.extend(crate::schedule::plan_items(
         &shown,
@@ -705,16 +738,36 @@ pub fn registry() -> Registry<Workspace> {
     reg.register_query(ViewRender::new(Adapter::Auto))
         .expect("view.render valide");
     reg.register_query(View3dPick).expect("view.3d.pick valide");
+    reg.register_query(crate::visit::VisitReport)
+        .expect("visit.report valide");
+    reg.register_query(crate::dossier::DossierGenerate)
+        .expect("dossier.generate valide");
+    reg.register_query(crate::app::ViewApp::new(Adapter::Auto))
+        .expect("view.app valide");
+    reg.register_query(crate::app::ViewPlanPick)
+        .expect("view.plan.pick valide");
     reg.register_query(crate::pdf::ExportPdf)
         .expect("export.pdf valide");
+    reg.register_query(plancraft_commands::anonymize::ExportAnonymizePreview)
+        .expect("export.anonymize_preview valide");
     reg.register_query(crate::export::ViewExport::new(Adapter::Auto))
         .expect("view.export valide");
+    reg.register_query(crate::sun_study::SunStudy::new(Adapter::Auto))
+        .expect("sun.study valide");
+    reg.register_query(crate::hd::RenderImage::new(Adapter::Auto))
+        .expect("render.image valide");
+    reg.register_query(crate::hd::RenderPanorama::new(Adapter::Auto))
+        .expect("render.panorama valide");
     reg.register_query(crate::dxf::ExportDxf)
         .expect("export.dxf valide");
     reg.register_query(crate::export3d::ExportGltf)
         .expect("export.gltf valide");
     reg.register_query(crate::export3d::ExportObj)
         .expect("export.obj valide");
+    reg.register_query(crate::export3d::ExportUsdz)
+        .expect("export.usdz valide");
+    reg.register_query(crate::print3d::Print3d)
+        .expect("export.print3d valide");
     reg.register_query(crate::proposal::ProposalPreview::new(Adapter::Auto))
         .expect("proposal.preview valide");
     reg.register_query(crate::variant::VariantCompare::new(Adapter::Auto))
@@ -734,20 +787,33 @@ pub fn registry() -> Registry<Workspace> {
 pub fn registry() -> Registry<Workspace> {
     let mut reg = plancraft_commands::registry();
     reg.register_query(View3dPick).expect("view.3d.pick valide");
+    reg.register_query(plancraft_commands::anonymize::ExportAnonymizePreview)
+        .expect("export.anonymize_preview valide");
     reg.register_query(crate::export3d::ExportGltf)
         .expect("export.gltf valide");
     reg.register_query(crate::export3d::ExportObj)
         .expect("export.obj valide");
+    reg.register_query(crate::export3d::ExportUsdz)
+        .expect("export.usdz valide");
     reg
 }
 
-/// Requêtes du bureau absentes du navigateur (S14.2/REQ-02) : elles relisent une image du GPU.
+/// Requêtes du bureau absentes du navigateur (S14.2/REQ-02) : elles relisent une image du GPU,
+/// ou désignent un pixel d'une telle image (`view.plan.pick`, S02.8, pour la vue du client IA).
 pub const DESKTOP_ONLY: &[&str] = &[
+    "dossier.generate",
     "export.dxf",
     "export.pdf",
+    "export.print3d",
     "proposal.preview",
+    "visit.report",
+    "render.image",
+    "render.panorama",
+    "sun.study",
     "variant.compare",
+    "view.app",
     "view.export",
+    "view.plan.pick",
     "view.render",
 ];
 

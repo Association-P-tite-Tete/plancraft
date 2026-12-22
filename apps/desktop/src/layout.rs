@@ -1,5 +1,5 @@
 //! Disposition de la fenêtre (S14.1/REQ-02) : barre d'outils en haut, rail des métiers et
-//! palette à gauche (S14.9), panneau latéral (inspecteur et journal) à droite, barre de
+//! palette à gauche (S14.9), onglets de vues au-dessus de la vue (S24.3), panneau latéral (inspecteur et journal) à droite, barre de
 //! commande sous la vue (S14.10), barre d'état en bas, vue plan au centre. Les panneaux sont
 //! des webviews enfants posées à côté de la vue, jamais par-dessus (spike S00.7, condition 2).
 
@@ -11,6 +11,8 @@ pub const STATUS: f64 = 26.0;
 pub const SIDE: f64 = 320.0;
 /// Hauteur de la barre de commande, bande sous la vue (S14.10).
 pub const COMMANDBAR: f64 = 40.0;
+/// Hauteur de la barre des onglets de vues, au-dessus de la vue (S24.3).
+pub const VIEWS: f64 = 30.0;
 /// Largeur du rail des métiers et de la palette du métier choisi (S14.9).
 pub const RAIL: f64 = 220.0;
 
@@ -54,10 +56,16 @@ impl Layout {
         let (w, h) = self.logical();
         [
             RAIL,
-            TOOLBAR,
+            TOOLBAR + VIEWS,
             (w - SIDE - RAIL).max(1.0),
-            (h - TOOLBAR - STATUS - COMMANDBAR).max(1.0),
+            (h - TOOLBAR - VIEWS - STATUS - COMMANDBAR).max(1.0),
         ]
+    }
+
+    /// Barre des onglets de vues : bande au-dessus de la vue, de même largeur (S24.3).
+    pub fn views(&self) -> [f64; 4] {
+        let v = self.view();
+        [v[0], TOOLBAR, v[2], VIEWS]
     }
 
     /// Barre de commande : bande sous la vue, de même largeur, hors de la surface de rendu
@@ -134,20 +142,21 @@ mod tests {
     #[test]
     fn zones_cover_the_window_without_overlap() {
         let l = Layout::new(2560, 1600, 2.0);
-        assert_eq!(l.view(), [220.0, 44.0, 740.0, 690.0]);
-        assert_eq!(l.view_px(), [440, 88, 1480, 1380]);
+        assert_eq!(l.view(), [220.0, 74.0, 740.0, 660.0]);
+        assert_eq!(l.views(), [220.0, 44.0, 740.0, 30.0]);
+        assert_eq!(l.view_px(), [440, 148, 1480, 1320]);
         assert_eq!(l.commandbar(), [220.0, 734.0, 740.0, 40.0]);
         assert_eq!(l.rail(), [0.0, 44.0, 220.0, 730.0]);
         assert_eq!(l.side(), [960.0, 44.0, 320.0, 730.0]);
         assert_eq!(l.status(), [0.0, 774.0, 1280.0, 26.0]);
-        assert_eq!(l.in_view([450.0, 90.0]), Some([10.0, 2.0]));
-        assert_eq!(l.in_view([450.0, 10.0]), None);
+        assert_eq!(l.in_view([450.0, 150.0]), Some([10.0, 2.0]));
+        assert_eq!(l.in_view([450.0, 100.0]), None);
         assert_eq!(l.in_view([10.0, 200.0]), None);
         assert_eq!(l.in_view([1930.0, 200.0]), None);
         // Barre de menus GTK de 24 px : panneaux et vue en dessous.
         let l = Layout::new(1280, 800, 1.0).with_top(24.0);
-        assert_eq!(l.view(), [220.0, 44.0, 740.0, 666.0]);
-        assert_eq!(l.view_px(), [220, 68, 740, 666]);
+        assert_eq!(l.view(), [220.0, 74.0, 740.0, 636.0]);
+        assert_eq!(l.view_px(), [220, 98, 740, 636]);
         assert_eq!(l.commandbar(), [220.0, 710.0, 740.0, 40.0]);
         assert_eq!(l.status(), [0.0, 750.0, 1280.0, 26.0]);
     }

@@ -143,3 +143,34 @@ valeurs sont proches de celles de 2024 et restent à saisir comme troisième ver
 
 Ces pages ont été lues par résumé de moteur de recherche ; les sites n'étaient pas accessibles
 directement depuis l'environnement. Cédric confirme chaque valeur sur sa norme.
+
+## Fiche des éditions et note d'accès (S18.5)
+
+Saisie dans `data/rules/fr/electrical.json` le 2026-12-19 : règles `fr.electrical.rooms`
+(équipement minimal par pièce, décompte des blocs de prises), `fr.electrical.dedicated` (circuits
+spécialisés) et `fr.electrical.installation` (différentiels 30 mA, circuits d'éclairage), en plus
+de `fr.electrical.circuits` (S08.3). Toutes `unverified`.
+
+| Édition | Parties utiles au logement | Application | Version saisie |
+| --- | --- | --- | --- |
+| NF C 15-100 (2002) + amendement A3 (2010) | partie 7-771 (locaux d'habitation) | jusqu'au 2025-08-31 dans le référentiel | `1900-01-01` → `2025-09-01` |
+| Amendement A5 (2015) | partie 7-771 | 2015 à 2025 | non saisi : un projet de cette période reçoit les valeurs de l'A3 |
+| Série NF C 15-100-x (2024) | partie 10 (logement), parties générales liées | publiée le 2024-08-23, obligatoire à partir du 2025-09-01 | `2025-09-01` → |
+
+Accès : la norme est payante et son éditeur s'oppose à tout traitement par IA. Aucune partie du
+texte n'a été lue ni recopiée par l'IA ; les valeurs viennent des guides publics cités plus haut et
+du relevé de Cédric. Chaque règle porte la source, la version, l'URL et la date de consultation
+(`consulted_on`, `consulted_via`). Passage en `verified` : seulement après relecture de Cédric sur
+son exemplaire, avec son nom et la date (REQ-09).
+
+Lecture des paramètres de `fr.electrical.rooms` :
+- séjour : prises exigées = surface ÷ `living_sockets_step_m2`, arrondie selon
+  `living_sockets_rounding` (`ceil` : arrondi supérieur ; `floor_plus_one` : partie entière + 1,
+  qui donne les paliers < 20 m² → 5, 20-24 → 6, 24-28 → 7), au moins `living_sockets_min`, au plus
+  `living_sockets_max_required` s'il existe ; au-delà de `living_sockets_large_area_m2`, au moins
+  `living_sockets_large_min` ; séjour ouvert sur cuisine : surface diminuée de
+  `living_open_kitchen_deduct_m2` ;
+- cuisine : au-delà de `kitchen_area_m2`, `kitchen_sockets_min` dont
+  `kitchen_worktop_sockets_min` au-dessus du plan ; sinon `kitchen_small_sockets_min` ;
+- bloc de prises : un bloc double compte `socket_double_counts`, triple `socket_triple_counts`,
+  quadruple `socket_quad_counts`.

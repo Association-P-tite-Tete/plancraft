@@ -1,0 +1,159 @@
+{
+  "id": "renovation",
+  "title": "Démolir une cloison et ouvrir un mur",
+  "instructions": "Le projet ${doc} est un relevé de l'existant (niveau ${level}) : quatre murs de 20 cm et une cloison existante au milieu (x = 4500) avec sa porte. Pour le projet de rénovation, démolis la cloison (phase démolition, pas suppression) et crée une ouverture libre, sans menuiserie, de 1,20 m de large dans le mur nord (y = 6000).",
+  "requests_change": true,
+  "tools": [
+    "wall.list",
+    "opening.list",
+    "room.list",
+    "phase.list"
+  ],
+  "start": {
+    "setup": [
+      {
+        "command": "wall.create",
+        "input": {
+          "level_id": "${level}",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              9000,
+              0
+            ],
+            [
+              9000,
+              6000
+            ],
+            [
+              0,
+              6000
+            ]
+          ],
+          "closed": true,
+          "thickness": 200,
+          "wall_ids": [
+            "${uuid:r-sud}",
+            "${uuid:r-est}",
+            "${uuid:r-nord}",
+            "${uuid:r-ouest}"
+          ]
+        }
+      },
+      {
+        "command": "wall.create",
+        "input": {
+          "level_id": "${level}",
+          "points": [
+            [
+              4500,
+              100
+            ],
+            [
+              4500,
+              5900
+            ]
+          ],
+          "thickness": 70,
+          "wall_ids": [
+            "${uuid:r-cloison}"
+          ]
+        }
+      },
+      {
+        "command": "door.place",
+        "input": {
+          "wall_id": "${uuid:r-cloison}",
+          "offset": 1000,
+          "width": 830,
+          "height": 2040,
+          "kind": "swing",
+          "opening_id": "${uuid:r-porte}"
+        }
+      },
+      {
+        "command": "phase.set",
+        "input": {
+          "object_ids": [
+            "${uuid:r-sud}",
+            "${uuid:r-est}",
+            "${uuid:r-nord}",
+            "${uuid:r-ouest}",
+            "${uuid:r-cloison}",
+            "${uuid:r-porte}"
+          ],
+          "created": "existing"
+        }
+      }
+    ]
+  },
+  "criteria": [
+    {
+      "id": "cloison-demolie",
+      "label": "La cloison existante marquée démolie, et elle seule",
+      "command": "phase.list",
+      "select": "objects",
+      "where": {
+        "kind": "wall",
+        "demolished": true
+      },
+      "agg": "count",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "id": "murs-existants",
+      "label": "Les quatre murs extérieurs existants gardés",
+      "command": "phase.list",
+      "select": "objects",
+      "where": {
+        "kind": "wall",
+        "created": "existing",
+        "demolished": {
+          "op": "ne",
+          "value": true
+        }
+      },
+      "agg": "count",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "id": "ouverture-120",
+      "label": "Une ouverture neuve de 1,20 m dans le mur nord",
+      "command": "opening.list",
+      "input": {
+        "wall_id": "${uuid:r-nord}"
+      },
+      "select": "openings",
+      "where": {
+        "width": {
+          "op": "approx",
+          "value": 1200,
+          "tolerance": 5
+        }
+      },
+      "agg": "count",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "id": "une-piece",
+      "label": "Une seule pièce fermée après travaux",
+      "command": "room.list",
+      "input": {
+        "phase": "project"
+      },
+      "select": "rooms",
+      "where": {
+        "state": "closed"
+      },
+      "agg": "count",
+      "op": "eq",
+      "value": 1
+    }
+  ]
+}

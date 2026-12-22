@@ -1,0 +1,79 @@
+# Fuzzing des lecteurs de fichiers (S26.2) : `cargo +nightly fuzz run <cible>` depuis ce dossier.
+# Hors du workspace du produit : outillage de test seulement, jamais lié au produit.
+[package]
+name = "plancraft-fuzz"
+version = "0.0.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+plancraft-commands = { path = "../crates/plancraft-commands" }
+plancraft-io = { path = "../crates/plancraft-io" }
+plancraft-model = { path = "../crates/plancraft-model" }
+
+[workspace]
+
+[profile.release]
+debug = 1
+
+[[bin]]
+name = "archive"
+path = "fuzz_targets/archive.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "project_json"
+path = "fuzz_targets/project_json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dxf"
+path = "fuzz_targets/dxf.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "gltf"
+path = "fuzz_targets/gltf.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "obj"
+path = "fuzz_targets/obj.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "underlay"
+path = "fuzz_targets/underlay.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "block"
+path = "fuzz_targets/block.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "crash_test"
+path = "fuzz_targets/crash_test.rs"
+test = false
+doc = false
+bench = false
+

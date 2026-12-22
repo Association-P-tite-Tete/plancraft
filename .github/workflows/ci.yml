@@ -21,6 +21,11 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # Disque des runners (14 Go libres) : sans informations de débogage, les binaires de test du
+  # workspace tiennent encore ; avec, `cargo test --workspace` finit en « No space left ».
+  CARGO_PROFILE_DEV_DEBUG: "line-tables-only"
+  CARGO_PROFILE_TEST_DEBUG: "line-tables-only"
+  CARGO_INCREMENTAL: "0"
   # Crates du cœur qui doivent compiler pour le navigateur (S00.1/REQ-07).
   # Ne jamais y mettre un crate qui dépend de Tauri ou d'une bibliothèque système.
   WASM_CRATES: "-p plancraft-model -p plancraft-geom -p plancraft-rules -p plancraft-commands -p plancraft-render -p plancraft-desktop -p plancraft-web"
@@ -65,6 +70,8 @@ jobs:
       - run: cargo run -q -p plancraft-cli -- docs commands --check
       # Table des formats à jour (S12.8/REQ-04).
       - run: cargo run -q -p plancraft-cli -- docs formats --check
+      # Registre complet : exemples, traductions, modes, inverses (S26.5/REQ-08).
+      - run: cargo run -q -p plancraft-cli -- docs audit --check
 
   # Le cœur compile pour wasm32 (S00.1/REQ-07) et le workspace reste sous crates/ et apps/ (REQ-01).
   wasm32:
@@ -85,11 +92,14 @@ jobs:
       - uses: actions/checkout@v5
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p plancraft-commands --test export_ifc
+      - run: cargo test -p plancraft-commands --test export_ifc --test bcf
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install ifcopenshell==0.9.0.post1 ifctester==0.9.0 pytest
+      - run: pip install ifcopenshell==0.9.0.post1 ifctester==0.9.0 pytest bcf-client==0.9.0 xmlschema==4.3.2
       - run: python3 scripts/ci/check_ifc.py target/tmp/plancraft-reference.ifc data/ids/export-ifc.ids
+      # BCF 3.0 (S12.11) : schémas XSD publics et relecture par une bibliothèque BCF libre tierce.
+      - run: python3 scripts/ci/check_bcf.py target/tmp/plancraft-reference.bcf
+      - run: python3 scripts/ci/check_bcf.py tests/corpus/bcf/bcf-client-mur.bcf tests/corpus/bcf/bcf-client-orthogonal.bcf
 
   # Export DXF du projet de référence relu par une bibliothèque DXF indépendante (S12.4) : audit,
   # version R2013, calques, mur de 5000, textes, cotes et hachures. ezdxf (MIT) est un outil de
@@ -120,6 +130,9 @@ jobs:
         with: { node-version: "22" }
       - run: npm install --no-save --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
       - run: node scripts/ci/check_gltf.cjs target/tmp/plancraft-reference.glb | tee -a "$GITHUB_STEP_SUMMARY"
+      # USDZ (S12.14) : validateurs de la bibliothèque USD de référence (outil de CI seulement).
+      - run: pip install --quiet usd-core==26.11
+      - run: python3 scripts/ci/check_usdz.py target/tmp/plancraft-reference.usdz | tee -a "$GITHUB_STEP_SUMMARY"; exit "${PIPESTATUS[0]}"
 
   # Export PDF du projet de référence (S11.3) : contrôles poppler (page A0, aucune image, polices
   # intégrées, texte extractible, taille) et validation PDF/A-2b par veraPDF (REQ-11). poppler et
@@ -282,6 +295,9 @@ jobs:
   web:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # Écriture : les captures du guide régénérées sont commitées sur la branche de la PR (S25.5).
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install
@@ -319,6 +335,44 @@ jobs:
           PLANCRAFT_BROWSERS: chromium,firefox,webkit
           PLANCRAFT_FIREFOX_HEADED: "1"
         run: xvfb-run -a npx playwright test
+      # Guide utilisateur (S25.5/REQ-03, REQ-05) : captures produites ci-dessus par le projet
+      # Playwright « captures », puis site construit avec le guide en deux langues.
+      - name: Guide utilisateur avec captures
+        working-directory: site
+        run: |
+          npm ci
+          npm run build
+          for f in dist/guide/index.html dist/en/guide/index.html dist/guide/captures/fr/murs.png dist/guide/captures/en/murs.png; do
+            test -f "$f" || { echo "::error::$f absent"; exit 1; }
+          done
+      # Captures versionnées (S25.5, décision du 2026-12-19) : Hostinger construit le site depuis
+      # main sans lancer l'application, donc les captures doivent être dans le dépôt. Quand elles
+      # changent, la CI les commite sur la branche de la PR (PR du dépôt seulement, pas les forks).
+      # Une poussée faite avec GITHUB_TOKEN ne relance pas la CI : la poussée suivante (au plus
+      # tard la mise à jour sur main avant fusion) la relance, et les captures sont alors à jour.
+      - name: Commit des captures du guide sur la branche de la PR
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$HEAD_REF"
+          git worktree add /tmp/pr FETCH_HEAD
+          rm -rf /tmp/pr/site/public/guide/captures
+          mkdir -p /tmp/pr/site/public/guide
+          cp -r site/public/guide/captures /tmp/pr/site/public/guide/captures
+          cd /tmp/pr
+          # Bruit de rendu (quelques pixels d'une unité) : capture gardée telle quelle, sinon
+          # chaque poussée recommiterait les captures et laisserait la PR sans contrôles.
+          git diff --name-only -- site/public/guide/captures | while read -r f; do
+            git show "HEAD:$f" > /tmp/old.png
+            if python3 "$GITHUB_WORKSPACE/scripts/ci/same_png.py" /tmp/old.png "$f"; then git checkout -- "$f"; fi
+          done
+          git add -A site/public/guide/captures
+          if git diff --cached --quiet; then echo "Captures à jour"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Guide utilisateur : captures régénérées par la CI"
+          git push origin "HEAD:refs/heads/$HEAD_REF"
+          echo "Captures commitées sur $HEAD_REF" >> "$GITHUB_STEP_SUMMARY"
 
   # Contrôle obligatoire de la branche protégée (REQ-09) : le ruleset exige un contrôle nommé « rust ».
   # Ce job agrège la matrice pour que le nom du contrôle requis ne change pas.

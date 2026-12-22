@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne le schéma de toutes les préférences de l'application, avec leur valeur par défaut, leur libellé et leurs groupes.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "title": "SchemaInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "GroupOut": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "label_key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label_key",
+          "keys"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "groups": {
+        "description": "Groupes de la fenêtre Préférences, dans l'ordre.",
+        "items": {
+          "$ref": "#/$defs/GroupOut"
+        },
+        "type": "array"
+      },
+      "schema": {
+        "description": "Schéma JSON de toutes les préférences : `default` et `x-plancraft-label` sur chacune."
+      }
+    },
+    "required": [
+      "schema",
+      "groups"
+    ],
+    "title": "SchemaOutput",
+    "type": "object"
+  },
+  "title": "prefs.schema"
+}

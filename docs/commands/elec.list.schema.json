@@ -385,7 +385,7 @@
         "type": "array"
       },
       "symbol_set": {
-        "description": "Jeu de symboles utilisé pour le pays du projet (`fr` à défaut).",
+        "description": "Jeu de symboles de la convention graphique du projet (`fr` à défaut, S23.5).",
         "type": "string"
       },
       "warnings": {
