@@ -250,6 +250,50 @@ fn req07_plusieurs_vues_dans_leurs_cadres() {
     }
 }
 
+/// Étiquettes de pièces (S05.3) sur la feuille : mêmes traits qu'à l'écran, ramenés au papier, à
+/// deux échelles ; absentes quand la vue masque les calques.
+#[test]
+fn etiquettes_des_pieces_sur_la_feuille() {
+    let mut t = T::new();
+    t.wall(json!([[0, 0], [8000, 0], [8000, 6000], [0, 6000], [0, 0]]));
+    let room = T::id(&t.ok("room.list", json!({}))["rooms"][0]["room_id"]);
+    t.ok(
+        "room.update",
+        json!({"room_id": room, "name": "Séjour", "usage": "living"}),
+    );
+    let a1 = t.sheet("A1", "landscape");
+    for (scale, denominator, x) in [("1:50", 50, 20.0), ("1:100", 100, 440.0)] {
+        let view = t.plan_view(scale);
+        let viewport = T::id(
+            &t.ok(
+                "viewport.add",
+                json!({"sheet_id": a1, "view_id": view, "rect_mm": [x, 100.0, 380.0, 400.0]}),
+            )["viewport_id"],
+        );
+        let p = &t.ws.docs[&t.doc].project;
+        let expected = plancraft_render::room_label::plan_items(p, denominator);
+        assert!(!expected.is_empty());
+        // Traits et repères de texte (texte sélectionnable du PDF) de la pièce.
+        let label = |it: &&plancraft_render::Item| {
+            it.object_id.to_string() == room && expected.iter().any(|e| e.category == it.category)
+        };
+        let scene = t.scene(&a1);
+        let placed: Vec<_> = scene.items.iter().filter(label).collect();
+        assert!(placed.iter().any(|it| it.text.as_deref() == Some("Séjour")));
+        assert_eq!(placed.len(), expected.len(), "{scale}");
+        for (a, b) in placed.iter().zip(&expected) {
+            assert_eq!(a.text, b.text);
+            let (a, b) = (a.bbox(), b.bbox());
+            let k = f64::from(denominator);
+            assert!((a[2] - a[0] - (b[2] - b[0]) / k).abs() < 1e-6, "{scale}");
+            assert!((a[3] - a[1] - (b[3] - b[1]) / k).abs() < 1e-6, "{scale}");
+        }
+        t.ok("view.update", json!({"view_id": view, "layers": []}));
+        assert_eq!(t.scene(&a1).items.iter().filter(label).count(), 0);
+        t.ok("viewport.delete", json!({"viewport_id": viewport}));
+    }
+}
+
 /// REQ-09 : plan de 15 m au 1:50 sur A4 : rien ne sort du cadre de la fenêtre.
 #[test]
 fn req09_dessin_rogne_au_cadre() {

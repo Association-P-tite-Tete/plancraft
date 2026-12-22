@@ -47,6 +47,10 @@ fn view_scene(
             scene
                 .items
                 .extend(crate::dimension::plan_items(p, scale, &hidden)?);
+            // Étiquettes des pièces visibles (S05.3), en mm papier à l'échelle de la fenêtre.
+            scene
+                .items
+                .extend(crate::room_label::plan_items(&shown, scale));
             // Textes, repères et légendes (S07.3) à l'échelle de la fenêtre.
             scene
                 .items
