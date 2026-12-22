@@ -13,6 +13,10 @@ use crate::Shell;
 
 /// Extension des projets.
 const EXT: &str = "plancraft";
+/// Extensions des fichiers à importer (S25.9), proposées par Fichier > Ouvrir.
+const IMPORTS: &[&str] = &[
+    "dxf", "dwg", "pdf", "png", "jpg", "jpeg", "tif", "tiff", "webp", "gltf", "glb", "obj",
+];
 /// Facteur de zoom d'un pas de menu.
 const ZOOM_STEP: f64 = 1.25;
 
@@ -51,21 +55,22 @@ pub fn run(app: &AppHandle, name: &str) {
             });
         }
         "open" => {
+            // Fichier > Ouvrir, tous formats (S25.9) : projet ou fichier à importer, choisi
+            // ensuite par `file.open_any` selon le contenu.
             let app2 = app.clone();
-            confirm_close(app, move || {
-                let s = shell(&app2);
-                let app3 = app2.clone();
-                app2.dialog()
-                    .file()
-                    .add_filter(s.t("app-file-filter"), &[EXT])
-                    .pick_file(move |path| {
-                        if let Some(p) = path.and_then(|p| p.into_path().ok()) {
-                            let r = shell(&app3).desktop().open(&p.to_string_lossy());
-                            report(&app3, r);
-                        }
-                    });
-            });
+            let mut all = vec![EXT];
+            all.extend_from_slice(IMPORTS);
+            app.dialog()
+                .file()
+                .add_filter(s.t("app-file-filter-all"), &all)
+                .add_filter(s.t("app-file-filter"), &[EXT])
+                .pick_file(move |path| {
+                    if let Some(p) = path.and_then(|p| p.into_path().ok()) {
+                        open_path(&app2, &p.to_string_lossy());
+                    }
+                });
         }
+        "crash_reports" => crash_reports(app, false),
         "save" => save(app, |_| {}),
         "save_as" => save_as(app, |_| {}),
         "close" => {
@@ -101,6 +106,29 @@ pub fn run(app: &AppHandle, name: &str) {
             report(app, r);
         }
         "compare_variants" => open_compare(app),
+        "prefs" => {
+            // Fenêtre Préférences (S25.2/REQ-13), générée depuis `prefs.schema`.
+            if let Some(w) = app.get_webview_window(crate::PREFS) {
+                let _ = w.set_focus();
+            } else {
+                let r = tauri::WebviewWindowBuilder::new(
+                    app,
+                    crate::PREFS,
+                    tauri::WebviewUrl::App("index.html#prefs".into()),
+                )
+                .title(s.t("prefs-title"))
+                .inner_size(560.0, 640.0)
+                .build();
+                if let Err(e) = r {
+                    eprintln!("plancraft : fenêtre Préférences : {e}");
+                }
+            }
+        }
+        n if n.starts_with("language:") => {
+            let r = s.desktop().set_language(&n["language:".len()..]);
+            s.sync_language();
+            report(app, r);
+        }
         n if n.starts_with("theme:") => {
             let r = s.desktop().set_theme(&n["theme:".len()..]);
             report(app, r);
@@ -111,11 +139,23 @@ pub fn run(app: &AppHandle, name: &str) {
 
 /// Ouvre `path` (argument, glisser-déposer), après la question si le projet affiché est modifié.
 pub fn open_path(app: &AppHandle, path: &str) {
+    // Double-clic, glisser-déposer, Fichier > Ouvrir : `file.open_any` (S25.9). Un autre projet
+    // remplace le projet affiché, d'où la question d'abord ; un import va dans le projet affiché.
+    let s = shell(app);
+    let replaces = {
+        let d = s.desktop();
+        matches!(d.detect(path), Ok("plancraft")) && d.path().as_deref() != Some(path)
+    };
     let (app2, path) = (app.clone(), path.to_owned());
-    confirm_close(app, move || {
-        let r = shell(&app2).desktop().open(&path);
+    let go = move || {
+        let r = shell(&app2).desktop().open_any(&path);
         report(&app2, r);
-    });
+    };
+    if replaces {
+        confirm_close(app, go);
+    } else {
+        go();
+    }
 }
 
 /// Enregistre ; sans fichier, demande où. `done(true)` une fois enregistré.
@@ -198,6 +238,201 @@ pub fn confirm_close(app: &AppHandle, then: impl FnOnce() + Send + 'static) {
             }),
             MessageDialogResult::No => then(),
             MessageDialogResult::Custom(c) if c == no2 => then(),
+            _ => {}
+        });
+}
+
+// --- Reprise après plantage et rapports d'incident (S25.10) ----------------------------------
+
+/// Ouvre un dossier ou une adresse avec l'application du système (gestionnaire de fichiers,
+/// navigateur). Rien n'est envoyé par PlanCraft lui-même (REQ-08).
+pub fn open_external(target: &str) {
+    let program = if cfg!(target_os = "windows") {
+        "explorer"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    let _ = std::process::Command::new(program).arg(target).spawn();
+}
+
+/// Dossier des données de l'application (récupérations, rapports).
+fn data_dir() -> std::path::PathBuf {
+    plancraft_commands::SystemEnv::default_data_dir().unwrap_or_default()
+}
+
+/// Démarrage : après un arrêt non propre, signale le rapport d'incident écrit (s'il y en a
+/// un), puis propose chaque récupération : Restaurer, Comparer à l'enregistré, Abandonner
+/// (REQ-03). Fermer la fenêtre sans choisir garde la récupération.
+pub fn offer_recovery(app: &AppHandle, unclean: bool) {
+    let items = shell(app).desktop().recoveries().unwrap_or_default();
+    let app2 = app.clone();
+    let next = move || ask_recovery(&app2, items, 0);
+    if unclean {
+        crash_reports(app, true);
+    }
+    next();
+}
+
+fn ask_recovery(app: &AppHandle, items: Vec<serde_json::Value>, i: usize) {
+    let Some(item) = items.get(i).cloned() else {
+        return;
+    };
+    let s = shell(app);
+    let id = item["project_id"].as_str().unwrap_or_default().to_owned();
+    let name = item["name"].as_str().unwrap_or_default().to_owned();
+    let at = item["saved_at"].as_str().unwrap_or_default().to_owned();
+    let app2 = app.clone();
+    let next = move |app: &AppHandle| ask_recovery(app, items, i + 1);
+    if item["unreadable"] == true {
+        // REQ-10 : gardée ; le dossier qui la contient est proposé.
+        let folder = data_dir().join("projects").join(&id);
+        let open = s.t("recovery-unreadable-folder");
+        let open2 = open.clone();
+        let message = s.t("recovery-unreadable");
+        app.dialog()
+            .message(message.replace("{ $folder }", &folder.to_string_lossy()))
+            .title(s.t("recovery-title"))
+            .kind(MessageDialogKind::Warning)
+            .buttons(MessageDialogButtons::OkCancelCustom(
+                open,
+                s.t("dialog-unsaved-cancel"),
+            ))
+            .show_with_result(move |choice| {
+                if matches!(&choice, MessageDialogResult::Custom(c) if *c == open2)
+                    || choice == MessageDialogResult::Ok
+                {
+                    open_external(&folder.to_string_lossy());
+                }
+                next(&app2);
+            });
+        return;
+    }
+    let (restore, compare, discard) = (
+        s.t("recovery-restore"),
+        s.t("recovery-compare"),
+        s.t("recovery-discard"),
+    );
+    let (r2, c2, d2) = (restore.clone(), compare.clone(), discard.clone());
+    let message = format!(
+        "{}\n\n{}",
+        s.t("recovery-intro"),
+        s.t("recovery-item")
+            .replace("{ $name }", &name)
+            .replace("{ $at }", &at)
+    );
+    app.dialog()
+        .message(message)
+        .title(s.t("recovery-title"))
+        .kind(MessageDialogKind::Info)
+        .buttons(MessageDialogButtons::YesNoCancelCustom(
+            restore, compare, discard,
+        ))
+        .show_with_result(move |choice| {
+            let s = shell(&app2);
+            match choice {
+                MessageDialogResult::Yes => {
+                    let r = s.desktop().restore_recovery(&id);
+                    report(&app2, r);
+                }
+                MessageDialogResult::Custom(c) if c == r2 => {
+                    let r = s.desktop().restore_recovery(&id);
+                    report(&app2, r);
+                }
+                MessageDialogResult::No => return compare_then_ask(&app2, Box::new(next), id),
+                MessageDialogResult::Custom(c) if c == c2 => {
+                    return compare_then_ask(&app2, Box::new(next), id)
+                }
+                MessageDialogResult::Custom(c) if c == d2 => {
+                    let r = s.desktop().discard_recovery(&id);
+                    report(&app2, r);
+                }
+                _ => {}
+            }
+            next(&app2);
+        });
+}
+
+/// Comparer à l'enregistré : écart affiché, puis Restaurer ou Abandonner.
+fn compare_then_ask(app: &AppHandle, next: Box<dyn FnOnce(&AppHandle) + Send>, id: String) {
+    let s = shell(app);
+    let summary = match s.desktop().compare_recovery(&id) {
+        Ok(Some(c)) => {
+            let count = |v: &serde_json::Value| v.as_array().map_or(0, Vec::len).to_string();
+            s.t("recovery-compare-result")
+                .replace("{ $pairs }", &count(&c["pairs"]))
+                .replace("{ $ours }", &count(&c["unmatched"]["ours"]))
+                .replace("{ $reference }", &count(&c["unmatched"]["reference"]))
+        }
+        Ok(None) => s.t("recovery-intro"),
+        Err(e) => e.message,
+    };
+    let (restore, discard) = (s.t("recovery-restore"), s.t("recovery-discard"));
+    let (r2, d2) = (restore.clone(), discard.clone());
+    let app2 = app.clone();
+    app.dialog()
+        .message(summary)
+        .title(s.t("recovery-compare"))
+        .kind(MessageDialogKind::Info)
+        .buttons(MessageDialogButtons::OkCancelCustom(restore, discard))
+        .show_with_result(move |choice| {
+            let s = shell(&app2);
+            match choice {
+                MessageDialogResult::Ok => {
+                    let r = s.desktop().restore_recovery(&id);
+                    report(&app2, r);
+                }
+                MessageDialogResult::Custom(c) if c == r2 => {
+                    let r = s.desktop().restore_recovery(&id);
+                    report(&app2, r);
+                }
+                MessageDialogResult::Custom(c) if c == d2 => {
+                    let r = s.desktop().discard_recovery(&id);
+                    report(&app2, r);
+                }
+                _ => {}
+            }
+            next(&app2);
+        });
+}
+
+/// Rapports d'incident (REQ-06, REQ-09) : « Ouvrir le dossier » ou « Signaler » (formulaire de
+/// ticket prérempli dans le navigateur, le rapport à joindre par l'utilisateur). Au démarrage
+/// (`after_crash`), seulement s'il y a un rapport.
+pub fn crash_reports(app: &AppHandle, after_crash: bool) {
+    let s = shell(app);
+    let out = s
+        .desktop()
+        .execute("crash.report", serde_json::json!({}))
+        .unwrap_or_default();
+    let has = out["reports"].as_array().is_some_and(|r| !r.is_empty());
+    if after_crash && !has {
+        return;
+    }
+    let url = out["issue_url"].as_str().unwrap_or_default().to_owned();
+    let (folder, issue) = (s.t("crash-open-folder"), s.t("crash-report-issue"));
+    let (f2, i2) = (folder.clone(), issue.clone());
+    let message = if has {
+        s.t("crash-written-detail")
+    } else {
+        s.t("crash-none")
+    };
+    app.dialog()
+        .message(message)
+        .title(if has {
+            s.t("crash-written")
+        } else {
+            s.t("crash-menu")
+        })
+        .kind(MessageDialogKind::Info)
+        .buttons(MessageDialogButtons::OkCancelCustom(folder, issue))
+        .show_with_result(move |choice| match choice {
+            MessageDialogResult::Ok => open_external(&data_dir().join("crash").to_string_lossy()),
+            MessageDialogResult::Custom(c) if c == f2 => {
+                open_external(&data_dir().join("crash").to_string_lossy())
+            }
+            MessageDialogResult::Custom(c) if c == i2 => open_external(&url),
             _ => {}
         });
 }

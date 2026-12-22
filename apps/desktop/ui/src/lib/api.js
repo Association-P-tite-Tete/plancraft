@@ -19,9 +19,13 @@ export const REFRESH = "plancraft://refresh";
 export const api = {
   state: () => backend.call("ui_state"),
   setTool: (name) => backend.call("ui_set_tool", { name }),
+  setToolParam: (name, value) => backend.call("ui_set_tool_param", { name, value }),
+  typeLength: (text) => backend.call("ui_type_length", { text }),
+  applyTool: () => backend.call("ui_apply_tool"),
   setMode: (mode) => backend.call("ui_set_mode", { mode }),
   setLevel: (levelId) => backend.call("ui_set_level", { levelId }),
   setViewPhase: (phase) => backend.call("ui_set_view_phase", { phase }),
+  sheetPlace: (kind, id) => backend.call("ui_sheet_place", { kind, id }),
   setProperty: (field, value) => backend.call("ui_set_property", { field, value }),
   logRows: (from, to) => backend.call("ui_log_rows", { from, to }),
   journalRows: (from, to) => backend.call("ui_journal_rows", { from, to }),
@@ -36,5 +40,10 @@ export const api = {
   compareVariants: (variantIds, width, height) =>
     backend.call("ui_compare_variants", { variantIds, width, height }),
   replaceAll: (target, scope) => backend.call("ui_replace_all", { target, scope }),
+  prefs: () => backend.call("ui_prefs"),
+  setPref: (key, value) => backend.call("ui_set_pref", { key, value }),
+  resetPrefs: (keys) => backend.call("ui_reset_prefs", { keys }),
+  /** Appel générique d'un panneau (S24.2) : une commande du registre, sa sortie JSON. */
+  call: (command, args = {}) => backend.call("ui_call", { command, args }),
   onRefresh: (handler) => backend.listen(REFRESH, handler),
 };

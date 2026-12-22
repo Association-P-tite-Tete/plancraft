@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne les panneaux de l'interface visibles dans le mode courant : nom, icône, emplacement, commandes qui les rafraîchissent.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "Mode": {
+        "description": "Mode de l'interface.",
+        "oneOf": [
+          {
+            "const": "simple",
+            "description": "Peu d'outils, paramètres avancés masqués et remplis par les valeurs du profil.",
+            "type": "string"
+          },
+          {
+            "const": "advanced",
+            "description": "Tous les outils et tous les paramètres.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "lang": {
+        "description": "Langue des noms (`fr` par défaut).",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "mode": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Mode"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Mode de l'interface ; par défaut le mode choisi (`mode.get`).",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "title": "ListInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Panel": {
+        "description": "Panneau visible, tel que `ui.panels.list` le rend.",
+        "properties": {
+          "component": {
+            "description": "Clé du composant dans `apps/shared/ui/panels/registry.js`.",
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "description": "Nom traduit (clé `panel-<id>-name`).",
+            "type": "string"
+          },
+          "refresh": {
+            "description": "Commandes de lecture qui rafraîchissent le panneau.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "slot": {
+            "$ref": "#/$defs/Slot",
+            "description": "Emplacement par défaut."
+          }
+        },
+        "required": [
+          "id",
+          "component",
+          "name",
+          "icon",
+          "slot",
+          "refresh"
+        ],
+        "type": "object"
+      },
+      "Slot": {
+        "description": "Emplacement d'un panneau dans la fenêtre.",
+        "enum": [
+          "left",
+          "right",
+          "bottom"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "panels": {
+        "items": {
+          "$ref": "#/$defs/Panel"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "panels"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "ui.panels.list"
+}

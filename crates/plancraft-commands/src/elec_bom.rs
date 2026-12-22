@@ -18,7 +18,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::project::Workspace;
-use crate::{CommandError, CommandInfo, Query, Registry};
+use crate::{CommandError, CommandInfo, Example, Query, Registry};
 
 /// Coefficient de majoration des longueurs de câble sans précision.
 pub const DEFAULT_CABLE_FACTOR: f64 = 1.3;
@@ -134,6 +134,10 @@ impl CommandInfo for ElecBom {
     const NAME: &'static str = "elec.bom";
     const SUMMARY_KEY: &'static str = "elec-bom-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found", "invalid_input"];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1"}"#,
+        output: r#"{"devices": [], "protections": [], "cables": [], "circuit_cables": [], "cable_factor": 1.3}"#,
+    }];
 }
 
 /// Point d'un appareil (plan + altitude du niveau), s'il existe encore.
