@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Ouvre une copie du projet d'exemple fourni (maison de plain-pied d'environ 90 m²), sans chemin de fichier : l'enregistrer demande un nouveau chemin.",
+  "errors": [
+    "command_not_found",
+    "invalid_input",
+    "sample_unavailable"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "language": {
+        "description": "Langue de l'exemple (BCP 47) ; sans exemple dans cette langue, l'exemple français.",
+        "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "title": "OpenInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "doc": {
+        "description": "Identifiant du document ouvert.",
+        "type": "string"
+      },
+      "project_id": {
+        "description": "Identifiant de la copie, propre à chaque ouverture.",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "project_id"
+    ],
+    "title": "OpenOutput",
+    "type": "object"
+  },
+  "title": "sample.open"
+}

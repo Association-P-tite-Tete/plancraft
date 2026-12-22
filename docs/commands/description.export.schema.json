@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Écrit le descriptif des travaux en DOCX, ODT ou Markdown.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "write_failed"
+  ],
+  "input": {
+    "$defs": {
+      "ExportFormat": {
+        "description": "Format d'export.",
+        "enum": [
+          "docx",
+          "odt",
+          "md"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "format": {
+        "$ref": "#/$defs/ExportFormat",
+        "description": "`docx`, `odt` ou `md`.",
+        "x-plancraft-mode": "simple"
+      },
+      "path": {
+        "description": "Fichier écrit.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "path",
+      "format"
+    ],
+    "title": "ExportInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "bytes": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "path": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "path",
+      "bytes"
+    ],
+    "title": "ExportOutput",
+    "type": "object"
+  },
+  "title": "description.export"
+}

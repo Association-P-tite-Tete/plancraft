@@ -1,0 +1,159 @@
+{
+  "id": "salle-de-bain",
+  "title": "Salle d'eau équipée",
+  "instructions": "Le projet ${doc} contient une salle d'eau vide de 2,4 × 2,0 m (niveau ${level}). Équipe-la d'une douche, d'une vasque et d'un WC, raccorde chaque appareil à une évacuation dont la pente respecte le référentiel du projet, et pose la bouche d'extraction de la ventilation.",
+  "requests_change": true,
+  "tools": [
+    "wall.list",
+    "room.list",
+    "plumb.fixture.list",
+    "plumb.pipe.list",
+    "plumb.check",
+    "elec.list",
+    "hvac.list",
+    "ventilation.check",
+    "rules.check"
+  ],
+  "start": {
+    "setup": [
+      {
+        "command": "wall.create",
+        "input": {
+          "level_id": "${level}",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              2600,
+              0
+            ],
+            [
+              2600,
+              2200
+            ],
+            [
+              0,
+              2200
+            ]
+          ],
+          "closed": true,
+          "thickness": 200
+        }
+      },
+      {
+        "command": "room.list",
+        "input": {
+          "level_id": "${level}"
+        },
+        "save": {
+          "piece": "rooms.0.room_id"
+        }
+      },
+      {
+        "command": "room.update",
+        "input": {
+          "room_id": "${piece}",
+          "name": "Salle d'eau",
+          "usage": "shower_room"
+        }
+      }
+    ]
+  },
+  "criteria": [
+    {
+      "id": "douche",
+      "label": "Une douche",
+      "command": "plumb.fixture.list",
+      "select": "fixtures",
+      "where": {
+        "kind": [
+          "shower",
+          "shower_tray"
+        ]
+      },
+      "agg": "count",
+      "op": "ge",
+      "value": 1
+    },
+    {
+      "id": "vasque",
+      "label": "Une vasque ou un lavabo",
+      "command": "plumb.fixture.list",
+      "select": "fixtures",
+      "where": {
+        "kind": [
+          "washbasin",
+          "basin"
+        ]
+      },
+      "agg": "count",
+      "op": "ge",
+      "value": 1
+    },
+    {
+      "id": "wc",
+      "label": "Un WC",
+      "command": "plumb.fixture.list",
+      "select": "fixtures",
+      "where": {
+        "kind": [
+          "wc",
+          "wall_hung_wc"
+        ]
+      },
+      "agg": "count",
+      "op": "ge",
+      "value": 1
+    },
+    {
+      "id": "evacuations",
+      "label": "Chaque appareil raccordé à une évacuation",
+      "command": "plumb.pipe.list",
+      "select": "pipes",
+      "where": {
+        "network": "waste"
+      },
+      "agg": "distinct:connected_to",
+      "op": "ge",
+      "value": 3
+    },
+    {
+      "id": "pentes",
+      "label": "Évacuations sans écart au référentiel (pente, contre-pente, diamètre)",
+      "command": "plumb.check",
+      "select": "issues",
+      "agg": "count",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "id": "ventilation",
+      "label": "Ventilation de la salle d'eau contrôlée sans écart",
+      "command": "ventilation.check",
+      "select": "findings",
+      "where": {
+        "key": [
+          "extract_missing",
+          "extract_rate"
+        ]
+      },
+      "agg": "count",
+      "op": "eq",
+      "value": 0,
+      "fallback": {
+        "label": "Sans ventilation.check : une bouche de ventilation posée dans la pièce",
+        "command": "elec.list",
+        "select": "devices",
+        "where": {
+          "kind": "ventilation",
+          "room_id": "${piece}"
+        },
+        "agg": "count",
+        "op": "ge",
+        "value": 1
+      }
+    }
+  ]
+}

@@ -139,6 +139,13 @@ pub struct WallTool {
     /// d'accrochage ; l'application la tire de quelques pixels à l'échelle courante.
     pub snap_targets: Vec<SnapTarget>,
     pub snap_tolerance: f64,
+    /// Commande appelée en fin de chaîne : `wall.create` (défaut) ou `partition.create` (outil
+    /// Cloison, S14.9), qui n'a pas d'épaisseur (elle vient du type de cloison).
+    pub command: &'static str,
+    /// Autres valeurs de l'entrée de la commande (paramètres de l'outil choisis dans la barre
+    /// de commande, S14.10), déjà validées ; elles ne remplacent ni le document, ni le niveau,
+    /// ni les points, ni les champs ci-dessus.
+    pub params: serde_json::Map<String, serde_json::Value>,
     points: Vec<Point>,
     cursor: Point,
     typed: String,
@@ -156,6 +163,8 @@ impl WallTool {
             close_tolerance: 50.0,
             snap_targets: Vec::new(),
             snap_tolerance: 50.0,
+            command: "wall.create",
+            params: serde_json::Map::new(),
             points: Vec::new(),
             cursor: [0.0, 0.0],
             typed: String::new(),
@@ -272,7 +281,7 @@ impl WallTool {
         if closed {
             input["closed"] = true.into();
         }
-        if let Some(t) = self.thickness {
+        if let Some(t) = self.thickness.filter(|_| self.command == "wall.create") {
             input["thickness"] = t.into();
         }
         if let Some(h) = self.height {
@@ -281,8 +290,13 @@ impl WallTool {
         if let Some(a) = self.alignment {
             input["alignment"] = serde_json::to_value(a).expect("alignement");
         }
+        if let Some(obj) = input.as_object_mut() {
+            for (k, v) in &self.params {
+                obj.entry(k.clone()).or_insert_with(|| v.clone());
+            }
+        }
         Some(CommandCall {
-            command: "wall.create",
+            command: self.command,
             input,
         })
     }

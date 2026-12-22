@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les rapports d'incident écrits sur cet ordinateur (rien n'est envoyé).",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "title": "ReportInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "CrashReport": {
+        "properties": {
+          "created_at": {
+            "$ref": "#/$defs/Timestamp"
+          },
+          "path": {
+            "description": "Clé du rapport dans le stockage de l'application (`crash/<ms>.txt`).",
+            "type": "string"
+          },
+          "version": {
+            "description": "Version de l'application qui a planté.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "created_at",
+          "version"
+        ],
+        "type": "object"
+      },
+      "Timestamp": {
+        "description": "Instant en UTC au format RFC 3339, ex. `2026-12-07T13:45:00Z`.",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "issue_url": {
+        "description": "Formulaire de ticket à préremplir pour signaler (le rapport est joint à la main).",
+        "type": "string"
+      },
+      "reports": {
+        "description": "Rapports écrits sur cet ordinateur, du plus récent au plus ancien. Rien n'est envoyé.",
+        "items": {
+          "$ref": "#/$defs/CrashReport"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "reports",
+      "issue_url"
+    ],
+    "title": "ReportOutput",
+    "type": "object"
+  },
+  "title": "crash.report"
+}

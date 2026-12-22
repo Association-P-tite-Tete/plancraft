@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::project::Workspace;
 use crate::surface::{area, list, use_category, works, ReportPhase};
-use crate::{CommandError, CommandInfo, Query, Registry};
+use crate::{CommandError, CommandInfo, Example, Query, Registry};
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -113,6 +113,10 @@ impl CommandInfo for CarrezReport {
     const SUMMARY_KEY: &'static str = "carrez-report-summary";
     const ERRORS: &'static [&'static str] =
         &["doc_not_found", "lot_not_found", "rule_missing_for_country"];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1"}"#,
+        output: r#"{"rule": {"id": "fr.surface.carrez", "verified": true}, "phase": "projected", "lots": [], "warnings": []}"#,
+    }];
 }
 
 /// Arrondi au centième de m² d'une surface en mm².

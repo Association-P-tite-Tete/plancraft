@@ -118,6 +118,7 @@ fn list_get_et_erreurs() {
         .unwrap()
         .iter()
         .map(|r| r["id"].as_str().unwrap())
+        .filter(|id| id.starts_with("fr.surface."))
         .collect();
     assert_eq!(
         ids,
@@ -254,15 +255,18 @@ fn s23_1_req10_liste_des_packs() {
     let (reg, mut ws) = setup();
     let out = run(&reg, &mut ws, "rules.packs.list", json!({}));
     let packs = out["packs"].as_array().unwrap();
-    assert_eq!(packs.len(), 1);
+    // France et pack sans pays (S23.3).
+    assert_eq!(packs.len(), 2);
     let fr = &packs[0];
+    assert_eq!(packs[1]["jurisdiction"], "ZZ");
+    assert_eq!(packs[1]["alias"], "none");
     assert_eq!(fr["jurisdiction"], "FR");
     assert!(fr.get("parent").is_none());
     assert_eq!(fr["version"], "1.0.0");
     assert_eq!(fr["published_on"], "2026-12-12");
-    assert_eq!(fr["rules"], 14);
+    assert_eq!(fr["rules"], 54);
     let verified = fr["verified"].as_u64().unwrap();
-    assert!((1..14).contains(&verified), "{verified}");
+    assert!((1..54).contains(&verified), "{verified}");
 }
 
 #[test]
@@ -320,7 +324,7 @@ fn s23_1_req07_chargement_a_chaud() {
         .iter()
         .map(|p| p["jurisdiction"].as_str().unwrap())
         .collect();
-    assert_eq!(names, ["CH", "CH-VD", "FR"]);
+    assert_eq!(names, ["CH", "CH-VD", "FR", "ZZ"]);
     // Conflit : même juridiction chargée deux fois.
     let e = reg
         .execute(
@@ -360,9 +364,9 @@ fn s23_1_req08_pack_invalide() {
     assert_eq!(e.code, "invalid_pack");
     assert_eq!(e.params["pointer"], "/rules/0/versions/0");
     assert!(e.params["file"].as_str().unwrap().ends_with("surface.json"));
-    // Pack refusé : rien n'est chargé.
+    // Pack refusé : rien n'est chargé (restent les packs embarqués FR et ZZ).
     let packs = run(&reg, &mut ws, "rules.packs.list", json!({}));
-    assert_eq!(packs["packs"].as_array().unwrap().len(), 1);
+    assert_eq!(packs["packs"].as_array().unwrap().len(), 2);
     // Dossier qui ne porte pas le nom de sa juridiction.
     let other = dir.join("yy");
     std::fs::create_dir_all(&other).unwrap();

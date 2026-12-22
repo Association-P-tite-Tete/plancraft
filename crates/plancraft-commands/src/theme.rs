@@ -16,7 +16,7 @@ use crate::{CommandError, Registry, Workspace};
 
 static TOKENS: &str = include_str!("../../../design/tokens.json");
 
-/// Clé de la préférence dans le stockage de l'application.
+/// Ancienne clé du stockage de l'application (avant S25.2), reprise par `prefs`.
 pub const PREFERENCE_KEY: &str = "preferences/theme.json";
 
 /// Thème choisi.
@@ -111,11 +111,9 @@ pub fn current(ws: &Workspace) -> Theme {
     if let Some(t) = ws.ui_theme {
         return t;
     }
-    ws.env()
-        .data_read(PREFERENCE_KEY)
-        .ok()
-        .and_then(|b| serde_json::from_slice::<SetInput>(&b).ok())
-        .map(|s| s.theme)
+    // Préférence commune (S25.2/REQ-07), anciens fichiers repris par `prefs`.
+    crate::prefs::stored_value(ws, "theme")
+        .and_then(|v| serde_json::from_value(v).ok())
         .unwrap_or_default()
 }
 
@@ -158,9 +156,11 @@ impl CommandInfo for ThemeSet {
 
 impl Session<Workspace> for ThemeSet {
     fn run(&self, input: SetInput, ws: &mut Workspace) -> Result<SetOutput, CommandError> {
-        let bytes = serde_json::to_vec(&input).expect("préférence sérialisable");
-        // Hôte sans stockage : le thème reste celui de la session.
-        let _ = ws.env().data_write(PREFERENCE_KEY, &bytes);
+        // Préférence commune (S25.2/REQ-07). Hôte sans stockage : le thème reste celui de la
+        // session.
+        let mut v = serde_json::Map::new();
+        v.insert("theme".into(), input.theme.name().into());
+        let _ = crate::prefs::store(ws, &v);
         ws.ui_theme = Some(input.theme);
         Ok(SetOutput { theme: input.theme })
     }

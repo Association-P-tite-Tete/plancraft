@@ -1,0 +1,151 @@
+<script>
+  // Rail des métiers et palette du métier choisi (S14.9) : générés depuis les outils déclarés au
+  // registre (`status.palette`), déjà filtrés par le mode ; une pastille par métier, dans l'ordre
+  // des jetons (REQ-03), outils triés par rang avec icône, nom et raccourci (REQ-04), outil actif
+  // en pastille (REQ-06).
+  import Icon from "../Icon.svelte";
+  import { currentTrade, tradeColor, tradeKey } from "./rail.js";
+
+  let { trades = [], active = undefined, disabled = false, t, pick } = $props();
+  let chosen = $state(undefined);
+  let shown = $derived(currentTrade(trades, chosen, active));
+  let palette = $derived(trades.find((x) => x.id === shown));
+
+  // Infobulle enrichie (S25.4/REQ-09) : après 800 ms de survol d'un outil, son nom, son raccourci
+  // et la première phrase de sa page d'aide.
+  const TOOLTIP_DELAY_MS = 800;
+  let hint = $state(null);
+  let timer;
+  function hover(tool) {
+    clearTimeout(timer);
+    timer = setTimeout(() => (hint = tool.id), TOOLTIP_DELAY_MS);
+  }
+  function leave() {
+    clearTimeout(timer);
+    hint = null;
+  }
+</script>
+
+<div class="rail">
+  <nav class="trades" aria-label={t("tool-rail")}>
+    {#each trades as trade (trade.id)}
+      <button
+        type="button"
+        class="trade"
+        data-trade={trade.id}
+        aria-pressed={trade.id === shown}
+        title={t(tradeKey(trade.id))}
+        style:--trade={tradeColor(trade.id)}
+        onclick={() => (chosen = trade.id)}
+      >
+        <Icon id={trade.icon} size={34} />
+        <span class="name">{t(tradeKey(trade.id))}</span>
+      </button>
+    {/each}
+  </nav>
+  {#if palette}
+    <ul
+      class="palette"
+      data-palette={palette.id}
+      aria-label={t("tool-palette", { trade: t(tradeKey(palette.id)) })}
+      style:--trade={tradeColor(palette.id)}
+    >
+      {#each palette.tools as tool (tool.id)}
+        <li>
+          <button
+            type="button"
+            class="tool"
+            class:active={tool.id === active}
+            data-tool={tool.id}
+            data-command={tool.command}
+            aria-pressed={tool.id === active}
+            disabled={disabled || !tool.available}
+            title={tool.available ? t(`tool-${tool.id}`) : t("tool-unavailable")}
+            onclick={() => pick(tool.id)}
+            onpointerenter={() => hover(tool)}
+            onpointerleave={leave}
+            onfocus={() => hover(tool)}
+            onblur={leave}
+            aria-describedby={hint === tool.id ? `hint-${tool.id}` : undefined}
+          >
+            <Icon id={tool.icon} size={28} />
+            <span class="label">{t(`tool-${tool.id}`)}</span>
+            {#if tool.shortcut}
+              <kbd title={t("tool-shortcut", { key: tool.shortcut })}>{tool.shortcut}</kbd>
+            {/if}
+          </button>
+          {#if hint === tool.id}
+            <div class="hint" role="tooltip" id="hint-{tool.id}" data-hint={tool.id}>
+              <strong>{t(`tool-${tool.id}`)}</strong>
+              {#if tool.shortcut}<kbd>{tool.shortcut}</kbd>{/if}
+              {#if tool.help}<p>{tool.help}</p>{/if}
+            </div>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  {/if}
+</div>
+
+<style>
+  .rail { display: flex; height: 100%; }
+  .trades {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px 4px;
+    width: 64px;
+    border-right: 1px solid var(--line);
+    overflow-y: auto;
+  }
+  .trade {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 2px;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    background: none;
+  }
+  .trade[aria-pressed="true"] { border-color: var(--trade); }
+  .name { font-size: 10px; line-height: 1.1; text-align: center; }
+  .palette {
+    list-style: none;
+    margin: 0;
+    padding: 6px;
+    flex: 1;
+    overflow-y: auto;
+    border-left: 3px solid var(--trade);
+  }
+  .tool {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 4px 6px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    text-align: left;
+  }
+  .tool.active { background: var(--trade); color: var(--paper); }
+  .tool:disabled { opacity: 0.45; }
+  .label { flex: 1; }
+  kbd { font-size: 11px; opacity: 0.8; }
+  li { position: relative; }
+  .hint {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: 100%;
+    z-index: 10;
+    padding: 6px 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--paper);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+    font-size: 12px;
+  }
+  .hint p { margin: 4px 0 0; }
+</style>

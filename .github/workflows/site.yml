@@ -3,9 +3,9 @@ name: Site
 on:
   push:
     branches: [main]
-    paths: ["site/**", ".github/workflows/site.yml"]
+    paths: ["site/**", "docs/user/**", "crates/plancraft-i18n/locales/**", "crates/plancraft-mcp/cimd/**", ".github/workflows/site.yml"]
   pull_request:
-    paths: ["site/**", ".github/workflows/site.yml"]
+    paths: ["site/**", "docs/user/**", "crates/plancraft-i18n/locales/**", "crates/plancraft-mcp/cimd/**", ".github/workflows/site.yml"]
 
 permissions:
   contents: read
@@ -18,6 +18,13 @@ jobs:
         working-directory: site
     steps:
       - uses: actions/checkout@v4
+      - name: Fichier client MCP identique à la source du crate
+        working-directory: .
+        run: |
+          # Publié à https://plancraft.ptitetete.org/.well-known/oauth-client/plancraft.json :
+          # il doit rester l'exacte copie de crates/plancraft-mcp/cimd/plancraft.json.
+          cmp crates/plancraft-mcp/cimd/plancraft.json site/public/.well-known/oauth-client/plancraft.json \
+            || { echo "::error::Copier crates/plancraft-mcp/cimd/plancraft.json vers site/public/.well-known/oauth-client/"; exit 1; }
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -25,3 +32,7 @@ jobs:
           cache-dependency-path: site/package-lock.json
       - run: npm ci
       - run: npm run build
+      # Guide utilisateur (S25.5/REQ-05) : publié sous /guide/ et /en/guide/.
+      - run: test -f dist/guide/index.html && test -f dist/en/guide/index.html
+      - name: Le fichier client MCP est dans la sortie
+        run: cmp ../crates/plancraft-mcp/cimd/plancraft.json dist/.well-known/oauth-client/plancraft.json
