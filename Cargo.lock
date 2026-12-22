@@ -2728,6 +2728,7 @@ dependencies = [
  "plancraft-model",
  "plancraft-render",
  "quick-xml",
+ "regex",
  "schemars",
  "serde",
  "serde_json",

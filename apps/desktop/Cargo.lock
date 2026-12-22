@@ -4099,6 +4099,7 @@ dependencies = [
  "plancraft-geom",
  "plancraft-model",
  "quick-xml",
+ "regex",
  "schemars 1.2.3",
  "serde",
  "serde_json",

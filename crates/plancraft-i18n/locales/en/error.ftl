@@ -222,3 +222,7 @@ error-format-not-supported = "{ $name }" is in the { $format_id } format, which 
 
 # S25.2
 error-storage-failed = The preferences cannot be saved to "{ $path }".
+
+# S12.12
+error-invalid-ids = The IDS file does not conform to the IDS 1.0 schema ({ $detail }).
+error-invalid-ifc = The IFC file cannot be read at line { $line } ({ $detail }).
