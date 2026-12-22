@@ -9,6 +9,130 @@
   ],
   "input": {
     "$defs": {
+      "Appliance": {
+        "additionalProperties": false,
+        "description": "Appareil électroménager (S10.3) : boîte paramétrique. Repère local : origine au centre de\nl'emprise ; +y = devant. Encastré dans un meuble, il en suit la position ; posé sur un plan\nde travail (plaque, évier), il est lié à sa découpe.",
+        "properties": {
+          "cutout_id": {
+            "description": "Découpe liée du plan de travail.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "depth": {
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "elevation": {
+            "description": "Hauteur du dessous au-dessus du sol fini, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "height": {
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "host_cabinet_id": {
+            "description": "Meuble hôte (encastrement).",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/ApplianceKind"
+          },
+          "point": {
+            "description": "Centre de l'emprise en plan, en mm dans le repère du niveau.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "rotation_deg": {
+            "description": "Orientation en degrés : à 0°, le devant regarde vers +y.",
+            "format": "double",
+            "type": "number"
+          },
+          "width": {
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "worktop_id": {
+            "description": "Plan de travail qui le porte.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "point",
+          "width",
+          "depth",
+          "height"
+        ],
+        "type": "object"
+      },
+      "ApplianceKind": {
+        "description": "Type d'appareil électroménager (S10.3).",
+        "oneOf": [
+          {
+            "enum": [
+              "oven",
+              "microwave"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "hob",
+            "description": "Plaque de cuisson.",
+            "type": "string"
+          },
+          {
+            "const": "hood",
+            "description": "Hotte.",
+            "type": "string"
+          },
+          {
+            "const": "fridge",
+            "description": "Réfrigérateur.",
+            "type": "string"
+          },
+          {
+            "const": "freezer",
+            "description": "Congélateur.",
+            "type": "string"
+          },
+          {
+            "const": "dishwasher",
+            "description": "Lave-vaisselle.",
+            "type": "string"
+          },
+          {
+            "const": "sink",
+            "description": "Évier.",
+            "type": "string"
+          }
+        ]
+      },
       "Arch": {
         "additionalProperties": false,
         "description": "Haut cintré d'une ouverture (S03.6) : arc de cercle passant par les deux bords du tableau à la\nhauteur `height - rise` et par le sommet à `height`.",
@@ -667,6 +791,33 @@
         ],
         "type": "string"
       },
+      "Guard": {
+        "additionalProperties": false,
+        "description": "Garde-corps simple le long de côtés d'une trémie (S04.2/REQ-06), en attendant S03.8.",
+        "properties": {
+          "height": {
+            "description": "Hauteur en mm, prise dans le référentiel de règles à la pose (REQ-07).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "sides": {
+            "description": "Côtés protégés : le côté `i` va du sommet `i` au sommet `i + 1`.",
+            "items": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "sides",
+          "height"
+        ],
+        "type": "object"
+      },
       "HingeSide": {
         "description": "Extrémité du tableau côté paumelles (ou côté logement d'une porte à galandage).",
         "oneOf": [
@@ -1123,6 +1274,76 @@
           }
         ]
       },
+      "Pipe": {
+        "additionalProperties": false,
+        "description": "Tronçon d'un réseau de plomberie (S09.2) : polyligne en 3D. Les raccordements aux appareils et\naux autres tronçons, le sens d'écoulement, les pentes et les traversées sont recalculés à la\nlecture.",
+        "properties": {
+          "diameter_mm": {
+            "description": "Diamètre extérieur en mm ; absent : non précisé.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "material": {
+            "description": "Matériau (texte libre : `PVC`, `PER`, `multicouche`, `cuivre`…).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "network": {
+            "$ref": "#/$defs/PipeNetwork"
+          },
+          "points": {
+            "description": "Points du tracé `[x, y, z]` en mm : `x`, `y` dans le repère du niveau, `z` altitude de\nl'axe du tube au-dessus du dessus du plancher du niveau (négative en dessous).",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "network",
+          "points"
+        ],
+        "type": "object"
+      },
+      "PipeNetwork": {
+        "description": "Réseau d'un tronçon de plomberie (S09.2).",
+        "oneOf": [
+          {
+            "const": "cold",
+            "description": "Eau froide.",
+            "type": "string"
+          },
+          {
+            "const": "hot",
+            "description": "Eau chaude.",
+            "type": "string"
+          },
+          {
+            "const": "waste",
+            "description": "Évacuation des eaux usées et des eaux vannes.",
+            "type": "string"
+          }
+        ]
+      },
       "PlacedObject": {
         "additionalProperties": false,
         "description": "Objet de bibliothèque posé (S14.4) : un article du catalogue (`item_id`), à sa position, son\norientation et sa taille. Repère local de l'article : origine au centre de son emprise, au\nsol ; +y = devant de l'objet (le côté pièce d'un objet mural).",
@@ -1440,6 +1661,283 @@
           }
         ]
       },
+      "Slab": {
+        "additionalProperties": false,
+        "description": "Plancher d'un niveau (S04.1).",
+        "properties": {
+          "basis": {
+            "$ref": "#/$defs/SlabBasis"
+          },
+          "floortype_id": {
+            "description": "Type de plancher ; absent : une dalle de l'épaisseur de plancher du niveau.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "offset": {
+            "description": "Décalage du dessus par rapport à l'altitude du niveau, en mm (négatif : décaissé).",
+            "format": "double",
+            "type": "number"
+          },
+          "polygon": {
+            "description": "Contour en mm dans le repère du niveau : anneaux remplis pair-impair (anneau extérieur\npuis trous ; plusieurs anneaux extérieurs possibles). Vide tant que le niveau n'a pas de\nmurs.",
+            "items": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "basis",
+          "polygon"
+        ],
+        "type": "object"
+      },
+      "SlabBasis": {
+        "description": "Ce que suit le contour d'un plancher.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Emprise extérieure des murs du niveau (REQ-01), recalculée quand les murs changent.",
+            "properties": {
+              "kind": {
+                "const": "level",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Contour d'une pièce (REQ-02), recalculé avec elle ; libre si la pièce disparaît.",
+            "properties": {
+              "kind": {
+                "const": "room",
+                "type": "string"
+              },
+              "room_id": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "room_id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Contour saisi (REQ-03).",
+            "properties": {
+              "kind": {
+                "const": "free",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "SlabOpening": {
+        "additionalProperties": false,
+        "description": "Trémie : ouverture dans les planchers d'un niveau (S04.2).",
+        "properties": {
+          "guard": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Guard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "polygon": {
+            "description": "Contour `[[x, y]…]` en mm dans le repère du niveau.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 3,
+            "type": "array"
+          },
+          "usage": {
+            "$ref": "#/$defs/SlabOpeningUsage"
+          }
+        },
+        "required": [
+          "id",
+          "polygon",
+          "usage"
+        ],
+        "type": "object"
+      },
+      "SlabOpeningUsage": {
+        "description": "Usage d'une trémie (S04.2/REQ-03).",
+        "oneOf": [
+          {
+            "const": "stairs",
+            "description": "Trémie d'escalier.",
+            "type": "string"
+          },
+          {
+            "const": "shaft",
+            "description": "Gaine technique.",
+            "type": "string"
+          },
+          {
+            "const": "flue",
+            "description": "Conduit de fumée.",
+            "type": "string"
+          },
+          {
+            "const": "void",
+            "description": "Vide sur le niveau inférieur (mezzanine, double hauteur).",
+            "type": "string"
+          }
+        ]
+      },
+      "Stair": {
+        "additionalProperties": false,
+        "description": "Escalier paramétrique entre deux niveaux (S04.3). Seuls les paramètres sont enregistrés :\nhauteur à monter, marches et contrôles se recalculent quand les niveaux bougent.",
+        "properties": {
+          "direction_deg": {
+            "description": "Direction de montée de la première volée, en degrés (0 = +x, sens trigonométrique).",
+            "format": "double",
+            "type": "number"
+          },
+          "going": {
+            "description": "Giron imposé en mm ; absent : déduit de la loi de Blondel (et de `max_run`).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "max_run": {
+            "description": "Longueur de reculement disponible en mm (place au sol dans le sens de montée).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "origin": {
+            "description": "Milieu de la première contremarche (pied de l'escalier), en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "risers": {
+            "description": "Nombre de hauteurs de marche imposé ; absent : choisi au plus près de la hauteur visée.",
+            "format": "uint32",
+            "minimum": 2,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "shape": {
+            "$ref": "#/$defs/StairShape"
+          },
+          "stringer": {
+            "description": "Épaisseur des limons en mm.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "to_level_id": {
+            "description": "Niveau d'arrivée.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "width": {
+            "description": "Largeur de l'escalier, limons compris, en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "to_level_id",
+          "shape",
+          "origin",
+          "direction_deg",
+          "width"
+        ],
+        "type": "object"
+      },
+      "StairShape": {
+        "description": "Forme d'escalier (S04.3/REQ-02). Gauche ou droite : sens du virage en montant.",
+        "oneOf": [
+          {
+            "const": "straight",
+            "description": "Droit, une seule volée.",
+            "type": "string"
+          },
+          {
+            "const": "quarter_left",
+            "description": "Quart tournant à gauche (virage de 90° balancé).",
+            "type": "string"
+          },
+          {
+            "const": "quarter_right",
+            "description": "Quart tournant à droite.",
+            "type": "string"
+          },
+          {
+            "const": "half",
+            "description": "Demi-tour (virage de 180° balancé, vers la gauche ; le miroir s'obtient en retournant\nla direction).",
+            "type": "string"
+          }
+        ]
+      },
       "Wall": {
         "additionalProperties": false,
         "description": "Mur droit (S03.1). Seuls ses paramètres sont enregistrés : contour et raccords avec les murs\nvoisins sont calculés (`plancraft-geom`).",
@@ -1683,6 +2181,17 @@
     "additionalProperties": false,
     "description": "État remis par `edit.restore` : les éléments d'un niveau et les tables du projet que les\ncommandes `edit.*` modifient.",
     "properties": {
+      "appliances": {
+        "description": "Présents seulement pour l'annulation de `edit.move` et `edit.rotate` (S24.17).",
+        "items": {
+          "$ref": "#/$defs/Appliance"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "cabinets": {
         "items": {
           "$ref": "#/$defs/Cabinet"
@@ -1746,6 +2255,16 @@
         "type": "array",
         "x-plancraft-mode": "simple"
       },
+      "pipes": {
+        "items": {
+          "$ref": "#/$defs/Pipe"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "room_counter": {
         "format": "uint32",
         "minimum": 0,
@@ -1757,6 +2276,36 @@
           "$ref": "#/$defs/Room"
         },
         "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "slab_openings": {
+        "items": {
+          "$ref": "#/$defs/SlabOpening"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "slabs": {
+        "items": {
+          "$ref": "#/$defs/Slab"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "stairs": {
+        "items": {
+          "$ref": "#/$defs/Stair"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       },
       "wall_types": {

@@ -118,7 +118,8 @@ fn req04_req05_hote() {
     let out = d.execute("opening.list", json!({ "doc": doc })).unwrap();
     let o = &out["openings"][0];
     assert!(
-        (o["offset"].as_f64().unwrap() - 1500.0).abs() < 5.0,
+        // S24.4 : le curseur vise le milieu de la porte (830 mm), l'offset en est le bord.
+        (o["offset"].as_f64().unwrap() - (1500.0 - 415.0)).abs() < 5.0,
         "{out}"
     );
     assert_eq!(d.history_len(), before + 1);
@@ -318,6 +319,9 @@ fn req19_req20_poignee_generique() {
         axis: Some([0.0, 1.0]),
         command: "wall.update".into(),
         field: "height".into(),
+        role: None,
+        value: None,
+        also: None,
         step: None,
         input: json!({ "doc": doc, "wall_id": wall })
             .as_object()
@@ -329,6 +333,7 @@ fn req19_req20_poignee_generique() {
         range: None,
         range_error: None,
         unit: Default::default(),
+        relative: false,
     };
     let height = |d: &mut Desktop| {
         d.execute("wall.list", json!({ "doc": doc })).unwrap()["walls"][0]["height"]
