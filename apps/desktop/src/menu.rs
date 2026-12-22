@@ -24,8 +24,12 @@ pub const VIEW: &[(&str, &str, Option<&str>)] = &[
     ("zoom_out", "menu-view-zoom_out", Some("CmdOrCtrl+-")),
     ("compare_variants", "menu-view-compare_variants", None),
 ];
-/// Menu Aide (S25.10) : rapports d'incident.
-pub const HELP: &[(&str, &str, Option<&str>)] = &[("crash_reports", "crash-menu", None)];
+/// Menu Aide : guide embarqué (S25.4 ; F1 est lue par la vue et les panneaux, qui donnent le
+/// contexte), rapports d'incident (S25.10).
+pub const HELP: &[(&str, &str, Option<&str>)] = &[
+    ("help", "menu-help-guide", None),
+    ("crash_reports", "crash-menu", None),
+];
 /// Thèmes du menu Affichage > Thème (S14.7) : action `theme:<thème>`.
 pub const THEMES: &[(&str, &str)] = &[
     ("theme:light", "theme-light"),

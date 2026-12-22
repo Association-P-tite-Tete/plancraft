@@ -295,6 +295,9 @@ jobs:
   web:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # Écriture : les captures du guide régénérées sont commitées sur la branche de la PR (S25.5).
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install
@@ -332,6 +335,44 @@ jobs:
           PLANCRAFT_BROWSERS: chromium,firefox,webkit
           PLANCRAFT_FIREFOX_HEADED: "1"
         run: xvfb-run -a npx playwright test
+      # Guide utilisateur (S25.5/REQ-03, REQ-05) : captures produites ci-dessus par le projet
+      # Playwright « captures », puis site construit avec le guide en deux langues.
+      - name: Guide utilisateur avec captures
+        working-directory: site
+        run: |
+          npm ci
+          npm run build
+          for f in dist/guide/index.html dist/en/guide/index.html dist/guide/captures/fr/murs.png dist/guide/captures/en/murs.png; do
+            test -f "$f" || { echo "::error::$f absent"; exit 1; }
+          done
+      # Captures versionnées (S25.5, décision du 2026-12-19) : Hostinger construit le site depuis
+      # main sans lancer l'application, donc les captures doivent être dans le dépôt. Quand elles
+      # changent, la CI les commite sur la branche de la PR (PR du dépôt seulement, pas les forks).
+      # Une poussée faite avec GITHUB_TOKEN ne relance pas la CI : la poussée suivante (au plus
+      # tard la mise à jour sur main avant fusion) la relance, et les captures sont alors à jour.
+      - name: Commit des captures du guide sur la branche de la PR
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$HEAD_REF"
+          git worktree add /tmp/pr FETCH_HEAD
+          rm -rf /tmp/pr/site/public/guide/captures
+          mkdir -p /tmp/pr/site/public/guide
+          cp -r site/public/guide/captures /tmp/pr/site/public/guide/captures
+          cd /tmp/pr
+          # Bruit de rendu (quelques pixels d'une unité) : capture gardée telle quelle, sinon
+          # chaque poussée recommiterait les captures et laisserait la PR sans contrôles.
+          git diff --name-only -- site/public/guide/captures | while read -r f; do
+            git show "HEAD:$f" > /tmp/old.png
+            if python3 "$GITHUB_WORKSPACE/scripts/ci/same_png.py" /tmp/old.png "$f"; then git checkout -- "$f"; fi
+          done
+          git add -A site/public/guide/captures
+          if git diff --cached --quiet; then echo "Captures à jour"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Guide utilisateur : captures régénérées par la CI"
+          git push origin "HEAD:refs/heads/$HEAD_REF"
+          echo "Captures commitées sur $HEAD_REF" >> "$GITHUB_STEP_SUMMARY"
 
   # Contrôle obligatoire de la branche protégée (REQ-09) : le ruleset exige un contrôle nommé « rust ».
   # Ce job agrège la matrice pour que le nom du contrôle requis ne change pas.

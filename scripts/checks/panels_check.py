@@ -6,6 +6,8 @@
   traduit (`panel-<id>-name`) en français et en anglais.
 - REQ-03 : chaque composant déclaré a son entrée dans `apps/shared/ui/panels/registry.js`, et le
   fichier importé existe.
+- S25.4/REQ-05 : chaque panneau porte un `help_id` qui existe dans le guide utilisateur
+  (`docs/user/<langue>/*.md`, en-tête `help_id`), en français et en anglais.
 
 Sortie : une ligne `::error` par défaut (annotation GitHub), code 1 s'il y en a.
 """
@@ -21,10 +23,20 @@ MANIFEST = "assets/icons/manifest.json"
 LOCALES = ("fr", "en")
 SLOTS = {"left", "right", "bottom"}
 MODES = {"simple", "advanced"}
-FIELDS = {"id", "component", "icon", "slot", "mode", "open", "refresh"}
+FIELDS = {"id", "component", "icon", "slot", "mode", "open", "refresh", "help_id"}
+GUIDE = "docs/user"
+HELP_ID = re.compile(r"^help_id:\s*(\S+)\s*$", re.M)
 REQUIRED = FIELDS - {"open"}
 ENTRY = re.compile(r"^\s*([a-z][a-z0-9_]*)\s*:\s*\(\)\s*=>\s*import\(\s*\"([^\"]+)\"\s*\)", re.M)
 ID = re.compile(r"^[a-z][a-z0-9_]*$")
+
+
+def guide_ids(root, lang):
+    """`help_id` des pages du guide d'une langue."""
+    ids = set()
+    for f in (root / GUIDE / lang).glob("*.md"):
+        ids.update(HELP_ID.findall(f.read_text(encoding="utf-8")))
+    return ids
 
 
 def registry(root):
@@ -55,6 +67,7 @@ def check(root):
     icons = {i["id"] for i in json.loads((root / MANIFEST).read_text(encoding="utf-8"))["icons"]}
     components = registry(root)
     keys = {lang: ftl_keys(root, lang) for lang in LOCALES}
+    guides = {lang: guide_ids(root, lang) for lang in LOCALES}
     seen = set()
     for i, p in enumerate(panels):
         where = f"{PANELS} : panneau {p.get('id', i)}"
@@ -87,6 +100,11 @@ def check(root):
                 errors.append(f"{where} : composant `{component}` absent de {REGISTRY}")
             elif not ((root / REGISTRY).parent / path).resolve().is_file():
                 errors.append(f"{where} : fichier {path} du composant `{component}` introuvable")
+        help_id = p.get("help_id")
+        if help_id is not None:
+            for lang in LOCALES:
+                if help_id not in guides[lang]:
+                    errors.append(f"{where} : help_id `{help_id}` absent du guide `{lang}` ({GUIDE})")
         key = f"panel-{str(pid).replace('_', '-')}-name"
         for lang in LOCALES:
             if key not in keys[lang]:
