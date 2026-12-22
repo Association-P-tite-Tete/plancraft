@@ -54,6 +54,7 @@ pub mod dimension;
 pub mod dropceiling;
 pub mod dxf;
 pub mod edit;
+pub mod edit_move;
 pub mod elec;
 pub mod elec_bom;
 pub mod elec_circuit;

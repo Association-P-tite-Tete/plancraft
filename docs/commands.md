@@ -60,7 +60,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Lucarnes (`dormer.*`) | [`dormer.create`](#dormercreate), [`dormer.delete`](#dormerdelete), [`dormer.update`](#dormerupdate) |
 | Dossier acquéreur (`dossier.*`) | [`dossier.generate`](#dossiergenerate) |
 | Faux plafonds (`dropceiling.*`) | [`dropceiling.create`](#dropceilingcreate), [`dropceiling.delete`](#dropceilingdelete), [`dropceiling.list`](#dropceilinglist), [`dropceiling.restore`](#dropceilingrestore), [`dropceiling.update`](#dropceilingupdate) |
-| Copier, coller, symétrie, réseau (`edit.*`) | [`edit.array`](#editarray), [`edit.clipboard`](#editclipboard), [`edit.copy`](#editcopy), [`edit.duplicate`](#editduplicate), [`edit.mirror`](#editmirror), [`edit.paste`](#editpaste), [`edit.restore`](#editrestore) |
+| Copier, coller, symétrie, réseau (`edit.*`) | [`edit.array`](#editarray), [`edit.clipboard`](#editclipboard), [`edit.copy`](#editcopy), [`edit.delete`](#editdelete), [`edit.duplicate`](#editduplicate), [`edit.mirror`](#editmirror), [`edit.move`](#editmove), [`edit.paste`](#editpaste), [`edit.restore`](#editrestore), [`edit.rotate`](#editrotate) |
 | Électricité (`elec.*`) | [`elec.bom`](#elecbom), [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild), [`estimate.export`](#estimateexport) |
@@ -2446,10 +2446,13 @@ nouveaux identifiants sont enregistrés dans l'historique).
 | `edit.array` | write | Répète des éléments en réseau linéaire ou polaire. |
 | `edit.clipboard` | read | Décrit le contenu du presse-papiers de session (nombre d'éléments, document d'origine, emprise). |
 | `edit.copy` | session | Copie des murs, objets et appareils d'un niveau dans le presse-papiers de session. |
+| `edit.delete` | write | Supprime un ensemble d'éléments en une seule opération. |
 | `edit.duplicate` | write | Duplique des éléments (comme copier puis coller, sans toucher au presse-papiers). |
 | `edit.mirror` | write | Retourne des éléments par symétrie autour d'un axe, sur place ou en copie. |
+| `edit.move` | write | Déplace un ensemble d'éléments d'un niveau en une seule opération, sur place ou vers un autre niveau. |
 | `edit.paste` | write | Colle le presse-papiers avec de nouveaux identifiants, décalé en plan, sur un niveau de ce document ou d'un autre. |
 | `edit.restore` | write | Remet les éléments d'un niveau tels qu'ils étaient (annulation des commandes edit.*). |
+| `edit.rotate` | write | Tourne un ensemble d'éléments d'un niveau autour d'un point, en une seule opération. |
 
 ### `edit.array`
 
@@ -2547,6 +2550,31 @@ Erreurs : `command_not_found`, `doc_not_found`, `element_not_found`, `invalid_in
 
 Schéma : [`commands/edit.copy.schema.json`](commands/edit.copy.schema.json)
 
+### `edit.delete`
+
+**write** : Supprime un ensemble d'éléments en une seule opération.
+
+- En bref : entrée `{doc, ids}` ; supprime un ensemble en une seule opération par la commande de suppression de chaque élément ; sortie `{deleted}` ; un mur porteur demande confirmation, comme `wall.delete` ; les pièces se suppriment avec leurs murs (`invalid_input`)
+- Erreurs : `object_not_found`, `layer_locked`, `invalid_input`
+- Story : S24.17
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `ids` | tableau de texte | oui | Éléments à supprimer, de tous les niveaux ; tous sauf les pièces, qui se redétectent. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `deleted` | tableau de texte | oui | Éléments supprimés, dans l'ordre demandé. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `object_not_found`.
+
+Schéma : [`commands/edit.delete.schema.json`](commands/edit.delete.schema.json)
+
 ### `edit.duplicate`
 
 **write** : Duplique des éléments (comme copier puis coller, sans toucher au presse-papiers).
@@ -2605,6 +2633,34 @@ Erreurs : `command_not_found`, `degenerate_axis`, `doc_not_found`, `element_not_
 
 Schéma : [`commands/edit.mirror.schema.json`](commands/edit.mirror.schema.json)
 
+### `edit.move`
+
+**write** : Déplace un ensemble d'éléments d'un niveau en une seule opération, sur place ou vers un autre niveau.
+
+- En bref : entrée `{doc, ids, vector: [dx, dy], level_id?}` (mm) ; déplace un ensemble en une seule opération ; sortie `{moved, detached}` ; un mur emporte ses baies, ses niches et ses doublages, et ce qui lui est accroché ; une baie ou une niche seule glisse le long de son mur ; un élément accroché garde son accroche s'il glisse le long du mur, sinon il est détaché (`detached`) ; `level_id` change de niveau les murs, objets et appareils
+- Erreurs : `object_not_found`, `layer_locked`, `opening_out_of_wall` (baie sortie de son mur), `invalid_input` (pièce, toiture, plan de travail ou dalle du niveau, qui ne se déplacent pas seuls)
+- Story : S24.17
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `ids` | tableau de texte | oui | Éléments d'un même niveau : murs, baies et niches, objets, appareils, meubles, escaliers, planchers libres, trémies, tronçons. |
+| `level_id` | texte ou `null` | non | Niveau d'arrivée, si les éléments changent de niveau : murs, objets et appareils seulement. |
+| `vector` | tableau de nombre | oui | Déplacement en plan, en mm. Une baie choisie sans son mur glisse le long du mur. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `detached` | tableau de texte | oui | Éléments décrochés d'un mur qui n'a pas bougé, posés libres. |
+| `moved` | tableau de texte | oui | Éléments déplacés, dans l'ordre demandé. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `level_not_found`, `object_not_found`, `opening_out_of_wall`, `opening_overlap`.
+
+Schéma : [`commands/edit.move.schema.json`](commands/edit.move.schema.json)
+
 ### `edit.paste`
 
 **write** : Colle le presse-papiers avec de nouveaux identifiants, décalé en plan, sur un niveau de ce document ou d'un autre.
@@ -2645,6 +2701,7 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `appliances` | tableau de Appliance ou `null` | non | Présents seulement pour l'annulation de `edit.move` et `edit.rotate` (S24.17). |
 | `cabinets` | tableau de Cabinet | oui |  |
 | `doc` | texte | oui |  |
 | `electrical_devices` | tableau de ElecDevice | oui |  |
@@ -2655,8 +2712,12 @@ Entrée :
 | `materials` | tableau de ProjectMaterial | oui |  |
 | `object_layers` | objet | oui |  |
 | `objects` | tableau de PlacedObject | oui |  |
+| `pipes` | tableau de Pipe ou `null` | non |  |
 | `room_counter` | entier (min 0) | oui |  |
 | `rooms` | tableau de Room | oui |  |
+| `slab_openings` | tableau de SlabOpening ou `null` | non |  |
+| `slabs` | tableau de Slab ou `null` | non |  |
+| `stairs` | tableau de Stair ou `null` | non |  |
 | `wall_types` | tableau de WallType | oui |  |
 | `walls` | tableau de Wall | oui |  |
 
@@ -2667,6 +2728,34 @@ Aucun champ.
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
 
 Schéma : [`commands/edit.restore.schema.json`](commands/edit.restore.schema.json)
+
+### `edit.rotate`
+
+**write** : Tourne un ensemble d'éléments d'un niveau autour d'un point, en une seule opération.
+
+- En bref : entrée `{doc, ids, center: [x, y], angle_deg}` (sens trigonométrique) ; tourne un ensemble en une seule opération ; sortie `{rotated, detached}`
+- Erreurs : `object_not_found`, `layer_locked`, `invalid_input` (élément qui ne tourne pas seul : baie, niche, pièce)
+- Story : S24.17
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `angle_deg` | nombre | oui | Angle en degrés, sens trigonométrique. |
+| `center` | tableau de nombre | oui | Centre de la rotation, en mm. |
+| `doc` | texte | oui |  |
+| `ids` | tableau de texte | oui | Éléments d'un même niveau, comme `edit.move` ; une baie ne tourne qu'avec son mur. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `detached` | tableau de texte | oui | Éléments décrochés d'un mur qui n'a pas tourné, posés libres. |
+| `rotated` | tableau de texte | oui | Éléments tournés, dans l'ordre demandé. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `object_not_found`.
+
+Schéma : [`commands/edit.rotate.schema.json`](commands/edit.rotate.schema.json)
 
 ## Électricité (`elec.*`)
 
@@ -11073,7 +11162,7 @@ Schéma : [`commands/section.update.schema.json`](commands/section.update.schema
 | Commande | Nature | Résumé |
 | --- | --- | --- |
 | `selection.get` | read | Donne la sélection du document : objets, catégorie, niveau et commande qui modifie leurs propriétés. |
-| `selection.set` | session | Fixe la sélection du document, partagée par toutes ses vues et par l'assistant : remplace, ajoute ou retire des objets. |
+| `selection.set` | session | Fixe la sélection du document, partagée par toutes ses vues et par l'assistant : remplace, ajoute, retire ou bascule des objets. |
 
 ### `selection.get`
 
@@ -11102,9 +11191,9 @@ Schéma : [`commands/selection.get.schema.json`](commands/selection.get.schema.j
 
 ### `selection.set`
 
-**session** : Fixe la sélection du document, partagée par toutes ses vues et par l'assistant : remplace, ajoute ou retire des objets.
+**session** : Fixe la sélection du document, partagée par toutes ses vues et par l'assistant : remplace, ajoute, retire ou bascule des objets.
 
-- En bref : entrée `{doc, object_ids, mode?}` (`mode` : `replace` par défaut, `add`, `remove`) ; sortie `{object_ids, selection: [{id, category, level_id, update_command?}]}`
+- En bref : entrée `{doc, object_ids, mode?}` (`mode` : `replace` par défaut, `add`, `remove`, `toggle` : ajoute ou retire selon le cas, comme Maj+clic) ; sortie `{object_ids, selection: [{id, category, level_id, update_command?}]}`
 - Sélection du document tenue par la session (hors historique) : l'interface, la CLI et un client MCP connecté voient la même
 - `update_command` : commande `*.update` dont le schéma construit l'inspecteur de l'objet (absente pour une catégorie sans modification)
 - Erreur : `object_not_found` (pointeur `/object_ids/<i>`, rien n'est changé)
@@ -11115,7 +11204,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
-| `mode` | `replace`, `add`, `remove` | non | `replace` (par défaut), `add` ou `remove`. |
+| `mode` | `replace`, `add`, `remove`, `toggle` | non | `replace` (par défaut), `add`, `remove` ou `toggle`. |
 | `object_ids` | tableau de texte | oui | Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils). |
 
 Sortie :

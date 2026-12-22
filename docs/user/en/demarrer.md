@@ -26,6 +26,16 @@ or an AI assistant.
 - Every action can be undone with **{{t:menu-edit-undo}}** (Ctrl+Z), including the assistant's
   (`history.undo`).
 
+## Select and edit
+
+- Click an element to select it; Shift+click adds it to the selection or removes it.
+- Drag a rectangle from left to right to select what it fully contains, from right to left to
+  select everything it touches (`selection.set`).
+- Drag the central square to move the selection, the circle to rotate it in 15° steps
+  (`edit.move`, `edit.rotate`). While dragging, type a distance or an angle, then Enter.
+- Ctrl+C, Ctrl+V and Ctrl+D copy, paste and duplicate; Delete removes (`edit.delete`).
+- Right-click opens the selection menu: duplicate, mirror, array, delete, properties.
+
 ## Set up the application
 
 Ctrl+, opens the preferences: language, units of new projects, theme, automatic backup. Simple
