@@ -1115,6 +1115,126 @@
       },
       "type": "object"
     },
+    "Diagnostic": {
+      "additionalProperties": false,
+      "description": "Diagnostic rattaché au projet.",
+      "properties": {
+        "below_threshold": {
+          "description": "Aucune valeur au-dessus des seuils (plomb : réutilisable sans limite de durée).",
+          "type": "boolean"
+        },
+        "date": {
+          "description": "Date de réalisation `AAAA-MM-JJ`.",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": "string"
+        },
+        "file": {
+          "description": "Rapport joint : ressource du projet (empreinte SHA-256).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "lot_id": {
+          "description": "Lot concerné (S05.5) ; absent : tout le bien.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "result": {
+          "description": "Résultat résumé, en texte libre.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "type": {
+          "$ref": "#/$defs/DiagnosticKind"
+        },
+        "usage": {
+          "$ref": "#/$defs/DiagnosticUsage",
+          "description": "Usage ; absent : vente."
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "date"
+      ],
+      "type": "object"
+    },
+    "DiagnosticKind": {
+      "description": "Type de diagnostic (S21.1/REQ-02).",
+      "oneOf": [
+        {
+          "const": "asbestos",
+          "description": "Amiante.",
+          "type": "string"
+        },
+        {
+          "const": "lead",
+          "description": "Plomb (constat de risque d'exposition).",
+          "type": "string"
+        },
+        {
+          "const": "termites",
+          "description": "Termites.",
+          "type": "string"
+        },
+        {
+          "const": "electrical",
+          "description": "Installation intérieure d'électricité.",
+          "type": "string"
+        },
+        {
+          "const": "gas",
+          "description": "Installation intérieure de gaz.",
+          "type": "string"
+        },
+        {
+          "const": "dpe",
+          "description": "Performance énergétique.",
+          "type": "string"
+        },
+        {
+          "const": "risks",
+          "description": "État des risques.",
+          "type": "string"
+        },
+        {
+          "const": "sanitation",
+          "description": "Assainissement non collectif.",
+          "type": "string"
+        },
+        {
+          "const": "measurement",
+          "description": "Mesurage (surface privative ou habitable).",
+          "type": "string"
+        }
+      ]
+    },
+    "DiagnosticUsage": {
+      "description": "Usage pour lequel le diagnostic est produit : les durées diffèrent.",
+      "oneOf": [
+        {
+          "const": "sale",
+          "description": "Vente.",
+          "type": "string"
+        },
+        {
+          "const": "rental",
+          "description": "Location.",
+          "type": "string"
+        }
+      ]
+    },
     "DimensionArrow": {
       "description": "Extrémité d'une ligne de cote.",
       "oneOf": [
@@ -7126,6 +7246,13 @@
         }
       ],
       "description": "Descriptif des travaux (S11.5) ; absent : jamais généré."
+    },
+    "diagnostics": {
+      "description": "Diagnostics immobiliers (S21.1).",
+      "items": {
+        "$ref": "#/$defs/Diagnostic"
+      },
+      "type": "array"
     },
     "dimensions": {
       "additionalProperties": {

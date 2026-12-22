@@ -2457,11 +2457,44 @@ fn s04_5_calepinage_v62() {
     assert_eq!(v["levels"][0]["floor_layouts"][0]["pattern"], "herringbone");
 }
 
-/// S03.7 : forme des murs anciens, champ facultatif ; un fichier v62 n'a rien à réécrire.
+/// S21.1 : diagnostics immobiliers, champ facultatif ; un fichier v62 n'a rien à réécrire.
 #[test]
-fn s03_7_murs_anciens_v63() {
-    let v62 = json!({"levels": [{"walls": []}]});
+fn s21_1_diagnostics_v63() {
+    let v62 = json!({"levels": []});
     assert_eq!(plancraft_model::v62_to_v63(v62.clone()).unwrap(), v62);
+    let mut p = sample();
+    assert!(
+        serde_json::to_value(&p)
+            .unwrap()
+            .get("diagnostics")
+            .is_none(),
+        "vide omis"
+    );
+    p.diagnostics.push(plancraft_model::Diagnostic {
+        id: id(81),
+        kind: plancraft_model::DiagnosticKind::Dpe,
+        date: "2025-03-15".into(),
+        usage: plancraft_model::DiagnosticUsage::Rental,
+        result: Some("Classe D".into()),
+        below_threshold: false,
+        lot_id: None,
+        file: Some("cd".repeat(32)),
+    });
+    let v = serde_json::to_value(&p).unwrap();
+    assert_eq!(v["diagnostics"][0]["type"], "dpe");
+    assert_eq!(v["diagnostics"][0]["usage"], "rental");
+    let back: Project = serde_json::from_value(v.clone()).unwrap();
+    assert_eq!(back, p);
+    let mut bad = v;
+    bad["diagnostics"][0]["type"] = json!("radon");
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+}
+
+/// S03.7 : forme des murs anciens, champ facultatif ; un fichier v63 n'a rien à réécrire.
+#[test]
+fn s03_7_murs_anciens_v64() {
+    let v63 = json!({"levels": [{"walls": []}]});
+    assert_eq!(plancraft_model::v63_to_v64(v63.clone()).unwrap(), v63);
     let mut p = sample();
     p.levels[0].walls.push(plancraft_model::Wall {
         id: id(95),
