@@ -273,6 +273,11 @@ impl<C: Clone + 'static> Registry<C> {
                 .param("detail", err.to_string())
                 .at(path));
         }
+        // Noms des dernières commandes qui changent quelque chose, pour le rapport d'incident
+        // (S25.10/REQ-06) ; jamais les arguments.
+        if entry.kind() != Kind::Read {
+            crate::recovery::note_command(entry.name);
+        }
         match &entry.run {
             Run::Query(run) => Ok(Outcome {
                 output: run(input, ctx)?,
@@ -365,11 +370,23 @@ impl<C: Clone + 'static> Registry<C> {
     /// nomme la commande et rien n'est déclaré.
     pub fn declare_tools(&mut self, specs: &[crate::tools::ToolSpec]) -> Result<(), CommandError> {
         crate::tools::check(specs)?;
+        let mut declared = Vec::with_capacity(specs.len());
         for t in specs {
-            self.entry(t.command).map_err(|e| e.param("tool", t.id))?;
+            let entry = self.entry(t.command).map_err(|e| e.param("tool", t.id))?;
+            // S24.1/REQ-01 : le geste doit trouver ses champs dans le schéma de la commande.
+            let fills =
+                crate::tools::fills(t.gesture, t.host, &entry.input_schema).map_err(|_| {
+                    CommandError::new("tool_gesture_invalid")
+                        .param("command", t.command)
+                        .param("tool", t.id)
+                        .param("gesture", t.gesture.name())
+                })?;
+            let mut tool = t.to_tool();
+            tool.fills = fills;
+            declared.push((t.command, tool));
         }
-        for t in specs {
-            self.tools.entry(t.command).or_default().push(t.to_tool());
+        for (command, tool) in declared {
+            self.tools.entry(command).or_default().push(tool);
         }
         Ok(())
     }

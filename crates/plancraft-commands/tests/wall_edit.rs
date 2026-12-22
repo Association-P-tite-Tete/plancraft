@@ -477,3 +477,120 @@ fn req15_raccourcir_couperait_une_porte() {
         "opening_out_of_wall"
     );
 }
+
+/// Morceaux de la première zone de revêtement : (mur, début, fin).
+fn segments(t: &T) -> Vec<(String, f64, f64)> {
+    t.project()["levels"][0]["wall_finish_zones"][0]["segments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| {
+            (
+                s["wall_id"].as_str().unwrap().to_owned(),
+                s["start"].as_f64().unwrap(),
+                s["end"].as_f64().unwrap(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn req12_zone_de_revetement_scindee_jointe_et_prolongee() {
+    let mut t = T::new();
+    let ids = t.walls(json!([[0, 0], [6000, 0], [6000, 3000]]), false, 200.0);
+    let (w, side) = (ids[0].clone(), ids[1].clone());
+    // Zone parcourue depuis le mur voisin vers le départ du mur scindé.
+    t.run(
+        "wall.finish_zone.create",
+        json!({"segments": [
+                   {"wall_id": side, "side": "left", "start": 0, "end": 1000},
+                   {"wall_id": w, "side": "left", "start": 1000, "end": 6000}],
+               "bottom": 0, "top": 2000, "material_id": "wall_tile_white"}),
+    );
+    let before = t.project();
+    let out = t.run("wall.split", json!({"wall_id": w, "at": 2500}));
+    let b = out["wall_ids"][1].as_str().unwrap().to_owned();
+    assert_eq!(
+        segments(&t),
+        vec![
+            (side.clone(), 0.0, 1000.0),
+            (b.clone(), 0.0, 3500.0),
+            (w.clone(), 1000.0, 2500.0)
+        ]
+    );
+    // La zone reste modifiable : ses murs sont encore contigus.
+    let zone = t.project()["levels"][0]["wall_finish_zones"][0]["id"].clone();
+    t.run(
+        "wall.finish_zone.update",
+        json!({"zone_id": zone, "top": 2000}),
+    );
+    t.run("wall.join", json!({"wall_ids": [w, b]}));
+    assert_eq!(
+        segments(&t),
+        vec![(side.clone(), 0.0, 1000.0), (w.clone(), 1000.0, 6000.0)]
+    );
+    for _ in 0..3 {
+        t.run("history.undo", json!({}));
+    }
+    assert_eq!(
+        t.project()["levels"][0]["wall_finish_zones"],
+        before["levels"][0]["wall_finish_zones"]
+    );
+    // Décalage : le bord posé sur l'extrémité du mur la suit.
+    t.run("wall.offset", json!({"wall_ids": [side], "distance": -500}));
+    assert_eq!(segments(&t)[1], (w, 1000.0, 5500.0));
+}
+
+#[test]
+fn req01_req04_mur_d_epaisseur_variable() {
+    let mut t = T::new();
+    let w = t.wall1([0.0, 0.0], [6000.0, 0.0]);
+    t.run(
+        "wall.update",
+        json!({"wall_id": w, "thickness": 400, "thickness_end": 520, "batter": {"left": 30}}),
+    );
+    let before = t.wall(&w);
+    let out = t.run("wall.split", json!({"wall_id": w, "at": 2500}));
+    let b = out["wall_ids"][1].as_str().unwrap().to_owned();
+    let (wa, wb) = (t.wall(&w), t.wall(&b));
+    assert!(close(&wa["thickness"], 400.0) && close(&wa["shape"]["thickness_end"], 450.0));
+    assert!(close(&wb["thickness"], 450.0) && close(&wb["shape"]["thickness_end"], 520.0));
+    assert!(close(&wb["shape"]["batter_left"], 30.0));
+    t.run("wall.join", json!({"wall_ids": [w, b]}));
+    assert_eq!(t.wall(&w), before);
+    // Raccourci, il garde sa pente.
+    let stop = t.wall1([3000.0, -1000.0], [3000.0, 1000.0]);
+    t.run("wall.extend", json!({"wall_id": w, "to_wall_id": stop}));
+    let short = t.wall(&w);
+    assert!((length(&short) - 3000.0).abs() < 0.01);
+    let ends = [
+        short["thickness"].as_f64().unwrap(),
+        short["shape"]["thickness_end"].as_f64().unwrap(),
+    ];
+    assert!((ends[1] - ends[0] - 60.0).abs() < 0.01, "{ends:?}");
+    // Un mur droit ne prolonge pas un mur dont l'épaisseur varie.
+    let c = t.wall1([10000.0, 0.0], [12000.0, 0.0]);
+    let d = t.wall1([12000.0, 0.0], [14000.0, 0.0]);
+    t.run("wall.update", json!({"wall_id": d, "thickness_end": 300}));
+    assert_eq!(
+        t.err("wall.join", json!({"wall_ids": [c, d]})),
+        "walls_differ"
+    );
+}
+
+#[test]
+fn req06_trace_inverse_faces_echangees() {
+    let mut t = T::new();
+    let a = t.wall1([0.0, 0.0], [3000.0, 0.0]);
+    let b = t.wall1([6000.0, 0.0], [3000.0, 0.0]);
+    t.run("wall.update", json!({"wall_id": a, "alignment": "left"}));
+    t.run("wall.update", json!({"wall_id": b, "alignment": "left"}));
+    // Même alignement, tracés opposés : les corps sont de part et d'autre de la ligne.
+    assert_eq!(
+        t.err("wall.join", json!({"wall_ids": [a, b]})),
+        "walls_differ"
+    );
+    t.run("wall.update", json!({"wall_id": b, "alignment": "right"}));
+    t.run("wall.join", json!({"wall_ids": [a, b]}));
+    assert!((length(&t.wall(&a)) - 6000.0).abs() < 0.01);
+}

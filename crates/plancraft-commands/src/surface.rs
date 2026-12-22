@@ -50,6 +50,66 @@ pub struct ReportInput {
     /// `existing` ou `projected` (par défaut).
     #[serde(default)]
     pub phase: ReportPhase,
+    /// Méthode de calcul du pack du projet (`fr.habitable`, `fr.carrez`, `ch.sia416`) ;
+    /// absente : la méthode par défaut du pack (S23.4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<String>,
+}
+
+/// Méthode de calcul appliquée (S23.4), à rappeler en tête des tableaux.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct ReportMethod {
+    pub id: String,
+    /// Clé du nom de la méthode (`surface-method-fr-habitable`).
+    pub label_key: String,
+    /// Référence du texte (`CCH, art. R156-1`).
+    pub reference: String,
+}
+
+/// Clé du nom d'une méthode : `fr.habitable` → `surface-method-fr-habitable`.
+pub fn method_label_key(id: &str) -> String {
+    format!("surface-method-{}", id.replace('.', "-"))
+}
+
+fn report_method(m: &plancraft_rules::SurfaceMethod) -> ReportMethod {
+    ReportMethod {
+        id: m.id.clone(),
+        label_key: method_label_key(&m.id),
+        reference: m.reference.clone(),
+    }
+}
+
+/// Méthode `id` des packs de la juridiction, ou la méthode par défaut sans `id` ; `Ok(None)` :
+/// le pack ne déclare aucune méthode (surface habitable, comme avant S23.4).
+pub fn resolve_method<'a>(
+    refs: &'a Referential,
+    jurisdiction: &str,
+    id: Option<&str>,
+) -> Result<Option<&'a plancraft_rules::SurfaceMethod>, CommandError> {
+    let methods = refs.surface_methods(jurisdiction);
+    match id {
+        Some(id) => methods
+            .iter()
+            .find(|m| m.id == id)
+            .map(Some)
+            .ok_or_else(|| {
+                CommandError::new("unknown_method")
+                    .param("method", id)
+                    .param(
+                        "allowed",
+                        methods
+                            .iter()
+                            .map(|m| m.id.as_str())
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                    )
+                    .at("/method")
+            }),
+        None => Ok(methods
+            .iter()
+            .find(|m| m.default)
+            .or_else(|| methods.first())),
+    }
 }
 
 /// Règle de surface habitable retenue.
@@ -127,6 +187,9 @@ pub struct ReportWarning {
 
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 pub struct ReportOutput {
+    /// Méthode appliquée (S23.4) ; absente quand le pack n'en déclare aucune.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub method: Option<ReportMethod>,
     /// Règle appliquée ; absente sans règle pour le pays.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rule: Option<ReportRule>,
@@ -228,9 +291,22 @@ pub fn report_with(
     level_id: Option<ProjectId>,
     phase: ReportPhase,
 ) -> ReportOutput {
+    let method = resolve_method(refs, &p.locale.jurisdiction, None).unwrap_or(None);
+    report_using(p, refs, level_id, phase, method)
+}
+
+/// Rapport selon la méthode `method` (S23.4) ; sans méthode : la règle de surface habitable.
+pub fn report_using(
+    p: &Project,
+    refs: &Referential,
+    level_id: Option<ProjectId>,
+    phase: ReportPhase,
+    method: Option<&plancraft_rules::SurfaceMethod>,
+) -> ReportOutput {
     let date = p.reference_date();
     let mut warnings = Vec::new();
-    let rule = match refs.find(&p.locale.jurisdiction, "surface", "habitable", date) {
+    let rule_name = method.map_or("habitable", |m| m.rule.as_str());
+    let rule = match refs.find(&p.locale.jurisdiction, "surface", rule_name, date) {
         Ok(r) => Some(r),
         Err(_) => {
             warnings.push(ReportWarning {
@@ -311,7 +387,13 @@ pub fn report_with(
                     }
                 }
                 if let Some(t) = threshold {
-                    let low = plancraft_geom::ceiling::below(&rest, room.ceiling.as_ref(), flat, t);
+                    let low = crate::ceiling::below_with_drops(
+                        level,
+                        &rest,
+                        room.ceiling.as_ref(),
+                        flat,
+                        t,
+                    );
                     let a = area(&low);
                     if a > 1.0 {
                         exclusions.push(Exclusion {
@@ -370,6 +452,7 @@ pub fn report_with(
         totals.habitable_mm2 = Some(0.0);
     }
     ReportOutput {
+        method: method.map(report_method),
         rule: rule.map(|r| ReportRule {
             id: r.rule.id.clone(),
             country: r.rule.country.clone(),
@@ -394,7 +477,7 @@ impl CommandInfo for SurfaceReport {
     type Output = ReportOutput;
     const NAME: &'static str = "surface.report";
     const SUMMARY_KEY: &'static str = "surface-report-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found"];
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found", "unknown_method"];
 }
 
 impl Query<Workspace> for SurfaceReport {
@@ -407,10 +490,74 @@ impl Query<Workspace> for SurfaceReport {
                     .at("/level_id"));
             }
         }
-        Ok(report(p, input.level_id, input.phase))
+        let refs = ws.referential();
+        let method = resolve_method(refs, &p.locale.jurisdiction, input.method.as_deref())?;
+        let shown = crate::phase::visible_project(p, Some(input.phase.view()));
+        Ok(report_using(
+            &shown,
+            refs,
+            input.level_id,
+            input.phase,
+            method,
+        ))
+    }
+}
+
+// --- surface.methods.list --------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MethodsInput {
+    /// Document visé : les méthodes du pack de sa juridiction.
+    pub doc: String,
+}
+
+/// Méthode de calcul déclarée par le pack.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct ListedMethod {
+    pub id: String,
+    pub label_key: String,
+    pub reference: String,
+    /// Méthode utilisée par `surface.report` sans `method`.
+    pub default: bool,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct MethodsOutput {
+    pub methods: Vec<ListedMethod>,
+}
+
+/// `surface.methods.list` (S23.4/REQ-02) : méthodes de calcul du pack du projet.
+pub struct SurfaceMethodsList;
+impl CommandInfo for SurfaceMethodsList {
+    type Input = MethodsInput;
+    type Output = MethodsOutput;
+    const NAME: &'static str = "surface.methods.list";
+    const SUMMARY_KEY: &'static str = "surface-methods-list-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found"];
+}
+
+impl Query<Workspace> for SurfaceMethodsList {
+    fn run(&self, input: MethodsInput, ws: &Workspace) -> Result<MethodsOutput, CommandError> {
+        let p = &ws.doc(&input.doc)?.project;
+        let refs = ws.referential();
+        let default = resolve_method(refs, &p.locale.jurisdiction, None)?.map(|m| m.id.clone());
+        Ok(MethodsOutput {
+            methods: refs
+                .surface_methods(&p.locale.jurisdiction)
+                .iter()
+                .map(|m| ListedMethod {
+                    id: m.id.clone(),
+                    label_key: method_label_key(&m.id),
+                    reference: m.reference.clone(),
+                    default: default.as_deref() == Some(m.id.as_str()),
+                })
+                .collect(),
+        })
     }
 }
 
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
-    reg.register_query(SurfaceReport)
+    reg.register_query(SurfaceReport)?;
+    reg.register_query(SurfaceMethodsList)
 }

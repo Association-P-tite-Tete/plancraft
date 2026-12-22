@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie un diagnostic : type, date, usage, résultat, lot ou rapport joint.",
+  "errors": [
+    "asset_not_found",
+    "asset_too_large",
+    "command_not_found",
+    "diagnostic_not_found",
+    "doc_not_found",
+    "file_not_found",
+    "invalid_input",
+    "io_error",
+    "lot_not_found",
+    "unknown_diagnostic_type",
+    "unsupported_media_type"
+  ],
+  "input": {
+    "$defs": {
+      "DiagnosticUsage": {
+        "description": "Usage pour lequel le diagnostic est produit : les durées diffèrent.",
+        "oneOf": [
+          {
+            "const": "sale",
+            "description": "Vente.",
+            "type": "string"
+          },
+          {
+            "const": "rental",
+            "description": "Location.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "asset_id": {
+        "description": "Nouveau rapport, déjà dans le projet.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "below_threshold": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "date": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "diagnostic_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "file_path": {
+        "description": "Nouveau rapport : fichier de l'hôte.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "lot_id": {
+        "description": "Lot ; `null` : tout le bien.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "remove_file": {
+        "description": "Retire le rapport joint.",
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
+      "result": {
+        "description": "Résultat résumé ; vide : effacé.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "type": {
+        "description": "Type de diagnostic (voir `diagnostic.add`).",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "usage": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/DiagnosticUsage"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "diagnostic_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "diagnostic_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "file": {
+        "description": "Rapport joint après modification (ressource du projet).",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "diagnostic_id"
+    ],
+    "title": "DiagnosticOutput",
+    "type": "object"
+  },
+  "title": "diagnostic.update"
+}

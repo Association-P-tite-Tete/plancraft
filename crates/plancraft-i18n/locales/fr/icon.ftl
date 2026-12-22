@@ -6,6 +6,10 @@ icon-list-summary = Liste les icônes du jeu de l'application : identifiant, sty
 # Noms accessibles des icônes (S14.8/REQ-09) : icon-<identifiant du manifeste>-name
 icon-wall-name = Mur
 icon-partition-name = Cloison
+icon-wall-split-name = Scinder un mur
+icon-wall-join-name = Joindre deux murs
+icon-wall-extend-name = Prolonger un mur
+icon-wall-offset-name = Décaler des murs
 icon-lining-name = Doublage
 icon-slab-name = Dalle
 icon-shaft-name = Trémie

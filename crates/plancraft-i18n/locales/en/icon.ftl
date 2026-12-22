@@ -6,6 +6,10 @@ icon-list-summary = Lists the icons of the application set: id, style (layer, ba
 # Accessible names of icons (S14.8/REQ-09): icon-<manifest id>-name
 icon-wall-name = Wall
 icon-partition-name = Partition
+icon-wall-split-name = Split a wall
+icon-wall-join-name = Join two walls
+icon-wall-extend-name = Extend a wall
+icon-wall-offset-name = Offset walls
 icon-lining-name = Lining
 icon-slab-name = Slab
 icon-shaft-name = Floor opening

@@ -106,3 +106,94 @@ test("REQ-08 : relance sans réseau après un premier chargement", async ({ page
   await expect(page.locator("[data-project]")).toHaveText("Nouveau projet");
   await context.setOffline(false);
 });
+
+test("S25.2 REQ-12, REQ-13 : préférences gardées dans le navigateur, fenêtre par Ctrl+,", async ({ page }) => {
+  await start(page);
+  await page.keyboard.press("Control+Comma");
+  const modal = page.locator("[data-prefs-modal]");
+  await expect(modal).toBeVisible();
+  await expect(modal.locator("[data-prefs-group]")).toHaveCount(6);
+  await modal.locator("[data-pref='units.length'] select").selectOption("cm");
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("plancraft.preferences")))
+    .toContain('"cm"');
+  // Le service worker télécharge le module wasm à son installation : recharger avant qu'il ait
+  // fini fait échouer le chargement sous Chromium (ERR_CACHE_WRITE_FAILURE).
+  await page.evaluate(() =>
+    navigator.serviceWorker
+      ? Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(r, 10_000))])
+      : null,
+  );
+  await page.reload();
+  await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+  const out = await call(page, "web_execute", { name: "prefs.get", input: { keys: ["units.length"] } });
+  expect(out.values["units.length"]).toBe("cm");
+});
+
+/** Dépose des fichiers sur la page comme le ferait l'utilisateur (événements de glisser-déposer). */
+async function dropFiles(page, files) {
+  const payload = files.map(([name, bytes]) => [name, [...bytes]]);
+  await page.evaluate(async (list) => {
+    const dt = new DataTransfer();
+    for (const [name, bytes] of list) dt.items.add(new File([new Uint8Array(bytes)], name));
+    const target = document.querySelector(".web");
+    target.dispatchEvent(new DragEvent("dragenter", { dataTransfer: dt, bubbles: true, cancelable: true }));
+    target.dispatchEvent(new DragEvent("dragover", { dataTransfer: dt, bubbles: true, cancelable: true }));
+    target.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, payload);
+}
+
+const corpus = (rel) => readFileSync(new URL(`../../../tests/corpus/${rel}`, import.meta.url));
+
+test("S25.9 REQ-07, REQ-08, REQ-10 : dépôt d'un projet, puis d'un plan et d'un fichier inconnu", async ({ page }) => {
+  await start(page);
+  // REQ-10 : un `.plancraft` déposé s'ouvre.
+  await dropFiles(page, [["appartement.plancraft", corpus("reference/appartement.plancraft")]]);
+  await expect
+    .poll(() => page.evaluate(() => window.plancraft.backend.raw("ui_state").status.project))
+    .not.toBe("Nouveau projet");
+  const doc = await page.evaluate(() => window.plancraft.doc());
+  // REQ-07, REQ-08 : deux fichiers déposés, deux appels ; l'image va dans le projet ouvert, le
+  // fichier inconnu donne une erreur qui le nomme.
+  await dropFiles(page, [
+    ["plan.png", corpus("pdf_underlay/imagemagick-plan.png")],
+    ["bruit.bin", Buffer.from([0, 200, 13, 7, 255, 1, 0, 9])],
+  ]);
+  await expect(page.locator("[data-drop-error]")).toHaveCount(1);
+  await expect(page.locator("[data-drop-error]")).toContainText("bruit.bin");
+  expect(await page.evaluate(() => window.plancraft.doc())).toBe(doc);
+  // L'import est dans l'historique du projet : il s'annule comme `underlay.import`.
+  const ops = await page.evaluate(() => {
+    const p = window.plancraft;
+    return JSON.parse(p.app.call("web_execute", JSON.stringify({ name: "history.list", input: { doc: p.doc() } }))).ops;
+  });
+  expect(ops.map((o) => o.command)).toContain("underlay.import");
+});
+
+test("S25.4 REQ-02, REQ-04 : F1 ouvre le panneau Aide, page lue sans réseau", async ({ page, context, browserName }) => {
+  test.skip(browserName === "webkit", "service worker non pris en charge par WebKit sous Playwright");
+  await start(page);
+  // Hors ligne après un premier chargement : les fichiers viennent du service worker.
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await page.waitForSelector("html[data-ready=true]");
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await context.setOffline(true);
+  const failed = [];
+  page.on("requestfailed", (r) => failed.push(r.url()));
+  await page.locator("canvas[tabindex]").focus();
+  await page.keyboard.press("F1");
+  const help = await page.evaluate(() => JSON.parse(window.plancraft.app.call("ui_state", "{}")).help);
+  expect(help.help_id).toMatch(/^guide\./);
+  expect(help.seq).toBeGreaterThan(0);
+  const panel = page.locator("[data-help-panel]");
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText("guide");
+  await expect(panel.locator("a.help-online, .help-online a")).toHaveAttribute("href", /^https:\/\/plancraft\.ptitetete\.org\/guide\//);
+  // Aide d'un outil : page des murs, embarquée dans l'application.
+  const topic = await call(page, "web_execute", { name: "help.topic", input: { id: "tool:wall" } });
+  expect(topic.help_id).toBe("guide.walls");
+  expect(topic.html.length).toBeGreaterThan(100);
+  expect(failed).toEqual([]);
+  await context.setOffline(false);
+});

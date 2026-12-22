@@ -12,6 +12,14 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
+      "anonymize": {
+        "description": "Export anonymisé (S11.9) : nom, adresses, téléphone, courriel et références cadastrales\ndu client remplacés par des libellés neutres ; métadonnées sans titre, sujet ni auteur.",
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "doc": {
         "description": "Document visé.",
         "type": "string",
@@ -87,6 +95,16 @@
       },
       "path": {
         "type": "string"
+      },
+      "removed_fields": {
+        "description": "Export anonymisé : champs personnels retirés (`export.anonymize_preview`).",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
       }
     },
     "required": [

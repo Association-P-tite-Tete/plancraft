@@ -22,6 +22,7 @@ fn wall(n: u128, a: Point, b: Point) -> Wall {
         category: Default::default(),
         linings: Vec::new(),
         openings: Vec::new(),
+        shape: None,
         niches: Vec::new(),
     }
 }
@@ -65,6 +66,7 @@ fn gable(pitch: f64) -> Roof {
         edges: Vec::new(),
         dormers: Vec::new(),
         windows: Vec::new(),
+        framing: None,
     }
 }
 

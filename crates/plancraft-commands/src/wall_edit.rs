@@ -2,7 +2,7 @@
 //! annulation commune `wall.edit_restore`.
 //!
 //! Baies, niches, doublages, accroches (appareils, objets muraux, meubles) et élévations
-//! intérieures suivent les murs modifiés (REQ-02, REQ-12). Quand le départ d'un mur bouge, les
+//! intérieures et zones de revêtement suivent les murs modifiés (REQ-02, REQ-12). Quand le départ d'un mur bouge, les
 //! éléments repérés depuis ce départ gardent leur place dans le plan : leur distance est
 //! recalculée. Les pièces et planchers liés se recalculent après la commande
 //! ([`crate::room::after_mutation`], REQ-13), qui ajoute aussi leur remise à l'annulation.
@@ -16,7 +16,8 @@ use plancraft_geom::wall_edit::{
 use plancraft_geom::{Point, TOLERANCE};
 use plancraft_model::{
     Cabinet, ElecAnchor, ElecDevice, Elevation, Finishes, HingeSide, Level, Lining, ObjectPhase,
-    PlacedObject, Project, ProjectId, Wall, WallSide,
+    PlacedObject, Project, ProjectId, Wall, WallAlignment, WallFinishZone, WallShape, WallSide,
+    ZoneSegment,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -50,6 +51,9 @@ fn swap_hinge(h: HingeSide) -> HingeSide {
     }
 }
 
+/// Écart d'épaisseur admis au raccord de deux murs d'épaisseur variable, en mm.
+const THICKNESS_TOLERANCE: f64 = 0.02;
+
 fn dist(a: Point, b: Point) -> f64 {
     (b[0] - a[0]).hypot(b[1] - a[1])
 }
@@ -66,6 +70,81 @@ fn anchors(level: &mut Level) -> Vec<&mut ElecAnchor> {
     );
     v.extend(level.cabinets.iter_mut().filter_map(|c| c.wall.as_mut()));
     v
+}
+
+fn swap_alignment(a: WallAlignment) -> WallAlignment {
+    match a {
+        WallAlignment::Center => WallAlignment::Center,
+        WallAlignment::Left => WallAlignment::Right,
+        WallAlignment::Right => WallAlignment::Left,
+    }
+}
+
+/// Épaisseurs au départ et à la fin d'un mur (S03.7 : épaisseur variable).
+fn end_thicknesses(w: &Wall) -> [f64; 2] {
+    let end = w.shape.as_ref().and_then(|s| s.thickness_end);
+    [w.thickness, end.unwrap_or(w.thickness)]
+}
+
+/// Pose les épaisseurs aux deux extrémités ; la forme disparaît quand elle ne dit plus rien.
+fn set_end_thicknesses(w: &mut Wall, [start, end]: [f64; 2]) {
+    w.thickness = start;
+    let mut shape = w.shape.take().unwrap_or_default();
+    shape.thickness_end = ((start - end).abs() > 1e-6).then_some(end);
+    w.shape = (shape != WallShape::default()).then_some(shape);
+}
+
+/// Épaisseurs aux distances `from` et `to` d'un mur de longueur `len`, tenues entre ses
+/// extrémités : un mur raccourci garde sa pente, un mur prolongé garde l'épaisseur de son bout.
+fn thicknesses_between(w: &Wall, len: f64, from: f64, to: f64) -> [f64; 2] {
+    let [a, b] = end_thicknesses(w);
+    [from, to].map(|s| {
+        let t = (s / len).clamp(0.0, 1.0);
+        if t == 0.0 {
+            a
+        } else if t == 1.0 {
+            b
+        } else {
+            round(a + (b - a) * t)
+        }
+    })
+}
+
+/// Zones de revêtement d'un niveau : chaque morceau posé sur le mur `wall_id` est remplacé par
+/// ceux que rend `f` ; les morceaux qui se touchent sur une même face n'en font plus qu'un.
+fn map_segments(
+    level: &mut Level,
+    wall_id: ProjectId,
+    mut f: impl FnMut(&ZoneSegment) -> Vec<ZoneSegment>,
+) {
+    for z in &mut level.wall_finish_zones {
+        if !z.segments.iter().any(|s| s.wall_id == wall_id) {
+            continue;
+        }
+        let mut out: Vec<ZoneSegment> = Vec::new();
+        for s in &z.segments {
+            let parts = if s.wall_id == wall_id {
+                f(s)
+            } else {
+                vec![s.clone()]
+            };
+            for part in parts {
+                match out.last_mut() {
+                    Some(o)
+                        if o.wall_id == part.wall_id
+                            && o.side == part.side
+                            && part.start <= o.end + TOLERANCE
+                            && o.start <= part.end + TOLERANCE =>
+                    {
+                        o.start = o.start.min(part.start);
+                        o.end = o.end.max(part.end);
+                    }
+                    _ => out.push(part),
+                }
+            }
+        }
+        z.segments = out;
+    }
 }
 
 /// Intervalle d'un doublage le long de son mur.
@@ -137,8 +216,31 @@ fn reshape(
         }
         set_lining_range(l, r, len);
     }
+    let t = thicknesses_between(w, old_len, -delta, len - delta);
+    set_end_thicknesses(w, t);
     w.start = start;
     w.end = end;
+    // Zones de revêtement : un bord posé sur une extrémité du mur la suit.
+    for z in &mut level.wall_finish_zones {
+        for s in z.segments.iter_mut().filter(|s| s.wall_id == wall_id) {
+            let (from, to) = (s.start <= 1e-6, s.end >= old_len - 1e-6);
+            s.start = if from {
+                0.0
+            } else {
+                round((s.start + delta).clamp(0.0, len))
+            };
+            s.end = if to {
+                len
+            } else {
+                round((s.end + delta).clamp(0.0, len))
+            };
+            if s.end - s.start < TOLERANCE {
+                return Err(CommandError::new("opening_out_of_wall")
+                    .param("length", len)
+                    .param("zone_id", z.id.to_string()));
+            }
+        }
+    }
     for a in anchors(level).into_iter().filter(|a| a.wall_id == wall_id) {
         a.offset = round((a.offset + delta).clamp(0.0, len));
     }
@@ -210,6 +312,9 @@ pub struct RestoreInput {
     pub object_layers: BTreeMap<ProjectId, ProjectId>,
     pub phases: BTreeMap<ProjectId, ObjectPhase>,
     pub finishes: Finishes,
+    /// Zones de revêtement mural du niveau (S03.9).
+    #[serde(default)]
+    pub wall_finish_zones: Vec<WallFinishZone>,
 }
 
 fn snapshot(doc: &str, p: &Project, li: usize) -> RestoreInput {
@@ -225,6 +330,7 @@ fn snapshot(doc: &str, p: &Project, li: usize) -> RestoreInput {
         object_layers: p.object_layers.clone(),
         phases: p.phases.clone(),
         finishes: p.finishes.clone(),
+        wall_finish_zones: l.wall_finish_zones.clone(),
     }
 }
 
@@ -263,6 +369,7 @@ impl Mutation<Workspace> for WallEditRestore {
         l.objects = input.objects;
         l.electrical_devices = input.electrical_devices;
         l.cabinets = input.cabinets;
+        l.wall_finish_zones = input.wall_finish_zones;
         p.elevations = input.elevations;
         p.object_layers = input.object_layers;
         p.phases = input.phases;
@@ -272,6 +379,27 @@ impl Mutation<Workspace> for WallEditRestore {
             inverse,
         })
     }
+}
+
+/// La zone `z` parcourt-elle le mur `w` de son départ vers sa fin ? D'après le mur voisin dans la
+/// zone (avant ou après) ; vrai s'il n'y en a pas.
+fn runs_forward(level: &Level, z: &WallFinishZone, w: &Wall) -> bool {
+    let Some(i) = z.segments.iter().position(|s| s.wall_id == w.id) else {
+        return true;
+    };
+    // Écarts du mur du morceau `k` au départ et à la fin de `w`.
+    let gaps = |k: usize| {
+        let id = z.segments.get(k)?.wall_id;
+        let v = level.walls.iter().find(|v| v.id == id)?;
+        let gap = |q: Point| dist(v.start, q).min(dist(v.end, q));
+        Some((gap(w.start), gap(w.end)))
+    };
+    if let Some((start, end)) = gaps(i + 1) {
+        return end <= start;
+    }
+    i.checked_sub(1)
+        .and_then(gaps)
+        .is_none_or(|(start, end)| start <= end)
 }
 
 // --- wall.split ------------------------------------------------------------------------------
@@ -367,6 +495,8 @@ impl Mutation<Workspace> for WallSplit {
         let mut b = w.clone();
         b.id = b_id;
         b.start = point;
+        set_end_thicknesses(&mut a, thicknesses_between(&w, len, 0.0, cut));
+        set_end_thicknesses(&mut b, thicknesses_between(&w, len, cut, len));
         a.openings.retain(|o| o.offset < cut);
         b.openings.retain(|o| o.offset >= cut);
         for o in &mut b.openings {
@@ -406,6 +536,44 @@ impl Mutation<Workspace> for WallSplit {
         {
             an.wall_id = b_id;
             an.offset = round(an.offset - cut);
+        }
+        // Zone de revêtement à cheval : un morceau sur chaque mur, dans l'ordre de la zone (le
+        // sens de parcours se lit sur ses voisins).
+        let forward: BTreeMap<ProjectId, bool> = level
+            .wall_finish_zones
+            .iter()
+            .map(|z| (z.id, runs_forward(level, z, &w)))
+            .collect();
+        for z in &mut level.wall_finish_zones {
+            let ahead = forward[&z.id];
+            z.segments = z
+                .segments
+                .iter()
+                .flat_map(|s| {
+                    if s.wall_id != w.id {
+                        return vec![s.clone()];
+                    }
+                    let mut parts = Vec::new();
+                    if s.start < cut - 1e-6 {
+                        parts.push(ZoneSegment {
+                            end: s.end.min(len_a),
+                            ..s.clone()
+                        });
+                    }
+                    if s.end > cut + 1e-6 {
+                        parts.push(ZoneSegment {
+                            wall_id: b_id,
+                            start: round((s.start - cut).max(0.0)),
+                            end: round(s.end - cut).min(len_b),
+                            ..s.clone()
+                        });
+                    }
+                    if !ahead {
+                        parts.reverse();
+                    }
+                    parts
+                })
+                .collect();
         }
         // Le second morceau et les doublages coupés héritent du calque, de la phase et des
         // finitions de l'original (la phase active n'est donnée qu'aux objets vraiment neufs).
@@ -490,11 +658,11 @@ impl Mutation<Workspace> for WallJoin {
             p.levels[li].walls[wb].clone(),
         );
         if a.walltype_id != b.walltype_id
-            || (a.thickness - b.thickness).abs() > 1e-6
             || (a.height - b.height).abs() > 1e-6
             || a.category != b.category
-            || a.alignment != b.alignment
             || a.reference != b.reference
+            // Même épaisseur ; murs d'épaisseur variable (S03.7) : contrôlés au raccord plus bas.
+            || (a.shape.is_none() && b.shape.is_none() && (a.thickness - b.thickness).abs() > 1e-6)
         {
             return Err(CommandError::new("walls_differ").at("/wall_ids"));
         }
@@ -518,7 +686,6 @@ impl Mutation<Workspace> for WallJoin {
                 return Err(CommandError::new("walls_not_touching").at("/wall_ids"));
             }
         };
-        let inverse = restore_inverse(&input.doc, p, li);
         let len = dist(start, end);
         let (len_a, len_b) = (a.length(), b.length());
         let shift_a = along(a.start, start, end);
@@ -527,6 +694,42 @@ impl Mutation<Workspace> for WallJoin {
             let (u, v) = (direction(start, end), direction(b.start, b.end));
             u[0] * v[0] + u[1] * v[1] < 0.0
         };
+        // Tracés opposés : les faces s'échangent. Un mur typé a ses couches d'un côté précis, il ne
+        // se retourne pas.
+        let shape_b = b.shape.clone().unwrap_or_default();
+        let (alignment_b, batters_b) = if reversed {
+            (
+                swap_alignment(b.alignment),
+                [shape_b.batter_right, shape_b.batter_left],
+            )
+        } else {
+            (b.alignment, [shape_b.batter_left, shape_b.batter_right])
+        };
+        let shape_a = a.shape.clone().unwrap_or_default();
+        let ends_b = {
+            let [s, e] = end_thicknesses(&b);
+            if reversed {
+                [e, s]
+            } else {
+                [s, e]
+            }
+        };
+        let ends_a = end_thicknesses(&a);
+        // Épaisseurs du premier et du second morceau dans le sens du mur réuni.
+        let (first, second, len_first) = if shift_a <= TOLERANCE {
+            (ends_a, ends_b, len_a)
+        } else {
+            (ends_b, ends_a, len_b)
+        };
+        let ends = [first[0], second[1]];
+        let at_joint = ends[0] + (ends[1] - ends[0]) * len_first / len;
+        let same_shape = [shape_a.batter_left, shape_a.batter_right] == batters_b
+            && (first[1] - at_joint).abs() <= THICKNESS_TOLERANCE
+            && (second[0] - at_joint).abs() <= THICKNESS_TOLERANCE;
+        if a.alignment != alignment_b || !same_shape || (reversed && a.walltype_id.is_some()) {
+            return Err(CommandError::new("walls_differ").at("/wall_ids"));
+        }
+        let inverse = restore_inverse(&input.doc, p, li);
         // Position sur le mur réuni d'un intervalle [s, s + w] repéré sur B.
         let map_b = |s: f64, w: f64| {
             if reversed {
@@ -538,6 +741,7 @@ impl Mutation<Workspace> for WallJoin {
         let mut joined = a.clone();
         joined.start = round_point(start);
         joined.end = round_point(end);
+        set_end_thicknesses(&mut joined, ends);
         for o in &mut joined.openings {
             o.offset = round(o.offset + shift_a);
         }
@@ -598,6 +802,22 @@ impl Mutation<Workspace> for WallJoin {
                 }
             }
         }
+        map_segments(level, idb, |s| {
+            let start = map_b(s.start, s.end - s.start);
+            vec![ZoneSegment {
+                wall_id: ida,
+                side: if reversed { swap_side(s.side) } else { s.side },
+                start: round(start.max(0.0)) - shift_a,
+                end: round((start + s.end - s.start).min(len)) - shift_a,
+            }]
+        });
+        map_segments(level, ida, |s| {
+            vec![ZoneSegment {
+                start: round((s.start + shift_a).max(0.0)),
+                end: round(s.end + shift_a).min(len),
+                ..s.clone()
+            }]
+        });
         for e in p.elevations.iter_mut().filter(|e| e.wall_id == Some(idb)) {
             e.wall_id = Some(ida);
             if reversed {
@@ -865,7 +1085,8 @@ impl Mutation<Workspace> for WallOffset {
                 let touching: Vec<usize> = (0..segments)
                     .filter(|&k| {
                         let (a, b) = seg_old(k);
-                        let th = walls[order[k].0].thickness;
+                        let [ts, te] = end_thicknesses(&walls[order[k].0]);
+                        let th = ts.max(te);
                         segment_distance(q, a, b) <= th / 2.0 + TOLERANCE
                     })
                     .collect();
