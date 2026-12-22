@@ -2427,6 +2427,18 @@ Fichiers d'autres logiciels posés dans le projet ouvert.
 - Erreurs : `invalid_dxf` (`reason` : `binary_dxf`, `unreadable_group_codes`, `no_entities_section`, `too_large` : plus de 10 millions de points ou 5 millions d'entités une fois les blocs développés, S26.2), `dwg_converter_missing`, `dwg_conversion_failed`, `level_not_found`, `asset_too_large`
 - Story : S12.4
 
+## ifc.validate
+
+- En bref : entrée `{doc?, ifc_path?, ids_path}` (exactement un de `doc` et `ifc_path`) ; sortie `{ifc_schema, passed, specifications: [{name, passed, other_version, applicable, conforming: [guid], failed: [{guid, entity, facet, expected, found}]}]}` ; lecture seule
+- Contrôle IDS 1.0 (buildingSMART) : `doc` est exporté en IFC4 en mémoire (comme `export.ifc`), `ifc_path` est lu tel quel (IFC2X3, IFC4, IFC4X3)
+- Six facettes : entité (et type prédéfini, repris du type d'objet ; table de correspondance IFC2X3), attribut, classification (héritée du type, références parentes), propriété (jeux du type remplacés par ceux de l'objet, quantités, valeurs converties en unités SI), matériau (nom ou catégorie, couches, profils, constituants), partie de (agrégation, groupe, contenance, imbrication, réservation)
+- Restrictions XML Schema : énumération, motif (ancré, classes `\i` `\c`), bornes, longueurs ; réels comparés à 1e-6 près
+- Applicabilité : `minOccurs` ≥ 1 exige au moins un objet concerné, `maxOccurs` 0 interdit tout objet concerné
+- Une spécification qui ne vise pas la version IFC du fichier est contrôlée quand même (`other_version: true`)
+- Erreurs : `invalid_ids` (avec `detail`, hors schéma IDS 1.0), `invalid_ifc` (avec `line`), `unsupported_schema`, `invalid_input` (`doc_or_ifc_path`)
+- Validation : la CI passe les 334 cas publics de buildingSMART (`scripts/ci/fetch_ids_suite.sh`, taux publié dans le résumé du job `ifc`)
+- Story : S12.12
+
 ## import.ifc
 
 - En bref : entrée `{path, mode: new|merge, doc?, level_map?, name?, import_id?}` ; sortie `{doc, import_id, report: {schema, mm_per_unit, by_class: {classe: {read, rebuilt, meshed, skipped}}, levels, walls, slabs, openings, rooms, meshed_objects}}` ; inverse : `project.close` (mode `new`), `import.ifc.restore` (mode `merge`)

@@ -133,6 +133,7 @@
     "history.undo": "simple",
     "i18n.catalog": "simple",
     "icon.list": "simple",
+    "ifc.validate": "advanced",
     "import.dxf": "advanced",
     "import.ifc": "advanced",
     "import.ifc.restore": "advanced",

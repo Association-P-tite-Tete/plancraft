@@ -100,6 +100,16 @@ jobs:
       # BCF 3.0 (S12.11) : schémas XSD publics et relecture par une bibliothèque BCF libre tierce.
       - run: python3 scripts/ci/check_bcf.py target/tmp/plancraft-reference.bcf
       - run: python3 scripts/ci/check_bcf.py tests/corpus/bcf/bcf-client-mur.bcf tests/corpus/bcf/bcf-client-orthogonal.bcf
+      # Contrôle IDS (S12.12/REQ-06) : suite publique de buildingSMART, téléchargée à un commit
+      # fixé (CC BY-ND, non copiée dans le dépôt) ; taux de réussite publié dans le résumé.
+      - run: bash scripts/ci/fetch_ids_suite.sh target/ids-suite
+      - run: cargo test -p plancraft-io --test ids_suite
+        env:
+          PLANCRAFT_IDS_SUITE: ${{ github.workspace }}/target/ids-suite
+          PLANCRAFT_IDS_REPORT: ${{ github.workspace }}/target/ids-suite-report.txt
+      - if: always()
+        run: cat target/ids-suite-report.txt >> "$GITHUB_STEP_SUMMARY" || true
+      - run: python3 -c "import glob, xmlschema; s = xmlschema.XMLSchema('target/ids-suite/ids.xsd'); [s.validate(f) for f in sorted(glob.glob('tests/corpus/ids/*.ids'))]"
 
   # Export DXF du projet de référence relu par une bibliothèque DXF indépendante (S12.4) : audit,
   # version R2013, calques, mur de 5000, textes, cotes et hachures. ezdxf (MIT) est un outil de
