@@ -317,11 +317,16 @@ impl Desktop {
             let Some(command) = f["export_command"].as_str() else {
                 continue;
             };
-            // REQ-01 : seulement les commandes de cette application (navigateur sans S14.22).
+            // REQ-01 : seulement les commandes de cette application (S14.22 : DESKTOP_ONLY).
             let Ok(schema) = self.registry.input_schema(command) else {
                 continue;
             };
             let id = f["id"].as_str().unwrap_or_default().to_owned();
+            // Le DWG passe par un convertisseur installé sur l'ordinateur (S12.4) : jamais dans
+            // le navigateur.
+            if cfg!(target_arch = "wasm32") && id == "dwg" {
+                continue;
+            }
             let fixed = f["export_input"].as_object().cloned().unwrap_or_default();
             let kept = memory.options.get(&id).and_then(Value::as_object);
             let options = self.export_options(command, schema, &fixed, kept, &choices);

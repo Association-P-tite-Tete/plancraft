@@ -47,9 +47,9 @@ pub mod schedule;
 pub mod section;
 pub mod sheet;
 pub mod site;
-pub mod soft;
 pub mod siteplan;
 pub mod snap;
+pub mod soft;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod sun_study;
 pub mod sunlight;

@@ -163,7 +163,10 @@ fn s14_22_exports_dans_le_navigateur() {
     let e = export("export.pdf", json!({ "doc": doc, "path": "/plan.pdf" })).unwrap_err();
     assert_eq!(e.code, "invalid_input");
     // Le dialogue de S24.16 propose désormais ces formats.
-    let dialog = app.call("ui_export_dialog", &json!({})).unwrap().to_string();
+    let dialog = app
+        .call("ui_export_dialog", &json!({}))
+        .unwrap()
+        .to_string();
     for f in ["export.pdf", "export.dxf", "view.export"] {
         assert!(dialog.contains(f), "{f} absent du dialogue");
     }

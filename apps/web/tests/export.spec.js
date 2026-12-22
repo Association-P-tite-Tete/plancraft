@@ -31,7 +31,8 @@ test("REQ-01, REQ-05 : exporter télécharge le fichier écrit par le cœur", as
   expect(formats).toContain("gltf");
   // S14.22 : le navigateur a les mêmes exports 2D que le bureau.
   expect(commands).toContain("export.pdf");
-  for (const f of ["pdf", "dxf", "svg", "png"]) expect(formats).toContain(f);
+  for (const f of ["pdf", "dxf", "svg", "png_view"]) expect(formats).toContain(f);
+  expect(formats).not.toContain("dwg");
   await dialog.locator("[data-format=gltf]").click();
   const [download] = await Promise.all([page.waitForEvent("download"), dialog.locator("[data-action=export]").click()]);
   expect(download.suggestedFilename()).toBe("Nouveau projet.glb");
@@ -60,11 +61,11 @@ test("S14.22 REQ-02 à REQ-04, REQ-09 : DXF, SVG et PNG téléchargés sans rés
   page.on("request", (r) => {
     if (!/^(blob|data):/.test(r.url())) requests.push(r.url());
   });
-  for (const [format, head] of [["dxf", "SECTION"], ["svg", "<svg"], ["png", "PNG"]]) {
+  for (const [format, ext, head] of [["dxf", "dxf", "SECTION"], ["svg", "svg", "<svg"], ["png_view", "png", "PNG"]]) {
     await dialog.locator(`[data-format=${format}]`).click();
     const [download] = await Promise.all([page.waitForEvent("download"), dialog.locator("[data-action=export]").click()]);
-    expect(download.suggestedFilename()).toBe(`Nouveau projet.${format}`);
-    const path = join(mkdtempSync(join(tmpdir(), "plancraft-export-")), `plan.${format}`);
+    expect(download.suggestedFilename()).toBe(`Nouveau projet.${ext}`);
+    const path = join(mkdtempSync(join(tmpdir(), "plancraft-export-")), `plan.${ext}`);
     await download.saveAs(path);
     expect(readFileSync(path, "latin1")).toContain(head);
   }
