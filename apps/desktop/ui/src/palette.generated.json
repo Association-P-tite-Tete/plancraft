@@ -397,6 +397,56 @@
         },
         {
           "available": true,
+          "command": "dimension.create",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
+          "icon": "dims",
+          "id": "dimension-angular",
+          "level": "advanced",
+          "rank": 12
+        },
+        {
+          "available": true,
+          "command": "dimension.create",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
+          "icon": "dims",
+          "id": "dimension-radius",
+          "level": "advanced",
+          "rank": 14
+        },
+        {
+          "available": true,
+          "command": "annotation.text",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
+          "icon": "text",
+          "id": "annotation-text",
+          "level": "simple",
+          "rank": 15
+        },
+        {
+          "available": true,
+          "command": "annotation.leader",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
+          "icon": "pin",
+          "id": "annotation-leader",
+          "level": "simple",
+          "rank": 16
+        },
+        {
+          "available": true,
+          "command": "level_mark.create",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
+          "icon": "levels",
+          "id": "level-mark",
+          "level": "advanced",
+          "rank": 18
+        },
+        {
+          "available": true,
           "command": "dimension.temporary",
           "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
           "help_id": "guide.dimensions",
@@ -729,6 +779,26 @@
       "icon": "metier-dims",
       "id": "dimensions",
       "tools": [
+        {
+          "available": true,
+          "command": "annotation.text",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
+          "icon": "text",
+          "id": "annotation-text",
+          "level": "simple",
+          "rank": 15
+        },
+        {
+          "available": true,
+          "command": "annotation.leader",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
+          "icon": "pin",
+          "id": "annotation-leader",
+          "level": "simple",
+          "rank": 16
+        },
         {
           "available": true,
           "command": "dimension.temporary",

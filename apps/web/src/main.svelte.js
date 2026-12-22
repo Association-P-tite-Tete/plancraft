@@ -50,6 +50,7 @@ async function start() {
     onopenstored: null,
     ondropfiles: null,
     dialog: null,
+    status: null,
   });
   const files = pageFiles(app, () => props.backend, storage, async () => {
     props.projects = await storage.list();
@@ -82,7 +83,9 @@ async function start() {
   props.strings = props.backend.raw("ui_state").strings;
   // Langue changée à chaud (S22.2/REQ-02) : textes de la page repris après chaque changement.
   props.backend.listen("refresh", () => {
-    props.strings = props.backend.raw("ui_state").strings;
+    const state = props.backend.raw("ui_state");
+    props.strings = state.strings;
+    props.status = state.status;
     prefsStore.save(props.backend.raw("web_preferences"));
   });
   props.projects = await storage.list().catch(() => []);

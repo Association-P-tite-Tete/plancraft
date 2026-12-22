@@ -359,6 +359,16 @@ impl App {
                 d.pointer(ev)?;
                 Value::Null
             }
+            // Double-clic et champ de texte en place (S24.10/REQ-09, REQ-12).
+            "web_double_click" => json!(d.double_click([number(args, "x")?, number(args, "y")?])?),
+            "ui_annotation_text" => {
+                d.annotation_text(text(args, "text")?)?;
+                Value::Null
+            }
+            "ui_cancel_text" => {
+                d.cancel_text()?;
+                Value::Null
+            }
             "web_zoom" => {
                 d.zoom_at(
                     number(args, "factor")?,

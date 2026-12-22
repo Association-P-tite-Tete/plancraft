@@ -51,6 +51,7 @@ pub mod describe;
 pub mod description;
 pub mod diagnostic;
 pub mod dimension;
+pub mod dimension_pick;
 pub mod dropceiling;
 pub mod dxf;
 pub mod edit;

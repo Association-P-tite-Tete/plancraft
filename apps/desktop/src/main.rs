@@ -351,6 +351,38 @@ fn ui_type_length(shell: tauri::State<'_, Arc<Shell>>, text: String) -> Result<(
     r.map_err(err)
 }
 
+/// Texte validé dans le champ en place (S24.10/REQ-09, REQ-12) ; le clavier revient à la vue.
+#[tauri::command]
+fn ui_annotation_text(
+    app: tauri::AppHandle,
+    shell: tauri::State<'_, Arc<Shell>>,
+    text: String,
+) -> Result<(), String> {
+    let r = shell.desktop().annotation_text(&text);
+    focus_view(&app);
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Champ de texte en place abandonné (Échap).
+#[tauri::command]
+fn ui_cancel_text(
+    app: tauri::AppHandle,
+    shell: tauri::State<'_, Arc<Shell>>,
+) -> Result<(), String> {
+    let r = shell.desktop().cancel_text();
+    focus_view(&app);
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Clavier rendu à la fenêtre (vue plan) après une saisie dans un panneau.
+fn focus_view(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_window(MAIN) {
+        let _ = w.set_focus();
+    }
+}
+
 /// Outil exécuté d'un geste, bouton Appliquer de la barre de commande (plan de travail,
 /// crédence, toiture).
 #[tauri::command]
@@ -638,6 +670,8 @@ fn main() {
             ui_set_tool_param,
             ui_type_length,
             ui_apply_tool,
+            ui_annotation_text,
+            ui_cancel_text,
             ui_set_mode,
             ui_set_level,
             ui_set_view_phase,

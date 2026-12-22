@@ -27,6 +27,8 @@ use crate::Shell;
 
 /// Déplacement (pixels) au-delà duquel un appui gauche n'est plus un clic.
 const CLICK_SLOP: f64 = 4.0;
+/// Délai entre les deux clics d'un double-clic.
+const DOUBLE_CLICK: Duration = Duration::from_millis(400);
 /// Facteur de zoom d'un cran de molette.
 const WHEEL_STEP: f64 = 1.15;
 /// Intervalle minimal entre deux rafraîchissements des panneaux pendant un mouvement.
@@ -42,6 +44,8 @@ struct State {
     /// Touche Maj enfoncée (S24.17).
     shift: bool,
     last_refresh: Option<Instant>,
+    /// Dernier clic (instant, position), pour reconnaître un double-clic (S24.10/REQ-12).
+    last_click: Option<(Instant, [f64; 2])>,
     /// Touche Ctrl (Cmd sur macOS) enfoncée : raccourcis des onglets de vues (S24.3).
     ctrl: bool,
 }
@@ -174,6 +178,14 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                     }
                     (MouseButton::Left, ElementState::Released) => {
                         let (down, shift) = (std::mem::take(&mut st.left_down), st.shift);
+                        let now = Instant::now();
+                        let double = down
+                            && st.last_click.is_some_and(|(t, q)| {
+                                now.duration_since(t) <= DOUBLE_CLICK
+                                    && (p[0] - q[0]).hypot(p[1] - q[1]) <= CLICK_SLOP
+                            });
+                        // Un troisième clic ne compte pas comme un second double-clic.
+                        st.last_click = (down && !double).then_some((now, p));
                         drop(st);
                         if down {
                             let r = match layout.pointer_in_view(p) {
@@ -184,6 +196,17 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                                 }
                             };
                             self.report(r);
+                            if let Some(v) = layout.pointer_in_view(p).filter(|_| double) {
+                                let r = self.shell.desktop().double_click(v).map(|_| ());
+                                self.report(r);
+                            }
+                            // Champ de texte en place : le clavier passe à la barre de commande,
+                            // qui le montre.
+                            if self.shell.desktop().inline_text().is_some() {
+                                if let Some(w) = self.app.get_webview("commandbar") {
+                                    let _ = w.set_focus();
+                                }
+                            }
                             self.shell.refresh();
                         }
                     }
@@ -271,6 +294,7 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                 }
                 let key = match &k.logical_key {
                     Key::Enter => Some("Enter".to_owned()),
+                    Key::Tab => Some("Tab".to_owned()),
                     Key::Escape => Some("Escape".to_owned()),
                     Key::Backspace => Some("Backspace".to_owned()),
                     Key::Delete => Some("Delete".to_owned()),

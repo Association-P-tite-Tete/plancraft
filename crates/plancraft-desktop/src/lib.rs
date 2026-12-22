@@ -7,6 +7,7 @@
 //!   fait l'assistant apparaît dans la vue et le journal (REQ-14).
 //! - Un seul document par fenêtre.
 
+pub mod annotate;
 pub mod commandbar;
 pub mod export;
 pub mod gesture;
@@ -38,6 +39,7 @@ use plancraft_mcp::bridge::{self, Bridge};
 use plancraft_mcp::{CallOutcome, PlanCraftServer};
 use plancraft_model::ProjectId;
 use plancraft_render::gpu::Adapter;
+use plancraft_render::grid::AnchorMark;
 use plancraft_render::interactive::{self, PlanFrame};
 use plancraft_render::tools::{wall_snap_targets, ToolEvent, WallTool};
 #[cfg(not(target_arch = "wasm32"))]
@@ -81,6 +83,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "opening-handle-",
     "edit-hint-",
     "variant-",
+    "dimension-hint-",
     "replace_all-",
     "web-",
     "recovery-",
@@ -102,6 +105,11 @@ const QUIET: &[&str] = &["view.pan", "view.zoom", "view.fit", "ui.layout.set"];
 
 /// Distance d'accrochage et de fermeture de l'outil Mur, en pixels d'écran.
 const SNAP_PX: f64 = 8.0;
+/// Distance écran sous laquelle un clic d'outil de cote prend l'accroche d'un objet plutôt
+/// qu'un point libre (S24.10/REQ-04).
+const ANCHOR_PX: f64 = 10.0;
+/// Distance écran d'un double-clic au texte ou à la ligne de cote qu'il édite (S24.10/REQ-12).
+const EDIT_PX: f64 = 6.0;
 
 /// Pas de déplacement d'un objet aux flèches du clavier, en mm (S14.4/REQ-07).
 pub const NUDGE_MM: f64 = 10.0;
@@ -130,6 +138,8 @@ pub enum Tool {
     /// Outil conduit par le geste qu'il déclare au registre (S24.1) : point, hôte, segment,
     /// polyligne, contour, rectangle.
     Gesture(Box<gesture::GestureTool>),
+    /// Cote ou annotation posée à la souris (S24.10) : accroches visées, texte en place.
+    Annotate(Box<annotate::AnnotateTool>),
 }
 
 /// Outil qui exécute sa commande d'un geste. Les champs obligatoires de contexte viennent de
@@ -153,6 +163,7 @@ impl Tool {
             Tool::Place(_) => "place",
             Tool::Apply(t) => t.id,
             Tool::Gesture(t) => t.id,
+            Tool::Annotate(t) => t.id,
         }
     }
 }
@@ -217,6 +228,9 @@ pub struct Status {
     pub cursor: Option<[f64; 2]>,
     /// Longueur du segment en cours de l'outil Mur, en mm.
     pub drawing_length: Option<f64>,
+    /// Champ de texte en place ouvert par un outil d'annotation ou un double-clic (S24.10).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub inline_text: Option<annotate::InlineText>,
     /// Nombre d'assistants connectés par `mcp --connect` (indicateur « assistant connecté »).
     pub assistants: usize,
     pub log_len: usize,
@@ -292,6 +306,10 @@ pub struct Desktop {
     ghost: Strokes,
     /// Alt maintenu : accrochages suspendus (S24.18/REQ-07).
     snap_suspended: bool,
+    /// Vue où se posent cotes et annotations (S24.10/REQ-13).
+    annotation_view: String,
+    /// Texte en cours d'édition après un double-clic (S24.10/REQ-12).
+    editing: Option<annotate::Editing>,
     /// Clé du résumé de chaque commande (journal, S14.11).
     summaries: BTreeMap<String, String>,
     /// Objets de l'opération survolée dans le journal, surlignés dans la vue (S14.11/REQ-06).
@@ -321,7 +339,8 @@ pub struct Overlay {
     /// Aperçu coté d'une ouverture (S24.4) : traits et couleur.
     pub opening: Vec<Vec<[f64; 2]>>,
     pub opening_rgba: [u8; 4],
-    /// Sélection en cours (S24.17) : aperçu d'un glissement, rectangle, poignées.
+    /// Sélection en cours (S24.17) : aperçu d'un glissement, rectangle, poignées ;
+    /// marque de l'accroche visée par un outil de cote (S24.10/REQ-02).
     pub marks: Vec<Mark>,
 }
 
@@ -404,6 +423,8 @@ impl Desktop {
             marquee: None,
             ghost: Vec::new(),
             snap_suspended: false,
+            annotation_view: PLAN_VIEW.to_owned(),
+            editing: None,
         }
     }
 
@@ -945,6 +966,19 @@ impl Desktop {
                 self.tune(&mut t);
                 Tool::Wall(Box::new(t))
             }
+            _ if annotate::Kind::of(name).is_some() => {
+                self.doc_or_err()?;
+                let id = plancraft_commands::tools::TOOLS
+                    .iter()
+                    .find(|t| t.id == name)
+                    .map_or("dimension", |t| t.id);
+                let scale = self.view().map(|v| f64::from(v.scale)).unwrap_or(1.0);
+                let mut t = annotate::AnnotateTool::new(id, self.annotation_view.clone())
+                    .expect("outil d'annotation");
+                t.scale = scale;
+                t.set_params(self.shared_params(name));
+                Tool::Annotate(Box::new(t))
+            }
             _ => match palette::apply_tool(name) {
                 Some((id, command)) => {
                     self.doc_or_err()?;
@@ -1264,6 +1298,307 @@ impl Desktop {
         result
     }
 
+    /// Vue où se posent cotes et annotations (S24.10/REQ-13) : plan par défaut, coupe ou
+    /// élévation quand l'interface affiche leur onglet.
+    fn set_annotation_view(&mut self, view_id: &str, scale: f64) {
+        self.annotation_view = view_id.to_owned();
+        if let Tool::Annotate(t) = &mut self.tool {
+            t.set_view(view_id, scale);
+        }
+    }
+
+    /// Pointeur d'un outil d'annotation sur la vue plan : accroche visée au survol, pose au clic.
+    fn annotate_plan(&mut self, px: [f64; 2], world: [f64; 2], click: bool) -> Result<(), UiError> {
+        let scale = self.view().map(|v| f64::from(v.scale)).unwrap_or(1.0);
+        if click {
+            self.set_annotation_view(PLAN_VIEW, scale);
+            let pick = self.annotation_pick(px, world)?;
+            return self.annotate_input(annotate::Input::Click(pick));
+        }
+        // Survol : l'accroche seule (l'objet sous le curseur ne sert qu'au clic).
+        let doc = self.doc_or_err()?;
+        let k = self.view().map(|v| v.px_per_mm()).unwrap_or(1.0);
+        let dimension = matches!(&self.tool, Tool::Annotate(t) if t.kind.is_dimension());
+        let hover = if dimension {
+            let found = self.execute(
+                "dimension.anchor_at",
+                json!({ "doc": doc, "view_id": PLAN_VIEW, "point": world,
+                        "tolerance_mm": ANCHOR_PX / k }),
+            )?;
+            let at = serde_json::from_value(found["point"].clone()).unwrap_or(world);
+            let id: Option<ProjectId> =
+                serde_json::from_value(found["anchor"]["object_id"].clone()).ok();
+            let mark = match found["anchor"]["ref"].as_str() {
+                None => AnchorMark::Free,
+                Some("center") if id.is_some_and(|id| self.wall_line(id).is_some()) => {
+                    AnchorMark::Middle
+                }
+                Some("center") => AnchorMark::Center,
+                Some(_) => AnchorMark::End,
+            };
+            (mark, at)
+        } else {
+            (AnchorMark::Free, world)
+        };
+        if let Tool::Annotate(t) = &mut self.tool {
+            t.hover = Some(hover);
+        }
+        Ok(())
+    }
+
+    /// Accroche visée à marquer dans la vue plan (REQ-02) : outils de cote seulement.
+    pub fn aimed(&self) -> Option<(AnchorMark, [f64; 2])> {
+        match &self.tool {
+            Tool::Annotate(t) if t.kind.is_dimension() => t.hover,
+            _ => None,
+        }
+    }
+
+    /// Outil d'annotation ou double-clic sur une coupe ou une élévation affichée (REQ-13) :
+    /// `local`, pixel dans la moitié ; point `[u, z]` du dessin d'après le cadrage du rendu.
+    fn drawing_point(
+        &self,
+        pane: &views::PaneRect,
+        local: [f64; 2],
+    ) -> Result<Option<(plancraft_commands::view::PlanView, [f64; 2])>, UiError> {
+        let (doc, Some(id)) = (self.doc_or_err()?, pane.tab.id.as_deref()) else {
+            return Ok(None);
+        };
+        let size = [pane.width.clamp(1, 4096), self.area[1].clamp(1, 4096)];
+        let found = {
+            let ws = self.ws();
+            ws.doc(&doc)
+                .and_then(|d| plancraft_render::command::drawing_view(&d.project, id, size))
+        };
+        let v = found.map_err(|e| self.error(&e))?;
+        Ok(v.map(|v| {
+            let at = v.to_world(local);
+            (v, at)
+        }))
+    }
+
+    pub(crate) fn annotate_elsewhere(
+        &mut self,
+        pane: &views::PaneRect,
+        px: [f64; 2],
+        click: bool,
+    ) -> Result<(), UiError> {
+        if let Tool::Annotate(t) = &mut self.tool {
+            t.hover = None;
+        }
+        if !click {
+            return Ok(());
+        }
+        let local = [px[0] - f64::from(pane.x), px[1]];
+        let Some((v, at)) = self.drawing_point(pane, local)? else {
+            return Ok(());
+        };
+        let id = pane.tab.id.clone().unwrap_or_default();
+        // Une coupe n'a ni cotes ni repères de niveau (contrat de S07.2) : le dire.
+        let texts = matches!(&self.tool, Tool::Annotate(t)
+            if matches!(t.kind, annotate::Kind::Text | annotate::Kind::Leader));
+        if pane.tab.kind == plancraft_commands::ui_views::ViewKind::Section && !texts {
+            return Err(self.ui_error(
+                "dimension_view_unsupported",
+                "dimension-view-unsupported",
+                json!({}),
+            ));
+        }
+        self.set_annotation_view(&id, f64::from(v.scale));
+        self.annotate_input(annotate::Input::Click(annotate::Pick::free(at)))?;
+        if let Tool::Annotate(t) = &mut self.tool {
+            t.asking_px = t.asking().map(|_| px);
+        }
+        Ok(())
+    }
+
+    /// Double-clic (REQ-12) : ouvre en édition la cote, le texte ou le repère à flèche visé, dans
+    /// le plan, une coupe ou une élévation. `false` : rien à éditer ici.
+    pub fn double_click(&mut self, px: [f64; 2]) -> Result<bool, UiError> {
+        use plancraft_commands::ui_views::ViewKind;
+        if !matches!(self.tool, Tool::Select) || self.doc.is_none() {
+            return Ok(false);
+        }
+        let doc = self.doc_or_err()?;
+        let pane = self
+            .pane_at(px)
+            .filter(|p| !cfg!(target_arch = "wasm32") && p.tab.kind != ViewKind::Plan);
+        let (view_id, scale, k, at) = match &pane {
+            None => {
+                let (Some(v), Some(at)) = (self.view(), self.to_world(px)) else {
+                    return Ok(false);
+                };
+                (PLAN_VIEW.to_owned(), v.scale, v.px_per_mm(), at)
+            }
+            Some(p) if matches!(p.tab.kind, ViewKind::Section | ViewKind::Elevation) => {
+                let local = [px[0] - f64::from(p.x), px[1]];
+                let Some((v, at)) = self.drawing_point(p, local)? else {
+                    return Ok(false);
+                };
+                let id = p.tab.id.clone().unwrap_or_default();
+                (id, v.scale, v.px_per_mm(), at)
+            }
+            Some(_) => return Ok(false),
+        };
+        let found = {
+            let ws = self.ws();
+            let target = plancraft_commands::dimension::target(&ws, &doc, &view_id).ok();
+            let key = target.map(|t| t.id()).or_else(|| view_id.parse().ok());
+            ws.doc(&doc).ok().zip(key).and_then(|(d, key)| {
+                annotate::editable_at(&d.project, key, target, scale, at, EDIT_PX / k)
+            })
+        };
+        self.editing = found.map(|(target, text)| annotate::Editing { target, text, px });
+        Ok(self.editing.is_some())
+    }
+
+    /// Ligne tracée du mur `id`.
+    fn wall_line(&self, id: ProjectId) -> Option<([f64; 2], [f64; 2])> {
+        let doc = self.doc.as_ref()?;
+        let ws = self.ws();
+        let d = ws.doc(doc).ok()?;
+        d.project
+            .levels
+            .iter()
+            .flat_map(|l| l.walls.iter())
+            .find(|w| w.id == id)
+            .map(|w| (w.start, w.end))
+    }
+
+    /// Ce qui est sous le pixel `px` pour un outil d'annotation : accroche de
+    /// `dimension.anchor_at` dans la tolérance de 10 px écran (REQ-02 à REQ-04), objet touché et
+    /// ligne du mur touché.
+    fn annotation_pick(
+        &mut self,
+        px: [f64; 2],
+        world: [f64; 2],
+    ) -> Result<annotate::Pick, UiError> {
+        let doc = self.doc_or_err()?;
+        let k = self.view().map(|v| v.px_per_mm()).unwrap_or(1.0);
+        let found = self.execute(
+            "dimension.anchor_at",
+            json!({ "doc": doc, "view_id": PLAN_VIEW, "point": world,
+                    "tolerance_mm": ANCHOR_PX / k }),
+        )?;
+        let point = serde_json::from_value(found["point"].clone()).unwrap_or(world);
+        let anchor = found["anchor"].as_object().and_then(|a| {
+            let id: ProjectId = serde_json::from_value(a.get("object_id")?.clone()).ok()?;
+            Some((id, a.get("ref")?.as_str()?.to_owned()))
+        });
+        let object = self.pick(px);
+        let wall = object.and_then(|id| self.wall_line(id));
+        Ok(annotate::Pick {
+            point,
+            anchor,
+            object,
+            wall,
+        })
+    }
+
+    /// Passe un évènement à l'outil d'annotation ; exécute la commande quand la pose aboutit
+    /// (une opération) ; texte demandé : le champ en place est montré par l'interface.
+    fn annotate_input(&mut self, input: annotate::Input) -> Result<(), UiError> {
+        let Tool::Annotate(t) = &mut self.tool else {
+            return Ok(());
+        };
+        let command = t.command();
+        match t.handle(input) {
+            annotate::Step::Pending | annotate::Step::Cancelled | annotate::Step::AskText(_) => {
+                Ok(())
+            }
+            annotate::Step::Refused(key) => {
+                Err(self.ui_error(&key.replace('-', "_"), key, json!({})))
+            }
+            annotate::Step::Call(mut m) => {
+                m.insert("doc".into(), json!(self.doc_or_err()?));
+                self.execute(command, Value::Object(m)).map(|_| ())
+            }
+        }
+    }
+
+    /// Champ de texte en place ouvert par l'outil d'annotation, en mm du projet.
+    pub fn annotation_text_at(&self) -> Option<[f64; 2]> {
+        match &self.tool {
+            Tool::Annotate(t) => t.asking(),
+            _ => None,
+        }
+    }
+
+    /// Champ de texte à montrer : pose d'un texte, ou édition après un double-clic.
+    pub fn inline_text(&self) -> Option<annotate::InlineText> {
+        if let Some(e) = &self.editing {
+            return Some(annotate::InlineText {
+                at: e.px,
+                text: e.text.clone(),
+            });
+        }
+        let Tool::Annotate(t) = &self.tool else {
+            return None;
+        };
+        let at = t.asking_px.or_else(|| self.to_screen(t.asking()?))?;
+        Some(annotate::InlineText {
+            at,
+            text: String::new(),
+        })
+    }
+
+    /// Champ de texte abandonné (Échap) : rien n'est posé ni changé.
+    pub fn cancel_text(&mut self) -> Result<(), UiError> {
+        if self.editing.take().is_some() {
+            return Ok(());
+        }
+        self.annotate_input(annotate::Input::Escape)
+    }
+
+    /// Texte validé dans le champ en place (Entrée) ; vide : pose abandonnée (REQ-14).
+    pub fn annotation_text(&mut self, text: &str) -> Result<(), UiError> {
+        if let Some(e) = self.editing.take() {
+            // Texte inchangé : pas d'opération vide dans l'historique.
+            if e.text == text {
+                return Ok(());
+            }
+            let (annotate::Edited::Dimension(id) | annotate::Edited::Annotation(id)) = e.target;
+            return self.edit_annotation(id, text);
+        }
+        self.annotate_input(annotate::Input::Text(text.to_owned()))
+    }
+
+    /// Édition en place d'une cote ou d'un texte (double-clic, REQ-12) : une opération.
+    pub fn edit_annotation(&mut self, object_id: ProjectId, text: &str) -> Result<(), UiError> {
+        let doc = self.doc_or_err()?;
+        let target = {
+            let ws = self.ws();
+            let d = ws.doc(&doc).map_err(|e| self.error(&e))?;
+            let p = &d.project;
+            if p.dimensions
+                .values()
+                .any(|vd| vd.manual.iter().any(|m| m.id == object_id))
+            {
+                annotate::Edited::Dimension(object_id)
+            } else {
+                annotate::Edited::Annotation(object_id)
+            }
+        };
+        let Some((command, mut m)) = annotate::edit(target, text) else {
+            return Ok(());
+        };
+        m.insert("doc".into(), json!(doc));
+        self.execute(command, Value::Object(m)).map(|_| ())
+    }
+
+    /// Tab (REQ-06) : orientation suivante, reprise par la pastille de la barre de commande.
+    fn next_orientation(&mut self) -> Result<(), UiError> {
+        self.annotate_input(annotate::Input::Tab)?;
+        let Tool::Annotate(t) = &self.tool else {
+            return Ok(());
+        };
+        if t.kind != annotate::Kind::Linear {
+            return Ok(());
+        }
+        let name = t.orientation.name();
+        self.set_tool_param("orientation", json!(name))
+    }
+
     /// Recopie les points du geste dans l'outil actif partagé (`tool.get`, S24.1).
     fn publish_gesture(&mut self) {
         let Tool::Gesture(t) = &self.tool else {
@@ -1342,6 +1677,7 @@ impl Desktop {
             Tool::Wall(t) => t.params = at.params.clone(),
             Tool::Apply(t) => t.params = at.params.clone(),
             Tool::Gesture(t) => t.params = at.params.clone(),
+            Tool::Annotate(t) => t.set_params(at.params.clone()),
             Tool::Select | Tool::Place(_) => {}
         }
         // `set_tool` a pu retenir l'outil sans ses paramètres : l'état reçu fait foi.
@@ -1414,6 +1750,8 @@ impl Desktop {
         let (drawing, typed) = match &self.tool {
             Tool::Wall(t) => (!t.points().is_empty(), t.typed().to_owned()),
             Tool::Gesture(t) => (!t.points().is_empty(), t.typed().to_owned()),
+            // Pas de longueur à taper pendant la pose d'une cote ou d'un texte.
+            Tool::Annotate(_) => (false, String::new()),
             Tool::Select | Tool::Place(_) | Tool::Apply(_) => (false, String::new()),
         };
         let hint = match &self.tool {
@@ -1432,6 +1770,7 @@ impl Desktop {
                 .to_owned(),
             ),
             Tool::Gesture(t) => Some(t.hint().to_owned()),
+            Tool::Annotate(t) => Some(t.hint().to_owned()),
             _ => None,
         };
         Some(commandbar::CommandBar {
@@ -1477,6 +1816,7 @@ impl Desktop {
             Tool::Wall(t) => t.params = params,
             Tool::Apply(t) => t.params = params,
             Tool::Gesture(t) => t.params = params,
+            Tool::Annotate(t) => t.set_params(params),
             Tool::Select | Tool::Place(_) => {}
         }
         let seen = self.ws().active_tool.clone();
@@ -1534,6 +1874,10 @@ impl Desktop {
         });
         let mut input = t.params.clone();
         input.insert("doc".into(), json!(doc));
+        // Vue des annotations (S24.10/REQ-13) : plan, coupe ou élévation affichée.
+        if required.iter().any(|r| r == "view_id") && !input.contains_key("view_id") {
+            input.insert("view_id".into(), json!(self.annotation_view));
+        }
         if schema["properties"].get("level_id").is_some() && !input.contains_key("level_id") {
             if let Some(level) = self.active_level() {
                 input.insert("level_id".into(), json!(level));
@@ -1794,6 +2138,10 @@ impl Desktop {
             return Ok(());
         };
         self.cursor = Some(world);
+        if matches!(event, Pointer::Click(_)) {
+            // Clic hors du champ : l'édition en place est abandonnée.
+            self.editing = None;
+        }
         if matches!(event, Pointer::Move(_)) && self.drag_marquee(px, world) {
             return Ok(());
         }
@@ -1818,6 +2166,14 @@ impl Desktop {
             (Tool::Select, Pointer::Click(_)) => {
                 let hit = self.pick_unlocked(px);
                 let doc = self.doc_or_err()?;
+                // Texte ou repère d'annotation : rien à sélectionner, le double-clic l'édite
+                // (S24.10/REQ-12).
+                let hit = hit.filter(|id| {
+                    let ws = self.ws();
+                    ws.doc(&doc).is_ok_and(|d| {
+                        plancraft_commands::describe::find_object(&d.project, *id).is_some()
+                    })
+                });
                 let ids: Vec<ProjectId> = hit.into_iter().collect();
                 self.execute(
                     "selection.set",
@@ -1862,6 +2218,9 @@ impl Desktop {
                     None => None,
                 };
                 self.gesture_input(gesture::Input::Click(world, host_hit), hit)?;
+            }
+            (Tool::Annotate(_), _) => {
+                self.annotate_plan(px, world, matches!(event, Pointer::Click(_)))?;
             }
             (Tool::Place(t), Pointer::Move(_)) => t.cursor = Some(world),
             (Tool::Place(t), Pointer::Click(_)) => {
@@ -2049,6 +2408,12 @@ impl Desktop {
         if matches!(key, "F9" | "F10") {
             return self.toggle_snap(key == "F9");
         }
+        if self.editing.is_some() {
+            if key == "Escape" {
+                self.editing = None;
+            }
+            return Ok(());
+        }
         if self.sheet_key(key) {
             return Ok(());
         }
@@ -2084,6 +2449,17 @@ impl Desktop {
                     self.select_tool();
                     Ok(())
                 }
+                _ => Ok(()),
+            };
+        }
+        if let Tool::Annotate(t) = &self.tool {
+            if key == "Escape" && t.points().is_empty() && t.asking().is_none() {
+                self.select_tool();
+                return Ok(());
+            }
+            return match key {
+                "Tab" => self.next_orientation(),
+                "Escape" => self.annotate_input(annotate::Input::Escape),
                 _ => Ok(()),
             };
         }
@@ -2130,7 +2506,11 @@ impl Desktop {
                 self.execute("selection.set", json!({ "doc": doc, "object_ids": [] }))?;
                 Ok(())
             }
-            Tool::Select | Tool::Place(_) | Tool::Apply(_) | Tool::Gesture(_) => Ok(()),
+            Tool::Select
+            | Tool::Place(_)
+            | Tool::Apply(_)
+            | Tool::Gesture(_)
+            | Tool::Annotate(_) => Ok(()),
             Tool::Wall(_) => self.tool_event(ev),
         }
     }
@@ -2208,10 +2588,10 @@ impl Desktop {
         let frame = self.frame.take()?;
         // Pixel de la zone de dessin → pixel de la vue plan (S24.3).
         let px = [px[0] - self.plan_offset[0], px[1] - self.plan_offset[1]];
-        let hit = self
-            .renderer()
-            .ok()
-            .and_then(|r| interactive::pick(r, &frame, px));
+        let hit = match self.renderer() {
+            Ok(r) => interactive::pick(r, &frame, px),
+            Err(_) => interactive::pick_scene(&frame, px),
+        };
         self.frame = Some(frame);
         hit
     }
@@ -2276,10 +2656,16 @@ impl Desktop {
             Tool::Wall(t) => t.preview(),
             Tool::Place(t) => t.preview(),
             Tool::Gesture(t) => t.preview(),
+            Tool::Annotate(t) => t.preview(),
             Tool::Select | Tool::Apply(_) => Vec::new(),
         };
         let ws = self.workspace.clone();
         let ws = ws.lock().unwrap_or_else(|e| e.into_inner());
+        if let Err(e) = self.renderer() {
+            // Aucun adaptateur graphique : pas d'image, mais les clics trouvent encore les objets.
+            self.frame = interactive::plan_scene(&ws, &doc, PLAN_VIEW, viewport).ok();
+            return Err(e);
+        }
         let renderer = self.renderer()?;
         let mut frame =
             interactive::plan_frame(renderer, &ws, &doc, PLAN_VIEW, viewport).map_err(|e| {
@@ -2329,6 +2715,9 @@ impl Desktop {
         if let Some((kind, p)) = self.snapped() {
             frame.draw_snap_marker(kind, p);
         }
+        if let Some((mark, p)) = self.aimed() {
+            frame.draw_anchor_mark(mark, p);
+        }
         self.frame = Some(frame);
         Ok(self.frame.as_ref().map(|f| &f.image))
     }
@@ -2359,6 +2748,7 @@ impl Desktop {
             Tool::Wall(t) => t.preview(),
             Tool::Place(t) => t.preview(),
             Tool::Gesture(t) => t.preview(),
+            Tool::Annotate(t) => t.preview(),
             Tool::Select | Tool::Apply(_) => Vec::new(),
         };
         let mut canvas = self.canvas.take().ok_or_else(|| UiError {
@@ -2383,6 +2773,17 @@ impl Desktop {
             .opening_strokes(frame.view.px_per_mm())
             .unwrap_or_else(|| (Vec::new(), [0; 4]));
         let marks = self.selection_overlay(frame.view.px_per_mm());
+        // Accroche visée par un outil de cote : traits en pixels de l'écran.
+        let aimed = self
+            .aimed()
+            .map(|(m, p)| m.lines(frame.to_screen(p)))
+            .unwrap_or_default()
+            .into_iter()
+            .map(|points| Mark {
+                points,
+                width: 1.5,
+                rgba: plancraft_render::grid::anchor_rgba(),
+            });
         let screen = |pts: &[[f64; 2]]| pts.iter().map(|p| frame.to_screen(*p)).collect();
         let mut outlines: Vec<Vec<[f64; 2]>> = frame
             .outlines(&selection)
@@ -2410,6 +2811,7 @@ impl Desktop {
                         rgba: o.rgba,
                     })
                 })
+                .chain(aimed)
                 .collect(),
         };
         self.frame = Some(frame);
@@ -2757,9 +3159,11 @@ impl Desktop {
         let phases = self.phases();
         let tool_state = match self.tool {
             Tool::Select => None,
-            Tool::Wall(_) | Tool::Place(_) | Tool::Apply(_) | Tool::Gesture(_) => {
-                self.created_state()
-            }
+            Tool::Wall(_)
+            | Tool::Place(_)
+            | Tool::Apply(_)
+            | Tool::Gesture(_)
+            | Tool::Annotate(_) => self.created_state(),
         };
         let v = self.view();
         let (project, path) = match &self.doc {
@@ -2785,8 +3189,9 @@ impl Desktop {
             drawing_length: match &self.tool {
                 Tool::Wall(t) => t.current_length(),
                 Tool::Gesture(t) => t.current_length(),
-                Tool::Select | Tool::Place(_) | Tool::Apply(_) => None,
+                Tool::Select | Tool::Place(_) | Tool::Apply(_) | Tool::Annotate(_) => None,
             },
+            inline_text: self.inline_text(),
             assistants: self.assistants.load(Ordering::SeqCst),
             log_len: self.log_len(),
             history_len: self.history_len(),
