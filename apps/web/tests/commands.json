@@ -277,6 +277,8 @@
     "proposal.create",
     "proposal.discard",
     "proposal.preview",
+    "recent.forget",
+    "recent.list",
     "recovery.discard",
     "recovery.list",
     "recovery.open",

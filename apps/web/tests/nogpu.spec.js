@@ -23,6 +23,7 @@ test("REQ-09 : ni WebGPU ni WebGL2, message clair", async () => {
   expect(await page.getAttribute("html", "data-gpu")).toBe("none");
   await expect(page.locator("[data-no-gpu]")).toContainText("ni WebGPU ni WebGL2");
   // Les panneaux restent utilisables.
+  await page.locator("[data-file=new]").click();
   await expect(page.locator("[data-project]")).toHaveText("Nouveau projet");
   await browser.close();
 });

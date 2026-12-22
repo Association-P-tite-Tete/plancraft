@@ -13,6 +13,7 @@ const READS = new Set([
   "ui_library",
   "ui_blocks",
   "ui_prefs",
+  "ui_home",
   "ui_export_dialog",
   "ui_export_status",
   "ui_export_cancel",
@@ -26,8 +27,9 @@ const DIALOGS = new Set(["export", "print"]);
 
 /**
  * @param {{ call(name: string, args: string): string }} app cœur WebAssembly
- * @param {{ redraw(): void, file(action: string): Promise<unknown>, dialog?(name: string | null): void,
- *   exportFile?(request: object): object, cancelExport?(): void, print?(sheetIds: string[] | null): unknown }} page
+ * @param {{ redraw(): void, file(action: string): Promise<unknown>, openRecent?(path: string): Promise<unknown>,
+ *   dialog?(name: string | null): void, exportFile?(request: object): object, cancelExport?(): void,
+ *   print?(sheetIds: string[] | null): unknown }} page
  */
 export function webBackend(app, page) {
   const listeners = new Set();
@@ -58,6 +60,12 @@ export function webBackend(app, page) {
   }
 
   async function call(name, args) {
+    // Récent du navigateur (S25.1/REQ-13) : projet gardé dans le stockage de l'origine.
+    if (name === "ui_open_recent" && page.openRecent) {
+      const out = await page.openRecent(args.path);
+      changed();
+      return out;
+    }
     // Lien vers le guide en ligne (S25.4) : la page l'ouvre dans un nouvel onglet.
     if (name === "ui_open_url") {
       if (isGuideUrl(args?.url)) globalThis.open?.(args.url, "_blank", "noopener");
