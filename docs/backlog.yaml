@@ -141,6 +141,7 @@ epics:
       - {id: S11.7, titre: "Variantes de finitions présentées à l'acquéreur (palettes de style)", priorite: v1, mode: simple, ca: ["Palette appliquée à une pièce ou au projet en un geste", "Variantes comparées côte à côte dans le dossier"]}
       - {id: S11.8, titre: "Indices de révision et table des révisions", priorite: v1, mode: avance, ca: ["Indice dans le cartouche", "Table des révisions générée sur la planche"]}
       - {id: S11.9, titre: "Export anonymisé (sans nom ni adresse du client)", priorite: v1, mode: tous, ca: ["Option d'export qui retire les données personnelles du client (RGPD)"]}
+      - {id: S11.10, titre: "Document de visite remis aux visiteurs d'un bien, court ou complet", priorite: v1, mode: simple, ca: ["Version courte recto-verso ou version complète, rubriques au choix", "Plans simplifiés, vues 3D et textes d'explication tirés du projet", "DPE officiel rattaché au projet, sinon objectif saisi marqué non officiel", "Aperçu des pages avant l'écriture du PDF"]}
   - id: E12
     titre: Import / export
     but: Interopérabilité.

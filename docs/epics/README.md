@@ -11,7 +11,7 @@
 - [E08 — Électricité](E08.md) (6 stories)
 - [E09 — Plomberie et eau](E09.md) (3 stories)
 - [E10 — Cuisine et salle de bain](E10.md) (5 stories)
-- [E11 — Mise en page et impression](E11.md) (9 stories)
+- [E11 — Mise en page et impression](E11.md) (10 stories)
 - [E12 — Import / export](E12.md) (19 stories)
 - [E13 — Pilotage IA de bout en bout](E13.md) (7 stories)
 - [E14 — Modes simple et avancé, interface](E14.md) (22 stories)
