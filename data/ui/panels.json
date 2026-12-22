@@ -8,7 +8,8 @@
       "slot": "right",
       "mode": "simple",
       "open": true,
-      "refresh": ["selection.get"]
+      "refresh": ["selection.get"],
+      "help_id": "guide.start"
     },
     {
       "id": "library",
@@ -17,7 +18,8 @@
       "slot": "right",
       "mode": "simple",
       "open": true,
-      "refresh": ["library.search", "block.list"]
+      "refresh": ["library.search", "block.list"],
+      "help_id": "guide.start"
     },
     {
       "id": "journal",
@@ -26,7 +28,8 @@
       "slot": "right",
       "mode": "simple",
       "open": true,
-      "refresh": ["history.list"]
+      "refresh": ["history.list"],
+      "help_id": "guide.start"
     },
     {
       "id": "phases",
@@ -35,7 +38,48 @@
       "slot": "right",
       "mode": "advanced",
       "open": false,
-      "refresh": ["phase.list"]
+      "refresh": ["phase.list"],
+      "help_id": "guide.start"
+    },
+    {
+      "id": "sheets",
+      "component": "sheets",
+      "icon": "sheet",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["sheet.list", "view.list"],
+      "help_id": "guide.sheets"
+    },
+    {
+      "id": "diagnostics",
+      "component": "diagnostics",
+      "icon": "alert",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["diagnostic.list"],
+      "help_id": "guide.start"
+    },
+    {
+      "id": "dossier",
+      "component": "dossier",
+      "icon": "export",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["lot.report"],
+      "help_id": "guide.export"
+    },
+    {
+      "id": "help",
+      "component": "help",
+      "icon": "search",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": [],
+      "help_id": "guide.index"
     },
     {
       "id": "elec",
@@ -44,7 +88,8 @@
       "slot": "right",
       "mode": "advanced",
       "open": false,
-      "refresh": ["elec.panel.list", "elec.circuit.list", "elec.list"]
+      "refresh": ["elec.panel.list", "elec.circuit.list", "elec.list"],
+      "help_id": "guide.start"
     }
   ]
 }

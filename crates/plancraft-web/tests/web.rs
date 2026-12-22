@@ -194,3 +194,35 @@ fn s24_2_req05_meme_appel_generique() {
     assert_eq!(state["panels"][0]["id"], "inspector");
     assert_eq!(state["layout"]["active"]["right"], "inspector");
 }
+
+/// S25.9/REQ-10 : le dépôt de fichiers du navigateur suit le parcours `file.open_any`.
+#[test]
+fn s25_9_depot_par_file_open_any() {
+    let corpus = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/corpus");
+    let mut app = App::new("fr");
+    app.put_file(
+        "/appartement.plancraft",
+        std::fs::read(corpus.join("reference/appartement.plancraft")).unwrap(),
+    );
+    let out = app
+        .call("web_open_any", &json!({ "path": "/appartement.plancraft" }))
+        .unwrap();
+    assert_eq!(out["action"], "opened");
+    let doc = app.desktop().doc().unwrap().to_owned();
+    assert_eq!(out["doc"], doc.as_str());
+    app.put_file(
+        "/plan.png",
+        std::fs::read(corpus.join("pdf_underlay/imagemagick-plan.png")).unwrap(),
+    );
+    let out = app
+        .call("web_open_any", &json!({ "path": "/plan.png" }))
+        .unwrap();
+    assert_eq!(out["action"], "imported");
+    assert_eq!(out["command"], "underlay.import");
+    assert_eq!(app.desktop().doc(), Some(doc.as_str()));
+    app.put_file("/bruit.bin", vec![0, 200, 13, 7, 255, 1, 0, 9]);
+    let e = app
+        .call("web_open_any", &json!({ "path": "/bruit.bin" }))
+        .unwrap_err();
+    assert_eq!(e.code, "format_unknown");
+}

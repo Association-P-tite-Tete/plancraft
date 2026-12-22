@@ -95,7 +95,7 @@ impl Mutation<Workspace> for SiteRestore {
     }
 }
 
-fn restore(doc: &str, site: Site) -> Inverse {
+pub(crate) fn restore(doc: &str, site: Site) -> Inverse {
     Inverse::new(
         SiteRestore::NAME,
         RestoreInput {
@@ -223,7 +223,11 @@ impl Mutation<Workspace> for ParcelSet {
         };
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let before = p.site.clone();
-        p.site.parcel = Some(Parcel { id, polygon: ring });
+        p.site.parcel = Some(Parcel {
+            id,
+            polygon: ring,
+            source: None,
+        });
         Ok(Done {
             output,
             inverse: restore(&input.doc, before),
@@ -490,6 +494,14 @@ pub struct GetOutput {
     pub ground_ngf_m: Option<f64>,
     /// Altitude NGF du niveau 0, en mètres, ou `null`.
     pub level0_ngf_m: Option<f64>,
+    /// Éléments du terrain (S20.3).
+    pub features: Vec<plancraft_model::SiteFeature>,
+    /// Vues de plan de masse (S20.3).
+    pub plans: Vec<plancraft_model::SitePlan>,
+    /// Position géographique (S06.8).
+    pub location: Option<plancraft_model::Location>,
+    /// Instant d'ensoleillement montré en 3D (S06.8).
+    pub sun: Option<plancraft_model::SunSetting>,
 }
 
 /// Terrain du projet, mesures de la parcelle comprises (REQ-04).
@@ -511,6 +523,10 @@ pub fn describe(p: &Project) -> GetOutput {
         north_deg: p.site.north_deg,
         ground_ngf_m: alt.ground_ngf_m,
         level0_ngf_m: alt.level0_ngf_m,
+        features: p.site.features.clone(),
+        plans: p.site.plans.clone(),
+        location: p.site.location.clone(),
+        sun: p.site.sun.clone(),
     }
 }
 

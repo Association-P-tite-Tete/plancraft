@@ -1,6 +1,6 @@
 // S14.9 : rail des métiers et palettes, générés depuis les outils du registre (REQ-03 à REQ-06,
 // REQ-08). Les palettes viennent de `palette.generated.json`, tenu à jour par un test Rust.
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, fireEvent, waitFor } from "@testing-library/svelte";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -123,5 +123,31 @@ describe("cohérence interface et registre (S14.9/REQ-08)", () => {
       }
     }
     expect(seen).toBe(palettes.advanced.flatMap((t) => t.tools).length);
+  });
+});
+
+describe("infobulle des outils (S25.4/REQ-09)", () => {
+  it("montre nom, raccourci et première phrase de l'aide après 800 ms de survol", async () => {
+    const { container } = mount();
+    await waitFor(() => expect(container.querySelector("[data-tool=wall]")).toBeTruthy());
+    vi.useFakeTimers();
+    try {
+      const wall = container.querySelector("[data-tool=wall]");
+      await fireEvent.pointerEnter(wall);
+      await vi.advanceTimersByTimeAsync(700);
+      expect(container.querySelector("[data-hint=wall]")).toBeNull();
+      await vi.advanceTimersByTimeAsync(150);
+      const hint = container.querySelector("[data-hint=wall]");
+      expect(hint).toBeTruthy();
+      expect(hint.getAttribute("role")).toBe("tooltip");
+      expect(hint.querySelector("kbd").textContent).toBe("M");
+      const tool = palettes.advanced.flatMap((x) => x.tools).find((x) => x.id === "wall");
+      expect(tool.help).toBeTruthy();
+      expect(hint.querySelector("p").textContent).toBe(tool.help);
+      await fireEvent.pointerLeave(wall);
+      expect(container.querySelector("[data-hint=wall]")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

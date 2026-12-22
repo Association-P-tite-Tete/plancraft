@@ -260,10 +260,21 @@ impl Cut {
 
     /// Partie coupée convexe quelconque `[u, z]` (pan de toiture, pignon).
     fn polygon_part(&mut self, polygon: Vec<Point>, thickness: f64, object_id: ProjectId) {
+        self.material_part(polygon, None, thickness, object_id);
+    }
+
+    /// Partie coupée quelconque d'un matériau donné (mur à faux aplomb, S03.7).
+    fn material_part(
+        &mut self,
+        polygon: Vec<Point>,
+        material_id: Option<String>,
+        thickness: f64,
+        object_id: ProjectId,
+    ) {
         self.occluders.push(polygon.clone());
         self.parts.push(CutPart {
             polygon,
-            material_id: None,
+            material_id,
             object_id,
             thickness,
         });
@@ -328,17 +339,66 @@ fn cut_parts(p: &Project, a: Point, b: Point, frame: &Frame, stairs: &[StairSoli
     for level in &p.levels {
         roofs(p, level, a, b, frame, &mut cut);
     }
+    for level in &p.levels {
+        drop_ceilings(p, level, a, b, &span, &mut cut);
+    }
     cut
+}
+
+/// Faux plafonds et coffrages coupés (S04.6/REQ-05) : bandes de leur épaisseur ou de leur
+/// section, en plaque de plâtre (ou matériau du faux plafond).
+fn drop_ceilings(
+    p: &Project,
+    level: &Level,
+    a: Point,
+    b: Point,
+    span: &dyn Fn([f64; 2]) -> [f64; 2],
+    out: &mut Cut,
+) {
+    use crate::dropceiling::{boxing_bands, boxing_z, polygon_of};
+    for d in &level.drop_ceilings {
+        let z0 = level.elevation + d.height;
+        let material = d
+            .type_id
+            .clone()
+            .unwrap_or_else(|| "plasterboard".to_owned());
+        for iv in inside_intervals(a, b, polygon_of(level, d)) {
+            let u = span(iv);
+            if u[1] - u[0] < MIN_PART {
+                continue;
+            }
+            let r = [u[0], z0, u[1], z0 + d.thickness];
+            rect_lines(r, d.id, &mut out.lines);
+            out.part(r, Some(material.clone()), d.id);
+        }
+    }
+    for bx in &level.boxings {
+        let [z0, z1] = boxing_z(p, level, bx);
+        for band in boxing_bands(bx) {
+            for iv in inside_intervals(a, b, std::slice::from_ref(&band)) {
+                let u = span(iv);
+                if u[1] - u[0] < MIN_PART {
+                    continue;
+                }
+                let r = [u[0], level.elevation + z0, u[1], level.elevation + z1];
+                rect_lines(r, bx.id, &mut out.lines);
+                out.part(r, Some("plasterboard".to_owned()), bx.id);
+            }
+        }
+    }
 }
 
 /// Toitures coupées d'un niveau (S15.4/REQ-09) : chaque pan traversé donne une bande inclinée
 /// de l'épaisseur du complexe ; chaque mur pignon traversé, sa partie au-dessus du mur.
 fn roofs(p: &Project, level: &Level, a: Point, b: Point, frame: &Frame, out: &mut Cut) {
     for g in crate::roof::level_roofs(p, level) {
-        let vt = g.vertical_thickness;
-        let thickness = vt * g.pitch_deg.to_radians().cos();
-        for (i, pan) in g.pans.iter().enumerate() {
-            for iv in inside_intervals(a, b, std::slice::from_ref(&pan.outline)) {
+        for f in &g.facets {
+            let vt = f.vt;
+            let thickness = vt * g.outline[f.edge].slope_deg.to_radians().cos();
+            let plan = f.plan();
+            let pl = crate::roof_skeleton::plane_of(&f.pts);
+            let top = |q: Point| pl[0] * q[0] + pl[1] * q[1] + pl[2];
+            for iv in inside_intervals(a, b, std::slice::from_ref(&plan)) {
                 let (mut q0, mut q1) = (lerp2(a, b, iv[0]), lerp2(a, b, iv[1]));
                 let (mut u0, mut u1) = (dot(q0, frame.r), dot(q1, frame.r));
                 if u1 < u0 {
@@ -348,16 +408,12 @@ fn roofs(p: &Project, level: &Level, a: Point, b: Point, frame: &Frame, out: &mu
                 if u1 - u0 < MIN_PART {
                     continue;
                 }
-                let (t0, t1) = (pan.top(q0), pan.top(q1));
+                let (t0, t1) = (top(q0), top(q1));
                 let poly = vec![[u0, t0 - vt], [u1, t1 - vt], [u1, t1], [u0, t0]];
-                // Pas de trait au joint de deux pans (faîtage, arêtier).
-                let joint = |q: Point| {
-                    g.pans
-                        .iter()
-                        .enumerate()
-                        .any(|(j, o)| j != i && crate::roof::contains(&o.outline, q))
-                };
-                let (j0, j1) = (joint(q0), joint(q1));
+                // Pas de trait au joint de deux morceaux (faîtage, arêtier, joint interne).
+                let dir = [(q1[0] - q0[0]) / (u1 - u0), (q1[1] - q0[1]) / (u1 - u0)];
+                let beyond = |q: Point, s: f64| [q[0] + dir[0] * s, q[1] + dir[1] * s];
+                let (j0, j1) = (g.covers(beyond(q0, -1.0)), g.covers(beyond(q1, 1.0)));
                 for (k, (pa, pb)) in [(0, 1), (1, 2), (2, 3), (3, 0)].into_iter().enumerate() {
                     if (k == 1 && j1) || (k == 3 && j0) {
                         continue;
@@ -370,6 +426,45 @@ fn roofs(p: &Project, level: &Level, a: Point, b: Point, frame: &Frame, out: &mu
                     });
                 }
                 out.polygon_part(poly, thickness, g.roof_id);
+            }
+        }
+        // Lucarnes coupées : traces des façades, jouées et toits dans le plan de coupe.
+        let ab = sub(b, a);
+        let len = dot(ab, ab).sqrt();
+        for d in &g.dormers {
+            for (kind, face) in &d.faces {
+                if *kind == crate::roof::DormerPart::Glass || len < 1e-9 {
+                    continue;
+                }
+                let side = |q: &[f64; 3]| (ab[0] * (q[1] - a[1]) - ab[1] * (q[0] - a[0])) / len;
+                let n = face.len();
+                let mut hits: Vec<[f64; 3]> = Vec::new();
+                for k in 0..n {
+                    let (p0, p1) = (face[k], face[(k + 1) % n]);
+                    let (s0, s1) = (side(&p0), side(&p1));
+                    if (s0 > 0.0) != (s1 > 0.0) && (s0 - s1).abs() > 1e-12 {
+                        let r = s0 / (s0 - s1);
+                        hits.push([
+                            p0[0] + (p1[0] - p0[0]) * r,
+                            p0[1] + (p1[1] - p0[1]) * r,
+                            p0[2] + (p1[2] - p0[2]) * r,
+                        ]);
+                    }
+                }
+                if hits.len() != 2 {
+                    continue;
+                }
+                let along = |q: [f64; 3]| dot(sub([q[0], q[1]], a), ab) / (len * len);
+                if hits.iter().any(|q| !(0.0..=1.0).contains(&along(*q))) {
+                    continue;
+                }
+                let uz = |q: [f64; 3]| [dot([q[0], q[1]], frame.r), q[2]];
+                out.lines.push(Line {
+                    a: uz(hits[0]),
+                    b: uz(hits[1]),
+                    kind: LineKind::Cut,
+                    object_id: Some(d.id),
+                });
             }
         }
         for gb in &g.gables {
@@ -535,7 +630,11 @@ fn walls(
                 for sub in &parts {
                     let u = span(*sub);
                     for [za, zb] in heights(*sub, u, false) {
-                        outline.push(rect([u[0], za, u[1], zb]));
+                        // Faux aplombs (S03.7/REQ-04) : quadrilatère incliné.
+                        outline.push(
+                            battered(w, &p.wall_types, a, b, span, *sub, [za, zb], z0)
+                                .unwrap_or_else(|| rect([u[0], za, u[1], zb])),
+                        );
                     }
                     // Linteau (S03.6/REQ-04) : partie coupée en béton, contour fort.
                     if let Some(([za, zb], oid)) = lintel_at(s_of(*sub)) {
@@ -599,7 +698,17 @@ fn walls(
                             continue;
                         }
                         for [za, zb] in heights(sub, u, true) {
-                            out.part([u[0], za, u[1], zb], layer.material_id.clone(), w.id);
+                            match battered(w, &p.wall_types, a, b, span, sub, [za, zb], z0) {
+                                Some(q) => out.material_part(
+                                    q,
+                                    layer.material_id.clone(),
+                                    (u[1] - u[0]).min(zb - za),
+                                    w.id,
+                                ),
+                                None => {
+                                    out.part([u[0], za, u[1], zb], layer.material_id.clone(), w.id)
+                                }
+                            }
                         }
                     }
                 }
@@ -863,6 +972,47 @@ fn subtract(ivs: Vec<[f64; 2]>, cuts: &[[f64; 2]]) -> Vec<[f64; 2]> {
 /// Rectangle `[u0, z0, u1, z1]`, sens trigonométrique.
 fn rect(r: [f64; 4]) -> Vec<Point> {
     vec![[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]]
+}
+
+/// Contour coupé d'un morceau de mur à faux aplomb (S03.7/REQ-04) : les coins du rectangle
+/// `iv × z` glissent le long de la coupe du déplacement de la matière à leur hauteur ; `None`
+/// pour un mur d'aplomb ou une coupe presque parallèle au mur.
+#[allow(clippy::too_many_arguments)]
+fn battered(
+    w: &Wall,
+    types: &[plancraft_model::WallType],
+    a: Point,
+    b: Point,
+    span: &dyn Fn([f64; 2]) -> [f64; 2],
+    iv: [f64; 2],
+    z: [f64; 2],
+    z0: f64,
+) -> Option<Vec<Point>> {
+    if !crate::batter::has_batter(w) {
+        return None;
+    }
+    let ab = sub(b, a);
+    let len = ab[0].hypot(ab[1]);
+    let n = crate::batter::normal(w);
+    let c = dot([ab[0] / len, ab[1] / len], n);
+    if len < 1e-9 || c.abs() < 0.2 {
+        return None;
+    }
+    let corner = |t: f64, zz: f64| {
+        let d = crate::batter::shift(w, types, lerp2(a, b, t), zz - z0);
+        let t2 = t + d / (c * len);
+        [span([t2, t2])[0], zz]
+    };
+    let mut q = vec![
+        corner(iv[0], z[0]),
+        corner(iv[1], z[0]),
+        corner(iv[1], z[1]),
+        corner(iv[0], z[1]),
+    ];
+    if crate::signed_area(&q) < 0.0 {
+        q.reverse();
+    }
+    Some(q)
 }
 
 fn rect_lines(r: [f64; 4], id: ProjectId, lines: &mut Vec<Line>) {

@@ -50,6 +50,13 @@
               "null"
             ]
           },
+          "downpipe_every_m": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "trade": {
             "type": [
               "string",
@@ -59,6 +66,13 @@
           "unit": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "units_per_m2": {
+            "format": "double",
+            "type": [
+              "number",
               "null"
             ]
           }

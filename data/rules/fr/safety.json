@@ -1,30 +1,290 @@
 {
-  "comment": "Pack France, domaine sécurité (S04.2). Règle non vérifiée ; la norme est citée par sa référence, jamais recopiée (INV-4).",
+  "comment": "Pack France, domaine sécurité (S04.2, S18.6, S18.10). Hauteurs de protection fixées par le Code de la construction ; détecteur de fumée relu le 19 décembre 2026. Les normes sont citées par leur référence, jamais recopiées (INV-4).",
   "rules": [
     {
       "id": "fr.safety.guardrail_height",
       "country": "FR",
       "domain": "safety",
       "summary": {
-        "fr": "Un garde-corps qui protège d'une chute doit avoir une hauteur de protection au moins égale au minimum, mesurée depuis la zone où l'on se tient.",
-        "en": "A guardrail protecting against a fall must have a protective height at least equal to the minimum, measured from the standing area."
+        "fr": "Aux étages d'habitation hors rez-de-chaussée, la protection d'un balcon, d'une terrasse, d'une galerie ou d'une loggia monte au moins à 1 000 mm. Elle peut descendre à 800 mm seulement si son épaisseur dépasse strictement 500 mm ; à 500 mm exactement, 1 000 mm restent exigés. Article R. 134-59 depuis le 1er juillet 2021, ancien R. 111-15 avant.",
+        "en": "On residential floors other than the ground floor, the protection of a balcony, terrace, gallery or loggia rises to at least 1,000 mm. It may go down to 800 mm only if its thickness is strictly over 500 mm; at exactly 500 mm, 1,000 mm remain required. Article R. 134-59 since 1 July 2021, former R. 111-15 before."
       },
       "versions": [
         {
-          "valid_from": "1988-07-01",
+          "valid_from": "1969-01-01",
+          "valid_until": "2021-07-01",
           "parameters": {
-            "min_height": {"value": 1000, "unit": "mm"}
+            "min_height": {
+              "value": 1000,
+              "unit": "mm"
+            },
+            "reduced_min_height": {
+              "value": 800,
+              "unit": "mm"
+            },
+            "reduced_from_thickness": {
+              "value": 500,
+              "unit": "mm"
+            },
+            "thickness_strict": {
+              "value": true
+            },
+            "ground_floor_excluded": {
+              "value": true
+            }
           },
           "source": {
-            "text": "Norme NF P01-012 (dimensions des garde-corps), citée par référence",
-            "article": "hauteur de protection",
-            "version": "juillet 1988 (à vérifier)"
+            "text": "Code de la construction et de l'habitation, partie réglementaire (avant la recodification du livre Ier)",
+            "article": "R111-15",
+            "version": "version antérieure au 1er juillet 2021 (date d'entrée en vigueur à confirmer)",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006895899",
+            "consulted_on": "2026-12-19"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
+        },
+        {
+          "valid_from": "2021-07-01",
+          "parameters": {
+            "min_height": {
+              "value": 1000,
+              "unit": "mm"
+            },
+            "reduced_min_height": {
+              "value": 800,
+              "unit": "mm"
+            },
+            "reduced_from_thickness": {
+              "value": 500,
+              "unit": "mm"
+            },
+            "thickness_strict": {
+              "value": true
+            },
+            "ground_floor_excluded": {
+              "value": true
+            }
+          },
+          "source": {
+            "text": "Code de la construction et de l'habitation (livre Ier recodifié par le décret n° 2021-872 du 30 juin 2021)",
+            "article": "R134-59",
+            "version": "en vigueur depuis le 1er juillet 2021",
+            "url": "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000043818881/2026-04-29",
+            "consulted_on": "2026-12-19"
+          },
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         }
       ],
       "cases": [
-        {"name": "hauteur de protection en vigueur", "date": "2026-12-12", "parameters": {"min_height": 1000}}
+        {
+          "name": "hauteur minimale en vigueur",
+          "date": "2026-12-19",
+          "parameters": {
+            "min_height": 1000
+          }
+        },
+        {
+          "name": "muret épais : hauteur réduite, seuil d'épaisseur 500 mm",
+          "date": "2026-12-19",
+          "parameters": {
+            "reduced_min_height": 800,
+            "reduced_from_thickness": 500
+          }
+        },
+        {
+          "name": "seuil de recodification : R134-59 dès le 1er juillet 2021",
+          "date": "2021-07-01",
+          "parameters": {
+            "min_height": 1000,
+            "reduced_from_thickness": 500
+          }
+        },
+        {
+          "name": "avant la recodification (R111-15)",
+          "date": "2012-12-12",
+          "parameters": {
+            "min_height": 1000,
+            "reduced_min_height": 800
+          }
+        },
+        {
+          "name": "seuil exact : épaisseur de 500 mm, 1 000 mm restent exigés",
+          "date": "2026-12-19",
+          "parameters": {
+            "reduced_from_thickness": 500,
+            "thickness_strict": true,
+            "min_height": 1000
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.safety.window_guard",
+      "country": "FR",
+      "domain": "safety",
+      "summary": {
+        "fr": "Aux étages concernés, si la partie basse d'une fenêtre est à strictement moins de 900 mm du plancher, prévoir une barre d'appui et une protection atteignant au moins 1 000 mm au-dessus du plancher. Les fenêtres ouvrant sur un balcon, une terrasse ou une galerie sont exclues.",
+        "en": "On the floors concerned, if the bottom of a window is strictly less than 900 mm above the floor, provide a rail and a protection reaching at least 1,000 mm above the floor. Windows opening onto a balcony, terrace or gallery are excluded."
+      },
+      "versions": [
+        {
+          "valid_from": "2021-07-01",
+          "parameters": {
+            "sill_threshold": {
+              "value": 900,
+              "unit": "mm"
+            },
+            "min_height": {
+              "value": 1000,
+              "unit": "mm"
+            },
+            "sill_strict": {
+              "value": true
+            },
+            "measured_point": {
+              "value": "window_bottom"
+            },
+            "excluded_openings_onto": {
+              "value": [
+                "balcony",
+                "terrace",
+                "gallery"
+              ]
+            }
+          },
+          "source": {
+            "text": "Code de la construction et de l'habitation (livre Ier recodifié par le décret n° 2021-872 du 30 juin 2021)",
+            "article": "R134-59",
+            "version": "en vigueur depuis le 1er juillet 2021",
+            "url": "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000043818881/2026-04-29",
+            "consulted_on": "2026-12-19"
+          },
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
+        }
+      ],
+      "cases": [
+        {
+          "name": "appui sous 900 mm : protection à 1000 mm",
+          "date": "2026-12-19",
+          "parameters": {
+            "sill_threshold": 900,
+            "min_height": 1000
+          }
+        },
+        {
+          "name": "seuil d'appui exact",
+          "date": "2021-07-01",
+          "parameters": {
+            "sill_threshold": 900
+          }
+        },
+        {
+          "name": "hauteur de la barre d'appui",
+          "date": "2025-06-26",
+          "parameters": {
+            "min_height": 1000
+          }
+        },
+        {
+          "name": "seuil exact : partie basse à 900 mm, pas d'obligation",
+          "date": "2026-12-19",
+          "parameters": {
+            "sill_threshold": 900,
+            "sill_strict": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.safety.smoke_detector",
+      "country": "FR",
+      "domain": "safety",
+      "summary": {
+        "fr": "Chaque logement doit avoir au moins un détecteur autonome avertisseur de fumée conforme à la norme européenne de produit, fixé de préférence dans la circulation ou le dégagement qui dessert les chambres, loin des cuisines et salles d'eau.",
+        "en": "Every dwelling must have at least one autonomous smoke alarm complying with the European product standard, fixed preferably in the corridor or landing serving the bedrooms, away from kitchens and bathrooms."
+      },
+      "versions": [
+        {
+          "valid_from": "2015-03-08",
+          "valid_until": "2021-07-01",
+          "parameters": {
+            "min_count": {
+              "value": 1
+            },
+            "preferred_location": {
+              "value": "circulation_serving_bedrooms"
+            },
+            "product_standard": {
+              "value": "NF EN 14604"
+            }
+          },
+          "source": {
+            "text": "Code de la construction et de l'habitation, art. R129-12 et arrêté du 5 février 2013 (art. 1)",
+            "article": "R129-12 ; arrêté du 5 février 2013, art. 1 (emplacement)",
+            "version": "obligation en vigueur au 8 mars 2015 (loi 2010-238)",
+            "url": "https://www.economie.gouv.fr/dgccrf/les-fiches-pratiques/le-detecteur-de-fumee-daaf-equipez-vous",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "fiche pratique DGCCRF et Légifrance (index de recherche)"
+          },
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
+        },
+        {
+          "valid_from": "2021-07-01",
+          "parameters": {
+            "min_count": {
+              "value": 1
+            },
+            "preferred_location": {
+              "value": "circulation_serving_bedrooms"
+            },
+            "product_standard": {
+              "value": "NF EN 14604"
+            }
+          },
+          "source": {
+            "text": "Code de la construction et de l'habitation, art. R142-2 (décret 2021-872), arrêté du 5 février 2013 (emplacement)",
+            "article": "R142-2",
+            "version": "recodification du 1er juillet 2021, modifiée par le décret 2025-518 du 11 juin 2025",
+            "url": "https://sitesecurite.com/contenu/_codes/cch/cchr142_01a05.php?id=top",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "copie publique du code (sitesecurite.com) et Légifrance (index de recherche)"
+          },
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
+        }
+      ],
+      "cases": [
+        {
+          "name": "au moins un détecteur par logement",
+          "date": "2026-12-19",
+          "parameters": {
+            "min_count": 1
+          }
+        },
+        {
+          "name": "seuil exact : obligation au 8 mars 2015",
+          "date": "2015-03-08",
+          "parameters": {
+            "min_count": 1,
+            "preferred_location": "circulation_serving_bedrooms"
+          }
+        },
+        {
+          "name": "seuil exact : recodification R142-2",
+          "date": "2021-07-01",
+          "parameters": {
+            "min_count": 1,
+            "product_standard": "NF EN 14604"
+          }
+        }
       ]
     }
   ]
