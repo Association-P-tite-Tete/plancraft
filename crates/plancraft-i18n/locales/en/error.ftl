@@ -169,6 +169,7 @@ error-invalid-value = Value "{ $value }" cannot be read: expected a number, an I
 error-op-not-found = Operation "{ $op_id }" is not in the history: nothing was undone.
 error-host-too-small = The { $width } mm appliance does not fit in a { $host_width } mm cabinet.
 error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
+error-invalid-thickness = Impossible wall thickness ({ $thickness } mm): each end must keep a positive thickness, at the foot and at the top once the batters are taken off.
 error-invalid-format = Invalid layout format: the piece dimensions must be positive ({ $w } × { $h } mm) and the joint zero or more ({ $joint } mm).
 error-layout-not-found = Room "{ $room_id }" has no floor layout.
 error-defect-not-found = Defect "{ $defect_id }" does not exist.

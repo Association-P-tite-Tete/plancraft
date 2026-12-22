@@ -367,9 +367,31 @@ pub struct Wall {
     /// suivent le mur et disparaissent avec lui.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub openings: Vec<Opening>,
+    /// Forme d'un mur ancien (S03.7) : épaisseur variable, faux aplombs ; absente : mur droit
+    /// d'épaisseur constante.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape: Option<WallShape>,
     /// Niches creusées dans une face du mur (S03.6), repérées comme les ouvertures.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub niches: Vec<Niche>,
+}
+
+/// Forme irrégulière d'un mur existant (S03.7).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WallShape {
+    /// Épaisseur à l'extrémité de fin, en mm (mur simple) : l'épaisseur varie linéairement
+    /// depuis `thickness` au départ ; absente : constante.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.001))]
+    pub thickness_end: Option<f64>,
+    /// Fruit de la face gauche : retrait horizontal de la face en tête de mur, en mm (positif :
+    /// la face penche vers l'intérieur du mur).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub batter_left: f64,
+    /// Fruit de la face droite.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub batter_right: f64,
 }
 
 /// Épaisseur de mur minimale pour loger une porte à galandage, en mm (S03.4/REQ-08).
@@ -883,6 +905,50 @@ impl Wall {
     /// Longueur de la ligne tracée.
     pub fn length(&self) -> f64 {
         (self.end[0] - self.start[0]).hypot(self.end[1] - self.start[1])
+    }
+
+    /// Rapport des décalages de faces entre la fin et le départ (S03.7) : 1 pour un mur
+    /// d'épaisseur constante ou typé (l'épaisseur variable ne vaut que pour un mur simple).
+    pub fn end_scale(&self, types: &[WallType]) -> f64 {
+        let typed = self
+            .walltype_id
+            .is_some_and(|id| types.iter().any(|t| t.id == id));
+        match self.shape.as_ref().and_then(|s| s.thickness_end) {
+            Some(e) if !typed && self.thickness > 0.0 => e / self.thickness,
+            _ => 1.0,
+        }
+    }
+
+    /// Épaisseur à `t` mm du départ le long du tracé (S03.7/REQ-01).
+    pub fn thickness_at(&self, types: &[WallType], t: f64) -> f64 {
+        let b = self.bands(types);
+        let total = b[b.len() - 1].hi - b[0].lo;
+        let f = (t / self.length().max(f64::MIN_POSITIVE)).clamp(0.0, 1.0);
+        total * (1.0 + (self.end_scale(types) - 1.0) * f)
+    }
+
+    /// Fruit d'une face en mm (S03.7/REQ-04).
+    pub fn batter(&self, side: WallSide) -> f64 {
+        self.shape.as_ref().map_or(0.0, |s| match side {
+            WallSide::Left => s.batter_left,
+            WallSide::Right => s.batter_right,
+        })
+    }
+
+    /// Longueur réelle d'une face au pied du mur (face oblique d'un mur d'épaisseur variable).
+    pub fn face_length(&self, types: &[WallType], side: WallSide) -> f64 {
+        let b = self.bands(types);
+        let o = match side {
+            WallSide::Left => b[b.len() - 1].hi,
+            WallSide::Right => b[0].lo,
+        };
+        let shift = o * (self.end_scale(types) - 1.0);
+        self.length().hypot(shift)
+    }
+
+    /// Hauteur réelle d'une face, le long de sa pente (faux aplomb).
+    pub fn face_height(&self, side: WallSide) -> f64 {
+        self.height.hypot(self.batter(side))
     }
 
     /// Décalages des deux faces d'un mur simple par rapport à la ligne tracée, le long de sa
