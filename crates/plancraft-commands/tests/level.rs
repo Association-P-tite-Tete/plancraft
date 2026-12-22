@@ -270,6 +270,20 @@ fn req09_req10_suppression_et_annulation() {
         .contains(&json!("level_not_empty")));
 }
 
+/// S24.6/REQ-07 : le seul niveau d'un projet ne se supprime pas, même avec `force`.
+#[test]
+fn s24_6_dernier_niveau_refuse() {
+    let mut t = T::new();
+    let rdc = t.rdc();
+    for force in [false, true] {
+        let e = t
+            .exec("level.delete", json!({ "level_id": rdc, "force": force }))
+            .unwrap_err();
+        assert_eq!(e.code, "last_level");
+    }
+    assert_eq!(t.list().len(), 1);
+}
+
 #[test]
 fn req11_nom_unique() {
     let mut t = T::new();

@@ -134,6 +134,8 @@
       </button>
     {:else if bar.apply === false}
       <span class="hint" data-place-hint>{t("commandbar-place-hint")}</span>
+    {:else if bar.hint}
+      <span class="hint" data-gesture-hint>{t(bar.hint)}</span>
     {/if}
     <code class="command" data-command>{bar.command}</code>
     <button type="button" class="quit" title={t("commandbar-quit")} onclick={() => apply(pick("select"))}>✕</button>

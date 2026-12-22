@@ -22,7 +22,7 @@ pub(crate) fn level_not_found(id: ProjectId) -> CommandError {
         .at("/level_id")
 }
 
-fn wall_not_found(id: ProjectId, path: &str) -> CommandError {
+pub(crate) fn wall_not_found(id: ProjectId, path: &str) -> CommandError {
     CommandError::new("wall_not_found")
         .param("wall_id", id.to_string())
         .at(path)
@@ -747,6 +747,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(WallUpdate)?;
     reg.register_mutation(WallDelete)?;
     reg.register_mutation(WallRestore)?;
+    crate::wall_edit::register(reg)?;
     reg.register_query(WallList)?;
     crate::finish_zone::register(reg)?;
     // Murs qui suivent la toiture (S03.10).

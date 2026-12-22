@@ -69,6 +69,37 @@ fn submenu<R: Runtime>(
     b.build()
 }
 
+/// Menu contextuel de la sélection (S24.17/REQ-11), aux entrées fournies par l'application ;
+/// leurs identifiants `edit:<action>` passent par les actions communes.
+pub fn context<R: Runtime>(
+    app: &AppHandle<R>,
+    entries: &[plancraft_desktop::selection::MenuEntry],
+) -> tauri::Result<Menu<R>> {
+    let menu = Menu::new(app)?;
+    let item = |e: &plancraft_desktop::selection::MenuEntry| {
+        // Le raccourci est rappelé dans le texte : la touche est lue par la vue.
+        let text = match &e.shortcut {
+            Some(s) => format!("{}\t{s}", e.label),
+            None => e.label.clone(),
+        };
+        MenuItemBuilder::with_id(format!("edit:{}", e.id), text)
+            .enabled(e.enabled)
+            .build(app)
+    };
+    for e in entries {
+        if e.children.is_empty() {
+            menu.append(&item(e)?)?;
+            continue;
+        }
+        let mut sub = SubmenuBuilder::new(app, &e.label).enabled(e.enabled);
+        for c in &e.children {
+            sub = sub.item(&item(c)?);
+        }
+        menu.append(&sub.build()?)?;
+    }
+    Ok(menu)
+}
+
 pub fn build<R: Runtime>(app: &AppHandle<R>, shell: &Shell) -> tauri::Result<Menu<R>> {
     let file = submenu(app, shell, "menu-file", FILE, !cfg!(target_os = "macos"))?;
     let edit = submenu(app, shell, "menu-edit", EDIT, false)?;
