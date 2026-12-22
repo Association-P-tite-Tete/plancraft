@@ -34,6 +34,17 @@ export-dxf-summary = Exporte une vue (en mm réels) ou une feuille (en mm papier
 # Export 3D (S12.5)
 export-gltf-summary = Exporte la maison en 3D au format glTF 2.0 binaire (.glb) : nœuds par niveau et par catégorie, en mètres, matériaux PBR et textures.
 export-obj-summary = Exporte la maison en 3D au format OBJ, avec son fichier de matériaux MTL et ses textures, en mètres.
+export-anonymize-preview-summary = Liste les données personnelles du client qu'un export anonymisé retirera et les textes libres du plan qui les citent.
+export-anonymize-client-name = Client
+export-anonymize-client-address = Adresse du client non communiquée
+export-anonymize-site-address = Adresse du chantier non communiquée
+export-anonymize-phone = Téléphone non communiqué
+export-anonymize-email = Courriel non communiqué
+export-anonymize-cadastral-refs = Références cadastrales non communiquées
+export-usdz-summary = Exporte la maison en 3D au format USDZ pour la réalité augmentée des téléphones : grandeur réelle ou échelle de maquette, matériaux PBR et textures réduites pour tenir sous la taille maximale (25 Mo par défaut).
+# Maquette imprimable (S12.17)
+export-print3d-summary = Exporte une maquette imprimable de la maison en STL binaire ou en 3MF, à l'échelle choisie : un objet fermé par niveau et par toiture, parois trop fines épaissies et signalées.
+export-print3d-roof-name = { $level } - toiture
 
 # Dialogue Exporter et imprimer (S24.16)
 export-dialog-title = Exporter
@@ -86,3 +97,17 @@ export-value-plan = Plan
 export-value-elevation = Élévation
 export-value-section = Coupe
 export-value-3d = 3D
+export-format-usdz = USDZ (réalité augmentée)
+export-format-print3d = Maquette imprimable (STL, 3MF)
+export-format-bcf = BCF (remarques)
+export-option-export-pdf-anonymize = Sans les données du client
+export-option-export-dxf-view-id = Façade ou coupe (à la place du niveau)
+export-option-export-usdz-phase = Phase
+export-option-export-usdz-scale = Échelle (1 = grandeur réelle, 50 = 1:50)
+export-option-export-usdz-max-bytes = Taille maximale (octets)
+export-option-export-print3d-format = Format du fichier
+export-option-export-print3d-scale = Échelle (100 = 1:100)
+export-option-export-print3d-min-wall-mm = Épaisseur minimale imprimable (mm)
+export-option-view-export-view-id = Façade ou coupe (à la place de la vue)
+export-value-stl = STL
+export-value-3mf = 3MF

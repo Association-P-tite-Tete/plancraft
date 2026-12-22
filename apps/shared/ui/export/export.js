@@ -37,15 +37,21 @@ export function buildRequest(format, values, checked) {
   return request;
 }
 
-/** Nom de fichier proposé : nom du projet et première extension du format (REQ-04). */
-export function fileName(stem, format) {
+/** Nom de fichier proposé : nom du projet et extension du fichier écrit (REQ-04) : celle que
+ *  nomme l'option `format` si la commande en écrit plusieurs (STL, 3MF), sinon la première. */
+export function fileName(stem, format, options = {}) {
+  const chosen = `.${options.format}`;
+  const extension = format?.extensions?.find((e) => e === chosen) ?? format?.extensions?.[0] ?? "";
   const safe = String(stem ?? "").replace(/[\\/:*?"<>|]+/g, "-").trim() || "PlanCraft";
-  return `${safe}${format?.extensions?.[0] ?? ""}`;
+  return `${safe}${extension}`;
 }
 
-/** L'export peut partir : un format, et au moins une feuille s'il en demande. */
-export function ready(format, checked, sheets) {
+/** L'export peut partir : un format, ses options obligatoires remplies, et au moins une feuille
+ *  s'il en demande. */
+export function ready(format, checked, sheets, values = {}) {
   if (!format) return false;
+  const empty = (o) => values[o.name] === null || values[o.name] === undefined || values[o.name] === "";
+  if (format.options?.some((o) => o.required && empty(o))) return false;
   if (format.sheets && sheets.length > 0) return checked.length > 0;
   return true;
 }

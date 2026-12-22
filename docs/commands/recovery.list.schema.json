@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les récupérations de projets et dit si la session précédente s'est mal terminée.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "title": "ListInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "RecoveryItem": {
+        "properties": {
+          "name": {
+            "description": "Nom du projet dans la récupération (vide si elle est illisible).",
+            "type": "string"
+          },
+          "newer_than_file": {
+            "description": "Plus récente que le fichier du projet (ou fichier absent).",
+            "type": "boolean"
+          },
+          "path": {
+            "description": "Fichier du projet que la récupération reprend ; absent pour un projet jamais enregistré.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "saved_at": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Date de la récupération (UTC) ; absente si elle est illisible."
+          },
+          "unreadable": {
+            "description": "Récupération illisible : gardée, à ouvrir à la main depuis son dossier (REQ-10).",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "project_id",
+          "name",
+          "newer_than_file"
+        ],
+        "type": "object"
+      },
+      "Timestamp": {
+        "description": "Instant en UTC au format RFC 3339, ex. `2026-12-07T13:45:00Z`.",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "items": {
+        "items": {
+          "$ref": "#/$defs/RecoveryItem"
+        },
+        "type": "array"
+      },
+      "unclean_exit": {
+        "description": "La session précédente ne s'est pas terminée normalement (marque de session trouvée).",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "items",
+      "unclean_exit"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "recovery.list"
+}

@@ -16,12 +16,16 @@ const all = {
   webkit: devices["Desktop Safari"],
 };
 
+// Scénario de bout en bout (S26.3) : job à part par navigateur en CI (PLANCRAFT_E2E=skip pour les
+// autres essais, PLANCRAFT_E2E=only pour lui seul). Un `testIgnore` de projet remplace celui de la
+// configuration : tout se règle donc ici, projet par projet.
+const E2E = "**/e2e-*.spec.js";
+const CAPTURES = "**/captures.spec.js";
+const only = process.env.PLANCRAFT_E2E === "only";
+const skip = process.env.PLANCRAFT_E2E === "skip";
+
 export default defineConfig({
   testDir: "tests",
-  // Scénario de bout en bout (S26.3) : job à part par navigateur en CI (PLANCRAFT_E2E=skip pour
-  // les autres essais, PLANCRAFT_E2E=only pour lui seul).
-  testIgnore: process.env.PLANCRAFT_E2E === "skip" ? ["**/e2e-*.spec.js"] : [],
-  testMatch: process.env.PLANCRAFT_E2E === "only" ? ["**/e2e-*.spec.js"] : ["**/*.spec.js"],
   timeout: 60_000,
   workers: 1,
   reporter: [["list"]],
@@ -32,7 +36,27 @@ export default defineConfig({
     trace: process.env.CI ? "retain-on-failure" : "off",
     screenshot: process.env.CI ? "only-on-failure" : "off",
   },
-  projects: wanted.filter((n) => all[n]).map((name) => ({ name, use: { ...all[name] } })),
+  projects: [
+    ...wanted
+      .filter((n) => all[n])
+      .map((name) => ({
+        name,
+        use: { ...all[name] },
+        testMatch: only ? E2E : "**/*.spec.js",
+        testIgnore: skip ? [CAPTURES, E2E] : CAPTURES,
+      })),
+    // Captures du guide utilisateur (S25.5/REQ-03) : `npx playwright test --project=captures`,
+    // taille et thème fixes pour des images stables.
+    ...(only
+      ? []
+      : [
+          {
+            name: "captures",
+            testMatch: CAPTURES,
+            use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 }, colorScheme: "light" },
+          },
+        ]),
+  ],
   webServer: {
     command: "npx vite preview --port 4173 --strictPort",
     url: "http://localhost:4173/",

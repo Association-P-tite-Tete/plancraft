@@ -183,7 +183,7 @@ fn image_size(w: Option<u32>, h: Option<u32>, aspect: f64) -> [u32; 2] {
 
 /// Image de `size` pixels assemblée de tuiles d'au plus `tile` pixels de côté ; `render`
 /// dessine la tuile `[x, y, largeur, hauteur]`.
-fn tiled(
+pub(crate) fn tiled(
     size: [u32; 2],
     tile: u32,
     mut render: impl FnMut([u32; 4], usize, usize) -> Result<Image, CommandError>,

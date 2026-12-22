@@ -4,6 +4,11 @@
 //! (`slide` le long d'un axe, `move` libre), la commande à appeler et le champ d'entrée qui
 //! reçoit la valeur. Le moteur suit le glissement, accepte une longueur tapée à la place du
 //! pointeur et rend un seul appel au relâchement ; il ne connaît aucun métier.
+//!
+//! Poignées à valeur absolue (S15.5) : avec `base`, la valeur envoyée est la valeur de départ
+//! plus le déplacement (multiplié par `scale`), une valeur tapée la remplace telle quelle ; `range`
+//! la borne (la borne est gardée et `range_error` signalé) ; `rotate` tourne autour de `center`
+//! et donne un angle en degrés.
 
 use plancraft_model::LengthUnit;
 use plancraft_render::scene::Point;
@@ -21,6 +26,18 @@ pub enum HandleKind {
     Move,
     /// Bascule (S24.4) : un clic envoie `value`, sans glissement.
     Toggle,
+    /// Rotation autour de `center` : la valeur est l'angle tourné, en degrés (sens
+    /// trigonométrique), ajouté à `base` (S15.5).
+    Rotate,
+}
+
+/// Unité de la valeur d'une poignée : longueur (saisie avec unité) ou angle en degrés.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HandleUnit {
+    #[default]
+    Length,
+    Angle,
 }
 
 /// Second champ modifié par le même glissement : `base + factor × déplacement` (S24.4).
@@ -31,8 +48,8 @@ pub struct Linked {
     pub factor: f64,
 }
 
-/// Contrat d'une poignée : `{kind, role?, point, axis?, command, field, base?, value?, also?,
-/// step?, input?}`.
+/// Contrat d'une poignée : `{kind, role?, point, axis?, command, field, value?, also?, step?,
+/// input?, center?, base?, scale?, range?, range_error?, unit}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Handle {
     pub kind: HandleKind,
@@ -48,9 +65,6 @@ pub struct Handle {
     pub command: String,
     /// Champ d'entrée qui reçoit la valeur.
     pub field: String,
-    /// Valeur de départ d'un glissement : la valeur est `base` plus le déplacement.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub base: Option<f64>,
     /// Valeur envoyée par une bascule.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<Value>,
@@ -63,6 +77,24 @@ pub struct Handle {
     /// Autres valeurs de l'entrée (document, objet visé).
     #[serde(default, skip_serializing_if = "Map::is_empty")]
     pub input: Map<String, Value>,
+    /// Centre de rotation (`rotate`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub center: Option<Point>,
+    /// Valeur au début du glissement : la valeur envoyée devient absolue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<f64>,
+    /// Valeur par mm de déplacement (`slide`) ; 1 par défaut.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale: Option<f64>,
+    /// Bornes de la valeur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub range: Option<[f64; 2]>,
+    /// Code d'erreur signalé quand la valeur demandée sort de `range`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub range_error: Option<String>,
+    /// Unité de la valeur (saisie au clavier).
+    #[serde(default)]
+    pub unit: HandleUnit,
 }
 
 /// Glissement d'une poignée en cours.
@@ -125,22 +157,99 @@ impl Drag {
         }
     }
 
+    /// Valeur tapée, dans l'unité de la poignée.
+    fn typed_value(&self) -> Option<f64> {
+        if self.typed.is_empty() {
+            return None;
+        }
+        match self.handle.unit {
+            HandleUnit::Length => parse_length(&self.typed, self.unit),
+            HandleUnit::Angle => {
+                let t: String = self
+                    .typed
+                    .trim()
+                    .trim_end_matches('°')
+                    .replace(',', ".")
+                    .chars()
+                    .filter(|c| !c.is_whitespace())
+                    .collect();
+                t.parse::<f64>().ok().filter(|v| v.is_finite())
+            }
+        }
+    }
+
+    /// Valeur d'une poignée à un nombre, avant les bornes : arrondie au pas.
+    fn scalar(&self) -> Option<f64> {
+        let typed = self.typed_value();
+        let d = [
+            self.cursor[0] - self.start[0],
+            self.cursor[1] - self.start[1],
+        ];
+        let v = match self.handle.kind {
+            HandleKind::Slide => {
+                let a = self.axis();
+                let along = (d[0] * a[0] + d[1] * a[1]) * self.handle.scale.unwrap_or(1.0);
+                match (typed, self.handle.base) {
+                    (Some(t), _) => t,
+                    (None, Some(b)) => b + along,
+                    (None, None) => along,
+                }
+            }
+            HandleKind::Rotate => {
+                let c = self.handle.center.unwrap_or(self.handle.point);
+                let (u, w) = (
+                    [self.start[0] - c[0], self.start[1] - c[1]],
+                    [self.cursor[0] - c[0], self.cursor[1] - c[1]],
+                );
+                let turned = (u[0] * w[1] - u[1] * w[0])
+                    .atan2(u[0] * w[0] + u[1] * w[1])
+                    .to_degrees();
+                let b = self.handle.base.unwrap_or(0.0);
+                match typed {
+                    Some(t) => t,
+                    None => (b + turned).rem_euclid(360.0),
+                }
+            }
+            HandleKind::Move | HandleKind::Toggle => return None,
+        };
+        Some(self.snap_step(v))
+    }
+
+    /// Vrai si la valeur demandée sort des bornes de la poignée.
+    pub fn out_of_range(&self) -> bool {
+        match (self.scalar(), self.handle.range) {
+            (Some(v), Some([lo, hi])) => v < lo || v > hi,
+            _ => false,
+        }
+    }
+
+    /// Code d'erreur à signaler au relâchement : valeur demandée hors des bornes.
+    pub fn range_error(&self) -> Option<&str> {
+        self.out_of_range()
+            .then_some(self.handle.range_error.as_deref())
+            .flatten()
+    }
+
     /// Valeur du champ : déplacement le long de l'axe, ou nouveau point ; une longueur tapée
-    /// remplace le pointeur (dans la direction du glissement pour `move`).
+    /// remplace le pointeur (dans la direction du glissement pour `move`). Avec `base`, valeur
+    /// absolue, gardée dans les bornes.
     pub fn value(&self) -> Value {
-        let typed = (!self.typed.is_empty())
-            .then(|| parse_length(&self.typed, self.unit))
-            .flatten();
+        if let Some(v) = self.scalar() {
+            let v = match self.handle.range {
+                Some([lo, hi]) => v.clamp(lo, hi),
+                None => v,
+            };
+            return json!(v);
+        }
+        let typed = self.typed_value();
         let d = [
             self.cursor[0] - self.start[0],
             self.cursor[1] - self.start[1],
         ];
         match self.handle.kind {
             HandleKind::Toggle => self.handle.value.clone().unwrap_or(Value::Null),
-            HandleKind::Slide => {
-                let along = self.along(typed);
-                json!(self.snap_step(self.handle.base.unwrap_or(0.0) + along))
-            }
+            // Valeurs à un nombre, rendues plus haut.
+            HandleKind::Slide | HandleKind::Rotate => Value::Null,
             HandleKind::Move => {
                 let d = match typed {
                     Some(len) => {
@@ -160,27 +269,19 @@ impl Drag {
         }
     }
 
-    /// Déplacement le long de l'axe : longueur tapée, sinon pointeur projeté.
-    fn along(&self, typed: Option<f64>) -> f64 {
-        let a = self.axis();
-        let d = [
-            self.cursor[0] - self.start[0],
-            self.cursor[1] - self.start[1],
-        ];
-        typed.unwrap_or(d[0] * a[0] + d[1] * a[1])
-    }
-
     /// Relâchement (ou Entrée) : l'appel unique de la poignée (REQ-19).
     pub fn release(&self) -> (String, Value) {
         let mut input = self.handle.input.clone();
-        input.insert(self.handle.field.clone(), self.value());
-        if let (HandleKind::Slide, Some(l)) = (self.handle.kind, &self.handle.also) {
-            let typed = (!self.typed.is_empty())
-                .then(|| parse_length(&self.typed, self.unit))
-                .flatten();
-            let v = self.snap_step(l.base + l.factor * self.along(typed));
-            input.insert(l.field.clone(), json!(v));
+        let value = self.value();
+        if let (HandleKind::Slide, Some(l), Some(v)) =
+            (self.handle.kind, &self.handle.also, value.as_f64())
+        {
+            // Déplacement réellement retenu (valeur tapée, pas et bornes compris).
+            let moved = (v - self.handle.base.unwrap_or(0.0)) / self.handle.scale.unwrap_or(1.0);
+            let linked = self.snap_step(l.base + l.factor * moved);
+            input.insert(l.field.clone(), json!(linked));
         }
+        input.insert(self.handle.field.clone(), value);
         (self.handle.command.clone(), Value::Object(input))
     }
 }
@@ -216,11 +317,16 @@ mod tests {
             command: "test.handle".into(),
             field: "offset".into(),
             role: None,
-            base: None,
             value: None,
             also: None,
             step: None,
             input: Map::new(),
+            center: None,
+            base: None,
+            scale: None,
+            range: None,
+            range_error: None,
+            unit: HandleUnit::Length,
         }
     }
 

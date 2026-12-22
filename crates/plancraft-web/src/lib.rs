@@ -87,12 +87,10 @@ impl App {
     /// Application neuve, interface dans la langue `lang` (repli sur le français).
     pub fn new(lang: &str) -> Self {
         let env = Arc::new(WebEnv::default());
-        let lang = plancraft_desktop::lang::ui_language(Some(lang));
-        LANG.with(|l| *l.borrow_mut() = lang.clone());
-        Self {
-            desktop: Desktop::new(env.clone(), &lang),
-            env,
-        }
+        // Langue gardée par l'utilisateur, sinon celle du navigateur négociée (S22.2/REQ-01).
+        let desktop = Desktop::new(env.clone(), lang);
+        LANG.with(|l| *l.borrow_mut() = desktop.lang().to_owned());
+        Self { desktop, env }
     }
 
     pub fn desktop(&mut self) -> &mut Desktop {
@@ -115,6 +113,9 @@ impl App {
         let d = &mut self.desktop;
         Ok(match name {
             "ui_state" => {
+                // Langue changée par `app.language.set` : messages du pont dans la nouvelle.
+                d.sync_language();
+                LANG.with(|l| *l.borrow_mut() = d.lang().to_owned());
                 let open = d.doc().is_some();
                 let selection_count = if open {
                     d.selection().map(|s| s.object_ids.len()).unwrap_or(0)
@@ -130,6 +131,9 @@ impl App {
                     "selection_count": selection_count,
                     "panels": d.panels().unwrap_or_default(),
                     "layout": d.layout().unwrap_or_default(),
+                    "views": d.views_state(),
+                    "sheet_edit": d.sheet_state(),
+                    "help": d.help_state(),
                 })
             }
             // Appel générique d'un panneau (S24.2/REQ-04, REQ-05) : même entrée, même sortie et
@@ -138,6 +142,13 @@ impl App {
                 text(args, "command")?,
                 args.get("args").cloned().unwrap_or(Value::Null),
             )?,
+            "ui_sheet_place" => {
+                d.sheet_place_ui(
+                    args.get("kind").and_then(Value::as_str),
+                    args.get("id").and_then(Value::as_str),
+                )?;
+                Value::Null
+            }
             "ui_set_tool" => {
                 d.set_tool(text(args, "name")?)?;
                 Value::Null
@@ -178,7 +189,45 @@ impl App {
             "ui_library" => d.library(opt_text(args, "query"), opt_text(args, "category"))?,
             "ui_blocks" => d.blocks()?,
             "ui_save_block" => d.save_block(text(args, "name")?)?,
+            // Préférences (S25.2) : mêmes appels que la fenêtre du bureau.
+            "ui_prefs" => d.prefs()?,
+            "ui_set_pref" => {
+                d.set_pref(text(args, "key")?, arg(args, "value")?.clone())?;
+                d.sync_language();
+                Value::Null
+            }
+            "ui_reset_prefs" => {
+                let keys: Vec<String> = arg(args, "keys")?
+                    .as_array()
+                    .ok_or_else(|| invalid(BAD_ARGUMENT, "keys"))?
+                    .iter()
+                    .filter_map(|k| k.as_str().map(str::to_owned))
+                    .collect();
+                d.reset_prefs(&keys)?;
+                d.sync_language();
+                Value::Null
+            }
+            // Stockage local du navigateur (REQ-12) : la page garde ce texte et le rend au
+            // lancement suivant.
+            "web_preferences" => self
+                .env
+                .get(&format!(
+                    "data:{}",
+                    plancraft_commands::prefs::PREFERENCE_KEY
+                ))
+                .and_then(|b| String::from_utf8(b).ok())
+                .map_or(Value::Null, Value::String),
+            "web_load_preferences" => {
+                self.env.put(
+                    &format!("data:{}", plancraft_commands::prefs::PREFERENCE_KEY),
+                    text(args, "json")?.as_bytes().to_vec(),
+                );
+                d.apply_preferences();
+                LANG.with(|l| *l.borrow_mut() = d.lang().to_owned());
+                Value::Null
+            }
             "ui_action" => self.action(text(args, "name")?)?,
+            "ui_help" => serde_json::to_value(d.help(opt_text(args, "panel"))?).unwrap_or_default(),
             // Dialogue Exporter et imprimer (S24.16) : mêmes appels que la coquille du bureau ;
             // le chemin est un fichier du cœur que la page télécharge (REQ-05) ou imprime
             // (REQ-10).
@@ -206,8 +255,8 @@ impl App {
             "web_writes" => json!(d.writes(text(args, "command")?)),
             "web_execute" => d.execute(text(args, "name")?, arg(args, "input")?.clone())?,
             "web_open" => json!({ "doc": d.open(text(args, "path")?)? }),
+            "web_open_any" => d.open_any(text(args, "path")?)?,
             "web_save" => d.save(opt_text(args, "path"))?,
-            "web_export" => self.export(text(args, "format")?)?,
             "web_close" => {
                 d.close()?;
                 Value::Null
@@ -240,6 +289,10 @@ impl App {
                 d.pan_px(number(args, "dx")?, number(args, "dy")?)?;
                 Value::Null
             }
+            "web_snap_suspend" => {
+                d.set_snap_suspended(args.get("on").and_then(Value::as_bool).unwrap_or(false));
+                Value::Null
+            }
             "web_key" => {
                 d.key(text(args, "key")?)?;
                 Value::Null
@@ -248,47 +301,15 @@ impl App {
         })
     }
 
-    /// Exporte le document affiché (S14.22/REQ-09) : la commande du bureau écrit le fichier dans
-    /// la mémoire du cœur ; la page le lit (`file`) et le propose au téléchargement.
-    fn export(&mut self, format: &str) -> Result<Value, WebError> {
-        let d = &mut self.desktop;
-        let doc = d
-            .doc()
-            .map(str::to_owned)
-            .ok_or_else(|| invalid(BAD_ARGUMENT, "doc"))?;
-        let base: String = d
-            .status()
-            .project
-            .unwrap_or_else(|| "plancraft".into())
-            .chars()
-            .map(|c| {
-                if c.is_alphanumeric() || c == '-' || c == '_' {
-                    c
-                } else {
-                    '_'
-                }
-            })
-            .collect();
-        let name = format!("{base}.{format}");
-        let path = format!("/export/{name}");
-        let (command, input) = match format {
-            "pdf" => ("export.pdf", json!({ "doc": doc, "path": path })),
-            "dxf" => ("export.dxf", json!({ "doc": doc, "path": path })),
-            "svg" | "png" => (
-                "view.export",
-                json!({ "doc": doc, "view": "plan", "format": format, "path": path }),
-            ),
-            _ => return Err(invalid(BAD_ARGUMENT, "format")),
-        };
-        d.execute(command, input)?;
-        Ok(json!({ "path": path, "name": name }))
-    }
-
     /// Actions des boutons et menus qui ne demandent pas de fichier (ouvrir et enregistrer
     /// passent par la page : `web_open`, `web_save`).
     fn action(&mut self, name: &str) -> Result<Value, WebError> {
         let d = &mut self.desktop;
         match name {
+            n if n.starts_with("language:") => {
+                d.set_language(&n["language:".len()..])?;
+                LANG.with(|l| *l.borrow_mut() = d.lang().to_owned());
+            }
             "new" => {
                 let title = d
                     .strings()

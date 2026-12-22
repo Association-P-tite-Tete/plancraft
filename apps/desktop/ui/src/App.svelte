@@ -4,11 +4,14 @@
   import { api, exporter } from "./lib/api.js";
   import { translator } from "./lib/i18n.js";
   import Toolbar from "./Toolbar.svelte";
+  import ViewTabs from "../../../shared/ui/views/ViewTabs.svelte";
   import Rail from "../../../shared/ui/rail/Rail.svelte";
   import CommandBar from "../../../shared/ui/commandbar/CommandBar.svelte";
+  import VariantCompare from "../../../shared/ui/variant/VariantCompare.svelte";
   import ExportDialog from "../../../shared/ui/export/ExportDialog.svelte";
   import Side from "./Side.svelte";
   import StatusBar from "./StatusBar.svelte";
+  import Preferences from "../../../shared/ui/prefs/Preferences.svelte";
   import "./app.css";
 
   let { panel = "side" } = $props();
@@ -22,9 +25,13 @@
     if (theme) document.documentElement.dataset.theme = theme;
   });
 
+  // Fenêtre Préférences (S25.2) : formulaire relu à chaque changement.
+  let prefs = $state(null);
+
   async function refresh() {
     try {
       state = await api.state();
+      if (panel === "prefs") prefs = await api.prefs();
     } catch (e) {
       error = e?.message ?? String(e);
     }
@@ -54,6 +61,13 @@
       <ExportDialog {exporter} {t} mode={panel} />
     {:else if panel === "toolbar"}
       <Toolbar {state} {t} {run} />
+    {:else if panel === "views"}
+      <ViewTabs
+        views={state.views}
+        disabled={!state.status.project}
+        {t}
+        call={(command, args) => run(api.call(command, args))}
+      />
     {:else if panel === "rail"}
       <Rail
         trades={state.status.palette ?? []}
@@ -82,8 +96,23 @@
           await refresh();
         }}
       />
+    {:else if panel === "compare"}
+      <VariantCompare
+        variants={state.variants?.variants ?? []}
+        lang={state.lang}
+        {t}
+        compare={(ids) => api.compareVariants(ids, 480, 360)}
+        show={(id) => run(api.switchVariant(id))}
+      />
     {:else if panel === "status"}
       <StatusBar {state} {t} />
+    {:else if panel === "prefs"}
+      <Preferences
+        form={prefs}
+        {t}
+        onSet={(key, value) => run(api.setPref(key, value))}
+        onReset={(keys) => run(api.resetPrefs(keys))}
+      />
     {:else}
       <Side {state} {t} {run} />
     {/if}

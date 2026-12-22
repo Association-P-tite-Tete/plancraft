@@ -3,8 +3,12 @@
 // garder chaque projet enregistré dans le navigateur. Le cœur lit et écrit en mémoire ; rien
 // ne part vers un serveur.
 const EXT = ".plancraft";
-const MIME = { pdf: "application/pdf", dxf: "image/vnd.dxf", svg: "image/svg+xml", png: "image/png" };
-const TYPES = [{ description: "PlanCraft", accept: { "application/octet-stream": [EXT] } }];
+/** Fichiers à importer (S25.9) : formats lus par le registre, reconnus ensuite par le contenu. */
+const IMPORTS = [".dxf", ".dwg", ".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".gltf", ".glb", ".obj"];
+const TYPES = [
+  { description: "PlanCraft", accept: { "application/octet-stream": [EXT] } },
+  { description: "Plans, images, modèles 3D", accept: { "application/octet-stream": IMPORTS } },
+];
 
 /**
  * @param app cœur WebAssembly (`putFile`, `file`)
@@ -20,18 +24,43 @@ export function pageFiles(app, backend, storage, onstored = () => {}) {
 
   const status = () => backend().raw("ui_state").status;
 
+  /**
+   * Ouvre ou importe un fichier par `file.open_any` (S25.9/REQ-10) : même parcours que le
+   * bureau. Rend la sortie de la commande.
+   */
   async function load(name, bytes) {
     const path = `/${name}`;
     app.putFile(path, bytes);
-    backend().raw("web_open", { path });
-    backend().raw("ui_action", { name: "fit" });
+    const out = backend().raw("web_open_any", { path });
+    if (out.action === "opened" || out.created) backend().raw("ui_action", { name: "fit" });
+    return out;
+  }
+
+  /**
+   * Fichiers déposés sur la page (S25.9/REQ-07) : un appel de `file.open_any` par fichier, dans
+   * l'ordre. Rend un résultat par fichier : `{ name, out }` ou `{ name, error }`.
+   */
+  async function drop(list) {
+    const results = [];
+    for (const file of list) {
+      try {
+        const out = await load(file.name, new Uint8Array(await file.arrayBuffer()));
+        // Projet ouvert depuis le dépôt : pas de fichier du disque où réenregistrer.
+        if (out.action === "opened") handle = null;
+        results.push({ name: file.name, out });
+      } catch (e) {
+        results.push({ name: file.name, error: e?.message ?? String(e) });
+      }
+    }
+    return results;
   }
 
   function pickFile() {
     if (window.showOpenFilePicker) {
       return window.showOpenFilePicker({ types: TYPES }).then(async ([h]) => {
-        handle = h;
-        return h.getFile();
+        const file = await h.getFile();
+        file.handle = h;
+        return file;
       });
     }
     // Champ de fichier caché, posé dans la page le temps du choix. Un choix annulé laisse la
@@ -40,7 +69,7 @@ export function pageFiles(app, backend, storage, onstored = () => {}) {
     return new Promise((resolve) => {
       const input = document.createElement("input");
       input.type = "file";
-      input.accept = EXT;
+      input.accept = [EXT, ...IMPORTS].join(",");
       input.hidden = true;
       input.addEventListener("change", () => {
         if (!input.files[0]) return;
@@ -64,7 +93,7 @@ export function pageFiles(app, backend, storage, onstored = () => {}) {
 
   async function toDisk(name, bytes, ask) {
     if (!handle && ask && window.showSaveFilePicker) {
-      handle = await window.showSaveFilePicker({ suggestedName: name, types: TYPES });
+      handle = await window.showSaveFilePicker({ suggestedName: name, types: TYPES.slice(0, 1) });
     }
     if (handle) {
       const w = await handle.createWritable();
@@ -85,7 +114,10 @@ export function pageFiles(app, backend, storage, onstored = () => {}) {
   async function run(action) {
     if (action === "open") {
       const file = await pickFile();
-      await load(file.name, new Uint8Array(await file.arrayBuffer()));
+      const out = await load(file.name, new Uint8Array(await file.arrayBuffer()));
+      // Fichier du disque gardé pour « Enregistrer » seulement quand c'est le projet ouvert :
+      // un plan importé ne doit jamais être écrasé.
+      if (out.action === "opened") handle = file.handle ?? null;
     } else if (action === "save" || action === "save_as") {
       if (action === "save_as") handle = null;
       const { name, bytes } = write();
@@ -101,26 +133,10 @@ export function pageFiles(app, backend, storage, onstored = () => {}) {
     return null;
   }
 
-  /** S14.22 : exporte le projet (pdf, dxf, svg, png) par le cœur puis télécharge le fichier. */
-  function exportAs(format) {
-    const { path, name } = backend().raw("web_export", { format });
-    const bytes = app.file(path);
-    const url = URL.createObjectURL(new Blob([bytes], { type: MIME[format] ?? "application/octet-stream" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = name;
-    a.dataset.export = format;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    return { name, size: bytes.length };
-  }
-
   async function openStored(name) {
     handle = null;
     await load(name, await storage.get(name));
   }
 
-  return { run, openStored, load, exportAs };
+  return { run, openStored, load, drop };
 }

@@ -9,10 +9,4 @@ web-no-gpu = This browser offers neither WebGPU nor WebGL2: the plan view cannot
 web-view = Plan view
 web-error-argument = Missing or invalid argument: { $name }
 web-error-call = Unknown call: { $name }
-
-web-export = Export
-web-export-pdf = PDF (sheets)
-web-export-dxf = DXF (level plan)
-web-export-svg = SVG (plan view)
-web-export-png = PNG (plan view)
-web-export-busy = Exporting…
+web-close = Close

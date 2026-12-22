@@ -76,8 +76,10 @@ fn s02_6_req02_marquage_long_running() {
         .output;
     assert_eq!(d["long_running"], true);
     // Commandes publiées longues : les exports (S12.2), l'import de fond de plan (S12.1),
-    // l'import DXF et la conversion DWG (S12.4), l'import d'objets 3D (S12.5) ; rendu HD et
-    // autres imports viendront ensuite.
+    // l'import DXF et la conversion DWG (S12.4), l'import d'objets 3D (S12.5), l'import IFC
+    // (S12.3), l'import .sh3d (S12.6), l'import de la parcelle depuis le cadastre en ligne (S20.2),
+    // l'ouverture de tout fichier (S25.9), la validation IDS (S12.12) ; rendu HD et autres imports
+    // viendront ensuite.
     let published = registry();
     let long: Vec<&str> = published
         .names()
@@ -88,9 +90,14 @@ fn s02_6_req02_marquage_long_running() {
         long,
         [
             "export.ifc",
+            "file.open_any",
+            "ifc.validate",
             "import.dxf",
+            "import.ifc",
             "import.model",
+            "import.sh3d",
             "io.dwg.convert",
+            "site.parcel.import_cadastre",
             "underlay.import"
         ]
     );

@@ -7,8 +7,9 @@
   import ExportDialog from "../../shared/ui/export/ExportDialog.svelte";
   import { exporter } from "../../desktop/ui/src/lib/api.js";
   import { translator } from "../../desktop/ui/src/lib/i18n.js";
+  import { focusedPanel } from "../../shared/ui/help/help.js";
 
-  let { backend, strings, gpu, files, projects = [], onopenstored, dialog = null } = $props();
+  let { backend, strings, gpu, files, projects = [], onopenstored, ondropfiles, dialog = null } = $props();
   let t = $derived(translator(strings));
 
   let host = $state();
@@ -16,6 +17,11 @@
   let overlay = $state();
   let showStored = $state(false);
   let error = $state(null);
+  /** Dépôt en cours (S25.9) : texte de la zone surlignée, `null` hors survol. */
+  let dropping = $state(null);
+  /** Erreurs du dernier dépôt, une par fichier. */
+  let dropErrors = $state([]);
+  let dragDepth = 0;
 
   /** Pas de la molette (comme le bureau) et tolérance d'un clic, en pixels. */
   const WHEEL_STEP = 1.15;
@@ -67,12 +73,37 @@
   }
 
   const typing = (el) => el && (el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA");
+  // Alt maintenu : accrochages suspendus (S24.18/REQ-07).
+  function alt(e) {
+    if (e.key === "Alt") act("web_snap_suspend", { on: e.type === "keydown" });
+  }
+
+  // Fenêtre Préférences (S25.2/REQ-13) : Ctrl+, (Cmd+, sur macOS), boîte modale dans la page.
+  let prefsOpen = $state(false);
+
   function keydown(e) {
+    if (e.key === "Alt") return alt(e);
+    // F1 (S25.4/REQ-02) : panneau Aide sur l'aide de l'outil actif, sinon du panneau qui a le
+    // focus, sinon le sommaire.
+    if (e.key === "F1") {
+      e.preventDefault();
+      act("ui_help", { panel: focusedPanel(document.activeElement) });
+      return;
+    }
     const mod = e.ctrlKey || e.metaKey;
     if (mod && ["e", "p"].includes(e.key.toLowerCase())) {
       // Exporter (Ctrl+E), Imprimer (Ctrl+P) : le dialogue de PlanCraft, pas celui de la page.
       e.preventDefault();
       act("ui_action", { name: e.key.toLowerCase() === "e" ? "export" : "print" });
+      return;
+    }
+    if (mod && e.key === ",") {
+      e.preventDefault();
+      prefsOpen = !prefsOpen;
+      return;
+    }
+    if (e.key === "Escape" && prefsOpen) {
+      prefsOpen = false;
       return;
     }
     if (mod && ["z", "y", "s", "o"].includes(e.key.toLowerCase())) {
@@ -88,6 +119,39 @@
     act("web_key", { key: e.key });
   }
 
+  /** Types qu'un dépôt importe dans le projet ouvert (le reste s'ouvre comme un projet). */
+  const IMPORT_TYPE = /^(image\/|application\/pdf|model\/)|dxf|dwg|obj/i;
+  const hasFiles = (e) => [...(e.dataTransfer?.types ?? [])].includes("Files");
+  function dragenter(e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth += 1;
+    const items = [...(e.dataTransfer.items ?? [])];
+    const opened = backend.raw("web_document") !== null;
+    const imports = opened && items.length > 0 && items.every((i) => IMPORT_TYPE.test(i.type));
+    dropping = imports ? t("drop-import") : t("drop-open");
+  }
+  function dragover(e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+  }
+  function dragleave(e) {
+    if (!hasFiles(e)) return;
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) dropping = null;
+  }
+  async function drop(e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth = 0;
+    dropping = null;
+    const results = await ondropfiles([...e.dataTransfer.files]);
+    dropErrors = results
+      .filter((r) => r.error)
+      .map((r) => t("drop-error", { name: r.name, message: r.error }));
+  }
+
   onMount(() => {
     const ro = new ResizeObserver(() => {
       const r = host.getBoundingClientRect();
@@ -101,9 +165,11 @@
     });
     ro.observe(host);
     window.addEventListener("keydown", keydown);
+    window.addEventListener("keyup", alt);
     return () => {
       ro.disconnect();
       window.removeEventListener("keydown", keydown);
+      window.removeEventListener("keyup", alt);
     };
   });
 
@@ -141,7 +207,15 @@
   }
 </script>
 
-<div class="web" data-gpu={gpu ?? "none"}>
+<div
+  class="web"
+  data-gpu={gpu ?? "none"}
+  role="application"
+  ondragenter={dragenter}
+  ondragover={dragover}
+  ondragleave={dragleave}
+  ondrop={drop}
+>
   <header class="files" role="toolbar" aria-label={t("menu-file")}>
     <button type="button" data-file="new" onclick={() => act("ui_action", { name: "new" })}>{t("menu-file-new")}</button>
     <button type="button" data-file="open" onclick={() => files("open")}>{t("menu-file-open")}</button>
@@ -168,6 +242,7 @@
   {/if}
   <div class="toolbar"><App panel="toolbar" /></div>
   <nav class="rail"><App panel="rail" /></nav>
+  <div class="viewtabs"><App panel="views" /></div>
   <main bind:this={host} class="view">
     {#if !gpu}
       <p class="nogpu" role="alert" data-no-gpu>{t("web-no-gpu")}</p>
@@ -184,11 +259,28 @@
     ></canvas>
     <canvas bind:this={overlay} class="overlay" aria-hidden="true"></canvas>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
+    {#if dropping}<div class="dropzone" data-dropzone>{dropping}</div>{/if}
+    {#if dropErrors.length}
+      <ul class="drop-errors">
+        {#each dropErrors as message, i (i)}
+          <li role="alert" data-drop-error>
+            {message}
+            <button type="button" aria-label="×" onclick={() => (dropErrors = dropErrors.filter((_, j) => j !== i))}>×</button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
   </main>
   <aside class="side"><App panel="side" /></aside>
   <footer class="status"><App panel="status" /></footer>
+  {#if prefsOpen}
+    <div class="modal" role="dialog" aria-modal="true" aria-label={t("prefs-title")} data-prefs-modal>
+      <App panel="prefs" />
+      <button type="button" class="close" onclick={() => (prefsOpen = false)}>{t("web-close")}</button>
+    </div>
+  {/if}
   {#if dialog}
-    <div class="modal" role="dialog" aria-modal="true">
+    <div class="dialog-modal" role="dialog" aria-modal="true">
       {#key dialog}<ExportDialog {exporter} {t} mode={dialog} />{/key}
     </div>
   {/if}
@@ -198,8 +290,8 @@
   .web {
     display: grid;
     grid-template-columns: 220px 1fr 320px;
-    grid-template-rows: auto 44px 1fr 26px;
-    grid-template-areas: "files files files" "toolbar toolbar toolbar" "rail view side" "status status status";
+    grid-template-rows: auto 44px auto 1fr 26px;
+    grid-template-areas: "files files files" "toolbar toolbar toolbar" "rail viewtabs side" "rail view side" "status status status";
     height: 100vh;
   }
   .files { grid-area: files; display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
@@ -207,6 +299,7 @@
   .stored { position: absolute; top: 40px; left: 8px; z-index: 2; margin: 0; padding: 6px; list-style: none; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-medium); min-width: 240px; }
   .muted { color: var(--muted); padding: 4px 6px; }
   .toolbar { grid-area: toolbar; }
+  .viewtabs { grid-area: viewtabs; min-width: 0; }
   .rail { grid-area: rail; min-height: 0; overflow: auto; }
   .view { grid-area: view; position: relative; overflow: hidden; min-width: 0; min-height: 0; }
   .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
@@ -215,5 +308,11 @@
   .side { grid-area: side; min-height: 0; overflow: hidden; }
   .status { grid-area: status; }
   .error { position: absolute; bottom: 4px; left: 8px; z-index: 1; }
-  .modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 30%, transparent); }
+  .modal { position: fixed; top: 8vh; left: 50%; transform: translateX(-50%); z-index: 3; width: min(560px, 94vw); max-height: 84vh; overflow: auto; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-medium); }
+  .modal .close { position: absolute; top: 8px; right: 8px; }
+  .dropzone { position: absolute; inset: 8px; z-index: 3; display: grid; place-items: center; border: 2px dashed var(--accent, var(--line)); border-radius: var(--radius-medium); background: color-mix(in srgb, var(--paper) 80%, transparent); font-size: 20px; font-weight: 600; pointer-events: none; }
+  .drop-errors { position: absolute; top: 8px; right: 8px; z-index: 3; margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; max-width: 60%; }
+  .drop-errors li { display: flex; gap: 8px; align-items: start; padding: 6px 8px; background: var(--paper); border: 1px solid var(--warn); border-radius: var(--radius-medium); }
+  .drop-errors button { border: 0; background: none; cursor: pointer; }
+  .dialog-modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 30%, transparent); }
 </style>

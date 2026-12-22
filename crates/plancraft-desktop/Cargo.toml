@@ -7,6 +7,7 @@ repository.workspace = true
 description = "Cœur de l'application de bureau PlanCraft (S14.1) : commandes, journal, inspecteur, outils, vue plan et pont MCP, sans dépendance à la fenêtre"
 
 [dependencies]
+base64 = "0.23.1"
 plancraft-commands = { version = "0.0.1", path = "../plancraft-commands" }
 plancraft-i18n = { version = "0.0.1", path = "../plancraft-i18n" }
 plancraft-geom = { version = "0.0.1", path = "../plancraft-geom" }

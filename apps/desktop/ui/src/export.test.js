@@ -210,6 +210,15 @@ describe("demande d'export", () => {
   it("nomme le fichier d'après le projet (REQ-04) et refuse un PDF sans feuille", () => {
     expect(fileName("Maison / R+1", pdf)).toBe("Maison - R+1.pdf");
     expect(fileName("", pdf)).toBe("PlanCraft.pdf");
+    const print3d = { extensions: [".stl", ".3mf"] };
+    expect(fileName("Maison", print3d, { format: "3mf" })).toBe("Maison.3mf");
+    expect(fileName("Maison", print3d, {})).toBe("Maison.stl");
+  });
+
+  it("option obligatoire vide : l'export attend sa valeur", () => {
+    const print3d = { sheets: false, options: [{ name: "scale", required: true }, { name: "min", required: false }] };
+    expect(ready(print3d, [], [], { scale: null })).toBe(false);
+    expect(ready(print3d, [], [], { scale: 100 })).toBe(true);
     expect(ready(pdf, [], SHEETS)).toBe(false);
     expect(ready(pdf, ["S1"], SHEETS)).toBe(true);
   });

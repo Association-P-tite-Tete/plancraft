@@ -34,6 +34,17 @@ export-dxf-summary = Exports a view (in real mm) or a sheet (in paper mm) to DXF
 # 3D export (S12.5)
 export-gltf-summary = Exports the house in 3D as binary glTF 2.0 (.glb): nodes per level and category, in metres, PBR materials and textures.
 export-obj-summary = Exports the house in 3D as OBJ, with its MTL material file and its textures, in metres.
+export-anonymize-preview-summary = Lists the client's personal data an anonymised export will remove, and the free texts of the drawing that mention it.
+export-anonymize-client-name = Client
+export-anonymize-client-address = Client address withheld
+export-anonymize-site-address = Site address withheld
+export-anonymize-phone = Phone withheld
+export-anonymize-email = Email withheld
+export-anonymize-cadastral-refs = Cadastral references withheld
+export-usdz-summary = Exports the house in 3D as USDZ for augmented reality on phones: real size or scale model, PBR materials, textures reduced to fit under the maximum size (25 MB by default).
+# Printable model (S12.17)
+export-print3d-summary = Exports a printable scale model of the house as binary STL or 3MF, at the chosen scale: one closed object per level and per roof, walls too thin to print thickened and reported.
+export-print3d-roof-name = { $level } - roof
 
 # Export and print dialog (S24.16)
 export-dialog-title = Export
@@ -86,3 +97,17 @@ export-value-plan = Plan
 export-value-elevation = Elevation
 export-value-section = Section
 export-value-3d = 3D
+export-format-usdz = USDZ (augmented reality)
+export-format-print3d = Printable model (STL, 3MF)
+export-format-bcf = BCF (issues)
+export-option-export-pdf-anonymize = Without the client's data
+export-option-export-dxf-view-id = Elevation or section (instead of the level)
+export-option-export-usdz-phase = Phase
+export-option-export-usdz-scale = Scale (1 = real size, 50 = 1:50)
+export-option-export-usdz-max-bytes = Maximum size (bytes)
+export-option-export-print3d-format = File format
+export-option-export-print3d-scale = Scale (100 = 1:100)
+export-option-export-print3d-min-wall-mm = Smallest printable thickness (mm)
+export-option-view-export-view-id = Elevation or section (instead of the view)
+export-value-stl = STL
+export-value-3mf = 3MF

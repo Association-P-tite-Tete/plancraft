@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Cote sur le plan de masse la distance minimale du bâti à chaque limite de la parcelle.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "parcel_missing",
+    "view_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "view_id": {
+        "description": "Plan de masse visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "view_id"
+    ],
+    "title": "ViewInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "SetbackDim": {
+        "description": "Retrait coté d'une limite.",
+        "properties": {
+          "boundary": {
+            "description": "Limite : côté de la parcelle, du sommet `boundary` au suivant.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "distance_mm": {
+            "description": "Distance minimale en mm, au millimètre.",
+            "format": "double",
+            "type": "number"
+          },
+          "facade": {
+            "description": "Façade la plus proche : indice de l'arête dans le contour d'emprise du bâti.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "facing": {
+            "description": "Orientation de la limite vue de la parcelle (`N`, `NE`… ; nord en haut si non réglé).",
+            "type": "string"
+          },
+          "from": {
+            "description": "Point de la façade d'où part la cote, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "to": {
+            "description": "Point de la limite où arrive la cote, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "facade",
+          "boundary",
+          "facing",
+          "distance_mm",
+          "from",
+          "to"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "dimensions": {
+        "description": "Un retrait par limite de la parcelle ; vide si le projet n'a pas encore de bâti.",
+        "items": {
+          "$ref": "#/$defs/SetbackDim"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "dimensions"
+    ],
+    "title": "SetbackOutput",
+    "type": "object"
+  },
+  "title": "siteplan.setback_dims"
+}

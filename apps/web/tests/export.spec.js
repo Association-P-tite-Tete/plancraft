@@ -29,7 +29,10 @@ test("REQ-01, REQ-05 : exporter télécharge le fichier écrit par le cœur", as
     JSON.parse(window.plancraft.app.call("web_execute", JSON.stringify({ name: "command.list", input: {} }))).commands.map((c) => c.name),
   );
   expect(formats).toContain("gltf");
-  if (!commands.includes("export.pdf")) expect(formats).not.toContain("pdf");
+  // S14.22 : le navigateur a les mêmes exports 2D que le bureau.
+  expect(commands).toContain("export.pdf");
+  for (const f of ["pdf", "dxf", "svg", "png_view"]) expect(formats).toContain(f);
+  expect(formats).not.toContain("dwg");
   await dialog.locator("[data-format=gltf]").click();
   const [download] = await Promise.all([page.waitForEvent("download"), dialog.locator("[data-action=export]").click()]);
   expect(download.suggestedFilename()).toBe("Nouveau projet.glb");
@@ -41,6 +44,36 @@ test("REQ-01, REQ-05 : exporter télécharge le fichier écrit par le cœur", as
   await expect(dialog).toHaveCount(0);
 });
 
+test("S14.22 REQ-02 à REQ-04, REQ-09 : DXF, SVG et PNG téléchargés sans réseau", async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => {
+    const p = window.plancraft;
+    const levels = p.backend.raw("ui_state").levels;
+    p.app.call("web_execute", JSON.stringify({
+      name: "wall.create",
+      input: { doc: p.doc(), level_id: levels.active, points: [[0, 0], [5000, 0]], thickness: 200 },
+    }));
+  });
+  await page.locator("[data-file=export]").click();
+  const dialog = page.locator("[data-export-dialog=export]");
+  await expect(dialog).toBeVisible();
+  const requests = [];
+  page.on("request", (r) => {
+    // Les fichiers de l'application elle-même (police au premier usage) ne sont pas des envois.
+    const own = new URL(r.url()).pathname.includes("/assets/");
+    if (!/^(blob|data):/.test(r.url()) && !own) requests.push(r.url());
+  });
+  for (const [format, ext, head] of [["dxf", "dxf", "SECTION"], ["svg", "svg", "<svg"], ["png_view", "png", "PNG"]]) {
+    await dialog.locator(`[data-format=${format}]`).click();
+    const [download] = await Promise.all([page.waitForEvent("download"), dialog.locator("[data-action=export]").click()]);
+    expect(download.suggestedFilename()).toBe(`Nouveau projet.${ext}`);
+    const path = join(mkdtempSync(join(tmpdir(), "plancraft-export-")), `plan.${ext}`);
+    await download.saveAs(path);
+    expect(readFileSync(path, "latin1")).toContain(head);
+  }
+  expect(requests).toEqual([]);
+});
+
 test("Ctrl+P ouvre le dialogue Imprimer de PlanCraft", async ({ page }) => {
   await start(page);
   await page.locator("canvas").first().focus();
@@ -48,6 +81,7 @@ test("Ctrl+P ouvre le dialogue Imprimer de PlanCraft", async ({ page }) => {
   const dialog = page.locator("[data-export-dialog=print]");
   await expect(dialog).toBeVisible();
   const canPrint = await page.evaluate(() => window.plancraft.backend.raw("ui_export_dialog").can_print);
+  expect(canPrint).toBe(true);
   // REQ-12 : la mention de la taille réelle accompagne le bouton Imprimer.
   await expect(dialog.locator("[data-print-scale]")).toHaveCount(canPrint ? 1 : 0);
   await expect(dialog.locator("[data-action=print]")).toHaveCount(canPrint ? 1 : 0);
