@@ -64,13 +64,12 @@ fn view_scene(
             if saved.style_id == crate::takeoff::STYLE {
                 crate::takeoff::apply(&mut scene, &shown, scale);
             }
+            if saved.style_id == crate::model::ROOF_STYLE {
+                scene.items.extend(crate::model::roof_slopes(&shown));
+            }
             scene
                 .items
                 .extend(crate::dimension::plan_items(p, scale, &hidden)?);
-            // Étiquettes des pièces visibles (S05.3), en mm papier à l'échelle de la fenêtre.
-            scene
-                .items
-                .extend(crate::room_label::plan_items(&shown, scale));
             // Textes, repères et légendes (S07.3) à l'échelle de la fenêtre.
             scene
                 .items
@@ -78,9 +77,12 @@ fn view_scene(
             // Désordres de visite (S21.3).
             scene.items.extend(crate::defect::plan_items(p, scale));
             // Repères des objets numérotés (S17.3/REQ-06).
-            scene
-                .items
-                .extend(crate::schedule::plan_items(&shown, scale, &hidden));
+            let marks = crate::schedule::plan_items(&shown, scale, &hidden, &scene.items);
+            scene.items.extend(marks);
+            // Étiquettes des pièces visibles (S05.3), en mm papier à l'échelle de la fenêtre, là où
+            // elles ne croisent rien de ce qui précède.
+            let labels = crate::room_label::plan_items(&shown, scale, &scene.items);
+            scene.items.extend(labels);
             Ok((scene, plan_level(p, saved)))
         }
         PlacedView::Elevation(e) => {

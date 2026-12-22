@@ -476,14 +476,14 @@ fn plan_drawing_framed<'w>(
     if v.style_id == crate::takeoff::STYLE {
         crate::takeoff::apply(&mut scene, &shown, v.scale);
     }
+    // Plan de toiture : pente et sens d'écoulement de chaque pan.
+    if v.style_id == crate::model::ROOF_STYLE {
+        scene.items.extend(crate::model::roof_slopes(&shown));
+    }
     // Cotes automatiques (S07.1), à l'échelle de la vue.
     scene
         .items
         .extend(crate::dimension::plan_items(p, v.scale, &v.hidden_layers)?);
-    // Étiquettes des pièces visibles (S05.3), taille en mm papier à l'échelle de la vue.
-    scene
-        .items
-        .extend(crate::room_label::plan_items(&shown, v.scale));
     // Textes, repères et légendes (S07.3), taille en mm papier à l'échelle de la vue.
     scene
         .items
@@ -491,11 +491,12 @@ fn plan_drawing_framed<'w>(
     // Désordres de visite (S21.3).
     scene.items.extend(crate::defect::plan_items(p, v.scale));
     // Repères des objets numérotés par les nomenclatures (S17.3/REQ-06).
-    scene.items.extend(crate::schedule::plan_items(
-        &shown,
-        v.scale,
-        &v.hidden_layers,
-    ));
+    let marks = crate::schedule::plan_items(&shown, v.scale, &v.hidden_layers, &scene.items);
+    scene.items.extend(marks);
+    // Étiquettes des pièces visibles (S05.3), taille en mm papier à l'échelle de la vue, là où
+    // elles ne croisent rien de ce qui précède.
+    let labels = crate::room_label::plan_items(&shown, v.scale, &scene.items);
+    scene.items.extend(labels);
     // Objets à cadrer : ils doivent exister ; leur niveau sert de niveau par défaut.
     let mut target: Option<[f64; 4]> = input.bbox.or(saved.and_then(|s| s.bbox));
     let mut level = input.level_id;
