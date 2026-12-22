@@ -9,6 +9,7 @@
 
 pub mod annotate;
 pub mod commandbar;
+pub mod export;
 pub mod gesture;
 pub mod handles;
 pub mod help;
@@ -92,6 +93,11 @@ pub const UI_PREFIXES: &[&str] = &[
     "diagnostic-status-",
     "diagnostic-usage-",
     "dossier-section-",
+    "export-dialog-",
+    "export-format-",
+    "export-option-",
+    "export-value-",
+    "print-dialog-",
 ];
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
@@ -314,6 +320,8 @@ pub struct Desktop {
     dropping: Option<&'static str>,
     /// Page demandée au panneau Aide par F1 (S25.4).
     help: help::HelpRequest,
+    /// Export en cours ou dernier export du dialogue Exporter (S24.16).
+    export: Arc<export::ExportJob>,
 }
 
 /// Traits dessinés par-dessus la vue (lignes brisées).
@@ -389,6 +397,7 @@ impl Desktop {
             opening_preview: None,
             dropping: None,
             help: Default::default(),
+            export: Arc::default(),
             lang,
             doc: None,
             log: Arc::default(),
