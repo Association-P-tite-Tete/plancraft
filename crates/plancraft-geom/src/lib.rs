@@ -29,6 +29,7 @@ pub mod roof_skeleton;
 pub mod rooms;
 pub mod section;
 pub mod site;
+pub mod siteplan;
 pub mod sketch;
 pub mod slabs;
 pub mod stairs;
