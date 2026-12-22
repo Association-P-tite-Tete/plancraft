@@ -37,6 +37,17 @@
       "CutPart": {
         "description": "Partie coupée d'un objet : une couche traversée par le plan de coupe (REQ-03, REQ-04).",
         "properties": {
+          "category": {
+            "description": "Sorte de partie (S06.10) : `wall`, `lintel`, `slab`, `stair`, `roof`, `lining`\n(doublage), `railing` (garde-corps), `furniture` (meuble, sanitaire, appareil : jamais\nhachuré).",
+            "type": "string"
+          },
+          "hatch": {
+            "description": "Famille de hachure du matériau (`masonry`, `concrete`, `insulation`, `wood`) ; absente :\npas de hachure (posée par l'appelant, qui connaît les matériaux).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "material_id": {
             "description": "Matériau de la couche (liste des matériaux) ; absent : objet sans composition (mur\nsimple, plancher sans type, escalier).",
             "type": [
@@ -71,7 +82,8 @@
         "required": [
           "polygon",
           "object_id",
-          "thickness"
+          "thickness",
+          "category"
         ],
         "type": "object"
       },

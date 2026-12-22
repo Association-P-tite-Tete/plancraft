@@ -28,6 +28,17 @@ impl Env for TestEnv {
         b[2..].copy_from_slice(&self.0.fetch_add(1, Ordering::SeqCst).to_be_bytes());
         b
     }
+    fn write_file_atomic(
+        &self,
+        path: &str,
+        bytes: &[u8],
+    ) -> Result<(), plancraft_commands::IoError> {
+        std::fs::write(path, bytes).map_err(|e| plancraft_commands::IoError {
+            code: "io_error",
+            path: path.to_owned(),
+            detail: e.to_string(),
+        })
+    }
 }
 
 struct T {
@@ -244,4 +255,81 @@ fn s06_4_couches_minces_sans_hachure() {
     assert_eq!(count(&t, "section_cut", false), 2);
     t.ok("section.update", json!({"view_id": view, "scale": 20}));
     assert_eq!(count(&t, "section_thin", false), 0);
+}
+
+/// S06.10 REQ-05, REQ-09 : cuisine dans la profondeur de la coupe : meubles vus en trait fin
+/// (calque Mobilier), meuble coupé en silhouette ; mêmes calques dans le SVG et le DXF.
+#[test]
+fn s06_10_coupe_avec_meubles() {
+    let _g = GPU.lock().unwrap_or_else(|e| e.into_inner());
+    let mut t = T::new();
+    let level = t.level.clone();
+    let north = t.ws.docs[&t.doc].project.levels[0].walls[2].id.to_string();
+    for (kind, offset) in [
+        ("base", 2900),
+        ("base", 3500),
+        ("sink", 4100),
+        ("tall", 4900),
+    ] {
+        t.ok(
+            "kitchen.cabinet.place",
+            json!({"level_id": level, "kind": kind, "width_mm": 600,
+                   "wall_id": north, "side": "left", "offset": offset}),
+        );
+    }
+    // Ligne qui traverse le meuble de 4 100 à 4 500 (offset 3 500) ; les autres sont vus.
+    let view = t.section(json!([[4200, -1000], [4200, 7000]]));
+    let p = t.ws.docs[&t.doc].project.clone();
+    let s = p
+        .sections
+        .iter()
+        .find(|s| s.id.to_string() == view.as_str().unwrap())
+        .unwrap()
+        .clone();
+    let (scene, _) = plancraft_render::section::section_scene(&p, &s).unwrap();
+    let cats: std::collections::BTreeSet<&str> =
+        scene.items.iter().map(|i| i.category.as_str()).collect();
+    for c in [
+        "section_furniture",
+        "furniture_cut",
+        "furniture_seen",
+        "section_cut",
+    ] {
+        assert!(cats.contains(c), "{c} absent de {cats:?}");
+    }
+    // Un meuble coupé n'est pas hachuré.
+    assert!(scene
+        .items
+        .iter()
+        .filter(|i| i.category == "section_furniture")
+        .all(|i| i.layers.is_empty()));
+    // Exports : même calque Mobilier que la coupe affichée.
+    let dir = std::env::temp_dir().join(format!("plancraft-s06-10-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let svg = dir.join("coupe.svg");
+    t.ok(
+        "view.export",
+        json!({"view": "section", "view_id": view, "format": "svg", "path": svg.to_str().unwrap()}),
+    );
+    let text = std::fs::read_to_string(&svg).unwrap();
+    assert!(text.contains("id=\"furniture\""), "groupe Mobilier attendu");
+    assert!(text.contains("id=\"sections\""));
+    let dxf = dir.join("coupe.dxf");
+    t.ok(
+        "export.dxf",
+        json!({"view_id": view, "path": dxf.to_str().unwrap()}),
+    );
+    let text = std::fs::read_to_string(&dxf).unwrap();
+    assert!(
+        text.contains("Mobilier") || text.contains("Furniture"),
+        "calque Mobilier attendu"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+    let Some((_, img)) = t
+        .render(json!({"view": view, "width": 600, "height": 400}))
+        .unwrap()
+    else {
+        return;
+    };
+    reference(&img, "s06-10-coupe");
 }

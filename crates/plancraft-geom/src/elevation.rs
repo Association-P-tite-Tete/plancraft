@@ -477,6 +477,15 @@ fn interior(p: &Project, v: &InteriorView, depth: Option<f64>, solids: &[Solid])
     let mut faces = Vec::new();
     let mut edges = Vec::new();
     walls(p, level, &frame, &mut faces, &mut edges);
+    // Doublages et garde-corps de la pièce vue (S06.10/REQ-10).
+    let (_, linings) = crate::section::lining_layers(p, level);
+    solids_into(&linings, &frame, &mut faces, &mut edges);
+    solids_into(
+        &crate::section::railing_solids(level),
+        &frame,
+        &mut faces,
+        &mut edges,
+    );
     solids_into(solids, &frame, &mut faces, &mut edges);
     // Sans profondeur donnée : jusqu'au dos du mur regardé (ce qui est derrière est caché).
     let limit = depth.unwrap_or(face_depth - front + v.thickness + 1.0);
