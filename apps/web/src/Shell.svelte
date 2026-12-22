@@ -11,7 +11,7 @@
   import InlineText from "../../shared/ui/annotate/InlineText.svelte";
   import { focusedPanel } from "../../shared/ui/help/help.js";
 
-  let { backend, strings, gpu, files, projects = [], onopenstored, ondropfiles, status = null, dialog = null } = $props();
+  let { backend, strings, gpu, files, projects = [], onopenstored, ondropfiles, dialog = null, status = null } = $props();
   /** Champ de texte en place (S24.10) : posé au point cliqué de la vue. */
   let inline = $derived(status?.inline_text);
   let t = $derived(translator(strings));
