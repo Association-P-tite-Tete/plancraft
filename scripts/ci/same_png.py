@@ -2,7 +2,8 @@
 
 Le rendu de Chromium varie d'une capture à l'autre de quelques pixels d'une unité (bords
 arrondis anticrénelés) : la CI ne doit pas recommiter les captures du guide pour si peu.
-Même taille et aucun canal qui s'écarte de plus de TOLERANCE : code 0 ; sinon code 1.
+Même taille, au plus MAX_PIXELS pixels qui s'écartent de plus de TOLERANCE et aucun de plus de
+LIMIT : code 0 ; sinon code 1. Un vrai changement d'interface touche bien plus de pixels.
 
 Lancer : python3 scripts/ci/same_png.py ancienne.png nouvelle.png
 Sans dépendance (zlib seulement) : PNG 8 bits par canal, non entrelacé.
@@ -12,6 +13,8 @@ import sys
 import zlib
 
 TOLERANCE = 3
+MAX_PIXELS = 64
+LIMIT = 32
 CHANNELS = {0: 1, 2: 3, 4: 2, 6: 4}  # niveaux de gris, RVB, gris + alpha, RVBA
 
 
@@ -61,15 +64,24 @@ def decode(data):
     return w, h, bpp, rows
 
 
-def same(old, new, tolerance=TOLERANCE):
+def same(old, new, tolerance=TOLERANCE, max_pixels=MAX_PIXELS, limit=LIMIT):
     if old == new:
         return True
     a, b = decode(old), decode(new)
     if a[:3] != b[:3]:
         return False
+    bpp, off = a[2], 0
     for ra, rb in zip(a[3], b[3]):
-        if ra != rb and any(abs(x - y) > tolerance for x, y in zip(ra, rb)):
-            return False
+        if ra == rb:
+            continue
+        for i in range(0, len(ra), bpp):
+            d = max(abs(x - y) for x, y in zip(ra[i : i + bpp], rb[i : i + bpp]))
+            if d > limit:
+                return False
+            if d > tolerance:
+                off += 1
+                if off > max_pixels:
+                    return False
     return True
 
 

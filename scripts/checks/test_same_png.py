@@ -38,6 +38,12 @@ class SamePng(unittest.TestCase):
         noisy[5] = (201, 209, 220)
         self.assertTrue(same_png.same(png(BASE, 4, 3), png(noisy, 4, 3, filt=1)))
 
+    def test_quelques_pixels_anticrenelage(self):
+        noisy = list(BASE)
+        noisy[2] = (207, 210, 220)
+        self.assertTrue(same_png.same(png(BASE, 4, 3), png(noisy, 4, 3)))
+        self.assertFalse(same_png.same(png(BASE, 4, 3), png(noisy, 4, 3), max_pixels=0))
+
     def test_vrai_changement(self):
         changed = list(BASE)
         changed[5] = (20, 20, 20)
