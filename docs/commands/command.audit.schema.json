@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Contrôle la complétude des commandes du registre : exemples, exemples rejoués, messages d'erreur traduits, mode, annulation et résumés ; rend les manques de chaque commande.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Entrée de `command.audit`.",
+    "properties": {
+      "checks": {
+        "default": null,
+        "description": "Contrôles faits (`example`, `example_run`, `error_key`, `mode`, `inverse`, `summary`) ;\nabsents : tous.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "names": {
+        "default": null,
+        "description": "Commandes contrôlées ; absentes : toutes.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "title": "AuditInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Audited": {
+        "description": "Manques d'une commande.",
+        "properties": {
+          "missing": {
+            "items": {
+              "$ref": "#/$defs/Missing"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "missing"
+        ],
+        "type": "object"
+      },
+      "Missing": {
+        "description": "Manque d'une commande.",
+        "properties": {
+          "check": {
+            "description": "Contrôle en défaut.",
+            "type": "string"
+          },
+          "detail": {
+            "description": "Précision : langue, code d'erreur, numéro d'exemple et cause.",
+            "type": "string"
+          },
+          "excepted": {
+            "description": "Manque admis par `data/registry/audit_exceptions.json`.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "check",
+          "detail",
+          "excepted"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie de `command.audit`.",
+    "properties": {
+      "commands": {
+        "description": "Une ligne par commande contrôlée, dans l'ordre des noms.",
+        "items": {
+          "$ref": "#/$defs/Audited"
+        },
+        "type": "array"
+      },
+      "failing": {
+        "description": "Commandes qui ont au moins un manque hors exceptions.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "total": {
+        "description": "Nombre de commandes contrôlées.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "commands",
+      "total",
+      "failing"
+    ],
+    "title": "AuditOutput",
+    "type": "object"
+  },
+  "title": "command.audit"
+}

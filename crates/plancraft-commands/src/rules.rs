@@ -40,6 +40,7 @@ fn resolve<'a>(
     command: &str,
 ) -> Result<Resolved<'a>, CommandError> {
     let refs = ws.referential();
+    let jurisdiction = jurisdiction.map(plancraft_rules::canonical_jurisdiction);
     if jurisdiction.is_some_and(|j| !is_jurisdiction(j)) {
         return Err(crate::wall::invalid(command, "/jurisdiction"));
     }
@@ -108,35 +109,34 @@ impl CommandInfo for RulesList {
 impl Query<Workspace> for RulesList {
     fn run(&self, input: ListInput, ws: &Workspace) -> Result<ListOutput, CommandError> {
         let date = today(ws);
-        let rules = ws
-            .referential()
-            .packs()
-            .iter()
-            .filter(|p| {
-                input
-                    .jurisdiction
-                    .as_ref()
-                    .is_none_or(|j| j == p.jurisdiction())
-            })
-            .flat_map(|p| p.rules().iter().map(move |r| (p.jurisdiction(), r)))
-            .filter(|(_, r)| input.country.as_ref().is_none_or(|c| *c == r.country))
-            .filter(|(_, r)| input.domain.as_ref().is_none_or(|d| *d == r.domain))
-            .filter_map(|(jurisdiction, r)| {
-                let v = r.versions.iter().find(|v| v.valid_on(&date)).or_else(|| {
-                    r.versions
-                        .iter()
-                        .max_by(|a, b| a.valid_from.cmp(&b.valid_from))
-                })?;
-                (input.status.is_none_or(|s| s == v.status)).then(|| ListedRule {
-                    id: r.id.clone(),
-                    country: r.country.clone(),
-                    jurisdiction: jurisdiction.to_owned(),
-                    domain: r.domain.clone(),
-                    status: v.status,
-                    verified_on: v.verified_on.clone(),
+        let rules =
+            ws.referential()
+                .packs()
+                .iter()
+                .filter(|p| {
+                    input.jurisdiction.as_ref().is_none_or(|j| {
+                        plancraft_rules::canonical_jurisdiction(j) == p.jurisdiction()
+                    })
                 })
-            })
-            .collect();
+                .flat_map(|p| p.rules().iter().map(move |r| (p.jurisdiction(), r)))
+                .filter(|(_, r)| input.country.as_ref().is_none_or(|c| *c == r.country))
+                .filter(|(_, r)| input.domain.as_ref().is_none_or(|d| *d == r.domain))
+                .filter_map(|(jurisdiction, r)| {
+                    let v = r.versions.iter().find(|v| v.valid_on(&date)).or_else(|| {
+                        r.versions
+                            .iter()
+                            .max_by(|a, b| a.valid_from.cmp(&b.valid_from))
+                    })?;
+                    (input.status.is_none_or(|s| s == v.status)).then(|| ListedRule {
+                        id: r.id.clone(),
+                        country: r.country.clone(),
+                        jurisdiction: jurisdiction.to_owned(),
+                        domain: r.domain.clone(),
+                        status: v.status,
+                        verified_on: v.verified_on.clone(),
+                    })
+                })
+                .collect();
         Ok(ListOutput { rules })
     }
 }
@@ -373,8 +373,11 @@ pub struct PacksListInput {}
 /// Pack chargé.
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct ListedPack {
-    /// ISO 3166-1 alpha-2 (pays) ou ISO 3166-2 (région).
+    /// ISO 3166-1 alpha-2 (pays) ou ISO 3166-2 (région) ; `ZZ` pour le pack sans pays.
     pub jurisdiction: String,
+    /// Autre nom du pack : `none` pour le pack sans pays (S23.3).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub alias: Option<String>,
     /// Pack parent déclaré par le manifeste.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,
@@ -412,6 +415,8 @@ impl Query<Workspace> for RulesPacksList {
             .iter()
             .map(|p| ListedPack {
                 jurisdiction: p.manifest.jurisdiction.clone(),
+                alias: plancraft_rules::is_no_jurisdiction(p.jurisdiction())
+                    .then(|| plancraft_rules::NO_JURISDICTION_ALIAS.to_owned()),
                 parent: p.manifest.parent.clone(),
                 version: p.manifest.version.clone(),
                 published_on: p.manifest.published_on.clone(),

@@ -1,6 +1,7 @@
 //! Traduction du modèle en scène de vue plan : pièces (S05.1), murs (S03.1), doublages (S03.3),
 //! portes et fenêtres (S03.4, S03.5), trémies (S04.2), escaliers (S04.3), repères d'élévations
-//! (S06.3) et de coupes (S06.4), terrain (S20.1), appareils électriques (S08.1).
+//! (S06.3) et de coupes (S06.4), terrain (S20.1), appareils électriques (S08.1), toitures
+//! (S15.1).
 
 use plancraft_geom::WallFrame;
 use plancraft_model::{
@@ -122,6 +123,27 @@ pub fn plan_scene(p: &Project) -> Scene {
                 }
             }
         }
+        // Calepinages (S04.5/REQ-04) : contour de chaque élément posé, joints compris.
+        for l in &level.floor_layouts {
+            let Some((l, room)) = plancraft_commands::floor_layout::of_room(level, l.room_id)
+            else {
+                continue;
+            };
+            for piece in plancraft_commands::floor_layout::pieces(l, room) {
+                for ring in piece.region {
+                    items.push(Item {
+                        text: None,
+                        object_id: l.id,
+                        level_id: level.id,
+                        category: "floor_layout".into(),
+                        version: fingerprint(&ring),
+                        shape: Shape::Polygon(ring),
+                        layers: Vec::new(),
+                        stroke: true,
+                    });
+                }
+            }
+        }
         // Trémies (S04.2) : contour fermé et croix sur leur niveau, garde-corps sur les côtés
         // protégés ; en pointillé sur le niveau juste en dessous (REQ-06).
         for o in &level.slab_openings {
@@ -152,6 +174,38 @@ pub fn plan_scene(p: &Project) -> Scene {
                         stroke: true,
                     });
                 }
+            }
+        }
+        // Faux plafonds et coffrages (S04.6/REQ-05) : au-dessus du plan de coupe, en trait
+        // interrompu.
+        for d in &level.drop_ceilings {
+            for ring in plancraft_geom::dropceiling::polygon_of(level, d) {
+                let shape = Shape::Polygon(ring.clone());
+                items.push(Item {
+                    text: None,
+                    object_id: d.id,
+                    level_id: level.id,
+                    category: "hidden".into(),
+                    version: fingerprint(shape.points()),
+                    shape,
+                    layers: Vec::new(),
+                    stroke: true,
+                });
+            }
+        }
+        for b in &level.boxings {
+            for band in plancraft_geom::dropceiling::boxing_bands(b) {
+                let shape = Shape::Polygon(band);
+                items.push(Item {
+                    text: None,
+                    object_id: b.id,
+                    level_id: level.id,
+                    category: "hidden".into(),
+                    version: fingerprint(shape.points()),
+                    shape,
+                    layers: Vec::new(),
+                    stroke: true,
+                });
             }
         }
         // Escaliers (S04.3/REQ-11) : emprise, nez de marche (en pointillé au-delà de la ligne de
@@ -227,6 +281,10 @@ pub fn plan_scene(p: &Project) -> Scene {
                 });
             }
         }
+        // Toitures (S15.1/REQ-07) : égouts, rives, faîtages, arêtiers, noues, lucarnes et
+        // fenêtres de toit vus de dessus (catégorie `roof` : tiretée au-dessus de la coupe dans
+        // les plans, en trait plein dans le style `toiture`).
+        items.extend(roof_items(p, level));
         // Repères des élévations (S06.3/REQ-07).
         items.extend(crate::elevation::markers(p, level));
         // Repères des coupes (S06.4/REQ-07).
@@ -255,6 +313,51 @@ pub fn plan_scene(p: &Project) -> Scene {
         items,
         ..Default::default()
     }
+}
+
+/// Traits de toiture d'un niveau vus de dessus.
+fn roof_items(p: &Project, level: &plancraft_model::Level) -> Vec<Item> {
+    let mut out = Vec::new();
+    for g in plancraft_geom::roof::level_roofs(p, level) {
+        let mut push = |line: Vec<Point>| {
+            out.push(Item {
+                text: None,
+                object_id: g.roof_id,
+                level_id: level.id,
+                category: "roof".into(),
+                version: fingerprint(&line),
+                shape: Shape::Polyline(line),
+                layers: Vec::new(),
+                stroke: true,
+            });
+        };
+        for s in g.top_segments() {
+            push(vec![[s.a[0], s.a[1]], [s.b[0], s.b[1]]]);
+        }
+        let rings = g
+            .dormers
+            .iter()
+            .map(|d| &d.footprint)
+            .chain(g.windows.iter().map(|w| &w.footprint));
+        for ring in rings {
+            let mut closed = ring.clone();
+            if let Some(first) = ring.first() {
+                closed.push(*first);
+            }
+            push(closed);
+        }
+        // Faîtage des jacobines : du milieu de la façade au sommet de l'emprise.
+        for d in &g.dormers {
+            if d.footprint.len() == 5 {
+                let f = &d.footprint;
+                push(vec![
+                    [(f[0][0] + f[1][0]) / 2.0, (f[0][1] + f[1][1]) / 2.0],
+                    f[3],
+                ]);
+            }
+        }
+    }
+    out
 }
 
 /// Couches hachurées selon leur matériau ; les matériaux sans hachure sont omis.
@@ -509,4 +612,106 @@ pub(crate) fn fingerprint(points: &[Point]) -> u64 {
         }
     }
     h
+}
+
+// --- Toiture sélectionnée en vue plan (S15.5) ------------------------------------------------
+
+/// Unité d'affichage des pentes de toiture (préférence `roof_slope_unit`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SlopeUnit {
+    /// Degrés (défaut en France).
+    #[default]
+    Degrees,
+    /// Pourcentage (tangente × 100).
+    Percent,
+}
+
+/// Catégorie du contour d'égout de la toiture sélectionnée (REQ-03).
+pub const ROOF_SELECTED: &str = "roof_selected";
+/// Catégorie des flèches et textes de pente (REQ-04).
+pub const ROOF_SLOPE: &str = "roof_slope";
+/// Longueur d'une flèche de pente, en mm.
+const SLOPE_ARROW: f64 = 800.0;
+/// Hauteur du texte de pente, en mm.
+const SLOPE_TEXT: f64 = 180.0;
+
+/// Texte d'une pente : `35°` ou `70 %`.
+pub fn slope_text(deg: f64, unit: SlopeUnit) -> String {
+    match unit {
+        SlopeUnit::Degrees => format!("{}°", deg.round()),
+        SlopeUnit::Percent => format!("{} %", (deg.to_radians().tan() * 100.0).round()),
+    }
+}
+
+/// Surimpression de la toiture `roof_id` sélectionnée : contour d'égout (REQ-03), et sur chaque
+/// pan une flèche descendante avec sa pente (REQ-04). Vide si la toiture n'est pas calculable.
+pub fn roof_overlay(
+    p: &Project,
+    level: &plancraft_model::Level,
+    roof_id: ProjectId,
+    unit: SlopeUnit,
+) -> Vec<Item> {
+    let Some(g) = plancraft_geom::roof::level_roofs(p, level)
+        .into_iter()
+        .find(|g| g.roof_id == roof_id)
+    else {
+        return Vec::new();
+    };
+    let item = |category: &str, line: Vec<Point>| Item {
+        text: None,
+        object_id: roof_id,
+        level_id: level.id,
+        category: category.into(),
+        version: fingerprint(&line),
+        shape: Shape::Polyline(line),
+        layers: Vec::new(),
+        stroke: true,
+    };
+    let mut out = Vec::new();
+    let mut contour = g.eave_outline();
+    if let Some(first) = contour.first().copied() {
+        contour.push(first);
+        out.push(item(ROOF_SELECTED, contour));
+    }
+    for pan in &g.pans {
+        let (Some(c), d) = (g.pan_label_point(pan), pan.downhill()) else {
+            continue;
+        };
+        if d == [0.0, 0.0] {
+            continue;
+        }
+        let h = SLOPE_ARROW / 2.0;
+        let (a, b) = (
+            [c[0] - d[0] * h, c[1] - d[1] * h],
+            [c[0] + d[0] * h, c[1] + d[1] * h],
+        );
+        out.push(item(ROOF_SLOPE, vec![a, b]));
+        // Pointe : deux traits à 30° de part et d'autre de la flèche, vers le bas du pan.
+        let k = SLOPE_ARROW / 5.0;
+        let (cs, sn) = (30f64.to_radians().cos(), 30f64.to_radians().sin());
+        for s in [1.0, -1.0] {
+            let back = [-d[0] * cs - s * -d[1] * sn, -d[1] * cs + s * -d[0] * sn];
+            out.push(item(
+                ROOF_SLOPE,
+                vec![b, [b[0] + back[0] * k, b[1] + back[1] * k]],
+            ));
+        }
+        // Texte à côté de la flèche, sur la normale à gauche de la descente.
+        let side = [-d[1], d[0]];
+        let at = [
+            c[0] + side[0] * SLOPE_TEXT * 1.5,
+            c[1] + side[1] * SLOPE_TEXT * 1.5,
+        ];
+        let text = slope_text(pan.slope_deg, unit);
+        for line in crate::text::strokes(&text, at, SLOPE_TEXT, crate::text::Align::Center) {
+            out.push(item(ROOF_SLOPE, line));
+        }
+        out.push(crate::text::anchor_item(
+            level.id,
+            roof_id,
+            &text,
+            crate::text::anchor_points(&text, at, SLOPE_TEXT, crate::text::Align::Center),
+        ));
+    }
+    out
 }

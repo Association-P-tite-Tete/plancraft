@@ -1,0 +1,17 @@
+# Sommaire du guide utilisateur (S25.5) : une entrée par tâche, dans l'ordre de lecture.
+# Chaque page existe en français (docs/user/fr/) et en anglais (docs/user/en/), même nom de fichier.
+pages:
+  - demarrer
+  - murs
+  - ouvertures
+  - pieces
+  - cotes
+  - niveaux
+  - electricite
+  - plomberie
+  - cuisine
+  - feuilles
+  - export
+  - metres
+  - conformite
+  - assistant

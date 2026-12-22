@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 use crate::command::Kind;
-use crate::{CommandError, CommandInfo, Registry, Workspace};
+use crate::{CommandError, CommandInfo, Example, Registry, Workspace};
 
 /// Marque de schéma d'une commande de contrôle.
 pub const MARK: &str = "x-plancraft-check";
@@ -120,6 +120,10 @@ impl CommandInfo for ChecksRun {
     const NAME: &'static str = "checks.run";
     const SUMMARY_KEY: &'static str = "checks-run-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found", "invalid_input"];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "sources": ["stair.check"]}"#,
+        output: r#"{"findings": [], "failed_checks": [], "ran": ["stair.check"], "warnings": []}"#,
+    }];
 }
 
 /// Commandes marquées du registre, triées par nom, avec leur marque (REQ-03).

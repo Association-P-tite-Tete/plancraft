@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les blocs d'esquisse avec leur surface.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "default": null,
+        "description": "Niveau ; par défaut tous.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "BlockInfo": {
+        "properties": {
+          "area_mm2": {
+            "format": "double",
+            "type": "number"
+          },
+          "block_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RoomUsage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "block_id",
+          "level_id",
+          "name",
+          "points",
+          "area_mm2"
+        ],
+        "type": "object"
+      },
+      "RoomUsage": {
+        "description": "Usage d'une pièce (S05.1/REQ-07) ; libellés traduits par `room-usage-<usage>`.",
+        "enum": [
+          "living",
+          "dining",
+          "kitchen",
+          "bedroom",
+          "office",
+          "bathroom",
+          "shower_room",
+          "wc",
+          "hallway",
+          "entrance",
+          "laundry",
+          "storage",
+          "dressing",
+          "garage",
+          "cellar",
+          "attic",
+          "technical_room",
+          "veranda",
+          "other"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "blocks": {
+        "items": {
+          "$ref": "#/$defs/BlockInfo"
+        },
+        "type": "array"
+      },
+      "total_mm2": {
+        "description": "Surface totale des blocs listés, en mm².",
+        "format": "double",
+        "type": "number"
+      }
+    },
+    "required": [
+      "blocks",
+      "total_mm2"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "sketch.list"
+}

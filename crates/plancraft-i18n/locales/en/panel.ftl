@@ -30,8 +30,95 @@ panel-inspector-name = Properties
 panel-library-name = Library
 panel-journal-name = Journal
 panel-phases-name = Phases
+panel-help-name = Help
 panel-empty = No project open
 panel-close = Close panel
+
+# Sheets panel (S24.11)
+panel-sheets-name = Sheets
+panel-sheets-new = New sheet
+panel-sheets-new-name = Sheet
+panel-sheets-up = Move sheet up
+panel-sheets-down = Move sheet down
+panel-sheets-viewports = { $count } view(s)
+panel-sheets-place = Place on the sheet
+
+# Diagnostics panel (S21.1)
+panel-diagnostics-name = Diagnostics
+panel-diagnostics-empty = No diagnostic attached to the project.
+panel-diagnostics-until = valid until { $date } (excluded)
+panel-diagnostics-unlimited = no time limit
+panel-diagnostics-file = report attached
+panel-diagnostics-delete = Remove the diagnostic
+panel-diagnostics-add = Add a diagnostic
+panel-diagnostics-type = Diagnostic type
+panel-diagnostics-date = Date performed
+panel-diagnostics-usage = Use
+panel-diagnostics-path = Report path (PDF), optional
+panel-diagnostics-alerts = { $count } diagnostic(s) expired or expiring soon.
+
+# Buyer's pack panel (S11.4)
+panel-dossier-name = Buyer's pack
+panel-dossier-hint = One PDF: cover, contents, plans, areas per unit, works description, visuals and diagnostics.
+panel-dossier-lots = Units
+panel-dossier-no-lots = No unit: areas cover the whole property.
+panel-dossier-renders = Visuals
+panel-dossier-renders-hint = One image path (PNG, JPEG) per line; the first one illustrates the cover.
+panel-dossier-path = PDF file
+panel-dossier-path-hint = /path/buyers-pack.pdf
+panel-dossier-generate = Generate the pack
+panel-dossier-busy = Generating…
+panel-dossier-done = { $pages } pages written to { $path }.
+panel-dossier-missing = Sections left out for lack of data:
+panel-dossier-warning-rule-unverified = Area computed with an unverified rule
+panel-dossier-warning-ai-render = AI-generated visual, notice added
+panel-dossier-warning-diagnostic-expired = Expired diagnostic, to redo before signing
+
+# Rooms, areas and lots panel (S24.7)
+panel-rooms-name = Rooms
+panel-rooms-tab-rooms = Rooms
+panel-rooms-name-col = Name
+panel-rooms-usage = Use
+panel-rooms-floor = Floor
+panel-rooms-habitable = Habitable
+panel-rooms-total = Level total
+panel-rooms-all-levels = All levels
+panel-rooms-phase = Phase
+panel-rooms-phase-existing = Existing
+panel-rooms-phase-projected = Proposed
+panel-rooms-empty = No closed room on this level: close the walls for a room to appear.
+panel-rooms-select-hint = Click: select and frame; double click: rename
+panel-lots-create = Create the lot ({ $count } room(s))
+panel-rooms-unverified-badge = unverified
+panel-rooms-unverified-badge-hint = Value computed with a rule not yet checked against the official text.
+
+# Takeoff and estimate panel (S24.12)
+panel-takeoff-name = Takeoff
+panel-takeoff-tab = Takeoff
+panel-takeoff-group-by = Group by
+panel-takeoff-by-lot = Lot
+panel-takeoff-by-room = Room
+panel-takeoff-by-phase = Phase
+panel-takeoff-ungrouped = No group
+panel-takeoff-empty = Nothing to measure yet.
+panel-takeoff-pick-hint = Select and frame the objects of this line
+panel-takeoff-format = Format
+panel-takeoff-path = File
+panel-takeoff-export = Export
+panel-takeoff-exported = Table written: { $path }
+panel-estimate-designation = Description
+panel-estimate-quantity = Quantity
+panel-estimate-unit-price = Net unit price
+panel-estimate-total = Net total
+panel-estimate-vat-rate = VAT %
+panel-estimate-price-missing = no price
+panel-estimate-price-save = Save price
+panel-estimate-frozen-on = frozen on { $date }
+panel-estimate-frozen-delta = (library: { $delta } difference)
+panel-estimate-freeze = Freeze prices
+panel-estimate-freeze-confirm = Copy { $count } library prices into the project?
+panel-estimate-cancel = Cancel
+panel-estimate-frozen-done = { $count } prices frozen in the project.
 
 # Compliance panel (S24.13)
 panel-checks-name = Compliance

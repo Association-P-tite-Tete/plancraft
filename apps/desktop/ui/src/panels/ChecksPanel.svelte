@@ -80,7 +80,7 @@
       </select>
     </label>
   </div>
-  {#each out?.failed_checks ?? [] as f (f.source)}
+  {#each out?.failed_checks ?? [] as f}
     <p class="error" data-checks-failed={f.source}>{t("panel-checks-failed", { source: f.source, code: f.code })}</p>
   {/each}
   <ChecksList findings={shown} {explained} {t} onPick={pick} onExplain={explain} />

@@ -236,13 +236,16 @@ fn req06_controle_en_echec() {
 fn req07_statut_de_la_regle() {
     let mut t = T::new();
     let up = t.upper();
-    t.stair(&up, json!({"going": 220}));
+    t.stair(&up, json!({"going": 220, "risers": 10}));
     let out = t.run("checks.run", json!({}));
     let listed = t
         .reg
         .execute("rules.list", json!({}), &mut t.ws)
         .unwrap()
         .output;
+    // Hauteur de marche et relation de Blondel : deux règles citées, de statuts qui évoluent
+    // avec la relecture du pack ; seul l'accord avec le référentiel est vérifié.
+    let mut cited = Vec::new();
     for f in out["findings"].as_array().unwrap() {
         let Some(rule) = f["rule_id"].as_str() else {
             continue;
@@ -254,12 +257,11 @@ fn req07_statut_de_la_regle() {
             .find(|r| r["id"] == rule)
             .map(|r| r["status"].clone());
         assert_eq!(Some(f["rule_status"].clone()), status, "{rule}");
+        cited.push(rule);
     }
-    assert!(out["findings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|f| f["rule_status"] == "unverified"));
+    for rule in ["fr.stairs.riser_height", "fr.stairs.blondel"] {
+        assert!(cited.contains(&rule), "{rule} absente : {cited:?}");
+    }
 }
 
 /// REQ-13 : juridiction sans règle : avertissement `no_regulatory_check` ; filtre par niveau.

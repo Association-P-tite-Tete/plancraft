@@ -59,9 +59,11 @@ pub fn room_regions(walls: &[Wall], types: &[WallType]) -> Vec<Region> {
         .into_iter()
         .filter(|shape| {
             let outer = &shape[0];
+            // Tolérance large : le calcul booléen arrondit les coordonnées à sa grille, qui
+            // dépasse le micromètre quand l'emprise n'a pas de cotes rondes (S03.7).
             !outer
                 .iter()
-                .any(|p| (p[0] - (x0 - m)).abs() < 1e-6 || (p[1] - (y0 - m)).abs() < 1e-6)
+                .any(|p| (p[0] - (x0 - m)).abs() < 1.0 || (p[1] - (y0 - m)).abs() < 1.0)
         })
         .map(|shape| {
             shape

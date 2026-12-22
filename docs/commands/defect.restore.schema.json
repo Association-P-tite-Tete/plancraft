@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet les désordres et les ressources du projet (annulation).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "Asset": {
+        "additionalProperties": false,
+        "description": "Ressource référencée par le projet.",
+        "properties": {
+          "media_type": {
+            "description": "Type de média (ex. `image/png`).",
+            "type": "string"
+          },
+          "name": {
+            "description": "Nom d'origine du fichier, pour l'affichage.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size": {
+            "description": "Taille en octets.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "media_type",
+          "size"
+        ],
+        "type": "object"
+      },
+      "Defect": {
+        "additionalProperties": false,
+        "description": "Désordre repéré sur un niveau.",
+        "properties": {
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/DefectKind"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "number": {
+            "description": "Numéro du repère, à partir de 1 : le plus grand du projet plus un.",
+            "format": "uint32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "photos": {
+            "description": "Photos : ressources du projet (empreintes SHA-256), dans l'ordre.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "position": {
+            "description": "Position en plan, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "severity": {
+            "description": "Gravité : 1 (mineure), 2 (moyenne), 3 (grave).",
+            "format": "uint8",
+            "maximum": 3,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "view_dir_deg": {
+            "description": "Direction de prise de vue en plan, en degrés dans `[0, 360)`, sens trigonométrique depuis\nl'axe +X du plan.",
+            "format": "double",
+            "maximum": 360.0,
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "level_id",
+          "position",
+          "kind",
+          "severity"
+        ],
+        "type": "object"
+      },
+      "DefectKind": {
+        "description": "Type de désordre.",
+        "oneOf": [
+          {
+            "const": "crack",
+            "description": "Fissure.",
+            "type": "string"
+          },
+          {
+            "const": "damp",
+            "description": "Humidité, infiltration, condensation.",
+            "type": "string"
+          },
+          {
+            "const": "alignment",
+            "description": "Défaut d'aplomb, de niveau ou de planéité.",
+            "type": "string"
+          },
+          {
+            "const": "mould",
+            "description": "Moisissures, champignons.",
+            "type": "string"
+          },
+          {
+            "const": "wood",
+            "description": "Insectes xylophages, pourriture du bois.",
+            "type": "string"
+          },
+          {
+            "const": "equipment",
+            "description": "Équipement défectueux (électricité, plomberie, chauffage).",
+            "type": "string"
+          },
+          {
+            "const": "other",
+            "description": "Autre.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "assets": {
+        "additionalProperties": {
+          "$ref": "#/$defs/Asset"
+        },
+        "description": "Ressources du projet à remettre.",
+        "type": "object",
+        "x-plancraft-mode": "simple"
+      },
+      "defects": {
+        "items": {
+          "$ref": "#/$defs/Defect"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "defects",
+      "assets"
+    ],
+    "title": "RestoreInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "defect.restore"
+}
