@@ -97,7 +97,14 @@ fn req09_req10_disposition_gardee() {
         .collect();
     assert_eq!(
         ids,
-        ["inspector", "library", "journal", "sheets", "diagnostics", "help"]
+        [
+            "inspector",
+            "library",
+            "journal",
+            "sheets",
+            "diagnostics",
+            "help"
+        ]
     );
     d.ui_call(
         "ui.layout.set",
