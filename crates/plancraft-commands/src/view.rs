@@ -727,6 +727,8 @@ pub fn styles() -> Vec<Style> {
             ("route_light", "electrical_light", 0.3),
             ("route_socket", "electrical_socket", 0.3),
             ("route_special", "electrical_special", 0.3),
+            ("route_control", "electrical_light", 0.15),
+            ("route_network", "electrical_network", 0.3),
         ]
         .map(|(route, family, stroke_mm)| {
             let color = ELEC_FAMILIES

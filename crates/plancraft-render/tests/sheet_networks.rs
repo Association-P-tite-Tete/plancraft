@@ -326,3 +326,72 @@ fn req06_cheminement_en_plan() {
     assert_eq!(count("electricite/route_light"), 1);
     assert_eq!(count("electricite/route_socket"), 0);
 }
+
+/// REQ-09 : une commande liée rejoint son point lumineux, une prise de communication part du
+/// tableau faute de coffret.
+#[test]
+fn req09_commandes_et_communication() {
+    let mut h = house();
+    let (l, upper) = (h.t.level.clone(), h.upper.clone());
+    let switch = T::id(
+        &h.t.ok(
+            "elec.place",
+            json!({"level_id": upper, "kind": "switch", "point": [100, 3000], "height": 1100}),
+        )["device_id"],
+    );
+    let light = h.light.clone();
+    h.t.ok(
+        "elec.link",
+        json!({"control_id": switch, "target_ids": [light]}),
+    );
+    let rj = T::id(
+        &h.t.ok(
+            "elec.place",
+            json!({"level_id": l, "kind": "rj45", "point": [7900, 4000], "height": 300}),
+        )["device_id"],
+    );
+    let all = routes(&mut h, json!({}));
+    let of = |family: &str| {
+        let found: Vec<&Value> = all.iter().filter(|r| r["family"] == family).collect();
+        assert_eq!(found.len(), 1, "{family}");
+        found[0].clone()
+    };
+    let control = of("control");
+    assert_eq!(control["device_id"], switch.as_str());
+    assert_eq!(control["circuit_id"], h.circuits[1].as_str());
+    let p = control["points"].as_array().unwrap();
+    assert_eq!(p[0], json!([100.0, 3000.0, 3800.0]));
+    assert_eq!(p[p.len() - 1], json!([3000.0, 5900.0, 4500.0]));
+    let network = of("network");
+    assert_eq!(network["device_id"], rj.as_str());
+    let p = network["points"].as_array().unwrap();
+    assert_eq!(p[0][2], 1400.0);
+    assert_eq!(p[p.len() - 1], json!([7900.0, 4000.0, 300.0]));
+}
+
+/// REQ-10 : un parcours qui traverserait une trémie passe à côté.
+#[test]
+fn req10_trace_a_cote_de_la_tremie() {
+    let mut h = house();
+    let upper = h.upper.clone();
+    let inside = |r: &Value| {
+        let p: Vec<[f64; 3]> = serde_json::from_value(r["points"].clone()).unwrap();
+        p.windows(2).any(|w| {
+            (0..=100).any(|i| {
+                let t = f64::from(i) / 100.0;
+                let q = [
+                    w[0][0] + t * (w[1][0] - w[0][0]),
+                    w[0][1] + t * (w[1][1] - w[0][1]),
+                ];
+                q[0] > 5000.0 && q[0] < 7000.0 && q[1] > 2000.0 && q[1] < 4000.0
+            })
+        })
+    };
+    assert!(inside(&routes(&mut h, json!({}))[0]));
+    h.t.ok(
+        "slab_opening.create",
+        json!({"level_id": upper, "polygon": [[5000, 2000], [7000, 2000], [7000, 4000], [5000, 4000]], "usage": "stairs"}),
+    );
+    let all = routes(&mut h, json!({}));
+    assert!(!inside(&all[0]));
+}

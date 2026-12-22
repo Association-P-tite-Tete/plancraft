@@ -4,10 +4,14 @@
 //! terrain (raccordement électrique de S20.3), les tableaux et les appareils de leurs circuits.
 //! Il est indicatif, comme une esquisse d'architecte : de l'arrivée au tableau, puis du tableau
 //! au plafond du niveau de l'appareil, le long des axes du mur du tableau, et enfin à la verticale
-//! de l'appareil. Il ne tient compte ni des obstacles, ni des regroupements de câbles, et ne
-//! remplace pas l'étude d'un électricien.
+//! de l'appareil. Parmi quelques parcours à angle droit, il prend celui qui évite le mieux les
+//! trémies et le dehors. Une commande liée rejoint son point lumineux, une prise de communication
+//! part du coffret de communication, à défaut du tableau. Ni les regroupements de câbles, ni la
+//! structure n'entrent en compte : il ne remplace pas l'étude d'un électricien.
 
-use plancraft_model::{CircuitUsage, ElecPanel, Level, Project, ProjectId, SiteFeatureKind};
+use plancraft_model::{
+    CircuitUsage, ElecKind, ElecPanel, Level, Project, ProjectId, SiteFeatureKind,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -35,6 +39,10 @@ pub enum RouteFamily {
     Sockets,
     /// Circuits spécialisés.
     Special,
+    /// Commande (interrupteur, bouton-poussoir…) vers l'appareil qu'elle commande.
+    Control,
+    /// Communication : RJ45 et télévision.
+    Network,
 }
 
 impl RouteFamily {
@@ -49,9 +57,10 @@ impl RouteFamily {
     /// Rang du faisceau, à partir du tableau.
     fn lane(self) -> f64 {
         match self {
-            Self::Supply | Self::Lighting => 0.0,
+            Self::Supply | Self::Lighting | Self::Control => 0.0,
             Self::Sockets => 1.0,
             Self::Special => 2.0,
+            Self::Network => 3.0,
         }
     }
 }
@@ -63,7 +72,7 @@ pub struct Route {
     pub panel_id: ProjectId,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub circuit_id: Option<ProjectId>,
-    /// Appareil desservi ; absent pour l'arrivée.
+    /// Appareil desservi, ou commande d'où part le tracé ; absent pour l'arrivée.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_id: Option<ProjectId>,
     /// Points `[x, y, z]` en mm, `z` altitude absolue.
@@ -109,6 +118,152 @@ fn axis(p: &Project, level: &Level, at: [f64; 2]) -> [f64; 2] {
 fn corner(a: [f64; 2], b: [f64; 2], dir: [f64; 2]) -> [f64; 2] {
     let t = (b[0] - a[0]) * dir[0] + (b[1] - a[1]) * dir[1];
     [a[0] + dir[0] * t, a[1] + dir[1] * t]
+}
+
+/// Pas de contrôle d'un parcours, en mm.
+const SAMPLE_MM: f64 = 100.0;
+/// Écart gardé entre un parcours et le bord d'une trémie, en mm.
+const VOID_MARGIN_MM: f64 = 150.0;
+
+/// Plafond d'un niveau tel que le voit un faisceau : pièces et murs, moins les trémies du niveau
+/// au-dessus.
+struct Ceiling<'a> {
+    level: &'a Level,
+    voids: Vec<&'a [[f64; 2]]>,
+}
+
+impl<'a> Ceiling<'a> {
+    fn of(p: &'a Project, level: &'a Level) -> Self {
+        let above = p
+            .levels
+            .iter()
+            .filter(|l| l.elevation > level.elevation)
+            .min_by(|a, b| a.elevation.total_cmp(&b.elevation));
+        Self {
+            level,
+            voids: above
+                .iter()
+                .flat_map(|l| &l.slab_openings)
+                .map(|o| o.polygon.as_slice())
+                .collect(),
+        }
+    }
+
+    /// Vrai si un faisceau peut passer en `q`.
+    fn carries(&self, q: [f64; 2]) -> bool {
+        let clear = |ring: &[[f64; 2]]| {
+            plancraft_geom::label::signed_distance(&vec![ring.to_vec()], q) < -VOID_MARGIN_MM
+        };
+        if !self.voids.iter().all(|v| clear(v)) {
+            return false;
+        }
+        // Sans pièce, le contour du bâtiment n'est pas connu.
+        self.level.rooms.is_empty()
+            || self
+                .level
+                .rooms
+                .iter()
+                .any(|r| plancraft_geom::ceiling::contains(&r.polygon, q))
+            || self.level.walls.iter().any(|w| {
+                let (d, l) = (
+                    [w.end[0] - w.start[0], w.end[1] - w.start[1]],
+                    w.length().max(f64::MIN_POSITIVE),
+                );
+                let v = [q[0] - w.start[0], q[1] - w.start[1]];
+                let t = ((v[0] * d[0] + v[1] * d[1]) / (l * l)).clamp(0.0, 1.0);
+                (v[0] - d[0] * t).hypot(v[1] - d[1] * t) <= w.thickness
+            })
+    }
+
+    /// Longueur d'un parcours hors du plafond, en pas de contrôle.
+    fn blocked(&self, line: &[[f64; 2]]) -> usize {
+        line.windows(2)
+            .map(|w| {
+                let (a, b) = (w[0], w[1]);
+                let n = ((b[0] - a[0]).hypot(b[1] - a[1]) / SAMPLE_MM).ceil() as usize;
+                (1..n)
+                    .filter(|i| {
+                        let t = *i as f64 / n as f64;
+                        !self.carries([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])])
+                    })
+                    .count()
+            })
+            .sum()
+    }
+
+    /// Parcours à angle droit de `a` à `b`, selon `dir` et sa perpendiculaire : un coude, sinon
+    /// deux coudes, celui qui sort le moins du plafond puis le plus court.
+    fn run(&self, a: [f64; 2], b: [f64; 2], dir: [f64; 2]) -> Vec<[f64; 2]> {
+        let n = [-dir[1], dir[0]];
+        let mut best: Option<(usize, f64, Vec<[f64; 2]>)> = None;
+        let mut offer = |line: Vec<[f64; 2]>| {
+            let length = line
+                .windows(2)
+                .map(|w| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]))
+                .sum::<f64>();
+            let out = self.blocked(&line);
+            if best
+                .as_ref()
+                .is_none_or(|(o, l, _)| (out, length + 1.0) < (*o, *l))
+            {
+                best = Some((out, length, line));
+            }
+            out == 0
+        };
+        if offer(vec![a, corner(a, b, dir), b]) || offer(vec![a, corner(a, b, n), b]) {
+            return best.map(|b| b.2).unwrap_or_default();
+        }
+        for axis in [dir, n] {
+            let side = [-axis[1], axis[0]];
+            let (across, along) = (
+                (b[0] - a[0]) * side[0] + (b[1] - a[1]) * side[1],
+                (b[0] - a[0]) * axis[0] + (b[1] - a[1]) * axis[1],
+            );
+            for k in -DETOURS..=DETOURS {
+                // Écart le long de `axis`, puis travers, puis retour.
+                let t = along / 2.0 + f64::from(k) * DETOUR_MM;
+                let c = [a[0] + axis[0] * t, a[1] + axis[1] * t];
+                let d = [c[0] + side[0] * across, c[1] + side[1] * across];
+                offer(vec![a, c, d, b]);
+            }
+        }
+        best.map(|b| b.2).unwrap_or_default()
+    }
+}
+
+/// Détours essayés de part et d'autre du milieu, et leur pas en mm.
+const DETOURS: i32 = 24;
+const DETOUR_MM: f64 = 250.0;
+
+/// Tracé sous le plafond du niveau `level`, de `from` à `to` (altitudes absolues).
+fn under_ceiling(
+    p: &Project,
+    level: &Level,
+    from: [f64; 3],
+    to: [f64; 3],
+    dir: [f64; 2],
+    shift: f64,
+) -> Vec<[f64; 3]> {
+    // Faisceau sous le plafond, jamais plus bas que l'appareil desservi.
+    let run =
+        (level.elevation + plancraft_model::clear_height(level, &p.levels) - shift).max(to[2]);
+    let mut points = vec![from];
+    points.extend(
+        Ceiling::of(p, level)
+            .run([from[0], from[1]], [to[0], to[1]], dir)
+            .into_iter()
+            .map(|q| [q[0], q[1], run]),
+    );
+    points.push(to);
+    points
+}
+
+/// Appareil `id` et son niveau.
+fn device(p: &Project, id: ProjectId) -> Option<(&Level, &plancraft_model::ElecDevice)> {
+    p.levels.iter().find_map(|l| {
+        let d = l.electrical_devices.iter().find(|d| d.id == id)?;
+        Some((l, d))
+    })
 }
 
 /// Position du coffret d'arrivée `[x, y, z]` d'un tableau, et tracé depuis le réseau : bout du
@@ -160,7 +315,7 @@ pub fn panel_axis(p: &Project, panel: &ElecPanel) -> Option<[f64; 3]> {
 }
 
 /// Tracés de principe du projet : arrivée de chaque tableau, puis un tracé par appareil de ses
-/// circuits, dans l'ordre des circuits.
+/// circuits, dans l'ordre des circuits ; ensuite les commandes liées et la communication.
 pub fn routes(p: &Project) -> Vec<Route> {
     let mut out = Vec::new();
     for panel in &p.electrical_panels {
@@ -183,36 +338,107 @@ pub fn routes(p: &Project) -> Vec<Route> {
             let family = RouteFamily::of(c.usage);
             let shift = family.lane() * LANE_MM;
             for id in &c.devices {
-                let Some((level, d)) = p.levels.iter().find_map(|l| {
-                    let d = l.electrical_devices.iter().find(|d| d.id == *id)?;
-                    Some((l, d))
-                }) else {
+                let Some((level, d)) = device(p, *id) else {
                     continue;
                 };
-                // Faisceau sous le plafond du niveau de l'appareil, jamais plus bas que lui.
-                let z1 = level.elevation + d.height;
-                let run = (level.elevation + plancraft_model::clear_height(level, &p.levels)
-                    - shift)
-                    .max(z1);
                 let foot = [start[0] + dir[0] * shift, start[1] + dir[1] * shift];
-                let bend = corner(foot, d.point, dir);
+                let to = [d.point[0], d.point[1], level.elevation + d.height];
+                let from = [foot[0], foot[1], z0];
                 out.push(route(
                     family,
                     panel.id,
                     Some(c.id),
                     Some(d.id),
-                    vec![
-                        [foot[0], foot[1], z0],
-                        [foot[0], foot[1], run],
-                        [bend[0], bend[1], run],
-                        [d.point[0], d.point[1], run],
-                        [d.point[0], d.point[1], z1],
-                    ],
+                    under_ceiling(p, level, from, to, dir, shift),
                 ));
             }
         }
     }
+    controls(p, &mut out);
+    network(p, &mut out);
     out
+}
+
+/// Commandes liées : de chaque commande à l'appareil commandé, sous le plafond de la commande.
+fn controls(p: &Project, out: &mut Vec<Route>) {
+    for link in crate::elec_link::live_links(p) {
+        let served = p.electrical_panels.iter().find_map(|x| {
+            let c = x
+                .circuits
+                .iter()
+                .find(|c| c.devices.contains(&link.target_id))?;
+            Some((x.id, c.id))
+        });
+        let (Some((panel, circuit)), Some((level, control)), Some((above, target))) = (
+            served,
+            device(p, link.control_id),
+            device(p, link.target_id),
+        ) else {
+            continue;
+        };
+        let from = [
+            control.point[0],
+            control.point[1],
+            level.elevation + control.height,
+        ];
+        let to = [
+            target.point[0],
+            target.point[1],
+            above.elevation + target.height,
+        ];
+        let dir = axis(p, level, control.point);
+        out.push(route(
+            RouteFamily::Control,
+            panel,
+            Some(circuit),
+            Some(control.id),
+            under_ceiling(p, above, from, to, dir, 0.0),
+        ));
+    }
+}
+
+/// Prises de communication : depuis le coffret de communication, à défaut le premier tableau.
+fn network(p: &Project, out: &mut Vec<Route>) {
+    let Some(panel) = p.electrical_panels.first() else {
+        return;
+    };
+    let devices = || {
+        p.levels
+            .iter()
+            .flat_map(|l| l.electrical_devices.iter().map(move |d| (l, d)))
+    };
+    let shift = RouteFamily::Network.lane() * LANE_MM;
+    let start = devices()
+        .find(|(_, d)| d.kind == ElecKind::CommunicationBox)
+        .map(|(l, d)| (l, [d.point[0], d.point[1], l.elevation + d.height]))
+        .or_else(|| {
+            let l = p.levels.iter().find(|l| l.id == panel.level_id)?;
+            Some((l, panel_axis(p, panel)?))
+        });
+    let Some((home, at)) = start else {
+        return;
+    };
+    let dir = axis(p, home, [at[0], at[1]]);
+    let from = [at[0] + dir[0] * shift, at[1] + dir[1] * shift, at[2]];
+    let assigned = |id| {
+        p.electrical_panels
+            .iter()
+            .flat_map(|x| &x.circuits)
+            .any(|c| c.devices.contains(&id))
+    };
+    for (level, d) in devices() {
+        if !matches!(d.kind, ElecKind::Rj45 | ElecKind::TvSocket) || assigned(d.id) {
+            continue;
+        }
+        let to = [d.point[0], d.point[1], level.elevation + d.height];
+        out.push(route(
+            RouteFamily::Network,
+            panel.id,
+            None,
+            Some(d.id),
+            under_ceiling(p, level, from, to, dir, shift),
+        ));
+    }
 }
 
 // --- elec.route.list ---------------------------------------------------------------------------
@@ -232,7 +458,7 @@ pub struct ListInput {
 
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct ListOutput {
-    /// Toujours vrai : tracé de principe calculé, sans obstacles ni regroupements ; il ne
+    /// Toujours vrai : tracé de principe calculé, sans structure ni regroupements ; il ne
     /// remplace pas l'étude d'un électricien.
     pub indicative: bool,
     pub routes: Vec<Route>,
