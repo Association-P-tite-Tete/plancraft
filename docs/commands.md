@@ -54,11 +54,13 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Rapports d'incident (`crash.*`) | [`crash.report`](#crashreport) |
 | Désordres de visite (`defect.*`) | [`defect.add`](#defectadd), [`defect.delete`](#defectdelete), [`defect.list`](#defectlist), [`defect.restore`](#defectrestore), [`defect.update`](#defectupdate) |
 | Description (`description.*`) | [`description.edit`](#descriptionedit), [`description.export`](#descriptionexport), [`description.generate`](#descriptiongenerate), [`description.restore`](#descriptionrestore) |
+| Diagnostic (`diagnostic.*`) | [`diagnostic.add`](#diagnosticadd), [`diagnostic.delete`](#diagnosticdelete), [`diagnostic.list`](#diagnosticlist), [`diagnostic.restore`](#diagnosticrestore), [`diagnostic.update`](#diagnosticupdate) |
 | Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Lucarnes (`dormer.*`) | [`dormer.create`](#dormercreate), [`dormer.delete`](#dormerdelete), [`dormer.update`](#dormerupdate) |
+| Dossier acquéreur (`dossier.*`) | [`dossier.generate`](#dossiergenerate) |
 | Faux plafonds (`dropceiling.*`) | [`dropceiling.create`](#dropceilingcreate), [`dropceiling.delete`](#dropceilingdelete), [`dropceiling.list`](#dropceilinglist), [`dropceiling.restore`](#dropceilingrestore), [`dropceiling.update`](#dropceilingupdate) |
-| Électricité (`elec.*`) | [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
+| Électricité (`elec.*`) | [`elec.bom`](#elecbom), [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild), [`estimate.export`](#estimateexport) |
 | Exports (`export.*`) | [`export.anonymize_preview`](#exportanonymize_preview), [`export.dxf`](#exportdxf), [`export.gltf`](#exportgltf), [`export.ifc`](#exportifc), [`export.obj`](#exportobj), [`export.pdf`](#exportpdf), [`export.print3d`](#exportprint3d), [`export.usdz`](#exportusdz) |
@@ -67,9 +69,11 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Charpente (`framing.*`) | [`framing.bom`](#framingbom), [`framing.delete`](#framingdelete), [`framing.generate`](#framinggenerate), [`framing.update`](#framingupdate) |
 | Repères de construction (`guide.*`) | [`guide.create`](#guidecreate), [`guide.delete`](#guidedelete), [`guide.list`](#guidelist), [`guide.restore`](#guiderestore) |
+| Aide (`help.*`) | [`help.context`](#helpcontext), [`help.search`](#helpsearch), [`help.topic`](#helptopic) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
 | Jeu d'icônes (`icon.*`) | [`icon.list`](#iconlist) |
+| Ifc (`ifc.*`) | [`ifc.validate`](#ifcvalidate) |
 | Imports (`import.*`) | [`import.dxf`](#importdxf), [`import.ifc`](#importifc), [`import.ifc.restore`](#importifcrestore), [`import.model`](#importmodel), [`import.sh3d`](#importsh3d) |
 | Échanges (`io.*`) | [`io.dwg.convert`](#iodwgconvert), [`io.formats.list`](#ioformatslist) |
 | Issue (`issue.*`) | [`issue.create`](#issuecreate), [`issue.list`](#issuelist), [`issue.open`](#issueopen), [`issue.restore`](#issuerestore) |
@@ -109,13 +113,14 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Coupes (`section.*`) | [`section.create`](#sectioncreate), [`section.delete`](#sectiondelete), [`section.drawing`](#sectiondrawing), [`section.list`](#sectionlist), [`section.restore`](#sectionrestore), [`section.update`](#sectionupdate) |
 | Sélection partagée (`selection.*`) | [`selection.get`](#selectionget), [`selection.set`](#selectionset) |
 | Feuilles de mise en page (`sheet.*`) | [`sheet.create`](#sheetcreate), [`sheet.delete`](#sheetdelete), [`sheet.list`](#sheetlist), [`sheet.restore`](#sheetrestore), [`sheet.revision.add`](#sheetrevisionadd), [`sheet.revision.list`](#sheetrevisionlist), [`sheet.table.move`](#sheettablemove), [`sheet.update`](#sheetupdate) |
-| Terrain (`site.*`) | [`site.feature.delete`](#sitefeaturedelete), [`site.feature.place`](#sitefeatureplace), [`site.get`](#siteget), [`site.parcel.import_cadastre`](#siteparcelimport_cadastre), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_north`](#siteset_north) |
+| Terrain (`site.*`) | [`site.feature.delete`](#sitefeaturedelete), [`site.feature.place`](#sitefeatureplace), [`site.get`](#siteget), [`site.parcel.import_cadastre`](#siteparcelimport_cadastre), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_location`](#siteset_location), [`site.set_north`](#siteset_north) |
 | Plan de masse (`siteplan.*`) | [`siteplan.create`](#siteplancreate), [`siteplan.delete`](#siteplandelete), [`siteplan.setback_dims`](#siteplansetback_dims) |
 | Esquisse par blocs de pièces (`sketch.*`) | [`sketch.convert`](#sketchconvert), [`sketch.create`](#sketchcreate), [`sketch.delete`](#sketchdelete), [`sketch.list`](#sketchlist), [`sketch.restore`](#sketchrestore), [`sketch.update`](#sketchupdate) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Accrochages (`snap.*`) | [`snap.get`](#snapget), [`snap.restore`](#snaprestore), [`snap.set`](#snapset) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
+| Ensoleillement (`sun.*`) | [`sun.set`](#sunset), [`sun.study`](#sunstudy) |
 | Surfaces (`surface.*`) | [`surface.methods.list`](#surfacemethodslist), [`surface.report`](#surfacereport) |
 | Takeoff (`takeoff.*`) | [`takeoff.compute`](#takeoffcompute), [`takeoff.export`](#takeoffexport), [`takeoff.rules`](#takeoffrules), [`takeoff.shape.create`](#takeoffshapecreate), [`takeoff.shape.delete`](#takeoffshapedelete), [`takeoff.shape.restore`](#takeoffshaperestore), [`takeoff.shape.update`](#takeoffshapeupdate) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
@@ -1630,6 +1635,208 @@ Sortie de la commande :
 
 Schéma : [`commands/description.restore.schema.json`](commands/description.restore.schema.json)
 
+## Diagnostic (`diagnostic.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `diagnostic.add` | write | Rattache au projet un diagnostic (type, date, usage, résultat, lot, rapport joint) et rend sa fin de validité. |
+| `diagnostic.delete` | write | Retire un diagnostic du projet. |
+| `diagnostic.list` | read | Liste les diagnostics avec leur fin de validité, leur statut et les alertes d'expiration. |
+| `diagnostic.restore` | write | Remet les diagnostics et les ressources du projet (annulation). |
+| `diagnostic.update` | write | Modifie un diagnostic : type, date, usage, résultat, lot ou rapport joint. |
+
+### `diagnostic.add`
+
+**write** : Rattache au projet un diagnostic (type, date, usage, résultat, lot, rapport joint) et rend sa fin de validité.
+
+- En bref : entrée `{doc, type, date, usage?: "sale"|"rental", result?, below_threshold?, lot_id?, file_path?, asset_id?}` ; sortie `{diagnostic_id, valid_until?, file?}` ; inverse : `diagnostic.restore` (diagnostics et ressources précédents)
+- 9 types : `asbestos` (amiante), `lead` (plomb), `termites`, `electrical`, `gas`, `dpe`, `risks` (état des risques), `sanitation` (assainissement), `measurement` (mesurage) ; usage par défaut : vente
+- Fin de validité calculée à la lecture avec la règle `<pays>.diagnostics.<type>` du référentiel (S18.14), jamais enregistrée : version en vigueur à la date du diagnostic, sinon celle du jour (anciens DPE). Fin **exclue** (le diagnostic n'est plus valable ce jour-là), en mois calendaires
+- Plomb `below_threshold` : sans limite de durée ; amiante en vente fait avant la date du référentiel : à refaire ; amiante et mesurage : sans terme ; termites et assainissement en location : non exigés ; âge de l'installation (électricité, gaz) non contrôlé
+- Rapport joint (PDF, PNG, JPEG, WebP) rangé dans les ressources du paquet sous son empreinte SHA-256 ; le rejeu le désigne par `asset_id` sans relire le fichier
+- Erreurs : `unknown_diagnostic_type`, `lot_not_found`, `unsupported_media_type`, `asset_too_large`, `file_not_found`, `invalid_input` (date illisible)
+- Story : S21.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `asset_id` | texte ou `null` | non | Rapport déjà dans le projet (`asset.add`), à la place de `file_path`. |
+| `below_threshold` | booléen | non | Aucune valeur au-dessus des seuils (plomb : validité sans limite de durée). |
+| `date` | texte | oui | Date de réalisation `AAAA-MM-JJ`. |
+| `diagnostic_id` | texte ou `null` | non | Identifiant imposé (rejeu). |
+| `doc` | texte | oui | Document visé. |
+| `file_path` | texte ou `null` | non | Rapport à joindre : fichier de l'hôte (PDF, PNG, JPEG, WebP). |
+| `lot_id` | texte ou `null` | non | Lot concerné ; absent : tout le bien. |
+| `result` | texte ou `null` | non | Résultat résumé, en texte libre. |
+| `type` | texte | oui | Type de diagnostic : `asbestos`, `lead`, `termites`, `electrical`, `gas`, `dpe`, `risks`, `sanitation` ou `measurement` ; un autre type est refusé (`unknown_diagnostic_type`). |
+| `usage` | `sale`, `rental` | non | Usage ; absent : vente. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `diagnostic_id` | texte | oui |  |
+| `file` | texte ou `null` | non | Rapport joint (ressource du projet). |
+| `valid_until` | texte ou `null` | non | Fin de validité (exclue) à la date du jour ; absente : sans limite de durée, non exigé pour cet usage ou sans règle pour ce pays. |
+
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `lot_not_found`, `unknown_diagnostic_type`, `unsupported_media_type`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command diagnostic.add '{"date":"2025-01-10","type":"electrical","usage":"sale"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "diagnostic_id": "01a24f84-4c00-7000-8000-000000000003",
+  "valid_until": "2028-01-10"
+}
+```
+
+Schéma : [`commands/diagnostic.add.schema.json`](commands/diagnostic.add.schema.json)
+
+### `diagnostic.delete`
+
+**write** : Retire un diagnostic du projet.
+
+- En bref : entrée `{doc, diagnostic_id}` ; sortie `{}` ; inverse : `diagnostic.restore`
+- Erreurs : `diagnostic_not_found`
+- Story : S21.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `diagnostic_id` | texte | oui |  |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `diagnostic_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/diagnostic.delete.schema.json`](commands/diagnostic.delete.schema.json)
+
+### `diagnostic.list`
+
+**read** : Liste les diagnostics avec leur fin de validité, leur statut et les alertes d'expiration.
+
+- En bref : entrée `{doc, lot_id?}` ; sortie `{today, diagnostics: [{id, type, date, usage, valid_until, status, days_left?, note?, rule_id?, result?, lot_id?, file?}], alerts: [{diagnostic_id, type, status, valid_until}]}` ; lecture seule
+- Statuts à la date de l'horloge : `valid`, `expiring_soon` (fin dans moins de 30 jours), `expired` (à partir du jour de la fin), `not_required`, `unknown` (pas de règle pour ce pays)
+- `alerts` : diagnostics `expiring_soon` ou `expired` ; `lot_id` : ce lot et les diagnostics de tout le bien
+- Story : S21.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lot_id` | texte ou `null` | non | Seulement les diagnostics de ce lot et ceux de tout le bien. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `alerts` | tableau de Alert | oui | Diagnostics expirés ou dont la fin est dans moins de 30 jours. |
+| `diagnostics` | tableau de ListEntry | oui | Diagnostics par type puis par date. |
+| `today` | texte | oui | Date du jour utilisée pour les statuts. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command diagnostic.list '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "alerts": [],
+  "diagnostics": [],
+  "today": "2026-12-07"
+}
+```
+
+Schéma : [`commands/diagnostic.list.schema.json`](commands/diagnostic.list.schema.json)
+
+### `diagnostic.restore`
+
+**write** : Remet les diagnostics et les ressources du projet (annulation).
+
+- En bref : entrée `{doc, diagnostics, assets}` ; sortie `{}` ; remet les diagnostics et les ressources (annulation des commandes `diagnostic.*`)
+- Story : S21.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `assets` | objet | oui | Ressources du projet à remettre. |
+| `diagnostics` | tableau de Diagnostic | oui |  |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command diagnostic.restore '{"assets":{},"diagnostics":[]}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
+
+Schéma : [`commands/diagnostic.restore.schema.json`](commands/diagnostic.restore.schema.json)
+
+### `diagnostic.update`
+
+**write** : Modifie un diagnostic : type, date, usage, résultat, lot ou rapport joint.
+
+- En bref : entrée `{doc, diagnostic_id, type?, date?, usage?, result?, below_threshold?, lot_id?, file_path?, asset_id?, remove_file?}` ; sortie `{diagnostic_id, file?}` ; inverse : `diagnostic.restore`
+- `result` vide : effacé ; `lot_id: null` : tout le bien
+- Erreurs : `diagnostic_not_found`, `unknown_diagnostic_type`, `lot_not_found`, `unsupported_media_type`
+- Story : S21.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `asset_id` | texte ou `null` | non | Nouveau rapport, déjà dans le projet. |
+| `below_threshold` | booléen ou `null` | non |  |
+| `date` | texte ou `null` | non |  |
+| `diagnostic_id` | texte | oui |  |
+| `doc` | texte | oui | Document visé. |
+| `file_path` | texte ou `null` | non | Nouveau rapport : fichier de l'hôte. |
+| `lot_id` | texte ou `null` | non | Lot ; `null` : tout le bien. |
+| `remove_file` | booléen | non | Retire le rapport joint. |
+| `result` | texte ou `null` | non | Résultat résumé ; vide : effacé. |
+| `type` | texte ou `null` | non | Type de diagnostic (voir `diagnostic.add`). |
+| `usage` | `sale`, `rental` ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `diagnostic_id` | texte | oui |  |
+| `file` | texte ou `null` | non | Rapport joint après modification (ressource du projet). |
+
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `diagnostic_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `lot_not_found`, `unknown_diagnostic_type`, `unsupported_media_type`.
+
+Schéma : [`commands/diagnostic.update.schema.json`](commands/diagnostic.update.schema.json)
+
 ## Cotes (`dimension.*`)
 
 Cotation automatique (S07.1). Le projet garde, par niveau (vue plan) ou par élévation, les options
@@ -2023,6 +2230,55 @@ Erreurs : `command_not_found`, `doc_not_found`, `dormer_not_found`, `dormer_out_
 
 Schéma : [`commands/dormer.update.schema.json`](commands/dormer.update.schema.json)
 
+## Dossier acquéreur (`dossier.*`)
+
+Dossier de vente d'un bien rénové (S11.4) : un PDF qui assemble, dans l'ordre, la page de garde,
+le sommaire, les plans de chaque niveau, les surfaces par lot, le descriptif des travaux, les
+visuels et les diagnostics. Lecture seule : le projet n'est pas modifié.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `dossier.generate` | read | Assemble le dossier acquéreur en un PDF : page de garde, sommaire, plans existant et projeté, surfaces par lot, descriptif, visuels et diagnostics. |
+
+### `dossier.generate`
+
+**read** : Assemble le dossier acquéreur en un PDF : page de garde, sommaire, plans existant et projeté, surfaces par lot, descriptif, visuels et diagnostics.
+
+- En bref : entrée `{doc, path, template_id?, sections?, renders?, lot_ids?, language?}` ; sortie `{path, pages, missing_sections, warnings}` ; tâche longue par MCP
+- Sections : `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics` (toutes par défaut) ; une section sans donnée est omise et listée dans `missing_sections`
+- Plans : une feuille A4 paysage par niveau, existant puis projeté quand le projet a des phases, légendée au-dessus du cadre ; signets PDF pour chaque partie
+- Surfaces : habitable et Carrez par lot (ou pour l'ensemble du bien), méthode et règle citées sous le tableau ; une règle non vérifiée donne l'avertissement `rule_unverified`
+- Visuels : images PNG ou JPEG lues sur le disque ; une image marquée comme produite par IA porte une mention visible et donne `ai_generated_render`
+- Diagnostics : validité appréciée au jour de génération ; un diagnostic expiré est signalé dans le PDF et donne `diagnostic_expired`
+- Gabarit : `standard` seul pour l'instant
+- Erreurs : `doc_not_found`, `template_not_found`, `write_failed`, `file_not_found`, `unsupported_image`, `io_error`
+- Story : S11.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `language` | texte ou `null` | non | Langue du dossier (`fr`, `en`) ; absente : celle du projet. |
+| `lot_ids` | tableau de texte ou `null` | non | Lots du tableau des surfaces ; absents : tous. |
+| `path` | texte | oui | Fichier `.pdf` écrit. |
+| `renders` | tableau de texte | non | Visuels à joindre (fichiers PNG, JPEG ou WebP de l'hôte) ; le premier sert de visuel principal de la page de garde. |
+| `sections` | tableau de `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics` ou `null` | non | Sections voulues, dans l'ordre du modèle ; absentes : toutes. |
+| `template_id` | texte ou `null` | non | Modèle de dossier ; absent : `standard`. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `missing_sections` | tableau de `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics` | oui | Sections demandées omises faute de données (REQ-09). |
+| `pages` | entier (min 0) | oui | Pages du PDF, attributions comprises. |
+| `path` | texte | oui |  |
+| `warnings` | tableau de DossierWarning | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `template_not_found`, `unsupported_image`, `write_failed`.
+
+Schéma : [`commands/dossier.generate.schema.json`](commands/dossier.generate.schema.json)
+
 ## Faux plafonds (`dropceiling.*`)
 
 Un faux plafond (S04.6) couvre une pièce (`room_id` : son contour suit la pièce tant qu'elle
@@ -2235,6 +2491,7 @@ projet en a plusieurs (`2.C3`).
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `elec.bom` | read | Nomenclature électrique : appareils par type, protections du tableau et longueurs de câble par section, pour le chiffrage. |
 | `elec.circuit.assign` | write | Rattache des appareils à un circuit ; un appareil déjà rattaché quitte son circuit. |
 | `elec.circuit.create` | write | Crée un circuit dans un tableau ; sans section ni calibre, ceux du référentiel pour l'usage du circuit. |
 | `elec.circuit.delete` | write | Supprime un circuit ; son numéro n'est pas redonné. |
@@ -2257,6 +2514,54 @@ projet en a plusieurs (`2.C3`).
 | `elec.restore` | write | Remet les appareils électriques d'un niveau tels qu'ils étaient (annulation). |
 | `elec.unlink` | write | Retire une liaison de commande. |
 | `elec.update` | write | Modifie le type, la position, la hauteur, la suspension ou la quantité d'un appareil électrique. |
+
+### `elec.bom`
+
+**read** : Nomenclature électrique : appareils par type, protections du tableau et longueurs de câble par section, pour le chiffrage.
+
+- En bref : entrée `{doc, group_by?: "room"|"circuit"|"project", cable_factor?}` (défaut `project`, 1,3) ; lecture seule ; sortie `{devices: [{type, range?, qty, group?: {room_id?, circuit_id?, circuit_number?}, device_ids}], protections: [{kind, rating_a?, rcd_type?, sensitivity_ma?, qty}], cables: [{section_mm2, length_mm}], circuit_cables: [{circuit_id, panel_id, number, section_mm2, length_mm}], cable_factor}` ; `qty` compte les postes (un bloc de N prises compte N) ; `protections` = disjoncteurs des circuits par calibre et équipements des tableaux (`rcd` par type, sensibilité et calibre) ; câble d'un circuit = chaînage tableau puis appareils dans l'ordre du circuit, distance de Manhattan en plan plus l'écart d'altitude des niveaux, majorée de `cable_factor`, arrondie au mm ; `range` (gamme) absente tant que le modèle n'en porte pas
+- Erreurs : `doc_not_found`, `invalid_input` (`cable_factor` inférieur à 1)
+- Story : S08.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `cable_factor` | nombre ou `null` (min 1.0) | non | Majoration des longueurs de câble (défaut 1,3) : 1 = distance de Manhattan seule. |
+| `doc` | texte | oui |  |
+| `group_by` | `room`, `circuit`, `project` | non | `room`, `circuit` ou `project` (défaut). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `cable_factor` | nombre | oui |  |
+| `cables` | tableau de BomCable | oui | Par section, de la plus petite à la plus grande. |
+| `circuit_cables` | tableau de BomCircuitCable | oui | Détail par circuit, dans l'ordre des tableaux puis des numéros. |
+| `devices` | tableau de BomDevice | oui |  |
+| `protections` | tableau de BomProtection | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command elec.bom '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "cable_factor": 1.3,
+  "cables": [],
+  "circuit_cables": [],
+  "devices": [],
+  "protections": []
+}
+```
+
+Schéma : [`commands/elec.bom.schema.json`](commands/elec.bom.schema.json)
 
 ### `elec.circuit.assign`
 
@@ -3965,6 +4270,161 @@ Sortie de la commande :
 
 Schéma : [`commands/guide.restore.schema.json`](commands/guide.restore.schema.json)
 
+## Aide (`help.*`)
+
+Le guide utilisateur (`docs/user/<langue>/`, S25.5) est embarqué dans l'application, converti en
+HTML à la construction : l'aide s'affiche sans réseau et un agent peut la lire.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `help.context` | read | Renvoie la page d'aide du contexte (touche F1) : celle de l'outil actif, sinon du panneau qui a le focus, sinon le sommaire du guide. |
+| `help.search` | read | Cherche dans le guide embarqué et renvoie au plus 20 pages classées, avec un extrait. |
+| `help.topic` | read | Renvoie en HTML la page du guide d'un outil, d'un panneau, d'une commande ou d'un identifiant d'aide, dans la langue de l'interface (sinon en français). |
+
+### `help.context`
+
+**read** : Renvoie la page d'aide du contexte (touche F1) : celle de l'outil actif, sinon du panneau qui a le focus, sinon le sommaire du guide.
+
+- En bref : entrée `{panel?, language?}` ; sortie `{topic, help_id, title, html, url, language}` : la page de `help.topic` et le sujet retenu
+- Ordre (touche F1) : outil actif (`tool.get`, hors `select`), sinon le panneau qui a le focus (zone fixe ou panneau déclaré de `data/ui/panels.json`, champ `help_id`), sinon le sommaire `guide.index`
+- Un panneau inconnu ne fait pas d'erreur : le sommaire est rendu
+- Story : S25.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `language` | texte ou `null` | non | Langue de l'interface (`fr` par défaut). |
+| `panel` | texte ou `null` | non | Panneau qui a le focus (identifiant déclaré ou zone fixe), s'il y en a un. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `help_id` | texte | oui |  |
+| `html` | texte | oui | Page en HTML, sans script, captures intégrées. |
+| `language` | texte | oui | Langue de la page renvoyée. |
+| `title` | texte | oui |  |
+| `topic` | texte | oui | Sujet retenu : `tool:<outil>`, `panel:<panneau>` ou `guide.index`. |
+| `url` | texte | oui | Même page dans le guide en ligne. |
+
+Erreurs : `command_not_found`, `help_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command help.context '{"panel":"help"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "help_id": "guide.index",
+  "html": "<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n",
+  "language": "fr",
+  "title": "Guide utilisateur",
+  "topic": "panel:help",
+  "url": "https://plancraft.ptitetete.org/guide/"
+}
+```
+
+Schéma : [`commands/help.context.schema.json`](commands/help.context.schema.json)
+
+### `help.search`
+
+**read** : Cherche dans le guide embarqué et renvoie au plus 20 pages classées, avec un extrait.
+
+- En bref : entrée `{text, language?, limit?: 1..20}` (10 par défaut) ; sortie `{results: [{help_id, title, excerpt, score}]}` classées par score (occurrences des mots, titre × 3 ; accents et majuscules indifférents, début de mot) puis dans l'ordre du sommaire
+- Erreurs : `invalid_input` (texte vide, limite hors 1..20)
+- Story : S25.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `language` | texte ou `null` | non | Langue des pages ; absente du guide : français. |
+| `limit` | entier (min 1, max 20) | non | Nombre de pages renvoyées au plus (1 à 20, 10 par défaut). |
+| `text` | texte | oui | Mots cherchés (accents et majuscules indifférents, début de mot). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `results` | tableau de SearchResult | oui | Pages classées par score décroissant, puis dans l'ordre du sommaire. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command help.search '{"limit":1,"text":"niveau"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "results": [
+    {
+      "excerpt": "Ajouter un niveau Un projet commence avec un rez-de-chaussée. Ajoutez un étage ou un sous-sol avec level.create : hauteur d'étage et épaisseur de plancher se règlent…",
+      "help_id": "guide.levels",
+      "score": 10,
+      "title": "Niveaux"
+    }
+  ]
+}
+```
+
+Schéma : [`commands/help.search.schema.json`](commands/help.search.schema.json)
+
+### `help.topic`
+
+**read** : Renvoie en HTML la page du guide d'un outil, d'un panneau, d'une commande ou d'un identifiant d'aide, dans la langue de l'interface (sinon en français).
+
+- En bref : entrée `{id, language?}` ; `id` : `tool:<outil>`, `panel:<panneau>`, `command:<commande>` (première page du sommaire qui la cite), `help_id` du guide (`guide.walls`) ou nom de page (`murs`) ; sortie `{help_id, title, html, url, language}` ; page dans la langue demandée, sinon en français ; HTML sans script, libellés traduits, liens entre pages en `help:<help_id>`, captures intégrées, lien final vers `url` (guide en ligne)
+- Erreurs : `help_not_found`
+- Story : S25.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `id` | texte | oui | `tool:<outil>`, `panel:<panneau>`, `command:<commande>`, `help_id` du guide ou nom de page. |
+| `language` | texte ou `null` | non | Langue de l'interface (`fr`, `en`) ; page absente dans cette langue : français. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `help_id` | texte | oui |  |
+| `html` | texte | oui | Page en HTML, sans script, captures intégrées. |
+| `language` | texte | oui | Langue de la page renvoyée. |
+| `title` | texte | oui |  |
+| `url` | texte | oui | Même page dans le guide en ligne. |
+
+Erreurs : `command_not_found`, `help_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command help.topic '{"id":"guide.index"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "help_id": "guide.index",
+  "html": "<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n",
+  "language": "fr",
+  "title": "Guide utilisateur",
+  "url": "https://plancraft.ptitetete.org/guide/"
+}
+```
+
+Schéma : [`commands/help.topic.schema.json`](commands/help.topic.schema.json)
+
 ## Historique (`history.*`)
 
 Les opérations d'un groupe (`history.begin_group` … `history.end_group`) s'annulent et se
@@ -4224,6 +4684,46 @@ Sortie de la commande :
 ```
 
 Schéma : [`commands/icon.list.schema.json`](commands/icon.list.schema.json)
+
+## Ifc (`ifc.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `ifc.validate` | read | Contrôle le projet exporté en IFC, ou un fichier IFC, avec un fichier IDS 1.0 : objets conformes et non conformes par spécification, avec la facette en défaut. |
+
+### `ifc.validate`
+
+**read** : Contrôle le projet exporté en IFC, ou un fichier IFC, avec un fichier IDS 1.0 : objets conformes et non conformes par spécification, avec la facette en défaut.
+
+- En bref : entrée `{doc?, ifc_path?, ids_path}` (exactement un de `doc` et `ifc_path`) ; sortie `{ifc_schema, passed, specifications: [{name, passed, other_version, applicable, conforming: [guid], failed: [{guid, entity, facet, expected, found}]}]}` ; lecture seule
+- Contrôle IDS 1.0 (buildingSMART) : `doc` est exporté en IFC4 en mémoire (comme `export.ifc`), `ifc_path` est lu tel quel (IFC2X3, IFC4, IFC4X3)
+- Six facettes : entité (et type prédéfini, repris du type d'objet ; table de correspondance IFC2X3), attribut, classification (héritée du type, références parentes), propriété (jeux du type remplacés par ceux de l'objet, quantités, valeurs converties en unités SI), matériau (nom ou catégorie, couches, profils, constituants), partie de (agrégation, groupe, contenance, imbrication, réservation)
+- Restrictions XML Schema : énumération, motif (ancré, classes `\i` `\c`), bornes, longueurs ; réels comparés à 1e-6 près
+- Applicabilité : `minOccurs` ≥ 1 exige au moins un objet concerné, `maxOccurs` 0 interdit tout objet concerné
+- Une spécification qui ne vise pas la version IFC du fichier est contrôlée quand même (`other_version: true`)
+- Erreurs : `invalid_ids` (avec `detail`, hors schéma IDS 1.0), `invalid_ifc` (avec `line`), `unsupported_schema`, `invalid_input` (`doc_or_ifc_path`)
+- Validation : la CI passe les 334 cas publics de buildingSMART (`scripts/ci/fetch_ids_suite.sh`, taux publié dans le résumé du job `ifc`)
+- Story : S12.12
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte ou `null` | non | Document contrôlé (exporté en IFC4 en mémoire). Exclusif de `ifc_path`. |
+| `ids_path` | texte | oui | Fichier IDS 1.0. |
+| `ifc_path` | texte ou `null` | non | Fichier IFC contrôlé à la place du projet (REQ-04). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ifc_schema` | texte | oui |  |
+| `passed` | booléen | oui |  |
+| `specifications` | tableau de SpecReport | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_ids`, `invalid_ifc`, `invalid_input`, `io_error`, `unsupported_schema`.
+
+Schéma : [`commands/ifc.validate.schema.json`](commands/ifc.validate.schema.json)
 
 ## Imports (`import.*`)
 
@@ -10645,6 +11145,7 @@ N, à droite du dessin. Toutes les commandes `site.*` s'annulent par `site.resto
 | `site.parcel.update` | write | Déplace un sommet de la parcelle. |
 | `site.restore` | write | Remet le terrain du projet (annulation des commandes de terrain). |
 | `site.set_altitude` | write | Règle l'altitude NGF du terrain naturel et celle du niveau 0 de la maison (mètres). |
+| `site.set_location` | write | Place le projet sur la carte : latitude, longitude et fuseau horaire (déduit du lieu si absent). |
 | `site.set_north` | write | Règle la direction du nord en plan (degrés, sens horaire depuis le haut de la feuille). |
 
 ### `site.feature.delete`
@@ -10719,9 +11220,11 @@ Sortie :
 | `features` | tableau de SiteFeature | oui | Éléments du terrain (S20.3). |
 | `ground_ngf_m` | nombre ou `null` | non | Altitude du terrain naturel en mètres NGF, ou `null`. |
 | `level0_ngf_m` | nombre ou `null` | non | Altitude NGF du niveau 0, en mètres, ou `null`. |
+| `location` | Location ou `null` | non | Position géographique (S06.8). |
 | `north_deg` | nombre ou `null` | non | Direction du nord en degrés (sens horaire depuis le haut de la feuille), ou `null`. |
 | `parcel` | ParcelOutput ou `null` | non | Parcelle, ou `null`. |
 | `plans` | tableau de SitePlan | oui | Vues de plan de masse (S20.3). |
+| `sun` | SunSetting ou `null` | non | Instant d'ensoleillement montré en 3D (S06.8). |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
@@ -10899,6 +11402,51 @@ Sortie de la commande :
 ```
 
 Schéma : [`commands/site.set_altitude.schema.json`](commands/site.set_altitude.schema.json)
+
+### `site.set_location`
+
+**write** : Place le projet sur la carte : latitude, longitude et fuseau horaire (déduit du lieu si absent).
+
+- En bref : entrée `{doc, lat, lon, timezone?}` ; sortie `{lat, lon, timezone}` ; inverse : `site.restore`
+- Position arrondie au millionième de degré. Fuseau IANA ; absent : déduit du lieu pour la France métropolitaine et l'outre-mer, sinon fuseau théorique de la longitude (`Etc/GMT±n`, sans heure d'été) : donner le fuseau réel hors de France. Latitude hors de -90 à 90, longitude hors de -180 à 180 ou fuseau inconnu : `invalid_location`. Le nord du projet ne change pas.
+- Story : S06.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lat` | nombre | oui | Latitude en degrés, de -90 à 90 (nord positif). |
+| `lon` | nombre | oui | Longitude en degrés, de -180 à 180 (est positif). |
+| `timezone` | texte ou `null` | non | Fuseau horaire IANA (`Europe/Paris`) ; par défaut celui du lieu (France et outre-mer), sinon le fuseau théorique de la longitude. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `lat` | nombre | oui |  |
+| `lon` | nombre | oui |  |
+| `timezone` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_location`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command site.set_location '{"lat":47.32,"lon":5.04}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "lat": 47.32,
+  "lon": 5.04,
+  "timezone": "Europe/Paris"
+}
+```
+
+Schéma : [`commands/site.set_location.schema.json`](commands/site.set_location.schema.json)
 
 ### `site.set_north`
 
@@ -11899,6 +12447,81 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_foun
 
 Schéma : [`commands/stair.update.schema.json`](commands/stair.update.schema.json)
 
+## Ensoleillement (`sun.*`)
+
+Soleil du projet (S06.8) : position calculée par l'algorithme public de la NOAA (d'après
+J. Meeus), à moins de 0,5° de l'algorithme SPA du NREL, réfraction comprise, pour la position
+réglée par `site.set_location`. Azimut compté depuis le nord géographique dans le sens horaire ;
+sur le plan, le nord du projet (`site.set_north`) s'y ajoute. Sans position : `location_missing`.
+Hors périmètre : masques lointains (relief, immeubles voisins), apports solaires.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `sun.set` | write | Règle la date et l'heure locales dont le soleil éclaire la vue 3D (azimut, hauteur, ombres). |
+| `sun.study` | read | Écrit une série d'images de la vue 3D au fil d'une journée, à intervalle donné. |
+
+### `sun.set`
+
+**write** : Règle la date et l'heure locales dont le soleil éclaire la vue 3D (azimut, hauteur, ombres).
+
+- En bref : entrée `{doc, datetime}` ; sortie `{datetime, azimuth_deg, elevation_deg, plan_bearing_deg, warnings}` ; inverse : `site.restore`
+- `datetime` : heure locale du fuseau du projet `AAAA-MM-JJTHH:MM[:SS]`, ou avec décalage (`…Z`, `…+02:00`) convertie en heure locale ; une heure sautée au passage à l'heure d'été est prise une heure plus tard. La vue 3D prend alors la lumière et les ombres du soleil à cet instant ; ombres longues comprises quand il est bas.
+- Soleil sous l'horizon : avertissement `sun_below_horizon` et éclairage de nuit (ambiant seul, sans ombre).
+- Story : S06.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `datetime` | texte | oui | Date et heure locales au fuseau du projet, `AAAA-MM-JJTHH:MM[:SS]` ; avec un décalage (`…+02:00`, `…Z`), convertie en heure locale. |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `azimuth_deg` | nombre | oui | Azimut du soleil, degrés depuis le nord géographique dans le sens horaire. |
+| `datetime` | texte | oui | Heure locale enregistrée, `AAAA-MM-JJTHH:MM:SS`. |
+| `elevation_deg` | nombre | oui | Hauteur du soleil au-dessus de l'horizon, degrés (réfraction comprise). |
+| `plan_bearing_deg` | nombre | oui | Azimut du soleil sur le plan, degrés dans le sens horaire depuis le haut de la feuille (nord du projet pris en compte). |
+| `warnings` | tableau de SunWarning | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `location_missing`.
+
+Schéma : [`commands/sun.set.schema.json`](commands/sun.set.schema.json)
+
+### `sun.study`
+
+**read** : Écrit une série d'images de la vue 3D au fil d'une journée, à intervalle donné.
+
+- En bref : entrée `{doc, date, from, to, step_min, camera?, dir, width_px?, height_px?}` ; sortie `{images: [{time, path, azimuth_deg, elevation_deg}]}` ; lecture seule, tâche longue
+- Une image PNG par pas de `from` à `to` compris (heures locales `HH:MM`), vue par la caméra de la vue 3D `camera` (`3d` par défaut), 1280 × 720 pixels par défaut ; 200 images au plus. Fichiers `sun-AAAA-MM-JJ-HHMM.png` dans le dossier `dir`, qui doit exister (sinon `write_failed`). Le réglage de `sun.set` n'est pas modifié.
+- Story : S06.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `camera` | texte ou `null` | non | Vue 3D dont la caméra est prise (`3d` par défaut). |
+| `date` | texte | oui | Jour étudié, `AAAA-MM-JJ`. |
+| `dir` | texte | oui | Dossier existant où écrire les images. |
+| `doc` | texte | oui | Document visé. |
+| `from` | texte | oui | Heure locale de la première image, `HH:MM`. |
+| `height_px` | entier ou `null` (min 16, max 4096) | non | Hauteur des images en pixels (720 par défaut). |
+| `step_min` | entier (min 1, max 1440) | oui | Pas entre deux images, en minutes. |
+| `to` | texte | oui | Heure locale de la dernière image au plus, `HH:MM`. |
+| `width_px` | entier ou `null` (min 16, max 4096) | non | Largeur des images en pixels (1280 par défaut). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `images` | tableau de StudyImage | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `location_missing`, `render_unavailable`, `view_not_found`, `write_failed`.
+
+Schéma : [`commands/sun.study.schema.json`](commands/sun.study.schema.json)
+
 ## Surfaces (`surface.*`)
 
 Surfaces au sol et habitable des pièces, calculées à la lecture (rien n'est rangé). La surface au
@@ -12744,6 +13367,34 @@ Sortie de la commande :
         "sheet.list",
         "view.list"
       ],
+      "slot": "right"
+    },
+    {
+      "component": "diagnostics",
+      "icon": "alert",
+      "id": "diagnostics",
+      "name": "Diagnostics",
+      "refresh": [
+        "diagnostic.list"
+      ],
+      "slot": "right"
+    },
+    {
+      "component": "dossier",
+      "icon": "export",
+      "id": "dossier",
+      "name": "Dossier acquéreur",
+      "refresh": [
+        "lot.report"
+      ],
+      "slot": "right"
+    },
+    {
+      "component": "help",
+      "icon": "search",
+      "id": "help",
+      "name": "Aide",
+      "refresh": [],
       "slot": "right"
     }
   ]
@@ -14496,19 +15147,23 @@ Schéma : [`commands/wall.set_type.schema.json`](commands/wall.set_type.schema.j
 
 **write** : Modifie un mur (extrémités, épaisseur, hauteur, alignement) ; les raccords suivent.
 
-- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?}` ; seules les propriétés fournies changent, les raccords suivent ; `thickness` refusée (`invalid_input`) sur un mur typé ; ouvertures et doublages gardent leur distance au départ du mur : `opening_out_of_wall` si le mur raccourci coupe une ouverture, `opening_too_high` si le mur abaissé passe sous un linteau de fenêtre, `wall_too_thin` si un galandage ne tient plus, `niche_too_deep` si une niche traverserait le mur aminci ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
-- Story : S03.1
+- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?, thickness_end?, batter?: {left?, right?}, shape?}` ; seules les propriétés fournies changent, les raccords suivent ; `thickness` refusée (`invalid_input`) sur un mur typé ; ouvertures et doublages gardent leur distance au départ du mur : `opening_out_of_wall` si le mur raccourci coupe une ouverture, `opening_too_high` si le mur abaissé passe sous un linteau de fenêtre, `wall_too_thin` si un galandage ne tient plus, `niche_too_deep` si une niche traverserait le mur aminci ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
+- Mur ancien (S03.7) : `thickness` est l'épaisseur au départ, `thickness_end` celle de la fin (interpolée entre les deux, mur simple seulement) ; `batter` = fruit de chaque face, retrait horizontal en tête en mm (positif vers l'intérieur du mur), montré en coupe et en 3D, surfaces de face réelles dans les métrés ; `shape` remplace toute la forme (`{}` : mur droit d'épaisseur constante) ; épaisseur nulle ou négative à une extrémité, en pied ou en tête : `invalid_thickness`. `wall.list` donne `thickness_end` et `batter` `[gauche, droite]`
+- Story : S03.1, S03.7
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `alignment` | `center`, `left`, `right` ou `null` | non |  |
+| `batter` | BatterInput ou `null` | non | Fruit de chaque face en mm (retrait horizontal en tête, positif vers l'intérieur). |
 | `doc` | texte | oui | Document visé. |
 | `end` | tableau de nombre ou `null` | non | Nouvelle fin `[x, y]` en mm. |
 | `height` | nombre ou `null` | non | Hauteur en mm. |
+| `shape` | WallShape ou `null` | non | Forme complète (remplace `thickness_end` et `batter`) ; `{}` rend le mur droit d'épaisseur constante. Sert surtout d'annulation. |
 | `start` | tableau de nombre ou `null` | non | Nouveau début `[x, y]` en mm. |
 | `thickness` | nombre ou `null` | non | Épaisseur en mm. |
+| `thickness_end` | nombre ou `null` | non | Épaisseur à l'extrémité de fin en mm (mur ancien, S03.7) : l'épaisseur varie depuis `thickness` au départ ; mur simple seulement. |
 | `wall_id` | texte | oui | Mur à modifier. |
 
 Sortie :
@@ -14517,7 +15172,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `wall_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `niche_too_deep`, `opening_out_of_wall`, `opening_too_high`, `wall_not_found`, `wall_too_short`, `wall_too_thin`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_thickness`, `niche_too_deep`, `opening_out_of_wall`, `opening_too_high`, `wall_not_found`, `wall_too_short`, `wall_too_thin`.
 
 Schéma : [`commands/wall.update.schema.json`](commands/wall.update.schema.json)
 

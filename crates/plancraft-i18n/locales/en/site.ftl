@@ -13,3 +13,4 @@ site-get-summary = Returns the project site: parcel with area and perimeter, nor
 site-north = North
 site-altitude-ground = Natural ground altitude (m NGF)
 site-altitude-level0 = Level 0 altitude (m NGF)
+site-set-location-summary = Places the project on the map: latitude, longitude and time zone (derived from the place when absent).

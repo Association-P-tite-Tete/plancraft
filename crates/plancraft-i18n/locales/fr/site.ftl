@@ -13,3 +13,4 @@ site-get-summary = Renvoie le terrain du projet : parcelle avec surface et péri
 site-north = Nord
 site-altitude-ground = Altitude du terrain naturel (m NGF)
 site-altitude-level0 = Altitude du niveau 0 (m NGF)
+site-set-location-summary = Place le projet sur la carte : latitude, longitude et fuseau horaire (déduit du lieu si absent).

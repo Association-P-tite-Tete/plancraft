@@ -49,6 +49,8 @@ pub struct PanelDecl {
     #[serde(default)]
     pub open: bool,
     pub refresh: Vec<String>,
+    /// Page du guide utilisateur du panneau (S25.4) : F1 l'ouvre quand le panneau a le focus.
+    pub help_id: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -135,7 +137,7 @@ impl CommandInfo for UiPanelsList {
     const SUMMARY_KEY: &'static str = "ui-panels-list-summary";
     const EXAMPLES: &'static [Example] = &[Example {
         input: r#"{"mode": "simple"}"#,
-        output: r#"{"panels": [{"id": "inspector", "component": "inspector", "name": "Inspecteur", "icon": "sliders", "slot": "right", "refresh": ["selection.get"]}, {"id": "library", "component": "library", "name": "Bibliothèque", "icon": "metier-furniture", "slot": "right", "refresh": ["library.search", "block.list"]}, {"id": "journal", "component": "journal", "name": "Journal", "icon": "history", "slot": "right", "refresh": ["history.list"]}, {"id": "sheets", "component": "sheets", "name": "Feuilles", "icon": "sheet", "slot": "right", "refresh": ["sheet.list", "view.list"]}]}"#,
+        output: r#"{"panels": [{"id": "inspector", "component": "inspector", "name": "Inspecteur", "icon": "sliders", "slot": "right", "refresh": ["selection.get"]}, {"id": "library", "component": "library", "name": "Bibliothèque", "icon": "metier-furniture", "slot": "right", "refresh": ["library.search", "block.list"]}, {"id": "journal", "component": "journal", "name": "Journal", "icon": "history", "slot": "right", "refresh": ["history.list"]}, {"id": "sheets", "component": "sheets", "name": "Feuilles", "icon": "sheet", "slot": "right", "refresh": ["sheet.list", "view.list"]}, {"id": "diagnostics", "component": "diagnostics", "name": "Diagnostics", "icon": "alert", "slot": "right", "refresh": ["diagnostic.list"]}, {"id": "dossier", "component": "dossier", "name": "Dossier acquéreur", "icon": "export", "slot": "right", "refresh": ["lot.report"]}, {"id": "help", "component": "help", "name": "Aide", "icon": "search", "slot": "right", "refresh": []}]}"#,
     }];
 }
 

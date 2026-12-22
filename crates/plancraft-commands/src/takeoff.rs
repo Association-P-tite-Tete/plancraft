@@ -1048,6 +1048,22 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
     // Plomberie (S09.3/REQ-05) : tubes par tronçon et par pièce (chute par défaut), raccords
     // par tronçon, appareils sanitaires ; recalculés à chaque appel.
     out.extend(plumbing_lines(&c));
+    // Câbles et protections des tableaux électriques (S08.5/REQ-05), recalculés à chaque appel.
+    for l in crate::elec_bom::circuit_lines(p) {
+        let Some(level) = p.levels.iter().find(|x| x.id == l.level_id) else {
+            continue;
+        };
+        out.extend(c.line(
+            level,
+            l.category,
+            "",
+            Some(l.kind),
+            None,
+            l.quantity,
+            None,
+            l.object,
+        ));
+    }
     out.extend(finish_zone_lines(&c));
     out.extend(floor_layout_lines(&c));
     out

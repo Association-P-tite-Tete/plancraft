@@ -3,6 +3,18 @@ import panelsData from "../../../../data/ui/panels.json";
 import palettes from "./palette.generated.json";
 export const strings = {
   "panel-sheets-name": "Feuilles",
+  "panel-diagnostics-name": "Diagnostics",
+  "panel-diagnostics-alerts": "{ $count } diagnostic(s) expiré(s) ou bientôt expiré(s).",
+  "panel-diagnostics-until": "valable jusqu'au { $date } (exclu)",
+  "diagnostic-type-electrical": "Électricité",
+  "diagnostic-type-dpe": "DPE",
+  "diagnostic-status-valid": "Valide",
+  "diagnostic-status-expiring-soon": "Expire bientôt",
+  "diagnostic-status-expired": "Expiré",
+  "panel-dossier-name": "Dossier acquéreur",
+  "panel-dossier-done": "{ $pages } pages écrites dans { $path }.",
+  "dossier-section-diagnostics": "Diagnostics",
+  "panel-dossier-warning-rule-unverified": "Surface calculée avec une règle non vérifiée",
   "panel-sheets-new": "Nouvelle feuille",
   "panel-sheets-new-name": "Feuille",
   "panel-sheets-viewports": "{ $count } vue(s)",

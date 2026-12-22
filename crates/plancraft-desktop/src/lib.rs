@@ -10,6 +10,7 @@
 pub mod commandbar;
 pub mod gesture;
 pub mod handles;
+pub mod help;
 pub mod inspector;
 pub mod journal;
 pub mod lang;
@@ -77,6 +78,10 @@ pub const UI_PREFIXES: &[&str] = &[
     "recovery-",
     "crash-",
     "drop-",
+    "diagnostic-type-",
+    "diagnostic-status-",
+    "diagnostic-usage-",
+    "dossier-section-",
 ];
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
@@ -274,6 +279,8 @@ pub struct Desktop {
     hover: Vec<ProjectId>,
     /// Fichiers survolés pendant un glisser-déposer (S25.9) : clé du texte de la zone de dépôt.
     dropping: Option<&'static str>,
+    /// Page demandée au panneau Aide par F1 (S25.4).
+    help: help::HelpRequest,
 }
 
 /// Tracés par-dessus la vue du navigateur (S14.2), en pixels du canevas.
@@ -330,6 +337,7 @@ impl Desktop {
             summaries,
             hover: Vec::new(),
             dropping: None,
+            help: Default::default(),
             lang,
             doc: None,
             log: Arc::default(),
@@ -2483,7 +2491,7 @@ impl Desktop {
             history_applied: self.history_applied(),
             mode: self.mode().name(),
             tools: plancraft_commands::mode::profile(self.mode()).tools,
-            palette: palette::palette(&self.registry, self.mode()),
+            palette: palette::palette(&self.registry, self.mode(), &self.lang),
             theme: plancraft_commands::theme::current(&self.ws()).name(),
             command_bar,
             phases,

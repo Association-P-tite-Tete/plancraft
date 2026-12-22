@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ids xmlns="http://standards.buildingsmart.org/IDS" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://standards.buildingsmart.org/IDS http://standards.buildingsmart.org/IDS/1.0/ids.xsd">
+  <info>
+    <title>Restrictions de valeurs</title>
+    <description>Exemple du projet PlanCraft : énumération, motif, bornes et longueur.</description>
+  </info>
+  <specifications>
+    <specification name="Espaces nommés et dimensionnés" ifcVersion="IFC4 IFC4X3_ADD2">
+      <applicability minOccurs="1" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCSPACE</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute>
+          <name><simpleValue>Name</simpleValue></name>
+          <value>
+            <xs:restriction base="xs:string">
+              <xs:pattern value="[A-Z0-9]\w*"/>
+              <xs:maxLength value="40"/>
+            </xs:restriction>
+          </value>
+        </attribute>
+        <property dataType="IFCAREAMEASURE" cardinality="optional">
+          <propertySet><simpleValue>Qto_SpaceBaseQuantities</simpleValue></propertySet>
+          <baseName><simpleValue>NetFloorArea</simpleValue></baseName>
+          <value>
+            <xs:restriction base="xs:double">
+              <xs:minInclusive value="1"/>
+              <xs:maxExclusive value="1000"/>
+            </xs:restriction>
+          </value>
+        </property>
+        <property dataType="IFCLABEL" cardinality="optional">
+          <propertySet><simpleValue>Pset_SpaceCommon</simpleValue></propertySet>
+          <baseName><simpleValue>Reference</simpleValue></baseName>
+          <value>
+            <xs:restriction base="xs:string">
+              <xs:enumeration value="Séjour"/>
+              <xs:enumeration value="Chambre"/>
+              <xs:enumeration value="Cuisine"/>
+            </xs:restriction>
+          </value>
+        </property>
+      </requirements>
+    </specification>
+  </specifications>
+</ids>
