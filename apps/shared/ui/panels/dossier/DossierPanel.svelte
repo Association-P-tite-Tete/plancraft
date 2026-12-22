@@ -112,6 +112,6 @@
   .hint, .empty { color: var(--muted); margin: 2px 0; font-size: 0.923rem; }
   .lot { display: flex; gap: 6px; align-items: center; }
   textarea, input { font: inherit; width: 100%; box-sizing: border-box; }
-  .error { color: var(--danger, #c62828); margin: 2px 0; }
+  .error { color: var(--warn); margin: 2px 0; }
   .warnings { margin: 2px 0; padding-left: 16px; color: var(--warn); }
 </style>

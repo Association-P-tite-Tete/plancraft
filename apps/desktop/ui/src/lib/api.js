@@ -24,6 +24,9 @@ export const api = {
   setTool: (name) => backend.call("ui_set_tool", { name }),
   setToolParam: (name, value) => backend.call("ui_set_tool_param", { name, value }),
   typeLength: (text) => backend.call("ui_type_length", { text }),
+  /** Champ de texte en place (S24.10) : texte validé, ou abandon. */
+  annotationText: (text) => backend.call("ui_annotation_text", { text }),
+  cancelText: () => backend.call("ui_cancel_text"),
   applyTool: () => backend.call("ui_apply_tool"),
   setMode: (mode) => backend.call("ui_set_mode", { mode }),
   setLevel: (levelId) => backend.call("ui_set_level", { levelId }),
@@ -46,6 +49,11 @@ export const api = {
   prefs: () => backend.call("ui_prefs"),
   setPref: (key, value) => backend.call("ui_set_pref", { key, value }),
   resetPrefs: (keys) => backend.call("ui_reset_prefs", { keys }),
+  /** Écran d'accueil (S25.1) : récents, gabarits, pays et valeurs par défaut de l'assistant. */
+  home: () => backend.call("ui_home"),
+  createProject: (answers) => backend.call("ui_create_project", { answers }),
+  forgetRecent: (path) => backend.call("ui_forget_recent", { path }),
+  openRecent: (path) => backend.call("ui_open_recent", { path }),
   /** Appel générique d'un panneau (S24.2) : une commande du registre, sa sortie JSON. */
   call: (command, args = {}) => backend.call("ui_call", { command, args }),
   /** F1 (S25.4) : panneau Aide ouvert sur l'aide du contexte ; `panel` a le focus. */
@@ -60,4 +68,17 @@ export const api = {
   textScale: (pixels) => backend.call("ui_text_scale", { pixels }),
   onFocusRegion: (handler) => backend.listen(FOCUS_REGION, handler),
   onRefresh: (handler) => backend.listen(REFRESH, handler),
+};
+
+/**
+ * Dialogue Exporter et imprimer (S24.16) : la coquille choisit le chemin (dialogue
+ * d'enregistrement du système, ou téléchargement dans le navigateur) et imprime.
+ */
+export const exporter = {
+  dialog: () => backend.call("ui_export_dialog"),
+  start: (request) => backend.call("ui_export", { request }),
+  status: () => backend.call("ui_export_status"),
+  cancel: () => backend.call("ui_export_cancel"),
+  print: (sheetIds) => backend.call("ui_print", { sheetIds }),
+  close: () => backend.call("ui_close_dialog"),
 };

@@ -1,7 +1,7 @@
 <script>
   // Panneau affiché dans cette webview : barre d'outils, panneau latéral ou barre d'état.
   import { onMount } from "svelte";
-  import { api } from "./lib/api.js";
+  import { api, exporter } from "./lib/api.js";
   import { translator } from "./lib/i18n.js";
   import Toolbar from "./Toolbar.svelte";
   import ViewTabs from "../../../shared/ui/views/ViewTabs.svelte";
@@ -9,9 +9,11 @@
   import CommandBar from "../../../shared/ui/commandbar/CommandBar.svelte";
   import VariantCompare from "../../../shared/ui/variant/VariantCompare.svelte";
   import ViewKeys from "../../../shared/ui/a11y/ViewKeys.svelte";
+  import ExportDialog from "../../../shared/ui/export/ExportDialog.svelte";
   import Side from "./Side.svelte";
   import StatusBar from "./StatusBar.svelte";
   import Preferences from "../../../shared/ui/prefs/Preferences.svelte";
+  import Home from "../../../shared/ui/home/Home.svelte";
   import "./app.css";
 
   /** `viewKeys` : la vue de dessin est hors de la page (bureau), un relais prend son focus. */
@@ -28,11 +30,14 @@
 
   // Fenêtre Préférences (S25.2) : formulaire relu à chaque changement.
   let prefs = $state(null);
+  // Écran d'accueil (S25.1) : relu à chaque changement, montré seulement sans projet ouvert.
+  let home = $state(null);
 
   async function refresh() {
     try {
       state = await api.state();
       if (panel === "prefs") prefs = await api.prefs();
+      if (panel === "home") home = state?.status?.project ? null : await api.home();
     } catch (e) {
       error = e?.message ?? String(e);
     }
@@ -66,7 +71,9 @@
 
 {#if state}
   <div class="panel {panel}" onwheel={wheel} data-panel={panel} lang={state.lang}>
-    {#if panel === "toolbar"}
+    {#if panel === "export" || panel === "print"}
+      <ExportDialog {exporter} {t} mode={panel} />
+    {:else if panel === "toolbar"}
       <Toolbar {state} {t} {run} />
     {:else if panel === "views"}
       <ViewTabs
@@ -101,6 +108,18 @@
           await api.applyTool();
           await refresh();
         }}
+        inlineText={state.status.inline_text}
+        submitText={async (text) => {
+          try {
+            await api.annotationText(text);
+          } finally {
+            await refresh();
+          }
+        }}
+        cancelText={async () => {
+          await api.cancelText();
+          await refresh();
+        }}
         typeLength={async (text) => {
           await api.typeLength(text);
           await refresh();
@@ -116,6 +135,18 @@
       />
     {:else if panel === "status"}
       <StatusBar {state} {t} />
+    {:else if panel === "home"}
+      {#if home && !state.status.project}
+        <Home
+          {home}
+          {t}
+          lang={state.lang}
+          onOpenRecent={(path) => run(api.openRecent(path))}
+          onOpenFile={() => run(api.action("open"))}
+          onForget={(path) => run(api.forgetRecent(path))}
+          onCreate={(answers) => run(api.createProject(answers))}
+        />
+      {/if}
     {:else if panel === "prefs"}
       <Preferences
         form={prefs}

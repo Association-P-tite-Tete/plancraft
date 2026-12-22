@@ -309,12 +309,12 @@
   th, td { padding: 2px 4px; text-align: left; white-space: nowrap; }
   tr.active { background: var(--accent-soft, rgba(0, 0, 0, 0.06)); }
   .cell { border: none; background: none; padding: 0; text-align: left; cursor: default; }
-  input.invalid { outline: 2px solid var(--danger, #c00); }
+  input.invalid { outline: 2px solid var(--warn); }
   .row, .add { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .layers { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
   .layers li { display: grid; grid-template-columns: 12px 1fr auto auto auto auto; gap: 6px; align-items: center; }
   .swatch { width: 12px; height: 12px; border: 1px solid var(--line); }
   .count { color: var(--muted); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .error { color: var(--danger, #c00); }
+  .error { color: var(--warn); }
 </style>

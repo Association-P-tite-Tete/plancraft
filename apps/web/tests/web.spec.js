@@ -16,6 +16,22 @@ async function start(page) {
   return Date.now() - t0;
 }
 
+/** Projet neuf par le bouton Nouveau de la barre de fichiers (l'application démarre sur
+ * l'écran d'accueil, S25.1). */
+async function newProject(page) {
+  await page.locator("[data-file=new]").click();
+  await expect(page.locator("[data-project]")).toHaveText("Nouveau projet");
+}
+
+/** Le service worker télécharge le module wasm à son installation : recharger avant qu'il ait
+ * fini fait échouer le chargement sous Chromium (ERR_CACHE_WRITE_FAILURE). */
+const cached = (page) =>
+  page.evaluate(() =>
+    navigator.serviceWorker
+      ? Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(r, 10_000))]).then(() => null)
+      : null,
+  );
+
 const call = (page, name, args = {}) =>
   page.evaluate(([n, a]) => JSON.parse(window.plancraft.app.call(n, JSON.stringify(a))), [name, args]);
 
@@ -32,7 +48,7 @@ test("REQ-01, REQ-05 : chargée sans installation, vue dessinée par WebGPU ou W
   const gpu = await page.getAttribute("html", "data-gpu");
   expect(["webgpu", "webgl2"]).toContain(gpu);
   await expect(page.locator("[data-no-gpu]")).toHaveCount(0);
-  await expect(page.locator("[data-project]")).toHaveText("Nouveau projet");
+  await newProject(page);
   // Mur tracé à la souris dans le canevas, comme sur le bureau.
   await page.locator("[data-tool=wall]").click();
   const view = page.locator("canvas[tabindex]");
@@ -54,6 +70,7 @@ test("REQ-02 : même registre que le bureau (moins les relectures d'image)", asy
 
 test("REQ-03, REQ-04 : ouvrir, modifier, enregistrer sur le disque ; aucune requête réseau", async ({ page, browserName }) => {
   await start(page);
+  await newProject(page);
   const requests = [];
   page.on("request", (r) => {
     if (!/^(blob|data):/.test(r.url())) requests.push(r.url());
@@ -103,7 +120,7 @@ test("REQ-08 : relance sans réseau après un premier chargement", async ({ page
   await context.setOffline(true);
   await page.reload();
   await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
-  await expect(page.locator("[data-project]")).toHaveText("Nouveau projet");
+  await expect(page.locator("[data-home]")).toBeVisible();
   await context.setOffline(false);
 });
 
@@ -117,17 +134,48 @@ test("S25.2 REQ-12, REQ-13 : préférences gardées dans le navigateur, fenêtre
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem("plancraft.preferences")))
     .toContain('"cm"');
-  // Le service worker télécharge le module wasm à son installation : recharger avant qu'il ait
-  // fini fait échouer le chargement sous Chromium (ERR_CACHE_WRITE_FAILURE).
-  await page.evaluate(() =>
-    navigator.serviceWorker
-      ? Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(r, 10_000))])
-      : null,
-  );
+  await cached(page);
   await page.reload();
   await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
   const out = await call(page, "web_execute", { name: "prefs.get", input: { keys: ["units.length"] } });
   expect(out.values["units.length"]).toBe("cm");
+});
+
+test("S25.1 : écran d'accueil sans projet, récents du navigateur, nouveau projet guidé", async ({ page, browserName }) => {
+  await start(page);
+  // REQ-01 : sans projet, l'écran d'accueil remplace la vue.
+  await expect(page.locator("[data-home]")).toBeVisible();
+  // REQ-08 à REQ-12 : assistant, Créer inactif tant que le nom est vide.
+  await page.locator("[data-home-new]").click();
+  await expect(page.locator("[data-newproject-create]")).toBeDisabled();
+  await expect(page.locator("[data-newproject-reason]")).toBeVisible();
+  await page.locator("[data-newproject-name]").fill("Essai");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-newproject]")).toHaveAttribute("data-step", "country");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.locator("[data-newproject-levels]").fill("2");
+  await page.locator("[data-newproject-basement]").check();
+  await page.locator("[data-newproject-create]").click();
+  await expect(page.locator("[data-home]")).toHaveCount(0);
+  await expect(page.locator("[data-project]")).toHaveText("Essai");
+  const levels = await page.evaluate(() => window.plancraft.backend.raw("ui_state").levels.levels.length);
+  expect(levels).toBe(3);
+
+  // REQ-13 : deux projets gardés dans le navigateur, deux récents, relus au lancement suivant.
+  test.skip(browserName === "webkit", "WebKit n'écrit pas dans son stockage privé sous Playwright");
+  await page.evaluate(() => { window.showSaveFilePicker = undefined; });
+  await Promise.all([page.waitForEvent("download"), page.locator("[data-file=save_as]").click()]);
+  await newProject(page);
+  await Promise.all([page.waitForEvent("download"), page.locator("[data-file=save_as]").click()]);
+  await cached(page);
+  await page.reload();
+  await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+  const recent = page.locator("[data-recent]");
+  await expect(recent).toHaveCount(2);
+  await expect(recent.first()).toHaveAttribute("data-exists", "true");
+  await recent.nth(1).locator("button.open").click();
+  await expect(page.locator("[data-project]")).toHaveText("Essai");
 });
 
 /** Dépose des fichiers sur la page comme le ferait l'utilisateur (événements de glisser-déposer). */
@@ -151,7 +199,8 @@ test("S25.9 REQ-07, REQ-08, REQ-10 : dépôt d'un projet, puis d'un plan et d'un
   await dropFiles(page, [["appartement.plancraft", corpus("reference/appartement.plancraft")]]);
   await expect
     .poll(() => page.evaluate(() => window.plancraft.backend.raw("ui_state").status.project))
-    .not.toBe("Nouveau projet");
+    .toBeTruthy();
+  await expect(page.locator("[data-home]")).toHaveCount(0);
   const doc = await page.evaluate(() => window.plancraft.doc());
   // REQ-07, REQ-08 : deux fichiers déposés, deux appels ; l'image va dans le projet ouvert, le
   // fichier inconnu donne une erreur qui le nomme.
@@ -179,6 +228,7 @@ const selected = (page) =>
 
 test("S24.17 REQ-01, REQ-10, REQ-11, REQ-14 : rectangle, menu contextuel, copie et suppression", async ({ page }) => {
   await start(page);
+  await newProject(page);
   const doc = await page.evaluate(() => window.plancraft.doc());
   const { levels } = await call(page, "ui_state");
   for (const y of [0, 1500]) {
@@ -217,6 +267,7 @@ test("S25.4 REQ-02, REQ-04 : F1 ouvre le panneau Aide, page lue sans réseau", a
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
   await page.waitForSelector("html[data-ready=true]");
+  await newProject(page);
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   await context.setOffline(true);
   const failed = [];

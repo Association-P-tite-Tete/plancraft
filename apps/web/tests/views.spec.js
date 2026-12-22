@@ -5,6 +5,8 @@ async function start(page) {
   page.on("pageerror", (e) => console.log("erreur de la page :", e.message));
   await page.goto("./");
   await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+  // L'application démarre sur l'écran d'accueil (S25.1).
+  await page.locator("[data-file=new]").click();
 }
 
 const views = (page) => page.evaluate(() => window.plancraft.backend.raw("ui_state").views);

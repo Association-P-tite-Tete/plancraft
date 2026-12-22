@@ -30,6 +30,12 @@
             "type": "integer",
             "x-plancraft-label": "prefs-autosave-keep-archives"
           },
+          "country": {
+            "default": "FR",
+            "pattern": "^[A-Z]{2}$",
+            "type": "string",
+            "x-plancraft-label": "prefs-country"
+          },
           "files.default_dir": {
             "default": "",
             "type": "string",

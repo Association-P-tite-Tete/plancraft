@@ -8,7 +8,7 @@
 - [E05 — Pièces et surfaces](E05.md) (8 stories)
 - [E06 — Vues et rendu](E06.md) (10 stories)
 - [E07 — Cotation et annotations](E07.md) (4 stories)
-- [E08 — Électricité](E08.md) (6 stories)
+- [E08 — Électricité](E08.md) (7 stories)
 - [E09 — Plomberie et eau](E09.md) (3 stories)
 - [E10 — Cuisine et salle de bain](E10.md) (5 stories)
 - [E11 — Mise en page et impression](E11.md) (9 stories)

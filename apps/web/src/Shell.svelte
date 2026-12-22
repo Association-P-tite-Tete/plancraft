@@ -5,11 +5,16 @@
   import { onMount } from "svelte";
   import ContextMenu from "../../shared/ui/context/ContextMenu.svelte";
   import App from "../../desktop/ui/src/App.svelte";
+  import ExportDialog from "../../shared/ui/export/ExportDialog.svelte";
+  import { exporter } from "../../desktop/ui/src/lib/api.js";
   import { translator } from "../../desktop/ui/src/lib/i18n.js";
+  import InlineText from "../../shared/ui/annotate/InlineText.svelte";
   import { focusedPanel } from "../../shared/ui/help/help.js";
   import { keptByControl, nextRegion, viewKey } from "../../shared/ui/a11y/keys.js";
 
-  let { backend, strings, gpu, files, projects = [], onopenstored, ondropfiles } = $props();
+  let { backend, strings, gpu, files, projects = [], onopenstored, ondropfiles, dialog = null, status = null } = $props();
+  /** Champ de texte en place (S24.10) : posé au point cliqué de la vue. */
+  let inline = $derived(status?.inline_text);
   let t = $derived(translator(strings));
 
   let page = $state();
@@ -31,10 +36,11 @@
   const dpr = () => window.devicePixelRatio || 1;
   const at = (e) => [e.offsetX * dpr(), e.offsetY * dpr()];
 
-  function act(name, args) {
+  async function act(name, args) {
     try {
-      error = null;
-      backend.call(name, args);
+      // Un simple survol n'efface pas le message d'un clic refusé (S24.10/REQ-08).
+      if (args?.kind !== "move") error = null;
+      await backend.call(name, args);
     } catch (e) {
       error = e?.message ?? String(e);
     }
@@ -88,6 +94,16 @@
     menu = null;
     canvas.focus();
   }
+  // Double-clic (S24.10/REQ-12) : texte visé ouvert en édition.
+  function dblclick(e) {
+    if (e.button !== 0) return;
+    const p = at(e);
+    act("web_double_click", { x: p[0], y: p[1] });
+  }
+  function closeText(name, args) {
+    act(name, args);
+    canvas.focus();
+  }
   function wheel(e) {
     e.preventDefault();
     const steps = -e.deltaY / (e.deltaMode === 1 ? 1 : 40);
@@ -115,6 +131,12 @@
       return;
     }
     const mod = e.ctrlKey || e.metaKey;
+    if (mod && ["e", "p"].includes(e.key.toLowerCase())) {
+      // Exporter (Ctrl+E), Imprimer (Ctrl+P) : le dialogue de PlanCraft, pas celui de la page.
+      e.preventDefault();
+      act("ui_action", { name: e.key.toLowerCase() === "e" ? "export" : "print" });
+      return;
+    }
     if (mod && e.key === ",") {
       e.preventDefault();
       prefsOpen = !prefsOpen;
@@ -144,6 +166,13 @@
     if (e.key === "F6") {
       e.preventDefault();
       nextRegion([...page.querySelectorAll("[data-region]")], document.activeElement, e.shiftKey)?.focus();
+      return;
+    }
+    // Tab pendant la pose d'une cote linéaire : orientation (S24.10/REQ-06), pas le focus.
+    if (e.key === "Tab") {
+      if (mod || e.altKey || document.activeElement !== canvas || status?.command_bar?.hint !== "dimension-hint-tab") return;
+      e.preventDefault();
+      act("web_key", { key: "Tab" });
       return;
     }
     const focused = document.activeElement;
@@ -265,6 +294,8 @@
     </button>
     <button type="button" data-file="save" onclick={() => files("save")}>{t("menu-file-save")}</button>
     <button type="button" data-file="save_as" onclick={() => files("save_as")}>{t("menu-file-save_as")}</button>
+    <button type="button" data-file="export" onclick={() => act("ui_action", { name: "export" })}>{t("menu-file-export")}</button>
+    <button type="button" data-file="print" onclick={() => act("ui_action", { name: "print" })}>{t("menu-file-print")}</button>
     <span class="spacer"></span>
     <span class="local" title={t("web-local-hint")}>{t("web-local")}</span>
   </header>
@@ -299,10 +330,25 @@
       onpointerup={pointerup}
       onpointercancel={() => act("web_pointer", { kind: "cancel", x: 0, y: 0 })}
       onwheel={wheel}
+      ondblclick={dblclick}
       oncontextmenu={(e) => e.preventDefault()}
     ></canvas>
     <p class="view-hint" id="view-hint" data-view-hint>{t("a11y-view-hint")}</p>
     <canvas bind:this={overlay} class="overlay" aria-hidden="true"></canvas>
+    {#if inline}
+      {#key inline.text}
+        <div class="inline" style:left="{inline.at[0] / dpr()}px" style:top="{inline.at[1] / dpr()}px">
+          <InlineText
+            value={inline.text}
+            {t}
+            submit={(text) => closeText("ui_annotation_text", { text })}
+            cancel={() => closeText("ui_cancel_text")}
+          />
+        </div>
+      {/key}
+    {/if}
+    <!-- Écran d'accueil (S25.1) : par-dessus la vue, monté seulement sans projet ouvert. -->
+    <div class="home"><App panel="home" /></div>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     {#if dropping}<div class="dropzone" data-dropzone>{dropping}</div>{/if}
     {#if dropErrors.length}
@@ -334,6 +380,11 @@
       <button type="button" class="close" onclick={() => (prefsOpen = false)}>{t("web-close")}</button>
     </div>
   {/if}
+  {#if dialog}
+    <div class="dialog-modal" role="dialog" aria-modal="true">
+      {#key dialog}<ExportDialog {exporter} {t} mode={dialog} />{/key}
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -357,7 +408,10 @@
   .view-hint { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; margin: 0; padding: 4px 8px; background: var(--paper); color: var(--ink); border-top: 1px solid var(--line); visibility: hidden; pointer-events: none; }
   canvas:focus-visible + .view-hint { visibility: visible; }
   .overlay { pointer-events: none; }
-  .nogpu { position: absolute; inset: auto 0 auto 0; top: 40%; text-align: center; z-index: 1; color: var(--warn); font-weight: 600; }
+  .home { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+  .home :global([data-panel="home"]:has([data-home], [data-newproject])) { pointer-events: auto; height: 100%; overflow: auto; background: var(--paper); }
+  .inline { position: absolute; z-index: 2; transform: translateY(-50%); }
+  .nogpu { position: absolute; inset: auto 0 auto 0; top: 40%; text-align: center; z-index: 2; color: var(--warn); font-weight: 600; }
   .side { grid-area: side; min-height: 0; overflow: hidden; }
   .status { grid-area: status; }
   .error { position: absolute; bottom: 4px; left: 8px; z-index: 1; }
@@ -367,4 +421,5 @@
   .drop-errors { position: absolute; top: 8px; right: 8px; z-index: 3; margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; max-width: 60%; }
   .drop-errors li { display: flex; gap: 8px; align-items: start; padding: 6px 8px; background: var(--paper); border: 1px solid var(--warn); border-radius: var(--radius-medium); }
   .drop-errors button { border: 0; background: none; cursor: pointer; }
+  .dialog-modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 30%, transparent); }
 </style>

@@ -96,7 +96,7 @@
   .list { list-style: none; margin: 0; padding: 0; }
   .list li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .badge { font-size: 0.846rem; padding: 0 6px; border-radius: 8px; background: var(--surface-pressed); }
-  .badge[data-status="expired"] { background: var(--danger, #c62828); color: #fff; }
+  .badge[data-status="expired"] { background: var(--warn); color: #fff; }
   .badge[data-status="expiring_soon"] { background: var(--warn, #e6a100); color: #000; }
   .meta { color: var(--muted); font-size: 0.923rem; flex-basis: 100%; }
   .alert { color: var(--warn); margin: 2px 0; }

@@ -9,10 +9,17 @@ const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const PANELS = JSON.parse(readFileSync(new URL("../../../data/ui/panels.json", import.meta.url), "utf8")).panels;
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
-async function start(page) {
+async function open(page) {
   page.on("pageerror", (e) => console.log("erreur de la page :", e.message));
   await page.goto("./");
   await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+}
+
+/** Page ouverte, puis nouveau projet : l'écran d'accueil laisse la place à la vue (S25.1). */
+async function start(page) {
+  await open(page);
+  await page.locator("[data-file=new]").click();
+  await expect(page.locator("[data-project]")).toHaveText("Nouveau projet");
 }
 
 /** Commande du registre par l'interface : les panneaux se rafraîchissent. */
@@ -93,7 +100,25 @@ for (const theme of ["light", "dark"]) {
     await page.keyboard.press("Control+,");
     await expect(page.locator("[data-prefs-modal] input, [data-prefs-modal] select").first()).toBeVisible();
     for (const v of await violations(page)) found.push(`preferences · ${v}`);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+e");
+    await expect(page.locator("[data-export-dialog]")).toBeVisible();
+    for (const v of await violations(page)) found.push(`export · ${v}`);
     expect([...new Set(found)]).toEqual([]);
+  });
+}
+
+for (const theme of ["light", "dark"]) {
+  test(`REQ-03, REQ-05 : écran d'accueil et assistant de nouveau projet, thème ${theme}`, async ({ page }) => {
+    await open(page);
+    await page.evaluate((v) => { document.documentElement.dataset.theme = v; }, theme);
+    const found = [];
+    await expect(page.locator("[data-home]")).toBeVisible();
+    for (const v of await violations(page)) found.push(`accueil · ${v}`);
+    await page.locator("[data-home-new]").click();
+    await expect(page.locator("[data-newproject]")).toBeVisible();
+    for (const v of await violations(page)) found.push(`assistant · ${v}`);
+    expect(found).toEqual([]);
   });
 }
 

@@ -1,45 +1,53 @@
-# CLAUDE.md — PlanCraft
+# PlanCraft
 
-Instructions pour Claude Code (bureau, terminal ou cloud) travaillant sur ce dépôt.
-
-## Le projet
 Logiciel libre (MIT OR Apache-2.0) de conception de maisons et de rénovation 2D/3D, piloté par IA.
-Lire d'abord : `README.md`, `CONTRIBUTING.md` (règles clean-room), `docs/prd.md`, `docs/architecture.md`.
+Dépôt **public** : aucun secret, aucune donnée personnelle, aucun projet réel de client ou de bien
+immobilier, ni dans les fichiers, ni dans les commits, les PR ou les tickets.
+
+Décide toi-même de la technique et va jusqu'au bout. Si la documentation contredit le code, vérifie
+lequel a raison et corrige l'autre dans la même PR.
 
 ## Règles absolues
-- **Clean-room** : ne jamais décompiler, ni lire les fichiers internes, ni copier code, textes, icônes,
-  objets ou marques d'un logiciel propriétaire. Sources publiques et observation boîte noire seulement.
-  Ne jamais écrire le nom d'un produit concurrent dans le code ni dans l'interface.
-- **MCP** : uniquement la spécification **2026-07-28** (sans état, extensions Tasks / MCP Apps, MRTR,
-  CIMD). Jamais d'`initialize`, de session MCP, de HTTP+SSE, de Roots, Sampling ni Logging.
-  Détails : `docs/architecture.md`, section Serveur MCP.
-- Une story = une branche `story/<id>-<slug>` = une pull request qui ferme le ticket.
-- Toute nouvelle fonction est une **commande** du registre (`crates/plancraft-commands`) : schéma,
-  annulation, test, exposition CLI + MCP. Jamais de logique accessible seulement depuis l'interface.
+- **Clean-room** (`CONTRIBUTING.md`) : sources publiques et observation boîte noire seulement, et
+  seulement si la licence du logiciel observé le permet, y compris pour une IA. Rien de copié ni
+  décompilé. Aucun nom de produit concurrent hors de `docs/research/`.
+- **Normes AFNOR** : ne jamais ouvrir leurs PDF, ils portent une opposition au traitement par IA.
+  Travailler depuis des sources publiques ; une valeur sans texte officiel reste `unverified`.
+- **Validation humaine** : `refined: true` (story) et `verified` (règle de `data/rules/`) ne se
+  posent que sur décision du mainteneur.
+- **MCP** : spécification 2026-07-28 seulement, sans état. Ce que tu connais des versions
+  précédentes ne s'applique pas : `docs/architecture.md`, section Serveur MCP.
+- **Tout est une commande** du registre (`crates/plancraft-commands`), annulable si elle modifie le
+  projet, exposée en CLI et MCP ; l'interface ne contient aucune logique propre. Autres
+  invariants : `docs/invariants.md`.
 
 ## Commandes utiles
-- `cargo build --workspace`, `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`
-- `cargo build -p plancraft-model -p plancraft-geom -p plancraft-rules -p plancraft-commands -p plancraft-render -p plancraft-desktop -p plancraft-web --target wasm32-unknown-unknown` (cœur, rendu et application compilables pour le navigateur)
-- Application navigateur : `cd apps/web && npm ci && npm run wasm && npm run build && npx playwright test` (wasm-bindgen-cli à la version du Cargo.lock)
-- Version de Rust fixée dans `rust-toolchain.toml` (installée automatiquement par rustup)
-- `cargo bench -p plancraft-bench` (banc de performance : ouverture de la maison de référence, trames plan et 3D de l'immeuble R+8, budgets ; job CI « Banc de performance »)
-- `cargo bench -p plancraft-bench --bench immeuble` (immeuble de 20 logements : édition, annulation, surfaces, métrés, contrôles, export PDF ; seuils dans `crates/plancraft-bench/seuils.toml`)
-- `cargo run -p plancraft-cli -- --help`
-- `cargo run -p plancraft-cli -- mcp` (serveur MCP local)
+- Vérifier : `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`,
+  `cargo test --workspace`, `python3 scripts/backlog.py check`. `apps/desktop` est un workspace à
+  part, à vérifier aussi quand lui ou une crate dont il dépend change.
+- Navigateur : `cd apps/web && npm ci && npm run wasm && npm run build && npx playwright test`
+  (`wasm-bindgen-cli` à la version du `Cargo.lock`).
+- Commande ajoutée ou modifiée : `data/modes/marks.json`, textes fr et en, `docs/commands-notes.md`,
+  un exemple d'appel, puis `cargo run -p plancraft-cli -- docs commands`, `… docs audit --check` et
+  `PLANCRAFT_UPDATE_FIXTURES=1 cargo test -p plancraft-web -p plancraft-desktop`.
+- Champ persisté ajouté : `SCHEMA_VERSION` + migration testée, puis
+  `PLANCRAFT_UPDATE_SCHEMA=1 cargo test -p plancraft-model --test format` et
+  `cargo run -p plancraft-cli -- docs formats`. D'autres PR ouvertes visent souvent le même
+  numéro : renuméroter en intégrant `main`.
+- Après toute régénération, relire le diff : un écart non voulu est un bug, pas une référence à jour.
+
+## Pièges
+- Sans moteur de rendu, des tests de rendu sont sautés sans échouer. Pour un vrai résultat :
+  `mesa-vulkan-drivers` installé et `PLANCRAFT_REQUIRE_GPU=1`.
+- macOS n'est testé que sur `main` : après une fusion, regarder ce résultat.
+- La CI peut commiter des captures du guide sur la branche de la PR, sans relancer les contrôles :
+  `git pull` avant de pousser, et ne conclure « vert » que sur le dernier commit.
+- Ne pas allonger `data/registry/audit_exceptions.json` ni
+  `scripts/checks/i18n_baseline.txt` pour faire passer un contrôle.
+- Branches, titres et corps de PR sont contrôlés : `.github/plancraft-checks.yml` et le modèle de PR.
+  Une story = une branche `story/<id>-<slug>` = une PR qui ferme son ticket ; hors story, `claude/…`,
+  `chore/…`, `docs/…` ou `ci/…`.
 
 ## Environnement cloud
-Le script `scripts/cloud-setup.sh` prépare une session Claude Code cloud : Rust de
-`rust-toolchain.toml` avec rustfmt, clippy et wasm32, Python 3 avec PyYAML. Idempotent, moins de
-5 minutes, sort toujours avec le code 0 (une étape en échec affiche un avertissement).
-- **Où le coller** : réglages du projet > environnement cloud > roue dentée de l'environnement >
-  *Setup script*. Coller le contenu du fichier tel quel (il retrouve le dépôt cloné tout seul), ou
-  la ligne `bash /workspace/plancraft/scripts/cloud-setup.sh` si le dépôt est cloné à cet endroit.
-- **En local** (Linux, macOS) : `bash scripts/cloud-setup.sh`.
-- **Vérifier une session** : `cargo test --workspace` et `python3 scripts/backlog.py check`.
-
-## Méthode de travail d'une story
-1. Lire le ticket et la story `docs/stories/<id>.md` (critères d'acceptation).
-2. Écrire les tests d'abord, puis le code.
-3. Si le registre change : remarques dans `docs/commands-notes.md`, puis
-   `cargo run -p plancraft-cli -- docs commands` (régénère `docs/commands.md` et `docs/commands/`).
-4. `fmt` + `clippy` + `test` verts, puis PR avec la case clean-room cochée.
+Coller `scripts/cloud-setup.sh` dans le *Setup script* de l'environnement cloud du projet ; en
+local, `bash scripts/cloud-setup.sh`. Vérifier ensuite avec les commandes ci-dessus.

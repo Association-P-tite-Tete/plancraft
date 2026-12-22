@@ -7,6 +7,83 @@
     "template_not_found"
   ],
   "input": {
+    "$defs": {
+      "AreaUnit": {
+        "description": "Unité de surface affichée.",
+        "enum": [
+          "square_meter",
+          "square_foot"
+        ],
+        "type": "string"
+      },
+      "LengthUnit": {
+        "description": "Unité de longueur affichée.",
+        "oneOf": [
+          {
+            "enum": [
+              "millimeter",
+              "centimeter",
+              "meter"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "foot_inch",
+            "description": "Pieds et pouces (12 pouces = 304,8 mm).",
+            "type": "string"
+          }
+        ]
+      },
+      "NewLevels": {
+        "additionalProperties": false,
+        "description": "Niveaux d'un nouveau projet (S25.1/REQ-11).",
+        "properties": {
+          "basement": {
+            "default": false,
+            "description": "Ajouter une cave sous le rez-de-chaussée.",
+            "type": "boolean"
+          },
+          "count": {
+            "description": "Niveaux hors sol, rez-de-chaussée compris (1 à 5).",
+            "format": "uint8",
+            "maximum": 5,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "type": "object"
+      },
+      "NewUnits": {
+        "additionalProperties": false,
+        "description": "Unités d'affichage d'un nouveau projet ; un champ absent garde la valeur du pays.",
+        "properties": {
+          "area": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/AreaUnit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "length": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/LengthUnit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Entrée de `project.new`.",
@@ -29,6 +106,18 @@
         ],
         "x-plancraft-mode": "simple"
       },
+      "levels": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/NewLevels"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Niveaux à créer (S25.1/REQ-11) : niveaux hors sol, rez-de-chaussée compris, et cave.",
+        "x-plancraft-mode": "simple"
+      },
       "name": {
         "description": "Nom du projet.",
         "minLength": 1,
@@ -41,6 +130,18 @@
           "string",
           "null"
         ],
+        "x-plancraft-mode": "simple"
+      },
+      "units": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/NewUnits"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Unités d'affichage (S25.1/REQ-08) ; par défaut celles du pays. Le fichier garde des\nmillimètres (INV-8).",
         "x-plancraft-mode": "simple"
       }
     },
