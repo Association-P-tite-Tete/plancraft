@@ -73,6 +73,7 @@ pub mod i18n;
 pub mod i18n_catalog;
 pub mod icon;
 pub mod ifc_import;
+pub mod ifc_validate;
 pub mod imported;
 pub mod io;
 pub mod issue;
