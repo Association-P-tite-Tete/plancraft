@@ -359,8 +359,9 @@ la face gauche (corps à droite dans le sens du tracé) ; `right`, l'inverse.
 
 ## wall.update
 
-- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?}` ; seules les propriétés fournies changent, les raccords suivent ; `thickness` refusée (`invalid_input`) sur un mur typé ; ouvertures et doublages gardent leur distance au départ du mur : `opening_out_of_wall` si le mur raccourci coupe une ouverture, `opening_too_high` si le mur abaissé passe sous un linteau de fenêtre, `wall_too_thin` si un galandage ne tient plus, `niche_too_deep` si une niche traverserait le mur aminci ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
-- Story : S03.1
+- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?, thickness_end?, batter?: {left?, right?}, shape?}` ; seules les propriétés fournies changent, les raccords suivent ; `thickness` refusée (`invalid_input`) sur un mur typé ; ouvertures et doublages gardent leur distance au départ du mur : `opening_out_of_wall` si le mur raccourci coupe une ouverture, `opening_too_high` si le mur abaissé passe sous un linteau de fenêtre, `wall_too_thin` si un galandage ne tient plus, `niche_too_deep` si une niche traverserait le mur aminci ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
+- Mur ancien (S03.7) : `thickness` est l'épaisseur au départ, `thickness_end` celle de la fin (interpolée entre les deux, mur simple seulement) ; `batter` = fruit de chaque face, retrait horizontal en tête en mm (positif vers l'intérieur du mur), montré en coupe et en 3D, surfaces de face réelles dans les métrés ; `shape` remplace toute la forme (`{}` : mur droit d'épaisseur constante) ; épaisseur nulle ou négative à une extrémité, en pied ou en tête : `invalid_thickness`. `wall.list` donne `thickness_end` et `batter` `[gauche, droite]`
+- Story : S03.1, S03.7
 
 ## wall.delete
 
@@ -1025,6 +1026,12 @@ N, à droite du dessin. Toutes les commandes `site.*` s'annulent par `site.resto
 - En bref : entrée `{doc, angle_deg}` (-360 à 360) ; sortie `{angle_deg}` dans `[0, 360)` ; inverse : `site.restore`
 - Story : S20.1
 
+## site.set_location
+
+- En bref : entrée `{doc, lat, lon, timezone?}` ; sortie `{lat, lon, timezone}` ; inverse : `site.restore`
+- Position arrondie au millionième de degré. Fuseau IANA ; absent : déduit du lieu pour la France métropolitaine et l'outre-mer, sinon fuseau théorique de la longitude (`Etc/GMT±n`, sans heure d'été) : donner le fuseau réel hors de France. Latitude hors de -90 à 90, longitude hors de -180 à 180 ou fuseau inconnu : `invalid_location`. Le nord du projet ne change pas.
+- Story : S06.8
+
 ## site.set_altitude
 
 - En bref : entrée `{doc, ground_ngf_m?: m|null, level0_ngf_m?: m|null}` ; sortie `{ground_ngf_m, level0_ngf_m}` ; inverse : `site.restore`
@@ -1091,6 +1098,27 @@ Rangé dans le terrain : toutes les commandes s'annulent par `site.restore`. San
 - En bref : entrée `{doc, view_id}` ; sortie `{dimensions: [{facade, boundary, facing, distance_mm, from, to}]}` ; inverse : `site.restore`
 - Une cote par limite (côté `boundary` de la parcelle) : plus courte distance entre ce côté et une arête (`facade`) de l'emprise du bâti projeté, au millimètre, du point `from` de la façade au point `to` de la limite. `facing` : orientation de la limite vue de la parcelle (`N`, `NE`… d'après le nord du projet). Les cotes sont recalculées à chaque rendu ; sans bâti, aucune.
 - Story : S20.3
+
+# Domaine sun : Ensoleillement
+
+Soleil du projet (S06.8) : position calculée par l'algorithme public de la NOAA (d'après
+J. Meeus), à moins de 0,5° de l'algorithme SPA du NREL, réfraction comprise, pour la position
+réglée par `site.set_location`. Azimut compté depuis le nord géographique dans le sens horaire ;
+sur le plan, le nord du projet (`site.set_north`) s'y ajoute. Sans position : `location_missing`.
+Hors périmètre : masques lointains (relief, immeubles voisins), apports solaires.
+
+## sun.set
+
+- En bref : entrée `{doc, datetime}` ; sortie `{datetime, azimuth_deg, elevation_deg, plan_bearing_deg, warnings}` ; inverse : `site.restore`
+- `datetime` : heure locale du fuseau du projet `AAAA-MM-JJTHH:MM[:SS]`, ou avec décalage (`…Z`, `…+02:00`) convertie en heure locale ; une heure sautée au passage à l'heure d'été est prise une heure plus tard. La vue 3D prend alors la lumière et les ombres du soleil à cet instant ; ombres longues comprises quand il est bas.
+- Soleil sous l'horizon : avertissement `sun_below_horizon` et éclairage de nuit (ambiant seul, sans ombre).
+- Story : S06.8
+
+## sun.study
+
+- En bref : entrée `{doc, date, from, to, step_min, camera?, dir, width_px?, height_px?}` ; sortie `{images: [{time, path, azimuth_deg, elevation_deg}]}` ; lecture seule, tâche longue
+- Une image PNG par pas de `from` à `to` compris (heures locales `HH:MM`), vue par la caméra de la vue 3D `camera` (`3d` par défaut), 1280 × 720 pixels par défaut ; 200 images au plus. Fichiers `sun-AAAA-MM-JJ-HHMM.png` dans le dossier `dir`, qui doit exister (sinon `write_failed`). Le réglage de `sun.set` n'est pas modifié.
+- Story : S06.8
 
 # Domaine cadastre : Cadastre
 
@@ -2405,6 +2433,18 @@ Fichiers d'autres logiciels posés dans le projet ouvert.
 - Erreurs : `invalid_dxf` (`reason` : `binary_dxf`, `unreadable_group_codes`, `no_entities_section`, `too_large` : plus de 10 millions de points ou 5 millions d'entités une fois les blocs développés, S26.2), `dwg_converter_missing`, `dwg_conversion_failed`, `level_not_found`, `asset_too_large`
 - Story : S12.4
 
+## ifc.validate
+
+- En bref : entrée `{doc?, ifc_path?, ids_path}` (exactement un de `doc` et `ifc_path`) ; sortie `{ifc_schema, passed, specifications: [{name, passed, other_version, applicable, conforming: [guid], failed: [{guid, entity, facet, expected, found}]}]}` ; lecture seule
+- Contrôle IDS 1.0 (buildingSMART) : `doc` est exporté en IFC4 en mémoire (comme `export.ifc`), `ifc_path` est lu tel quel (IFC2X3, IFC4, IFC4X3)
+- Six facettes : entité (et type prédéfini, repris du type d'objet ; table de correspondance IFC2X3), attribut, classification (héritée du type, références parentes), propriété (jeux du type remplacés par ceux de l'objet, quantités, valeurs converties en unités SI), matériau (nom ou catégorie, couches, profils, constituants), partie de (agrégation, groupe, contenance, imbrication, réservation)
+- Restrictions XML Schema : énumération, motif (ancré, classes `\i` `\c`), bornes, longueurs ; réels comparés à 1e-6 près
+- Applicabilité : `minOccurs` ≥ 1 exige au moins un objet concerné, `maxOccurs` 0 interdit tout objet concerné
+- Une spécification qui ne vise pas la version IFC du fichier est contrôlée quand même (`other_version: true`)
+- Erreurs : `invalid_ids` (avec `detail`, hors schéma IDS 1.0), `invalid_ifc` (avec `line`), `unsupported_schema`, `invalid_input` (`doc_or_ifc_path`)
+- Validation : la CI passe les 334 cas publics de buildingSMART (`scripts/ci/fetch_ids_suite.sh`, taux publié dans le résumé du job `ifc`)
+- Story : S12.12
+
 ## import.ifc
 
 - En bref : entrée `{path, mode: new|merge, doc?, level_map?, name?, import_id?}` ; sortie `{doc, import_id, report: {schema, mm_per_unit, by_class: {classe: {read, rebuilt, meshed, skipped}}, levels, walls, slabs, openings, rooms, meshed_objects}}` ; inverse : `project.close` (mode `new`), `import.ifc.restore` (mode `merge`)
@@ -2568,6 +2608,41 @@ de PDF y est rasterisée à la finesse du zoom.
 
 - En bref : entrée `{doc, description?}` ; sortie `{}` ; remet le descriptif (annulation de `description.generate` et `description.edit`)
 - Story : S11.5
+
+## diagnostic.add
+
+- En bref : entrée `{doc, type, date, usage?: "sale"|"rental", result?, below_threshold?, lot_id?, file_path?, asset_id?}` ; sortie `{diagnostic_id, valid_until?, file?}` ; inverse : `diagnostic.restore` (diagnostics et ressources précédents)
+- 9 types : `asbestos` (amiante), `lead` (plomb), `termites`, `electrical`, `gas`, `dpe`, `risks` (état des risques), `sanitation` (assainissement), `measurement` (mesurage) ; usage par défaut : vente
+- Fin de validité calculée à la lecture avec la règle `<pays>.diagnostics.<type>` du référentiel (S18.14), jamais enregistrée : version en vigueur à la date du diagnostic, sinon celle du jour (anciens DPE). Fin **exclue** (le diagnostic n'est plus valable ce jour-là), en mois calendaires
+- Plomb `below_threshold` : sans limite de durée ; amiante en vente fait avant la date du référentiel : à refaire ; amiante et mesurage : sans terme ; termites et assainissement en location : non exigés ; âge de l'installation (électricité, gaz) non contrôlé
+- Rapport joint (PDF, PNG, JPEG, WebP) rangé dans les ressources du paquet sous son empreinte SHA-256 ; le rejeu le désigne par `asset_id` sans relire le fichier
+- Erreurs : `unknown_diagnostic_type`, `lot_not_found`, `unsupported_media_type`, `asset_too_large`, `file_not_found`, `invalid_input` (date illisible)
+- Story : S21.1
+
+## diagnostic.update
+
+- En bref : entrée `{doc, diagnostic_id, type?, date?, usage?, result?, below_threshold?, lot_id?, file_path?, asset_id?, remove_file?}` ; sortie `{diagnostic_id, file?}` ; inverse : `diagnostic.restore`
+- `result` vide : effacé ; `lot_id: null` : tout le bien
+- Erreurs : `diagnostic_not_found`, `unknown_diagnostic_type`, `lot_not_found`, `unsupported_media_type`
+- Story : S21.1
+
+## diagnostic.delete
+
+- En bref : entrée `{doc, diagnostic_id}` ; sortie `{}` ; inverse : `diagnostic.restore`
+- Erreurs : `diagnostic_not_found`
+- Story : S21.1
+
+## diagnostic.list
+
+- En bref : entrée `{doc, lot_id?}` ; sortie `{today, diagnostics: [{id, type, date, usage, valid_until, status, days_left?, note?, rule_id?, result?, lot_id?, file?}], alerts: [{diagnostic_id, type, status, valid_until}]}` ; lecture seule
+- Statuts à la date de l'horloge : `valid`, `expiring_soon` (fin dans moins de 30 jours), `expired` (à partir du jour de la fin), `not_required`, `unknown` (pas de règle pour ce pays)
+- `alerts` : diagnostics `expiring_soon` ou `expired` ; `lot_id` : ce lot et les diagnostics de tout le bien
+- Story : S21.1
+
+## diagnostic.restore
+
+- En bref : entrée `{doc, diagnostics, assets}` ; sortie `{}` ; remet les diagnostics et les ressources (annulation des commandes `diagnostic.*`)
+- Story : S21.1
 
 ## export.pdf
 
@@ -3472,6 +3547,24 @@ les feuilles (catégories `defect`, `defect_mark`, calque PDF « Désordres »).
 - Erreur : `write_failed`
 - Story : S21.3
 
+# Domaine dossier : Dossier acquéreur
+
+Dossier de vente d'un bien rénové (S11.4) : un PDF qui assemble, dans l'ordre, la page de garde,
+le sommaire, les plans de chaque niveau, les surfaces par lot, le descriptif des travaux, les
+visuels et les diagnostics. Lecture seule : le projet n'est pas modifié.
+
+## dossier.generate
+
+- En bref : entrée `{doc, path, template_id?, sections?, renders?, lot_ids?, language?}` ; sortie `{path, pages, missing_sections, warnings}` ; tâche longue par MCP
+- Sections : `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics` (toutes par défaut) ; une section sans donnée est omise et listée dans `missing_sections`
+- Plans : une feuille A4 paysage par niveau, existant puis projeté quand le projet a des phases, légendée au-dessus du cadre ; signets PDF pour chaque partie
+- Surfaces : habitable et Carrez par lot (ou pour l'ensemble du bien), méthode et règle citées sous le tableau ; une règle non vérifiée donne l'avertissement `rule_unverified`
+- Visuels : images PNG ou JPEG lues sur le disque ; une image marquée comme produite par IA porte une mention visible et donne `ai_generated_render`
+- Diagnostics : validité appréciée au jour de génération ; un diagnostic expiré est signalé dans le PDF et donne `diagnostic_expired`
+- Gabarit : `standard` seul pour l'instant
+- Erreurs : `doc_not_found`, `template_not_found`, `write_failed`, `file_not_found`, `unsupported_image`, `io_error`
+- Story : S11.4
+
 # Domaine render : Rendus haute définition
 
 Images du moteur 3D seul (S06.5) : ombres portées, lumière ambiante et lissage des bords par
@@ -3541,6 +3634,30 @@ désigne la bibliothèque de l'utilisateur (S14.5).
 - Les blocs gardent leurs dimensions intérieures : le contour extérieur devient la face intérieure des murs extérieurs (corps vers l'extérieur) ; deux blocs voisins sont écartés de l'épaisseur de la cloison, posée sur l'axe de l'écart ; les pièces détectées prennent le nom et l'usage de leur bloc ; les blocs convertis quittent l'esquisse ; les murs déjà présents ne changent pas
 - Erreurs : `doc_not_found`, `level_not_found`, `block_not_found`, `blocks_overlap` (paramètre `block_ids` : les blocs en cause), `invalid_polygon`, `walltype_not_found`, `wall_too_short`
 - Story : S13.6
+
+# Domaine help : Aide
+
+Le guide utilisateur (`docs/user/<langue>/`, S25.5) est embarqué dans l'application, converti en
+HTML à la construction : l'aide s'affiche sans réseau et un agent peut la lire.
+
+## help.topic
+
+- En bref : entrée `{id, language?}` ; `id` : `tool:<outil>`, `panel:<panneau>`, `command:<commande>` (première page du sommaire qui la cite), `help_id` du guide (`guide.walls`) ou nom de page (`murs`) ; sortie `{help_id, title, html, url, language}` ; page dans la langue demandée, sinon en français ; HTML sans script, libellés traduits, liens entre pages en `help:<help_id>`, captures intégrées, lien final vers `url` (guide en ligne)
+- Erreurs : `help_not_found`
+- Story : S25.4
+
+## help.search
+
+- En bref : entrée `{text, language?, limit?: 1..20}` (10 par défaut) ; sortie `{results: [{help_id, title, excerpt, score}]}` classées par score (occurrences des mots, titre × 3 ; accents et majuscules indifférents, début de mot) puis dans l'ordre du sommaire
+- Erreurs : `invalid_input` (texte vide, limite hors 1..20)
+- Story : S25.4
+
+## help.context
+
+- En bref : entrée `{panel?, language?}` ; sortie `{topic, help_id, title, html, url, language}` : la page de `help.topic` et le sujet retenu
+- Ordre (touche F1) : outil actif (`tool.get`, hors `select`), sinon le panneau qui a le focus (zone fixe ou panneau déclaré de `data/ui/panels.json`, champ `help_id`), sinon le sommaire `guide.index`
+- Un panneau inconnu ne fait pas d'erreur : le sommaire est rendu
+- Story : S25.4
 
 # Domaine sample : Projet d'exemple
 

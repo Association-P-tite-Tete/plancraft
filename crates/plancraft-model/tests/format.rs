@@ -393,6 +393,7 @@ fn s03_1_migration_v2_vers_v3_preferences_et_murs() {
         linings: Vec::new(),
         openings: Vec::new(),
         niches: Vec::new(),
+        shape: None,
     });
     let bytes = write_project(&p);
     let text = String::from_utf8(bytes.clone()).unwrap();
@@ -2454,4 +2455,92 @@ fn s04_5_calepinage_v62() {
     assert_eq!(read_project(&bytes).unwrap(), p);
     let v: Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(v["levels"][0]["floor_layouts"][0]["pattern"], "herringbone");
+}
+
+/// S21.1 : diagnostics immobiliers, champ facultatif ; un fichier v62 n'a rien à réécrire.
+#[test]
+fn s21_1_diagnostics_v63() {
+    let v62 = json!({"levels": []});
+    assert_eq!(plancraft_model::v62_to_v63(v62.clone()).unwrap(), v62);
+    let mut p = sample();
+    assert!(
+        serde_json::to_value(&p)
+            .unwrap()
+            .get("diagnostics")
+            .is_none(),
+        "vide omis"
+    );
+    p.diagnostics.push(plancraft_model::Diagnostic {
+        id: id(81),
+        kind: plancraft_model::DiagnosticKind::Dpe,
+        date: "2025-03-15".into(),
+        usage: plancraft_model::DiagnosticUsage::Rental,
+        result: Some("Classe D".into()),
+        below_threshold: false,
+        lot_id: None,
+        file: Some("cd".repeat(32)),
+    });
+    let v = serde_json::to_value(&p).unwrap();
+    assert_eq!(v["diagnostics"][0]["type"], "dpe");
+    assert_eq!(v["diagnostics"][0]["usage"], "rental");
+    let back: Project = serde_json::from_value(v.clone()).unwrap();
+    assert_eq!(back, p);
+    let mut bad = v;
+    bad["diagnostics"][0]["type"] = json!("radon");
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+}
+
+/// S03.7 : forme des murs anciens, champ facultatif ; un fichier v63 n'a rien à réécrire.
+#[test]
+fn s03_7_murs_anciens_v64() {
+    let v63 = json!({"levels": [{"walls": []}]});
+    assert_eq!(plancraft_model::v63_to_v64(v63.clone()).unwrap(), v63);
+    let mut p = sample();
+    p.levels[0].walls.push(plancraft_model::Wall {
+        id: id(95),
+        start: [0.0, 0.0],
+        end: [5000.0, 0.0],
+        thickness: 500.0,
+        height: 2500.0,
+        alignment: plancraft_model::WallAlignment::Center,
+        walltype_id: None,
+        reference: None,
+        category: Default::default(),
+        linings: Vec::new(),
+        openings: Vec::new(),
+        niches: Vec::new(),
+        shape: Some(plancraft_model::WallShape {
+            thickness_end: Some(400.0),
+            batter_left: 30.0,
+            batter_right: 0.0,
+        }),
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert!(v["levels"][0]["walls"][0]["shape"]
+        .get("batter_right")
+        .is_none());
+    let w = &p.levels[0].walls[0];
+    assert!((w.thickness_at(&[], 2500.0) - 450.0).abs() < 1e-9);
+}
+
+#[test]
+fn s06_8_ensoleillement_v65() {
+    let v64 = json!({"site": {}});
+    assert_eq!(plancraft_model::v64_to_v65(v64.clone()).unwrap(), v64);
+    let mut p = sample();
+    p.site.location = Some(plancraft_model::Location {
+        lat: 47.32,
+        lon: 5.04,
+        timezone: "Europe/Paris".into(),
+    });
+    p.site.sun = Some(plancraft_model::SunSetting {
+        datetime: "2026-06-21T14:00".into(),
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["site"]["location"]["timezone"], "Europe/Paris");
+    assert_eq!(v["site"]["sun"]["datetime"], "2026-06-21T14:00");
 }

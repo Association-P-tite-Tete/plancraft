@@ -63,6 +63,8 @@ error-rule-not-found = La règle « { $id } » n'existe pas.
 error-rule-missing-for-country = Aucune règle « { $id } » pour le pays { $country } à la date du { $date }.
 error-unsupported-schema = Schéma non pris en charge : seul IFC4 est écrit.
 error-lot-not-found = Le lot « { $lot_id } » n'existe pas.
+error-diagnostic-not-found = Le diagnostic « { $diagnostic_id } » n'existe pas.
+error-unknown-diagnostic-type = Le type de diagnostic « { $type } » n'existe pas (amiante, plomb, termites, électricité, gaz, DPE, état des risques, assainissement, mesurage).
 error-shape-not-found = La forme de métré « { $shape_id } » n'existe pas.
 error-lot-number-taken = Le numéro de lot « { $number } » est déjà pris.
 error-point-outside-room = Le point est hors de la pièce « { $room_id } ».
@@ -91,6 +93,8 @@ error-parcel-not-found = { $source ->
    *[other] Le projet n'a pas de parcelle.
 }
 error-parcel-missing = Le projet n'a pas de parcelle : dessinez-la ou importez-la du cadastre avant le plan de masse.
+error-invalid-location = Position invalide ({ $field }) : latitude de -90 à 90°, longitude de -180 à 180°, fuseau horaire IANA connu (par exemple Europe/Paris).
+error-location-missing = Le projet n'est pas placé sur la carte : donnez sa latitude et sa longitude avant de régler le soleil.
 error-feature-not-found = L'élément de terrain « { $feature_id } » n'existe pas.
 error-cadastre-unreachable = Le service du cadastre ({ $service }) ne répond pas : vérifiez la connexion à Internet, puis réessayez.
 error-invalid-length = Valeur « { $text } » illisible : tape une longueur positive ou un calcul simple, par exemple 350-7 ou 120/2.
@@ -167,6 +171,7 @@ error-unknown-locale = La locale « { $locale } » n'est pas disponible (langues
 error-invalid-value = La valeur « { $value } » est illisible : nombre, date ISO 8601 (AAAA-MM-JJ) ou code de devise ISO 4217 attendu.
 error-host-too-small = L'appareil de { $width } mm ne tient pas dans un meuble de { $host_width } mm.
 error-appliance-not-found = L'appareil « { $appliance_id } » n'existe pas.
+error-invalid-thickness = Épaisseur de mur impossible ({ $thickness } mm) : chaque extrémité doit garder une épaisseur positive, en pied comme en tête une fois les fruits retranchés.
 error-invalid-format = Format de pose invalide : les dimensions de l'élément doivent être positives ({ $w } × { $h } mm) et le joint positif ou nul ({ $joint } mm).
 error-layout-not-found = La pièce « { $room_id } » n'a pas de calepinage.
 error-defect-not-found = Le désordre « { $defect_id } » n'existe pas.
@@ -188,6 +193,8 @@ error-tool-duplicate = L'outil « { $id } » est déclaré deux fois (commande �
 error-tool-not-found = Aucun outil « { $tool } » au registre.
 error-tool-gesture-invalid = Le geste « { $gesture } » de l'outil « { $tool } » ne trouve pas ses champs dans la commande « { $command } ».
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
+error-help-not-found = Aucune page d'aide pour « { $id } ».
+
 error-issue-not-found = La remarque « { $issue_id } » n'existe pas.
 error-viewpoint-not-found = Le point de vue « { $viewpoint_id } » n'existe pas dans cette remarque.
 error-invalid-bcf = Fichier BCF illisible : { $detail }
@@ -211,3 +218,7 @@ error-format-not-supported = « { $name } » est au format { $format_id }, que P
 
 # S25.2
 error-storage-failed = Les préférences ne peuvent pas être enregistrées dans « { $path } ».
+
+# S12.12
+error-invalid-ids = Le fichier IDS n'est pas conforme au schéma IDS 1.0 ({ $detail }).
+error-invalid-ifc = Le fichier IFC est illisible à la ligne { $line } ({ $detail }).

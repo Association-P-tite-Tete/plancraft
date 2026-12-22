@@ -312,6 +312,7 @@ fn page(
     sheet: &Sheet,
     sh: &Shared<'_>,
     layers: Option<&mut Vec<String>>,
+    caption: Option<&str>,
 ) -> Result<Vec<usize>, PdfError> {
     let (font, face, st, logo, dpi) = (&sh.font, &sh.face, &sh.style, sh.logo, sh.dpi);
     let [w, h] = sheet.size();
@@ -384,11 +385,28 @@ fn page(
         draw_text(&mut surface, font, face, text, anchor);
     }
     runs.close(&mut surface);
+    // Légende au-dessus du cadre, dans la marge haute (dossier, S11.4).
+    if let Some(text) = caption {
+        let f = sheet.frame();
+        let at = [f[0], f[3] + CAPTION_GAP_MM];
+        let mut painter = PdfPainter {
+            surface: &mut surface,
+        };
+        for stroke in crate::text::strokes(text, at, CAPTION_MM, crate::text::Align::Left) {
+            painter.stroke(&stroke, false, 0.25, [0, 0, 0, 255]);
+        }
+        let anchor = crate::text::anchor_points(text, at, CAPTION_MM, crate::text::Align::Left);
+        draw_text(&mut surface, font, face, text, &anchor);
+    }
     surface.pop();
     surface.finish();
     page.finish();
     Ok(runs.order)
 }
+
+/// Hauteur des capitales de la légende d'une feuille et écart au cadre, en mm.
+const CAPTION_MM: f64 = 4.5;
+const CAPTION_GAP_MM: f64 = 4.0;
 
 /// Page de texte et d'images ajoutée après les feuilles (rapport de visite, S21.3).
 pub struct ExtraPage<'a> {
@@ -538,6 +556,39 @@ pub fn write_with(
     extra: &[ExtraPage<'_>],
     progress: &mut dyn FnMut(usize) -> Result<(), PdfError>,
 ) -> Result<Vec<u8>, PdfError> {
+    let pages: Vec<DocPage<'_, '_>> = sheets
+        .iter()
+        .map(|s| DocPage::Sheet(s))
+        .chain(extra.iter().map(DocPage::Extra))
+        .collect();
+    write_document(p, &pages, logo, options, &[], progress)
+}
+
+/// Page d'un document assemblé : une feuille du projet ou une page de texte et d'images.
+pub enum DocPage<'a, 'b> {
+    Sheet(&'a Sheet),
+    /// Feuille avec une légende au-dessus du cadre.
+    Captioned(&'a Sheet, &'a str),
+    Extra(&'a ExtraPage<'b>),
+}
+
+/// Signet PDF : titre et page visée (rang à partir de 0), au premier niveau.
+pub struct Bookmark {
+    pub title: String,
+    pub page: usize,
+}
+
+/// PDF des pages `pages` dans l'ordre donné (feuilles et pages de texte mêlées), suivies des
+/// attributions, avec les signets `bookmarks` (S11.4/REQ-08) ; `progress` reçoit le nombre de
+/// feuilles écrites.
+pub fn write_document(
+    p: &Project,
+    pages: &[DocPage<'_, '_>],
+    logo: Option<&[u8]>,
+    options: &PdfOptions,
+    bookmarks: &[Bookmark],
+    progress: &mut dyn FnMut(usize) -> Result<(), PdfError>,
+) -> Result<Vec<u8>, PdfError> {
     let mut settings = SerializeSettings::default();
     if options.pdfa {
         settings.configuration = ConfigurationBuilder::new()
@@ -584,17 +635,38 @@ pub fn write_with(
     };
     let mut keys = Vec::new();
     let mut groups = Vec::new();
-    for (i, sheet) in sheets.iter().enumerate() {
-        let layers = options.layers.then_some(&mut keys);
-        groups.push(page(&mut doc, p, sheet, &shared, layers)?);
-        progress(i + 1)?;
-    }
-    for page in extra {
-        text_page(&mut doc, &shared, page)?;
-        groups.push(Vec::new());
+    let mut done = 0;
+    for item in pages {
+        match item {
+            DocPage::Sheet(_) | DocPage::Captioned(..) => {
+                let (sheet, caption) = match item {
+                    DocPage::Captioned(s, c) => (*s, Some(*c)),
+                    DocPage::Sheet(s) => (*s, None),
+                    DocPage::Extra(_) => unreachable!(),
+                };
+                let layers = options.layers.then_some(&mut keys);
+                groups.push(page(&mut doc, p, sheet, &shared, layers, caption)?);
+                done += 1;
+                progress(done)?;
+            }
+            DocPage::Extra(extra) => {
+                text_page(&mut doc, &shared, extra)?;
+                groups.push(Vec::new());
+            }
+        }
     }
     for _ in 0..attribution_pages(&mut doc, p, &shared, &options.language)? {
         groups.push(Vec::new());
+    }
+    if !bookmarks.is_empty() {
+        let mut outline = krilla::outline::Outline::new();
+        for b in bookmarks {
+            outline.push_child(krilla::outline::OutlineNode::new(
+                b.title.clone(),
+                krilla::destination::XyzDestination::new(b.page, KPoint::from_xy(0.0, 0.0)),
+            ));
+        }
+        doc.set_outline(outline);
     }
     let pdf = doc.finish().map_err(|e| PdfError(format!("{e:?}")))?;
     if !options.layers {

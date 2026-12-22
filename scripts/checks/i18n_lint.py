@@ -133,6 +133,8 @@ def code_corpus(root):
         ui += [f for f in (root / "apps").glob(f"*/ui/src/**/*.{ext}") if "node_modules" not in f.parts]
         # Application navigateur (S14.2) : apps/web/src.
         ui += [f for f in (root / "apps").glob(f"web/src/**/*.{ext}") if "node_modules" not in f.parts]
+        # Panneaux communs aux deux applications (S24.2) : apps/shared/ui.
+        ui += [f for f in (root / "apps").glob(f"shared/ui/**/*.{ext}") if "node_modules" not in f.parts]
     for f in files + ui:
         if "plancraft-i18n/locales" in f.as_posix():
             continue

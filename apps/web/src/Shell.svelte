@@ -5,6 +5,7 @@
   import { onMount } from "svelte";
   import App from "../../desktop/ui/src/App.svelte";
   import { translator } from "../../desktop/ui/src/lib/i18n.js";
+  import { focusedPanel } from "../../shared/ui/help/help.js";
 
   let { backend, strings, gpu, files, projects = [], onopenstored, ondropfiles } = $props();
   let t = $derived(translator(strings));
@@ -80,6 +81,13 @@
 
   function keydown(e) {
     if (e.key === "Alt") return alt(e);
+    // F1 (S25.4/REQ-02) : panneau Aide sur l'aide de l'outil actif, sinon du panneau qui a le
+    // focus, sinon le sommaire.
+    if (e.key === "F1") {
+      e.preventDefault();
+      act("ui_help", { panel: focusedPanel(document.activeElement) });
+      return;
+    }
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key === ",") {
       e.preventDefault();
