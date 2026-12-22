@@ -967,6 +967,88 @@
           }
         ]
       },
+      "FloorLayout": {
+        "additionalProperties": false,
+        "description": "Calepinage du sol d'une pièce (S04.5) : format et joint, motif, origine et angle de pose.",
+        "properties": {
+          "angle_deg": {
+            "description": "Angle de pose en degrés, sens trigonométrique.",
+            "format": "double",
+            "type": "number"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "joint": {
+            "description": "Largeur du joint en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "material_id": {
+            "description": "Matériau posé (carrelage, parquet).",
+            "type": "string"
+          },
+          "min_cut": {
+            "description": "Largeur sous laquelle une coupe est signalée, en mm (50 par défaut).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "offset_ratio": {
+            "description": "Décalage des rangées en fraction de la longueur (pose décalée), 0,5 par défaut.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "origin": {
+            "description": "Coin d'un élément, en mm dans le repère du niveau ; absent : un élément centré sur la\npièce.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "pattern": {
+            "$ref": "#/$defs/LayoutPattern"
+          },
+          "reuse_offcuts": {
+            "description": "Réemploi des chutes pour les coupes suivantes.",
+            "type": "boolean"
+          },
+          "room_id": {
+            "description": "Pièce calepinée.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "tile": {
+            "description": "Longueur et largeur d'un élément en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "room_id",
+          "material_id",
+          "tile"
+        ],
+        "type": "object"
+      },
       "Framing": {
         "additionalProperties": false,
         "description": "Charpente d'une toiture (S15.2). Aucune section n'est dimensionnée par le logiciel : elles\ndoivent être validées par un professionnel.",
@@ -1182,6 +1264,42 @@
         ],
         "type": "object"
       },
+      "Guide": {
+        "additionalProperties": false,
+        "description": "Repère de construction (REQ-08) : droite infinie passant par `from`, de direction unitaire\n`direction`. Jamais imprimé ni exporté (REQ-09).",
+        "properties": {
+          "direction": {
+            "description": "Direction unitaire `[dx, dy]`.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "from": {
+            "description": "Point de passage `[x, y]`, en millimètres dans le repère du niveau.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "from",
+          "direction"
+        ],
+        "type": "object"
+      },
       "HingeSide": {
         "description": "Extrémité du tableau côté paumelles (ou côté logement d'une porte à galandage).",
         "oneOf": [
@@ -1193,6 +1311,31 @@
           {
             "const": "end",
             "description": "Bord le plus proche de la fin du mur.",
+            "type": "string"
+          }
+        ]
+      },
+      "LayoutPattern": {
+        "description": "Motif de pose d'un calepinage (S04.5).",
+        "oneOf": [
+          {
+            "const": "straight",
+            "description": "Pose droite, joints alignés.",
+            "type": "string"
+          },
+          {
+            "const": "offset",
+            "description": "Rangées décalées d'une fraction de la longueur du carreau (`offset_ratio`).",
+            "type": "string"
+          },
+          {
+            "const": "diagonal",
+            "description": "Pose droite tournée de 45° en plus de l'angle de pose.",
+            "type": "string"
+          },
+          {
+            "const": "herringbone",
+            "description": "Chevrons à angle droit : lames alternées dans les deux sens.",
             "type": "string"
           }
         ]
@@ -1241,11 +1384,25 @@
             "format": "double",
             "type": "number"
           },
+          "floor_layouts": {
+            "description": "Calepinages des sols (S04.5), un par pièce : paramètres seuls, les carreaux sont\nrecalculés depuis le contour de la pièce à chaque lecture.",
+            "items": {
+              "$ref": "#/$defs/FloorLayout"
+            },
+            "type": "array"
+          },
           "floor_thickness": {
             "description": "Épaisseur du plancher de ce niveau, en millimètres.",
             "format": "double",
             "minimum": 0.0,
             "type": "number"
+          },
+          "guides": {
+            "description": "Repères de construction (S24.18) : droites d'aide au dessin, jamais imprimées.",
+            "items": {
+              "$ref": "#/$defs/Guide"
+            },
+            "type": "array"
           },
           "id": {
             "description": "Identifiant stable du niveau (UUID v7).",
@@ -1340,6 +1497,13 @@
             "description": "Calques de fond (décalque, S12.1) : images ou pages de PDF calées à l'échelle, dessinées\nsous les objets du niveau, dans l'ordre (le premier tout en dessous).",
             "items": {
               "$ref": "#/$defs/Underlay"
+            },
+            "type": "array"
+          },
+          "wall_finish_zones": {
+            "description": "Zones de revêtement mural (S03.9) : faïence, crédence, soubassement.",
+            "items": {
+              "$ref": "#/$defs/WallFinishZone"
             },
             "type": "array"
           },
@@ -2963,6 +3127,17 @@
             ],
             "description": "Ligne de référence sur la partie porteuse du type (S03.2/REQ-08) ; prime sur `alignment`."
           },
+          "shape": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/WallShape"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Forme d'un mur ancien (S03.7) : épaisseur variable, faux aplombs ; absente : mur droit\nd'épaisseur constante."
+          },
           "start": {
             "description": "Début de la ligne tracée `[x, y]`, en millimètres dans le repère du niveau.",
             "items": {
@@ -3033,6 +3208,72 @@
             "type": "string"
           }
         ]
+      },
+      "WallFinishZone": {
+        "additionalProperties": false,
+        "description": "Zone de revêtement mural (S03.9) : un matériau posé par-dessus la finition du mur, entre deux\nhauteurs, sur un ou plusieurs murs contigus.",
+        "properties": {
+          "bottom": {
+            "description": "Hauteur basse en mm depuis le plancher fini.",
+            "format": "double",
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "material_id": {
+            "description": "Matériau posé (liste des matériaux).",
+            "type": "string"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/$defs/ZoneSegment"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "top": {
+            "description": "Hauteur haute en mm depuis le plancher fini.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "segments",
+          "bottom",
+          "top",
+          "material_id"
+        ],
+        "type": "object"
+      },
+      "WallShape": {
+        "additionalProperties": false,
+        "description": "Forme irrégulière d'un mur existant (S03.7).",
+        "properties": {
+          "batter_left": {
+            "description": "Fruit de la face gauche : retrait horizontal de la face en tête de mur, en mm (positif :\nla face penche vers l'intérieur du mur).",
+            "format": "double",
+            "type": "number"
+          },
+          "batter_right": {
+            "description": "Fruit de la face droite.",
+            "format": "double",
+            "type": "number"
+          },
+          "thickness_end": {
+            "description": "Épaisseur à l'extrémité de fin, en mm (mur simple) : l'épaisseur varie linéairement\ndepuis `thickness` au départ ; absente : constante.",
+            "format": "double",
+            "minimum": 0.001,
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
       },
       "WallSide": {
         "description": "Face d'un mur, dans le sens du tracé.",
@@ -3149,6 +3390,36 @@
           "id",
           "cabinet_ids",
           "thickness"
+        ],
+        "type": "object"
+      },
+      "ZoneSegment": {
+        "additionalProperties": false,
+        "description": "Morceau d'une zone de revêtement sur une face de mur (S03.9/REQ-02).",
+        "properties": {
+          "end": {
+            "format": "double",
+            "type": "number"
+          },
+          "side": {
+            "$ref": "#/$defs/WallSide",
+            "description": "Face revêtue, dans le sens du tracé."
+          },
+          "start": {
+            "description": "Début et fin en mm le long de la ligne tracée du mur, depuis son départ (hors face :\n`zone_out_of_wall`).",
+            "format": "double",
+            "type": "number"
+          },
+          "wall_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wall_id",
+          "side",
+          "start",
+          "end"
         ],
         "type": "object"
       }

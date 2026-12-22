@@ -133,8 +133,9 @@ fn published(commands: &Value) -> Vec<Value> {
         .unwrap()
         .iter()
         .filter(|c| {
-            !plancraft_commands::recovery::INTERFACE_ONLY
-                .contains(&c["name"].as_str().unwrap_or_default())
+            let name = c["name"].as_str().unwrap_or_default();
+            !plancraft_commands::recovery::INTERFACE_ONLY.contains(&name)
+                && !plancraft_commands::prefs::INTERFACE_ONLY.contains(&name)
         })
         .cloned()
         .collect()
@@ -148,7 +149,7 @@ fn req01_un_outil_par_commande_avec_ses_schemas() {
     let commands = c.ok("command.list", json!({}))["commands"].clone();
     let commands = published(&commands);
     assert_eq!(tools.len(), commands.len());
-    for (tool, command) in tools.iter().zip(commands) {
+    for (tool, command) in tools.iter().zip(&commands) {
         assert_eq!(tool["name"], command["name"]);
         let d = c.ok("command.describe", json!({ "name": command["name"] }));
         // Une commande à validation (S02.7) ajoute l'argument `confirm`, retiré avant le registre.
@@ -310,7 +311,9 @@ fn ressources_catalogue_et_schema() {
             "plancraft://commands",
             "plancraft://schema/project",
             "plancraft://instructions",
-            "plancraft://guides/trace-from-plan"
+            "plancraft://guides/trace-from-plan",
+            // Vue du projet, extension MCP Apps (S02.8).
+            "ui://plancraft/view"
         ]
     );
 
@@ -390,7 +393,7 @@ fn s23_1_packs_de_regles() {
         .expect("pack FR listé")
         .clone();
     assert!(fr["version"].as_str().is_some_and(|v| !v.is_empty()));
-    assert_eq!(fr["rules"], 27);
+    assert_eq!(fr["rules"], 54);
     assert!(fr["verified"].as_u64().unwrap() >= 1);
     let xx = concat!(
         env!("CARGO_MANIFEST_DIR"),

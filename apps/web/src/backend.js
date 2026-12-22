@@ -4,7 +4,7 @@
 // vue. Ouvrir et enregistrer passent par la page (`files`), le reste par le cœur.
 
 /** Appels sans effet sur l'état : ni rafraîchissement des panneaux, ni nouvelle image. */
-const READS = new Set(["ui_state", "ui_log_rows", "ui_journal_rows", "ui_library", "ui_blocks"]);
+const READS = new Set(["ui_state", "ui_log_rows", "ui_journal_rows", "ui_library", "ui_blocks", "ui_prefs"]);
 
 /** Actions des boutons qui demandent un fichier : traitées par la page. */
 const FILE_ACTIONS = new Set(["open", "save", "save_as", "close"]);
@@ -47,10 +47,13 @@ export function webBackend(app, page) {
       changed();
       return out;
     }
+    // Appel générique d'un panneau (S24.2) : seule une commande d'écriture prévient les
+    // panneaux, sinon un panneau qui relit sur rafraîchissement bouclerait.
+    const writes = name === "ui_call" ? raw("web_writes", { command: args?.command }) : !READS.has(name);
     try {
       return raw(name, args);
     } finally {
-      if (!READS.has(name)) changed();
+      if (writes) changed();
     }
   }
 

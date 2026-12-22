@@ -1,0 +1,273 @@
+//! Panneaux déclarés de l'interface et leur disposition (S24.2) : `ui.panels.list`,
+//! `ui.layout.get`, `ui.layout.set`.
+//!
+//! Les panneaux sont déclarés en données (`data/ui/panels.json`) : identifiant, composant,
+//! icône, emplacement, mode et commandes de lecture qui les rafraîchissent (REQ-01). La
+//! disposition (panneaux ouverts par emplacement, onglet actif, tailles) est une préférence de
+//! l'utilisateur, gardée dans le stockage de l'application hors du projet (REQ-09, REQ-10) ; un
+//! panneau inconnu d'une disposition enregistrée est ignoré (REQ-11).
+
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::mode::{self, Mode};
+use crate::project::Workspace;
+use crate::{CommandError, CommandInfo, Example, Query, Registry, Session};
+
+/// Clé du stockage de l'application où la disposition est gardée.
+pub const LAYOUT_KEY: &str = "ui/layout.json";
+
+static PANELS: &str = include_str!("../../../data/ui/panels.json");
+
+/// Emplacement d'un panneau dans la fenêtre.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Slot {
+    Left,
+    Right,
+    Bottom,
+}
+
+impl Slot {
+    pub const ALL: [Slot; 3] = [Slot::Left, Slot::Right, Slot::Bottom];
+}
+
+/// Panneau déclaré dans `data/ui/panels.json` (REQ-01).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PanelDecl {
+    pub id: String,
+    pub component: String,
+    pub icon: String,
+    pub slot: Slot,
+    pub mode: Mode,
+    #[serde(default)]
+    pub open: bool,
+    pub refresh: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PanelsFile {
+    #[serde(rename = "$schema", default)]
+    _schema: Option<String>,
+    panels: Vec<PanelDecl>,
+}
+
+/// Panneaux déclarés, lus une fois.
+pub fn declared() -> &'static [PanelDecl] {
+    static P: OnceLock<Vec<PanelDecl>> = OnceLock::new();
+    P.get_or_init(|| {
+        serde_json::from_str::<PanelsFile>(PANELS)
+            .expect("data/ui/panels.json valide")
+            .panels
+    })
+}
+
+fn known(id: &str) -> bool {
+    declared().iter().any(|p| p.id == id)
+}
+
+// --- ui.panels.list ---------------------------------------------------------------------------
+
+#[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListInput {
+    /// Mode de l'interface ; par défaut le mode choisi (`mode.get`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<Mode>,
+    /// Langue des noms (`fr` par défaut).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lang: Option<String>,
+}
+
+/// Panneau visible, tel que `ui.panels.list` le rend.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Panel {
+    pub id: String,
+    /// Clé du composant dans `apps/shared/ui/panels/registry.js`.
+    pub component: String,
+    /// Nom traduit (clé `panel-<id>-name`).
+    pub name: String,
+    pub icon: String,
+    /// Emplacement par défaut.
+    pub slot: Slot,
+    /// Commandes de lecture qui rafraîchissent le panneau.
+    pub refresh: Vec<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct ListOutput {
+    pub panels: Vec<Panel>,
+}
+
+/// Panneaux visibles dans le mode `mode`, noms dans la langue `lang` (REQ-02).
+pub fn visible(mode: Mode, lang: &str) -> Vec<Panel> {
+    declared()
+        .iter()
+        .filter(|p| mode::shows(mode, p.mode))
+        .map(|p| Panel {
+            id: p.id.clone(),
+            component: p.component.clone(),
+            name: crate::i18n::translate(
+                lang,
+                &format!("panel-{}-name", p.id.replace('_', "-")),
+                &Default::default(),
+            ),
+            icon: p.icon.clone(),
+            slot: p.slot,
+            refresh: p.refresh.clone(),
+        })
+        .collect()
+}
+
+/// `ui.panels.list` (REQ-02) : panneaux déclarés visibles dans le mode courant.
+pub struct UiPanelsList;
+impl CommandInfo for UiPanelsList {
+    type Input = ListInput;
+    type Output = ListOutput;
+    const NAME: &'static str = "ui.panels.list";
+    const SUMMARY_KEY: &'static str = "ui-panels-list-summary";
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"mode": "simple"}"#,
+        output: r#"{"panels": [{"id": "inspector", "component": "inspector", "name": "Inspecteur", "icon": "sliders", "slot": "right", "refresh": ["selection.get"]}, {"id": "library", "component": "library", "name": "Bibliothèque", "icon": "metier-furniture", "slot": "right", "refresh": ["library.search", "block.list"]}, {"id": "journal", "component": "journal", "name": "Journal", "icon": "history", "slot": "right", "refresh": ["history.list"]}, {"id": "sheets", "component": "sheets", "name": "Feuilles", "icon": "sheet", "slot": "right", "refresh": ["sheet.list", "view.list"]}, {"id": "diagnostics", "component": "diagnostics", "name": "Diagnostics", "icon": "alert", "slot": "right", "refresh": ["diagnostic.list"]}, {"id": "dossier", "component": "dossier", "name": "Dossier acquéreur", "icon": "export", "slot": "right", "refresh": ["lot.report"]}]}"#,
+    }];
+}
+
+impl Query<Workspace> for UiPanelsList {
+    fn run(&self, input: ListInput, ws: &Workspace) -> Result<ListOutput, CommandError> {
+        let mode = input.mode.unwrap_or_else(|| mode::current(ws));
+        Ok(ListOutput {
+            panels: visible(mode, input.lang.as_deref().unwrap_or("fr")),
+        })
+    }
+}
+
+// --- disposition ------------------------------------------------------------------------------
+
+/// Disposition des panneaux : ouverts par emplacement, onglet actif, tailles en pixels.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Layout {
+    /// Panneaux ouverts par emplacement, dans l'ordre des onglets.
+    pub slots: BTreeMap<Slot, Vec<String>>,
+    /// Onglet actif par emplacement.
+    #[serde(default)]
+    pub active: BTreeMap<Slot, String>,
+    /// Taille de chaque emplacement, en pixels.
+    #[serde(default)]
+    pub sizes: BTreeMap<Slot, u32>,
+}
+
+/// Disposition par défaut : panneaux déclarés `open` dans leur emplacement.
+pub fn default_layout() -> Layout {
+    let mut slots: BTreeMap<Slot, Vec<String>> = Slot::ALL.iter().map(|s| (*s, vec![])).collect();
+    for p in declared().iter().filter(|p| p.open) {
+        slots.entry(p.slot).or_default().push(p.id.clone());
+    }
+    let active = slots
+        .iter()
+        .filter_map(|(s, ids)| ids.first().map(|id| (*s, id.clone())))
+        .collect();
+    Layout {
+        slots,
+        active,
+        sizes: BTreeMap::new(),
+    }
+}
+
+/// Retire les panneaux inconnus et les doublons, complète les emplacements et l'onglet actif
+/// (REQ-11).
+pub fn clean(mut layout: Layout) -> Layout {
+    let mut seen = std::collections::BTreeSet::new();
+    for slot in Slot::ALL {
+        let ids = layout.slots.entry(slot).or_default();
+        ids.retain(|id| known(id) && seen.insert(id.clone()));
+    }
+    let slots = layout.slots.clone();
+    layout
+        .active
+        .retain(|s, id| slots.get(s).is_some_and(|ids| ids.contains(id)));
+    for (s, ids) in &slots {
+        if let Some(first) = ids.first() {
+            layout.active.entry(*s).or_insert_with(|| first.clone());
+        }
+    }
+    layout
+}
+
+/// Disposition enregistrée, nettoyée ; la disposition par défaut si aucune (REQ-10, REQ-11).
+pub fn current(ws: &Workspace) -> Layout {
+    ws.env()
+        .data_read(LAYOUT_KEY)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Layout>(&b).ok())
+        .map(clean)
+        .unwrap_or_else(default_layout)
+}
+
+#[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetInput {}
+
+/// `ui.layout.get` : disposition des panneaux.
+pub struct UiLayoutGet;
+impl CommandInfo for UiLayoutGet {
+    type Input = GetInput;
+    type Output = Layout;
+    const NAME: &'static str = "ui.layout.get";
+    const SUMMARY_KEY: &'static str = "ui-layout-get-summary";
+}
+
+impl Query<Workspace> for UiLayoutGet {
+    fn run(&self, _: GetInput, ws: &Workspace) -> Result<Layout, CommandError> {
+        Ok(current(ws))
+    }
+}
+
+/// `ui.layout.set` (REQ-09) : préférence de l'utilisateur, hors historique et hors projet.
+pub struct UiLayoutSet;
+impl CommandInfo for UiLayoutSet {
+    type Input = Layout;
+    type Output = Layout;
+    const NAME: &'static str = "ui.layout.set";
+    const SUMMARY_KEY: &'static str = "ui-layout-set-summary";
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"slots": {"left": [], "right": ["inspector", "library"], "bottom": []}}"#,
+        output: r#"{"slots": {"left": [], "right": ["inspector", "library"], "bottom": []}, "active": {"right": "inspector"}, "sizes": {}}"#,
+    }];
+}
+
+impl Session<Workspace> for UiLayoutSet {
+    fn run(&self, input: Layout, ws: &mut Workspace) -> Result<Layout, CommandError> {
+        if let Some((slot, id)) = input
+            .slots
+            .iter()
+            .flat_map(|(s, ids)| ids.iter().map(move |id| (s, id)))
+            .find(|(_, id)| !known(id))
+        {
+            let slot = serde_json::to_value(slot).unwrap_or_default();
+            let slot = slot.as_str().unwrap_or_default();
+            return Err(CommandError::new(crate::codes::INVALID_INPUT)
+                .param("command", Self::NAME)
+                .param("field", format!("slots.{slot}: {id}"))
+                .at(format!("/slots/{slot}")));
+        }
+        let layout = clean(input);
+        let bytes = serde_json::to_vec(&layout).expect("disposition sérialisable");
+        // Hôte sans stockage (navigateur sans persistance, tests) : rien n'est gardé.
+        let _ = ws.env().data_write(LAYOUT_KEY, &bytes);
+        Ok(layout)
+    }
+}
+
+pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
+    reg.register_query(UiPanelsList)?;
+    reg.register_query(UiLayoutGet)?;
+    reg.register_session(UiLayoutSet)
+}

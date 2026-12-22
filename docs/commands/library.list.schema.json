@@ -81,6 +81,10 @@
           "category": {
             "type": "string"
           },
+          "description": {
+            "description": "Description dans la langue demandée (S22.9) ; vide pour un objet importé.",
+            "type": "string"
+          },
           "item_id": {
             "type": "string"
           },
@@ -126,6 +130,7 @@
           "item_id",
           "name_key",
           "name",
+          "description",
           "category",
           "subcategory",
           "layer",

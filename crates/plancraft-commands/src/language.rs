@@ -12,22 +12,18 @@ use serde::{Deserialize, Serialize};
 use crate::project::Workspace;
 use crate::{CommandError, CommandInfo, Example, Query, Registry, Session};
 
-/// Clé du stockage de l'application où la langue choisie est gardée.
+/// Ancienne clé du stockage de l'application (avant S25.2), reprise par `prefs`.
 pub const PREFERENCE_KEY: &str = "preferences/language.json";
-
-/// Préférence gardée.
-#[derive(Debug, Serialize, Deserialize)]
-struct Preference {
-    lang: String,
-}
 
 /// Langue choisie et gardée, si elle est (encore) livrée.
 fn preference(ws: &Workspace) -> Option<String> {
-    let bytes = ws.env().data_read(PREFERENCE_KEY).ok()?;
-    let p: Preference = serde_json::from_slice(&bytes).ok()?;
+    // Préférence commune (S25.2/REQ-07), ancien fichier repris par `prefs`.
+    let lang = crate::prefs::stored_value(ws, "language")?
+        .as_str()?
+        .to_owned();
     plancraft_i18n::languages()
-        .any(|l| l == p.lang)
-        .then_some(p.lang)
+        .any(|l| l == lang)
+        .then_some(lang)
 }
 
 /// Langue de l'interface : celle de la session, sinon la préférence gardée, sinon la langue
@@ -89,11 +85,11 @@ impl Session<Workspace> for LanguageSet {
                 .param("allowed", available().join(", "))
                 .at("/lang"));
         }
-        let bytes = serde_json::to_vec(&Preference { lang: lang.clone() })
-            .expect("préférence sérialisable");
-        // Hôte sans stockage (navigateur sans persistance, tests) : la langue reste celle de la
-        // session.
-        let _ = ws.env().data_write(PREFERENCE_KEY, &bytes);
+        // Préférence commune (S25.2/REQ-07). Hôte sans stockage (navigateur sans persistance,
+        // tests) : la langue reste celle de la session.
+        let mut v = serde_json::Map::new();
+        v.insert("language".into(), lang.clone().into());
+        let _ = crate::prefs::store(ws, &v);
         ws.ui_language = Some(lang.clone());
         Ok(SetOutput { lang })
     }

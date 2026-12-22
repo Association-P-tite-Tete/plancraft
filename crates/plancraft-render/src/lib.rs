@@ -9,8 +9,12 @@
 #![cfg_attr(target_arch = "wasm32", allow(dead_code, unused_imports))]
 
 pub mod annotation;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod app;
 pub mod command;
+pub mod defect;
 pub mod dimension;
+pub mod dossier;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod dxf;
 pub mod elec;
@@ -20,11 +24,13 @@ pub mod export;
 pub mod export3d;
 pub mod gpu;
 pub mod gpu3d;
+pub mod grid;
 pub mod hatch;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod hd;
 pub mod index;
 pub mod interactive;
+pub mod iptc;
 pub mod kitchen;
 pub mod lot;
 pub mod material;
@@ -36,6 +42,8 @@ pub mod opening_preview;
 pub mod pdf;
 pub mod phase;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod print3d;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod proposal;
 pub mod room_label;
 pub mod scene;
@@ -43,6 +51,8 @@ pub mod schedule;
 pub mod section;
 pub mod sheet;
 pub mod site;
+pub mod siteplan;
+pub mod snap;
 pub mod svg;
 pub mod takeoff;
 pub mod text;
@@ -52,6 +62,7 @@ pub mod underlay;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod variant;
 pub mod view3d;
+pub mod visit;
 
 use plancraft_commands::view::{ghost_style, grid_step, style, PlanView, Style, GRID_MIN_PX};
 use plancraft_model::ProjectId;

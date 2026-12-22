@@ -222,7 +222,13 @@ fn s24_1_req01_chaque_outil_a_un_geste() {
         }
         if t.gesture == Gesture::Host {
             let host = t.host.as_deref().expect("hôte");
-            assert_eq!(t.fills, [format!("{host}_id"), "offset".to_owned()]);
+            // Position le long de l'hôte facultative (élévation d'un mur, S24.3/REQ-10).
+            assert_eq!(t.fills[0], format!("{host}_id"), "{}", t.id);
+            assert!(
+                t.fills.len() == 1 || (t.fills.len() == 2 && t.fills[1] == "offset"),
+                "{}",
+                t.id
+            );
         }
     }
     let gesture = |id: &str| TOOLS.iter().find(|t| t.id == id).unwrap().gesture;
@@ -245,7 +251,7 @@ fn s24_1_req01_chaque_outil_a_un_geste() {
         shortcut: None,
         defaults: "",
         gesture: Gesture::Host,
-        host: Some("level"),
+        host: Some("door"),
     };
     let err = reg.declare_tools(&[bad]).unwrap_err();
     assert_eq!(err.code, "tool_gesture_invalid");

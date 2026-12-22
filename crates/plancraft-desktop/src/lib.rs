@@ -13,11 +13,14 @@ pub mod handles;
 pub mod inspector;
 pub mod journal;
 pub mod lang;
+pub mod layout;
 pub mod log;
 pub mod openings;
 pub mod palette;
 pub mod phase;
 pub mod replace;
+pub mod sheet_editor;
+pub mod views;
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -61,7 +64,9 @@ pub const UI_PREFIXES: &[&str] = &[
     "journal-",
     "status-",
     "log-",
-    "panel-library-",
+    "panel-",
+    "views-",
+    "sheet-editor-",
     "mode-",
     "theme-",
     "prefs-",
@@ -75,10 +80,14 @@ pub const UI_PREFIXES: &[&str] = &[
     "recovery-",
     "crash-",
     "drop-",
+    "diagnostic-type-",
+    "diagnostic-status-",
+    "diagnostic-usage-",
+    "dossier-section-",
 ];
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
-const QUIET: &[&str] = &["view.pan", "view.zoom", "view.fit"];
+const QUIET: &[&str] = &["view.pan", "view.zoom", "view.fit", "ui.layout.set"];
 
 /// Distance d'accrochage et de fermeture de l'outil Mur, en pixels d'écran.
 const SNAP_PX: f64 = 8.0;
@@ -87,6 +96,8 @@ const SNAP_PX: f64 = 8.0;
 pub const NUDGE_MM: f64 = 10.0;
 /// Pas de rotation d'un objet à la touche `r` (S14.4/REQ-07), en degrés.
 pub const ROTATE_STEP_DEG: f64 = 90.0;
+/// Demi-taille des poignées dessinées en vue plan, en pixels.
+pub const HANDLE_PX: f64 = 6.0;
 
 /// Erreur rendue à l'interface : code stable et message traduit.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -235,6 +246,17 @@ pub struct Desktop {
     assistants: Arc<AtomicUsize>,
     tool: Tool,
     viewport: [u32; 2],
+    /// Zone de dessin entière (S24.3) ; `viewport` est la part du plan.
+    area: [u32; 2],
+    /// Abscisse de la vue plan dans la zone de dessin, en pixels (S24.3).
+    plan_offset: [f64; 2],
+    /// Type de la vue survolée en dernier (S24.3).
+    last_pane: Option<plancraft_commands::ui_views::ViewKind>,
+    /// Éditeur de feuilles (S24.11).
+    sheet_edit: sheet_editor::SheetEdit,
+    /// Image composée des deux moitiés (S24.3).
+    #[cfg(not(target_arch = "wasm32"))]
+    composed: Option<Image>,
     cursor: Option<[f64; 2]>,
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     adapter: Adapter,
@@ -251,6 +273,8 @@ pub struct Desktop {
     shared_seen: Option<ActiveTool>,
     /// Poignée en cours de glissement (S24.1/REQ-19).
     drag: Option<handles::Drag>,
+    /// Alt maintenu : accrochages suspendus (S24.18/REQ-07).
+    snap_suspended: bool,
     /// Clé du résumé de chaque commande (journal, S14.11).
     summaries: BTreeMap<String, String>,
     /// Objets de l'opération survolée dans le journal, surlignés dans la vue (S14.11/REQ-06).
@@ -310,6 +334,8 @@ impl Desktop {
         let summaries = field("summary_key");
         let mut workspace = Workspace::new(env.clone());
         workspace.system_languages = vec![lang.to_owned()];
+        // Préférences relues avant d'afficher la fenêtre (S25.2/REQ-04, REQ-10).
+        plancraft_commands::prefs::apply_startup(&mut workspace);
         let lang = plancraft_commands::language::current(&workspace);
         Self {
             registry: Arc::new(registry),
@@ -327,6 +353,12 @@ impl Desktop {
             assistants: Arc::default(),
             tool: Tool::Select,
             viewport: [800, 600],
+            area: [800, 600],
+            plan_offset: [0.0, 0.0],
+            last_pane: None,
+            sheet_edit: Default::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            composed: None,
             cursor: None,
             adapter,
             renderer: None,
@@ -335,6 +367,7 @@ impl Desktop {
             frame: None,
             shared_seen: None,
             drag: None,
+            snap_suspended: false,
         }
     }
 
@@ -367,6 +400,37 @@ impl Desktop {
     /// Change la langue de l'interface par `app.language.set`, sans redémarrer (S22.2/REQ-02).
     pub fn set_language(&mut self, lang: &str) -> Result<(), UiError> {
         self.execute("app.language.set", json!({ "lang": lang }))
+            .map(|_| ())
+    }
+
+    /// Fenêtre Préférences (S25.2/REQ-13) : schéma et groupes de `prefs.schema`, valeurs de
+    /// `prefs.get`. La fenêtre est générée de là, sans liste de champs à elle.
+    pub fn prefs(&mut self) -> Result<Value, UiError> {
+        let mut form = self.execute("prefs.schema", json!({}))?;
+        let values = self.execute("prefs.get", json!({}))?;
+        form["values"] = values["values"].clone();
+        form["defaults"] = values["defaults"].clone();
+        Ok(form)
+    }
+
+    /// Préférences rechargées du stockage (navigateur : stockage local relu au lancement) :
+    /// sauvegarde automatique et langue appliquées (S25.2/REQ-04, REQ-12).
+    pub fn apply_preferences(&mut self) {
+        plancraft_commands::prefs::apply_startup(&mut self.ws());
+        self.sync_language();
+    }
+
+    /// Règle une préférence par `prefs.set` (appliquée tout de suite).
+    pub fn set_pref(&mut self, key: &str, value: Value) -> Result<(), UiError> {
+        let mut values = serde_json::Map::new();
+        values.insert(key.to_owned(), value);
+        self.execute("prefs.set", json!({ "values": values }))
+            .map(|_| ())
+    }
+
+    /// Rétablit les valeurs par défaut des clés `keys` (toutes si vide) par `prefs.reset`.
+    pub fn reset_prefs(&mut self, keys: &[String]) -> Result<(), UiError> {
+        self.execute("prefs.reset", json!({ "keys": keys }))
             .map(|_| ())
     }
 
@@ -409,7 +473,12 @@ impl Desktop {
                 .unwrap_or_else(|e| e.into_inner())
                 .push(name, LogOrigin::Ui, error);
         }
-        if name == "app.language.set" && result.is_ok() {
+        if !read && result.is_ok() {
+            // Onglets ouverts, fermés ou vues supprimées : la zone de dessin se redécoupe.
+            self.relayout();
+        }
+        // Langue à chaud, par sa commande ou par les préférences (S22.2, S25.2/REQ-11).
+        if matches!(name, "app.language.set" | "prefs.set" | "prefs.reset") && result.is_ok() {
             self.sync_language();
         }
         result.map_err(|e| self.error(&e))
@@ -644,15 +713,16 @@ impl Desktop {
 
     /// Taille de la vue centrale, en pixels physiques.
     pub fn resize(&mut self, width: u32, height: u32) {
-        self.viewport = [width.max(1), height.max(1)];
-        self.sync_viewport();
+        self.area = [width.max(1), height.max(1)];
+        self.viewport = self.area;
+        self.relayout();
     }
 
     /// Taille de la fenêtre reportée sur la vue plan du document (état d'affichage de la
     /// session, comme le centre et le zoom). Pas par `view.plan.set` : cette commande modifie le
     /// projet et entre dans l'historique, alors qu'une fenêtre redimensionnée ne change rien au
     /// projet.
-    fn sync_viewport(&mut self) {
+    pub(crate) fn sync_viewport(&mut self) {
         let Some(doc) = self.doc.clone() else {
             return;
         };
@@ -673,6 +743,9 @@ impl Desktop {
 
     /// Zoom d'un facteur autour du pixel `px` (molette).
     pub fn zoom_at(&mut self, factor: f64, px: [f64; 2]) -> Result<(), UiError> {
+        if factor > 0.0 && self.orbit(0.0, 0.0, 1.0 / factor, Some(px))? {
+            return Ok(());
+        }
         let doc = self.doc_or_err()?;
         let center = self.to_world(px);
         let mut input = json!({ "doc": doc, "view_id": PLAN_VIEW, "factor": factor });
@@ -694,6 +767,9 @@ impl Desktop {
 
     /// Glisse la vue de `(dx, dy)` pixels (le dessin suit le pointeur).
     pub fn pan_px(&mut self, dx: f64, dy: f64) -> Result<(), UiError> {
+        if self.orbit(dx, dy, 1.0, None)? {
+            return Ok(());
+        }
         let doc = self.doc_or_err()?;
         let k = {
             let ws = self.ws();
@@ -720,11 +796,17 @@ impl Desktop {
 
     /// Point du projet (mm) → pixels de la vue.
     pub fn to_screen(&self, world: [f64; 2]) -> Option<[f64; 2]> {
-        self.view().map(|v| v.to_screen(world))
+        let o = self.plan_offset;
+        self.view().map(|v| {
+            let p = v.to_screen(world);
+            [p[0] + o[0], p[1] + o[1]]
+        })
     }
 
     fn to_world(&self, px: [f64; 2]) -> Option<[f64; 2]> {
-        self.view().map(|v| v.to_world(px))
+        let o = self.plan_offset;
+        self.view()
+            .map(|v| v.to_world([px[0] - o[0], px[1] - o[1]]))
     }
 
     /// Outil actif.
@@ -881,7 +963,25 @@ impl Desktop {
         t.close_tolerance = SNAP_PX / k;
         if let (Some(level), Ok(d)) = (self.active_level(), self.ws().doc(&doc)) {
             t.snap_targets = wall_snap_targets(&d.project, level);
+            // S24.18 : réglages d'accrochage du projet et repères du niveau.
+            t.snap_settings = Some(d.project.snap.clone());
+            t.guides = d
+                .project
+                .levels
+                .iter()
+                .find(|l| l.id == level)
+                .map(|l| {
+                    l.guides
+                        .iter()
+                        .map(|g| plancraft_render::snap::GuideLine {
+                            from: g.from,
+                            direction: g.direction,
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
         }
+        t.suspended = self.snap_suspended;
         Ok(Some(t))
     }
 
@@ -1092,7 +1192,9 @@ impl Desktop {
                 let out = self
                     .apply_input(&call, None, hit)
                     .and_then(|input| self.execute(command, input));
-                if out.is_ok() {
+                if let Ok(v) = &out {
+                    let v = v.clone();
+                    self.open_created(command, &v);
                     if let Tool::Gesture(t) = &mut self.tool {
                         t.done();
                     }
@@ -1100,6 +1202,8 @@ impl Desktop {
                     if let Ok(Some(fresh)) = self.gesture_tool(id) {
                         if let Tool::Gesture(t) = &mut self.tool {
                             t.snap_targets = fresh.snap_targets;
+                            t.snap_settings = fresh.snap_settings;
+                            t.guides = fresh.guides;
                         }
                     }
                 }
@@ -1549,6 +1653,43 @@ impl Desktop {
             .unwrap_or_default()
     }
 
+    /// Bascule la grille (`grid`) ou l'accrochage d'angle, par `snap.set` (annulable).
+    fn toggle_snap(&mut self, grid: bool) -> Result<(), UiError> {
+        let doc = self.doc_or_err()?;
+        let current = self.execute("snap.get", json!({ "doc": doc }))?;
+        let input = if grid {
+            let on = !current["grid_visible"].as_bool().unwrap_or(false);
+            json!({ "doc": doc, "grid_visible": on, "modes": { "grid": on } })
+        } else {
+            let on = !current["modes"]["angle"].as_bool().unwrap_or(true);
+            json!({ "doc": doc, "modes": { "angle": on } })
+        };
+        self.execute("snap.set", input)?;
+        if let Tool::Gesture(t) = &mut self.tool {
+            let ws = self.workspace.lock().unwrap_or_else(|e| e.into_inner());
+            if let Ok(d) = ws.doc(&doc) {
+                t.snap_settings = Some(d.project.snap.clone());
+            }
+        }
+        Ok(())
+    }
+
+    /// Alt enfoncé (`true`) ou relâché : suspend les accrochages du geste (S24.18/REQ-07).
+    pub fn set_snap_suspended(&mut self, on: bool) {
+        self.snap_suspended = on;
+        if let Tool::Gesture(t) = &mut self.tool {
+            t.suspended = on;
+        }
+    }
+
+    /// Mode d'accroche du curseur du geste en cours (S24.18/REQ-04).
+    pub fn snapped(&self) -> Option<(plancraft_render::snap::SnapKind, [f64; 2])> {
+        match &self.tool {
+            Tool::Gesture(t) => t.snapped().map(|k| (k, t.cursor())),
+            _ => None,
+        }
+    }
+
     /// Poignée en cours de glissement.
     pub fn dragging(&self) -> Option<&handles::Drag> {
         self.drag.as_ref()
@@ -1560,7 +1701,12 @@ impl Desktop {
             return Err(self.ui_error("no_handle", "app-no-project", json!({})));
         };
         let (command, input) = drag.release();
-        self.execute(&command, input)
+        let out = self.execute(&command, input)?;
+        // Valeur hors des bornes (S15.5/REQ-11) : la borne est gardée, l'erreur est signalée.
+        match drag.range_error() {
+            Some(code) => Err(self.error(&CommandError::new(code))),
+            None => Ok(out),
+        }
     }
 
     /// Pointeur dans la vue : sélection par clic, ou point de l'outil en cours (REQ-04).
@@ -1568,6 +1714,10 @@ impl Desktop {
         let px = match event {
             Pointer::Move(p) | Pointer::Click(p) => p,
         };
+        // Moitié qui ne montre pas le plan (S24.3).
+        if self.drag.is_none() && self.pointer_elsewhere(px, matches!(event, Pointer::Click(_)))? {
+            return Ok(());
+        }
         let Some(world) = self.to_world(px) else {
             return Ok(());
         };
@@ -1591,6 +1741,7 @@ impl Desktop {
         match (&mut self.tool, event) {
             (Tool::Select, Pointer::Click(_)) => {
                 let hit = self.pick(px);
+                let hit = self.roof_or(world, hit);
                 let doc = self.doc_or_err()?;
                 let ids: Vec<ProjectId> = hit.into_iter().collect();
                 self.execute(
@@ -1824,6 +1975,13 @@ impl Desktop {
     /// Touche pour l'outil en cours : `Enter`, `Escape`, `Backspace` ou un caractère (longueur
     /// tapée). Échap avec l'outil Sélection vide la sélection.
     pub fn key(&mut self, key: &str) -> Result<(), UiError> {
+        // F9 : grille (affichée et accrochée) ; F10 : angles contraints (S24.18).
+        if matches!(key, "F9" | "F10") {
+            return self.toggle_snap(key == "F9");
+        }
+        if self.sheet_key(key) {
+            return Ok(());
+        }
         if let Some(drag) = &mut self.drag {
             match key {
                 "Enter" => return self.end_handle().map(|_| ()),
@@ -1940,8 +2098,37 @@ impl Desktop {
         Ok(self.renderer.as_mut().expect("rendu créé"))
     }
 
+    /// Toiture sous le point (S15.5/REQ-01) quand le clic ne touche qu'une pièce ou rien : la
+    /// toiture couvre les pièces vues de dessus, murs et objets gardent la priorité.
+    fn roof_or(&mut self, world: [f64; 2], hit: Option<ProjectId>) -> Option<ProjectId> {
+        let (Some(doc), Some(level)) = (self.doc.clone(), self.active_level()) else {
+            return hit;
+        };
+        let is_room = |ws: &Workspace, id: ProjectId| {
+            ws.doc(&doc).is_ok_and(|d| {
+                d.project
+                    .levels
+                    .iter()
+                    .any(|l| l.rooms.iter().any(|r| r.id == id))
+            })
+        };
+        if hit.is_some_and(|id| !is_room(&self.ws(), id)) {
+            return hit;
+        }
+        let roof = self
+            .execute(
+                "roof.pick",
+                json!({ "doc": doc, "level_id": level, "point": world }),
+            )
+            .ok()
+            .and_then(|o| serde_json::from_value::<ProjectId>(o["roof_id"].clone()).ok());
+        roof.or(hit)
+    }
+
     fn pick(&mut self, px: [f64; 2]) -> Option<ProjectId> {
         let frame = self.frame.take()?;
+        // Pixel de la zone de dessin → pixel de la vue plan (S24.3).
+        let px = [px[0] - self.plan_offset[0], px[1] - self.plan_offset[1]];
         let hit = self
             .renderer()
             .ok()
@@ -1950,10 +2137,55 @@ impl Desktop {
         hit
     }
 
-    /// Image de la vue plan, sélection et aperçu de l'outil tracés par-dessus ; `None` sans
-    /// projet.
+    /// Image de la zone de dessin : la vue plan (sélection et aperçu de l'outil tracés
+    /// par-dessus) ou les onglets affichés côte à côte (S24.3) ; `None` sans projet.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn frame(&mut self) -> Result<Option<&Image>, UiError> {
+        let panes = self.panes();
+        if panes.len() <= 1
+            && panes
+                .first()
+                .is_none_or(|p| p.tab.kind == plancraft_commands::ui_views::ViewKind::Plan)
+        {
+            self.composed = None;
+            return self.plan_image();
+        }
+        // Onglets (S24.3) : chaque moitié rendue à sa taille, réunies dans une image.
+        let [w, h] = self.area;
+        let mut out = Image {
+            width: w,
+            height: h,
+            rgba: vec![255; (w * h * 4) as usize],
+        };
+        for p in panes {
+            if p.tab.kind == plancraft_commands::ui_views::ViewKind::Plan {
+                if let Some(img) = self.plan_image()? {
+                    let img = img.clone();
+                    views::blit(&mut out, &img, p.x, p.width);
+                }
+            } else {
+                let mut img = self.render_tab(&p.tab, p.width, h)?;
+                // Feuille (S24.11) : sélection, déplacement en cours, fenêtres qui rognent.
+                for (r, color) in self.sheet_overlay(&p) {
+                    views::stroke_rect(&mut img, r, color);
+                }
+                views::blit(&mut out, &img, p.x, p.width);
+            }
+            // Séparateur des deux moitiés.
+            if p.x > 0 {
+                for y in 0..h {
+                    let i = ((y * w + p.x) * 4) as usize;
+                    out.rgba[i..i + 4].copy_from_slice(&[160, 160, 160, 255]);
+                }
+            }
+        }
+        self.composed = Some(out);
+        Ok(self.composed.as_ref())
+    }
+
+    /// Image de la vue plan seule, sélection et aperçu de l'outil tracés par-dessus.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn plan_image(&mut self) -> Result<Option<&Image>, UiError> {
         self.sync_tool();
         let Some(doc) = self.doc.clone() else {
             return Ok(None);
@@ -1978,8 +2210,34 @@ impl Desktop {
                     path: (!e.path.is_empty()).then(|| e.path.clone()),
                 }
             })?;
+        // Aides au dessin (S24.18) : grille, repères du niveau, symbole d'accroche.
+        let (snap, guides) = ws
+            .doc(&doc)
+            .map(|d| {
+                let level = frame.level;
+                let guides: Vec<plancraft_render::snap::GuideLine> = d
+                    .project
+                    .levels
+                    .iter()
+                    .filter(|l| Some(l.id) == level)
+                    .flat_map(|l| &l.guides)
+                    .map(|g| plancraft_render::snap::GuideLine {
+                        from: g.from,
+                        direction: g.direction,
+                    })
+                    .collect();
+                (d.project.snap.clone(), guides)
+            })
+            .unwrap_or_default();
         drop(ws);
+        if snap.grid_visible {
+            frame.draw_grid(snap.grid_mm);
+        }
+        frame.draw_guides(&guides);
         frame.draw_selection(&selection);
+        for line in self.roof_overlay_lines(&frame) {
+            interactive::draw_polyline(&mut frame.image, &line, 2.0, interactive::selection_rgba());
+        }
         if preview.len() >= 2 {
             frame.draw_preview(&preview);
         }
@@ -1994,6 +2252,9 @@ impl Desktop {
                 .map(|h| handles::marker(h, 5.0 / k))
                 .collect();
             frame.draw_strokes(&marks, 2.0, interactive::selection_rgba());
+        }
+        if let Some((kind, p)) = self.snapped() {
+            frame.draw_snap_marker(kind, p);
         }
         self.frame = Some(frame);
         Ok(self.frame.as_ref().map(|f| &f.image))
@@ -2049,12 +2310,14 @@ impl Desktop {
             .opening_strokes(frame.view.px_per_mm())
             .unwrap_or_else(|| (Vec::new(), [0; 4]));
         let screen = |pts: &[[f64; 2]]| pts.iter().map(|p| frame.to_screen(*p)).collect();
+        let mut outlines: Vec<Vec<[f64; 2]>> = frame
+            .outlines(&selection)
+            .iter()
+            .map(|l| screen(l))
+            .collect();
+        outlines.extend(self.roof_overlay_lines(&frame));
         let overlay = Overlay {
-            selection: frame
-                .outlines(&selection)
-                .iter()
-                .map(|l| screen(l))
-                .collect(),
+            selection: outlines,
             preview: if preview.len() >= 2 {
                 screen(&preview)
             } else {
@@ -2067,6 +2330,95 @@ impl Desktop {
         };
         self.frame = Some(frame);
         Ok(Some(overlay))
+    }
+
+    /// Toiture seule sélectionnée et son niveau.
+    fn selected_roof(&self) -> Option<(ProjectId, ProjectId)> {
+        let sel = self.selected_ids();
+        let [id] = sel.as_slice() else {
+            return None;
+        };
+        let doc = self.doc.as_ref()?;
+        let ws = self.ws();
+        let p = &ws.doc(doc).ok()?.project;
+        p.levels
+            .iter()
+            .find(|l| l.roofs.iter().any(|r| r.id == *id))
+            .map(|l| (*id, l.id))
+    }
+
+    /// Poignées de la toiture sélectionnée (S15.5/REQ-05), au contrat du moteur de poignées :
+    /// à passer à [`Desktop::begin_handle`].
+    pub fn roof_handles(&mut self) -> Vec<handles::Handle> {
+        let (Some((roof, _)), Some(doc)) = (self.selected_roof(), self.doc.clone()) else {
+            return Vec::new();
+        };
+        self.execute("roof.handles", json!({ "doc": doc, "roof_id": roof }))
+            .ok()
+            .and_then(|o| serde_json::from_value(o["handles"].clone()).ok())
+            .unwrap_or_default()
+    }
+
+    /// Surimpression de la toiture sélectionnée, en pixels : contour d'égout, flèches et pentes
+    /// (S15.5/REQ-03, REQ-04), puis les poignées : losange pour la pente, carré pour un débord,
+    /// cercle pour le faîtage.
+    fn roof_overlay_lines(&mut self, frame: &PlanFrame) -> Vec<Vec<[f64; 2]>> {
+        let Some((roof, level)) = self.selected_roof() else {
+            return Vec::new();
+        };
+        let mut out: Vec<Vec<[f64; 2]>> = {
+            let ws = self.ws();
+            let Some(p) = self
+                .doc
+                .as_ref()
+                .and_then(|d| ws.doc(d).ok())
+                .map(|d| &d.project)
+            else {
+                return Vec::new();
+            };
+            let Some(l) = p.levels.iter().find(|l| l.id == level) else {
+                return Vec::new();
+            };
+            plancraft_render::model::roof_overlay(p, l, roof, Default::default())
+                .into_iter()
+                .filter(|it| it.stroke)
+                .map(|it| {
+                    it.shape
+                        .points()
+                        .iter()
+                        .map(|q| frame.to_screen(*q))
+                        .collect()
+                })
+                .collect()
+        };
+        let r = HANDLE_PX;
+        for h in self.roof_handles() {
+            let c = frame.to_screen(h.point);
+            let shape: Vec<[f64; 2]> = match (h.kind, h.unit) {
+                (handles::HandleKind::Rotate, _) => (0..=16)
+                    .map(|k| {
+                        let a = k as f64 / 16.0 * std::f64::consts::TAU;
+                        [c[0] + r * a.cos(), c[1] + r * a.sin()]
+                    })
+                    .collect(),
+                (_, handles::HandleUnit::Angle) => vec![
+                    [c[0], c[1] - r],
+                    [c[0] + r, c[1]],
+                    [c[0], c[1] + r],
+                    [c[0] - r, c[1]],
+                    [c[0], c[1] - r],
+                ],
+                _ => vec![
+                    [c[0] - r, c[1] - r],
+                    [c[0] + r, c[1] - r],
+                    [c[0] + r, c[1] + r],
+                    [c[0] - r, c[1] + r],
+                    [c[0] - r, c[1] - r],
+                ],
+            };
+            out.push(shape);
+        }
+        out
     }
 
     fn selected_ids(&self) -> Vec<ProjectId> {

@@ -82,7 +82,7 @@ fn req02_req03_changement_et_memoire() {
         .data
         .lock()
         .unwrap()
-        .contains_key("preferences/language.json"));
+        .contains_key(plancraft_commands::prefs::PREFERENCE_KEY));
     // Nouvelle session, système en français : la langue choisie reste.
     let mut ws2 = Workspace::new(Arc::new(env.clone()));
     ws2.system_languages = vec!["fr-FR".into()];
