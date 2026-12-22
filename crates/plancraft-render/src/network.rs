@@ -36,6 +36,8 @@ fn route_category(f: RouteFamily) -> &'static str {
         RouteFamily::Lighting => "electricite/route_light",
         RouteFamily::Sockets => "electricite/route_socket",
         RouteFamily::Special => "electricite/route_special",
+        RouteFamily::Control => "electricite/route_control",
+        RouteFamily::Network => "electricite/route_network",
     }
 }
 

@@ -490,6 +490,8 @@ pub fn styles() -> Vec<Style> {
             // Élévations (S06.3) : arêtes vues, parties coupées, traits de niveau, repères.
             ("elevation", solid(0.25, BLACK, None)),
             ("elevation_cut", solid(0.7, BLACK, None)),
+            // Parement d'une façade : la couleur du matériau suit le nom de la catégorie.
+            ("cladding", solid(0.0, WHITE, Some(WHITE))),
             ("level_mark", LEVEL_MARK),
             ("elevation_marker", solid(0.35, BLACK, None)),
             // Coupes (S06.4) : parties coupées (fond blanc sous les hachures, aplat sombre pour
@@ -715,6 +717,9 @@ pub fn styles() -> Vec<Style> {
     toiture.id = "toiture";
     toiture.name = "Toiture";
     toiture.categories.insert("roof", solid(0.35, BLACK, None));
+    toiture
+        .categories
+        .insert("roof_slope", solid(0.25, BLACK, None));
     // Appareils électriques en couleur dans le seul style électricité : les styles repris
     // au-dessus les gardent grisés.
     electricite_seule
@@ -727,6 +732,8 @@ pub fn styles() -> Vec<Style> {
             ("route_light", "electrical_light", 0.3),
             ("route_socket", "electrical_socket", 0.3),
             ("route_special", "electrical_special", 0.3),
+            ("route_control", "electrical_light", 0.15),
+            ("route_network", "electrical_network", 0.3),
         ]
         .map(|(route, family, stroke_mm)| {
             let color = ELEC_FAMILIES

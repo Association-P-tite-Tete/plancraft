@@ -271,7 +271,7 @@ fn etiquettes_des_pieces_sur_la_feuille() {
             )["viewport_id"],
         );
         let p = &t.ws.docs[&t.doc].project;
-        let expected = plancraft_render::room_label::plan_items(p, denominator);
+        let expected = plancraft_render::room_label::plan_items(p, denominator, &[]);
         assert!(!expected.is_empty());
         // Traits et repères de texte (texte sélectionnable du PDF) de la pièce.
         let label = |it: &&plancraft_render::Item| {

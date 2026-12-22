@@ -57,7 +57,7 @@
             ]
           },
           "device_id": {
-            "description": "Appareil desservi ; absent pour l'arrivée.",
+            "description": "Appareil desservi, ou commande d'où part le tracé ; absent pour l'arrivée.",
             "format": "uuid",
             "type": [
               "string",
@@ -117,6 +117,16 @@
             "const": "special",
             "description": "Circuits spécialisés.",
             "type": "string"
+          },
+          {
+            "const": "control",
+            "description": "Commande (interrupteur, bouton-poussoir…) vers l'appareil qu'elle commande.",
+            "type": "string"
+          },
+          {
+            "const": "network",
+            "description": "Communication : RJ45 et télévision.",
+            "type": "string"
           }
         ]
       }
@@ -124,7 +134,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
       "indicative": {
-        "description": "Toujours vrai : tracé de principe calculé, sans obstacles ni regroupements ; il ne\nremplace pas l'étude d'un électricien.",
+        "description": "Toujours vrai : tracé de principe calculé, sans structure ni regroupements ; il ne\nremplace pas l'étude d'un électricien.",
         "type": "boolean"
       },
       "routes": {
