@@ -1,4 +1,5 @@
 //! Export IFC4 (S12.2) : écrivain écrit dans le projet, sans bibliothèque externe (INV-4).
+//! L'import (S12.3) vit dans [`parse`] (lecteur STEP) et [`read`] (reconstruction).
 //!
 //! - Hiérarchie projet, site, bâtiment, un étage par niveau (REQ-02).
 //! - Géométrie en extrusions de profils : murs (contour en plan, hauteur), dalles (contour,
@@ -10,11 +11,13 @@
 //! - Objets sans équivalent pris en charge ici (doublages) : `IfcBuildingElementProxy`, listés
 //!   dans le rapport (REQ-11).
 
+pub mod parse;
+pub mod read;
 pub mod step;
 
 use std::collections::{BTreeSet, HashMap};
 
-use plancraft_geom::{slabs, wall_rectangle_typed, WallFrame};
+use plancraft_geom::{level_walls_uncut, slabs, wall_rectangle_typed, WallFrame};
 use plancraft_model::{
     Level, Opening, Project, ProjectId, Room, Slab, Wall, WallCategory, WallType,
 };
@@ -209,6 +212,39 @@ impl Writer<'_> {
         ))
     }
 
+    /// Forme de plusieurs solides extrudés (un par contour, sans trou) de `depth` depuis `z0`.
+    fn extrusions(&mut self, pieces: &[Vec<[f64; 2]>], z0: f64, depth: f64) -> Option<Ref> {
+        if depth <= 0.0 {
+            return None;
+        }
+        let mut solids = Vec::new();
+        for piece in pieces {
+            if let Some(profile) = self.profile(std::slice::from_ref(piece)) {
+                let pos = self.placement3([0.0, 0.0, z0]);
+                solids.push(self.s.add(
+                    "IFCEXTRUDEDAREASOLID",
+                    vec![profile.into(), pos.into(), self.z.into(), depth.into()],
+                ));
+            }
+        }
+        if solids.is_empty() {
+            return None;
+        }
+        let rep = self.s.add(
+            "IFCSHAPEREPRESENTATION",
+            vec![
+                self.body.into(),
+                "Body".into(),
+                "SweptSolid".into(),
+                refs(&solids),
+            ],
+        );
+        Some(self.s.add(
+            "IFCPRODUCTDEFINITIONSHAPE",
+            vec![V::Null, V::Null, refs(&[rep])],
+        ))
+    }
+
     fn rel_aggregates(&mut self, id: V, whole: Ref, parts: &[Ref]) {
         if parts.is_empty() {
             return;
@@ -287,6 +323,21 @@ impl Writer<'_> {
         rings: &[Vec<[f64; 2]>],
         [z0, depth]: [f64; 2],
     ) -> Option<Ref> {
+        self.void(id, name, host, place, rings, [z0, depth], "OPENING")
+    }
+
+    /// Vide dans un objet hôte, de type prédéfini `kind` (`OPENING` traversant, `RECESS` niche).
+    #[allow(clippy::too_many_arguments)]
+    fn void(
+        &mut self,
+        id: V,
+        name: &str,
+        host: Ref,
+        place: Ref,
+        rings: &[Vec<[f64; 2]>],
+        [z0, depth]: [f64; 2],
+        kind: &'static str,
+    ) -> Option<Ref> {
         let shape = self.extrusion(rings, z0, depth)?;
         let pl = self.local(Some(place), [0.0; 3]);
         let o = self.s.add(
@@ -300,7 +351,7 @@ impl Writer<'_> {
                 pl.into(),
                 shape.into(),
                 V::Null,
-                V::Enum("OPENING"),
+                V::Enum(kind),
             ],
         );
         self.s.add(
@@ -391,10 +442,17 @@ impl Writer<'_> {
         Some(filling)
     }
 
-    fn wall(&mut self, w: &Wall, storey_place: Ref, out: &mut Vec<Ref>) {
+    /// Mur : volume extrudé de ses morceaux en plan, raccords d'angle compris (sans quoi un carré
+    /// de l'épaisseur manque à chaque angle), percé ensuite par ses ouvertures ; à défaut de
+    /// morceau (mur entièrement recouvert), son rectangle.
+    fn wall(&mut self, w: &Wall, pieces: &[Vec<[f64; 2]>], storey_place: Ref, out: &mut Vec<Ref>) {
         let types = &self.p.wall_types;
-        let outline = wall_rectangle_typed(w, types);
-        let shape = self.extrusion(&[outline], 0.0, w.height);
+        let shape = if pieces.is_empty() {
+            let outline = wall_rectangle_typed(w, types);
+            self.extrusion(&[outline], 0.0, w.height)
+        } else {
+            self.extrusions(pieces, 0.0, w.height)
+        };
         let pl = self.local(Some(storey_place), [0.0; 3]);
         let (name, kind) = match w.category {
             WallCategory::Wall => ("Mur", "STANDARD"),
@@ -433,10 +491,36 @@ impl Writer<'_> {
             );
         }
         let frame = WallFrame::of(w, types);
-        for o in &w.openings {
+        for o in w.openings.iter().filter(|o| !o.kind.is_free()) {
             if let Some(f) = self.door_or_window(&frame, o, storey_place, wall) {
                 out.push(f);
             }
+        }
+        // Ouvertures libres et niches (S03.6) : vides du mur, sans remplissage. Le haut cintré
+        // est exporté par sa boîte englobante.
+        for o in w.openings.iter().filter(|o| o.kind.is_free()) {
+            let [a, b] = o.span();
+            let hole = vec![frame.rect(a, b, frame.lo - OPENING_MARGIN, frame.hi + OPENING_MARGIN)];
+            self.opening(
+                gid_of(o.id, "opening"),
+                "Ouverture",
+                wall,
+                storey_place,
+                &hole,
+                [o.sill, o.height],
+            );
+        }
+        for n in &w.niches {
+            let ring = plancraft_geom::niche_outline(w, types, n);
+            self.void(
+                gid(n.id),
+                "Niche",
+                wall,
+                storey_place,
+                &[ring],
+                [n.sill, n.height],
+                "RECESS",
+            );
         }
         // Doublages : pas d'équivalent pris en charge ici, exportés en proxys (REQ-11).
         if self.include.contains(&Category::Lining) {
@@ -754,8 +838,9 @@ pub fn write(p: &Project, options: &Options, progress: &mut dyn FnMut(usize, usi
         storeys.push(storey);
         let mut elements = Vec::new();
         if include.contains(&Category::Wall) {
-            for wall in &level.walls {
-                w.wall(wall, place, &mut elements);
+            let pieces = level_walls_uncut(&level.walls, &p.wall_types);
+            for (wall, pieces) in level.walls.iter().zip(&pieces) {
+                w.wall(wall, pieces, place, &mut elements);
             }
         }
         if include.contains(&Category::Slab) {

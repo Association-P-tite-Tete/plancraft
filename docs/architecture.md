@@ -52,7 +52,9 @@ Le serveur suit la **spécification MCP 2026-07-28**, la dernière publiée, et 
   `inputResponses`.
 - **Extension MCP Apps** pour afficher dans le client la vue plan / 3D interactive.
 - **Autorisation** (mode distant) : CIMD plutôt que l'enregistrement dynamique, validation `iss`
-  (RFC 9207), `application_type` pour les applications bureau et CLI.
+  (RFC 9207), `application_type` pour les applications bureau et CLI. Mis en œuvre par S02.9
+  (`crates/plancraft-mcp/src/auth`, guide `docs/mcp-distant.md`) : `plancraft-cli mcp --http
+  <adresse> --auth <émetteur> [--resource <url>]` ; sans `--auth`, HTTP reste sur la boucle locale.
 - **Non utilisés** (dépréciés) : Roots, Sampling, Logging.
 - SDK : SDK Rust officiel `rmcp` (modelcontextprotocol/rust-sdk) ; vérifier à chaque mise à jour
   que la version utilisée couvre bien la 2026-07-28 (support en bêta au moment de la rédaction).

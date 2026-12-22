@@ -23,6 +23,84 @@ pub struct Timestamp(
     #[schemars(regex(pattern = r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$"))] pub String,
 );
 
+/// Remarque liée aux objets (S12.11) : sujet BCF 3.0 avec ses commentaires et points de vue.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Issue {
+    /// Identifiant stable, aussi GUID du sujet BCF.
+    pub id: ProjectId,
+    pub title: String,
+    /// Type du sujet (`Issue`, `Request`, `Comment`… : texte libre du BCF).
+    pub topic_type: String,
+    /// Statut (`Open`, `Closed`… : texte libre du BCF).
+    pub status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub priority: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<String>,
+    /// Date de création (date et heure ISO 8601, telle qu'écrite par l'auteur).
+    pub created_at: String,
+    pub author: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modified_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modified_by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assigned_to: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub comments: Vec<IssueComment>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub viewpoints: Vec<IssueViewpoint>,
+}
+
+/// Commentaire d'une remarque.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct IssueComment {
+    pub id: ProjectId,
+    /// Date et heure ISO 8601.
+    pub date: String,
+    pub author: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    /// Point de vue de la remarque auquel le commentaire renvoie.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub viewpoint_id: Option<ProjectId>,
+}
+
+/// Point de vue d'une remarque : caméra, objets sélectionnés, capture.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct IssueViewpoint {
+    pub id: ProjectId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera: Option<IssueCamera>,
+    /// Objets sélectionnés, par GlobalId IFC (22 caractères) : ceux du projet sont ses objets
+    /// exportés en IFC, les autres sont gardés tels quels.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ifc_guids: Vec<String>,
+    /// Capture : ressource du projet (PNG ou JPEG).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub snapshot_asset_id: Option<String>,
+}
+
+/// Caméra d'un point de vue, dans le repère du projet (mm, z altitude absolue).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct IssueCamera {
+    pub position: [f64; 3],
+    /// Direction de visée (vecteur unitaire).
+    pub direction: [f64; 3],
+    /// Haut de l'image (vecteur unitaire).
+    pub up: [f64; 3],
+    /// Angle de champ vertical en degrés ; absent : caméra orthogonale.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fov_deg: Option<f64>,
+    /// Caméra orthogonale : hauteur de la vue en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub view_height: Option<f64>,
+    /// Rapport largeur / hauteur de l'image.
+    pub aspect_ratio: f64,
+}
+
 /// Projet PlanCraft : contenu de `project.json`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -151,6 +229,9 @@ pub struct Project {
     /// posables comme les objets du catalogue ; le maillage est une ressource `.glb` normalisée.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub imported_items: Vec<ImportedItem>,
+    /// Remarques liées aux objets (S12.11), échangées en BCF 3.0.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub issues: Vec<Issue>,
     /// Ressources du projet (images, documents), par identifiant = empreinte SHA-256 du contenu
     /// en hexadécimal minuscule. Les octets sont dans `assets/` de l'archive `.plancraft`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -159,6 +240,15 @@ pub struct Project {
     /// le reste du projet est la variante courante.
     #[serde(default, skip_serializing_if = "crate::variant::Variants::is_empty")]
     pub variants: crate::variant::Variants,
+    /// Désordres constatés en visite (S21.3), repérés sur le plan des niveaux.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub defects: Vec<crate::Defect>,
+    /// Descriptif des travaux (S11.5) ; absent : jamais généré.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<crate::Description>,
+    /// Réglages d'accrochage (S24.18) : modes actifs, pas de grille et d'angle.
+    #[serde(default, skip_serializing_if = "crate::snap::SnapSettings::is_default")]
+    pub snap: crate::snap::SnapSettings,
     /// Données d'outils tiers, conservées sans être interprétées.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub extensions: Extensions,
@@ -274,6 +364,9 @@ pub struct Wall {
     /// suivent le mur et disparaissent avec lui.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub openings: Vec<Opening>,
+    /// Niches creusées dans une face du mur (S03.6), repérées comme les ouvertures.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub niches: Vec<Niche>,
 }
 
 /// Épaisseur de mur minimale pour loger une porte à galandage, en mm (S03.4/REQ-08).
@@ -303,9 +396,16 @@ pub enum OpeningKind {
     Fixed,
     /// Porte-fenêtre à deux vantaux, allège nulle.
     FrenchDoor,
+    /// Ouverture libre, sans menuiserie (S03.6) : passage, baie de mur porteur, trémie murale.
+    Free,
 }
 
 impl OpeningKind {
+    /// Ouverture libre (S03.6), sans menuiserie.
+    pub fn is_free(self) -> bool {
+        self == Self::Free
+    }
+
     /// Type de fenêtre (S03.5) plutôt que de porte (S03.4).
     pub fn is_window(self) -> bool {
         matches!(
@@ -412,6 +512,87 @@ pub struct Opening {
     /// Position de la menuiserie dans le mur (fenêtres ; absent : en tableau).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setting: Option<WindowSetting>,
+    /// Haut cintré (S03.6/REQ-02) ; absent : rectangulaire.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arch: Option<Arch>,
+    /// Linteau dessiné en coupe et en élévation (S03.6/REQ-04).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lintel: Option<Lintel>,
+}
+
+/// Haut cintré d'une ouverture (S03.6) : arc de cercle passant par les deux bords du tableau à la
+/// hauteur `height - rise` et par le sommet à `height`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Arch {
+    /// Flèche en mm : hauteur de l'arc au-dessus des naissances (au plus la demi-largeur).
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub rise: f64,
+}
+
+/// Linteau au-dessus d'une ouverture (S03.6/REQ-04), sur toute l'épaisseur du mur.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Lintel {
+    /// Hauteur du linteau en mm.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub height: f64,
+    /// Appui en mm de chaque côté du tableau.
+    #[schemars(range(min = 0.0))]
+    pub bearing: f64,
+}
+
+/// Niche creusée dans une face de mur (S03.6/REQ-03), sur une profondeur inférieure à
+/// l'épaisseur du mur.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Niche {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    /// Face creusée, dans le sens du tracé.
+    pub side: WallSide,
+    /// Distance en mm entre le départ de la ligne tracée du mur et le bord de la niche.
+    #[schemars(range(min = 0.0))]
+    pub offset: f64,
+    /// Largeur en mm.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub width: f64,
+    /// Hauteur en mm.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub height: f64,
+    /// Hauteur du fond de niche en mm depuis le plancher fini du niveau.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0))]
+    pub sill: f64,
+    /// Profondeur en mm depuis la face du mur.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub depth: f64,
+}
+
+impl Niche {
+    /// Intervalle `[début, fin]` le long de la ligne tracée du mur.
+    pub fn span(&self) -> [f64; 2] {
+        [self.offset, self.offset + self.width]
+    }
+
+    /// Surface de face en mm².
+    pub fn face_area(&self) -> f64 {
+        self.width * self.height
+    }
+}
+
+impl Arch {
+    /// Rayon en mm de l'arc de corde `width`.
+    pub fn radius(&self, width: f64) -> f64 {
+        (width * width / 4.0 + self.rise * self.rise) / (2.0 * self.rise)
+    }
+
+    /// Surface en mm² du segment de cercle entre la corde `width` et l'arc.
+    pub fn segment_area(&self, width: f64) -> f64 {
+        let r = self.radius(width);
+        let d = r - self.rise;
+        r * r * (d / r).clamp(-1.0, 1.0).acos() - d * (width / 2.0)
+    }
 }
 
 fn is_zero(v: &f64) -> bool {
@@ -467,6 +648,53 @@ impl Opening {
     /// Intervalle `[début, fin]` du tableau le long de la ligne tracée du mur.
     pub fn span(&self) -> [f64; 2] {
         [self.offset, self.offset + self.width]
+    }
+
+    /// Surface de la baie en mm² : rectangle, moins les écoinçons d'un haut cintré (S03.6).
+    pub fn face_area(&self) -> f64 {
+        match self.arch {
+            Some(a) => self.width * (self.height - a.rise) + a.segment_area(self.width),
+            None => self.width * self.height,
+        }
+    }
+
+    /// Hauteur des naissances d'un haut cintré (ou du linteau), depuis le plancher.
+    pub fn springing(&self) -> f64 {
+        self.head_height() - self.arch.map_or(0.0, |a| a.rise)
+    }
+
+    /// Profil de la baie dans le plan du mur : points `[s, z]` (s le long du tracé, z depuis
+    /// le plancher), sens trigonométrique, l'arc découpé en `n` segments.
+    pub fn profile(&self, n: usize) -> Vec<[f64; 2]> {
+        let [a, b] = self.span();
+        let (z0, z1) = (self.sill, self.head_height());
+        match self.arch {
+            None => vec![[a, z0], [b, z0], [b, z1], [a, z1]],
+            Some(arch) => {
+                let r = arch.radius(self.width);
+                let (cs, cz) = ((a + b) / 2.0, z1 - r);
+                let half = (self.width / 2.0 / r).clamp(-1.0, 1.0).asin();
+                let mut pts = vec![[a, z0], [b, z0]];
+                let n = n.max(2);
+                for k in 0..=n {
+                    // de la naissance droite à la naissance gauche, en passant par le sommet
+                    let t =
+                        std::f64::consts::FRAC_PI_2 - half + 2.0 * half * (k as f64) / (n as f64);
+                    pts.push([cs + r * t.cos(), cz + r * t.sin()]);
+                }
+                pts
+            }
+        }
+    }
+
+    /// Intervalle `[début, fin]` du linteau le long du tracé, appuis compris.
+    pub fn lintel_span(&self) -> Option<[f64; 2]> {
+        self.lintel.map(|l| {
+            [
+                self.offset - l.bearing,
+                self.offset + self.width + l.bearing,
+            ]
+        })
     }
 }
 
@@ -781,6 +1009,9 @@ pub struct Level {
     /// sous les objets du niveau, dans l'ordre (le premier tout en dessous).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub underlays: Vec<Underlay>,
+    /// Repères de construction (S24.18) : droites d'aide au dessin, jamais imprimées.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub guides: Vec<crate::snap::Guide>,
     /// Formes de métré du niveau (S17.2) : surfaces et longueurs dessinées pour métrer ce que le
     /// modèle ne contient pas (ragréage, saignée, tranchée). Elles ne sont pas des objets du
     /// bâtiment : seuls les métrés et la vue Métrés les montrent.
@@ -796,13 +1027,195 @@ pub struct Level {
     /// débords et pignons sont recalculés depuis les murs à chaque lecture.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub roofs: Vec<Roof>,
+    /// Blocs de pièces de l'esquisse (S13.6) : contours intérieurs, à convertir en murs et
+    /// pièces par `sketch.convert`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sketch_blocks: Vec<SketchBlock>,
     /// Plans de travail du niveau (S10.2), avec leurs découpes et leur crédence.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub worktops: Vec<Worktop>,
     /// Électroménager du niveau (S10.3) : dans un meuble, sur un plan de travail ou en pose libre.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub appliances: Vec<Appliance>,
+    /// Calepinages des sols (S04.5), un par pièce : paramètres seuls, les carreaux sont
+    /// recalculés depuis le contour de la pièce à chaque lecture.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub floor_layouts: Vec<FloorLayout>,
+    /// Zones de revêtement mural (S03.9) : faïence, crédence, soubassement.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wall_finish_zones: Vec<WallFinishZone>,
+    /// Faux plafonds du niveau (S04.6).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub drop_ceilings: Vec<DropCeiling>,
+    /// Coffrages et retombées du niveau (S04.6).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub boxings: Vec<Boxing>,
 }
+
+/// Morceau d'une zone de revêtement sur une face de mur (S03.9/REQ-02).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ZoneSegment {
+    pub wall_id: ProjectId,
+    /// Face revêtue, dans le sens du tracé.
+    pub side: WallSide,
+    /// Début et fin en mm le long de la ligne tracée du mur, depuis son départ (hors face :
+    /// `zone_out_of_wall`).
+    pub start: f64,
+    pub end: f64,
+}
+
+/// Zone de revêtement mural (S03.9) : un matériau posé par-dessus la finition du mur, entre deux
+/// hauteurs, sur un ou plusieurs murs contigus.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WallFinishZone {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    #[schemars(length(min = 1))]
+    pub segments: Vec<ZoneSegment>,
+    /// Hauteur basse en mm depuis le plancher fini.
+    pub bottom: f64,
+    /// Hauteur haute en mm depuis le plancher fini.
+    pub top: f64,
+    /// Matériau posé (liste des matériaux).
+    pub material_id: String,
+}
+
+/// Épaisseur par défaut d'un faux plafond (plaque et ossature), en mm.
+pub const DEFAULT_DROP_CEILING_THICKNESS: f64 = 50.0;
+
+/// Faux plafond (S04.6/REQ-01) : surface horizontale suspendue à `height` au-dessus du plancher
+/// fini, sur une pièce (contour suivi) ou un contour libre.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DropCeiling {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    /// Pièce couverte : le contour suit la pièce tant qu'elle existe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room_id: Option<ProjectId>,
+    /// Contour couvert (anneaux remplis pair-impair), en mm dans le repère du niveau ; pour une
+    /// pièce, copie de son contour à la dernière modification.
+    pub polygon: Vec<Vec<[f64; 2]>>,
+    /// Hauteur de la sous-face en mm depuis le plancher fini (hauteur sous plafond de la zone).
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub height: f64,
+    /// Épaisseur en mm (plaque et ossature).
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub thickness: f64,
+    /// Matériau de la sous-face (liste des matériaux) ; absent : plaque de plâtre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub type_id: Option<String>,
+}
+
+/// Appui d'un coffrage (S04.6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum BoxingAgainst {
+    /// Dans l'angle d'un mur et du plafond : le tracé suit la face du mur, le coffrage est à sa
+    /// gauche ; deux faces vues (dessous et côté).
+    Wall,
+    /// Sous le plafond, centré sur le tracé (retombée) ; trois faces vues.
+    Ceiling,
+}
+
+/// Coffrage ou retombée de plafond (S04.6/REQ-03, REQ-04) : section rectangulaire `width` ×
+/// `height` filée le long d'un tracé, sous le plafond porteur.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Boxing {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    /// Tracé en mm dans le repère du niveau (au moins deux points).
+    #[schemars(length(min = 2))]
+    pub points: Vec<[f64; 2]>,
+    /// Largeur de la section en mm (en plan).
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub width: f64,
+    /// Hauteur de la section en mm (retombée sous le plafond).
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub height: f64,
+    pub against: BoxingAgainst,
+}
+
+impl Boxing {
+    /// Longueur du tracé en mm.
+    pub fn length(&self) -> f64 {
+        self.points
+            .windows(2)
+            .map(|w| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]))
+            .sum()
+    }
+
+    /// Développé des faces vues de la section, en mm : dessous et côté(s).
+    pub fn face_width(&self) -> f64 {
+        match self.against {
+            BoxingAgainst::Wall => self.width + self.height,
+            BoxingAgainst::Ceiling => self.width + 2.0 * self.height,
+        }
+    }
+
+    /// Décalages `[o1, o2]` de la section à gauche du tracé (normale gauche), en mm.
+    pub fn band(&self) -> [f64; 2] {
+        match self.against {
+            BoxingAgainst::Wall => [0.0, self.width],
+            BoxingAgainst::Ceiling => [-self.width / 2.0, self.width / 2.0],
+        }
+    }
+}
+
+/// Motif de pose d'un calepinage (S04.5).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LayoutPattern {
+    /// Pose droite, joints alignés.
+    #[default]
+    Straight,
+    /// Rangées décalées d'une fraction de la longueur du carreau (`offset_ratio`).
+    Offset,
+    /// Pose droite tournée de 45° en plus de l'angle de pose.
+    Diagonal,
+    /// Chevrons à angle droit : lames alternées dans les deux sens.
+    Herringbone,
+}
+
+/// Calepinage du sol d'une pièce (S04.5) : format et joint, motif, origine et angle de pose.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FloorLayout {
+    pub id: ProjectId,
+    /// Pièce calepinée.
+    pub room_id: ProjectId,
+    /// Matériau posé (carrelage, parquet).
+    pub material_id: String,
+    /// Longueur et largeur d'un élément en mm.
+    pub tile: [f64; 2],
+    /// Largeur du joint en mm.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub joint: f64,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub pattern: LayoutPattern,
+    /// Décalage des rangées en fraction de la longueur (pose décalée), 0,5 par défaut.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offset_ratio: Option<f64>,
+    /// Coin d'un élément, en mm dans le repère du niveau ; absent : un élément centré sur la
+    /// pièce.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<[f64; 2]>,
+    /// Angle de pose en degrés, sens trigonométrique.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub angle_deg: f64,
+    /// Réemploi des chutes pour les coupes suivantes.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub reuse_offcuts: bool,
+    /// Largeur sous laquelle une coupe est signalée, en mm (50 par défaut).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_cut: Option<f64>,
+}
+
+/// Largeur minimale d'une coupe de calepinage par défaut, en mm (S04.5/REQ-08).
+pub const DEFAULT_MIN_CUT: f64 = 50.0;
 
 /// Forme d'une toiture simple (S15.4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -842,6 +1255,175 @@ pub struct Roof {
     /// du plancher du niveau ; absente : hauteur du plus haut mur extérieur.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base_height: Option<f64>,
+    /// Réglages par côté (S15.1) : présents, la toiture suit le vrai contour des murs (plan en L,
+    /// en T…) au lieu de son rectangle englobant, un côté par entrée, dans l'ordre du contour
+    /// (sens trigonométrique, depuis le sommet le plus bas puis le plus à gauche).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub edges: Vec<RoofEdge>,
+    /// Lucarnes (S15.1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dormers: Vec<Dormer>,
+    /// Fenêtres de toit (S15.1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub windows: Vec<RoofWindow>,
+    /// Charpente (S15.2) : paramètres seuls, pièces calculées à la lecture.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub framing: Option<Framing>,
+}
+
+/// Type d'un côté de toiture (S15.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RoofEdgeKind {
+    /// Égout : le pan monte depuis ce côté.
+    Eave,
+    /// Pignon : le mur monte jusqu'au rampant, pas de pan.
+    Gable,
+    /// Croupe : pan d'about, comme un égout sur un petit côté.
+    Hip,
+}
+
+/// Réglages d'un côté de toiture et de son pan (S15.1) ; absent : valeur de la toiture.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RoofEdge {
+    pub kind: RoofEdgeKind,
+    /// Pente du pan, en degrés.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope_deg: Option<f64>,
+    /// Débord d'égout du pan, en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eave_overhang: Option<f64>,
+    /// Débord de rive du pan au-delà des pignons voisins, en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verge_overhang: Option<f64>,
+}
+
+/// Forme d'une lucarne (S15.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DormerKind {
+    /// Jacobine : toit à deux pans, faîtage perpendiculaire à l'égout, pignon en façade.
+    Gable,
+    /// Rampante : toit à un pan dans le sens du pan, moins pentu.
+    Shed,
+    /// Chien-assis : toit à un pan en pente inverse de celle du toit.
+    Reverse,
+}
+
+/// Lucarne (S15.1) : façade verticale parallèle à l'égout du pan, posée sur le pan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Dormer {
+    pub id: ProjectId,
+    /// Pan percé : rang du côté de la toiture qui le porte.
+    pub plane: u32,
+    pub kind: DormerKind,
+    /// Milieu du pied de la façade, en plan `[x, y]` (mm).
+    pub position: [f64; 2],
+    /// Largeur de la façade, en mm.
+    #[schemars(range(min = 1.0))]
+    pub width: f64,
+    /// Hauteur de la façade au-dessus du pan, en mm.
+    #[schemars(range(min = 1.0))]
+    pub height: f64,
+    /// Pente du toit de la lucarne, en degrés ; absente : 45° (jacobine), un tiers de celle du
+    /// pan (rampante), 15° (chien-assis).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope_deg: Option<f64>,
+}
+
+/// Fenêtre de toit (S15.1) : châssis dans le plan du pan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RoofWindow {
+    pub id: ProjectId,
+    /// Pan percé : rang du côté de la toiture qui le porte.
+    pub plane: u32,
+    /// Centre de la fenêtre, en plan `[x, y]` (mm).
+    pub position: [f64; 2],
+    /// Largeur le long de l'égout, en mm.
+    #[schemars(range(min = 1.0))]
+    pub width: f64,
+    /// Hauteur dans la pente, en mm.
+    #[schemars(range(min = 1.0))]
+    pub height: f64,
+}
+
+/// Système de charpente (S15.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FramingSystem {
+    /// Traditionnelle : sablières, faîtière, pannes intermédiaires, chevrons.
+    Traditional,
+    /// Fermettes industrielles en W.
+    Trusses,
+}
+
+/// Section d'une pièce de bois, en mm : largeur (épaisseur vue de dessus) et hauteur.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TimberSection {
+    #[schemars(range(min = 1.0))]
+    pub width: f64,
+    #[schemars(range(min = 1.0))]
+    pub height: f64,
+}
+
+/// Sections saisies par type de pièce (S15.2) ; absente : section par défaut du logiciel (non
+/// dimensionnée).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FramingSections {
+    /// Sablière.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_plate: Option<TimberSection>,
+    /// Faîtière.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ridge: Option<TimberSection>,
+    /// Panne intermédiaire.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purlin: Option<TimberSection>,
+    /// Chevron.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rafter: Option<TimberSection>,
+    /// Arêtier.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hip: Option<TimberSection>,
+    /// Noue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub valley: Option<TimberSection>,
+    /// Chevêtre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trimmer: Option<TimberSection>,
+    /// Arbalétrier de fermette.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub top_chord: Option<TimberSection>,
+    /// Entrait de fermette.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bottom_chord: Option<TimberSection>,
+    /// Diagonale de fermette.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub web: Option<TimberSection>,
+}
+
+/// Charpente d'une toiture (S15.2). Aucune section n'est dimensionnée par le logiciel : elles
+/// doivent être validées par un professionnel.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Framing {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    pub system: FramingSystem,
+    /// Entraxe des chevrons ou des fermettes, en mm.
+    #[schemars(range(min = 1.0))]
+    pub spacing: f64,
+    /// Portée horizontale maximale des chevrons entre deux appuis (sablière, pannes, faîtière),
+    /// en mm ; absente : 3 000.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purlin_span: Option<f64>,
+    #[serde(default)]
+    pub sections: FramingSections,
 }
 
 /// Forme de métré (S17.2) : polygone fermé (surface en m²) ou polyligne ouverte (longueur en ml,
@@ -1880,6 +2462,20 @@ pub enum RoomUsage {
     Other,
 }
 
+/// Bloc de pièce d'une esquisse (S13.6) : contour intérieur orthogonal d'une future pièce.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SketchBlock {
+    pub id: ProjectId,
+    /// Nom donné à la pièce (« Séjour »).
+    pub name: String,
+    /// Contour intérieur `[x, y]` en mm, côtés horizontaux ou verticaux.
+    pub polygon: Vec<[f64; 2]>,
+    /// Usage donné à la pièce.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage: Option<RoomUsage>,
+}
+
 /// État d'une pièce.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -2104,12 +2700,18 @@ impl Project {
                 electrical_devices: Vec::new(),
                 objects: Vec::new(),
                 underlays: Vec::new(),
+                guides: Vec::new(),
                 takeoff_shapes: Vec::new(),
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
                 roofs: Vec::new(),
+                sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
+                floor_layouts: Vec::new(),
+                wall_finish_zones: Vec::new(),
+                drop_ceilings: Vec::new(),
+                boxings: Vec::new(),
             }],
             info: ProjectInfo::default(),
             site: Site::default(),
@@ -2133,7 +2735,11 @@ impl Project {
             marks: BTreeMap::new(),
             prices: Vec::new(),
             imported_items: Vec::new(),
+            issues: Vec::new(),
             variants: crate::variant::Variants::default(),
+            defects: Vec::new(),
+            description: None,
+            snap: Default::default(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }
@@ -2192,14 +2798,29 @@ pub struct Address {
 #[serde(deny_unknown_fields)]
 pub struct Client {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("x-plancraft-personal" = "client_name"))]
     pub name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("x-plancraft-personal" = "client_address"))]
     pub address: Option<Address>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("x-plancraft-personal" = "phone"))]
     pub phone: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("x-plancraft-personal" = "email"))]
     pub email: Option<String>,
 }
+
+/// Données personnelles du projet (S11.9/REQ-02), marquées `x-plancraft-personal` dans le
+/// schéma : clé et chemin JSON dans `project.json`.
+pub const PERSONAL_FIELDS: [(&str, &str); 6] = [
+    ("client_name", "/info/client/name"),
+    ("client_address", "/info/client/address"),
+    ("phone", "/info/client/phone"),
+    ("email", "/info/client/email"),
+    ("site_address", "/info/site_address"),
+    ("cadastral_refs", "/info/cadastral_refs"),
+];
 
 /// Concepteur du projet (S01.6/REQ-06).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -2230,9 +2851,15 @@ pub struct ProjectInfo {
     pub client: Option<Client>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub designer: Option<Designer>,
-    /// Adresse du chantier, distincte de celle du client (REQ-07).
+    /// Adresse du chantier, distincte de celle du client (REQ-07). Donnée personnelle
+    /// (S11.9).
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("x-plancraft-personal" = "site_address"))]
     pub site_address: Option<Address>,
+    /// Références cadastrales du bien (« AB 123 »…). Donnée personnelle (S11.9).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(extend("x-plancraft-personal" = "cadastral_refs"))]
+    pub cadastral_refs: Vec<String>,
     /// Phase de création donnée aux objets créés (S16.2/REQ-02) ; absente : neuf.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_phase: Option<CreatedPhase>,
@@ -2319,6 +2946,53 @@ pub struct Parcel {
     /// côté qui en recoupe un autre.
     #[schemars(length(min = 3))]
     pub polygon: Vec<[f64; 2]>,
+    /// Provenance d'une parcelle importée d'un cadastre (S20.2) ; absente si dessinée.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<ParcelSource>,
+}
+
+/// Provenance d'une parcelle importée (S20.2/REQ-05).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ParcelSource {
+    /// Fournisseur de données : `fr-cadastre` (plan cadastral français, IGN).
+    pub provider: String,
+    /// Référence de la parcelle chez le fournisseur (identifiant cadastral à 14 caractères).
+    pub reference: String,
+    /// Jeu de données lu.
+    pub dataset: String,
+    /// Millésime (édition) des données, `AAAA-MM-JJ`, s'il est publié.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vintage: Option<String>,
+    /// Date de l'import, `AAAA-MM-JJ` (UTC).
+    pub imported_on: String,
+    /// Licence des données.
+    pub licence: String,
+    /// Contenance cadastrale (surface fiscale) en m², distincte de la surface du contour.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contenance_m2: Option<f64>,
+}
+
+/// Position géographique du repère du plan (S20.2/REQ-03).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GeoReference {
+    /// Système de coordonnées projetées, `EPSG:nnnn` (Lambert-93 : `EPSG:2154`).
+    pub crs: String,
+    /// Coordonnées de l'origine du plan dans ce système, en mm (arrondies au mètre) : un point
+    /// `(x, y)` du plan est à `origin + (x, y)` ; +Y vers le nord du quadrillage.
+    pub origin: [f64; 2],
+}
+
+/// Emprise d'un bâtiment existant, contour de référence importé (S20.2/REQ-04).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ReferenceBuilding {
+    /// Contour `[[x, y]…]` en mm dans le repère du plan, sans répéter le premier point.
+    #[schemars(length(min = 3))]
+    pub polygon: Vec<[f64; 2]>,
+    /// Nature selon la source : `hard` (bâti en dur) ou `light` (construction légère).
+    pub kind: String,
 }
 
 /// Terrain du projet (S20.1). Altitudes en mm dans le système de nivellement NGF (INV-8),
@@ -2340,6 +3014,90 @@ pub struct Site {
     /// Altitude NGF du niveau 0 de la maison (altitude 0 du modèle), en mm.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level0_ngf: Option<f64>,
+    /// Position géographique du plan (S20.2), posée par un import depuis un cadastre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub geo: Option<GeoReference>,
+    /// Emprises des bâtiments existants importées comme contours de référence (S20.2).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reference_buildings: Vec<ReferenceBuilding>,
+    /// Éléments du terrain : accès, stationnement, clôtures, arbres, raccordements (S20.3).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub features: Vec<SiteFeature>,
+    /// Vues de plan de masse (S20.3).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plans: Vec<SitePlan>,
+}
+
+/// Nature d'un élément du terrain (S20.3/REQ-04).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SiteFeatureKind {
+    /// Accès au terrain depuis la voie : flèche au point donné, orientée par `rotation_deg`.
+    Access,
+    /// Place de stationnement : rectangle de 2,5 × 5 m au point donné, ou contour dessiné.
+    Parking,
+    /// Clôture : ligne brisée.
+    Fence,
+    /// Arbre : cercle de `size_mm` de diamètre (4 m par défaut).
+    Tree,
+    /// Raccordement à l'eau potable : point de branchement, ou tracé depuis le réseau.
+    Water,
+    /// Raccordement à l'électricité.
+    Electricity,
+    /// Raccordement à l'assainissement.
+    Sewer,
+    /// Raccordement aux télécommunications.
+    Telecom,
+    /// Raccordement au gaz.
+    Gas,
+}
+
+impl SiteFeatureKind {
+    /// Raccordement à un réseau.
+    pub fn is_connection(self) -> bool {
+        matches!(
+            self,
+            Self::Water | Self::Electricity | Self::Sewer | Self::Telecom | Self::Gas
+        )
+    }
+}
+
+/// Élément du terrain (S20.3/REQ-04), dans le repère du plan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SiteFeature {
+    pub id: ProjectId,
+    pub kind: SiteFeatureKind,
+    /// Un point (position) ou plusieurs (tracé, contour), en mm.
+    #[schemars(length(min = 1))]
+    pub points: Vec<[f64; 2]>,
+    /// Orientation en degrés, sens trigonométrique depuis +X (accès, stationnement posé).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rotation_deg: Option<f64>,
+    /// Taille en mm (diamètre d'un arbre).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size_mm: Option<f64>,
+    /// Texte affiché à côté du symbole.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+}
+
+/// Vue de plan de masse (S20.3) : parcelle, bâti projeté et existant, éléments du terrain,
+/// altitudes, nord ; retraits cotés sur demande.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SitePlan {
+    /// Identifiant stable (sert d'identifiant de vue).
+    pub id: ProjectId,
+    /// Nom affiché.
+    #[schemars(length(min = 1))]
+    pub name: String,
+    /// Dénominateur de l'échelle (200 pour 1:200).
+    #[schemars(range(min = 1, max = 100_000))]
+    pub scale: u32,
+    /// Retraits aux limites cotés (`siteplan.setback_dims`), calculés à la lecture.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub setbacks: bool,
 }
 
 impl Site {

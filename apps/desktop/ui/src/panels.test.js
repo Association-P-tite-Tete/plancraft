@@ -14,13 +14,16 @@ beforeEach(() => {
 
 describe("barre d'outils", () => {
   it("montre les outils, le sélecteur de niveau, et lance l'outil Mur (REQ-02, REQ-04)", async () => {
+    const rail = render(App, { panel: "rail" });
+    await waitFor(() => expect(rail.container.querySelector("[data-tool=wall]")).toBeTruthy());
+    await fireEvent.click(rail.container.querySelector("[data-tool=wall]"));
+    expect(backend.calls).toContainEqual(["ui_set_tool", { name: "wall" }]);
+    rail.unmount();
     const { container } = render(App, { panel: "toolbar" });
-    await waitFor(() => expect(container.querySelector("[data-tool=wall]")).toBeTruthy());
+    await waitFor(() => expect(container.querySelector("[data-tool=select]")).toBeTruthy());
     const select = container.querySelector("[data-level]");
     expect(select.value).toBe("L1");
     expect([...select.options].map((o) => o.textContent)).toEqual(["Rez-de-chaussée", "Étage"]);
-    await fireEvent.click(container.querySelector("[data-tool=wall]"));
-    expect(backend.calls).toContainEqual(["ui_set_tool", { name: "wall" }]);
     await fireEvent.change(select, { target: { value: "L0" } });
     expect(backend.calls).toContainEqual(["ui_set_level", { levelId: "L0" }]);
     await fireEvent.click(container.querySelector("[data-action=undo]"));
@@ -40,7 +43,7 @@ describe("barre d'outils", () => {
     const s = appState();
     s.status.project = null;
     setBackend(fakeBackend(s));
-    const { container } = render(App, { panel: "toolbar" });
+    const { container } = render(App, { panel: "rail" });
     await waitFor(() => expect(container.querySelector("[data-tool=wall]")).toBeTruthy());
     expect(container.querySelector("[data-tool=wall]").disabled).toBe(true);
   });
@@ -103,8 +106,11 @@ describe("bibliothèque (S14.4)", () => {
     const { container } = render(App, { panel: "side" });
     await waitFor(() => expect(container.querySelector("[data-item=sofa-3]")).toBeTruthy());
     expect(container.querySelector("[data-item=wc]")).toBeNull();
-    const img = container.querySelector("[data-item=sofa-3] img");
-    expect(img.getAttribute("src")).toMatch(/^data:image\/svg\+xml/);
+    // Vignette en volume (S14.21) : PNG de 64 px demandé à library.thumbnail.
+    await waitFor(() =>
+      expect(container.querySelector("[data-item=sofa-3] img").getAttribute("src")).toBe("data:image/png;base64,PNG64"),
+    );
+    expect(backend.calls).toContainEqual(["ui_thumbnail", { itemId: "sofa-3", size: 64 }]);
     const category = container.querySelector("[data-library-category]");
     expect([...category.options].map((o) => o.textContent)).toEqual(["Séjour (2)", "Salle de bains (1)"]);
     await fireEvent.change(category, { target: { value: "bathroom" } });
@@ -116,6 +122,16 @@ describe("bibliothèque (S14.4)", () => {
     expect(container.querySelector("[data-item=wc]")).toBeNull();
     await fireEvent.click(container.querySelector("[data-item=armchair]"));
     expect(backend.calls).toContainEqual(["ui_set_tool", { name: "place:armchair" }]);
+  });
+
+  it("agrandit la vignette en volume à 128 px au survol (S14.21)", async () => {
+    const { container } = render(App, { panel: "side" });
+    await waitFor(() => expect(container.querySelector("[data-thumb=sofa-3][data-volume=png]")).toBeTruthy());
+    await fireEvent.mouseEnter(container.querySelector("[data-thumb=sofa-3]"));
+    await waitFor(() => expect(container.querySelector("[data-thumb=sofa-3] [data-thumb-large]")).toBeTruthy());
+    expect(container.querySelector("[data-thumb-large]").getAttribute("src")).toBe("data:image/png;base64,PNG128");
+    await fireEvent.mouseLeave(container.querySelector("[data-thumb=sofa-3]"));
+    expect(container.querySelector("[data-thumb-large]")).toBeNull();
   });
 
   it("dit quand rien ne correspond", async () => {

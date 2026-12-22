@@ -120,13 +120,23 @@ impl Gpu {
         pollster::block_on(Self::create(adapter))
     }
 
-    /// Comme [`Gpu::new`], asynchrone (navigateur : WebGPU, ou WebGL2 en repli).
+    /// Comme [`Gpu::new`], asynchrone.
     pub async fn create(adapter: Adapter) -> Result<Self, RenderError> {
         let instance =
             wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+        Self::create_on(&instance, adapter, None).await
+    }
+
+    /// Ouvre l'adaptateur sur `instance`, compatible avec `surface` s'il y en a une (WebGL2
+    /// n'offre d'adaptateur que pour la surface d'un canevas).
+    async fn create_on(
+        instance: &wgpu::Instance,
+        adapter: Adapter,
+        surface: Option<&wgpu::Surface<'static>>,
+    ) -> Result<Self, RenderError> {
         let options = |fallback: bool| wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::LowPower,
-            compatible_surface: None,
+            compatible_surface: surface,
             force_fallback_adapter: fallback,
             apply_limit_buckets: false,
         };
@@ -498,25 +508,95 @@ impl Gpu {
             height,
             depth_or_array_layers: 1,
         };
-        let texture = |samples: u32, usage: wgpu::TextureUsages| {
-            self.device.create_texture(&wgpu::TextureDescriptor {
-                label: None,
-                size,
-                mip_level_count: 1,
-                sample_count: samples,
-                dimension: wgpu::TextureDimension::D2,
-                format: FORMAT,
-                usage,
-                view_formats: &[],
-            })
-        };
-        let msaa = texture(SAMPLES, wgpu::TextureUsages::RENDER_ATTACHMENT);
-        let resolved = texture(
-            1,
-            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-        );
-        let msaa_view = msaa.create_view(&Default::default());
+        let resolved = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
         let resolved_view = resolved.create_view(&Default::default());
+        let row = (width * 4).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
+            * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+        let readback = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("relecture"),
+            size: u64::from(row) * u64::from(height),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        self.encode(
+            &mut encoder,
+            quads,
+            meshes,
+            camera,
+            [width, height],
+            &resolved_view,
+        );
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo {
+                texture: &resolved,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &readback,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(row),
+                    rows_per_image: Some(height),
+                },
+            },
+            size,
+        );
+        self.queue.submit([encoder.finish()]);
+        self.read_back(&readback, row, width, height)
+    }
+
+    /// Dessine calques de fond puis maillages dans `target` (texture d'un canevas ou image hors
+    /// écran), sans relecture : c'est le chemin du navigateur (S14.2/REQ-05).
+    pub fn present_layers(
+        &self,
+        quads: &[GpuQuad<'_>],
+        meshes: &[&GpuMesh],
+        camera: Camera,
+        size: [u32; 2],
+        target: &wgpu::TextureView,
+    ) {
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        self.encode(&mut encoder, quads, meshes, camera, size, target);
+        self.queue.submit([encoder.finish()]);
+    }
+
+    /// Passe de rendu anticrénelée résolue dans `target` (format [`FORMAT`]).
+    fn encode(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        quads: &[GpuQuad<'_>],
+        meshes: &[&GpuMesh],
+        camera: Camera,
+        [width, height]: [u32; 2],
+        target: &wgpu::TextureView,
+    ) {
+        let msaa = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: SAMPLES,
+            dimension: wgpu::TextureDimension::D2,
+            format: FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+        });
+        let msaa_view = msaa.create_view(&Default::default());
 
         let k = camera.px_per_mm;
         let uniform = CameraUniform {
@@ -541,69 +621,128 @@ impl Gpu {
                 resource: ub.as_entire_binding(),
             }],
         });
-
-        let row = (width * 4).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
-            * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
-        let readback = self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("relecture"),
-            size: u64::from(row) * u64::from(height),
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("plan"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &msaa_view,
+                depth_slice: None,
+                resolve_target: Some(target),
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(self.clear_color(wgpu::Color::WHITE)),
+                    store: wgpu::StoreOp::Discard,
+                },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
         });
-
-        let mut encoder = self.device.create_command_encoder(&Default::default());
-        {
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("plan"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &msaa_view,
-                    depth_slice: None,
-                    resolve_target: Some(&resolved_view),
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(self.clear_color(wgpu::Color::WHITE)),
-                        store: wgpu::StoreOp::Discard,
-                    },
-                })],
-                depth_stencil_attachment: None,
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
-            if !quads.is_empty() {
-                pass.set_pipeline(&self.underlay_pipeline);
-                pass.set_bind_group(0, &bind, &[]);
-                for q in quads {
-                    pass.set_bind_group(1, &q.texture.bind, &[]);
-                    pass.set_vertex_buffer(0, q.vertices.slice(..));
-                    pass.draw(0..6, 0..1);
-                }
-            }
-            pass.set_pipeline(&self.pipeline);
+        if !quads.is_empty() {
+            pass.set_pipeline(&self.underlay_pipeline);
             pass.set_bind_group(0, &bind, &[]);
-            for m in meshes.iter().filter(|m| m.count > 0) {
-                pass.set_vertex_buffer(0, m.vertices.slice(..));
-                pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(0..m.count, 0, 0..1);
+            for q in quads {
+                pass.set_bind_group(1, &q.texture.bind, &[]);
+                pass.set_vertex_buffer(0, q.vertices.slice(..));
+                pass.draw(0..6, 0..1);
             }
         }
-        encoder.copy_texture_to_buffer(
-            wgpu::TexelCopyTextureInfo {
-                texture: &resolved,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, &bind, &[]);
+        for m in meshes.iter().filter(|m| m.count > 0) {
+            pass.set_vertex_buffer(0, m.vertices.slice(..));
+            pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..m.count, 0, 0..1);
+        }
+    }
+}
+
+/// Canevas du navigateur où la vue est dessinée (S14.2) : surface WebGPU, ou WebGL2 quand le
+/// navigateur n'a pas WebGPU (REQ-05).
+#[cfg(target_arch = "wasm32")]
+pub struct Canvas {
+    surface: wgpu::Surface<'static>,
+    size: [u32; 2],
+}
+
+#[cfg(target_arch = "wasm32")]
+impl Gpu {
+    /// Ouvre le GPU pour `canvas` : WebGPU si le navigateur l'offre, sinon WebGL2.
+    pub async fn for_canvas(
+        canvas: web_sys::HtmlCanvasElement,
+    ) -> Result<(Self, Canvas), RenderError> {
+        let size = [canvas.width().max(1), canvas.height().max(1)];
+        let instance = wgpu::util::new_instance_with_webgpu_detection(
+            wgpu::InstanceDescriptor::new_without_display_handle_from_env(),
+        )
+        .await;
+        let surface = instance
+            .create_surface(wgpu::SurfaceTarget::Canvas(canvas))
+            .map_err(|e| RenderError::NoAdapter(e.to_string()))?;
+        let gpu = Self::create_on(&instance, Adapter::Auto, Some(&surface)).await?;
+        let canvas = Canvas { surface, size };
+        gpu.configure(&canvas);
+        Ok((gpu, canvas))
+    }
+
+    /// `webgpu` ou `webgl2` : interface graphique du navigateur retenue.
+    pub fn backend(&self) -> &'static str {
+        match self.info.backend {
+            wgpu::Backend::BrowserWebGpu => "webgpu",
+            wgpu::Backend::Gl => "webgl2",
+            _ => "other",
+        }
+    }
+
+    fn configure(&self, canvas: &Canvas) {
+        canvas.surface.configure(
+            &self.device,
+            &wgpu::SurfaceConfiguration {
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                format: FORMAT,
+                width: canvas.size[0],
+                height: canvas.size[1],
+                present_mode: wgpu::PresentMode::Fifo,
+                desired_maximum_frame_latency: 2,
+                alpha_mode: wgpu::CompositeAlphaMode::Auto,
+                view_formats: vec![],
+                color_space: Default::default(),
             },
-            wgpu::TexelCopyBufferInfo {
-                buffer: &readback,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(row),
-                    rows_per_image: Some(height),
-                },
-            },
-            size,
         );
-        self.queue.submit([encoder.finish()]);
-        self.read_back(&readback, row, width, height)
+    }
+
+    /// Nouvelle taille du canevas, en pixels.
+    pub fn resize(&self, canvas: &mut Canvas, size: [u32; 2]) {
+        let size = [size[0].max(1), size[1].max(1)];
+        if size != canvas.size {
+            canvas.size = size;
+            self.configure(canvas);
+        }
+    }
+
+    /// Dessine dans le canevas et l'affiche.
+    pub fn present(
+        &self,
+        canvas: &Canvas,
+        quads: &[GpuQuad<'_>],
+        meshes: &[&GpuMesh],
+        camera: Camera,
+    ) -> Result<(), RenderError> {
+        let frame = match canvas.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(f)
+            | wgpu::CurrentSurfaceTexture::Suboptimal(f) => f,
+            other => return Err(RenderError::Device(format!("{other:?}"))),
+        };
+        let view = frame.texture.create_view(&Default::default());
+        self.present_layers(quads, meshes, camera, canvas.size, &view);
+        self.queue.present(frame);
+        Ok(())
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl Canvas {
+    /// Taille de la surface, en pixels.
+    pub fn size(&self) -> [u32; 2] {
+        self.size
     }
 }

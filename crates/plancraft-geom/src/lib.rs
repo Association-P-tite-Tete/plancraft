@@ -19,12 +19,19 @@
 pub mod annotation;
 pub mod ceiling;
 pub mod dimension;
+pub mod dropceiling;
 pub mod elevation;
+pub mod framing;
+pub mod geo;
 pub mod label;
+pub mod layout;
 pub mod roof;
+pub mod roof_skeleton;
 pub mod rooms;
 pub mod section;
 pub mod site;
+pub mod siteplan;
+pub mod sketch;
 pub mod slabs;
 pub mod stairs;
 pub mod temporary;
@@ -34,7 +41,7 @@ use i_overlay::core::fill_rule::FillRule;
 use i_overlay::core::overlay_rule::OverlayRule;
 use i_overlay::float::single::SingleFloatOverlay;
 use plancraft_model::{
-    Band, HingeSide, Opening, OpeningKind, Wall, WallSide, WallType, WindowSetting,
+    Band, HingeSide, Niche, Opening, OpeningKind, Wall, WallSide, WallType, WindowSetting,
 };
 
 /// Point `[x, y]` en millimètres.
@@ -95,6 +102,17 @@ pub fn level_walls(walls: &[Wall]) -> LevelWalls {
 
 /// Contours et raccords de tous les murs d'un niveau, couches comprises.
 pub fn level_walls_typed(walls: &[Wall], types: &[WallType]) -> LevelWalls {
+    walls_joined(walls, types, true)
+}
+
+/// Morceaux de chaque mur d'un niveau, raccords d'angle et croisements compris, sans les
+/// percements des ouvertures : volume d'un mur que l'export IFC perce ensuite par ses propres
+/// ouvertures (S12.2).
+pub fn level_walls_uncut(walls: &[Wall], types: &[WallType]) -> Vec<Vec<Vec<Point>>> {
+    walls_joined(walls, types, false).pieces
+}
+
+fn walls_joined(walls: &[Wall], types: &[WallType], cut_openings: bool) -> LevelWalls {
     let bands: Vec<Vec<Band>> = walls.iter().map(|w| w.bands(types)).collect();
     let ctx = Ctx {
         walls,
@@ -162,7 +180,7 @@ pub fn level_walls_typed(walls: &[Wall], types: &[WallType]) -> LevelWalls {
     }
     // Percements des ouvertures sur toute l'épaisseur, toutes couches (S03.4/REQ-03).
     for (j, w) in walls.iter().enumerate() {
-        if w.openings.is_empty() {
+        if !cut_openings || w.openings.is_empty() {
             continue;
         }
         let f = WallFrame::of(w, types);
@@ -174,6 +192,18 @@ pub fn level_walls_typed(walls: &[Wall], types: &[WallType]) -> LevelWalls {
                 f.rect(a, b, f.lo - TOLERANCE, f.hi + TOLERANCE)
             })
             .collect();
+        pieces[j] = difference_all(&pieces[j], &cuts);
+        for l in &mut layers[j] {
+            l.polygons = difference_all(&l.polygons, &cuts);
+        }
+    }
+    // Niches (S03.6/REQ-03) : creux depuis une face, sur leur profondeur.
+    for (j, w) in walls.iter().enumerate() {
+        if w.niches.is_empty() {
+            continue;
+        }
+        let f = WallFrame::of(w, types);
+        let cuts: Vec<Vec<Point>> = w.niches.iter().map(|n| niche_rect(&f, n)).collect();
         pieces[j] = difference_all(&pieces[j], &cuts);
         for l in &mut layers[j] {
             l.polygons = difference_all(&l.polygons, &cuts);
@@ -344,6 +374,33 @@ impl WallFrame {
             WallSide::Right => self.lo,
         }
     }
+}
+
+/// Bande `[o1, o2]` (décalage le long de la normale) creusée par une niche : depuis sa face sur
+/// sa profondeur (S03.6). Face gauche = `hi`.
+pub fn niche_band(f: &WallFrame, n: &Niche) -> [f64; 2] {
+    match n.side {
+        WallSide::Left => [f.hi - n.depth, f.hi],
+        WallSide::Right => [f.lo, f.lo + n.depth],
+    }
+}
+
+/// Rectangle de découpe d'une niche, débordant de la face pour une différence nette.
+fn niche_rect(f: &WallFrame, n: &Niche) -> Vec<Point> {
+    let [o1, o2] = niche_band(f, n);
+    let [a, b] = n.span();
+    match n.side {
+        WallSide::Left => f.rect(a, b, o1, o2 + TOLERANCE),
+        WallSide::Right => f.rect(a, b, o1 - TOLERANCE, o2),
+    }
+}
+
+/// Contour en plan du creux d'une niche dans son mur.
+pub fn niche_outline(w: &Wall, types: &[WallType], n: &Niche) -> Vec<Point> {
+    let f = WallFrame::of(w, types);
+    let [o1, o2] = niche_band(&f, n);
+    let [a, b] = n.span();
+    f.rect(a, b, o1, o2)
 }
 
 /// Épaisseur du logement d'une porte à galandage, en mm, centré dans le mur.

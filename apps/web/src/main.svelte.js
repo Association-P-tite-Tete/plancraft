@@ -1,0 +1,88 @@
+// Démarrage de l'application navigateur (S14.2) : cœur WebAssembly, rendu du canevas (WebGPU,
+// sinon WebGL2), panneaux du bureau branchés sur le cœur, service worker pour relancer sans
+// réseau. Aucune requête après le chargement (REQ-04).
+import "virtual:plancraft-tokens.css";
+import { mount, tick } from "svelte";
+import init, { PlanCraft, openRenderer } from "../pkg/plancraft_web.js";
+import { setBackend } from "../../desktop/ui/src/lib/api.js";
+import { webBackend } from "./backend.js";
+import { pageFiles } from "./files.js";
+import * as storage from "./storage.js";
+import * as prefsStore from "./prefs.js";
+import Shell from "./Shell.svelte";
+import tokens from "../../../design/tokens.json";
+
+async function start() {
+  await init();
+  const app = new PlanCraft(navigator.language || "fr");
+  let shell;
+  let frame = 0;
+  const redraw = () => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      try {
+        shell?.drawOverlay(JSON.parse(app.present()));
+      } catch {
+        shell?.drawOverlay(null);
+      }
+    });
+  };
+  const props = $state({ backend: null, strings: {}, gpu: null, files: null, projects: [], onopenstored: null, ondropfiles: null });
+  const files = pageFiles(app, () => props.backend, storage, async () => {
+    props.projects = await storage.list();
+  });
+  props.backend = webBackend(app, { redraw, file: files.run });
+  props.files = files.run;
+  props.onopenstored = (name) => files.openStored(name).then(() => props.backend.changed());
+  // S25.9/REQ-07, REQ-10 : fichiers déposés, un `file.open_any` chacun.
+  props.ondropfiles = (list) =>
+    files.drop(list).then((results) => {
+      props.backend.changed();
+      return results;
+    });
+  setBackend(props.backend);
+  // Préférences gardées dans le stockage local du navigateur (S25.2/REQ-12), relues avant le
+  // premier affichage (REQ-04).
+  const saved = prefsStore.load();
+  if (saved) props.backend.raw("web_load_preferences", { json: saved });
+  props.strings = props.backend.raw("ui_state").strings;
+  // Langue changée à chaud (S22.2/REQ-02) : textes de la page repris après chaque changement.
+  props.backend.listen("refresh", () => {
+    props.strings = props.backend.raw("ui_state").strings;
+    prefsStore.save(props.backend.raw("web_preferences"));
+  });
+  props.projects = await storage.list().catch(() => []);
+
+  shell = mount(Shell, { target: document.getElementById("app"), props });
+  await tick();
+  try {
+    const renderer = await openRenderer(shell.canvasElement());
+    props.gpu = renderer.backend;
+    app.attach(renderer);
+  } catch (e) {
+    // REQ-09 : ni WebGPU ni WebGL2 ; la page le dit, les panneaux restent utilisables.
+    console.warn(String(e));
+    props.gpu = null;
+  }
+  document.documentElement.dataset.gpu = props.gpu ?? "none";
+  // Projet de départ : un projet neuf, comme à l'ouverture de l'application de bureau.
+  props.backend.call("ui_action", { name: "new" });
+  // Accès des essais (Playwright) et de la console : le document affiché.
+  const doc = () => JSON.parse(app.call("web_document", "{}"));
+  window.plancraft = { app, backend: props.backend, storage, doc };
+  // Polices chargées dès le départ : un panneau monté plus tard (S24.2, import paresseux) ne
+  // déclenche plus de requête après le chargement (REQ-04) et elles restent en cache (REQ-08).
+  await Promise.all(
+    Object.values(tokens.font).map((f) => document.fonts?.load(`12px "${f.family}"`).catch(() => null)),
+  );
+  document.documentElement.dataset.ready = "true";
+}
+
+start().then(() => {
+  // REQ-08 : fichiers de l'application gardés pour relancer sans réseau (une fois la page prête,
+  // pour ne pas ralentir le premier chargement).
+  if ("serviceWorker" in navigator && import.meta.env.PROD) {
+    navigator.serviceWorker.register("./sw.js").catch((e) => console.warn(String(e)));
+  }
+});

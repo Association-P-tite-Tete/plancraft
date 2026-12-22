@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les désordres par numéro, avec leurs photos et leur commentaire.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "description": "Niveau ; absent : tous.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "DefectKind": {
+        "description": "Type de désordre.",
+        "oneOf": [
+          {
+            "const": "crack",
+            "description": "Fissure.",
+            "type": "string"
+          },
+          {
+            "const": "damp",
+            "description": "Humidité, infiltration, condensation.",
+            "type": "string"
+          },
+          {
+            "const": "alignment",
+            "description": "Défaut d'aplomb, de niveau ou de planéité.",
+            "type": "string"
+          },
+          {
+            "const": "mould",
+            "description": "Moisissures, champignons.",
+            "type": "string"
+          },
+          {
+            "const": "wood",
+            "description": "Insectes xylophages, pourriture du bois.",
+            "type": "string"
+          },
+          {
+            "const": "equipment",
+            "description": "Équipement défectueux (électricité, plomberie, chauffage).",
+            "type": "string"
+          },
+          {
+            "const": "other",
+            "description": "Autre.",
+            "type": "string"
+          }
+        ]
+      },
+      "ListedDefect": {
+        "properties": {
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "defect_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/DefectKind"
+          },
+          "kind_label": {
+            "description": "Type dans la langue du projet.",
+            "type": "string"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "number": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/$defs/ListedPhoto"
+            },
+            "type": "array"
+          },
+          "position": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "severity": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "view_dir_deg": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "defect_id",
+          "number",
+          "level_id",
+          "position",
+          "kind",
+          "kind_label",
+          "severity",
+          "photos"
+        ],
+        "type": "object"
+      },
+      "ListedPhoto": {
+        "properties": {
+          "asset_id": {
+            "type": "string"
+          },
+          "media_type": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "asset_id",
+          "media_type"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "defects": {
+        "items": {
+          "$ref": "#/$defs/ListedDefect"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "defects"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "defect.list"
+}

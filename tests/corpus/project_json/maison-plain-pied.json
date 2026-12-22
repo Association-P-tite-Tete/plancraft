@@ -1,0 +1,944 @@
+{
+  "country": "FR",
+  "created_at": "2026-12-14T10:00:00Z",
+  "display_units": {
+    "area": "square_meter",
+    "length": "centimeter"
+  },
+  "floor_types": [
+    {
+      "id": "0193d2a1-0000-7000-8000-000000000001",
+      "layers": [
+        {
+          "function": "structure",
+          "load_bearing": true,
+          "material_id": "concrete",
+          "thickness": 200.0
+        }
+      ],
+      "name": "Dalle béton 20",
+      "name_key": "floortype-builtin-dalle-20"
+    },
+    {
+      "id": "0193d2a1-0000-7000-8000-000000000002",
+      "layers": [
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "tile",
+          "thickness": 10.0
+        },
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "screed",
+          "thickness": 50.0
+        },
+        {
+          "function": "structure",
+          "load_bearing": true,
+          "material_id": "concrete",
+          "thickness": 200.0
+        }
+      ],
+      "name": "Dalle béton 20 + chape 5 + carrelage",
+      "name_key": "floortype-builtin-dalle-20-chape-carrelage"
+    },
+    {
+      "id": "0193d2a1-0000-7000-8000-000000000003",
+      "layers": [
+        {
+          "function": "structure",
+          "load_bearing": true,
+          "material_id": "concrete",
+          "thickness": 40.0
+        },
+        {
+          "function": "structure",
+          "load_bearing": true,
+          "material_id": "hollow_block",
+          "thickness": 160.0
+        }
+      ],
+      "name": "Poutrelles et hourdis 16+4",
+      "name_key": "floortype-builtin-hourdis-16-4"
+    },
+    {
+      "id": "0193d2a1-0000-7000-8000-000000000004",
+      "layers": [
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "tile",
+          "thickness": 10.0
+        },
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "screed",
+          "thickness": 50.0
+        },
+        {
+          "function": "structure",
+          "load_bearing": true,
+          "material_id": "concrete",
+          "thickness": 40.0
+        },
+        {
+          "function": "structure",
+          "load_bearing": true,
+          "material_id": "hollow_block",
+          "thickness": 160.0
+        }
+      ],
+      "name": "Poutrelles et hourdis 16+4 + chape 5 + carrelage",
+      "name_key": "floortype-builtin-hourdis-16-4-chape-carrelage"
+    },
+    {
+      "id": "0193d2a1-0000-7000-8000-000000000005",
+      "layers": [
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "tile",
+          "thickness": 10.0
+        },
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "screed",
+          "thickness": 50.0
+        },
+        {
+          "function": "insulation",
+          "load_bearing": false,
+          "material_id": "eps",
+          "thickness": 60.0
+        },
+        {
+          "function": "structure",
+          "load_bearing": true,
+          "material_id": "concrete",
+          "thickness": 200.0
+        }
+      ],
+      "name": "Dalle béton 20 + isolant 6 + chape 5 + carrelage",
+      "name_key": "floortype-builtin-dalle-isolant-chape-carrelage"
+    },
+    {
+      "id": "0193d2a1-0000-7000-8000-000000000006",
+      "layers": [
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "wood_flooring",
+          "thickness": 14.0
+        },
+        {
+          "function": "structure",
+          "load_bearing": true,
+          "material_id": "osb",
+          "thickness": 22.0
+        },
+        {
+          "function": "structure",
+          "load_bearing": true,
+          "material_id": "timber_joist",
+          "thickness": 200.0
+        },
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "plasterboard",
+          "thickness": 12.5
+        }
+      ],
+      "name": "Solivage bois 200 + parquet",
+      "name_key": "floortype-builtin-solivage-parquet"
+    },
+    {
+      "id": "0193d2a1-0000-7000-8000-000000000007",
+      "layers": [
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "resilient_flooring",
+          "thickness": 3.0
+        },
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "screed",
+          "thickness": 50.0
+        }
+      ],
+      "name": "Chape 5 + sol souple",
+      "name_key": "floortype-builtin-chape-sol-souple"
+    },
+    {
+      "id": "0193d2a1-0000-7000-8000-000000000008",
+      "layers": [
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "wood_flooring",
+          "thickness": 14.0
+        },
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "screed",
+          "thickness": 50.0
+        }
+      ],
+      "name": "Chape 5 + parquet",
+      "name_key": "floortype-builtin-chape-parquet"
+    }
+  ],
+  "id": "01a273fe-ad00-7000-8000-000000000001",
+  "language": "fr-FR",
+  "layers": [
+    {
+      "default_for": "wall",
+      "id": "424f0503-84c2-89f6-b0e3-a6c45365ca2d",
+      "name": "Murs"
+    },
+    {
+      "default_for": "opening",
+      "id": "c93cca69-9dcb-8061-b796-5159055018f2",
+      "name": "Ouvertures"
+    },
+    {
+      "default_for": "room",
+      "id": "7287011d-33fd-8788-b7ec-90cae9d28057",
+      "name": "Pièces"
+    },
+    {
+      "default_for": "slab",
+      "id": "2bb94688-81fb-85db-b1d1-0e336e932724",
+      "name": "Planchers"
+    },
+    {
+      "default_for": "stair",
+      "id": "51711e20-b01e-891a-86e7-282429adbd79",
+      "name": "Escaliers"
+    },
+    {
+      "default_for": "electrical",
+      "id": "b2602909-c6cb-85f5-80d2-82be115cfe2e",
+      "name": "Électricité"
+    },
+    {
+      "default_for": "plumbing",
+      "id": "0b308a3a-acf1-816c-bfe8-a43e25df97f3",
+      "name": "Plomberie"
+    },
+    {
+      "default_for": "furniture",
+      "id": "3adb3fa5-ad58-8e9f-b031-5ed7bfdf74a0",
+      "name": "Mobilier"
+    },
+    {
+      "default_for": "dimension",
+      "id": "9bf6af5e-3093-8cce-973c-fc69a7968a55",
+      "name": "Cotes"
+    },
+    {
+      "default_for": "text",
+      "id": "275e4c6e-1325-8819-8215-cf59773a987a",
+      "name": "Textes"
+    }
+  ],
+  "levels": [
+    {
+      "elevation": 0.0,
+      "floor_thickness": 200.0,
+      "id": "01a273fe-ad00-7000-8000-000000000002",
+      "kind": "ground_floor",
+      "name": "RDC",
+      "room_counter": 3,
+      "rooms": [
+        {
+          "id": "d7c24b48-4218-8c12-88c3-13d3f0ec3973",
+          "name": "Pièce 1",
+          "polygon": [
+            [
+              [
+                100.0,
+                7900.0
+              ],
+              [
+                100.0,
+                100.0
+              ],
+              [
+                5950.0,
+                100.0
+              ],
+              [
+                5950.0,
+                7900.0
+              ]
+            ]
+          ]
+        },
+        {
+          "id": "6846c527-f9e4-8595-ac33-4a062cc8d014",
+          "name": "Pièce 2",
+          "polygon": [
+            [
+              [
+                6050.0,
+                3950.0
+              ],
+              [
+                6050.0,
+                100.0
+              ],
+              [
+                9900.0,
+                100.0
+              ],
+              [
+                9900.0,
+                3950.0
+              ]
+            ]
+          ]
+        },
+        {
+          "id": "549d1b26-213d-8dc8-8049-f40805cd79c1",
+          "name": "Pièce 3",
+          "polygon": [
+            [
+              [
+                6050.0,
+                7900.0
+              ],
+              [
+                6050.0,
+                4050.0
+              ],
+              [
+                9900.0,
+                4050.0
+              ],
+              [
+                9900.0,
+                7900.0
+              ]
+            ]
+          ]
+        }
+      ],
+      "slabs": [
+        {
+          "basis": {
+            "kind": "level"
+          },
+          "id": "d109e155-ff4d-82ec-9fc1-ee228cefa5ad",
+          "polygon": [
+            [
+              [
+                -100.0,
+                8100.0
+              ],
+              [
+                -100.0,
+                -100.0
+              ],
+              [
+                10100.0,
+                -100.0
+              ],
+              [
+                10100.0,
+                8100.0
+              ]
+            ]
+          ]
+        }
+      ],
+      "storey_height": 2700.0,
+      "walls": [
+        {
+          "alignment": "center",
+          "end": [
+            10000.0,
+            0.0
+          ],
+          "height": 2700.0,
+          "id": "01a273fe-ad00-7000-8000-000000000003",
+          "openings": [
+            {
+              "height": 2150.0,
+              "id": "01a273fe-ad00-7000-8000-00000000000c",
+              "kind": "swing",
+              "offset": 2000.0,
+              "opens_to": "left",
+              "width": 900.0
+            },
+            {
+              "height": 2150.0,
+              "id": "01a273fe-ad00-7000-8000-000000000012",
+              "kind": "double",
+              "offset": 4000.0,
+              "opens_to": "left",
+              "setting": "middle",
+              "width": 1800.0
+            }
+          ],
+          "start": [
+            0.0,
+            0.0
+          ],
+          "thickness": 200.0
+        },
+        {
+          "alignment": "center",
+          "end": [
+            10000.0,
+            8000.0
+          ],
+          "height": 2700.0,
+          "id": "01a273fe-ad00-7000-8000-000000000004",
+          "openings": [
+            {
+              "height": 1250.0,
+              "id": "01a273fe-ad00-7000-8000-000000000014",
+              "kind": "double",
+              "offset": 2000.0,
+              "opens_to": "left",
+              "setting": "middle",
+              "sill": 900.0,
+              "width": 1200.0
+            },
+            {
+              "height": 1250.0,
+              "id": "01a273fe-ad00-7000-8000-000000000016",
+              "kind": "double",
+              "offset": 6000.0,
+              "opens_to": "left",
+              "setting": "middle",
+              "sill": 900.0,
+              "width": 1000.0
+            }
+          ],
+          "start": [
+            10000.0,
+            0.0
+          ],
+          "thickness": 200.0
+        },
+        {
+          "alignment": "center",
+          "end": [
+            0.0,
+            8000.0
+          ],
+          "height": 2700.0,
+          "id": "01a273fe-ad00-7000-8000-000000000005",
+          "openings": [
+            {
+              "height": 1250.0,
+              "id": "01a273fe-ad00-7000-8000-000000000018",
+              "kind": "double",
+              "offset": 3000.0,
+              "opens_to": "left",
+              "setting": "middle",
+              "sill": 900.0,
+              "width": 1400.0
+            }
+          ],
+          "start": [
+            10000.0,
+            8000.0
+          ],
+          "thickness": 200.0
+        },
+        {
+          "alignment": "center",
+          "end": [
+            0.0,
+            0.0
+          ],
+          "height": 2700.0,
+          "id": "01a273fe-ad00-7000-8000-000000000006",
+          "start": [
+            0.0,
+            8000.0
+          ],
+          "thickness": 200.0
+        },
+        {
+          "alignment": "center",
+          "end": [
+            6000.0,
+            7900.0
+          ],
+          "height": 2700.0,
+          "id": "01a273fe-ad00-7000-8000-000000000008",
+          "openings": [
+            {
+              "height": 2150.0,
+              "id": "01a273fe-ad00-7000-8000-00000000000e",
+              "kind": "swing",
+              "offset": 1200.0,
+              "opens_to": "left",
+              "width": 830.0
+            },
+            {
+              "height": 2150.0,
+              "id": "01a273fe-ad00-7000-8000-000000000010",
+              "kind": "swing",
+              "offset": 5200.0,
+              "opens_to": "left",
+              "width": 830.0
+            }
+          ],
+          "start": [
+            6000.0,
+            100.0
+          ],
+          "thickness": 100.0
+        },
+        {
+          "alignment": "center",
+          "end": [
+            9900.0,
+            4000.0
+          ],
+          "height": 2700.0,
+          "id": "01a273fe-ad00-7000-8000-00000000000a",
+          "start": [
+            6050.0,
+            4000.0
+          ],
+          "thickness": 100.0
+        }
+      ]
+    }
+  ],
+  "locale": {
+    "currency": "EUR",
+    "doc_language": "fr",
+    "graphic_conventions": "fr",
+    "jurisdiction": "FR",
+    "locale": "fr-FR",
+    "paper": "a4",
+    "units": "metric",
+    "vat_profile": "fr"
+  },
+  "modified_at": "2026-12-14T10:00:00Z",
+  "name": "Maison de plain-pied",
+  "phases": {
+    "01a273fe-ad00-7000-8000-000000000003": {
+      "created": "new"
+    },
+    "01a273fe-ad00-7000-8000-000000000004": {
+      "created": "new"
+    },
+    "01a273fe-ad00-7000-8000-000000000005": {
+      "created": "new"
+    },
+    "01a273fe-ad00-7000-8000-000000000006": {
+      "created": "new"
+    },
+    "01a273fe-ad00-7000-8000-000000000008": {
+      "created": "new"
+    },
+    "01a273fe-ad00-7000-8000-00000000000a": {
+      "created": "new"
+    },
+    "01a273fe-ad00-7000-8000-00000000000c": {
+      "created": "new"
+    },
+    "01a273fe-ad00-7000-8000-00000000000e": {
+      "created": "new"
+    },
+    "01a273fe-ad00-7000-8000-000000000010": {
+      "created": "new"
+    },
+    "01a273fe-ad00-7000-8000-000000000012": {
+      "created": "new"
+    },
+    "01a273fe-ad00-7000-8000-000000000014": {
+      "created": "new"
+    },
+    "01a273fe-ad00-7000-8000-000000000016": {
+      "created": "new"
+    },
+    "01a273fe-ad00-7000-8000-000000000018": {
+      "created": "new"
+    }
+  },
+  "preferences": {
+    "wall_thickness": 200.0
+  },
+  "schema_version": 50,
+  "views": [
+    {
+      "builtin": "general",
+      "id": "5b618223-8d41-8278-aa54-b4fd675c1699",
+      "name": "Plan général",
+      "scale": 50,
+      "style_id": "standard"
+    },
+    {
+      "builtin": "electrical",
+      "id": "d85f1425-a1f6-84cd-ba45-c2fba3244c94",
+      "layers": [
+        "424f0503-84c2-89f6-b0e3-a6c45365ca2d",
+        "c93cca69-9dcb-8061-b796-5159055018f2",
+        "7287011d-33fd-8788-b7ec-90cae9d28057",
+        "b2602909-c6cb-85f5-80d2-82be115cfe2e",
+        "9bf6af5e-3093-8cce-973c-fc69a7968a55",
+        "275e4c6e-1325-8819-8215-cf59773a987a"
+      ],
+      "name": "Électricité",
+      "scale": 50,
+      "style_id": "electricite"
+    },
+    {
+      "builtin": "plumbing",
+      "id": "4fa6c9fc-968a-8fe2-a127-0cd672d07773",
+      "layers": [
+        "424f0503-84c2-89f6-b0e3-a6c45365ca2d",
+        "c93cca69-9dcb-8061-b796-5159055018f2",
+        "7287011d-33fd-8788-b7ec-90cae9d28057",
+        "0b308a3a-acf1-816c-bfe8-a43e25df97f3",
+        "9bf6af5e-3093-8cce-973c-fc69a7968a55",
+        "275e4c6e-1325-8819-8215-cf59773a987a"
+      ],
+      "name": "Plomberie",
+      "scale": 50,
+      "style_id": "plomberie"
+    },
+    {
+      "builtin": "demolition",
+      "id": "4242dbfe-5ced-8887-a894-232ae19fa4de",
+      "name": "Démolition",
+      "phase": "demolition",
+      "scale": 50,
+      "style_id": "standard"
+    },
+    {
+      "builtin": "project",
+      "id": "671e726d-7c79-8c5c-8edd-8d0b36eb0c65",
+      "name": "Projet",
+      "phase": "project",
+      "scale": 50,
+      "style_id": "standard"
+    },
+    {
+      "builtin": "lots",
+      "id": "5f0e7c19-0d20-8401-bcb1-db0885381470",
+      "name": "Lots",
+      "scale": 50,
+      "style_id": "lots"
+    },
+    {
+      "builtin": "takeoff",
+      "id": "481daa45-ea62-8046-b8c2-54e3f1e3c31f",
+      "name": "Métrés",
+      "scale": 50,
+      "style_id": "takeoff"
+    }
+  ],
+  "wall_types": [
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000001",
+      "layers": [
+        {
+          "function": "structure",
+          "load_bearing": true,
+          "material_id": "concrete_block",
+          "thickness": 200.0
+        }
+      ],
+      "name": "Parpaing 20",
+      "name_key": "walltype-builtin-parpaing-20"
+    },
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000002",
+      "layers": [
+        {
+          "function": "structure",
+          "load_bearing": true,
+          "material_id": "concrete_block",
+          "thickness": 200.0
+        },
+        {
+          "function": "insulation",
+          "load_bearing": false,
+          "material_id": "mineral_wool",
+          "thickness": 100.0
+        },
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "plasterboard",
+          "thickness": 12.5
+        }
+      ],
+      "name": "Parpaing 20 + doublage 13+100",
+      "name_key": "walltype-builtin-parpaing-20-doublage"
+    },
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000003",
+      "layers": [
+        {
+          "function": "structure",
+          "load_bearing": true,
+          "material_id": "brick",
+          "thickness": 200.0
+        }
+      ],
+      "name": "Brique 20",
+      "name_key": "walltype-builtin-brique-20"
+    },
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000004",
+      "layers": [
+        {
+          "function": "structure",
+          "load_bearing": true,
+          "material_id": "brick",
+          "thickness": 200.0
+        },
+        {
+          "function": "insulation",
+          "load_bearing": false,
+          "material_id": "mineral_wool",
+          "thickness": 100.0
+        },
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "plasterboard",
+          "thickness": 12.5
+        }
+      ],
+      "name": "Brique 20 + doublage 13+100",
+      "name_key": "walltype-builtin-brique-20-doublage"
+    },
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000005",
+      "layers": [
+        {
+          "function": "structure",
+          "load_bearing": true,
+          "material_id": "stone",
+          "thickness": 500.0
+        }
+      ],
+      "name": "Pierre 50",
+      "name_key": "walltype-builtin-pierre-50"
+    },
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000006",
+      "layers": [
+        {
+          "function": "structure",
+          "load_bearing": true,
+          "material_id": "stone",
+          "thickness": 500.0
+        },
+        {
+          "function": "insulation",
+          "load_bearing": false,
+          "material_id": "mineral_wool",
+          "thickness": 100.0
+        },
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "plasterboard",
+          "thickness": 12.5
+        }
+      ],
+      "name": "Pierre 50 + doublage 13+100",
+      "name_key": "walltype-builtin-pierre-50-doublage"
+    },
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000007",
+      "layers": [
+        {
+          "function": "structure",
+          "load_bearing": true,
+          "material_id": "concrete",
+          "thickness": 200.0
+        }
+      ],
+      "name": "Béton 20",
+      "name_key": "walltype-builtin-beton-20"
+    },
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000008",
+      "layers": [
+        {
+          "function": "structure",
+          "load_bearing": true,
+          "material_id": "concrete",
+          "thickness": 200.0
+        },
+        {
+          "function": "insulation",
+          "load_bearing": false,
+          "material_id": "mineral_wool",
+          "thickness": 100.0
+        },
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "plasterboard",
+          "thickness": 12.5
+        }
+      ],
+      "name": "Béton 20 + doublage 13+100",
+      "name_key": "walltype-builtin-beton-20-doublage"
+    },
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000009",
+      "layers": [
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "wood_cladding",
+          "thickness": 22.0
+        },
+        {
+          "function": "air",
+          "load_bearing": false,
+          "material_id": "air",
+          "thickness": 20.0
+        },
+        {
+          "function": "structure",
+          "load_bearing": false,
+          "material_id": "osb",
+          "thickness": 12.0
+        },
+        {
+          "function": "structure",
+          "load_bearing": true,
+          "material_id": "timber_frame",
+          "thickness": 145.0
+        },
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "plasterboard",
+          "thickness": 12.5
+        }
+      ],
+      "name": "Ossature bois 145",
+      "name_key": "walltype-builtin-ossature-bois"
+    },
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000010",
+      "layers": [
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "wood_cladding",
+          "thickness": 22.0
+        },
+        {
+          "function": "air",
+          "load_bearing": false,
+          "material_id": "air",
+          "thickness": 20.0
+        },
+        {
+          "function": "structure",
+          "load_bearing": false,
+          "material_id": "osb",
+          "thickness": 12.0
+        },
+        {
+          "function": "structure",
+          "load_bearing": true,
+          "material_id": "timber_frame",
+          "thickness": 145.0
+        },
+        {
+          "function": "insulation",
+          "load_bearing": false,
+          "material_id": "mineral_wool",
+          "thickness": 45.0
+        },
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "plasterboard",
+          "thickness": 12.5
+        }
+      ],
+      "name": "Ossature bois 145 + doublage 13+45",
+      "name_key": "walltype-builtin-ossature-bois-doublage"
+    },
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000011",
+      "layers": [
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "plasterboard",
+          "thickness": 12.5
+        },
+        {
+          "function": "structure",
+          "load_bearing": false,
+          "material_id": "metal_stud",
+          "thickness": 48.0
+        },
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "plasterboard",
+          "thickness": 12.5
+        }
+      ],
+      "name": "Cloison 72/48",
+      "name_key": "walltype-builtin-cloison-72-48"
+    },
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000012",
+      "layers": [
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "plasterboard",
+          "thickness": 12.5
+        },
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "plasterboard",
+          "thickness": 12.5
+        },
+        {
+          "function": "structure",
+          "load_bearing": false,
+          "material_id": "metal_stud",
+          "thickness": 48.0
+        },
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "plasterboard",
+          "thickness": 12.5
+        },
+        {
+          "function": "finish",
+          "load_bearing": false,
+          "material_id": "plasterboard",
+          "thickness": 12.5
+        }
+      ],
+      "name": "Cloison 98/48",
+      "name_key": "walltype-builtin-cloison-98-48"
+    }
+  ]
+}

@@ -4,12 +4,12 @@
   import { api } from "./lib/api.js";
   import Icon from "../../../shared/ui/Icon.svelte";
   import { nameKey } from "../../../shared/ui/icons.js";
+  import PhaseLegend from "../../../shared/ui/phase/PhaseLegend.svelte";
 
   let { state, t, run } = $props();
-  const tools = [
-    { name: "select", icon: "select" },
-    { name: "wall", icon: "wall" },
-  ];
+  // Les outils de dessin sont dans le rail des métiers (S14.9) ; la barre garde la sélection
+  // et rappelle l'outil actif.
+  const tools = [{ name: "select", icon: "select" }];
   let open = $derived(Boolean(state.status.project));
   // S14.3/REQ-03 : seuls les outils du profil du mode sont montrés.
   let shown = $derived(tools.filter((tool) => !state.status.tools || state.status.tools.includes(tool.name)));
@@ -55,8 +55,38 @@
     {/each}
   </select>
 </label>
+{#if (state.variants?.variants?.length ?? 0) > 1}
+  <span class="sep"></span>
+  <label class="variant">
+    <span>{t("variant-label")}</span>
+    <select
+      data-variant
+      value={state.variants.variants.find((v) => v.active)?.variant_id ?? ""}
+      onchange={(e) => run(api.switchVariant(e.currentTarget.value))}
+    >
+      {#each state.variants.variants as v (v.variant_id)}
+        <option value={v.variant_id}>{v.name}</option>
+      {/each}
+    </select>
+  </label>
+  <button type="button" data-action="compare_variants" onclick={() => run(api.action("compare_variants"))}>
+    {t("variant-compare")}
+  </button>
+{/if}
+<span class="sep"></span>
+<PhaseLegend
+  phases={state.status.phases}
+  toolState={state.status.tool_state}
+  {t}
+  onView={(phase) => run(api.setViewPhase(phase))}
+/>
 <span class="spacer"></span>
-{#if state.status.tool === "wall"}
+{#if state.status.tool !== "select"}
+  <span class="active-tool" data-active-tool={state.status.tool}>
+    {t("tool-active", { tool: t(`tool-${state.status.tool}`) })}
+  </span>
+{/if}
+{#if state.status.tool === "wall" || state.status.tool === "partition"}
   <span class="hint">{t("tool-wall-hint")}</span>
 {:else if state.status.tool === "place"}
   <span class="hint" data-hint="place">{t("tool-place-hint")}</span>
@@ -77,6 +107,8 @@
 
 <style>
   .group { display: flex; gap: 2px; }
+  .variant { display: inline-flex; align-items: center; gap: 6px; }
   .level { display: inline-flex; align-items: center; gap: 6px; }
+  .active-tool { font-weight: 600; margin-right: 8px; }
   .hint { color: var(--muted); font-size: 12px; margin-right: 12px; }
 </style>

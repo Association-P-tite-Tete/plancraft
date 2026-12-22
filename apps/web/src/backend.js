@@ -1,0 +1,69 @@
+// Pont entre les panneaux du bureau et le cœur WebAssembly (S14.2/REQ-02). Les panneaux
+// appellent les mêmes noms que la coquille du bureau (`ui_state`, `ui_set_tool`…) ; ce pont les
+// passe à `app.call`, prévient les panneaux après chaque changement et redemande l'image de la
+// vue. Ouvrir et enregistrer passent par la page (`files`), le reste par le cœur.
+
+/** Appels sans effet sur l'état : ni rafraîchissement des panneaux, ni nouvelle image. */
+const READS = new Set(["ui_state", "ui_log_rows", "ui_journal_rows", "ui_library", "ui_blocks", "ui_prefs"]);
+
+/** Actions des boutons qui demandent un fichier : traitées par la page. */
+const FILE_ACTIONS = new Set(["open", "save", "save_as", "close"]);
+
+/**
+ * @param {{ call(name: string, args: string): string }} app cœur WebAssembly
+ * @param {{ redraw(): void, file(action: string): Promise<unknown>, error?(e: unknown): void }} page
+ */
+export function webBackend(app, page) {
+  const listeners = new Set();
+  let pending = false;
+
+  function changed() {
+    page.redraw();
+    if (pending) return;
+    pending = true;
+    queueMicrotask(() => {
+      pending = false;
+      for (const h of [...listeners]) h({ payload: null });
+    });
+  }
+
+  function raw(name, args) {
+    try {
+      return JSON.parse(app.call(name, JSON.stringify(args ?? {})));
+    } catch (e) {
+      // Erreur du cœur : `{ code, message }`, rendue aux panneaux comme une erreur.
+      if (e && typeof e === "object" && "message" in e) {
+        const err = new Error(e.message);
+        err.code = e.code;
+        throw err;
+      }
+      throw e;
+    }
+  }
+
+  async function call(name, args) {
+    if (name === "ui_action" && FILE_ACTIONS.has(args?.name)) {
+      const out = await page.file(args.name);
+      changed();
+      return out;
+    }
+    // Appel générique d'un panneau (S24.2) : seule une commande d'écriture prévient les
+    // panneaux, sinon un panneau qui relit sur rafraîchissement bouclerait.
+    const writes = name === "ui_call" ? raw("web_writes", { command: args?.command }) : !READS.has(name);
+    try {
+      return raw(name, args);
+    } finally {
+      if (writes) changed();
+    }
+  }
+
+  return {
+    call,
+    raw,
+    changed,
+    listen: async (_name, handler) => {
+      listeners.add(handler);
+      return () => listeners.delete(handler);
+    },
+  };
+}

@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 use crate::pipe::JOIN_TOLERANCE;
 use crate::plumbing::{fixture_of, FixtureKind};
 use crate::project::Workspace;
-use crate::{CommandError, CommandInfo, Query, Registry};
+use crate::{CommandError, CommandInfo, Example, Query, Registry};
 
 /// Coefficient de chute sans précision, en %.
 pub const DEFAULT_WASTE_PCT: f64 = 10.0;
@@ -412,6 +412,10 @@ impl CommandInfo for PlumbBom {
     const NAME: &'static str = "plumb.bom";
     const SUMMARY_KEY: &'static str = "plumb-bom-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found", "invalid_input"];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1"}"#,
+        output: r#"{"pipes": [], "fittings": [], "fixtures": [], "waste_pct": 10.0}"#,
+    }];
 }
 
 impl Query<Workspace> for PlumbBom {

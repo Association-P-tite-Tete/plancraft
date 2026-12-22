@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Crée une remarque liée à des objets, avec la caméra de la vue 3D, un commentaire et une capture.",
+  "errors": [
+    "asset_not_found",
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "object_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "author": {
+        "default": null,
+        "description": "Auteur (`PlanCraft` par défaut).",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "comment": {
+        "default": null,
+        "description": "Premier commentaire.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "description": {
+        "default": null,
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "object_ids": {
+        "default": null,
+        "description": "Objets concernés ; absent : la sélection du document.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "snapshot_asset_id": {
+        "default": null,
+        "description": "Capture : ressource du projet déjà chargée (`asset.add`), PNG ou JPEG.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "title": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "title"
+    ],
+    "title": "CreateInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "ifc_guids": {
+        "description": "GlobalId IFC des objets liés.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "issue_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "issue_id",
+      "ifc_guids"
+    ],
+    "title": "CreateOutput",
+    "type": "object"
+  },
+  "title": "issue.create"
+}
