@@ -1448,6 +1448,12 @@ projet en a plusieurs (`2.C3`).
 - Erreurs : `doc_not_found`, `panel_not_found`
 - Story : S08.3
 
+## elec.bom
+
+- En bref : entrée `{doc, group_by?: "room"|"circuit"|"project", cable_factor?}` (défaut `project`, 1,3) ; lecture seule ; sortie `{devices: [{type, range?, qty, group?: {room_id?, circuit_id?, circuit_number?}, device_ids}], protections: [{kind, rating_a?, rcd_type?, sensitivity_ma?, qty}], cables: [{section_mm2, length_mm}], circuit_cables: [{circuit_id, panel_id, number, section_mm2, length_mm}], cable_factor}` ; `qty` compte les postes (un bloc de N prises compte N) ; `protections` = disjoncteurs des circuits par calibre et équipements des tableaux (`rcd` par type, sensibilité et calibre) ; câble d'un circuit = chaînage tableau puis appareils dans l'ordre du circuit, distance de Manhattan en plan plus l'écart d'altitude des niveaux, majorée de `cable_factor`, arrondie au mm ; `range` (gamme) absente tant que le modèle n'en porte pas
+- Erreurs : `doc_not_found`, `invalid_input` (`cable_factor` inférieur à 1)
+- Story : S08.5
+
 # Domaine object : Objets
 
 Accès à un objet quelconque du projet par son identifiant, quelle que soit sa catégorie ;
@@ -1664,6 +1670,12 @@ du niveau, ou du niveau au-dessus).
 
 - En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{pipe_id, level_id, segment?, kind: "slope_low"|"slope_high"|"counter_slope"|"diameter_small", severity: "warning"|"error", value, expected?, rule_id?}], warnings?}` ; contre-pente toujours en erreur ; diamètre comparé au minimum de l'appareil le plus exigeant en amont ; sans règle pour le pays, le contrôle correspondant est sauté (avertissement `rule_missing_for_country`) ; une règle de pente sans maximum ne produit pas de `slope_high` ; une règle de diamètre sans minimum par appareil (`sizing: to_verify`) ne produit pas de `diameter_small` et ajoute l'avertissement `diameter_to_verify` (aussi en sortie de `plumb.pipe.create` et `plumb.pipe.update`, qui ne proposent alors pas de diamètre)
 - Story : S09.2, S18.6
+
+## plumb.bom
+
+- En bref : entrée `{doc, group_by?: "room"|"project", waste_pct?}` (défaut `project`, 10 %) ; lecture seule ; sortie `{pipes: [{network, material?, dn?, length_mm, group?}], fittings: [{network, kind: "elbow"|"tee"|"reducer", dn?, dn_small?, qty, group?}], fixtures: [{type, qty, group?, fixture_ids}], waste_pct}` ; longueurs développées en 3D majorées de `waste_pct`, arrondies au mm ; par pièce, chaque segment compte dans la pièce de son milieu ; coude = changement de direction de plus de 10° (sommet d'un tronçon ou deux tronçons bout à bout), té = bout sur le milieu d'un autre tronçon ou trois bouts au même point, réduction = deux tronçons bout à bout de diamètres différents ; le raccord à un appareil ne compte pas
+- Erreurs : `doc_not_found`, `invalid_input` (`waste_pct` hors de 0 à 100)
+- Story : S09.3
 
 # Domaine kitchen : Cuisine
 
