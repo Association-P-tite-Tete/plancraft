@@ -319,12 +319,32 @@ pub struct Style {
 }
 
 impl Style {
-    /// Apparence d'une catégorie.
+    /// Apparence d'une catégorie. Une famille d'appareils électriques absente de la table
+    /// (`electrical_socket`…) prend l'apparence de `electrical`. `style/catégorie` désigne la
+    /// catégorie d'un autre style fourni : sur une feuille, chaque vue garde le sien (#519).
     pub fn category(&self, category: &str) -> CategoryStyle {
-        self.categories
+        let (style, category) = self.resolve(category);
+        style
+            .categories
             .get(category)
+            .or_else(|| {
+                category
+                    .starts_with(ELEC_FAMILY_PREFIX)
+                    .then(|| style.categories.get("electrical"))
+                    .flatten()
+            })
             .copied()
-            .unwrap_or(self.fallback)
+            .unwrap_or(style.fallback)
+    }
+
+    /// Style et catégorie simple d'une catégorie qui peut nommer son style (`style/catégorie`).
+    pub fn resolve<'a, 'c>(&'a self, category: &'c str) -> (&'a Style, &'c str) {
+        static STYLES: std::sync::OnceLock<Vec<Style>> = std::sync::OnceLock::new();
+        let Some((id, rest)) = category.split_once('/') else {
+            return (self, category);
+        };
+        let found = STYLES.get_or_init(styles).iter().find(|s| s.id == id);
+        (found.unwrap_or(self), rest)
     }
 }
 
@@ -346,6 +366,17 @@ const LEVEL_MARK: CategoryStyle = CategoryStyle {
     fill: None,
 };
 
+/// Début des catégories de famille d'appareils électriques.
+pub const ELEC_FAMILY_PREFIX: &str = "electrical_";
+/// Familles d'appareils électriques du plan d'électricité, une couleur chacune : éclairage et
+/// commandes, prises, circuits spécialisés, communication, tableau et sécurité.
+const ELEC_FAMILIES: [(&str, [u8; 4]); 5] = [
+    ("electrical_light", [205, 95, 0, 255]),
+    ("electrical_socket", [0, 90, 200, 255]),
+    ("electrical_special", [195, 25, 40, 255]),
+    ("electrical_network", [0, 125, 65, 255]),
+    ("electrical_board", [115, 45, 150, 255]),
+];
 /// Numéros de circuit près des appareils (S08.3/REQ-08).
 const CIRCUIT_BLUE: [u8; 4] = [20, 70, 170, 255];
 /// Couleur des cotes temporaires (S07.4), distincte des cotes du dessin.
@@ -370,6 +401,9 @@ fn cabinet_wall(color: [u8; 4]) -> CategoryStyle {
         fill: None,
     }
 }
+
+/// Surépaisseur des réseaux dans le style plomberie, en mm papier.
+const PIPE_EMPHASIS_MM: f64 = 0.25;
 
 /// Styles des trois réseaux de plomberie, dans une couleur donnée ou dans les leurs.
 fn pipe_styles(grey: Option<[u8; 4]>) -> [(&'static str, CategoryStyle); 3] {
@@ -419,7 +453,7 @@ const OVERHEAD: CategoryStyle = CategoryStyle {
 };
 
 /// Styles fournis : `standard` (plan d'architecte, hachures), `electricite` (fond gris clair,
-/// symboles électriques en noir), `plomberie`, `lots`, `takeoff` et `toiture` (plan de toiture).
+/// appareils électriques colorés par famille), `plomberie`, `lots`, `takeoff` et `toiture` (plan de toiture).
 pub fn styles() -> Vec<Style> {
     let standard = Style {
         id: "standard",
@@ -621,6 +655,7 @@ pub fn styles() -> Vec<Style> {
     };
     let mut electricite = electricite;
     electricite.categories.extend(pipe_styles(Some(LIGHT_GREY)));
+    let mut electricite_seule = electricite.clone();
     // Plomberie (S06.6/REQ-04) : comme le style électricité, appareils sanitaires et réseaux en
     // noir, symboles électriques grisés.
     let mut plomberie = electricite.clone();
@@ -635,7 +670,13 @@ pub fn styles() -> Vec<Style> {
     plomberie
         .categories
         .insert("circuit_mark", solid(0.18, LIGHT_GREY, None));
-    plomberie.categories.extend(pipe_styles(None));
+    // Réseaux au premier plan : traits plus forts que sur le plan d'architecte.
+    plomberie
+        .categories
+        .extend(pipe_styles(None).map(|(id, style)| {
+            let stroke_mm = style.stroke_mm + PIPE_EMPHASIS_MM;
+            (id, CategoryStyle { stroke_mm, ..style })
+        }));
     // Lots (S05.5/REQ-10) : le style standard ; le rendu teinte chaque pièce de la couleur de son
     // lot, les pièces sans lot gardent le fond standard.
     let mut lots = standard.clone();
@@ -670,6 +711,12 @@ pub fn styles() -> Vec<Style> {
     toiture.id = "toiture";
     toiture.name = "Toiture";
     toiture.categories.insert("roof", solid(0.35, BLACK, None));
+    // Appareils électriques en couleur dans le seul style électricité : les styles repris
+    // au-dessus les gardent grisés.
+    electricite_seule
+        .categories
+        .extend(ELEC_FAMILIES.map(|(family, color)| (family, solid(0.35, color, None))));
+    let electricite = electricite_seule;
     vec![standard, electricite, plomberie, lots, takeoff, toiture]
 }
 

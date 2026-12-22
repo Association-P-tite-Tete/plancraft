@@ -19,3 +19,8 @@ sheet-editor-revision-placeholder = Description of the change
 sheet-editor-revision-add = Add
 sheet-editor-placing = Click on the sheet to place.
 sheet-editor-cancel = Cancel
+
+# Title under each placed view
+sheet-title-section = Section { $name }
+sheet-title-elevation = Interior elevation { $name }
+sheet-title-scale = Scale 1:{ $scale }

@@ -105,6 +105,12 @@ pub fn base_category(category: &str) -> &str {
     category.split_once('@').map_or(category, |(c, _)| c)
 }
 
+/// Catégorie seule : sans le style nommé en tête (`plomberie/pipe_cold`) ni l'état de phase.
+pub fn plain_category(category: &str) -> &str {
+    let c = base_category(category);
+    c.split_once('/').map_or(c, |(_, c)| c)
+}
+
 /// Scène d'un projet : tous ses éléments, tous niveaux confondus.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Scene {
