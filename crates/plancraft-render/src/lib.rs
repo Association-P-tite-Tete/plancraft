@@ -30,6 +30,7 @@ pub mod hatch;
 pub mod hd;
 pub mod index;
 pub mod interactive;
+pub mod iptc;
 pub mod kitchen;
 pub mod lot;
 pub mod material;

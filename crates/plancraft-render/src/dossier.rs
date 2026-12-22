@@ -501,7 +501,7 @@ fn load_renders(ws: &Workspace, paths: &[String]) -> Result<Vec<Render>, Command
                 .at(format!("/renders/{i}")));
         }
         // Mention IA (S06.5/REQ-04) : type de source IPTC écrit dans le PNG.
-        let ai = crate::hd::ai_source_type(&bytes).is_some();
+        let ai = crate::iptc::ai_source_type(&bytes).is_some();
         let name = path.rsplit(['/', '\\']).next().unwrap_or(path).to_owned();
         out.push(Render { bytes, name, ai });
     }
