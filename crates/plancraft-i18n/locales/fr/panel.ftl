@@ -41,3 +41,17 @@ panel-sheets-up = Monter la feuille
 panel-sheets-down = Descendre la feuille
 panel-sheets-viewports = { $count } vue(s)
 panel-sheets-place = Poser sur la feuille
+
+# Panneau Diagnostics (S21.1)
+panel-diagnostics-name = Diagnostics
+panel-diagnostics-empty = Aucun diagnostic rattaché au projet.
+panel-diagnostics-until = valable jusqu'au { $date } (exclu)
+panel-diagnostics-unlimited = sans limite de durée
+panel-diagnostics-file = rapport joint
+panel-diagnostics-delete = Retirer le diagnostic
+panel-diagnostics-add = Ajouter un diagnostic
+panel-diagnostics-type = Type de diagnostic
+panel-diagnostics-date = Date de réalisation
+panel-diagnostics-usage = Usage
+panel-diagnostics-path = Chemin du rapport (PDF), facultatif
+panel-diagnostics-alerts = { $count } diagnostic(s) expiré(s) ou bientôt expiré(s).
