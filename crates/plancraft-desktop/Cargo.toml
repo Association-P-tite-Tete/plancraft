@@ -9,8 +9,8 @@ description = "Cœur de l'application de bureau PlanCraft (S14.1) : commandes, j
 [dependencies]
 base64 = "0.23.1"
 plancraft-commands = { version = "0.0.1", path = "../plancraft-commands" }
-plancraft-i18n = { version = "0.0.1", path = "../plancraft-i18n" }
 plancraft-geom = { version = "0.0.1", path = "../plancraft-geom" }
+plancraft-i18n = { version = "0.0.1", path = "../plancraft-i18n" }
 plancraft-model = { version = "0.0.1", path = "../plancraft-model" }
 plancraft-render = { version = "0.0.1", path = "../plancraft-render" }
 serde = { version = "1.0.230", features = ["derive"] }
