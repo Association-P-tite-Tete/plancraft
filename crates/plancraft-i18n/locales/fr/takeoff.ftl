@@ -11,6 +11,7 @@ takeoff-category-wall-layer = Couche de mur
 takeoff-category-partition = Cloison
 takeoff-category-lining = Doublage
 takeoff-category-floor-covering = Revêtement de sol
+takeoff-category-floor-layout = Calepinage (à commander)
 takeoff-category-ceiling = Plafond
 takeoff-category-drop-ceiling = Faux plafond
 takeoff-category-boxing = Coffrage (longueur)

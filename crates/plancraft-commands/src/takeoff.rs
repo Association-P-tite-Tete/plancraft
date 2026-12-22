@@ -1046,6 +1046,7 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
     // Finitions : rapides, recalculées à chaque appel.
     out.extend(finish_lines(&c));
     out.extend(finish_zone_lines(&c));
+    out.extend(floor_layout_lines(&c));
     out
 }
 
@@ -1078,6 +1079,43 @@ fn finish_zone_lines(c: &Ctx<'_>) -> Vec<Line> {
                 room,
                 z.id,
             ));
+        }
+    }
+    out
+}
+
+/// Lignes des calepinages (S04.5/REQ-07) : quantité à commander, chutes comprises, en m² et en
+/// éléments, rangée dans la pièce calepinée.
+fn floor_layout_lines(c: &Ctx<'_>) -> Vec<Line> {
+    const CATEGORY: &str = "floor_layout";
+    let Some(rule) = c.rule(CATEGORY) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for level in &c.p.levels {
+        for l in &level.floor_layouts {
+            let Some((l, room)) = crate::floor_layout::of_room(level, l.room_id) else {
+                continue;
+            };
+            let r = crate::floor_layout::report(l, room);
+            let line = |part: &str, quantity: f64, unit: &str| Line {
+                line_id: format!("{CATEGORY}:{}{part}", l.id),
+                category: CATEGORY.to_owned(),
+                trade: rule.trade.clone(),
+                description_key: "takeoff-category-floor-layout".to_owned(),
+                label: None,
+                kind: Some(format!("{}x{}", l.tile[0], l.tile[1])),
+                material_id: Some(l.material_id.clone()),
+                quantity: round(quantity, unit),
+                unit: unit.to_owned(),
+                room_id: Some(room.id),
+                lot_id: c.lot(level, Some(room.id)),
+                level_id: level.id,
+                phase: c.phase(l.id),
+                object_ids: vec![l.id],
+            };
+            out.push(line("", r.order_mm2 / 1e6, "m2"));
+            out.push(line(":count", r.order_count as f64, "u"));
         }
     }
     out

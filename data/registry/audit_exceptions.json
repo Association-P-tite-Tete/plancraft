@@ -566,6 +566,30 @@
       "story": "S25.9"
     },
     {
+      "name": "floor.layout.clear",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.5"
+    },
+    {
+      "name": "floor.layout.report",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.5"
+    },
+    {
+      "name": "floor.layout.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.5"
+    },
+    {
+      "name": "floor.layout.set",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.5"
+    },
+    {
       "name": "floortype.create",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",

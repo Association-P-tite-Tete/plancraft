@@ -123,6 +123,27 @@ pub fn plan_scene(p: &Project) -> Scene {
                 }
             }
         }
+        // Calepinages (S04.5/REQ-04) : contour de chaque élément posé, joints compris.
+        for l in &level.floor_layouts {
+            let Some((l, room)) = plancraft_commands::floor_layout::of_room(level, l.room_id)
+            else {
+                continue;
+            };
+            for piece in plancraft_commands::floor_layout::pieces(l, room) {
+                for ring in piece.region {
+                    items.push(Item {
+                        text: None,
+                        object_id: l.id,
+                        level_id: level.id,
+                        category: "floor_layout".into(),
+                        version: fingerprint(&ring),
+                        shape: Shape::Polygon(ring),
+                        layers: Vec::new(),
+                        stroke: true,
+                    });
+                }
+            }
+        }
         // Trémies (S04.2) : contour fermé et croix sur leur niveau, garde-corps sur les côtés
         // protégés ; en pointillé sur le niveau juste en dessous (REQ-06).
         for o in &level.slab_openings {

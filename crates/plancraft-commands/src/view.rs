@@ -444,6 +444,7 @@ pub fn styles() -> Vec<Style> {
             ("appliance", solid(0.18, CABINET_GREY, None)),
             ("appliance_wall", cabinet_wall(CABINET_GREY)),
             ("slab_opening", solid(0.25, BLACK, None)),
+            ("floor_layout", solid(0.1, [150, 150, 150, 255], None)),
             ("guardrail", solid(0.8, BLACK, None)),
             ("stair", solid(0.25, BLACK, None)),
             // Toitures (S15.1) : au-dessus du plan de coupe, en tirets fins.
