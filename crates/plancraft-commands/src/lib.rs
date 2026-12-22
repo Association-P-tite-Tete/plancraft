@@ -54,6 +54,7 @@ pub mod dimension;
 pub mod dropceiling;
 pub mod dxf;
 pub mod elec;
+pub mod elec_bom;
 pub mod elec_circuit;
 pub mod elec_link;
 pub mod elevation;
