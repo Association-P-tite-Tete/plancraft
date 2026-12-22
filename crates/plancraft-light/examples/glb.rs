@@ -20,7 +20,11 @@ fn main() {
         let i = image::load_from_memory(&blob[view.offset()..view.offset() + view.length()])
             .unwrap()
             .to_rgba8();
-        textures.push(Texture { width: i.width(), height: i.height(), rgba: i.into_raw() });
+        textures.push(Texture {
+            width: i.width(),
+            height: i.height(),
+            rgba: i.into_raw(),
+        });
     }
     let mut materials: Vec<Material> = g
         .document
@@ -36,7 +40,11 @@ fn main() {
                 emission: m.emissive_factor().into(),
                 glass: name.contains("vitre") || name.contains("glass") || name.contains("douche"),
                 texture: p.base_color_texture().map(|t| t.texture().index()),
-                pattern: if name.contains("herbe") { Pattern::Lawn } else { Pattern::None },
+                pattern: if name.contains("herbe") {
+                    Pattern::Lawn
+                } else {
+                    Pattern::None
+                },
             }
         })
         .collect();
@@ -65,6 +73,7 @@ fn main() {
                     None => (0..positions.len() as u32).collect(),
                 };
                 out.push(Mesh {
+                    shade: false,
                     material: p.material().index().unwrap_or(last),
                     normals: r
                         .read_normals()
@@ -98,7 +107,10 @@ fn main() {
     // Texture sans coordonnées : plaquée sur la face, motif de 1,5 m.
     for m in &mut meshes {
         if m.uvs.is_empty() && materials[m.material].texture.is_some() {
-            let mut out = Mesh { material: m.material, ..Mesh::default() };
+            let mut out = Mesh {
+                material: m.material,
+                ..Mesh::default()
+            };
             for t in &m.triangles {
                 let q = t.map(|i| m.positions[i as usize]);
                 let n = (q[1] - q[0]).cross(q[2] - q[0]);
@@ -126,9 +138,20 @@ fn main() {
     let num = |i: usize| a[i].parse::<f32>().unwrap();
     let t = std::time::Instant::now();
     let tris: usize = meshes.iter().map(|m| m.triangles.len()).sum();
-    let scene = Scene::new(meshes, materials, textures, Vec::new(), Sky::at(num(8), num(9)));
+    let scene = Scene::new(
+        meshes,
+        materials,
+        textures,
+        Vec::new(),
+        Sky::at(num(8), num(9)),
+    );
     println!("{tris} triangles, préparés en {:.1?}", t.elapsed());
-    let cam = Camera::Perspective { eye: point(&a[5]), target: point(&a[6]), fov_deg: num(7), shift: 0.0 };
+    let cam = Camera::Perspective {
+        eye: point(&a[5]),
+        target: point(&a[6]),
+        fov_deg: num(7),
+        shift: 0.0,
+    };
     let s = Settings {
         width: num(2) as u32,
         height: num(3) as u32,
@@ -142,5 +165,12 @@ fn main() {
     let p = render::<()>(&scene, &cam, &s, |_| Ok(())).unwrap();
     println!("portes de lumière : {}", scene.windows());
     println!("rendu en {:.1?}", t.elapsed());
-    image::save_buffer(&a[1], &p.rgba, p.width, p.height, image::ExtendedColorType::Rgba8).unwrap();
+    image::save_buffer(
+        &a[1],
+        &p.rgba,
+        p.width,
+        p.height,
+        image::ExtendedColorType::Rgba8,
+    )
+    .unwrap();
 }

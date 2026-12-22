@@ -16,6 +16,8 @@ pub struct Sky {
     pub clouds: f32,
     /// Facteur du ciel ; 0 : nuit.
     pub power: f32,
+    /// Rideau d'arbres à l'horizon (REQ-16).
+    pub trees: bool,
 }
 
 fn smooth(a: f32, b: f32, x: f32) -> f32 {
@@ -68,6 +70,7 @@ impl Sky {
             sun_radius: 0.018,
             clouds: 0.35,
             power: 0.12 + 0.88 * smooth(-6.0, 12.0, altitude_deg),
+            trees: false,
         }
     }
 
@@ -91,6 +94,40 @@ impl Sky {
 
     /// Ciel vu de la caméra ou dans un reflet : avec les nuages.
     pub fn seen(&self, d: V3) -> V3 {
+        if self.trees && d.z < 0.2 {
+            let (c, a) = self.wood(d);
+            if a >= 1.0 {
+                return c;
+            }
+            return self.clear(d).lerp(c, a);
+        }
+        self.clear(d)
+    }
+
+    /// Lisière d'arbres : couleur et opacité dans la direction `d`.
+    fn wood(&self, d: V3) -> (V3, f32) {
+        let turn = d.y.atan2(d.x);
+        // Tour d'horizon sans raccord : le bruit suit un cercle.
+        let (x, y) = (turn.cos(), turn.sin());
+        let crown = |r: f32, k: f32| {
+            let big = fbm(x * r + k, y * r - k, 3);
+            let leaf = fbm(x * r * 9.0, y * r * 9.0 + k, 4);
+            0.022 + 0.085 * smooth(0.25, 0.85, big) + 0.016 * leaf
+        };
+        let light = self.sun_power * 0.06 + v3(0.30, 0.38, 0.46) * self.power;
+        let mist = v3(0.62, 0.74, 0.86) * self.power;
+        let (far, near) = (crown(7.0, 31.0) + 0.012, crown(11.0, 5.0) * 0.8);
+        let leaf = fbm(turn * 95.0, d.z * 95.0, 4);
+        let shade = 0.45 + 0.9 * leaf;
+        let edge = 0.004;
+        let a_near = smooth(near + edge, near - edge, d.z);
+        let a_far = smooth(far + edge, far - edge, d.z);
+        let near_c = v3(0.22, 0.30, 0.10) * light * shade;
+        let far_c = (v3(0.20, 0.28, 0.12) * light * shade).lerp(mist, 0.35);
+        (far_c.lerp(near_c, a_near), a_near.max(a_far))
+    }
+
+    fn clear(&self, d: V3) -> V3 {
         let c = self.radiance(d);
         if d.z <= 0.01 || self.clouds <= 0.0 {
             return c;

@@ -8,8 +8,17 @@ use crate::scene::{fresnel, Scene, Surface, DIELECTRIC};
 
 /// Décollement d'un rayon de la surface d'où il part, en mètres.
 const EPS: f32 = 1e-4;
+
+/// Décollement au point `p` : plus grand loin de l'origine, où les nombres sont moins précis.
+fn lift(p: V3) -> f32 {
+    EPS + 3e-6 * p.x.abs().max(p.y.abs())
+}
 /// Plafond d'une contribution indirecte : évite les points brillants isolés.
 const CLAMP: f32 = 12.0;
+
+/// Plafond du facteur géométrique vers une tache de soleil, par m² : au-delà, la lumière est
+/// comptée par le rebond ordinaire (compensation de Kollig et Keller, 2004).
+const NEAR: f32 = 0.8;
 
 /// Ce que voit un rayon de caméra : couleur et guides du débruitage.
 #[derive(Debug, Clone, Copy, Default)]
@@ -82,10 +91,7 @@ impl Bsdf {
         let diff = self.diffuse * ((1.0 - f.lum()) * nl / PI);
         // Tirage selon les facettes visibles de l'œil.
         let ps = d * go / (4.0 * no);
-        (
-            spec + diff,
-            self.ps * ps + (1.0 - self.ps) * nl / PI,
-        )
+        (spec + diff, self.ps * ps + (1.0 - self.ps) * nl / PI)
     }
 
     /// Reflet net : miroir ou métal poli.
@@ -204,15 +210,23 @@ impl Scene {
         let mut first = true;
         let mut depth = 0;
         let mut panes = 0;
+        // Part de la lumière d'une tache de soleil déjà comptée au point précédent : cosinus au
+        // départ du rebond, nul s'il n'a visé aucune tache.
+        let mut aimed = 0.0;
+        let mut from = o;
         loop {
             let add = |c: V3, out: &mut Sample| {
                 let c = c * gain;
                 let m = c.max_part();
                 if m.is_finite() {
-                    out.color += if depth > 0 && m > CLAMP { c * (CLAMP / m) } else { c };
+                    out.color += if depth > 0 && m > CLAMP {
+                        c * (CLAMP / m)
+                    } else {
+                        c
+                    };
                 }
             };
-            let Some(s) = self.closest(o, d) else {
+            let Some(mut s) = self.closest(o, d) else {
                 if mirror {
                     if depth > 0 || sky_seen {
                         add(self.sky.seen(d), &mut out);
@@ -234,27 +248,47 @@ impl Scene {
                 if panes > 24 {
                     return out;
                 }
+                if first && mirror {
+                    // Vitre vue de l'œil : le reflet se calcule à part de la vue au travers, sinon
+                    // un pixel sur vingt prendrait la couleur de la pièce. Les deux faces d'une
+                    // même vitre comptent ensemble.
+                    if panes % 2 == 1 {
+                        let f = (2.0 * fresnel(DIELECTRIC, s.ng.dot(d).abs())).min(1.0);
+                        let r = (d - s.ng * (2.0 * d.dot(s.ng))).unit();
+                        let q = s.at + s.ng * lift(s.at);
+                        if panes == 1 {
+                            let left = bounces.saturating_sub(1);
+                            let back = self.radiance(q, r, rng, left, true, weights);
+                            add(back.color * f, &mut out);
+                        }
+                        gain = gain * (1.0 - f);
+                    }
+                    o = s.at - s.ng * lift(s.at);
+                    continue;
+                }
                 if rng.next() < fresnel(DIELECTRIC, s.ng.dot(d).abs()) {
                     d = (d - s.ng * (2.0 * d.dot(s.ng))).unit();
-                    o = s.at + s.ng * EPS;
+                    o = s.at + s.ng * lift(s.at);
                 } else {
-                    o = s.at - s.ng * EPS;
+                    o = s.at - s.ng * lift(s.at);
                 }
                 continue;
             }
             if mirror {
                 add(m.emission, &mut out);
             }
+            let flat = s.n;
+            s.n = self.relief(&s, d);
             let (b, guide) = Bsdf::new(self, &s, d);
             if first {
                 out.pane = panes > 0;
                 out.albedo = guide.max(V3::splat(0.02));
-                out.normal = s.n;
+                out.normal = flat;
                 out.depth = (s.at - o).length() + if panes > 0 { 0.5 } else { 0.0 };
                 out.alpha = 1.0;
                 first = false;
             }
-            let p = s.at + s.ng * EPS;
+            let p = s.at + s.ng * lift(s.at);
 
             // Soleil.
             let k = self.sky.sun_power;
@@ -265,8 +299,39 @@ impl Scene {
                 let l = (self.sky.sun + x * (r * t.cos()) + y * (r * t.sin())).unit();
                 if s.ng.dot(l) > 0.0 {
                     let (f, _) = b.eval(l);
+                    let v = if f.max_part() > 0.0 {
+                        self.through(p, l, f32::INFINITY)
+                    } else {
+                        0.0
+                    };
+                    if v > 0.0 {
+                        let mut f = f;
+                        if aimed > 0.0 && self.sun_by_window(p, l) {
+                            let r = p - from;
+                            let g = aimed * s.ng.dot(d).abs() / r.dot(r).max(1e-6);
+                            let seen = (NEAR / g.max(1e-9)).min(1.0);
+                            f = (f - b.diffuse * (seen * s.ng.dot(l) / PI)).max(V3::ZERO);
+                        }
+                        add(f * k * v, &mut out);
+                    }
+                }
+            }
+            // Taches de soleil dans la pièce.
+            aimed = 0.0;
+            if !self.spots.is_empty() && !b.sharp() && depth < bounces {
+                let n = self.spots.len();
+                let y = &self.spots[((rng.next() * n as f32) as usize).min(n - 1)];
+                let l = y.at - p;
+                let r2 = l.dot(l).max(1e-6);
+                let l = l.unit();
+                let (cx, cy) = (s.ng.dot(l), -y.n.dot(l));
+                if cx > 0.0 && cy > 0.0 {
+                    let g = cx * cy / r2;
+                    let (f, _) = b.eval(l);
                     if f.max_part() > 0.0 {
-                        add(f * k * self.through(p, l, f32::INFINITY), &mut out);
+                        let v = self.through(p, l, r2.sqrt() - 2e-3);
+                        let w = v * n as f32 * cy / r2 * (NEAR / g).min(1.0);
+                        add(f * y.power * w, &mut out);
                     }
                 }
             }
@@ -327,6 +392,10 @@ impl Scene {
                 gain = gain / keep;
             }
             mirror = b.sharp();
+            if !self.spots.is_empty() && !mirror {
+                aimed = s.ng.dot(l);
+            }
+            from = p;
             o = p;
             d = l;
         }

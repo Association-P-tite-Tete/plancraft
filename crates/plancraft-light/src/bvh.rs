@@ -296,7 +296,10 @@ fn split(span: &mut [u32], boxes: &[Bounds], mid: &[V3], b: Bounds, c: Bounds) -
         }
         let mut right = [(Bounds::EMPTY, 0usize); BINS];
         for s in (0..BINS - 1).rev() {
-            right[s] = (right[s + 1].0.join(bins[s + 1].0), right[s + 1].1 + bins[s + 1].1);
+            right[s] = (
+                right[s + 1].0.join(bins[s + 1].0),
+                right[s + 1].1 + bins[s + 1].1,
+            );
         }
         let mut left = (Bounds::EMPTY, 0usize);
         for s in 0..BINS - 1 {

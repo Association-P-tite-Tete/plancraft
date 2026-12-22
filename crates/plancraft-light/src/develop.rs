@@ -19,15 +19,15 @@ pub fn exposure(color: &[V3], alpha: &[f32]) -> f32 {
     // Extrêmes écartés : fenêtre brûlée, coin noir.
     let k = &l[l.len() / 10..(l.len() * 9 / 10).max(l.len() / 10 + 1)];
     let mean = (k.iter().map(|x| x.ln()).sum::<f32>() / k.len() as f32).exp();
-    0.32 / mean
+    0.40 / mean
 }
 
 /// Courbe douce : presque droite dans les tons moyens, épaule longue vers le blanc.
 fn curve(x: f32) -> f32 {
     let x = x.max(0.0);
     // Pied léger pour le contraste, épaule de type Hill.
-    let y = x.powf(1.18);
-    y / (y + 0.62) * 1.02
+    let y = x.powf(1.28);
+    y / (y + 0.58) * 1.05
 }
 
 /// Couleur affichable (sRGB, 8 bits) de la lumière `c`.

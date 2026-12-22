@@ -758,6 +758,8 @@ pub fn registry() -> Registry<Workspace> {
         .expect("render.image valide");
     reg.register_query(crate::hd::RenderPanorama::new(Adapter::Auto))
         .expect("render.panorama valide");
+    reg.register_query(crate::realistic::RenderRealistic)
+        .expect("render.realistic valide");
     reg.register_query(crate::dxf::ExportDxf)
         .expect("export.dxf valide");
     reg.register_query(crate::export3d::ExportGltf)

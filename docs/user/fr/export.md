@@ -15,6 +15,21 @@ Le menu {{t:menu-file}} ouvre le même dialogue pour tous les formats ({{t:menu-
 choisissez le format, ses options et les feuilles. {{t:menu-file-print}} (Ctrl+P) imprime les
 feuilles cochées ; gardez la taille réelle (100 %) pour que l'échelle soit juste.
 
+## Image réaliste
+
+Dans le dialogue {{t:menu-file-export}}, le format {{t:export-format-png_realistic}} calcule une image
+de la vue 3D affichée, avec la lumière du soleil et du ciel, les ombres douces, les reflets et les
+matières. Placez d'abord la vue 3D à l'endroit voulu, puis choisissez :
+
+- la qualité : {{t:export-value-draft}} pour un essai, {{t:export-value-standard}} pour un document,
+  {{t:export-value-high}} pour une grande impression ;
+- les luminaires allumés, pour une image du soir ;
+- la pelouse et l'horizon autour de la maison ;
+- une coupe horizontale, pour un plan meublé vu de dessus.
+
+Le calcul prend de quelques secondes à plusieurs minutes selon la taille et la qualité ; vous pouvez
+l'annuler. Il n'utilise aucun modèle d'IA.
+
 ## Échange avec d'autres logiciels
 
 - `export.dxf` : plan 2D pour les logiciels de dessin.

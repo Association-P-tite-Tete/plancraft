@@ -20,8 +20,22 @@ pub struct Buffers {
 }
 
 /// Passes de lissage ; la portée double à chaque passe.
-const PASSES: usize = 5;
+const PASSES: usize = 6;
 const KERNEL: [f32; 3] = [0.375, 0.25, 0.0625];
+
+/// Plancher de la tolérance, en part de l'écart type de départ.
+const FLOOR: f32 = 1.3;
+
+/// Moyenne sur un carré de côté `2r + 1`.
+fn blur(v: &[f32], w: usize, h: usize, r: usize) -> Vec<f32> {
+    let line = |v: &[f32], step: usize, n: usize, i: usize, at: usize| {
+        let (a, b) = (at.saturating_sub(r), (at + r).min(n - 1));
+        let first = i - at * step;
+        (a..=b).map(|k| v[first + k * step]).sum::<f32>() / (b - a + 1) as f32
+    };
+    let rows = par::map(w * h, |i| line(v, 1, w, i, i % w));
+    par::map(w * h, |i| line(&rows, w, h, i, i / w))
+}
 
 pub fn denoise(b: &Buffers) -> Vec<V3> {
     let (w, h) = (b.width, b.height);
@@ -32,6 +46,9 @@ pub fn denoise(b: &Buffers) -> Vec<V3> {
         .map(|(c, a)| crate::math::v3(c.x / a.x, c.y / a.y, c.z / a.z))
         .collect();
     let mut var = b.variance.clone();
+    // Bruit de départ au voisinage : plancher de la tolérance des passes larges, où le bruit
+    // restant s'étale en taches.
+    let start = blur(&b.variance, w, h, 6);
     // Points brillants isolés : ramenés au plus clair de leurs voisins.
     let raw = light.clone();
     let n = par::map(w * h, |i| {
@@ -79,7 +96,8 @@ pub fn denoise(b: &Buffers) -> Vec<V3> {
                 return (light[i], var[i]);
             }
             let (x, y) = ((i % w) as i64, (i / w) as i64);
-            let sigma = 4.0 * smooth[i].max(0.0).sqrt() + 1e-3;
+            let sigma =
+                (4.0 * smooth[i].max(0.0).sqrt()).max(FLOOR * start[i].max(0.0).sqrt()) + 1e-3;
             let (n0, z0, a0, l0) = (b.normal[i], b.depth[i], b.albedo[i], light[i].lum());
             // Pente de la profondeur au voisinage.
             let slope = |j: Option<usize>| {

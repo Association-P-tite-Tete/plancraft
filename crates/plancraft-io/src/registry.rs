@@ -163,6 +163,18 @@ pub fn formats() -> Vec<Format> {
             story: "S02.4",
         },
         Format {
+            id: "png_realistic",
+            name: "Image réaliste (PNG)",
+            version: "PNG 1.2".into(),
+            direction: Write,
+            level: Level::Complete,
+            missing: Vec::new(),
+            extension: ".png",
+            library: "png",
+            license: "MIT OR Apache-2.0",
+            story: "S06.11",
+        },
+        Format {
             id: "svg",
             name: "SVG des vues",
             version: "SVG 1.1".into(),

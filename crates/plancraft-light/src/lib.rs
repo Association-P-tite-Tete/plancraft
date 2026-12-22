@@ -12,6 +12,7 @@ mod denoise;
 mod develop;
 mod math;
 mod par;
+mod pattern;
 mod scene;
 mod sky;
 mod trace;
@@ -19,7 +20,9 @@ mod trace;
 pub use denoise::{denoise, Buffers};
 pub use develop::{develop, exposure};
 pub use math::{v3, V3};
-pub use scene::{fresnel, linear, Camera, Lamp, Material, Mesh, Pattern, Scene, Texture, DIELECTRIC};
+pub use scene::{
+    fresnel, linear, Camera, Lamp, Material, Mesh, Pattern, Scene, Texture, DIELECTRIC,
+};
 pub use sky::Sky;
 
 use math::Rng;
@@ -81,13 +84,23 @@ pub fn render<E>(
         y += rows;
     }
     progress(0.95)?;
-    balance_windows(&mut b, &outside);
-    let color = if s.denoise { denoise(&b) } else { b.color.clone() };
+    if balance_windows(&mut b, &outside) {
+        white_balance(&mut b, &outside);
+    }
+    let color = if s.denoise {
+        denoise(&b)
+    } else {
+        b.color.clone()
+    };
     let k = exposure(&color, &b.alpha) * s.exposure_ev.exp2();
     let mut rgba = Vec::with_capacity(w * h * 4);
     for (c, a) in color.iter().zip(&b.alpha) {
         // Couleur moyenne des seuls rayons qui touchent la scène.
-        let c = if s.transparent && *a > 0.0 { *c / *a } else { *c };
+        let c = if s.transparent && *a > 0.0 {
+            *c / *a
+        } else {
+            *c
+        };
         rgba.extend(develop(c, k));
         rgba.push(if s.transparent {
             (a.clamp(0.0, 1.0) * 255.0 + 0.5) as u8
@@ -104,10 +117,10 @@ pub fn render<E>(
 
 /// Dedans, une vue par la fenêtre est bien plus claire que la pièce : elle est ramenée à une
 /// exposition voisine, comme le fait un photographe d'intérieur qui assemble deux poses.
-fn balance_windows(b: &mut Buffers, outside: &[(V3, f32)]) {
+fn balance_windows(b: &mut Buffers, outside: &[(V3, f32)]) -> bool {
     let share = outside.iter().map(|o| o.1).sum::<f32>() / outside.len().max(1) as f32;
     if share <= 0.0 || share > 0.6 {
-        return;
+        return false;
     }
     let inside: Vec<f32> = outside
         .iter()
@@ -117,12 +130,39 @@ fn balance_windows(b: &mut Buffers, outside: &[(V3, f32)]) {
     let through: Vec<f32> = outside.iter().map(|o| o.1).collect();
     let k = exposure(&b.color, &through) / exposure(&b.color, &inside) * 1.7;
     if k >= 1.0 {
-        return;
+        return true;
     }
     for ((c, v), o) in b.color.iter_mut().zip(&mut b.variance).zip(outside) {
         *c += o.0 * (k - 1.0);
         let f = 1.0 - o.1 * (1.0 - k);
         *v *= f * f;
+    }
+    true
+}
+
+/// Dedans, la lumière prend la teinte des murs et des meubles ; l'œil s'y habitue, pas un capteur.
+/// Une bonne moitié de la dominante est retirée, hors de la vue par les fenêtres.
+fn white_balance(b: &mut Buffers, outside: &[(V3, f32)]) {
+    let mut light = V3::ZERO;
+    for ((c, a), o) in b.color.iter().zip(&b.albedo).zip(outside) {
+        // Lumière reçue : couleur vue, matière retirée ; chaque point compte autant.
+        let e = v3(
+            c.x / a.x.max(0.05),
+            c.y / a.y.max(0.05),
+            c.z / a.z.max(0.05),
+        );
+        let l = e.lum();
+        if o.1 == 0.0 && l > 1e-6 && l.is_finite() {
+            light += e / l;
+        }
+    }
+    let l = light.lum();
+    if l <= 0.0 {
+        return;
+    }
+    let gain = (light / l).map(|x| x.max(0.05).powf(-0.6));
+    for (c, o) in b.color.iter_mut().zip(outside) {
+        *c = c.lerp(*c * gain, 1.0 - o.1);
     }
 }
 

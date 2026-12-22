@@ -3070,6 +3070,7 @@ dependencies = [
  "plancraft-commands",
  "plancraft-geom",
  "plancraft-io",
+ "plancraft-light",
  "plancraft-model",
  "png",
  "pollster",

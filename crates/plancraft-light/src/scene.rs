@@ -1,7 +1,8 @@
 //! Scène à rendre : maillages, matières, textures, lampes, caméra.
 
 use crate::bvh::{Bvh, Hit, Tri};
-use crate::math::{v3, V3};
+use crate::math::{v3, Rng, V3};
+pub use crate::pattern::Pattern;
 use crate::sky::Sky;
 
 /// Image de couleur (sRGB) répétée sur une face.
@@ -73,17 +74,6 @@ impl Texture {
     }
 }
 
-/// Motif calculé qui module la couleur de base.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Pattern {
-    #[default]
-    None,
-    /// Pelouse : taches de vert.
-    Lawn,
-    /// Enduit ou peinture : grain fin.
-    Plaster,
-}
-
 /// Matière (REQ-05, REQ-06).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Material {
@@ -126,6 +116,8 @@ pub struct Mesh {
     pub uvs: Vec<[f32; 2]>,
     /// Visible du seul côté de sa normale.
     pub one_sided: bool,
+    /// Abat-jour : laisse passer la lumière de la lampe qu'il entoure.
+    pub shade: bool,
 }
 
 /// Lampe : petite sphère lumineuse (REQ-04).
@@ -148,7 +140,11 @@ pub enum Camera {
         shift: f32,
     },
     /// Vue de dessus à l'échelle : centre, largeur couverte, hauteur de départ des rayons.
-    Top { center: [f32; 2], width: f32, z: f32 },
+    Top {
+        center: [f32; 2],
+        width: f32,
+        z: f32,
+    },
 }
 
 impl Camera {
@@ -198,6 +194,33 @@ pub(crate) struct Portal {
     pub area: f32,
 }
 
+/// Tache de soleil dans la maison, vue comme une petite source : le soleil entré par une fenêtre
+/// et renvoyé une première fois.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Spot {
+    pub at: V3,
+    pub n: V3,
+    /// Lumière renvoyée, à multiplier par le cosinus au départ.
+    pub power: V3,
+}
+
+/// Taches de soleil calculées par scène.
+const SPOTS: usize = 4096;
+
+/// Repère d'une face : coordonnées du point et axes, le premier horizontal, le second vers le haut
+/// de la pente. Au sol : les axes du plan.
+fn plane(s: &Surface) -> (f32, f32, V3, V3) {
+    let n = s.ng;
+    let (x, y) = if n.z.abs() > 0.995 {
+        (v3(1.0, 0.0, 0.0), v3(0.0, 1.0, 0.0))
+    } else {
+        let x = v3(-n.y, n.x, 0.0).unit();
+        let y = n.cross(x);
+        (x, if y.z < 0.0 { -y } else { y })
+    };
+    (s.at.dot(x), s.at.dot(y), x, y)
+}
+
 /// Scène prête au calcul.
 pub struct Scene {
     pub(crate) meshes: Vec<Mesh>,
@@ -206,6 +229,7 @@ pub struct Scene {
     pub(crate) lamps: Vec<Lamp>,
     pub(crate) sky: Sky,
     pub(crate) portals: Vec<Portal>,
+    pub(crate) spots: Vec<Spot>,
     bvh: Bvh,
     /// Maillage et triangle d'origine de chaque triangle de l'arbre.
     owner: Vec<(u32, u32)>,
@@ -273,12 +297,81 @@ impl Scene {
             lamps,
             sky,
             portals: Vec::new(),
+            spots: Vec::new(),
             bvh,
             owner,
             cut,
         };
         s.portals = s.find_portals();
+        s.spots = s.find_spots();
         s
+    }
+
+    /// Suit le soleil à travers les fenêtres jusqu'à la première surface touchée.
+    fn find_spots(&self) -> Vec<Spot> {
+        let sun = self.sky.sun;
+        let facing = |w: &Portal| w.area * w.n.dot(sun).max(0.0);
+        let total: f32 = self.portals.iter().map(facing).sum();
+        if total <= 0.0 || self.sky.sun_power.max_part() <= 0.0 {
+            return Vec::new();
+        }
+        let mut rng = Rng::new(0x5a07);
+        let mut out = Vec::new();
+        for _ in 0..SPOTS {
+            let mut x = rng.next() * total;
+            let mut w = &self.portals[0];
+            for p in &self.portals {
+                if facing(p) > 0.0 {
+                    w = p;
+                    if x < facing(p) {
+                        break;
+                    }
+                    x -= facing(p);
+                }
+            }
+            let start =
+                w.at + w.u * (2.0 * rng.next() - 1.0) + w.v * (2.0 * rng.next() - 1.0) + w.n * 0.05;
+            let mut k = self.through(start, sun, f32::INFINITY);
+            let mut o = start;
+            // Au plus quelques vitres avant la surface éclairée.
+            for _ in 0..12 {
+                if k <= 0.0 {
+                    break;
+                }
+                let Some(s) = self.closest(o, -sun) else {
+                    break;
+                };
+                let m = &self.materials[s.material];
+                if m.glass {
+                    k *= 1.0 - fresnel(DIELECTRIC, s.ng.dot(sun).abs());
+                    o = s.at - sun * 1e-3;
+                    continue;
+                }
+                let albedo = self.base(&s) * (1.0 - m.metallic);
+                out.push(Spot {
+                    at: s.at + s.ng * 1e-3,
+                    n: s.ng,
+                    power: albedo
+                        * self.sky.sun_power
+                        * (k * total / SPOTS as f32 / std::f32::consts::PI),
+                });
+                break;
+            }
+        }
+        out
+    }
+
+    /// Le soleil arrive-t-il au point `p` par une fenêtre ?
+    pub(crate) fn sun_by_window(&self, p: V3, l: V3) -> bool {
+        self.portals.iter().any(|w| {
+            let c = l.dot(w.n);
+            if c <= 1e-4 {
+                return false;
+            }
+            let t = (w.at - p).dot(w.n) / c;
+            let q = p + l * t - w.at;
+            t > 0.0 && q.dot(w.u).abs() <= w.u.dot(w.u) && q.dot(w.v).abs() <= w.v.dot(w.v)
+        })
     }
 
     /// Nombre de fenêtres qui éclairent l'intérieur.
@@ -379,6 +472,9 @@ impl Scene {
                 return far;
             }
             let (mesh, t) = self.triangle(h.tri);
+            if mesh.shade {
+                return far;
+            }
             if self.materials[mesh.material].glass {
                 let [a, b, c] = t.map(|i| mesh.positions[i as usize]);
                 let n = (b - a).cross(c - a).unit();
@@ -392,6 +488,24 @@ impl Scene {
         k
     }
 
+    /// Normale inclinée par le relief du motif.
+    pub(crate) fn relief(&self, s: &Surface, d: V3) -> V3 {
+        let p = self.materials[s.material].pattern;
+        if p.flat() {
+            return s.n;
+        }
+        const E: f32 = 0.000_8;
+        let (u, v, x, y) = plane(s);
+        let h = p.at(u, v).1;
+        let (du, dv) = ((p.at(u + E, v).1 - h) / E, (p.at(u, v + E).1 - h) / E);
+        let n = (s.n - x * du.clamp(-1.0, 1.0) - y * dv.clamp(-1.0, 1.0)).unit();
+        if n.dot(d) < -0.02 {
+            n
+        } else {
+            s.n
+        }
+    }
+
     /// Couleur de base au point `s`.
     pub(crate) fn base(&self, s: &Surface) -> V3 {
         let m = &self.materials[s.material];
@@ -400,22 +514,11 @@ impl Scene {
             let t = self.textures[x].at(u, v);
             c = c * v3(t[0], t[1], t[2]);
         }
-        match m.pattern {
-            Pattern::None => c,
-            Pattern::Lawn => {
-                let a = crate::sky::fbm(s.at.x * 0.35, s.at.y * 0.35, 4);
-                let b = crate::sky::fbm(s.at.x * 9.0, s.at.y * 9.0, 3);
-                c * (0.55 + 0.5 * a + 0.4 * b)
-            }
-            Pattern::Plaster => {
-                let (x, y) = if s.ng.z.abs() > 0.7 {
-                    (s.at.x, s.at.y)
-                } else {
-                    (s.at.x + s.at.y, s.at.z)
-                };
-                c * (0.94 + 0.12 * crate::sky::fbm(x * 28.0, y * 28.0, 4))
-            }
+        if !m.pattern.flat() {
+            let (u, v, _, _) = plane(s);
+            c = c * m.pattern.at(u, v).0;
         }
+        c
     }
 
     /// Rectangles des vitrages qui séparent un dedans d'un dehors.
