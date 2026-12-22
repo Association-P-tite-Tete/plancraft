@@ -15,7 +15,7 @@
   let error = $state(null);
   let length = $state("");
 
-  const fieldName = (f) => label(t, `inspector-field-${f.name}`, f.description || f.name);
+  const fieldName = (f) => label(t, `inspector-field-${f.name.replace(".", "-")}`, f.description || f.name);
 
   // Une valeur refusée garde l'ancienne (l'état n'a pas changé) et affiche l'erreur (REQ-04).
   async function apply(promise, input) {

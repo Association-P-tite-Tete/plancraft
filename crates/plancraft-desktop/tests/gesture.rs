@@ -331,6 +331,12 @@ fn req19_req20_poignee_generique() {
             .as_object()
             .cloned()
             .unwrap(),
+        center: None,
+        base: None,
+        scale: None,
+        range: None,
+        range_error: None,
+        unit: Default::default(),
     };
     let height = |d: &mut Desktop| {
         d.execute("wall.list", json!({ "doc": doc })).unwrap()["walls"][0]["height"]

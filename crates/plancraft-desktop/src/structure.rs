@@ -8,7 +8,42 @@ use plancraft_model::{Project, ProjectId};
 use serde_json::Value;
 
 /// Commandes dont l'outil prend un contour, que Maj+clic peut reprendre d'une pièce (REQ-02).
-pub const OUTLINE_COMMANDS: &[&str] = &["slab.create", "slab_opening.create"];
+pub const OUTLINE_COMMANDS: &[&str] = &["slab.create", "slab_opening.create", "dropceiling.create"];
+
+/// Commande dont l'outil reprend le bord d'une trémie par Maj+clic (REQ-13).
+pub const EDGE_COMMAND: &str = "railing.create";
+
+/// Bord de trémie du niveau `level` le plus proche de `at`, à `tolerance` mm au plus (REQ-13).
+pub fn opening_edge(
+    p: &Project,
+    level: ProjectId,
+    at: [f64; 2],
+    tolerance: f64,
+) -> Option<[[f64; 2]; 2]> {
+    let l = p.levels.iter().find(|l| l.id == level)?;
+    l.slab_openings
+        .iter()
+        .flat_map(|o| {
+            let n = o.polygon.len();
+            (0..n).map(move |i| [o.polygon[i], o.polygon[(i + 1) % n]])
+        })
+        .map(|e| (distance(at, e), e))
+        .filter(|(d, _)| *d <= tolerance)
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, e)| e)
+}
+
+/// Distance d'un point à un segment.
+fn distance(p: [f64; 2], [a, b]: [[f64; 2]; 2]) -> f64 {
+    let d = [b[0] - a[0], b[1] - a[1]];
+    let l2 = d[0] * d[0] + d[1] * d[1];
+    let t = if l2 > 0.0 {
+        (((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / l2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    (p[0] - a[0] - t * d[0]).hypot(p[1] - a[1] - t * d[1])
+}
 
 /// Niveau immédiatement au-dessus de `active` (altitude la plus basse parmi les plus hautes),
 /// arrivée par défaut d'un escalier (REQ-07) ; `None` sur le niveau le plus haut (REQ-14).

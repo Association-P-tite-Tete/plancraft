@@ -263,3 +263,156 @@ fn req14_sans_niveau_superieur() {
     assert_eq!(e.code, "structure_no_upper_level");
     assert_eq!(d.history_len(), before);
 }
+
+fn one(d: &mut Desktop, command: &str, doc: &str, list: &str) -> Value {
+    let out = d.execute(command, json!({ "doc": doc })).unwrap();
+    let all = out[list].as_array().unwrap().clone();
+    assert_eq!(all.len(), 1, "{out}");
+    all[0].clone()
+}
+
+/// REQ-01 : les six outils du métier Structure et leur geste.
+#[test]
+fn req01_outils_et_gestes() {
+    use plancraft_commands::tools::{Gesture, TOOLS};
+    for (command, gesture) in [
+        ("slab.create", Gesture::Polygon),
+        ("slab_opening.create", Gesture::Polygon),
+        ("dropceiling.create", Gesture::Polygon),
+        ("boxing.create", Gesture::Polyline),
+        ("stair.create", Gesture::Segment),
+        ("railing.create", Gesture::Polyline),
+    ] {
+        let t = TOOLS.iter().find(|t| t.command == command).unwrap();
+        assert_eq!((t.trade, t.gesture), ("structure", gesture), "{command}");
+    }
+}
+
+/// REQ-10, REQ-02 : faux plafond par contour, puis sur le contour d'une pièce, à la hauteur de
+/// la barre.
+#[test]
+fn req10_faux_plafond() {
+    let _g = gpu();
+    let dir = Dir::new("faux-plafond");
+    let Some((mut d, doc, _)) = app(&dir, true, false) else {
+        return;
+    };
+    d.set_tool("dropceiling").unwrap();
+    d.set_tool_param("height", json!("2300 mm")).unwrap();
+    let before = d.history_len();
+    d.set_shift(true);
+    click(&mut d, [2000.0, 1500.0]);
+    d.set_shift(false);
+    assert_eq!(d.history_len(), before + 1);
+    let c = one(&mut d, "dropceiling.list", &doc, "ceilings");
+    assert!(c.to_string().contains("2300"), "{c}");
+    d.undo().unwrap();
+    for p in [
+        [500.0, 500.0],
+        [2500.0, 500.0],
+        [2500.0, 2500.0],
+        [500.0, 2500.0],
+        [500.0, 500.0],
+    ] {
+        click(&mut d, p);
+    }
+    one(&mut d, "dropceiling.list", &doc, "ceilings");
+}
+
+/// REQ-11 : coffrage par deux points, section et appui choisis dans la barre.
+#[test]
+fn req11_coffrage() {
+    let _g = gpu();
+    let dir = Dir::new("coffrage");
+    let Some((mut d, doc, _)) = app(&dir, false, false) else {
+        return;
+    };
+    d.set_tool("boxing").unwrap();
+    let bar = d.command_bar().unwrap();
+    assert!(bar.lengths.contains(&"section.width".to_owned()), "{bar:?}");
+    d.set_tool_param("section.width", json!("30 cm")).unwrap();
+    d.set_tool_param("against", json!("ceiling")).unwrap();
+    click(&mut d, [0.0, 0.0]);
+    click(&mut d, [3000.0, 0.0]);
+    d.key("Enter").unwrap();
+    let b = one(&mut d, "boxing.list", &doc, "boxings");
+    let s = b.to_string();
+    assert!(
+        s.contains("300.0") && s.contains("200.0") && s.contains("ceiling"),
+        "{s}"
+    );
+}
+
+/// REQ-12 : garde-corps par trois points et Entrée, hauteur et remplissage choisis.
+#[test]
+fn req12_garde_corps() {
+    let _g = gpu();
+    let dir = Dir::new("garde-corps");
+    let Some((mut d, doc, _)) = app(&dir, false, false) else {
+        return;
+    };
+    d.set_tool("railing").unwrap();
+    d.set_tool_param("height_mm", json!("1,1 m")).unwrap();
+    // Un nombre imposé remplace l'entraxe ; l'effacer rend l'entraxe de l'outil.
+    d.set_tool_param("infill.count", json!("12")).unwrap();
+    let infill =
+        |d: &mut Desktop| d.execute("tool.get", json!({})).unwrap()["params"]["infill"].clone();
+    assert_eq!(infill(&mut d), json!({ "type": "balusters", "count": 12 }));
+    d.set_tool_param("infill.count", json!("")).unwrap();
+    assert_eq!(
+        infill(&mut d),
+        json!({ "type": "balusters", "spacing": 110.0 })
+    );
+    d.set_tool_param("infill.type", json!("rails")).unwrap();
+    let before = d.history_len();
+    for p in [[0.0, 0.0], [3000.0, 0.0], [3000.0, 2000.0]] {
+        click(&mut d, p);
+    }
+    d.key("Enter").unwrap();
+    assert_eq!(d.history_len(), before + 1);
+    let r = one(&mut d, "railing.list", &doc, "railings");
+    assert_eq!(r["railing"]["points"].as_array().unwrap().len(), 3);
+    assert_eq!(r["railing"]["height"], 1100.0);
+    assert_eq!(r["railing"]["infill"]["type"], "rails");
+}
+
+/// REQ-13 : Maj+clic près du bord d'une trémie : ce bord devient le garde-corps ; loin de tout
+/// bord, refus sans appel.
+#[test]
+fn req13_garde_corps_sur_tremie() {
+    let _g = gpu();
+    let dir = Dir::new("bord-tremie");
+    let Some((mut d, doc, level)) = app(&dir, false, false) else {
+        return;
+    };
+    let ring = [[0.0, 0.0], [4000.0, 0.0], [4000.0, 3000.0], [0.0, 3000.0]];
+    d.execute(
+        "slab.create",
+        json!({ "doc": doc, "level_id": level, "polygon": ring }),
+    )
+    .unwrap();
+    d.execute(
+        "slab_opening.create",
+        json!({ "doc": doc, "level_id": level, "usage": "stairs",
+                "polygon": [[1000.0, 1000.0], [2500.0, 1000.0], [2500.0, 2000.0], [1000.0, 2000.0]] }),
+    )
+    .unwrap();
+    d.set_tool("railing").unwrap();
+    assert_eq!(
+        d.command_bar().unwrap().hint.as_deref(),
+        Some("structure-hint-shift-edge")
+    );
+    let before = d.history_len();
+    d.set_shift(true);
+    let e = try_click(&mut d, [3500.0, 2800.0]).unwrap_err();
+    assert_eq!(e.code, "structure_no_opening_edge");
+    assert_eq!(d.history_len(), before);
+    click(&mut d, [1700.0, 1010.0]);
+    d.set_shift(false);
+    assert_eq!(d.history_len(), before + 1);
+    let r = one(&mut d, "railing.list", &doc, "railings");
+    assert_eq!(
+        r["railing"]["points"],
+        json!([[1000.0, 1000.0], [2500.0, 1000.0]])
+    );
+}

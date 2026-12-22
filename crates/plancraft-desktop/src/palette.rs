@@ -52,6 +52,11 @@ pub struct PaletteTool {
     pub shortcut: Option<String>,
     /// L'application sait conduire l'outil à la souris.
     pub available: bool,
+    /// Page d'aide de l'outil (S25.4).
+    pub help_id: &'static str,
+    /// Première phrase de cette page, pour l'infobulle (S25.4/REQ-09).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub help: Option<String>,
 }
 
 /// Un métier du rail et sa palette.
@@ -76,7 +81,7 @@ pub fn shown(level: Mode, mode: Mode) -> bool {
 
 /// Rail du mode `mode` : métiers dans l'ordre des jetons, ceux sans outil montré omis (REQ-03) ;
 /// outils triés par rang (REQ-04). Filtrer ne réordonne pas : un outil garde sa place relative.
-pub fn palette(reg: &Registry<Workspace>, mode: Mode) -> Vec<Trade> {
+pub fn palette(reg: &Registry<Workspace>, mode: Mode, lang: &str) -> Vec<Trade> {
     TRADES
         .iter()
         .filter_map(|&trade| {
@@ -91,6 +96,8 @@ pub fn palette(reg: &Registry<Workspace>, mode: Mode) -> Vec<Trade> {
                     level: t.level.name(),
                     shortcut: t.shortcut.clone(),
                     available: interactive(&t.id),
+                    help_id: plancraft_commands::help::help_id_of(&t.id, trade),
+                    help: plancraft_commands::help::summary_of(&t.id, trade, lang),
                 })
                 .collect();
             tools.sort_by(|a, b| a.rank.cmp(&b.rank).then_with(|| a.id.cmp(&b.id)));

@@ -6,13 +6,14 @@
 //! - Molette : zoom autour du pointeur.
 //! - Clavier : longueur tapée, Entrée, Échap, Retour arrière pour l'outil en cours ; objets
 //!   sélectionnés : Suppr, `r` (quart de tour) et flèches (S14.4).
+//! - Ctrl+Tab, Ctrl+W, Ctrl+\\ : onglet de vue suivant, fermer l'onglet, partager (S24.3).
 //! - Fichier déposé sur la fenêtre : ouvert (REQ-03).
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use plancraft_desktop::Pointer;
-use tauri::{AppHandle, DragDropEvent};
+use tauri::{AppHandle, DragDropEvent, Manager};
 use tauri_runtime_wry::tao::event::{
     ElementState, Event, MouseButton, MouseScrollDelta, WindowEvent as TaoEvent,
 };
@@ -34,6 +35,8 @@ struct State {
     left_down: Option<[f64; 2]>,
     pan_from: Option<[f64; 2]>,
     last_refresh: Option<Instant>,
+    /// Touche Ctrl (Cmd sur macOS) enfoncée : raccourcis des onglets de vues (S24.3).
+    ctrl: bool,
 }
 
 /// Greffon de la boucle tao.
@@ -69,7 +72,6 @@ impl tauri_runtime_wry::PluginBuilder<T> for Input {
 
 impl InputPlugin {
     fn layout(&self) -> Option<Layout> {
-        use tauri::Manager;
         let w = self.app.get_window(crate::MAIN)?;
         self.shell.layout(&w)
     }
@@ -173,8 +175,39 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                     self.shell.refresh();
                 }
             }
-            TaoEvent::KeyboardInput { event: k, .. } if k.state == ElementState::Pressed => {
+            // Alt maintenu : accrochages suspendus (S24.18/REQ-07).
+            TaoEvent::KeyboardInput { event: k, .. } if k.logical_key == Key::Alt => {
                 drop(st);
+                self.shell
+                    .desktop()
+                    .set_snap_suspended(k.state == ElementState::Pressed);
+                self.shell.refresh();
+            }
+            TaoEvent::ModifiersChanged(m) => {
+                st.ctrl = m.control_key() || m.super_key();
+            }
+            TaoEvent::KeyboardInput { event: k, .. } if k.state == ElementState::Pressed => {
+                let ctrl = st.ctrl;
+                drop(st);
+                let shortcut = match &k.logical_key {
+                    Key::Tab if ctrl => Some("next"),
+                    Key::Character(c) if ctrl && c.eq_ignore_ascii_case("w") => Some("close"),
+                    Key::Character(c) if ctrl && *c == "\\" => Some("split"),
+                    _ => None,
+                };
+                // F1 dans la vue (S25.4/REQ-02) : aide de l'outil actif, sinon le sommaire.
+                if k.logical_key == Key::F1 {
+                    let r = self.shell.desktop().help(None).map(|_| ());
+                    self.report(r);
+                    self.shell.refresh();
+                    return false;
+                }
+                if let Some(action) = shortcut {
+                    let r = self.shell.desktop().view_shortcut(action);
+                    self.report(r);
+                    self.shell.refresh();
+                    return false;
+                }
                 let key = match &k.logical_key {
                     Key::Enter => Some("Enter".to_owned()),
                     Key::Escape => Some("Escape".to_owned()),
@@ -184,6 +217,8 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                     Key::ArrowRight => Some("ArrowRight".to_owned()),
                     Key::ArrowUp => Some("ArrowUp".to_owned()),
                     Key::ArrowDown => Some("ArrowDown".to_owned()),
+                    Key::F9 => Some("F9".to_owned()),
+                    Key::F10 => Some("F10".to_owned()),
                     other => other.to_text().map(str::to_owned),
                 };
                 if let Some(key) = key {
@@ -204,17 +239,32 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
 
 /// Fichiers déposés sur un panneau ou sur la fenêtre.
 pub fn dropped(app: &AppHandle, ev: &DragDropEvent) {
-    if let DragDropEvent::Drop { paths, .. } = ev {
-        open_dropped(app, paths);
+    let shell = app.state::<Arc<Shell>>().inner().clone();
+    // Zone de dépôt (S25.9) : texte « Ouvrir » ou « Importer dans le projet » pendant le survol.
+    match ev {
+        DragDropEvent::Enter { paths, .. } => {
+            let paths: Vec<String> = paths
+                .iter()
+                .map(|p| p.to_string_lossy().into_owned())
+                .collect();
+            shell.desktop().set_dropping(Some(&paths));
+            shell.refresh();
+        }
+        DragDropEvent::Leave => {
+            shell.desktop().set_dropping(None);
+            shell.refresh();
+        }
+        DragDropEvent::Drop { paths, .. } => {
+            shell.desktop().set_dropping(None);
+            open_dropped(app, paths);
+        }
+        _ => {}
     }
 }
 
+/// Fichiers déposés (S25.9/REQ-07) : `file.open_any` pour chacun, dans l'ordre.
 fn open_dropped(app: &AppHandle, paths: &[std::path::PathBuf]) {
-    let project = paths.iter().find(|p| {
-        p.extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case("plancraft"))
-    });
-    if let Some(p) = project {
+    for p in paths.iter().filter(|p| p.is_file()) {
         crate::actions::open_path(app, &p.to_string_lossy());
     }
 }

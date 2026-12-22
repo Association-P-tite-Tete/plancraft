@@ -779,5 +779,6 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_query(SlabList)?;
     reg.register_query(FloorTypeList)?;
     reg.register_mutation(FloorTypeCreate)?;
-    reg.register_mutation(FloorTypeDelete)
+    reg.register_mutation(FloorTypeDelete)?;
+    crate::floor_layout::register(reg)
 }

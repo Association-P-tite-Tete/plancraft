@@ -96,7 +96,14 @@ pub fn fills(gesture: Gesture, host: Option<&str>, schema: &Value) -> Result<Vec
         Gesture::Point => first(&[&["point"], &["center"], &["origin"]]),
         Gesture::Host => {
             let id = format!("{}_id", host.ok_or("host")?);
-            (has(&id) && has("offset")).then(|| vec![id, "offset".to_owned()])
+            // Position le long de l'hôte facultative : une élévation ne prend que le mur.
+            has(&id).then(|| {
+                let mut v = vec![id];
+                if has("offset") {
+                    v.push("offset".to_owned());
+                }
+                v
+            })
         }
         Gesture::Segment => first(&[
             &["line"],
@@ -230,12 +237,56 @@ pub const TOOLS: &[ToolSpec] = &[
         ),
         r#"{"usage": "shaft"}"#,
     ),
+    // Hauteurs, sections et entraxes : valeurs de départ, modifiables dans la barre de commande ;
+    // les seuils réglementaires restent au référentiel (`railing.check`, INV-7).
+    with(
+        by(
+            tool(
+                "dropceiling",
+                "dropceiling.create",
+                "structure",
+                "dropceiling",
+                52,
+                Simple,
+            ),
+            Polygon,
+        ),
+        r#"{"height": 2400.0}"#,
+    ),
+    with(
+        by(
+            tool(
+                "boxing",
+                "boxing.create",
+                "structure",
+                "boxing",
+                55,
+                Advanced,
+            ),
+            Polyline,
+        ),
+        r#"{"section": {"width": 200.0, "height": 200.0}, "against": "wall"}"#,
+    ),
     with(
         by(
             tool("stair", "stair.create", "structure", "stair", 60, Simple),
             Segment,
         ),
         r#"{"shape": "straight", "width": 900.0}"#,
+    ),
+    with(
+        by(
+            tool(
+                "railing",
+                "railing.create",
+                "structure",
+                "railing",
+                65,
+                Simple,
+            ),
+            Polyline,
+        ),
+        r#"{"kind": "guard", "height_mm": 1000.0, "infill": {"type": "balusters", "spacing": 110.0}}"#,
     ),
     with(
         tool("roof", "roof.generate", "structure", "roof", 70, Simple),
@@ -460,13 +511,20 @@ pub const TOOLS: &[ToolSpec] = &[
         ),
         r#"{"look": "left"}"#,
     ),
-    tool(
-        "elevation",
-        "elevation.create",
-        "dimensions",
-        "elevation",
-        40,
-        Advanced,
+    // Élévation intérieure du mur cliqué (S24.3/REQ-10).
+    with(
+        on(
+            tool(
+                "elevation",
+                "elevation.create",
+                "dimensions",
+                "elevation",
+                40,
+                Advanced,
+            ),
+            "wall",
+        ),
+        r#"{"kind": "interior", "side": "left"}"#,
     ),
     // Mise en page
     tool("sheet", "sheet.create", "layout", "sheet", 10, Advanced),

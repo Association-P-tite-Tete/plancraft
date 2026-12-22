@@ -55,25 +55,29 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "x-plancraft-personal": "client_address"
           },
           "email": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-plancraft-personal": "email"
           },
           "name": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-plancraft-personal": "client_name"
           },
           "phone": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-plancraft-personal": "phone"
           }
         },
         "type": "object"
@@ -157,6 +161,17 @@
           }
         ],
         "description": "Phase donnée aux objets créés (S16.2/REQ-02) : `existing` ou `new` ; `null` : neuf.",
+        "x-plancraft-mode": "simple"
+      },
+      "cadastral_refs": {
+        "description": "Références cadastrales (S11.9) ; liste vide : effacées ; absentes : inchangées.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       },
       "client": {
