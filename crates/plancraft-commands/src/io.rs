@@ -128,5 +128,6 @@ impl Query<Workspace> for ExportIfc {
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_query(IoFormatsList)?;
     reg.register_query(ExportIfc)?;
-    crate::ifc_import::register(reg)
+    crate::ifc_import::register(reg)?;
+    crate::ifc_validate::register(reg)
 }

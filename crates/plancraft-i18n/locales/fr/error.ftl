@@ -29,6 +29,7 @@ error-level-not-found = Le niveau « { $level_id } » n'existe pas.
 error-level-overlap = Le niveau « { $name } » chevaucherait le niveau « { $other } ».
 error-level-name-taken = Un niveau s'appelle déjà « { $name } ».
 error-level-not-empty = Le niveau « { $name } » contient { $objects } objet(s) : confirmez la suppression.
+error-last-level = Le niveau « { $name } » est le seul du projet : il ne peut pas être supprimé.
 error-view-name-taken = Une vue nommée « { $name } » existe déjà.
 error-view-not-found = La vue « { $view_id } » n'existe pas.
 error-style-not-found = Le style « { $style_id } » n'existe pas.
@@ -193,6 +194,10 @@ error-tool-duplicate = L'outil « { $id } » est déclaré deux fois (commande �
 error-tool-not-found = Aucun outil « { $tool } » au registre.
 error-tool-gesture-invalid = Le geste « { $gesture } » de l'outil « { $tool } » ne trouve pas ses champs dans la commande « { $command } ».
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
+error-element-not-found = L'élément « { $id } » n'existe pas dans ce document.
+error-clipboard-empty = Le presse-papiers est vide : copiez d'abord des éléments.
+error-array-too-large = Réseau de { $count } exemplaires refusé : { $max } au plus.
+error-degenerate-axis = L'axe de symétrie doit passer par deux points distincts.
 error-help-not-found = Aucune page d'aide pour « { $id } ».
 
 error-issue-not-found = La remarque « { $issue_id } » n'existe pas.
@@ -218,3 +223,7 @@ error-format-not-supported = « { $name } » est au format { $format_id }, que P
 
 # S25.2
 error-storage-failed = Les préférences ne peuvent pas être enregistrées dans « { $path } ».
+
+# S12.12
+error-invalid-ids = Le fichier IDS n'est pas conforme au schéma IDS 1.0 ({ $detail }).
+error-invalid-ifc = Le fichier IFC est illisible à la ligne { $line } ({ $detail }).

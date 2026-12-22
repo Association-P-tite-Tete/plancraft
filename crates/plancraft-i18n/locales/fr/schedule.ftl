@@ -34,4 +34,5 @@ schedule-column-sill = Allège
 schedule-column-head-height = Linteau
 schedule-column-shutter = Volet
 schedule-column-quantity = Postes
+schedule-column-circuit = Circuit
 schedule-quantity = Quantité

@@ -113,6 +113,26 @@
           "id": "frenchdoor",
           "level": "simple",
           "rank": 30
+        },
+        {
+          "available": true,
+          "command": "opening.free.place",
+          "help": "Une porte ou une fenêtre se pose dans un mur : choisissez le modèle dans la Bibliothèque, puis cliquez sur le mur.",
+          "help_id": "guide.openings",
+          "icon": "opening-free",
+          "id": "opening-free",
+          "level": "advanced",
+          "rank": 40
+        },
+        {
+          "available": true,
+          "command": "niche.place",
+          "help": "Une porte ou une fenêtre se pose dans un mur : choisissez le modèle dans la Bibliothèque, puis cliquez sur le mur.",
+          "help_id": "guide.openings",
+          "icon": "niche",
+          "id": "niche",
+          "level": "advanced",
+          "rank": 50
         }
       ]
     },
