@@ -366,6 +366,38 @@ fn walls(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             pierced(&mut part, &region, &cuts, base, w.height);
             parts.push(part);
         }
+        // Zones de revêtement (S03.9/REQ-06) : pellicule devant la finition, de la hauteur basse
+        // à la haute, percée des baies.
+        for z in &level.wall_finish_zones {
+            let rgba = plancraft_commands::material::color(p, &z.material_id)
+                .as_deref()
+                .and_then(plancraft_commands::phase::parse_color);
+            for seg in z.segments.iter().filter(|s| s.wall_id == w.id) {
+                let sgn = match seg.side {
+                    WallSide::Left => 1.0,
+                    WallSide::Right => -1.0,
+                };
+                let o1 = f.face(seg.side)
+                    + sgn * (lining_depth(w, seg.side) + 2.0 * FINISH_GAP + FINISH_FILM);
+                let o2 = o1 + sgn * FINISH_FILM;
+                let region = ring_region(&f.rect(seg.start, seg.end, o1.min(o2), o1.max(o2)));
+                let shifted: Vec<(Region, f64, f64)> = cuts
+                    .iter()
+                    .map(|(r, a, b)| (r.clone(), a - z.bottom, b - z.bottom))
+                    .collect();
+                let mut part = Part::new(z.id, level.id, "finish_zone", None);
+                part.rgba = rgba;
+                part.look = Some(Look::Finish(z.material_id.clone()));
+                pierced(
+                    &mut part,
+                    &region,
+                    &shifted,
+                    base + z.bottom,
+                    z.top - z.bottom,
+                );
+                parts.push(part);
+            }
+        }
     }
     // Doublages (S03.3) : interrompus au droit des baies, sur la hauteur du mur.
     if level.walls.iter().any(|w| !w.linings.is_empty()) {
@@ -392,7 +424,7 @@ const ARCH_SLICES: usize = 8;
 
 /// Découpes d'un mur `(bande en plan, bas, haut)` : baies sur toute l'épaisseur (un haut cintré
 /// en tranches de largeur décroissante), niches depuis leur face.
-fn wall_cuts(f: &WallFrame, w: &plancraft_model::Wall) -> Vec<(Region, f64, f64)> {
+pub(crate) fn wall_cuts(f: &WallFrame, w: &plancraft_model::Wall) -> Vec<(Region, f64, f64)> {
     let mut cuts = Vec::new();
     for o in &w.openings {
         let [s, e] = o.span();
@@ -725,6 +757,23 @@ fn floors(p: &Project, level: &Level, parts: &mut Vec<Part>) {
         part.face = Some("floor");
         part.one_sided = true;
         part.surface(&room.polygon, |_| level.elevation + FINISH_GAP, false);
+        parts.push(part);
+    }
+    // Calepinages (S04.5/REQ-04) : éléments posés au-dessus de la finition du sol, joints vides.
+    for l in &level.floor_layouts {
+        let Some((l, room)) = plancraft_commands::floor_layout::of_room(level, l.room_id) else {
+            continue;
+        };
+        let mut part = Part::new(l.id, level.id, "floor_layout", None);
+        part.rgba = plancraft_commands::material::color(p, &l.material_id)
+            .as_deref()
+            .and_then(plancraft_commands::phase::parse_color);
+        part.look = Some(Look::Finish(l.material_id.clone()));
+        part.face = Some("floor");
+        part.one_sided = true;
+        for piece in plancraft_commands::floor_layout::pieces(l, room) {
+            part.surface(&piece.region, |_| level.elevation + 2.0 * FINISH_GAP, false);
+        }
         parts.push(part);
     }
 }

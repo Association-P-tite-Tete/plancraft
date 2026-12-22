@@ -24,6 +24,7 @@ pub mod elevation;
 pub mod framing;
 pub mod geo;
 pub mod label;
+pub mod layout;
 pub mod roof;
 pub mod roof_skeleton;
 pub mod rooms;

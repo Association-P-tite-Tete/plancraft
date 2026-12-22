@@ -36,6 +36,7 @@ fn sample() -> Project {
         slab_openings: Vec::new(),
         stairs: Vec::new(),
         underlays: Vec::new(),
+        guides: Vec::new(),
         takeoff_shapes: Vec::new(),
         pipes: Vec::new(),
         cabinets: Vec::new(),
@@ -43,6 +44,8 @@ fn sample() -> Project {
         sketch_blocks: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
+        floor_layouts: Vec::new(),
+        wall_finish_zones: Vec::new(),
         drop_ceilings: Vec::new(),
         boxings: Vec::new(),
         electrical_devices: Vec::new(),
@@ -62,6 +65,7 @@ fn sample() -> Project {
         slab_openings: Vec::new(),
         stairs: Vec::new(),
         underlays: Vec::new(),
+        guides: Vec::new(),
         takeoff_shapes: Vec::new(),
         pipes: Vec::new(),
         cabinets: Vec::new(),
@@ -69,6 +73,8 @@ fn sample() -> Project {
         sketch_blocks: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
+        floor_layouts: Vec::new(),
+        wall_finish_zones: Vec::new(),
         drop_ceilings: Vec::new(),
         boxings: Vec::new(),
         electrical_devices: Vec::new(),
@@ -186,6 +192,7 @@ fn req05_aller_retour_par_proprietes() {
                 slab_openings: Vec::new(),
                 stairs: Vec::new(),
                 underlays: Vec::new(),
+                guides: Vec::new(),
                 takeoff_shapes: Vec::new(),
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
@@ -193,6 +200,8 @@ fn req05_aller_retour_par_proprietes() {
                 sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
+                floor_layouts: Vec::new(),
+                wall_finish_zones: Vec::new(),
                 drop_ceilings: Vec::new(),
                 boxings: Vec::new(),
                 electrical_devices: Vec::new(),
@@ -1102,6 +1111,8 @@ fn s11_1_feuilles_et_migration() {
         }],
         titleblock: None,
         revisions: Vec::new(),
+        revision_scheme: Default::default(),
+        revision_tables: Vec::new(),
         tables: Vec::new(),
     });
     p.sheets.push(Sheet {
@@ -1114,6 +1125,8 @@ fn s11_1_feuilles_et_migration() {
         viewports: Vec::new(),
         titleblock: None,
         revisions: Vec::new(),
+        revision_scheme: Default::default(),
+        revision_tables: Vec::new(),
         tables: Vec::new(),
     });
     assert_eq!(p.sheets[0].size(), [420.0, 297.0]);
@@ -1208,7 +1221,10 @@ fn s11_2_cartouche_et_migration() {
             index: "A".into(),
             date: "2026-12-13".into(),
             description: "Création".into(),
+            author: None,
         }],
+        revision_scheme: Default::default(),
+        revision_tables: Vec::new(),
         tables: Vec::new(),
     });
     let bytes = write_project(&p);
@@ -1442,6 +1458,8 @@ fn s17_3_nomenclatures_v34() {
         viewports: Vec::new(),
         titleblock: None,
         revisions: Vec::new(),
+        revision_scheme: Default::default(),
+        revision_tables: Vec::new(),
         tables: vec![SheetTable {
             id: id(83),
             schedule_id: id(80),
@@ -2058,6 +2076,56 @@ fn s15_1_toitures_par_pans_v49() {
     assert_eq!(plancraft_model::v48_to_v49(v48.clone()).unwrap(), v48);
 }
 
+/// S12.11 : remarques BCF (format v55), relues à l'identique ; un projet sans remarque n'écrit
+/// pas `issues` ; un fichier v54 n'a rien à réécrire.
+#[test]
+fn s12_11_remarques_v55() {
+    use plancraft_model::{Issue, IssueCamera, IssueComment, IssueViewpoint, ProjectId};
+    let mut p = sample();
+    let v = serde_json::to_value(&p).unwrap();
+    assert!(v.get("issues").is_none());
+    let id = |n: u128| ProjectId::from_u128(n);
+    p.issues.push(Issue {
+        id: id(1),
+        title: "Linteau".into(),
+        topic_type: "Issue".into(),
+        status: "Open".into(),
+        priority: None,
+        labels: vec!["structure".into()],
+        created_at: "2026-12-19T10:00:00Z".into(),
+        author: "be".into(),
+        modified_at: None,
+        modified_by: None,
+        assigned_to: None,
+        description: None,
+        comments: vec![IssueComment {
+            id: id(2),
+            date: "2026-12-19T10:00:00Z".into(),
+            author: "be".into(),
+            text: Some("à reprendre".into()),
+            viewpoint_id: Some(id(3)),
+        }],
+        viewpoints: vec![IssueViewpoint {
+            id: id(3),
+            camera: Some(IssueCamera {
+                position: [1000.0, 2000.0, 1600.0],
+                direction: [1.0, 0.0, 0.0],
+                up: [0.0, 0.0, 1.0],
+                fov_deg: Some(60.0),
+                view_height: None,
+                aspect_ratio: 1.5,
+            }),
+            ifc_guids: vec!["01eb309s1m080000000003".into()],
+            snapshot_asset_id: None,
+        }],
+    });
+    let text = serde_json::to_string(&p).unwrap();
+    let back: plancraft_model::Project = serde_json::from_str(&text).unwrap();
+    assert_eq!(back.issues, p.issues);
+    let v54 = json!({"levels": []});
+    assert_eq!(plancraft_model::v54_to_v55(v54.clone()).unwrap(), v54);
+}
+
 /// S13.6 : blocs d'esquisse (format v50), relus à l'identique ; un fichier v49 n'a rien à réécrire.
 #[test]
 fn s13_6_esquisse_v50() {
@@ -2209,10 +2277,189 @@ fn s20_3_plan_de_masse_v54() {
     assert_eq!(v["site"]["plans"][0]["setbacks"], true);
 }
 
+/// S03.9 : zones de revêtement mural, champ de niveau facultatif ; un fichier v56 n'a rien à
+/// réécrire.
 #[test]
-fn s06_8_ensoleillement_v53() {
-    let v52 = json!({"site": {}});
-    assert_eq!(plancraft_model::v52_to_v53(v52.clone()).unwrap(), v52);
+fn s03_9_revetements_muraux_v57() {
+    let v56 = json!({"levels": [{"walls": []}]});
+    assert_eq!(plancraft_model::v56_to_v57(v56.clone()).unwrap(), v56);
+    let mut p = sample();
+    assert!(serde_json::to_value(&p).unwrap()["levels"][0]
+        .get("wall_finish_zones")
+        .is_none());
+    p.levels[0]
+        .wall_finish_zones
+        .push(plancraft_model::WallFinishZone {
+            id: id(80),
+            segments: vec![plancraft_model::ZoneSegment {
+                wall_id: id(81),
+                side: plancraft_model::WallSide::Left,
+                start: 0.0,
+                end: 2400.0,
+            }],
+            bottom: 900.0,
+            top: 1500.0,
+            material_id: "wall_tile_white".into(),
+        });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+}
+
+/// S11.8 : auteur des indices, suite numérique et tables des révisions posées (format v58) ;
+/// migration v57 → v58 sans réécriture.
+#[test]
+fn s11_8_revisions_v58() {
+    use plancraft_model::{
+        Orientation, PaperFormat, Revision, RevisionScheme, RevisionTable, Sheet,
+    };
+    let v57 = json!({"sheets": []});
+    assert_eq!(plancraft_model::v57_to_v58(v57.clone()).unwrap(), v57);
+    let mut p = sample();
+    p.sheets.push(Sheet {
+        id: id(97),
+        name: "Plans".into(),
+        format: PaperFormat::A3,
+        size_mm: None,
+        orientation: Orientation::Landscape,
+        margins_mm: [10.0; 4],
+        viewports: Vec::new(),
+        titleblock: None,
+        revisions: vec![Revision {
+            index: "01".into(),
+            date: "2026-12-19".into(),
+            description: "Diffusion".into(),
+            author: Some("C. P.".into()),
+        }],
+        revision_scheme: RevisionScheme::Numbers,
+        revision_tables: vec![RevisionTable {
+            id: id(96),
+            position_mm: [20.0, 200.0],
+        }],
+        tables: Vec::new(),
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["sheets"][0]["revision_scheme"], "numbers");
+    assert_eq!(v["sheets"][0]["revisions"][0]["author"], "C. P.");
+    // Suite par défaut omise.
+    let plain: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(plain.get("sheets").is_none() || plain["sheets"][0].get("revision_scheme").is_none());
+    assert_eq!(RevisionScheme::Letters.index(0), "A");
+    assert_eq!(RevisionScheme::Letters.index(26), "AA");
+    assert_eq!(RevisionScheme::Numbers.index(0), "01");
+    assert_eq!(RevisionScheme::Numbers.index(99), "100");
+}
+
+/// S11.9 : références cadastrales de la fiche du projet (format v59), relues à l'identique ;
+/// migration v58 → v59 sans réécriture.
+#[test]
+fn s11_9_references_cadastrales_v59() {
+    let v58 = json!({"info": {}});
+    assert_eq!(plancraft_model::v58_to_v59(v58.clone()).unwrap(), v58);
+    let mut p = sample();
+    p.info.cadastral_refs = vec!["AB 123".into(), "AB 124".into()];
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["info"]["cadastral_refs"][1], "AB 124");
+}
+
+/// S11.5 : descriptif des travaux (format v60), relu à l'identique ; migration v59 → v60 sans
+/// réécriture.
+#[test]
+fn s11_5_descriptif_v60() {
+    use plancraft_model::{Description, DescriptionParagraph, DescriptionPhase, DescriptionRubric};
+    let v59 = json!({"levels": []});
+    assert_eq!(plancraft_model::v59_to_v60(v59.clone()).unwrap(), v59);
+    let mut p = sample();
+    let level = p.levels[0].id;
+    p.description = Some(Description {
+        language: "fr".into(),
+        phase: DescriptionPhase::Projected,
+        paragraphs: vec![DescriptionParagraph {
+            paragraph_id: format!("{}/floor", id(60)),
+            level_id: level,
+            room_id: id(60),
+            rubric: DescriptionRubric::Floor,
+            text: "Sol : grès cérame.".into(),
+            generated: "Sol : Carrelage gris.".into(),
+            source: "0123456789abcdef".into(),
+            edited: true,
+            stale: true,
+        }],
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["description"]["paragraphs"][0]["rubric"], "floor");
+    let mut bad = v.clone();
+    bad["description"]["paragraphs"][0]["source"] = json!("xyz");
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+}
+
+/// S21.3 : désordres de visite, champ facultatif ; un fichier v60 n'a rien à réécrire.
+#[test]
+fn s21_3_desordres_v61() {
+    let v60 = json!({"levels": []});
+    assert_eq!(plancraft_model::v60_to_v61(v60.clone()).unwrap(), v60);
+    let mut p = sample();
+    assert!(
+        serde_json::to_value(&p).unwrap().get("defects").is_none(),
+        "vide omis"
+    );
+    p.defects.push(plancraft_model::Defect {
+        id: id(80),
+        number: 1,
+        level_id: p.levels[0].id,
+        position: [1200.0, 800.0],
+        kind: plancraft_model::DefectKind::Crack,
+        severity: 2,
+        comment: Some("Fissure verticale".into()),
+        photos: vec!["ab".repeat(32)],
+        view_dir_deg: Some(90.0),
+    });
+    let v = serde_json::to_value(&p).unwrap();
+    assert_eq!(v["defects"][0]["kind"], "crack");
+    let back: Project = serde_json::from_value(v).unwrap();
+    assert_eq!(back, p);
+}
+
+/// S04.5 : calepinages des sols, champ de niveau facultatif ; un fichier v61 n'a rien à
+/// réécrire.
+#[test]
+fn s04_5_calepinage_v62() {
+    let v61 = json!({"levels": [{"rooms": []}]});
+    assert_eq!(plancraft_model::v61_to_v62(v61.clone()).unwrap(), v61);
+    let mut p = sample();
+    assert!(serde_json::to_value(&p).unwrap()["levels"][0]
+        .get("floor_layouts")
+        .is_none());
+    p.levels[0]
+        .floor_layouts
+        .push(plancraft_model::FloorLayout {
+            id: id(90),
+            room_id: id(91),
+            material_id: "tile".into(),
+            tile: [600.0, 600.0],
+            joint: 3.0,
+            pattern: plancraft_model::LayoutPattern::Herringbone,
+            offset_ratio: None,
+            origin: Some([0.0, 0.0]),
+            angle_deg: 0.0,
+            reuse_offcuts: true,
+            min_cut: Some(40.0),
+        });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["levels"][0]["floor_layouts"][0]["pattern"], "herringbone");
+}
+
+#[test]
+fn s06_8_ensoleillement_v63() {
+    let v62 = json!({"site": {}});
+    assert_eq!(plancraft_model::v62_to_v63(v62.clone()).unwrap(), v62);
     let mut p = sample();
     p.site.location = Some(plancraft_model::Location {
         lat: 47.32,

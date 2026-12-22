@@ -34,4 +34,5 @@ wgpu = { version = "30.0.2", features = ["webgl"] }
 web-sys = { version = "0.3.107", features = ["HtmlCanvasElement"] }
 
 [dev-dependencies]
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 gltf = { version = "1.4.1", default-features = false, features = ["utils", "names"] }
