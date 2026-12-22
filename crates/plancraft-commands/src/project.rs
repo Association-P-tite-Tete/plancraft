@@ -71,6 +71,11 @@ pub trait Env: Send + Sync {
         let _ = (bytes, to);
         Err(crate::dxf::converter_missing())
     }
+    /// Lit une ressource d'un service public en ligne (requête GET, `https` seulement, sans
+    /// clé ni identifiant : S20.2/REQ-06). Sans accès au réseau fourni par l'hôte : `io_error`.
+    fn http_get(&self, url: &str) -> Result<Vec<u8>, IoError> {
+        Err(IoError::unsupported(url))
+    }
 }
 
 /// Clé du stockage de l'application acceptée : relative, sans `..`, `\` ni `:`.
@@ -320,6 +325,10 @@ impl Env for SystemEnv {
         crate::dxf::run_converter(&program, bytes, to, crate::dxf::CONVERTER_TIMEOUT)
     }
 
+    fn http_get(&self, url: &str) -> Result<Vec<u8>, IoError> {
+        crate::http::get(url)
+    }
+
     fn random_bytes(&self) -> [u8; 10] {
         use std::hash::{BuildHasher, Hasher};
         use std::sync::atomic::{AtomicU64, Ordering};
@@ -414,10 +423,22 @@ pub struct Workspace {
     pub ui_theme: Option<crate::theme::Theme>,
     /// Thème du système, fourni par l'hôte (sombre ou non) : résout le thème `system`.
     pub system_dark: bool,
+    /// Langue de l'interface choisie dans la session (S22.2) ; absente : préférence gardée.
+    pub ui_language: Option<String>,
+    /// Langues du système, fournies par l'hôte dans l'ordre de préférence (`en-GB`, `fr`) :
+    /// langue de l'interface quand aucune n'est choisie (S22.2/REQ-01).
+    pub system_languages: Vec<String>,
+    /// Outil actif de l'application (S14.10), partagé par l'interface, la CLI et l'agent.
+    pub active_tool: Option<crate::active_tool::ActiveTool>,
     /// Opérations d'historique gardées en mémoire par document (S01.3/REQ-12).
     pub history_limit: usize,
     /// Réglages de la sauvegarde automatique (S01.7).
     pub autosave: AutosaveSettings,
+    /// Onglets de vues de chaque document ouvert (S24.3), état de session.
+    pub ui_views: BTreeMap<String, crate::ui_views::ViewTabs>,
+    /// La session précédente de l'application ne s'est pas terminée normalement (S25.10),
+    /// posé par [`crate::recovery::begin_session`].
+    pub unclean_exit: bool,
     next_doc: u64,
     env: Arc<dyn Env>,
     /// Progression de la commande longue en cours, branchée par l'appelant (S02.6).
@@ -440,8 +461,13 @@ impl Workspace {
             ui_mode: None,
             ui_theme: None,
             system_dark: false,
+            ui_language: None,
+            system_languages: Vec::new(),
+            active_tool: None,
             history_limit: DEFAULT_HISTORY_LIMIT,
             autosave: AutosaveSettings::default(),
+            ui_views: BTreeMap::new(),
+            unclean_exit: false,
             next_doc: 1,
             env,
             progress: None,
@@ -699,6 +725,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_query(ProjectDescribeSchema)?;
     crate::file::register(reg)?;
     crate::autosave::register(reg)?;
+    crate::recovery::register(reg)?;
 
     crate::level::register(reg)?;
     crate::view::register(reg)?;
@@ -717,6 +744,8 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::i18n_catalog::register(reg)?;
     crate::ceiling::register(reg)?;
     crate::io::register(reg)?;
+    crate::issue::register(reg)?;
+    crate::sh3d::register(reg)?;
     crate::surface::register(reg)?;
     crate::lot::register(reg)?;
     crate::planning_area::register(reg)?;
@@ -727,24 +756,37 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::elec_circuit::register(reg)?;
     crate::library::register(reg)?;
     crate::object::register(reg)?;
+    crate::replace::register(reg)?;
     crate::plumbing::register(reg)?;
     crate::pipe::register(reg)?;
     crate::kitchen::register(reg)?;
     crate::roof::register(reg)?;
+    crate::framing::register(reg)?;
     crate::imported::register_commands(reg)?;
     crate::mode::register(reg)?;
+    crate::ui_layout::register(reg)?;
+    crate::snap::register(reg)?;
+    crate::ui_views::register(reg)?;
     crate::theme::register(reg)?;
+    crate::language::register(reg)?;
+    crate::prefs::register(reg)?;
     crate::icon::register(reg)?;
     crate::block::register(reg)?;
     crate::describe::register(reg)?;
     crate::layer::register(reg)?;
     crate::template::register(reg)?;
+    crate::sample::register(reg)?;
     crate::regulatory::register(reg)?;
     crate::elevation::register(reg)?;
     crate::section::register(reg)?;
     crate::sheet::register(reg)?;
     crate::titleblock::register(reg)?;
+    crate::defect::register(reg)?;
+    crate::description::register(reg)?;
+    crate::diagnostic::register(reg)?;
     crate::site::register(reg)?;
+    crate::cadastre::register(reg)?;
+    crate::siteplan::register(reg)?;
     crate::dimension::register(reg)?;
     crate::annotation::register(reg)?;
     crate::notes::register(reg)?;
@@ -758,10 +800,14 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::proposal::register(reg)?;
     crate::underlay::register(reg)?;
     crate::trace::register(reg)?;
+    crate::sketch::register(reg)?;
     crate::variant::register(reg)?;
     crate::dxf::register(reg)?;
     crate::selection::register(reg)?;
-    crate::history::register(reg)
+    crate::active_tool::register(reg)?;
+    crate::history::register(reg)?;
+    crate::audit::register(reg)?;
+    crate::help::register(reg)
 }
 
 /// Registre complet de PlanCraft : commandes intégrées et commandes métier.
@@ -769,6 +815,9 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
 pub fn registry() -> Registry<Workspace> {
     let mut reg = Registry::new();
     register(&mut reg).expect("commandes du projet valides");
+    // Outils de l'interface (S14.9) : une déclaration invalide arrête la construction.
+    reg.declare_tools(crate::tools::TOOLS)
+        .unwrap_or_else(|e| panic!("outils du registre invalides : {} {:?}", e.code, e.params));
     reg
 }
 

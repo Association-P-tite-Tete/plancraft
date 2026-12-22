@@ -1,0 +1,85 @@
+{
+  "steps": [
+    {
+      "propose": "Étage, escalier et trémie",
+      "steps": [
+        {
+          "command": "level.create",
+          "input": {
+            "name": "R+1",
+            "kind": "storey",
+            "storey_height": 2500,
+            "floor_thickness": 200,
+            "level_id": "${uuid:r1}"
+          }
+        },
+        {
+          "command": "wall.create",
+          "input": {
+            "level_id": "${uuid:r1}",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                10000,
+                0
+              ],
+              [
+                10000,
+                8000
+              ],
+              [
+                0,
+                8000
+              ]
+            ],
+            "closed": true,
+            "thickness": 200
+          }
+        },
+        {
+          "command": "stair.create",
+          "input": {
+            "from_level_id": "${level}",
+            "to_level_id": "${uuid:r1}",
+            "shape": "straight",
+            "origin": [
+              1000,
+              1000
+            ],
+            "direction_deg": 90,
+            "width": 900,
+            "stair_id": "${uuid:escalier}"
+          }
+        },
+        {
+          "command": "slab_opening.create",
+          "input": {
+            "level_id": "${uuid:r1}",
+            "polygon": [
+              [
+                550,
+                1000
+              ],
+              [
+                1450,
+                1000
+              ],
+              [
+                1450,
+                4640
+              ],
+              [
+                550,
+                4640
+              ]
+            ],
+            "usage": "stairs"
+          }
+        }
+      ]
+    }
+  ]
+}

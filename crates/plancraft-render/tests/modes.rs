@@ -80,7 +80,7 @@ fn req01_req06_bascule_et_profil() {
     assert_eq!(g["mode"], "simple");
     let p = &g["profile"];
     // REQ-06 : outils visibles, propriétés masquées, valeurs par défaut.
-    assert_eq!(p["tools"], json!(["select", "wall", "place"]));
+    assert_eq!(p["tools"], json!(["select", "wall", "partition", "place"]));
     assert!(p["hidden_tools"]
         .as_array()
         .unwrap()
@@ -130,7 +130,11 @@ fn req07_preference_hors_projet() {
     let env = Arc::new(TestEnv::default());
     let mut ws = Workspace::new(env.clone());
     run(&reg, &mut ws, "mode.set", json!({"mode": "simple"}));
-    assert!(env.data.lock().unwrap().contains_key(mode::PREFERENCE_KEY));
+    assert!(env
+        .data
+        .lock()
+        .unwrap()
+        .contains_key(plancraft_commands::prefs::PREFERENCE_KEY));
     // Nouvelle session (redémarrage) : le mode est retrouvé.
     let mut again = Workspace::new(env.clone());
     assert_eq!(

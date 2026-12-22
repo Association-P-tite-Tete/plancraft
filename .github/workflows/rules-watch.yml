@@ -1,0 +1,36 @@
+# Veille réglementaire (S18.8) : une fois par mois, liste les versions de règles en vigueur
+# vérifiées depuis plus de 12 mois et ouvre ou met à jour UN ticket d'alerte (étiquette
+# rules-watch). N'écrit que des tickets, jamais les fichiers de règles.
+# Essai à la main : antidater `verified_on` d'une règle sur une branche, puis lancer ce workflow
+# sur cette branche (Run workflow) : le ticket liste la règle.
+name: Veille réglementaire
+on:
+  schedule:
+    - cron: "41 4 1 * *"
+  workflow_dispatch:
+    inputs:
+      today:
+        description: "Date du relevé (AAAA-MM-JJ), vide : aujourd'hui"
+        required: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: rules-watch
+  cancel-in-progress: false
+
+jobs:
+  alerte:
+    name: Règles à revérifier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Ticket d'alerte
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TODAY: ${{ inputs.today }}
+        run: python3 scripts/rules_watch.py alert ${TODAY:+--today "$TODAY"}

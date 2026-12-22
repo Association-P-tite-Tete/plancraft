@@ -1,16 +1,43 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Ajoute un indice (A, B, C…) avec sa date et sa description au tableau des indices d'une feuille.",
+  "description": "Ajoute à une ou plusieurs feuilles un indice de révision (A, B, C… ou 01, 02…) avec sa date, son auteur et l'objet de la modification.",
   "errors": [
     "command_not_found",
     "doc_not_found",
     "invalid_input",
+    "revision_description_required",
+    "revision_scheme_locked",
     "sheet_not_found"
   ],
   "input": {
+    "$defs": {
+      "RevisionScheme": {
+        "description": "Suite des indices de révision d'une feuille (S11.8/REQ-02).",
+        "oneOf": [
+          {
+            "const": "letters",
+            "description": "`A`, `B`… `Z`, `AA`…",
+            "type": "string"
+          },
+          {
+            "const": "numbers",
+            "description": "`01`, `02`… `99`, `100`…",
+            "type": "string"
+          }
+        ]
+      }
+    },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
+      "author": {
+        "description": "Auteur de la modification.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "date": {
         "description": "Date `AAAA-MM-JJ` ; par défaut aujourd'hui.",
         "type": [
@@ -20,8 +47,7 @@
         "x-plancraft-mode": "simple"
       },
       "description": {
-        "description": "Description de la modification.",
-        "minLength": 1,
+        "description": "Objet de la modification ; vide : `revision_description_required`.",
         "type": "string",
         "x-plancraft-mode": "simple"
       },
@@ -30,16 +56,32 @@
         "type": "string",
         "x-plancraft-mode": "simple"
       },
-      "sheet_id": {
-        "description": "Feuille visée.",
-        "format": "uuid",
-        "type": "string",
+      "scheme": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/RevisionScheme"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Suite des indices (`letters` : A, B… ; `numbers` : 01, 02…), retenue pour les feuilles\nqui n'ont encore aucun indice (S11.8/REQ-02).",
+        "x-plancraft-mode": "simple"
+      },
+      "sheet_ids": {
+        "description": "Feuilles qui reçoivent l'indice (S11.8/REQ-05).",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "minItems": 1,
+        "type": "array",
         "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "doc",
-      "sheet_id",
+      "sheet_ids",
       "description"
     ],
     "title": "RevisionAddInput",
@@ -48,19 +90,41 @@
   },
   "kind": "write",
   "output": {
+    "$defs": {
+      "AddedRevision": {
+        "properties": {
+          "index": {
+            "description": "Indice ajouté (`A`, `B`… ou `01`, `02`…).",
+            "type": "string"
+          },
+          "sheet_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sheet_id",
+          "index"
+        ],
+        "type": "object"
+      }
+    },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
       "date": {
-        "description": "Date de l'indice.",
+        "description": "Date des indices.",
         "type": "string"
       },
-      "revision": {
-        "description": "Indice ajouté (`A`, `B`…).",
-        "type": "string"
+      "revisions": {
+        "description": "Indice ajouté à chaque feuille, dans l'ordre de `sheet_ids`.",
+        "items": {
+          "$ref": "#/$defs/AddedRevision"
+        },
+        "type": "array"
       }
     },
     "required": [
-      "revision",
+      "revisions",
       "date"
     ],
     "title": "RevisionAddOutput",

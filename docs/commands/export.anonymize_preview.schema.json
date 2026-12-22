@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les données personnelles du client qu'un export anonymisé retirera et les textes libres du plan qui les citent.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "PreviewInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "FreeTextHit": {
+        "description": "Texte libre qui cite une donnée personnelle.",
+        "properties": {
+          "keys": {
+            "description": "Champs personnels cités.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "object_id": {
+            "description": "Objet qui porte le texte ; absent : champ du projet lui-même (nom…).",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "description": "Chemin JSON du texte dans `project.json`.",
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "text",
+          "keys"
+        ],
+        "type": "object"
+      },
+      "PreviewField": {
+        "properties": {
+          "key": {
+            "description": "Clé du champ personnel (`client_name`, `client_address`, `phone`, `email`,\n`site_address`, `cadastral_refs`).",
+            "type": "string"
+          },
+          "replacement": {
+            "description": "Libellé qui la remplace dans le fichier produit.",
+            "type": "string"
+          },
+          "value_preview": {
+            "description": "Début de la valeur retirée.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "value_preview",
+          "replacement"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "fields": {
+        "description": "Champs retirés par un export anonymisé.",
+        "items": {
+          "$ref": "#/$defs/PreviewField"
+        },
+        "type": "array"
+      },
+      "free_text_hits": {
+        "description": "Textes libres qui citent une donnée personnelle, à relire avant d'exporter.",
+        "items": {
+          "$ref": "#/$defs/FreeTextHit"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "fields",
+      "free_text_hits"
+    ],
+    "title": "PreviewOutput",
+    "type": "object"
+  },
+  "title": "export.anonymize_preview"
+}
