@@ -1,0 +1,48 @@
+{
+  "id": "maison-r1",
+  "titre": "Maison fictive R+1 avec cave",
+  "fictif": true,
+  "releve": "releve.json",
+  "cahier_des_charges": "cahier-des-charges.md",
+  "scenario": "scenario.md",
+  "script": "scripted.json",
+  "tolerances": { "ecart_max_mm": 20, "surface_pct": 1 },
+  "limites": { "max_tool_calls": 400, "max_seconds": 7200 },
+  "outils": [
+    "wall.list", "opening.list", "room.list", "stair.list", "stair.check", "slab_opening.list", "underlay.detect_lines",
+    "surface.report", "kitchen.list", "kitchen.check", "plumb.fixture.list", "plumb.pipe.list", "plumb.check",
+    "elec.list", "elec.panel.list", "elec.circuit.list", "rules.check", "layer.list", "view.list", "view.apply",
+    "elevation.list", "dimension.list", "sheet.list", "titleblock.list", "export.pdf", "export.ifc", "project.save"
+  ],
+  "livrables": [
+    { "id": "plan-cave", "label": "Plan coté de la cave", "fichier": "plan-cave.pdf", "format_mm": [420, 297], "textes": ["Plan coté Cave", "825"] },
+    { "id": "plan-rdc", "label": "Plan coté du RDC", "fichier": "plan-rdc.pdf", "format_mm": [420, 297], "textes": ["Plan coté RDC", "825"] },
+    { "id": "plan-etage", "label": "Plan coté de l'étage", "fichier": "plan-etage.pdf", "format_mm": [420, 297], "textes": ["Plan coté R+1", "825"] },
+    { "id": "electricite", "label": "Plan électrique", "fichier": "plan-electrique.pdf", "format_mm": [594, 420], "textes": ["Plan électrique"] },
+    { "id": "plomberie", "label": "Plan de plomberie", "fichier": "plan-plomberie.pdf", "format_mm": [594, 420], "textes": ["Plan de plomberie"] },
+    { "id": "cuisine", "label": "Élévations de cuisine", "fichier": "elevations-cuisine.pdf", "format_mm": [594, 420], "textes": ["Élévations de cuisine", "91"] },
+    { "id": "a0", "label": "Planche A0", "fichier": "dossier-a0.pdf", "format_mm": [1189, 841], "textes": ["Dossier complet", "825", "1:50"] },
+    { "id": "ifc", "label": "Maquette IFC", "fichier": "maison.ifc" }
+  ],
+  "criteres": [
+    { "id": "niveaux", "label": "Trois niveaux", "command": "level.list", "select": "levels", "agg": "count", "op": "eq", "value": 3 },
+    { "id": "escaliers", "label": "Deux escaliers", "command": "stair.list", "select": "stairs", "agg": "count", "op": "eq", "value": 2 },
+    { "id": "stair-check", "label": "stair.check : aucun contrôle en échec", "command": "stair.check", "input": { "stair_id": "${item}" }, "foreach": { "command": "stair.list", "select": "stairs", "id": "computed.stair_id" }, "select": "*.checks.*", "where": { "status": "fail" }, "agg": "count", "op": "eq", "value": 0 },
+    { "id": "stair-check-fait", "label": "stair.check : quatre contrôles réussis par escalier", "command": "stair.check", "input": { "stair_id": "${item}" }, "foreach": { "command": "stair.list", "select": "stairs", "id": "computed.stair_id" }, "select": "*.checks.*", "where": { "status": "pass" }, "agg": "count", "op": "ge", "value": 8 },
+    { "id": "plumb-check", "label": "plumb.check : aucune erreur bloquante", "command": "plumb.check", "select": "issues", "where": { "severity": "error" }, "agg": "count", "op": "eq", "value": 0 },
+    { "id": "kitchen-check", "label": "kitchen.check : aucune erreur bloquante", "command": "kitchen.check", "select": "issues", "where": { "severity": "error" }, "agg": "count", "op": "eq", "value": 0 },
+    { "id": "kitchen-passage", "label": "kitchen.check : passages d'au moins 90 cm", "command": "kitchen.check", "select": "issues", "where": { "kind": "clearance" }, "agg": "count", "op": "eq", "value": 0 },
+    { "id": "salle-d-eau", "label": "Salle d'eau créée", "command": "room.list", "select": "rooms", "where": { "usage": ["shower_room", "bathroom"] }, "agg": "count", "op": "eq", "value": 1 },
+    { "id": "cuisine", "label": "Meubles bas sur deux murs", "command": "kitchen.list", "select": "cabinets", "where": { "kind": ["base", "corner", "sink", "drawers", "filler"] }, "agg": "distinct:wall_id", "op": "eq", "value": 2 },
+    { "id": "sanitaires", "label": "Douche, lavabo, WC, évier, lave-vaisselle et ballon", "command": "plumb.fixture.list", "select": "fixtures", "agg": "distinct:kind", "op": "ge", "value": 6 },
+    { "id": "evacuations", "label": "Chaque appareil raccordé à une évacuation", "command": "plumb.pipe.list", "select": "pipes", "where": { "network": "waste", "connected_to": { "op": "ne", "value": [] } }, "agg": "distinct:connected_to", "op": "ge", "value": 6 },
+    { "id": "eau-chaude", "label": "Eau chaude aux quatre points de puisage et au ballon", "command": "plumb.pipe.list", "select": "pipes", "where": { "network": "hot", "connected_to": { "op": "ne", "value": [] } }, "agg": "distinct:connected_to", "op": "ge", "value": 4 },
+    { "id": "prises", "label": "Prises dans chaque pièce", "command": "elec.list", "select": "devices", "where": { "kind": ["socket", "switched_socket", "usb_socket", "waterproof_socket"], "room_id": { "op": "exists" } }, "agg": "distinct:room_id", "op": "ge", "value": 7 },
+    { "id": "tableau", "label": "Un tableau électrique", "command": "elec.panel.list", "select": "panels", "agg": "count", "op": "ge", "value": 1 },
+    { "id": "rattachees", "label": "Aucun point sans circuit", "command": "elec.circuit.list", "select": "unassigned", "agg": "count", "op": "eq", "value": 0 },
+    { "id": "circuits", "label": "Aucun circuit surchargé", "command": "elec.circuit.list", "select": "circuits", "where": { "overloaded": true }, "agg": "count", "op": "eq", "value": 0 },
+    { "id": "referentiel", "label": "rules.check : aucune erreur", "command": "rules.check", "select": "findings", "where": { "severity": "error" }, "agg": "count", "op": "eq", "value": 0 },
+    { "id": "elevations", "label": "Deux élévations de cuisine", "command": "elevation.list", "select": "elevations", "where": { "kind": "interior" }, "agg": "count", "op": "ge", "value": 2 },
+    { "id": "a0-complete", "label": "Planche A0 : au moins onze dessins", "command": "sheet.list", "select": "sheets.*.viewports", "agg": "longest", "op": "ge", "value": 11 }
+  ]
+}
