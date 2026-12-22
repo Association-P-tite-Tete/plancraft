@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Contrôle le projet exporté en IFC, ou un fichier IFC, avec un fichier IDS 1.0 : objets conformes et non conformes par spécification, avec la facette en défaut.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "file_not_found",
+    "invalid_ids",
+    "invalid_ifc",
+    "invalid_input",
+    "io_error",
+    "unsupported_schema"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "default": null,
+        "description": "Document contrôlé (exporté en IFC4 en mémoire). Exclusif de `ifc_path`.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "ids_path": {
+        "description": "Fichier IDS 1.0.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "ifc_path": {
+        "default": null,
+        "description": "Fichier IFC contrôlé à la place du projet (REQ-04).",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "ids_path"
+    ],
+    "title": "ValidateInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Failure": {
+        "description": "Objet non conforme : facette en défaut, attendu et trouvé.",
+        "properties": {
+          "entity": {
+            "description": "Classe IFC de l'objet.",
+            "type": "string"
+          },
+          "expected": {
+            "type": "string"
+          },
+          "facet": {
+            "description": "Facette en défaut : `entity`, `attribute`, `classification`, `property`, `material`,\n`partOf` ou `applicability`.",
+            "type": "string"
+          },
+          "found": {
+            "type": "string"
+          },
+          "guid": {
+            "description": "GlobalId de l'objet (`#n` pour une entité sans GlobalId), vide si la spécification échoue\nfaute d'objet concerné.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "guid",
+          "entity",
+          "facet",
+          "expected",
+          "found"
+        ],
+        "type": "object"
+      },
+      "SpecReport": {
+        "description": "Résultat d'une spécification.",
+        "properties": {
+          "applicable": {
+            "description": "Nombre d'objets concernés (applicabilité).",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "conforming": {
+            "description": "GlobalId des objets conformes.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "failed": {
+            "items": {
+              "$ref": "#/$defs/Failure"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "other_version": {
+            "description": "La version IFC du fichier n'est pas visée par la spécification (contrôlée quand même).",
+            "type": "boolean"
+          },
+          "passed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "passed",
+          "other_version",
+          "applicable",
+          "conforming",
+          "failed"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Rapport complet.",
+    "properties": {
+      "ifc_schema": {
+        "type": "string"
+      },
+      "passed": {
+        "type": "boolean"
+      },
+      "specifications": {
+        "items": {
+          "$ref": "#/$defs/SpecReport"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "ifc_schema",
+      "passed",
+      "specifications"
+    ],
+    "title": "Report",
+    "type": "object"
+  },
+  "title": "ifc.validate"
+}

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "steps": [
+    {"id": "p", "command": "project.new", "input": {"name": "S03.11 édition des murs"}},
+    {"id": "niveaux", "command": "level.list", "input": {"doc": "$ref:p.doc"}},
+    {"id": "maison", "command": "wall.create", "input": {"doc": "$ref:p.doc", "level_id": "$ref:niveaux.levels.0.level_id", "points": [[0, 0], [9000, 0], [9000, 7000], [0, 7000]], "closed": true, "thickness": 200, "height": 2500}},
+    {"id": "refend", "command": "wall.create", "input": {"doc": "$ref:p.doc", "level_id": "$ref:niveaux.levels.0.level_id", "points": [[4000, 0], [4000, 7000]], "thickness": 100, "height": 2500}},
+    {"id": "porte", "command": "door.place", "input": {"doc": "$ref:p.doc", "wall_id": "$ref:maison.wall_ids.0", "kind": "swing", "offset": 6000, "width": 900, "height": 2100}},
+    {"id": "avant", "command": "room.list", "input": {"doc": "$ref:p.doc"}},
+    {"id": "scinde", "command": "wall.split", "input": {"doc": "$ref:p.doc", "wall_id": "$ref:maison.wall_ids.0", "at": 4000}},
+    {"id": "joint", "command": "wall.join", "input": {"doc": "$ref:p.doc", "wall_ids": "$ref:scinde.wall_ids"}},
+    {"id": "apres", "command": "room.list", "input": {"doc": "$ref:p.doc"}}
+  ]
+}

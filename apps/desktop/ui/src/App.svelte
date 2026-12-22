@@ -1,13 +1,14 @@
 <script>
   // Panneau affiché dans cette webview : barre d'outils, panneau latéral ou barre d'état.
   import { onMount } from "svelte";
-  import { api } from "./lib/api.js";
+  import { api, exporter } from "./lib/api.js";
   import { translator } from "./lib/i18n.js";
   import Toolbar from "./Toolbar.svelte";
   import ViewTabs from "../../../shared/ui/views/ViewTabs.svelte";
   import Rail from "../../../shared/ui/rail/Rail.svelte";
   import CommandBar from "../../../shared/ui/commandbar/CommandBar.svelte";
   import VariantCompare from "../../../shared/ui/variant/VariantCompare.svelte";
+  import ExportDialog from "../../../shared/ui/export/ExportDialog.svelte";
   import Side from "./Side.svelte";
   import StatusBar from "./StatusBar.svelte";
   import Preferences from "../../../shared/ui/prefs/Preferences.svelte";
@@ -60,7 +61,9 @@
 
 {#if state}
   <div class="panel {panel}" data-panel={panel} lang={state.lang}>
-    {#if panel === "toolbar"}
+    {#if panel === "export" || panel === "print"}
+      <ExportDialog {exporter} {t} mode={panel} />
+    {:else if panel === "toolbar"}
       <Toolbar {state} {t} {run} />
     {:else if panel === "views"}
       <ViewTabs
@@ -90,6 +93,18 @@
         }}
         applyTool={async () => {
           await api.applyTool();
+          await refresh();
+        }}
+        inlineText={state.status.inline_text}
+        submitText={async (text) => {
+          try {
+            await api.annotationText(text);
+          } finally {
+            await refresh();
+          }
+        }}
+        cancelText={async () => {
+          await api.cancelText();
           await refresh();
         }}
         typeLength={async (text) => {

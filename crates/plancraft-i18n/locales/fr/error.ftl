@@ -29,6 +29,7 @@ error-level-not-found = Le niveau « { $level_id } » n'existe pas.
 error-level-overlap = Le niveau « { $name } » chevaucherait le niveau « { $other } ».
 error-level-name-taken = Un niveau s'appelle déjà « { $name } ».
 error-level-not-empty = Le niveau « { $name } » contient { $objects } objet(s) : confirmez la suppression.
+error-last-level = Le niveau « { $name } » est le seul du projet : il ne peut pas être supprimé.
 error-view-name-taken = Une vue nommée « { $name } » existe déjà.
 error-view-not-found = La vue « { $view_id } » n'existe pas.
 error-style-not-found = Le style « { $style_id } » n'existe pas.
@@ -93,6 +94,8 @@ error-parcel-not-found = { $source ->
    *[other] Le projet n'a pas de parcelle.
 }
 error-parcel-missing = Le projet n'a pas de parcelle : dessinez-la ou importez-la du cadastre avant le plan de masse.
+error-invalid-location = Position invalide ({ $field }) : latitude de -90 à 90°, longitude de -180 à 180°, fuseau horaire IANA connu (par exemple Europe/Paris).
+error-location-missing = Le projet n'est pas placé sur la carte : donnez sa latitude et sa longitude avant de régler le soleil.
 error-feature-not-found = L'élément de terrain « { $feature_id } » n'existe pas.
 error-cadastre-unreachable = Le service du cadastre ({ $service }) ne répond pas : vérifiez la connexion à Internet, puis réessayez.
 error-invalid-length = Valeur « { $text } » illisible : tape une longueur positive ou un calcul simple, par exemple 350-7 ou 120/2.
@@ -191,6 +194,17 @@ error-tool-duplicate = L'outil « { $id } » est déclaré deux fois (commande �
 error-tool-not-found = Aucun outil « { $tool } » au registre.
 error-tool-gesture-invalid = Le geste « { $gesture } » de l'outil « { $tool } » ne trouve pas ses champs dans la commande « { $command } ».
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
+error-split-out-of-range = Le point de coupe doit être à l'intérieur du mur ({ $length } mm de long), à au moins 1 mm de ses extrémités.
+error-split-through-opening = Le point de coupe traverse l'ouverture ou la niche « { $opening_id } ».
+error-walls-not-aligned = Les deux murs ne sont pas alignés (0,5° et 1 mm de tolérance).
+error-walls-differ = Les deux murs n'ont pas même type, épaisseur, hauteur et catégorie.
+error-walls-not-touching = Les deux murs ne se touchent pas bout à bout.
+error-no-intersection = Le prolongement du mur ne rencontre pas le tracé du mur cible.
+error-walls-not-chained = Les murs ne forment pas une seule chaîne raccordée bout à bout.
+error-element-not-found = L'élément « { $id } » n'existe pas dans ce document.
+error-clipboard-empty = Le presse-papiers est vide : copiez d'abord des éléments.
+error-array-too-large = Réseau de { $count } exemplaires refusé : { $max } au plus.
+error-degenerate-axis = L'axe de symétrie doit passer par deux points distincts.
 error-help-not-found = Aucune page d'aide pour « { $id } ».
 
 error-issue-not-found = La remarque « { $issue_id } » n'existe pas.
@@ -216,3 +230,7 @@ error-format-not-supported = « { $name } » est au format { $format_id }, que P
 
 # S25.2
 error-storage-failed = Les préférences ne peuvent pas être enregistrées dans « { $path } ».
+
+# S12.12
+error-invalid-ids = Le fichier IDS n'est pas conforme au schéma IDS 1.0 ({ $detail }).
+error-invalid-ifc = Le fichier IFC est illisible à la ligne { $line } ({ $detail }).

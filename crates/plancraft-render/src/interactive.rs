@@ -6,6 +6,7 @@ use plancraft_commands::{CommandError, Workspace};
 use plancraft_model::ProjectId;
 
 use crate::command::{plan_drawing_as_set, RenderInput};
+use crate::index::SpatialIndex;
 use crate::scene::{Point, Scene};
 use crate::{Image, PlanRenderer};
 use plancraft_commands::view::PlanView;
@@ -62,11 +63,24 @@ impl PlanFrame {
             .collect()
     }
 
+    /// Objets choisis par un rectangle de sélection, au niveau montré (S24.17).
+    pub fn pick_box(&self, area: &crate::selection_box::SelectionBox) -> Vec<ProjectId> {
+        area.pick(&self.scene, self.level)
+    }
+
     /// Trace les objets sélectionnés par-dessus l'image.
     pub fn draw_selection(&mut self, ids: &[ProjectId]) {
         for line in self.outlines(ids) {
             let px: Vec<[f64; 2]> = line.iter().map(|p| self.view.to_screen(*p)).collect();
             draw_polyline(&mut self.image, &px, 3.0, selection_rgba());
+        }
+    }
+
+    /// Trace des traits (mm) par-dessus l'image, d'une couleur et d'une épaisseur en pixels.
+    pub fn draw_strokes(&mut self, strokes: &[Vec<Point>], width: f64, rgba: [u8; 4]) {
+        for line in strokes {
+            let px: Vec<[f64; 2]> = line.iter().map(|p| self.view.to_screen(*p)).collect();
+            draw_polyline(&mut self.image, &px, width, rgba);
         }
     }
 
@@ -90,16 +104,7 @@ pub fn plan_frame(
     view_id: &str,
     viewport: [u32; 2],
 ) -> Result<PlanFrame, CommandError> {
-    let input = RenderInput {
-        doc: doc.to_owned(),
-        view: view_id.to_owned(),
-        level_id: None,
-        bbox: None,
-        object_ids: None,
-        width: Some(viewport[0]),
-        height: Some(viewport[1]),
-        labels: false,
-    };
+    let input = plan_input(doc, view_id, viewport);
     let viewport = [viewport[0].max(1), viewport[1].max(1)];
     let d = plan_drawing_as_set(ws, &input, viewport)?;
     let image = renderer.render_full(&d.scene, &d.view, d.level, d.ghost, &d.underlays);
@@ -122,16 +127,7 @@ pub fn present_plan(
     view_id: &str,
     viewport: [u32; 2],
 ) -> Result<PlanFrame, CommandError> {
-    let input = RenderInput {
-        doc: doc.to_owned(),
-        view: view_id.to_owned(),
-        level_id: None,
-        bbox: None,
-        object_ids: None,
-        width: Some(viewport[0]),
-        height: Some(viewport[1]),
-        labels: false,
-    };
+    let input = plan_input(doc, view_id, viewport);
     let viewport = [viewport[0].max(1), viewport[1].max(1)];
     let d = plan_drawing_as_set(ws, &input, viewport)?;
     renderer
@@ -147,6 +143,56 @@ pub fn present_plan(
         level: d.level,
         scene: d.scene,
     })
+}
+
+fn plan_input(doc: &str, view_id: &str, viewport: [u32; 2]) -> RenderInput {
+    RenderInput {
+        doc: doc.to_owned(),
+        view: view_id.to_owned(),
+        level_id: None,
+        bbox: None,
+        object_ids: None,
+        width: Some(viewport[0]),
+        height: Some(viewport[1]),
+        labels: false,
+    }
+}
+
+/// Vue plan sans image, quand la machine n'a aucun adaptateur graphique : la scène et la vue
+/// suffisent à retrouver l'objet sous un clic ([`pick_scene`]).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn plan_scene(
+    ws: &Workspace,
+    doc: &str,
+    view_id: &str,
+    viewport: [u32; 2],
+) -> Result<PlanFrame, CommandError> {
+    let input = plan_input(doc, view_id, viewport);
+    let viewport = [viewport[0].max(1), viewport[1].max(1)];
+    let d = plan_drawing_as_set(ws, &input, viewport)?;
+    Ok(PlanFrame {
+        image: Image {
+            width: 0,
+            height: 0,
+            rgba: Vec::new(),
+        },
+        view: d.view,
+        level: d.level,
+        scene: d.scene,
+    })
+}
+
+/// Comme [`pick`], sans moteur de rendu : l'index des objets est refait à chaque appel.
+pub fn pick_scene(frame: &PlanFrame, px: [f64; 2]) -> Option<ProjectId> {
+    let ids = frame.scene.on_level(frame.level?).map(|(i, _)| i);
+    SpatialIndex::new(&frame.scene, ids)
+        .pick(
+            &frame.scene,
+            frame.view.to_world(px),
+            4.0 / frame.view.px_per_mm(),
+        )
+        .map(|i| frame.scene.items[i].object_id)
+        .filter(|id| !id.is_nil())
 }
 
 /// Objet sous le pixel `px` de l'image, à 4 pixels près.

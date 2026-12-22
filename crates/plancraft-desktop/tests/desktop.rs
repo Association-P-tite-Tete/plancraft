@@ -1416,3 +1416,77 @@ fn s25_1_accueil_et_nouveau_projet() {
     assert_eq!(d.forget_recent(&path).unwrap()["removed"], true);
     assert_eq!(d.home().unwrap()["recent"], json!([]));
 }
+
+/// S03.11 : outils Scinder, Joindre, Prolonger et Décaler de la palette Structure.
+#[test]
+fn s03_11_outils_d_edition_des_murs() {
+    let _g = gpu();
+    let dir = Dir::new("outils-murs");
+    let mut d = app(&dir);
+    d.new_project("Murs").unwrap();
+    let doc = d.doc().unwrap().to_owned();
+    let level = d.levels().unwrap()["active"].clone();
+    let wall = |d: &mut Desktop, a: [f64; 2], b: [f64; 2]| {
+        let out = d
+            .execute(
+                "wall.create",
+                json!({ "doc": doc, "level_id": level, "points": [a, b], "thickness": 200 }),
+            )
+            .unwrap();
+        out["wall_ids"][0].as_str().unwrap().to_owned()
+    };
+    let main = wall(&mut d, [0.0, 0.0], [6000.0, 0.0]);
+    let stub = wall(&mut d, [3000.0, 1000.0], [3000.0, 3000.0]);
+    let select = |d: &mut Desktop, ids: Vec<Value>| {
+        d.execute(
+            "selection.set",
+            json!({ "doc": doc, "object_ids": ids, "mode": "replace" }),
+        )
+        .unwrap();
+    };
+    d.fit().unwrap();
+    let _ = render(&mut d);
+
+    // Prolonger : mur choisi, puis clic sur la cible.
+    d.set_tool("wall-extend").unwrap();
+    let px = d.to_screen([1000.0, 0.0]).unwrap();
+    assert_eq!(
+        d.pointer(Pointer::Click(px)).unwrap_err().code,
+        "selection_required"
+    );
+    d.set_tool("select").unwrap();
+    select(&mut d, vec![json!(stub)]);
+    d.set_tool("wall-extend").unwrap();
+    d.pointer(Pointer::Click(px)).unwrap();
+    let w = walls(&mut d);
+    let s = w.iter().find(|w| w["wall_id"] == json!(stub)).unwrap();
+    assert_eq!(s["start"], json!([3000.0, 0.0]));
+
+    // Scinder : un clic au point de coupe.
+    d.set_tool("wall-split").unwrap();
+    let _ = render(&mut d);
+    let px = d.to_screen([2000.0, 0.0]).unwrap();
+    d.pointer(Pointer::Click(px)).unwrap();
+    let w = walls(&mut d);
+    assert_eq!(w.len(), 3);
+    let piece = w
+        .iter()
+        .map(|w| w["wall_id"].clone())
+        .find(|id| *id != json!(main) && *id != json!(stub))
+        .unwrap();
+
+    // Joindre : les deux morceaux choisis, puis Entrée.
+    select(&mut d, vec![json!(main), piece]);
+    d.set_tool("wall-join").unwrap();
+    d.key("Enter").unwrap();
+    assert_eq!(walls(&mut d).len(), 2);
+
+    // Décaler : distance de la barre, positive vers la droite du tracé.
+    select(&mut d, vec![json!(main)]);
+    d.set_tool("wall-offset").unwrap();
+    d.set_tool_param("distance", json!("-0,5 m")).unwrap();
+    d.key("Enter").unwrap();
+    let w = walls(&mut d);
+    let m = w.iter().find(|w| w["wall_id"] == json!(main)).unwrap();
+    assert_eq!(m["start"], json!([0.0, 500.0]));
+}

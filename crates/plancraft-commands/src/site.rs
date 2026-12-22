@@ -498,6 +498,10 @@ pub struct GetOutput {
     pub features: Vec<plancraft_model::SiteFeature>,
     /// Vues de plan de masse (S20.3).
     pub plans: Vec<plancraft_model::SitePlan>,
+    /// Position géographique (S06.8).
+    pub location: Option<plancraft_model::Location>,
+    /// Instant d'ensoleillement montré en 3D (S06.8).
+    pub sun: Option<plancraft_model::SunSetting>,
 }
 
 /// Terrain du projet, mesures de la parcelle comprises (REQ-04).
@@ -521,6 +525,8 @@ pub fn describe(p: &Project) -> GetOutput {
         level0_ngf_m: alt.level0_ngf_m,
         features: p.site.features.clone(),
         plans: p.site.plans.clone(),
+        location: p.site.location.clone(),
+        sun: p.site.sun.clone(),
     }
 }
 

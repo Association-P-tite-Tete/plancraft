@@ -6,6 +6,7 @@ import { mount, tick } from "svelte";
 import init, { PlanCraft, openRenderer } from "../pkg/plancraft_web.js";
 import { setBackend } from "../../desktop/ui/src/lib/api.js";
 import { webBackend } from "./backend.js";
+import { pagePrinter } from "./print.js";
 import { pageFiles } from "./files.js";
 import * as storage from "./storage.js";
 import * as prefsStore from "./prefs.js";
@@ -28,7 +29,17 @@ async function start() {
       }
     });
   };
-  const props = $state({ backend: null, strings: {}, gpu: null, files: null, projects: [], onopenstored: null, ondropfiles: null });
+  const props = $state({
+    backend: null,
+    strings: {},
+    gpu: null,
+    files: null,
+    projects: [],
+    onopenstored: null,
+    ondropfiles: null,
+    dialog: null,
+    status: null,
+  });
   // Projets gardés dans le navigateur : la liste sert aussi aux récents (S25.1/REQ-13).
   const stored = async () => {
     props.projects = await storage.list().catch(() => []);
@@ -37,10 +48,15 @@ async function start() {
     if (props.backend) prefsStore.saveRecent(props.backend.raw("web_recent"));
   };
   const files = pageFiles(app, () => props.backend, storage, stored);
+  const printer = pagePrinter(app, (name, args) => props.backend.raw(name, args));
   props.backend = webBackend(app, {
     redraw,
     file: files.run,
     openRecent: (path) => files.openStored(path.replace(/^\//, "")),
+    // Sans projet (écran d'accueil), rien à exporter ni à imprimer, comme au bureau.
+    dialog: (name) => (props.dialog = props.backend.raw("ui_state").status.project ? name : null),
+    exportFile: printer.exportFile,
+    print: printer.print,
   });
   props.files = files.run;
   props.onopenstored = (name) => files.openStored(name).then(() => props.backend.changed());
@@ -60,7 +76,9 @@ async function start() {
   props.strings = props.backend.raw("ui_state").strings;
   // Langue changée à chaud (S22.2/REQ-02) : textes de la page repris après chaque changement.
   props.backend.listen("refresh", () => {
-    props.strings = props.backend.raw("ui_state").strings;
+    const state = props.backend.raw("ui_state");
+    props.strings = state.strings;
+    props.status = state.status;
     prefsStore.save(props.backend.raw("web_preferences"));
     prefsStore.saveRecent(props.backend.raw("web_recent"));
   });

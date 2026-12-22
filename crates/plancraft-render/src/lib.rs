@@ -38,6 +38,7 @@ pub mod mesh;
 pub mod model;
 pub mod model3d;
 pub mod object;
+pub mod opening_preview;
 pub mod pdf;
 pub mod phase;
 #[cfg(not(target_arch = "wasm32"))]
@@ -48,10 +49,14 @@ pub mod room_label;
 pub mod scene;
 pub mod schedule;
 pub mod section;
+pub mod selection_box;
 pub mod sheet;
 pub mod site;
 pub mod siteplan;
 pub mod snap;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod sun_study;
+pub mod sunlight;
 pub mod svg;
 pub mod takeoff;
 pub mod text;

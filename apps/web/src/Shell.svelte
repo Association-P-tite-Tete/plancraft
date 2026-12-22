@@ -3,11 +3,17 @@
   // d'outils, rail des métiers, panneau latéral, barre d'état) autour de la vue plan dessinée
   // dans un canevas.
   import { onMount } from "svelte";
+  import ContextMenu from "../../shared/ui/context/ContextMenu.svelte";
   import App from "../../desktop/ui/src/App.svelte";
+  import ExportDialog from "../../shared/ui/export/ExportDialog.svelte";
+  import { exporter } from "../../desktop/ui/src/lib/api.js";
   import { translator } from "../../desktop/ui/src/lib/i18n.js";
+  import InlineText from "../../shared/ui/annotate/InlineText.svelte";
   import { focusedPanel } from "../../shared/ui/help/help.js";
 
-  let { backend, strings, gpu, files, projects = [], onopenstored, ondropfiles } = $props();
+  let { backend, strings, gpu, files, projects = [], onopenstored, ondropfiles, dialog = null, status = null } = $props();
+  /** Champ de texte en place (S24.10) : posé au point cliqué de la vue. */
+  let inline = $derived(status?.inline_text);
   let t = $derived(translator(strings));
 
   let host = $state();
@@ -28,21 +34,30 @@
   const dpr = () => window.devicePixelRatio || 1;
   const at = (e) => [e.offsetX * dpr(), e.offsetY * dpr()];
 
-  function act(name, args) {
+  async function act(name, args) {
     try {
-      error = null;
-      backend.call(name, args);
+      // Un simple survol n'efface pas le message d'un clic refusé (S24.10/REQ-08).
+      if (args?.kind !== "move") error = null;
+      await backend.call(name, args);
     } catch (e) {
       error = e?.message ?? String(e);
     }
   }
 
-  let down = null;
+  // Le cœur décide de l'appui, du mouvement et du relâchement (S24.17) : clic, rectangle de
+  // sélection ou poignée. Clic droit sans glisser : menu contextuel de la sélection.
   let panFrom = null;
+  let rightDown = null;
+  /** Menu contextuel ouvert : `{ entries, x, y }`. */
+  let menu = $state(null);
   function pointerdown(e) {
     canvas.focus();
-    if (e.button === 0) down = [e.offsetX, e.offsetY];
-    else if (e.button === 1 || e.button === 2) panFrom = at(e);
+    const p = at(e);
+    if (e.button === 0) act("web_pointer", { kind: "down", x: p[0], y: p[1] });
+    else if (e.button === 1 || e.button === 2) {
+      panFrom = p;
+      rightDown = e.button === 2 ? [e.offsetX, e.offsetY] : null;
+    }
     canvas.setPointerCapture?.(e.pointerId);
   }
   function pointermove(e) {
@@ -55,12 +70,37 @@
     act("web_pointer", { kind: "move", x: p[0], y: p[1] });
   }
   function pointerup(e) {
-    if (e.button === 0 && down && Math.hypot(e.offsetX - down[0], e.offsetY - down[1]) <= CLICK_SLOP) {
-      const p = at(e);
-      act("web_pointer", { kind: "click", x: p[0], y: p[1] });
-    }
-    down = null;
+    const p = at(e);
+    if (e.button === 0) act("web_pointer", { kind: "up", x: p[0], y: p[1], shift: e.shiftKey });
     if (e.button === 1 || e.button === 2) panFrom = null;
+    if (e.button === 2 && rightDown && Math.hypot(e.offsetX - rightDown[0], e.offsetY - rightDown[1]) <= CLICK_SLOP) {
+      openMenu(p, e.clientX, e.clientY);
+    }
+    rightDown = null;
+  }
+
+  async function openMenu(p, x, y) {
+    try {
+      const entries = await backend.call("web_context_menu", { x: p[0], y: p[1] });
+      menu = entries.length ? { entries, x, y } : null;
+    } catch (e) {
+      error = e?.message ?? String(e);
+    }
+  }
+
+  function closeMenu() {
+    menu = null;
+    canvas.focus();
+  }
+  // Double-clic (S24.10/REQ-12) : texte visé ouvert en édition.
+  function dblclick(e) {
+    if (e.button !== 0) return;
+    const p = at(e);
+    act("web_double_click", { x: p[0], y: p[1] });
+  }
+  function closeText(name, args) {
+    act(name, args);
+    canvas.focus();
   }
   function wheel(e) {
     e.preventDefault();
@@ -89,6 +129,12 @@
       return;
     }
     const mod = e.ctrlKey || e.metaKey;
+    if (mod && ["e", "p"].includes(e.key.toLowerCase())) {
+      // Exporter (Ctrl+E), Imprimer (Ctrl+P) : le dialogue de PlanCraft, pas celui de la page.
+      e.preventDefault();
+      act("ui_action", { name: e.key.toLowerCase() === "e" ? "export" : "print" });
+      return;
+    }
     if (mod && e.key === ",") {
       e.preventDefault();
       prefsOpen = !prefsOpen;
@@ -107,7 +153,19 @@
       else files("open");
       return;
     }
+    const edit = { c: "copy", v: "paste", d: "duplicate" }[e.key.toLowerCase()];
+    // Un texte choisi dans un panneau garde la copie du navigateur.
+    if (mod && edit && !typing(document.activeElement) && !String(window.getSelection() ?? "")) {
+      e.preventDefault();
+      act("ui_action", { name: `edit:${edit}` });
+      return;
+    }
     if (mod || e.altKey || typing(document.activeElement)) return;
+    // Tab pendant la pose d'une cote linéaire : orientation (S24.10/REQ-06), pas le focus.
+    if (e.key === "Tab") {
+      if (document.activeElement !== canvas || status?.command_bar?.hint !== "dimension-hint-tab") return;
+      e.preventDefault();
+    }
     act("web_key", { key: e.key });
   }
 
@@ -183,6 +241,9 @@
       g.stroke();
     };
     for (const l of o.selection) line(l, 3, rgba(o.selection_rgba));
+    // Aperçu coté d'une ouverture (S24.4).
+    for (const l of o.opening ?? []) line(l, 2, rgba(o.opening_rgba));
+    for (const m of o.marks ?? []) line(m.points, m.width, rgba(m.rgba));
     line(o.preview, 2, rgba(o.preview_rgba));
     g.fillStyle = rgba(o.preview_rgba);
     for (const p of o.preview) {
@@ -214,6 +275,8 @@
     </button>
     <button type="button" data-file="save" onclick={() => files("save")}>{t("menu-file-save")}</button>
     <button type="button" data-file="save_as" onclick={() => files("save_as")}>{t("menu-file-save_as")}</button>
+    <button type="button" data-file="export" onclick={() => act("ui_action", { name: "export" })}>{t("menu-file-export")}</button>
+    <button type="button" data-file="print" onclick={() => act("ui_action", { name: "print" })}>{t("menu-file-print")}</button>
     <span class="spacer"></span>
     <span class="local" title={t("web-local-hint")}>{t("web-local")}</span>
   </header>
@@ -242,10 +305,24 @@
       onpointerdown={pointerdown}
       onpointermove={pointermove}
       onpointerup={pointerup}
+      onpointercancel={() => act("web_pointer", { kind: "cancel", x: 0, y: 0 })}
       onwheel={wheel}
+      ondblclick={dblclick}
       oncontextmenu={(e) => e.preventDefault()}
     ></canvas>
     <canvas bind:this={overlay} class="overlay" aria-hidden="true"></canvas>
+    {#if inline}
+      {#key inline.text}
+        <div class="inline" style:left="{inline.at[0] / dpr()}px" style:top="{inline.at[1] / dpr()}px">
+          <InlineText
+            value={inline.text}
+            {t}
+            submit={(text) => closeText("ui_annotation_text", { text })}
+            cancel={() => closeText("ui_cancel_text")}
+          />
+        </div>
+      {/key}
+    {/if}
     <!-- Écran d'accueil (S25.1) : par-dessus la vue, monté seulement sans projet ouvert. -->
     <div class="home"><App panel="home" /></div>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -261,12 +338,27 @@
       </ul>
     {/if}
   </main>
+  {#if menu}
+    <ContextMenu
+      entries={menu.entries}
+      x={menu.x}
+      y={menu.y}
+      label={t("inspector-title")}
+      onaction={(id) => act("ui_action", { name: `edit:${id}` })}
+      onclose={closeMenu}
+    />
+  {/if}
   <aside class="side"><App panel="side" /></aside>
   <footer class="status"><App panel="status" /></footer>
   {#if prefsOpen}
     <div class="modal" role="dialog" aria-modal="true" aria-label={t("prefs-title")} data-prefs-modal>
       <App panel="prefs" />
       <button type="button" class="close" onclick={() => (prefsOpen = false)}>{t("web-close")}</button>
+    </div>
+  {/if}
+  {#if dialog}
+    <div class="dialog-modal" role="dialog" aria-modal="true">
+      {#key dialog}<ExportDialog {exporter} {t} mode={dialog} />{/key}
     </div>
   {/if}
 </div>
@@ -291,6 +383,7 @@
   .overlay { pointer-events: none; }
   .home { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
   .home :global([data-panel="home"]:has([data-home], [data-newproject])) { pointer-events: auto; height: 100%; overflow: auto; background: var(--paper); }
+  .inline { position: absolute; z-index: 2; transform: translateY(-50%); }
   .nogpu { position: absolute; inset: auto 0 auto 0; top: 40%; text-align: center; z-index: 2; color: var(--warn); font-weight: 600; }
   .side { grid-area: side; min-height: 0; overflow: hidden; }
   .status { grid-area: status; }
@@ -301,4 +394,5 @@
   .drop-errors { position: absolute; top: 8px; right: 8px; z-index: 3; margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; max-width: 60%; }
   .drop-errors li { display: flex; gap: 8px; align-items: start; padding: 6px 8px; background: var(--paper); border: 1px solid var(--warn); border-radius: var(--radius-medium); }
   .drop-errors button { border: 0; background: none; cursor: pointer; }
+  .dialog-modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 30%, transparent); }
 </style>

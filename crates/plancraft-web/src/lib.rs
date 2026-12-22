@@ -272,6 +272,29 @@ impl App {
             }
             "ui_action" => self.action(text(args, "name")?)?,
             "ui_help" => serde_json::to_value(d.help(opt_text(args, "panel"))?).unwrap_or_default(),
+            // Dialogue Exporter et imprimer (S24.16) : mêmes appels que la coquille du bureau ;
+            // le chemin est un fichier du cœur que la page télécharge (REQ-05) ou imprime
+            // (REQ-10).
+            "ui_export_dialog" => serde_json::to_value(d.export_dialog()?).unwrap_or_default(),
+            "ui_export_start" => {
+                let req = serde_json::from_value(arg(args, "request")?.clone())
+                    .map_err(|_| invalid(BAD_ARGUMENT, "request"))?;
+                serde_json::to_value(d.export_start(req)?).unwrap_or_default()
+            }
+            "ui_export_status" => serde_json::to_value(d.export_status()).unwrap_or_default(),
+            "ui_export_cancel" => {
+                d.export_cancel();
+                Value::Null
+            }
+            "web_print" => {
+                let ids = args
+                    .get("sheetIds")
+                    .filter(|v| !v.is_null())
+                    .map(|v| serde_json::from_value(v.clone()))
+                    .transpose()
+                    .map_err(|_| invalid(BAD_ARGUMENT, "sheetIds"))?;
+                d.print_pdf(ids, text(args, "path")?)?
+            }
             "web_document" => json!(d.doc()),
             "web_writes" => json!(d.writes(text(args, "command")?)),
             "web_execute" => d.execute(text(args, "name")?, arg(args, "input")?.clone())?,
@@ -291,12 +314,36 @@ impl App {
             }
             "web_pointer" => {
                 let p = [number(args, "x")?, number(args, "y")?];
+                let shift = args.get("shift").and_then(Value::as_bool).unwrap_or(false);
                 let ev = match text(args, "kind")? {
                     "move" => Pointer::Move(p),
                     "click" => Pointer::Click(p),
+                    // Bouton gauche (S24.17) : rectangle de sélection, poignées, Maj+clic.
+                    "down" => {
+                        d.press(p)?;
+                        return Ok(Value::Null);
+                    }
+                    "up" => {
+                        d.release(p, shift)?;
+                        return Ok(Value::Null);
+                    }
+                    "cancel" => {
+                        d.cancel_press();
+                        return Ok(Value::Null);
+                    }
                     _ => return Err(invalid(BAD_ARGUMENT, "kind")),
                 };
                 d.pointer(ev)?;
+                Value::Null
+            }
+            // Double-clic et champ de texte en place (S24.10/REQ-09, REQ-12).
+            "web_double_click" => json!(d.double_click([number(args, "x")?, number(args, "y")?])?),
+            "ui_annotation_text" => {
+                d.annotation_text(text(args, "text")?)?;
+                Value::Null
+            }
+            "ui_cancel_text" => {
+                d.cancel_text()?;
                 Value::Null
             }
             "web_zoom" => {
@@ -309,6 +356,9 @@ impl App {
             "web_pan" => {
                 d.pan_px(number(args, "dx")?, number(args, "dy")?)?;
                 Value::Null
+            }
+            "web_context_menu" => {
+                json!(d.context_menu([number(args, "x")?, number(args, "y")?])?)
             }
             "web_snap_suspend" => {
                 d.set_snap_suspended(args.get("on").and_then(Value::as_bool).unwrap_or(false));
@@ -348,6 +398,8 @@ impl App {
             "fit" => d.fit()?,
             "zoom_in" => d.zoom_center(ZOOM_STEP)?,
             "zoom_out" => d.zoom_center(1.0 / ZOOM_STEP)?,
+            // Copier, coller, dupliquer, menu contextuel (S24.17).
+            n if n.starts_with("edit:") => d.edit_action(&n["edit:".len()..])?,
             n if n.starts_with("theme:") => d.set_theme(&n["theme:".len()..])?,
             other => return Err(invalid("web-error-call", other)),
         }

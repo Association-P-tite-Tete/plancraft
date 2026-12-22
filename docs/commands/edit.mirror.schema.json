@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Retourne des éléments par symétrie autour d'un axe, sur place ou en copie.",
+  "errors": [
+    "command_not_found",
+    "degenerate_axis",
+    "doc_not_found",
+    "element_not_found",
+    "invalid_input",
+    "layer_locked"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "axis": {
+        "description": "Axe de symétrie : deux points distincts, en mm.",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "copy": {
+        "default": false,
+        "description": "Vrai : garder les originaux et créer des copies retournées (REQ-07).",
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "ids": {
+        "description": "Murs, objets et appareils d'un même niveau.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "new_ids": {
+        "description": "Rempli par l'historique : identifiants des copies.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "ids",
+      "axis"
+    ],
+    "title": "MirrorInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "changed": {
+        "description": "Éléments retournés sur place (sans `copy`).",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "created": {
+        "description": "Copies créées (avec `copy`).",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "detached": {
+        "description": "Éléments décrochés d'un mur qui n'est pas retourné, posés libres.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "created",
+      "changed",
+      "detached"
+    ],
+    "title": "MirrorOutput",
+    "type": "object"
+  },
+  "title": "edit.mirror"
+}
