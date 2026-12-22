@@ -117,6 +117,24 @@
    "command_hint": "door.place"
   },
   {
+   "id": "opening-free",
+   "style": "calque",
+   "file": "outils/opening-free.svg",
+   "family": "Ouvertures",
+   "accent": "#8A5A1F",
+   "label_fr": "Ouverture libre",
+   "command_hint": "opening.free.place"
+  },
+  {
+   "id": "niche",
+   "style": "calque",
+   "file": "outils/niche.svg",
+   "family": "Ouvertures",
+   "accent": "#8A5A1F",
+   "label_fr": "Niche",
+   "command_hint": "niche.place"
+  },
+  {
    "id": "window",
    "style": "calque",
    "file": "outils/window.svg",

@@ -281,7 +281,9 @@ pub fn paint_item(
     look: Option<&PhaseLook>,
     scale: f64,
 ) {
-    let mut cat = style.category(crate::scene::base_category(&item.category));
+    let category = crate::scene::base_category(&item.category);
+    let mut cat = style.category(category);
+    let hatching = style.resolve(category).0.hatching;
     let hatch = look.map_or(PhaseHatch::None, |l| l.hatch);
     // Contour d'un état de couleur claire (jaune du démoli) : trait de l'état dans l'encre du
     // style, l'aplat et les hachures gardent la couleur de l'état (S14.12/REQ-02 : lisible en
@@ -315,7 +317,7 @@ pub fn paint_item(
         }
     }
     for layer in &item.layers {
-        if !style.hatching {
+        if !hatching {
             continue;
         }
         if hatch == PhaseHatch::None {
