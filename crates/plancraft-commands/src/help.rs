@@ -10,7 +10,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::tools::{ToolSpec, TOOLS};
-use crate::{CommandError, CommandInfo, Query, Registry, Workspace};
+use crate::{CommandError, CommandInfo, Example, Query, Registry, Workspace};
 
 include!(concat!(env!("OUT_DIR"), "/guide_files.rs"));
 
@@ -351,6 +351,10 @@ impl CommandInfo for HelpTopic {
     const NAME: &'static str = "help.topic";
     const SUMMARY_KEY: &'static str = "help-topic-summary";
     const ERRORS: &'static [&'static str] = &["help_not_found"];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"id": "guide.index"}"#,
+        output: r##"{"help_id": "guide.index", "html": "<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n", "language": "fr", "title": "Guide utilisateur", "url": "https://plancraft.ptitetete.org/guide/"}"##,
+    }];
 }
 
 impl Query<Workspace> for HelpTopic {
@@ -413,6 +417,10 @@ impl CommandInfo for HelpSearch {
     const NAME: &'static str = "help.search";
     const SUMMARY_KEY: &'static str = "help-search-summary";
     const ERRORS: &'static [&'static str] = &[];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"text": "niveau", "limit": 1}"#,
+        output: r##"{"results": [{"excerpt": "Ajouter un niveau Un projet commence avec un rez-de-chaussée. Ajoutez un étage ou un sous-sol avec level.create : hauteur d'étage et épaisseur de plancher se règlent…", "help_id": "guide.levels", "score": 10, "title": "Niveaux"}]}"##,
+    }];
 }
 
 impl Query<Workspace> for HelpSearch {

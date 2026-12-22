@@ -28,16 +28,15 @@ import argparse
 import base64
 import datetime
 import json
-import os
 import pathlib
-import subprocess
 import sys
 import tempfile
 import time
 
+from mcp_agent import Mcp, api_tools, claude_loop, mcp_to_blocks, tool_name
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CASES = ROOT / "tests" / "eval" / "trace"
-PROTOCOL = "2026-07-28"
 THRESHOLD_MM = 20.0
 
 # Outils donnés à l'agent : lecture du fond, dessin, contrôle visuel. Pas `model.compare`.
@@ -61,58 +60,6 @@ AGENT_TOOLS = [
     "view.render",
     "history.undo",
 ]
-
-
-class Mcp:
-    """Client MCP 2026-07-28 minimal sur stdio : une requête JSON-RPC par ligne, `_meta` complet
-    à chaque requête (pas de session, pas d'`initialize`)."""
-
-    def __init__(self, cli, data_dir):
-        env = dict(os.environ, PLANCRAFT_DATA_DIR=str(data_dir))
-        self.proc = subprocess.Popen(
-            [cli, "mcp"],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            text=True,
-            env=env,
-        )
-        self.next_id = 0
-
-    def call(self, method, params=None):
-        self.next_id += 1
-        params = dict(params or {})
-        params["_meta"] = {
-            "io.modelcontextprotocol/protocolVersion": PROTOCOL,
-            "io.modelcontextprotocol/clientCapabilities": {},
-            "io.modelcontextprotocol/clientInfo": {"name": "plancraft-banc-decalque", "version": "1"},
-        }
-        msg = {"jsonrpc": "2.0", "id": self.next_id, "method": method, "params": params}
-        self.proc.stdin.write(json.dumps(msg) + "\n")
-        self.proc.stdin.flush()
-        while True:
-            line = self.proc.stdout.readline()
-            if not line:
-                raise RuntimeError("serveur MCP arrêté")
-            r = json.loads(line)
-            if r.get("id") == self.next_id:
-                if "error" in r:
-                    raise RuntimeError(f"{method} : {r['error']}")
-                return r["result"]
-
-    def tool(self, name, arguments):
-        """Résultat brut de `tools/call`."""
-        return self.call("tools/call", {"name": name, "arguments": arguments})
-
-    def ok(self, name, arguments):
-        r = self.tool(name, arguments)
-        if r.get("isError"):
-            raise RuntimeError(f"{name} : {json.dumps(r.get('structuredContent'), ensure_ascii=False)}")
-        return r.get("structuredContent")
-
-    def close(self):
-        self.proc.stdin.close()
-        self.proc.wait(timeout=30)
 
 
 def compare(mcp, doc, case_dir, case):
@@ -167,41 +114,9 @@ def scripted_agent(mcp, doc, level, case_dir, case, log):
 # --- Agent Claude --------------------------------------------------------------------------
 
 
-def tool_name(name):
-    """Nom d'outil accepté par l'API Messages (`[a-zA-Z0-9_-]`)."""
-    return name.replace(".", "__")
-
-
-def mcp_to_blocks(result):
-    """Contenu d'un résultat MCP en blocs de `tool_result` : texte et images."""
-    blocks = []
-    for c in result.get("content", []):
-        if c.get("type") == "image":
-            blocks.append(
-                {"type": "image", "source": {"type": "base64", "media_type": c["mimeType"], "data": c["data"]}}
-            )
-        elif c.get("type") == "text":
-            blocks.append({"type": "text", "text": c["text"]})
-    if not blocks:
-        blocks.append({"type": "text", "text": json.dumps(result.get("structuredContent"), ensure_ascii=False)})
-    return blocks
-
-
 def claude_agent(mcp, doc, level, case_dir, case, log, model, max_turns, effort):
-    import anthropic
-
-    client = anthropic.Anthropic()
     listed = {t["name"]: t for t in mcp.call("tools/list")["tools"]}
-    tools = []
-    for name in AGENT_TOOLS:
-        t = listed[name]
-        tools.append(
-            {
-                "name": tool_name(name),
-                "description": t.get("description") or t.get("title") or name,
-                "input_schema": t["inputSchema"],
-            }
-        )
+    tools = api_tools(listed, AGENT_TOOLS)
     by_api_name = {tool_name(n): n for n in AGENT_TOOLS}
     guide = mcp.call("resources/read", {"uri": "plancraft://guides/trace-from-plan"})["contents"][0]["text"]
     plan_path = case_dir / case["plan"]
@@ -216,58 +131,19 @@ def claude_agent(mcp, doc, level, case_dir, case, log, model, max_turns, effort)
         "pouvoir poser de question : fais des choix raisonnables et note-les dans ton bilan.\n\n"
         + guide
     )
-    messages = [{"role": "user", "content": [attachment, {"type": "text", "text": instructions}]}]
-    usage = {"input_tokens": 0, "output_tokens": 0}
-    summary = ""
-    for _ in range(max_turns):
-        response = client.beta.messages.create(
-            model=model,
-            max_tokens=32000,
-            system=system,
-            tools=tools,
-            messages=messages,
-            thinking={"type": "adaptive"},
-            output_config={"effort": effort},
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-        )
-        usage["input_tokens"] += response.usage.input_tokens
-        usage["output_tokens"] += response.usage.output_tokens
-        content = list(response.content)
-        # Repli côté serveur : ce qui précède le bloc `fallback` vient du modèle qui a refusé.
-        kinds = [b.type for b in content]
-        if "fallback" in kinds:
-            i = kinds.index("fallback")
-            content = [b for b in content[:i] if b.type not in ("thinking", "tool_use")] + content[i:]
-        if response.stop_reason == "refusal":
-            summary = f"refus : {response.stop_details}"
-            break
-        if response.stop_reason == "pause_turn":
-            messages.append({"role": "assistant", "content": content})
-            continue
-        tool_uses = [b for b in content if b.type == "tool_use"]
-        messages.append({"role": "assistant", "content": content})
-        if response.stop_reason != "tool_use" or not tool_uses:
-            summary = "\n".join(b.text for b in content if b.type == "text")
-            break
-        results = []
-        for b in tool_uses:
-            name = by_api_name.get(b.name)
-            args = dict(b.input) if isinstance(b.input, dict) else {}
-            if name is None:
-                results.append({"type": "tool_result", "tool_use_id": b.id, "content": "outil inconnu", "is_error": True})
-                continue
-            if "doc" in listed[name]["inputSchema"].get("properties", {}):
-                args.setdefault("doc", doc)
-            r = mcp.tool(name, args)
-            log.append({"tool": name, "input": args, "error": bool(r.get("isError"))})
-            results.append(
-                {"type": "tool_result", "tool_use_id": b.id, "content": mcp_to_blocks(r), "is_error": bool(r.get("isError"))}
-            )
-        messages.append({"role": "user", "content": results})
-    else:
-        summary = f"arrêt après {max_turns} tours"
-    return {"summary": summary, "usage": usage}
+
+    def run_tool(api_name, args):
+        name = by_api_name.get(api_name)
+        if name is None:
+            return "outil inconnu", True
+        if "doc" in listed[name]["inputSchema"].get("properties", {}):
+            args.setdefault("doc", doc)
+        r = mcp.tool(name, args)
+        log.append({"tool": name, "input": args, "error": bool(r.get("isError"))})
+        return mcp_to_blocks(r), bool(r.get("isError"))
+
+    content = [attachment, {"type": "text", "text": instructions}]
+    return claude_loop(model, system, content, tools, run_tool, max_turns, effort)
 
 
 # --- Banc ----------------------------------------------------------------------------------
@@ -276,7 +152,7 @@ def claude_agent(mcp, doc, level, case_dir, case, log, model, max_turns, effort)
 def run_case(args, case_dir):
     case = json.loads((case_dir / "case.json").read_text())
     with tempfile.TemporaryDirectory() as data_dir:
-        mcp = Mcp(args.cli, data_dir)
+        mcp = Mcp(args.cli, data_dir, "plancraft-banc-decalque")
         try:
             doc = mcp.ok("project.new", {"name": f"Décalque {case['name']}"})["doc"]
             level = mcp.ok("level.list", {"doc": doc})["levels"][0]["level_id"]

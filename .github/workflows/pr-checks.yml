@@ -54,7 +54,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install pyyaml
+      - run: pip install pyyaml jsonschema
       - run: python3 scripts/checks/backlog_lint.py
       - name: Textes traduisibles (chaînes en dur, clés orphelines)
         run: python3 scripts/checks/i18n_lint.py
@@ -64,10 +64,16 @@ jobs:
         run: python3 scripts/checks/icons_lint.py
       - name: Guide utilisateur (pages appariées, help_id, liens, commandes citées)
         run: python3 scripts/checks/user_guide.py
+      - name: Panneaux déclarés (schéma, composants, icônes, noms traduits)
+        run: python3 scripts/checks/panels_check.py
       - name: Tests des scripts de contrôle
         run: python3 -m unittest discover -s scripts/checks -p "test_*.py"
       - name: Tests de backlog.py
         run: python3 -m unittest discover -s scripts/tests -p "test_*.py"
+      - name: Tests des scripts du fuzzing (S26.2)
+        run: python3 -m unittest discover -s fuzz -p "test_*.py"
+      - name: Tests du banc des scénarios IA (sans le serveur, S13.7)
+        run: python3 -m unittest discover -s scripts/eval/tests -p "test_*.py"
 
   licences:
     name: Licences des dépendances

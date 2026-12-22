@@ -27,7 +27,7 @@
           "shortcut": "C"
         },
         {
-          "available": false,
+          "available": true,
           "command": "lining.create",
           "help": "Choisissez l'outil Mur.",
           "help_id": "guide.walls",
@@ -37,7 +37,7 @@
           "rank": 30
         },
         {
-          "available": false,
+          "available": true,
           "command": "slab.create",
           "help": "Un projet commence avec un rez-de-chaussée.",
           "help_id": "guide.levels",
@@ -47,7 +47,7 @@
           "rank": 40
         },
         {
-          "available": false,
+          "available": true,
           "command": "slab_opening.create",
           "help": "Choisissez l'outil Mur.",
           "help_id": "guide.walls",
@@ -57,7 +57,7 @@
           "rank": 50
         },
         {
-          "available": false,
+          "available": true,
           "command": "stair.create",
           "help": "Un projet commence avec un rez-de-chaussée.",
           "help_id": "guide.levels",
@@ -83,7 +83,7 @@
       "id": "openings",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "door.place",
           "help": "Une porte ou une fenêtre se pose dans un mur : choisissez le modèle dans la Bibliothèque, puis cliquez sur le mur.",
           "help_id": "guide.openings",
@@ -94,7 +94,7 @@
           "shortcut": "P"
         },
         {
-          "available": false,
+          "available": true,
           "command": "window.place",
           "help": "Une porte ou une fenêtre se pose dans un mur : choisissez le modèle dans la Bibliothèque, puis cliquez sur le mur.",
           "help_id": "guide.openings",
@@ -105,7 +105,7 @@
           "shortcut": "F"
         },
         {
-          "available": false,
+          "available": true,
           "command": "window.place",
           "help": "Une porte ou une fenêtre se pose dans un mur : choisissez le modèle dans la Bibliothèque, puis cliquez sur le mur.",
           "help_id": "guide.openings",
@@ -121,7 +121,7 @@
       "id": "rooms",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "room.detect",
           "help": "Un contour fermé de murs devient une pièce, sans action de votre part (room.detect).",
           "help_id": "guide.rooms",
@@ -131,7 +131,7 @@
           "rank": 10
         },
         {
-          "available": false,
+          "available": true,
           "command": "annotation.text",
           "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
           "help_id": "guide.dimensions",
@@ -141,7 +141,7 @@
           "rank": 20
         },
         {
-          "available": false,
+          "available": true,
           "command": "schedule.create",
           "help": "Un contour fermé de murs devient une pièce, sans action de votre part (room.detect).",
           "help_id": "guide.rooms",
@@ -157,7 +157,7 @@
       "id": "electricity",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "elec.place",
           "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
           "help_id": "guide.electrical",
@@ -167,7 +167,7 @@
           "rank": 10
         },
         {
-          "available": false,
+          "available": true,
           "command": "elec.place",
           "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
           "help_id": "guide.electrical",
@@ -177,7 +177,7 @@
           "rank": 20
         },
         {
-          "available": false,
+          "available": true,
           "command": "elec.place",
           "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
           "help_id": "guide.electrical",
@@ -187,7 +187,7 @@
           "rank": 30
         },
         {
-          "available": false,
+          "available": true,
           "command": "elec.panel.create",
           "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
           "help_id": "guide.electrical",
@@ -197,7 +197,7 @@
           "rank": 40
         },
         {
-          "available": false,
+          "available": true,
           "command": "elec.circuit.create",
           "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
           "help_id": "guide.electrical",
@@ -213,7 +213,7 @@
       "id": "water",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "plumb.pipe.create",
           "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
           "help_id": "guide.plumbing",
@@ -223,7 +223,7 @@
           "rank": 10
         },
         {
-          "available": false,
+          "available": true,
           "command": "plumb.pipe.create",
           "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
           "help_id": "guide.plumbing",
@@ -233,7 +233,7 @@
           "rank": 20
         },
         {
-          "available": false,
+          "available": true,
           "command": "plumb.fixture.place",
           "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
           "help_id": "guide.plumbing",
@@ -243,7 +243,7 @@
           "rank": 30
         },
         {
-          "available": false,
+          "available": true,
           "command": "plumb.fixture.place",
           "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
           "help_id": "guide.plumbing",
@@ -253,7 +253,7 @@
           "rank": 40
         },
         {
-          "available": false,
+          "available": true,
           "command": "plumb.fixture.place",
           "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
           "help_id": "guide.plumbing",
@@ -269,7 +269,7 @@
       "id": "kitchen_bath",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "kitchen.cabinet.place",
           "help": "Posez les meubles bas, hauts et colonnes avec kitchen.cabinet.place, ou une rangée entière le long d'un mur avec kitchen.run.create.",
           "help_id": "guide.kitchen",
@@ -309,7 +309,7 @@
           "rank": 26
         },
         {
-          "available": false,
+          "available": true,
           "command": "kitchen.appliance.place",
           "help": "Posez les meubles bas, hauts et colonnes avec kitchen.cabinet.place, ou une rangée entière le long d'un mur avec kitchen.run.create.",
           "help_id": "guide.kitchen",
@@ -325,7 +325,7 @@
       "id": "dimensions",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "dimension.create",
           "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
           "help_id": "guide.dimensions",
@@ -336,7 +336,7 @@
           "shortcut": "D"
         },
         {
-          "available": false,
+          "available": true,
           "command": "dimension.temporary",
           "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
           "help_id": "guide.dimensions",
@@ -346,7 +346,7 @@
           "rank": 20
         },
         {
-          "available": false,
+          "available": true,
           "command": "section.create",
           "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
           "help_id": "guide.dimensions",
@@ -356,7 +356,7 @@
           "rank": 30
         },
         {
-          "available": false,
+          "available": true,
           "command": "elevation.create",
           "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
           "help_id": "guide.dimensions",
@@ -372,7 +372,7 @@
       "id": "layout",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "sheet.create",
           "help": "Une feuille est une page au format du projet (A4, A3…) sur laquelle on pose des vues : plan, élévation, coupe, 3D.",
           "help_id": "guide.sheets",
@@ -412,7 +412,7 @@
           "shortcut": "C"
         },
         {
-          "available": false,
+          "available": true,
           "command": "stair.create",
           "help": "Un projet commence avec un rez-de-chaussée.",
           "help_id": "guide.levels",
@@ -438,7 +438,7 @@
       "id": "openings",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "door.place",
           "help": "Une porte ou une fenêtre se pose dans un mur : choisissez le modèle dans la Bibliothèque, puis cliquez sur le mur.",
           "help_id": "guide.openings",
@@ -449,7 +449,7 @@
           "shortcut": "P"
         },
         {
-          "available": false,
+          "available": true,
           "command": "window.place",
           "help": "Une porte ou une fenêtre se pose dans un mur : choisissez le modèle dans la Bibliothèque, puis cliquez sur le mur.",
           "help_id": "guide.openings",
@@ -460,7 +460,7 @@
           "shortcut": "F"
         },
         {
-          "available": false,
+          "available": true,
           "command": "window.place",
           "help": "Une porte ou une fenêtre se pose dans un mur : choisissez le modèle dans la Bibliothèque, puis cliquez sur le mur.",
           "help_id": "guide.openings",
@@ -476,7 +476,7 @@
       "id": "rooms",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "room.detect",
           "help": "Un contour fermé de murs devient une pièce, sans action de votre part (room.detect).",
           "help_id": "guide.rooms",
@@ -486,7 +486,7 @@
           "rank": 10
         },
         {
-          "available": false,
+          "available": true,
           "command": "annotation.text",
           "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
           "help_id": "guide.dimensions",
@@ -502,7 +502,7 @@
       "id": "electricity",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "elec.place",
           "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
           "help_id": "guide.electrical",
@@ -512,7 +512,7 @@
           "rank": 10
         },
         {
-          "available": false,
+          "available": true,
           "command": "elec.place",
           "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
           "help_id": "guide.electrical",
@@ -522,7 +522,7 @@
           "rank": 20
         },
         {
-          "available": false,
+          "available": true,
           "command": "elec.place",
           "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
           "help_id": "guide.electrical",
@@ -538,7 +538,7 @@
       "id": "water",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "plumb.fixture.place",
           "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
           "help_id": "guide.plumbing",
@@ -548,7 +548,7 @@
           "rank": 30
         },
         {
-          "available": false,
+          "available": true,
           "command": "plumb.fixture.place",
           "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
           "help_id": "guide.plumbing",
@@ -558,7 +558,7 @@
           "rank": 40
         },
         {
-          "available": false,
+          "available": true,
           "command": "plumb.fixture.place",
           "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
           "help_id": "guide.plumbing",
@@ -574,7 +574,7 @@
       "id": "kitchen_bath",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "kitchen.cabinet.place",
           "help": "Posez les meubles bas, hauts et colonnes avec kitchen.cabinet.place, ou une rangée entière le long d'un mur avec kitchen.run.create.",
           "help_id": "guide.kitchen",
@@ -614,7 +614,7 @@
           "rank": 26
         },
         {
-          "available": false,
+          "available": true,
           "command": "kitchen.appliance.place",
           "help": "Posez les meubles bas, hauts et colonnes avec kitchen.cabinet.place, ou une rangée entière le long d'un mur avec kitchen.run.create.",
           "help_id": "guide.kitchen",
@@ -630,7 +630,7 @@
       "id": "dimensions",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "dimension.temporary",
           "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
           "help_id": "guide.dimensions",

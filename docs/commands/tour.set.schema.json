@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Enregistre l'état de la visite guidée : terminée, passée ou à reproposer ; préférence de l'utilisateur, hors du projet.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "TourState": {
+        "description": "État de la visite.",
+        "oneOf": [
+          {
+            "const": "new",
+            "description": "Jamais terminée ni passée : proposée au démarrage.",
+            "type": "string"
+          },
+          {
+            "const": "done",
+            "description": "Terminée.",
+            "type": "string"
+          },
+          {
+            "const": "skipped",
+            "description": "Passée (Échap ou Passer).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "state": {
+        "$ref": "#/$defs/TourState",
+        "description": "`new` (la visite sera reproposée), `done` ou `skipped`.",
+        "x-plancraft-mode": "simple"
+      },
+      "step": {
+        "description": "Dernière étape affichée, de 1 au nombre d'étapes.",
+        "format": "uint32",
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "state"
+    ],
+    "title": "SetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$defs": {
+      "TourState": {
+        "description": "État de la visite.",
+        "oneOf": [
+          {
+            "const": "new",
+            "description": "Jamais terminée ni passée : proposée au démarrage.",
+            "type": "string"
+          },
+          {
+            "const": "done",
+            "description": "Terminée.",
+            "type": "string"
+          },
+          {
+            "const": "skipped",
+            "description": "Passée (Échap ou Passer).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "state": {
+        "$ref": "#/$defs/TourState"
+      }
+    },
+    "required": [
+      "state"
+    ],
+    "title": "SetOutput",
+    "type": "object"
+  },
+  "title": "tour.set"
+}

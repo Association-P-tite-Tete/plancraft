@@ -83,10 +83,10 @@ describe("rail des métiers (S14.9)", () => {
     expect(currentTrade(trades, "inconnu", "select")).toBe("structure");
   });
 
-  it("grise les outils pas encore conduits à la souris", async () => {
+  it("rend actif tout outil déclaré, conduit par son geste (S24.1)", async () => {
     const { container } = mount();
     await waitFor(() => expect(container.querySelector("[data-tool=lining]")).toBeTruthy());
-    expect(container.querySelector("[data-tool=lining]").disabled).toBe(true);
+    expect(container.querySelector("[data-tool=lining]").disabled).toBe(false);
     expect(container.querySelector("[data-tool=wall]").disabled).toBe(false);
   });
 });

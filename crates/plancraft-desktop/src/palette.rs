@@ -2,31 +2,39 @@
 //! registre : aucun outil n'existe seulement dans l'interface (REQ-08).
 
 use plancraft_commands::mode::Mode;
-use plancraft_commands::tools::{trade_icon, Tool, TRADES};
+use plancraft_commands::tools::{trade_icon, Gesture, Tool, ToolSpec, TRADES};
 use plancraft_commands::{Registry, Workspace};
 use serde::Serialize;
 
-/// Outils que l'application sait conduire à la souris ; les autres sont montrés, mais grisés
-/// (ils restent accessibles par la ligne de commande et par un assistant).
-pub const INTERACTIVE: &[&str] = &[
-    "wall",
-    "partition",
-    "worktop",
-    "cutout",
-    "backsplash",
-    "roof",
-];
-
-/// Outils exécutés d'un geste (voir `ApplyTool`), avec leur commande.
-pub const APPLY: &[&str] = &["worktop", "cutout", "backsplash", "roof"];
-
-/// Outil `name` exécuté d'un geste : identifiant et commande, statiques.
-pub fn apply_tool(name: &str) -> Option<(&'static str, &'static str)> {
-    APPLY.contains(&name).then_some(())?;
+/// Outil déclaré `name`, en code.
+fn spec(name: &str) -> Option<&'static ToolSpec> {
     plancraft_commands::tools::TOOLS
         .iter()
         .find(|t| t.id == name)
+}
+
+/// L'application sait conduire l'outil à la souris : chaque outil déclaré a un geste
+/// (S24.1/REQ-01) ; un outil inconnu ne l'est pas.
+pub fn interactive(name: &str) -> bool {
+    spec(name).is_some()
+}
+
+/// Outil `name` exécuté sur la sélection (geste `apply`, voir `ApplyTool`) : identifiant et
+/// commande, statiques.
+pub fn apply_tool(name: &str) -> Option<(&'static str, &'static str)> {
+    spec(name)
+        .filter(|t| t.gesture == Gesture::Apply)
         .map(|t| (t.id, t.command))
+}
+
+/// Outil `name` conduit par un geste de saisie (S24.1) : identifiant, commande, geste et hôte.
+/// Mur et Cloison gardent leur outil propre (accrochage, fermeture, épaisseur).
+pub fn gesture_tool(
+    name: &str,
+) -> Option<(&'static str, &'static str, Gesture, Option<&'static str>)> {
+    spec(name)
+        .filter(|t| t.gesture != Gesture::Apply && !matches!(t.id, "wall" | "partition"))
+        .map(|t| (t.id, t.command, t.gesture, t.host))
 }
 
 /// Un outil de la palette.
@@ -87,7 +95,7 @@ pub fn palette(reg: &Registry<Workspace>, mode: Mode, lang: &str) -> Vec<Trade> 
                     rank: t.rank,
                     level: t.level.name(),
                     shortcut: t.shortcut.clone(),
-                    available: INTERACTIVE.contains(&t.id.as_str()),
+                    available: interactive(&t.id),
                     help_id: plancraft_commands::help::help_id_of(&t.id, trade),
                     help: plancraft_commands::help::summary_of(&t.id, trade, lang),
                 })
@@ -111,7 +119,7 @@ pub fn check(reg: &Registry<Workspace>, id: &str, mode: Mode) -> Result<(), &'st
     if !shown(t.level, mode) {
         return Err("tool_hidden");
     }
-    if !INTERACTIVE.contains(&id) {
+    if !interactive(id) {
         return Err("tool_unavailable");
     }
     Ok(())

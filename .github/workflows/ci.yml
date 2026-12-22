@@ -21,6 +21,11 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # Disque des runners (14 Go libres) : sans informations de débogage, les binaires de test du
+  # workspace tiennent encore ; avec, `cargo test --workspace` finit en « No space left ».
+  CARGO_PROFILE_DEV_DEBUG: "line-tables-only"
+  CARGO_PROFILE_TEST_DEBUG: "line-tables-only"
+  CARGO_INCREMENTAL: "0"
   # Crates du cœur qui doivent compiler pour le navigateur (S00.1/REQ-07).
   # Ne jamais y mettre un crate qui dépend de Tauri ou d'une bibliothèque système.
   WASM_CRATES: "-p plancraft-model -p plancraft-geom -p plancraft-rules -p plancraft-commands -p plancraft-render -p plancraft-desktop -p plancraft-web"
@@ -65,6 +70,8 @@ jobs:
       - run: cargo run -q -p plancraft-cli -- docs commands --check
       # Table des formats à jour (S12.8/REQ-04).
       - run: cargo run -q -p plancraft-cli -- docs formats --check
+      # Registre complet : exemples, traductions, modes, inverses (S26.5/REQ-08).
+      - run: cargo run -q -p plancraft-cli -- docs audit --check
 
   # Le cœur compile pour wasm32 (S00.1/REQ-07) et le workspace reste sous crates/ et apps/ (REQ-01).
   wasm32:
@@ -85,11 +92,14 @@ jobs:
       - uses: actions/checkout@v5
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p plancraft-commands --test export_ifc
+      - run: cargo test -p plancraft-commands --test export_ifc --test bcf
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install ifcopenshell==0.9.0.post1 ifctester==0.9.0 pytest
+      - run: pip install ifcopenshell==0.9.0.post1 ifctester==0.9.0 pytest bcf-client==0.9.0 xmlschema==4.3.2
       - run: python3 scripts/ci/check_ifc.py target/tmp/plancraft-reference.ifc data/ids/export-ifc.ids
+      # BCF 3.0 (S12.11) : schémas XSD publics et relecture par une bibliothèque BCF libre tierce.
+      - run: python3 scripts/ci/check_bcf.py target/tmp/plancraft-reference.bcf
+      - run: python3 scripts/ci/check_bcf.py tests/corpus/bcf/bcf-client-mur.bcf tests/corpus/bcf/bcf-client-orthogonal.bcf
 
   # Export DXF du projet de référence relu par une bibliothèque DXF indépendante (S12.4) : audit,
   # version R2013, calques, mur de 5000, textes, cotes et hachures. ezdxf (MIT) est un outil de
@@ -120,6 +130,9 @@ jobs:
         with: { node-version: "22" }
       - run: npm install --no-save --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
       - run: node scripts/ci/check_gltf.cjs target/tmp/plancraft-reference.glb | tee -a "$GITHUB_STEP_SUMMARY"
+      # USDZ (S12.14) : validateurs de la bibliothèque USD de référence (outil de CI seulement).
+      - run: pip install --quiet usd-core==26.11
+      - run: python3 scripts/ci/check_usdz.py target/tmp/plancraft-reference.usdz | tee -a "$GITHUB_STEP_SUMMARY"; exit "${PIPESTATUS[0]}"
 
   # Export PDF du projet de référence (S11.3) : contrôles poppler (page A0, aucune image, polices
   # intégrées, texte extractible, taille) et validation PDF/A-2b par veraPDF (REQ-11). poppler et
