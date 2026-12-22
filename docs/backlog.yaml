@@ -112,6 +112,7 @@ epics:
       - {id: S08.4, titre: "Contrôles NF C 15-100 (nombre de prises par pièce, circuits spécialisés)", priorite: v1, mode: avance, ca: ["Rapport de non-conformités par pièce", "Règles par édition (NF C 15-100 2002 et série 2024) choisies par la date de référence du projet (S18.9)"]}
       - {id: S08.5, titre: "Nomenclature électrique pour le chiffrage", priorite: v1, mode: avance, ca: ["Quantités par type d'appareil"]}
       - {id: S08.6, titre: "Placement automatique des prises et points lumineux selon la NF C 15-100", priorite: v1, mode: tous, ca: ["Nombre minimal par pièce posé automatiquement", "Règles issues de S18.5, choisies par la date de référence (S18.9)"]}
+      - {id: S08.7, titre: "Cheminement électrique et réseaux d'eau sur les plans et les vues verticales", priorite: mvp, mode: tous, ca: ["Tracé de principe de l'arrivée au tableau, puis à chaque appareil", "Réseaux d'eau et d'électricité affichés sur une coupe ou une élévation posée sur une feuille"]}
   - id: E09
     titre: Plomberie et eau
     but: Arrivées, évacuations, appareils sanitaires et production d'eau chaude.

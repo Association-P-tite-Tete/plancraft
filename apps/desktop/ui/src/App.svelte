@@ -88,6 +88,18 @@
           await api.applyTool();
           await refresh();
         }}
+        inlineText={state.status.inline_text}
+        submitText={async (text) => {
+          try {
+            await api.annotationText(text);
+          } finally {
+            await refresh();
+          }
+        }}
+        cancelText={async () => {
+          await api.cancelText();
+          await refresh();
+        }}
         typeLength={async (text) => {
           await api.typeLength(text);
           await refresh();

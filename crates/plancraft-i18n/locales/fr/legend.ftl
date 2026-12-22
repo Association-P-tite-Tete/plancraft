@@ -16,3 +16,8 @@ legend-phase-show-hint = Afficher la légende des phases
 legend-phase-view-hint = Montrer cet état dans la vue
 legend-phase-tool = Objet créé : { $state }
 legend-phase-state = État : { $state }
+
+# Réseaux d'eau d'une légende
+legend-pipe-cold = Eau froide
+legend-pipe-hot = Eau chaude
+legend-pipe-waste = Évacuation
