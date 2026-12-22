@@ -238,6 +238,7 @@
     "phase.style",
     "phase.view",
     "planning_area.report",
+    "plumb.bom",
     "plumb.check",
     "plumb.fixture.delete",
     "plumb.fixture.list",

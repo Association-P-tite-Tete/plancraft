@@ -292,7 +292,7 @@ impl Ctx<'_> {
         let rule = self.rule(category)?;
         let quantity = match rule.unit.as_str() {
             // Une règle passée en unités compte les objets.
-            "u" if category != "electrical" => 1.0,
+            "u" if !matches!(category, "electrical" | "plumbing_fitting") => 1.0,
             _ => quantity,
         };
         Some(Line {
@@ -1045,6 +1045,9 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
     cache.recomputed = recomputed;
     // Finitions : rapides, recalculées à chaque appel.
     out.extend(finish_lines(&c));
+    // Plomberie (S09.3/REQ-05) : tubes par tronçon et par pièce (chute par défaut), raccords
+    // par tronçon, appareils sanitaires ; recalculés à chaque appel.
+    out.extend(plumbing_lines(&c));
     // Câbles et protections des tableaux électriques (S08.5/REQ-05), recalculés à chaque appel.
     for l in crate::elec_bom::circuit_lines(p) {
         let Some(level) = p.levels.iter().find(|x| x.id == l.level_id) else {
@@ -1063,6 +1066,69 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
     }
     out.extend(finish_zone_lines(&c));
     out.extend(floor_layout_lines(&c));
+    out
+}
+
+fn plumbing_lines(c: &Ctx<'_>) -> Vec<Line> {
+    use crate::plumb_bom::{analyse, fitting_kind, pipe_kind, DEFAULT_WASTE_PCT};
+    let a = analyse(c.p);
+    let level = |id: ProjectId| c.p.levels.iter().find(|l| l.id == id);
+    let mut out = Vec::new();
+    let mut runs: BTreeMap<(ProjectId, Option<ProjectId>), (ProjectId, String, f64)> =
+        BTreeMap::new();
+    for r in &a.runs {
+        runs.entry((r.pipe_id, r.room_id))
+            .or_insert((
+                r.level_id,
+                pipe_kind(r.network, r.material.as_deref(), r.dn),
+                0.0,
+            ))
+            .2 += r.length_mm;
+    }
+    for ((pipe, room), (lvl, kind, mm)) in runs {
+        let Some(l) = level(lvl) else { continue };
+        let part = format!(":{}", room.map(|r| r.to_string()).unwrap_or_default());
+        let m = mm * (1.0 + DEFAULT_WASTE_PCT / 100.0) / 1000.0;
+        out.extend(c.line(l, "plumbing_pipe", &part, Some(kind), None, m, room, pipe));
+    }
+    let mut fittings: BTreeMap<(ProjectId, String, Option<ProjectId>), (ProjectId, f64)> =
+        BTreeMap::new();
+    for f in &a.fittings {
+        fittings
+            .entry((f.pipe_id, fitting_kind(f), f.room_id))
+            .or_insert((f.level_id, 0.0))
+            .1 += 1.0;
+    }
+    for ((pipe, kind, room), (lvl, n)) in fittings {
+        let Some(l) = level(lvl) else { continue };
+        let part = format!(
+            ":{kind}:{}",
+            room.map(|r| r.to_string()).unwrap_or_default()
+        );
+        out.extend(c.line(
+            l,
+            "plumbing_fitting",
+            &part,
+            Some(kind),
+            None,
+            n,
+            room,
+            pipe,
+        ));
+    }
+    for f in &a.fixtures {
+        let Some(l) = level(f.level_id) else { continue };
+        out.extend(c.line(
+            l,
+            "plumbing_fixture",
+            "",
+            snake(&f.kind),
+            None,
+            1.0,
+            f.room_id,
+            f.fixture_id,
+        ));
+    }
     out
 }
 
