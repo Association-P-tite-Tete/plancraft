@@ -1,0 +1,454 @@
+//! Moteur de gestes des outils (S24.1) : un seul moteur pour le bureau et le navigateur,
+//! piloté par le geste que chaque outil déclare au registre (`ToolSpec.gesture`).
+//!
+//! Le moteur ne connaît aucun outil : il reçoit pointeur et clavier en millimètres du projet,
+//! garde les points saisis et rend, quand le geste aboutit, les champs d'entrée de la commande
+//! que le geste remplit (`fills`, lus dans le schéma de la commande). L'application complète
+//! l'entrée (document, niveau, objets visés), appelle la commande une fois (INV-3) et confirme
+//! par [`GestureTool::done`] ; si la commande échoue, le geste reste en cours (REQ-16).
+
+use plancraft_commands::tools::Gesture;
+use plancraft_model::{LengthUnit, ProjectId};
+use plancraft_render::scene::Point;
+use plancraft_render::tools::{parse_length, snap, SnapTarget};
+use serde_json::{json, Map, Value};
+
+/// Objet hôte visé par un clic (geste `host`) : identifiant et position le long de l'hôte, en
+/// mm depuis son départ.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HostHit {
+    pub id: ProjectId,
+    pub offset: f64,
+}
+
+/// Évènement passé au moteur, en coordonnées du projet (mm).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Input {
+    Move(Point),
+    /// Clic principal ; l'hôte sous le clic, de la catégorie attendue, pour le geste `host`.
+    Click(Point, Option<HostHit>),
+    /// Caractère d'une longueur tapée.
+    Char(char),
+    Backspace,
+    Enter,
+    Escape,
+}
+
+/// Résultat d'un évènement.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Step {
+    /// Le geste continue.
+    Pending,
+    /// Le geste aboutit : champs remplis, à fusionner dans l'entrée de la commande.
+    Call(Map<String, Value>),
+    /// Le geste est abandonné (Échap), sans appel.
+    Cancelled,
+    /// Refus sans appel, clé de traduction du message (`gesture-host-missing`,
+    /// `gesture-polygon-invalid`).
+    Refused(&'static str),
+}
+
+/// Outil conduit par son geste.
+#[derive(Debug, Clone)]
+pub struct GestureTool {
+    pub id: &'static str,
+    pub command: &'static str,
+    pub gesture: Gesture,
+    /// Catégorie de l'hôte du geste `host`.
+    pub host: Option<&'static str>,
+    /// Champs remplis par le geste (bloc `tools` de `command.list`).
+    pub fills: Vec<String>,
+    /// Paramètres de la barre de commande (S14.10).
+    pub params: Map<String, Value>,
+    /// Unité des longueurs tapées sans unité.
+    pub unit: LengthUnit,
+    /// Coordonnées d'un point dans l'entrée de la commande : 2 (`[x, y]`) ou 3 (`[x, y, z]`,
+    /// z = 0 : sur le plancher), lu dans le schéma.
+    pub dims: usize,
+    pub snap_targets: Vec<SnapTarget>,
+    pub snap_tolerance: f64,
+    /// Distance (mm) sous laquelle un clic sur le premier point ferme un contour, ou un clic sur
+    /// le dernier point termine une polyligne (double-clic).
+    pub close_tolerance: f64,
+    points: Vec<Point>,
+    cursor: Point,
+    typed: String,
+    /// Le dernier appel rendu attend sa confirmation (`done`).
+    pending: bool,
+}
+
+impl GestureTool {
+    pub fn new(
+        id: &'static str,
+        command: &'static str,
+        gesture: Gesture,
+        fills: Vec<String>,
+    ) -> Self {
+        Self {
+            id,
+            command,
+            gesture,
+            host: None,
+            fills,
+            params: Map::new(),
+            unit: LengthUnit::Millimeter,
+            dims: 2,
+            snap_targets: Vec::new(),
+            snap_tolerance: 50.0,
+            close_tolerance: 50.0,
+            points: Vec::new(),
+            cursor: [0.0, 0.0],
+            typed: String::new(),
+            pending: false,
+        }
+    }
+
+    /// Points saisis du geste en cours.
+    pub fn points(&self) -> &[Point] {
+        &self.points
+    }
+
+    /// Longueur en cours de saisie.
+    pub fn typed(&self) -> &str {
+        &self.typed
+    }
+
+    /// Clé de l'indication de la barre de commande : `gesture-hint-point`, `-host`, `-next`,
+    /// `-close`.
+    pub fn hint(&self) -> &'static str {
+        match self.gesture {
+            Gesture::Host => "gesture-hint-host",
+            Gesture::Point | Gesture::Apply => "gesture-hint-point",
+            Gesture::Polygon if self.points.len() >= 3 => "gesture-hint-close",
+            _ if self.points.is_empty() => "gesture-hint-point",
+            _ => "gesture-hint-next",
+        }
+    }
+
+    /// L'appel rendu a réussi : le geste repart de zéro (REQ-15).
+    pub fn done(&mut self) {
+        self.points.clear();
+        self.typed.clear();
+        self.pending = false;
+    }
+
+    /// Aperçu (REQ-12) : points saisis puis prochain point ; le rectangle est montré entier.
+    pub fn preview(&self) -> Vec<Point> {
+        let Some(next) = self.next_point() else {
+            return Vec::new();
+        };
+        if self.gesture == Gesture::Rectangle {
+            let mut r = rectangle(self.points[0], next);
+            r.push(r[0]);
+            return r;
+        }
+        let mut v = self.points.clone();
+        v.push(next);
+        v
+    }
+
+    /// Longueur du segment en cours (mm), affichée pendant le geste (REQ-12).
+    pub fn current_length(&self) -> Option<f64> {
+        let last = *self.points.last()?;
+        let next = self.next_point()?;
+        Some(dist(last, next))
+    }
+
+    /// Traite un évènement.
+    pub fn handle(&mut self, input: Input) -> Step {
+        if self.pending {
+            // Appel précédent refusé par la commande : le geste reprend là où il était.
+            self.pending = false;
+        }
+        match input {
+            Input::Move(p) => {
+                self.cursor = snap(p, &self.snap_targets, self.snap_tolerance);
+                Step::Pending
+            }
+            Input::Click(p, host) => {
+                let p = snap(p, &self.snap_targets, self.snap_tolerance);
+                self.cursor = p;
+                self.typed.clear();
+                self.click(p, host)
+            }
+            Input::Char(c) => {
+                if !self.points.is_empty() && self.gesture.draws() {
+                    self.typed.push(c);
+                }
+                Step::Pending
+            }
+            Input::Backspace => {
+                // REQ-14 : d'abord la saisie, puis le dernier point.
+                if self.typed.pop().is_none() {
+                    self.points.pop();
+                }
+                Step::Pending
+            }
+            Input::Enter => {
+                if let Some(next) = self.typed_point() {
+                    self.typed.clear();
+                    return self.add(next);
+                }
+                match self.gesture {
+                    Gesture::Polyline => self.finish(),
+                    Gesture::Polygon => self.close(),
+                    _ => Step::Pending,
+                }
+            }
+            Input::Escape => {
+                // REQ-13 : abandon, sans appel.
+                self.points.clear();
+                self.typed.clear();
+                Step::Cancelled
+            }
+        }
+    }
+
+    fn click(&mut self, p: Point, host: Option<HostHit>) -> Step {
+        match self.gesture {
+            Gesture::Host => match host {
+                Some(h) => self.call(vec![], Some(h)),
+                None => Step::Refused("gesture-host-missing"),
+            },
+            Gesture::Polygon
+                if !self.points.is_empty() && dist(p, self.points[0]) <= self.close_tolerance =>
+            {
+                self.close()
+            }
+            Gesture::Polyline
+                if self.points.len() >= 2
+                    && dist(p, *self.points.last().expect("point")) <= self.close_tolerance =>
+            {
+                // Double-clic : second clic sur le dernier point.
+                self.finish()
+            }
+            _ => self.add(p),
+        }
+    }
+
+    /// Ajoute un point ; le geste aboutit quand il a ses points (point, segment, rectangle).
+    fn add(&mut self, p: Point) -> Step {
+        self.points.push(p);
+        let needed = match self.gesture {
+            Gesture::Point => 1,
+            Gesture::Segment | Gesture::Rectangle => 2,
+            _ => usize::MAX,
+        };
+        if self.points.len() >= needed {
+            let points = self.points.clone();
+            return match self.gesture {
+                Gesture::Rectangle => self.call(rectangle(points[0], points[1]), None),
+                _ => self.call(points, None),
+            };
+        }
+        Step::Pending
+    }
+
+    fn finish(&mut self) -> Step {
+        if self.points.len() < 2 {
+            return Step::Pending;
+        }
+        self.call(self.points.clone(), None)
+    }
+
+    /// Ferme le contour (REQ-08) : au moins 3 sommets, sans recoupement (REQ-09).
+    fn close(&mut self) -> Step {
+        if !valid_polygon(&self.points) {
+            return Step::Refused("gesture-polygon-invalid");
+        }
+        let mut ring = self.points.clone();
+        if signed_area(&ring) < 0.0 {
+            ring.reverse();
+        }
+        self.call(ring, None)
+    }
+
+    fn call(&mut self, points: Vec<Point>, host: Option<HostHit>) -> Step {
+        self.pending = true;
+        let points: Vec<Vec<f64>> = points
+            .iter()
+            .map(|p| {
+                let mut v = p.to_vec();
+                v.resize(self.dims.max(2), 0.0);
+                v
+            })
+            .collect();
+        Step::Call(fill(&self.fills, self.gesture, &points, host))
+    }
+
+    fn next_point(&self) -> Option<Point> {
+        self.points.last()?;
+        Some(self.typed_point().unwrap_or(self.cursor))
+    }
+
+    /// REQ-11 : point à la longueur tapée, dans la direction du curseur depuis le dernier point.
+    fn typed_point(&self) -> Option<Point> {
+        let last = *self.points.last()?;
+        let len = parse_length(&self.typed, self.unit)?;
+        let (dx, dy) = (self.cursor[0] - last[0], self.cursor[1] - last[1]);
+        let d = dx.hypot(dy);
+        let (ux, uy) = if d < 1e-9 {
+            (1.0, 0.0)
+        } else {
+            (dx / d, dy / d)
+        };
+        Some([last[0] + ux * len, last[1] + uy * len])
+    }
+}
+
+/// Champs d'entrée remplis par le geste, d'après les noms lus dans le schéma (`fills`).
+pub fn fill(
+    fills: &[String],
+    gesture: Gesture,
+    points: &[Vec<f64>],
+    host: Option<HostHit>,
+) -> Map<String, Value> {
+    let mut out = Map::new();
+    let names: Vec<&str> = fills.iter().map(String::as_str).collect();
+    match (gesture, names.as_slice()) {
+        (Gesture::Host, [id, offset]) => {
+            if let Some(h) = host {
+                out.insert((*id).to_owned(), json!(h.id));
+                out.insert((*offset).to_owned(), json!(round(h.offset)));
+            }
+        }
+        (Gesture::Point, [f]) => {
+            if let Some(p) = points.first() {
+                out.insert((*f).to_owned(), json!(p));
+            }
+        }
+        (Gesture::Segment, ["start", "end"]) if points.len() >= 2 => {
+            out.insert("start".into(), json!(points[0]));
+            out.insert("end".into(), json!(points[1]));
+        }
+        (Gesture::Segment, ["origin", "direction_deg"]) if points.len() >= 2 => {
+            let (a, b) = (&points[0], &points[1]);
+            let deg = (b[1] - a[1])
+                .atan2(b[0] - a[0])
+                .to_degrees()
+                .rem_euclid(360.0);
+            out.insert("origin".into(), json!(a));
+            out.insert("direction_deg".into(), json!(round(deg)));
+        }
+        (_, [f]) => {
+            out.insert((*f).to_owned(), json!(points));
+        }
+        _ => {}
+    }
+    out
+}
+
+/// Sommets d'un rectangle de coins opposés `a` et `b`, dans l'ordre trigonométrique (REQ-10).
+pub fn rectangle(a: Point, b: Point) -> Vec<Point> {
+    let (x0, x1) = (a[0].min(b[0]), a[0].max(b[0]));
+    let (y0, y1) = (a[1].min(b[1]), a[1].max(b[1]));
+    vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+}
+
+/// Contour fermable : au moins 3 sommets, aire non nulle, aucune arête qui en recoupe une
+/// autre non voisine (REQ-09).
+pub fn valid_polygon(points: &[Point]) -> bool {
+    let n = points.len();
+    if n < 3 || signed_area(points).abs() < 1e-6 {
+        return false;
+    }
+    for i in 0..n {
+        let (a, b) = (points[i], points[(i + 1) % n]);
+        for j in i + 1..n {
+            // Arêtes voisines : elles partagent un sommet.
+            if j == i + 1 || (i == 0 && j == n - 1) {
+                continue;
+            }
+            let (c, d) = (points[j], points[(j + 1) % n]);
+            if segments_cross(a, b, c, d) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// Aire signée (positive dans le sens trigonométrique).
+pub fn signed_area(p: &[Point]) -> f64 {
+    let n = p.len();
+    (0..n)
+        .map(|i| {
+            let (a, b) = (p[i], p[(i + 1) % n]);
+            a[0] * b[1] - b[0] * a[1]
+        })
+        .sum::<f64>()
+        / 2.0
+}
+
+fn segments_cross(a: Point, b: Point, c: Point, d: Point) -> bool {
+    let o = |p: Point, q: Point, r: Point| {
+        (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    };
+    let (d1, d2) = (o(c, d, a), o(c, d, b));
+    let (d3, d4) = (o(a, b, c), o(a, b, d));
+    if ((d1 > 0.0 && d2 < 0.0) || (d1 < 0.0 && d2 > 0.0))
+        && ((d3 > 0.0 && d4 < 0.0) || (d3 < 0.0 && d4 > 0.0))
+    {
+        return true;
+    }
+    // Points alignés et superposés.
+    let on = |p: Point, q: Point, r: Point| {
+        r[0] >= p[0].min(q[0]) - 1e-9
+            && r[0] <= p[0].max(q[0]) + 1e-9
+            && r[1] >= p[1].min(q[1]) - 1e-9
+            && r[1] <= p[1].max(q[1]) + 1e-9
+    };
+    (d1.abs() < 1e-9 && on(c, d, a))
+        || (d2.abs() < 1e-9 && on(c, d, b))
+        || (d3.abs() < 1e-9 && on(a, b, c))
+        || (d4.abs() < 1e-9 && on(a, b, d))
+}
+
+fn dist(a: Point, b: Point) -> f64 {
+    (a[0] - b[0]).hypot(a[1] - b[1])
+}
+
+/// Arrondi au centième de mm : évite les fractions de calcul dans l'historique.
+fn round(v: f64) -> f64 {
+    (v * 100.0).round() / 100.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tool(gesture: Gesture, fills: &[&str]) -> GestureTool {
+        let mut t = GestureTool::new(
+            "t",
+            "c",
+            gesture,
+            fills.iter().map(|f| (*f).to_owned()).collect(),
+        );
+        t.snap_tolerance = 0.0;
+        t.close_tolerance = 10.0;
+        t
+    }
+
+    #[test]
+    fn rectangle_trigonometrique() {
+        let mut t = tool(Gesture::Rectangle, &["polygon"]);
+        assert_eq!(
+            t.handle(Input::Click([3000.0, 2000.0], None)),
+            Step::Pending
+        );
+        let Step::Call(m) = t.handle(Input::Click([0.0, 0.0], None)) else {
+            panic!("appel")
+        };
+        assert_eq!(
+            m["polygon"],
+            json!([[0.0, 0.0], [3000.0, 0.0], [3000.0, 2000.0], [0.0, 2000.0]])
+        );
+    }
+
+    #[test]
+    fn contour_en_huit_refuse() {
+        let pts = [[0.0, 0.0], [100.0, 100.0], [100.0, 0.0], [0.0, 100.0]];
+        assert!(!valid_polygon(&pts));
+        assert!(valid_polygon(&[[0.0, 0.0], [100.0, 0.0], [100.0, 100.0]]));
+    }
+}
