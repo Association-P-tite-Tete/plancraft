@@ -23,6 +23,15 @@ async function newProject(page) {
   await expect(page.locator("[data-project]")).toHaveText("Nouveau projet");
 }
 
+/** Le service worker télécharge le module wasm à son installation : recharger avant qu'il ait
+ * fini fait échouer le chargement sous Chromium (ERR_CACHE_WRITE_FAILURE). */
+const cached = (page) =>
+  page.evaluate(() =>
+    navigator.serviceWorker
+      ? Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(r, 10_000))]).then(() => null)
+      : null,
+  );
+
 const call = (page, name, args = {}) =>
   page.evaluate(([n, a]) => JSON.parse(window.plancraft.app.call(n, JSON.stringify(a))), [name, args]);
 
@@ -125,9 +134,7 @@ test("S25.2 REQ-12, REQ-13 : préférences gardées dans le navigateur, fenêtre
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem("plancraft.preferences")))
     .toContain('"cm"');
-  // Recharger pendant que le service worker met encore la page en cache interrompt le
-  // chargement du module WebAssembly : attendre qu'il contrôle la page.
-  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await cached(page);
   await page.reload();
   await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
   const out = await call(page, "web_execute", { name: "prefs.get", input: { keys: ["units.length"] } });
@@ -161,7 +168,7 @@ test("S25.1 : écran d'accueil sans projet, récents du navigateur, nouveau proj
   await Promise.all([page.waitForEvent("download"), page.locator("[data-file=save_as]").click()]);
   await newProject(page);
   await Promise.all([page.waitForEvent("download"), page.locator("[data-file=save_as]").click()]);
-  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await cached(page);
   await page.reload();
   await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
   const recent = page.locator("[data-recent]");
@@ -169,4 +176,45 @@ test("S25.1 : écran d'accueil sans projet, récents du navigateur, nouveau proj
   await expect(recent.first()).toHaveAttribute("data-exists", "true");
   await recent.nth(1).locator("button.open").click();
   await expect(page.locator("[data-project]")).toHaveText("Essai");
+});
+
+/** Dépose des fichiers sur la page comme le ferait l'utilisateur (événements de glisser-déposer). */
+async function dropFiles(page, files) {
+  const payload = files.map(([name, bytes]) => [name, [...bytes]]);
+  await page.evaluate(async (list) => {
+    const dt = new DataTransfer();
+    for (const [name, bytes] of list) dt.items.add(new File([new Uint8Array(bytes)], name));
+    const target = document.querySelector(".web");
+    target.dispatchEvent(new DragEvent("dragenter", { dataTransfer: dt, bubbles: true, cancelable: true }));
+    target.dispatchEvent(new DragEvent("dragover", { dataTransfer: dt, bubbles: true, cancelable: true }));
+    target.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, payload);
+}
+
+const corpus = (rel) => readFileSync(new URL(`../../../tests/corpus/${rel}`, import.meta.url));
+
+test("S25.9 REQ-07, REQ-08, REQ-10 : dépôt d'un projet, puis d'un plan et d'un fichier inconnu", async ({ page }) => {
+  await start(page);
+  // REQ-10 : un `.plancraft` déposé s'ouvre.
+  await dropFiles(page, [["appartement.plancraft", corpus("reference/appartement.plancraft")]]);
+  await expect
+    .poll(() => page.evaluate(() => window.plancraft.backend.raw("ui_state").status.project))
+    .toBeTruthy();
+  await expect(page.locator("[data-home]")).toHaveCount(0);
+  const doc = await page.evaluate(() => window.plancraft.doc());
+  // REQ-07, REQ-08 : deux fichiers déposés, deux appels ; l'image va dans le projet ouvert, le
+  // fichier inconnu donne une erreur qui le nomme.
+  await dropFiles(page, [
+    ["plan.png", corpus("pdf_underlay/imagemagick-plan.png")],
+    ["bruit.bin", Buffer.from([0, 200, 13, 7, 255, 1, 0, 9])],
+  ]);
+  await expect(page.locator("[data-drop-error]")).toHaveCount(1);
+  await expect(page.locator("[data-drop-error]")).toContainText("bruit.bin");
+  expect(await page.evaluate(() => window.plancraft.doc())).toBe(doc);
+  // L'import est dans l'historique du projet : il s'annule comme `underlay.import`.
+  const ops = await page.evaluate(() => {
+    const p = window.plancraft;
+    return JSON.parse(p.app.call("web_execute", JSON.stringify({ name: "history.list", input: { doc: p.doc() } }))).ops;
+  });
+  expect(ops.map((o) => o.command)).toContain("underlay.import");
 });

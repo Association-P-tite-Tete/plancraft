@@ -36,7 +36,7 @@ pub const MAIN: &str = "main";
 /// Fenêtre Préférences (S25.2).
 pub const PREFS: &str = "preferences";
 /// Panneaux (webviews enfants) et leur ancre dans `index.html`.
-pub const PANELS: [&str; 5] = ["toolbar", "rail", "side", "commandbar", "status"];
+pub const PANELS: [&str; 6] = ["toolbar", "views", "rail", "side", "commandbar", "status"];
 
 /// Panneau de l'écran d'accueil (S25.1).
 const HOME: &str = "home";
@@ -212,6 +212,10 @@ struct UiState {
     /// Panneaux déclarés visibles et leur disposition (S24.2).
     panels: Value,
     layout: Value,
+    /// Onglets de vues de la zone de dessin (S24.3).
+    views: Value,
+    /// Éditeur de la feuille ouverte (S24.11).
+    sheet_edit: Value,
 }
 
 #[tauri::command]
@@ -246,6 +250,8 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
         },
         panels: d.panels().unwrap_or_default(),
         layout: d.layout().unwrap_or_default(),
+        views: d.views_state(),
+        sheet_edit: d.sheet_state(),
     })
 }
 
@@ -268,6 +274,20 @@ fn ui_call(
         shell.refresh();
     }
     out
+}
+
+/// Pose d'une vue ou d'une nomenclature au prochain clic sur la feuille ouverte (S24.11).
+#[tauri::command]
+fn ui_sheet_place(
+    shell: tauri::State<'_, Arc<Shell>>,
+    kind: Option<String>,
+    id: Option<String>,
+) -> Result<(), UiError> {
+    let r = shell
+        .desktop()
+        .sheet_place_ui(kind.as_deref(), id.as_deref());
+    shell.refresh();
+    r
 }
 
 /// Montre et édite une autre variante (S13.3/REQ-05).
@@ -519,11 +539,16 @@ fn ui_action(app: tauri::AppHandle, name: String) {
     actions::run(&app, &name);
 }
 
-/// Fichier `.plancraft` passé en argument (double-clic, « Ouvrir avec »).
-fn file_argument() -> Option<String> {
-    std::env::args()
+/// Fichiers passés en argument (double-clic, « Ouvrir avec » sous Windows et Linux) : chaque
+/// argument qui nomme un fichier existant, rendu absolu depuis `cwd` (S25.9/REQ-02).
+fn file_arguments(args: &[String], cwd: &std::path::Path) -> Vec<String> {
+    args.iter()
         .skip(1)
-        .find(|a| a.to_lowercase().ends_with(".plancraft"))
+        .filter(|a| !a.starts_with('-'))
+        .map(|a| cwd.join(a))
+        .filter(|p| p.is_file())
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect()
 }
 
 /// Place les panneaux autour de la vue.
@@ -533,6 +558,7 @@ fn place_panels(shell: &Shell, window: &tauri::Window) {
     };
     for (label, r) in [
         ("toolbar", l.toolbar()),
+        ("views", l.views()),
         ("rail", l.rail()),
         ("side", l.side()),
         ("commandbar", l.commandbar()),
@@ -548,6 +574,11 @@ fn place_panels(shell: &Shell, window: &tauri::Window) {
 
 fn main() {
     let started = Instant::now();
+    // Rapport d'incident local en cas de panne (S25.10/REQ-06) : écrit dans le stockage de
+    // l'application, jamais envoyé.
+    if let Some(dir) = SystemEnv::default_data_dir() {
+        plancraft_commands::recovery::install_panic_hook(dir, env!("CARGO_PKG_VERSION"), None);
+    }
     let env = Arc::new(SystemEnv::new());
     // Langue du système négociée parmi les langues livrées, sauf langue gardée (S22.2/REQ-01).
     let desktop = Desktop::new(env, &sys_locale::get_locale().unwrap_or_default());
@@ -574,6 +605,17 @@ fn main() {
 
     let setup_shell = shell.clone();
     let app = tauri::Builder::default()
+        // Instance unique (S25.9/REQ-03) : un second lancement passe ses fichiers à la fenêtre
+        // déjà ouverte puis s'arrête. Enregistrée en premier, comme le demande le greffon.
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            if let Some(w) = app.get_window(MAIN) {
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            }
+            for path in file_arguments(&args, std::path::Path::new(&cwd)) {
+                actions::open_path(app, &path);
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .manage(shell.clone())
         .invoke_handler(tauri::generate_handler![
@@ -597,15 +639,16 @@ fn main() {
             ui_switch_variant,
             ui_compare_variants,
             ui_replace_all,
-            ui_action,
-            ui_call,
             ui_home,
             ui_create_project,
             ui_forget_recent,
             ui_open_recent,
             ui_prefs,
             ui_set_pref,
-            ui_reset_prefs
+            ui_reset_prefs,
+            ui_action,
+            ui_call,
+            ui_sheet_place
         ])
         .setup(move |app| {
             let shell = setup_shell.clone();
@@ -642,6 +685,7 @@ fn main() {
             let l = shell.layout(&window).expect("taille de la fenêtre");
             for (label, r) in [
                 ("toolbar", l.toolbar()),
+                ("views", l.views()),
                 ("rail", l.rail()),
                 ("side", l.side()),
                 ("commandbar", l.commandbar()),
@@ -713,8 +757,14 @@ fn main() {
             )?;
             view::start(shell.clone(), window, target);
 
-            // Fichier passé en argument, sinon projet vide pour l'essai.
-            if let Some(path) = file_argument() {
+            // Marque de session posée ; après un arrêt non propre, rapport d'incident et
+            // reprise des récupérations proposés (S25.10).
+            let unclean = shell.desktop().begin_session();
+            actions::offer_recovery(app.handle(), unclean);
+            // Fichiers passés en argument (double-clic sous Windows et Linux).
+            let args: Vec<String> = std::env::args().collect();
+            let cwd = std::env::current_dir().unwrap_or_default();
+            for path in file_arguments(&args, &cwd) {
                 actions::open_path(app.handle(), &path);
             }
             // Changements faits par l'assistant : vue et panneaux suivent.
@@ -739,6 +789,8 @@ fn main() {
     let mut bridge = bridge;
     app.run(move |app, event| {
         if let tauri::RunEvent::Exit = event {
+            // Fermeture normale : marque de session retirée (S25.10/REQ-02).
+            shell.desktop().end_session();
             // Fichier du pont retiré : `mcp --connect` sait qu'aucune application n'est ouverte.
             if let Some(b) = bridge.take() {
                 shell.desktop().stop_bridge(b);

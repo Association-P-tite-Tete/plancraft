@@ -442,6 +442,11 @@ pub struct Workspace {
     pub history_limit: usize,
     /// Réglages de la sauvegarde automatique (S01.7).
     pub autosave: AutosaveSettings,
+    /// Onglets de vues de chaque document ouvert (S24.3), état de session.
+    pub ui_views: BTreeMap<String, crate::ui_views::ViewTabs>,
+    /// La session précédente de l'application ne s'est pas terminée normalement (S25.10),
+    /// posé par [`crate::recovery::begin_session`].
+    pub unclean_exit: bool,
     next_doc: u64,
     env: Arc<dyn Env>,
     /// Progression de la commande longue en cours, branchée par l'appelant (S02.6).
@@ -469,6 +474,8 @@ impl Workspace {
             system_languages: Vec::new(),
             history_limit: DEFAULT_HISTORY_LIMIT,
             autosave: AutosaveSettings::default(),
+            ui_views: BTreeMap::new(),
+            unclean_exit: false,
             next_doc: 1,
             env,
             progress: None,
@@ -837,6 +844,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_query(ProjectDescribeSchema)?;
     crate::file::register(reg)?;
     crate::autosave::register(reg)?;
+    crate::recovery::register(reg)?;
 
     crate::level::register(reg)?;
     crate::view::register(reg)?;
@@ -855,6 +863,8 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::i18n_catalog::register(reg)?;
     crate::ceiling::register(reg)?;
     crate::io::register(reg)?;
+    crate::issue::register(reg)?;
+    crate::sh3d::register(reg)?;
     crate::surface::register(reg)?;
     crate::lot::register(reg)?;
     crate::planning_area::register(reg)?;
@@ -870,9 +880,12 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::pipe::register(reg)?;
     crate::kitchen::register(reg)?;
     crate::roof::register(reg)?;
+    crate::framing::register(reg)?;
     crate::imported::register_commands(reg)?;
     crate::mode::register(reg)?;
     crate::ui_layout::register(reg)?;
+    crate::snap::register(reg)?;
+    crate::ui_views::register(reg)?;
     crate::theme::register(reg)?;
     crate::language::register(reg)?;
     crate::prefs::register(reg)?;
@@ -882,13 +895,18 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::describe::register(reg)?;
     crate::layer::register(reg)?;
     crate::template::register(reg)?;
+    crate::sample::register(reg)?;
     crate::regulatory::register(reg)?;
     crate::elevation::register(reg)?;
     crate::section::register(reg)?;
     crate::sheet::register(reg)?;
     crate::titleblock::register(reg)?;
+    crate::defect::register(reg)?;
+    crate::description::register(reg)?;
+    crate::diagnostic::register(reg)?;
     crate::site::register(reg)?;
     crate::cadastre::register(reg)?;
+    crate::siteplan::register(reg)?;
     crate::dimension::register(reg)?;
     crate::annotation::register(reg)?;
     crate::notes::register(reg)?;
@@ -907,7 +925,8 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::dxf::register(reg)?;
     crate::selection::register(reg)?;
     crate::active_tool::register(reg)?;
-    crate::history::register(reg)
+    crate::history::register(reg)?;
+    crate::audit::register(reg)
 }
 
 /// Registre complet de PlanCraft : commandes intégrées et commandes métier.

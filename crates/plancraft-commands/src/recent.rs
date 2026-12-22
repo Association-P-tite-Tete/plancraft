@@ -181,6 +181,10 @@ impl CommandInfo for RecentForget {
     type Output = ForgetOutput;
     const NAME: &'static str = "recent.forget";
     const SUMMARY_KEY: &'static str = "recent-forget-summary";
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"path": "/projets/ancienne-maison.plancraft"}"#,
+        output: r#"{"removed": false}"#,
+    }];
     const ERRORS: &'static [&'static str] = &["invalid_input", "storage_failed"];
 }
 

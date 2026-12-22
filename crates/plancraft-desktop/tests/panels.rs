@@ -95,7 +95,17 @@ fn req09_req10_disposition_gardee() {
         .iter()
         .map(|p| p["id"].as_str().unwrap())
         .collect();
-    assert_eq!(ids, ["inspector", "library", "journal"]);
+    assert_eq!(
+        ids,
+        [
+            "inspector",
+            "library",
+            "journal",
+            "sheets",
+            "diagnostics",
+            "dossier"
+        ]
+    );
     d.ui_call(
         "ui.layout.set",
         json!({ "slots": { "left": [], "right": ["inspector", "library"], "bottom": [] } }),

@@ -28,7 +28,7 @@ async function start() {
       }
     });
   };
-  const props = $state({ backend: null, strings: {}, gpu: null, files: null, projects: [], onopenstored: null });
+  const props = $state({ backend: null, strings: {}, gpu: null, files: null, projects: [], onopenstored: null, ondropfiles: null });
   // Projets gardés dans le navigateur : la liste sert aussi aux récents (S25.1/REQ-13).
   const stored = async () => {
     props.projects = await storage.list().catch(() => []);
@@ -44,6 +44,12 @@ async function start() {
   });
   props.files = files.run;
   props.onopenstored = (name) => files.openStored(name).then(() => props.backend.changed());
+  // S25.9/REQ-07, REQ-10 : fichiers déposés, un `file.open_any` chacun.
+  props.ondropfiles = (list) =>
+    files.drop(list).then((results) => {
+      props.backend.changed();
+      return results;
+    });
   setBackend(props.backend);
   // Préférences gardées dans le stockage local du navigateur (S25.2/REQ-12), relues avant le
   // premier affichage (REQ-04).

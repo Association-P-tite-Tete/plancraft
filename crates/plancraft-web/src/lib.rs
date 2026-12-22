@@ -132,6 +132,8 @@ impl App {
                     "selection_count": selection_count,
                     "panels": d.panels().unwrap_or_default(),
                     "layout": d.layout().unwrap_or_default(),
+                    "views": d.views_state(),
+                    "sheet_edit": d.sheet_state(),
                 })
             }
             // Appel générique d'un panneau (S24.2/REQ-04, REQ-05) : même entrée, même sortie et
@@ -140,6 +142,13 @@ impl App {
                 text(args, "command")?,
                 args.get("args").cloned().unwrap_or(Value::Null),
             )?,
+            "ui_sheet_place" => {
+                d.sheet_place_ui(
+                    args.get("kind").and_then(Value::as_str),
+                    args.get("id").and_then(Value::as_str),
+                )?;
+                Value::Null
+            }
             "ui_set_tool" => {
                 d.set_tool(text(args, "name")?)?;
                 Value::Null
@@ -265,6 +274,7 @@ impl App {
             "web_writes" => json!(d.writes(text(args, "command")?)),
             "web_execute" => d.execute(text(args, "name")?, arg(args, "input")?.clone())?,
             "web_open" => json!({ "doc": d.open(text(args, "path")?)? }),
+            "web_open_any" => d.open_any(text(args, "path")?)?,
             "web_save" => d.save(opt_text(args, "path"))?,
             "web_close" => {
                 d.close()?;
@@ -296,6 +306,10 @@ impl App {
             }
             "web_pan" => {
                 d.pan_px(number(args, "dx")?, number(args, "dy")?)?;
+                Value::Null
+            }
+            "web_snap_suspend" => {
+                d.set_snap_suspended(args.get("on").and_then(Value::as_bool).unwrap_or(false));
                 Value::Null
             }
             "web_key" => {

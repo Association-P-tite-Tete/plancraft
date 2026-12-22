@@ -460,6 +460,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
+name = "cmake"
+version = "0.1.58"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c0f78a02292a74a88ac736019ab962ece0bc380e3f977bf72e376c5d78ff0678"
+dependencies = [
+ "cc",
+]
+
+[[package]]
 name = "cmov"
 version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2162,6 +2171,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "manifold-csg"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6fa2f409d0894a2e2dabf29c65c81702fc8a5b05965fe30470d7c77ff606829d"
+dependencies = [
+ "log",
+ "manifold-csg-sys",
+ "thiserror",
+]
+
+[[package]]
+name = "manifold-csg-sys"
+version = "3.5.106"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "618f8490ed92c759f14256b6fb58b33b74828a348318057196d083c8ef65ea9c"
+dependencies = [
+ "cmake",
+]
+
+[[package]]
+name = "manifold3d"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f7b31a52768661b2dadd16a25f158fb5f9fe4c72dc695f87f892c61cbc5f9475"
+dependencies = [
+ "manifold-csg",
+]
+
+[[package]]
 name = "matchit"
 version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2589,6 +2627,7 @@ dependencies = [
  "plancraft-commands",
  "plancraft-io",
  "plancraft-mcp",
+ "plancraft-model",
  "plancraft-render",
  "predicates",
  "schemars",
@@ -2625,6 +2664,7 @@ dependencies = [
 name = "plancraft-desktop"
 version = "0.0.1"
 dependencies = [
+ "base64 0.23.1",
  "plancraft-commands",
  "plancraft-i18n",
  "plancraft-mcp",
@@ -2672,15 +2712,18 @@ dependencies = [
  "gltf",
  "hayro",
  "image",
+ "manifold3d",
  "plancraft-commands",
  "plancraft-geom",
  "plancraft-model",
  "plancraft-render",
+ "quick-xml",
  "schemars",
  "serde",
  "serde_json",
  "sha2",
  "tobj",
+ "zip",
 ]
 
 [[package]]
@@ -2739,6 +2782,7 @@ dependencies = [
  "skrifa 0.42.1",
  "web-sys",
  "wgpu",
+ "zip",
 ]
 
 [[package]]
@@ -2895,6 +2939,15 @@ name = "quick-error"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a993555f31e5a609f617c12db6250dedcac1b0a85076912c436e6fc9b2c8e6a3"
+
+[[package]]
+name = "quick-xml"
+version = "0.42.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "41b1177fdf999d2321d3fb46ff47159d9c1fb9ad66a4879f8c50a0b504615e9b"
+dependencies = [
+ "memchr",
+]
 
 [[package]]
 name = "quote"
