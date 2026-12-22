@@ -25,6 +25,9 @@ pub struct Layout {
     /// Hauteur (pixels logiques) prise en haut de la fenêtre par la barre de menus quand elle en
     /// fait partie (GTK, Linux) ; 0 ailleurs. Les panneaux se placent sous elle, la vue aussi.
     top: f64,
+    /// Hauteur (pixels logiques) du bandeau de proposition, au-dessus de la barre de commande
+    /// (S14.13) ; 0 sans proposition ni demande.
+    band: f64,
 }
 
 impl Layout {
@@ -34,7 +37,16 @@ impl Layout {
             height: f64::from(height),
             scale: if scale > 0.0 { scale } else { 1.0 },
             top: 0.0,
+            band: 0.0,
         }
+    }
+
+    /// Avec un bandeau de `band` pixels logiques, pris sur la vue, au plus la moitié de sa
+    /// hauteur.
+    pub fn with_band(mut self, band: f64) -> Self {
+        let free = self.logical().1 - TOOLBAR - VIEWS - STATUS - COMMANDBAR;
+        self.band = band.clamp(0.0, (free / 2.0).max(0.0));
+        self
     }
 
     /// Avec une barre de menus de `top` pixels logiques dans la fenêtre.
@@ -58,7 +70,7 @@ impl Layout {
             RAIL,
             TOOLBAR + VIEWS,
             (w - SIDE - RAIL).max(1.0),
-            (h - TOOLBAR - VIEWS - STATUS - COMMANDBAR).max(1.0),
+            (h - TOOLBAR - VIEWS - STATUS - COMMANDBAR - self.band).max(1.0),
         ]
     }
 
@@ -68,11 +80,11 @@ impl Layout {
         [v[0], TOOLBAR, v[2], VIEWS]
     }
 
-    /// Barre de commande : bande sous la vue, de même largeur, hors de la surface de rendu
+    /// Barre de commande et bandeau de proposition : bande sous la vue, de même largeur, hors de la surface de rendu
     /// (S14.10, ADR 0001 : pas de superposition).
     pub fn commandbar(&self) -> [f64; 4] {
         let v = self.view();
-        [v[0], v[1] + v[3], v[2], COMMANDBAR]
+        [v[0], v[1] + v[3], v[2], COMMANDBAR + self.band]
     }
 
     /// Rail des métiers et palette, à gauche de la vue (S14.9).
@@ -159,5 +171,12 @@ mod tests {
         assert_eq!(l.view_px(), [220, 98, 740, 636]);
         assert_eq!(l.commandbar(), [220.0, 710.0, 740.0, 40.0]);
         assert_eq!(l.status(), [0.0, 750.0, 1280.0, 26.0]);
+        // Bandeau de proposition (S14.13) : pris sur la vue, jamais par-dessus.
+        let b = l.with_band(190.0);
+        assert_eq!(b.view(), [220.0, 74.0, 740.0, 446.0]);
+        assert_eq!(b.commandbar(), [220.0, 520.0, 740.0, 230.0]);
+        assert_eq!(b.status(), l.status());
+        let small = Layout::new(720, 300, 1.0).with_band(190.0);
+        assert_eq!(small.view()[3], 80.0);
     }
 }

@@ -134,6 +134,7 @@ impl App {
                     "views": d.views_state(),
                     "sheet_edit": d.sheet_state(),
                     "help": d.help_state(),
+                    "proposal": d.proposal_state(),
                 })
             }
             // Appel générique d'un panneau (S24.2/REQ-04, REQ-05) : même entrée, même sortie et
@@ -151,6 +152,26 @@ impl App {
             }
             "ui_set_tool" => {
                 d.set_tool(text(args, "name")?)?;
+                Value::Null
+            }
+            // Proposition en attente et demande à l'assistant (S14.13).
+            "ui_open_ask" => {
+                d.open_ask(arg(args, "open")?.as_bool().unwrap_or(false));
+                Value::Null
+            }
+            "ui_ask" => {
+                d.ask(text(args, "text")?)?;
+                Value::Null
+            }
+            "ui_apply_proposal" => d.apply_proposal(text(args, "id")?)?,
+            "ui_discard_proposal" => d.discard_proposal(text(args, "id")?)?,
+            "ui_revise_proposal" => {
+                d.revise_proposal(
+                    text(args, "id")?,
+                    number(args, "step")? as usize,
+                    text(args, "name")?,
+                    arg(args, "value")?.clone(),
+                )?;
                 Value::Null
             }
             "ui_set_mode" => {

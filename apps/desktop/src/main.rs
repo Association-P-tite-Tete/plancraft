@@ -52,6 +52,11 @@ pub struct Shell {
     app: Mutex<Option<tauri::AppHandle>>,
     /// Hauteur de la barre de menus dans la fenêtre (Linux), en pixels logiques × 100.
     menu_top: std::sync::atomic::AtomicU32,
+    /// Hauteur du bandeau de proposition (S14.13), en pixels logiques × 100.
+    band: std::sync::atomic::AtomicU32,
+    /// Vue plan dans une fenêtre X11 enfant (Linux), à replacer avec les panneaux.
+    #[cfg(target_os = "linux")]
+    child: Mutex<Option<Arc<linux::ChildView>>>,
 }
 
 impl Shell {
@@ -63,7 +68,12 @@ impl Shell {
     pub fn layout(&self, window: &tauri::Window) -> Option<Layout> {
         let (s, k) = (window.inner_size().ok()?, window.scale_factor().ok()?);
         let top = f64::from(self.menu_top.load(Ordering::SeqCst)) / 100.0;
-        Some(Layout::new(s.width, s.height, k).with_top(top))
+        let band = f64::from(self.band.load(Ordering::SeqCst)) / 100.0;
+        Some(
+            Layout::new(s.width, s.height, k)
+                .with_top(top)
+                .with_band(band),
+        )
     }
 
     /// Texte de l'interface.
@@ -108,10 +118,23 @@ impl Shell {
         self.refresh();
     }
 
-    /// Redessine la vue et prévient les panneaux.
+    /// Redessine la vue et prévient les panneaux. Le bandeau de proposition (S14.13) apparaît,
+    /// grandit ou disparaît : la vue et les panneaux sont replacés.
     pub fn refresh(&self) {
+        let band = (self.desktop().band_height() * 100.0) as u32;
+        let moved = self.band.swap(band, Ordering::SeqCst) != band;
         self.dirty.store(true, Ordering::SeqCst);
         if let Some(app) = self.app.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            if moved {
+                let handle = app.clone();
+                let _ = app.run_on_main_thread(move || {
+                    let shell = handle.state::<Arc<Shell>>();
+                    if let Some(w) = handle.get_window(MAIN) {
+                        place_panels(&shell, &w);
+                    }
+                    shell.dirty.store(true, Ordering::SeqCst);
+                });
+            }
             let _ = app.emit(REFRESH, ());
         }
     }
@@ -201,6 +224,8 @@ struct UiState {
     sheet_edit: Value,
     /// Page demandée au panneau Aide par F1 (S25.4).
     help: plancraft_desktop::help::HelpRequest,
+    /// Proposition en attente et demande à l'assistant (S14.13).
+    proposal: plancraft_desktop::proposal::BandState,
 }
 
 #[tauri::command]
@@ -238,7 +263,53 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
         views: d.views_state(),
         sheet_edit: d.sheet_state(),
         help: d.help_state().clone(),
+        proposal: d.proposal_state(),
     })
+}
+
+/// Ouvre ou ferme le champ de demande à l'assistant (S14.13).
+#[tauri::command]
+fn ui_open_ask(shell: tauri::State<'_, Arc<Shell>>, open: bool) {
+    shell.desktop().open_ask(open);
+    shell.refresh();
+}
+
+/// Envoie une demande à l'assistant (S14.13/REQ-07) ; la réponse arrive par rafraîchissement.
+#[tauri::command]
+fn ui_ask(shell: tauri::State<'_, Arc<Shell>>, text: String) -> Result<(), UiError> {
+    let r = shell.desktop().ask(&text);
+    shell.refresh();
+    r
+}
+
+/// Valide la proposition montrée (S14.13/REQ-04).
+#[tauri::command]
+fn ui_apply_proposal(shell: tauri::State<'_, Arc<Shell>>, id: String) -> Result<Value, UiError> {
+    let r = shell.desktop().apply_proposal(&id);
+    shell.refresh();
+    r
+}
+
+/// Rejette la proposition montrée (S14.13/REQ-06).
+#[tauri::command]
+fn ui_discard_proposal(shell: tauri::State<'_, Arc<Shell>>, id: String) -> Result<Value, UiError> {
+    let r = shell.desktop().discard_proposal(&id);
+    shell.refresh();
+    r
+}
+
+/// Change un paramètre d'une commande proposée (S14.13/REQ-05).
+#[tauri::command]
+fn ui_revise_proposal(
+    shell: tauri::State<'_, Arc<Shell>>,
+    id: String,
+    step: usize,
+    name: String,
+    value: Value,
+) -> Result<(), UiError> {
+    let r = shell.desktop().revise_proposal(&id, step, &name, value);
+    shell.refresh();
+    r
 }
 
 /// F1 dans un panneau (S25.4/REQ-02) : aide de l'outil actif, sinon du panneau `panel` qui a
@@ -546,6 +617,21 @@ fn place_panels(shell: &Shell, window: &tauri::Window) {
             let _ = w.set_size(LogicalSize::new(r[2], r[3]));
         }
     }
+    #[cfg(target_os = "linux")]
+    if let Some(child) = shell
+        .child
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+    {
+        child.place(child_rect(&l));
+    }
+}
+
+/// Zone de la vue plan dans la fenêtre, en pixels logiques entiers (fenêtre X11 enfant).
+#[cfg(target_os = "linux")]
+fn child_rect(l: &Layout) -> [i32; 4] {
+    l.view_in_window().map(|x| x as i32)
 }
 
 fn main() {
@@ -568,6 +654,9 @@ fn main() {
         smoke: std::env::var_os("PLANCRAFT_SMOKE").map(Into::into),
         app: Mutex::new(None),
         menu_top: Default::default(),
+        band: Default::default(),
+        #[cfg(target_os = "linux")]
+        child: Mutex::new(None),
     });
     // Pont `mcp --connect` (REQ-14) sur son propre moteur tokio.
     let runtime = tokio::runtime::Runtime::new().expect("moteur tokio");
@@ -622,7 +711,12 @@ fn main() {
             ui_call,
             ui_help,
             ui_open_url,
-            ui_sheet_place
+            ui_sheet_place,
+            ui_open_ask,
+            ui_ask,
+            ui_apply_proposal,
+            ui_discard_proposal,
+            ui_revise_proposal
         ])
         .setup(move |app| {
             let shell = setup_shell.clone();
@@ -684,23 +778,13 @@ fn main() {
 
             #[cfg(target_os = "linux")]
             let target = {
-                let v = l.view_in_window();
-                let rect = |v: [f64; 4]| [v[0] as i32, v[1] as i32, v[2] as i32, v[3] as i32];
-                let child = linux::ChildView::create(&window, rect(v))?;
+                let child = Arc::new(linux::ChildView::create(&window, child_rect(&l))?);
                 let target = view::Target::X11 {
                     xid: child.xid,
                     display: child.display,
                 };
-                let (w, s) = (window.clone(), shell.clone());
-                window.on_window_event(move |ev| {
-                    if let tauri::WindowEvent::Resized(_)
-                    | tauri::WindowEvent::ScaleFactorChanged { .. } = ev
-                    {
-                        if let Some(l) = s.layout(&w) {
-                            child.place(rect(l.view_in_window()));
-                        }
-                    }
-                });
+                // Replacée avec les panneaux ([`place_panels`]).
+                *shell.child.lock().unwrap_or_else(|e| e.into_inner()) = Some(child);
                 target
             };
             #[cfg(not(target_os = "linux"))]

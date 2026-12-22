@@ -18,6 +18,7 @@ pub mod layout;
 pub mod log;
 pub mod palette;
 pub mod phase;
+pub mod proposal;
 pub mod replace;
 pub mod sheet_editor;
 pub mod views;
@@ -82,6 +83,8 @@ pub const UI_PREFIXES: &[&str] = &[
     "diagnostic-status-",
     "diagnostic-usage-",
     "dossier-section-",
+    "assistant-",
+    "proposal-banner-",
 ];
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
@@ -281,6 +284,12 @@ pub struct Desktop {
     dropping: Option<&'static str>,
     /// Page demandée au panneau Aide par F1 (S25.4).
     help: help::HelpRequest,
+    /// Demande à l'assistant intégré (S14.13), partagée avec le fil qui l'attend.
+    ask: Arc<Mutex<proposal::Ask>>,
+    /// Aperçu de la proposition montrée.
+    outline: Option<proposal::Cached>,
+    /// Proposition dont la validation a échoué et objets en conflit (S14.13/REQ-09).
+    conflicts: Option<(String, std::collections::BTreeSet<ProjectId>)>,
 }
 
 /// Tracés par-dessus la vue du navigateur (S14.2), en pixels du canevas.
@@ -292,6 +301,22 @@ pub struct Overlay {
     pub preview: Vec<[f64; 2]>,
     pub selection_rgba: [u8; 4],
     pub preview_rgba: [u8; 4],
+    /// Aperçu de la proposition en attente (S14.13/REQ-01).
+    pub proposal: ProposalOverlay,
+}
+
+/// Aperçu d'une proposition tracé par la page, en pixels du canevas.
+#[derive(Debug, Clone, Serialize)]
+pub struct ProposalOverlay {
+    /// Contours proposés, en tireté.
+    pub lines: Vec<Vec<[f64; 2]>>,
+    /// Longueurs écrites, centrées sur leur point.
+    pub labels: Vec<(String, [f64; 2])>,
+    /// Contours des objets en conflit.
+    pub conflicts: Vec<Vec<[f64; 2]>>,
+    pub dash: [f64; 2],
+    pub rgba: [u8; 4],
+    pub conflict_rgba: [u8; 4],
 }
 
 impl Desktop {
@@ -360,7 +385,15 @@ impl Desktop {
             shared_seen: None,
             drag: None,
             snap_suspended: false,
+            ask: Arc::default(),
+            outline: None,
+            conflicts: None,
         }
+    }
+
+    /// Espace de travail partagé avec le pont MCP et les fils de l'application.
+    pub fn shared_workspace(&self) -> Arc<Mutex<Workspace>> {
+        self.workspace.clone()
     }
 
     fn ws(&self) -> MutexGuard<'_, Workspace> {
@@ -2040,6 +2073,17 @@ impl Desktop {
         if preview.len() >= 2 {
             frame.draw_preview(&preview);
         }
+        let proposed = self.proposal_drawing(&frame);
+        for line in &proposed.lines {
+            frame.draw_dashed(line, interactive::proposal_rgba());
+        }
+        for line in &proposed.conflicts {
+            let px: Vec<[f64; 2]> = line.iter().map(|p| frame.to_screen(*p)).collect();
+            interactive::draw_polyline(&mut frame.image, &px, 4.0, interactive::conflict_rgba());
+        }
+        for (at, text) in &proposed.labels {
+            frame.draw_label(text, *at, interactive::proposal_rgba());
+        }
         if let Some((kind, p)) = self.snapped() {
             frame.draw_snap_marker(kind, p);
         }
@@ -2100,7 +2144,23 @@ impl Desktop {
             .map(|l| screen(l))
             .collect();
         outlines.extend(self.roof_overlay_lines(&frame));
+        let proposed = self.proposal_drawing(&frame);
         let overlay = Overlay {
+            proposal: ProposalOverlay {
+                lines: proposed.lines.iter().map(|l| screen(l)).collect(),
+                labels: proposed
+                    .labels
+                    .iter()
+                    .map(|(at, text)| {
+                        let [x, y] = frame.to_screen(*at);
+                        (text.clone(), [x, y - interactive::LABEL_GAP_PX])
+                    })
+                    .collect(),
+                conflicts: proposed.conflicts.iter().map(|l| screen(l)).collect(),
+                dash: interactive::PROPOSAL_DASH,
+                rgba: interactive::proposal_rgba(),
+                conflict_rgba: interactive::conflict_rgba(),
+            },
             selection: outlines,
             preview: if preview.len() >= 2 {
                 screen(&preview)

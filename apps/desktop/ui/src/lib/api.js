@@ -43,6 +43,13 @@ export const api = {
   prefs: () => backend.call("ui_prefs"),
   setPref: (key, value) => backend.call("ui_set_pref", { key, value }),
   resetPrefs: (keys) => backend.call("ui_reset_prefs", { keys }),
+  // Proposition en attente et demande à l'assistant (S14.13).
+  openAsk: (open) => backend.call("ui_open_ask", { open }),
+  ask: (text) => backend.call("ui_ask", { text }),
+  applyProposal: (id) => backend.call("ui_apply_proposal", { id }),
+  discardProposal: (id) => backend.call("ui_discard_proposal", { id }),
+  reviseProposal: (id, step, name, value) =>
+    backend.call("ui_revise_proposal", { id, step, name, value }),
   /** Appel générique d'un panneau (S24.2) : une commande du registre, sa sortie JSON. */
   call: (command, args = {}) => backend.call("ui_call", { command, args }),
   /** F1 (S25.4) : panneau Aide ouvert sur l'aide du contexte ; `panel` a le focus. */

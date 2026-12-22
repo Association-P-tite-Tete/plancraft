@@ -75,7 +75,7 @@ fn s02_6_req02_marquage_long_running() {
         .unwrap()
         .output;
     assert_eq!(d["long_running"], true);
-    // Commandes publiées longues : les exports (S12.2), l'import de fond de plan (S12.1),
+    // Commandes publiées longues : la demande à l'assistant intégré (S14.13), les exports (S12.2), l'import de fond de plan (S12.1),
     // l'import DXF et la conversion DWG (S12.4), l'import d'objets 3D (S12.5), l'import IFC
     // (S12.3), l'import .sh3d (S12.6), l'import de la parcelle depuis le cadastre en ligne (S20.2),
     // l'ouverture de tout fichier (S25.9) ; rendu HD et autres imports viendront ensuite.
@@ -88,6 +88,7 @@ fn s02_6_req02_marquage_long_running() {
     assert_eq!(
         long,
         [
+            "assistant.ask",
             "export.ifc",
             "file.open_any",
             "import.dxf",
