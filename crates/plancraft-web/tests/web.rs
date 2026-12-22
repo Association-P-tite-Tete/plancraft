@@ -300,3 +300,98 @@ fn s24_16_exporter_dans_le_navigateur() {
     assert_eq!(state, "done");
     assert!(app.file(path).is_some_and(|b| b.starts_with(b"glTF")));
 }
+
+/// S14.22/REQ-11 : l'export confié à une autre instance du cœur (le worker de la page) rend le
+/// même fichier, publie sa progression, et une annulation ne laisse rien.
+#[test]
+fn s14_22_req11_export_dans_une_autre_instance() {
+    use std::sync::Mutex;
+    static SEEN: Mutex<Vec<(u8, String)>> = Mutex::new(Vec::new());
+    let mut page = App::new("fr");
+    page.call("ui_action", &json!({ "name": "new" })).unwrap();
+    let doc = page.desktop().doc().unwrap().to_owned();
+    let level = page.call("ui_state", &json!({})).unwrap()["levels"]["active"].clone();
+    page.call(
+        "web_execute",
+        &json!({ "name": "wall.create", "input": {
+            "doc": doc, "level_id": level, "points": [[0, 0], [4000, 0], [4000, 3000]],
+            "thickness": 200 } }),
+    )
+    .unwrap();
+    for name in ["A", "B"] {
+        page.call(
+            "web_execute",
+            &json!({ "name": "sheet.create", "input": {
+                "doc": doc, "name": name, "format": "A0", "orientation": "landscape" } }),
+        )
+        .unwrap();
+    }
+    let path = "/export/Maison.pdf";
+    let request = json!({ "format": "pdf", "path": path, "options": {} });
+    let args = json!({ "request": request });
+
+    // Annulation : état `cancelled` tout de suite, une fin tardive est ignorée.
+    let detached = page.call("web_export_detach", &args).unwrap();
+    assert_eq!(detached["status"]["state"], "running");
+    assert_eq!(detached["status"]["cancellable"], true);
+    let e = page.call("web_export_detach", &args).unwrap_err();
+    assert_eq!(e.code, "export_running");
+    page.call("ui_export_cancel", &json!({})).unwrap();
+    let status = page
+        .call(
+            "web_export_finish",
+            &json!({ "request": request, "output": {} }),
+        )
+        .unwrap();
+    assert_eq!(status["state"], "cancelled");
+    assert_eq!(status["error"]["code"], "cancelled");
+    assert!(page.file(path).is_none());
+
+    // Export complet : copie du projet passée à la seconde instance.
+    let detached = page.call("web_export_detach", &args).unwrap();
+    let project = detached["project"].as_str().unwrap();
+    let mut worker = App::new("fr");
+    worker.put_file(project, page.take_file(project).unwrap());
+    assert!(page.file(project).is_none());
+    let output = worker
+        .export_run(&detached["task"], |p, m| {
+            SEEN.lock().unwrap().push((p, m.to_owned()));
+        })
+        .unwrap();
+    assert!(output["pages"].as_u64().unwrap() >= 2);
+    assert!(worker.take_file(path).unwrap().starts_with(b"%PDF"));
+    let seen = SEEN.lock().unwrap().clone();
+    assert!(seen.iter().any(|(p, _)| *p > 0 && *p < 100), "{seen:?}");
+    assert!(seen.iter().all(|(_, m)| !m.is_empty()));
+    page.call(
+        "web_export_progress",
+        &json!({ "percent": 47, "message": seen[0].1 }),
+    )
+    .unwrap();
+    let running = page.call("ui_export_status", &json!({})).unwrap();
+    assert_eq!(running["percent"], 47);
+    let status = page
+        .call(
+            "web_export_finish",
+            &json!({ "request": request, "output": output }),
+        )
+        .unwrap();
+    assert_eq!(status["state"], "done");
+    // Le format est retenu pour ce projet, comme après un export du bureau.
+    let dialog = page.call("ui_export_dialog", &json!({})).unwrap();
+    assert_eq!(dialog["format"], "pdf");
+
+    // Arrêt du worker lui-même : échec traduit, le dialogue peut relancer.
+    page.call("web_export_detach", &args).unwrap();
+    let status = page
+        .call(
+            "web_export_finish",
+            &json!({ "request": request, "error": "out of memory" }),
+        )
+        .unwrap();
+    assert_eq!(status["state"], "failed");
+    assert!(status["error"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("out of memory"));
+}

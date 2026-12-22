@@ -11,7 +11,8 @@ pub mod env;
 
 use std::sync::Arc;
 
-use plancraft_commands::i18n;
+use plancraft_commands::{i18n, Progress};
+use plancraft_desktop::export::{DetachedExport, ExportRequest};
 use plancraft_desktop::{Desktop, Pointer, UiError};
 use serde_json::{json, Value};
 
@@ -79,6 +80,14 @@ fn number(args: &Value, name: &str) -> Result<f64, WebError> {
         .ok_or_else(|| invalid(BAD_ARGUMENT, name))
 }
 
+/// Copie du projet lue par le worker d'export (S14.22/REQ-11).
+const EXPORT_PROJECT: &str = "/worker/projet.plancraft";
+
+fn export_request(args: &Value) -> Result<ExportRequest, WebError> {
+    serde_json::from_value(arg(args, "request")?.clone())
+        .map_err(|_| invalid(BAD_ARGUMENT, "request"))
+}
+
 fn opt_text<'a>(args: &'a Value, name: &str) -> Option<&'a str> {
     args.get(name).and_then(Value::as_str)
 }
@@ -105,6 +114,31 @@ impl App {
     /// Fichier écrit par une commande (enregistrer, exporter).
     pub fn file(&self, path: &str) -> Option<Vec<u8>> {
         self.env.get(path)
+    }
+
+    /// Comme [`App::file`], en retirant le fichier de la mémoire du cœur.
+    pub fn take_file(&self, path: &str) -> Option<Vec<u8>> {
+        self.env.take(path)
+    }
+
+    /// Dans le worker (S14.22/REQ-11) : exécute la tâche rendue par `web_export_detach` ;
+    /// `report` reçoit la progression et l'étape traduite. L'annulation arrête le worker entier.
+    pub fn export_run(&mut self, task: &Value, report: fn(u8, &str)) -> Result<Value, UiError> {
+        struct Report(String, fn(u8, &str));
+        impl Progress for Report {
+            fn report(&self, percent: u8, message_key: &str) {
+                let message = i18n::translate(&self.0, message_key, &serde_json::Map::new());
+                self.1(percent, &message);
+            }
+        }
+        let task = serde_json::from_value::<DetachedExport>(task.clone()).map_err(|e| UiError {
+            code: "invalid_input".into(),
+            message: e.to_string(),
+            path: None,
+        })?;
+        let progress = Arc::new(Report(self.desktop.lang().to_owned(), report));
+        self.desktop
+            .export_run_detached(task, EXPORT_PROJECT, progress)
     }
 
     /// Appel d'un panneau ou de la page. Noms `ui_*` : ceux de la coquille du bureau ;
@@ -233,9 +267,42 @@ impl App {
             // (REQ-10).
             "ui_export_dialog" => serde_json::to_value(d.export_dialog()?).unwrap_or_default(),
             "ui_export_start" => {
-                let req = serde_json::from_value(arg(args, "request")?.clone())
-                    .map_err(|_| invalid(BAD_ARGUMENT, "request"))?;
+                let req = export_request(args)?;
                 serde_json::to_value(d.export_start(req)?).unwrap_or_default()
+            }
+            // Export calculé dans un worker (S14.22/REQ-11) : la page y passe la tâche et les
+            // fichiers `project` et `data`, puis rend ici la progression et la fin.
+            "web_export_detach" => {
+                let req = export_request(args)?;
+                let task = d.export_detach(&req)?;
+                self.env.put(EXPORT_PROJECT, task.project.clone());
+                json!({
+                    "task": task,
+                    "project": EXPORT_PROJECT,
+                    "data": self.env.shared_data(),
+                    "status": d.export_status(),
+                })
+            }
+            "web_export_progress" => {
+                d.export_report(number(args, "percent")? as u8, text(args, "message")?);
+                Value::Null
+            }
+            "web_export_finish" => {
+                let req = export_request(args)?;
+                let result = match args.get("error").filter(|e| !e.is_null()) {
+                    Some(e) => Err(serde_json::from_value(e.clone()).unwrap_or_else(|_| {
+                        // Arrêt du worker lui-même (mémoire épuisée, chargement refusé).
+                        let mut params = serde_json::Map::new();
+                        params.insert("detail".into(), json!(e.as_str().unwrap_or_default()));
+                        UiError {
+                            code: "io_error".into(),
+                            message: i18n::translate(d.lang(), "web-error-export", &params),
+                            path: None,
+                        }
+                    })),
+                    None => Ok(args.get("output").cloned().unwrap_or_default()),
+                };
+                serde_json::to_value(d.export_finish(&req, result)).unwrap_or_default()
             }
             "ui_export_status" => serde_json::to_value(d.export_status()).unwrap_or_default(),
             "ui_export_cancel" => {
