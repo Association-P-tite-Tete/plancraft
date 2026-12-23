@@ -198,6 +198,26 @@ pub fn tint(c: [u8; 4]) -> [u8; 4] {
     [l(c[0]), l(c[1]), l(c[2]), 255]
 }
 
+/// Catégorie d'un parement de façade, suivie de sa couleur (`cladding@material-a8553a`).
+pub const CLADDING: &str = "cladding";
+const CLADDING_COLOR: &str = "material-";
+
+/// Catégorie d'un parement de couleur `#rrggbb`.
+pub fn cladding_category(color: &str) -> String {
+    format!(
+        "{CLADDING}@{CLADDING_COLOR}{}",
+        color.trim_start_matches('#')
+    )
+}
+
+/// Couleur d'un parement, éclaircie d'un tiers pour laisser lire les traits.
+pub fn cladding_fill(category: &str) -> Option<[u8; 4]> {
+    let hex = category.split_once('@')?.1.strip_prefix(CLADDING_COLOR)?;
+    let c = plancraft_commands::phase::parse_color(&format!("#{hex}"))?;
+    let l = |v: u8| (255.0 - (255.0 - f64::from(v)) * 0.65).round() as u8;
+    Some([l(c[0]), l(c[1]), l(c[2]), 255])
+}
+
 /// Surface de dessin : le même code de dessin des éléments ([`paint_item`]) sert l'écran (pavage
 /// en triangles, [`Mesh`]) et l'export PDF (S11.3). Points en mm du projet, épaisseurs en mm du
 /// projet.
@@ -298,6 +318,9 @@ pub fn paint_item(
         if l.hatch == PhaseHatch::Solid {
             cat.fill = cat.fill.map(|_| tint(l.color));
         }
+    }
+    if let Some(c) = cladding_fill(&item.category) {
+        cat.fill = cat.fill.map(|_| c);
     }
     if let Shape::Polygon(poly) = &item.shape {
         if let Some(fill) = cat.fill {

@@ -103,6 +103,7 @@
     "elec.panel.update",
     "elec.place",
     "elec.restore",
+    "elec.route.list",
     "elec.unlink",
     "elec.update",
     "elevation.create",

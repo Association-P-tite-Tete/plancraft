@@ -25,3 +25,6 @@ sheet-title-section = Section { $name }
 sheet-title-elevation = Interior elevation { $name }
 sheet-title-diagram = Single-line diagram: { $name }
 sheet-title-scale = Scale 1:{ $scale }
+sheet-title-networks-electrical = Electricity: schematic routing
+sheet-title-networks-plumbing = Water and waste
+sheet-network-meter = Supply, meter

@@ -252,7 +252,7 @@ pub(crate) fn layer_key(category: &str) -> &str {
         c if c.starts_with(plancraft_commands::view::ELEC_FAMILY_PREFIX) => "electrical",
         "dimension_mark" | "level_mark" | "temporary" | "temporary_mark" => "dimension",
         "label" | "label_background" => "text",
-        "elevation_cut" | "elevation_marker" => "elevation",
+        "elevation_cut" | "elevation_marker" | crate::mesh::CLADDING => "elevation",
         "section_cut" | "section_marker" | "section_thin" => "section",
         "slab_opening" => "slab",
         "annotation_mark" => "annotation",

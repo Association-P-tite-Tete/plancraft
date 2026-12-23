@@ -1115,6 +1115,7 @@ fn s11_1_feuilles_et_migration() {
             rect_mm: [20.0, 20.0, 200.0, 150.0],
             scale: Some(50),
             center: None,
+            networks: Vec::new(),
         }],
         titleblock: None,
         revisions: Vec::new(),
@@ -2549,6 +2550,31 @@ fn s06_8_ensoleillement_v65() {
     let v: Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(v["site"]["location"]["timezone"], "Europe/Paris");
     assert_eq!(v["site"]["sun"]["datetime"], "2026-06-21T14:00");
+}
+
+#[test]
+fn s08_7_reseaux_sur_les_vues_v68() {
+    use plancraft_model::ViewNetwork;
+    let v67 = json!({"sheets": [{"viewports": [{"scale": 50}]}]});
+    assert_eq!(plancraft_model::v67_to_v68(v67.clone()).unwrap(), v67);
+    let vp = |networks: Vec<ViewNetwork>| plancraft_model::Viewport {
+        id: id(1),
+        view_id: id(2),
+        rect_mm: [0.0, 0.0, 10.0, 10.0],
+        scale: None,
+        center: None,
+        networks,
+    };
+    // Sans réseau, rien n'est écrit : le fichier est celui d'avant.
+    let v = serde_json::to_value(vp(Vec::new())).unwrap();
+    assert!(v.get("networks").is_none());
+    let both = vp(vec![ViewNetwork::Electrical, ViewNetwork::Plumbing]);
+    let v = serde_json::to_value(&both).unwrap();
+    assert_eq!(v["networks"], json!(["electrical", "plumbing"]));
+    assert_eq!(
+        serde_json::from_value::<plancraft_model::Viewport>(v).unwrap(),
+        both
+    );
 }
 
 /// S03.10 : murs attachés à une toiture, champ de niveau facultatif ; un fichier v65 n'a rien à
