@@ -100,6 +100,8 @@ function backend({ verified = true, empty = false, fail = null } = {}) {
           return surfaceReport({ phase: a.phase, levels: a.level_id ? [a.level_id] : ["L0", "L1"], verified });
         }
         case "room.list":
+          // Comme le registre : `room.list` ne connaît pas `projected`.
+          if (!["existing", "demolition", "project", "overlay", undefined].includes(a.phase)) throw new Error("invalid_input /phase");
           return { rooms: roomList.rooms.filter((r) => !a.level_id || r.level_id === a.level_id) };
         case "lot.report":
           return lotReport;
@@ -136,6 +138,7 @@ describe("panneau Pièces", () => {
     const { container } = mount(b);
     await waitFor(() => expect(rows(container)).toEqual(["R3", "R4"]));
     expect(b.commands()).toContainEqual(["surface.report", { level_id: "L1", phase: "projected" }]);
+    expect(b.commands()).toContainEqual(["room.list", { level_id: "L1", phase: "project" }]);
     const r3 = container.querySelector("[data-room=R3]");
     expect(r3.querySelector("[data-room-floor]").textContent.trim()).toBe(m2(10e6, "fr"));
     expect(r3.querySelector("[data-room-habitable]").textContent.trim()).toBe(m2(8.25e6, "fr"));
@@ -201,6 +204,7 @@ describe("panneau Pièces", () => {
       expect(container.querySelector("[data-room=R4] [data-room-floor]").textContent.trim()).toBe(m2(5.5e6, "fr")),
     );
     expect(b.commands()).toContainEqual(["surface.report", { level_id: "L1", phase: "existing" }]);
+    expect(b.commands()).toContainEqual(["room.list", { level_id: "L1", phase: "existing" }]);
   });
 
   it("onglet Lots : une ligne par lot, surfaces de lot.report (REQ-07)", async () => {

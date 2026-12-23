@@ -11,6 +11,8 @@ project: country rules, stairs, drainage and kitchen (`checks.run`). The points 
 errors, warnings and advice. The list updates when you change the plan; the
 **{{t:panel-checks-source}}** choice shows a single check.
 
+![Checks panel with a rule expanded](/guide/captures/en/conformite.png)
+
 ## Going to the object
 
 A click on a point selects the object, opens its level and frames it in the view.

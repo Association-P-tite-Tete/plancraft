@@ -11,6 +11,8 @@ projet : règles du pays, escaliers, évacuations et cuisine (`checks.run`). Les
 erreurs, avertissements et conseils. La liste se met à jour quand vous modifiez le plan ; le choix
 **{{t:panel-checks-source}}** n'affiche qu'un seul contrôle.
 
+![Panneau Conformité avec une règle dépliée](/guide/captures/fr/conformite.png)
+
 ## Aller à l'objet
 
 Un clic sur un point sélectionne l'objet concerné, ouvre son niveau et le cadre dans la vue.

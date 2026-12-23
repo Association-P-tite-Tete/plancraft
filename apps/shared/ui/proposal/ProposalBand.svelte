@@ -3,7 +3,7 @@
   // proposition en attente. Aucune règle ici : l'application lit les propositions, convertit
   // les valeurs saisies et appelle `proposal.*` et `assistant.*`. Une proposition d'un agent
   // connecté et une de l'assistant ont le même bandeau, seule l'origine écrite change (REQ-12).
-  import { label } from "../../../desktop/ui/src/lib/i18n.js";
+  import { label, valueLabel } from "../../../desktop/ui/src/lib/i18n.js";
 
   let { band, dictating = false, t, ask, close, apply, discard, revise, configure } = $props();
 
@@ -98,7 +98,7 @@
     if (p.kind === "boolean") return p.value ? "✓" : "✕";
     return p.text;
   };
-  const choiceName = (c) => label(t, `inspector-value-${c.value}`, String(c.value));
+  const choiceName = (c) => valueLabel(t, c.value, String(c.value));
 
   async function commit(step, p, value, input) {
     if (input && value === p.text) return;

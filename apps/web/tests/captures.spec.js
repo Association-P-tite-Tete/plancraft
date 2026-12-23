@@ -1,8 +1,12 @@
 // S25.5 : captures du guide utilisateur (REQ-03, REQ-04), une par page et par langue, produites
 // par l'application navigateur et jamais à la main. Projet Playwright `captures` :
 // `npx playwright test --project=captures` écrit site/public/guide/captures/<langue>/<page>.png.
+// Chaque page a sa scène : la maison d'exemple se complète d'une page à l'autre et le panneau, la
+// palette ou le dialogue dont parle la page est ouvert. La CI refuse ensuite deux pages d'une
+// langue avec la même image (scripts/ci/same_png.py --distinct).
 import { test, expect } from "@playwright/test";
 import { readFileSync, mkdirSync } from "node:fs";
+import { planFrame } from "./helpers/plan.js";
 
 const OUT = new URL("../../../site/public/guide/captures/", import.meta.url);
 const PAGES = readFileSync(new URL("../../../docs/user/sommaire.yaml", import.meta.url), "utf8")
@@ -12,56 +16,223 @@ const PAGES = readFileSync(new URL("../../../docs/user/sommaire.yaml", import.me
 const LANGS = { fr: "fr-FR", en: "en-US" };
 // Libellé de l'outil Mur dans chaque langue, et celui de l'autre langue qui ne doit pas paraître.
 const WALL = { fr: ["Mur", "Wall"], en: ["Wall", "Mur"] };
+// Textes saisis dans le projet d'exemple.
+const TEXTS = {
+  fr: {
+    living: "Séjour", bedroom: "Chambre", bathroom: "Salle de bain",
+    floor: "Étage", sheet: "Plan du rez-de-chaussée", proposal: "Ajouter une fenêtre à la chambre",
+  },
+  en: {
+    living: "Living room", bedroom: "Bedroom", bathroom: "Bathroom",
+    floor: "First floor", sheet: "Ground floor plan", proposal: "Add a window to the bedroom",
+  },
+};
 
-/** Exécute une commande du registre sur le document affiché. */
-const exec = (page, name, input = {}) =>
-  page.evaluate(
-    ([n, i]) => {
-      const p = window.plancraft;
-      return JSON.parse(p.app.call("web_execute", JSON.stringify({ name: n, input: { doc: p.doc(), ...i } })));
-    },
-    [name, input],
-  );
+/** Commande du registre par l'interface, panneaux rafraîchis ; une erreur fait échouer l'essai. */
+const ui = (page, command, args = {}) =>
+  page.evaluate(([c, a]) => window.plancraft.backend.call("ui_call", { command: c, args: a }), [command, args]);
+const action = (page, name) => page.evaluate((n) => window.plancraft.backend.call("ui_action", { name: n }), name);
+const trade = (page, id) => page.locator(`[data-trade=${id}]`).click();
+/** Panneaux ouverts, tous les autres fermés. */
+const panels = (page, right) => ui(page, "ui.layout.set", { slots: { left: [], right, bottom: [] } });
 
-/** Maison d'exemple : quatre murs et une cloison, une porte et une fenêtre. */
-async function house(page) {
-  const levels = await exec(page, "level.list");
-  const level = levels.levels[0].level_id;
-  const walls = await exec(page, "wall.create", {
-    level_id: level,
-    points: [[0, 0], [9000, 0], [9000, 7000], [0, 7000]],
-    closed: true,
-    thickness: 200,
-  });
-  await exec(page, "wall.create", { level_id: level, points: [[5000, 0], [5000, 7000]], thickness: 100 });
-  const ids = walls.wall_ids ?? [];
-  if (ids[0]) await exec(page, "window.place", { wall_id: ids[0], offset: 2000, width: 1200, height: 1350 }).catch(() => {});
-  if (ids[2]) await exec(page, "door.place", { wall_id: ids[2], offset: 3000, width: 900, height: 2150 }).catch(() => {});
-  await page.evaluate(() => window.plancraft.backend.call("ui_action", { name: "fit" }));
+/** Sélectionne l'objet dessiné sous un point du projet (mm), plan cadré. */
+async function select(page, point) {
+  await action(page, "fit");
+  await page.locator("[data-tool=select]").first().click();
+  await page.mouse.click(...(await planFrame(page)).at(point));
+  await expect.poll(() => page.evaluate(() => window.plancraft.backend.raw("ui_state").selection_count)).toBe(1);
 }
+
+const deselect = (page) => ui(page, "selection.set", { object_ids: [] });
+
+/** Une scène par page du guide, jouées dans cet ordre sur le même projet (`c` : ids et textes). */
+const SCENES = {
+  async murs(page, c) {
+    c.level = await page.evaluate(() => window.plancraft.backend.raw("ui_state").levels.active);
+    const wall = (points, thickness, closed = false) =>
+      ui(page, "wall.create", { level_id: c.level, points, closed, thickness });
+    c.walls = (await wall([[0, 0], [9000, 0], [9000, 7000], [0, 7000]], 200, true)).wall_ids;
+    c.partition = (await wall([[5000, 0], [5000, 7000]], 100)).wall_ids[0];
+    c.partition2 = (await wall([[5000, 4200], [9000, 4200]], 100)).wall_ids[0];
+    await trade(page, "structure");
+    await panels(page, ["inspector"]);
+    await select(page, [2500, 0]);
+  },
+  async ouvertures(page, c) {
+    const win = (wall_id, offset, width, height, sill) =>
+      ui(page, "window.place", { wall_id, offset, width, height, sill, kind: "double" });
+    const door = (wall_id, offset, width, more = {}) =>
+      ui(page, "door.place", { wall_id, offset, width, height: 2150, kind: "swing", ...more });
+    await door(c.walls[3], 800, 900);
+    await win(c.walls[0], 1500, 1800, 1350, 900);
+    await win(c.walls[0], 6200, 1200, 1350, 900);
+    await win(c.walls[2], 1200, 600, 750, 1350);
+    await door(c.partition, 2600, 830);
+    await door(c.partition, 5400, 830);
+    await trade(page, "openings");
+    await select(page, [2400, 0]);
+  },
+  async pieces(page, c) {
+    await deselect(page);
+    const { rooms } = await ui(page, "room.list", { level_id: c.level });
+    // De la plus grande à la plus petite : séjour, chambre, salle de bain.
+    const area = ({ polygon: p }) =>
+      Math.abs(p.reduce((sum, [x, y], i) => sum + x * p[(i + 1) % p.length][1] - y * p[(i + 1) % p.length][0], 0));
+    const byArea = [...rooms].sort((a, b) => area(b) - area(a));
+    const uses = [["living", "living"], ["bedroom", "bedroom"], ["bathroom", "bathroom"]];
+    for (const [i, [name, usage]] of uses.entries())
+      await ui(page, "room.update", { room_id: byArea[i].room_id, name: c.text[name], usage });
+    await trade(page, "rooms");
+    await panels(page, ["rooms"]);
+    await expect(page.locator("[data-room]")).toHaveCount(3);
+    await action(page, "fit");
+  },
+  async cotes(page) {
+    await ui(page, "dimension.auto", { view_id: "plan" });
+    await trade(page, "dimensions");
+    await panels(page, ["inspector"]);
+    await action(page, "fit");
+  },
+  async niveaux(page, c) {
+    // Les cotes ne servent qu'à la page précédente : le plan reste lisible sur les suivantes.
+    await action(page, "undo");
+    const upper = await ui(page, "level.create", { name: c.text.floor, kind: "storey", storey_height: 2700, floor_thickness: 200 });
+    c.upper = upper.level_id;
+    await trade(page, "structure");
+    await panels(page, ["levels"]);
+    await action(page, "fit");
+  },
+  async electricite(page, c) {
+    const put = (kind, point) => ui(page, "elec.place", { level_id: c.level, kind, point });
+    for (const p of [[150, 3200], [4850, 1000], [5150, 1000], [8850, 2500]]) await put("socket", p);
+    const lamp = await put("ceiling_light", [2500, 3500]);
+    const control = await put("switch", [150, 5000]);
+    await ui(page, "elec.link", { control_id: control.device_id, target_ids: [lamp.device_id] });
+    const lamp2 = await put("ceiling_light", [7000, 2100]);
+    const control2 = await put("switch", [5150, 3700]);
+    await ui(page, "elec.link", { control_id: control2.device_id, target_ids: [lamp2.device_id] });
+    await trade(page, "electricity");
+    await panels(page, ["inspector"]);
+    await select(page, [2500, 3500]);
+  },
+  async plomberie(page, c) {
+    const put = (kind, point) => ui(page, "plumb.fixture.place", { level_id: c.level, kind, point });
+    const shower = await put("shower", [8400, 4800]);
+    await put("washbasin", [8700, 6100]);
+    await put("wc", [6900, 6700]);
+    const pipe = (network, points) => ui(page, "plumb.pipe.create", { level_id: c.level, network, points });
+    await pipe("cold", [[5200, 6800, 300], [8800, 6800, 300], [8800, 6100, 300]]);
+    await pipe("hot", [[5200, 6720, 400], [8720, 6720, 400], [8720, 6100, 400]]);
+    await trade(page, "water");
+    await select(page, shower.point);
+  },
+  async cuisine(page, c) {
+    await deselect(page);
+    // Linéaire le long du mur du haut du séjour (tracé de droite à gauche).
+    const run = await ui(page, "kitchen.run.create", {
+      wall_id: c.walls[2], side: "left", from: 4150, to: 7750, kind: "base", preferred_widths: [600],
+    });
+    const top = await ui(page, "kitchen.worktop.create", { cabinet_ids: run.cabinet_ids });
+    await ui(page, "kitchen.appliance.place", { kind: "sink", worktop_id: top.worktop_id });
+    await ui(page, "kitchen.appliance.place", { kind: "hob", worktop_id: top.worktop_id, point: [1900, 6600] });
+    await trade(page, "kitchen_bath");
+    await panels(page, ["library"]);
+    await action(page, "fit");
+  },
+  async demarrer(page) {
+    await trade(page, "structure");
+    await panels(page, ["inspector", "journal"]);
+    await action(page, "fit");
+  },
+  async metres(page) {
+    await trade(page, "rooms");
+    // Panneau du bas sur le bureau ; le navigateur n'a que la colonne de droite.
+    await panels(page, ["takeoff"]);
+    await expect(page.locator('[data-panel-id="takeoff"] table, [data-panel-id="takeoff"] li').first()).toBeVisible();
+    await action(page, "fit");
+  },
+  async conformite(page, c) {
+    // Escalier au giron trop court : le contrôle a un point à montrer, règle dépliée.
+    await ui(page, "stair.create", {
+      from_level_id: c.level, to_level_id: c.upper, shape: "straight", origin: [500, 1900], direction_deg: 0, width: 900, going: 200,
+    });
+    await trade(page, "structure");
+    await panels(page, ["checks"]);
+    await page.locator("[data-finding-explain]").first().click();
+    await expect(page.locator("[data-rule-explain]").first()).toBeVisible();
+    await action(page, "fit");
+  },
+  async assistant(page, c) {
+    await action(page, "undo");
+    await trade(page, "openings");
+    await panels(page, ["journal"]);
+    const { proposal_id } = await ui(page, "proposal.create", {
+      title: c.text.proposal,
+      steps: [
+        {
+          command: "window.place",
+          input: { wall_id: c.walls[1], offset: 1200, width: 1200, height: 1350, sill: 900, kind: "double" },
+        },
+      ],
+    });
+    c.proposal = proposal_id;
+    await action(page, "fit");
+  },
+  async feuilles(page, c) {
+    await ui(page, "proposal.discard", { proposal_id: c.proposal });
+    const { sheet_id } = await ui(page, "sheet.create", { name: c.text.sheet, format: "A3", orientation: "landscape" });
+    const { views } = await ui(page, "view.list");
+    await ui(page, "viewport.add", {
+      sheet_id, view_id: views[0].view_id, rect_mm: [20, 60, 260, 210], scale: "1:50",
+    });
+    const { titleblocks } = await ui(page, "titleblock.list");
+    await ui(page, "titleblock.apply", { titleblock_id: titleblocks[0].titleblock_id, sheet_ids: [sheet_id] });
+    await trade(page, "layout");
+    await panels(page, ["sheets"]);
+    await ui(page, "ui.views.open", { view: { kind: "sheet", id: sheet_id } });
+  },
+  async export(page) {
+    await page.keyboard.press("Control+e");
+    await expect(page.locator("[data-export-dialog]")).toBeVisible();
+    await page.locator('[data-format="pdf"]').click();
+  },
+};
+
+test("chaque page du guide a sa scène, et chaque scène sa page", () => {
+  expect(Object.keys(SCENES).sort()).toEqual([...PAGES].sort());
+});
 
 for (const [lang, locale] of Object.entries(LANGS)) {
   test.describe(`captures ${lang}`, () => {
     test.use({ locale });
 
     test(`une capture par page du guide (${lang})`, async ({ page }) => {
+      test.setTimeout(180_000);
+      // Date fixe (cartouche) : sinon les captures changeraient chaque jour.
+      await page.clock.setFixedTime(new Date("2026-01-15T10:00:00Z"));
       await page.goto("./");
       await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
       // L'application démarre sur l'écran d'accueil (S25.1) : projet neuf avant la maison.
       await page.locator("[data-file=new]").click();
-      await page.mouse.move(0, 0);
-      await house(page).catch((e) => console.log("maison d'exemple :", String(e)));
-      // REQ-04 : interface dans la langue de la page.
-      const [mine, other] = WALL[lang];
-      await expect(page.locator("[data-tool=wall]")).toHaveAttribute("title", mine);
-      const text = await page.locator("body").innerText();
-      expect(text).not.toMatch(new RegExp(`\\b${other}\\b`));
       mkdirSync(new URL(`${lang}/`, OUT), { recursive: true });
-      // Images aussi stables que possible : sans focus ni animation. Le bruit de rendu restant
-      // (quelques pixels d'une unité) est ignoré par la CI (scripts/ci/same_png.py).
-      await page.evaluate(() => document.activeElement?.blur?.());
-      for (const name of PAGES) {
-        await page.screenshot({ path: new URL(`${lang}/${name}.png`, OUT).pathname, animations: "disabled", caret: "hide" });
+      const [mine, other] = WALL[lang];
+      const context = { text: TEXTS[lang] };
+      for (const [name, scene] of Object.entries(SCENES)) {
+        await test.step(name, async () => {
+          await scene(page, context);
+          // REQ-04 : interface dans la langue de la page.
+          const text = await page.locator("body").innerText();
+          expect(text).not.toMatch(new RegExp(`\\b${other}\\b`));
+          if (name === "murs") await expect(page.locator("[data-tool=wall]")).toHaveAttribute("title", mine);
+          // Images aussi stables que possible : pointeur dehors, sans focus ni animation, dernière
+          // image de la vue présentée. Le bruit de rendu restant (quelques pixels d'une unité) est
+          // ignoré par la CI (scripts/ci/same_png.py).
+          await page.mouse.move(0, 0);
+          await page.evaluate(() => document.activeElement?.blur?.());
+          await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+          await page.screenshot({ path: new URL(`${lang}/${name}.png`, OUT).pathname, animations: "disabled", caret: "hide" });
+        });
       }
     });
   });

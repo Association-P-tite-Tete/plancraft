@@ -16,3 +16,14 @@ export function label(t, key, fallback) {
   const s = t(key);
   return s === key ? fallback : s;
 }
+
+// Types déjà nommés par leur domaine : ouverture, appareil électrique ou sanitaire, usage de pièce.
+const KINDS = ["opening-kind-", "elec-kind-", "plumb-fixture-kind-", "room-usage-"];
+
+/** Libellé d'une valeur de liste fermée : clé de l'inspecteur, sinon nom du type dans son domaine. */
+export function valueLabel(t, value, fallback) {
+  const v = String(value);
+  const keys = [`inspector-value-${v}`, ...KINDS.flatMap((k) => [k + v.replaceAll("_", "-"), k + v])];
+  const key = keys.find((k) => t(k) !== k);
+  return key ? t(key) : fallback;
+}

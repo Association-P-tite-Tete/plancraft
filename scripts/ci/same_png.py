@@ -6,8 +6,13 @@ Même taille, au plus MAX_PIXELS pixels qui s'écartent de plus de TOLERANCE et 
 LIMIT : code 0 ; sinon code 1. Un vrai changement d'interface touche bien plus de pixels.
 
 Lancer : python3 scripts/ci/same_png.py ancienne.png nouvelle.png
+Avec --distinct, des dossiers : échec si deux images d'un même dossier sont la même, donc si deux
+pages du guide montrent le même écran.
+         python3 scripts/ci/same_png.py --distinct dossier...
 Sans dépendance (zlib seulement) : PNG 8 bits par canal, non entrelacé.
 """
+import itertools
+import pathlib
 import struct
 import sys
 import zlib
@@ -67,7 +72,11 @@ def decode(data):
 def same(old, new, tolerance=TOLERANCE, max_pixels=MAX_PIXELS, limit=LIMIT):
     if old == new:
         return True
-    a, b = decode(old), decode(new)
+    return same_pixels(decode(old), decode(new), tolerance, max_pixels, limit)
+
+
+def same_pixels(a, b, tolerance=TOLERANCE, max_pixels=MAX_PIXELS, limit=LIMIT):
+    """Comme `same`, sur deux images déjà décodées par `decode`."""
     if a[:3] != b[:3]:
         return False
     bpp, off = a[2], 0
@@ -85,7 +94,21 @@ def same(old, new, tolerance=TOLERANCE, max_pixels=MAX_PIXELS, limit=LIMIT):
     return True
 
 
+def duplicates(folder):
+    """Paires d'images PNG du dossier qui sont la même au bruit de rendu près."""
+    files = sorted(pathlib.Path(folder).glob("*.png"))
+    if not files:
+        raise SystemExit(f"{folder} : aucune image PNG")
+    images = [(f.name, decode(f.read_bytes())) for f in files]
+    return [(na, nb) for (na, a), (nb, b) in itertools.combinations(images, 2) if same_pixels(a, b)]
+
+
 def main(argv):
+    if argv[1] == "--distinct":
+        found = [(folder, a, b) for folder in argv[2:] for a, b in duplicates(folder)]
+        for folder, a, b in found:
+            print(f"::error::{folder} : {a} et {b} montrent la même image")
+        return 1 if found else 0
     with open(argv[1], "rb") as f:
         old = f.read()
     with open(argv[2], "rb") as f:

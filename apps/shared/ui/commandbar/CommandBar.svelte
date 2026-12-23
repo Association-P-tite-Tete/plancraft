@@ -6,7 +6,7 @@
   // le schéma et rend l'erreur traduite (REQ-03, REQ-04).
   import Icon from "../Icon.svelte";
   import InlineText from "../annotate/InlineText.svelte";
-  import { label } from "../../../desktop/ui/src/lib/i18n.js";
+  import { label, valueLabel } from "../../../desktop/ui/src/lib/i18n.js";
   import { tradeColor } from "../rail/rail.js";
   import { search, shownValue } from "./commandbar.js";
 
@@ -96,7 +96,7 @@
             <select value={String(choiceIndex(field))} {disabled} onchange={(e) => commit(field, e.currentTarget)}>
               {#if choiceIndex(field) < 0}<option value="-1"></option>{/if}
               {#each field.choices as c, i (i)}
-                <option value={String(i)}>{label(t, `inspector-value-${c.value}`, c.description || String(c.value))}</option>
+                <option value={String(i)}>{valueLabel(t, c.value, c.description || String(c.value))}</option>
               {/each}
             </select>
           {:else}

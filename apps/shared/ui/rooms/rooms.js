@@ -82,3 +82,11 @@ export async function createLot(call, { number, name, kind, roomIds }) {
   await call("history.end_group", {});
   return lotId;
 }
+
+/** Phase de `surface.report` → état demandé à `room.list` : ces commandes n'ont pas la même liste. */
+const ROOM_PHASE = { existing: "existing", projected: "project" };
+
+/** Phase de `room.list` qui montre les mêmes pièces que `surface.report` pour `phase`. */
+export function roomPhase(phase) {
+  return ROOM_PHASE[phase];
+}
