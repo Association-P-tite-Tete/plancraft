@@ -116,6 +116,12 @@ def notes(tag: str, prs: list[dict], unsigned: list[str], root: pathlib.Path = R
         lines.append("Installateurs **non signés** par le système (secret de signature absent) :")
         lines += [f"- {u} : non signé" for u in sorted(unsigned)]
         lines.append("")
+        if any("macOS" in u for u in unsigned):
+            lines.append(
+                "macOS bloque la première ouverture : essayer d'ouvrir PlanCraft, puis cliquer sur « Ouvrir quand même » "
+                "dans Réglages Système, Confidentialité et sécurité (bouton affiché environ une heure)."
+            )
+            lines.append("")
         lines.append("Leur intégrité se vérifie par `SHA256SUMS` et les signatures sigstore (voir SECURITY.md).")
     else:
         lines.append("Installateurs Windows et macOS signés par le système ; tous les fichiers ont une signature sigstore (voir SECURITY.md).")

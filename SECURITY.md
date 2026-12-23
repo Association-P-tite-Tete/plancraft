@@ -74,6 +74,8 @@ Les installateurs Windows et macOS sont en plus signés par les mécanismes des 
 (Authenticode ; signature Apple et notarisation) quand les certificats sont disponibles. Sinon, ils
 sont publiés non signés et les notes de la version le disent : Windows SmartScreen ou macOS
 Gatekeeper avertissent alors à l'ouverture, et l'intégrité se vérifie par sigstore comme ci-dessus.
+Sur macOS, après un premier essai d'ouverture, l'application s'autorise dans Réglages Système,
+Confidentialité et sécurité, bouton « Ouvrir quand même », affiché pendant environ une heure.
 
 ## Dépendances
 
