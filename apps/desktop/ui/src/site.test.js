@@ -21,13 +21,19 @@ const parcel = {
   source: { provider: "fr-cadastre", reference: "21617000BE0312", dataset: "PCI Express", vintage: "2026-06-01", imported_on: "2026-12-19", licence: "Licence Ouverte Etalab 2.0", contenance_m2: 740 },
 };
 
+const EMPTY_SITE = { parcel: null, north_deg: null, ground_ngf_m: null, level0_ngf_m: null, features: [], plans: [], location: null, timezone_manual: false, sun: null };
+
 function engine({ site = {}, offline = false, candidates = 3, hold = false } = {}) {
   const calls = [];
   // Tâche longue : `running` une fois, puis le résultat ; `hold` la garde en cours.
   let task = null;
-  let current = { parcel: null, north_deg: null, ground_ngf_m: null, level0_ngf_m: null, features: [], plans: [], location: null, sun: null, ...site };
+  let current = { ...EMPTY_SITE, ...site };
   return {
     calls,
+    /** Autre projet ouvert, ou terrain modifié : ce que `site.get` rend ensuite. */
+    setSite: (over) => (current = { ...EMPTY_SITE, ...over }),
+    /** La tâche en cours peut finir. */
+    release: () => (hold = false),
     listen: async () => () => {},
     call: async (cmd, args) => {
       calls.push([cmd, args]);
@@ -41,7 +47,7 @@ function engine({ site = {}, offline = false, candidates = 3, hold = false } = {
       }
       if (cmd === "ui_task_status") {
         if (!task) return { state: "cancelled", error: { code: "cancelled", message: "Annulé" } };
-        if (hold) return { state: "running", percent: 35, message: "Lecture des bâtiments existants…" };
+        if (hold) return { state: "running", command: task.command, percent: 35, message: "Lecture des bâtiments existants…" };
         try {
           return { state: "done", percent: 100, output: await answer(task.command, task.args) };
         } catch (error) {
@@ -242,6 +248,83 @@ describe("panneau Terrain (S24.15)", () => {
       expect(b.disabled).toBe(true);
       expect(b.title).toBe("site-panel-needs-parcel");
     }
+  });
+
+  /** État de l'application sur le document `doc`. */
+  const onDoc = (doc, history = 4) => ({ state: appState({ status: { ...appState().status, doc, history_len: history, history_applied: history } }), t, run });
+
+  it("changer de projet efface position, plan et retraits du précédent", async () => {
+    setBackend((backend = engine({ site: { parcel, location: { lat: 47.3, lon: 5, timezone: "Europe/Paris" }, sun: { datetime: "2026-12-21T09:30:00" } } })));
+    const { container, rerender } = render(SitePanel, onDoc("doc-1"));
+    await waitFor(() => expect(container.querySelector("[data-site-lon]").value).toBe("5"));
+    expect(container.querySelector("[data-site-date]").value).toBe("2026-12-21");
+    await fireEvent.click(container.querySelector("[data-site-plan]"));
+    await waitFor(() => expect(container.querySelector("[data-site-plan-created]")).toBeTruthy());
+    // Même nom, même nombre d'opérations : seul le document change.
+    backend.setSite({ parcel });
+    await rerender(onDoc("doc-2"));
+    await waitFor(() => expect(container.querySelector("[data-site-lon]").value).toBe(""));
+    expect(container.querySelector("[data-site-date]").value).toBe("2026-06-21");
+    expect(container.querySelector("[data-site-plan-created]")).toBeNull();
+    expect(container.querySelector("[data-site-setbacks]").disabled).toBe(true);
+    // La latitude seule ne part pas avec la longitude de l'autre projet.
+    const lat = container.querySelector("[data-site-lat]");
+    await fireEvent.input(lat, { target: { value: "43.6" } });
+    await fireEvent.change(lat);
+    expect(ui(backend.calls, "site.set_location")).toHaveLength(0);
+  });
+
+  it("plan de masse annulé : ni « créé », ni retraits à coter", async () => {
+    setBackend((backend = engine({ site: { parcel } })));
+    const { container, rerender } = render(SitePanel, onDoc("doc-1"));
+    await waitFor(() => expect(container.querySelector("[data-site-plan]").disabled).toBe(false));
+    await fireEvent.click(container.querySelector("[data-site-plan]"));
+    await waitFor(() => expect(container.querySelector("[data-site-plan-created]")).toBeTruthy());
+    backend.setSite({ parcel, plans: [{ id: "V1", name: "Plan de masse" }] });
+    await rerender(onDoc("doc-1", 5));
+    await waitFor(() => expect(container.querySelector("[data-site-plan-open]")).toBeTruthy());
+    expect(container.querySelector("[data-site-plan-created]")).toBeTruthy();
+    backend.setSite({ parcel });
+    await rerender(onDoc("doc-1", 6));
+    await waitFor(() => expect(container.querySelector("[data-site-plan-created]")).toBeNull());
+    expect(container.querySelector("[data-site-setbacks]").disabled).toBe(true);
+  });
+
+  it("REQ-05 : vider le champ du nord ne l'enregistre pas à 0", async () => {
+    setBackend((backend = engine({ site: { parcel, north_deg: 12 } })));
+    const { container } = mount();
+    const north = () => container.querySelector("[data-site-north]");
+    await waitFor(() => expect(north().value).toBe("12"));
+    north().value = "";
+    await fireEvent.change(north());
+    expect(north().value).toBe("12");
+    expect(ui(backend.calls, "site.set_north")).toHaveLength(0);
+  });
+
+  it("REQ-10 : corriger la position garde un fuseau choisi à la main", async () => {
+    const location = { lat: 52.5, lon: 13.4, timezone: "Europe/Berlin" };
+    setBackend((backend = engine({ site: { location, timezone_manual: true } })));
+    const { container } = mount();
+    const lat = container.querySelector("[data-site-lat]");
+    await waitFor(() => expect(lat.value).toBe("52.5"));
+    await fireEvent.input(lat, { target: { value: "52.4" } });
+    await fireEvent.change(lat);
+    await waitFor(() => expect(ui(backend.calls, "site.set_location")).toEqual([{ lat: 52.4, lon: 13.4, timezone: "Europe/Berlin" }]));
+  });
+
+  it("REQ-02 : panneau fermé puis rouvert pendant une recherche, progression et résultat reviennent", async () => {
+    setBackend((backend = engine({ hold: true })));
+    const first = mount();
+    await fireEvent.input(first.container.querySelector("[data-site-query]"), { target: { value: "Talant" } });
+    await fireEvent.click(first.container.querySelector("[data-site-search]"));
+    await waitFor(() => expect(first.container.querySelector("[data-site-task]")).toBeTruthy());
+    first.unmount();
+    const { container } = mount();
+    await waitFor(() => expect(container.querySelector("[data-site-task='cadastre.search'] progress")?.value).toBe(35));
+    expect(container.querySelector("[data-site-cancel]")).toBeTruthy();
+    backend.release();
+    await waitFor(() => expect(container.querySelectorAll("[data-site-result]")).toHaveLength(3));
+    expect(container.querySelector("[data-site-task]")).toBeNull();
   });
 
   it("aides : résultats limités, surface à la française", () => {
