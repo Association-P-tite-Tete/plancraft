@@ -658,7 +658,7 @@ aux cloisons. Elle s'arrête sur la face d'un mur qu'elle touche sans le couper 
 
 ## partition.create
 
-- En bref : entrée de `wall.create` sans `thickness`, plus `partitiontype_id?` (défaut : « Cloison 72/48 », `0193d2a0-0000-7000-8000-000000000011`, 73 mm) et `snap?` (mm, défaut 50 ; 0 : pas d'accrochage) ; la première et la dernière extrémité d'une ligne ouverte se posent sur la face de mur la plus proche à moins de `snap` ; sortie `{wall_ids}` ; inverse : `wall.delete` des cloisons créées
+- En bref : entrée de `wall.create` sans `thickness`, plus `partitiontype_id?` (défaut : « Cloison 72/48 », `0193d2a0-0000-7000-8000-000000000011`, 73 mm) et `snap?` (mm, défaut 50 ; 0 : pas d'accrochage) ; la première et la dernière extrémité d'une ligne ouverte se posent sur la face de mur la plus proche à moins de `snap`, en glissant le long de la cloison : l'accrochage ne change jamais sa direction ; dans l'alignement d'un mur, elle rejoint son extrémité, sur l'axe ; un mur parallèle n'accroche pas ; sortie `{wall_ids}` ; inverse : `wall.delete` des cloisons créées
 - Erreurs : celles de `wall.create`, plus `walltype_not_found` (type absent du projet)
 - Story : S03.3
 
@@ -2049,6 +2049,7 @@ sortie vectorielle (`elevation.drawing`) ; l'identifiant d'une élévation sert 
 ## elevation.drawing
 
 - En bref : entrée `{doc, view_id}` ; sortie `{view_id, name, scale, paper_mm: [largeur, hauteur], drawing: {lines: [{a, b, kind: "visible"|"cut"|"level", object_id?}], texts: [{at, text, height_mm}], bbox}}`
+- Murs alignés : pas de trait vertical entre deux faces d'un même plan qui portent le même matériau de parement ; le trait reste au décroché de hauteur, au changement de plan ou de matériau
 - Façade : altitude de chaque niveau, puis hauteurs d'égout et de faîtage de chaque toiture ; ce qui est sous le sol fini ne se dessine pas, sauf si une porte y est vue (tirets, sans couleur)
 - Au rendu (image, feuille, PDF, DXF), chaque surface de façade prend la couleur de son matériau, à défaut une couleur par famille : mur, toiture, vitrage, porte
 - Story : S06.3
