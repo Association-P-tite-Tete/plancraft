@@ -37,4 +37,12 @@ coefficient de situation (étage, orientation, vue) : en mode avancé, modifiez-
 Une pièce non fermée n'est pas comptée : le panneau et le fichier exporté la signalent. Le tableau s'exporte en tableur
 (`shares.export`). Les coefficients fournis sont indicatifs : le géomètre valide la répartition.
 
+## Matériaux
+
+Le panneau **{{t:panel-materials-name}}** liste les matériaux du projet puis de la bibliothèque,
+avec la surface posée de chacun. Choisissez un matériau, puis cliquez une face avec le
+**{{t:tool-brush}}** (touche B) : le sol d'une pièce, un côté de mur, dans le plan ou en 3D
+(`material.apply`). La **{{t:tool-eyedropper}}** (touche I) reprend le matériau d'une face ;
+**{{t:material-panel-remove}}** l'enlève. Repris sans choisir de matériau, le pinceau garde le dernier.
+
 Voir aussi : [murs](murs.md), [niveaux](niveaux.md).
