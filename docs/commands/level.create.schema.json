@@ -2057,6 +2057,26 @@
         ],
         "type": "object"
       },
+      "RoofAttachment": {
+        "additionalProperties": false,
+        "description": "Mur attaché à une toiture (S03.10).",
+        "properties": {
+          "roof_id": {
+            "description": "Toiture suivie (sur ce niveau ou un autre).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "wall_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wall_id",
+          "roof_id"
+        ],
+        "type": "object"
+      },
       "RoofEdge": {
         "additionalProperties": false,
         "description": "Réglages d'un côté de toiture et de son pan (S15.1) ; absent : valeur de la toiture.",
@@ -3486,6 +3506,17 @@
         "description": "Garde-corps (S03.8), pour rétablir un niveau supprimé.",
         "items": {
           "$ref": "#/$defs/Railing"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "roof_attachments": {
+        "description": "Murs attachés à une toiture (S03.10), pour rétablir un niveau supprimé.",
+        "items": {
+          "$ref": "#/$defs/RoofAttachment"
         },
         "type": [
           "array",

@@ -143,6 +143,18 @@ pub fn set_nested(
     }
 }
 
+/// Longueur saisie, avec un signe moins permis devant une valeur simple (décalage d'un mur vers la
+/// gauche, S03.11) ; le schéma ou la commande refuse une longueur négative là où elle n'a pas de
+/// sens.
+fn signed_length(text: &str, unit: LengthUnit) -> Option<f64> {
+    use plancraft_render::tools::eval_length;
+    match text.trim().strip_prefix(['-', '−']) {
+        Some(rest) if !rest.contains(['+', '-', '−']) => eval_length(rest, unit).map(|v| -v),
+        Some(_) => None,
+        None => eval_length(text, unit),
+    }
+}
+
 /// Valeur saisie dans une pastille, convertie d'après son champ : longueur lue dans l'unité du
 /// projet (`2,57 m`, `10 cm`, `350-7`), nombre, entier ; sinon gardée telle quelle pour que le
 /// schéma la refuse (REQ-04). `null` ou texte vide : retour à la valeur de l'outil.
@@ -158,9 +170,7 @@ pub fn convert(field: Option<&Field>, value: Value, unit: LengthUnit) -> Option<
     };
     let number = || text.trim().replace(',', ".").parse::<f64>().ok();
     let v = match f.kind {
-        FieldKind::Number if is_length(f) => {
-            plancraft_render::tools::eval_length(&text, unit).map(Value::from)
-        }
+        FieldKind::Number if is_length(f) => signed_length(&text, unit).map(Value::from),
         FieldKind::Number => number().map(Value::from),
         FieldKind::Integer => number()
             .filter(|n| n.fract() == 0.0)

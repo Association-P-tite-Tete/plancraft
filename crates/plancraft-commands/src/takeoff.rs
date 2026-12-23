@@ -566,7 +566,9 @@ fn wall_lines(c: &Ctx<'_>, level: &Level, w: &Wall) -> Vec<Line> {
         _ => "wall_layer",
     };
     let threshold = c.rule(category).and_then(|r| r.deduct_openings_over_m2);
-    let face = (len * w.height / 1e6 - deducted(w, [0.0, len], threshold)).max(0.0);
+    // Contour découpé ou élevé par la toiture pour un mur attaché (S03.10/REQ-05).
+    let gross = crate::wall_roof::face_area(p, level, w) / 1e6;
+    let face = (gross - deducted(w, [0.0, len], threshold)).max(0.0);
     for (i, b) in w.bands(&p.wall_types).iter().enumerate() {
         out.extend(c.line(
             level,

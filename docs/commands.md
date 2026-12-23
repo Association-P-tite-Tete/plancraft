@@ -49,18 +49,19 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Bibliothèque de l'utilisateur (`block.*`) | [`block.delete`](#blockdelete), [`block.export`](#blockexport), [`block.import`](#blockimport), [`block.list`](#blocklist), [`block.place`](#blockplace), [`block.save`](#blocksave) |
 | Coffrages (`boxing.*`) | [`boxing.create`](#boxingcreate), [`boxing.delete`](#boxingdelete), [`boxing.list`](#boxinglist), [`boxing.restore`](#boxingrestore), [`boxing.update`](#boxingupdate) |
 | Cadastre (`cadastre.*`) | [`cadastre.search`](#cadastresearch) |
+| Surface privative (loi Carrez) (`carrez.*`) | [`carrez.certificate`](#carrezcertificate), [`carrez.report`](#carrezreport) |
 | Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
 | Registre (`command.*`) | [`command.audit`](#commandaudit), [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Rapports d'incident (`crash.*`) | [`crash.report`](#crashreport) |
 | Désordres de visite (`defect.*`) | [`defect.add`](#defectadd), [`defect.delete`](#defectdelete), [`defect.list`](#defectlist), [`defect.restore`](#defectrestore), [`defect.update`](#defectupdate) |
 | Description (`description.*`) | [`description.edit`](#descriptionedit), [`description.export`](#descriptionexport), [`description.generate`](#descriptiongenerate), [`description.restore`](#descriptionrestore) |
 | Diagnostic (`diagnostic.*`) | [`diagnostic.add`](#diagnosticadd), [`diagnostic.delete`](#diagnosticdelete), [`diagnostic.list`](#diagnosticlist), [`diagnostic.restore`](#diagnosticrestore), [`diagnostic.update`](#diagnosticupdate) |
-| Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
+| Cotes (`dimension.*`) | [`dimension.anchor_at`](#dimensionanchor_at), [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Lucarnes (`dormer.*`) | [`dormer.create`](#dormercreate), [`dormer.delete`](#dormerdelete), [`dormer.update`](#dormerupdate) |
 | Dossier acquéreur (`dossier.*`) | [`dossier.generate`](#dossiergenerate) |
 | Faux plafonds (`dropceiling.*`) | [`dropceiling.create`](#dropceilingcreate), [`dropceiling.delete`](#dropceilingdelete), [`dropceiling.list`](#dropceilinglist), [`dropceiling.restore`](#dropceilingrestore), [`dropceiling.update`](#dropceilingupdate) |
-| Copier, coller, symétrie, réseau (`edit.*`) | [`edit.array`](#editarray), [`edit.clipboard`](#editclipboard), [`edit.copy`](#editcopy), [`edit.duplicate`](#editduplicate), [`edit.mirror`](#editmirror), [`edit.paste`](#editpaste), [`edit.restore`](#editrestore) |
+| Copier, coller, symétrie, réseau (`edit.*`) | [`edit.array`](#editarray), [`edit.clipboard`](#editclipboard), [`edit.copy`](#editcopy), [`edit.delete`](#editdelete), [`edit.duplicate`](#editduplicate), [`edit.mirror`](#editmirror), [`edit.move`](#editmove), [`edit.paste`](#editpaste), [`edit.restore`](#editrestore), [`edit.rotate`](#editrotate) |
 | Électricité (`elec.*`) | [`elec.bom`](#elecbom), [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild), [`estimate.export`](#estimateexport) |
@@ -102,6 +103,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
 | Garde-corps (`railing.*`) | [`railing.check`](#railingcheck), [`railing.create`](#railingcreate), [`railing.delete`](#railingdelete), [`railing.list`](#railinglist), [`railing.restore`](#railingrestore), [`railing.update`](#railingupdate) |
+| Projets récents (`recent.*`) | [`recent.forget`](#recentforget), [`recent.list`](#recentlist) |
 | Reprise après plantage (`recovery.*`) | [`recovery.discard`](#recoverydiscard), [`recovery.list`](#recoverylist), [`recovery.open`](#recoveryopen) |
 | Rendus haute définition (`render.*`) | [`render.image`](#renderimage), [`render.panorama`](#renderpanorama) |
 | Revision_table (`revision_table.*`) | [`revision_table.place`](#revision_tableplace) |
@@ -137,7 +139,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.app`](#viewapp), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.pick`](#viewplanpick), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
 | Fenêtres de vue (`viewport.*`) | [`viewport.add`](#viewportadd), [`viewport.delete`](#viewportdelete), [`viewport.update`](#viewportupdate) |
 | Rapport de visite (`visit.*`) | [`visit.report`](#visitreport) |
-| Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.finish_zone.create`](#wallfinish_zonecreate), [`wall.finish_zone.delete`](#wallfinish_zonedelete), [`wall.finish_zone.list`](#wallfinish_zonelist), [`wall.finish_zone.restore`](#wallfinish_zonerestore), [`wall.finish_zone.update`](#wallfinish_zoneupdate), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
+| Murs (`wall.*`) | [`wall.attach_to_roof`](#wallattach_to_roof), [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.detach_from_roof`](#walldetach_from_roof), [`wall.edit_restore`](#walledit_restore), [`wall.extend`](#wallextend), [`wall.finish_zone.create`](#wallfinish_zonecreate), [`wall.finish_zone.delete`](#wallfinish_zonedelete), [`wall.finish_zone.list`](#wallfinish_zonelist), [`wall.finish_zone.restore`](#wallfinish_zonerestore), [`wall.finish_zone.update`](#wallfinish_zoneupdate), [`wall.join`](#walljoin), [`wall.list`](#walllist), [`wall.offset`](#walloffset), [`wall.restore`](#wallrestore), [`wall.roof_links.restore`](#wallroof_linksrestore), [`wall.roof_outline`](#wallroof_outline), [`wall.set_type`](#wallset_type), [`wall.split`](#wallsplit), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
 | Fenêtres (`window.*`) | [`window.place`](#windowplace) |
 
@@ -180,6 +182,7 @@ Schéma : [`commands/annotation.delete.schema.json`](commands/annotation.delete.
 **write** : Pose un repère fléché : une flèche vers un point ou un objet (elle suit l'objet), et un texte.
 
 - En bref : entrée `{doc, view_id, target: {point?, object_id?}, text_point, text, size_mm?, annotation_id?}` ; sortie `{annotation_id}` ; inverse : `annotation.restore` (supprime)
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - `target.object_id` : la pointe se pose au centre de l'emprise de l'objet (ou sur `target.point`) et suit l'objet quand il bouge ; objet supprimé, elle reste au dernier point enregistré
 - Trait du texte à la pointe, pointe pleine, texte du côté opposé à la pointe
 - Erreurs : `object_not_found` (chemin `/target/object_id`), `view_not_found`, `invalid_input` (ni point ni objet)
@@ -262,6 +265,7 @@ Schéma : [`commands/annotation.restore.schema.json`](commands/annotation.restor
 **write** : Pose un texte libre sur une vue (plan, élévation, coupe) : plusieurs lignes, taille en mm papier, alignement, rotation, champs nom du projet, nom du niveau et date.
 
 - En bref : entrée `{doc, view_id, point, text, size_mm?, align?, rotation_deg?, annotation_id?}` ; sortie `{annotation_id}` ; inverse : `annotation.restore` (supprime)
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Vue : vue plan (le texte est rangé sur son niveau actif), identifiant d'élévation ou de coupe
 - Plusieurs lignes séparées par `\n` ; `point` est sur la ligne de base de la première, les suivantes dessous
 - `size_mm` : hauteur des capitales en mm papier (2,5 par défaut, de 0,5 à 100), la même au 1:50 et au 1:100
@@ -1022,6 +1026,103 @@ Sortie :
 Erreurs : `cadastre_unreachable`, `command_not_found`, `invalid_input`, `parcel_not_found`.
 
 Schéma : [`commands/cadastre.search.schema.json`](commands/cadastre.search.schema.json)
+
+## Surface privative (loi Carrez) (`carrez.*`)
+
+Surface privative des lots de copropriété, pièce par pièce, avec la règle `<pays>.surface.carrez`
+du référentiel, et attestation PDF par lot.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `carrez.certificate` | read | Écrit l'attestation de surface privative d'un lot en PDF : bien, tableau des pièces, total, date du mesurage, mesureur et mention de méthode. Refusée si la règle n'est pas vérifiée. |
+| `carrez.report` | read | Calcule la surface privative (loi Carrez) de chaque lot, pièce par pièce, avec la règle du pays du projet : surface comptée ou motif d'exclusion, déductions et total en m² à deux décimales. |
+
+### `carrez.certificate`
+
+**read** : Écrit l'attestation de surface privative d'un lot en PDF : bien, tableau des pièces, total, date du mesurage, mesureur et mention de méthode. Refusée si la règle n'est pas vérifiée.
+
+- En bref : entrée `{doc, lot_id, surveyor: {name, company?}, survey_date: "AAAA-MM-JJ", output_path, phase?}` ; sortie `{path, pages, bytes, total_m2}`
+- PDF/A-2b A4 : projet, adresse du chantier, lot, règle et texte source, tableau des pièces (au sol, comptée, motif), total, date du mesurage et mesureur, mention de méthode (surfaces tirées du modèle, à confirmer par un mesurage sur place), ligne de signature. Texte en traits doublé du texte sélectionnable.
+- Refusée tant que la règle de surface privative n'est pas vérifiée (`rule_unverified`, paramètre `rule_id`).
+- Erreurs : `doc_not_found`, `lot_not_found`, `lot_not_concerned`, `rule_missing_for_country`, `rule_unverified`, `invalid_input` (date, mesureur vide), `io_error`
+- Story : S05.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lot_id` | texte | oui |  |
+| `output_path` | texte | oui | Fichier `.pdf` écrit. |
+| `phase` | `existing`, `projected` | non | État mesuré : projeté (par défaut) ou existant. |
+| `survey_date` | texte | oui | Date du mesurage `AAAA-MM-JJ`. |
+| `surveyor` | Surveyor | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bytes` | entier (min 0) | oui |  |
+| `pages` | entier (min 0) | oui |  |
+| `path` | texte | oui |  |
+| `total_m2` | nombre | oui | Surface Carrez attestée, en m² à deux décimales. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `lot_not_concerned`, `lot_not_found`, `rule_missing_for_country`, `rule_unverified`.
+
+Schéma : [`commands/carrez.certificate.schema.json`](commands/carrez.certificate.schema.json)
+
+### `carrez.report`
+
+**read** : Calcule la surface privative (loi Carrez) de chaque lot, pièce par pièce, avec la règle du pays du projet : surface comptée ou motif d'exclusion, déductions et total en m² à deux décimales.
+
+- En bref : entrée `{doc, lot_ids?, phase?: "projected"|"existing"}` ; sortie `{rule: {id, verified}, phase, lots: [{lot_id, number, name?, kind, concerned, reason_key?, measured_mm2, total_mm2, total_m2, rooms: [{room_id, name, level_id, level_name, floor_mm2, area_mm2, area_m2, included, reason_key?, deductions: [{reason_key, area_mm2}]}]}], warnings: [{code, rule_id?, room_id?}]}`
+- Base : contour de la pièce au nu intérieur (S05.1) : murs, cloisons et embrasures de portes et fenêtres sont déjà hors du contour. Déductions de la règle : escaliers et trémies d'escalier (`reason.stairs`), gaines (`reason.ducts`), trémies de vide ; puis parties de hauteur sous `min_height` (`reason.height_below_min`).
+- Exclusions : pièce d'usage exclu par la règle (cave, garage : `reason.carrez.excluded_use`), pièce non fermée (`reason.carrez.not_closed`), lot sous `min_lot_area` (`reason.carrez.small_lot`, total 0, `measured_mm2` garde la somme), lot ni logement ni local professionnel (`concerned: false`, `reason.carrez.not_concerned`).
+- `total_m2` et `area_m2` : arrondis au centième de m².
+- `warnings` : `rule_unverified`, `height_assumed` (pièce sans plafond : hauteur du niveau), `room_not_closed`.
+- Erreurs : `doc_not_found`, `lot_not_found`, `rule_missing_for_country`
+- Story : S05.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lot_ids` | tableau de texte ou `null` | non | Lots à mesurer ; absent : tous. |
+| `phase` | `existing`, `projected` | non | État mesuré : projeté (par défaut) ou existant. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `lots` | tableau de CarrezLot | oui |  |
+| `phase` | `existing`, `projected` | oui |  |
+| `rule` | RuleRef | oui |  |
+| `warnings` | tableau de Warning | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `lot_not_found`, `rule_missing_for_country`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command carrez.report '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "lots": [],
+  "phase": "projected",
+  "rule": {
+    "id": "fr.surface.carrez",
+    "verified": true
+  },
+  "warnings": []
+}
+```
+
+Schéma : [`commands/carrez.report.schema.json`](commands/carrez.report.schema.json)
 
 ## Plafonds (`ceiling.*`)
 
@@ -1855,6 +1956,7 @@ ligne de rappel.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `dimension.anchor_at` | read | Donne l'accroche d'objet la plus proche du curseur (extrémité, coin ou milieu d'un mur, bord ou milieu d'une ouverture) dans la tolérance, sinon le point libre. |
 | `dimension.auto` | write | Cote automatiquement un niveau en plan ou une élévation (chaînes extérieures, pièces, ouvertures, hauteurs) ; relancée, elle ne remplace que les cotes automatiques. |
 | `dimension.auto_style` | write | Règle le style des cotes d'une vue : extrémités, taille des textes, unité, arrondi, écart des chaînes. |
 | `dimension.create` | write | Pose une cote manuelle (linéaire, angulaire ou de rayon) accrochée aux objets ou à des points libres ; elle suit les objets. |
@@ -1863,6 +1965,51 @@ ligne de rappel.
 | `dimension.restore` | write | Remet la cotation des vues (annulation des commandes de cotation). |
 | `dimension.temporary` | read | Donne les cotes temporaires d'un mur (longueur, distances aux murs parallèles voisins) ou d'une ouverture (largeur, distances aux extrémités du mur), sans rien enregistrer. |
 | `dimension.update` | write | Modifie le décalage, le texte forcé ou l'orientation d'une cote manuelle. |
+
+### `dimension.anchor_at`
+
+**read** : Donne l'accroche d'objet la plus proche du curseur (extrémité, coin ou milieu d'un mur, bord ou milieu d'une ouverture) dans la tolérance, sinon le point libre.
+
+- En bref : entrée `{doc, view_id, point, tolerance_mm}` ; sortie `{anchor?: {object_id, ref}, point}` : accroche d'objet la plus proche du point dans la tolérance (extrémités, coins et milieu des murs ; bords et milieu des ouvertures), au point exact de l'objet ; au-delà, pas d'`anchor` et le point donné revient tel quel (point libre). Élévation : points libres seulement. L'interface convertit sa tolérance de 10 px écran en mm selon le zoom. Lecture seule
+- Outils du métier Cotation (S24.10) : `dimension` (linéaire, Tab change l'orientation), `dimension-angular` (deux murs non parallèles), `dimension-radius` (trois points), `annotation-text` (champ de texte en place), `annotation-leader` (cible puis texte), `level-mark` ; geste `anchors`. Le décalage d'une cote posée à la souris est la distance du troisième clic, ramenée en mm papier à l'échelle de la vue
+- Story : S24.10
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `point` | tableau de nombre | oui | Point sous le curseur, en mm de la vue (`[u, z]` dans une élévation). |
+| `tolerance_mm` | nombre (min 0.0) | oui | Distance maximale entre le curseur et le point d'accroche, en mm du projet. |
+| `view_id` | texte | oui | Vue : vue plan (son niveau actif) ou identifiant d'élévation. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `anchor` | PickedAnchor ou `null` | non | Accroche d'objet la plus proche dans la tolérance ; absente : point libre. |
+| `point` | tableau de nombre | oui | Point d'accroche (celui de l'objet) ou point libre donné. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command dimension.anchor_at '{"point":[3980.0,1500.0],"tolerance_mm":100.0,"view_id":"plan"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "point": [
+    3980.0,
+    1500.0
+  ]
+}
+```
+
+Schéma : [`commands/dimension.anchor_at.schema.json`](commands/dimension.anchor_at.schema.json)
 
 ### `dimension.auto`
 
@@ -2448,10 +2595,13 @@ nouveaux identifiants sont enregistrés dans l'historique).
 | `edit.array` | write | Répète des éléments en réseau linéaire ou polaire. |
 | `edit.clipboard` | read | Décrit le contenu du presse-papiers de session (nombre d'éléments, document d'origine, emprise). |
 | `edit.copy` | session | Copie des murs, objets et appareils d'un niveau dans le presse-papiers de session. |
+| `edit.delete` | write | Supprime un ensemble d'éléments en une seule opération. |
 | `edit.duplicate` | write | Duplique des éléments (comme copier puis coller, sans toucher au presse-papiers). |
 | `edit.mirror` | write | Retourne des éléments par symétrie autour d'un axe, sur place ou en copie. |
+| `edit.move` | write | Déplace un ensemble d'éléments d'un niveau en une seule opération, sur place ou vers un autre niveau. |
 | `edit.paste` | write | Colle le presse-papiers avec de nouveaux identifiants, décalé en plan, sur un niveau de ce document ou d'un autre. |
 | `edit.restore` | write | Remet les éléments d'un niveau tels qu'ils étaient (annulation des commandes edit.*). |
+| `edit.rotate` | write | Tourne un ensemble d'éléments d'un niveau autour d'un point, en une seule opération. |
 
 ### `edit.array`
 
@@ -2549,6 +2699,31 @@ Erreurs : `command_not_found`, `doc_not_found`, `element_not_found`, `invalid_in
 
 Schéma : [`commands/edit.copy.schema.json`](commands/edit.copy.schema.json)
 
+### `edit.delete`
+
+**write** : Supprime un ensemble d'éléments en une seule opération.
+
+- En bref : entrée `{doc, ids}` ; supprime un ensemble en une seule opération par la commande de suppression de chaque élément ; sortie `{deleted}` ; un mur porteur demande confirmation, comme `wall.delete` ; les pièces se suppriment avec leurs murs (`invalid_input`)
+- Erreurs : `object_not_found`, `layer_locked`, `invalid_input`
+- Story : S24.17
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `ids` | tableau de texte | oui | Éléments à supprimer, de tous les niveaux ; tous sauf les pièces, qui se redétectent. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `deleted` | tableau de texte | oui | Éléments supprimés, dans l'ordre demandé. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `object_not_found`.
+
+Schéma : [`commands/edit.delete.schema.json`](commands/edit.delete.schema.json)
+
 ### `edit.duplicate`
 
 **write** : Duplique des éléments (comme copier puis coller, sans toucher au presse-papiers).
@@ -2607,6 +2782,34 @@ Erreurs : `command_not_found`, `degenerate_axis`, `doc_not_found`, `element_not_
 
 Schéma : [`commands/edit.mirror.schema.json`](commands/edit.mirror.schema.json)
 
+### `edit.move`
+
+**write** : Déplace un ensemble d'éléments d'un niveau en une seule opération, sur place ou vers un autre niveau.
+
+- En bref : entrée `{doc, ids, vector: [dx, dy], level_id?}` (mm) ; déplace un ensemble en une seule opération ; sortie `{moved, detached}` ; un mur emporte ses baies, ses niches et ses doublages, et ce qui lui est accroché ; une baie ou une niche seule glisse le long de son mur ; un élément accroché garde son accroche s'il glisse le long du mur, sinon il est détaché (`detached`) ; `level_id` change de niveau les murs, objets et appareils
+- Erreurs : `object_not_found`, `layer_locked`, `opening_out_of_wall` (baie sortie de son mur), `invalid_input` (pièce, toiture, plan de travail ou dalle du niveau, qui ne se déplacent pas seuls)
+- Story : S24.17
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `ids` | tableau de texte | oui | Éléments d'un même niveau : murs, baies et niches, objets, appareils, meubles, escaliers, planchers libres, trémies, tronçons. |
+| `level_id` | texte ou `null` | non | Niveau d'arrivée, si les éléments changent de niveau : murs, objets et appareils seulement. |
+| `vector` | tableau de nombre | oui | Déplacement en plan, en mm. Une baie choisie sans son mur glisse le long du mur. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `detached` | tableau de texte | oui | Éléments décrochés d'un mur qui n'a pas bougé, posés libres. |
+| `moved` | tableau de texte | oui | Éléments déplacés, dans l'ordre demandé. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `level_not_found`, `object_not_found`, `opening_out_of_wall`, `opening_overlap`.
+
+Schéma : [`commands/edit.move.schema.json`](commands/edit.move.schema.json)
+
 ### `edit.paste`
 
 **write** : Colle le presse-papiers avec de nouveaux identifiants, décalé en plan, sur un niveau de ce document ou d'un autre.
@@ -2647,6 +2850,7 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `appliances` | tableau de Appliance ou `null` | non | Présents seulement pour l'annulation de `edit.move` et `edit.rotate` (S24.17). |
 | `cabinets` | tableau de Cabinet | oui |  |
 | `doc` | texte | oui |  |
 | `electrical_devices` | tableau de ElecDevice | oui |  |
@@ -2657,8 +2861,12 @@ Entrée :
 | `materials` | tableau de ProjectMaterial | oui |  |
 | `object_layers` | objet | oui |  |
 | `objects` | tableau de PlacedObject | oui |  |
+| `pipes` | tableau de Pipe ou `null` | non |  |
 | `room_counter` | entier (min 0) | oui |  |
 | `rooms` | tableau de Room | oui |  |
+| `slab_openings` | tableau de SlabOpening ou `null` | non |  |
+| `slabs` | tableau de Slab ou `null` | non |  |
+| `stairs` | tableau de Stair ou `null` | non |  |
 | `wall_types` | tableau de WallType | oui |  |
 | `walls` | tableau de Wall | oui |  |
 
@@ -2669,6 +2877,34 @@ Aucun champ.
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
 
 Schéma : [`commands/edit.restore.schema.json`](commands/edit.restore.schema.json)
+
+### `edit.rotate`
+
+**write** : Tourne un ensemble d'éléments d'un niveau autour d'un point, en une seule opération.
+
+- En bref : entrée `{doc, ids, center: [x, y], angle_deg}` (sens trigonométrique) ; tourne un ensemble en une seule opération ; sortie `{rotated, detached}`
+- Erreurs : `object_not_found`, `layer_locked`, `invalid_input` (élément qui ne tourne pas seul : baie, niche, pièce)
+- Story : S24.17
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `angle_deg` | nombre | oui | Angle en degrés, sens trigonométrique. |
+| `center` | tableau de nombre | oui | Centre de la rotation, en mm. |
+| `doc` | texte | oui |  |
+| `ids` | tableau de texte | oui | Éléments d'un même niveau, comme `edit.move` ; une baie ne tourne qu'avec son mur. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `detached` | tableau de texte | oui | Éléments décrochés d'un mur qui n'a pas tourné, posés libres. |
+| `rotated` | tableau de texte | oui | Éléments tournés, dans l'ordre demandé. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `object_not_found`.
+
+Schéma : [`commands/edit.rotate.schema.json`](commands/edit.rotate.schema.json)
 
 ## Électricité (`elec.*`)
 
@@ -5209,8 +5445,9 @@ Schéma : [`commands/io.dwg.convert.schema.json`](commands/io.dwg.convert.schema
 
 **read** : Donne les formats lus et écrits : version, sens, niveau de prise en charge, manques, extension, bibliothèque et licence.
 
-- En bref : entrée `{direction?}` (`read` : formats lus, `write` : formats écrits, `both` : formats lus et écrits) ; sortie `{formats: [{id, name, version, direction, level, missing, extension, library, license, story}]}` ; lecture seule
-- Story : S12.8
+- En bref : entrée `{direction?}` (`read` : formats lus, `write` : formats écrits, `both` : formats lus et écrits) ; sortie `{formats: [{id, name, version, direction, level, missing, extension, library, license, story, export_command?, export_input?, export_extension?}]}` ; lecture seule
+- `export_command` : commande qui écrit le format (`export.pdf`, `export.dxf`, `export.ifc`, `view.export`, `export.gltf`, `export.obj`) ; `export_input` : entrée qu'elle doit recevoir pour ce format (`{"format": "svg"}`) ; `export_extension` : extension du fichier écrit (`.glb` pour glTF). Le dialogue Exporter de l'interface (S24.16) en tire sa liste de formats et ses options (schéma de la commande)
+- Story : S12.8, S24.16
 
 Entrée :
 
@@ -5222,7 +5459,7 @@ Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `formats` | tableau de Format | oui |  |
+| `formats` | tableau de ListedFormat | oui |  |
 
 Erreurs : `command_not_found`, `invalid_input`.
 
@@ -6085,6 +6322,7 @@ pièces). Toutes les commandes de calques s'annulent par `layer.restore`.
 **write** : Crée un calque nommé, visible et déverrouillé.
 
 - En bref : entrée `{doc, name, color?: "#rrggbb", layer_id?}` ; calque visible et déverrouillé ; nom unique sans tenir compte de la casse ; sortie `{layer_id}`
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Erreurs : `doc_not_found`, `layer_name_taken`
 - Story : S01.5
 
@@ -6289,6 +6527,7 @@ Entrée :
 | `objects` | tableau de PlacedObject ou `null` | non | Objets de bibliothèque (S14.4), pour rétablir un niveau supprimé. |
 | `pipes` | tableau de Pipe ou `null` | non | Tronçons de plomberie (S09.2), pour rétablir un niveau supprimé. |
 | `railings` | tableau de Railing ou `null` | non | Garde-corps (S03.8), pour rétablir un niveau supprimé. |
+| `roof_attachments` | tableau de RoofAttachment ou `null` | non | Murs attachés à une toiture (S03.10), pour rétablir un niveau supprimé. |
 | `roofs` | tableau de Roof ou `null` | non | Toitures (S15.4), pour rétablir un niveau supprimé. |
 | `room_counter` | entier ou `null` (min 0) | non | Compteur de pièces à remettre (annulation de `level.delete`). |
 | `rooms` | tableau de Room ou `null` | non | Pièces à remettre sur le niveau (annulation de `level.delete`). |
@@ -7089,6 +7328,7 @@ Schéma : [`commands/material.areas.schema.json`](commands/material.areas.schema
 **write** : Ajoute un matériau au projet : nom, famille, couleur, texture en ressource avec sa licence déclarée, rugosité, hachure.
 
 - En bref : entrée `{doc, name, family, color, texture_asset?, texture_scale_mm?, roughness?, hatch?, license?, material_id?}` ; sortie `{material_id}` ; inverse : `material.restore` (supprime)
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Texture : ressource du projet ajoutée par `asset.add` ; elle ne peut plus être retirée tant qu'un matériau l'utilise (`asset_in_use`)
 - Licence obligatoire avec une texture : identifiant SPDX CC0-1.0 ou CC-BY-* (sans NC ni ND) et auteur ; sinon `license_required`
 - Identifiant `prj-…` par défaut
@@ -8667,7 +8907,7 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `keys` | tableau de `autosave.enabled`, `autosave.interval_s`, `autosave.keep_archives`, `files.default_dir`, `files.recent_max`, `grid.step_mm`, `grid.visible`, `language`, `mode`, `snap.angle_step_deg`, `snap.enabled`, `snap.tolerance_px`, `theme`, `units.area`, `units.length` ou `null` | non | Clés voulues ; absentes : toutes. |
+| `keys` | tableau de `autosave.enabled`, `autosave.interval_s`, `autosave.keep_archives`, `country`, `files.default_dir`, `files.recent_max`, `grid.step_mm`, `grid.visible`, `language`, `mode`, `snap.angle_step_deg`, `snap.enabled`, `snap.tolerance_px`, `theme`, `units.area`, `units.length` ou `null` | non | Clés voulues ; absentes : toutes. |
 
 Sortie :
 
@@ -8711,7 +8951,7 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `keys` | tableau de `autosave.enabled`, `autosave.interval_s`, `autosave.keep_archives`, `files.default_dir`, `files.recent_max`, `grid.step_mm`, `grid.visible`, `language`, `mode`, `snap.angle_step_deg`, `snap.enabled`, `snap.tolerance_px`, `theme`, `units.area`, `units.length` ou `null` | non | Clés à remettre à leur valeur par défaut ; absentes ou vides : toutes. |
+| `keys` | tableau de `autosave.enabled`, `autosave.interval_s`, `autosave.keep_archives`, `country`, `files.default_dir`, `files.recent_max`, `grid.step_mm`, `grid.visible`, `language`, `mode`, `snap.angle_step_deg`, `snap.enabled`, `snap.tolerance_px`, `theme`, `units.area`, `units.length` ou `null` | non | Clés à remettre à leur valeur par défaut ; absentes ou vides : toutes. |
 
 Sortie :
 
@@ -8728,7 +8968,7 @@ Schéma : [`commands/prefs.reset.schema.json`](commands/prefs.reset.schema.json)
 
 **read** : Donne le schéma de toutes les préférences de l'application, avec leur valeur par défaut, leur libellé et leurs groupes.
 
-- En bref : entrée `{}` ; sortie `{schema, groups: [{id, label_key, keys}]}` ; 15 préférences, chacune avec `default` et `x-plancraft-label` (clé `prefs-<clé>`) ; groupes Général, Unités, Apparence, Sauvegarde, Dessin, Fichiers
+- En bref : entrée `{}` ; sortie `{schema, groups: [{id, label_key, keys}]}` ; 16 préférences (dont `country`, pays des nouveaux projets, S25.1), chacune avec `default` et `x-plancraft-label` (clé `prefs-<clé>`) ; groupes Général, Unités, Apparence, Sauvegarde, Dessin, Fichiers
 - Story : S25.2
 
 Entrée :
@@ -8759,7 +8999,8 @@ Sortie de la commande :
       "id": "general",
       "keys": [
         "language",
-        "mode"
+        "mode",
+        "country"
       ],
       "label_key": "prefs-group-general"
     },
@@ -8828,6 +9069,12 @@ Sortie de la commande :
         "minimum": 0,
         "type": "integer",
         "x-plancraft-label": "prefs-autosave-keep-archives"
+      },
+      "country": {
+        "default": "FR",
+        "pattern": "^[A-Z]{2}$",
+        "type": "string",
+        "x-plancraft-label": "prefs-country"
       },
       "files.default_dir": {
         "default": "",
@@ -9209,9 +9456,11 @@ Schéma : [`commands/project.get_locale.schema.json`](commands/project.get_local
 
 **session** : Crée un projet d'un niveau « RDC » et l'ouvre dans l'espace de travail.
 
-- En bref : entrée `{name, country?, language?, template_id?}` (pays ISO 3166-1, défaut `FR` ; langue BCP 47, défaut celle du pays) ; sortie `{doc, project_id}` ; projet d'un niveau `RDC` aux unités par défaut du pays ; avec `template_id` (S01.6), niveaux, calques, préférences, bibliothèques et fiche concepteur viennent du gabarit (`maison-individuelle` : RDC et R+1), pays et langue aussi sauf s'ils sont donnés
-- Erreurs : `template_not_found`
-- Story : S01.1, S01.6
+- En bref : entrée `{name, country?, language?, template_id?, levels?, units?}` (pays ISO 3166-1, défaut `FR` ; langue BCP 47, défaut celle du pays) ; sortie `{doc, project_id}` ; projet d'un niveau `RDC` aux unités par défaut du pays ; avec `template_id` (S01.6), niveaux, calques, préférences, bibliothèques et fiche concepteur viennent du gabarit (`maison-individuelle` : RDC et R+1), pays et langue aussi sauf s'ils sont donnés
+- `levels: {count, basement}` (S25.1) : `count` niveaux hors sol, rez-de-chaussée compris (1 à 5), étages ajoutés au-dessus (`R+1`, `R+2`… en français, `Floor 1`… en anglais) ; `basement: true` ajoute une `Cave` sous le rez-de-chaussée ; hauteurs reprises du rez-de-chaussée. `{count: 2, basement: true}` donne Cave, RDC, R+1.
+- `units: {length?, area?}` (S25.1) : unités d'affichage (`millimeter`, `centimeter`, `meter`, `foot_inch` ; `square_meter`, `square_foot`) ; le fichier garde des millimètres (INV-8).
+- Erreurs : `template_not_found`, `invalid_input` (niveaux hors de 1 à 5)
+- Story : S01.1, S01.6, S25.1
 
 Entrée :
 
@@ -9219,8 +9468,10 @@ Entrée :
 | --- | --- | --- | --- |
 | `country` | texte ou `null` | non | Pays, code ISO 3166-1 alpha-2 (défaut `FR`). |
 | `language` | texte ou `null` | non | Langue des documents, BCP 47 (défaut : celle du pays). |
+| `levels` | NewLevels ou `null` | non | Niveaux à créer (S25.1/REQ-11) : niveaux hors sol, rez-de-chaussée compris, et cave. |
 | `name` | texte | oui | Nom du projet. |
 | `template_id` | texte ou `null` | non | Gabarit de départ (S01.6) : `maison-individuelle` ou identifiant d'un gabarit de l'utilisateur (`template.list`). |
+| `units` | NewUnits ou `null` | non | Unités d'affichage (S25.1/REQ-08) ; par défaut celles du pays. Le fichier garde des millimètres (INV-8). |
 
 Sortie :
 
@@ -9355,7 +9606,8 @@ Schéma : [`commands/project.restore_locale.schema.json`](commands/project.resto
 **session** : Enregistre le document dans un fichier .plancraft (écriture sûre).
 
 - En bref : entrée `{doc, path?}` (défaut : fichier du document) ; sortie `{path, bytes, warnings}` ; écriture dans un fichier temporaire puis renommage ; la version précédente du fichier devient une archive datée (`archive_failed` en avertissement si impossible) ; la récupération du projet est retirée
-- Story : S01.2
+- S25.1 : l'archive reçoit `thumbnail.png`, vignette du plan (rez-de-chaussée) de 256 × 192 pixels, et le projet passe en tête des projets récents (`recent.list`) ; `project.open` fait de même avec la vignette de l'archive
+- Story : S01.2, S25.1
 
 Entrée :
 
@@ -9848,6 +10100,95 @@ Sortie :
 Erreurs : `command_not_found`, `conflicting_infill`, `doc_not_found`, `invalid_input`, `invalid_path`, `railing_not_found`, `stair_not_found`.
 
 Schéma : [`commands/railing.update.schema.json`](commands/railing.update.schema.json)
+
+## Projets récents (`recent.*`)
+
+Projets récents du poste (S25.1), rangés dans `preferences/recent.json` du stockage de
+l'application (`{version: 1, items: [{path, name, opened_at}]}`), jamais dans le projet : un chemin
+récent est une donnée personnelle locale. `project.open` et `project.save` mettent le projet en
+tête, sans doublon ; au-delà de 20, le plus ancien sort. La vignette de chaque récent
+(`thumbnail.png` de l'archive, 256 × 192 pixels) est copiée sous `preferences/recent/`. Dans le
+navigateur, la page garde ces entrées dans le stockage local de l'origine et un récent existe s'il
+est parmi les projets gardés. La préférence `files.recent_max` (S25.2) règle seulement la longueur
+du menu Fichier > Récents ; l'écran d'accueil montre les 20.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `recent.forget` | session | Retire un chemin des projets récents du poste. |
+| `recent.list` | read | Liste les projets récents (au plus 20), du plus récent au plus ancien, avec leur vignette. |
+
+### `recent.forget`
+
+**session** : Retire un chemin des projets récents du poste.
+
+- En bref : entrée `{path}` ; sortie `{removed}` ; retire le chemin et sa vignette ; préférence du poste, offerte à l'interface et à la CLI mais pas aux agents MCP (`command_not_found`)
+- Erreurs : `invalid_input` (chemin vide), `storage_failed`
+- Story : S25.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `path` | texte | oui | Chemin à retirer des récents. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `removed` | booléen | oui | Le chemin était dans les récents. |
+
+Erreurs : `command_not_found`, `invalid_input`, `storage_failed`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command recent.forget '{"path":"/projets/ancienne-maison.plancraft"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "removed": false
+}
+```
+
+Schéma : [`commands/recent.forget.schema.json`](commands/recent.forget.schema.json)
+
+### `recent.list`
+
+**read** : Liste les projets récents (au plus 20), du plus récent au plus ancien, avec leur vignette.
+
+- En bref : entrée `{}` ; sortie `{items: [{path, name, opened_at, exists, thumbnail?}]}`, au plus 20, du plus récent au plus ancien ; `exists: false` quand le fichier n'est plus à son chemin ; `thumbnail` = PNG en base64
+- Story : S25.1
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `items` | tableau de RecentItem | oui | Au plus 20 projets, du plus récent au plus ancien. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command recent.list '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "items": []
+}
+```
+
+Schéma : [`commands/recent.list.schema.json`](commands/recent.list.schema.json)
 
 ## Reprise après plantage (`recovery.*`)
 
@@ -11352,7 +11693,7 @@ Schéma : [`commands/section.update.schema.json`](commands/section.update.schema
 | Commande | Nature | Résumé |
 | --- | --- | --- |
 | `selection.get` | read | Donne la sélection du document : objets, catégorie, niveau et commande qui modifie leurs propriétés. |
-| `selection.set` | session | Fixe la sélection du document, partagée par toutes ses vues et par l'assistant : remplace, ajoute ou retire des objets. |
+| `selection.set` | session | Fixe la sélection du document, partagée par toutes ses vues et par l'assistant : remplace, ajoute, retire ou bascule des objets. |
 
 ### `selection.get`
 
@@ -11381,9 +11722,9 @@ Schéma : [`commands/selection.get.schema.json`](commands/selection.get.schema.j
 
 ### `selection.set`
 
-**session** : Fixe la sélection du document, partagée par toutes ses vues et par l'assistant : remplace, ajoute ou retire des objets.
+**session** : Fixe la sélection du document, partagée par toutes ses vues et par l'assistant : remplace, ajoute, retire ou bascule des objets.
 
-- En bref : entrée `{doc, object_ids, mode?}` (`mode` : `replace` par défaut, `add`, `remove`) ; sortie `{object_ids, selection: [{id, category, level_id, update_command?}]}`
+- En bref : entrée `{doc, object_ids, mode?}` (`mode` : `replace` par défaut, `add`, `remove`, `toggle` : ajoute ou retire selon le cas, comme Maj+clic) ; sortie `{object_ids, selection: [{id, category, level_id, update_command?}]}`
 - Sélection du document tenue par la session (hors historique) : l'interface, la CLI et un client MCP connecté voient la même
 - `update_command` : commande `*.update` dont le schéma construit l'inspecteur de l'objet (absente pour une catégorie sans modification)
 - Erreur : `object_not_found` (pointeur `/object_ids/<i>`, rien n'est changé)
@@ -11394,7 +11735,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
-| `mode` | `replace`, `add`, `remove` | non | `replace` (par défaut), `add` ou `remove`. |
+| `mode` | `replace`, `add`, `remove`, `toggle` | non | `replace` (par défaut), `add`, `remove` ou `toggle`. |
 | `object_ids` | tableau de texte | oui | Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils). |
 
 Sortie :
@@ -13666,7 +14007,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `command` | texte ou `null` | non | Commande de l'outil, nom du registre (jamais traduit). |
-| `gesture` | `point`, `host`, `segment`, `polyline`, `polygon`, `rectangle`, `apply` ou `null` | non | Geste de l'outil (S24.1) : `point`, `host`, `segment`, `polyline`, `polygon`, `rectangle` ou `apply`. |
+| `gesture` | `point`, `host`, `segment`, `polyline`, `polygon`, `rectangle`, `apply`, `anchors` ou `null` | non | Geste de l'outil (S24.1) : `point`, `host`, `segment`, `polyline`, `polygon`, `rectangle` ou `apply`. |
 | `params` | objet | oui |  |
 | `points` | tableau de tableau de nombre | non | Points déjà saisis du geste en cours (mm) ; absent : aucun. |
 | `tool` | texte ou `null` | non | Outil actif ; absent : aucun outil choisi depuis le lancement. |
@@ -13698,7 +14039,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `command` | texte ou `null` | non | Commande de l'outil, nom du registre (jamais traduit). |
-| `gesture` | `point`, `host`, `segment`, `polyline`, `polygon`, `rectangle`, `apply` ou `null` | non | Geste de l'outil (S24.1) : `point`, `host`, `segment`, `polyline`, `polygon`, `rectangle` ou `apply`. |
+| `gesture` | `point`, `host`, `segment`, `polyline`, `polygon`, `rectangle`, `apply`, `anchors` ou `null` | non | Geste de l'outil (S24.1) : `point`, `host`, `segment`, `polyline`, `polygon`, `rectangle` ou `apply`. |
 | `params` | objet | oui |  |
 | `points` | tableau de tableau de nombre | non | Points déjà saisis du geste en cours (mm) ; absent : aucun. |
 | `tool` | texte ou `null` | non | Outil actif ; absent : aucun outil choisi depuis le lancement. |
@@ -13981,6 +14322,17 @@ Sortie de la commande :
       "name": "Dossier acquéreur",
       "refresh": [
         "lot.report"
+      ],
+      "slot": "right"
+    },
+    {
+      "component": "outline",
+      "icon": "layers",
+      "id": "outline",
+      "name": "Objets",
+      "refresh": [
+        "project.describe",
+        "selection.get"
       ],
       "slot": "right"
     },
@@ -15177,6 +15529,7 @@ Schéma : [`commands/view.restore.schema.json`](commands/view.restore.schema.jso
 **write** : Enregistre une vue nommée (niveau, calques visibles, phase, échelle, style, cadrage), à partir d'une vue ouverte.
 
 - En bref : entrée `{doc, name, from_view_id?, level_id?, layers?, phase?: "existing"|"demolition"|"project"|"overlay", scale?: "1:50", style_id?, bbox?: [xmin, ymin, xmax, ymax], view_id?}` ; sortie `{view_id}` ; inverse : `view.restore`
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Les réglages partent de la vue ouverte `from_view_id` (`plan` par défaut) : niveau affiché, calques non masqués (absent s'il n'y a rien de masqué : tous les calques, même ceux créés ensuite), phase, échelle, style, partie visible ; les champs donnés les remplacent. Nom unique sans tenir compte de la casse.
 - Erreurs : `doc_not_found`, `view_not_found`, `view_name_taken`, `level_not_found`, `layer_not_found`, `style_not_found`, `invalid_scale`, `invalid_input`
 - Story : S06.6
@@ -15454,17 +15807,53 @@ la face gauche (corps à droite dans le sens du tracé) ; `right`, l'inverse.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `wall.attach_to_roof` | write | Attache des murs à la toiture : leur haut suit la sous-face des pans (découpé ou élevé jusqu'aux rampants). |
 | `wall.create` | write | Trace des murs droits suivant une ligne de points, raccordés en L, T et X. |
 | `wall.delete` | write | Supprime un ou plusieurs murs ; les raccords des murs voisins sont recalculés. |
+| `wall.detach_from_roof` | write | Détache des murs de la toiture : ils reprennent leur hauteur propre. |
+| `wall.edit_restore` | write | Remet les murs d'un niveau et leurs éléments accrochés (annulation de l'édition des murs). |
+| `wall.extend` | write | Prolonge ou raccourcit un mur jusqu'au tracé d'un mur cible. |
 | `wall.finish_zone.create` | write | Pose un revêtement (faïence, crédence, soubassement) sur une partie de face de mur, entre deux hauteurs, éventuellement sur plusieurs murs contigus. |
 | `wall.finish_zone.delete` | write | Supprime une zone de revêtement mural. |
 | `wall.finish_zone.list` | read | Liste les zones de revêtement mural avec leurs surfaces brute et nette. |
 | `wall.finish_zone.restore` | write | Remet une zone de revêtement mural (annulation). |
 | `wall.finish_zone.update` | write | Modifie les limites ou le matériau d'une zone de revêtement mural. |
+| `wall.join` | write | Réunit deux murs alignés bout à bout, de même type, en un seul mur portant toutes leurs baies. |
 | `wall.list` | read | Liste les murs avec leurs paramètres et leur contour calculé, raccords compris. |
+| `wall.offset` | write | Décale perpendiculairement une chaîne de murs raccordés ; les murs voisins raccordés suivent. |
 | `wall.restore` | write | Remet des murs supprimés avec leurs identifiants et leur rang (annulation). |
+| `wall.roof_links.restore` | write | Rétablit les murs attachés à une toiture (annulation). |
+| `wall.roof_outline` | read | Donne le contour d'un mur dans son plan, découpé ou élevé par la toiture qu'il suit. |
 | `wall.set_type` | write | Applique un type de mur (ou aucun) à des murs, avec une ligne de référence. |
+| `wall.split` | write | Coupe un mur en deux à une distance de son départ ; baies, niches, doublages et accroches rejoignent leur morceau. |
 | `wall.update` | write | Modifie un mur (extrémités, épaisseur, hauteur, alignement) ; les raccords suivent. |
+
+### `wall.attach_to_roof`
+
+**write** : Attache des murs à la toiture : leur haut suit la sous-face des pans (découpé ou élevé jusqu'aux rampants).
+
+- En bref : entrée `{doc, wall_ids, roof_id?}` ; sans `roof_id`, chaque mur suit la toiture qui couvre son tracé (son niveau d'abord, puis les autres) ; sortie `{attached: [{wall_id, roof_id, outline, area_mm2, top_mm}]}`, `outline` en `[t, z]` (t le long du tracé, z altitude absolue) ; inverse : `wall.roof_links.restore`
+- Le mur garde sa hauteur propre dans le modèle ; son haut suit la sous-face des pans le long de son tracé (découpé là où elle est plus basse, élevé là où elle est plus haute), recalculé à chaque lecture (changement de pente ou de hauteur). Hors des pans, le mur garde sa hauteur. Métrés et 3D utilisent ce contour ; les murs sur un pignon sont déjà prolongés par la toiture.
+- Erreurs : `doc_not_found`, `wall_not_found`, `roof_not_found`, `no_roof_above`, `invalid_input`
+- Story : S03.10
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `roof_id` | texte ou `null` | non | Toiture à suivre ; absente : celle qui couvre chaque mur. |
+| `wall_ids` | tableau de texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `attached` | tableau de AttachedWall | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `no_roof_above`, `roof_not_found`, `wall_not_found`.
+
+Schéma : [`commands/wall.attach_to_roof.schema.json`](commands/wall.attach_to_roof.schema.json)
 
 ### `wall.create`
 
@@ -15537,6 +15926,89 @@ Aucun champ.
 Erreurs : `command_not_found`, `confirmation_declined`, `doc_not_found`, `input_required`, `invalid_input`, `wall_not_found`.
 
 Schéma : [`commands/wall.delete.schema.json`](commands/wall.delete.schema.json)
+
+### `wall.detach_from_roof`
+
+**write** : Détache des murs de la toiture : ils reprennent leur hauteur propre.
+
+- En bref : entrée `{doc, wall_ids}` ; sortie `{detached}` (murs qui suivaient une toiture) ; inverse : `wall.roof_links.restore`
+- Story : S03.10
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `wall_ids` | tableau de texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `detached` | tableau de texte | oui | Murs qui suivaient une toiture et n'en suivent plus. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/wall.detach_from_roof.schema.json`](commands/wall.detach_from_roof.schema.json)
+
+### `wall.edit_restore`
+
+**write** : Remet les murs d'un niveau et leurs éléments accrochés (annulation de l'édition des murs).
+
+- En bref : remet les murs d'un niveau, ses objets, appareils et meubles, les élévations, calques, phases et finitions ; inverse des quatre commandes d'édition des murs (les pièces et planchers sont remis par la suite commune)
+- Story : S03.11
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `cabinets` | tableau de Cabinet | oui |  |
+| `doc` | texte | oui |  |
+| `electrical_devices` | tableau de ElecDevice | oui |  |
+| `elevations` | tableau de Elevation | oui |  |
+| `finishes` | Finishes | oui |  |
+| `level_id` | texte | oui |  |
+| `object_layers` | objet | oui |  |
+| `objects` | tableau de PlacedObject | oui |  |
+| `phases` | objet | oui |  |
+| `wall_finish_zones` | tableau de WallFinishZone | non | Zones de revêtement mural du niveau (S03.9). |
+| `walls` | tableau de Wall | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/wall.edit_restore.schema.json`](commands/wall.edit_restore.schema.json)
+
+### `wall.extend`
+
+**write** : Prolonge ou raccourcit un mur jusqu'au tracé d'un mur cible.
+
+- En bref : entrée `{doc, wall_id, to_wall_id, end?: "start"|"end"}` ; déplace l'extrémité (par défaut la plus proche) jusqu'au tracé du mur cible : prolonge ou raccourcit ; quand le départ bouge, baies et accroches gardent leur place dans le plan ; sortie `{start, end}`
+- Erreurs : `no_intersection` (parallèle, ou rencontre hors du tracé de la cible), `opening_out_of_wall` (une baie sortirait du mur)
+- Story : S03.11
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `end` | `start`, `end` ou `null` | non | Extrémité déplacée ; par défaut la plus proche du tracé de la cible. |
+| `to_wall_id` | texte | oui | Mur cible : l'extrémité va jusqu'à son tracé. |
+| `wall_id` | texte | oui | Mur à prolonger ou raccourcir. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `end` | tableau de nombre | oui |  |
+| `start` | tableau de nombre | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `no_intersection`, `opening_out_of_wall`, `wall_not_found`, `wall_too_short`.
+
+Schéma : [`commands/wall.extend.schema.json`](commands/wall.extend.schema.json)
 
 ### `wall.finish_zone.create`
 
@@ -15666,6 +16138,31 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `material_not_f
 
 Schéma : [`commands/wall.finish_zone.update.schema.json`](commands/wall.finish_zone.update.schema.json)
 
+### `wall.join`
+
+**write** : Réunit deux murs alignés bout à bout, de même type, en un seul mur portant toutes leurs baies.
+
+- En bref : entrée `{doc, wall_ids: [a, b]}` ; réunit deux murs alignés (0,5° et 1 mm) qui se touchent bout à bout, de mêmes type, épaisseur (ou même pente, S03.7), hauteur, catégorie et alignement ; deux murs typés doivent être tracés dans le même sens ; le premier est gardé, dans son sens ; les éléments du second suivent (côtés et charnières échangés s'il était tracé à l'envers) ; doublages identiques contigus fusionnés ; sortie `{wall_id}`
+- Erreurs : `walls_not_aligned`, `walls_differ`, `walls_not_touching`
+- Story : S03.11
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `wall_ids` | tableau de texte | oui | Les deux murs à réunir ; le premier est gardé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `wall_id` | texte | oui | Mur réuni (identifiant du premier). |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `wall_not_found`, `walls_differ`, `walls_not_aligned`, `walls_not_touching`.
+
+Schéma : [`commands/wall.join.schema.json`](commands/wall.join.schema.json)
+
 ### `wall.list`
 
 **read** : Liste les murs avec leurs paramètres et leur contour calculé, raccords compris.
@@ -15690,6 +16187,32 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_foun
 
 Schéma : [`commands/wall.list.schema.json`](commands/wall.list.schema.json)
 
+### `wall.offset`
+
+**write** : Décale perpendiculairement une chaîne de murs raccordés ; les murs voisins raccordés suivent.
+
+- En bref : entrée `{doc, wall_ids, distance}` ; les murs doivent former une seule chaîne raccordée bout à bout (ouverte ou fermée), dont le sens est celui du premier mur ; `distance` positive vers sa droite (son extérieur) ; les sommets intérieurs sont recalculés ; un mur voisin dont une extrémité est sur un sommet suit ce sommet, un mur raccordé en T est prolongé ou raccourci jusqu'au tracé décalé ; sortie `{changed}`
+- Erreurs : `walls_not_chained`, `opening_out_of_wall`
+- Story : S03.11
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `distance` | nombre | oui | Décalage en mm, perpendiculaire aux tracés : positif vers la droite du premier mur (son extérieur), négatif vers sa gauche. |
+| `doc` | texte | oui | Document visé. |
+| `wall_ids` | tableau de texte | oui | Murs de la chaîne, raccordés bout à bout ; le sens du premier donne celui de la chaîne. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `changed` | tableau de texte | oui | Murs modifiés : ceux de la chaîne, puis les voisins raccordés qui ont suivi. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `wall_not_found`, `wall_too_short`, `walls_not_chained`.
+
+Schéma : [`commands/wall.offset.schema.json`](commands/wall.offset.schema.json)
+
 ### `wall.restore`
 
 **write** : Remet des murs supprimés avec leurs identifiants et leur rang (annulation).
@@ -15711,6 +16234,49 @@ Aucun champ.
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
 
 Schéma : [`commands/wall.restore.schema.json`](commands/wall.restore.schema.json)
+
+### `wall.roof_links.restore`
+
+**write** : Rétablit les murs attachés à une toiture (annulation).
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `levels` | tableau de LevelLinks | oui | Liens complets des niveaux, remis tels quels. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/wall.roof_links.restore.schema.json`](commands/wall.roof_links.restore.schema.json)
+
+### `wall.roof_outline`
+
+**read** : Donne le contour d'un mur dans son plan, découpé ou élevé par la toiture qu'il suit.
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `wall_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `area_mm2` | nombre | oui |  |
+| `outline` | tableau de tableau de nombre | oui |  |
+| `roof_id` | texte ou `null` | non | Toiture suivie ; absente : mur non attaché (contour rectangulaire de sa hauteur propre). |
+| `top_mm` | nombre | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `wall_not_found`.
+
+Schéma : [`commands/wall.roof_outline.schema.json`](commands/wall.roof_outline.schema.json)
 
 ### `wall.set_type`
 
@@ -15738,6 +16304,33 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `wall_not_found`, `walltype_not_found`.
 
 Schéma : [`commands/wall.set_type.schema.json`](commands/wall.set_type.schema.json)
+
+### `wall.split`
+
+**write** : Coupe un mur en deux à une distance de son départ ; baies, niches, doublages et accroches rejoignent leur morceau.
+
+- En bref : entrée `{doc, wall_id, at}` ; coupe à `at` mm du départ ; le premier morceau garde l'identifiant, le second en reçoit un neuf ; baies, niches, accroches au-delà de la coupe passent au second morceau (distance diminuée de `at`) ; un doublage ou une zone de revêtement à cheval est coupé en deux ; l'épaisseur variable (S03.7) est partagée au point de coupe ; sortie `{wall_ids: [id, id]}` ; inverse : `wall.edit_restore`
+- Erreurs : `split_out_of_range` (à moins de 1 mm d'une extrémité), `split_through_opening` (coupe dans une baie, un logement de galandage ou une niche)
+- Story : S03.11
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `at` | nombre | oui | Distance du point de coupe depuis le départ du mur, en mm. |
+| `doc` | texte | oui | Document visé. |
+| `new_ids` | tableau de texte ou `null` | non | Identifiants imposés (rejeu) : second morceau puis doublages coupés. |
+| `wall_id` | texte | oui | Mur à scinder. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `wall_ids` | tableau de texte | oui | Les deux morceaux : le premier garde l'identifiant d'origine. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `split_out_of_range`, `split_through_opening`, `wall_not_found`.
+
+Schéma : [`commands/wall.split.schema.json`](commands/wall.split.schema.json)
 
 ### `wall.update`
 

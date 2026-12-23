@@ -21,3 +21,27 @@ export function save(json) {
     // Stockage refusé (navigation privée) : préférences de la session seulement.
   }
 }
+
+// Projets récents du navigateur (S25.1/REQ-13) : liste et vignettes du stockage de
+// l'application (`preferences/recent*`), gardées dans le stockage local de l'origine.
+const RECENT = "plancraft.recent";
+
+/** Récents gardés (`{clé: base64}`), ou `null`. */
+export function loadRecent() {
+  try {
+    const text = globalThis.localStorage?.getItem(RECENT);
+    return text ? JSON.parse(text) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Garde les récents (`{clé: base64}`). */
+export function saveRecent(entries) {
+  if (!entries || typeof entries !== "object") return;
+  try {
+    globalThis.localStorage?.setItem(RECENT, JSON.stringify(entries));
+  } catch {
+    // Stockage refusé ou plein : récents de la session seulement.
+  }
+}

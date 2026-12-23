@@ -23,6 +23,8 @@ fn sample() -> Project {
         Timestamp(format_utc_millis(1_796_651_100_000)),
     );
     p.levels.push(Level {
+        roof_attachments: Vec::new(),
+        railings: Vec::new(),
         id: id(3),
         name: "Étage".into(),
         elevation: 2700.0,
@@ -44,7 +46,6 @@ fn sample() -> Project {
         sketch_blocks: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
-        railings: Vec::new(),
         floor_layouts: Vec::new(),
         wall_finish_zones: Vec::new(),
         drop_ceilings: Vec::new(),
@@ -53,6 +54,8 @@ fn sample() -> Project {
         objects: Vec::new(),
     });
     p.levels.push(Level {
+        roof_attachments: Vec::new(),
+        railings: Vec::new(),
         id: id(4),
         name: "Cave".into(),
         elevation: -2400.25,
@@ -74,7 +77,6 @@ fn sample() -> Project {
         sketch_blocks: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
-        railings: Vec::new(),
         floor_layouts: Vec::new(),
         wall_finish_zones: Vec::new(),
         drop_ceilings: Vec::new(),
@@ -181,6 +183,8 @@ fn req05_aller_retour_par_proprietes() {
         for i in 0..(next() % 6) {
             let f = f64::from_bits(0x3ff0_0000_0000_0000 | (next() >> 12)) * 1000.0;
             p.levels.push(Level {
+                roof_attachments: Vec::new(),
+                railings: Vec::new(),
                 id: id(u128::from(next())),
                 name: format!("N{i}"),
                 elevation: f - 3000.0,
@@ -202,7 +206,6 @@ fn req05_aller_retour_par_proprietes() {
                 sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
-                railings: Vec::new(),
                 floor_layouts: Vec::new(),
                 wall_finish_zones: Vec::new(),
                 drop_ceilings: Vec::new(),
@@ -2548,11 +2551,31 @@ fn s06_8_ensoleillement_v65() {
     assert_eq!(v["site"]["sun"]["datetime"], "2026-06-21T14:00");
 }
 
-/// S03.8 : garde-corps des niveaux, champ facultatif ; un fichier v65 n'a rien à réécrire.
+/// S03.10 : murs attachés à une toiture, champ de niveau facultatif ; un fichier v65 n'a rien à
+/// réécrire.
 #[test]
-fn s03_8_garde_corps_v66() {
+fn s03_10_murs_sous_toiture_v66() {
     let v65 = json!({"levels": [{"walls": []}]});
     assert_eq!(plancraft_model::v65_to_v66(v65.clone()).unwrap(), v65);
+    let mut p = sample();
+    assert!(serde_json::to_value(&p).unwrap()["levels"][0]
+        .get("roof_attachments")
+        .is_none());
+    p.levels[0]
+        .roof_attachments
+        .push(plancraft_model::RoofAttachment {
+            wall_id: id(95),
+            roof_id: id(96),
+        });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+}
+
+/// S03.8 : garde-corps des niveaux, champ facultatif ; un fichier v66 n'a rien à réécrire.
+#[test]
+fn s03_8_garde_corps_v67() {
+    let v66 = json!({"levels": [{"walls": []}]});
+    assert_eq!(plancraft_model::v66_to_v67(v66.clone()).unwrap(), v66);
     let mut p = sample();
     assert!(serde_json::to_value(&p).unwrap()["levels"][0]
         .get("railings")

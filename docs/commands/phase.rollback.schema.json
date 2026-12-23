@@ -1459,6 +1459,13 @@
             },
             "type": "array"
           },
+          "roof_attachments": {
+            "description": "Murs du niveau qui suivent une toiture (S03.10) : haut découpé ou élevé jusqu'à la\nsous-face des pans, recalculé à chaque lecture.",
+            "items": {
+              "$ref": "#/$defs/RoofAttachment"
+            },
+            "type": "array"
+          },
           "roofs": {
             "description": "Toitures posées sur les murs extérieurs du niveau (S15.4) : paramètres seuls ; pans,\ndébords et pignons sont recalculés depuis les murs à chaque lecture.",
             "items": {
@@ -2288,6 +2295,26 @@
           "eave_overhang",
           "verge_overhang",
           "thickness"
+        ],
+        "type": "object"
+      },
+      "RoofAttachment": {
+        "additionalProperties": false,
+        "description": "Mur attaché à une toiture (S03.10).",
+        "properties": {
+          "roof_id": {
+            "description": "Toiture suivie (sur ce niveau ou un autre).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "wall_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wall_id",
+          "roof_id"
         ],
         "type": "object"
       },

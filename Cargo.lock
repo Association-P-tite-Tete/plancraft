@@ -3037,6 +3037,7 @@ dependencies = [
  "plancraft-geom",
  "plancraft-io",
  "plancraft-model",
+ "plancraft-rules",
  "png",
  "pollster",
  "rstar",
@@ -3074,6 +3075,7 @@ dependencies = [
 name = "plancraft-web"
 version = "0.0.1"
 dependencies = [
+ "base64 0.23.1",
  "js-sys",
  "plancraft-commands",
  "plancraft-desktop",

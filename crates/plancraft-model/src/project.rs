@@ -1100,6 +1100,10 @@ pub struct Level {
     /// débords et pignons sont recalculés depuis les murs à chaque lecture.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub roofs: Vec<Roof>,
+    /// Murs du niveau qui suivent une toiture (S03.10) : haut découpé ou élevé jusqu'à la
+    /// sous-face des pans, recalculé à chaque lecture.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roof_attachments: Vec<RoofAttachment>,
     /// Blocs de pièces de l'esquisse (S13.6) : contours intérieurs, à convertir en murs et
     /// pièces par `sketch.convert`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1342,6 +1346,15 @@ pub struct Roof {
     /// Charpente (S15.2) : paramètres seuls, pièces calculées à la lecture.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub framing: Option<Framing>,
+}
+
+/// Mur attaché à une toiture (S03.10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RoofAttachment {
+    pub wall_id: ProjectId,
+    /// Toiture suivie (sur ce niveau ou un autre).
+    pub roof_id: ProjectId,
 }
 
 /// Type d'un côté de toiture (S15.1).
@@ -2846,6 +2859,7 @@ impl Project {
                 cabinets: Vec::new(),
                 roofs: Vec::new(),
                 railings: Vec::new(),
+                roof_attachments: Vec::new(),
                 sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),

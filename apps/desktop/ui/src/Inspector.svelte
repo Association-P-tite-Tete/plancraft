@@ -95,7 +95,7 @@
   .phase { display: flex; align-items: center; gap: 6px; margin: 4px 10px; }
   .empty, .what { margin: 4px 10px; color: var(--muted); }
   .what { color: var(--ink); font-weight: 600; }
-  .hint { margin: 4px 10px; color: var(--muted); font-size: 12px; font-style: italic; }
+  .hint { margin: 4px 10px; color: var(--muted); font-size: 0.923rem; font-style: italic; }
   form { display: grid; gap: 6px; padding: 4px 10px 10px; }
   .field { display: grid; grid-template-columns: 1fr 1.2fr; align-items: center; gap: 8px; }
   .name { color: var(--muted); }
