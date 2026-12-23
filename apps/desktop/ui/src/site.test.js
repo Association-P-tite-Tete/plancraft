@@ -5,7 +5,7 @@ import { render, fireEvent, waitFor } from "@testing-library/svelte";
 import SitePanel from "./panels/SitePanel.svelte";
 import { setBackend } from "./lib/api.js";
 import { appState } from "./fixtures.js";
-import { results, formatArea, northFromPointer, MAX_RESULTS } from "../../../shared/ui/site/site.js";
+import { results, formatArea, northFromKey, northFromPointer, MAX_RESULTS } from "../../../shared/ui/site/site.js";
 import panelsData from "../../../../data/ui/panels.json";
 import { loader } from "../../../shared/ui/panels/registry.js";
 
@@ -21,39 +21,61 @@ const parcel = {
   source: { provider: "fr-cadastre", reference: "21617000BE0312", dataset: "PCI Express", vintage: "2026-06-01", imported_on: "2026-12-19", licence: "Licence Ouverte Etalab 2.0", contenance_m2: 740 },
 };
 
-function engine({ site = {}, offline = false, candidates = 3 } = {}) {
+function engine({ site = {}, offline = false, candidates = 3, hold = false } = {}) {
   const calls = [];
+  // Tâche longue : `running` une fois, puis le résultat ; `hold` la garde en cours.
+  let task = null;
   let current = { parcel: null, north_deg: null, ground_ngf_m: null, level0_ngf_m: null, features: [], plans: [], location: null, sun: null, ...site };
   return {
     calls,
     listen: async () => () => {},
     call: async (cmd, args) => {
       calls.push([cmd, args]);
-      if (cmd !== "ui_call") return null;
-      const { command, args: a } = args;
-      if (command === "site.get") return current;
-      if (command === "cadastre.search") {
-        if (offline) throw { code: "cadastre_unreachable", message: "Cadastre injoignable" };
-        return { parcels: Array.from({ length: candidates }, (_, i) => ({ id: `21617000BE03${10 + i}`, section: "BE", number: `03${10 + i}`, address: "1 Place de la Mairie", city: "Talant", area_m2: 740 + i, distance_m: i })) };
+      if (cmd === "ui_task_start") {
+        task = args;
+        return { state: "running", percent: 0, message: "" };
       }
-      if (command === "site.parcel.import_cadastre") {
-        if (offline) throw { code: "cadastre_unreachable", message: "Cadastre injoignable" };
-        current = { ...current, parcel };
-        return { parcel_id: "P1", area_mm2: 740e6, buildings: 0, north_deg: 359, source: parcel.source, geo: null };
+      if (cmd === "ui_task_cancel") {
+        task = null;
+        return null;
       }
-      if (command === "site.set_north") return { angle_deg: a.angle_deg };
-      if (command === "site.set_altitude") return { ground_ngf_m: a.ground_ngf_m, level0_ngf_m: null };
-      if (command === "siteplan.create") return { view_id: "V1", scale: 200 };
-      if (command === "siteplan.setback_dims") return { dimensions: [{}, {}, {}] };
-      if (command === "sun.set") return { datetime: a.datetime, azimuth_deg: 180, elevation_deg: 60, plan_bearing_deg: 180, warnings: [] };
-      if (command === "sun.study") return { images: ["a.png", "b.png"] };
-      return {};
+      if (cmd === "ui_task_status") {
+        if (!task) return { state: "cancelled", error: { code: "cancelled", message: "Annulé" } };
+        if (hold) return { state: "running", percent: 35, message: "Lecture des bâtiments existants…" };
+        try {
+          return { state: "done", percent: 100, output: await answer(task.command, task.args) };
+        } catch (error) {
+          return { state: "failed", error };
+        }
+      }
+      return cmd === "ui_call" ? answer(args.command, args.args) : null;
     },
   };
+
+  async function answer(command, a) {
+    if (command === "site.get") return current;
+    if (command === "cadastre.search") {
+      if (offline) throw { code: "cadastre_unreachable", message: "Cadastre injoignable" };
+      return { parcels: Array.from({ length: candidates }, (_, i) => ({ id: `21617000BE03${10 + i}`, section: "BE", number: `03${10 + i}`, address: "1 Place de la Mairie", city: "Talant", area_m2: 740 + i, distance_m: i })) };
+    }
+    if (command === "site.parcel.import_cadastre") {
+      if (offline) throw { code: "cadastre_unreachable", message: "Cadastre injoignable" };
+      current = { ...current, parcel };
+      return { parcel_id: "P1", area_mm2: 740e6, buildings: 0, north_deg: 359, source: parcel.source, geo: null };
+    }
+    if (command === "site.set_north") return { angle_deg: a.angle_deg };
+    if (command === "site.set_altitude") return { ground_ngf_m: a.ground_ngf_m, level0_ngf_m: null };
+    if (command === "siteplan.create") return { view_id: "V1", scale: 200 };
+    if (command === "siteplan.setback_dims") return { dimensions: [{}, {}, {}] };
+    if (command === "sun.set") return { datetime: a.datetime, azimuth_deg: 180, elevation_deg: 60, plan_bearing_deg: 180, warnings: [] };
+    if (command === "sun.study") return { images: ["a.png", "b.png"] };
+    return {};
+  }
 }
 
+/** Entrées passées à `command` : appels directs et tâches. */
 function ui(calls, command) {
-  return calls.filter(([c, a]) => c === "ui_call" && a.command === command).map(([, a]) => a.args);
+  return calls.filter(([c, a]) => (c === "ui_call" || c === "ui_task_start") && a.command === command).map(([, a]) => a.args);
 }
 
 let backend;
@@ -98,6 +120,7 @@ describe("panneau Terrain (S24.15)", () => {
     await fireEvent.click(container.querySelector("[data-site-result='21617000BE0310']"));
     await waitFor(() => expect(ui(backend.calls, "site.parcel.import_cadastre")).toHaveLength(1));
     expect(ui(backend.calls, "site.parcel.import_cadastre")[0]).toEqual({ parcel_id: "21617000BE0310", buildings: true });
+    await waitFor(() => expect(container.querySelector("[data-site-task]")).toBeNull());
     // Le projet a changé : l'état de l'application se rafraîchit, le panneau relit le terrain.
     await rerender({ state: appState({ status: { ...appState().status, history_len: 5, history_applied: 5 } }), t, run });
     await waitFor(() => expect(container.querySelector("[data-site-reference]")?.textContent).toBe("21617000BE0312"));
@@ -143,6 +166,7 @@ describe("panneau Terrain (S24.15)", () => {
     await waitFor(() => expect(container.querySelector("[data-site-plan]").disabled).toBe(false));
     await fireEvent.click(container.querySelector("[data-site-plan]"));
     await waitFor(() => expect(container.querySelector("[data-site-plan-created]")).toBeTruthy());
+    await waitFor(() => expect(ui(backend.calls, "ui.views.open")).toEqual([{ view: { kind: "site_plan", id: "V1" } }]));
     await fireEvent.click(container.querySelector("[data-site-setbacks]"));
     await waitFor(() => expect(ui(backend.calls, "siteplan.setback_dims")).toEqual([{ view_id: "V1" }]));
   });
@@ -159,6 +183,54 @@ describe("panneau Terrain (S24.15)", () => {
     await fireEvent.click(container.querySelector("[data-site-study]"));
     await waitFor(() => expect(container.querySelector("[data-site-images]")?.textContent).toBe("site-panel-study-done:2"));
     expect(ui(backend.calls, "sun.study")[0]).toEqual({ date: "2026-06-21", from: "08:00", to: "20:00", step_min: 60, dir: "/tmp/soleil" });
+  });
+
+  it("REQ-01 : adresse sans parcelle, dite sous la recherche", async () => {
+    setBackend((backend = engine({ candidates: 0 })));
+    const { container } = mount();
+    await fireEvent.input(container.querySelector("[data-site-query]"), { target: { value: "Nulle part" } });
+    await fireEvent.click(container.querySelector("[data-site-search]"));
+    await waitFor(() => expect(container.textContent).toContain("site-panel-no-result"));
+    expect(container.querySelector("[data-site-error]")).toBeNull();
+  });
+
+  it("REQ-02, REQ-11 : progression et annulation d'une tâche longue", async () => {
+    setBackend((backend = engine({ hold: true, site: { parcel } })));
+    const { container } = mount();
+    await waitFor(() => expect(container.querySelector("[data-site-parcel]")).toBeTruthy());
+    await fireEvent.input(container.querySelector("[data-site-dir]"), { target: { value: "/tmp/soleil" } });
+    await fireEvent.click(container.querySelector("[data-site-study]"));
+    await waitFor(() => expect(container.querySelector("[data-site-task='sun.study'] progress")?.value).toBe(35));
+    expect(container.querySelector("[data-site-task]").textContent).toContain("Lecture des bâtiments");
+    // Une seule tâche à la fois : la recherche attend.
+    expect(container.querySelector("[data-site-search]").disabled).toBe(true);
+    await fireEvent.click(container.querySelector("[data-site-cancel]"));
+    await waitFor(() => expect(container.querySelector("[data-site-cancelled]")).toBeTruthy());
+    expect(container.querySelector("[data-site-task]")).toBeNull();
+    expect(container.querySelector("[data-site-images]")).toBeNull();
+    expect(container.querySelector("[data-site-error]")).toBeNull();
+  });
+
+  it("REQ-05 : la flèche du nord tourne au clavier, un seul enregistrement au relâchement", async () => {
+    setBackend((backend = engine({ site: { parcel, north_deg: 359 } })));
+    const { container } = mount();
+    await waitFor(() => expect(container.querySelector("[data-site-north]").value).toBe("359"));
+    const compass = container.querySelector("[data-site-compass]");
+    for (let i = 0; i < 3; i++) await fireEvent.keyDown(compass, { key: "ArrowRight" });
+    expect(ui(backend.calls, "site.set_north")).toHaveLength(0);
+    await fireEvent.keyUp(compass, { key: "ArrowRight" });
+    await waitFor(() => expect(ui(backend.calls, "site.set_north")).toEqual([{ angle_deg: 2 }]));
+    expect(northFromKey(5, "PageDown")).toBe(350);
+    expect(northFromKey(5, "Home")).toBe(0);
+    expect(northFromKey(5, "a")).toBeNull();
+  });
+
+  it("navigateur : pas d'étude d'ensoleillement, le rendu 3D n'y existe pas", async () => {
+    setBackend((backend = engine({ site: { parcel } })));
+    const { container } = mount({ views: { tabs: [], plan_only: true } });
+    await waitFor(() => expect(container.querySelector("[data-site-parcel]")).toBeTruthy());
+    expect(container.querySelector("[data-site-study]")).toBeNull();
+    expect(container.querySelector("[data-site-date]")).toBeTruthy();
   });
 
   it("REQ-12 : sans parcelle, Plan de masse et Retraits désactivés avec une infobulle", async () => {

@@ -337,14 +337,14 @@ fn req06_indices_a_puis_b() {
     );
     let out = t.ok(
         "sheet.revision.add",
-        json!({"sheet_id": a, "description": "Première diffusion", "date": "2026-12-01"}),
+        json!({"sheet_ids": [a], "description": "Première diffusion", "date": "2026-12-01"}),
     );
-    assert_eq!(out["revision"], "A");
+    assert_eq!(out["revisions"][0]["index"], "A");
     let out = t.ok(
         "sheet.revision.add",
-        json!({"sheet_id": a, "description": "Cuisine déplacée"}),
+        json!({"sheet_ids": [a], "description": "Cuisine déplacée"}),
     );
-    assert_eq!(out["revision"], "B");
+    assert_eq!(out["revisions"][0]["index"], "B");
     assert_eq!(out["date"], "2026-12-13");
     let list = t.ok("sheet.list", json!({}));
     let revs = &list["sheets"][0]["revisions"];
@@ -361,7 +361,7 @@ fn req06_indices_a_puis_b() {
     // Erreurs.
     let e = t.err(
         "sheet.revision.add",
-        json!({"sheet_id": a, "description": "x", "date": "13/12/2026"}),
+        json!({"sheet_ids": [a], "description": "x", "date": "13/12/2026"}),
     );
     assert_eq!(
         (e.code.as_str(), e.path.as_str()),
@@ -369,7 +369,7 @@ fn req06_indices_a_puis_b() {
     );
     let e = t.err(
         "sheet.revision.add",
-        json!({"sheet_id": "01900000-0000-7000-8000-0000000000ff", "description": "x"}),
+        json!({"sheet_ids": ["01900000-0000-7000-8000-0000000000ff"], "description": "x"}),
     );
     assert_eq!(e.code, "sheet_not_found");
 }

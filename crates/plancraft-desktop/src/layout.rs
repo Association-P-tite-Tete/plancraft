@@ -15,6 +15,12 @@ impl Desktop {
     /// le panneau ne l'a pas donné. Une erreur rend `{code, message}` traduit dans la langue de
     /// l'interface (REQ-06). Les commandes `test.*` sont refusées hors des essais.
     pub fn ui_call(&mut self, command: &str, args: Value) -> Result<Value, UiError> {
+        let input = self.ui_input(command, args)?;
+        self.execute(command, input)
+    }
+
+    /// Entrée d'une commande demandée par un panneau, document ouvert ajouté.
+    pub(crate) fn ui_input(&self, command: &str, args: Value) -> Result<Value, UiError> {
         if command.starts_with("test.") && !test_commands() {
             return Err(self.ui_error(
                 "command_not_found",
@@ -33,7 +39,7 @@ impl Desktop {
                 obj.insert("doc".into(), Value::String(doc));
             }
         }
-        self.execute(command, args)
+        Ok(args)
     }
 
     /// La commande `command` change l'état : les panneaux ouverts doivent se rafraîchir

@@ -262,17 +262,31 @@ pub fn level_extent(p: &Project, level: ProjectId) -> Option<BBox> {
     plancraft_geom::bbox(rects.iter().flatten())
 }
 
-/// Emprise des objets désignés, ou l'identifiant du premier objet introuvable.
+/// Emprise de la parcelle, en mm (S24.15).
+fn parcel_extent(p: &Project) -> Option<BBox> {
+    plancraft_geom::bbox(p.site.parcel.iter().flat_map(|s| &s.polygon))
+}
+
+/// Emprise des objets désignés (murs, pièces, parcelle), ou l'identifiant du premier objet introuvable.
 pub fn objects_extent(p: &Project, ids: &[ProjectId]) -> Result<Option<BBox>, ProjectId> {
     let mut rects = Vec::new();
     for id in ids {
-        let w = p
+        if let Some(w) = p.levels.iter().flat_map(|l| &l.walls).find(|w| w.id == *id) {
+            rects.push(plancraft_geom::wall_rectangle_typed(w, &p.wall_types));
+            continue;
+        }
+        if let Some(s) = p.site.parcel.iter().find(|s| s.id == *id) {
+            rects.push(s.polygon.clone());
+            continue;
+        }
+        // Pièce (S24.7/REQ-03) : son contour extérieur.
+        let r = p
             .levels
             .iter()
-            .flat_map(|l| &l.walls)
-            .find(|w| w.id == *id)
+            .flat_map(|l| &l.rooms)
+            .find(|r| r.id == *id)
             .ok_or(*id)?;
-        rects.push(plancraft_geom::wall_rectangle_typed(w, &p.wall_types));
+        rects.push(r.polygon.first().cloned().unwrap_or_default());
     }
     Ok(plancraft_geom::bbox(rects.iter().flatten()))
 }
@@ -319,17 +333,39 @@ pub struct Style {
 }
 
 impl Style {
-    /// Apparence d'une catégorie.
+    /// Apparence d'une catégorie. Une famille d'appareils électriques absente de la table
+    /// (`electrical_socket`…) prend l'apparence de `electrical`. `style/catégorie` désigne la
+    /// catégorie d'un autre style fourni : sur une feuille, chaque vue garde le sien.
     pub fn category(&self, category: &str) -> CategoryStyle {
-        self.categories
+        let (style, category) = self.resolve(category);
+        style
+            .categories
             .get(category)
+            .or_else(|| {
+                category
+                    .starts_with(ELEC_FAMILY_PREFIX)
+                    .then(|| style.categories.get("electrical"))
+                    .flatten()
+            })
             .copied()
-            .unwrap_or(self.fallback)
+            .unwrap_or(style.fallback)
+    }
+
+    /// Style et catégorie simple d'une catégorie qui peut nommer son style (`style/catégorie`).
+    pub fn resolve<'a, 'c>(&'a self, category: &'c str) -> (&'a Style, &'c str) {
+        static STYLES: std::sync::OnceLock<Vec<Style>> = std::sync::OnceLock::new();
+        let Some((id, rest)) = category.split_once('/') else {
+            return (self, category);
+        };
+        let found = STYLES.get_or_init(styles).iter().find(|s| s.id == id);
+        (found.unwrap_or(self), rest)
     }
 }
 
 const BLACK: [u8; 4] = [0, 0, 0, 255];
 const LIGHT_GREY: [u8; 4] = [190, 190, 190, 255];
+/// Noms des pièces et altitudes sur les plans de métier.
+const ROOM_GREY: [u8; 4] = [95, 95, 95, 255];
 const WHITE: [u8; 4] = [255, 255, 255, 255];
 /// Couleur du niveau fantôme (S01.8).
 pub const GHOST: [u8; 4] = [140, 165, 205, 255];
@@ -346,15 +382,26 @@ const LEVEL_MARK: CategoryStyle = CategoryStyle {
     fill: None,
 };
 
+/// Début des catégories de famille d'appareils électriques.
+pub const ELEC_FAMILY_PREFIX: &str = "electrical_";
+/// Familles d'appareils électriques du plan d'électricité, une couleur chacune : éclairage et
+/// commandes, prises, circuits spécialisés, communication, tableau et sécurité.
+const ELEC_FAMILIES: [(&str, [u8; 4]); 5] = [
+    ("electrical_light", [205, 95, 0, 255]),
+    ("electrical_socket", [0, 90, 200, 255]),
+    ("electrical_special", [195, 25, 40, 255]),
+    ("electrical_network", [0, 125, 65, 255]),
+    ("electrical_board", [115, 45, 150, 255]),
+];
 /// Numéros de circuit près des appareils (S08.3/REQ-08).
 const CIRCUIT_BLUE: [u8; 4] = [20, 70, 170, 255];
 /// Couleur des cotes temporaires (S07.4), distincte des cotes du dessin.
 const TEMPORARY_BLUE: [u8; 4] = [0, 122, 204, 255];
 /// Réseaux de plomberie (S09.2/REQ-09) : eau froide en bleu continu, eau chaude en rouge
 /// tireté, évacuation en brun épais.
-const PIPE_COLD: [u8; 4] = [0, 90, 200, 255];
-const PIPE_HOT: [u8; 4] = [200, 30, 30, 255];
-const PIPE_WASTE: [u8; 4] = [120, 80, 40, 255];
+pub const PIPE_COLD: [u8; 4] = [0, 90, 200, 255];
+pub const PIPE_HOT: [u8; 4] = [200, 30, 30, 255];
+pub const PIPE_WASTE: [u8; 4] = [120, 80, 40, 255];
 
 /// Meubles de cuisine (S10.1) : meubles posés au sol en trait continu, meubles hauts en tireté.
 const CABINET_GREY: [u8; 4] = [60, 60, 60, 255];
@@ -370,6 +417,9 @@ fn cabinet_wall(color: [u8; 4]) -> CategoryStyle {
         fill: None,
     }
 }
+
+/// Surépaisseur des réseaux dans le style plomberie, en mm papier.
+const PIPE_EMPHASIS_MM: f64 = 0.25;
 
 /// Styles des trois réseaux de plomberie, dans une couleur donnée ou dans les leurs.
 fn pipe_styles(grey: Option<[u8; 4]>) -> [(&'static str, CategoryStyle); 3] {
@@ -390,6 +440,9 @@ fn pipe_styles(grey: Option<[u8; 4]>) -> [(&'static str, CategoryStyle); 3] {
         ("pipe_waste", solid(0.6, grey.unwrap_or(PIPE_WASTE), None)),
     ]
 }
+
+/// Repères de désordres (S21.3).
+const DEFECT_RED: [u8; 4] = [200, 30, 30, 255];
 
 /// Formes de métré (S17.2) : trait orange, aplat orange clair.
 const TAKEOFF: [u8; 4] = [214, 104, 0, 255];
@@ -416,7 +469,7 @@ const OVERHEAD: CategoryStyle = CategoryStyle {
 };
 
 /// Styles fournis : `standard` (plan d'architecte, hachures), `electricite` (fond gris clair,
-/// symboles électriques en noir), `plomberie`, `lots`, `takeoff` et `toiture` (plan de toiture).
+/// appareils électriques colorés par famille), `plomberie`, `lots`, `takeoff` et `toiture` (plan de toiture).
 pub fn styles() -> Vec<Style> {
     let standard = Style {
         id: "standard",
@@ -441,6 +494,7 @@ pub fn styles() -> Vec<Style> {
             ("appliance", solid(0.18, CABINET_GREY, None)),
             ("appliance_wall", cabinet_wall(CABINET_GREY)),
             ("slab_opening", solid(0.25, BLACK, None)),
+            ("floor_layout", solid(0.1, [150, 150, 150, 255], None)),
             ("guardrail", solid(0.8, BLACK, None)),
             ("stair", solid(0.25, BLACK, None)),
             // Toitures (S15.1) : au-dessus du plan de coupe, en tirets fins.
@@ -450,6 +504,8 @@ pub fn styles() -> Vec<Style> {
             // Élévations (S06.3) : arêtes vues, parties coupées, traits de niveau, repères.
             ("elevation", solid(0.25, BLACK, None)),
             ("elevation_cut", solid(0.7, BLACK, None)),
+            // Parement d'une façade : la couleur du matériau suit le nom de la catégorie.
+            ("cladding", solid(0.0, WHITE, Some(WHITE))),
             ("level_mark", LEVEL_MARK),
             ("elevation_marker", solid(0.35, BLACK, None)),
             // Coupes (S06.4) : parties coupées (fond blanc sous les hachures, aplat sombre pour
@@ -509,6 +565,9 @@ pub fn styles() -> Vec<Style> {
             // Textes, repères et légendes (S07.3) : noirs dans tous les styles.
             ("annotation", solid(0.18, BLACK, None)),
             ("annotation_mark", solid(0.18, BLACK, Some(BLACK))),
+            // Désordres de visite (S21.3) : repères rouges dans tous les styles.
+            ("defect", solid(0.3, DEFECT_RED, Some(WHITE))),
+            ("defect_mark", solid(0.3, DEFECT_RED, Some(DEFECT_RED))),
             // Cotes temporaires (S07.4) : couleur d'interface, jamais imprimées comme cotes.
             ("temporary", solid(0.25, TEMPORARY_BLUE, None)),
             (
@@ -574,9 +633,14 @@ pub fn styles() -> Vec<Style> {
             ("label_background", solid(0.0, WHITE, Some(WHITE))),
             ("dimension", solid(0.18, BLACK, None)),
             ("dimension_mark", solid(0.25, BLACK, Some(BLACK))),
+            // Noms des pièces lisibles sur le fond grisé.
+            ("text", solid(0.18, ROOM_GREY, None)),
             // Textes, repères et légendes (S07.3) : noirs dans tous les styles.
             ("annotation", solid(0.18, BLACK, None)),
             ("annotation_mark", solid(0.18, BLACK, Some(BLACK))),
+            // Désordres de visite (S21.3) : repères rouges dans tous les styles.
+            ("defect", solid(0.3, DEFECT_RED, Some(WHITE))),
+            ("defect_mark", solid(0.3, DEFECT_RED, Some(DEFECT_RED))),
             ("temporary", solid(0.25, TEMPORARY_BLUE, None)),
             (
                 "temporary_mark",
@@ -611,6 +675,7 @@ pub fn styles() -> Vec<Style> {
     };
     let mut electricite = electricite;
     electricite.categories.extend(pipe_styles(Some(LIGHT_GREY)));
+    let mut electricite_seule = electricite.clone();
     // Plomberie (S06.6/REQ-04) : comme le style électricité, appareils sanitaires et réseaux en
     // noir, symboles électriques grisés.
     let mut plomberie = electricite.clone();
@@ -625,7 +690,13 @@ pub fn styles() -> Vec<Style> {
     plomberie
         .categories
         .insert("circuit_mark", solid(0.18, LIGHT_GREY, None));
-    plomberie.categories.extend(pipe_styles(None));
+    // Réseaux au premier plan : traits plus forts que sur le plan d'architecte.
+    plomberie
+        .categories
+        .extend(pipe_styles(None).map(|(id, style)| {
+            let stroke_mm = style.stroke_mm + PIPE_EMPHASIS_MM;
+            (id, CategoryStyle { stroke_mm, ..style })
+        }));
     // Lots (S05.5/REQ-10) : le style standard ; le rendu teinte chaque pièce de la couleur de son
     // lot, les pièces sans lot gardent le fond standard.
     let mut lots = standard.clone();
@@ -660,6 +731,45 @@ pub fn styles() -> Vec<Style> {
     toiture.id = "toiture";
     toiture.name = "Toiture";
     toiture.categories.insert("roof", solid(0.35, BLACK, None));
+    toiture
+        .categories
+        .insert("roof_slope", solid(0.25, BLACK, None));
+    // Appareils électriques en couleur dans le seul style électricité : les styles repris
+    // au-dessus les gardent grisés.
+    electricite_seule
+        .categories
+        .extend(ELEC_FAMILIES.map(|(family, color)| (family, solid(0.35, color, None))));
+    // Cheminement de principe (S08.7) : tirets de la couleur des appareils desservis.
+    electricite_seule.categories.extend(
+        [
+            ("route_supply", "electrical_board", 0.7),
+            ("route_light", "electrical_light", 0.3),
+            ("route_socket", "electrical_socket", 0.3),
+            ("route_special", "electrical_special", 0.3),
+            ("route_control", "electrical_light", 0.15),
+            ("route_network", "electrical_network", 0.3),
+        ]
+        .map(|(route, family, stroke_mm)| {
+            let color = ELEC_FAMILIES
+                .iter()
+                .find(|(f, _)| *f == family)
+                .map_or(BLACK, |(_, c)| *c);
+            let dash = Dash::Dashed {
+                on_mm: 2.5,
+                off_mm: 1.0,
+            };
+            (
+                route,
+                CategoryStyle {
+                    stroke_mm,
+                    color,
+                    dash,
+                    fill: None,
+                },
+            )
+        }),
+    );
+    let electricite = electricite_seule;
     vec![standard, electricite, plomberie, lots, takeoff, toiture]
 }
 
@@ -1007,8 +1117,8 @@ pub struct FitInput {
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct FitOutput {
     pub view_id: String,
-    /// Rectangle cadré `[xmin, ymin, xmax, ymax]` en mm ; 10 m × 10 m depuis l'origine si le
-    /// niveau est vide.
+    /// Rectangle cadré `[xmin, ymin, xmax, ymax]` en mm ; niveau vide : la parcelle, à
+    /// défaut 10 m × 10 m depuis l'origine.
     pub bbox: BBox,
 }
 
@@ -1034,7 +1144,7 @@ impl Session<Workspace> for ViewFit {
             })?,
             None => v.active_level(&p).and_then(|l| level_extent(&p, l)),
         };
-        let bbox = chosen.unwrap_or(EMPTY_EXTENT);
+        let bbox = chosen.or_else(|| parcel_extent(&p)).unwrap_or(EMPTY_EXTENT);
         v.fit(bbox);
         Ok(FitOutput {
             view_id: input.view_id,

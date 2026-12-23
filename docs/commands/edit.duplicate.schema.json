@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Duplique des éléments (comme copier puis coller, sans toucher au presse-papiers).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "element_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "ids": {
+        "description": "Murs, objets et appareils d'un même niveau.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "description": "Niveau cible ; par défaut celui des éléments.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "new_ids": {
+        "description": "Rempli par l'historique : identifiants des copies.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "offset": {
+        "default": [
+          0.0,
+          0.0
+        ],
+        "description": "Décalage en plan, en mm.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "ids"
+    ],
+    "title": "DuplicateInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "created": {
+        "description": "Éléments créés (murs, objets, appareils), dans l'ordre de l'extrait.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "detached": {
+        "description": "Copies accrochées à un mur qui n'a pas été copié, posées libres (REQ-11).",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "created",
+      "detached"
+    ],
+    "title": "PasteOutput",
+    "type": "object"
+  },
+  "title": "edit.duplicate"
+}

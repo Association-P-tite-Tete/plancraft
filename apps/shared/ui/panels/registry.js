@@ -7,6 +7,16 @@ export const PANELS = {
   library: () => import("../../../desktop/ui/src/panels/LibraryPanel.svelte"),
   journal: () => import("../../../desktop/ui/src/panels/JournalPanel.svelte"),
   phases: () => import("../../../desktop/ui/src/panels/PhasesPanel.svelte"),
+  levels: () => import("../../../desktop/ui/src/panels/LevelsPanel.svelte"),
+  sheets: () => import("./sheets/SheetsPanel.svelte"),
+  diagnostics: () => import("./diagnostics/DiagnosticsPanel.svelte"),
+  dossier: () => import("./dossier/DossierPanel.svelte"),
+  rooms: () => import("../../../desktop/ui/src/panels/RoomsPanel.svelte"),
+  outline: () => import("../outline/OutlinePanel.svelte"),
+  help: () => import("../help/HelpPanel.svelte"),
+  elec: () => import("./elec/ElecPanel.svelte"),
+  takeoff: () => import("../../../desktop/ui/src/panels/TakeoffPanel.svelte"),
+  checks: () => import("../../../desktop/ui/src/panels/ChecksPanel.svelte"),
   site: () => import("../../../desktop/ui/src/panels/SitePanel.svelte"),
 };
 

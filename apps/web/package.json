@@ -14,7 +14,9 @@
     "@playwright/test": "1.63.0",
     "@sveltejs/vite-plugin-svelte": "7.3.3",
     "@testing-library/svelte": "5.4.2",
+    "axe-core": "4.14.1",
     "jsdom": "31.3.0",
+    "pdfjs-dist": "^6.5.438",
     "svelte": "5.61.1",
     "vite": "8.4.4",
     "vitest": "5.1.2"

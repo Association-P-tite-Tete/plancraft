@@ -18,6 +18,7 @@ pdf-layer-hidden = Hidden edges
 pdf-layer-parcel = Parcel
 pdf-layer-north-arrow = North arrow
 pdf-layer-annotation = Annotations
+pdf-layer-defect = Defects
 pdf-layer-takeoff = Takeoff
 pdf-layer-schedule = Schedules
 

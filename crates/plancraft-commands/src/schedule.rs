@@ -110,6 +110,7 @@ const ELECTRICAL: &[Prop] = &[
         kind: PropKind::Count,
     },
     t("room"),
+    t("circuit"),
 ];
 const OTHER: &[Prop] = &[t("mark"), t("level"), t("name"), t("kind"), t("room")];
 
@@ -393,6 +394,17 @@ fn objects<'a>(p: &'a Project, c: ScheduleCategory, lang: &str) -> Vec<Obj<'a>> 
                     );
                     let room = crate::elec::room_of(level, &p.wall_types, d);
                     o.cells.insert("room", text(room_name(level, room)));
+                    // Circuit (S08.5/REQ-06) : numéro, précédé du tableau s'il y en a plusieurs.
+                    let circuit = crate::elec_circuit::circuit_of(p, d.id)
+                        .map(|(panel, c)| {
+                            if p.electrical_panels.len() > 1 {
+                                format!("{} {}", panel.name, c.number)
+                            } else {
+                                c.number.to_string()
+                            }
+                        })
+                        .unwrap_or_default();
+                    o.cells.insert("circuit", text(circuit));
                     out.push(o);
                 }
             }

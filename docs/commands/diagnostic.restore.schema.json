@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet les diagnostics et les ressources du projet (annulation).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "Asset": {
+        "additionalProperties": false,
+        "description": "Ressource référencée par le projet.",
+        "properties": {
+          "media_type": {
+            "description": "Type de média (ex. `image/png`).",
+            "type": "string"
+          },
+          "name": {
+            "description": "Nom d'origine du fichier, pour l'affichage.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size": {
+            "description": "Taille en octets.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "media_type",
+          "size"
+        ],
+        "type": "object"
+      },
+      "Diagnostic": {
+        "additionalProperties": false,
+        "description": "Diagnostic rattaché au projet.",
+        "properties": {
+          "below_threshold": {
+            "description": "Aucune valeur au-dessus des seuils (plomb : réutilisable sans limite de durée).",
+            "type": "boolean"
+          },
+          "date": {
+            "description": "Date de réalisation `AAAA-MM-JJ`.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "file": {
+            "description": "Rapport joint : ressource du projet (empreinte SHA-256).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "lot_id": {
+            "description": "Lot concerné (S05.5) ; absent : tout le bien.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "result": {
+            "description": "Résultat résumé, en texte libre.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "$ref": "#/$defs/DiagnosticKind"
+          },
+          "usage": {
+            "$ref": "#/$defs/DiagnosticUsage",
+            "description": "Usage ; absent : vente."
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "date"
+        ],
+        "type": "object"
+      },
+      "DiagnosticKind": {
+        "description": "Type de diagnostic (S21.1/REQ-02).",
+        "oneOf": [
+          {
+            "const": "asbestos",
+            "description": "Amiante.",
+            "type": "string"
+          },
+          {
+            "const": "lead",
+            "description": "Plomb (constat de risque d'exposition).",
+            "type": "string"
+          },
+          {
+            "const": "termites",
+            "description": "Termites.",
+            "type": "string"
+          },
+          {
+            "const": "electrical",
+            "description": "Installation intérieure d'électricité.",
+            "type": "string"
+          },
+          {
+            "const": "gas",
+            "description": "Installation intérieure de gaz.",
+            "type": "string"
+          },
+          {
+            "const": "dpe",
+            "description": "Performance énergétique.",
+            "type": "string"
+          },
+          {
+            "const": "risks",
+            "description": "État des risques.",
+            "type": "string"
+          },
+          {
+            "const": "sanitation",
+            "description": "Assainissement non collectif.",
+            "type": "string"
+          },
+          {
+            "const": "measurement",
+            "description": "Mesurage (surface privative ou habitable).",
+            "type": "string"
+          }
+        ]
+      },
+      "DiagnosticUsage": {
+        "description": "Usage pour lequel le diagnostic est produit : les durées diffèrent.",
+        "oneOf": [
+          {
+            "const": "sale",
+            "description": "Vente.",
+            "type": "string"
+          },
+          {
+            "const": "rental",
+            "description": "Location.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "assets": {
+        "additionalProperties": {
+          "$ref": "#/$defs/Asset"
+        },
+        "description": "Ressources du projet à remettre.",
+        "type": "object",
+        "x-plancraft-mode": "simple"
+      },
+      "diagnostics": {
+        "items": {
+          "$ref": "#/$defs/Diagnostic"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "diagnostics",
+      "assets"
+    ],
+    "title": "RestoreInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "diagnostic.restore"
+}

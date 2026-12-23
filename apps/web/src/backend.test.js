@@ -33,6 +33,18 @@ describe("pont des panneaux", () => {
     expect(seen).toHaveBeenCalledTimes(1);
   });
 
+  it("lire les préférences ne rafraîchit pas les panneaux (S25.2, pas de boucle)", async () => {
+    const app = fakeApp();
+    const page = { redraw: vi.fn(), file: vi.fn() };
+    const b = webBackend(app, page);
+    const seen = vi.fn();
+    await b.listen("plancraft://refresh", seen);
+    await b.call("ui_prefs");
+    await Promise.resolve();
+    expect(seen).not.toHaveBeenCalled();
+    expect(page.redraw).not.toHaveBeenCalled();
+  });
+
   it("rend les erreurs du cœur comme des erreurs, avec leur code", async () => {
     const b = webBackend(fakeApp(), { redraw() {}, file() {} });
     await expect(b.call("ui_set_tool", { name: "nope" })).rejects.toMatchObject({

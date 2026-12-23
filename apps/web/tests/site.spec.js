@@ -1,0 +1,79 @@
+// S24.15 : panneau Terrain dans le navigateur. Le cadastre répond par les réponses enregistrées
+// de S20.2 : aucun appel au vrai service.
+import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+
+const DIR = new URL("../../../crates/plancraft-commands/tests/fixtures/cadastre/", import.meta.url);
+const INDEX = JSON.parse(readFileSync(new URL("index.json", DIR), "utf8"));
+
+/** Sert les réponses enregistrées ; `gate` retient les réponses, `offline` coupe le réseau. */
+async function cadastre(context, { gate = null, offline = false } = {}) {
+  const urls = [];
+  await context.route("https://data.geopf.fr/**", async (route) => {
+    const url = route.request().url();
+    urls.push(url);
+    if (offline) return route.abort();
+    if (gate) await gate;
+    const wanted = decodeURIComponent(url);
+    const file = Object.entries(INDEX).find(([u]) => decodeURIComponent(u) === wanted)?.[1];
+    if (!file) return route.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" } });
+    return route
+      .fulfill({ body: readFileSync(new URL(file, DIR)), headers: { "access-control-allow-origin": "*" } })
+      .catch(() => {});
+  });
+  return urls;
+}
+
+async function start(page) {
+  page.on("pageerror", (e) => console.log("erreur de la page :", e.message));
+  await page.goto("./");
+  await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+  await page.locator("[data-file=new]").click();
+  await page.evaluate(() => window.plancraft.backend.call("ui_call", { command: "ui.layout.set", args: { slots: { left: [], right: ["site"], bottom: [] } } }));
+  await expect(page.locator("[data-site-panel]")).toBeVisible();
+}
+
+test("REQ-01, REQ-02, REQ-04, REQ-07 : adresse, parcelle importée, plan de masse", async ({ page, context }) => {
+  const urls = await cadastre(context);
+  await start(page);
+  await page.locator("[data-site-query]").fill("1 Place de la Mairie 21240 Talant");
+  // Aucune requête avant le clic (S14.2/REQ-04).
+  expect(urls).toHaveLength(0);
+  await page.locator("[data-site-search]").click();
+  await expect(page.locator("[data-site-result]")).toHaveCount(5);
+  // La parcelle enregistrée se cherche par sa référence.
+  await page.locator("[data-site-query]").fill("21617000BE0312");
+  await page.locator("[data-site-search]").click();
+  await expect(page.locator("[data-site-result]")).toHaveCount(1);
+  await page.locator("[data-site-result]").click();
+  await expect(page.locator("[data-site-reference]")).toHaveText("21617000BE0312");
+  await expect(page.locator("[data-site-area]")).toHaveText("740 m²");
+  await page.locator("[data-site-plan]").click();
+  await expect(page.locator("[data-view-tab]")).toHaveCount(2);
+  // L'étude d'ensoleillement demande le rendu 3D du bureau.
+  await expect(page.locator("[data-site-study]")).toHaveCount(0);
+});
+
+test("REQ-02 : annuler l'import ne change rien", async ({ page, context }) => {
+  let open;
+  await cadastre(context, { gate: new Promise((r) => (open = r)) });
+  await start(page);
+  await page.locator("[data-site-query]").fill("21617000BE0312");
+  await page.locator("[data-site-search]").click();
+  await expect(page.locator("[data-site-task]")).toBeVisible();
+  await page.locator("[data-site-cancel]").click();
+  await expect(page.locator("[data-site-cancelled]")).toBeVisible();
+  await expect(page.locator("[data-site-result]")).toHaveCount(0);
+  open();
+  // La recherche suivante repart.
+  await page.locator("[data-site-search]").click();
+  await expect(page.locator("[data-site-result]")).toHaveCount(1);
+});
+
+test("REQ-03 : service injoignable, contour à la main proposé", async ({ page, context }) => {
+  await cadastre(context, { offline: true });
+  await start(page);
+  await page.locator("[data-site-query]").fill("21617000BE0312");
+  await page.locator("[data-site-search]").click();
+  await expect(page.locator("[data-site-offline]")).toBeVisible();
+});

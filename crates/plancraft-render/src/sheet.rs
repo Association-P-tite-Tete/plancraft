@@ -11,7 +11,7 @@
 
 use plancraft_commands::sheet::{placement, plan_level, PlacedView, Placement};
 use plancraft_commands::CommandError;
-use plancraft_model::{Project, ProjectId, Sheet, Viewport};
+use plancraft_model::{Project, ProjectId, Sheet, ViewNetwork, Viewport};
 
 use crate::scene::{Item, Layer, Point, Scene, Shape};
 
@@ -19,6 +19,20 @@ use crate::scene::{Item, Layer, Point, Scene, Shape};
 pub const FRAME_CATEGORY: &str = "sheet_frame";
 /// Retrait de la légende des phases dans le coin haut gauche de sa fenêtre, en mm papier.
 const LEGEND_INSET: f64 = 3.0;
+
+/// Catégorie des titres de vue (style et calque des textes et légendes).
+const TITLE_CATEGORY: &str = crate::annotation::CATEGORY;
+/// Hauteur des capitales du titre et de l'échelle d'une vue, en mm papier.
+const TITLE_MM: f64 = 5.0;
+const TITLE_SCALE_MM: f64 = 3.0;
+/// Lignes de base du titre et de l'échelle, depuis le bas du cadre de la fenêtre.
+const TITLE_BASE_MM: f64 = 6.5;
+const TITLE_SCALE_BASE_MM: f64 = 1.5;
+/// Interligne des mentions sous l'échelle.
+const TITLE_NOTE_PITCH_MM: f64 = 4.0;
+
+/// Styles des plans de métier.
+const TRADE_STYLES: [&str; 3] = ["electricite", "plomberie", "toiture"];
 
 /// Dessin d'une vue posée, dans le repère de la vue, et niveau de scène à retenir.
 fn view_scene(
@@ -44,6 +58,15 @@ fn view_scene(
             if let Some(phase) = saved.phase {
                 crate::phase::apply(&mut scene, &shown, phase);
             }
+            if saved.style_id == crate::lot::STYLE {
+                crate::lot::apply(&mut scene, &shown);
+            }
+            if saved.style_id == crate::takeoff::STYLE {
+                crate::takeoff::apply(&mut scene, &shown, scale);
+            }
+            if saved.style_id == crate::model::ROOF_STYLE {
+                scene.items.extend(crate::model::roof_slopes(&shown));
+            }
             scene
                 .items
                 .extend(crate::dimension::plan_items(p, scale, &hidden)?);
@@ -51,10 +74,15 @@ fn view_scene(
             scene
                 .items
                 .extend(crate::annotation::plan_items(p, scale, &hidden));
+            // Désordres de visite (S21.3).
+            scene.items.extend(crate::defect::plan_items(p, scale));
             // Repères des objets numérotés (S17.3/REQ-06).
-            scene
-                .items
-                .extend(crate::schedule::plan_items(&shown, scale, &hidden));
+            let marks = crate::schedule::plan_items(&shown, scale, &hidden, &scene.items);
+            scene.items.extend(marks);
+            // Étiquettes des pièces visibles (S05.3), en mm papier à l'échelle de la fenêtre, là où
+            // elles ne croisent rien de ce qui précède.
+            let labels = crate::room_label::plan_items(&shown, scale, &scene.items);
+            scene.items.extend(labels);
             Ok((scene, plan_level(p, saved)))
         }
         PlacedView::Elevation(e) => {
@@ -265,6 +293,78 @@ fn frame_item(sheet: &Sheet) -> Item {
     }
 }
 
+/// Titre de la vue et son échelle, centrés en bas du cadre de la fenêtre.
+fn title_items(
+    p: &Project,
+    sheet: &Sheet,
+    vp: &Viewport,
+    v: PlacedView<'_>,
+    scale: u32,
+    out: &mut Vec<Item>,
+) {
+    let tr = |key: &str, name: &str, value: String| {
+        let params = serde_json::Map::from_iter([(name.to_owned(), value.into())]);
+        plancraft_commands::i18n::translate(&plancraft_commands::notes::language(p), key, &params)
+    };
+    let title = match v {
+        // Une coupe ou une élévation intérieure porte d'ordinaire une seule lettre.
+        PlacedView::Section(s) if s.name.chars().count() <= 2 => {
+            tr("sheet-title-section", "name", s.name.clone())
+        }
+        PlacedView::Elevation(e) if e.name.chars().count() <= 2 => {
+            let title = tr("sheet-title-elevation", "name", e.name.clone());
+            // La pièce regardée se lit dans le titre : « Élévation intérieure C, Cuisine ».
+            let room = plancraft_geom::elevation::interior_view(p, e)
+                .ok()
+                .and_then(|v| v.room_id)
+                .and_then(|id| p.levels.iter().flat_map(|l| &l.rooms).find(|r| r.id == id))
+                .map(|r| r.name.clone());
+            match room {
+                Some(room) => format!("{title}, {room}"),
+                None => title,
+            }
+        }
+        PlacedView::Diagram(x) => tr("sheet-title-diagram", "name", x.name.clone()),
+        _ => v.name().to_owned(),
+    };
+    let r = vp.rect_mm;
+    let x = r[0] + r[2] / 2.0;
+    let mut rows = vec![(title, TITLE_MM, TITLE_BASE_MM)];
+    if !matches!(v, PlacedView::Diagram(_)) {
+        let s = tr("sheet-title-scale", "scale", scale.to_string());
+        rows.push((s, TITLE_SCALE_MM, TITLE_SCALE_BASE_MM));
+    }
+    // Réseaux ajoutés à la vue, sous l'échelle : le cheminement électrique est de principe.
+    for n in &vp.networks {
+        let key = match n {
+            ViewNetwork::Electrical => "sheet-title-networks-electrical",
+            ViewNetwork::Plumbing => "sheet-title-networks-plumbing",
+        };
+        let text = tr(key, "", String::new());
+        for row in &mut rows {
+            row.2 += TITLE_NOTE_PITCH_MM;
+        }
+        rows.push((text, TITLE_SCALE_MM, TITLE_SCALE_BASE_MM));
+    }
+    for (text, size, base) in rows {
+        let at = [x, r[1] + base];
+        for s in crate::text::strokes(&text, at, size, crate::text::Align::Center) {
+            out.push(Item {
+                text: None,
+                object_id: vp.id,
+                level_id: sheet.id,
+                category: TITLE_CATEGORY.into(),
+                version: crate::model::fingerprint(&s),
+                shape: Shape::Polyline(s),
+                layers: Vec::new(),
+                stroke: true,
+            });
+        }
+        let anchor = crate::text::anchor_points(&text, at, size, crate::text::Align::Center);
+        out.push(crate::text::anchor_item(sheet.id, vp.id, &text, anchor));
+    }
+}
+
 /// Dessin d'une fenêtre de vue sur la feuille ; rien si la vue posée n'existe plus.
 fn viewport_items(
     p: &Project,
@@ -276,12 +376,41 @@ fn viewport_items(
         return Ok(());
     };
     let (view, level) = view_scene(p, v, pl.scale)?;
+    // Un plan de métier ne porte pas les repères de coupe et d'élévation du plan d'architecte.
+    let trade = matches!(v, PlacedView::Plan(s) if TRADE_STYLES.contains(&s.style_id.as_str()));
+    let marker = |id: ProjectId| {
+        p.sections.iter().any(|s| s.id == id) || p.elevations.iter().any(|e| e.id == id)
+    };
     let items: Vec<&Item> = view
         .items
         .iter()
-        .filter(|it| Some(it.level_id) == level)
+        .filter(|it| Some(it.level_id) == level && !(trade && marker(it.object_id)))
         .collect();
+    let first = scene.items.len();
     place_items(&items, &pl, sheet.id, &mut scene.items);
+    // La vue garde son style : ses catégories le nomment (`plomberie/pipe_cold`). Une vue
+    // verticale qui montre des réseaux prend le style de leur métier.
+    let style = match v {
+        PlacedView::Plan(saved) => Some(saved.style_id.as_str()),
+        PlacedView::Elevation(_) | PlacedView::Section(_) => crate::network::style(&vp.networks),
+        PlacedView::SitePlan(_) | PlacedView::Diagram(_) => None,
+    };
+    if let Some(id) = style.filter(|id| {
+        *id != plancraft_commands::view::PlanView::default().style_id
+            && plancraft_commands::view::style(id).is_some()
+    }) {
+        for it in &mut scene.items[first..] {
+            if it.text.is_none() {
+                it.category = format!("{id}/{}", it.category);
+            }
+        }
+    }
+    if let Some(level) = level {
+        let networks = crate::network::items(p, v, &vp.networks, level, pl.scale);
+        let networks: Vec<&Item> = networks.iter().collect();
+        place_items(&networks, &pl, sheet.id, &mut scene.items);
+    }
+    title_items(p, sheet, vp, v, pl.scale, &mut scene.items);
     for (k, look) in view.phase_looks {
         scene.phase_looks.entry(k).or_insert(look);
     }
@@ -315,6 +444,8 @@ pub fn sheet_scene(p: &Project, sheet: &Sheet) -> Result<Scene, CommandError> {
     }
     // Nomenclatures posées (S17.3/REQ-08), recalculées depuis le modèle.
     scene.items.extend(crate::schedule::sheet_items(p, sheet));
+    // Textes et légendes posés sur la feuille elle-même, en mm papier.
+    scene.items.extend(crate::annotation::items(p, sheet.id, 1));
     // Cartouche et tableau des indices (S11.2).
     if let Some(i) = p.sheets.iter().position(|s| s.id == sheet.id) {
         scene.items.extend(crate::titleblock::items(p, i));
@@ -363,9 +494,8 @@ pub fn sheet_view(sheet: &Sheet, size: [u32; 2]) -> plancraft_commands::view::Pl
 }
 
 /// Image d'une feuille entière, de `size` pixels.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn render_sheet(
-    renderer: &mut crate::PlanRenderer,
+    renderer: &mut impl crate::Raster2d,
     p: &Project,
     sheet: &Sheet,
     size: [u32; 2],
@@ -375,9 +505,8 @@ pub fn render_sheet(
 
 /// Image d'une feuille entière, avec le logo du cartouche (octets de l'image de la ressource
 /// `designer.logo_asset_id`) posé dans sa zone (S11.2/REQ-03) ; sans logo, zone vide (REQ-08).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn render_sheet_with_logo(
-    renderer: &mut crate::PlanRenderer,
+    renderer: &mut impl crate::Raster2d,
     p: &Project,
     sheet: &Sheet,
     size: [u32; 2],

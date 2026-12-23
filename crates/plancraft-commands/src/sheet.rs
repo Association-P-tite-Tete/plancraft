@@ -10,8 +10,8 @@
 //! point `m` du modèle va en `centre du cadre + (m − centre de la vue) / échelle` (REQ-06).
 
 use plancraft_model::{
-    Elevation, Orientation, PaperFormat, Project, ProjectId, SavedView, Section, Sheet, Viewport,
-    DEFAULT_SHEET_MARGIN,
+    Elevation, Orientation, PaperFormat, Project, ProjectId, SavedView, Section, Sheet,
+    ViewNetwork, Viewport, DEFAULT_SHEET_MARGIN,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -549,6 +549,8 @@ impl Mutation<Workspace> for SheetCreate {
             viewports: Vec::new(),
             titleblock: None,
             revisions: Vec::new(),
+            revision_scheme: Default::default(),
+            revision_tables: Vec::new(),
             tables: Vec::new(),
         };
         check_sheet(Self::NAME, &sheet)?;
@@ -741,6 +743,9 @@ pub struct ListedViewport {
     pub window: Option<[f64; 4]>,
     /// Le dessin déborde du cadre et y est rogné (REQ-09).
     pub clipped: bool,
+    /// Réseaux dessinés par-dessus la vue (S08.7).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub networks: Vec<ViewNetwork>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -795,6 +800,7 @@ pub fn describe_viewport(p: &Project, vp: &Viewport) -> ListedViewport {
         center_fixed: vp.center.is_some(),
         window: pl.map(|pl| pl.window()),
         clipped,
+        networks: vp.networks.clone(),
     }
 }
 
@@ -856,6 +862,10 @@ pub struct AddInput {
     /// Point du dessin au centre du cadre, en mm ; par défaut le centre du dessin.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub center: Option<[f64; 2]>,
+    /// Réseaux dessinés par-dessus la vue, le reste en gris : `electrical` (cheminement de
+    /// principe depuis l'arrivée et le tableau), `plumbing` (conduites) ; par défaut aucun.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub networks: Vec<ViewNetwork>,
     /// Identifiant imposé (rejeu) ; par défaut un nouveau.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub viewport_id: Option<ProjectId>,
@@ -907,6 +917,7 @@ impl Mutation<Workspace> for ViewportAdd {
             rect_mm: input.rect_mm,
             scale,
             center: input.center,
+            networks: normalized(input.networks),
         };
         check_viewport(Self::NAME, sheet, &vp)?;
         let warnings = warnings(p, &vp);
@@ -961,6 +972,16 @@ pub struct ViewportUpdateInput {
     )]
     #[schemars(with = "Option<[f64; 2]>")]
     pub center: Option<Option<[f64; 2]>>,
+    /// Réseaux dessinés par-dessus la vue ; liste vide : aucun.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub networks: Option<Vec<ViewNetwork>>,
+}
+
+/// Réseaux sans doublon, dans un ordre fixe.
+fn normalized(mut networks: Vec<ViewNetwork>) -> Vec<ViewNetwork> {
+    networks.sort();
+    networks.dedup();
+    networks
 }
 
 pub struct ViewportUpdate;
@@ -998,6 +1019,9 @@ impl Mutation<Workspace> for ViewportUpdate {
         }
         if let Some(c) = input.center {
             vp.center = c;
+        }
+        if let Some(n) = input.networks {
+            vp.networks = normalized(n);
         }
         check_viewport(Self::NAME, &p.sheets[i], &vp)?;
         let warnings = warnings(p, &vp);
@@ -1049,7 +1073,75 @@ impl Mutation<Workspace> for ViewportDelete {
     }
 }
 
+// --- sheet.table.move --------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TableMoveInput {
+    /// Document visé.
+    pub doc: String,
+    /// Tableau posé sur une feuille (`schedule.place`).
+    pub table_id: ProjectId,
+    /// Nouveau coin haut gauche du tableau, en mm sur la feuille ; arrondi au 0,1 mm.
+    pub position: [f64; 2],
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct TableMoveOutput {
+    pub table_id: ProjectId,
+    pub position: [f64; 2],
+}
+
+/// `sheet.table.move` (S24.11/REQ-10, REQ-16) : déplace un tableau posé sur sa feuille.
+pub struct SheetTableMove;
+impl CommandInfo for SheetTableMove {
+    type Input = TableMoveInput;
+    type Output = TableMoveOutput;
+    const NAME: &'static str = "sheet.table.move";
+    const SUMMARY_KEY: &'static str = "sheet-table-move-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "table_not_found", "invalid_input"];
+}
+impl Mutation<Workspace> for SheetTableMove {
+    fn run(
+        &self,
+        input: TableMoveInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<TableMoveOutput>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let found = p.sheets.iter().enumerate().find_map(|(i, s)| {
+            s.tables
+                .iter()
+                .position(|t| t.id == input.table_id)
+                .map(|j| (i, j))
+        });
+        let Some((i, j)) = found else {
+            return Err(CommandError::new("table_not_found")
+                .param("table_id", input.table_id.to_string())
+                .at("/table_id"));
+        };
+        let round = |v: f64| (v * 10.0).round() / 10.0;
+        let position = [round(input.position[0]), round(input.position[1])];
+        let [w, h] = p.sheets[i].size();
+        let inside = position.iter().all(|v| v.is_finite())
+            && (0.0..=w).contains(&position[0])
+            && (0.0..=h).contains(&position[1]);
+        if !inside {
+            return Err(invalid(Self::NAME, "/position", "outside_sheet"));
+        }
+        let before = p.sheets.clone();
+        p.sheets[i].tables[j].position_mm = position;
+        Ok(Done {
+            output: TableMoveOutput {
+                table_id: input.table_id,
+                position,
+            },
+            inverse: restore(&input.doc, before),
+        })
+    }
+}
+
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
+    reg.register_mutation(SheetTableMove)?;
     reg.register_mutation(SheetCreate)?;
     reg.register_mutation(SheetUpdate)?;
     reg.register_mutation(SheetDelete)?;

@@ -61,6 +61,10 @@ pub enum Gesture {
     Rectangle,
     /// Exécution sur la sélection ou l'objet visé, sans point (outil d'application).
     Apply,
+    /// Accroches visées sous le curseur (S24.10) : point d'un objet `{object_id, ref}` ou point
+    /// libre, via `dimension.anchor_at` ; remplit `anchors`, `target` et `text_point`, ou
+    /// `object_ref` et `point`.
+    Anchors,
 }
 
 impl Gesture {
@@ -73,6 +77,7 @@ impl Gesture {
             Gesture::Polygon => "polygon",
             Gesture::Rectangle => "rectangle",
             Gesture::Apply => "apply",
+            Gesture::Anchors => "anchors",
         }
     }
 
@@ -97,8 +102,21 @@ pub fn fills(gesture: Gesture, host: Option<&str>, schema: &Value) -> Result<Vec
         Gesture::Apply => return Ok(Vec::new()),
         Gesture::Point => first(&[&["point"], &["center"], &["origin"], &["position"]]),
         Gesture::Host => {
-            let id = format!("{}_id", host.ok_or("host")?);
-            (has(&id) && has("offset")).then(|| vec![id, "offset".to_owned()])
+            let host = host.ok_or("host")?;
+            // Hôte visé par rapport à un autre objet, pris dans la sélection (`to_wall_id`).
+            let target = format!("to_{host}_id");
+            if has(&target) {
+                return Ok(vec![target]);
+            }
+            let id = format!("{host}_id");
+            // Position le long de l'hôte facultative : une élévation ne prend que le mur.
+            has(&id).then(|| {
+                let mut v = vec![id];
+                if let Some(f) = ["offset", "at"].into_iter().find(|f| has(f)) {
+                    v.push(f.to_owned());
+                }
+                v
+            })
         }
         Gesture::Segment => first(&[
             &["line"],
@@ -108,6 +126,11 @@ pub fn fills(gesture: Gesture, host: Option<&str>, schema: &Value) -> Result<Vec
         ]),
         Gesture::Polyline => first(&[&["points"]]),
         Gesture::Polygon | Gesture::Rectangle => first(&[&["polygon"], &["points"]]),
+        Gesture::Anchors => first(&[
+            &["anchors"],
+            &["target", "text_point"],
+            &["object_ref", "point"],
+        ]),
     };
     found.ok_or_else(|| gesture.name().to_owned())
 }
@@ -179,7 +202,43 @@ const fn with(mut t: ToolSpec, defaults: &'static str) -> ToolSpec {
     t
 }
 
-use Gesture::{Point, Polygon, Polyline, Segment};
+/// Outil d'un type de sanitaire (S24.9/REQ-01) : `plumb.fixture.place` avec sa sorte, geste
+/// `point`, palette avancée.
+const fn plumb(
+    id: &'static str,
+    defaults: &'static str,
+    icon: &'static str,
+    rank: u32,
+) -> ToolSpec {
+    with(
+        by(
+            tool(
+                id,
+                "plumb.fixture.place",
+                "water",
+                icon,
+                rank,
+                Mode::Advanced,
+            ),
+            Gesture::Point,
+        ),
+        defaults,
+    )
+}
+
+/// Outil d'un type d'appareil électrique (S24.8/REQ-01) : `elec.place` avec sa sorte, geste
+/// `point`, palette avancée.
+const fn elec(id: &'static str, defaults: &'static str, icon: &'static str, rank: u32) -> ToolSpec {
+    with(
+        by(
+            tool(id, "elec.place", "electricity", icon, rank, Mode::Advanced),
+            Gesture::Point,
+        ),
+        defaults,
+    )
+}
+
+use Gesture::{Anchors, Point, Polygon, Polyline, Segment};
 use Mode::{Advanced, Simple};
 
 /// Outils déclarés (S14.9/REQ-01), avec leur geste (S24.1/REQ-01).
@@ -205,6 +264,49 @@ pub const TOOLS: &[ToolSpec] = &[
             Polyline,
         ),
         "C",
+    ),
+    // Édition des murs (S03.11) : clic au point de coupe ; sélection ; mur choisi puis clic sur
+    // la cible.
+    on(
+        tool(
+            "wall-split",
+            "wall.split",
+            "structure",
+            "wall-split",
+            22,
+            Simple,
+        ),
+        "wall",
+    ),
+    tool(
+        "wall-join",
+        "wall.join",
+        "structure",
+        "wall-join",
+        24,
+        Simple,
+    ),
+    on(
+        tool(
+            "wall-extend",
+            "wall.extend",
+            "structure",
+            "wall-extend",
+            26,
+            Simple,
+        ),
+        "wall",
+    ),
+    with(
+        tool(
+            "wall-offset",
+            "wall.offset",
+            "structure",
+            "wall-offset",
+            28,
+            Simple,
+        ),
+        r#"{"distance": 100.0}"#,
     ),
     tool(
         "lining",
@@ -232,12 +334,56 @@ pub const TOOLS: &[ToolSpec] = &[
         ),
         r#"{"usage": "shaft"}"#,
     ),
+    // Hauteurs, sections et entraxes : valeurs de départ, modifiables dans la barre de commande ;
+    // les seuils réglementaires restent au référentiel (`railing.check`, INV-7).
+    with(
+        by(
+            tool(
+                "dropceiling",
+                "dropceiling.create",
+                "structure",
+                "dropceiling",
+                52,
+                Simple,
+            ),
+            Polygon,
+        ),
+        r#"{"height": 2400.0}"#,
+    ),
+    with(
+        by(
+            tool(
+                "boxing",
+                "boxing.create",
+                "structure",
+                "boxing",
+                55,
+                Advanced,
+            ),
+            Polyline,
+        ),
+        r#"{"section": {"width": 200.0, "height": 200.0}, "against": "wall"}"#,
+    ),
     with(
         by(
             tool("stair", "stair.create", "structure", "stair", 60, Simple),
             Segment,
         ),
         r#"{"shape": "straight", "width": 900.0}"#,
+    ),
+    with(
+        by(
+            tool(
+                "railing",
+                "railing.create",
+                "structure",
+                "railing",
+                65,
+                Simple,
+            ),
+            Polyline,
+        ),
+        r#"{"kind": "guard", "height_mm": 1000.0, "infill": {"type": "balusters", "spacing": 110.0}}"#,
     ),
     with(
         tool("roof", "roof.generate", "structure", "roof", 70, Simple),
@@ -277,6 +423,28 @@ pub const TOOLS: &[ToolSpec] = &[
             "wall",
         ),
         r#"{"kind": "french_door", "width": 1200.0, "height": 2150.0}"#,
+    ),
+    // S24.4 : ouverture libre et niche, posées sur un mur comme les baies.
+    with(
+        on(
+            tool(
+                "opening-free",
+                "opening.free.place",
+                "openings",
+                "opening-free",
+                40,
+                Advanced,
+            ),
+            "wall",
+        ),
+        r#"{"width": 900.0, "height": 2100.0}"#,
+    ),
+    with(
+        on(
+            tool("niche", "niche.place", "openings", "niche", 50, Advanced),
+            "wall",
+        ),
+        r#"{"width": 600.0, "height": 600.0, "sill": 1000.0, "depth": 100.0}"#,
     ),
     // Pièces et surfaces
     tool("rooms", "room.detect", "rooms", "rooms", 10, Simple),
@@ -326,6 +494,166 @@ pub const TOOLS: &[ToolSpec] = &[
         50,
         Advanced,
     ),
+    // Liaison commande → points commandés (S24.8/REQ-05) : outil propre de la vue.
+    key(
+        tool(
+            "elec-link",
+            "elec.link",
+            "electricity",
+            "switch",
+            45,
+            Advanced,
+        ),
+        "L",
+    ),
+    // Un outil par type d'appareil de data/elec/devices.json (S24.8/REQ-01).
+    elec(
+        "elec-double-switch",
+        r#"{"kind": "double_switch"}"#,
+        "switch",
+        100,
+    ),
+    elec(
+        "elec-two-way-switch",
+        r#"{"kind": "two_way_switch"}"#,
+        "switch",
+        101,
+    ),
+    elec(
+        "elec-intermediate-switch",
+        r#"{"kind": "intermediate_switch"}"#,
+        "switch",
+        102,
+    ),
+    elec(
+        "elec-pilot-light-switch",
+        r#"{"kind": "pilot_light_switch"}"#,
+        "switch",
+        103,
+    ),
+    elec(
+        "elec-push-button",
+        r#"{"kind": "push_button"}"#,
+        "switch",
+        104,
+    ),
+    elec("elec-dimmer", r#"{"kind": "dimmer"}"#, "switch", 105),
+    elec(
+        "elec-shutter-control",
+        r#"{"kind": "shutter_control"}"#,
+        "switch",
+        106,
+    ),
+    elec("elec-wall-light", r#"{"kind": "wall_light"}"#, "light", 107),
+    elec("elec-spotlight", r#"{"kind": "spotlight"}"#, "light", 108),
+    elec(
+        "elec-batten-light",
+        r#"{"kind": "batten_light"}"#,
+        "light",
+        109,
+    ),
+    elec(
+        "elec-waterproof-light",
+        r#"{"kind": "waterproof_light"}"#,
+        "light",
+        110,
+    ),
+    elec(
+        "elec-switched-socket",
+        r#"{"kind": "switched_socket"}"#,
+        "outlet",
+        111,
+    ),
+    elec(
+        "elec-waterproof-socket",
+        r#"{"kind": "waterproof_socket"}"#,
+        "outlet",
+        112,
+    ),
+    elec("elec-rj45", r#"{"kind": "rj45"}"#, "outlet", 113),
+    elec("elec-tv-socket", r#"{"kind": "tv_socket"}"#, "outlet", 114),
+    elec(
+        "elec-usb-socket",
+        r#"{"kind": "usb_socket"}"#,
+        "outlet",
+        115,
+    ),
+    elec(
+        "elec-cable-outlet",
+        r#"{"kind": "cable_outlet"}"#,
+        "outlet",
+        116,
+    ),
+    elec("elec-socket32a", r#"{"kind": "socket32a"}"#, "outlet", 117),
+    elec("elec-hob", r#"{"kind": "hob"}"#, "outlet", 118),
+    elec("elec-oven", r#"{"kind": "oven"}"#, "outlet", 119),
+    elec(
+        "elec-washing-machine",
+        r#"{"kind": "washing_machine"}"#,
+        "outlet",
+        120,
+    ),
+    elec(
+        "elec-dishwasher",
+        r#"{"kind": "dishwasher"}"#,
+        "outlet",
+        121,
+    ),
+    elec("elec-dryer", r#"{"kind": "dryer"}"#, "outlet", 122),
+    elec(
+        "elec-water-heater",
+        r#"{"kind": "water_heater"}"#,
+        "outlet",
+        123,
+    ),
+    elec(
+        "elec-heating-outlet",
+        r#"{"kind": "heating_outlet"}"#,
+        "outlet",
+        124,
+    ),
+    elec(
+        "elec-ev-charger",
+        r#"{"kind": "ev_charger"}"#,
+        "outlet",
+        125,
+    ),
+    elec(
+        "elec-distribution-board",
+        r#"{"kind": "distribution_board"}"#,
+        "panel",
+        126,
+    ),
+    elec(
+        "elec-communication-box",
+        r#"{"kind": "communication_box"}"#,
+        "panel",
+        127,
+    ),
+    elec(
+        "elec-junction-box",
+        r#"{"kind": "junction_box"}"#,
+        "outlet",
+        128,
+    ),
+    elec(
+        "elec-ventilation",
+        r#"{"kind": "ventilation"}"#,
+        "outlet",
+        129,
+    ),
+    elec(
+        "elec-smoke-detector",
+        r#"{"kind": "smoke_detector"}"#,
+        "outlet",
+        130,
+    ),
+    elec(
+        "elec-earth-electrode",
+        r#"{"kind": "earth_electrode"}"#,
+        "outlet",
+        131,
+    ),
     // Eau
     with(
         by(
@@ -368,6 +696,60 @@ pub const TOOLS: &[ToolSpec] = &[
             Point,
         ),
         r#"{"kind": "shower"}"#,
+    ),
+    // Outil Réseau (S24.9/REQ-04) : réseau, diamètre et pente choisis dans la barre.
+    key(
+        with(
+            by(
+                tool(
+                    "plumb-network",
+                    "plumb.pipe.create",
+                    "water",
+                    "drop",
+                    60,
+                    Advanced,
+                ),
+                Polyline,
+            ),
+            r#"{"network": "cold"}"#,
+        ),
+        "E",
+    ),
+    // Un outil par type de data/plumbing/fixtures.json (S24.9/REQ-01).
+    plumb("plumb-basin", r#"{"kind": "basin"}"#, "sink", 100),
+    plumb(
+        "plumb-shower-tray",
+        r#"{"kind": "shower_tray"}"#,
+        "shower",
+        101,
+    ),
+    plumb("plumb-bathtub", r#"{"kind": "bathtub"}"#, "shower", 102),
+    plumb(
+        "plumb-wall-hung-wc",
+        r#"{"kind": "wall_hung_wc"}"#,
+        "wc",
+        103,
+    ),
+    plumb("plumb-bidet", r#"{"kind": "bidet"}"#, "wc", 104),
+    plumb("plumb-sink", r#"{"kind": "sink"}"#, "sink", 105),
+    plumb(
+        "plumb-washing-machine",
+        r#"{"kind": "washing_machine"}"#,
+        "drop",
+        106,
+    ),
+    plumb("plumb-dishwasher", r#"{"kind": "dishwasher"}"#, "drop", 107),
+    plumb(
+        "plumb-water-heater",
+        r#"{"kind": "water_heater"}"#,
+        "drop",
+        108,
+    ),
+    plumb(
+        "plumb-outdoor-tap",
+        r#"{"kind": "outdoor_tap"}"#,
+        "drop",
+        109,
     ),
     // Cuisine et bains
     with(
@@ -428,17 +810,84 @@ pub const TOOLS: &[ToolSpec] = &[
         ),
         r#"{"kind": "hob"}"#,
     ),
-    // Cotation et vues
+    // Cotation et vues : cotes et annotations à la souris (S24.10/REQ-01)
     key(
-        tool(
-            "dimension",
-            "dimension.create",
-            "dimensions",
-            "dims",
-            10,
-            Advanced,
+        with(
+            by(
+                tool(
+                    "dimension",
+                    "dimension.create",
+                    "dimensions",
+                    "dims",
+                    10,
+                    Advanced,
+                ),
+                Anchors,
+            ),
+            r#"{"kind": "linear"}"#,
         ),
         "D",
+    ),
+    with(
+        by(
+            tool(
+                "dimension-angular",
+                "dimension.create",
+                "dimensions",
+                "dims",
+                12,
+                Advanced,
+            ),
+            Anchors,
+        ),
+        r#"{"kind": "angular"}"#,
+    ),
+    with(
+        by(
+            tool(
+                "dimension-radius",
+                "dimension.create",
+                "dimensions",
+                "dims",
+                14,
+                Advanced,
+            ),
+            Anchors,
+        ),
+        r#"{"kind": "radius"}"#,
+    ),
+    by(
+        tool(
+            "annotation-text",
+            "annotation.text",
+            "dimensions",
+            "text",
+            15,
+            Simple,
+        ),
+        Point,
+    ),
+    by(
+        tool(
+            "annotation-leader",
+            "annotation.leader",
+            "dimensions",
+            "pin",
+            16,
+            Simple,
+        ),
+        Anchors,
+    ),
+    by(
+        tool(
+            "level-mark",
+            "level_mark.create",
+            "dimensions",
+            "levels",
+            18,
+            Advanced,
+        ),
+        Anchors,
     ),
     tool(
         "measure",
@@ -462,13 +911,20 @@ pub const TOOLS: &[ToolSpec] = &[
         ),
         r#"{"look": "left"}"#,
     ),
-    tool(
-        "elevation",
-        "elevation.create",
-        "dimensions",
-        "elevation",
-        40,
-        Advanced,
+    // Élévation intérieure du mur cliqué (S24.3/REQ-10).
+    with(
+        on(
+            tool(
+                "elevation",
+                "elevation.create",
+                "dimensions",
+                "elevation",
+                40,
+                Advanced,
+            ),
+            "wall",
+        ),
+        r#"{"kind": "interior", "side": "left"}"#,
     ),
     // Mise en page
     tool("sheet", "sheet.create", "layout", "sheet", 10, Advanced),

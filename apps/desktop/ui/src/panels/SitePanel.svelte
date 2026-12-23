@@ -4,16 +4,14 @@
   // passée par `api.call` (ui_call), la même dans le bureau et dans le navigateur (INV-2).
   // La recherche du cadastre ne part qu'au clic (S14.2/REQ-04).
   import { api } from "../lib/api.js";
-  import { formatArea, round2, results, northFromPointer } from "../../../../shared/ui/site/site.js";
+  import { formatArea, round2, results, northFromKey, northFromPointer } from "../../../../shared/ui/site/site.js";
 
   let { state: app, t, run } = $props();
 
   let site = $state(null);
   let query = $state("");
   let found = $state(null);
-  let searching = $state(false);
   let offline = $state(false);
-  let importing = $state(false);
   let buildings = $state(true);
   let error = $state(null);
   let north = $state(0);
@@ -28,13 +26,16 @@
   let to = $state("20:00");
   let step = $state(60);
   let dir = $state("");
-  let studying = $state(false);
+  // Tâche en cours : `{ command, percent, message }` (REQ-02, REQ-11).
+  let task = $state(null);
+  let cancelled = $state(false);
   let images = $state(null);
   let dragging = $state(false);
 
   let open = $derived(Boolean(app.status.project));
   let parcel = $derived(site?.parcel ?? null);
-  let activePlan = $derived(plan ?? site?.plans?.[0]?.id ?? null);
+  let plans = $derived(site?.plans ?? []);
+  let activePlan = $derived(plans.find((p) => p.id === plan)?.id ?? plans[0]?.id ?? plan ?? null);
 
   async function load() {
     if (!open) {
@@ -74,34 +75,43 @@
     }
   }
 
+  /** Commande longue, hors du fil de l'interface, avec progression et bouton Annuler. */
+  async function long(command, args) {
+    error = null;
+    offline = false;
+    cancelled = false;
+    task = { command, percent: 0, message: "" };
+    try {
+      return await api.task(command, args, (s) => (task = { command, percent: s.percent, message: s.message }));
+    } catch (e) {
+      if (e?.code === "cadastre_unreachable") offline = true;
+      else if (e?.code === "cancelled") cancelled = true;
+      else if (command === "cadastre.search" && e?.code === "parcel_not_found") return { parcels: [] };
+      else error = e?.message ?? String(e);
+      throw e;
+    } finally {
+      task = null;
+    }
+  }
+
   // REQ-01, REQ-03
   async function search(event) {
     event?.preventDefault();
-    if (!query.trim()) return;
-    searching = true;
-    offline = false;
+    if (task || !query.trim()) return;
     found = null;
     try {
-      found = results(await call("cadastre.search", { query: query.trim() }));
-    } catch (e) {
-      if (e?.code === "cadastre_unreachable") offline = true;
-    } finally {
-      searching = false;
-    }
+      found = results(await long("cadastre.search", { query: query.trim() }));
+    } catch {}
   }
 
   // REQ-02, REQ-03
   async function importParcel(id) {
-    importing = true;
     try {
-      await call("site.parcel.import_cadastre", { parcel_id: id, buildings });
+      const out = await long("site.parcel.import_cadastre", { parcel_id: id, buildings });
       found = null;
+      await call("view.fit", { view_id: "plan", object_ids: [out.parcel_id] }).catch(() => {});
       await run(Promise.resolve());
-    } catch (e) {
-      if (e?.code === "cadastre_unreachable") offline = true;
-    } finally {
-      importing = false;
-    }
+    } catch {}
   }
 
   // REQ-05
@@ -110,6 +120,18 @@
     if (!Number.isFinite(a)) return;
     north = a;
     await call("site.set_north", { angle_deg: a }).catch(() => {});
+  }
+
+  // Boussole au clavier : l'angle tourne à chaque touche, il est enregistré au relâchement.
+  function turn(event) {
+    const next = northFromKey(north, event.key);
+    if (next === null) return;
+    event.preventDefault();
+    north = next;
+  }
+
+  function release(event) {
+    if (northFromKey(north, event.key) !== null) setNorth(north);
   }
 
   function rotate(event) {
@@ -130,8 +152,11 @@
       const out = await call("siteplan.create", {});
       plan = out.view_id;
       setbacks = null;
+      await openPlan(plan);
     } catch {}
   }
+
+  const openPlan = (id) => call("ui.views.open", { view: { kind: "site_plan", id } }).catch(() => {});
 
   // REQ-08
   async function dims() {
@@ -156,19 +181,24 @@
 
   // REQ-11 : commande longue du registre (LONG_RUNNING côté MCP et CLI).
   async function study() {
-    studying = true;
     images = null;
     try {
-      images = (await call("sun.study", { date, from, to, step_min: Number(step), dir })).images;
-    } catch {
-    } finally {
-      studying = false;
-    }
+      images = (await long("sun.study", { date, from, to, step_min: Number(step), dir })).images;
+    } catch {}
   }
 </script>
 
+{#snippet busy(prefix)}
+  {#if task?.command.startsWith(prefix)}
+    <div class="busy" data-site-task={task.command}>
+      <progress max="100" value={task.percent} aria-label={task.message || t("panel-site-name")}></progress>
+      <span role="status">{task.message}</span>
+      <button type="button" data-site-cancel onclick={() => api.cancelTask()}>{t("site-panel-cancel")}</button>
+    </div>
+  {/if}
+{/snippet}
+
 <section class="site" aria-label={t("panel-site-name")} data-site-panel>
-  <h2>{t("panel-site-name")}</h2>
   {#if !open}
     <p class="empty">{t("panel-empty")}</p>
   {:else}
@@ -177,11 +207,10 @@
         {t("site-panel-address")}
         <input type="search" data-site-query bind:value={query} placeholder={t("site-panel-address-hint")} />
       </label>
-      <button type="submit" data-site-search disabled={searching || !query.trim()}>{t("site-panel-search")}</button>
+      <button type="submit" data-site-search disabled={!!task || !query.trim()}>{t("site-panel-search")}</button>
     </form>
-    {#if searching}
-      <p class="busy" role="status">{t("site-panel-searching")}</p>
-    {/if}
+    <p class="empty">{t("site-panel-privacy")}</p>
+    {@render busy("cadastre.")}
     {#if offline}
       <div class="offline" role="alert" data-site-offline>
         <p>{t("site-panel-offline")}</p>
@@ -199,9 +228,11 @@
         <ul class="results" data-site-results>
           {#each found as r (r.id)}
             <li>
-              <button type="button" data-site-result={r.id} disabled={importing} onclick={() => importParcel(r.id)}>
+              <button type="button" data-site-result={r.id} disabled={!!task} onclick={() => importParcel(r.id)}>
                 <span class="ref">{r.section} {r.number}</span>
-                <span class="addr">{r.address ?? r.city ?? r.id}</span>
+                <span class="addr">
+                  {r.address ?? r.city ?? r.id}{#if r.distance_m != null}{" "}({t("site-panel-distance", { m: Math.round(r.distance_m) })}){/if}
+                </span>
                 {#if r.area_m2 != null}<span class="area">{formatArea(r.area_m2)} m²</span>{/if}
               </button>
             </li>
@@ -211,11 +242,9 @@
         <p class="empty">{t("site-panel-no-result")}</p>
       {/if}
     {/if}
-    {#if importing}
-      <p class="busy" role="status" data-site-importing>
-        <progress></progress>
-        {t("site-panel-importing")}
-      </p>
+    {@render busy("site.")}
+    {#if cancelled}
+      <p class="done" role="status" data-site-cancelled>{t("site-panel-cancelled")}</p>
     {/if}
 
     <h3>{t("site-panel-parcel")}</h3>
@@ -245,6 +274,8 @@
         aria-valuemax="360"
         aria-valuenow={round2(north)}
         data-site-compass
+        onkeydown={turn}
+        onkeyup={release}
         onpointerdown={(e) => {
           dragging = true;
           e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -300,6 +331,11 @@
         {t("site-panel-setbacks")}
       </button>
     </div>
+    {#each plans as p (p.id)}
+      <button type="button" class="open" data-site-plan-open={p.id} onclick={() => ((plan = p.id), openPlan(p.id))}>
+        {t("site-panel-siteplan-open", { name: p.name })}
+      </button>
+    {/each}
     {#if plan}
       <p class="done" role="status" data-site-plan-created>{t("site-panel-siteplan-created")}</p>
     {/if}
@@ -316,6 +352,7 @@
       <label>{t("site-panel-date")} <input type="date" data-site-date bind:value={date} onchange={setSun} /></label>
       <label>{t("site-panel-time")} <input type="time" data-site-time bind:value={time} onchange={setSun} /></label>
     </div>
+    {#if !app.views?.plan_only}
     <details class="study">
       <summary>{t("site-panel-study")}</summary>
       <div class="row">
@@ -323,17 +360,17 @@
         <label>{t("site-panel-to")} <input type="time" bind:value={to} /></label>
         <label>{t("site-panel-step")} <input type="number" min="5" step="5" bind:value={step} /></label>
       </div>
+      <p class="empty">{t("site-panel-study-hint")}</p>
       <label>{t("site-panel-dir")} <input type="text" data-site-dir bind:value={dir} /></label>
-      <button type="button" data-site-study disabled={studying || !dir.trim()} onclick={study}>
+      <button type="button" data-site-study disabled={!!task || !dir.trim()} onclick={study}>
         {t("site-panel-study-run")}
       </button>
-      {#if studying}
-        <p class="busy" role="status"><progress></progress> {t("site-panel-study-running")}</p>
-      {/if}
+      {@render busy("sun.")}
       {#if images}
         <p class="done" role="status" data-site-images>{t("site-panel-study-done", { count: images.length })}</p>
       {/if}
     </details>
+    {/if}
   {/if}
   {#if error}
     <p class="error" role="alert" data-site-error>{error}</p>
@@ -342,16 +379,20 @@
 
 <style>
   .site { padding: 6px 10px; display: flex; flex-direction: column; gap: 6px; }
-  h3 { font-family: var(--font-title); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 8px 0 2px; }
-  label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+  h3 { font-family: var(--font-title); font-size: 0.923rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 8px 0 2px; }
+  label { display: flex; flex-direction: column; gap: 2px; font-size: 0.923rem; }
   .check { flex-direction: row; align-items: center; gap: 6px; }
   .search, .row { display: flex; gap: 6px; align-items: flex-end; flex-wrap: wrap; }
   .results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
   .results button { width: 100%; display: grid; grid-template-columns: auto 1fr auto; gap: 6px; text-align: left; }
-  .parcel { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 0; font-size: 12px; }
+  .parcel { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 0; font-size: 0.923rem; }
   .parcel dd { margin: 0; }
   .north { display: flex; gap: 10px; align-items: center; }
   .north svg { cursor: grab; touch-action: none; color: var(--muted); }
-  .busy, .done, .empty { font-size: 12px; color: var(--muted); }
-  .error { color: var(--danger, var(--ink)); font-size: 12px; }
+  .busy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .busy progress { flex: 1 1 6rem; min-width: 0; }
+  .open { align-self: flex-start; }
+  button { min-height: 24px; }
+  .busy, .done, .empty { font-size: 0.923rem; color: var(--muted); }
+  .error { color: var(--warn); font-size: 0.923rem; }
 </style>

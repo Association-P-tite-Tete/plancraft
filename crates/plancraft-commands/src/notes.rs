@@ -2,7 +2,8 @@
 //! `annotation.leader`, `annotation.update`, `annotation.delete`, `annotation.list`,
 //! `legend.create`.
 //!
-//! Rangés par vue dans `Project::annotations` : niveau (vue plan), élévation ou coupe. Les
+//! Rangés par vue dans `Project::annotations` : niveau (vue plan), élévation, coupe ou feuille
+//! (points en mm papier, légende des vues posées). Les
 //! tailles sont en mm papier (REQ-02) : le rendu les multiplie par l'échelle de la vue. Ce qui
 //! dépend du modèle est recalculé à chaque lecture : valeur des champs (REQ-09), pointe d'un
 //! repère accroché à un objet (REQ-04), entrées d'une légende (REQ-06). Toutes les commandes
@@ -11,8 +12,8 @@
 use std::collections::BTreeMap;
 
 use plancraft_model::{
-    LeaderAnnotation, LeaderTarget, Legend, Project, ProjectId, TextAlign, TextAnnotation,
-    ViewAnnotations,
+    LeaderAnnotation, LeaderTarget, Legend, Level, PipeNetwork, Project, ProjectId, TextAlign,
+    TextAnnotation, ViewAnnotations,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -24,7 +25,7 @@ use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry}
 /// Hauteur par défaut des textes, en mm papier.
 pub const DEFAULT_SIZE_MM: f64 = 2.5;
 /// Catégories de symboles connues des légendes.
-pub const LEGEND_CATEGORIES: [&str; 1] = ["electrical"];
+pub const LEGEND_CATEGORIES: [&str; 3] = ["electrical", "plumbing", "materials"];
 
 fn invalid(command: &str, path: &str, detail: &str) -> CommandError {
     CommandError::new(crate::codes::INVALID_INPUT)
@@ -40,7 +41,7 @@ pub fn annotation_not_found(id: ProjectId) -> CommandError {
         .at("/annotation_id")
 }
 
-/// Vue `view_id` du document : identifiant d'élévation ou de coupe, sinon vue plan de la
+/// Vue `view_id` du document : identifiant d'élévation, de coupe ou de feuille, sinon vue plan de la
 /// session (son niveau actif). Rend l'identifiant sous lequel ses annotations sont rangées.
 pub fn view_key(ws: &Workspace, doc: &str, view_id: &str) -> Result<ProjectId, CommandError> {
     let p = &ws.doc(doc)?.project;
@@ -50,12 +51,15 @@ pub fn view_key(ws: &Workspace, doc: &str, view_id: &str) -> Result<ProjectId, C
     if let Some(s) = crate::section::by_view(p, view_id) {
         return Ok(s.id);
     }
+    if let Some(s) = p.sheets.iter().find(|s| s.id.to_string() == view_id) {
+        return Ok(s.id);
+    }
     let v = crate::view::view(ws, doc, view_id)?;
     v.active_level(p)
         .ok_or_else(|| crate::view::view_not_found(view_id))
 }
 
-/// Nom de la vue rangée sous `key` : niveau, élévation ou coupe.
+/// Nom de la vue rangée sous `key` : niveau, élévation, coupe ou feuille.
 fn view_name(p: &Project, key: ProjectId) -> String {
     p.levels
         .iter()
@@ -69,6 +73,12 @@ fn view_name(p: &Project, key: ProjectId) -> String {
         })
         .or_else(|| {
             p.sections
+                .iter()
+                .find(|s| s.id == key)
+                .map(|s| s.name.clone())
+        })
+        .or_else(|| {
+            p.sheets
                 .iter()
                 .find(|s| s.id == key)
                 .map(|s| s.name.clone())
@@ -116,18 +126,55 @@ pub fn language(p: &Project) -> String {
 /// Entrée d'une légende : un type de symbole présent dans la vue.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct LegendEntry {
-    /// Catégorie du symbole (`electrical`).
+    /// Catégorie du symbole (`electrical`, `plumbing`, `materials` pour les parements des façades).
     pub category: String,
-    /// Type du symbole (`socket`, `switch`…).
+    /// Type du symbole (`socket`, `switch`…) ou réseau (`cold`, `hot`, `waste`).
     pub symbol: String,
     /// Libellé dans la langue du projet (REQ-08).
     pub label: String,
     /// Nombre de symboles de ce type dans la vue (REQ-07).
     pub count: usize,
+    /// Couleur `#rrggbb` d'un parement de façade.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+}
+
+/// Niveaux décrits par une légende de la vue `key` : le niveau, ou ceux des plans posés sur la
+/// feuille, chacun une fois.
+fn legend_levels(p: &Project, key: ProjectId) -> Vec<&Level> {
+    let ids: Vec<ProjectId> = match p.sheets.iter().find(|s| s.id == key) {
+        None => vec![key],
+        Some(s) => s
+            .viewports
+            .iter()
+            .filter_map(|vp| match crate::sheet::placed_view(p, vp.view_id) {
+                Some(crate::sheet::PlacedView::Plan(v)) => crate::sheet::plan_level(p, v),
+                _ => None,
+            })
+            .collect(),
+    };
+    p.levels.iter().filter(|l| ids.contains(&l.id)).collect()
+}
+
+/// Façades décrites par une légende de la vue `key` : elle-même, ou celles posées sur la feuille.
+fn facades(p: &Project, key: ProjectId) -> Vec<&plancraft_model::Elevation> {
+    let placed = |id: ProjectId| {
+        p.elevations
+            .iter()
+            .find(|e| e.id == id && e.kind == plancraft_model::ElevationKind::Facade)
+    };
+    match p.sheets.iter().find(|s| s.id == key) {
+        Some(s) => s
+            .viewports
+            .iter()
+            .filter_map(|vp| placed(vp.view_id))
+            .collect(),
+        None => placed(key).into_iter().collect(),
+    }
 }
 
 /// Entrées d'une légende de la vue `key`, recalculées depuis les symboles présents (REQ-05,
-/// REQ-06) : appareils électriques du niveau, dans l'ordre du catalogue.
+/// REQ-06) : appareils électriques dans l'ordre du catalogue, puis réseaux d'eau.
 pub fn legend_entries(p: &Project, key: ProjectId, legend: &Legend) -> Vec<LegendEntry> {
     let wanted = |c: &str| {
         legend
@@ -136,14 +183,12 @@ pub fn legend_entries(p: &Project, key: ProjectId, legend: &Legend) -> Vec<Legen
             .is_none_or(|cs| cs.iter().any(|x| x == c))
     };
     let mut out = Vec::new();
-    let Some(level) = p.levels.iter().find(|l| l.id == key) else {
-        return out;
-    };
+    let levels = legend_levels(p, key);
     if wanted("electrical") {
         for entry in crate::elec::catalog() {
-            let count = level
-                .electrical_devices
+            let count = levels
                 .iter()
+                .flat_map(|l| &l.electrical_devices)
                 .filter(|d| d.kind == entry.kind)
                 .count();
             if count == 0 {
@@ -163,7 +208,60 @@ pub fn legend_entries(p: &Project, key: ProjectId, legend: &Legend) -> Vec<Legen
                 symbol,
                 label,
                 count,
+                color: None,
             });
+        }
+    }
+    if wanted("materials") {
+        for c in facades(p, key)
+            .into_iter()
+            .filter_map(|e| {
+                Some(crate::elevation::claddings(
+                    p,
+                    &crate::elevation::drawing(p, e).ok()?,
+                ))
+            })
+            .flatten()
+        {
+            match out
+                .iter_mut()
+                .find(|x: &&mut LegendEntry| x.category == "materials" && x.symbol == c.key)
+            {
+                Some(x) => x.count += 1,
+                None => out.push(LegendEntry {
+                    category: "materials".into(),
+                    symbol: c.key,
+                    label: c.label,
+                    count: 1,
+                    color: Some(c.color),
+                }),
+            }
+        }
+    }
+    if wanted("plumbing") {
+        for (network, symbol) in [
+            (PipeNetwork::Cold, "cold"),
+            (PipeNetwork::Hot, "hot"),
+            (PipeNetwork::Waste, "waste"),
+        ] {
+            let count = levels
+                .iter()
+                .flat_map(|l| &l.pipes)
+                .filter(|x| x.network == network)
+                .count();
+            if count > 0 {
+                out.push(LegendEntry {
+                    category: "plumbing".into(),
+                    symbol: symbol.into(),
+                    label: crate::i18n::translate(
+                        &language(p),
+                        &format!("legend-pipe-{symbol}"),
+                        &serde_json::Map::new(),
+                    ),
+                    count,
+                    color: None,
+                });
+            }
         }
     }
     out
@@ -253,7 +351,8 @@ pub struct AnnotationOutput {
 pub struct TextInput {
     /// Document visé.
     pub doc: String,
-    /// Vue : vue plan (son niveau actif), identifiant d'élévation ou de coupe.
+    /// Vue : vue plan (son niveau actif), identifiant d'élévation, de coupe ou de feuille
+    /// (points en mm papier, origine en bas à gauche).
     pub view_id: String,
     /// Point d'accroche (ligne de base de la première ligne), en mm de la vue.
     pub point: [f64; 2],
@@ -310,6 +409,17 @@ impl Mutation<Workspace> for AnnotationText {
             inverse,
         })
     }
+
+    /// Rejeu déterministe (S26.4) : l'identifiant créé est enregistré dans l'historique.
+    fn recorded_input(
+        &self,
+        input: &serde_json::Value,
+        output: &AnnotationOutput,
+    ) -> serde_json::Value {
+        let mut v = input.clone();
+        v["annotation_id"] = serde_json::Value::String(output.annotation_id.to_string());
+        v
+    }
 }
 
 // --- annotation.leader -----------------------------------------------------------------------
@@ -332,7 +442,8 @@ pub struct TargetInput {
 pub struct LeaderInput {
     /// Document visé.
     pub doc: String,
-    /// Vue : vue plan (son niveau actif), identifiant d'élévation ou de coupe.
+    /// Vue : vue plan (son niveau actif), identifiant d'élévation, de coupe ou de feuille
+    /// (points en mm papier, origine en bas à gauche).
     pub view_id: String,
     pub target: TargetInput,
     /// Point du texte, en mm de la vue.
@@ -424,6 +535,17 @@ impl Mutation<Workspace> for AnnotationLeader {
             inverse,
         })
     }
+
+    /// Rejeu déterministe (S26.4) : l'identifiant créé est enregistré dans l'historique.
+    fn recorded_input(
+        &self,
+        input: &serde_json::Value,
+        output: &AnnotationOutput,
+    ) -> serde_json::Value {
+        let mut v = input.clone();
+        v["annotation_id"] = serde_json::Value::String(output.annotation_id.to_string());
+        v
+    }
 }
 
 // --- legend.create ---------------------------------------------------------------------------
@@ -433,14 +555,15 @@ impl Mutation<Workspace> for AnnotationLeader {
 pub struct LegendInput {
     /// Document visé.
     pub doc: String,
-    /// Vue : vue plan (son niveau actif), identifiant d'élévation ou de coupe.
+    /// Vue : vue plan (son niveau actif), identifiant d'élévation, de coupe ou de feuille
+    /// (points en mm papier, origine en bas à gauche).
     pub view_id: String,
     /// Coin haut gauche de la légende, en mm de la vue.
     pub point: [f64; 2],
     /// Nombre d'occurrences de chaque symbole.
     #[serde(default)]
     pub count: bool,
-    /// Catégories de symboles retenues (`electrical`) ; absentes : toutes.
+    /// Catégories retenues (`electrical`, `plumbing`, `materials`) ; absentes : toutes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub categories: Option<Vec<String>>,
     /// Hauteur des capitales en mm papier (2,5 par défaut).
@@ -494,6 +617,17 @@ impl Mutation<Workspace> for LegendCreate {
             },
             inverse,
         })
+    }
+
+    /// Rejeu déterministe (S26.4) : l'identifiant créé est enregistré dans l'historique.
+    fn recorded_input(
+        &self,
+        input: &serde_json::Value,
+        output: &LegendOutput,
+    ) -> serde_json::Value {
+        let mut v = input.clone();
+        v["legend_id"] = serde_json::Value::String(output.legend_id.to_string());
+        v
     }
 }
 
