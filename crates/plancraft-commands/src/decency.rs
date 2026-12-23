@@ -15,6 +15,9 @@
 //! - volume : intégrale de la hauteur sous plafond sur cette partie (rampants compris), ramenée à
 //!   la surface habitable quand des ouvrages (escalier, trémie) en sont déduits.
 //!
+//! Critère national seulement : sans règle locale dans les packs, le rapport demande de la vérifier,
+//! et il dit toujours que les colocations à baux individuels ne sont pas couvertes.
+//!
 //! Lecture seule.
 
 use std::collections::BTreeMap;
@@ -101,7 +104,8 @@ pub struct RuleSource {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Warning {
-    /// `rule_unverified`, `rule_missing_for_country`, `profile_not_rental` ; par pièce :
+    /// `rule_unverified`, `rule_missing_for_country`, `profile_not_rental`, `local_rules_to_check`
+    /// (aucune règle locale dans les packs), `individual_leases_not_covered` ; par pièce :
     /// `height_assumed` (pas de plafond défini : hauteur du niveau) et `room_not_closed` (pièce
     /// principale possible, ignorée).
     pub code: String,
@@ -134,7 +138,7 @@ impl CommandInfo for DecencyCheck {
     const ERRORS: &'static [&'static str] = &["doc_not_found", "lot_not_found"];
     const EXAMPLES: &'static [Example] = &[Example {
         input: r#"{"doc": "doc-1"}"#,
-        output: r#"{"rule_ids": ["fr.decence.main_room", "fr.surface.habitable"], "sources": [{"rule_id": "fr.decence.main_room", "jurisdiction": "FR", "verified": false}], "thresholds": {"min_area": 9.0, "min_ceiling_height": 2200.0, "min_volume": 20.0}, "dwellings": [{"ok": false, "rooms": []}], "warnings": [{"code": "rule_unverified", "rule_id": "fr.decence.main_room"}, {"code": "profile_not_rental"}]}"#,
+        output: r#"{"rule_ids": ["fr.decence.main_room", "fr.surface.habitable"], "sources": [{"rule_id": "fr.decence.main_room", "jurisdiction": "FR", "verified": true}], "thresholds": {"min_area": 9.0, "min_ceiling_height": 2200.0, "min_volume": 20.0}, "dwellings": [{"ok": false, "rooms": []}], "warnings": [{"code": "profile_not_rental"}, {"code": "local_rules_to_check"}, {"code": "individual_leases_not_covered"}]}"#,
     }];
 }
 
@@ -147,6 +151,15 @@ pub fn main_room_candidate(usage: Option<RoomUsage>) -> bool {
             | Some(RoomUsage::Bedroom)
             | Some(RoomUsage::Office)
     )
+}
+
+/// Seuils inclusifs : marge qui absorbe l'arrondi des contours de pièces (une pièce de 9 m² tournée
+/// mesure 8,99998 m²), sous la précision affichée (0,01 m², 0,01 m³, 1 mm).
+fn tolerance(unit: &str) -> f64 {
+    match unit {
+        "mm" => 0.01,
+        _ => 0.001,
+    }
 }
 
 fn warn(out: &mut Vec<Warning>, code: &str, rule_id: Option<String>) {
@@ -242,6 +255,13 @@ pub fn check_with(
             warnings,
         });
     };
+    if !sources
+        .iter()
+        .any(|s| s.jurisdiction != country_of(jurisdiction))
+    {
+        warn(&mut warnings, "local_rules_to_check", None);
+    }
+    warn(&mut warnings, "individual_leases_not_covered", None);
     // Surfaces habitables (S05.2) : leurs avertissements de règle passent dans le rapport.
     let surfaces = report_with(p, refs, None, phase);
     for w in surfaces
@@ -330,7 +350,7 @@ pub fn check_with(
                 unit: unit.to_owned(),
                 measured,
                 threshold,
-                ok: measured + 1e-9 >= threshold,
+                ok: measured + tolerance(unit) >= threshold,
             };
             let criteria = vec![
                 c("area", "m2", area_m2, limits.min_area),

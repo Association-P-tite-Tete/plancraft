@@ -36,6 +36,8 @@ orientation, view): in advanced mode, change them in the table (`weighting.set`)
 shares add up to the base. A room that is not closed is left out: the panel and the exported file say so. The table exports to a spreadsheet (`shares.export`). The
 supplied coefficients are indicative: the surveyor confirms the split.
 
+![Shares tab: coefficients and shares of two lots](/guide/captures/en/pieces-tantiemes.png)
+
 ## Materials
 
 The **{{t:panel-materials-name}}** panel lists the materials of the project, then of the library,
@@ -44,5 +46,7 @@ with the area each one covers. Choose a material, then click a face with the **{
 **{{t:tool-eyedropper}}** (I key) picks up the material of a face;
 **{{t:material-panel-remove}}** takes it off. Taken up again without choosing a material, the brush
 keeps the last one.
+
+![Materials panel: oak parquet assigned to the living room floor, with its area](/guide/captures/en/pieces-materiaux.png)
 
 See also: [walls](murs.md), [levels](niveaux.md).

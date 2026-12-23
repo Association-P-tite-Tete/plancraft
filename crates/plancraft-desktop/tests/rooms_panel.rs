@@ -84,6 +84,14 @@ fn req01_req06_rapport_par_phase() {
         )
         .unwrap();
     assert_eq!(existing["phase"], "existing");
+    // Le panneau demande aussi les noms et usages à `room.list`, dont les phases ont d'autres noms.
+    let named = d
+        .ui_call(
+            "room.list",
+            json!({ "level_id": level, "phase": "project" }),
+        )
+        .unwrap();
+    assert_eq!(named["rooms"].as_array().unwrap().len(), listed.len());
 }
 
 /// REQ-08 : `history.begin_group`, `lot.create`, `lot.assign_rooms`, `history.end_group` : une

@@ -3,7 +3,7 @@
   // l'application (schéma de la commande `*.update` du type de l'objet). Chaque modification
   // appelle cette commande ; aucune règle n'est vérifiée ici.
   import { api } from "./lib/api.js";
-  import { label } from "./lib/i18n.js";
+  import { label, valueLabel } from "./lib/i18n.js";
   import PhaseSwatch from "../../../shared/ui/phase/PhaseSwatch.svelte";
 
   // `phases` : légende du projet ; l'état de l'objet s'affiche avec le même échantillon
@@ -74,7 +74,7 @@
           <select value={String(choiceIndex(field))} onchange={(e) => commit(field, e.currentTarget.value)}>
             {#if choiceIndex(field) < 0}<option value="-1"></option>{/if}
             {#each field.choices as c, i (i)}
-              <option value={String(i)}>{label(t, `inspector-value-${c.value}`, c.description || String(c.value))}</option>
+              <option value={String(i)}>{valueLabel(t, form.command, c.value, c.description || String(c.value))}</option>
             {/each}
           </select>
         {:else if field.kind === "point"}

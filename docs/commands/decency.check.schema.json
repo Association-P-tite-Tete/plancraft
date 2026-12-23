@@ -209,7 +209,7 @@
       "Warning": {
         "properties": {
           "code": {
-            "description": "`rule_unverified`, `rule_missing_for_country`, `profile_not_rental` ; par pièce :\n`height_assumed` (pas de plafond défini : hauteur du niveau) et `room_not_closed` (pièce\nprincipale possible, ignorée).",
+            "description": "`rule_unverified`, `rule_missing_for_country`, `profile_not_rental`, `local_rules_to_check`\n(aucune règle locale dans les packs), `individual_leases_not_covered` ; par pièce :\n`height_assumed` (pas de plafond défini : hauteur du niveau) et `room_not_closed` (pièce\nprincipale possible, ignorée).",
             "type": "string"
           },
           "name": {

@@ -109,7 +109,7 @@ jobs:
         shell: bash
     env:
       HAS_WINDOWS_CERT: ${{ secrets.WINDOWS_CERTIFICATE != '' && secrets.WINDOWS_CERTIFICATE_PASSWORD != '' }}
-      HAS_APPLE_CERT: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_SIGNING_IDENTITY != '' }}
+      HAS_APPLE_CERT: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_CERTIFICATE_PASSWORD != '' && secrets.APPLE_SIGNING_IDENTITY != '' }}
       HAS_APPLE_NOTARY: ${{ secrets.APPLE_API_KEY != '' && secrets.APPLE_API_ISSUER != '' && secrets.APPLE_API_KEY_P8 != '' }}
     steps:
       - uses: actions/checkout@v5
@@ -150,6 +150,16 @@ jobs:
               "/tr", "http://timestamp.digicert.com", "/td", "sha256", "%1"]}}}}))
           PY
           echo "TAURI_EXTRA_CONFIG=$RUNNER_TEMP/sign.json" >> "$GITHUB_ENV"
+      # Secrets Apple en partie seulement : jamais en silence. REQ-09 demande de publier non signé et
+      # de le dire dans les notes ; l'avertissement nomme ce qu'il faut compléter.
+      - name: Secrets Apple complets ou absents
+        if: runner.os == 'macOS'
+        env:
+          HAS_ANY_APPLE: ${{ secrets.APPLE_CERTIFICATE != '' || secrets.APPLE_CERTIFICATE_PASSWORD != '' || secrets.APPLE_SIGNING_IDENTITY != '' || secrets.APPLE_API_KEY != '' || secrets.APPLE_API_ISSUER != '' || secrets.APPLE_API_KEY_P8 != '' }}
+        run: |
+          if [ "$HAS_ANY_APPLE" = true ] && { [ "$HAS_APPLE_CERT" != true ] || [ "$HAS_APPLE_NOTARY" != true ]; }; then
+            echo "::warning title=Secrets Apple incomplets::installateur macOS publié comme non signé. Il faut APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY, APPLE_API_KEY, APPLE_API_ISSUER et APPLE_API_KEY_P8."
+          fi
       - name: Clé de notarisation macOS
         if: runner.os == 'macOS' && env.HAS_APPLE_CERT == 'true' && env.HAS_APPLE_NOTARY == 'true'
         env:
@@ -170,7 +180,12 @@ jobs:
           # Image universelle : la bibliothèque C++ manifold (CMake) serait compilée pour le seul
           # processeur de la machine ; CMake lit cette variable et produit les deux architectures.
           if [ "$RUNNER_OS" = macOS ]; then export CMAKE_OSX_ARCHITECTURES="arm64;x86_64"; fi
-          # Variables vides = pas de signature : Tauri les ignore seulement si elles sont absentes.
+          # Tauri prend une variable vide pour une valeur : on retire celles qui sont vides. macOS :
+          # APPLE_SIGNING_IDENTITY l'emporte sur `signingIdentity: "-"` de tauri.conf.json ; sans
+          # certificat complet, c'est ce réglage qui sert, donc une signature ad hoc, non notarisée.
+          if [ "$HAS_APPLE_CERT" != true ]; then
+            APPLE_CERTIFICATE="" APPLE_CERTIFICATE_PASSWORD="" APPLE_SIGNING_IDENTITY=""
+          fi
           for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_API_KEY APPLE_API_ISSUER; do
             [ -n "${!v}" ] || unset "$v"
           done
@@ -207,6 +222,19 @@ jobs:
               fi ;;
           esac
           ls -l dist marks | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Essai du .dmg macOS (signature et démarrage)
+        if: runner.os == 'macOS'
+        timeout-minutes: 30
+        run: |
+          cargo build --release --locked -p plancraft-cli --target-dir apps/desktop/target
+          PLANCRAFT_CLI=apps/desktop/target/release/plancraft-cli scripts/ci/smoke_dmg.sh dist/*.dmg sortie-desktop \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: failure() && runner.os == 'macOS'
+        with:
+          name: essai-dmg-macOS
+          path: sortie-desktop/
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.name }}

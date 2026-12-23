@@ -284,6 +284,11 @@ jobs:
           args=(--bundles "${{ matrix.bundles }}")
           if [ -n "${{ matrix.target }}" ]; then args+=(--target "${{ matrix.target }}"); fi
           bash ../../scripts/ci/run_annotated.sh "Paquets ${{ matrix.os }}" ./ui/node_modules/.bin/tauri build --verbose "${args[@]}"
+      # Sans sceau valide sur tout le paquet, macOS dit l'application téléchargée « endommagée » et ne
+      # propose pas « Ouvrir quand même » (signature ad hoc : `signingIdentity` de tauri.conf.json).
+      - name: Signature du paquet macOS
+        if: runner.os == 'macOS'
+        run: codesign --verify --deep --strict --verbose=2 apps/desktop/target/universal-apple-darwin/release/bundle/macos/PlanCraft.app
       - uses: actions/upload-artifact@v4
         with:
           name: plancraft-desktop-${{ runner.os }}
@@ -294,16 +299,22 @@ jobs:
             apps/desktop/target/release/bundle/msi/*.msi
             apps/desktop/target/release/bundle/nsis/*.exe
             apps/desktop/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+      # À part : cette construction comptait dans les dix minutes de l'essai et le faisait expirer.
+      - name: CLI de l'essai de démarrage
+        if: runner.os != 'Windows'
+        run: cargo build --release --locked -p plancraft-cli --target-dir apps/desktop/target
+      # macOS : essai du .dmg monté (sans la quarantaine ni le message d'un fichier téléchargé).
       - name: Essai de démarrage
         if: runner.os != 'Windows'
         continue-on-error: ${{ runner.os == 'macOS' }}
         timeout-minutes: 10
         run: |
-          cargo build --release --locked -p plancraft-cli --target-dir apps/desktop/target
-          app=apps/desktop/target/release/plancraft
-          if [ -n "${{ matrix.target }}" ]; then app=apps/desktop/target/${{ matrix.target }}/release/plancraft; fi
-          PLANCRAFT_CLI=apps/desktop/target/release/plancraft-cli PLANCRAFT_APP="$app" \
-            apps/desktop/tests/smoke.sh sortie-desktop | tee -a "$GITHUB_STEP_SUMMARY"
+          export PLANCRAFT_CLI=apps/desktop/target/release/plancraft-cli
+          if [ "$RUNNER_OS" = macOS ]; then
+            scripts/ci/smoke_dmg.sh apps/desktop/target/universal-apple-darwin/release/bundle/dmg/*.dmg sortie-desktop
+          else
+            PLANCRAFT_APP=apps/desktop/target/release/plancraft apps/desktop/tests/smoke.sh sortie-desktop
+          fi | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always() && runner.os != 'Windows'
         with:
@@ -363,6 +374,9 @@ jobs:
           name: web-dist
           path: apps/web/dist
           retention-days: 1
+      # Une page dont la scène n'ouvre rien reprendrait l'image d'une autre : refusé.
+      - name: Captures du guide toutes différentes
+        run: python3 scripts/ci/same_png.py --distinct site/public/guide/captures/fr site/public/guide/captures/en
       # Guide utilisateur (S25.5/REQ-03, REQ-05) : captures produites ci-dessus par le projet
       # Playwright « captures », puis site construit avec le guide en deux langues.
       - name: Guide utilisateur avec captures
