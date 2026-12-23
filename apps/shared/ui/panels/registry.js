@@ -17,6 +17,7 @@ export const PANELS = {
   elec: () => import("./elec/ElecPanel.svelte"),
   takeoff: () => import("../../../desktop/ui/src/panels/TakeoffPanel.svelte"),
   checks: () => import("../../../desktop/ui/src/panels/ChecksPanel.svelte"),
+  site: () => import("../../../desktop/ui/src/panels/SitePanel.svelte"),
 };
 
 /** Chargeur du composant `component`, ou `null` s'il n'est pas enregistré. */

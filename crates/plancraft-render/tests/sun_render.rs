@@ -4,11 +4,11 @@
 
 mod gpu;
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 
 use plancraft_commands::view3d::View3d;
-use plancraft_commands::{Env, Registry, SystemEnv, Workspace};
+use plancraft_commands::{Env, Progress, Registry, SystemEnv, Workspace};
 use plancraft_geom::view3d::Camera3;
 use plancraft_model::Project;
 use plancraft_render::sunlight::Light;
@@ -24,6 +24,24 @@ impl Env for TestEnv {
         let mut b = [0u8; 10];
         b[2..].copy_from_slice(&self.0.fetch_add(1, Ordering::SeqCst).to_be_bytes());
         b
+    }
+}
+
+/// Annule la commande longue une fois l'avancement donné dépassé.
+struct StopAt(u8, AtomicBool);
+impl StopAt {
+    fn new(percent: u8) -> Arc<Self> {
+        Arc::new(Self(percent, AtomicBool::new(false)))
+    }
+}
+impl Progress for StopAt {
+    fn report(&self, percent: u8, _: &str) {
+        if percent >= self.0 {
+            self.1.store(true, Ordering::SeqCst);
+        }
+    }
+    fn is_cancelled(&self) -> bool {
+        self.1.load(Ordering::SeqCst)
     }
 }
 
@@ -189,6 +207,22 @@ fn s06_8_req04_etude() {
     assert!(az.windows(2).all(|w| w[1] > w[0]), "{az:?}");
     // Le projet n'a pas changé.
     assert!(h.project().site.sun.is_none());
+    // S24.15/REQ-11 : annulée après la troisième image, l'étude n'en laisse aucune.
+    std::fs::remove_dir_all(&dir).unwrap();
+    std::fs::create_dir_all(&dir).unwrap();
+    h.ws.set_progress(Some(StopAt::new(25)));
+    let e = h
+        .reg
+        .execute(
+            "sun.study",
+            json!({"doc": h.doc, "date": "2026-06-21", "from": "08:00", "to": "18:00", "step_min": 60,
+                   "dir": dir.display().to_string(), "width_px": 32, "height_px": 32}),
+            &mut h.ws,
+        )
+        .expect_err("étude annulée");
+    h.ws.set_progress(None);
+    assert_eq!(e.code, "cancelled");
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
     std::fs::remove_dir_all(&dir).unwrap();
     let missing = dir.join("absent");
     let e = h

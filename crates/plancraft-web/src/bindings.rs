@@ -3,6 +3,8 @@
 use plancraft_render::PlanRenderer;
 use wasm_bindgen::prelude::*;
 
+use plancraft_desktop::UiError;
+
 use crate::{App, WebError};
 
 fn js_error(e: WebError) -> JsValue {
@@ -42,7 +44,7 @@ pub async fn open_renderer(canvas: web_sys::HtmlCanvasElement) -> Result<Rendere
 }
 
 thread_local! {
-    /// Récepteur de la progression de l'export en cours dans ce worker.
+    /// Récepteur de la progression du calcul en cours dans ce worker.
     static ON_PROGRESS: std::cell::RefCell<Option<js_sys::Function>> =
         const { std::cell::RefCell::new(None) };
 }
@@ -117,10 +119,34 @@ impl WebApp {
         task: &str,
         onprogress: js_sys::Function,
     ) -> Result<String, JsValue> {
+        self.in_worker(task, onprogress, App::export_run)
+    }
+
+    /// Exécute la tâche `task` (JSON de `web_task_detach`, S24.15), comme `exportRun`.
+    #[wasm_bindgen(js_name = taskRun)]
+    pub fn task_run(
+        &mut self,
+        task: &str,
+        onprogress: js_sys::Function,
+    ) -> Result<String, JsValue> {
+        self.in_worker(task, onprogress, App::task_run)
+    }
+}
+
+/// Calcul d'un worker : tâche en JSON et récepteur de la progression.
+type Run = fn(&mut App, &serde_json::Value, fn(u8, &str)) -> Result<serde_json::Value, UiError>;
+
+impl WebApp {
+    fn in_worker(
+        &mut self,
+        task: &str,
+        onprogress: js_sys::Function,
+        run: Run,
+    ) -> Result<String, JsValue> {
         let task: serde_json::Value =
             serde_json::from_str(task).map_err(|e| JsValue::from_str(&e.to_string()))?;
         ON_PROGRESS.with(|f| *f.borrow_mut() = Some(onprogress));
-        let out = self.app.export_run(&task, |percent, message| {
+        let out = run(&mut self.app, &task, |percent, message| {
             ON_PROGRESS.with(|f| {
                 if let Some(f) = f.borrow().as_ref() {
                     let _ = f.call2(&JsValue::NULL, &percent.into(), &message.into());

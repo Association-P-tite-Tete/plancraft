@@ -109,7 +109,8 @@ fn req09_req10_disposition_gardee() {
             "takeoff",
             "checks",
             "outline",
-            "help"
+            "help",
+            "site"
         ]
     );
     d.ui_call(
@@ -121,4 +122,39 @@ fn req09_req10_disposition_gardee() {
     let mut again = dir.app();
     let layout: Value = again.layout().unwrap();
     assert_eq!(layout["slots"]["right"], json!(["inspector", "library"]));
+}
+
+/// S24.15 : le panneau Terrain règle le nord, l'altitude et le soleil par `ui_call` (REQ-05,
+/// REQ-06, REQ-10), et un outil du métier Terrain pose un élément au point cliqué (REQ-09).
+#[test]
+fn s24_15_panneau_terrain() {
+    use plancraft_desktop::Pointer;
+    let _g = gpu();
+    let dir = Dir::new("terrain");
+    let mut d = dir.app();
+    d.new_project("Terrain").unwrap();
+    d.ui_call("site.set_north", json!({ "angle_deg": 15.0 }))
+        .unwrap();
+    d.ui_call("site.set_altitude", json!({ "ground_ngf_m": 251.4 }))
+        .unwrap();
+    let site = d.ui_call("site.get", json!({})).unwrap();
+    assert_eq!(site["north_deg"], json!(15.0));
+    assert_eq!(site["ground_ngf_m"], json!(251.4));
+    assert!(d.writes("site.set_north"));
+    // Soleil : sans position géographique, erreur traduite ; avec, réglé.
+    let e = d
+        .ui_call("sun.set", json!({ "datetime": "2026-06-21T14:00" }))
+        .unwrap_err();
+    assert_eq!(e.code, "location_missing");
+    d.ui_call("site.set_location", json!({ "lat": 47.32, "lon": 5.0 }))
+        .unwrap();
+    d.ui_call("sun.set", json!({ "datetime": "2026-06-21T14:00" }))
+        .unwrap();
+    // REQ-09 : outil Arbre, un clic.
+    d.set_tool("site-tree").unwrap();
+    d.pointer(Pointer::Click([400.0, 300.0])).unwrap();
+    let site = d.ui_call("site.get", json!({})).unwrap();
+    let features = site["features"].as_array().unwrap();
+    assert_eq!(features.len(), 1, "{site}");
+    assert_eq!(features[0]["kind"], "tree");
 }
