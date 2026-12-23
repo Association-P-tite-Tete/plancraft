@@ -14,6 +14,8 @@ export const ui = {
     footer: "PlanCraft, logiciel libre porté par l'association P'tite Tête (loi 1901).",
     footerLinks: [
       { href: "https://github.com/Association-P-tite-Tete/plancraft", label: "Code source" },
+      { href: "/a-propos/", label: "À propos" },
+      { href: "/contact/", label: "Contact" },
       { href: "/soutenir/", label: "Soutenir" },
       { href: "/mentions-legales/", label: "Mentions légales" },
     ],
@@ -31,6 +33,8 @@ export const ui = {
     footer: "PlanCraft, free software by the P'tite Tête non-profit association (France).",
     footerLinks: [
       { href: "https://github.com/Association-P-tite-Tete/plancraft", label: "Source code" },
+      { href: "/en/about/", label: "About" },
+      { href: "/en/contact/", label: "Contact" },
       { href: "/mentions-legales/", label: "Legal notice (FR)" },
     ],
   },

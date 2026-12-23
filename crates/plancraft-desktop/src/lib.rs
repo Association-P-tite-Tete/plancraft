@@ -251,6 +251,8 @@ pub enum Pointer {
 /// Barre d'état.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Status {
+    /// Identifiant du document ouvert : il change à chaque projet ouvert, même de même nom.
+    pub doc: Option<String>,
     /// Projet ouvert (nom), ou rien.
     pub project: Option<String>,
     /// Document affiché : deux projets de même nom n'ont pas le même.
@@ -4046,6 +4048,7 @@ impl Desktop {
         };
         let command_bar = self.command_bar();
         Status {
+            doc: self.doc.clone(),
             project,
             doc: self.doc.clone(),
             path,
