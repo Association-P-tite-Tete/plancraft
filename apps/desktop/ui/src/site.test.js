@@ -69,6 +69,10 @@ function engine({ site = {}, offline = false, candidates = 3, hold = false } = {
       current = { ...current, parcel };
       return { parcel_id: "P1", area_mm2: 740e6, buildings: 0, north_deg: 359, source: parcel.source, geo: null };
     }
+    if (command === "site.set_location") {
+      if (Math.abs(a.lat) > 90) throw { code: "invalid_location", message: "Position invalide" };
+      return { lat: a.lat, lon: a.lon, timezone: a.timezone ?? "Etc/UTC" };
+    }
     if (command === "site.set_north") return { angle_deg: a.angle_deg };
     if (command === "site.set_altitude") return { ground_ngf_m: a.ground_ngf_m, level0_ngf_m: null };
     if (command === "siteplan.create") return { view_id: "V1", scale: 200 };
@@ -310,6 +314,22 @@ describe("panneau Terrain (S24.15)", () => {
       await waitFor(() => expect(field.value).toBe(value));
     }
     expect(ui(backend.calls, "site.set_location")).toHaveLength(0);
+  });
+
+  it("REQ-10 : latitude refusée puis vidée ou retapée, le message d'erreur disparaît", async () => {
+    setBackend((backend = engine({ site: { location: { lat: 60, lon: 6, timezone: "Etc/UTC" } } })));
+    const { container } = mount();
+    const lat = container.querySelector("[data-site-lat]");
+    await waitFor(() => expect(lat.value).toBe("60"));
+    for (const fixed of ["", "60"]) {
+      await fireEvent.input(lat, { target: { value: "95" } });
+      await fireEvent.change(lat);
+      await waitFor(() => expect(container.querySelector("[data-site-error]")).toBeTruthy());
+      await fireEvent.input(lat, { target: { value: fixed } });
+      await fireEvent.change(lat);
+      await waitFor(() => expect(container.querySelector("[data-site-error]")).toBeNull());
+      expect(lat.value).toBe("60");
+    }
   });
 
   it("projet sans position : un champ vidé reste vide, rien n'est écrit", async () => {

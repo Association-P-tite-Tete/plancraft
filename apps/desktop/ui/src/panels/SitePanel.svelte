@@ -222,6 +222,8 @@
   const empty = (v) => v === "" || v === null || v === undefined;
 
   async function setLocation() {
+    // Valeur refusée puis corrigée : son message disparaît, même si rien n'est à enregistrer.
+    error = null;
     if (empty(lat)) lat = saved.lat ?? "";
     if (empty(lon)) lon = saved.lon ?? "";
     if (empty(lat) || empty(lon) || (lat === saved.lat && lon === saved.lon)) return;
