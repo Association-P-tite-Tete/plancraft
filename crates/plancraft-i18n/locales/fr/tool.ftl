@@ -50,6 +50,8 @@ tool-niche = Niche
 tool-rooms = Détecter les pièces
 tool-text = Étiquette
 tool-table = Tableau de surfaces
+tool-brush = Pinceau
+tool-eyedropper = Pipette
 tool-outlet = Prise
 tool-switch = Interrupteur
 tool-light = Point lumineux
@@ -130,3 +132,15 @@ tool-plumb-outdoor-tap = Robinet extérieur
 # Outils du menu contextuel (S24.17)
 tool-edit-mirror = Symétrie
 tool-edit-array = Réseau
+
+# Outils du métier Terrain (S24.15)
+tool-site-parcel = Contour de la parcelle
+tool-site-access = Accès
+tool-site-parking = Stationnement
+tool-site-fence = Clôture
+tool-site-tree = Arbre
+tool-site-water = Raccordement eau
+tool-site-electricity = Raccordement électricité
+tool-site-sewer = Assainissement
+tool-site-telecom = Télécoms
+tool-site-gas = Gaz

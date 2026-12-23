@@ -103,6 +103,9 @@
       {#if viewport.clipped}
         <p class="warn" role="alert" data-viewport-clipped>{t("sheet-editor-clipped")}</p>
       {/if}
+      {#if viewport.hidden_names?.length}
+        <p class="warn" role="alert" data-names-hidden>{t("sheet-editor-names-hidden", { names: viewport.hidden_names.join(", ") })}</p>
+      {/if}
     {/if}
 
     {#if open.titleblock}

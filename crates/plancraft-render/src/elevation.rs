@@ -1,20 +1,15 @@
 //! Élévations dans le rendu (S06.3) : scène d'une élévation et repères en plan (REQ-07).
 
 use plancraft_commands::CommandError;
-use plancraft_geom::elevation::{azimuth_normal, LineKind};
-use plancraft_model::{Elevation, ElevationKind, Level, Project, ProjectId, WallSide};
+use plancraft_geom::elevation::LineKind;
+use plancraft_model::{Elevation, Level, Project, ProjectId};
 
-use crate::scene::{Item, Point, Scene, Shape};
+use crate::marker_name::MarkerName;
+use crate::scene::{Item, Scene, Shape};
 use crate::text::{self, Align};
 
 /// Taille d'un repère d'élévation en plan, en mm.
 pub const MARKER_MM: f64 = 500.0;
-/// Hauteur du nom d'un repère en plan, en mm.
-pub const MARKER_TEXT_MM: f64 = 200.0;
-/// Distance d'un repère de façade au bâtiment, en mm : au-delà des cotes extérieures.
-const FACADE_GAP: f64 = 1700.0;
-/// Distance d'un repère intérieur au mur regardé, en mm.
-const INTERIOR_GAP: f64 = 700.0;
 
 pub(crate) fn item(object: ProjectId, level: ProjectId, category: &str, shape: Shape) -> Item {
     Item {
@@ -119,7 +114,7 @@ pub fn elevation_scene(p: &Project, e: &Elevation) -> Result<(Scene, [f64; 4]), 
 pub fn markers(p: &Project, level: &Level) -> Vec<Item> {
     let mut out = Vec::new();
     for e in &p.elevations {
-        let Some((m, n)) = marker_place(p, level, e) else {
+        let Some((m, n)) = plancraft_geom::marker::elevation_place(p, level, e) else {
             continue;
         };
         // Triangle : pointe vers l'objet regardé (sens -n), base du côté de l'observateur.
@@ -139,74 +134,35 @@ pub fn markers(p: &Project, level: &Level) -> Vec<Item> {
             "elevation_marker",
             Shape::Polyline(tri),
         ));
-        // Nom derrière la base, toujours horizontal : centré au-dessus ou au-dessous d'un repère
-        // vertical, écrit vers l'extérieur à côté d'un repère horizontal.
-        let c = [
-            m[0] + n[0] * (0.3 * MARKER_MM + 1.2 * MARKER_TEXT_MM),
-            m[1] + n[1] * (0.3 * MARKER_MM + 1.2 * MARKER_TEXT_MM),
-        ];
-        let align = if n[0].abs() <= n[1].abs() {
-            Align::Center
-        } else if n[0] > 0.0 {
-            Align::Left
-        } else {
-            Align::Right
-        };
-        let at = [c[0], c[1] - MARKER_TEXT_MM / 2.0];
-        for s in text::strokes(&e.name, at, MARKER_TEXT_MM, align) {
-            out.push(item(e.id, level.id, "text", Shape::Polyline(s)));
-        }
-        out.push(text::anchor_item(
-            level.id,
-            e.id,
-            &e.name,
-            text::anchor_points(&e.name, at, MARKER_TEXT_MM, align),
-        ));
     }
+    out.extend(names(p, level).iter().flat_map(MarkerName::items));
     out
 }
 
-/// Position du repère et direction vers l'observateur.
-fn marker_place(p: &Project, level: &Level, e: &Elevation) -> Option<(Point, Point)> {
-    match e.kind {
-        ElevationKind::Facade => {
-            if level.walls.is_empty() {
-                return None;
-            }
-            let n = azimuth_normal(e.azimuth?);
-            let pts: Vec<Point> = p
-                .levels
-                .iter()
-                .flat_map(|l| &l.walls)
-                .flat_map(|w| [w.start, w.end])
-                .collect();
-            let c = [
-                pts.iter().map(|q| q[0]).sum::<f64>() / pts.len() as f64,
-                pts.iter().map(|q| q[1]).sum::<f64>() / pts.len() as f64,
-            ];
-            let reach = pts
-                .iter()
-                .map(|q| (q[0] - c[0]) * n[0] + (q[1] - c[1]) * n[1])
-                .fold(0.0, f64::max);
-            let d = reach + FACADE_GAP;
-            Some(([c[0] + n[0] * d, c[1] + n[1] * d], n))
-        }
-        ElevationKind::Interior => {
-            let w = level.walls.iter().find(|w| Some(w.id) == e.wall_id)?;
-            let len = w.length().max(f64::MIN_POSITIVE);
-            let dir = [(w.end[0] - w.start[0]) / len, (w.end[1] - w.start[1]) / len];
-            let left = [-dir[1], dir[0]];
-            let bands = w.bands(&p.wall_types);
-            let (n, off) = match e.side? {
-                WallSide::Left => (left, bands[bands.len() - 1].hi),
-                WallSide::Right => ([-left[0], -left[1]], bands[0].lo),
-            };
-            let mid = [(w.start[0] + w.end[0]) / 2.0, (w.start[1] + w.end[1]) / 2.0];
-            let face = [mid[0] + left[0] * off, mid[1] + left[1] * off];
-            Some((
-                [face[0] + n[0] * INTERIOR_GAP, face[1] + n[1] * INTERIOR_GAP],
-                n,
-            ))
-        }
-    }
+/// Noms des repères d'élévation : derrière la base, toujours horizontaux ; centrés au-dessus ou
+/// au-dessous d'un repère vertical, écrits vers l'extérieur à côté d'un repère horizontal.
+pub(crate) fn names(p: &Project, level: &Level) -> Vec<MarkerName> {
+    p.elevations
+        .iter()
+        .filter_map(|e| {
+            let (m, n) = plancraft_geom::marker::elevation_place(p, level, e)?;
+            Some(MarkerName {
+                object: e.id,
+                level: level.id,
+                text: e.name.clone(),
+                marker: m,
+                base: [m[0] + n[0] * 0.3 * MARKER_MM, m[1] + n[1] * 0.3 * MARKER_MM],
+                away: n,
+                gap: 1.2,
+                align: if n[0].abs() <= n[1].abs() {
+                    Align::Center
+                } else if n[0] > 0.0 {
+                    Align::Left
+                } else {
+                    Align::Right
+                },
+                height: plancraft_geom::marker::ELEVATION_NAME_MM,
+            })
+        })
+        .collect()
 }

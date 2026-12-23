@@ -9,7 +9,7 @@
 //! La scène se dessine à l'échelle 1:1 : traits, hachures et textes, définis en mm papier dans
 //! les styles, gardent l'épaisseur qu'ils ont sur le papier.
 
-use plancraft_commands::sheet::{placement, plan_level, PlacedView, Placement};
+use plancraft_commands::sheet::{placement, plan_level, PlacedView, Placement, TRADE_STYLES};
 use plancraft_commands::CommandError;
 use plancraft_model::{Project, ProjectId, Sheet, ViewNetwork, Viewport};
 
@@ -28,18 +28,24 @@ const TITLE_SCALE_MM: f64 = 3.0;
 /// Lignes de base du titre et de l'échelle, depuis le bas du cadre de la fenêtre.
 const TITLE_BASE_MM: f64 = 6.5;
 const TITLE_SCALE_BASE_MM: f64 = 1.5;
+/// Écart entre le cadre d'une vue et son titre posé dessous, en mm.
+const TITLE_GAP_MM: f64 = 2.0;
+/// Écart entre le bord haut du cadre d'une vue et son titre posé dedans, en mm.
+const TITLE_INSET_MM: f64 = 1.5;
+/// Largeur en dessous de laquelle un titre ne passe pas à la ligne, en mm.
+const TITLE_MIN_WIDTH_MM: f64 = 60.0;
+/// Interligne d'un titre sur plusieurs lignes.
+const TITLE_PITCH_MM: f64 = 7.5;
 /// Interligne des mentions sous l'échelle.
 const TITLE_NOTE_PITCH_MM: f64 = 4.0;
-
-/// Styles des plans de métier.
-const TRADE_STYLES: [&str; 3] = ["electricite", "plomberie", "toiture"];
 
 /// Dessin d'une vue posée, dans le repère de la vue, et niveau de scène à retenir.
 fn view_scene(
     p: &Project,
     v: PlacedView<'_>,
-    scale: u32,
+    pl: &Placement,
 ) -> Result<(Scene, Option<ProjectId>), CommandError> {
+    let scale = pl.scale;
     match v {
         PlacedView::Plan(saved) => {
             // Mêmes étapes que `view.render` d'une vue enregistrée (S06.6/REQ-06).
@@ -55,6 +61,8 @@ fn view_scene(
             let phased = plancraft_commands::phase::visible_project(p, saved.phase);
             let shown = plancraft_commands::layer::visible_project(&phased, &hidden);
             let mut scene = crate::plan_scene(&shown);
+            let level = plan_level(p, saved);
+            crate::marker_name::take(&shown, &mut scene.items);
             if let Some(phase) = saved.phase {
                 crate::phase::apply(&mut scene, &shown, phase);
             }
@@ -79,11 +87,15 @@ fn view_scene(
             // Repères des objets numérotés (S17.3/REQ-06).
             let marks = crate::schedule::plan_items(&shown, scale, &hidden, &scene.items);
             scene.items.extend(marks);
+            // Noms des repères de coupe et d'élévation, entiers dans la fenêtre.
+            if let Some(level) = level {
+                crate::marker_name::place(&shown, level, scale, pl.window(), &mut scene.items);
+            }
             // Étiquettes des pièces visibles (S05.3), en mm papier à l'échelle de la fenêtre, là où
             // elles ne croisent rien de ce qui précède.
             let labels = crate::room_label::plan_items(&shown, scale, &scene.items);
             scene.items.extend(labels);
-            Ok((scene, plan_level(p, saved)))
+            Ok((scene, level))
         }
         PlacedView::Elevation(e) => {
             let e = plancraft_model::Elevation { scale, ..e.clone() };
@@ -104,7 +116,7 @@ fn view_scene(
             Ok((scene, Some(sp.id)))
         }
         PlacedView::Diagram(x) => {
-            let (scene, _) = crate::elec::diagram_scene(p, x);
+            let (scene, _) = crate::elec::diagram_scene(p, x, Some(pl.rect[2] * f64::from(scale)));
             Ok((scene, Some(x.id)))
         }
     }
@@ -293,15 +305,43 @@ fn frame_item(sheet: &Sheet) -> Item {
     }
 }
 
-/// Titre de la vue et son échelle, centrés en bas du cadre de la fenêtre.
-fn title_items(
-    p: &Project,
-    sheet: &Sheet,
-    vp: &Viewport,
-    v: PlacedView<'_>,
-    scale: u32,
-    out: &mut Vec<Item>,
-) {
+/// Bords gauche et droit entre lesquels tient le titre d'une vue, en mm : une fenêtre étroite
+/// laisse son titre dépasser, sans atteindre ses voisines ni le bord de la feuille.
+fn title_span(sheet: &Sheet, vp: &Viewport) -> [f64; 2] {
+    let r = vp.rect_mm;
+    let (left, right) = (r[0], r[0] + r[2]);
+    let f = sheet.frame();
+    let mut span = [f[0], f[2]];
+    let beside = |q: &[f64; 4]| q[1] < r[1] + r[3] && q[1] + q[3] > r[1];
+    for q in sheet.viewports.iter().map(|o| o.rect_mm).filter(beside) {
+        if q[0] + q[2] <= left {
+            span[0] = span[0].max(q[0] + q[2]);
+        }
+        if q[0] >= right {
+            span[1] = span[1].min(q[0]);
+        }
+    }
+    [
+        left.min(span[0] + TITLE_GAP_MM),
+        right.max(span[1] - TITLE_GAP_MM),
+    ]
+}
+
+/// Milieu d'un texte de demi-largeur `half`, au plus près de `x` entre les bords `span` ; `None`
+/// s'il n'y tient pas.
+fn centered(x: f64, half: f64, span: [f64; 2]) -> Option<f64> {
+    let (a, b) = (span[0] + half, span[1] - half);
+    (a <= b).then(|| x.clamp(a, b))
+}
+
+/// Titre de la vue, son échelle et ses mentions, centrés sous le cadre de la fenêtre. Sans place
+/// libre à cet endroit, ils vont en bas du cadre, au-dessus de lui, puis en haut du cadre.
+/// `drawn` : tout ce que porte déjà la feuille.
+fn title_items(p: &Project, sheet: &Sheet, vp: &Viewport, drawn: &[Item]) -> Vec<Item> {
+    let Some((pl, v, _)) = placement(p, vp) else {
+        return Vec::new();
+    };
+    let scale = pl.scale;
     let tr = |key: &str, name: &str, value: String| {
         let params = serde_json::Map::from_iter([(name.to_owned(), value.into())]);
         plancraft_commands::i18n::translate(&plancraft_commands::notes::language(p), key, &params)
@@ -328,26 +368,96 @@ fn title_items(
         _ => v.name().to_owned(),
     };
     let r = vp.rect_mm;
-    let x = r[0] + r[2] / 2.0;
-    let mut rows = vec![(title, TITLE_MM, TITLE_BASE_MM)];
+    let span = title_span(sheet, vp);
+    let width = r[2].max(TITLE_MIN_WIDTH_MM.min(span[1] - span[0]));
+    let wrap = |t: &str, size: f64| plancraft_geom::dimension::wrap_text(t, size, width);
+    // Sous le titre : l'échelle, puis les réseaux ajoutés à la vue (le cheminement électrique est
+    // de principe).
+    let mut small = Vec::new();
     if !matches!(v, PlacedView::Diagram(_)) {
         let s = tr("sheet-title-scale", "scale", scale.to_string());
-        rows.push((s, TITLE_SCALE_MM, TITLE_SCALE_BASE_MM));
+        small.extend(wrap(&s, TITLE_SCALE_MM));
     }
-    // Réseaux ajoutés à la vue, sous l'échelle : le cheminement électrique est de principe.
+    let scale_lines = small.len().min(1);
     for n in &vp.networks {
         let key = match n {
             ViewNetwork::Electrical => "sheet-title-networks-electrical",
             ViewNetwork::Plumbing => "sheet-title-networks-plumbing",
         };
-        let text = tr(key, "", String::new());
-        for row in &mut rows {
-            row.2 += TITLE_NOTE_PITCH_MM;
-        }
-        rows.push((text, TITLE_SCALE_MM, TITLE_SCALE_BASE_MM));
+        small.extend(wrap(&tr(key, "", String::new()), TITLE_SCALE_MM));
     }
+    // Lignes de bas en haut : la dernière reste à sa place, chacune relève celles du dessus.
+    let raised = (small.len() - scale_lines) as f64 * TITLE_NOTE_PITCH_MM;
+    let title = wrap(&title, TITLE_MM);
+    let (lines, notes) = (title.len(), small.len());
+    let rows: Vec<(String, f64, f64)> = title
+        .into_iter()
+        .enumerate()
+        .map(|(k, t)| {
+            let above = (lines - 1 - k) as f64 * TITLE_PITCH_MM;
+            (t, TITLE_MM, TITLE_BASE_MM + raised + above)
+        })
+        .chain(small.into_iter().enumerate().map(|(k, t)| {
+            let above = (notes - 1 - k) as f64 * TITLE_NOTE_PITCH_MM;
+            (t, TITLE_SCALE_MM, TITLE_SCALE_BASE_MM + above)
+        }))
+        .collect();
+    let last = rows.iter().map(|r| r.2).fold(f64::INFINITY, f64::min);
+    let top = TITLE_MM + rows.first().map_or(TITLE_BASE_MM, |r| r.2);
+    let half = [
+        rows.iter()
+            .map(|(t, size, _)| crate::text::width(t, *size))
+            .fold(0.0, f64::max)
+            / 2.0,
+        (top - last) / 2.0,
+    ];
+    // Titre `dy` plus bas que sa place dans le cadre : traits croisés, autre fenêtre touchée.
+    let f = sheet.frame();
+    let middle = r[0] + r[2] / 2.0;
+    let x = centered(middle, half[0], span).unwrap_or(middle.max(f[0]).min(f[2]));
+    let look = |dy: f64| {
+        let c = [x, r[1] + (top + last) / 2.0 - dy];
+        let box_ = [
+            c[0] - half[0],
+            c[1] - half[1],
+            c[0] + half[0],
+            c[1] + half[1],
+        ];
+        let on_paper = box_[1] >= f[1] + TITLE_GAP_MM && box_[3] <= f[3] - TITLE_GAP_MM;
+        let shared = sheet.viewports.iter().any(|o| {
+            let q = o.rect_mm;
+            o.id != vp.id
+                && box_[0] < q[0] + q[2]
+                && box_[2] > q[0]
+                && box_[1] < q[1] + q[3]
+                && box_[3] > q[1]
+        });
+        let free = !crate::room_label::crosses(c, half, sheet.id, drawn);
+        (on_paper, shared, free)
+    };
+    let below = top + TITLE_GAP_MM;
+    let above = last - r[3] - TITLE_GAP_MM;
+    let inside_top = top - r[3] + TITLE_INSET_MM;
+    let clear = |dy: f64, may_share: bool| {
+        let (on_paper, shared, free) = look(dy);
+        on_paper && free && (may_share || !shared)
+    };
+    let dy = if clear(below, false) {
+        below
+    } else if look(0.0).2 {
+        0.0
+    } else if clear(above, false) {
+        above
+    } else if look(inside_top).2 {
+        inside_top
+    } else if clear(below, true) {
+        below
+    } else {
+        0.0
+    };
+    let mut out = Vec::new();
     for (text, size, base) in rows {
-        let at = [x, r[1] + base];
+        let at = [x, r[1] + base - dy];
         for s in crate::text::strokes(&text, at, size, crate::text::Align::Center) {
             out.push(Item {
                 text: None,
@@ -363,6 +473,7 @@ fn title_items(
         let anchor = crate::text::anchor_points(&text, at, size, crate::text::Align::Center);
         out.push(crate::text::anchor_item(sheet.id, vp.id, &text, anchor));
     }
+    out
 }
 
 /// Dessin d'une fenêtre de vue sur la feuille ; rien si la vue posée n'existe plus.
@@ -375,7 +486,7 @@ fn viewport_items(
     let Some((pl, v, _)) = placement(p, vp) else {
         return Ok(());
     };
-    let (view, level) = view_scene(p, v, pl.scale)?;
+    let (view, level) = view_scene(p, v, &pl)?;
     // Un plan de métier ne porte pas les repères de coupe et d'élévation du plan d'architecte.
     let trade = matches!(v, PlacedView::Plan(s) if TRADE_STYLES.contains(&s.style_id.as_str()));
     let marker = |id: ProjectId| {
@@ -410,7 +521,6 @@ fn viewport_items(
         let networks: Vec<&Item> = networks.iter().collect();
         place_items(&networks, &pl, sheet.id, &mut scene.items);
     }
-    title_items(p, sheet, vp, v, pl.scale, &mut scene.items);
     for (k, look) in view.phase_looks {
         scene.phase_looks.entry(k).or_insert(look);
     }
@@ -449,6 +559,11 @@ pub fn sheet_scene(p: &Project, sheet: &Sheet) -> Result<Scene, CommandError> {
     // Cartouche et tableau des indices (S11.2).
     if let Some(i) = p.sheets.iter().position(|s| s.id == sheet.id) {
         scene.items.extend(crate::titleblock::items(p, i));
+    }
+    // Titres en dernier : ils prennent la place que le reste de la feuille laisse libre.
+    for vp in &sheet.viewports {
+        let title = title_items(p, sheet, vp, &scene.items);
+        scene.items.extend(title);
     }
     Ok(scene)
 }

@@ -7,6 +7,10 @@
 //! reste intact. Un test rejoue le script et compare au fichier fourni, pour que l'exemple
 //! suive le format courant.
 //!
+//! Un second exemple, la maison de ville (`sample: "townhouse"`), sert de projet de référence pour
+//! développer : trois niveaux, existant et projet, toiture avec lucarnes, réseaux et trois
+//! planches A0. Il suit le même principe, avec `scripts/samples/make_maison_de_ville.json`.
+//!
 //! L'état de la visite guidée est une préférence de l'utilisateur, gardée hors du projet comme
 //! le thème (S14.7) ; les étapes sont déclarées dans `data/ui/tour.json`.
 
@@ -23,11 +27,20 @@ use crate::{CommandError, Registry, Workspace};
 /// Projet d'exemple fourni, en français.
 static SAMPLE_FR: &[u8] = include_bytes!("../../../assets/samples/maison-plain-pied.plancraft");
 
+/// Maison de ville à rénover, en français : projet de référence pour développer.
+static TOWNHOUSE_FR: &[u8] = include_bytes!("../../../assets/samples/maison-de-ville.plancraft");
+
 /// Chemin du projet d'exemple dans le dépôt, relatif à sa racine.
 pub const SAMPLE_PATH: &str = "assets/samples/maison-plain-pied.plancraft";
 
 /// Script qui produit le projet d'exemple, relatif à la racine du dépôt.
 pub const SAMPLE_SCRIPT: &str = "scripts/samples/make_sample.json";
+
+/// Chemin de la maison de ville dans le dépôt, relatif à sa racine.
+pub const TOWNHOUSE_PATH: &str = "assets/samples/maison-de-ville.plancraft";
+
+/// Script qui produit la maison de ville, relatif à la racine du dépôt.
+pub const TOWNHOUSE_SCRIPT: &str = "scripts/samples/make_maison_de_ville.json";
 
 /// Application inscrite dans l'archive du projet d'exemple : fixe, pour que le fichier ne
 /// change pas à chaque version de l'application.
@@ -39,14 +52,28 @@ static TOUR: &str = include_str!("../../../data/ui/tour.json");
 /// Clé de l'état de la visite dans le stockage de l'application.
 pub const TOUR_KEY: &str = "preferences/tour.json";
 
-/// Exemples fournis, par langue ; le premier sert de repli.
-fn samples() -> [(&'static str, &'static [u8]); 1] {
-    [("fr", SAMPLE_FR)]
+/// Exemple à ouvrir.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SampleKind {
+    /// Maison de plain-pied, une feuille A3 : premier contact et visite guidée.
+    #[default]
+    SingleStorey,
+    /// Maison de ville à rénover, trois niveaux, trois planches A0 : projet complet.
+    Townhouse,
 }
 
-/// Octets du projet d'exemple pour `language` (repli : le premier fourni).
-pub fn sample_bytes(language: Option<&str>) -> &'static [u8] {
-    let all = samples();
+/// Exemples fournis, par langue ; le premier sert de repli.
+fn samples(kind: SampleKind) -> [(&'static str, &'static [u8]); 1] {
+    match kind {
+        SampleKind::SingleStorey => [("fr", SAMPLE_FR)],
+        SampleKind::Townhouse => [("fr", TOWNHOUSE_FR)],
+    }
+}
+
+/// Octets de l'exemple `kind` pour `language` (repli : le premier fourni).
+pub fn sample_bytes(kind: SampleKind, language: Option<&str>) -> &'static [u8] {
+    let all = samples(kind);
     let wanted = language.unwrap_or("fr");
     all.iter()
         .find(|(l, _)| wanted == *l || wanted.starts_with(&format!("{l}-")))
@@ -66,6 +93,9 @@ pub struct OpenInput {
     /// Langue de l'exemple (BCP 47) ; sans exemple dans cette langue, l'exemple français.
     #[schemars(regex(pattern = r"^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$"))]
     pub language: Option<String>,
+    /// Exemple à ouvrir ; par défaut la maison de plain-pied.
+    #[serde(default)]
+    pub sample: SampleKind,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -93,7 +123,7 @@ impl CommandInfo for SampleOpen {
 
 impl Session<Workspace> for SampleOpen {
     fn run(&self, input: OpenInput, ws: &mut Workspace) -> Result<OpenOutput, CommandError> {
-        let bytes = sample_bytes(input.language.as_deref());
+        let bytes = sample_bytes(input.sample, input.language.as_deref());
         let opened = read_archive(bytes).map_err(|_| unavailable("unreadable"))?;
         let mut project = opened.project;
         // Copie : identifiant et dates propres, pour ne pas croiser les sauvegardes

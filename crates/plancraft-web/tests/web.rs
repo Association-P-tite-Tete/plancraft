@@ -395,3 +395,64 @@ fn s14_22_req11_export_dans_une_autre_instance() {
         .unwrap()
         .contains("out of memory"));
 }
+
+/// S24.15 : tâche d'un panneau confiée au worker ; sa modification est refaite dans la page et
+/// s'annule ; une tâche annulée ne change rien.
+#[test]
+fn s24_15_tache_dans_une_autre_instance() {
+    let mut page = App::new("fr");
+    page.call("ui_action", &json!({ "name": "new" })).unwrap();
+    let args = json!({ "command": "site.set_north", "args": { "angle_deg": 15.0 } });
+    let north = |page: &mut App| {
+        page.call("ui_call", &json!({ "command": "site.get", "args": {} }))
+            .unwrap()["north_deg"]
+            .clone()
+    };
+
+    // Annulation : une fin tardive est ignorée.
+    let detached = page.call("web_task_detach", &args).unwrap();
+    assert_eq!(detached["status"]["state"], "running");
+    page.call("ui_task_cancel", &json!({})).unwrap();
+    let late = json!({ "output": { "output": {}, "replay": { "angle_deg": 15.0 } } });
+    let status = page.call("web_task_finish", &late).unwrap();
+    assert_eq!(status["state"], "cancelled");
+    assert!(north(&mut page).is_null());
+
+    let detached = page.call("web_task_detach", &args).unwrap();
+    let project = detached["project"].as_str().unwrap();
+    let mut worker = App::new("fr");
+    worker.put_file(project, page.take_file(project).unwrap());
+    let output = worker.task_run(&detached["task"], |_, _| {}).unwrap();
+    page.call(
+        "web_task_progress",
+        &json!({ "percent": 40, "message": "Lecture" }),
+    )
+    .unwrap();
+    let running = page.call("ui_task_status", &json!({})).unwrap();
+    assert_eq!(
+        (&running["percent"], &running["message"]),
+        (&json!(40), &json!("Lecture"))
+    );
+    let status = page
+        .call("web_task_finish", &json!({ "output": output }))
+        .unwrap();
+    assert_eq!(status["state"], "done", "{status}");
+    assert_eq!(status["applied"], true);
+    assert_eq!(north(&mut page), 15.0);
+    page.call("ui_call", &json!({ "command": "history.undo", "args": {} }))
+        .unwrap();
+    assert!(north(&mut page).is_null());
+
+    // Lecture : pas de copie du projet ; worker arrêté, erreur lisible.
+    let args = json!({ "command": "cadastre.search", "args": { "query": "Dijon" } });
+    let detached = page.call("web_task_detach", &args).unwrap();
+    assert!(detached["project"].is_null());
+    let status = page
+        .call("web_task_finish", &json!({ "error": "mémoire" }))
+        .unwrap();
+    assert_eq!(status["state"], "failed");
+    assert!(status["error"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("mémoire"));
+}

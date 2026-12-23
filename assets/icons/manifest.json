@@ -563,6 +563,22 @@
    "label_fr": "Calques"
   },
   {
+   "id": "brush",
+   "style": "calque",
+   "file": "outils/brush.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Pinceau"
+  },
+  {
+   "id": "eyedropper",
+   "style": "calque",
+   "file": "outils/eyedropper.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Pipette"
+  },
+  {
    "id": "check",
    "style": "calque",
    "file": "outils/check.svg",
@@ -885,6 +901,96 @@
    "family": "Bibliothèque",
    "accent": "#15202B",
    "label_fr": "Escalier"
+  },
+  {
+   "id": "site-parcel",
+   "style": "calque",
+   "file": "outils/site-parcel.svg",
+   "family": "Terrain",
+   "accent": "#3F7D20",
+   "label_fr": "Parcelle",
+   "command_hint": "site.parcel.set"
+  },
+  {
+   "id": "site-access",
+   "style": "calque",
+   "file": "outils/site-access.svg",
+   "family": "Terrain",
+   "accent": "#3F7D20",
+   "label_fr": "Accès",
+   "command_hint": "site.feature.place"
+  },
+  {
+   "id": "site-parking",
+   "style": "calque",
+   "file": "outils/site-parking.svg",
+   "family": "Terrain",
+   "accent": "#3F7D20",
+   "label_fr": "Stationnement",
+   "command_hint": "site.feature.place"
+  },
+  {
+   "id": "site-fence",
+   "style": "calque",
+   "file": "outils/site-fence.svg",
+   "family": "Terrain",
+   "accent": "#3F7D20",
+   "label_fr": "Clôture",
+   "command_hint": "site.feature.place"
+  },
+  {
+   "id": "site-tree",
+   "style": "calque",
+   "file": "outils/site-tree.svg",
+   "family": "Terrain",
+   "accent": "#3F7D20",
+   "label_fr": "Arbre",
+   "command_hint": "site.feature.place"
+  },
+  {
+   "id": "site-water",
+   "style": "calque",
+   "file": "outils/site-water.svg",
+   "family": "Terrain",
+   "accent": "#3F7D20",
+   "label_fr": "Raccordement eau",
+   "command_hint": "site.feature.place"
+  },
+  {
+   "id": "site-electricity",
+   "style": "calque",
+   "file": "outils/site-electricity.svg",
+   "family": "Terrain",
+   "accent": "#3F7D20",
+   "label_fr": "Raccordement électricité",
+   "command_hint": "site.feature.place"
+  },
+  {
+   "id": "site-sewer",
+   "style": "calque",
+   "file": "outils/site-sewer.svg",
+   "family": "Terrain",
+   "accent": "#3F7D20",
+   "label_fr": "Assainissement",
+   "command_hint": "site.feature.place"
+  },
+  {
+   "id": "site-telecom",
+   "style": "calque",
+   "file": "outils/site-telecom.svg",
+   "family": "Terrain",
+   "accent": "#3F7D20",
+   "label_fr": "Télécoms",
+   "command_hint": "site.feature.place"
+  },
+  {
+   "id": "site-gas",
+   "style": "calque",
+   "file": "outils/site-gas.svg",
+   "family": "Terrain",
+   "accent": "#3F7D20",
+   "label_fr": "Gaz",
+   "command_hint": "site.feature.place"
   }
  ]
 }

@@ -34,6 +34,8 @@ pub struct SheetItem {
     pub rect: [f64; 4],
     /// La fenêtre rogne le dessin de sa vue (avertissement `viewport_clipped`, REQ-08).
     pub clipped: bool,
+    /// Un nom de repère est trop grand pour la fenêtre (avertissement `marker_name_hidden`).
+    pub name_hidden: bool,
 }
 
 /// Ce que le prochain clic pose sur la feuille.
@@ -107,6 +109,7 @@ pub fn items(p: &plancraft_model::Project, sheet: &Sheet) -> Vec<SheetItem> {
             id: vp.id.to_string(),
             rect: vp.rect_mm,
             clipped: plancraft_commands::sheet::clipped(p, vp),
+            name_hidden: !plancraft_commands::sheet::hidden_names(p, vp).is_empty(),
         })
         .collect();
     for t in &sheet.tables {
@@ -123,6 +126,7 @@ pub fn items(p: &plancraft_model::Project, sheet: &Sheet) -> Vec<SheetItem> {
             id: t.id.to_string(),
             rect,
             clipped: false,
+            name_hidden: false,
         });
     }
     out
@@ -322,7 +326,7 @@ impl Desktop {
     }
 
     /// Cadres tracés par-dessus l'image de la feuille : sélection, aperçu du déplacement,
-    /// fenêtres qui rognent leur vue en couleur d'alerte (REQ-08). Rectangles en pixels de la
+    /// fenêtres qui rognent leur vue ou un nom en couleur d'alerte (REQ-08). Rectangles en pixels de la
     /// moitié `[x0, y0, x1, y1]` avec leur couleur.
     pub fn sheet_overlay(&self, pane: &PaneRect) -> Vec<([f64; 4], [u8; 4])> {
         let Some(sheet) = self.sheet_of(&pane.tab) else {
@@ -343,7 +347,7 @@ impl Desktop {
         };
         let mut out = Vec::new();
         for i in items(&d.project, &sheet) {
-            if i.clipped {
+            if i.clipped || i.name_hidden {
                 out.push((px(i.rect), ALERT));
             }
             if self

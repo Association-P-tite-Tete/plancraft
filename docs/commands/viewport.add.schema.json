@@ -159,7 +159,7 @@
         "type": "string"
       },
       "warnings": {
-        "description": "`viewport_clipped` si le dessin déborde du cadre (il y est rogné).",
+        "description": "`viewport_clipped` si le dessin déborde du cadre (il y est rogné) ; `marker_name_hidden`\nsi le nom d'un repère de coupe ou d'élévation est trop grand pour le cadre (il n'est pas\ndessiné).",
         "items": {
           "$ref": "#/$defs/Warning"
         },

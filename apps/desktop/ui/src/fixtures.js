@@ -20,6 +20,7 @@ export const strings = {
   "panel-sheets-viewports": "{ $count } vue(s)",
   "sheet-editor-scale": "Échelle",
   "sheet-editor-clipped": "La vue dépasse son cadre",
+  "sheet-editor-names-hidden": "Noms non dessinés : { $names }",
   "sheet-editor-revision-add": "Ajouter",
   "views-tab-plan": "Plan",
   "views-tab-3d": "3D",

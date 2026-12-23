@@ -20,3 +20,4 @@ Le guide suit les tâches d'un projet, de la création à l'export. Chaque page 
 12. [Métrés et estimation](metres.md)
 13. [Conformité](conformite.md)
 14. [Assistant IA](assistant.md)
+15. [Terrain et ensoleillement](terrain.md)

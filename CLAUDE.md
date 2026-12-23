@@ -27,6 +27,8 @@ lequel a raison et corrige l'autre dans la même PR.
   part, à vérifier aussi quand lui ou une crate dont il dépend change.
 - Navigateur : `cd apps/web && npm ci && npm run wasm && npm run build && npx playwright test`
   (`wasm-bindgen-cli` à la version du `Cargo.lock`).
+- Projet à ouvrir pour essayer une fonction sur un cas complet : `assets/samples/maison-de-ville.plancraft`
+  ou `sample.open` avec `{"sample": "townhouse"}`.
 - Commande ajoutée ou modifiée : `data/modes/marks.json`, textes fr et en, `docs/commands-notes.md`,
   un exemple d'appel, puis `cargo run -p plancraft-cli -- docs commands`, `… docs audit --check` et
   `PLANCRAFT_UPDATE_FIXTURES=1 cargo test -p plancraft-web -p plancraft-desktop`.
@@ -46,6 +48,8 @@ lequel a raison et corrige l'autre dans la même PR.
 ## Pièges
 - Sans moteur de rendu, des tests de rendu sont sautés sans échouer. Pour un vrai résultat :
   `mesa-vulkan-drivers` installé et `PLANCRAFT_REQUIRE_GPU=1`.
+- Playwright n'intercepte les requêtes d'un worker que dans Chromium : sous Firefox et WebKit, un
+  essai joindrait le vrai service. Le simuler par un serveur local (`apps/web/tests/site.spec.js`).
 - macOS n'est testé que sur `main` : après une fusion, regarder ce résultat.
 - La CI peut commiter des captures du guide sur la branche de la PR, sans relancer les contrôles :
   `git pull` avant de pousser, et ne conclure « vert » que sur le dernier commit.

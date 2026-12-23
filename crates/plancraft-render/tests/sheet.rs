@@ -517,3 +517,410 @@ fn image_de_la_feuille() {
     assert!(after.difference(&img, 16) > 0.001);
     assert!(dark_in(&after, 30..270, 120..180) > 100, "mur ajouté");
 }
+
+/// Maison cotée avec ses repères de façade, d'élévation intérieure et de coupe.
+fn marked_house(t: &mut T) -> Vec<ProjectId> {
+    let l = t.level.clone();
+    let walls = t.wall(json!([[0, 0], [8000, 0], [8000, 6000], [0, 6000], [0, 0]]));
+    t.ok("dimension.auto", json!({"view_id": "plan"}));
+    let mut out = Vec::new();
+    for (direction, name) in [("south", "Façade sud sur rue"), ("west", "Façade ouest")] {
+        out.push(t.ok(
+            "elevation.create",
+            json!({"kind": "facade", "direction": direction, "name": name}),
+        ));
+    }
+    out.push(t.ok(
+        "elevation.create",
+        json!({"kind": "interior", "wall_id": walls[1], "side": "left", "name": "Cuisine côté évier"}),
+    ));
+    out.push(t.ok(
+        "section.create",
+        json!({"level_id": l, "line": [[5000, -1500], [5000, 7500]], "look": "left", "name": "Coupe sur séjour"}),
+    ));
+    let p = &t.ws.docs[&t.doc].project;
+    let ids: Vec<ProjectId> = p
+        .elevations
+        .iter()
+        .map(|e| e.id)
+        .chain(p.sections.iter().map(|s| s.id))
+        .collect();
+    assert_eq!(ids.len(), out.len());
+    ids
+}
+
+/// Cadre `[xmin, ymin, xmax, ymax]` de chaque ligne de texte des objets `ids`.
+fn names(scene: &Scene, ids: &[ProjectId]) -> Vec<(String, [f64; 4])> {
+    scene
+        .items
+        .iter()
+        .filter(|it| ids.contains(&it.object_id))
+        .filter_map(|it| Some((it.text.clone()?, it.bbox())))
+        .collect()
+}
+
+fn overlap(a: [f64; 4], b: [f64; 4]) -> bool {
+    a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]
+}
+
+/// #536 : les noms des repères restent entiers dans la fenêtre, de la même taille sur le papier à
+/// toutes les échelles, sans se croiser ni couvrir une cote.
+#[test]
+fn noms_des_reperes_entiers_et_lisibles() {
+    let mut t = T::new();
+    let ids = marked_house(&mut t);
+    let view = t.plan_view("1:50");
+    let a1 = t.sheet("A1", "landscape");
+    let mut heights = Vec::new();
+    // Au 1:50, le bord gauche de la fenêtre passe tout près du repère ouest.
+    for (scale, rect) in [
+        ("1:100", [100.0, 100.0, 180.0, 160.0]),
+        ("1:50", [100.0, 100.0, 246.0, 200.0]),
+        ("1:50", [100.0, 100.0, 300.0, 250.0]),
+        ("1:20", [100.0, 20.0, 600.0, 550.0]),
+    ] {
+        let viewport = T::id(
+            &t.ok(
+                "viewport.add",
+                json!({"sheet_id": a1, "view_id": view, "rect_mm": rect, "scale": scale, "center": [4000, 3000]}),
+            )["viewport_id"],
+        );
+        let scene = t.scene(&a1);
+        let rows = names(&scene, &ids);
+        let all: Vec<&str> = rows.iter().map(|r| r.0.as_str()).collect();
+        let all = all.join(" ");
+        for name in ["Façade sud sur rue", "Façade ouest", "Cuisine côté évier"] {
+            assert!(all.contains(name), "{scale} : {all}");
+        }
+        assert_eq!(
+            all.matches("Coupe sur séjour").count(),
+            2,
+            "{scale} : {all}"
+        );
+        for (k, (name, b)) in rows.iter().enumerate() {
+            assert!(
+                b[0] >= rect[0]
+                    && b[1] >= rect[1]
+                    && b[2] <= rect[0] + rect[2]
+                    && b[3] <= rect[1] + rect[3],
+                "{scale} : {name} sort du cadre"
+            );
+            for (other, c) in &rows[..k] {
+                assert!(!overlap(*b, *c), "{scale} : {name} sur {other}");
+            }
+            for it in &scene.items {
+                if it.text.is_some() && it.category.contains("dim") {
+                    assert!(!overlap(*b, it.bbox()), "{scale} : {name} sur une cote");
+                }
+            }
+            if name.contains("évier") {
+                heights.push(b[3] - b[1]);
+            }
+        }
+        t.ok("viewport.delete", json!({"viewport_id": viewport}));
+    }
+    assert!(heights.iter().all(|h| (h - heights[0]).abs() < 1e-6));
+}
+
+/// #536 : à l'écran, les noms restent à leur place habituelle et sur une ligne.
+#[test]
+fn noms_des_reperes_a_l_ecran_inchanges() {
+    let mut t = T::new();
+    let ids = marked_house(&mut t);
+    let scene = plancraft_render::plan_scene(&t.ws.docs[&t.doc].project);
+    let rows = names(&scene, &ids);
+    assert_eq!(rows.len(), 5);
+    assert!(rows.iter().any(|r| r.0 == "Cuisine côté évier"));
+}
+
+/// #536 : le titre d'une vue se pose sous son cadre ; quand une autre vue occupe la place, il
+/// reste dans le cadre.
+#[test]
+fn titre_sous_le_cadre_de_la_vue() {
+    let mut t = T::new();
+    t.wall(json!([
+        [0, 0],
+        [15000, 0],
+        [15000, 15000],
+        [0, 15000],
+        [0, 0]
+    ]));
+    let view = t.plan_view("1:50");
+    let a1 = t.sheet("A1", "landscape");
+    t.ok(
+        "viewport.add",
+        json!({"sheet_id": a1, "view_id": view, "rect_mm": [100, 300, 200, 200]}),
+    );
+    let title = |t: &T| -> Vec<[f64; 4]> {
+        let scene = t.scene(&a1);
+        let is = |it: &&plancraft_render::Item| {
+            matches!(it.text.as_deref(), Some("Plan 1:50" | "Échelle 1:50"))
+        };
+        scene.items.iter().filter(is).map(|it| it.bbox()).collect()
+    };
+    let alone = title(&t);
+    assert_eq!(alone.len(), 2);
+    assert!(
+        alone.iter().all(|b| b[3] < 300.0 && b[1] > 280.0),
+        "{alone:?}"
+    );
+    // Une vue pleine collée dessous : le premier titre reste dans son cadre.
+    t.ok(
+        "viewport.add",
+        json!({"sheet_id": a1, "view_id": view, "rect_mm": [100, 100, 200, 199]}),
+    );
+    let both = title(&t);
+    assert_eq!(both.len(), 4);
+    assert_eq!(both.iter().filter(|b| b[1] >= 300.0).count(), 2, "{both:?}");
+    assert_eq!(both.iter().filter(|b| b[3] < 100.0).count(), 2, "{both:?}");
+}
+
+/// #550 : le nom d'un repère trop grand pour la fenêtre n'est pas dessiné, avec un avertissement ;
+/// un plan de métier, sans repère, n'avertit pas.
+#[test]
+fn nom_de_repere_trop_grand_signale() {
+    let mut t = T::new();
+    let ids = marked_house(&mut t);
+    let view = t.plan_view("1:50");
+    let a1 = t.sheet("A1", "landscape");
+    let add = |t: &mut T, view: &str, rect: [f64; 4]| -> Vec<String> {
+        let out = t.ok(
+            "viewport.add",
+            json!({"sheet_id": a1, "view_id": view, "rect_mm": rect, "center": [7200, 3000]}),
+        );
+        out["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|w| w["code"] == "marker_name_hidden")
+            .map(|w| w["params"]["name"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    // Le nom le plus étroit, « Cuisine / côté / évier », demande environ 25 mm.
+    assert!(add(&mut t, &view, [100.0, 100.0, 60.0, 60.0]).is_empty());
+    assert_eq!(
+        add(&mut t, &view, [200.0, 100.0, 18.0, 60.0]),
+        ["Cuisine côté évier"]
+    );
+    // La liste des feuilles suit un changement de nom fait après la pose.
+    let hidden = |t: &mut T| t.ok("sheet.list", json!({}))["sheets"][0]["viewports"][1].clone();
+    assert_eq!(
+        hidden(&mut t)["hidden_names"],
+        json!(["Cuisine côté évier"])
+    );
+    let l = t.level.clone();
+    let trade = T::id(
+        &t.ok(
+            "view.save",
+            json!({"name": "Eau", "level_id": l, "scale": "1:50", "style_id": "plomberie"}),
+        )["view_id"],
+    );
+    assert!(add(&mut t, &trade, [300.0, 100.0, 18.0, 60.0]).is_empty());
+    let drawn = names(&t.scene(&a1), &ids);
+    assert!(drawn.iter().all(|(_, b)| b[2] <= 160.0), "{drawn:?}");
+}
+
+/// #550 : sans place sous le cadre ni en bas du cadre, le titre passe au-dessus ; un titre plus
+/// long que la fenêtre passe à la ligne.
+#[test]
+fn titre_ecarte_du_dessin_et_a_la_ligne() {
+    let mut t = T::new();
+    t.wall(json!([[0, 0], [8000, 0], [8000, 6000], [0, 6000], [0, 0]]));
+    let l = t.level.clone();
+    let view = T::id(
+        &t.ok(
+            "view.save",
+            json!({"name": "Plan du rez-de-chaussée après travaux", "level_id": l, "scale": "1:50"}),
+        )["view_id"],
+    );
+    let a1 = t.sheet("A1", "landscape");
+    // Le mur du bas passe à la hauteur du titre dans le cadre ; une vue vide occupe le dessous.
+    let main = T::id(
+        &t.ok(
+            "viewport.add",
+            json!({"sheet_id": a1, "view_id": view, "rect_mm": [100, 300, 120, 130], "center": [4000, 2850]}),
+        )["viewport_id"],
+    );
+    t.ok(
+        "viewport.add",
+        json!({"sheet_id": a1, "view_id": view, "rect_mm": [100, 100, 120, 199], "center": [90000, 90000]}),
+    );
+    let scene = t.scene(&a1);
+    let title: Vec<_> = scene
+        .items
+        .iter()
+        .filter(|it| it.object_id.to_string() == main && it.text.is_some())
+        .collect();
+    assert_eq!(title.len(), 3, "titre sur deux lignes et échelle");
+    for it in &title {
+        let b = it.bbox();
+        assert!(b[1] >= 430.0, "{:?} {b:?}", it.text);
+        assert!(b[0] >= 100.0 && b[2] <= 220.0, "{:?} {b:?}", it.text);
+    }
+}
+
+/// #550 : le schéma unifilaire suit la largeur de sa fenêtre.
+#[test]
+fn schema_unifilaire_sur_une_feuille_a4() {
+    let mut t = T::new();
+    let l = t.level.clone();
+    let panel = t.ok(
+        "elec.panel.create",
+        json!({"level_id": l, "point": [1000, 1000], "rows": 2}),
+    )["panel_id"]
+        .clone();
+    for _ in 0..8 {
+        t.ok(
+            "elec.circuit.create",
+            json!({"panel_id": panel, "usage": "sockets"}),
+        );
+    }
+    let a4 = t.sheet("A4", "portrait");
+    let out = t.ok(
+        "viewport.add",
+        json!({"sheet_id": a4, "view_id": panel, "rect_mm": [10, 30, 190, 250]}),
+    );
+    assert_eq!(out["warnings"], json!([]));
+    let texts: Vec<String> = t
+        .scene(&a4)
+        .items
+        .iter()
+        .filter_map(|it| it.text.clone())
+        .collect();
+    for n in 1..=8 {
+        assert!(texts.contains(&format!("C{n}")), "C{n} : {texts:?}");
+    }
+    // Fenêtre trop basse : averti, le haut du schéma reste visible, la suite est rognée.
+    let low = t.sheet("A4", "portrait");
+    let out = t.ok(
+        "viewport.add",
+        json!({"sheet_id": low, "view_id": panel, "rect_mm": [10, 30, 190, 60]}),
+    );
+    assert_eq!(out["warnings"][0]["code"], "viewport_clipped");
+    let vp = &t.get_sheet(&low).viewports[0];
+    let p = &t.ws.docs[&t.doc].project;
+    let (pl, _, extent) = plancraft_commands::sheet::placement(p, vp).unwrap();
+    let (window, e) = (pl.window(), extent.unwrap());
+    assert!((window[3] - e[3]).abs() < 1e-6, "{window:?} {e:?}");
+    assert!(window[1] > e[1], "{window:?} {e:?}");
+}
+
+/// #550 : le titre d'une fenêtre étroite au bord de la feuille reste dans le cadre.
+#[test]
+fn titre_d_une_fenetre_etroite_au_bord() {
+    let mut t = T::new();
+    t.wall(json!([[0, 0], [8000, 0]]));
+    let l = t.level.clone();
+    let view = T::id(
+        &t.ok(
+            "view.save",
+            json!({"name": "Plan du rez-de-chaussée après travaux", "level_id": l, "scale": "1:50"}),
+        )["view_id"],
+    );
+    let a1 = t.sheet("A1", "landscape");
+    let frame = t.get_sheet(&a1).frame();
+    for x in [frame[0], frame[2] - 20.0] {
+        t.ok(
+            "viewport.add",
+            json!({"sheet_id": a1, "view_id": view, "rect_mm": [x, 300, 20, 100], "center": [90000, 90000]}),
+        );
+    }
+    let titles: Vec<_> = t
+        .scene(&a1)
+        .items
+        .into_iter()
+        .filter(|it| {
+            it.text
+                .as_deref()
+                .is_some_and(|s| s.contains("chaussée") || s.contains("1:50"))
+        })
+        .collect();
+    assert!(titles.len() >= 4, "{}", titles.len());
+    for it in titles {
+        let b = it.bbox();
+        assert!(
+            b[0] >= frame[0] - 1e-6 && b[2] <= frame[2] + 1e-6,
+            "{:?} {b:?}",
+            it.text
+        );
+    }
+}
+
+/// #550 : le titre d'une fenêtre étroite n'atteint pas la fenêtre d'à côté.
+#[test]
+fn titre_d_une_fenetre_etroite_a_cote_d_une_autre() {
+    let mut t = T::new();
+    t.wall(json!([[0, 0], [8000, 0]]));
+    let l = t.level.clone();
+    let view = T::id(
+        &t.ok(
+            "view.save",
+            json!({"name": "Plan du rez-de-chaussée après travaux", "level_id": l, "scale": "1:50"}),
+        )["view_id"],
+    );
+    let a1 = t.sheet("A1", "landscape");
+    let mut add = |rect: [f64; 4]| {
+        T::id(
+            &t.ok(
+                "viewport.add",
+                json!({"sheet_id": a1, "view_id": view, "rect_mm": rect, "center": [90000, 90000]}),
+            )["viewport_id"],
+        )
+    };
+    let narrow = add([100.0, 300.0, 40.0, 100.0]);
+    add([145.0, 300.0, 100.0, 100.0]);
+    for it in t.scene(&a1).items {
+        if it.object_id.to_string() == narrow && it.text.is_some() {
+            let b = it.bbox();
+            assert!(b[2] <= 145.0, "{:?} {b:?}", it.text);
+        }
+    }
+}
+
+/// #571 : entre le bord de la feuille et une voisine, la mention des réseaux passe à la ligne ;
+/// rien ne touche la voisine ni ne sort du cadre.
+#[test]
+fn mention_des_reseaux_entre_le_bord_et_une_voisine() {
+    let mut t = T::new();
+    t.wall(json!([[0, 0], [8000, 0]]));
+    let l = t.level.clone();
+    let view = T::id(
+        &t.ok(
+            "view.save",
+            json!({"name": "Rez-de-chaussée", "level_id": l, "scale": "1:50"}),
+        )["view_id"],
+    );
+    let a1 = t.sheet("A1", "landscape");
+    let frame = t.get_sheet(&a1).frame();
+    let mut add = |x: f64, networks: Value| {
+        T::id(
+            &t.ok(
+                "viewport.add",
+                json!({"sheet_id": a1, "view_id": view, "rect_mm": [x, 300, 20, 100],
+                   "center": [90000, 90000], "networks": networks}),
+            )["viewport_id"],
+        )
+    };
+    let narrow = add(frame[0], json!(["electrical", "plumbing"]));
+    add(frame[0] + 30.0, json!([]));
+    let texts: Vec<_> = t
+        .scene(&a1)
+        .items
+        .into_iter()
+        .filter(|it| it.object_id.to_string() == narrow && it.text.is_some())
+        .collect();
+    assert!(texts.len() > 4, "{}", texts.len());
+    for (k, it) in texts.iter().enumerate() {
+        let b = it.bbox();
+        assert!(
+            b[0] >= frame[0] - 1e-6 && b[2] <= frame[0] + 30.0,
+            "{:?} {b:?}",
+            it.text
+        );
+        // Les lignes ne se recouvrent pas.
+        for o in &texts[k + 1..] {
+            let q = o.bbox();
+            assert!(b[1] >= q[3] || b[3] <= q[1], "{:?} {:?}", it.text, o.text);
+        }
+    }
+}

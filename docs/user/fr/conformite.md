@@ -23,6 +23,17 @@ Dépliez un point issu d'une règle pour lire son texte, sa source, sa version e
 vérification (`rules.explain`). La mention **{{t:checks-rule-unverified}}** signale une règle pas
 encore relue sur le texte officiel : vérifiez-la avant de vous y fier.
 
+## Décence du logement
+
+En mode avancé, l'onglet **{{t:panel-decency-title}}** vérifie, logement par logement, qu'une pièce
+principale atteint la surface et la hauteur, ou le volume, de la règle du pays (`decency.check`).
+Chaque critère montre la valeur mesurée et le minimum. Sous un rampant, la hauteur retenue est la
+plus basse de la partie habitable, et le volume suit la pente.
+Une pièce sans plafond défini prend la hauteur du niveau, et le panneau le signale. Un projet divisé donne un résultat
+par lot de type logement.
+
+![Onglet Décence](/guide/captures/fr/conformite-decence.png)
+
 ## Limites
 
 Un panneau vide ne garantit pas que le projet est conforme : seuls les contrôles listés sont faits.

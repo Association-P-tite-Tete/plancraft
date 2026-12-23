@@ -33,6 +33,7 @@ panel-phases-name = Phases
 panel-levels-name = Niveaux et calques
 panel-help-name = Aide
 panel-outline-name = Objets
+panel-materials-name = Matériaux
 panel-empty = Aucun projet ouvert
 panel-close = Fermer le panneau
 
@@ -106,6 +107,19 @@ panel-rooms-select-hint = Clic : sélectionner et cadrer ; double clic : renomme
 panel-lots-create = Créer le lot ({ $count } pièce(s))
 panel-rooms-unverified-badge = non vérifiée
 panel-rooms-unverified-badge-hint = Valeur calculée avec une règle pas encore vérifiée sur le texte officiel.
+panel-shares-title = Tantièmes
+panel-shares-base = Base
+panel-shares-total = Total
+panel-shares-situation = Situation
+panel-shares-situation-of = Coefficient de situation du lot { $lot }
+panel-shares-weighted = Pondérée
+panel-shares-shares = Tantièmes
+panel-shares-coefficient = Coefficient
+panel-shares-coefficient-of = Coefficient de l'usage { $usage }
+panel-shares-empty = Aucun lot privatif : créez les lots dans l'onglet Lots.
+panel-shares-not-closed = Lot { $number }, { $name } : pièce non fermée, non comptée dans les tantièmes.
+panel-shares-no-weight = Toutes les surfaces pondérées sont nulles : aucun tantième réparti. Donnez un coefficient supérieur à 0.
+panel-shares-hint = Coefficients indicatifs, sans valeur réglementaire : à valider par le géomètre. Champ vidé : valeur fournie.
 
 # Panneau Métrés et estimation (S24.12)
 panel-takeoff-name = Métrés
@@ -147,3 +161,20 @@ panel-checks-all = Tous les contrôles
 panel-checks-version = version { $version }
 panel-checks-verified-on = vérifiée le { $date }
 panel-checks-failed = Le contrôle { $source } n'a pas pu être fait ({ $code }).
+panel-checks-tab = Contrôles
+panel-decency-title = Décence
+panel-decency-criterion-area = Surface habitable
+panel-decency-criterion-ceiling-height = Hauteur sous plafond
+panel-decency-criterion-volume = Volume habitable
+panel-decency-lot = Lot { $number }
+panel-decency-whole = Logement entier
+panel-decency-met = critères atteints
+panel-decency-not-met = critères non atteints
+panel-decency-min = min. { $value }
+panel-decency-no-room = Aucune pièce principale fermée (séjour, salle à manger, chambre, bureau).
+panel-decency-empty = Aucun lot de type logement.
+panel-decency-no-rule = Aucune règle de décence pour le pays du projet.
+panel-decency-hint = Une pièce principale doit atteindre la surface et la hauteur, ou le volume. Équipements et performance énergétique ne sont pas contrôlés.
+
+# Panneau Terrain (S24.15)
+panel-site-name = Terrain

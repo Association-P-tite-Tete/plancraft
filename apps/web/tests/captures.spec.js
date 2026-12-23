@@ -13,6 +13,8 @@ const PAGES = readFileSync(new URL("../../../docs/user/sommaire.yaml", import.me
   .split("\n")
   .map((l) => /^\s*-\s*([a-z0-9_-]+)\s*$/.exec(l)?.[1])
   .filter(Boolean);
+// Captures en plus de celle de la page (`<page>-<sujet>`), pour un panneau ou un onglet à part.
+const EXTRAS = ["pieces-tantiemes", "pieces-materiaux", "conformite-decence"];
 const LANGS = { fr: "fr-FR", en: "en-US" };
 // Libellé de l'outil Mur dans chaque langue, et celui de l'autre langue qui ne doit pas paraître.
 const WALL = { fr: ["Mur", "Wall"], en: ["Wall", "Mur"] };
@@ -46,7 +48,12 @@ async function select(page, point) {
 
 const deselect = (page) => ui(page, "selection.set", { object_ids: [] });
 
-/** Une scène par page du guide, jouées dans cet ordre sur le même projet (`c` : ids et textes). */
+/** Annule les `n` dernières commandes : objets utiles à une seule capture. */
+async function undo(page, n) {
+  for (let i = 0; i < n; i++) await action(page, "undo");
+}
+
+/** Une scène par capture du guide, jouées dans cet ordre sur le même projet (`c` : ids et textes). */
 const SCENES = {
   async murs(page, c) {
     c.level = await page.evaluate(() => window.plancraft.backend.raw("ui_state").levels.active);
@@ -83,12 +90,35 @@ const SCENES = {
     const uses = [["living", "living"], ["bedroom", "bedroom"], ["bathroom", "bathroom"]];
     for (const [i, [name, usage]] of uses.entries())
       await ui(page, "room.update", { room_id: byArea[i].room_id, name: c.text[name], usage });
+    c.rooms = byArea.map((r) => r.room_id);
     await trade(page, "rooms");
     await panels(page, ["rooms"]);
     await expect(page.locator("[data-room]")).toHaveCount(3);
     await action(page, "fit");
   },
+  async "pieces-tantiemes"(page, c) {
+    // Deux lots le temps de la capture ; coefficients modifiables en mode avancé.
+    for (const [number, room_ids] of [["1", [c.rooms[0]]], ["2", c.rooms.slice(1)]]) {
+      const { lot_id } = await ui(page, "lot.create", { number, kind: "dwelling" });
+      await ui(page, "lot.assign", { lot_id, room_ids });
+    }
+    await ui(page, "mode.set", { mode: "advanced" });
+    await page.locator("[data-rooms-tab=shares]").click();
+    await expect(page.locator("[data-shares-lot]")).toHaveCount(2);
+    await expect(page.locator("[data-shares-total]")).toHaveText("1000");
+  },
+  async "pieces-materiaux"(page, c) {
+    await ui(page, "mode.set", { mode: "simple" });
+    await undo(page, 4);
+    await ui(page, "material.apply", { material_id: "oak_parquet", target: { kind: "face", id: c.rooms[0], face: "floor" } });
+    await panels(page, ["materials"]);
+    await expect(page.locator("[data-material=oak_parquet] [data-area]")).toBeVisible();
+    await page.locator("[data-material=oak_parquet] button").first().click();
+    await action(page, "fit");
+  },
   async cotes(page) {
+    await page.locator("[data-tool=select]").first().click();
+    await undo(page, 1);
     await ui(page, "dimension.auto", { view_id: "plan" });
     await trade(page, "dimensions");
     await panels(page, ["inspector"]);
@@ -174,7 +204,13 @@ const SCENES = {
     await expect(page.locator("[data-rule-explain]").first()).toBeVisible();
     await action(page, "fit");
   },
+  async "conformite-decence"(page) {
+    await ui(page, "mode.set", { mode: "advanced" });
+    await page.locator("[data-checks-tab=decency]").click();
+    await expect(page.locator("[data-decency-dwelling]")).toHaveCount(1);
+  },
   async assistant(page, c) {
+    await ui(page, "mode.set", { mode: "simple" });
     await action(page, "undo");
     await trade(page, "openings");
     await panels(page, ["journal"]);
@@ -203,6 +239,13 @@ const SCENES = {
     await panels(page, ["sheets"]);
     await ui(page, "ui.views.open", { view: { kind: "sheet", id: sheet_id } });
   },
+  async terrain(page) {
+    await ui(page, "ui.views.open", { view: { kind: "plan" } });
+    await ui(page, "site.parcel.set", { points: [[-4000, -6000], [16000, -6000], [15000, 13000], [-4000, 12000]] });
+    await panels(page, ["site"]);
+    await expect(page.locator("[data-site-parcel]")).toBeVisible();
+    await action(page, "fit");
+  },
   async export(page) {
     await page.keyboard.press("Control+e");
     await expect(page.locator("[data-export-dialog]")).toBeVisible();
@@ -210,8 +253,13 @@ const SCENES = {
   },
 };
 
-test("chaque page du guide a sa scène, et chaque scène sa page", () => {
-  expect(Object.keys(SCENES).sort()).toEqual([...PAGES].sort());
+test("chaque page du guide a sa scène, chaque capture est montrée par sa page", () => {
+  expect(Object.keys(SCENES).sort()).toEqual([...PAGES, ...EXTRAS].sort());
+  for (const lang of Object.keys(LANGS))
+    for (const name of [...PAGES, ...EXTRAS].filter((n) => n !== "index")) {
+      const page = readFileSync(new URL(`../../../docs/user/${lang}/${name.split("-")[0]}.md`, import.meta.url), "utf8");
+      expect(page, `${lang}/${name}`).toContain(`(/guide/captures/${lang}/${name}.png)`);
+    }
 });
 
 for (const [lang, locale] of Object.entries(LANGS)) {
