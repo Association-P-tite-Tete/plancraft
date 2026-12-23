@@ -48,3 +48,37 @@ export function throttle(fn, ms = 1000, now = () => Date.now(), later = (f, d) =
     }, wait);
   };
 }
+
+const UNITS = { m2: "m²", m3: "m³", mm: "mm" };
+
+/** Mesure de `decency.check` dans sa langue (INV-8) : deux décimales en m² et m³, mm entiers. */
+export function measure(value, unit, lang = "fr") {
+  const digits = unit === "mm" ? 0 : 2;
+  const n = new Intl.NumberFormat(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return `${n.format(value)} ${UNITS[unit] ?? unit}`;
+}
+
+/**
+ * Avertissements de `decency.check` traduits ; sans règle de décence, texte propre au contrôle.
+ * Ceux qui visent des pièces tiennent sur une ligne par code, avec le nom des pièces.
+ */
+export function decencyWarnings(t, report) {
+  const out = [];
+  const byCode = new Map();
+  for (const w of report?.warnings ?? []) {
+    const text =
+      w.code === "rule_missing_for_country" && !report.thresholds
+        ? t("panel-decency-no-rule")
+        : t(`warning-${w.code.replaceAll("_", "-")}`, { rule_id: w.rule_id ?? "" });
+    if (!w.room_id) {
+      out.push({ ...w, text });
+    } else if (byCode.has(w.code)) {
+      byCode.get(w.code).names.push(w.name);
+    } else {
+      const line = { code: w.code, text, names: [w.name] };
+      byCode.set(w.code, line);
+      out.push(line);
+    }
+  }
+  return out.map(({ names, ...w }) => (names ? { ...w, text: `${w.text} (${names.join(", ")})` } : w));
+}

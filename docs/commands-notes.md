@@ -1027,6 +1027,21 @@ l'affichage, sur le total exact.
 - En bref : entrée `{doc}` ; sortie `{methods: [{id, label_key, reference, default}]}` : méthodes du pack de la juridiction du projet (celles du parent pour une région qui n'en déclare pas) ; lecture seule
 - Story : S23.4
 
+# Domaine decency : Décence et habitabilité
+
+Contrôle du logement décent, pièce principale par pièce principale, avec la règle de décence du
+pays du projet (référentiel, INV-7) et, s'il y en a, la règle plus stricte d'un pack régional.
+
+## decency.check
+
+- En bref : entrée `{doc, lot_id?, phase?: "projected"|"existing"}` ; sortie `{rule_ids, sources: [{rule_id, jurisdiction, verified}], thresholds?: {min_area, min_ceiling_height, min_volume}, dwellings: [{lot_id?, number?, ok, main_room_id?, rooms: [{room_id, name, ok, criteria: [{key, unit, measured, threshold, ok}]}]}], warnings: [{code, rule_id?, room_id?, name?}]}`
+- Logements : un par lot d'habitation (`dwelling`), ou le projet entier s'il n'est pas divisé ; avec `lot_id`, ce lot seul. Pièces principales possibles : séjour, salle à manger, chambre, bureau et pièces sans usage ; les pièces non fermées sont ignorées et signalées.
+- Critères (`area` en m², `ceiling_height` en mm, `volume` en m³) mesurés sur la partie habitable de la pièce : surface habitable de `surface.report` ; plus basse hauteur sous plafond de la partie à au moins la hauteur minimale de la surface habitable ; volume intégré sous le plafond (rampants compris, pas surface × hauteur maximale). Pièce conforme : surface et hauteur atteintes, ou volume atteint. Logement conforme : une pièce principale conforme au moins (`main_room_id`, la plus grande).
+- Règle locale (REQ-03) : pour chaque seuil, la valeur la plus stricte des packs de la juridiction du projet et de ses parents (`sources`).
+- `warnings` : `rule_unverified` (décence ou surface habitable), `rule_missing_for_country` (sans règle : pas de logements), `profile_not_rental` (profil réglementaire autre que `rental`, ou absent ; résultats donnés quand même) ; par pièce principale possible : `height_assumed` (sans plafond défini, hauteur du niveau retenue : à mesurer sur place) et `room_not_closed` (pièce ignorée).
+- Erreurs : `doc_not_found`, `lot_not_found`
+- Story : S05.4
+
 # Domaine lot : Lots
 
 Un lot regroupe des pièces d'un ou de plusieurs niveaux (appartement en duplex, cave, parking,
@@ -1077,6 +1092,46 @@ aucun calcul réglementaire ici (surface Carrez : S05.6).
 - Erreurs : `doc_not_found`, `lot_not_found` (identifiant de `lot_ids` inconnu)
 - Story : S05.5
 
+# Domaine weighting : Pondération des surfaces
+
+Coefficients de pondération d'une division en lots : un par usage de pièce, un de situation par
+lot (étage, orientation, vue). Valeurs indicatives fournies (`data/lots/weighting.json`) sans
+caractère normatif ; le géomètre valide la répartition.
+
+## weighting.set
+
+- En bref : entrée `{doc, room_types?: {usage: coef|null}, lots?: {lot_id: coef|null}}` ; sortie `{weighting: {room_types, lots}}` (coefficients en vigueur : chaque usage fourni ou saisi, chaque lot du projet)
+- `null` remet la valeur fournie (usage) ou 1 (lot). Un usage sans valeur, ou une pièce sans usage, compte pour 1. Coefficient accepté : de 0 à 100.
+- Erreurs : `doc_not_found`, `invalid_coefficient` (chemin `/room_types/<usage>` ou `/lots/<id>`), `lot_not_found`
+- Annulation : `weighting.restore` avec la pondération précédente.
+- Story : S05.8
+
+## weighting.restore
+
+- En bref : entrée `{doc, weighting}` ; remet la pondération du projet (annulation de `weighting.set`).
+- Erreurs : `doc_not_found`, `invalid_coefficient` (mêmes bornes que `weighting.set`, chemin sous `/weighting`)
+- Story : S05.8
+
+# Domaine shares : Tantièmes
+
+Répartition d'une base (1000, 10000…) entre les lots au prorata de leur surface pondérée, pour
+préparer l'état descriptif de division.
+
+## shares.compute
+
+- En bref : entrée `{doc, base}` ; sortie `{lots: [{lot_id, number, name?, rooms: [{room_id, name, usage?, floor_mm2, coefficient, weighted_mm2}], floor_mm2, rooms_weighted_mm2, coefficient, weighted_mm2, shares}], base, total, warnings: [{code, lot_id?, number?, room_id?, name?}]}`
+- Surface pondérée d'un lot : somme, sur ses pièces fermées, de la surface au sol (`surface.report`, état projeté) multipliée par le coefficient de l'usage, puis multipliée par le coefficient de situation du lot. Les parties communes ne reçoivent pas de tantièmes.
+- Arrondi par la méthode des plus forts restes : la somme des tantièmes égale la base ; à reste égal, le plus petit identifiant de lot l'emporte.
+- `total` : somme des tantièmes répartis. `warnings` : `room_not_closed` (pièce d'un lot non fermée, absente du calcul : les tantièmes sont faux tant qu'elle n'est pas refermée), `no_weighted_area` (surfaces pondérées toutes nulles : tantièmes à 0, `total` à 0).
+- Erreurs : `doc_not_found`, `invalid_input` (base nulle), `empty_lot` (lot sans pièce fermée ; paramètres `lot_id`, `number`), `invalid_coefficient` (coefficient enregistré hors bornes)
+- Story : S05.8
+
+## shares.export
+
+- En bref : entrée `{doc, path, format: "xlsx"|"ods"|"csv", base, locale?}` ; sortie `{path, rows, warnings}` (avertissements de `shares.compute`)
+- Une feuille, une ligne par lot : numéro, nom, surface au sol, surface pondérée des pièces, coefficient de situation, surface pondérée (formule ARRONDI), tantièmes ; total des tantièmes en formule SOMME. CSV : mêmes colonnes, sans total. Sous le tableau, une note par pièce non fermée, donc non comptée.
+- Erreurs : `doc_not_found`, `invalid_input`, `empty_lot`, `invalid_coefficient`, `no_weighted_area` (rien à répartir : aucun fichier écrit), `write_failed`
+- Story : S05.8
 # Domaine carrez : Surface privative (loi Carrez)
 
 Surface privative des lots de copropriété, pièce par pièce, avec la règle `<pays>.surface.carrez`
@@ -1544,8 +1599,8 @@ projet en a plusieurs (`2.C3`).
 
 ## elec.panel.diagram
 
-- En bref : entrée `{doc, panel_id}` ; sortie `{view_id, paper_mm: [largeur, hauteur], diagram: {lines: [{a, b, object_id?}], texts: [{at, text, height_mm}], bbox}}` ; schéma unifilaire en mm papier (y vers le haut) : arrivée, rail, un groupe par différentiel puis les circuits sans différentiel, puis les autres équipements ; 12 colonnes par rangée au plus (largeur d'une feuille A3), la suite passe à la rangée suivante, reliée à gauche ; par circuit : disjoncteur, numéro, calibre, section, usage (ou libellé), points sur maximum ; `object_id` = équipement ou circuit dessiné ; `view_id` = identifiant du tableau, à passer à `view.render` ou à une planche
-- Erreurs : `doc_not_found`, `panel_not_found`
+- En bref : entrée `{doc, panel_id, width_mm?}` ; sortie `{view_id, paper_mm: [largeur, hauteur], diagram: {lines: [{a, b, object_id?}], texts: [{at, text, height_mm}], bbox}}` ; schéma unifilaire en mm papier (y vers le haut) : arrivée, rail, un groupe par différentiel puis les circuits sans différentiel, puis les autres équipements ; `width_mm` = largeur du schéma (400 par défaut, le cadre d'une A3 ; une fenêtre de feuille impose la sienne si le schéma n'y tient pas) ; au-delà, la suite passe à la rangée suivante, reliée à gauche ; par circuit : disjoncteur, numéro, calibre, section, usage (ou libellé), points sur maximum ; `object_id` = équipement ou circuit dessiné ; `view_id` = identifiant du tableau, à passer à `view.render` ou à une planche
+- Erreurs : `doc_not_found`, `panel_not_found`, `invalid_input` (largeur nulle ou négative)
 - Story : S08.3
 
 ## elec.circuit.create
@@ -2160,7 +2215,8 @@ feuille. Échelles proposées 1:5, 1:10, 1:20, 1:50, 1:100, 1:200, 1:500, et tou
 libre ; sans échelle, celle de la vue. Sans centre réglé, la fenêtre centre l'emprise des objets du
 niveau de la vue (limitée à son cadrage enregistré), ou le dessin entier d'une élévation ou d'une
 coupe, recalculé quand le modèle change. Le dessin est rogné au cadre ; s'il déborde, l'avertissement
-`viewport_clipped` le signale. Le dessin d'une feuille utilise le style standard ; la vue 3D
+`viewport_clipped` le signale. Un nom de repère de coupe ou d'élévation trop grand pour la fenêtre
+n'est pas dessiné : l'avertissement `marker_name_hidden` donne son nom. Le dessin d'une feuille utilise le style standard ; la vue 3D
 arrivera avec S06.2.
 
 ## viewport.add
@@ -2398,7 +2454,7 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 ## view.3d.pick
 
-- En bref : entrée `{doc, view_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; lance un rayon depuis la caméra de la vue ; sortie `{object_id?, part?, point?}` : l'objet visible le plus proche (le même identifiant que dans la vue plan), la partie touchée (`wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`) et le point en mm ; rien sur le ciel ou le sol ; un plafond ne se touche que par en dessous. Sans GPU ; enregistrée avec le rendu (`plancraft_render::command::registry`).
+- En bref : entrée `{doc, view_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; lance un rayon depuis la caméra de la vue ; sortie `{object_id?, part?, point?, face?: {object_id, face?}}` : l'objet visible le plus proche (le même identifiant que dans la vue plan), la partie touchée (`wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`) et le point en mm ; `face` : la face à passer à `material.pick` ou `material.apply` (le sol de la pièce au-dessus d'un plancher, le mur porteur d'un doublage) ; rien sur le ciel ou le sol ; un plafond ne se touche que par en dessous. Sans GPU ; enregistrée avec le rendu (`plancraft_render::command::registry`).
 - Erreurs : `doc_not_found`, `view_not_found`
 - Story : S06.2
 

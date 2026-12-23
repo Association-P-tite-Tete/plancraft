@@ -11,7 +11,7 @@ use crate::scene::{Item, Point, Shape};
 use crate::text::{self, Align};
 
 /// Interligne, en hauteurs de capitale.
-pub const LINE_PITCH: f64 = 1.6;
+pub const LINE_PITCH: f64 = plancraft_geom::marker::LINE_PITCH;
 /// Marge entre le texte et le cadre, en hauteurs de capitale.
 const FRAME_MARGIN: f64 = 0.6;
 /// Décalage du second tracé de la police grasse, en hauteurs de capitale.

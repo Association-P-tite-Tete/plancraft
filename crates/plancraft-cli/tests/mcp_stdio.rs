@@ -510,3 +510,24 @@ fn s14_3_req08_toutes_les_commandes_en_mode_simple() {
         "advanced"
     );
 }
+
+/// S05.4/REQ-06 : `decency.check` par l'outil MCP, rapport par logement et par pièce.
+#[test]
+fn s05_4_req06_controle_de_decence() {
+    let mut c = Client::start("s05_4");
+    let doc = c.ok("project.new", json!({ "name": "Studio", "country": "FR" }))["doc"].clone();
+    let level = c.ok("level.list", json!({ "doc": doc }))["levels"][0]["level_id"].clone();
+    c.ok(
+        "wall.create",
+        json!({ "doc": doc, "level_id": level, "closed": true, "thickness": 200,
+                "points": [[-100, -100], [3100, -100], [3100, 3300], [-100, 3300]] }),
+    );
+    let out = c.ok("decency.check", json!({ "doc": doc }));
+    assert_eq!(out["rule_ids"][0], "fr.decence.main_room");
+    let d = &out["dwellings"][0];
+    assert_eq!(d["ok"], true);
+    let crit = &d["rooms"][0]["criteria"];
+    assert_eq!(crit[0]["key"], "area");
+    assert!((crit[0]["measured"].as_f64().unwrap() - 9.6).abs() < 1e-6);
+    assert_eq!(crit[0]["threshold"], 9.0);
+}

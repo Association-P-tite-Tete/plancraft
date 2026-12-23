@@ -1128,8 +1128,10 @@ impl Query<Workspace> for ElecPanelList {
 pub const DIAGRAM_TEXT_MM: f64 = 2.5;
 /// Largeur d'une colonne (circuit, équipement), en mm papier.
 pub const DIAGRAM_COLUMN_MM: f64 = 32.0;
-/// Colonnes d'une rangée au plus : la largeur utile d'une feuille A3 en paysage.
-pub const DIAGRAM_ROW_COLUMNS: usize = 12;
+/// Largeur du schéma par défaut, en mm papier : celle du cadre d'une feuille A3 en paysage.
+pub const DIAGRAM_WIDTH_MM: f64 = 400.0;
+/// Largeur du schéma en plus de ses colonnes : liaisons à gauche et marges.
+const DIAGRAM_SIDES_MM: f64 = 6.0;
 /// Écart entre le bas d'une rangée et la barre de la suivante, en mm papier.
 const ROW_GAP_MM: f64 = 10.0;
 /// Abscisse de la liaison des barres principales de deux rangées, et de celle d'un groupe coupé.
@@ -1181,33 +1183,9 @@ fn t(lang: &str, key: &str, params: &[(&str, String)]) -> String {
     crate::i18n::translate(lang, key, &m)
 }
 
-/// Texte du schéma coupé entre ses mots, et dans un mot trop long, en lignes de `width` mm au plus.
+/// Texte du schéma en lignes de `width` mm au plus.
 fn wrap(text: &str, width: f64) -> Vec<String> {
-    let fits = |s: &str| plancraft_geom::dimension::text_width(s, DIAGRAM_TEXT_MM) <= width;
-    let mut out: Vec<String> = Vec::new();
-    for w in text.split_whitespace() {
-        if let Some(l) = out.last_mut() {
-            let joined = format!("{l} {w}");
-            if fits(&joined) {
-                *l = joined;
-                continue;
-            }
-        }
-        let mut row = String::new();
-        for c in w.chars() {
-            row.push(c);
-            if !fits(&row) && row.chars().count() > 1 {
-                // Coupe au trait d'union s'il y en a un, sinon à la lettre qui dépasse.
-                let cut = row[..row.len() - c.len_utf8()]
-                    .rfind('-')
-                    .map_or(row.len() - c.len_utf8(), |i| i + 1);
-                let rest = row.split_off(cut);
-                out.push(std::mem::replace(&mut row, rest));
-            }
-        }
-        out.push(row);
-    }
-    out
+    plancraft_geom::dimension::wrap_text(text, DIAGRAM_TEXT_MM, width)
 }
 
 struct Pen {
@@ -1371,7 +1349,7 @@ impl Block<'_> {
 
 /// Blocs du tableau : les différentiels dans l'ordre du tableau, les circuits sans différentiel,
 /// puis les autres équipements.
-fn blocks(panel: &ElecPanel) -> Vec<Block<'_>> {
+fn blocks(panel: &ElecPanel, columns: usize) -> Vec<Block<'_>> {
     let rcds: Vec<&PanelEquipment> = panel
         .equipment
         .iter()
@@ -1406,7 +1384,7 @@ fn blocks(panel: &ElecPanel) -> Vec<Block<'_>> {
             });
             continue;
         }
-        for (k, part) in circuits.chunks(DIAGRAM_ROW_COLUMNS).enumerate() {
+        for (k, part) in circuits.chunks(columns).enumerate() {
             out.push(Block::Group {
                 rcd,
                 circuits: part.to_vec(),
@@ -1424,9 +1402,9 @@ fn blocks(panel: &ElecPanel) -> Vec<Block<'_>> {
     out
 }
 
-/// Rangées du schéma : chaque bloc et son abscisse. Un bloc qui dépasserait la largeur d'une
-/// feuille A3 passe à la rangée suivante ; la suite d'un groupe long occupe la sienne.
-fn rows(blocks: Vec<Block<'_>>) -> Vec<Vec<(Block<'_>, f64)>> {
+/// Rangées du schéma : chaque bloc et son abscisse. Un bloc qui dépasserait `columns`
+/// colonnes passe à la rangée suivante ; la suite d'un groupe long occupe la sienne.
+fn rows(blocks: Vec<Block<'_>>, columns: usize) -> Vec<Vec<(Block<'_>, f64)>> {
     let col = DIAGRAM_COLUMN_MM;
     let is_next = |b: &Block<'_>| matches!(b, Block::Group { next: true, .. });
     let mut out: Vec<Vec<(Block<'_>, f64)>> = Vec::new();
@@ -1439,7 +1417,12 @@ fn rows(blocks: Vec<Block<'_>>) -> Vec<Vec<(Block<'_>, f64)>> {
             (Some(Block::Group { .. }), Block::Other(_)) => col / 2.0,
             _ => 0.0,
         };
-        let full = x + gap + w > col * DIAGRAM_ROW_COLUMNS as f64;
+        // Le libellé d'un groupe d'un seul circuit occupe la moitié de la colonne suivante.
+        let label = match &b {
+            Block::Group { circuits, .. } if circuits.len() <= 1 => col / 2.0,
+            _ => 0.0,
+        };
+        let full = x + gap + w + label > col * columns as f64;
         if full || is_next(&b) || last.is_none_or(is_next) {
             out.push(vec![(b, 0.0)]);
             x = w;
@@ -1454,8 +1437,11 @@ fn rows(blocks: Vec<Block<'_>>) -> Vec<Vec<(Block<'_>, f64)>> {
 /// Schéma unifilaire d'un tableau (REQ-07) : arrivée, barre principale, puis un groupe par
 /// différentiel (son symbole, sa barre et ses circuits), les circuits sans différentiel, et les
 /// autres équipements. Chaque circuit : disjoncteur, numéro, calibre, section, usage, points.
-/// Un grand tableau se dessine sur plusieurs rangées, reliées à gauche.
-pub fn diagram(p: &Project, panel: &ElecPanel) -> Diagram {
+/// Un tableau plus large que `width_mm` ([`DIAGRAM_WIDTH_MM`] par défaut) se dessine sur plusieurs
+/// rangées, reliées à gauche ; une rangée porte au moins une colonne.
+pub fn diagram(p: &Project, panel: &ElecPanel, width_mm: Option<f64>) -> Diagram {
+    let width = width_mm.unwrap_or(DIAGRAM_WIDTH_MM);
+    let columns = (((width - DIAGRAM_SIDES_MM) / DIAGRAM_COLUMN_MM) as usize).max(1);
     let lang = crate::notes::language(p);
     let r = rule(p);
     let listed: BTreeMap<ProjectId, ListedCircuit> = listed(p, panel, r.as_ref())
@@ -1468,7 +1454,10 @@ pub fn diagram(p: &Project, panel: &ElecPanel) -> Diagram {
     };
     // Titre et arrivée.
     let first_bus = -20.0;
-    pen.text([0.0, 6.0], panel.name.clone());
+    let name = wrap(&panel.name, col * columns as f64 - 4.0);
+    for (k, row) in name.iter().rev().enumerate() {
+        pen.text([0.0, 6.0 + k as f64 * DIAGRAM_TEXT_MM * 1.6], row.clone());
+    }
     pen.line([col / 2.0, 0.0], [col / 2.0, first_bus], None);
     pen.text(
         [col / 2.0 + 2.0, -8.0],
@@ -1478,7 +1467,7 @@ pub fn diagram(p: &Project, panel: &ElecPanel) -> Diagram {
     // Barre principale de la dernière rangée reliée, et barre du groupe de la rangée précédente.
     let mut joined = first_bus;
     let mut group_y = first_bus;
-    for (k, row) in rows(blocks(panel)).iter().enumerate() {
+    for (k, row) in rows(blocks(panel, columns), columns).iter().enumerate() {
         let mut bottom = bus_y;
         let first = row.first().map(|(b, _)| b);
         if !matches!(first, Some(Block::Group { next: true, .. })) {
@@ -1535,6 +1524,17 @@ pub fn diagram(p: &Project, panel: &ElecPanel) -> Diagram {
     d
 }
 
+/// Schéma posé dans une fenêtre de largeur `width_mm` : sa disposition par défaut si elle y tient,
+/// sinon, ou dans une fenêtre plus large, des rangées à cette largeur.
+pub fn diagram_within(p: &Project, panel: &ElecPanel, width_mm: f64) -> Diagram {
+    let d = diagram(p, panel, None);
+    if width_mm <= DIAGRAM_WIDTH_MM && d.bbox[2] - d.bbox[0] <= width_mm {
+        d
+    } else {
+        diagram(p, panel, Some(width_mm))
+    }
+}
+
 /// Emprise des traits et des textes, avec 2 mm de marge.
 fn extent(d: &Diagram) -> [f64; 4] {
     let mut b = [
@@ -1570,6 +1570,10 @@ pub fn by_view<'a>(p: &'a Project, id: &str) -> Option<&'a ElecPanel> {
 pub struct DiagramInput {
     pub doc: String,
     pub panel_id: ProjectId,
+    /// Largeur du schéma en mm papier : les circuits passent à la rangée suivante au-delà ; par
+    /// défaut 400, le cadre d'une feuille A3 en paysage. Une rangée porte au moins un circuit.
+    #[serde(default)]
+    pub width_mm: Option<f64>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -1588,14 +1592,17 @@ impl CommandInfo for ElecPanelDiagram {
     type Output = DiagramOutput;
     const NAME: &'static str = "elec.panel.diagram";
     const SUMMARY_KEY: &'static str = "elec-panel-diagram-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "panel_not_found"];
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "panel_not_found", "invalid_input"];
 }
 
 impl Query<Workspace> for ElecPanelDiagram {
     fn run(&self, input: DiagramInput, ws: &Workspace) -> Result<DiagramOutput, CommandError> {
         let p = &ws.doc(&input.doc)?.project;
         let pi = find_panel(p, input.panel_id)?;
-        let d = diagram(p, &p.electrical_panels[pi]);
+        if input.width_mm.is_some_and(|w| !w.is_finite() || w <= 0.0) {
+            return Err(invalid(Self::NAME, "/width_mm"));
+        }
+        let d = diagram(p, &p.electrical_panels[pi], input.width_mm);
         Ok(DiagramOutput {
             view_id: input.panel_id,
             paper_mm: [d.bbox[2] - d.bbox[0], d.bbox[3] - d.bbox[1]],

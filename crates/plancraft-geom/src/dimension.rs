@@ -37,6 +37,36 @@ const STEP: f64 = 1.5;
 /// Nombre maximal de déplacements essayés pour un texte.
 const MAX_STEPS: usize = 400;
 
+/// Texte de hauteur de capitale `h` coupé entre ses mots, et dans un mot trop long, en lignes de
+/// largeur `width` au plus.
+pub fn wrap_text(text: &str, h: f64, width: f64) -> Vec<String> {
+    let fits = |s: &str| text_width(s, h) <= width;
+    let mut out: Vec<String> = Vec::new();
+    for w in text.split_whitespace() {
+        if let Some(l) = out.last_mut() {
+            let joined = format!("{l} {w}");
+            if fits(&joined) {
+                *l = joined;
+                continue;
+            }
+        }
+        let mut row = String::new();
+        for c in w.chars() {
+            row.push(c);
+            if !fits(&row) && row.chars().count() > 1 {
+                // Coupe au trait d'union s'il y en a un, sinon à la lettre qui dépasse.
+                let cut = row[..row.len() - c.len_utf8()]
+                    .rfind('-')
+                    .map_or(row.len() - c.len_utf8(), |i| i + 1);
+                let rest = row.split_off(cut);
+                out.push(std::mem::replace(&mut row, rest));
+            }
+        }
+        out.push(row);
+    }
+    out
+}
+
 /// Largeur d'un texte de hauteur de capitale `h` dans la police à traits.
 pub fn text_width(text: &str, h: f64) -> f64 {
     let n = text.chars().count() as f64;
