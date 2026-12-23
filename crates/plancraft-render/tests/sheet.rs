@@ -517,3 +517,160 @@ fn image_de_la_feuille() {
     assert!(after.difference(&img, 16) > 0.001);
     assert!(dark_in(&after, 30..270, 120..180) > 100, "mur ajouté");
 }
+
+/// Maison cotée avec ses repères de façade, d'élévation intérieure et de coupe.
+fn marked_house(t: &mut T) -> Vec<ProjectId> {
+    let l = t.level.clone();
+    let walls = t.wall(json!([[0, 0], [8000, 0], [8000, 6000], [0, 6000], [0, 0]]));
+    t.ok("dimension.auto", json!({"view_id": "plan"}));
+    let mut out = Vec::new();
+    for (direction, name) in [("south", "Façade sud sur rue"), ("west", "Façade ouest")] {
+        out.push(t.ok(
+            "elevation.create",
+            json!({"kind": "facade", "direction": direction, "name": name}),
+        ));
+    }
+    out.push(t.ok(
+        "elevation.create",
+        json!({"kind": "interior", "wall_id": walls[1], "side": "left", "name": "Cuisine côté évier"}),
+    ));
+    out.push(t.ok(
+        "section.create",
+        json!({"level_id": l, "line": [[5000, -1500], [5000, 7500]], "look": "left", "name": "Coupe sur séjour"}),
+    ));
+    let p = &t.ws.docs[&t.doc].project;
+    let ids: Vec<ProjectId> = p
+        .elevations
+        .iter()
+        .map(|e| e.id)
+        .chain(p.sections.iter().map(|s| s.id))
+        .collect();
+    assert_eq!(ids.len(), out.len());
+    ids
+}
+
+/// Cadre `[xmin, ymin, xmax, ymax]` de chaque ligne de texte des objets `ids`.
+fn names(scene: &Scene, ids: &[ProjectId]) -> Vec<(String, [f64; 4])> {
+    scene
+        .items
+        .iter()
+        .filter(|it| ids.contains(&it.object_id))
+        .filter_map(|it| Some((it.text.clone()?, it.bbox())))
+        .collect()
+}
+
+fn overlap(a: [f64; 4], b: [f64; 4]) -> bool {
+    a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]
+}
+
+/// #536 : les noms des repères restent entiers dans la fenêtre, de la même taille sur le papier à
+/// toutes les échelles, sans se croiser ni couvrir une cote.
+#[test]
+fn noms_des_reperes_entiers_et_lisibles() {
+    let mut t = T::new();
+    let ids = marked_house(&mut t);
+    let view = t.plan_view("1:50");
+    let a1 = t.sheet("A1", "landscape");
+    let mut heights = Vec::new();
+    // Au 1:50, le bord gauche de la fenêtre passe tout près du repère ouest.
+    for (scale, rect) in [
+        ("1:100", [100.0, 100.0, 180.0, 160.0]),
+        ("1:50", [100.0, 100.0, 246.0, 200.0]),
+        ("1:50", [100.0, 100.0, 300.0, 250.0]),
+        ("1:20", [100.0, 20.0, 600.0, 550.0]),
+    ] {
+        let viewport = T::id(
+            &t.ok(
+                "viewport.add",
+                json!({"sheet_id": a1, "view_id": view, "rect_mm": rect, "scale": scale, "center": [4000, 3000]}),
+            )["viewport_id"],
+        );
+        let scene = t.scene(&a1);
+        let rows = names(&scene, &ids);
+        let all: Vec<&str> = rows.iter().map(|r| r.0.as_str()).collect();
+        let all = all.join(" ");
+        for name in ["Façade sud sur rue", "Façade ouest", "Cuisine côté évier"] {
+            assert!(all.contains(name), "{scale} : {all}");
+        }
+        assert_eq!(
+            all.matches("Coupe sur séjour").count(),
+            2,
+            "{scale} : {all}"
+        );
+        for (k, (name, b)) in rows.iter().enumerate() {
+            assert!(
+                b[0] >= rect[0]
+                    && b[1] >= rect[1]
+                    && b[2] <= rect[0] + rect[2]
+                    && b[3] <= rect[1] + rect[3],
+                "{scale} : {name} sort du cadre"
+            );
+            for (other, c) in &rows[..k] {
+                assert!(!overlap(*b, *c), "{scale} : {name} sur {other}");
+            }
+            for it in &scene.items {
+                if it.text.is_some() && it.category.contains("dim") {
+                    assert!(!overlap(*b, it.bbox()), "{scale} : {name} sur une cote");
+                }
+            }
+            if name.contains("évier") {
+                heights.push(b[3] - b[1]);
+            }
+        }
+        t.ok("viewport.delete", json!({"viewport_id": viewport}));
+    }
+    assert!(heights.iter().all(|h| (h - heights[0]).abs() < 1e-6));
+}
+
+/// #536 : à l'écran, les noms restent à leur place habituelle et sur une ligne.
+#[test]
+fn noms_des_reperes_a_l_ecran_inchanges() {
+    let mut t = T::new();
+    let ids = marked_house(&mut t);
+    let scene = plancraft_render::plan_scene(&t.ws.docs[&t.doc].project);
+    let rows = names(&scene, &ids);
+    assert_eq!(rows.len(), 5);
+    assert!(rows.iter().any(|r| r.0 == "Cuisine côté évier"));
+}
+
+/// #536 : le titre d'une vue se pose sous son cadre ; quand une autre vue occupe la place, il
+/// reste dans le cadre.
+#[test]
+fn titre_sous_le_cadre_de_la_vue() {
+    let mut t = T::new();
+    t.wall(json!([
+        [0, 0],
+        [15000, 0],
+        [15000, 15000],
+        [0, 15000],
+        [0, 0]
+    ]));
+    let view = t.plan_view("1:50");
+    let a1 = t.sheet("A1", "landscape");
+    t.ok(
+        "viewport.add",
+        json!({"sheet_id": a1, "view_id": view, "rect_mm": [100, 300, 200, 200]}),
+    );
+    let title = |t: &T| -> Vec<[f64; 4]> {
+        let scene = t.scene(&a1);
+        let is = |it: &&plancraft_render::Item| {
+            matches!(it.text.as_deref(), Some("Plan 1:50" | "Échelle 1:50"))
+        };
+        scene.items.iter().filter(is).map(|it| it.bbox()).collect()
+    };
+    let alone = title(&t);
+    assert_eq!(alone.len(), 2);
+    assert!(
+        alone.iter().all(|b| b[3] < 300.0 && b[1] > 280.0),
+        "{alone:?}"
+    );
+    // Une vue pleine collée dessous : le premier titre reste dans son cadre.
+    t.ok(
+        "viewport.add",
+        json!({"sheet_id": a1, "view_id": view, "rect_mm": [100, 100, 200, 199]}),
+    );
+    let both = title(&t);
+    assert_eq!(both.len(), 4);
+    assert_eq!(both.iter().filter(|b| b[1] >= 300.0).count(), 2, "{both:?}");
+    assert_eq!(both.iter().filter(|b| b[3] < 100.0).count(), 2, "{both:?}");
+}
