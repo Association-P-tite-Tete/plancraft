@@ -39,10 +39,9 @@
       </button>
     {/if}
     {#if toolState && byState[toolState]}
-      <span class="tool-state" data-tool-state={toolState} title={t("legend-phase-tool", { state: name(toolState) })}>
+      <span class="tool-state" data-tool-state={toolState} role="img" aria-label={t("legend-phase-tool", { state: name(toolState) })} title={t("legend-phase-tool", { state: name(toolState) })}>
         <PhaseSwatch look={byState[toolState]} width={16} height={10} />
         <span class="full">{t("legend-phase-tool", { state: name(toolState) })}</span>
-        <span class="short">{name(toolState)}</span>
       </span>
     {/if}
   </div>
@@ -52,10 +51,8 @@
   .legend { display: inline-flex; align-items: center; gap: 2px; }
   .legend button { font-size: 0.923rem; }
   .tool-state { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; font-size: 0.923rem; padding: 2px 6px; border: 1px solid var(--line); border-radius: var(--radius-medium); }
-  .short { display: none; }
-  /* Fenêtre étroite : l'état seul, sa phrase entière au survol. */
-  @media (max-width: 1400px) {
+  /* Fenêtre étroite : le motif seul, sa phrase dans l'info-bulle et le nom accessible. */
+  @media (max-width: 1520px) {
     .full { display: none; }
-    .short { display: inline; }
   }
 </style>

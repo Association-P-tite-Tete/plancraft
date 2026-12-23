@@ -143,12 +143,12 @@ test("S24.19 : état des lieux, démolition, désordre avec photo et rapport de 
 });
 
 // Phase active, légende et outil actif tiennent à côté du mode : aucun bouton de la barre d'outils
-// n'est coupé au bord d'une fenêtre de 1280 px, quel que soit l'outil.
+// n'est coupé, quel que soit l'outil, même avec un nom de niveau long et en phase Existant.
 for (const [lang, locale] of [["fr", "fr-FR"], ["en", "en-US"]]) {
   test.describe(`barre d'outils ${lang}`, () => {
     test.use({ locale, viewport: { width: 1280, height: 800 } });
 
-    test(`S24.19 : la barre d'outils tient à 1280 px (${lang})`, async ({ page }) => {
+    test(`S24.19 : la barre d'outils tient de 1280 à 1600 px (${lang})`, async ({ page }) => {
       await page.goto("./");
       await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
       await page.locator("[data-file=new]").click();
@@ -159,8 +159,35 @@ for (const [lang, locale] of [["fr", "fr-FR"], ["en", "en-US"]]) {
       if (await page.locator("[data-phase-show]").count()) await page.locator("[data-phase-show]").click();
       await expect(page.locator("[data-phase-legend=open]")).toBeVisible();
       const tools = PALETTE.flatMap((trade) => trade.tools.map((x) => x.id));
+      await execute(page, "level.update", { level_id: levels.active, name: "Rez-de-chaussée" });
+      const fits = async (width) => {
+        const over = await page.locator("[data-region=toolbar] .panel").evaluate((bar) => bar.scrollWidth - bar.clientWidth);
+        const box = await page.locator("[data-region=toolbar] [data-mode]").boundingBox();
+        return over <= 0 && box.x + box.width <= width;
+      };
       const cut = [];
       let tried = 0;
+      for (const phase of ["new", "existing"]) {
+        await page.locator(`[data-pick-phase=${phase}]`).click();
+        await expect(page.locator(`[data-active-phase=${phase}]`)).toBeVisible();
+        for (const tool of ["wall", "elec-ev-charger"]) {
+          await page.evaluate((n) => window.plancraft.backend.call("ui_set_tool", { name: n }), tool);
+          await expect(page.locator(`[data-active-tool="${tool}"]`)).toBeVisible();
+          for (const width of [1280, 1400, 1401, 1520, 1521, 1600]) {
+            await page.setViewportSize({ width, height: 800 });
+            if (!(await fits(width))) cut.push(`${phase} ${tool} ${width}`);
+          }
+        }
+      }
+      await page.setViewportSize({ width: 1280, height: 800 });
+      // Rien ne se perd quand la place manque : outil, aide du geste, état de l'objet créé.
+      await page.evaluate(() => window.plancraft.backend.call("ui_set_tool", { name: "wall" }));
+      const words = { fr: [/^Outil : Mur\. .*Entrée ou Échap/, /^Objet créé : Existant/], en: [/^Tool: Wall\. .*Enter or Esc/, /Existing/] }[lang];
+      for (const [selector, text] of [["[data-active-tool=wall]", words[0]], ["[data-tool-state]", words[1]]]) {
+        await expect(page.locator(selector)).toHaveAttribute("aria-label", text);
+        await expect(page.locator(selector)).toHaveAttribute("title", /./);
+      }
+      await expect(page.locator("[data-level]")).toHaveValue(levels.active);
       for (const name of tools) {
         // Un outil peut agir tout de suite (détecter les pièces) ou attendre un objet choisi : la
         // barre ne montre alors pas son nom.
@@ -169,9 +196,7 @@ for (const [lang, locale] of [["fr", "fr-FR"], ["en", "en-US"]]) {
         if (tool !== name) continue;
         await expect(page.locator(`[data-active-tool="${name}"]`)).toBeVisible();
         tried++;
-        const over = await page.locator("[data-region=toolbar] .panel").evaluate((bar) => bar.scrollWidth - bar.clientWidth);
-        const box = await page.locator("[data-region=toolbar] [data-mode]").boundingBox();
-        if (over > 0 || box.x + box.width > 1280) cut.push(name);
+        if (!(await fits(1280))) cut.push(name);
       }
       expect(cut).toEqual([]);
       expect(tried).toBeGreaterThan(20);
