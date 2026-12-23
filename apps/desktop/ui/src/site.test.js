@@ -274,6 +274,43 @@ describe("panneau Terrain (S24.15)", () => {
     expect(ui(backend.calls, "site.set_location")).toHaveLength(0);
   });
 
+  it("saisie en cours gardée au survol du plan et pendant une autre modification", async () => {
+    setBackend((backend = engine({ site: { parcel } })));
+    const { container, rerender } = render(SitePanel, onDoc("doc-1"));
+    await waitFor(() => expect(container.querySelector("[data-site-parcel]")).toBeTruthy());
+    const [lat, lon] = ["lat", "lon"].map((k) => container.querySelector(`[data-site-${k}]`));
+    await fireEvent.input(lat, { target: { value: "43.6" } });
+    await fireEvent.change(lat);
+    // Survol : l'état est renouvelé, le projet n'a pas changé, le terrain n'est pas relu.
+    const reads = ui(backend.calls, "site.get").length;
+    const hover = onDoc("doc-1");
+    hover.state.status.cursor = [1200, 300];
+    await rerender(hover);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(ui(backend.calls, "site.get")).toHaveLength(reads);
+    expect(lat.value).toBe("43.6");
+    // Autre modification du projet : le terrain est relu, la position n'a pas changé.
+    await rerender(onDoc("doc-1", 5));
+    await waitFor(() => expect(ui(backend.calls, "site.get").length).toBeGreaterThan(reads));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(lat.value).toBe("43.6");
+    await fireEvent.input(lon, { target: { value: "1.44" } });
+    await fireEvent.change(lon);
+    await waitFor(() => expect(ui(backend.calls, "site.set_location")).toEqual([{ lat: 43.6, lon: 1.44 }]));
+  });
+
+  it("recherche de l'ancien projet : résultats absents du nouveau", async () => {
+    setBackend((backend = engine({ hold: true })));
+    const { container, rerender } = render(SitePanel, onDoc("doc-1"));
+    await fireEvent.input(container.querySelector("[data-site-query]"), { target: { value: "Talant" } });
+    await fireEvent.click(container.querySelector("[data-site-search]"));
+    await waitFor(() => expect(container.querySelector("[data-site-task]")).toBeTruthy());
+    await rerender(onDoc("doc-2"));
+    backend.release();
+    await waitFor(() => expect(container.querySelector("[data-site-task]")).toBeNull());
+    expect(container.querySelector("[data-site-results]")).toBeNull();
+  });
+
   it("plan de masse annulé : ni « créé », ni retraits à coter", async () => {
     setBackend((backend = engine({ site: { parcel } })));
     const { container, rerender } = render(SitePanel, onDoc("doc-1"));

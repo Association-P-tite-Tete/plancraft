@@ -3,7 +3,7 @@
   // soleil. Il n'a pas de logique propre (INV-1) : chaque action est une commande du registre
   // passée par `api.call` (ui_call), la même dans le bureau et dans le navigateur (INV-2).
   // La recherche du cadastre ne part qu'au clic (S14.2/REQ-04).
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { api } from "../lib/api.js";
   import { formatArea, round2, results, northFromKey, northFromPointer } from "../../../../shared/ui/site/site.js";
 
@@ -36,6 +36,9 @@
   // Document montré : ce qui dépend du projet repart de zéro quand il change.
   let shown = null;
   let reads = 0;
+  // Valeurs enregistrées au dernier passage : un champ n'est réécrit que si la sienne change, une
+  // saisie en cours survit donc aux autres modifications du projet.
+  let saved = {};
 
   let open = $derived(Boolean(app.status.project));
   let parcel = $derived(site?.parcel ?? null);
@@ -43,6 +46,7 @@
   let activePlan = $derived(plans.find((p) => p.id === plan)?.id ?? plans[0]?.id ?? plan ?? null);
 
   function reset() {
+    saved = {};
     [date, time] = DEFAULT_SUN;
     plan = setbacks = images = found = error = null;
     offline = cancelled = false;
@@ -63,25 +67,34 @@
       // Une lecture plus récente est partie : celle-ci peut venir d'un autre projet.
       if (read !== reads) return;
       site = next;
-      north = site?.north_deg ?? 0;
-      ground = site?.ground_ngf_m ?? "";
-      lat = site?.location?.lat ?? "";
-      lon = site?.location?.lon ?? "";
+      const now = {
+        north: site?.north_deg ?? 0,
+        ground: site?.ground_ngf_m ?? "",
+        lat: site?.location?.lat ?? "",
+        lon: site?.location?.lon ?? "",
+        sun: site?.sun?.datetime ?? "",
+      };
+      const changed = (k) => now[k] !== saved[k];
+      if (changed("north")) north = now.north;
+      if (changed("ground")) ground = now.ground;
+      if (changed("lat") || changed("lon")) [lat, lon] = [now.lat, now.lon];
+      if (changed("sun") && now.sun) [date, time] = now.sun.slice(0, 16).split("T");
+      saved = now;
       // Plan annulé ou supprimé : ni « créé », ni retraits à coter dessus.
       if (plan && !site?.plans?.some((p) => p.id === plan)) plan = setbacks = null;
-      if (site?.sun?.datetime) [date, time] = site.sun.datetime.slice(0, 16).split("T");
     } catch {
       if (read === reads) site = null;
     }
   }
 
-  // Relecture après chaque changement du projet (historique) ou changement de document.
+  // Relecture après chaque changement du projet (historique) ou changement de document, et
+  // seulement là : l'état de l'application est aussi rafraîchi à chaque mouvement du pointeur.
+  let version = $derived(
+    JSON.stringify([app.status.doc, app.status.project, app.status.history_len, app.status.history_applied]),
+  );
   $effect(() => {
-    void app.status.doc;
-    void app.status.project;
-    void app.status.history_len;
-    void app.status.history_applied;
-    load();
+    void version;
+    untrack(load);
   });
 
   /** Appel d'une commande ; l'erreur traduite s'affiche en bas du panneau. */
@@ -119,9 +132,9 @@
 
   // Panneau rouvert pendant une tâche : progression, bouton Annuler et résultat reviennent.
   onMount(async () => {
-    const s = await api.taskStatus();
-    if (s?.state !== "running" || task) return;
     try {
+      const s = await api.taskStatus();
+      if (s?.state !== "running" || task) return;
       const out = await watch(s.command, (onstatus) => api.followTask(s, onstatus));
       if (s.command === "cadastre.search") found = results(out);
       if (s.command === "sun.study") images = out.images;
@@ -133,8 +146,11 @@
     event?.preventDefault();
     if (task || !query.trim()) return;
     found = null;
+    const doc = shown;
     try {
-      found = results(await long("cadastre.search", { query: query.trim() }));
+      const out = await long("cadastre.search", { query: query.trim() });
+      // Projet changé pendant la recherche : ses résultats ne vont pas dans l'autre.
+      if (doc === shown) found = results(out);
     } catch {}
   }
 
