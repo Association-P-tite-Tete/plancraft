@@ -244,6 +244,7 @@ impl Query<Workspace> for RulesGet {
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(extend("x-plancraft-check" = {"output": "findings"}))]
 pub struct CheckInput {
     /// Document visé.
     pub doc: String,

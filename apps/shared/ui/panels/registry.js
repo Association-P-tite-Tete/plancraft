@@ -11,8 +11,12 @@ export const PANELS = {
   sheets: () => import("./sheets/SheetsPanel.svelte"),
   diagnostics: () => import("./diagnostics/DiagnosticsPanel.svelte"),
   dossier: () => import("./dossier/DossierPanel.svelte"),
+  rooms: () => import("../../../desktop/ui/src/panels/RoomsPanel.svelte"),
   outline: () => import("../outline/OutlinePanel.svelte"),
   help: () => import("../help/HelpPanel.svelte"),
+  elec: () => import("./elec/ElecPanel.svelte"),
+  takeoff: () => import("../../../desktop/ui/src/panels/TakeoffPanel.svelte"),
+  checks: () => import("../../../desktop/ui/src/panels/ChecksPanel.svelte"),
 };
 
 /** Chargeur du composant `component`, ou `null` s'il n'est pas enregistré. */

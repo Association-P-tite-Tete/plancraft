@@ -31,7 +31,10 @@ test("REQ-01, REQ-05 : exporter télécharge le fichier écrit par le cœur", as
     JSON.parse(window.plancraft.app.call("web_execute", JSON.stringify({ name: "command.list", input: {} }))).commands.map((c) => c.name),
   );
   expect(formats).toContain("gltf");
-  if (!commands.includes("export.pdf")) expect(formats).not.toContain("pdf");
+  // S14.22 : le navigateur a les mêmes exports 2D que le bureau.
+  expect(commands).toContain("export.pdf");
+  for (const f of ["pdf", "dxf", "svg", "png_view"]) expect(formats).toContain(f);
+  expect(formats).not.toContain("dwg");
   await dialog.locator("[data-format=gltf]").click();
   const [download] = await Promise.all([page.waitForEvent("download"), dialog.locator("[data-action=export]").click()]);
   expect(download.suggestedFilename()).toBe("Nouveau projet.glb");
@@ -43,6 +46,96 @@ test("REQ-01, REQ-05 : exporter télécharge le fichier écrit par le cœur", as
   await expect(dialog).toHaveCount(0);
 });
 
+test("S14.22 REQ-02 à REQ-04, REQ-09 : DXF, SVG et PNG téléchargés sans réseau", async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => {
+    const p = window.plancraft;
+    const levels = p.backend.raw("ui_state").levels;
+    p.app.call("web_execute", JSON.stringify({
+      name: "wall.create",
+      input: { doc: p.doc(), level_id: levels.active, points: [[0, 0], [5000, 0]], thickness: 200 },
+    }));
+  });
+  await page.locator("[data-file=export]").click();
+  const dialog = page.locator("[data-export-dialog=export]");
+  await expect(dialog).toBeVisible();
+  const requests = [];
+  page.on("request", (r) => {
+    // Les fichiers de l'application elle-même (police au premier usage) ne sont pas des envois.
+    const own = new URL(r.url()).pathname.includes("/assets/");
+    if (!/^(blob|data):/.test(r.url()) && !own) requests.push(r.url());
+  });
+  for (const [format, ext, head] of [["dxf", "dxf", "SECTION"], ["svg", "svg", "<svg"], ["png_view", "png", "PNG"]]) {
+    await dialog.locator(`[data-format=${format}]`).click();
+    const [download] = await Promise.all([page.waitForEvent("download"), dialog.locator("[data-action=export]").click()]);
+    expect(download.suggestedFilename()).toBe(`Nouveau projet.${ext}`);
+    const path = join(mkdtempSync(join(tmpdir(), "plancraft-export-")), `plan.${ext}`);
+    await download.saveAs(path);
+    expect(readFileSync(path, "latin1")).toContain(head);
+  }
+  expect(requests).toEqual([]);
+});
+
+test("S14.22 REQ-11 : un export long montre sa progression et s'annule sans rien laisser", async ({ page }) => {
+  await start(page);
+  // Projet de référence (deux niveaux et une cave) mis sur des feuilles A0.
+  const reference = readFileSync(new URL("../../../tests/corpus/reference/maison-r1-cave.plancraft", import.meta.url));
+  await page.evaluate((bytes) => {
+    const p = window.plancraft;
+    const run = (name, input) => JSON.parse(p.app.call("web_execute", JSON.stringify({ name, input })));
+    p.app.putFile("/maison.plancraft", new Uint8Array(bytes));
+    p.app.call("web_open", JSON.stringify({ path: "/maison.plancraft" }));
+    const doc = p.doc();
+    const views = run("view.list", { doc }).views.map((v) => v.view_id);
+    for (let i = 0; i < 24; i++) {
+      const { sheet_id } = run("sheet.create", { doc, name: `Planche ${i + 1}`, format: "A0", orientation: "landscape" });
+      run("viewport.add", { doc, sheet_id, view_id: views[i % views.length], rect_mm: [20, 20, 1140, 700], scale: 50 });
+    }
+    p.backend.changed();
+  }, [...reference]);
+  await page.locator("[data-file=export]").click();
+  const dialog = page.locator("[data-export-dialog=export]");
+  await dialog.locator("[data-format=pdf]").click();
+  let downloads = 0;
+  page.on("download", () => (downloads += 1));
+
+  await dialog.locator("[data-action=export]").click();
+  await expect(dialog.locator("[data-progress] progress")).toBeVisible();
+  await dialog.locator("[data-action=cancel-export]").click();
+  await expect(dialog.locator("[data-export-notice]")).toContainText("Export annulé");
+  const status = await page.evaluate(() => window.plancraft.backend.raw("ui_export_status"));
+  expect(status.state).toBe("cancelled");
+  expect(status.error.code).toBe("cancelled");
+  await expect(dialog.locator("[data-progress]")).toHaveCount(0);
+
+  // Relancé jusqu'au bout : la page reste vivante pendant le calcul et le fichier est complet.
+  const seen = page.evaluate(async () => {
+    const percents = new Set();
+    let frames = 0;
+    let state = "running";
+    while (state !== "done" && state !== "failed") {
+      await new Promise((r) => requestAnimationFrame(r));
+      frames += 1;
+      const s = window.plancraft.backend.raw("ui_export_status");
+      state = s.state;
+      if (state === "running") percents.add(s.percent);
+    }
+    return { frames, state, percents: [...percents] };
+  });
+  const [download] = await Promise.all([
+    page.waitForEvent("download", { timeout: 50_000 }),
+    dialog.locator("[data-action=export]").click(),
+  ]);
+  const { state, percents, frames } = await seen;
+  expect(state).toBe("done");
+  expect(frames).toBeGreaterThan(5);
+  expect(percents.some((p) => p > 0 && p < 100)).toBe(true);
+  const path = join(mkdtempSync(join(tmpdir(), "plancraft-export-")), "maison.pdf");
+  await download.saveAs(path);
+  expect(readFileSync(path).subarray(0, 4).toString()).toBe("%PDF");
+  expect(downloads).toBe(1);
+});
+
 test("Ctrl+P ouvre le dialogue Imprimer de PlanCraft", async ({ page }) => {
   await start(page);
   await page.locator("canvas").first().focus();
@@ -50,6 +143,7 @@ test("Ctrl+P ouvre le dialogue Imprimer de PlanCraft", async ({ page }) => {
   const dialog = page.locator("[data-export-dialog=print]");
   await expect(dialog).toBeVisible();
   const canPrint = await page.evaluate(() => window.plancraft.backend.raw("ui_export_dialog").can_print);
+  expect(canPrint).toBe(true);
   // REQ-12 : la mention de la taille réelle accompagne le bouton Imprimer.
   await expect(dialog.locator("[data-print-scale]")).toHaveCount(canPrint ? 1 : 0);
   await expect(dialog.locator("[data-action=print]")).toHaveCount(canPrint ? 1 : 0);

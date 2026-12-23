@@ -34,14 +34,75 @@ export function download(bytes, name, doc = document) {
 /**
  * @param app cœur WebAssembly (`file`)
  * @param raw appel du cœur (`backend.raw`)
+ * @param {(() => Worker) | null} openWorker ouvre un worker d'export (`export.worker.js`) ; sans
+ *   lui, l'export se fait dans la page
+ * @param module module WebAssembly compilé, partagé avec le worker
  */
-export function pagePrinter(app, raw, doc = document) {
-  /** Lance l'export dans le cœur puis télécharge le fichier (REQ-05). */
+export function pagePrinter(app, raw, { doc = document, openWorker = null, module = null } = {}) {
+  /** Worker de l'export en cours. */
+  let worker = null;
+
+  function stop() {
+    worker?.terminate();
+    worker = null;
+  }
+
+  /** Export dans un worker (S14.22/REQ-11) : rend l'état « en cours » ; la suite se lit par
+   *  `ui_export_status`, le fichier est téléchargé à la fin. */
+  function exportInWorker(request, name) {
+    const w = openWorker();
+    let detached;
+    try {
+      detached = raw("web_export_detach", { request });
+    } catch (e) {
+      w.terminate();
+      throw e;
+    }
+    worker = w;
+    const finish = (result, bytes) => {
+      if (worker !== w) return;
+      stop();
+      const status = raw("web_export_finish", { request, ...result });
+      if (status.state === "done" && bytes) download(bytes, name, doc);
+    };
+    w.onmessage = ({ data }) => {
+      if (worker !== w) return;
+      if ("percent" in data) raw("web_export_progress", data);
+      else if ("error" in data) finish({ error: data.error });
+      else finish({ output: data.output }, data.bytes);
+    };
+    w.onerror = (e) => finish({ error: e.message ?? "" });
+    const files = [
+      [detached.project, app.takeFile(detached.project)],
+      ...detached.data.map((key) => [key, app.file(key)]),
+    ].filter(([, bytes]) => bytes);
+    w.postMessage(
+      {
+        module,
+        files,
+        task: detached.task,
+        path: request.path,
+        lang: raw("ui_state").lang,
+        prefs: raw("web_preferences"),
+      },
+      files.map(([, bytes]) => bytes.buffer),
+    );
+    return detached.status;
+  }
+
+  /** Annule l'export en cours : le worker s'arrête, aucun fichier n'est rendu (REQ-11). */
+  function cancelExport() {
+    stop();
+    raw("ui_export_cancel");
+  }
+
+  /** Lance l'export puis télécharge le fichier (REQ-05). */
   function exportFile(request) {
     const dialog = raw("ui_export_dialog");
     const format = dialog.formats.find((f) => f.id === request.format);
     const name = fileName(dialog.file_stem, format, request.options);
     const path = `/export/${name}`;
+    if (openWorker && module) return exportInWorker({ ...request, path }, name);
     const status = raw("ui_export_start", { request: { ...request, path } });
     if (status.state === "done") {
       const bytes = app.file(path);
@@ -75,5 +136,5 @@ export function pagePrinter(app, raw, doc = document) {
     return frame;
   }
 
-  return { exportFile, print };
+  return { exportFile, cancelExport, print };
 }

@@ -7,7 +7,7 @@ panel-lots-name = Nom
 panel-lots-kind = Nature
 panel-lots-rooms = Pièces
 panel-lots-unassigned = Pièces sans lot
-panel-lots-drop-hint = Glisse des pièces ici pour les rattacher au lot.
+panel-lots-drop-hint = Glissez des pièces ici pour les rattacher au lot.
 panel-estimate-title = Estimation
 panel-estimate-margin = Marge
 panel-estimate-total-ht = Total HT
@@ -75,3 +75,75 @@ panel-dossier-missing = Sections omises faute de données :
 panel-dossier-warning-rule-unverified = Surface calculée avec une règle non vérifiée
 panel-dossier-warning-ai-render = Visuel généré par IA, mention ajoutée
 panel-dossier-warning-diagnostic-expired = Diagnostic expiré, à refaire avant la signature
+
+# Panneau Tableau (S24.8)
+panel-elec-name = Tableau
+panel-elec-empty = Aucun tableau électrique dans le projet.
+panel-elec-place-panel = Poser un tableau
+panel-elec-diagram = Schéma
+panel-elec-no-rcd = Sans différentiel
+panel-elec-devices = { $count } appareil(s)
+panel-elec-assign = Affecter la sélection
+panel-elec-unassign = Retirer du circuit
+panel-elec-new-circuit = Nouveau circuit
+panel-elec-no-selection = Sélectionne d'abord des appareils électriques dans la vue.
+panel-elec-moved = { $count } appareil(s) retiré(s) de leur ancien circuit.
+
+# Panneau Pièces, surfaces et lots (S24.7)
+panel-rooms-name = Pièces
+panel-rooms-tab-rooms = Pièces
+panel-rooms-name-col = Nom
+panel-rooms-usage = Usage
+panel-rooms-floor = Au sol
+panel-rooms-habitable = Habitable
+panel-rooms-total = Total du niveau
+panel-rooms-all-levels = Tous les niveaux
+panel-rooms-phase = Phase
+panel-rooms-phase-existing = Existant
+panel-rooms-phase-projected = Projeté
+panel-rooms-empty = Aucune pièce fermée sur ce niveau : fermez les murs pour qu'une pièce apparaisse.
+panel-rooms-select-hint = Clic : sélectionner et cadrer ; double clic : renommer
+panel-lots-create = Créer le lot ({ $count } pièce(s))
+panel-rooms-unverified-badge = non vérifiée
+panel-rooms-unverified-badge-hint = Valeur calculée avec une règle pas encore vérifiée sur le texte officiel.
+
+# Panneau Métrés et estimation (S24.12)
+panel-takeoff-name = Métrés
+panel-takeoff-tab = Métrés
+panel-takeoff-group-by = Regrouper par
+panel-takeoff-by-lot = Lot
+panel-takeoff-by-room = Pièce
+panel-takeoff-by-phase = Phase
+panel-takeoff-ungrouped = Sans groupe
+panel-takeoff-empty = Aucun ouvrage à métrer pour l'instant.
+panel-takeoff-pick-hint = Sélectionner et cadrer les objets de cette ligne
+panel-takeoff-format = Format
+panel-takeoff-path = Fichier
+panel-takeoff-export = Exporter
+panel-takeoff-exported = Tableau écrit : { $path }
+panel-estimate-designation = Désignation
+panel-estimate-quantity = Quantité
+panel-estimate-unit-price = Prix unitaire HT
+panel-estimate-total = Total HT
+panel-estimate-vat-rate = TVA %
+panel-estimate-price-missing = sans prix
+panel-estimate-price-save = Enregistrer le prix
+panel-estimate-frozen-on = figé le { $date }
+panel-estimate-frozen-delta = (bibliothèque : { $delta } d'écart)
+panel-estimate-freeze = Figer les prix
+panel-estimate-freeze-confirm = Copier { $count } prix de la bibliothèque dans le projet ?
+panel-estimate-cancel = Annuler
+panel-estimate-frozen-done = { $count } prix figés dans le projet.
+
+# Panneau Conformité (S24.13)
+panel-checks-name = Conformité
+panel-checks-empty = Aucun point à corriger.
+panel-checks-severity-error = Erreurs
+panel-checks-severity-warning = Avertissements
+panel-checks-severity-advice = Conseils
+panel-checks-pick-hint = Sélectionner l'objet et le cadrer
+panel-checks-source = Source
+panel-checks-all = Tous les contrôles
+panel-checks-version = version { $version }
+panel-checks-verified-on = vérifiée le { $date }
+panel-checks-failed = Le contrôle { $source } n'a pas pu être fait ({ $code }).

@@ -61,6 +61,27 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 - En bref : entrée `{doc, steps: [{command, input}]}` ; exécute les étapes dans l'ordre sur le document `doc` (qui remplace celui de chaque étape), hors historique ; sert d'annulation à une commande modifiante suivie de la détection des pièces (inverse de la commande, puis `room.restore`) ; sortie `{steps}`
 - Story : S05.1
 
+
+# Domaine checks : Contrôles réunis
+
+Tous les contrôles du projet dans une seule liste (S24.13) : chaque commande de contrôle se
+déclare par la marque `x-plancraft-check` de son schéma d'entrée (`output` : forme de sa sortie,
+`findings`, `issues` ou `checks` ; `each` : champ d'identifiant itéré sur une catégorie d'objets ;
+`severity` : gravité d'un contrôle en échec). Aujourd'hui : `rules.check`, `stair.check` (pour
+chaque escalier), `plumb.check`, `kitchen.check` (conseils). Un contrôle ajouté plus tard n'a
+qu'à poser la marque.
+
+## checks.run
+
+- En bref : entrée `{doc, sources?: [commande], severity_min?: "advice"|"warning"|"error", level_id?}` ; sortie `{findings: [{source, severity, message_key, params, object_ids, level_id?, rule_id?, rule_status?, value?, limit?, unit?}], failed_checks: [{source, code}], ran: [commande], warnings: [{code, jurisdiction?}]}` ; requête
+- Gravités : `error`, `warning`, sinon conseil (`info` des règles, `recommendation` de la cuisine) ; résultats triés des erreurs aux conseils
+- Messages : clé du contrôle (`finding-below-min`…) ou `checks-<domaine>-<code>` (`checks-stair-riser-too-high`, `checks-plumb-counter-slope`…) ; valeurs et limites relayées, aucun seuil dans la commande
+- `rule_status` : statut de la règle citée au référentiel (`verified`, `unverified`)
+- Un contrôle en erreur va dans `failed_checks` ; les autres résultats restent
+- `level_id` : passé aux contrôles qui le prennent, escaliers de ce niveau seulement, résultats d'autres niveaux écartés
+- `warnings` : `no_regulatory_check` quand le référentiel n'a aucune règle pour la juridiction du projet
+- Erreurs : `doc_not_found`, `invalid_input`
+- Story : S24.13
 # Domaine project : Projet
 
 Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`, renvoyé par
@@ -1432,6 +1453,7 @@ projet en a plusieurs (`2.C3`).
 - En bref : entrée `{doc, level_id, kind, point: [x, y], height?, suspension?, quantity?, wall_id?, rotation_deg?, device_id?}` ; `height` (appareil mural) en mm au-dessus du sol fini, par défaut celle du type ; `suspension` (appareil au plafond) en mm sous le plafond, 0 par défaut ; sortie `{device_id, room_id?, wall_id?, snap, suggested_wall_id?, suggested_point?, point, height, warnings}` ; `snap` = `attached` (collé, à moins de 200 mm ou mur imposé), `suggested` (libre, face proposée entre 200 et 500 mm) ou `free` ; `point` = point posé (sur la face du mur si accroché) ; `height` = hauteur posée (au plafond : plafond au point moins la suspension) ; `warnings` porte `elec_outside_room` si l'appareil n'est dans aucune pièce (il est posé quand même) ; inverse : `elec.restore`
 - Erreurs : `doc_not_found`, `level_not_found`, `wall_not_found` (mur imposé absent du niveau), `invalid_input` (type inconnu, hauteur négative, quantité nulle, `wall_id` ou `height` pour un appareil au plafond, `suspension` pour un appareil mural ou plus grande que la hauteur du plafond au point)
 - Story : S08.1
+- Interface (S24.8) : un outil `point` par type d'appareil de `data/elec/devices.json` (`outlet`, `switch`, `light`, puis `elec-<type>`) ; un clic à moins de 200 mm d'un mur passe ce `wall_id`, entre 200 et 500 mm l'aperçu montre l'accroche proposée en tireté ; une longueur tapée avant le clic donne `height` (mural) ou `suspension` (plafond)
 
 ## elec.update
 
@@ -1462,6 +1484,7 @@ projet en a plusieurs (`2.C3`).
 - En bref : entrée `{doc, control_id, target_ids, link_ids?}` ; relie la commande à chaque point ; une paire déjà reliée reprend sa liaison ; sortie `{link_ids, assembly}` ; `assembly` = montage des points (`simple`, `two_way` ou `impulse`, le plus complet s'ils diffèrent) ; tout ou rien : une cible refusée n'en relie aucune ; inverse : `elec.link_restore`
 - Erreurs : `doc_not_found`, `device_not_found`, `elec_link_incompatible` (l'appareil ne commande pas, la cible n'est pas commandable, ou bouton-poussoir mêlé à d'autres commandes sur un même point), `invalid_input`
 - Story : S08.2
+- Interface (S24.8) : outil Liaison `elec-link` (raccourci L) : la commande cliquée, puis ses points, Entrée appelle `elec.link` une fois ; refusée, la commande reste choisie ; les liaisons du niveau sont tracées en arcs tant que l'outil est actif
 
 ## elec.unlink
 
@@ -1709,6 +1732,7 @@ entre de plus de 1 mm dans un mur est posé quand même, avec l'avertissement
 - En bref : entrée `{doc, level_id, kind, point: [x, y], rotation_deg?, width?, depth?, height?, wall_id?, fixture_id?}` ; dimensions en mm, par défaut celles du type ; sortie `{fixture_id, item_id, point, rotation_deg, size, room_id?, wall_id?, connections: [{kind, point, height}], warnings}` ; inverse : `object.restore`
 - Erreurs : `doc_not_found`, `level_not_found`, `wall_not_found`, `invalid_input` (type inconnu, dimension nulle)
 - Story : S09.1
+- Interface (S24.9) : un outil `point` par type de `data/plumbing/fixtures.json` (`sink`, `wc`, `shower`, puis `plumb-<type>`) ; l'aperçu montre l'emprise de l'appareil, R la tourne de 90° (`rotation_deg`) ; un clic près d'un mur passe ce `wall_id`, dos au mur
 
 ## plumb.fixture.update
 
@@ -1759,6 +1783,7 @@ du niveau, ou du niveau au-dessus).
 - En bref : entrée `{doc, level_id, network, points: [[x, y, z]…], diameter_mm?, material?, pipe_id?}` ; au moins deux points distincts ; une évacuation sans diamètre reçoit le minimum du référentiel pour les appareils en amont ; sortie `{pipe_id, points, connected_to: [fixture_id], diameter_mm?, slope_pct?: [pente|null], crossings?: [{segment, kind: "wall"|"floor", element_id?, point}], warnings?}` ; inverse : `plumb.pipe.restore`
 - Erreurs : `doc_not_found`, `level_not_found`, `invalid_input`
 - Story : S09.2
+- Interface (S24.9) : outil Réseau `plumb-network` (raccourci E, polyligne) : réseau, diamètre (en mm), pente et hauteur de départ dans la barre ; la pente et la hauteur, réglages de l'outil seul, donnent le `z` de chaque point ; le curseur s'accroche aux raccords des sanitaires à moins de 100 mm et en prend la hauteur ; Entrée appelle la commande une fois ; les défauts de `plumb.check` sont tracés sur le plan
 
 ## plumb.pipe.update
 
@@ -2268,15 +2293,15 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 ## view.fit
 
-- En bref : entrée `{doc, view_id, object_ids?}` ; cadre les objets donnés ou tout le niveau affiché, avec 5 % de marge ; niveau vide : cadre de 10 × 10 m autour de l'origine ; sortie `{view_id, bbox}`
+- En bref : entrée `{doc, view_id, object_ids?}` ; cadre les objets donnés (murs, pièces : S24.7) ou tout le niveau affiché, avec 5 % de marge ; niveau vide : cadre de 10 × 10 m autour de l'origine ; sortie `{view_id, bbox}`
 - Erreurs : `doc_not_found`, `view_not_found`, `object_not_found`
 - Story : S06.1
 
 ## view.render
 
-- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view` peut être l'identifiant d'une élévation (S06.3) ou d'une coupe (S06.4) : dessin cadré en entier, sans grille ; `view` peut aussi être l'identifiant d'une feuille (S11.1) : toute la feuille au 1:1 en mm papier (`scale` `1:1`, `bbox` `[0, 0, largeur, hauteur]`), image aux proportions du papier, grand côté de 2048 pixels par défaut ; `view: "3d"` rend la vue 3D (S06.2) en perspective avec ombres, `scale: "perspective"`, depuis la caméra de la vue ou, avec `object_ids` ou `bbox`, cadrée automatiquement dessus ; `level_id` n'y montre que ce niveau ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
-- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_unavailable` (aucun adaptateur graphique, même logiciel)
-- Story : S02.4, S06.2 (vue `3d`)
+- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view` peut être l'identifiant d'une élévation (S06.3) ou d'une coupe (S06.4) : dessin cadré en entier, sans grille ; `view` peut aussi être l'identifiant d'une feuille (S11.1) : toute la feuille au 1:1 en mm papier (`scale` `1:1`, `bbox` `[0, 0, largeur, hauteur]`), image aux proportions du papier, grand côté de 2048 pixels par défaut ; `view: "3d"` rend la vue 3D (S06.2) en perspective avec ombres, `scale: "perspective"`, depuis la caméra de la vue ou, avec `object_ids` ou `bbox`, cadrée automatiquement dessus ; `level_id` n'y montre que ce niveau ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU ; dans le navigateur, images 2D dessinées par le rendu logiciel du cœur (mêmes maillages, même échantillonnage), vue `3d` pas encore disponible (`render_unavailable`)
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_too_large` (navigateur, plus de 8192 pixels de côté), `render_unavailable` (aucun adaptateur graphique, même logiciel)
+- Story : S02.4, S06.2 (vue `3d`), S14.22 (navigateur)
 
 ## view.app
 
@@ -2297,8 +2322,9 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 - SVG : tracés vectoriels en mm du projet, taille physique = étendue ÷ échelle (`scale` imposée ou celle de la vue ; elle fixe aussi la taille des annotations) ; un groupe nommé par catégorie (`walls`, `dimensions`, `labels`, `rooms`…, avec son nom traduit en `<title>`) ; textes en vrais textes (police DejaVu Sans déclarée), éditables ; calques de fond non repris
 - PNG : `width_px` et `height_px`, un seul : l'autre aux proportions du dessin, aucun : grand côté de 2048 pixels (3D : 16:9) ; 16 384 pixels de côté au plus, rendus par tuiles au-delà de la taille de texture du GPU ; fond blanc par défaut (ciel en 3D), `transparent` : canal alpha
 - Commande longue : servie en tâche aux clients MCP qui le demandent
-- Erreurs : `unsupported_view` (3D en SVG), `image_too_large` (chemin `/width_px` ou `/height_px`), `invalid_input` (`view_id` manquant), `view_not_found`, `level_not_found`, `invalid_scale`, `render_unavailable`, `io_error`
-- Story : S12.10
+- Navigateur (S14.22) : fichier écrit dans la mémoire de la page puis proposé au téléchargement ; PNG dessiné par le rendu logiciel, 8192 pixels de côté au plus ; PNG de la vue 3D pas encore disponible (`render_unavailable`)
+- Erreurs : `unsupported_view` (3D en SVG), `image_too_large` (chemin `/width_px` ou `/height_px`), `render_too_large` (navigateur, plus de 8192 pixels de côté, chemin `/width_px`), `invalid_input` (`view_id` manquant), `view_not_found`, `level_not_found`, `invalid_scale`, `render_unavailable`, `io_error`
+- Story : S12.10, S14.22
 
 ## view.save
 
@@ -3051,6 +3077,15 @@ de PDF y est rasterisée à la finesse du zoom.
 - Aucune règle fiscale codée : le taux de TVA est celui saisi
 - Erreurs : `invalid_input` (champ manquant, taux hors de 0 à 100, `doc` absent en portée projet), `unit_mismatch`, `io_error`
 - Story : S17.4
+
+## pricebook.freeze
+
+- En bref : entrée `{doc, codes?}` ; sortie `{frozen: [{code, unit_price_cents, copied_on}], skipped: [code]}` ; annulation : bordereau du projet précédent (`pricebook.restore`), une seule opération
+- Copie dans le projet, datés du jour, les prix de la bibliothèque de l'utilisateur ; sans `codes`, ceux des codes cités par les lignes de `estimate.build` ; un prix déjà figé est remplacé par celui de la bibliothèque
+- `skipped` : codes sans prix dans la bibliothèque, laissés tels quels
+- Les prix ne se figent que sur demande : bouton « Figer les prix » du panneau Métrés (S24.12)
+- Erreurs : `nothing_to_freeze` (aucun code à copier, projet inchangé), `doc_not_found`
+- Story : S24.12
 
 ## pricebook.import
 

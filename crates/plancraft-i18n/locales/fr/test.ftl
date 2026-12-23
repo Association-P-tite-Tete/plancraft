@@ -8,3 +8,5 @@ test-panic-summary = Commande de test : provoque une panne du programme pour ess
 
 # Clé laissée exprès sans traduction : les tests du repli sur le français (S22.1/REQ-05) s'en servent.
 test-untranslated = Texte de test présent seulement en français.
+test-check-summary = Commande de test : contrôle d'essai marqué pour checks.run.
+test-check-finding = Résultat d'essai.

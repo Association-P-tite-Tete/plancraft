@@ -9,6 +9,7 @@
     "invalid_scale",
     "io_error",
     "level_not_found",
+    "render_too_large",
     "render_unavailable",
     "unsupported_view",
     "view_not_found"

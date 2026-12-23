@@ -1,5 +1,5 @@
 //! Bordereau de prix unitaires (S17.4) : `pricebook.set`, `pricebook.import`, `pricebook.list`,
-//! `pricebook.restore`.
+//! `pricebook.restore` ; `pricebook.freeze` fige en une opération les prix utilisés (S24.12).
 //!
 //! Deux bordereaux : la bibliothèque de l'utilisateur, dans le stockage de l'application
 //! ([`USER_PRICES_KEY`], hors du fichier projet, REQ-02), et la copie datée du projet
@@ -13,6 +13,7 @@
 use plancraft_model::{Price, PriceUnit};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::project::Workspace;
 use crate::template::present;
@@ -669,6 +670,127 @@ impl Mutation<Workspace> for PricebookRestore {
 }
 
 /// Prix d'un bordereau par code.
+// --- pricebook.freeze ------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FreezeInput {
+    /// Document visé.
+    pub doc: String,
+    /// Codes à figer ; absents : tous les codes des lignes de `estimate.build`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub codes: Option<Vec<String>>,
+    /// Réservé à l'historique : prix déjà copiés, rejoués sans relire la bibliothèque.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved: Option<Vec<Price>>,
+}
+
+/// Prix copié dans le projet.
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct Frozen {
+    pub code: String,
+    pub unit_price_cents: i64,
+    /// Date de copie (`AAAA-MM-JJ`).
+    pub copied_on: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct FreezeOutput {
+    pub frozen: Vec<Frozen>,
+    /// Codes sans prix dans la bibliothèque de l'utilisateur, laissés tels quels.
+    pub skipped: Vec<String>,
+    #[serde(skip)]
+    #[schemars(skip)]
+    resolved: Vec<Price>,
+}
+
+/// Fige les prix (S24.12/REQ-07, REQ-08, REQ-10) : copie dans le projet, datés du jour, les prix
+/// de la bibliothèque de l'utilisateur des codes utilisés par l'estimation, en une seule
+/// opération annulable. Les prix ne se figent que sur demande (décision du 2026-12-14).
+pub struct PricebookFreeze;
+impl CommandInfo for PricebookFreeze {
+    type Input = FreezeInput;
+    type Output = FreezeOutput;
+    const NAME: &'static str = "pricebook.freeze";
+    const SUMMARY_KEY: &'static str = "pricebook-freeze-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "nothing_to_freeze", "io_error"];
+}
+impl Mutation<Workspace> for PricebookFreeze {
+    fn run(
+        &self,
+        input: FreezeInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<FreezeOutput>, CommandError> {
+        let mut prices = ws.doc(&input.doc)?.project.prices.clone();
+        let replayed = input.resolved.is_some();
+        let library = input.resolved.unwrap_or_else(|| user_prices(ws));
+        let codes: Vec<String> = match input.codes {
+            _ if replayed => library.iter().map(|p| p.code.clone()).collect(),
+            Some(codes) => codes.iter().map(|c| c.trim().to_owned()).collect(),
+            None => {
+                let built = crate::estimate::EstimateBuild.run(
+                    crate::estimate::BuildInput {
+                        doc: input.doc.clone(),
+                        margin_pct: None,
+                        overrides: Vec::new(),
+                        group_by: Vec::new(),
+                    },
+                    ws,
+                )?;
+                built.lines.into_iter().filter_map(|l| l.code).collect()
+            }
+        };
+        let mut seen = std::collections::BTreeSet::new();
+        let today = ws.now().0[..10].to_owned();
+        let mut frozen = Vec::new();
+        let mut resolved = Vec::new();
+        let mut skipped = Vec::new();
+        for code in codes {
+            if !seen.insert(code.clone()) {
+                continue;
+            }
+            let Some(user) = by_code(&library, &code) else {
+                skipped.push(code);
+                continue;
+            };
+            let mut price = user.clone();
+            let copied_on = match price.copied_on.take() {
+                Some(day) if replayed => day,
+                _ => today.clone(),
+            };
+            price.copied_on = Some(copied_on.clone());
+            frozen.push(Frozen {
+                code: code.clone(),
+                unit_price_cents: price.unit_price_cents,
+                copied_on,
+            });
+            resolved.push(price.clone());
+            match prices.iter().position(|p| p.code == code) {
+                Some(i) => prices[i] = price,
+                None => prices.push(price),
+            }
+        }
+        if frozen.is_empty() {
+            return Err(CommandError::new("nothing_to_freeze").param("skipped", skipped.join(", ")));
+        }
+        let inverse = write(ws, Scope::Project, Some(input.doc), prices)?;
+        Ok(Done {
+            output: FreezeOutput {
+                frozen,
+                skipped,
+                resolved,
+            },
+            inverse,
+        })
+    }
+
+    fn recorded_input(&self, input: &Value, output: &FreezeOutput) -> Value {
+        let mut v = input.clone();
+        v["resolved"] = serde_json::to_value(&output.resolved).unwrap_or(Value::Null);
+        v
+    }
+}
+
 pub fn by_code<'a>(prices: &'a [Price], code: &str) -> Option<&'a Price> {
     prices.iter().find(|p| p.code == code)
 }
@@ -677,5 +799,6 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(PricebookSet)?;
     reg.register_mutation(PricebookImport)?;
     reg.register_query(PricebookList)?;
-    reg.register_mutation(PricebookRestore)
+    reg.register_mutation(PricebookRestore)?;
+    reg.register_mutation(PricebookFreeze)
 }
