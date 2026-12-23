@@ -28,6 +28,46 @@
         },
         {
           "available": true,
+          "command": "wall.split",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-split",
+          "id": "wall-split",
+          "level": "simple",
+          "rank": 22
+        },
+        {
+          "available": true,
+          "command": "wall.join",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-join",
+          "id": "wall-join",
+          "level": "simple",
+          "rank": 24
+        },
+        {
+          "available": true,
+          "command": "wall.extend",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-extend",
+          "id": "wall-extend",
+          "level": "simple",
+          "rank": 26
+        },
+        {
+          "available": true,
+          "command": "wall.offset",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-offset",
+          "id": "wall-offset",
+          "level": "simple",
+          "rank": 28
+        },
+        {
+          "available": true,
           "command": "lining.create",
           "help": "Choisissez l'outil Mur.",
           "help_id": "guide.walls",
@@ -58,6 +98,26 @@
         },
         {
           "available": true,
+          "command": "dropceiling.create",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "dropceiling",
+          "id": "dropceiling",
+          "level": "simple",
+          "rank": 52
+        },
+        {
+          "available": true,
+          "command": "boxing.create",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "boxing",
+          "id": "boxing",
+          "level": "advanced",
+          "rank": 55
+        },
+        {
+          "available": true,
           "command": "stair.create",
           "help": "Un projet commence avec un rez-de-chaussée.",
           "help_id": "guide.levels",
@@ -65,6 +125,16 @@
           "id": "stair",
           "level": "simple",
           "rank": 60
+        },
+        {
+          "available": true,
+          "command": "railing.create",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "railing",
+          "id": "railing",
+          "level": "simple",
+          "rank": 65
         },
         {
           "available": true,
@@ -357,6 +427,56 @@
         },
         {
           "available": true,
+          "command": "dimension.create",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
+          "icon": "dims",
+          "id": "dimension-angular",
+          "level": "advanced",
+          "rank": 12
+        },
+        {
+          "available": true,
+          "command": "dimension.create",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
+          "icon": "dims",
+          "id": "dimension-radius",
+          "level": "advanced",
+          "rank": 14
+        },
+        {
+          "available": true,
+          "command": "annotation.text",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
+          "icon": "text",
+          "id": "annotation-text",
+          "level": "simple",
+          "rank": 15
+        },
+        {
+          "available": true,
+          "command": "annotation.leader",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
+          "icon": "pin",
+          "id": "annotation-leader",
+          "level": "simple",
+          "rank": 16
+        },
+        {
+          "available": true,
+          "command": "level_mark.create",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
+          "icon": "levels",
+          "id": "level-mark",
+          "level": "advanced",
+          "rank": 18
+        },
+        {
+          "available": true,
           "command": "dimension.temporary",
           "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
           "help_id": "guide.dimensions",
@@ -433,6 +553,56 @@
         },
         {
           "available": true,
+          "command": "wall.split",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-split",
+          "id": "wall-split",
+          "level": "simple",
+          "rank": 22
+        },
+        {
+          "available": true,
+          "command": "wall.join",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-join",
+          "id": "wall-join",
+          "level": "simple",
+          "rank": 24
+        },
+        {
+          "available": true,
+          "command": "wall.extend",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-extend",
+          "id": "wall-extend",
+          "level": "simple",
+          "rank": 26
+        },
+        {
+          "available": true,
+          "command": "wall.offset",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-offset",
+          "id": "wall-offset",
+          "level": "simple",
+          "rank": 28
+        },
+        {
+          "available": true,
+          "command": "dropceiling.create",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "dropceiling",
+          "id": "dropceiling",
+          "level": "simple",
+          "rank": 52
+        },
+        {
+          "available": true,
           "command": "stair.create",
           "help": "Un projet commence avec un rez-de-chaussée.",
           "help_id": "guide.levels",
@@ -440,6 +610,16 @@
           "id": "stair",
           "level": "simple",
           "rank": 60
+        },
+        {
+          "available": true,
+          "command": "railing.create",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "railing",
+          "id": "railing",
+          "level": "simple",
+          "rank": 65
         },
         {
           "available": true,
@@ -649,6 +829,26 @@
       "icon": "metier-dims",
       "id": "dimensions",
       "tools": [
+        {
+          "available": true,
+          "command": "annotation.text",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
+          "icon": "text",
+          "id": "annotation-text",
+          "level": "simple",
+          "rank": 15
+        },
+        {
+          "available": true,
+          "command": "annotation.leader",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
+          "icon": "pin",
+          "id": "annotation-leader",
+          "level": "simple",
+          "rank": 16
+        },
         {
           "available": true,
           "command": "dimension.temporary",

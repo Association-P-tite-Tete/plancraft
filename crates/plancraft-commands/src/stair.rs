@@ -867,5 +867,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(StairDelete)?;
     reg.register_mutation(StairRestore)?;
     reg.register_query(StairCheckCmd)?;
-    reg.register_query(StairList)
+    reg.register_query(StairList)?;
+    // Garde-corps (S03.8) : enregistrés ici pour suivre les escaliers qui les portent.
+    crate::railing::register(reg)
 }

@@ -123,7 +123,7 @@
       },
       "versions": [
         {
-          "valid_from": "1997-05-23",
+          "valid_from": "1997-05-29",
           "parameters": {
             "min_height": {
               "value": 1800,
@@ -156,12 +156,14 @@
           "source": {
             "text": "Décret n° 67-223 du 17 mars 1967 (avec la loi n° 65-557 du 10 juillet 1965, article 46)",
             "article": "4-1 et 4-2",
-            "version": "articles issus du décret n° 97-532 du 23 mai 1997",
-            "url": "https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000315098",
-            "consulted_on": "2026-12-10",
-            "consulted_via": "Légifrance refuse les lectures automatiques (HTTP 403) : définition relue par l'INC (fiche du 9 juin 2021) et l'ANIL. Le texte officiel de l'article 46 de la loi n° 65-557 (version du 22 décembre 2014), relu par Cédric Petitcuenot le 2026-12-11, confirme l'exclusion des caves, garages et emplacements de stationnement et renvoie le seuil de surface au décret prévu à l'article 47 ; reste à relire les articles 4-1 et 4-2 du décret n° 67-223 (déductions, 1,80 m, seuil de 8 m²)"
+            "version": "articles 4-1 et 4-2 créés par le décret n° 97-532 du 23 mai 1997, en vigueur depuis le 29 mai 1997, sans modification depuis ; exclusions (caves, garages, emplacements de stationnement) et renvoi du seuil au décret : article 46 de la loi n° 65-557 (version du 22 décembre 2014)",
+            "url": "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000006488230",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "Légifrance refuse les lectures automatiques (HTTP 403) : texte des articles 4-1 et 4-2 lu dans la copie du décret publiée par la CLCV (clcv.org) et dans la version de 1997 publiée par Juridoc (Nouvelle-Calédonie), identiques ; date de vigueur d'après la fiche Légifrance de l'article 4-1 (index de recherche). Article 46 de la loi n° 65-557 relu par Cédric Petitcuenot le 2026-12-11. Valeurs comparées une à une : déductions (murs, cloisons, marches et cages d'escalier, gaines, embrasures de portes et de fenêtres), parties de hauteur « inférieure à 1,80 mètre » non comptées (1,80 m compris), lots ou fractions « d'une superficie inférieure à 8 mètres carrés » non pris en compte."
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Claude (IA), sur le texte du décret n° 67-223"
         }
       ],
       "cases": [

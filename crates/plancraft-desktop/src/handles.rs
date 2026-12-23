@@ -49,7 +49,7 @@ pub struct Linked {
 }
 
 /// Contrat d'une poignée : `{kind, role?, point, axis?, command, field, value?, also?, step?,
-/// input?, center?, base?, scale?, range?, range_error?, unit}`.
+/// input?, center?, base?, scale?, range?, range_error?, unit, relative?}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Handle {
     pub kind: HandleKind,
@@ -95,6 +95,10 @@ pub struct Handle {
     /// Unité de la valeur (saisie au clavier).
     #[serde(default)]
     pub unit: HandleUnit,
+    /// Poignée `move` dont la valeur est le déplacement `[dx, dy]` et non le nouveau point
+    /// (S24.17).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub relative: bool,
 }
 
 /// Glissement d'une poignée en cours.
@@ -212,7 +216,25 @@ impl Drag {
             }
             HandleKind::Move | HandleKind::Toggle => return None,
         };
-        Some(self.snap_step(v))
+        // Une valeur tapée est prise telle quelle : le pas ne vaut que pour le pointeur.
+        Some(match typed {
+            Some(t) => (t * 100.0).round() / 100.0,
+            None => self.snap_step(v),
+        })
+    }
+
+    /// Le glissement ne change rien : ni saisie, ni déplacement retenu (S24.17).
+    pub fn is_idle(&self) -> bool {
+        if !self.typed.is_empty() {
+            return false;
+        }
+        match self.handle.kind {
+            HandleKind::Move => self.start == self.cursor,
+            HandleKind::Rotate => self
+                .scalar()
+                .is_some_and(|v| (v - self.handle.base.unwrap_or(0.0)).rem_euclid(360.0) < 1e-9),
+            HandleKind::Slide | HandleKind::Toggle => false,
+        }
     }
 
     /// Vrai si la valeur demandée sort des bornes de la poignée.
@@ -263,7 +285,11 @@ impl Drag {
                     }
                     None => d,
                 };
-                let p = self.handle.point;
+                let p = if self.handle.relative {
+                    [0.0, 0.0]
+                } else {
+                    self.handle.point
+                };
                 json!([self.snap_step(p[0] + d[0]), self.snap_step(p[1] + d[1])])
             }
         }
@@ -295,6 +321,13 @@ pub fn marker(h: &Handle, r: f64) -> Vec<Point> {
         (HandleKind::Slide, Some("slide")) => {
             vec![[x - r, y], [x, y - r], [x + r, y], [x, y + r], [x - r, y]]
         }
+        // Rond au-dessus de la sélection : tourner (S24.17).
+        (HandleKind::Rotate, _) => (0..=16)
+            .map(|k| {
+                let a = f64::from(k) / 16.0 * std::f64::consts::TAU;
+                [x + r * a.cos(), y + r * a.sin()]
+            })
+            .collect(),
         _ => vec![
             [x - r, y - r],
             [x + r, y - r],
@@ -327,6 +360,7 @@ mod tests {
             range: None,
             range_error: None,
             unit: HandleUnit::Length,
+            relative: false,
         }
     }
 

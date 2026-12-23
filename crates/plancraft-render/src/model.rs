@@ -219,6 +219,19 @@ pub fn plan_scene(p: &Project) -> Scene {
                 });
             }
         }
+        // Garde-corps, rampes et clôtures (S03.8) : tracé en trait de garde-corps.
+        for r in &level.railings {
+            items.push(Item {
+                text: None,
+                object_id: r.id,
+                level_id: level.id,
+                category: "guardrail".into(),
+                version: fingerprint(&r.points),
+                shape: Shape::Polyline(r.points.clone()),
+                layers: Vec::new(),
+                stroke: true,
+            });
+        }
         // Escaliers (S04.3/REQ-11) : emprise, nez de marche (en pointillé au-delà de la ligne de
         // coupe), ligne de foulée et flèche de montée.
         for st in &level.stairs {
