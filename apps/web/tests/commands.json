@@ -262,6 +262,7 @@
     "prefs.reset",
     "prefs.schema",
     "prefs.set",
+    "pricebook.freeze",
     "pricebook.import",
     "pricebook.list",
     "pricebook.restore",

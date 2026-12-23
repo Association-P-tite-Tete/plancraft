@@ -263,6 +263,7 @@
     "prefs.reset": "simple",
     "prefs.schema": "simple",
     "prefs.set": "simple",
+    "pricebook.freeze": "simple",
     "pricebook.import": "simple",
     "pricebook.list": "simple",
     "pricebook.restore": "simple",

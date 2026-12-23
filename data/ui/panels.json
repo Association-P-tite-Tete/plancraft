@@ -92,6 +92,16 @@
       "help_id": "guide.rooms"
     },
     {
+      "id": "takeoff",
+      "component": "takeoff",
+      "icon": "table",
+      "slot": "bottom",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["takeoff.compute", "estimate.build"],
+      "help_id": "guide.takeoff"
+    },
+    {
       "id": "outline",
       "component": "outline",
       "icon": "layers",

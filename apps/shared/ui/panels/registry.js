@@ -14,6 +14,7 @@ export const PANELS = {
   rooms: () => import("../../../desktop/ui/src/panels/RoomsPanel.svelte"),
   outline: () => import("../outline/OutlinePanel.svelte"),
   help: () => import("../help/HelpPanel.svelte"),
+  takeoff: () => import("../../../desktop/ui/src/panels/TakeoffPanel.svelte"),
 };
 
 /** Chargeur du composant `component`, ou `null` s'il n'est pas enregistré. */
