@@ -35,6 +35,7 @@
     "ceiling.below",
     "ceiling.height_at",
     "ceiling.set",
+    "checks.run",
     "command.audit",
     "command.describe",
     "command.list",

@@ -581,6 +581,7 @@ impl Mutation<Workspace> for StairRestore {
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(extend("x-plancraft-check" = {"output": "checks", "each": "stair_id", "severity": "error"}))]
 pub struct CheckInput {
     /// Document visé.
     pub doc: String,

@@ -46,6 +46,7 @@ mod builtin;
 pub mod cadastre;
 pub mod carrez;
 pub mod ceiling;
+pub mod checks;
 mod command;
 pub mod confirm;
 pub mod defect;

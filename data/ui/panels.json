@@ -102,6 +102,16 @@
       "help_id": "guide.takeoff"
     },
     {
+      "id": "checks",
+      "component": "checks",
+      "icon": "check",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["checks.run"],
+      "help_id": "guide.checks"
+    },
+    {
       "id": "outline",
       "component": "outline",
       "icon": "layers",

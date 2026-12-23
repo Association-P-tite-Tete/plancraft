@@ -134,3 +134,16 @@ panel-estimate-freeze = Freeze prices
 panel-estimate-freeze-confirm = Copy { $count } library prices into the project?
 panel-estimate-cancel = Cancel
 panel-estimate-frozen-done = { $count } prices frozen in the project.
+
+# Compliance panel (S24.13)
+panel-checks-name = Compliance
+panel-checks-empty = Nothing to fix.
+panel-checks-severity-error = Errors
+panel-checks-severity-warning = Warnings
+panel-checks-severity-advice = Advice
+panel-checks-pick-hint = Select the object and frame it
+panel-checks-source = Source
+panel-checks-all = All checks
+panel-checks-version = version { $version }
+panel-checks-verified-on = verified on { $date }
+panel-checks-failed = Check { $source } could not run ({ $code }).
