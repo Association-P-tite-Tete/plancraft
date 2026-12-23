@@ -207,6 +207,7 @@ fn reshape(
         .find(|w| w.id == wall_id)
         .expect("mur trouvé");
     let old_len = w.length();
+    let old = [w.start, w.end];
     let delta = along(w.start, start, end);
     for o in &mut w.openings {
         o.offset = round(o.offset + delta);
@@ -258,6 +259,8 @@ fn reshape(
     for a in defect_anchors(&mut p.defects, wall_id) {
         a.offset = round(a.offset + delta);
     }
+    // Un voisin entraîné par `wall.offset` pivote : la direction de prise de vue tourne avec lui.
+    crate::defect::turn_views(&mut p.defects, wall_id, old, [start, end]);
     let w = p.levels[li]
         .walls
         .iter()

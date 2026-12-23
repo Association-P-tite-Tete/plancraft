@@ -615,6 +615,40 @@ fn s24_19_direction_de_photo_mur_pivote() {
             assert_eq!(dir(t, 1), 270.0, "désordre libre");
         },
     );
+    // Voisin entraîné par le décalage du mur auquel il tient par un angle : il pivote aussi.
+    let mut t = T::new();
+    let moved = t.wall([0.0, 0.0], [0.0, 3000.0]);
+    let next = t.wall([0.0, 0.0], [4000.0, 0.0]);
+    t.wall([0.0, 3000.0], [4000.0, 1000.0]);
+    t.defect([2000.0, 2100.0], json!({ "view_dir_deg": 270.0 }));
+    t.defect(
+        [2000.0, 100.0],
+        json!({ "wall_id": next, "view_dir_deg": 270.0 }),
+    );
+    let angle = |t: &T, i: usize| {
+        let d = &t.project().defects[i];
+        let id = d.wall.as_ref().unwrap().wall_id;
+        let w = t.project().levels[0]
+            .walls
+            .iter()
+            .find(|w| w.id == id)
+            .unwrap()
+            .clone();
+        let a = (w.end[1] - w.start[1])
+            .atan2(w.end[0] - w.start[0])
+            .to_degrees();
+        (d.view_dir_deg.unwrap() - a).rem_euclid(360.0)
+    };
+    let was = [angle(&t, 0), angle(&t, 1)];
+    t.followed(
+        "wall.offset",
+        json!({ "wall_ids": [moved], "distance": 1000 }),
+        |t| {
+            assert_ne!(dir(t, 0), 270.0, "le voisin a pivoté");
+            assert!((angle(t, 0) - was[0]).abs() < 0.01);
+            assert!((angle(t, 1) - was[1]).abs() < 0.01);
+        },
+    );
 }
 
 /// Étirer : sans effet tant que le désordre reste sur le mur ; raccourci, il reste au bout, et

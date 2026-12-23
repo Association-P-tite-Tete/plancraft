@@ -328,11 +328,6 @@ impl CommandInfo for WallUpdate {
     ];
 }
 
-/// Direction du tracé d'un mur, en degrés.
-fn heading(start: [f64; 2], end: [f64; 2]) -> f64 {
-    (end[1] - start[1]).atan2(end[0] - start[0]).to_degrees()
-}
-
 impl Mutation<Workspace> for WallUpdate {
     fn run(
         &self,
@@ -421,8 +416,8 @@ impl Mutation<Workspace> for WallUpdate {
             }
         }
         // Désordres rattachés (S24.19) : la direction de prise de vue tourne avec le mur.
-        let turned = heading(start, end) - heading(before.start, before.end);
-        crate::defect::turn_views(&mut p.defects, input.wall_id, turned);
+        let old = [before.start, before.end];
+        crate::defect::turn_views(&mut p.defects, input.wall_id, old, [start, end]);
         Ok(Done {
             output: WallOutput {
                 wall_id: input.wall_id,

@@ -277,9 +277,16 @@ fn anchored(p: &Project, d: &Defect, a: &ElecAnchor) -> Option<[f64; 2]> {
     Some(round_point(f.at(t, f.face(a.side) + out)))
 }
 
-/// Mur `wall_id` tourné de `turned` degrés : la direction de prise de vue de ses désordres tourne
-/// avec lui. L'étape d'annulation vient de [`follow_walls`].
-pub(crate) fn turn_views(defects: &mut [Defect], wall_id: ProjectId, turned: f64) {
+/// Mur `wall_id` retracé de `old` à `new` (départ, fin) : la direction de prise de vue de ses
+/// désordres tourne avec lui. L'étape d'annulation vient de [`follow_walls`].
+pub(crate) fn turn_views(
+    defects: &mut [Defect],
+    wall_id: ProjectId,
+    old: [[f64; 2]; 2],
+    new: [[f64; 2]; 2],
+) {
+    let heading = |[a, b]: [[f64; 2]; 2]| (b[1] - a[1]).atan2(b[0] - a[0]).to_degrees();
+    let turned = heading(new) - heading(old);
     if turned.abs() < 1e-6 {
         return;
     }

@@ -42,11 +42,12 @@
   <Icon id="plan" label={t("menu-view-fit")} />
 </button>
 <span class="sep"></span>
-<label class="level">
+<label class="level" title={t("app-level")}>
   <Icon id="levels" size={18} />
-  <span>{t("app-level")}</span>
+  <span class="level-name">{t("app-level")}</span>
   <select
     data-level
+    aria-label={t("app-level")}
     disabled={!open || !state.levels}
     value={state.levels?.active ?? ""}
     onchange={(e) => run(api.setLevel(e.currentTarget.value))}
@@ -84,14 +85,15 @@
 />
 <span class="spacer"></span>
 {#if state.status.tool !== "select"}
-  <span class="active-tool" data-active-tool={state.status.tool}>
-    {t("tool-active", { tool: t(`tool-${state.status.tool}`) })}
+  <span class="active-tool" data-active-tool={state.status.tool} title={t("tool-active", { tool: t(`tool-${state.status.tool}`) })}>
+    <span class="full">{t("tool-active", { tool: t(`tool-${state.status.tool}`) })}</span>
+    <span class="short">{t(`tool-${state.status.tool}`)}</span>
   </span>
 {/if}
 {#if state.status.tool === "wall" || state.status.tool === "partition"}
-  <span class="hint">{t("tool-wall-hint")}</span>
+  <span class="hint" title={t("tool-wall-hint")}>{t("tool-wall-hint")}</span>
 {:else if state.status.tool === "place"}
-  <span class="hint" data-hint="place">{t("tool-place-hint")}</span>
+  <span class="hint" data-hint="place" title={t("tool-place-hint")}>{t("tool-place-hint")}</span>
 {/if}
 {#if state.status.mode}
   <button
@@ -111,6 +113,15 @@
   .group { display: flex; gap: 2px; }
   .variant { display: inline-flex; align-items: center; gap: 6px; }
   .level { display: inline-flex; align-items: center; gap: 6px; }
-  .active-tool { font-weight: 600; margin-right: 8px; }
-  .hint { color: var(--muted); font-size: 0.923rem; margin-right: 12px; }
+  /* Place manquante : l'aide se raccourcit d'abord, puis le nom de l'outil ; les boutons jamais. */
+  .active-tool, .hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .active-tool { font-weight: 600; margin-right: 8px; flex-shrink: 1; min-width: 8em; text-align: right; }
+  .hint { color: var(--muted); font-size: 0.923rem; margin-right: 12px; flex-shrink: 1000; }
+  .short { display: none; }
+  /* Fenêtre étroite : le nom de l'outil sans « Outil : », le niveau par son icône (son nom reste
+     celui de la liste), l'aide au survol. */
+  @media (max-width: 1400px) {
+    .hint, .full, .level-name { display: none; }
+    .short { display: inline; }
+  }
 </style>

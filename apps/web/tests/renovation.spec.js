@@ -6,6 +6,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 
+/** Outils de la palette en mode avancé, par métier. */
+const PALETTE = JSON.parse(
+  readFileSync(new URL("../../desktop/ui/src/palette.generated.json", import.meta.url), "utf8"),
+).advanced;
+
 /** Image PNG grise de 8 × 8 pixels. */
 function png() {
   const crc = (b) => {
@@ -136,3 +141,40 @@ test("S24.19 : état des lieux, démolition, désordre avec photo et rapport de 
   expect(readFileSync(path).subarray(0, 4).toString()).toBe("%PDF");
   await expect(page.locator("[data-defect-report-state=done]")).toBeVisible();
 });
+
+// Phase active, légende et outil actif tiennent à côté du mode : aucun bouton de la barre d'outils
+// n'est coupé au bord d'une fenêtre de 1280 px, quel que soit l'outil.
+for (const [lang, locale] of [["fr", "fr-FR"], ["en", "en-US"]]) {
+  test.describe(`barre d'outils ${lang}`, () => {
+    test.use({ locale, viewport: { width: 1280, height: 800 } });
+
+    test(`S24.19 : la barre d'outils tient à 1280 px (${lang})`, async ({ page }) => {
+      await page.goto("./");
+      await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+      await page.locator("[data-file=new]").click();
+      await page.evaluate(() => window.plancraft.backend.call("ui_set_mode", { mode: "advanced" }));
+      const levels = await page.evaluate(() => window.plancraft.backend.raw("ui_state").levels);
+      await execute(page, "wall.create", { level_id: levels.active, points: [[0, 0], [5000, 0]] });
+      await page.evaluate(() => window.plancraft.backend.call("ui_set_tool", { name: "wall" }));
+      if (await page.locator("[data-phase-show]").count()) await page.locator("[data-phase-show]").click();
+      await expect(page.locator("[data-phase-legend=open]")).toBeVisible();
+      const tools = PALETTE.flatMap((trade) => trade.tools.map((x) => x.id));
+      const cut = [];
+      let tried = 0;
+      for (const name of tools) {
+        // Un outil peut agir tout de suite (détecter les pièces) ou attendre un objet choisi : la
+        // barre ne montre alors pas son nom.
+        await page.evaluate((n) => window.plancraft.backend.call("ui_set_tool", { name: n }).catch(() => {}), name);
+        const tool = await page.evaluate(() => window.plancraft.backend.raw("ui_state").status.tool);
+        if (tool !== name) continue;
+        await expect(page.locator(`[data-active-tool="${name}"]`)).toBeVisible();
+        tried++;
+        const over = await page.locator("[data-region=toolbar] .panel").evaluate((bar) => bar.scrollWidth - bar.clientWidth);
+        const box = await page.locator("[data-region=toolbar] [data-mode]").boundingBox();
+        if (over > 0 || box.x + box.width > 1280) cut.push(name);
+      }
+      expect(cut).toEqual([]);
+      expect(tried).toBeGreaterThan(20);
+    });
+  });
+}
