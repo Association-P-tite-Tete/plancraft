@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use plancraft_commands::{i18n, CommandError, Env, Origin, Progress};
+use plancraft_model::write_archive;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
@@ -162,8 +163,21 @@ pub struct ExportJob {
     status: Mutex<ExportStatus>,
     cancel: AtomicBool,
     lang: Mutex<String>,
+    /// L'export tourne dans une autre instance du cœur (S14.22/REQ-11).
+    detached: AtomicBool,
     /// Pause après chaque étape publiée (essais de l'annulation), en millisecondes.
     throttle_ms: std::sync::atomic::AtomicU64,
+}
+
+/// Export confié à une autre instance du cœur (S14.22/REQ-11) : une page n'a qu'un fil, le worker
+/// qui calcule reçoit la commande, son entrée et une copie du projet.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DetachedExport {
+    pub command: String,
+    pub input: Value,
+    /// Projet au format `.plancraft`, sans son historique.
+    #[serde(skip)]
+    pub project: Vec<u8>,
 }
 
 impl ExportJob {
@@ -317,11 +331,16 @@ impl Desktop {
             let Some(command) = f["export_command"].as_str() else {
                 continue;
             };
-            // REQ-01 : seulement les commandes de cette application (navigateur sans S14.22).
+            // REQ-01 : seulement les commandes de cette application (S14.22 : DESKTOP_ONLY).
             let Ok(schema) = self.registry.input_schema(command) else {
                 continue;
             };
             let id = f["id"].as_str().unwrap_or_default().to_owned();
+            // Le DWG passe par un convertisseur installé sur l'ordinateur (S12.4) : jamais dans
+            // le navigateur.
+            if cfg!(target_arch = "wasm32") && id == "dwg" {
+                continue;
+            }
             let fixed = f["export_input"].as_object().cloned().unwrap_or_default();
             let kept = memory.options.get(&id).and_then(Value::as_object);
             let options = self.export_options(command, schema, &fixed, kept, &choices);
@@ -418,12 +437,13 @@ impl Desktop {
                         f.choices
                             .iter()
                             // Façade et coupe : choisies par leur nom (`view_id`) ; pas de vue 3D
-                            // en dessin vectoriel.
+                            // en dessin vectoriel, ni dans le navigateur (S14.22).
                             .filter(|c| {
                                 f.name != "view"
                                     || !matches!(c.value.as_str(), Some("elevation" | "section"))
                                         && (c.value != "3d"
-                                            || fixed.get("format") != Some(&json!("svg")))
+                                            || !cfg!(target_arch = "wasm32")
+                                                && fixed.get("format") != Some(&json!("svg")))
                             })
                             .map(|c| {
                                 let v = c
@@ -523,24 +543,114 @@ impl Desktop {
         Ok((format, Value::Object(input)))
     }
 
-    /// Lance l'export (REQ-04, REQ-05) : une tâche longue tourne sur une copie de l'espace de
-    /// travail, hors du fil de l'interface (REQ-06) ; dans le navigateur, sans fils, l'export
-    /// se fait tout de suite. L'état se lit par [`Desktop::export_status`].
-    pub fn export_start(&mut self, req: ExportRequest) -> Result<ExportStatus, UiError> {
+    /// Contrôle la demande et marque l'export en cours.
+    fn export_begin(
+        &mut self,
+        req: &ExportRequest,
+        detached: bool,
+    ) -> Result<(ExportFormat, Value), UiError> {
         if self.export.status().state == ExportState::Running {
             return Err(self.ui_error("export_running", "export-dialog-running", json!({})));
         }
-        let (format, input) = self.export_input(&req)?;
-        let job = self.export.clone();
+        let (format, input) = self.export_input(req)?;
+        let job = &self.export;
         job.cancel.store(false, Ordering::SeqCst);
+        job.detached.store(detached, Ordering::SeqCst);
         *job.lang.lock().unwrap_or_else(|e| e.into_inner()) = self.lang.clone();
         *job.status() = ExportStatus {
             state: ExportState::Running,
             format: Some(req.format.clone()),
             path: Some(req.path.clone()),
-            cancellable: format.long_running,
+            cancellable: detached || format.long_running,
             ..Default::default()
         };
+        Ok((format, input))
+    }
+
+    /// Prépare l'export pour une autre instance du cœur (S14.22/REQ-11). L'hôte lui passe la
+    /// tâche ([`Desktop::export_run_detached`]), rend ici sa progression
+    /// ([`Desktop::export_report`]) et sa fin ([`Desktop::export_finish`]).
+    pub fn export_detach(&mut self, req: &ExportRequest) -> Result<DetachedExport, UiError> {
+        let doc = self.doc_or_err()?;
+        let (format, input) = self.export_begin(req, true)?;
+        let ws = self.ws();
+        let project = ws
+            .doc(&doc)
+            .map(|d| {
+                let app = concat!("PlanCraft ", env!("CARGO_PKG_VERSION"));
+                write_archive(&d.project, &d.assets, &Default::default(), app, ws.now())
+            })
+            .map_err(|e| translated(&self.lang, &e))?;
+        drop(ws);
+        Ok(DetachedExport {
+            command: format.command,
+            input,
+            project,
+        })
+    }
+
+    /// Exécute, dans l'instance de calcul, la tâche préparée par [`Desktop::export_detach`] sur
+    /// la copie du projet rangée sous `project` ; rend la sortie de la commande.
+    pub fn export_run_detached(
+        &mut self,
+        task: DetachedExport,
+        project: &str,
+        progress: Arc<dyn Progress>,
+    ) -> Result<Value, UiError> {
+        let opened = self.execute("project.open", json!({ "path": project }))?;
+        let mut input = task.input;
+        input["doc"] = opened["doc"].clone();
+        self.ws().set_progress(Some(progress));
+        let out = self.execute(&task.command, input);
+        self.ws().set_progress(None);
+        out
+    }
+
+    /// Progression reçue de l'instance de calcul ; `message` est déjà traduit.
+    pub fn export_report(&self, percent: u8, message: &str) {
+        let mut s = self.export.status();
+        if s.state == ExportState::Running {
+            s.percent = percent.min(100);
+            s.message = message.to_owned();
+        }
+    }
+
+    /// Fin de l'export confié à l'instance de calcul. Sans effet sur un export déjà annulé.
+    pub fn export_finish(
+        &mut self,
+        req: &ExportRequest,
+        result: Result<Value, UiError>,
+    ) -> ExportStatus {
+        if self.export.status().state != ExportState::Running {
+            return self.export_status();
+        }
+        if result.is_ok() {
+            if let Some(id) = self.project_id() {
+                remember(self.env.as_ref(), &id, req);
+            }
+        }
+        let mut s = self.export.status();
+        s.cancellable = false;
+        match result {
+            Ok(out) => {
+                s.state = ExportState::Done;
+                s.percent = 100;
+                s.output = out;
+            }
+            Err(e) => {
+                s.state = ExportState::Failed;
+                s.error = Some(e);
+            }
+        }
+        s.clone()
+    }
+
+    /// Lance l'export (REQ-04, REQ-05) : une tâche longue tourne sur une copie de l'espace de
+    /// travail, hors du fil de l'interface (REQ-06) ; dans le navigateur, sans fils, l'export
+    /// se fait tout de suite. L'état se lit par [`Desktop::export_status`].
+    pub fn export_start(&mut self, req: ExportRequest) -> Result<ExportStatus, UiError> {
+        let (format, input) = self.export_begin(&req, false)?;
+        let job = self.export.clone();
         let mut ws = self.ws().clone();
         ws.set_progress(Some(job.clone() as Arc<dyn Progress>));
         let registry = self.registry.clone();
@@ -599,10 +709,19 @@ impl Desktop {
         self.export.status().clone()
     }
 
-    /// Demande l'arrêt de l'export en cours (REQ-07).
+    /// Demande l'arrêt de l'export en cours (REQ-07). Un export confié à une autre instance est
+    /// annulé tout de suite : l'hôte arrête cette instance, qui n'a rien écrit ici.
     pub fn export_cancel(&self) {
-        if self.export.status().state == ExportState::Running {
-            self.export.cancel.store(true, Ordering::SeqCst);
+        let mut s = self.export.status();
+        if s.state != ExportState::Running {
+            return;
+        }
+        self.export.cancel.store(true, Ordering::SeqCst);
+        if self.export.detached.load(Ordering::SeqCst) {
+            let e = CommandError::new(plancraft_commands::codes::CANCELLED);
+            s.state = ExportState::Cancelled;
+            s.cancellable = false;
+            s.error = Some(translated(&self.lang, &e));
         }
     }
 

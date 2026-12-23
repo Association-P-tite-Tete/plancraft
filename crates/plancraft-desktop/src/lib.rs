@@ -49,7 +49,7 @@ use plancraft_render::tools::{wall_snap_targets, ToolEvent, WallTool};
 #[cfg(not(target_arch = "wasm32"))]
 use plancraft_render::Image;
 use plancraft_render::PlanRenderer;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::inspector::Form;
@@ -135,7 +135,7 @@ pub const ROTATE_STEP_DEG: f64 = 90.0;
 pub const HANDLE_PX: f64 = 6.0;
 
 /// Erreur rendue à l'interface : code stable et message traduit.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UiError {
     pub code: String,
     pub message: String,
