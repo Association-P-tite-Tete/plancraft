@@ -76,6 +76,8 @@ class Notes(unittest.TestCase):
         text = release.notes("v0.2.0", self.PRS, ["Windows (MSI, NSIS)", "macOS (DMG)"])
         self.assertIn("Windows (MSI, NSIS) : non signé", text)
         self.assertIn("macOS (DMG) : non signé", text)
+        self.assertIn("« Ouvrir quand même »", text)
+        self.assertNotIn("« Ouvrir quand même »", release.notes("v0.2.0", self.PRS, ["Windows (MSI, NSIS)"]))
         self.assertNotIn("non signé", release.notes("v0.2.0", self.PRS, []))
 
     def test_titre_epique_depuis_docs(self):

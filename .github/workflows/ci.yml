@@ -299,16 +299,22 @@ jobs:
             apps/desktop/target/release/bundle/msi/*.msi
             apps/desktop/target/release/bundle/nsis/*.exe
             apps/desktop/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+      # À part : cette construction comptait dans les dix minutes de l'essai et le faisait expirer.
+      - name: CLI de l'essai de démarrage
+        if: runner.os != 'Windows'
+        run: cargo build --release --locked -p plancraft-cli --target-dir apps/desktop/target
+      # macOS : essai du .dmg monté, comme chez l'utilisateur.
       - name: Essai de démarrage
         if: runner.os != 'Windows'
         continue-on-error: ${{ runner.os == 'macOS' }}
         timeout-minutes: 10
         run: |
-          cargo build --release --locked -p plancraft-cli --target-dir apps/desktop/target
-          app=apps/desktop/target/release/plancraft
-          if [ -n "${{ matrix.target }}" ]; then app=apps/desktop/target/${{ matrix.target }}/release/plancraft; fi
-          PLANCRAFT_CLI=apps/desktop/target/release/plancraft-cli PLANCRAFT_APP="$app" \
-            apps/desktop/tests/smoke.sh sortie-desktop | tee -a "$GITHUB_STEP_SUMMARY"
+          export PLANCRAFT_CLI=apps/desktop/target/release/plancraft-cli
+          if [ "$RUNNER_OS" = macOS ]; then
+            scripts/ci/smoke_dmg.sh apps/desktop/target/universal-apple-darwin/release/bundle/dmg/*.dmg sortie-desktop
+          else
+            PLANCRAFT_APP=apps/desktop/target/release/plancraft apps/desktop/tests/smoke.sh sortie-desktop
+          fi | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always() && runner.os != 'Windows'
         with:
