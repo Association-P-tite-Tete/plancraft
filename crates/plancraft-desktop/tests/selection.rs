@@ -387,7 +387,15 @@ fn req11_menu_contextuel() {
     let labels: Vec<&str> = menu.iter().map(|e| e.label.as_str()).collect();
     assert_eq!(
         labels,
-        ["Dupliquer", "Symétrie", "Réseau", "Supprimer", "Propriétés"]
+        [
+            "Dupliquer",
+            "Symétrie",
+            "Réseau",
+            "Supprimer",
+            "Marquer comme existant",
+            "Marquer comme neuf",
+            "Propriétés"
+        ]
     );
     assert_eq!(menu[0].shortcut.as_deref(), Some("Ctrl+D"));
     assert!(menu.iter().all(|e| e.enabled));

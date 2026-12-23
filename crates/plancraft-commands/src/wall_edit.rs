@@ -1,7 +1,7 @@
 //! Édition des murs (S03.11) : `wall.split`, `wall.join`, `wall.extend`, `wall.offset`, et leur
 //! annulation commune `wall.edit_restore`.
 //!
-//! Baies, niches, doublages, accroches (appareils, objets muraux, meubles) et élévations
+//! Baies, niches, doublages, accroches (appareils, objets muraux, meubles, désordres) et élévations
 //! intérieures et zones de revêtement suivent les murs modifiés (REQ-02, REQ-12). Quand le départ d'un mur bouge, les
 //! éléments repérés depuis ce départ gardent leur place dans le plan : leur distance est
 //! recalculée. Les pièces et planchers liés se recalculent après la commande
@@ -15,9 +15,9 @@ use plancraft_geom::wall_edit::{
 };
 use plancraft_geom::{Point, TOLERANCE};
 use plancraft_model::{
-    Cabinet, ElecAnchor, ElecDevice, Elevation, Finishes, HingeSide, Level, Lining, ObjectPhase,
-    PlacedObject, Project, ProjectId, Wall, WallAlignment, WallFinishZone, WallShape, WallSide,
-    ZoneSegment,
+    Cabinet, Defect, ElecAnchor, ElecDevice, Elevation, Finishes, HingeSide, Level, Lining,
+    ObjectPhase, PlacedObject, Project, ProjectId, Wall, WallAlignment, WallFinishZone, WallShape,
+    WallSide, ZoneSegment,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -70,6 +70,17 @@ fn anchors(level: &mut Level) -> Vec<&mut ElecAnchor> {
     );
     v.extend(level.cabinets.iter_mut().filter_map(|c| c.wall.as_mut()));
     v
+}
+
+/// Désordres rattachés au mur `wall_id` (S24.19).
+fn defect_anchors(
+    defects: &mut [Defect],
+    wall_id: ProjectId,
+) -> impl Iterator<Item = &mut ElecAnchor> {
+    defects
+        .iter_mut()
+        .filter_map(|d| d.wall.as_mut())
+        .filter(move |a| a.wall_id == wall_id)
 }
 
 fn swap_alignment(a: WallAlignment) -> WallAlignment {
@@ -196,6 +207,7 @@ fn reshape(
         .find(|w| w.id == wall_id)
         .expect("mur trouvé");
     let old_len = w.length();
+    let old = [w.start, w.end];
     let delta = along(w.start, start, end);
     for o in &mut w.openings {
         o.offset = round(o.offset + delta);
@@ -244,6 +256,11 @@ fn reshape(
     for a in anchors(level).into_iter().filter(|a| a.wall_id == wall_id) {
         a.offset = round((a.offset + delta).clamp(0.0, len));
     }
+    for a in defect_anchors(&mut p.defects, wall_id) {
+        a.offset = round(a.offset + delta);
+    }
+    // Un voisin entraîné par `wall.offset` pivote : la direction de prise de vue tourne avec lui.
+    crate::defect::turn_views(&mut p.defects, wall_id, old, [start, end]);
     let w = p.levels[li]
         .walls
         .iter()
@@ -537,6 +554,10 @@ impl Mutation<Workspace> for WallSplit {
             an.wall_id = b_id;
             an.offset = round(an.offset - cut);
         }
+        for an in defect_anchors(&mut p.defects, w.id).filter(|an| an.offset > cut) {
+            an.wall_id = b_id;
+            an.offset = round(an.offset - cut);
+        }
         // Zone de revêtement à cheval : un morceau sur chaque mur, dans l'ordre de la zone (le
         // sens de parcours se lit sur ses voisins).
         let forward: BTreeMap<ProjectId, bool> = level
@@ -791,7 +812,8 @@ impl Mutation<Workspace> for WallJoin {
         let level = &mut p.levels[li];
         level.walls[wa] = joined;
         level.walls.retain(|w| w.id != idb);
-        for an in anchors(level).into_iter() {
+        let defects = p.defects.iter_mut().filter_map(|d| d.wall.as_mut());
+        for an in anchors(level).into_iter().chain(defects) {
             if an.wall_id == ida {
                 an.offset = round(an.offset + shift_a);
             } else if an.wall_id == idb {

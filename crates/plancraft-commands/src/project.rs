@@ -504,6 +504,9 @@ pub struct Workspace {
     rules: Option<Arc<plancraft_rules::Referential>>,
     /// Mode de validation et réponses de la commande en cours (S02.7).
     confirmation: crate::confirm::Confirmation,
+    /// Opérations de l'historique en cours de rétablissement ou de rejeu : déjà acceptées, elles
+    /// ne repassent pas un contrôle ajouté depuis.
+    replaying: bool,
     /// Presse-papiers de session (S01.9) : dernier extrait copié par `edit.copy`, jamais
     /// enregistré.
     pub clipboard: Option<crate::edit::Extract>,
@@ -534,6 +537,7 @@ impl Workspace {
             progress: None,
             rules: None,
             confirmation: crate::confirm::Confirmation::default(),
+            replaying: false,
             clipboard: None,
             previewer: None,
             assistant: None,
@@ -568,6 +572,19 @@ impl Workspace {
     /// Règle la validation des commandes suivantes (S02.7) : mode et réponses par point.
     pub fn set_confirmation(&mut self, confirmation: crate::confirm::Confirmation) {
         self.confirmation = confirmation;
+    }
+
+    /// La commande en cours vient de l'historique (rétablir, rejouer).
+    pub fn replaying(&self) -> bool {
+        self.replaying
+    }
+
+    /// Exécute `f` comme un rétablissement ou un rejeu.
+    pub(crate) fn as_replay<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+        let before = std::mem::replace(&mut self.replaying, true);
+        let out = f(self);
+        self.replaying = before;
+        out
     }
 
     /// Réglage de validation en cours.

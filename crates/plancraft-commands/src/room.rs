@@ -219,6 +219,11 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
         steps.push(step);
         target_doc = Some(doc);
     }
+    // Désordres rattachés aux murs qui ont bougé (S24.19).
+    for (doc, step) in crate::defect::follow_walls(before, after) {
+        steps.push(step);
+        target_doc = Some(doc);
+    }
     // Plans de travail qui suivent leurs meubles (S10.2/REQ-04).
     for (doc, step) in crate::worktop::sync(before, after) {
         steps.push(step);

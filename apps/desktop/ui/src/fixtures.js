@@ -175,7 +175,7 @@ export function appState(over = {}) {
     lang: "fr",
     strings,
     status: {
-      project: "Maison", path: null, modified: true, tool: "select", scale: "1:50", zoom: 100,
+      project: "Maison", doc: "doc-1", path: null, modified: true, tool: "select", scale: "1:50", zoom: 100,
       level_id: "L1", cursor: [1234.4, -50], drawing_length: null, assistants: 0, log_len: 3, history_len: 4, history_applied: 4,
       mode: "advanced", tools: ["select", "wall", "partition", "place", "dimension", "section", "layer"],
       palette: palettes.advanced,

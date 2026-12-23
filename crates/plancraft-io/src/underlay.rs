@@ -157,6 +157,29 @@ pub fn decode_image(bytes: &[u8]) -> Result<Raster, UnderlayError> {
     })
 }
 
+/// Image réduite pour que son grand côté tienne en `max` pixels, redressée d'après l'orientation
+/// notée par l'appareil photo (EXIF) ; une image plus petite garde sa taille.
+pub fn reduced_image(bytes: &[u8], max: u32) -> Result<Raster, UnderlayError> {
+    use image::ImageDecoder;
+    let invalid = |e: image::ImageError| UnderlayError::Invalid(e.to_string());
+    let mut decoder =
+        image::ImageReader::with_format(std::io::Cursor::new(bytes), image_format(bytes)?)
+            .into_decoder()
+            .map_err(invalid)?;
+    let orientation = decoder.orientation().map_err(invalid)?;
+    let mut img = image::DynamicImage::from_decoder(decoder).map_err(invalid)?;
+    if img.width().max(img.height()) > max {
+        img = img.thumbnail(max, max);
+    }
+    img.apply_orientation(orientation);
+    let img = img.into_rgba8();
+    Ok(Raster {
+        width: img.width(),
+        height: img.height(),
+        rgba: img.into_raw(),
+    })
+}
+
 /// Dimensions d'une image matricielle, lues dans son en-tête.
 pub fn image_size(bytes: &[u8]) -> Result<(u32, u32), UnderlayError> {
     let (w, h) = image::ImageReader::with_format(std::io::Cursor::new(bytes), image_format(bytes)?)

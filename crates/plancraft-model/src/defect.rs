@@ -4,7 +4,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::ProjectId;
+use crate::{ElecAnchor, ProjectId};
 
 /// Type de désordre.
 #[derive(
@@ -52,6 +52,10 @@ impl DefectKind {
     }
 }
 
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
+}
+
 /// Désordre repéré sur un niveau.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -64,6 +68,14 @@ pub struct Defect {
     pub level_id: ProjectId,
     /// Position en plan, en mm.
     pub position: [f64; 2],
+    /// Mur auquel le désordre est rattaché (S24.19) : il le suit quand le mur bouge. Absent :
+    /// désordre libre, qui garde sa position.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall: Option<ElecAnchor>,
+    /// Distance entre la face du mur `wall` et le désordre, en mm : positive devant la face,
+    /// négative dans l'épaisseur du mur.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub wall_gap: f64,
     pub kind: DefectKind,
     /// Gravité : 1 (mineure), 2 (moyenne), 3 (grave).
     #[schemars(range(min = 1, max = 3))]

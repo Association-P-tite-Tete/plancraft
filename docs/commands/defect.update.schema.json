@@ -10,7 +10,8 @@
     "file_not_found",
     "invalid_input",
     "io_error",
-    "unsupported_image"
+    "unsupported_image",
+    "wall_not_found"
   ],
   "input": {
     "$defs": {
@@ -142,6 +143,15 @@
           "null"
         ],
         "x-plancraft-mode": "simple"
+      },
+      "wall_id": {
+        "description": "Mur auquel rattacher le désordre : il le suivra. Absent : inchangé,\nou le mur le plus proche si `position` est donnée ; `null` : détaché.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -166,6 +176,14 @@
           "type": "string"
         },
         "type": "array"
+      },
+      "wall_id": {
+        "description": "Mur auquel le désordre est rattaché ; absent : désordre libre.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
       }
     },
     "required": [

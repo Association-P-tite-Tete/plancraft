@@ -9,7 +9,12 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use plancraft_model::{sha256_hex, Asset, Defect, DefectKind, Project, ProjectId};
+use plancraft_geom::wall_edit::{round, round_point};
+use plancraft_geom::WallFrame;
+use plancraft_model::{
+    sha256_hex, Asset, Defect, DefectKind, ElecAnchor, Level, Project, ProjectId, WallSide,
+    WallType,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -87,9 +92,7 @@ fn add_photos(
                 .at(format!("/photos/{i}"))
         };
         let kind = plancraft_io::underlay::sniff(&bytes).ok_or_else(unsupported)?;
-        if kind == plancraft_io::underlay::Kind::Pdf
-            || plancraft_io::underlay::image_size(&bytes).is_err()
-        {
+        if kind == plancraft_io::underlay::Kind::Pdf {
             return Err(unsupported());
         }
         if bytes.len() as u64 > max {
@@ -98,12 +101,29 @@ fn add_photos(
                 .param("max", max)
                 .at(format!("/photos/{i}")));
         }
+        // Décodée en entier : une image illisible manquerait au rapport de visite sans un mot.
+        if plancraft_io::underlay::decode_image(&bytes).is_err() {
+            return Err(unsupported());
+        }
         let name = path
             .rsplit(['/', '\\'])
             .next()
             .filter(|n| !n.is_empty())
             .map(str::to_owned);
         loaded.push((sha256_hex(&bytes), kind.media_type(), name, bytes));
+    }
+    let direct = !ws.replaying();
+    let d = ws.doc(doc)?;
+    // Une photo de l'historique a pu être admise avant ce contrôle : le rejeu la garde.
+    for (i, id) in existing.iter().enumerate().filter(|_| direct) {
+        // Une photo déjà portée par un désordre a été contrôlée à son ajout.
+        let known = d.project.defects.iter().any(|x| x.photos.contains(id));
+        let bad = |b: &Arc<Vec<u8>>| plancraft_io::underlay::decode_image(b).is_err();
+        if !known && d.assets.get(id).is_some_and(bad) {
+            return Err(CommandError::new("unsupported_image")
+                .param("path", id.clone())
+                .at(format!("/asset_ids/{i}")));
+        }
     }
     let d = ws.doc_mut(doc)?;
     for (i, id) in existing.iter().enumerate() {
@@ -146,6 +166,201 @@ fn find(p: &Project, id: ProjectId) -> Result<usize, CommandError> {
         .iter()
         .position(|d| d.id == id)
         .ok_or_else(|| defect_not_found(id))
+}
+
+// --- Rattachement à un mur (S24.19) --------------------------------------------------------------
+
+/// Écart sous lequel un désordre est déjà à sa place contre son mur, en mm.
+const IN_PLACE: f64 = 0.01;
+
+/// Rattachement du point `p` : au mur `wall_id` s'il est donné, sinon au mur le plus proche à
+/// moins de [`crate::elec::SNAP_ATTACH_DISTANCE`] de son épaisseur. Rend l'accroche et la
+/// distance à la face ; le point ne bouge pas. `None` : aucun mur en face du point.
+fn attach(
+    level: &Level,
+    types: &[WallType],
+    p: [f64; 2],
+    wall_id: Option<ProjectId>,
+) -> Option<(ElecAnchor, f64)> {
+    let mut best: Option<([f64; 2], ElecAnchor, f64)> = None;
+    for w in level
+        .walls
+        .iter()
+        .filter(|w| wall_id.is_none_or(|id| id == w.id))
+    {
+        let f = WallFrame::of(w, types);
+        let (dx, dy) = (p[0] - f.origin[0], p[1] - f.origin[1]);
+        let t = dx * f.d[0] + dy * f.d[1];
+        let s = dx * f.n[0] + dy * f.n[1];
+        // Les angles débordent des tracés d'au plus une épaisseur de mur.
+        let (len, over) = (w.length(), f.hi - f.lo);
+        if t < -over || t > len + over {
+            continue;
+        }
+        let past = (-t).max(t - len).max(0.0);
+        let away = (s - f.hi).max(f.lo - s).max(0.0);
+        let middle = (f.hi + f.lo) / 2.0;
+        // À égalité (raccord de deux murs), celui dont l'axe est le plus proche.
+        let rank = [past.hypot(away), (s - middle).abs()];
+        if wall_id.is_none() && rank[0] > crate::elec::SNAP_ATTACH_DISTANCE {
+            continue;
+        }
+        if best.as_ref().is_some_and(|b| b.0 <= rank) {
+            continue;
+        }
+        let (side, gap) = if s >= middle {
+            (WallSide::Left, s - f.hi)
+        } else {
+            (WallSide::Right, f.lo - s)
+        };
+        let anchor = ElecAnchor {
+            wall_id: w.id,
+            offset: round(t),
+            side,
+        };
+        best = Some((rank, anchor, round(gap)));
+    }
+    best.map(|(_, a, gap)| (a, gap))
+}
+
+/// Le point `p` du niveau `level_id` est-il en face du mur `wall_id` ? Un désordre ne se rattache
+/// pas à un mur qu'il dépasse.
+pub fn beside(p: &Project, level_id: ProjectId, wall_id: ProjectId, point: [f64; 2]) -> bool {
+    p.levels
+        .iter()
+        .find(|l| l.id == level_id)
+        .is_some_and(|l| attach(l, &p.wall_types, point, Some(wall_id)).is_some())
+}
+
+/// Pose le désordre `d` au point `position`. `asked` : mur demandé, `null` pour un désordre
+/// libre, absent pour le mur le plus proche.
+fn place(
+    p: &Project,
+    d: &mut Defect,
+    position: [f64; 2],
+    asked: Option<Option<ProjectId>>,
+) -> Result<(), CommandError> {
+    let level = p.levels.iter().find(|l| l.id == d.level_id);
+    if let Some(Some(id)) = asked {
+        if !level.is_some_and(|l| l.walls.iter().any(|w| w.id == id)) {
+            return Err(CommandError::new("wall_not_found")
+                .param("wall_id", id.to_string())
+                .at("/wall_id"));
+        }
+    }
+    let found = match (level, asked) {
+        (Some(l), None) => attach(l, &p.wall_types, position, None),
+        (Some(l), Some(Some(id))) => Some(
+            attach(l, &p.wall_types, position, Some(id))
+                .ok_or_else(|| invalid("/wall_id", "not_beside_wall"))?,
+        ),
+        _ => None,
+    };
+    d.position = position;
+    d.wall_gap = found.as_ref().map_or(0.0, |(_, gap)| *gap);
+    d.wall = found.map(|(a, _)| a);
+    Ok(())
+}
+
+/// Position d'un désordre rattaché, d'après la place actuelle de son mur ; `None` si le mur a
+/// disparu. Un mur raccourci garde le désordre à son bout.
+fn anchored(p: &Project, d: &Defect, a: &ElecAnchor) -> Option<[f64; 2]> {
+    let level = p.levels.iter().find(|l| l.id == d.level_id)?;
+    let w = level.walls.iter().find(|w| w.id == a.wall_id)?;
+    let f = WallFrame::of(w, &p.wall_types);
+    let over = f.hi - f.lo;
+    let out = match a.side {
+        WallSide::Left => d.wall_gap,
+        WallSide::Right => -d.wall_gap,
+    };
+    let t = a.offset.clamp(-over, w.length() + over);
+    Some(round_point(f.at(t, f.face(a.side) + out)))
+}
+
+/// Mur `wall_id` retracé de `old` à `new` (départ, fin) : la direction de prise de vue de ses
+/// désordres tourne avec lui. L'étape d'annulation vient de [`follow_walls`].
+pub(crate) fn turn_views(
+    defects: &mut [Defect],
+    wall_id: ProjectId,
+    old: [[f64; 2]; 2],
+    new: [[f64; 2]; 2],
+) {
+    let heading = |[a, b]: [[f64; 2]; 2]| (b[1] - a[1]).atan2(b[0] - a[0]).to_degrees();
+    let turned = heading(new) - heading(old);
+    if turned.abs() < 1e-6 {
+        return;
+    }
+    for d in defects.iter_mut() {
+        if d.wall.as_ref().is_some_and(|a| a.wall_id == wall_id) {
+            d.view_dir_deg = d.view_dir_deg.map(|v| norm(v + turned));
+        }
+    }
+}
+
+/// Suite de toute commande modifiante (S24.19) : les désordres rattachés aux murs qui ont bougé
+/// les suivent ; ceux dont le mur a disparu restent en place, libres. Rend, par document,
+/// l'étape d'annulation qui remet les désordres d'avant.
+pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, Inverse)> {
+    let mut steps = Vec::new();
+    for (name, doc) in after.docs.iter_mut() {
+        let Some(old) = before.docs.get(name).map(|d| &d.project) else {
+            continue;
+        };
+        let p = &doc.project;
+        let still = old.wall_types == p.wall_types
+            && old.levels.len() == p.levels.len()
+            && old
+                .levels
+                .iter()
+                .zip(&p.levels)
+                .all(|(a, b)| a.id == b.id && a.walls == b.walls);
+        if still || p.defects.is_empty() {
+            continue;
+        }
+        let mut defects = p.defects.clone();
+        for d in &mut defects {
+            let Some(a) = &d.wall else { continue };
+            // Niveau supprimé : l'annulation le rend avec ses murs.
+            if !p.levels.iter().any(|l| l.id == d.level_id) {
+                continue;
+            }
+            match anchored(p, d, a) {
+                Some(q) => {
+                    if (q[0] - d.position[0]).hypot(q[1] - d.position[1]) > IN_PLACE {
+                        d.position = q;
+                    }
+                }
+                None => {
+                    d.wall = None;
+                    d.wall_gap = 0.0;
+                }
+            }
+        }
+        doc.project.defects = defects;
+        if doc.project.defects != old.defects {
+            steps.push((
+                name.clone(),
+                Inverse::new(
+                    DefectRestore::NAME,
+                    RestoreInput {
+                        doc: name.clone(),
+                        defects: old.defects.clone(),
+                        assets: old.assets.clone(),
+                    },
+                ),
+            ));
+        }
+    }
+    steps
+}
+
+/// Mur demandé, repris de l'historique : une opération enregistrée avant le rattachement ne
+/// nomme pas de mur, et son désordre reste libre comme il l'était.
+fn asked_wall(ws: &Workspace, asked: Option<Option<ProjectId>>) -> Option<Option<ProjectId>> {
+    match asked {
+        None if ws.replaying() => Some(None),
+        a => a,
+    }
 }
 
 // --- defect.restore ----------------------------------------------------------------------------
@@ -201,6 +416,14 @@ pub struct AddInput {
     pub level_id: ProjectId,
     /// Position en plan `[x, y]`, en mm.
     pub position: [f64; 2],
+    /// Mur auquel rattacher le désordre : il le suivra. Absent : le mur le plus proche, à moins
+    /// de 200 mm ; `null` : aucun, le désordre garde sa position.
+    #[serde(
+        default,
+        deserialize_with = "crate::template::present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub wall_id: Option<Option<ProjectId>>,
     pub kind: DefectKind,
     /// Gravité : 1 (mineure), 2 (moyenne), 3 (grave).
     pub severity: u8,
@@ -227,6 +450,9 @@ pub struct AddOutput {
     pub number: u32,
     /// Photos jointes (ressources du projet).
     pub photos: Vec<String>,
+    /// Mur auquel le désordre est rattaché ; absent : désordre libre.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wall_id: Option<ProjectId>,
 }
 
 /// `defect.add` : pose un repère de désordre numéroté (REQ-01), avec ses photos (REQ-02) et sa
@@ -244,6 +470,7 @@ impl CommandInfo for DefectAdd {
     const ERRORS: &'static [&'static str] = &[
         "doc_not_found",
         "level_not_found",
+        "wall_not_found",
         "unsupported_image",
         "asset_not_found",
         "asset_too_large",
@@ -272,25 +499,32 @@ impl Mutation<Workspace> for DefectAdd {
             return Err(invalid("/defect_id", "id_taken"));
         }
         let inverse = restore(ws, &input.doc)?;
-        let photos = add_photos(ws, &input.doc, &input.photos, &input.asset_ids)?;
-        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let p = &ws.doc(&input.doc)?.project;
         let number = p.defects.iter().map(|d| d.number).max().unwrap_or(0) + 1;
-        p.defects.push(Defect {
+        let mut d = Defect {
             id,
             number,
             level_id: input.level_id,
             position: input.position,
+            wall: None,
+            wall_gap: 0.0,
             kind: input.kind,
             severity: input.severity,
             comment: clean(input.comment),
-            photos: photos.clone(),
+            photos: Vec::new(),
             view_dir_deg: input.view_dir_deg.map(norm),
-        });
+        };
+        place(p, &mut d, input.position, asked_wall(ws, input.wall_id))?;
+        let photos = add_photos(ws, &input.doc, &input.photos, &input.asset_ids)?;
+        d.photos = photos.clone();
+        let wall_id = d.wall.as_ref().map(|a| a.wall_id);
+        ws.doc_mut(&input.doc)?.project.defects.push(d);
         Ok(Done {
             output: AddOutput {
                 defect_id: id,
                 number,
                 photos,
+                wall_id,
             },
             inverse,
         })
@@ -303,6 +537,7 @@ impl Mutation<Workspace> for DefectAdd {
             o.remove("photos");
             o.insert("asset_ids".into(), serde_json::json!(output.photos));
             o.insert("defect_id".into(), output.defect_id.to_string().into());
+            o.insert("wall_id".into(), serde_json::json!(output.wall_id));
         }
         v
     }
@@ -318,6 +553,14 @@ pub struct UpdateInput {
     pub defect_id: ProjectId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub position: Option<[f64; 2]>,
+    /// Mur auquel rattacher le désordre : il le suivra. Absent : inchangé,
+    /// ou le mur le plus proche si `position` est donnée ; `null` : détaché.
+    #[serde(
+        default,
+        deserialize_with = "crate::template::present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub wall_id: Option<Option<ProjectId>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kind: Option<DefectKind>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -348,6 +591,9 @@ pub struct DefectOutput {
     pub defect_id: ProjectId,
     /// Photos du repère après modification (ressources).
     pub photos: Vec<String>,
+    /// Mur auquel le désordre est rattaché ; absent : désordre libre.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wall_id: Option<ProjectId>,
 }
 
 /// `defect.update` : modifie un désordre ; son numéro ne change pas.
@@ -360,6 +606,7 @@ impl CommandInfo for DefectUpdate {
     const ERRORS: &'static [&'static str] = &[
         "doc_not_found",
         "defect_not_found",
+        "wall_not_found",
         "unsupported_image",
         "asset_not_found",
         "asset_too_large",
@@ -381,11 +628,15 @@ impl Mutation<Workspace> for DefectUpdate {
             input.view_dir_deg.flatten(),
         )?;
         let inverse = restore(ws, &input.doc)?;
+        let mut placed = current.clone();
+        if input.position.is_some() || input.wall_id.is_some() {
+            let at = input.position.unwrap_or(current.position);
+            let p = &ws.doc(&input.doc)?.project;
+            place(p, &mut placed, at, asked_wall(ws, input.wall_id))?;
+        }
         let added = add_photos(ws, &input.doc, &input.add_photos, &input.asset_ids)?;
         let d = &mut ws.doc_mut(&input.doc)?.project.defects[i];
-        if let Some(p) = input.position {
-            d.position = p;
-        }
+        *d = placed;
         if let Some(k) = input.kind {
             d.kind = k;
         }
@@ -405,10 +656,12 @@ impl Mutation<Workspace> for DefectUpdate {
             d.view_dir_deg = v.map(norm);
         }
         let photos = d.photos.clone();
+        let wall_id = d.wall.as_ref().map(|a| a.wall_id);
         Ok(Done {
             output: DefectOutput {
                 defect_id: input.defect_id,
                 photos,
+                wall_id,
             },
             inverse,
         })
@@ -420,6 +673,9 @@ impl Mutation<Workspace> for DefectUpdate {
         if let Some(o) = v.as_object_mut() {
             if o.remove("add_photos").is_some() {
                 o.insert("asset_ids".into(), serde_json::json!(output.photos));
+            }
+            if o.contains_key("position") {
+                o.insert("wall_id".into(), serde_json::json!(output.wall_id));
             }
         }
         v
@@ -487,6 +743,16 @@ pub struct ListedDefect {
     pub number: u32,
     pub level_id: ProjectId,
     pub position: [f64; 2],
+    /// Mur auquel le désordre est rattaché ; absent : désordre libre.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wall_id: Option<ProjectId>,
+    /// Pièce où se trouve le repère, calculée d'après sa position (S24.19/REQ-09) ; un repère
+    /// posé sur un mur va à la pièce la plus proche. Absente : hors de toute pièce.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub room_id: Option<ProjectId>,
+    /// Nom de cette pièce.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub room_name: Option<String>,
     pub kind: DefectKind,
     /// Type dans la langue du projet.
     pub kind_label: String,
@@ -501,6 +767,39 @@ pub struct ListedDefect {
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct ListOutput {
     pub defects: Vec<ListedDefect>,
+}
+
+/// Distance au contour d'une pièce en deçà de laquelle un repère posé hors d'elle (sur un mur)
+/// lui est rattaché, en mm.
+const ROOM_REACH: f64 = 500.0;
+
+/// Pièce du repère `d` : celle qui le contient, sinon la plus proche à [`ROOM_REACH`] près.
+fn room_of<'a>(p: &'a Project, d: &Defect) -> Option<&'a plancraft_model::Room> {
+    use plancraft_geom::{ceiling::contains, siteplan::closest_on_segment};
+    let level = p.levels.iter().find(|l| l.id == d.level_id)?;
+    let gap = |r: &plancraft_model::Room| {
+        r.polygon
+            .iter()
+            .flat_map(|ring| ring.iter().zip(ring.iter().cycle().skip(1)))
+            .map(|(a, b)| {
+                let q = closest_on_segment(d.position, *a, *b);
+                (q[0] - d.position[0]).hypot(q[1] - d.position[1])
+            })
+            .fold(f64::INFINITY, f64::min)
+    };
+    let inside = level
+        .rooms
+        .iter()
+        .find(|r| contains(&r.polygon, d.position));
+    inside.or_else(|| {
+        level
+            .rooms
+            .iter()
+            .map(|r| (gap(r), r))
+            .filter(|(g, _)| *g <= ROOM_REACH)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, r)| r)
+    })
 }
 
 /// Type d'un désordre dans la langue `lang`.
@@ -539,11 +838,15 @@ impl Query<Workspace> for DefectList {
         Ok(ListOutput {
             defects: defects
                 .into_iter()
-                .map(|d| ListedDefect {
+                .map(|d| (d, room_of(p, d)))
+                .map(|(d, room)| ListedDefect {
                     defect_id: d.id,
                     number: d.number,
                     level_id: d.level_id,
                     position: d.position,
+                    wall_id: d.wall.as_ref().map(|a| a.wall_id),
+                    room_id: room.map(|r| r.id),
+                    room_name: room.map(|r| r.name.clone()),
                     kind: d.kind,
                     kind_label: kind_label(&lang, d.kind),
                     severity: d.severity,
