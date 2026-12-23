@@ -284,6 +284,11 @@ jobs:
           args=(--bundles "${{ matrix.bundles }}")
           if [ -n "${{ matrix.target }}" ]; then args+=(--target "${{ matrix.target }}"); fi
           bash ../../scripts/ci/run_annotated.sh "Paquets ${{ matrix.os }}" ./ui/node_modules/.bin/tauri build --verbose "${args[@]}"
+      # Sans sceau valide sur tout le paquet, macOS dit l'application téléchargée « endommagée » et ne
+      # propose pas « Ouvrir quand même » (signature ad hoc : `signingIdentity` de tauri.conf.json).
+      - name: Signature du paquet macOS
+        if: runner.os == 'macOS'
+        run: codesign --verify --deep --strict --verbose=2 apps/desktop/target/universal-apple-darwin/release/bundle/macos/PlanCraft.app
       - uses: actions/upload-artifact@v4
         with:
           name: plancraft-desktop-${{ runner.os }}
