@@ -35,6 +35,16 @@ pub(crate) fn item(object: ProjectId, level: ProjectId, category: &str, shape: S
 pub fn elevation_scene(p: &Project, e: &Elevation) -> Result<(Scene, [f64; 4]), CommandError> {
     let d = plancraft_commands::elevation::drawing(p, e)?;
     let mut items = Vec::new();
+    // Parements d'abord : les traits passent au-dessus.
+    for c in plancraft_commands::elevation::claddings(p, &d) {
+        let category = crate::mesh::cladding_category(&c.color);
+        for poly in c.polygons {
+            items.push(Item {
+                stroke: false,
+                ..item(ProjectId::nil(), e.id, &category, Shape::Polygon(poly))
+            });
+        }
+    }
     for l in &d.lines {
         let category = match l.kind {
             LineKind::Visible => "elevation",

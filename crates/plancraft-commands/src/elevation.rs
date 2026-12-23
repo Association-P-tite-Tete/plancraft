@@ -5,7 +5,7 @@
 //! toujours à jour du modèle (REQ-08). L'identifiant d'une élévation sert d'identifiant de vue
 //! (`view.render`).
 
-use plancraft_geom::elevation::{self, Drawing, ElevationError};
+use plancraft_geom::elevation::{self, Drawing, ElevationError, Line, LineKind, SurfaceKind};
 use plancraft_model::{Elevation, ElevationKind, Project, ProjectId, WallSide};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -131,7 +131,125 @@ pub fn drawing(p: &Project, e: &Elevation) -> Result<Drawing, CommandError> {
             .param("elevation_id", e.id.to_string()),
     })?;
     crate::kitchen_services::overlay(p, e, &mut d);
+    if e.kind == ElevationKind::Facade && !d.lines.is_empty() {
+        roof_marks(p, e, &mut d);
+    }
     Ok(d)
+}
+
+/// Hauteurs d'égout et de faîtage d'une façade, à gauche du dessin avec celles des niveaux.
+fn roof_marks(p: &Project, e: &Elevation, d: &mut Drawing) {
+    let language = crate::notes::language(p);
+    let mut marks: Vec<(&str, f64)> = Vec::new();
+    for (eave, ridge) in elevation::roof_heights(p) {
+        if ridge - eave < 1.0 {
+            marks.push(("elevation-roof-flat", ridge));
+        } else {
+            marks.push(("elevation-roof-eave", eave));
+            marks.push(("elevation-roof-ridge", ridge));
+        }
+    }
+    marks.sort_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(b.0)));
+    marks.dedup_by(|a, b| a.0 == b.0 && (a.1 - b.1).abs() < 10.0);
+    let u0 = d.bbox[0];
+    let gap = 1.5 * elevation::TEXT_MM * f64::from(e.scale);
+    for (key, z) in marks {
+        d.lines.push(Line {
+            a: [u0, z],
+            b: [u0 + elevation::LEVEL_OVERHANG, z],
+            kind: LineKind::Level,
+            object_id: None,
+        });
+        // Un texte trop proche d'un autre monte au-dessus de lui.
+        let mut at = z;
+        let mut taken: Vec<f64> = d.texts.iter().map(|t| t.at[1]).collect();
+        taken.sort_by(f64::total_cmp);
+        for t in taken {
+            if (at - t).abs() < gap {
+                at = t + gap;
+            }
+        }
+        let altitude = elevation::altitude(z, &p.language);
+        let params = serde_json::Map::from_iter([("altitude".to_owned(), altitude.into())]);
+        d.texts.push(elevation::Text {
+            at: [u0, at],
+            text: crate::i18n::translate(&language, key, &params),
+            height_mm: elevation::TEXT_MM,
+        });
+    }
+}
+
+/// Parement d'une façade : morceaux vus d'un même matériau, avec sa couleur et son nom.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Cladding {
+    /// Matériau, ou `wall`, `roof`, `glass`, `door` quand l'objet n'en a pas.
+    pub key: String,
+    pub label: String,
+    /// `#rrggbb`.
+    pub color: String,
+    /// Contours `[u, z]` en mm du dessin.
+    pub polygons: Vec<Vec<[f64; 2]>>,
+}
+
+/// Couleurs des surfaces sans matériau choisi.
+const CLADDING_DEFAULTS: [(&str, &str); 4] = [
+    ("wall", "#f3efe6"),
+    ("roof", "#c4c4c4"),
+    ("glass", "#b9d6e6"),
+    ("door", "#d8cbb8"),
+];
+
+/// Parements d'une façade, un par matériau : murs, toitures, vitrages, portes. Vide pour une
+/// élévation intérieure.
+pub fn claddings(p: &Project, d: &Drawing) -> Vec<Cladding> {
+    let materials = crate::material::all(p);
+    let mut out: Vec<Cladding> = Vec::new();
+    for f in &d.fills {
+        let id = f.surface.object_id;
+        let holder = crate::material::holder(p, id);
+        let (fallback, material) = match f.surface.kind {
+            SurfaceKind::Wall(side) => {
+                let face = match side {
+                    WallSide::Left => "left",
+                    WallSide::Right => "right",
+                };
+                let m = holder.and_then(|h| crate::material::effective(p, h, Some(face)).0);
+                ("wall", m)
+            }
+            SurfaceKind::Roof => ("roof", p.finishes.objects.get(&id).cloned()),
+            SurfaceKind::Door => ("door", p.finishes.objects.get(&id).cloned()),
+            SurfaceKind::Glass => ("glass", None),
+        };
+        let found = material.and_then(|m| materials.iter().find(|x| x.material_id == m));
+        let key = found.map_or(fallback, |m| m.material_id.as_str());
+        if let Some(c) = out.iter_mut().find(|c| c.key == key) {
+            c.polygons.extend(f.polygons.iter().cloned());
+            continue;
+        }
+        let default = CLADDING_DEFAULTS.iter().find(|(k, _)| *k == fallback);
+        out.push(Cladding {
+            key: key.to_owned(),
+            label: found.map_or_else(
+                || {
+                    crate::i18n::translate(
+                        &crate::notes::language(p),
+                        &format!("elevation-cladding-{fallback}"),
+                        &serde_json::Map::new(),
+                    )
+                },
+                |m| m.name.clone(),
+            ),
+            color: found.map_or_else(
+                || default.map_or("#ffffff", |(_, c)| c).to_owned(),
+                |m| m.color.clone(),
+            ),
+            polygons: f.polygons.clone(),
+        });
+    }
+    for c in &mut out {
+        c.polygons = elevation::union(&c.polygons);
+    }
+    out
 }
 
 // --- elevation.restore (inverse commun) --------------------------------------------------------

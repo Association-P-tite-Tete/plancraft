@@ -23,6 +23,11 @@ impl Env for TestEnv {
 }
 
 fn overlay(unit: SlopeUnit) -> Vec<Item> {
+    let (p, roof) = house();
+    roof_overlay(&p, &p.levels[0], roof, unit)
+}
+
+fn house() -> (plancraft_model::Project, ProjectId) {
     let reg = plancraft_render::command::registry();
     let mut ws = Workspace::new(Arc::new(TestEnv(AtomicU64::new(1))));
     let doc = reg
@@ -52,8 +57,7 @@ fn overlay(unit: SlopeUnit) -> Vec<Item> {
             .clone(),
     )
     .unwrap();
-    let p = &ws.docs[&doc].project;
-    roof_overlay(p, &p.levels[0], roof, unit)
+    (ws.docs[&doc].project.clone(), roof)
 }
 
 /// REQ-03 : contour d'égout de la toiture sélectionnée, débords compris.
@@ -102,4 +106,27 @@ fn req04_fleches_et_pentes() {
         assert!((p[1][1] - 4000.0).abs() > (p[0][1] - 4000.0).abs());
     }
     assert!(plancraft_render::text::drawable("70 %"));
+}
+
+/// Plan de toiture : les deux unités à côté de chaque flèche, sans la croiser.
+#[test]
+fn plan_de_toiture_pentes_ecrites() {
+    let (p, _) = house();
+    let items = plancraft_render::model::roof_slopes(&p);
+    let texts: Vec<&Item> = items.iter().filter(|i| i.text.is_some()).collect();
+    assert_eq!(texts.len(), 2);
+    for t in &texts {
+        assert_eq!(t.text.as_deref(), Some("35° (70 %)"));
+    }
+    // Flèches nord-sud au même x : chaque texte est entièrement d'un côté.
+    let x = items
+        .iter()
+        .find(|i| i.category == ROOF_SLOPE && i.text.is_none())
+        .unwrap()
+        .shape
+        .points()[0][0];
+    for t in texts {
+        let b = t.bbox();
+        assert!(b[2] < x || b[0] > x, "{b:?} {x}");
+    }
 }

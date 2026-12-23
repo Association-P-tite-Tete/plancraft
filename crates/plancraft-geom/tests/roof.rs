@@ -389,11 +389,13 @@ fn req09_facades() {
     assert!(roof_lines
         .iter()
         .any(|l| (l.a[1] - l.b[1]).abs() > 100.0 && (l.a[0] - l.b[0]).abs() > 100.0));
-    // Mur pignon visible au-dessus de 2500.
+    // Mur pignon visible au-dessus de 2500, jusque sous le débord de rive qui passe devant lui.
     assert!(east
-        .lines
+        .fills
         .iter()
-        .any(|l| l.object_id == Some(id(11)) && l.a[1].max(l.b[1]) > 4000.0));
+        .filter(|f| f.surface.object_id == id(11))
+        .flat_map(|f| f.polygons.iter().flatten())
+        .any(|q| q[1] > 4000.0));
     let south = plancraft_geom::elevation::drawing(&p, &facade(180.0), "fr").unwrap();
     let ridge = south.lines.iter().find(|l| {
         l.object_id == Some(id(99)) && (l.a[1] - top).abs() < 1e-3 && (l.b[1] - top).abs() < 1e-3

@@ -7,3 +7,12 @@ elevation-delete-summary = Supprime une élévation.
 elevation-restore-summary = Remet les élévations du projet (annulation des commandes d'élévation).
 elevation-list-summary = Liste les élévations du projet.
 elevation-drawing-summary = Renvoie le dessin vectoriel d'une élévation, arêtes cachées retirées.
+
+# Hauteurs et parements d'une façade
+elevation-roof-eave = Égout { $altitude }
+elevation-roof-ridge = Faîtage { $altitude }
+elevation-roof-flat = Toiture { $altitude }
+elevation-cladding-wall = Mur (matériau non choisi)
+elevation-cladding-roof = Toiture (matériau non choisi)
+elevation-cladding-glass = Vitrage
+elevation-cladding-door = Porte
