@@ -30,6 +30,10 @@ plus basse de la partie habitable, et le volume suit la pente.
 Une pièce sans plafond défini prend la hauteur du niveau, et le panneau le signale. Un projet divisé donne un résultat
 par lot de type logement.
 
+Ce contrôle s'arrête au critère national. Le règlement sanitaire départemental peut être plus strict :
+vérifiez-le auprès de la mairie. Une colocation à baux individuels a ses propres critères, que PlanCraft
+ne contrôle pas.
+
 ## Limites
 
 Un panneau vide ne garantit pas que le projet est conforme : seuls les contrôles listés sont faits.

@@ -191,7 +191,9 @@ for (const theme of ["light", "dark"]) {
     await page.locator("[data-checks-tab=decency]").click();
     await expect(page.locator("[data-decency-dwelling]")).toHaveCount(2);
     await expect(page.locator("[data-decency-ok=true]")).toHaveCount(1);
-    await expect(page.locator("[data-decency-warning=rule_unverified]")).toBeVisible();
+    await expect(page.locator("[data-decency-warning=rule_unverified]")).toHaveCount(0);
+    await expect(page.locator("[data-decency-warning=local_rules_to_check]")).toBeVisible();
+    await expect(page.locator("[data-decency-warning=individual_leases_not_covered]")).toBeVisible();
     expect(await page.locator("[data-panel-id=checks]").innerText()).not.toMatch(RAW_KEY);
     expect(await violations(page)).toEqual([]);
   });

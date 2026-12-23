@@ -307,6 +307,9 @@ fn req03_regle_locale_plus_stricte() {
         .map(|s| s["jurisdiction"].as_str().unwrap())
         .collect();
     assert_eq!(j, ["FR-21", "FR"]);
+    // Règle locale appliquée : plus à vérifier ; colocations toujours hors du contrôle.
+    assert!(!codes(&out).contains(&"local_rules_to_check".to_owned()));
+    assert!(codes(&out).contains(&"individual_leases_not_covered".to_owned()));
 }
 
 #[test]
@@ -472,4 +475,118 @@ fn hauteur_supposee_et_piece_non_fermee_signalees() {
     let two = t.run("decency.check", json!({"lot_id": l2}));
     assert_eq!(room_warnings(&two), [("room_not_closed".to_owned(), b)]);
     assert_eq!(two["dwellings"][0]["ok"], false);
+}
+
+/// Résultat de la seule pièce du projet, `w` × `h` mm sous `height` mm de plafond plat.
+fn flat_room(w: f64, h: f64, height: f64) -> (Value, Value) {
+    let mut t = T::new(height);
+    t.room(w, h);
+    let out = t.check();
+    (out["dwellings"][0]["rooms"][0].clone(), out)
+}
+
+#[test]
+fn seuils_inclusifs_cas_de_la_relecture() {
+    // (largeur, profondeur, hauteur) en mm, volume en m³, résultat attendu.
+    for (w, h, height, volume, ok) in [
+        (3000.0, 3000.0, 2200.0, 19.8, true),
+        (2000.0, 4000.0, 2500.0, 20.0, true),
+        (2500.0, 4000.0, 2000.0, 20.0, true),
+        (3000.0, 3000.0, 2100.0, 18.9, false),
+        (2000.0, 4000.0, 2400.0, 19.2, false),
+    ] {
+        let (room, out) = flat_room(w, h, height);
+        let v = criterion(&room, "volume")["measured"].as_f64().unwrap();
+        assert!(close(v, volume), "{w} × {h} × {height} : {v}");
+        assert_eq!(room["ok"], ok, "{w} × {h} × {height}");
+        assert_eq!(out["dwellings"][0]["ok"], ok);
+    }
+}
+
+#[test]
+fn seuils_inclusifs_piece_tournee() {
+    // 3 × 3 m sous 2,20 m et 2 × 4 m sous 2,50 m, tournées de 1° à 89° : l'arrondi des
+    // coordonnées ne fait pas passer une pièce sous le seuil.
+    for (w, h, height) in [(3000.0, 3000.0, 2200.0), (2000.0, 4000.0, 2500.0)] {
+        for deg in (1..90).step_by(4) {
+            let mut t = T::new(height);
+            let (s, c) = f64::from(deg).to_radians().sin_cos();
+            let points: Vec<[f64; 2]> = [
+                (-100.0, -100.0),
+                (w + 100.0, -100.0),
+                (w + 100.0, h + 100.0),
+                (-100.0, h + 100.0),
+            ]
+            .iter()
+            .map(|(x, y)| [x * c - y * s, x * s + y * c])
+            .collect();
+            let level = t.l0.clone();
+            t.run(
+                "wall.create",
+                json!({"level_id": level, "points": points, "closed": true, "thickness": 200}),
+            );
+            let room = t.check()["dwellings"][0]["rooms"][0].clone();
+            assert_eq!(room["ok"], true, "{deg}° : {room}");
+        }
+    }
+}
+
+#[test]
+fn rampant_plus_basse_hauteur_habitable() {
+    // Lecture confirmée : sous un rampant, la hauteur est la plus basse de la partie habitable, la
+    // pièce ne passe donc que par le volume. 3,50 × 3,40 m, rampant à 45° parti de 1,00 m : partie
+    // habitable de 2,60 m de profondeur, 9,10 m².
+    for (max, volume, ok) in [(2200.0, 19.74, false), (2300.0, 20.4925, true)] {
+        let mut t = T::new(2500.0);
+        let (r, x) = t.room(3500.0, 3400.0);
+        t.run(
+            "ceiling.set",
+            json!({"room_id": r, "planes": [{"low_line": [[x, 0], [x + 3500.0, 0]], "low_height": 1000, "slope_deg": 45}], "max_height": max}),
+        );
+        let room = t.check()["dwellings"][0]["rooms"][0].clone();
+        assert_eq!(criterion(&room, "area")["ok"], true);
+        assert_eq!(criterion(&room, "ceiling_height")["ok"], false);
+        let v = criterion(&room, "volume")["measured"].as_f64().unwrap();
+        assert!((v - volume).abs() < 1e-3, "{v}");
+        assert_eq!(room["ok"], ok, "plafond à {max}");
+    }
+}
+
+#[test]
+fn criteres_sur_une_meme_piece() {
+    // 9 m² d'un côté, 2,20 m de l'autre : aucune pièce ne réunit les deux.
+    let mut t = T::new(2500.0);
+    let (a, xa) = t.room(3000.0, 3000.0);
+    t.room(2000.0, 3500.0);
+    t.run(
+        "ceiling.set",
+        json!({"room_id": a, "planes": [{"low_line": [[xa, 0], [xa + 3000.0, 0]], "low_height": 2100, "slope_deg": 1}], "max_height": 2100}),
+    );
+    let out = t.check();
+    let rooms = out["dwellings"][0]["rooms"].as_array().unwrap();
+    assert_eq!(criterion(&rooms[0], "area")["ok"], true);
+    assert_eq!(criterion(&rooms[1], "ceiling_height")["ok"], true);
+    assert_eq!(out["dwellings"][0]["ok"], false);
+}
+
+#[test]
+fn regle_nationale_verifiee_et_limites_dites() {
+    let (_, out) = flat_room(3000.0, 3200.0, 2500.0);
+    assert_eq!(out["sources"][0]["verified"], true);
+    let codes = codes(&out);
+    assert!(!codes.contains(&"rule_unverified".to_owned()));
+    assert!(codes.contains(&"local_rules_to_check".to_owned()));
+    assert!(codes.contains(&"individual_leases_not_covered".to_owned()));
+}
+
+#[test]
+fn juste_sous_le_seuil_non_conforme() {
+    // 3,00 × 2,995 m = 8,985 m² et 19,767 m³ : la marge d'arrondi ne repêche pas la pièce.
+    let (room, _) = flat_room(3000.0, 2995.0, 2200.0);
+    assert_eq!(criterion(&room, "area")["ok"], false);
+    assert_eq!(room["ok"], false);
+    // 2,199 m sous plafond : 1 mm de moins ne passe pas.
+    let (room, _) = flat_room(3000.0, 3000.0, 2199.0);
+    assert_eq!(criterion(&room, "ceiling_height")["ok"], false);
+    assert_eq!(room["ok"], false);
 }
