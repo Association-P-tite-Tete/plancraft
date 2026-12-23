@@ -1,0 +1,324 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Calcule une image réaliste par lancer de rayons : lumière du soleil et du ciel, ombres douces, reflets, matières, jardin, coupe de plan ; sans modèle génératif ni carte graphique.",
+  "errors": [
+    "cancelled",
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found",
+    "render_too_large",
+    "view_not_found",
+    "write_failed"
+  ],
+  "input": {
+    "$defs": {
+      "Background": {
+        "description": "Fond de l'image (REQ-09).",
+        "enum": [
+          "sky",
+          "transparent"
+        ],
+        "type": "string"
+      },
+      "Quality": {
+        "description": "Qualité du calcul (REQ-10).",
+        "oneOf": [
+          {
+            "enum": [
+              "standard"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "draft",
+            "description": "Essai rapide.",
+            "type": "string"
+          },
+          {
+            "const": "high",
+            "description": "Impression en grand format.",
+            "type": "string"
+          }
+        ]
+      },
+      "RealisticCamera": {
+        "anyOf": [
+          {
+            "properties": {
+              "top": {
+                "$ref": "#/$defs/TopInput"
+              }
+            },
+            "required": [
+              "top"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "eye": {
+                "description": "Position de l'œil `[x, y, z]`, en mm.",
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 3,
+                "minItems": 3,
+                "type": "array"
+              },
+              "fov_deg": {
+                "description": "Angle de vue vertical, en degrés ; celui de la vue 3D par défaut.",
+                "format": "double",
+                "maximum": 120.0,
+                "minimum": 5.0,
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "target": {
+                "description": "Point visé `[x, y, z]`, en mm.",
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 3,
+                "minItems": 3,
+                "type": "array"
+              }
+            },
+            "required": [
+              "eye",
+              "target"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "Caméra : perspective, ou vue de dessus."
+      },
+      "SunInput": {
+        "additionalProperties": false,
+        "description": "Position du soleil (REQ-02).",
+        "properties": {
+          "altitude_deg": {
+            "description": "Hauteur au-dessus de l'horizon, en degrés ; négative : nuit.",
+            "format": "double",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "type": "number"
+          },
+          "azimuth_deg": {
+            "description": "Azimut depuis le nord géographique, sens horaire (180 : sud), en degrés.",
+            "format": "double",
+            "maximum": 360.0,
+            "minimum": 0.0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "azimuth_deg",
+          "altitude_deg"
+        ],
+        "type": "object"
+      },
+      "TopInput": {
+        "additionalProperties": false,
+        "description": "Vue de dessus à l'échelle (REQ-08).",
+        "properties": {
+          "center": {
+            "description": "Point du plan au centre de l'image `[x, y]`, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "width_mm": {
+            "description": "Largeur couverte par l'image, en mm.",
+            "format": "double",
+            "minimum": 100.0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "center",
+          "width_mm"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "background": {
+        "$ref": "#/$defs/Background",
+        "default": "sky",
+        "x-plancraft-mode": "simple"
+      },
+      "camera": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/RealisticCamera"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "cut_height_mm": {
+        "description": "Coupe horizontale : hauteur au-dessus du plancher du plus haut niveau montré, en mm. Ce\nqui dépasse est retiré, les murs coupés sont pleins.",
+        "format": "double",
+        "minimum": 1.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "exposure_ev": {
+        "description": "Correction de l'exposition automatique, en valeurs photographiques.",
+        "format": "double",
+        "maximum": 6.0,
+        "minimum": -6.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "height_px": {
+        "default": 1067,
+        "description": "Hauteur de l'image, en pixels.",
+        "format": "uint32",
+        "minimum": 1,
+        "type": "integer",
+        "x-plancraft-mode": "simple"
+      },
+      "lamps": {
+        "default": false,
+        "description": "Allume les luminaires posés.",
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
+      "level_ids": {
+        "description": "Niveaux montrés.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "path": {
+        "description": "Fichier `.png` écrit.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "quality": {
+        "$ref": "#/$defs/Quality",
+        "default": "standard",
+        "x-plancraft-mode": "simple"
+      },
+      "sun": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SunInput"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Soleil ; celui du projet (`sun.set`) par défaut, sinon un après-midi d'été.",
+        "x-plancraft-mode": "simple"
+      },
+      "surroundings": {
+        "description": "Entoure la maison d'une pelouse et d'un horizon ; vrai par défaut, sans effet sur un fond\ntransparent.",
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "view_id": {
+        "description": "Vue 3D d'où viennent la caméra (si `camera` est absent) et les niveaux montrés (si\n`level_ids` est absent) ; `3d` par défaut.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "watermark": {
+        "default": false,
+        "description": "Mention « image non contractuelle » dans le coin bas droit.",
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
+      "width_px": {
+        "default": 1600,
+        "description": "Largeur de l'image, en pixels.",
+        "format": "uint32",
+        "minimum": 1,
+        "type": "integer",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "path"
+    ],
+    "title": "RealisticInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "ai_generated": {
+        "description": "Toujours faux : l'image vient du moteur seul, sans modèle génératif.",
+        "type": "boolean"
+      },
+      "height_px": {
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "path": {
+        "type": "string"
+      },
+      "samples": {
+        "description": "Rayons calculés par pixel.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "width_px": {
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "path",
+      "width_px",
+      "height_px",
+      "samples",
+      "ai_generated"
+    ],
+    "title": "RealisticOutput",
+    "type": "object"
+  },
+  "title": "render.realistic"
+}

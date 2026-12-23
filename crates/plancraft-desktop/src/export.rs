@@ -395,6 +395,8 @@ impl Desktop {
             .into_iter()
             .filter(|f| f.editable && !HIDDEN.contains(&f.name.as_str()))
             .filter(|f| !fixed.contains_key(&f.name))
+            // Image de la vue 3D : `view_id` y nomme une vue 3D, pas une façade.
+            .filter(|f| !(f.name == VIEW_ID && command.starts_with("render.")))
             .filter_map(|f| {
                 // Identifiants : niveau, feuille, façade et coupe se choisissent dans une liste ;
                 // les autres ne sont pas des options du dialogue.

@@ -3778,6 +3778,17 @@ retouchée plus tard par un modèle génératif devra porter le type de source I
 - Erreurs : `render_too_large`, `render_unavailable`, `write_failed`, `view_not_found`
 - Story : S06.5
 
+## render.realistic
+
+- En bref : entrée `{doc, view_id?, camera?: {eye, target, fov_deg?} | {top: {center, width_mm}}, level_ids?, cut_height_mm?, sun?: {azimuth_deg, altitude_deg}, lamps?, surroundings?, background?: "sky"|"transparent", exposure_ev?, quality?: "draft"|"standard"|"high", width_px?, height_px?, path, watermark?}` ; sortie `{path, width_px, height_px, samples, ai_generated: false}` ; tâche longue par MCP
+- Image calculée par lancer de rayons sur le processeur seul : soleil, ciel, lumière renvoyée par les parois, reflets, vitrages, motifs des matières (parquet, carrelage, brique, tuiles…). Même entrée, même image
+- Sans `camera`, celle de la vue 3D (`3d` par défaut) ; `top` : vue de dessus à l'échelle, `width_mm` couverts par la largeur de l'image
+- `cut_height_mm` : coupe au-dessus du plancher du plus haut niveau montré ; ce qui dépasse est retiré et les murs coupés sont pleins. Avec `top` et `background: "transparent"` : plan meublé à poser dans une page
+- Sans `sun`, le soleil du projet (`sun.set`), sinon un après-midi d'été ; hauteur négative : nuit. `lamps` allume les objets de la catégorie Éclairage
+- Rayons par pixel : 24 (`draft`), 96 (`standard`), 256 (`high`) ; le temps suit la taille et la qualité. Exposition automatique, corrigée par `exposure_ev`
+- Erreurs : `render_too_large` (plus de 7680 × 4320), `view_not_found`, `level_not_found`, `cancelled`, `write_failed`
+- Story : S06.11
+
 ## render.panorama
 
 - En bref : entrée `{doc, position: [x, y], level_id?, height_mm?, width_px, path, view_id?}` ; sortie `{path, width_px, height_px, ai_generated: false}` ; tâche longue par MCP
