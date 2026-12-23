@@ -67,7 +67,7 @@ fn name_of<T: Serialize>(v: T) -> String {
 
 /// L'appareil est-il un point d'utilisation compté sur son circuit (REQ-11) : point lumineux,
 /// prise, sortie spécialisée ? Les commandes, prises de communication, coffrets et détecteurs ne
-/// le sont pas.
+/// le sont pas. Exception pour les commandes de volet : voir [`points`].
 pub fn is_point(kind: ElecKind) -> bool {
     use ElecKind::*;
     matches!(
@@ -204,14 +204,22 @@ fn max_points(r: &Resolved<'_>, c: &ElecCircuit) -> Option<u32> {
     r.number(&key).map(|v| v as u32)
 }
 
-/// Points du circuit : un par socle ou par point (un bloc de N prises compte N).
+/// Points du circuit : un par socle ou par point (un bloc de N prises compte N). Sur un circuit de
+/// volets sans aucun point d'utilisation, chaque commande de volet tient lieu du moteur qu'elle
+/// alimente.
 pub fn points(p: &Project, c: &ElecCircuit) -> u32 {
-    c.devices
-        .iter()
-        .filter_map(|id| device(p, *id))
-        .filter(|d| is_point(d.kind))
-        .map(|d| d.quantity)
-        .sum()
+    let count = |counted: fn(ElecKind) -> bool| -> u32 {
+        c.devices
+            .iter()
+            .filter_map(|id| device(p, *id))
+            .filter(|d| counted(d.kind))
+            .map(|d| d.quantity)
+            .sum()
+    };
+    match count(is_point) {
+        0 if c.usage == CircuitUsage::Shutters => count(|k| k == ElecKind::ShutterControl),
+        n => n,
+    }
 }
 
 // --- Annulation ------------------------------------------------------------------------------
@@ -994,7 +1002,8 @@ pub struct ListedCircuit {
     pub label: Option<String>,
     /// Appareils rattachés qui existent encore.
     pub devices: Vec<ProjectId>,
-    /// Points d'utilisation (un par socle ou par point, REQ-11).
+    /// Points d'utilisation (un par socle ou par point, REQ-11) ; sur un circuit de volets qui n'en a
+    /// aucun, un par commande de volet.
     pub points: u32,
     /// Maximum du référentiel pour ce circuit.
     #[serde(skip_serializing_if = "Option::is_none")]
