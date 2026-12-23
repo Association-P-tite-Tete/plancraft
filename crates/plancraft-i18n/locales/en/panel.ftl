@@ -160,6 +160,20 @@ panel-checks-all = All checks
 panel-checks-version = version { $version }
 panel-checks-verified-on = verified on { $date }
 panel-checks-failed = Check { $source } could not run ({ $code }).
+panel-checks-tab = Checks
+panel-decency-title = Decent housing
+panel-decency-criterion-area = Habitable area
+panel-decency-criterion-ceiling-height = Ceiling height
+panel-decency-criterion-volume = Habitable volume
+panel-decency-lot = Lot { $number }
+panel-decency-whole = Whole dwelling
+panel-decency-met = criteria met
+panel-decency-not-met = criteria not met
+panel-decency-min = min. { $value }
+panel-decency-no-room = No closed main room (living room, dining room, bedroom, office).
+panel-decency-empty = No lot of the dwelling type.
+panel-decency-no-rule = No decent housing rule for the project's country.
+panel-decency-hint = One main room must reach the area and the height, or the volume. Equipment and energy performance are not checked.
 
 # Site panel (S24.15)
 panel-site-name = Site

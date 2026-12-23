@@ -160,6 +160,20 @@ panel-checks-all = Tous les contrôles
 panel-checks-version = version { $version }
 panel-checks-verified-on = vérifiée le { $date }
 panel-checks-failed = Le contrôle { $source } n'a pas pu être fait ({ $code }).
+panel-checks-tab = Contrôles
+panel-decency-title = Décence
+panel-decency-criterion-area = Surface habitable
+panel-decency-criterion-ceiling-height = Hauteur sous plafond
+panel-decency-criterion-volume = Volume habitable
+panel-decency-lot = Lot { $number }
+panel-decency-whole = Logement entier
+panel-decency-met = critères atteints
+panel-decency-not-met = critères non atteints
+panel-decency-min = min. { $value }
+panel-decency-no-room = Aucune pièce principale fermée (séjour, salle à manger, chambre, bureau).
+panel-decency-empty = Aucun lot de type logement.
+panel-decency-no-rule = Aucune règle de décence pour le pays du projet.
+panel-decency-hint = Une pièce principale doit atteindre la surface et la hauteur, ou le volume. Équipements et performance énergétique ne sont pas contrôlés.
 
 # Panneau Terrain (S24.15)
 panel-site-name = Terrain

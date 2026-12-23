@@ -55,6 +55,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Contrôles réunis (`checks.*`) | [`checks.run`](#checksrun) |
 | Registre (`command.*`) | [`command.audit`](#commandaudit), [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Rapports d'incident (`crash.*`) | [`crash.report`](#crashreport) |
+| Décence et habitabilité (`decency.*`) | [`decency.check`](#decencycheck) |
 | Désordres de visite (`defect.*`) | [`defect.add`](#defectadd), [`defect.delete`](#defectdelete), [`defect.list`](#defectlist), [`defect.restore`](#defectrestore), [`defect.update`](#defectupdate) |
 | Description (`description.*`) | [`description.edit`](#descriptionedit), [`description.export`](#descriptionexport), [`description.generate`](#descriptiongenerate), [`description.restore`](#descriptionrestore) |
 | Diagnostic (`diagnostic.*`) | [`diagnostic.add`](#diagnosticadd), [`diagnostic.delete`](#diagnosticdelete), [`diagnostic.list`](#diagnosticlist), [`diagnostic.restore`](#diagnosticrestore), [`diagnostic.update`](#diagnosticupdate) |
@@ -1562,6 +1563,93 @@ Sortie :
 Erreurs : `command_not_found`, `invalid_input`.
 
 Schéma : [`commands/crash.report.schema.json`](commands/crash.report.schema.json)
+
+## Décence et habitabilité (`decency.*`)
+
+Contrôle du logement décent, pièce principale par pièce principale, avec la règle de décence du
+pays du projet (référentiel, INV-7) et, s'il y en a, la règle plus stricte d'un pack régional.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `decency.check` | read | Contrôle, logement par logement, qu'une pièce principale atteint les seuils de surface et de hauteur, ou de volume, de la règle de décence du pays (règle locale plus stricte comprise), avec la valeur mesurée et le seuil de chaque critère. |
+
+### `decency.check`
+
+**read** : Contrôle, logement par logement, qu'une pièce principale atteint les seuils de surface et de hauteur, ou de volume, de la règle de décence du pays (règle locale plus stricte comprise), avec la valeur mesurée et le seuil de chaque critère.
+
+- En bref : entrée `{doc, lot_id?, phase?: "projected"|"existing"}` ; sortie `{rule_ids, sources: [{rule_id, jurisdiction, verified}], thresholds?: {min_area, min_ceiling_height, min_volume}, dwellings: [{lot_id?, number?, ok, main_room_id?, rooms: [{room_id, name, ok, criteria: [{key, unit, measured, threshold, ok}]}]}], warnings: [{code, rule_id?, room_id?, name?}]}`
+- Logements : un par lot d'habitation (`dwelling`), ou le projet entier s'il n'est pas divisé ; avec `lot_id`, ce lot seul. Pièces principales possibles : séjour, salle à manger, chambre, bureau et pièces sans usage ; les pièces non fermées sont ignorées et signalées.
+- Critères (`area` en m², `ceiling_height` en mm, `volume` en m³) mesurés sur la partie habitable de la pièce : surface habitable de `surface.report` ; plus basse hauteur sous plafond de la partie à au moins la hauteur minimale de la surface habitable ; volume intégré sous le plafond (rampants compris, pas surface × hauteur maximale). Pièce conforme : surface et hauteur atteintes, ou volume atteint. Logement conforme : une pièce principale conforme au moins (`main_room_id`, la plus grande).
+- Règle locale (REQ-03) : pour chaque seuil, la valeur la plus stricte des packs de la juridiction du projet et de ses parents (`sources`).
+- `warnings` : `rule_unverified` (décence ou surface habitable), `rule_missing_for_country` (sans règle : pas de logements), `profile_not_rental` (profil réglementaire autre que `rental`, ou absent ; résultats donnés quand même) ; par pièce principale possible : `height_assumed` (sans plafond défini, hauteur du niveau retenue : à mesurer sur place) et `room_not_closed` (pièce ignorée).
+- Erreurs : `doc_not_found`, `lot_not_found`
+- Story : S05.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lot_id` | texte ou `null` | non | Un seul lot ; absent : tous les logements. |
+| `phase` | `existing`, `projected` | non | État contrôlé : projeté (par défaut) ou existant. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `dwellings` | tableau de Dwelling | oui |  |
+| `rule_ids` | tableau de texte | oui |  |
+| `sources` | tableau de RuleSource | oui |  |
+| `thresholds` | Thresholds ou `null` | non | Absents sans règle de décence pour le pays. |
+| `warnings` | tableau de Warning | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `lot_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command decency.check '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "dwellings": [
+    {
+      "ok": false,
+      "rooms": []
+    }
+  ],
+  "rule_ids": [
+    "fr.decence.main_room",
+    "fr.surface.habitable"
+  ],
+  "sources": [
+    {
+      "jurisdiction": "FR",
+      "rule_id": "fr.decence.main_room",
+      "verified": false
+    }
+  ],
+  "thresholds": {
+    "min_area": 9.0,
+    "min_ceiling_height": 2200.0,
+    "min_volume": 20.0
+  },
+  "warnings": [
+    {
+      "code": "rule_unverified",
+      "rule_id": "fr.decence.main_room"
+    },
+    {
+      "code": "profile_not_rental"
+    }
+  ]
+}
+```
+
+Schéma : [`commands/decency.check.schema.json`](commands/decency.check.schema.json)
 
 ## Désordres de visite (`defect.*`)
 

@@ -40,6 +40,7 @@
     "command.describe": "simple",
     "command.list": "simple",
     "command.sequence": "simple",
+    "decency.check": "advanced",
     "defect.add": "simple",
     "defect.delete": "simple",
     "defect.list": "simple",

@@ -180,6 +180,23 @@ for (const theme of ["light", "dark"]) {
   });
 }
 
+// S05.4 : onglet Décence, un logement qui passe et un qui ne passe pas.
+for (const theme of ["light", "dark"]) {
+  test(`S05.4 : onglet Décence, thème ${theme}`, async ({ page }) => {
+    await start(page);
+    await twoLots(page);
+    await ui(page, "mode.set", { mode: "advanced" });
+    await ui(page, "theme.set", { theme });
+    await ui(page, "ui.layout.set", { slots: { left: [], right: ["checks"], bottom: [] } });
+    await page.locator("[data-checks-tab=decency]").click();
+    await expect(page.locator("[data-decency-dwelling]")).toHaveCount(2);
+    await expect(page.locator("[data-decency-ok=true]")).toHaveCount(1);
+    await expect(page.locator("[data-decency-warning=rule_unverified]")).toBeVisible();
+    expect(await page.locator("[data-panel-id=checks]").innerText()).not.toMatch(RAW_KEY);
+    expect(await violations(page)).toEqual([]);
+  });
+}
+
 test("REQ-09 : un bouton sans nom fait échouer le contrôle, qui le nomme", async ({ page }) => {
   await start(page);
   await page.evaluate(() => {

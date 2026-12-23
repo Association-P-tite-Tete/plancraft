@@ -49,6 +49,7 @@ pub mod ceiling;
 pub mod checks;
 mod command;
 pub mod confirm;
+pub mod decency;
 pub mod defect;
 pub mod describe;
 pub mod description;
