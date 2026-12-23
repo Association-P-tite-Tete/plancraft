@@ -277,6 +277,47 @@ fn garde_corps_qui_protege_la_fenetre() {
     ));
 }
 
+/// Un autre mur entre la fenêtre et le garde-corps : celui-ci ne la protège pas. Mur sans pièce
+/// autour : le côté extérieur est inconnu, seul un garde-corps à la fenêtre même compte.
+#[test]
+fn garde_corps_derriere_un_mur_ou_mur_sans_piece() {
+    let balcony = json!([[0, -200], [3000, -200], [3000, -1400], [0, -1400]]);
+    let guard = |t: &mut T, up: &str, y: i32| {
+        t.run(
+            "railing.create",
+            json!({"level_id": up, "points": [[0, y], [3000, y]], "kind": "guard", "height_mm": 1000, "infill": {"type": "panel"}}),
+        );
+    };
+    let flagged = |t: &mut T| !of(&t.check("renovation"), WINDOW).is_empty();
+    let wall = |t: &mut T, up: &str, y: i32| {
+        t.run(
+            "wall.create",
+            json!({"level_id": up, "points": [[-100, y], [6100, y]], "thickness": 200}),
+        )["wall_ids"][0]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+
+    let (mut t, _, up) = T::house();
+    let walls = t.walls(&up, 6000, 4000);
+    t.window(&walls[0], 400);
+    t.run("slab.create", json!({"level_id": up, "polygon": balcony}));
+    guard(&mut t, &up, -1400);
+    assert!(!flagged(&mut t));
+    wall(&mut t, &up, -800);
+    assert!(flagged(&mut t));
+
+    let (mut t, _, up) = T::house();
+    let alone = wall(&mut t, &up, -100);
+    t.window(&alone, 400);
+    t.run("slab.create", json!({"level_id": up, "polygon": balcony}));
+    guard(&mut t, &up, -1400);
+    assert!(flagged(&mut t));
+    guard(&mut t, &up, -250);
+    assert!(!flagged(&mut t));
+}
+
 /// Projet sans pays : ses conseils ne passent pas pour un contrôle réglementaire.
 #[test]
 fn sans_pays_annonce_par_checks_run() {
