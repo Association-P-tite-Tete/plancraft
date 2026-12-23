@@ -467,32 +467,68 @@ pub fn window_outline(w: &Wall, types: &[WallType], o: &Opening) -> Option<Vec<P
     Some(f.rect(a, b, o1, o2))
 }
 
-/// Point d'une face de mur à moins de `tolerance` de `p` (le plus proche), pour accrocher une
-/// extrémité de cloison (S03.3/REQ-03).
-pub fn snap_to_face(p: Point, walls: &[Wall], types: &[WallType], tolerance: f64) -> Option<Point> {
-    let mut best: Option<(f64, Point)> = None;
+/// Accrochage de l'extrémité `p` d'une cloison tracée depuis `from` (S03.3/REQ-03) : point de la
+/// face de mur la plus proche, à moins de `tolerance` de `p`, pris sur la ligne de la cloison
+/// pour ne jamais changer sa direction. Un mur dans l'alignement accroche par son extrémité, sur
+/// l'axe ; un mur parallèle n'accroche pas.
+pub fn snap_end(
+    p: Point,
+    from: Point,
+    walls: &[Wall],
+    types: &[WallType],
+    tolerance: f64,
+) -> Option<Point> {
+    let (vx, vy) = (p[0] - from[0], p[1] - from[1]);
+    let length = vx.hypot(vy);
+    if length < TOLERANCE {
+        return None;
+    }
+    let u = [vx / length, vy / length];
+    // Distance à la cible, puis déplacement signé de `p` le long de la cloison : à distance égale,
+    // la face rencontrée la première.
+    let mut best: Option<(f64, f64)> = None;
+    let mut offer = |distance: f64, shift: f64| {
+        if distance > tolerance || shift.abs() > MAX_SNAP_SHIFT * tolerance || shift <= -length {
+            return;
+        }
+        let nearer = best.is_none_or(|(d, m)| {
+            distance < d - DISTANCE_TIE || (distance < d + DISTANCE_TIE && shift < m)
+        });
+        if nearer {
+            best = Some((distance, shift));
+        }
+    };
     for w in walls {
         let g = Geo::of(w);
-        let bands = w.bands(types);
-        let len = w.length();
-        let t = dot(sub(p, w.start), g.d);
-        if t < -TOLERANCE || t > len + TOLERANCE {
+        let (t, s) = (dot(sub(p, w.start), g.d), dot(sub(p, w.start), g.n));
+        let (along, across) = (dot(u, g.d), dot(u, g.n));
+        if across.abs() * length < TOLERANCE {
+            // Parallèle : seul un mur dans l'alignement compte, par son bout.
+            if s.abs() <= TOLERANCE {
+                for end in [0.0, w.length()] {
+                    let shift = (end - t) * along.signum();
+                    offer(shift.abs(), shift);
+                }
+            }
             continue;
         }
-        let s = dot(sub(p, w.start), g.n);
+        let bands = w.bands(types);
         for o in [bands[0].lo, bands[bands.len() - 1].hi] {
-            let d = (s - o).abs();
-            if d <= tolerance && best.is_none_or(|(bd, _)| d < bd) {
-                let q = [
-                    w.start[0] + g.d[0] * t + g.n[0] * o,
-                    w.start[1] + g.d[1] * t + g.n[1] * o,
-                ];
-                best = Some((d, q));
+            let shift = (o - s) / across;
+            let at = t + shift * along;
+            if at >= -TOLERANCE && at <= w.length() + TOLERANCE {
+                offer((o - s).abs(), shift);
             }
         }
     }
-    best.map(|b| b.1)
+    best.map(|(_, m)| [p[0] + u[0] * m, p[1] + u[1] * m])
 }
+
+/// Déplacement le plus long d'une extrémité accrochée, en tolérances d'accrochage : une cloison
+/// presque parallèle à une face la rejoindrait trop loin du point donné.
+const MAX_SNAP_SHIFT: f64 = 2.0;
+/// Écart sous lequel deux cibles d'accrochage sont à la même distance, en mm.
+const DISTANCE_TIE: f64 = 1e-6;
 
 /// Aire signée d'un polygone (positive dans le sens trigonométrique).
 pub fn signed_area(poly: &[Point]) -> f64 {
