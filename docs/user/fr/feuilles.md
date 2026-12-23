@@ -9,7 +9,7 @@ order: 10
 Une feuille est une page au format du projet (A4, A3…) sur laquelle on pose des vues : plan,
 élévation, coupe, 3D. Créez-la avec `sheet.create` et réglez-la avec `sheet.update`.
 
-![Feuille avec cartouche](/guide/captures/fr/feuilles.png)
+![Panneau Feuilles : vues à poser et champs du cartouche](/guide/captures/fr/feuilles.png)
 
 ## Cartouche
 

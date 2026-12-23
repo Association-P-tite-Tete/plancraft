@@ -5,7 +5,7 @@
   import RoomsList from "../../../../shared/ui/rooms/RoomsList.svelte";
   import LotsList from "../../../../shared/ui/rooms/LotsList.svelte";
   import SharesTab from "../../../../shared/ui/rooms/SharesTab.svelte";
-  import { groups, projectWarnings, unverified, warningText, enumOf, createLot, PLAN_VIEW } from "../../../../shared/ui/rooms/rooms.js";
+  import { groups, projectWarnings, unverified, warningText, enumOf, createLot, roomPhase, PLAN_VIEW } from "../../../../shared/ui/rooms/rooms.js";
   import { api } from "../lib/api.js";
 
   let { state: app, t, run } = $props();
@@ -33,7 +33,7 @@
       const scope = all || !level ? {} : { level_id: level };
       const [r, l, lr] = await Promise.all([
         api.call("surface.report", { ...scope, phase: ph }),
-        api.call("room.list", { ...scope, phase: ph }),
+        api.call("room.list", { ...scope, phase: roomPhase(ph) }),
         api.call("lot.report", {}),
       ]);
       report = r;

@@ -10,6 +10,8 @@ Dans **{{t:menu-view-panels}}**, le panneau **{{t:panel-takeoff-name}}** donne l
 dans le plan (`takeoff.compute`), regroupées par lot, par pièce ou par phase. Un clic sur une ligne
 sélectionne ses objets.
 
+![Panneau Métrés](/guide/captures/fr/metres.png)
+
 ## Estimation
 
 L'onglet Estimation applique vos prix aux quantités (`estimate.build`) : total HT, TVA par taux et

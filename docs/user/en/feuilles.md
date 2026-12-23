@@ -9,7 +9,7 @@ order: 10
 A sheet is a page in the project's paper size (A4, A3…) on which you place views: plan,
 elevation, section, 3D. Create it with `sheet.create` and adjust it with `sheet.update`.
 
-![Sheet with title block](/guide/captures/en/feuilles.png)
+![Sheets panel: views to place and title block fields](/guide/captures/en/feuilles.png)
 
 ## Title block
 
