@@ -257,6 +257,8 @@
       for (const p of pts.slice(1)) g.lineTo(p[0], p[1]);
       g.stroke();
     };
+    // Liaisons électriques en arcs, outil Liaison actif (S24.8/REQ-07).
+    for (const l of o.links ?? []) line(l, 2, rgba(o.links_rgba));
     // Proposition en attente (S14.13/REQ-01) : tireté magenta, longueurs, objets en conflit.
     const p = o.proposal;
     if (p) {
@@ -279,6 +281,10 @@
     for (const l of o.opening ?? []) line(l, 2, rgba(o.opening_rgba));
     for (const m of o.marks ?? []) line(m.points, m.width, rgba(m.rgba));
     line(o.preview, 2, rgba(o.preview_rgba));
+    // Accroche proposée d'un appareil, en tireté (S24.8/REQ-03).
+    g.setLineDash([8, 6]);
+    line(o.suggestion ?? [], 2, rgba(o.preview_rgba));
+    g.setLineDash([]);
     g.fillStyle = rgba(o.preview_rgba);
     for (const p of o.preview) {
       g.beginPath();

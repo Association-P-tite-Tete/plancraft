@@ -76,6 +76,19 @@ panel-dossier-warning-rule-unverified = Surface calculée avec une règle non v�
 panel-dossier-warning-ai-render = Visuel généré par IA, mention ajoutée
 panel-dossier-warning-diagnostic-expired = Diagnostic expiré, à refaire avant la signature
 
+# Panneau Tableau (S24.8)
+panel-elec-name = Tableau
+panel-elec-empty = Aucun tableau électrique dans le projet.
+panel-elec-place-panel = Poser un tableau
+panel-elec-diagram = Schéma
+panel-elec-no-rcd = Sans différentiel
+panel-elec-devices = { $count } appareil(s)
+panel-elec-assign = Affecter la sélection
+panel-elec-unassign = Retirer du circuit
+panel-elec-new-circuit = Nouveau circuit
+panel-elec-no-selection = Sélectionne d'abord des appareils électriques dans la vue.
+panel-elec-moved = { $count } appareil(s) retiré(s) de leur ancien circuit.
+
 # Panneau Pièces, surfaces et lots (S24.7)
 panel-rooms-name = Pièces
 panel-rooms-tab-rooms = Pièces

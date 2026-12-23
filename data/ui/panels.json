@@ -130,6 +130,16 @@
       "open": false,
       "refresh": [],
       "help_id": "guide.index"
+    },
+    {
+      "id": "elec",
+      "component": "elec",
+      "icon": "panel",
+      "slot": "right",
+      "mode": "advanced",
+      "open": false,
+      "refresh": ["elec.panel.list", "elec.circuit.list", "elec.list"],
+      "help_id": "guide.start"
     }
   ]
 }

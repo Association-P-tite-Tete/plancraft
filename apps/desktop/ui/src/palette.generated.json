@@ -288,6 +288,17 @@
         },
         {
           "available": true,
+          "command": "elec.link",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-link",
+          "level": "advanced",
+          "rank": 45,
+          "shortcut": "L"
+        },
+        {
+          "available": true,
           "command": "elec.circuit.create",
           "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
           "help_id": "guide.electrical",
@@ -295,6 +306,326 @@
           "id": "circuit",
           "level": "advanced",
           "rank": 50
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-double-switch",
+          "level": "advanced",
+          "rank": 100
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-two-way-switch",
+          "level": "advanced",
+          "rank": 101
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-intermediate-switch",
+          "level": "advanced",
+          "rank": 102
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-pilot-light-switch",
+          "level": "advanced",
+          "rank": 103
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-push-button",
+          "level": "advanced",
+          "rank": 104
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-dimmer",
+          "level": "advanced",
+          "rank": 105
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-shutter-control",
+          "level": "advanced",
+          "rank": 106
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "light",
+          "id": "elec-wall-light",
+          "level": "advanced",
+          "rank": 107
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "light",
+          "id": "elec-spotlight",
+          "level": "advanced",
+          "rank": 108
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "light",
+          "id": "elec-batten-light",
+          "level": "advanced",
+          "rank": 109
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "light",
+          "id": "elec-waterproof-light",
+          "level": "advanced",
+          "rank": 110
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-switched-socket",
+          "level": "advanced",
+          "rank": 111
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-waterproof-socket",
+          "level": "advanced",
+          "rank": 112
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-rj45",
+          "level": "advanced",
+          "rank": 113
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-tv-socket",
+          "level": "advanced",
+          "rank": 114
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-usb-socket",
+          "level": "advanced",
+          "rank": 115
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-cable-outlet",
+          "level": "advanced",
+          "rank": 116
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-socket32a",
+          "level": "advanced",
+          "rank": 117
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-hob",
+          "level": "advanced",
+          "rank": 118
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-oven",
+          "level": "advanced",
+          "rank": 119
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-washing-machine",
+          "level": "advanced",
+          "rank": 120
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-dishwasher",
+          "level": "advanced",
+          "rank": 121
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-dryer",
+          "level": "advanced",
+          "rank": 122
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-water-heater",
+          "level": "advanced",
+          "rank": 123
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-heating-outlet",
+          "level": "advanced",
+          "rank": 124
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-ev-charger",
+          "level": "advanced",
+          "rank": 125
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "panel",
+          "id": "elec-distribution-board",
+          "level": "advanced",
+          "rank": 126
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "panel",
+          "id": "elec-communication-box",
+          "level": "advanced",
+          "rank": 127
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-junction-box",
+          "level": "advanced",
+          "rank": 128
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-ventilation",
+          "level": "advanced",
+          "rank": 129
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-smoke-detector",
+          "level": "advanced",
+          "rank": 130
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-earth-electrode",
+          "level": "advanced",
+          "rank": 131
         }
       ]
     },

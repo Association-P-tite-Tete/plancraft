@@ -76,6 +76,40 @@ tool-section = Section
 tool-elevation = Elevation
 tool-sheet = Sheet
 
+# Appareils électriques (S24.8)
+tool-elec-double-switch = Double switch
+tool-elec-two-way-switch = Two-way switch
+tool-elec-intermediate-switch = Intermediate switch
+tool-elec-pilot-light-switch = Switch with pilot light
+tool-elec-push-button = Push button
+tool-elec-dimmer = Dimmer
+tool-elec-shutter-control = Roller shutter control
+tool-elec-wall-light = Wall light
+tool-elec-spotlight = Recessed spotlight / floodlight
+tool-elec-batten-light = Batten / tube light
+tool-elec-waterproof-light = Waterproof light fitting
+tool-elec-switched-socket = Switched socket
+tool-elec-waterproof-socket = Waterproof socket
+tool-elec-rj45 = RJ45 socket
+tool-elec-tv-socket = TV / aerial socket
+tool-elec-usb-socket = USB charger socket
+tool-elec-cable-outlet = Cable outlet
+tool-elec-socket32a = 32 A socket
+tool-elec-hob = Hob
+tool-elec-oven = Oven
+tool-elec-washing-machine = Washing machine
+tool-elec-dishwasher = Dishwasher
+tool-elec-dryer = Tumble dryer
+tool-elec-water-heater = Water heater
+tool-elec-heating-outlet = Heating cable outlet
+tool-elec-ev-charger = Electric vehicle charging
+tool-elec-distribution-board = Distribution board
+tool-elec-communication-box = Communication enclosure
+tool-elec-junction-box = Junction box
+tool-elec-ventilation = Ventilation outlet or unit
+tool-elec-smoke-detector = Smoke detector
+tool-elec-earth-electrode = Earth electrode
+
 ## Active tool (S14.10)
 tool-set-summary = Activates an application tool with its parameters, checked against its command's schema; shared by the interface, the command line and the assistant.
 tool-get-summary = The application's active tool, its command and its parameters.

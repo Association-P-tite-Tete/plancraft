@@ -76,6 +76,19 @@ panel-dossier-warning-rule-unverified = Area computed with an unverified rule
 panel-dossier-warning-ai-render = AI-generated visual, notice added
 panel-dossier-warning-diagnostic-expired = Expired diagnostic, to redo before signing
 
+# Distribution board panel (S24.8)
+panel-elec-name = Board
+panel-elec-empty = No distribution board in the project.
+panel-elec-place-panel = Place a board
+panel-elec-diagram = Diagram
+panel-elec-no-rcd = Without RCD
+panel-elec-devices = { $count } device(s)
+panel-elec-assign = Assign selection
+panel-elec-unassign = Remove from circuit
+panel-elec-new-circuit = New circuit
+panel-elec-no-selection = First select electrical devices in the view.
+panel-elec-moved = { $count } device(s) moved from their previous circuit.
+
 # Rooms, areas and lots panel (S24.7)
 panel-rooms-name = Rooms
 panel-rooms-tab-rooms = Rooms

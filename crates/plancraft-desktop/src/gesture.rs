@@ -80,6 +80,9 @@ pub struct GestureTool {
     /// Distance (mm) sous laquelle un clic sur le premier point ferme un contour, ou un clic sur
     /// le dernier point termine une polyligne (double-clic).
     pub close_tolerance: f64,
+    /// Champ rempli par une longueur tapée avant le clic d'un geste `point` (S24.8/REQ-04 :
+    /// hauteur de pose d'un appareil mural, suspension au plafond).
+    pub typed_field: Option<&'static str>,
     points: Vec<Point>,
     cursor: Point,
     typed: String,
@@ -110,6 +113,7 @@ impl GestureTool {
             suspended: false,
             snapped: None,
             close_tolerance: 50.0,
+            typed_field: None,
             points: Vec::new(),
             cursor: [0.0, 0.0],
             typed: String::new(),
@@ -120,6 +124,11 @@ impl GestureTool {
     /// Points saisis du geste en cours.
     pub fn points(&self) -> &[Point] {
         &self.points
+    }
+
+    /// Une valeur tapée avant le clic remplit [`Self::typed_field`] (geste `point`).
+    pub fn takes_value(&self) -> bool {
+        self.gesture == Gesture::Point && self.typed_field.is_some()
     }
 
     /// Longueur en cours de saisie.
@@ -218,12 +227,22 @@ impl GestureTool {
             Input::Click(p, host) => {
                 let p = self.snap(p);
                 self.cursor = p;
-                self.typed.clear();
-                self.click(p, host)
+                let typed = std::mem::take(&mut self.typed);
+                let step = self.click(p, host);
+                match (step, self.typed_field) {
+                    (Step::Call(mut m), Some(field)) if self.gesture == Gesture::Point => {
+                        if let Some(v) = parse_length(&typed, self.unit) {
+                            m.insert(field.to_owned(), json!(round(v)));
+                        }
+                        Step::Call(m)
+                    }
+                    (step, _) => step,
+                }
             }
             Input::Char(c) => {
                 // Geste `host` : distance tapée le long de l'hôte (S24.4/REQ-04).
-                if self.gesture == Gesture::Host
+                if self.takes_value()
+                    || self.gesture == Gesture::Host
                     || (!self.points.is_empty() && self.gesture.draws())
                 {
                     self.typed.push(c);
@@ -509,6 +528,21 @@ mod tests {
             m["polygon"],
             json!([[0.0, 0.0], [3000.0, 0.0], [3000.0, 2000.0], [0.0, 2000.0]])
         );
+    }
+
+    #[test]
+    fn hauteur_tapee_avant_le_clic() {
+        let mut t = tool(Gesture::Point, &["point"]);
+        t.typed_field = Some("height");
+        for c in "1100".chars() {
+            assert_eq!(t.handle(Input::Char(c)), Step::Pending);
+        }
+        let Step::Call(m) = t.handle(Input::Click([10.0, 20.0], None)) else {
+            panic!("appel")
+        };
+        assert_eq!(m["height"], json!(1100.0));
+        assert_eq!(m["point"], json!([10.0, 20.0]));
+        assert_eq!(t.typed(), "");
     }
 
     #[test]

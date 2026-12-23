@@ -526,7 +526,15 @@ fn s14_9_rail_et_palette() {
     assert_eq!(rail[0].icon, "metier-structure");
     // REQ-04 : outils triés par rang.
     let elec: Vec<&str> = rail[3].tools.iter().map(|t| t.id.as_str()).collect();
-    assert_eq!(elec, ["outlet", "switch", "light", "panel", "circuit"]);
+    assert_eq!(
+        elec[..6],
+        ["outlet", "switch", "light", "panel", "elec-link", "circuit"]
+    );
+    // S24.8/REQ-01 : puis un outil par type d'appareil.
+    assert!(
+        elec[6..].iter().all(|id| id.starts_with("elec-")),
+        "{elec:?}"
+    );
     assert!(rail[3].tools.windows(2).all(|w| w[0].rank <= w[1].rank));
 
     // REQ-05 : mode simple, outils avancés masqués, Mur et Cloison à la même place.

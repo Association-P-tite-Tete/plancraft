@@ -242,6 +242,17 @@ impl App {
                 d.hover_op(opt_text(args, "opId"));
                 Value::Null
             }
+            "ui_hover_ids" => {
+                let ids = args
+                    .get("ids")
+                    .cloned()
+                    .map(serde_json::from_value)
+                    .transpose()
+                    .map_err(|_| invalid(BAD_ARGUMENT, "ids"))?
+                    .unwrap_or_default();
+                d.hover_ids(ids);
+                Value::Null
+            }
             "ui_library" => d.library(opt_text(args, "query"), opt_text(args, "category"))?,
             "ui_blocks" => d.blocks()?,
             "ui_save_block" => d.save_block(text(args, "name")?)?,
