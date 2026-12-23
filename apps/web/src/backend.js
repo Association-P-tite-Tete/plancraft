@@ -28,7 +28,7 @@ const DIALOGS = new Set(["export", "print"]);
 /**
  * @param {{ call(name: string, args: string): string }} app cœur WebAssembly
  * @param {{ redraw(): void, file(action: string): Promise<unknown>, openRecent?(path: string): Promise<unknown>,
- *   dialog?(name: string | null): void, exportFile?(request: object): object,
+ *   dialog?(name: string | null): void, exportFile?(request: object): object, cancelExport?(): void,
  *   print?(sheetIds: string[] | null): unknown }} page
  */
 export function webBackend(app, page) {
@@ -81,6 +81,10 @@ export function webBackend(app, page) {
       return null;
     }
     if (name === "ui_export") return page.exportFile(args.request);
+    if (name === "ui_export_cancel" && page.cancelExport) {
+      page.cancelExport();
+      return null;
+    }
     if (name === "ui_print") {
       page.print(args?.sheetIds ?? null);
       return null;

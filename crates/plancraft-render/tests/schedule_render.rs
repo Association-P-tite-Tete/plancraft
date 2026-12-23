@@ -163,7 +163,7 @@ fn req08_rendu_de_la_feuille() {
     let p = &t.ws.docs[&t.doc].project;
     let sheet = &p.sheets[0];
     let size = [1260, 891];
-    let img = render_sheet(&mut r, p, sheet, size).unwrap();
+    let img = render_sheet(&mut *r, p, sheet, size).unwrap();
     let v = sheet_view(sheet, size);
     // Un trait sombre sur le bord gauche du tableau, sous le titre.
     let dark = (0..40)
