@@ -245,6 +245,9 @@
   ],
   "v68": [
    "sheets[].viewports[].networks"
+  ],
+  "v69": [
+   "weighting"
   ]
  },
  "exempt": {

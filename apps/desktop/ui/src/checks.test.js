@@ -6,7 +6,7 @@ import ChecksPanel from "./panels/ChecksPanel.svelte";
 import { setBackend } from "./lib/api.js";
 import { translator } from "./lib/i18n.js";
 import { appState, strings } from "./fixtures.js";
-import { bySeverity, throttle } from "../../../shared/ui/checks/checks.js";
+import { bySeverity, throttle, measure } from "../../../shared/ui/checks/checks.js";
 
 const texts = {
   ...strings,
@@ -17,6 +17,12 @@ const texts = {
   "checks-stair-riser-too-high": "Hauteur de marche de { $value } mm, au-dessus de { $limit } mm.",
   "checks-plumb-counter-slope": "Contre-pente de { $value } %",
   "checks-no-regulatory-check": "Aucune règle pour la juridiction { $jurisdiction }",
+  "warning-rule-unverified": "Règle { $rule_id } non vérifiée",
+  "warning-height-assumed": "Hauteur du niveau",
+  "warning-profile-not-rental": "Profil autre que location",
+  "panel-decency-lot": "Lot { $number }",
+  "panel-decency-min": "min. { $value }",
+  "panel-decency-no-rule": "Aucune règle de décence",
   "panel-checks-version": "version { $version }",
   "panel-checks-verified-on": "vérifiée le { $date }",
 };
@@ -43,7 +49,22 @@ function report(over = {}) {
   };
 }
 
-function backend(out = report()) {
+const criteria = (area, height, volume) => [
+  { key: "area", unit: "m2", measured: area, threshold: 9, ok: area >= 9 },
+  { key: "ceiling_height", unit: "mm", measured: height, threshold: 2200, ok: height >= 2200 },
+  { key: "volume", unit: "m3", measured: volume, threshold: 20, ok: volume >= 20 },
+];
+const decency = {
+  rule_ids: ["fr.decence.main_room"], sources: [], thresholds: { min_area: 9, min_ceiling_height: 2200, min_volume: 20 },
+  dwellings: [
+    { lot_id: "LOT1", number: "1", ok: true, main_room_id: "R1", rooms: [{ room_id: "R1", name: "Séjour", ok: true, criteria: criteria(9.6, 2500, 24) }] },
+    { lot_id: "LOT2", number: "2", ok: false, rooms: [{ room_id: "R2", name: "Studio", ok: false, criteria: criteria(7, 2400, 16.8) }] },
+  ],
+  warnings: [{ code: "rule_unverified", rule_id: "fr.decence.main_room" }, { code: "profile_not_rental" },
+    { code: "height_assumed", room_id: "R1", name: "Séjour" }, { code: "height_assumed", room_id: "R2", name: "Studio" }],
+};
+
+function backend(out = report(), dec = decency) {
   const calls = [];
   return {
     calls,
@@ -56,6 +77,8 @@ function backend(out = report()) {
       switch (args.command) {
         case "checks.run":
           return out;
+        case "decency.check":
+          return dec;
         case "selection.set":
           return { object_ids: args.args.object_ids, selection: [{ id: args.args.object_ids[0], category: "pipe", level_id: "L1" }] };
         case "rules.explain":
@@ -161,5 +184,35 @@ describe("panneau Conformité", () => {
 
   it("bySeverity garde l'ordre erreur, avertissement, conseil", () => {
     expect(bySeverity([f("advice"), f("error")]).map((g) => g.severity)).toEqual(["error", "advice"]);
+  });
+
+  it("onglet Décence : un résultat par lot, valeurs mesurées et seuils (S05.4/REQ-04, REQ-05)", async () => {
+    const b = backend();
+    const { container } = mount(b);
+    await fireEvent.click(container.querySelector("[data-checks-tab=decency]"));
+    await waitFor(() => expect(container.querySelectorAll("[data-decency-dwelling]")).toHaveLength(2));
+    expect(container.querySelector("[data-decency-dwelling=LOT1]").dataset.decencyOk).toBe("true");
+    expect(container.querySelector("[data-decency-dwelling=LOT2]").dataset.decencyOk).toBe("false");
+    const area = container.querySelector("[data-decency-room=R2] [data-decency-criterion=area]").textContent;
+    expect(area).toContain(measure(7, "m2", "fr"));
+    expect(area).toContain(`min. ${measure(9, "m2", "fr")}`);
+    expect(measure(7, "m2", "fr")).toBe("7,00 m²");
+    // REQ-07, REQ-08 : informations affichées sans masquer les résultats.
+    expect([...container.querySelectorAll("[data-decency-warning]")].map((p) => p.textContent)).toEqual([
+      "Règle fr.decence.main_room non vérifiée", "Profil autre que location",
+      "Hauteur du niveau (Séjour, Studio)",
+    ]);
+    await fireEvent.click(container.querySelector("[data-decency-room=R2] button"));
+    await waitFor(() => expect(b.commands()).toContainEqual(["selection.set", { object_ids: ["R2"] }]));
+  });
+
+  it("onglet Décence : pays sans règle annoncé, onglet absent en mode simple (S05.4)", async () => {
+    const none = { rule_ids: [], sources: [], dwellings: [], warnings: [{ code: "rule_missing_for_country" }] };
+    const { container } = mount(backend(report(), none));
+    await fireEvent.click(container.querySelector("[data-checks-tab=decency]"));
+    await waitFor(() => expect(container.querySelector("[data-decency-warning]")?.textContent).toBe("Aucune règle de décence"));
+    const simple = mount(backend(), { status: { ...appState().status, mode: "simple" } });
+    await waitFor(() => expect(simple.container.querySelector("[data-checks-source]")).toBeTruthy());
+    expect(simple.container.querySelector("[data-checks-tab]")).toBeNull();
   });
 });

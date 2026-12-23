@@ -192,3 +192,51 @@ fn req03_req04_selection_et_renommage() {
         .unwrap()
         .contains(&json!("dwelling")));
 }
+
+/// S05.8, S24.7/REQ-10 : appels de l'onglet Tantièmes ; un coefficient s'annule en une opération.
+#[test]
+fn req10_onglet_tantiemes() {
+    let dir = Dir::new("tantiemes");
+    let mut d = dir.app();
+    let (_, rooms) = two_rooms(&mut d);
+    let mut lots = Vec::new();
+    for (i, room) in rooms.iter().take(2).enumerate() {
+        let lot = d
+            .ui_call(
+                "lot.create",
+                json!({ "number": (i + 1).to_string(), "kind": "dwelling" }),
+            )
+            .unwrap()["lot_id"]
+            .clone();
+        // Lot encore vide : refus nommé, affiché par l'onglet.
+        assert!(d
+            .ui_call("shares.compute", json!({ "base": 1000 }))
+            .is_err());
+        d.ui_call(
+            "lot.assign_rooms",
+            json!({ "lot_id": lot, "room_ids": [room] }),
+        )
+        .unwrap();
+        lots.push(lot.as_str().unwrap().to_owned());
+    }
+    let shares = |d: &mut Desktop| -> Vec<u64> {
+        let out = d
+            .ui_call("shares.compute", json!({ "base": 1000 }))
+            .unwrap();
+        out["lots"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|l| l["shares"].as_u64().unwrap())
+            .collect()
+    };
+    let before = shares(&mut d);
+    assert_eq!(before.iter().sum::<u64>(), 1000);
+    d.ui_call("weighting.set", json!({ "lots": { lots[0].clone(): 2.0 } }))
+        .unwrap();
+    let after = shares(&mut d);
+    assert_eq!(after.iter().sum::<u64>(), 1000);
+    assert!(after[0] > before[0], "{before:?} → {after:?}");
+    d.ui_call("history.undo", json!({})).unwrap();
+    assert_eq!(shares(&mut d), before);
+}

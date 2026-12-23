@@ -23,6 +23,7 @@ warning-framing-partial = Some bays received no truss (return wing or gable): pa
 warning-cutout-too-close-to-edge = Cutout { $distance } mm from the worktop edge, below the { $min } mm minimum.
 warning-cutout-outside-worktop = A cutout extends beyond the worktop: its cabinets have changed.
 warning-worktop-too-long = Worktop piece of { $length } mm, longer than the material's { $max_length } mm: joint proposed.
+warning-profile-not-rental = The project's regulatory profile is not "rental": the decency check is given for information only.
 warning-symbol-fallback = Symbol "{ $kind }" is missing from set { $set }: French symbol used.
 warning-no-regulatory-check = Project without a country: no regulatory rule was checked, only ergonomic advice.
 warning-archive-failed = The previous version could not be archived: { $detail }.
