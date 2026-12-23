@@ -60,7 +60,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Cotes (`dimension.*`) | [`dimension.anchor_at`](#dimensionanchor_at), [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Lucarnes (`dormer.*`) | [`dormer.create`](#dormercreate), [`dormer.delete`](#dormerdelete), [`dormer.update`](#dormerupdate) |
-| Dossier acquéreur (`dossier.*`) | [`dossier.generate`](#dossiergenerate) |
+| Dossiers (`dossier.*`) | [`dossier.generate`](#dossiergenerate), [`dossier.preview`](#dossierpreview) |
 | Faux plafonds (`dropceiling.*`) | [`dropceiling.create`](#dropceilingcreate), [`dropceiling.delete`](#dropceilingdelete), [`dropceiling.list`](#dropceilinglist), [`dropceiling.restore`](#dropceilingrestore), [`dropceiling.update`](#dropceilingupdate) |
 | Copier, coller, symétrie, réseau (`edit.*`) | [`edit.array`](#editarray), [`edit.clipboard`](#editclipboard), [`edit.copy`](#editcopy), [`edit.delete`](#editdelete), [`edit.duplicate`](#editduplicate), [`edit.mirror`](#editmirror), [`edit.move`](#editmove), [`edit.paste`](#editpaste), [`edit.restore`](#editrestore), [`edit.rotate`](#editrotate) |
 | Électricité (`elec.*`) | [`elec.bom`](#elecbom), [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
@@ -105,7 +105,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
 | Projets récents (`recent.*`) | [`recent.forget`](#recentforget), [`recent.list`](#recentlist) |
 | Reprise après plantage (`recovery.*`) | [`recovery.discard`](#recoverydiscard), [`recovery.list`](#recoverylist), [`recovery.open`](#recoveryopen) |
-| Rendus haute définition (`render.*`) | [`render.image`](#renderimage), [`render.panorama`](#renderpanorama) |
+| Rendus haute définition (`render.*`) | [`render.image`](#renderimage), [`render.panorama`](#renderpanorama), [`render.realistic`](#renderrealistic) |
 | Revision_table (`revision_table.*`) | [`revision_table.place`](#revision_tableplace) |
 | Toitures (`roof.*`) | [`roof.delete`](#roofdelete), [`roof.edge.set`](#roofedgeset), [`roof.generate`](#roofgenerate), [`roof.handles`](#roofhandles), [`roof.list`](#rooflist), [`roof.pick`](#roofpick), [`roof.plane.update`](#roofplaneupdate), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
 | Fenêtres de toit (`roof_window.*`) | [`roof_window.delete`](#roof_windowdelete), [`roof_window.place`](#roof_windowplace) |
@@ -2479,54 +2479,138 @@ Erreurs : `command_not_found`, `doc_not_found`, `dormer_not_found`, `dormer_out_
 
 Schéma : [`commands/dormer.update.schema.json`](commands/dormer.update.schema.json)
 
-## Dossier acquéreur (`dossier.*`)
+## Dossiers (`dossier.*`)
 
 Dossier de vente d'un bien rénové (S11.4) : un PDF qui assemble, dans l'ordre, la page de garde,
 le sommaire, les plans de chaque niveau, les surfaces par lot, le descriptif des travaux, les
-visuels et les diagnostics. Lecture seule : le projet n'est pas modifié.
+visuels et les diagnostics. Et brochure de visite remise à un acheteur ou un client (S11.10) :
+grandes images réalistes, plans meublés, notice, énergie. Lecture seule : le projet n'est pas
+modifié.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
 | `dossier.generate` | read | Assemble le dossier acquéreur en un PDF : page de garde, sommaire, plans existant et projeté, surfaces par lot, descriptif, visuels et diagnostics. |
+| `dossier.preview` | read | Montre une page de la brochure de visite en image, avec la liste des images et des textes modifiables, sans écrire de fichier. |
 
 ### `dossier.generate`
 
 **read** : Assemble le dossier acquéreur en un PDF : page de garde, sommaire, plans existant et projeté, surfaces par lot, descriptif, visuels et diagnostics.
 
-- En bref : entrée `{doc, path, template_id?, sections?, renders?, lot_ids?, language?}` ; sortie `{path, pages, missing_sections, warnings}` ; tâche longue par MCP
-- Sections : `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics` (toutes par défaut) ; une section sans donnée est omise et listée dans `missing_sections`
+- En bref : entrée `{doc, path, template_id?: "standard"|"visit", sections?, renders?, lot_ids?, language?, length?, images?, texts?, energy_target?, contact?, show_address?, equipment?, quality?}` ; sortie `{path, pages, missing_sections, warnings}` ; tâche longue par MCP
+- Gabarit `standard`, dossier acquéreur (par défaut). Sections : `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics` (toutes par défaut) ; une section sans donnée est omise et listée dans `missing_sections`
 - Plans : une feuille A4 paysage par niveau, existant puis projeté quand le projet a des phases, légendée au-dessus du cadre ; signets PDF pour chaque partie
 - Surfaces : habitable et Carrez par lot (ou pour l'ensemble du bien), méthode et règle citées sous le tableau ; une règle non vérifiée donne l'avertissement `rule_unverified`
 - Visuels : images PNG ou JPEG lues sur le disque ; une image marquée comme produite par IA porte une mention visible et donne `ai_generated_render`
 - Diagnostics : validité appréciée au jour de génération ; un diagnostic expiré est signalé dans le PDF et donne `diagnostic_expired`
-- Gabarit : `standard` seul pour l'instant
-- Erreurs : `doc_not_found`, `template_not_found`, `write_failed`, `file_not_found`, `unsupported_image`, `io_error`
-- Story : S11.4
+- Gabarit `visit`, brochure de visite (A4 portrait) : rubriques `cover`, `welcome`, `outside`, `rooms`, `plans`, `open_house`, `site`, `notice`, `energy`, `contact` ; `length: "short"` tient en 4 pages. Le projet est montré dans son état après travaux
+- Images de la brochure : cadrées et calculées par le moteur de `render.realistic`, une par façade principale et par pièce principale, puis un plan meublé et une maquette par niveau. `images` remplace l'une d'elles par une vue 3D (`{view_id}`) ou un fichier (`{path}`), avec les clés rendues par `dossier.preview`. Une image déjà calculée resservira tant que le projet et ses réglages n'ont pas changé
+- Textes de la brochure : composés depuis le projet, sans modèle génératif ; `texts` en remplace un, première ligne en accroche
+- Notice : chaque élément est « conservé », « créé » (phase du projet) ou « à préciser » (donnée absente). Les équipements n'ont pas de phase : `equipment: "kept"|"new"` donne leur état ; absent, ils sont créés dans une construction ou une pièce neuve, sinon à préciser
+- Énergie : le DPE rattaché au projet (`diagnostic.add`) avec ses dates ; sinon `energy_target`, imprimé avec « Ce n'est pas un diagnostic » ; sinon aucune lettre. PlanCraft ne calcule pas de DPE
+- Adresse et contact imprimés seulement sur demande (`show_address`, `contact`) ; le client du projet n'est jamais imprimé dans la brochure
+- `quality` : `draft`, `standard` (par défaut) ou `high`. Comptez dix à vingt minutes la première fois en `standard`, selon le processeur
+- Erreurs : `doc_not_found`, `template_not_found`, `write_failed`, `file_not_found`, `unsupported_image`, `io_error`, `view_not_found`, `render_too_large`
+- Stories : S11.4, S11.10
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `contact` | Contact ou `null` | non | Brochure : contact imprimé en dernière page. |
 | `doc` | texte | oui | Document visé. |
+| `energy_target` | `A`, `B`, `C`, `D`, `E`, `F`, `G` ou `null` | non | Brochure : classe d'énergie visée après travaux, montrée si aucun DPE n'est rattaché. |
+| `equipment` | `kept`, `new` ou `null` | non | Brochure : état des équipements (cuisine, sanitaires, réseaux), que le projet ne range pas par phase ; absent : créés dans une construction ou une pièce neuve, sinon à préciser. |
+| `images` | objet | non | Brochure : images choisies, par clé (`cover`, `outside`, `room:<pièce>`, `plan:<niveau>`, `open:<niveau>`) ; les autres sont cadrées automatiquement. |
 | `language` | texte ou `null` | non | Langue du dossier (`fr`, `en`) ; absente : celle du projet. |
+| `length` | `full`, `short` ou `null` | non | Brochure : `short` (4 pages) ou `full` (par défaut). |
 | `lot_ids` | tableau de texte ou `null` | non | Lots du tableau des surfaces ; absents : tous. |
 | `path` | texte | oui | Fichier `.pdf` écrit. |
+| `quality` | `standard`, `draft`, `high` ou `null` | non | Brochure : qualité des images ; `standard` par défaut. |
 | `renders` | tableau de texte | non | Visuels à joindre (fichiers PNG, JPEG ou WebP de l'hôte) ; le premier sert de visuel principal de la page de garde. |
-| `sections` | tableau de `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics` ou `null` | non | Sections voulues, dans l'ordre du modèle ; absentes : toutes. |
-| `template_id` | texte ou `null` | non | Modèle de dossier ; absent : `standard`. |
+| `sections` | tableau de `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics`, `welcome`, `outside`, `rooms`, `open_house`, `site`, `notice`, `energy`, `contact` ou `null` | non | Sections voulues, dans l'ordre du modèle ; absentes : toutes. |
+| `show_address` | booléen | non | Brochure : adresse du bien sur la couverture. |
+| `template_id` | texte ou `null` | non | Modèle : `standard` (dossier acquéreur, par défaut) ou `visit` (brochure de visite, application de bureau et ligne de commande). |
+| `texts` | objet | non | Brochure : textes à la place de ceux proposés, par clé (`cover`, `welcome`, `outside`, `room:<pièce>`, `plan:<niveau>`, `open`, `site`) ; la première ligne est l'accroche. |
 
 Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `missing_sections` | tableau de `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics` | oui | Sections demandées omises faute de données (REQ-09). |
+| `missing_sections` | tableau de `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics`, `welcome`, `outside`, `rooms`, `open_house`, `site`, `notice`, `energy`, `contact` | oui | Sections demandées omises faute de données (REQ-09). |
 | `pages` | entier (min 0) | oui | Pages du PDF, attributions comprises. |
 | `path` | texte | oui |  |
 | `warnings` | tableau de DossierWarning | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `template_not_found`, `unsupported_image`, `write_failed`.
+Erreurs : `cancelled`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `render_too_large`, `template_not_found`, `unsupported_image`, `view_not_found`, `write_failed`.
 
 Schéma : [`commands/dossier.generate.schema.json`](commands/dossier.generate.schema.json)
+
+### `dossier.preview`
+
+**read** : Montre une page de la brochure de visite en image, avec la liste des images et des textes modifiables, sans écrire de fichier.
+
+- En bref : entrée `{doc, page?, image?, …choix de la brochure}` ; sortie `{page, pages, title, image?, slots: [{key, title, page}], texts: [{key, title, text, page}], missing_sections, warnings}` ; tâche longue par MCP
+- Image PNG (base64) d'une page de la brochure, sans écrire de fichier ; seules les images de cette page sont calculées, en qualité `draft` par défaut. `image: false` : listes seules, sans aucun calcul d'image
+- `slots` et `texts` donnent les clés et les textes proposés que `images` et `texts` peuvent remplacer
+- Absent du navigateur, comme `dossier.generate` : le calcul des images figerait l'onglet
+- Erreurs : `template_not_found` (seul `visit` a un aperçu), `page_not_found`, `view_not_found`, `file_not_found`, `unsupported_image`
+- Story : S11.10
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `contact` | Contact ou `null` | non |  |
+| `doc` | texte | oui | Document visé. |
+| `energy_target` | `A`, `B`, `C`, `D`, `E`, `F`, `G` ou `null` | non |  |
+| `equipment` | `kept`, `new` ou `null` | non |  |
+| `image` | booléen | non | `false` : liste des pages, images et textes seulement, sans calculer d'image. |
+| `images` | objet | non | Images choisies, par clé (`slots` de la sortie). |
+| `language` | texte ou `null` | non | Langue (`fr`, `en`) ; absente : celle du projet. |
+| `length` | `full`, `short` ou `null` | non | `short` (4 pages) ou `full` (par défaut). |
+| `page` | entier (min 1) | non | Page rendue, à partir de 1. |
+| `quality` | `standard`, `draft`, `high` ou `null` | non | Qualité des images ; `draft` par défaut. |
+| `sections` | tableau de `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics`, `welcome`, `outside`, `rooms`, `open_house`, `site`, `notice`, `energy`, `contact` ou `null` | non | Rubriques voulues, dans l'ordre du modèle ; absentes : toutes. |
+| `show_address` | booléen | non |  |
+| `template_id` | texte ou `null` | non | Modèle ; `visit`, le seul qui a un aperçu. |
+| `texts` | objet | non | Textes à la place de ceux proposés, par clé (`texts` de la sortie). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `image` | texte ou `null` | non | Image PNG de la page, en base64 ; absente avec `image: false`. |
+| `missing_sections` | tableau de `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics`, `welcome`, `outside`, `rooms`, `open_house`, `site`, `notice`, `energy`, `contact` | oui |  |
+| `page` | entier (min 0) | oui |  |
+| `pages` | entier (min 0) | oui |  |
+| `slots` | tableau de ImageSlot | oui | Images que `images` peut remplacer, dans l'ordre des pages. |
+| `texts` | tableau de TextSlot | oui | Textes que `texts` peut remplacer, tels qu'affichés. |
+| `title` | texte | oui | Titre de la page. |
+| `warnings` | tableau de DossierWarning | oui |  |
+
+Erreurs : `cancelled`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `page_not_found`, `template_not_found`, `unsupported_image`, `view_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command dossier.preview '{"energy_target":"C","image":false,"length":"short","sections":["energy"]}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "missing_sections": [],
+  "page": 1,
+  "pages": 1,
+  "slots": [],
+  "texts": [],
+  "title": "L'énergie",
+  "warnings": []
+}
+```
+
+Schéma : [`commands/dossier.preview.schema.json`](commands/dossier.preview.schema.json)
 
 ## Faux plafonds (`dropceiling.*`)
 
@@ -6864,7 +6948,7 @@ Schéma : [`commands/library.imported.delete.schema.json`](commands/library.impo
 
 **read** : Liste les objets de la bibliothèque, par catégorie, avec leur vignette.
 
-- En bref : entrée `{category?, language?, doc?}` ; sortie `{categories: [{category, name, subcategories, count}], items: [{item_id, name_key, name, category, subcategory, layer, mounting, size, license, author, source, thumbnail}]}` ; `thumbnail` = vignette SVG (96 px) ; noms dans `language` (`fr` par défaut, région ignorée) ; sans `category`, tout le catalogue
+- En bref : entrée `{category?, language?, doc?}` ; sortie `{categories: [{category, name, subcategories, count}], items: [{item_id, name_key, name, category, subcategory, layer, mounting, size, license, author, source, realistic?, thumbnail}]}` ; `realistic` = `{license, author, source}` du modèle montré par `render.realistic` ; `thumbnail` = vignette SVG (96 px) ; noms dans `language` (`fr` par défaut, région ignorée) ; sans `category`, tout le catalogue
 - `doc` (S12.5) : les objets importés de ce document (`import.model`) sont ajoutés, sous-catégorie `imported`, nom saisi à l'import, vignette = contour vu de dessus
 - Erreurs : `doc_not_found` (avec `doc`)
 - Story : S14.4, S12.5
@@ -10105,6 +10189,7 @@ retouchée plus tard par un modèle génératif devra porter le type de source I
 | --- | --- | --- |
 | `render.image` | read | Écrit une image PNG haute définition de la vue 3D (jusqu'à 7680 × 4320) depuis une caméra, avec ombres et lissage, sans modèle génératif. |
 | `render.panorama` | read | Écrit un panorama 360° équirectangulaire (2:1) vu depuis un point du plan. |
+| `render.realistic` | read | Calcule une image réaliste par lancer de rayons : lumière du soleil et du ciel, ombres douces, reflets, matières, jardin, coupe de plan ; sans modèle génératif ni carte graphique. |
 
 ### `render.image`
 
@@ -10175,6 +10260,73 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `render_too_large`, `render_unavailable`, `view_not_found`, `write_failed`.
 
 Schéma : [`commands/render.panorama.schema.json`](commands/render.panorama.schema.json)
+
+### `render.realistic`
+
+**read** : Calcule une image réaliste par lancer de rayons : lumière du soleil et du ciel, ombres douces, reflets, matières, jardin, coupe de plan ; sans modèle génératif ni carte graphique.
+
+- En bref : entrée `{doc, view_id?, camera?: {eye, target, fov_deg?} | {top: {center, width_mm}}, level_ids?, cut_height_mm?, sun?: {azimuth_deg, altitude_deg}, lamps?, surroundings?, background?: "sky"|"transparent", exposure_ev?, quality?: "draft"|"standard"|"high", width_px?, height_px?, path, watermark?}` ; sortie `{path, width_px, height_px, samples, ai_generated: false, warnings?: [{code, message_key, params}]}` ; tâche longue par MCP
+- Image calculée par lancer de rayons sur le processeur seul : soleil, ciel, lumière renvoyée par les parois, reflets, vitrages, motifs des matières (parquet, carrelage, brique, tuiles…). Même entrée, même image
+- Sans `camera`, celle de la vue 3D (`3d` par défaut) ; `top` : vue de dessus à l'échelle, `width_mm` couverts par la largeur de l'image
+- `cut_height_mm` : coupe au-dessus du plancher du plus haut niveau montré ; ce qui dépasse est retiré et les murs coupés sont pleins. Avec `top` et `background: "transparent"` : plan meublé à poser dans une page
+- Sans `sun`, le soleil du projet (`sun.set`), sinon un après-midi d'été ; hauteur négative : nuit. `lamps` allume les objets de la catégorie Éclairage
+- Un objet de la bibliothèque qui a un modèle réaliste (`library.list`, champ `realistic`) est montré avec lui, à la taille et dans le sens de l'objet posé ; s'il ne se lit pas, volumes simples et avertissement `realistic_model_missing`
+- Rayons par pixel : 24 (`draft`), 96 (`standard`), 256 (`high`) ; le temps suit la taille et la qualité. Exposition automatique, corrigée par `exposure_ev`
+- Erreurs : `render_too_large` (plus de 7680 × 4320), `view_not_found`, `level_not_found`, `cancelled`, `write_failed`
+- Story : S06.11, S14.23
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `background` | `sky`, `transparent` | non |  |
+| `camera` | objet ou objet ou `null` | non |  |
+| `cut_height_mm` | nombre ou `null` (min 1.0) | non | Coupe horizontale : hauteur au-dessus du plancher du plus haut niveau montré, en mm. Ce qui dépasse est retiré, les murs coupés sont pleins. |
+| `doc` | texte | oui | Document visé. |
+| `exposure_ev` | nombre ou `null` (min -6.0, max 6.0) | non | Correction de l'exposition automatique, en valeurs photographiques. |
+| `height_px` | entier (min 1) | non | Hauteur de l'image, en pixels. |
+| `lamps` | booléen | non | Allume les luminaires posés. |
+| `level_ids` | tableau de texte ou `null` | non | Niveaux montrés. |
+| `path` | texte | oui | Fichier `.png` écrit. |
+| `quality` | `standard`, `draft`, `high` | non |  |
+| `sun` | SunInput ou `null` | non | Soleil ; celui du projet (`sun.set`) par défaut, sinon un après-midi d'été. |
+| `surroundings` | booléen ou `null` | non | Entoure la maison d'une pelouse et d'un horizon ; vrai par défaut, sans effet sur un fond transparent. |
+| `view_id` | texte ou `null` | non | Vue 3D d'où viennent la caméra (si `camera` est absent) et les niveaux montrés (si `level_ids` est absent) ; `3d` par défaut. |
+| `watermark` | booléen | non | Mention « image non contractuelle » dans le coin bas droit. |
+| `width_px` | entier (min 1) | non | Largeur de l'image, en pixels. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ai_generated` | booléen | oui | Toujours faux : l'image vient du moteur seul, sans modèle génératif. |
+| `height_px` | entier (min 0) | oui |  |
+| `path` | texte | oui |  |
+| `samples` | entier (min 0) | oui | Rayons calculés par pixel. |
+| `warnings` | tableau de Warning | non | Objets rendus en volumes simples faute de modèle réaliste lisible (S14.23/REQ-05). |
+| `width_px` | entier (min 0) | oui |  |
+
+Erreurs : `cancelled`, `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `render_too_large`, `view_not_found`, `write_failed`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command render.realistic '{"camera":{"eye":[800,800,1500],"fov_deg":55,"target":[5000,4000,1200]},"height_px":64,"path":"sejour.png","quality":"draft","width_px":96}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "ai_generated": false,
+  "height_px": 64,
+  "path": "sejour.png",
+  "samples": 24,
+  "width_px": 96
+}
+```
+
+Schéma : [`commands/render.realistic.schema.json`](commands/render.realistic.schema.json)
 
 ## Revision_table (`revision_table.*`)
 
@@ -14105,7 +14257,7 @@ Sortie de la commande :
       "component": "dossier",
       "icon": "export",
       "id": "dossier",
-      "name": "Dossier acquéreur",
+      "name": "Dossiers",
       "refresh": [
         "lot.report"
       ],

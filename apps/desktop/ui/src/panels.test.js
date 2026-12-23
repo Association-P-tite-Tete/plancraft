@@ -111,6 +111,11 @@ describe("bibliothèque (S14.4)", () => {
       expect(container.querySelector("[data-item=sofa-3] img").getAttribute("src")).toBe("data:image/png;base64,PNG64"),
     );
     expect(backend.calls).toContainEqual(["ui_thumbnail", { itemId: "sofa-3", size: 64 }]);
+    // Repère des modèles réalistes (S14.23), avec son explication sous la grille.
+    expect(container.querySelector("[data-item=sofa-3] [data-realistic]").getAttribute("aria-label")).toBe(
+      "Modèle réaliste dans les images de présentation",
+    );
+    expect(container.querySelectorAll("[data-realistic]").length).toBe(1);
     const category = container.querySelector("[data-library-category]");
     expect([...category.options].map((o) => o.textContent)).toEqual(["Séjour (2)", "Salle de bains (1)"]);
     await fireEvent.change(category, { target: { value: "bathroom" } });

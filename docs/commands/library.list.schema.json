@@ -105,6 +105,17 @@
             "description": "Clé du nom affiché (`library-item-<id>`).",
             "type": "string"
           },
+          "realistic": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Origin3d"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Origine du modèle réaliste montré par `render.realistic` ; absente : volumes simples."
+          },
           "size": {
             "description": "Taille par défaut en mm : largeur, profondeur, hauteur.",
             "items": {
@@ -170,6 +181,29 @@
           "plumbing"
         ],
         "type": "string"
+      },
+      "Origin3d": {
+        "additionalProperties": false,
+        "description": "Origine du modèle réaliste d'un objet (S14.23/REQ-01).",
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "license": {
+            "description": "Licence, expression SPDX : `CC0-1.0` ou celle du projet.",
+            "type": "string"
+          },
+          "source": {
+            "description": "Adresse de la source.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "license",
+          "author",
+          "source"
+        ],
+        "type": "object"
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",

@@ -67,20 +67,20 @@ const ROUGHNESS: f32 = 0.9;
 const TEXTURE_SCALE_MM: f64 = 1000.0;
 
 /// Matériau d'un morceau : clé (regroupement) et fiche.
-struct Look3 {
-    key: String,
-    material: Material,
+pub(crate) struct Look3 {
+    pub key: String,
+    pub material: Material,
     /// Texture : clé et image.
-    texture: Option<(String, Texture)>,
+    pub texture: Option<(String, Texture)>,
     /// Côté du motif en mm, pour une texture plaquée (finition).
-    scale_mm: Option<f64>,
+    pub scale_mm: Option<f64>,
 }
 
 fn rgb(part: &Part) -> [f32; 4] {
     color(part)
 }
 
-type Assets = BTreeMap<String, std::sync::Arc<Vec<u8>>>;
+pub(crate) type Assets = BTreeMap<String, std::sync::Arc<Vec<u8>>>;
 
 fn texture(assets: &Assets, id: &str) -> Option<Texture> {
     let bytes = assets.get(id)?;
@@ -92,7 +92,7 @@ fn texture(assets: &Assets, id: &str) -> Option<Texture> {
     })
 }
 
-fn look(p: &Project, assets: &Assets, part: &Part) -> Look3 {
+pub(crate) fn look(p: &Project, assets: &Assets, part: &Part) -> Look3 {
     let base = |key: String, name: String, roughness: f32| Look3 {
         key,
         material: Material {
@@ -155,7 +155,7 @@ fn look(p: &Project, assets: &Assets, part: &Part) -> Look3 {
 /// Coordonnées de texture plaquées d'un morceau (finition texturée) : projection sur le plan
 /// le plus proche de la normale du premier triangle qui touche chaque sommet, motif de
 /// `scale_mm` de côté.
-fn planar_uvs(part: &Part, scale_mm: f64) -> Vec<[f32; 2]> {
+pub(crate) fn planar_uvs(part: &Part, scale_mm: f64) -> Vec<[f32; 2]> {
     let mut axis: Vec<Option<usize>> = vec![None; part.positions.len()];
     for t in &part.triangles {
         let [a, b, c] = t.map(|i| part.positions[i as usize]);

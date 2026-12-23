@@ -1,0 +1,563 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Montre une page de la brochure de visite en image, avec la liste des images et des textes modifiables, sans écrire de fichier.",
+  "errors": [
+    "cancelled",
+    "command_not_found",
+    "doc_not_found",
+    "file_not_found",
+    "invalid_input",
+    "io_error",
+    "page_not_found",
+    "template_not_found",
+    "unsupported_image",
+    "view_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Contact": {
+        "additionalProperties": false,
+        "description": "Contact imprimé en dernière page.",
+        "properties": {
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "EnergyClass": {
+        "description": "Classe d'énergie visée par le vendeur.",
+        "enum": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F",
+          "G"
+        ],
+        "type": "string"
+      },
+      "Equipment": {
+        "description": "État des équipements, que le projet ne range pas par phase.",
+        "oneOf": [
+          {
+            "const": "kept",
+            "description": "Déjà en place.",
+            "type": "string"
+          },
+          {
+            "const": "new",
+            "description": "Prévus dans le projet.",
+            "type": "string"
+          }
+        ]
+      },
+      "ImageChoice": {
+        "anyOf": [
+          {
+            "properties": {
+              "view_id": {
+                "description": "Vue 3D ouverte ou enregistrée.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "view_id"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "path": {
+                "description": "Fichier PNG, JPEG ou WebP.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "Image choisie pour une page : vue 3D du projet, ou fichier image de l'hôte."
+      },
+      "Length": {
+        "description": "Version de la brochure.",
+        "oneOf": [
+          {
+            "enum": [
+              "full"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "short",
+            "description": "Quatre pages.",
+            "type": "string"
+          }
+        ]
+      },
+      "Quality": {
+        "description": "Qualité du calcul (REQ-10).",
+        "oneOf": [
+          {
+            "enum": [
+              "standard"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "draft",
+            "description": "Essai rapide.",
+            "type": "string"
+          },
+          {
+            "const": "high",
+            "description": "Impression en grand format.",
+            "type": "string"
+          }
+        ]
+      },
+      "Section": {
+        "description": "Sections du dossier, dans leur ordre.",
+        "oneOf": [
+          {
+            "const": "cover",
+            "description": "Page de garde.",
+            "type": "string"
+          },
+          {
+            "const": "plans",
+            "description": "Plans existant et projeté de chaque niveau.",
+            "type": "string"
+          },
+          {
+            "const": "surfaces",
+            "description": "Surfaces par lot.",
+            "type": "string"
+          },
+          {
+            "const": "description",
+            "description": "Descriptif des travaux.",
+            "type": "string"
+          },
+          {
+            "const": "renders",
+            "description": "Visuels.",
+            "type": "string"
+          },
+          {
+            "const": "diagnostics",
+            "description": "Diagnostics.",
+            "type": "string"
+          },
+          {
+            "const": "welcome",
+            "description": "Brochure : présentation et surfaces.",
+            "type": "string"
+          },
+          {
+            "const": "outside",
+            "description": "Brochure : façade du jardin.",
+            "type": "string"
+          },
+          {
+            "const": "rooms",
+            "description": "Brochure : une page par pièce principale.",
+            "type": "string"
+          },
+          {
+            "const": "open_house",
+            "description": "Brochure : niveaux sans plafond.",
+            "type": "string"
+          },
+          {
+            "const": "site",
+            "description": "Brochure : terrain et annexes.",
+            "type": "string"
+          },
+          {
+            "const": "notice",
+            "description": "Brochure : notice descriptive.",
+            "type": "string"
+          },
+          {
+            "const": "energy",
+            "description": "Brochure : DPE officiel ou objectif.",
+            "type": "string"
+          },
+          {
+            "const": "contact",
+            "description": "Brochure : notes et contact.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "contact": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Contact"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "energy_target": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/EnergyClass"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "equipment": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Equipment"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "image": {
+        "default": true,
+        "description": "`false` : liste des pages, images et textes seulement, sans calculer d'image.",
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
+      "images": {
+        "additionalProperties": {
+          "$ref": "#/$defs/ImageChoice"
+        },
+        "description": "Images choisies, par clé (`slots` de la sortie).",
+        "type": "object",
+        "x-plancraft-mode": "simple"
+      },
+      "language": {
+        "description": "Langue (`fr`, `en`) ; absente : celle du projet.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "length": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Length"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "`short` (4 pages) ou `full` (par défaut).",
+        "x-plancraft-mode": "simple"
+      },
+      "page": {
+        "default": 1,
+        "description": "Page rendue, à partir de 1.",
+        "format": "uint",
+        "minimum": 1,
+        "type": "integer",
+        "x-plancraft-mode": "simple"
+      },
+      "quality": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Quality"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Qualité des images ; `draft` par défaut.",
+        "x-plancraft-mode": "simple"
+      },
+      "sections": {
+        "description": "Rubriques voulues, dans l'ordre du modèle ; absentes : toutes.",
+        "items": {
+          "$ref": "#/$defs/Section"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "show_address": {
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
+      "template_id": {
+        "description": "Modèle ; `visit`, le seul qui a un aperçu.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "texts": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "Textes à la place de ceux proposés, par clé (`texts` de la sortie).",
+        "type": "object",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "PreviewInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "DossierWarning": {
+        "description": "Avertissement du dossier.",
+        "properties": {
+          "code": {
+            "description": "`rule_unverified` (surface sur une règle non vérifiée), `rule_missing_for_country`,\n`diagnostic_expired`, `ai_generated_render`, `realistic_model_missing`.",
+            "type": "string"
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rule_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "ImageSlot": {
+        "description": "Image de la brochure : clé de l'entrée `images`, nom, page.",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "page": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "page"
+        ],
+        "type": "object"
+      },
+      "Section": {
+        "description": "Sections du dossier, dans leur ordre.",
+        "oneOf": [
+          {
+            "const": "cover",
+            "description": "Page de garde.",
+            "type": "string"
+          },
+          {
+            "const": "plans",
+            "description": "Plans existant et projeté de chaque niveau.",
+            "type": "string"
+          },
+          {
+            "const": "surfaces",
+            "description": "Surfaces par lot.",
+            "type": "string"
+          },
+          {
+            "const": "description",
+            "description": "Descriptif des travaux.",
+            "type": "string"
+          },
+          {
+            "const": "renders",
+            "description": "Visuels.",
+            "type": "string"
+          },
+          {
+            "const": "diagnostics",
+            "description": "Diagnostics.",
+            "type": "string"
+          },
+          {
+            "const": "welcome",
+            "description": "Brochure : présentation et surfaces.",
+            "type": "string"
+          },
+          {
+            "const": "outside",
+            "description": "Brochure : façade du jardin.",
+            "type": "string"
+          },
+          {
+            "const": "rooms",
+            "description": "Brochure : une page par pièce principale.",
+            "type": "string"
+          },
+          {
+            "const": "open_house",
+            "description": "Brochure : niveaux sans plafond.",
+            "type": "string"
+          },
+          {
+            "const": "site",
+            "description": "Brochure : terrain et annexes.",
+            "type": "string"
+          },
+          {
+            "const": "notice",
+            "description": "Brochure : notice descriptive.",
+            "type": "string"
+          },
+          {
+            "const": "energy",
+            "description": "Brochure : DPE officiel ou objectif.",
+            "type": "string"
+          },
+          {
+            "const": "contact",
+            "description": "Brochure : notes et contact.",
+            "type": "string"
+          }
+        ]
+      },
+      "TextSlot": {
+        "description": "Texte modifiable : clé de l'entrée `texts`, texte affiché.",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "page": {
+            "description": "Page où il est imprimé, à partir de 1.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "text",
+          "page"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "image": {
+        "description": "Image PNG de la page, en base64 ; absente avec `image: false`.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "missing_sections": {
+        "items": {
+          "$ref": "#/$defs/Section"
+        },
+        "type": "array"
+      },
+      "page": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "pages": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "slots": {
+        "description": "Images que `images` peut remplacer, dans l'ordre des pages.",
+        "items": {
+          "$ref": "#/$defs/ImageSlot"
+        },
+        "type": "array"
+      },
+      "texts": {
+        "description": "Textes que `texts` peut remplacer, tels qu'affichés.",
+        "items": {
+          "$ref": "#/$defs/TextSlot"
+        },
+        "type": "array"
+      },
+      "title": {
+        "description": "Titre de la page.",
+        "type": "string"
+      },
+      "warnings": {
+        "items": {
+          "$ref": "#/$defs/DossierWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "page",
+      "pages",
+      "title",
+      "slots",
+      "texts",
+      "missing_sections",
+      "warnings"
+    ],
+    "title": "PreviewOutput",
+    "type": "object"
+  },
+  "title": "dossier.preview"
+}

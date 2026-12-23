@@ -11,7 +11,7 @@ export const strings = {
   "diagnostic-status-valid": "Valide",
   "diagnostic-status-expiring-soon": "Expire bientôt",
   "diagnostic-status-expired": "Expiré",
-  "panel-dossier-name": "Dossier acquéreur",
+  "panel-dossier-name": "Dossiers",
   "panel-dossier-done": "{ $pages } pages écrites dans { $path }.",
   "dossier-section-diagnostics": "Diagnostics",
   "panel-dossier-warning-rule-unverified": "Surface calculée avec une règle non vérifiée",
@@ -100,6 +100,7 @@ export const strings = {
   "panel-library-search": "Rechercher un objet",
   "panel-library-category": "Catégorie",
   "panel-library-empty": "Aucun objet trouvé.",
+  "panel-library-realistic": "Modèle réaliste dans les images de présentation",
   "panel-library-catalog": "Catalogue",
   "panel-library-blocks-title": "Mes blocs",
   "panel-library-blocks-name": "Nom du bloc",
@@ -126,7 +127,7 @@ export function fakeLibrary(query, category) {
     { category: "bathroom", name: "Salle de bains", subcategories: [], count: 1 },
   ];
   const all = [
-    libraryItem("sofa-3", "Canapé 3 places", "living"),
+    { ...libraryItem("sofa-3", "Canapé 3 places", "living"), realistic: { license: "CC0-1.0" } },
     libraryItem("armchair", "Fauteuil", "living"),
     libraryItem("wc", "WC", "bathroom"),
   ];

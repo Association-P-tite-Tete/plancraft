@@ -742,6 +742,8 @@ pub fn registry() -> Registry<Workspace> {
         .expect("visit.report valide");
     reg.register_query(crate::dossier::DossierGenerate)
         .expect("dossier.generate valide");
+    reg.register_query(crate::dossier::preview::DossierPreview)
+        .expect("dossier.preview valide");
     reg.register_query(crate::app::ViewApp::new(Adapter::Auto))
         .expect("view.app valide");
     reg.register_query(crate::app::ViewPlanPick)
@@ -760,6 +762,8 @@ pub fn registry() -> Registry<Workspace> {
         .expect("render.image valide");
     reg.register_query(crate::hd::RenderPanorama::new(Adapter::Auto))
         .expect("render.panorama valide");
+    reg.register_query(crate::realistic::RenderRealistic)
+        .expect("render.realistic valide");
     reg.register_query(crate::dxf::ExportDxf)
         .expect("export.dxf valide");
     reg.register_query(crate::export3d::ExportGltf)
@@ -805,8 +809,10 @@ pub fn registry() -> Registry<Workspace> {
 
 /// Requêtes du bureau absentes du navigateur (S14.2/REQ-02) : elles relisent une image du GPU,
 /// ou désignent un pixel d'une telle image (`view.plan.pick`, S02.8, pour la vue du client IA).
+/// `render.realistic` (S06.11) occupe tous les cœurs plusieurs minutes : il figerait l'onglet.
 pub const DESKTOP_ONLY: &[&str] = &[
     "dossier.generate",
+    "dossier.preview",
     "export.dxf",
     "export.pdf",
     "export.print3d",
@@ -814,6 +820,7 @@ pub const DESKTOP_ONLY: &[&str] = &[
     "visit.report",
     "render.image",
     "render.panorama",
+    "render.realistic",
     "sun.study",
     "variant.compare",
     "view.app",

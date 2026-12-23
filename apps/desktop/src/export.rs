@@ -93,6 +93,24 @@ pub async fn start(app: &AppHandle, request: Value) -> Result<Option<ExportStatu
     Ok(Some(status))
 }
 
+/// Dialogue de fichier du système : écriture d'un fichier nommé `save`, ou ouverture.
+pub fn pick(app: &AppHandle, save: Option<String>, extensions: &[String]) -> Option<String> {
+    let ext: Vec<&str> = extensions.iter().map(String::as_str).collect();
+    let picker = app
+        .dialog()
+        .file()
+        .add_filter(ext.join(", ").to_uppercase(), &ext);
+    let picked = match &save {
+        Some(name) => picker.set_file_name(name).blocking_save_file(),
+        None => picker.blocking_pick_file(),
+    };
+    let mut path = picked?.into_path().ok()?;
+    if save.is_some() && path.extension().is_none() {
+        path.set_extension(ext.first()?);
+    }
+    Some(path.to_string_lossy().into_owned())
+}
+
 /// PDF des feuilles cochées dans le dossier temporaire, confié à l'impression du système
 /// (REQ-09).
 pub fn print(app: &AppHandle, sheet_ids: Option<Vec<String>>) -> Result<(), UiError> {

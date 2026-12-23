@@ -1595,7 +1595,7 @@ objets au sol ne s'accrochent pas.
 
 ## library.list
 
-- En bref : entrée `{category?, language?, doc?}` ; sortie `{categories: [{category, name, subcategories, count}], items: [{item_id, name_key, name, category, subcategory, layer, mounting, size, license, author, source, thumbnail}]}` ; `thumbnail` = vignette SVG (96 px) ; noms dans `language` (`fr` par défaut, région ignorée) ; sans `category`, tout le catalogue
+- En bref : entrée `{category?, language?, doc?}` ; sortie `{categories: [{category, name, subcategories, count}], items: [{item_id, name_key, name, category, subcategory, layer, mounting, size, license, author, source, realistic?, thumbnail}]}` ; `realistic` = `{license, author, source}` du modèle montré par `render.realistic` ; `thumbnail` = vignette SVG (96 px) ; noms dans `language` (`fr` par défaut, région ignorée) ; sans `category`, tout le catalogue
 - `doc` (S12.5) : les objets importés de ce document (`import.model`) sont ajoutés, sous-catégorie `imported`, nom saisi à l'import, vignette = contour vu de dessus
 - Erreurs : `doc_not_found` (avec `doc`)
 - Story : S14.4, S12.5
@@ -3743,23 +3743,40 @@ les feuilles (catégories `defect`, `defect_mark`, calque PDF « Désordres »).
 - Erreur : `write_failed`
 - Story : S21.3
 
-# Domaine dossier : Dossier acquéreur
+# Domaine dossier : Dossiers
 
 Dossier de vente d'un bien rénové (S11.4) : un PDF qui assemble, dans l'ordre, la page de garde,
 le sommaire, les plans de chaque niveau, les surfaces par lot, le descriptif des travaux, les
-visuels et les diagnostics. Lecture seule : le projet n'est pas modifié.
+visuels et les diagnostics. Et brochure de visite remise à un acheteur ou un client (S11.10) :
+grandes images réalistes, plans meublés, notice, énergie. Lecture seule : le projet n'est pas
+modifié.
 
 ## dossier.generate
 
-- En bref : entrée `{doc, path, template_id?, sections?, renders?, lot_ids?, language?}` ; sortie `{path, pages, missing_sections, warnings}` ; tâche longue par MCP
-- Sections : `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics` (toutes par défaut) ; une section sans donnée est omise et listée dans `missing_sections`
+- En bref : entrée `{doc, path, template_id?: "standard"|"visit", sections?, renders?, lot_ids?, language?, length?, images?, texts?, energy_target?, contact?, show_address?, equipment?, quality?}` ; sortie `{path, pages, missing_sections, warnings}` ; tâche longue par MCP
+- Gabarit `standard`, dossier acquéreur (par défaut). Sections : `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics` (toutes par défaut) ; une section sans donnée est omise et listée dans `missing_sections`
 - Plans : une feuille A4 paysage par niveau, existant puis projeté quand le projet a des phases, légendée au-dessus du cadre ; signets PDF pour chaque partie
 - Surfaces : habitable et Carrez par lot (ou pour l'ensemble du bien), méthode et règle citées sous le tableau ; une règle non vérifiée donne l'avertissement `rule_unverified`
 - Visuels : images PNG ou JPEG lues sur le disque ; une image marquée comme produite par IA porte une mention visible et donne `ai_generated_render`
 - Diagnostics : validité appréciée au jour de génération ; un diagnostic expiré est signalé dans le PDF et donne `diagnostic_expired`
-- Gabarit : `standard` seul pour l'instant
-- Erreurs : `doc_not_found`, `template_not_found`, `write_failed`, `file_not_found`, `unsupported_image`, `io_error`
-- Story : S11.4
+- Gabarit `visit`, brochure de visite (A4 portrait) : rubriques `cover`, `welcome`, `outside`, `rooms`, `plans`, `open_house`, `site`, `notice`, `energy`, `contact` ; `length: "short"` tient en 4 pages. Le projet est montré dans son état après travaux
+- Images de la brochure : cadrées et calculées par le moteur de `render.realistic`, une par façade principale et par pièce principale, puis un plan meublé et une maquette par niveau. `images` remplace l'une d'elles par une vue 3D (`{view_id}`) ou un fichier (`{path}`), avec les clés rendues par `dossier.preview`. Une image déjà calculée resservira tant que le projet et ses réglages n'ont pas changé
+- Textes de la brochure : composés depuis le projet, sans modèle génératif ; `texts` en remplace un, première ligne en accroche
+- Notice : chaque élément est « conservé », « créé » (phase du projet) ou « à préciser » (donnée absente). Les équipements n'ont pas de phase : `equipment: "kept"|"new"` donne leur état ; absent, ils sont créés dans une construction ou une pièce neuve, sinon à préciser
+- Énergie : le DPE rattaché au projet (`diagnostic.add`) avec ses dates ; sinon `energy_target`, imprimé avec « Ce n'est pas un diagnostic » ; sinon aucune lettre. PlanCraft ne calcule pas de DPE
+- Adresse et contact imprimés seulement sur demande (`show_address`, `contact`) ; le client du projet n'est jamais imprimé dans la brochure
+- `quality` : `draft`, `standard` (par défaut) ou `high`. Comptez dix à vingt minutes la première fois en `standard`, selon le processeur
+- Erreurs : `doc_not_found`, `template_not_found`, `write_failed`, `file_not_found`, `unsupported_image`, `io_error`, `view_not_found`, `render_too_large`
+- Stories : S11.4, S11.10
+
+## dossier.preview
+
+- En bref : entrée `{doc, page?, image?, …choix de la brochure}` ; sortie `{page, pages, title, image?, slots: [{key, title, page}], texts: [{key, title, text, page}], missing_sections, warnings}` ; tâche longue par MCP
+- Image PNG (base64) d'une page de la brochure, sans écrire de fichier ; seules les images de cette page sont calculées, en qualité `draft` par défaut. `image: false` : listes seules, sans aucun calcul d'image
+- `slots` et `texts` donnent les clés et les textes proposés que `images` et `texts` peuvent remplacer
+- Absent du navigateur, comme `dossier.generate` : le calcul des images figerait l'onglet
+- Erreurs : `template_not_found` (seul `visit` a un aperçu), `page_not_found`, `view_not_found`, `file_not_found`, `unsupported_image`
+- Story : S11.10
 
 # Domaine render : Rendus haute définition
 
@@ -3777,6 +3794,18 @@ retouchée plus tard par un modèle génératif devra porter le type de source I
 - Taille jusqu'à 7680 × 4320, paysage ou portrait ; `watermark: true` écrit « image non contractuelle » (langue du projet) dans le coin bas droit
 - Erreurs : `render_too_large`, `render_unavailable`, `write_failed`, `view_not_found`
 - Story : S06.5
+
+## render.realistic
+
+- En bref : entrée `{doc, view_id?, camera?: {eye, target, fov_deg?} | {top: {center, width_mm}}, level_ids?, cut_height_mm?, sun?: {azimuth_deg, altitude_deg}, lamps?, surroundings?, background?: "sky"|"transparent", exposure_ev?, quality?: "draft"|"standard"|"high", width_px?, height_px?, path, watermark?}` ; sortie `{path, width_px, height_px, samples, ai_generated: false, warnings?: [{code, message_key, params}]}` ; tâche longue par MCP
+- Image calculée par lancer de rayons sur le processeur seul : soleil, ciel, lumière renvoyée par les parois, reflets, vitrages, motifs des matières (parquet, carrelage, brique, tuiles…). Même entrée, même image
+- Sans `camera`, celle de la vue 3D (`3d` par défaut) ; `top` : vue de dessus à l'échelle, `width_mm` couverts par la largeur de l'image
+- `cut_height_mm` : coupe au-dessus du plancher du plus haut niveau montré ; ce qui dépasse est retiré et les murs coupés sont pleins. Avec `top` et `background: "transparent"` : plan meublé à poser dans une page
+- Sans `sun`, le soleil du projet (`sun.set`), sinon un après-midi d'été ; hauteur négative : nuit. `lamps` allume les objets de la catégorie Éclairage
+- Un objet de la bibliothèque qui a un modèle réaliste (`library.list`, champ `realistic`) est montré avec lui, à la taille et dans le sens de l'objet posé ; s'il ne se lit pas, volumes simples et avertissement `realistic_model_missing`
+- Rayons par pixel : 24 (`draft`), 96 (`standard`), 256 (`high`) ; le temps suit la taille et la qualité. Exposition automatique, corrigée par `exposure_ev`
+- Erreurs : `render_too_large` (plus de 7680 × 4320), `view_not_found`, `level_not_found`, `cancelled`, `write_failed`
+- Story : S06.11, S14.23
 
 ## render.panorama
 

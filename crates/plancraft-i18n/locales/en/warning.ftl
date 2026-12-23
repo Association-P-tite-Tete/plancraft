@@ -5,6 +5,7 @@ warning-floor-step = { $height } mm step between two neighbouring rooms.
 warning-rule-unverified = Rule "{ $rule_id }" has not yet been checked against the official text.
 warning-translation-missing = The summary of rule "{ $rule_id }" is not translated: it is shown in the country's language.
 warning-profile-missing = The project has no regulatory profile: all rules were applied.
+warning-realistic-model-missing = Object "{ $item_id }" has no readable realistic model: its simple volumes are drawn.
 warning-elec-outside-room = Electrical device { $device_id } is not inside any room.
 warning-elec-light-without-control = Light point { $device_id } has no control.
 warning-viewport-clipped = The view overflows the frame of viewport "{ $viewport_id }" at this scale: it is clipped to the frame.

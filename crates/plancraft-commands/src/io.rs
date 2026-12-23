@@ -58,6 +58,7 @@ pub const EXPORTS: &[ExportOf] = &[
     ("ifc4", "export.ifc", None, ".ifc"),
     ("svg", "view.export", Some(("format", "svg")), ".svg"),
     ("png_view", "view.export", Some(("format", "png")), ".png"),
+    ("png_realistic", "render.realistic", None, ".png"),
     ("gltf", "export.gltf", None, ".glb"),
     ("obj", "export.obj", None, ".obj"),
     ("usdz", "export.usdz", None, ".usdz"),

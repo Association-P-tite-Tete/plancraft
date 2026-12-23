@@ -2,17 +2,139 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Assemble le dossier acquéreur en un PDF : page de garde, sommaire, plans existant et projeté, surfaces par lot, descriptif, visuels et diagnostics.",
   "errors": [
+    "cancelled",
     "command_not_found",
     "doc_not_found",
     "file_not_found",
     "invalid_input",
     "io_error",
+    "render_too_large",
     "template_not_found",
     "unsupported_image",
+    "view_not_found",
     "write_failed"
   ],
   "input": {
     "$defs": {
+      "Contact": {
+        "additionalProperties": false,
+        "description": "Contact imprimé en dernière page.",
+        "properties": {
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "EnergyClass": {
+        "description": "Classe d'énergie visée par le vendeur.",
+        "enum": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F",
+          "G"
+        ],
+        "type": "string"
+      },
+      "Equipment": {
+        "description": "État des équipements, que le projet ne range pas par phase.",
+        "oneOf": [
+          {
+            "const": "kept",
+            "description": "Déjà en place.",
+            "type": "string"
+          },
+          {
+            "const": "new",
+            "description": "Prévus dans le projet.",
+            "type": "string"
+          }
+        ]
+      },
+      "ImageChoice": {
+        "anyOf": [
+          {
+            "properties": {
+              "view_id": {
+                "description": "Vue 3D ouverte ou enregistrée.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "view_id"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "path": {
+                "description": "Fichier PNG, JPEG ou WebP.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "Image choisie pour une page : vue 3D du projet, ou fichier image de l'hôte."
+      },
+      "Length": {
+        "description": "Version de la brochure.",
+        "oneOf": [
+          {
+            "enum": [
+              "full"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "short",
+            "description": "Quatre pages.",
+            "type": "string"
+          }
+        ]
+      },
+      "Quality": {
+        "description": "Qualité du calcul (REQ-10).",
+        "oneOf": [
+          {
+            "enum": [
+              "standard"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "draft",
+            "description": "Essai rapide.",
+            "type": "string"
+          },
+          {
+            "const": "high",
+            "description": "Impression en grand format.",
+            "type": "string"
+          }
+        ]
+      },
       "Section": {
         "description": "Sections du dossier, dans leur ordre.",
         "oneOf": [
@@ -45,6 +167,46 @@
             "const": "diagnostics",
             "description": "Diagnostics.",
             "type": "string"
+          },
+          {
+            "const": "welcome",
+            "description": "Brochure : présentation et surfaces.",
+            "type": "string"
+          },
+          {
+            "const": "outside",
+            "description": "Brochure : façade du jardin.",
+            "type": "string"
+          },
+          {
+            "const": "rooms",
+            "description": "Brochure : une page par pièce principale.",
+            "type": "string"
+          },
+          {
+            "const": "open_house",
+            "description": "Brochure : niveaux sans plafond.",
+            "type": "string"
+          },
+          {
+            "const": "site",
+            "description": "Brochure : terrain et annexes.",
+            "type": "string"
+          },
+          {
+            "const": "notice",
+            "description": "Brochure : notice descriptive.",
+            "type": "string"
+          },
+          {
+            "const": "energy",
+            "description": "Brochure : DPE officiel ou objectif.",
+            "type": "string"
+          },
+          {
+            "const": "contact",
+            "description": "Brochure : notes et contact.",
+            "type": "string"
           }
         ]
       }
@@ -52,9 +214,53 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
+      "contact": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Contact"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Brochure : contact imprimé en dernière page.",
+        "x-plancraft-mode": "simple"
+      },
       "doc": {
         "description": "Document visé.",
         "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "energy_target": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/EnergyClass"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Brochure : classe d'énergie visée après travaux, montrée si aucun DPE n'est rattaché.",
+        "x-plancraft-mode": "simple"
+      },
+      "equipment": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Equipment"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Brochure : état des équipements (cuisine, sanitaires, réseaux), que le projet ne range pas\npar phase ; absent : créés dans une construction ou une pièce neuve, sinon à préciser.",
+        "x-plancraft-mode": "simple"
+      },
+      "images": {
+        "additionalProperties": {
+          "$ref": "#/$defs/ImageChoice"
+        },
+        "description": "Brochure : images choisies, par clé (`cover`, `outside`, `room:<pièce>`, `plan:<niveau>`,\n`open:<niveau>`) ; les autres sont cadrées automatiquement.",
+        "type": "object",
         "x-plancraft-mode": "simple"
       },
       "language": {
@@ -63,6 +269,18 @@
           "string",
           "null"
         ],
+        "x-plancraft-mode": "simple"
+      },
+      "length": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Length"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Brochure : `short` (4 pages) ou `full` (par défaut).",
         "x-plancraft-mode": "simple"
       },
       "lot_ids": {
@@ -80,6 +298,18 @@
       "path": {
         "description": "Fichier `.pdf` écrit.",
         "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "quality": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Quality"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Brochure : qualité des images ; `standard` par défaut.",
         "x-plancraft-mode": "simple"
       },
       "renders": {
@@ -101,12 +331,25 @@
         ],
         "x-plancraft-mode": "simple"
       },
+      "show_address": {
+        "description": "Brochure : adresse du bien sur la couverture.",
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
       "template_id": {
-        "description": "Modèle de dossier ; absent : `standard`.",
+        "description": "Modèle : `standard` (dossier acquéreur, par défaut) ou `visit` (brochure de visite,\napplication de bureau et ligne de commande).",
         "type": [
           "string",
           "null"
         ],
+        "x-plancraft-mode": "simple"
+      },
+      "texts": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "Brochure : textes à la place de ceux proposés, par clé (`cover`, `welcome`, `outside`,\n`room:<pièce>`, `plan:<niveau>`, `open`, `site`) ; la première ligne est l'accroche.",
+        "type": "object",
         "x-plancraft-mode": "simple"
       }
     },
@@ -125,7 +368,7 @@
         "description": "Avertissement du dossier.",
         "properties": {
           "code": {
-            "description": "`rule_unverified` (surface sur une règle non vérifiée), `rule_missing_for_country`,\n`diagnostic_expired`, `ai_generated_render`.",
+            "description": "`rule_unverified` (surface sur une règle non vérifiée), `rule_missing_for_country`,\n`diagnostic_expired`, `ai_generated_render`, `realistic_model_missing`.",
             "type": "string"
           },
           "detail": {
@@ -177,6 +420,46 @@
           {
             "const": "diagnostics",
             "description": "Diagnostics.",
+            "type": "string"
+          },
+          {
+            "const": "welcome",
+            "description": "Brochure : présentation et surfaces.",
+            "type": "string"
+          },
+          {
+            "const": "outside",
+            "description": "Brochure : façade du jardin.",
+            "type": "string"
+          },
+          {
+            "const": "rooms",
+            "description": "Brochure : une page par pièce principale.",
+            "type": "string"
+          },
+          {
+            "const": "open_house",
+            "description": "Brochure : niveaux sans plafond.",
+            "type": "string"
+          },
+          {
+            "const": "site",
+            "description": "Brochure : terrain et annexes.",
+            "type": "string"
+          },
+          {
+            "const": "notice",
+            "description": "Brochure : notice descriptive.",
+            "type": "string"
+          },
+          {
+            "const": "energy",
+            "description": "Brochure : DPE officiel ou objectif.",
+            "type": "string"
+          },
+          {
+            "const": "contact",
+            "description": "Brochure : notes et contact.",
             "type": "string"
           }
         ]
