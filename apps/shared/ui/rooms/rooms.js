@@ -82,3 +82,36 @@ export async function createLot(call, { number, name, kind, roomIds }) {
   await call("history.end_group", {});
   return lotId;
 }
+
+/** Formats de `shares.export`. */
+export const SHARES_FORMATS = ["xlsx", "ods", "csv"];
+
+/**
+ * Coefficient saisi, virgule ou point : nombre, `null` si le champ est vide (retour à la valeur
+ * fournie), `undefined` si la saisie n'est pas un nombre.
+ */
+export function coefficient(text) {
+  const s = String(text).trim().replace(",", ".");
+  if (s === "") return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+/** Avertissements de `shares.compute` traduits : pièce non comptée, surfaces pondérées nulles. */
+export function sharesWarnings(t, report) {
+  const keys = { room_not_closed: "panel-shares-not-closed", no_weighted_area: "panel-shares-no-weight" };
+  return (report?.warnings ?? []).map((w) => ({
+    code: w.code,
+    room_id: w.room_id ?? "",
+    text: t(keys[w.code] ?? codeKey("warning", w.code), { number: w.number ?? "", name: w.name ?? "" }),
+  }));
+}
+
+/** Usages présents dans les lots de `shares.compute`, avec le coefficient appliqué. */
+export function sharesUsages(report) {
+  const seen = new Map();
+  for (const r of (report?.lots ?? []).flatMap((l) => l.rooms)) {
+    if (r.usage && !seen.has(r.usage)) seen.set(r.usage, r.coefficient);
+  }
+  return [...seen].map(([usage, coefficient]) => ({ usage, coefficient }));
+}

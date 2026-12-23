@@ -163,7 +163,7 @@ impl Desktop {
     }
 
     /// Pointeur sur une moitié qui ne montre pas le plan : un clic dans la 3D sélectionne
-    /// l'objet touché (sélection partagée, REQ-08). `true` si l'évènement est traité.
+    /// l'objet touché (sélection partagée, REQ-08), ou y pose le matériau du Pinceau (S24.14). `true` si l'évènement est traité.
     pub(crate) fn pointer_elsewhere(&mut self, px: [f64; 2], click: bool) -> Result<bool, UiError> {
         if cfg!(target_arch = "wasm32") {
             return Ok(false);
@@ -197,6 +197,9 @@ impl Desktop {
                     "viewport": [pane.width, self.area[1]],
                 }),
             )?;
+            if self.face_click_3d(&hit)? {
+                return Ok(true);
+            }
             let ids: Vec<Value> = hit["object_id"]
                 .as_str()
                 .map(|s| vec![s.into()])

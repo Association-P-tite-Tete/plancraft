@@ -1772,6 +1772,12 @@
       "story": "S14.1"
     },
     {
+      "name": "shares.export",
+      "check": "example",
+      "reason": "Écrit un tableur sur le disque : l'espace des exemples n'a pas de fichiers (voir crates/plancraft-commands/tests/shares.rs).",
+      "story": "S05.8"
+    },
+    {
       "name": "sheet.delete",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",

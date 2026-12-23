@@ -563,6 +563,22 @@
    "label_fr": "Calques"
   },
   {
+   "id": "brush",
+   "style": "calque",
+   "file": "outils/brush.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Pinceau"
+  },
+  {
+   "id": "eyedropper",
+   "style": "calque",
+   "file": "outils/eyedropper.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Pipette"
+  },
+  {
    "id": "check",
    "style": "calque",
    "file": "outils/check.svg",
