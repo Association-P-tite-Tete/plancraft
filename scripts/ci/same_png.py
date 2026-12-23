@@ -19,7 +19,7 @@ import zlib
 
 TOLERANCE = 3
 MAX_PIXELS = 64
-LIMIT = 32
+LIMIT = 64
 CHANNELS = {0: 1, 2: 3, 4: 2, 6: 4}  # niveaux de gris, RVB, gris + alpha, RVBA
 
 
