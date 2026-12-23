@@ -97,6 +97,16 @@ export function coefficient(text) {
   return Number.isFinite(n) ? n : undefined;
 }
 
+/** Avertissements de `shares.compute` traduits : pièce non comptée, surfaces pondérées nulles. */
+export function sharesWarnings(t, report) {
+  const keys = { room_not_closed: "panel-shares-not-closed", no_weighted_area: "panel-shares-no-weight" };
+  return (report?.warnings ?? []).map((w) => ({
+    code: w.code,
+    room_id: w.room_id ?? "",
+    text: t(keys[w.code] ?? codeKey("warning", w.code), { number: w.number ?? "", name: w.name ?? "" }),
+  }));
+}
+
 /** Usages présents dans les lots de `shares.compute`, avec le coefficient appliqué. */
 export function sharesUsages(report) {
   const seen = new Map();

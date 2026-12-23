@@ -71,6 +71,25 @@ fn check(v: f64, path: String) -> Result<(), CommandError> {
     }
 }
 
+/// Coefficients enregistrés tous acceptables (`weighting.restore`, fichier modifié à la main).
+/// Chemins relatifs à `prefix`.
+fn check_weighting(w: &Weighting, prefix: &str) -> Result<(), CommandError> {
+    for (u, v) in &w.room_types {
+        check(*v, format!("{prefix}/room_types/{}", usage_key(*u)))?;
+    }
+    for (id, v) in &w.lots {
+        check(*v, format!("{prefix}/lots/{id}"))?;
+    }
+    Ok(())
+}
+
+fn usage_key(u: RoomUsage) -> String {
+    serde_json::to_value(u)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_owned))
+        .unwrap_or_default()
+}
+
 // --- weighting.set ---------------------------------------------------------------------------
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -141,11 +160,7 @@ impl Mutation<Workspace> for WeightingSet {
         let p = &mut ws.doc_mut(&input.doc)?.project;
         for (u, v) in input.room_types.iter().flatten() {
             if let Some(v) = v {
-                let key = serde_json::to_value(u)
-                    .ok()
-                    .and_then(|v| v.as_str().map(str::to_owned))
-                    .unwrap_or_default();
-                check(*v, format!("/room_types/{key}"))?;
+                check(*v, format!("/room_types/{}", usage_key(*u)))?;
             }
         }
         for (id, v) in input.lots.iter().flatten() {
@@ -200,12 +215,13 @@ impl CommandInfo for WeightingRestore {
         output: r#"{}"#,
     }];
     const SUMMARY_KEY: &'static str = "weighting-restore-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found"];
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "invalid_coefficient"];
 }
 
 impl Mutation<Workspace> for WeightingRestore {
     fn run(&self, input: RestoreInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
         let p = &mut ws.doc_mut(&input.doc)?.project;
+        check_weighting(&input.weighting, "/weighting")?;
         let before = std::mem::replace(&mut p.weighting, input.weighting);
         Ok(Done {
             output: Nothing {},
@@ -263,6 +279,27 @@ pub struct ComputeOutput {
     /// Lots, parties communes exceptées, dans l'ordre du projet.
     pub lots: Vec<SharesLot>,
     pub base: u64,
+    /// Somme des tantièmes répartis : la base, ou 0 sans lot ou sans surface pondérée.
+    pub total: u64,
+    pub warnings: Vec<SharesWarning>,
+}
+
+/// Avertissement de la répartition.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct SharesWarning {
+    /// `room_not_closed` : pièce d'un lot non fermée, donc absente du calcul ;
+    /// `no_weighted_area` : surfaces pondérées toutes nulles, aucun tantième réparti.
+    pub code: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lot_id: Option<ProjectId>,
+    /// Numéro du lot.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub number: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub room_id: Option<ProjectId>,
+    /// Nom de la pièce.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 pub struct SharesCompute;
@@ -272,10 +309,15 @@ impl CommandInfo for SharesCompute {
     const NAME: &'static str = "shares.compute";
     const EXAMPLES: &'static [Example] = &[Example {
         input: r#"{"doc": "doc-1", "base": 1000}"#,
-        output: r#"{"lots": [], "base": 1000}"#,
+        output: r#"{"lots": [], "base": 1000, "total": 0, "warnings": []}"#,
     }];
     const SUMMARY_KEY: &'static str = "shares-compute-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "invalid_input", "empty_lot"];
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "invalid_input",
+        "empty_lot",
+        "invalid_coefficient",
+    ];
 }
 
 fn empty_lot(id: ProjectId, number: &str) -> CommandError {
@@ -309,6 +351,7 @@ pub fn largest_remainder(base: u64, weights: &[f64], keys: &[ProjectId]) -> Vec<
 
 /// Surfaces pondérées et tantièmes du projet (REQ-02 à REQ-05, REQ-07).
 pub fn compute(p: &Project, base: u64) -> Result<ComputeOutput, CommandError> {
+    check_weighting(&p.weighting, "/weighting")?;
     let surfaces = report(p, None, ReportPhase::Projected);
     let rooms: BTreeMap<ProjectId, &plancraft_model::Room> = p
         .levels
@@ -317,13 +360,24 @@ pub fn compute(p: &Project, base: u64) -> Result<ComputeOutput, CommandError> {
         .map(|r| (r.id, r))
         .collect();
     let mut lots = Vec::new();
+    let mut warnings = Vec::new();
     for lot in p.lots.iter().filter(|l| l.kind != LotKind::CommonPart) {
         let mut out_rooms = Vec::new();
         for rs in surfaces.levels.iter().flat_map(|l| &l.rooms) {
             let Some(room) = rooms.get(&rs.room_id) else {
                 continue;
             };
-            if room.lot_id != Some(lot.id) || rs.not_closed {
+            if room.lot_id != Some(lot.id) {
+                continue;
+            }
+            if rs.not_closed {
+                warnings.push(SharesWarning {
+                    code: "room_not_closed".into(),
+                    lot_id: Some(lot.id),
+                    number: Some(lot.number.clone()),
+                    room_id: Some(rs.room_id),
+                    name: Some(rs.name.clone()),
+                });
                 continue;
             }
             let coefficient = room_coefficient(&p.weighting, room.usage);
@@ -355,11 +409,7 @@ pub fn compute(p: &Project, base: u64) -> Result<ComputeOutput, CommandError> {
         });
     }
     let weights: Vec<f64> = lots.iter().map(|l| l.weighted_mm2).collect();
-    if !lots.is_empty() && weights.iter().sum::<f64>() <= 0.0 {
-        let l = &lots[0];
-        return Err(empty_lot(l.lot_id, &l.number));
-    }
-    if !lots.is_empty() {
+    if weights.iter().sum::<f64>() > 0.0 {
         let keys: Vec<ProjectId> = lots.iter().map(|l| l.lot_id).collect();
         for (l, s) in lots
             .iter_mut()
@@ -367,8 +417,21 @@ pub fn compute(p: &Project, base: u64) -> Result<ComputeOutput, CommandError> {
         {
             l.shares = s;
         }
+    } else if !lots.is_empty() {
+        warnings.push(SharesWarning {
+            code: "no_weighted_area".into(),
+            lot_id: None,
+            number: None,
+            room_id: None,
+            name: None,
+        });
     }
-    Ok(ComputeOutput { lots, base })
+    Ok(ComputeOutput {
+        total: lots.iter().map(|l| l.shares).sum(),
+        lots,
+        base,
+        warnings,
+    })
 }
 
 fn check_base(command: &str, base: u64) -> Result<(), CommandError> {
@@ -409,6 +472,8 @@ pub struct ExportOutput {
     pub path: String,
     /// Lots écrits.
     pub rows: usize,
+    /// Avertissements de `shares.compute`, écrits aussi sous le tableau.
+    pub warnings: Vec<SharesWarning>,
 }
 
 pub struct SharesExport;
@@ -421,6 +486,8 @@ impl CommandInfo for SharesExport {
         "doc_not_found",
         "invalid_input",
         "empty_lot",
+        "invalid_coefficient",
+        "no_weighted_area",
         "write_failed",
     ];
 }
@@ -446,7 +513,22 @@ fn header(lang: &str) -> Vec<String> {
         .collect()
 }
 
-/// Classeur des tantièmes : une ligne par lot, total des tantièmes en formule.
+/// Une note par pièce non fermée, à écrire sous le tableau.
+fn notes(lang: &str, out: &ComputeOutput) -> Vec<String> {
+    out.warnings
+        .iter()
+        .filter(|w| w.code == "room_not_closed")
+        .map(|w| {
+            let params = [("number", &w.number), ("name", &w.name)]
+                .into_iter()
+                .map(|(k, v)| (k.to_owned(), v.clone().unwrap_or_default().into()))
+                .collect();
+            crate::i18n::translate(lang, "panel-shares-not-closed", &params)
+        })
+        .collect()
+}
+
+/// Classeur des tantièmes : une ligne par lot, total des tantièmes en formule, puis les notes.
 pub fn workbook(lang: &str, out: &ComputeOutput) -> Workbook {
     let mut rows = vec![header(lang).into_iter().map(Cell::bold).collect::<Vec<_>>()];
     for l in &out.lots {
@@ -470,7 +552,6 @@ pub fn workbook(lang: &str, out: &ComputeOutput) -> Workbook {
         ]);
     }
     let last = rows.len() as u32 - 1;
-    let total: u64 = out.lots.iter().map(|l| l.shares).sum();
     let mut total_row = vec![Cell::bold(crate::i18n::translate(
         lang,
         "shares-total",
@@ -479,10 +560,11 @@ pub fn workbook(lang: &str, out: &ComputeOutput) -> Workbook {
     total_row.extend((0..5).map(|_| Cell::Empty));
     total_row.push(Cell::Formula(
         Expr::Sum(vec![column(None, 6, 1, last.max(1))]),
-        total as f64,
+        out.total as f64,
         Fmt::Int,
     ));
     rows.push(total_row);
+    rows.extend(notes(lang, out).into_iter().map(|n| vec![Cell::text(n)]));
     Workbook {
         sheets: vec![Sheet {
             name: crate::i18n::translate(lang, "shares-sheet", &Default::default()),
@@ -505,6 +587,11 @@ fn csv_rows(lang: &str, out: &ComputeOutput) -> Vec<Vec<CsvValue>> {
             CsvValue::Num(l.shares as f64, 0),
         ]);
     }
+    rows.extend(
+        notes(lang, out)
+            .into_iter()
+            .map(|n| vec![CsvValue::Text(n)]),
+    );
     rows
 }
 
@@ -513,6 +600,9 @@ impl Query<Workspace> for SharesExport {
         check_base(Self::NAME, input.base)?;
         let p = &ws.doc(&input.doc)?.project;
         let out = compute(p, input.base)?;
+        if !out.lots.is_empty() && out.total == 0 {
+            return Err(CommandError::new("no_weighted_area"));
+        }
         let lang = language(p, input.locale.as_deref());
         let bytes = match input.format {
             TableFormat::Csv => csv(&csv_rows(&lang, &out), lang != "en"),
@@ -523,6 +613,7 @@ impl Query<Workspace> for SharesExport {
         Ok(ExportOutput {
             path: input.path,
             rows: out.lots.len(),
+            warnings: out.warnings,
         })
     }
 }

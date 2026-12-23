@@ -12110,10 +12110,11 @@ préparer l'état descriptif de division.
 
 **read** : Calcule la surface pondérée de chaque lot et répartit la base en tantièmes entiers dont la somme égale la base (plus forts restes).
 
-- En bref : entrée `{doc, base}` ; sortie `{lots: [{lot_id, number, name?, rooms: [{room_id, name, usage?, floor_mm2, coefficient, weighted_mm2}], floor_mm2, rooms_weighted_mm2, coefficient, weighted_mm2, shares}], base}`
+- En bref : entrée `{doc, base}` ; sortie `{lots: [{lot_id, number, name?, rooms: [{room_id, name, usage?, floor_mm2, coefficient, weighted_mm2}], floor_mm2, rooms_weighted_mm2, coefficient, weighted_mm2, shares}], base, total, warnings: [{code, lot_id?, number?, room_id?, name?}]}`
 - Surface pondérée d'un lot : somme, sur ses pièces fermées, de la surface au sol (`surface.report`, état projeté) multipliée par le coefficient de l'usage, puis multipliée par le coefficient de situation du lot. Les parties communes ne reçoivent pas de tantièmes.
 - Arrondi par la méthode des plus forts restes : la somme des tantièmes égale la base ; à reste égal, le plus petit identifiant de lot l'emporte.
-- Erreurs : `doc_not_found`, `invalid_input` (base nulle), `empty_lot` (lot sans pièce fermée ou de surface pondérée nulle ; paramètres `lot_id`, `number`)
+- `total` : somme des tantièmes répartis. `warnings` : `room_not_closed` (pièce d'un lot non fermée, absente du calcul : les tantièmes sont faux tant qu'elle n'est pas refermée), `no_weighted_area` (surfaces pondérées toutes nulles : tantièmes à 0, `total` à 0).
+- Erreurs : `doc_not_found`, `invalid_input` (base nulle), `empty_lot` (lot sans pièce fermée ; paramètres `lot_id`, `number`), `invalid_coefficient` (coefficient enregistré hors bornes)
 - Story : S05.8
 
 Entrée :
@@ -12129,8 +12130,10 @@ Sortie :
 | --- | --- | --- | --- |
 | `base` | entier (min 0) | oui |  |
 | `lots` | tableau de SharesLot | oui | Lots, parties communes exceptées, dans l'ordre du projet. |
+| `total` | entier (min 0) | oui | Somme des tantièmes répartis : la base, ou 0 sans lot ou sans surface pondérée. |
+| `warnings` | tableau de SharesWarning | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `empty_lot`, `invalid_input`.
+Erreurs : `command_not_found`, `doc_not_found`, `empty_lot`, `invalid_coefficient`, `invalid_input`.
 
 Exemple :
 
@@ -12143,7 +12146,9 @@ Sortie de la commande :
 ```json
 {
   "base": 1000,
-  "lots": []
+  "lots": [],
+  "total": 0,
+  "warnings": []
 }
 ```
 
@@ -12153,9 +12158,9 @@ Schéma : [`commands/shares.compute.schema.json`](commands/shares.compute.schema
 
 **read** : Exporte les surfaces pondérées et les tantièmes par lot en XLSX, ODS ou CSV.
 
-- En bref : entrée `{doc, path, format: "xlsx"|"ods"|"csv", base, locale?}` ; sortie `{path, rows}`
-- Une feuille, une ligne par lot : numéro, nom, surface au sol, surface pondérée des pièces, coefficient de situation, surface pondérée (formule ARRONDI), tantièmes ; total des tantièmes en formule SOMME. CSV : mêmes colonnes, sans total.
-- Erreurs : `doc_not_found`, `invalid_input`, `empty_lot`, `write_failed`
+- En bref : entrée `{doc, path, format: "xlsx"|"ods"|"csv", base, locale?}` ; sortie `{path, rows, warnings}` (avertissements de `shares.compute`)
+- Une feuille, une ligne par lot : numéro, nom, surface au sol, surface pondérée des pièces, coefficient de situation, surface pondérée (formule ARRONDI), tantièmes ; total des tantièmes en formule SOMME. CSV : mêmes colonnes, sans total. Sous le tableau, une note par pièce non fermée, donc non comptée.
+- Erreurs : `doc_not_found`, `invalid_input`, `empty_lot`, `invalid_coefficient`, `no_weighted_area` (rien à répartir : aucun fichier écrit), `write_failed`
 - Story : S05.8
 
 Entrée :
@@ -12174,8 +12179,9 @@ Sortie :
 | --- | --- | --- | --- |
 | `path` | texte | oui |  |
 | `rows` | entier (min 0) | oui | Lots écrits. |
+| `warnings` | tableau de SharesWarning | oui | Avertissements de `shares.compute`, écrits aussi sous le tableau. |
 
-Erreurs : `command_not_found`, `doc_not_found`, `empty_lot`, `invalid_input`, `write_failed`.
+Erreurs : `command_not_found`, `doc_not_found`, `empty_lot`, `invalid_coefficient`, `invalid_input`, `no_weighted_area`, `write_failed`.
 
 Schéma : [`commands/shares.export.schema.json`](commands/shares.export.schema.json)
 
@@ -16996,6 +17002,7 @@ caractère normatif ; le géomètre valide la répartition.
 **write** : Remet la pondération des surfaces (annulation).
 
 - En bref : entrée `{doc, weighting}` ; remet la pondération du projet (annulation de `weighting.set`).
+- Erreurs : `doc_not_found`, `invalid_coefficient` (mêmes bornes que `weighting.set`, chemin sous `/weighting`)
 - Story : S05.8
 
 Entrée :
@@ -17009,7 +17016,7 @@ Sortie :
 
 Aucun champ.
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_coefficient`, `invalid_input`.
 
 Exemple :
 

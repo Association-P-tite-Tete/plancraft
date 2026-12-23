@@ -380,3 +380,130 @@ fn parties_communes_sans_tantiemes() {
     assert_eq!(out["lots"].as_array().unwrap().len(), 1);
     assert_eq!(lot(&out, &l)["shares"], 1000);
 }
+
+/// Lot 1 : deux pièces de 20 m² ; lot 2 : une. Un mur d'une pièce du lot 1 supprimé.
+#[test]
+fn piece_non_fermee_signalee() {
+    let mut t = T::new();
+    let a = t.room(4000.0, 5000.0, "living");
+    let b = t.room(4000.0, 5000.0, "bedroom");
+    let c = t.room(4000.0, 5000.0, "living");
+    let l1 = t.lot("1", &[&a, &b]);
+    let l2 = t.lot("2", &[&c]);
+    let out = t.shares(1000);
+    assert_eq!(
+        (&lot(&out, &l1)["shares"], &lot(&out, &l2)["shares"]),
+        (&json!(667), &json!(333))
+    );
+    assert_eq!(out["total"], 1000);
+    assert_eq!(out["warnings"], json!([]));
+
+    // Les murs de `b` commencent à x = 4 900.
+    let open = |t: &mut T, from: f64| {
+        let wall = t.ws.docs[&t.doc].project.levels[0]
+            .walls
+            .iter()
+            .find(|w| (w.start[0] - from).abs() < 1.0 && (w.end[0] - from).abs() < 1.0)
+            .expect("mur")
+            .id;
+        t.run("wall.delete", json!({"wall_ids": [wall]}));
+    };
+    open(&mut t, 4900.0);
+    let name = t.ws.docs[&t.doc].project.levels[0]
+        .rooms
+        .iter()
+        .find(|r| r.id.to_string() == b)
+        .unwrap()
+        .name
+        .clone();
+    let warning = json!([{"code": "room_not_closed", "lot_id": l1, "number": "1", "room_id": b, "name": name}]);
+    let out = t.shares(1000);
+    assert_eq!(out["warnings"], warning);
+    assert_eq!(lot(&out, &l1)["rooms"].as_array().unwrap().len(), 1);
+
+    // Exports : avertissement rendu, et note écrite sous le tableau.
+    let note = format!("Lot 1, {name} : pièce non fermée");
+    for (format, part) in [
+        ("csv", None),
+        ("xlsx", Some("xl/worksheets/sheet1.xml")),
+        ("ods", Some("content.xml")),
+    ] {
+        let path = format!("/t.{format}");
+        let e = t.run(
+            "shares.export",
+            json!({"path": path, "format": format, "base": 1000}),
+        );
+        assert_eq!(e["warnings"], warning, "{format}");
+        assert_eq!(e["rows"], 2);
+        let text = match part {
+            Some(p) => entry(&t.file(&path), p),
+            None => String::from_utf8(t.file(&path)).unwrap(),
+        };
+        let plain = text.replace(['\u{2068}', '\u{2069}'], "");
+        assert!(plain.contains(&note), "{format} : {plain}");
+    }
+
+    // Plus aucune pièce fermée dans le lot : refus.
+    open(&mut t, -100.0);
+    let e = t.exec("shares.compute", json!({"base": 1000})).unwrap_err();
+    assert_eq!(
+        (e.code.as_str(), &e.params["number"]),
+        ("empty_lot", &json!("1"))
+    );
+}
+
+#[test]
+fn coefficients_enregistres_controles() {
+    let mut t = T::new();
+    let a = t.room(4000.0, 5000.0, "living");
+    let b = t.room(4000.0, 5000.0, "living");
+    let l1 = t.lot("1", &[&a]);
+    t.lot("2", &[&b]);
+    for (weighting, path) in [
+        (
+            json!({"lots": {l1.clone(): -2.0}}),
+            format!("/weighting/lots/{l1}"),
+        ),
+        (
+            json!({"room_types": {"living": 101.0}}),
+            "/weighting/room_types/living".to_owned(),
+        ),
+    ] {
+        let e = t
+            .exec("weighting.restore", json!({"weighting": weighting}))
+            .unwrap_err();
+        assert_eq!((e.code.as_str(), e.path), ("invalid_coefficient", path));
+    }
+    assert_eq!(
+        t.ws.docs[&t.doc].project.weighting,
+        plancraft_model::Weighting::default()
+    );
+    // Fichier modifié à la main : le calcul refuse aussi.
+    let id = t.ws.docs[&t.doc].project.lots[0].id;
+    let p = &mut t.ws.docs.get_mut(&t.doc).unwrap().project;
+    p.weighting.lots.insert(id, -2.0);
+    let e = t.exec("shares.compute", json!({"base": 1000})).unwrap_err();
+    assert_eq!(e.code, "invalid_coefficient");
+}
+
+#[test]
+fn surfaces_ponderees_toutes_nulles() {
+    let mut t = T::new();
+    let a = t.room(4000.0, 5000.0, "living");
+    let l = t.lot("1", &[&a]);
+    t.run("weighting.set", json!({"lots": {l.clone(): 0.0}}));
+    let out = t.shares(1000);
+    assert_eq!(out["warnings"], json!([{"code": "no_weighted_area"}]));
+    assert_eq!(
+        (&out["total"], &lot(&out, &l)["shares"]),
+        (&json!(0), &json!(0))
+    );
+    let e = t
+        .exec(
+            "shares.export",
+            json!({"path": "/t.xlsx", "format": "xlsx", "base": 1000}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "no_weighted_area");
+    assert!(t.env.files.lock().unwrap().is_empty());
+}

@@ -33,7 +33,7 @@ open **{{t:panel-lots-title}}** to group them into a unit.
 The **{{t:panel-shares-title}}** tab splits a base (1000, 10000…) between the lots by weighted area
 (`shares.compute`). Each room use has its coefficient, and each lot a situation coefficient (floor,
 orientation, view): in advanced mode, change them in the table (`weighting.set`). The
-shares always add up to the base. The table exports to a spreadsheet (`shares.export`). The
+shares add up to the base. A room that is not closed is left out: the panel and the exported file say so. The table exports to a spreadsheet (`shares.export`). The
 supplied coefficients are indicative: the surveyor confirms the split.
 
 See also: [walls](murs.md), [levels](niveaux.md).

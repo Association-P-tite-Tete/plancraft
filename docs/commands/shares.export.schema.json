@@ -5,7 +5,9 @@
     "command_not_found",
     "doc_not_found",
     "empty_lot",
+    "invalid_coefficient",
     "invalid_input",
+    "no_weighted_area",
     "write_failed"
   ],
   "input": {
@@ -65,6 +67,49 @@
   },
   "kind": "read",
   "output": {
+    "$defs": {
+      "SharesWarning": {
+        "description": "Avertissement de la répartition.",
+        "properties": {
+          "code": {
+            "description": "`room_not_closed` : pièce d'un lot non fermée, donc absente du calcul ;\n`no_weighted_area` : surfaces pondérées toutes nulles, aucun tantième réparti.",
+            "type": "string"
+          },
+          "lot_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Nom de la pièce.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "description": "Numéro du lot.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      }
+    },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
       "path": {
@@ -75,11 +120,19 @@
         "format": "uint",
         "minimum": 0,
         "type": "integer"
+      },
+      "warnings": {
+        "description": "Avertissements de `shares.compute`, écrits aussi sous le tableau.",
+        "items": {
+          "$ref": "#/$defs/SharesWarning"
+        },
+        "type": "array"
       }
     },
     "required": [
       "path",
-      "rows"
+      "rows",
+      "warnings"
     ],
     "title": "ExportOutput",
     "type": "object"

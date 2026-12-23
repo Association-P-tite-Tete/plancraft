@@ -1,7 +1,7 @@
 <script>
   // Onglet Tantièmes (S05.8, S24.7/REQ-10) : coefficients, surfaces pondérées et tantièmes lus
   // dans `shares.compute`. Rien n'est réparti ni arrondi ici (INV-7).
-  import { m2, codeKey, coefficient, sharesUsages, SHARES_FORMATS } from "./rooms.js";
+  import { m2, codeKey, coefficient, sharesUsages, sharesWarnings, SHARES_FORMATS } from "./rooms.js";
 
   let { report = null, base = 1000, editable = true, lang = "fr", t, onBase = () => {}, onCoefficient = () => {}, onExport = () => {} } = $props();
 
@@ -38,12 +38,15 @@
       {/each}
     </select>
     <input data-shares-path aria-label={t("panel-takeoff-path")} placeholder={t("panel-takeoff-path")} bind:value={path} />
-    <button type="button" data-shares-export disabled={!report?.lots?.length} onclick={() => onExport(format, path.trim())}>
+    <button type="button" data-shares-export disabled={!report?.total} onclick={() => onExport(format, path.trim())}>
       {t("panel-takeoff-export")}
     </button>
   {/if}
 </div>
 
+{#each sharesWarnings(t, report) as w (w.code + w.room_id)}
+  <p class="warning" role="status" data-shares-warning={w.code}>{w.text}</p>
+{/each}
 {#if report && !report.lots.length}
   <p class="empty" data-shares-empty>{t("panel-shares-empty")}</p>
 {:else if report}
@@ -83,7 +86,7 @@
     <tfoot>
       <tr>
         <td colspan="4">{t("panel-shares-total")}</td>
-        <td class="num" data-shares-total>{report.base}</td>
+        <td class="num" data-shares-total>{report.total}</td>
       </tr>
     </tfoot>
   </table>
@@ -129,5 +132,6 @@
   td { padding: 2px 4px; border-top: 1px solid var(--line); }
   td input { width: 4.5em; min-height: 24px; text-align: right; }
   th.num, .num { text-align: right; white-space: nowrap; }
+  .warning { color: var(--warn); font-size: 0.75rem; margin: 2px 10px; }
   .hint, .empty { color: var(--muted); font-size: 0.75rem; margin: 2px 10px 8px; }
 </style>
