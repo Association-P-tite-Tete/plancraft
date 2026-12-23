@@ -11,6 +11,7 @@ export const PANELS = {
   sheets: () => import("./sheets/SheetsPanel.svelte"),
   diagnostics: () => import("./diagnostics/DiagnosticsPanel.svelte"),
   dossier: () => import("./dossier/DossierPanel.svelte"),
+  rooms: () => import("../../../desktop/ui/src/panels/RoomsPanel.svelte"),
   outline: () => import("../outline/OutlinePanel.svelte"),
   help: () => import("../help/HelpPanel.svelte"),
 };

@@ -82,6 +82,16 @@
       "help_id": "guide.export"
     },
     {
+      "id": "rooms",
+      "component": "rooms",
+      "icon": "metier-rooms",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["surface.report", "lot.report"],
+      "help_id": "guide.rooms"
+    },
+    {
       "id": "outline",
       "component": "outline",
       "icon": "layers",
