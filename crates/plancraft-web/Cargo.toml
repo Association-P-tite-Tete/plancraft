@@ -22,7 +22,7 @@ plancraft-render = { version = "0.0.1", path = "../plancraft-render" }
 js-sys = "0.3.107"
 wasm-bindgen = "0.2.130"
 wasm-bindgen-futures = "0.4.80"
-web-sys = { version = "0.3.107", features = ["Crypto", "HtmlCanvasElement"] }
+web-sys = { version = "0.3.107", features = ["Crypto", "HtmlCanvasElement", "XmlHttpRequest", "XmlHttpRequestResponseType"] }
 
 [dev-dependencies]
 plancraft-render = { version = "0.0.1", path = "../plancraft-render" }

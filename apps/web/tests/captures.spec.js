@@ -61,6 +61,15 @@ for (const [lang, locale] of Object.entries(LANGS)) {
       // (quelques pixels d'une unité) est ignoré par la CI (scripts/ci/same_png.py).
       await page.evaluate(() => document.activeElement?.blur?.());
       for (const name of PAGES) {
+        // Page Terrain (S24.15) : son panneau, avec une parcelle.
+        if (name === "terrain") {
+          await exec(page, "site.parcel.set", { points: [[-4000, -6000], [16000, -6000], [15000, 13000], [-4000, 12000]] });
+          await page.evaluate(() =>
+            window.plancraft.backend.call("ui_call", { command: "ui.layout.set", args: { slots: { left: [], right: ["site"], bottom: [] } } }),
+          );
+          await expect(page.locator("[data-site-parcel]")).toBeVisible();
+          await page.evaluate(() => document.activeElement?.blur?.());
+        }
         await page.screenshot({ path: new URL(`${lang}/${name}.png`, OUT).pathname, animations: "disabled", caret: "hide" });
       }
     });

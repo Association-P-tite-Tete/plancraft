@@ -174,3 +174,6 @@ panel-decency-no-room = Aucune pièce principale fermée (séjour, salle à mang
 panel-decency-empty = Aucun lot de type logement.
 panel-decency-no-rule = Aucune règle de décence pour le pays du projet.
 panel-decency-hint = Une pièce principale doit atteindre la surface et la hauteur, ou le volume. Équipements et performance énergétique ne sont pas contrôlés.
+
+# Panneau Terrain (S24.15)
+panel-site-name = Terrain

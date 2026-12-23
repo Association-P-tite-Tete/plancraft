@@ -174,3 +174,6 @@ panel-decency-no-room = No closed main room (living room, dining room, bedroom, 
 panel-decency-empty = No lot of the dwelling type.
 panel-decency-no-rule = No decent housing rule for the project's country.
 panel-decency-hint = One main room must reach the area and the height, or the volume. Equipment and energy performance are not checked.
+
+# Site panel (S24.15)
+panel-site-name = Site

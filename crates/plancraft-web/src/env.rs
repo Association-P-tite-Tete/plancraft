@@ -1,7 +1,8 @@
 //! Hôte du navigateur (S14.2/REQ-03, REQ-04) : horloge et aléa du navigateur, fichiers en
 //! mémoire. La page dépose les fichiers ouverts par l'utilisateur et reprend ceux qu'il
 //! enregistre ; le stockage durable (projets gardés dans le navigateur) est fait par la page,
-//! dans le stockage privé de l'origine. Rien ne part vers un serveur.
+//! dans le stockage privé de l'origine. Rien ne part vers un serveur, sauf une recherche au cadastre
+//! demandée par l'utilisateur (S24.15).
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
@@ -135,10 +136,43 @@ impl Env for WebEnv {
             .collect())
     }
 
+    /// Service public en ligne (S20.2), sur action de l'utilisateur seulement : requête sans
+    /// cookie ni identifiant, faite dans un worker (la page ne peut pas attendre une réponse).
+    #[cfg(target_arch = "wasm32")]
+    fn http_get(&self, url: &str) -> Result<Vec<u8>, IoError> {
+        http_get(url).map_err(|e| IoError {
+            code: "io_error",
+            path: url.to_owned(),
+            detail: format!("{e:?}"),
+        })
+    }
+
     fn data_delete(&self, key: &str) -> Result<(), IoError> {
         self.files().remove(&format!("data:{key}"));
         Ok(())
     }
+}
+
+/// Délai maximal d'une requête, comme au bureau, en millisecondes.
+#[cfg(target_arch = "wasm32")]
+const HTTP_TIMEOUT_MS: u32 = 30_000;
+
+#[cfg(target_arch = "wasm32")]
+fn http_get(url: &str) -> Result<Vec<u8>, wasm_bindgen::JsValue> {
+    if !url.starts_with("https://") {
+        return Err("https".into());
+    }
+    let r = web_sys::XmlHttpRequest::new()?;
+    r.open_with_async("GET", url, false)?;
+    // Refusés dans une page pour une requête synchrone : seul un worker passe ici.
+    r.set_response_type(web_sys::XmlHttpRequestResponseType::Arraybuffer);
+    r.set_timeout(HTTP_TIMEOUT_MS);
+    r.send()?;
+    let status = r.status()?;
+    if !(200..300).contains(&status) {
+        return Err(format!("status {status}").into());
+    }
+    Ok(js_sys::Uint8Array::new(&r.response()?).to_vec())
 }
 
 #[cfg(target_arch = "wasm32")]
