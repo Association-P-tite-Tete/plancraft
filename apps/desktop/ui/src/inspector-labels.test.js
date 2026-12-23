@@ -9,7 +9,7 @@ const root = resolve(process.cwd(), "../../..");
 const read = (path) => readFileSync(resolve(root, path), "utf8");
 const catalogue = (lang) =>
   Object.fromEntries(
-    ["inspector", "opening", "elec", "plumb", "room"].flatMap((domain) =>
+    ["inspector", "opening", "elec", "plumb", "room", "kitchen", "lot", "defect"].flatMap((domain) =>
       [...read(`crates/plancraft-i18n/locales/${lang}/${domain}.ftl`).matchAll(/^([a-z][\w-]*) = (.*)$/gm)].map((m) => [m[1], m[2]]),
     ),
   );
@@ -42,6 +42,31 @@ it("même valeur, nom du domaine de la commande", () => {
   expect(valueLabel(fr, "elec.update", "water_heater", null)).toBe(fr("elec-kind-water-heater"));
   expect(valueLabel(fr, "plumb.fixture.update", "water_heater", null)).toBe(fr("plumb-fixture-kind-water_heater"));
   expect(valueLabel(fr, "wall.update", "left", null)).toBe("Face gauche");
+});
+
+it.each(["fr", "en"])("sous-objets et autres domaines (%s)", (lang) => {
+  const t = translator(catalogue(lang));
+  const name = (command, value) => valueLabel(t, command, value, null);
+  const same = [
+    ["kitchen.appliance.place", "fridge", "kitchen-appliance-kind-fridge"],
+    ["kitchen.appliance.place", "hob", "kitchen-appliance-kind-hob"],
+    ["kitchen.cutout.add", "sink", "kitchen-appliance-kind-sink"],
+    ["kitchen.cutout.add", "other", "inspector-value-other"],
+    ["kitchen.cabinet.place", "sink", "kitchen-cabinet-kind-sink"],
+    ["kitchen.cabinet.place", "wall", "kitchen-cabinet-kind-wall"],
+    ["lot.create", "cellar", "lot-kind-cellar"],
+    ["lot.update", "common_part", "lot-kind-common-part"],
+    ["defect.update", "other", "defect-kind-other"],
+    ["elec.circuit.update", "worktop_sockets", "elec-circuit-usage-worktop_sockets"],
+    ["elec.circuit.create", "other", "elec-circuit-usage-other"],
+    ["sketch.update", "wc", "room-usage-wc"],
+    // Commande sans domaine connu : la recherche passe par tous les domaines.
+    ["level.update", "cellar", "room-usage-cellar"],
+  ];
+  for (const [command, value, key] of same) {
+    expect(t(key), key).not.toBe(key);
+    expect(name(command, value), `${command} ${value}`).toBe(t(key));
+  }
 });
 
 it("valeur sans libellé : texte de repli", () => {

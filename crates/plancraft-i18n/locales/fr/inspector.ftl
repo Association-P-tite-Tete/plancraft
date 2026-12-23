@@ -86,3 +86,4 @@ inspector-value-arch = Cintrée
 inspector-value-inner = Au nu intérieur
 inspector-value-outer = Au nu extérieur
 inspector-value-middle = Au milieu du mur
+inspector-value-other = Autre

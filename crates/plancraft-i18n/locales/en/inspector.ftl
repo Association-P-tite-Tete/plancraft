@@ -86,3 +86,4 @@ inspector-value-arch = Arched
 inspector-value-inner = Flush inside
 inspector-value-outer = Flush outside
 inspector-value-middle = Middle of wall
+inspector-value-other = Other
