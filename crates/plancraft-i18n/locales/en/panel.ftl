@@ -108,6 +108,7 @@ panel-rooms-unverified-badge = unverified
 panel-rooms-unverified-badge-hint = Value computed with a rule not yet checked against the official text.
 panel-shares-title = Shares
 panel-shares-base = Base
+panel-shares-total = Total
 panel-shares-situation = Situation
 panel-shares-situation-of = Situation coefficient of lot { $lot }
 panel-shares-weighted = Weighted

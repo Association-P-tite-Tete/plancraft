@@ -82,7 +82,7 @@
     </tbody>
     <tfoot>
       <tr>
-        <td colspan="4">{t("shares-total")}</td>
+        <td colspan="4">{t("panel-shares-total")}</td>
         <td class="num" data-shares-total>{report.base}</td>
       </tr>
     </tfoot>
@@ -122,7 +122,7 @@
 <style>
   .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 4px 6px; }
   .bar label { display: inline-flex; gap: 4px; align-items: center; font-size: 0.75rem; }
-  .bar input { width: 7em; }
+  .bar input { width: 5.5em; }
   .spacer { flex: 1; }
   table { width: calc(100% - 12px); margin: 0 6px 8px; border-collapse: collapse; font-size: 0.75rem; }
   th { text-align: left; color: var(--muted); font-weight: normal; padding: 2px 4px; }
