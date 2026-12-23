@@ -105,15 +105,24 @@ const SCENES = {
   },
   async electricite(page, c) {
     const put = (kind, point) => ui(page, "elec.place", { level_id: c.level, kind, point });
-    for (const p of [[150, 3200], [4850, 1000], [5150, 1000], [8850, 2500]]) await put("socket", p);
+    const sockets = [];
+    for (const p of [[150, 3200], [4850, 1000], [5150, 1000], [8850, 2500]]) sockets.push((await put("socket", p)).device_id);
     const lamp = await put("ceiling_light", [2500, 3500]);
     const control = await put("switch", [150, 5000]);
     await ui(page, "elec.link", { control_id: control.device_id, target_ids: [lamp.device_id] });
     const lamp2 = await put("ceiling_light", [7000, 2100]);
     const control2 = await put("switch", [5150, 3700]);
     await ui(page, "elec.link", { control_id: control2.device_id, target_ids: [lamp2.device_id] });
+    const board = await ui(page, "elec.panel.create", { level_id: c.level, point: [150, 6500] });
+    const circuit = async (usage, device_ids) => {
+      const { circuit_id } = await ui(page, "elec.circuit.create", { panel_id: board.panel_id, usage });
+      await ui(page, "elec.circuit.assign", { circuit_id, device_ids });
+    };
+    await circuit("lighting", [lamp.device_id, lamp2.device_id]);
+    await circuit("sockets", sockets);
     await trade(page, "electricity");
-    await panels(page, ["inspector"]);
+    await panels(page, ["elec"]);
+    await expect(page.locator("[data-elec-circuit]")).toHaveCount(2);
     await select(page, [2500, 3500]);
   },
   async plomberie(page, c) {
@@ -125,6 +134,7 @@ const SCENES = {
     await pipe("cold", [[5200, 6800, 300], [8800, 6800, 300], [8800, 6100, 300]]);
     await pipe("hot", [[5200, 6720, 400], [8720, 6720, 400], [8720, 6100, 400]]);
     await trade(page, "water");
+    await panels(page, ["inspector"]);
     await select(page, shower.point);
   },
   async cuisine(page, c) {

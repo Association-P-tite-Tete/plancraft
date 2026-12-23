@@ -107,7 +107,6 @@ pub const UI_PREFIXES: &[&str] = &[
     "elec-panel-equipment-",
     "room-usage-",
     "opening-kind-",
-    "elec-kind-",
     "plumb-fixture-kind-",
     "lot-kind-",
     "finding-",
