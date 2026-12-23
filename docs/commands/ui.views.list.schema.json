@@ -56,7 +56,7 @@
         "description": "Onglet ouvert.",
         "properties": {
           "id": {
-            "description": "Vue du projet (coupe, élévation, feuille) ; la vue 3D `3d` ; absent pour le plan.",
+            "description": "Vue du projet (coupe, élévation, feuille, plan de masse) ; la vue 3D `3d` ; absent pour le plan.",
             "type": [
               "string",
               "null"
@@ -86,14 +86,23 @@
       },
       "ViewKind": {
         "description": "Type de vue d'un onglet.",
-        "enum": [
-          "plan",
-          "3d",
-          "section",
-          "elevation",
-          "sheet"
-        ],
-        "type": "string"
+        "oneOf": [
+          {
+            "enum": [
+              "plan",
+              "3d",
+              "section",
+              "elevation",
+              "sheet"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "site_plan",
+            "description": "Plan de masse (S20.3).",
+            "type": "string"
+          }
+        ]
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",

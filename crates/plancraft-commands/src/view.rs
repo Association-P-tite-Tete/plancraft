@@ -262,12 +262,21 @@ pub fn level_extent(p: &Project, level: ProjectId) -> Option<BBox> {
     plancraft_geom::bbox(rects.iter().flatten())
 }
 
-/// Emprise des objets désignés (murs, pièces), ou l'identifiant du premier objet introuvable.
+/// Emprise de la parcelle, en mm (S24.15).
+fn parcel_extent(p: &Project) -> Option<BBox> {
+    plancraft_geom::bbox(p.site.parcel.iter().flat_map(|s| &s.polygon))
+}
+
+/// Emprise des objets désignés (murs, pièces, parcelle), ou l'identifiant du premier objet introuvable.
 pub fn objects_extent(p: &Project, ids: &[ProjectId]) -> Result<Option<BBox>, ProjectId> {
     let mut rects = Vec::new();
     for id in ids {
         if let Some(w) = p.levels.iter().flat_map(|l| &l.walls).find(|w| w.id == *id) {
             rects.push(plancraft_geom::wall_rectangle_typed(w, &p.wall_types));
+            continue;
+        }
+        if let Some(s) = p.site.parcel.iter().find(|s| s.id == *id) {
+            rects.push(s.polygon.clone());
             continue;
         }
         // Pièce (S24.7/REQ-03) : son contour extérieur.
@@ -1108,8 +1117,8 @@ pub struct FitInput {
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct FitOutput {
     pub view_id: String,
-    /// Rectangle cadré `[xmin, ymin, xmax, ymax]` en mm ; 10 m × 10 m depuis l'origine si le
-    /// niveau est vide.
+    /// Rectangle cadré `[xmin, ymin, xmax, ymax]` en mm ; niveau vide : la parcelle, à
+    /// défaut 10 m × 10 m depuis l'origine.
     pub bbox: BBox,
 }
 
@@ -1135,7 +1144,7 @@ impl Session<Workspace> for ViewFit {
             })?,
             None => v.active_level(&p).and_then(|l| level_extent(&p, l)),
         };
-        let bbox = chosen.unwrap_or(EMPTY_EXTENT);
+        let bbox = chosen.or_else(|| parcel_extent(&p)).unwrap_or(EMPTY_EXTENT);
         v.fit(bbox);
         Ok(FitOutput {
             view_id: input.view_id,

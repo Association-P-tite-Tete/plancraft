@@ -2,7 +2,8 @@
 //!
 //! Une image par pas, de l'heure de début à l'heure de fin comprises, avec le soleil de chaque
 //! instant ; le projet n'est pas modifié (l'instant réglé par `sun.set` reste). Les images sont
-//! écrites en PNG dans un dossier existant, nommées `sun-AAAA-MM-JJ-HHMM.png`.
+//! écrites en PNG dans un dossier existant, nommées `sun-AAAA-MM-JJ-HHMM.png`, une fois toutes
+//! calculées : une étude annulée n'en laisse aucune (S24.15/REQ-11).
 
 use jiff::civil::Time;
 use plancraft_commands::sun::{parse_date, position_at};
@@ -122,6 +123,13 @@ pub fn times(from: Time, to: Time, step: u32) -> Vec<Time> {
         .collect()
 }
 
+fn write_failed(path: &str, detail: String) -> CommandError {
+    CommandError::new("write_failed")
+        .param("path", path.to_owned())
+        .param("detail", detail)
+        .at("/dir")
+}
+
 impl Query<Workspace> for SunStudy {
     fn run(&self, input: SunStudyInput, ws: &Workspace) -> Result<SunStudyOutput, CommandError> {
         let doc = ws.doc(&input.doc)?;
@@ -156,10 +164,15 @@ impl Query<Workspace> for SunStudy {
         let mut p = doc.project.clone();
         let cam = view.camera(&p);
         let dir = input.dir.trim_end_matches(['/', '\\']);
+        // Dossier absent : dit avant le calcul, pas après.
+        if !std::path::Path::new(&input.dir).is_dir() {
+            return Err(write_failed(&input.dir, "not_a_directory".into()));
+        }
         ws.progress(0, Self::SUMMARY_KEY)?;
         let mut guard = self.render.renderer()?;
         let r = guard.as_mut().expect("rendu créé");
         let mut images = Vec::with_capacity(hours.len());
+        let mut files = Vec::with_capacity(hours.len());
         for (k, t) in hours.iter().enumerate() {
             let datetime = format!("{}T{}", date.strftime("%Y-%m-%d"), t.strftime("%H:%M:%S"));
             let pos = position_at(&location, &datetime).expect("heure valide");
@@ -172,14 +185,7 @@ impl Query<Workspace> for SunStudy {
                 date.strftime("%Y-%m-%d"),
                 t.strftime("%H%M")
             );
-            ws.env()
-                .write_file_atomic(&path, &img.to_png())
-                .map_err(|e| {
-                    CommandError::new("write_failed")
-                        .param("path", path.clone())
-                        .param("detail", e.detail)
-                        .at("/dir")
-                })?;
+            files.push((path.clone(), img.to_png()));
             images.push(StudyImage {
                 time: t.strftime("%H:%M").to_string(),
                 path,
@@ -187,6 +193,11 @@ impl Query<Workspace> for SunStudy {
                 elevation_deg: (pos.elevation_deg * 1000.0).round() / 1000.0,
             });
             ws.progress(((k + 1) * 100 / hours.len()) as u8, Self::SUMMARY_KEY)?;
+        }
+        for (path, png) in files {
+            ws.env()
+                .write_file_atomic(&path, &png)
+                .map_err(|e| write_failed(&path, e.detail))?;
         }
         Ok(SunStudyOutput { images })
     }

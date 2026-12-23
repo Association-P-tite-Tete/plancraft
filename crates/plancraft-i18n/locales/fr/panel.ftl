@@ -147,3 +147,6 @@ panel-checks-all = Tous les contrôles
 panel-checks-version = version { $version }
 panel-checks-verified-on = vérifiée le { $date }
 panel-checks-failed = Le contrôle { $source } n'a pas pu être fait ({ $code }).
+
+# Panneau Terrain (S24.15)
+panel-site-name = Terrain

@@ -36,6 +36,15 @@ fn location_missing() -> CommandError {
     CommandError::new("location_missing").at("/doc")
 }
 
+/// Position arrondie au millionième de degré (environ 0,1 m), fuseau horaire déduit.
+pub fn location_at(lat: f64, lon: f64) -> Location {
+    Location {
+        lat: (lat * 1e6).round() / 1e6,
+        lon: (lon * 1e6).round() / 1e6,
+        timezone: default_timezone(lat, lon),
+    }
+}
+
 /// Fuseau horaire par défaut d'un lieu : France métropolitaine et outre-mer par leur zone IANA,
 /// ailleurs le fuseau théorique de la longitude (`Etc/GMT±n`, sans heure d'été). Le fuseau
 /// réel d'un autre pays se donne explicitement.
@@ -173,11 +182,7 @@ impl Mutation<Workspace> for SetLocation {
                 .ok_or_else(|| invalid_location("timezone"))?,
             None => default_timezone(input.lat, input.lon),
         };
-        // Un millionième de degré : environ 0,1 m.
-        let (lat, lon) = (
-            (input.lat * 1e6).round() / 1e6,
-            (input.lon * 1e6).round() / 1e6,
-        );
+        let Location { lat, lon, .. } = location_at(input.lat, input.lon);
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let before = p.site.clone();
         p.site.location = Some(Location {

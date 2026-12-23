@@ -30,6 +30,7 @@ pub mod replace;
 pub mod selection;
 pub mod sheet_editor;
 pub mod structure;
+pub mod task;
 pub mod views;
 
 use std::collections::BTreeMap;
@@ -120,6 +121,9 @@ pub const UI_PREFIXES: &[&str] = &[
     "export-option-",
     "export-value-",
     "print-dialog-",
+    "site-panel-",
+    "site-north",
+    "site-altitude-",
 ];
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
@@ -362,6 +366,8 @@ pub struct Desktop {
     conflicts: Option<(String, std::collections::BTreeSet<ProjectId>)>,
     /// Export en cours ou dernier export du dialogue Exporter (S24.16).
     export: Arc<export::ExportJob>,
+    /// Tâche longue d'un panneau (S24.15).
+    task: Arc<task::TaskJob>,
 }
 
 /// Traits dessinés par-dessus la vue (lignes brisées).
@@ -476,6 +482,7 @@ impl Desktop {
             dropping: None,
             help: Default::default(),
             export: Arc::default(),
+            task: Arc::default(),
             lang,
             shift: false,
             stair_check: None,
