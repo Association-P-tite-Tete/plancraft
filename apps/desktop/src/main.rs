@@ -394,6 +394,33 @@ fn ui_call(
     out
 }
 
+/// Tâche longue d'un panneau (S24.15) : la commande tourne sur une copie du projet, hors du fil
+/// de l'interface ; son état se lit par `ui_task_status`.
+#[tauri::command]
+fn ui_task_start(
+    shell: tauri::State<'_, Arc<Shell>>,
+    command: String,
+    args: Option<Value>,
+) -> Result<plancraft_desktop::task::TaskStatus, UiError> {
+    shell
+        .desktop()
+        .task_start(&command, args.unwrap_or(Value::Null))
+}
+
+#[tauri::command]
+fn ui_task_status(shell: tauri::State<'_, Arc<Shell>>) -> plancraft_desktop::task::TaskStatus {
+    let status = shell.desktop().task_status();
+    if status.applied {
+        shell.refresh();
+    }
+    status
+}
+
+#[tauri::command]
+fn ui_task_cancel(shell: tauri::State<'_, Arc<Shell>>) {
+    shell.desktop().task_cancel();
+}
+
 /// Pose d'une vue ou d'une nomenclature au prochain clic sur la feuille ouverte (S24.11).
 #[tauri::command]
 fn ui_sheet_place(
@@ -912,6 +939,9 @@ fn main() {
             ui_reset_prefs,
             ui_action,
             ui_call,
+            ui_task_start,
+            ui_task_status,
+            ui_task_cancel,
             ui_export_dialog,
             ui_export,
             ui_export_status,

@@ -247,6 +247,15 @@ fn req03_pinceau_repris_garde_le_dernier_materiau() {
     // « Retirer » n'est pas un matériau : le Pinceau repris ensuite pose le dernier.
     brush(&mut d, json!({ "material_id": null }));
     try_click(&mut d, [2000.0, 60.0]).unwrap();
+    d.set_tool("brush").unwrap();
+    try_click(&mut d, [2000.0, 60.0]).unwrap();
+    assert_eq!(
+        pick(&mut d, &walls[0], "left"),
+        "tile",
+        "sans quitter l'outil"
+    );
+    brush(&mut d, json!({ "material_id": null }));
+    try_click(&mut d, [2000.0, 60.0]).unwrap();
     d.set_tool("select").unwrap();
     d.set_tool("brush").unwrap();
     try_click(&mut d, [2000.0, 60.0]).unwrap();

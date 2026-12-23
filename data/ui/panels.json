@@ -150,6 +150,16 @@
       "open": false,
       "refresh": ["elec.panel.list", "elec.circuit.list", "elec.list"],
       "help_id": "guide.start"
+    },
+    {
+      "id": "site",
+      "component": "site",
+      "icon": "metier-terrain",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["site.get"],
+      "help_id": "guide.site"
     }
   ]
 }

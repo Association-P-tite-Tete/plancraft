@@ -36,4 +36,13 @@ avec la surface posée de chacun. Choisissez un matériau, puis cliquez une face
 (`material.apply`). La **{{t:tool-eyedropper}}** (touche I) reprend le matériau d'une face ;
 **{{t:material-panel-remove}}** l'enlève. Repris sans choisir de matériau, le pinceau garde le dernier.
 
+## Tantièmes
+
+L'onglet **{{t:panel-shares-title}}** répartit une base (1000, 10000…) entre les lots selon leur
+surface pondérée (`shares.compute`). Chaque usage de pièce a son coefficient, et chaque lot un
+coefficient de situation (étage, orientation, vue) : en mode avancé, modifiez-les dans le tableau
+(`weighting.set`). La somme des tantièmes égale la base.
+Une pièce non fermée n'est pas comptée : le panneau et le fichier exporté la signalent. Le tableau s'exporte en tableur
+(`shares.export`). Les coefficients fournis sont indicatifs : le géomètre valide la répartition.
+
 Voir aussi : [murs](murs.md), [niveaux](niveaux.md).

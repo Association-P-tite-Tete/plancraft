@@ -30,6 +30,7 @@ pub mod replace;
 pub mod selection;
 pub mod sheet_editor;
 pub mod structure;
+pub mod task;
 pub mod views;
 
 use std::collections::BTreeMap;
@@ -122,6 +123,9 @@ pub const UI_PREFIXES: &[&str] = &[
     "export-option-",
     "export-value-",
     "print-dialog-",
+    "site-panel-",
+    "site-north",
+    "site-altitude-",
 ];
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
@@ -367,6 +371,8 @@ pub struct Desktop {
     conflicts: Option<(String, std::collections::BTreeSet<ProjectId>)>,
     /// Export en cours ou dernier export du dialogue Exporter (S24.16).
     export: Arc<export::ExportJob>,
+    /// Tâche longue d'un panneau (S24.15).
+    task: Arc<task::TaskJob>,
 }
 
 /// Traits dessinés par-dessus la vue (lignes brisées).
@@ -493,6 +499,7 @@ impl Desktop {
             dropping: None,
             help: Default::default(),
             export: Arc::default(),
+            task: Arc::default(),
             lang,
             shift: false,
             stair_check: None,
@@ -2046,6 +2053,12 @@ impl Desktop {
                     .cloned()
                     .or_else(|| active_tool::build(&self.registry, n, None).ok())
             });
+            // Outil Pinceau choisi (palette, touche B) : il quitte le retrait (S24.14).
+            if let Some(at) = shared.as_mut().filter(|at| at.tool == BRUSH) {
+                if at.params.get("material_id").is_some_and(Value::is_null) {
+                    at.params.remove("material_id");
+                }
+            }
             if let (Some(at), Some(m)) = (shared.as_mut(), self.known_material(&ws)) {
                 fill_brush(at, m);
             }

@@ -24,6 +24,7 @@ pub const TRADES: &[&str] = &[
     "kitchen_bath",
     "dimensions",
     "layout",
+    "site",
 ];
 
 /// Pastille du métier `trade` dans le rail : icône du manifeste (style pastille).
@@ -37,6 +38,7 @@ pub fn trade_icon(trade: &str) -> Option<&'static str> {
         "kitchen_bath" => "metier-kitchen",
         "dimensions" => "metier-dims",
         "layout" => "metier-sheet",
+        "site" => "metier-terrain",
         _ => return None,
     })
 }
@@ -98,7 +100,7 @@ pub fn fills(gesture: Gesture, host: Option<&str>, schema: &Value) -> Result<Vec
     };
     let found = match gesture {
         Gesture::Apply => return Ok(Vec::new()),
-        Gesture::Point => first(&[&["point"], &["center"], &["origin"]]),
+        Gesture::Point => first(&[&["point"], &["center"], &["origin"], &["position"]]),
         // Hôte `face` (S24.14) : la face visée, en cible (`target`) ou en objet et face nommée.
         Gesture::Host if host == Some("face") => first(&[&["target"], &["object_id", "face"]]),
         Gesture::Host => {
@@ -950,6 +952,145 @@ pub const TOOLS: &[ToolSpec] = &[
     ),
     // Mise en page
     tool("sheet", "sheet.create", "layout", "sheet", 10, Advanced),
+    // Terrain (S24.15) : contour de la parcelle saisi à la main (cadastre hors ligne), puis
+    // éléments du site posés d'un clic (une clôture : ligne brisée).
+    by(
+        tool(
+            "site-parcel",
+            "site.parcel.set",
+            "site",
+            "site-parcel",
+            5,
+            Simple,
+        ),
+        Polygon,
+    ),
+    with(
+        by(
+            tool(
+                "site-access",
+                "site.feature.place",
+                "site",
+                "site-access",
+                10,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "access"}"#,
+    ),
+    with(
+        by(
+            tool(
+                "site-parking",
+                "site.feature.place",
+                "site",
+                "site-parking",
+                20,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "parking"}"#,
+    ),
+    with(
+        by(
+            tool(
+                "site-fence",
+                "site.feature.place",
+                "site",
+                "site-fence",
+                30,
+                Simple,
+            ),
+            Polyline,
+        ),
+        r#"{"kind": "fence"}"#,
+    ),
+    with(
+        by(
+            tool(
+                "site-tree",
+                "site.feature.place",
+                "site",
+                "site-tree",
+                40,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "tree"}"#,
+    ),
+    with(
+        by(
+            tool(
+                "site-water",
+                "site.feature.place",
+                "site",
+                "site-water",
+                50,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "water"}"#,
+    ),
+    with(
+        by(
+            tool(
+                "site-electricity",
+                "site.feature.place",
+                "site",
+                "site-electricity",
+                60,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "electricity"}"#,
+    ),
+    with(
+        by(
+            tool(
+                "site-sewer",
+                "site.feature.place",
+                "site",
+                "site-sewer",
+                70,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "sewer"}"#,
+    ),
+    with(
+        by(
+            tool(
+                "site-telecom",
+                "site.feature.place",
+                "site",
+                "site-telecom",
+                80,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "telecom"}"#,
+    ),
+    with(
+        by(
+            tool(
+                "site-gas",
+                "site.feature.place",
+                "site",
+                "site-gas",
+                90,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "gas"}"#,
+    ),
 ];
 
 /// Bloc `tool` d'une commande, tel que `command.list` le rend (REQ-02).

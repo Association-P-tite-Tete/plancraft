@@ -37,4 +37,12 @@ with the area each one covers. Choose a material, then click a face with the **{
 **{{t:material-panel-remove}}** takes it off. Taken up again without choosing a material, the brush
 keeps the last one.
 
+## Shares
+
+The **{{t:panel-shares-title}}** tab splits a base (1000, 10000…) between the lots by weighted area
+(`shares.compute`). Each room use has its coefficient, and each lot a situation coefficient (floor,
+orientation, view): in advanced mode, change them in the table (`weighting.set`). The
+shares add up to the base. A room that is not closed is left out: the panel and the exported file say so. The table exports to a spreadsheet (`shares.export`). The
+supplied coefficients are indicative: the surveyor confirms the split.
+
 See also: [walls](murs.md), [levels](niveaux.md).

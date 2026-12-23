@@ -14,6 +14,7 @@ use std::sync::Arc;
 use base64::Engine;
 use plancraft_commands::{i18n, Progress};
 use plancraft_desktop::export::{DetachedExport, ExportRequest};
+use plancraft_desktop::task::DetachedTask;
 use plancraft_desktop::{Desktop, Pointer, UiError};
 use serde_json::{json, Value};
 
@@ -81,12 +82,34 @@ fn number(args: &Value, name: &str) -> Result<f64, WebError> {
         .ok_or_else(|| invalid(BAD_ARGUMENT, name))
 }
 
-/// Copie du projet lue par le worker d'export (S14.22/REQ-11).
+/// Copie du projet lue par le worker d'un export (S14.22/REQ-11) ou d'une tâche (S24.15).
 const EXPORT_PROJECT: &str = "/worker/projet.plancraft";
 
 fn export_request(args: &Value) -> Result<ExportRequest, WebError> {
     serde_json::from_value(arg(args, "request")?.clone())
         .map_err(|_| invalid(BAD_ARGUMENT, "request"))
+}
+
+fn bad_task(e: serde_json::Error) -> UiError {
+    UiError {
+        code: "invalid_input".into(),
+        message: e.to_string(),
+        path: None,
+    }
+}
+
+/// Erreur rendue par un worker : celle de la commande, sinon l'arrêt du worker lui-même (mémoire
+/// épuisée, chargement refusé), dit par le texte `key`.
+fn worker_error(lang: &str, key: &str, e: &Value) -> UiError {
+    serde_json::from_value(e.clone()).unwrap_or_else(|_| {
+        let mut params = serde_json::Map::new();
+        params.insert("detail".into(), json!(e.as_str().unwrap_or_default()));
+        UiError {
+            code: "io_error".into(),
+            message: i18n::translate(lang, key, &params),
+            path: None,
+        }
+    })
 }
 
 fn opt_text<'a>(args: &'a Value, name: &str) -> Option<&'a str> {
@@ -125,6 +148,24 @@ impl App {
     /// Dans le worker (S14.22/REQ-11) : exécute la tâche rendue par `web_export_detach` ;
     /// `report` reçoit la progression et l'étape traduite. L'annulation arrête le worker entier.
     pub fn export_run(&mut self, task: &Value, report: fn(u8, &str)) -> Result<Value, UiError> {
+        let task = serde_json::from_value::<DetachedExport>(task.clone()).map_err(bad_task)?;
+        let progress = self.reporter(report);
+        self.desktop
+            .export_run_detached(task, EXPORT_PROJECT, progress)
+    }
+
+    /// Dans le worker (S24.15) : exécute la tâche rendue par `web_task_detach`.
+    pub fn task_run(&mut self, task: &Value, report: fn(u8, &str)) -> Result<Value, UiError> {
+        let task = serde_json::from_value::<DetachedTask>(task.clone()).map_err(bad_task)?;
+        let progress = self.reporter(report);
+        let out = self
+            .desktop
+            .task_run_detached(task, EXPORT_PROJECT, progress)?;
+        serde_json::to_value(out).map_err(bad_task)
+    }
+
+    /// Progression d'un worker, étape traduite.
+    fn reporter(&self, report: fn(u8, &str)) -> Arc<dyn Progress> {
         struct Report(String, fn(u8, &str));
         impl Progress for Report {
             fn report(&self, percent: u8, message_key: &str) {
@@ -132,14 +173,7 @@ impl App {
                 self.1(percent, &message);
             }
         }
-        let task = serde_json::from_value::<DetachedExport>(task.clone()).map_err(|e| UiError {
-            code: "invalid_input".into(),
-            message: e.to_string(),
-            path: None,
-        })?;
-        let progress = Arc::new(Report(self.desktop.lang().to_owned(), report));
-        self.desktop
-            .export_run_detached(task, EXPORT_PROJECT, progress)
+        Arc::new(Report(self.desktop.lang().to_owned(), report))
     }
 
     /// Appel d'un panneau ou de la page. Noms `ui_*` : ceux de la coquille du bureau ;
@@ -368,16 +402,7 @@ impl App {
             "web_export_finish" => {
                 let req = export_request(args)?;
                 let result = match args.get("error").filter(|e| !e.is_null()) {
-                    Some(e) => Err(serde_json::from_value(e.clone()).unwrap_or_else(|_| {
-                        // Arrêt du worker lui-même (mémoire épuisée, chargement refusé).
-                        let mut params = serde_json::Map::new();
-                        params.insert("detail".into(), json!(e.as_str().unwrap_or_default()));
-                        UiError {
-                            code: "io_error".into(),
-                            message: i18n::translate(d.lang(), "web-error-export", &params),
-                            path: None,
-                        }
-                    })),
+                    Some(e) => Err(worker_error(d.lang(), "web-error-export", e)),
                     None => Ok(args.get("output").cloned().unwrap_or_default()),
                 };
                 serde_json::to_value(d.export_finish(&req, result)).unwrap_or_default()
@@ -385,6 +410,45 @@ impl App {
             "ui_export_status" => serde_json::to_value(d.export_status()).unwrap_or_default(),
             "ui_export_cancel" => {
                 d.export_cancel();
+                Value::Null
+            }
+            // Tâche longue d'un panneau (S24.15) : calculée dans un worker, comme un export ; sans
+            // worker, tout de suite dans la page.
+            "web_task_detach" => {
+                let task = d.task_detach(
+                    text(args, "command")?,
+                    args.get("args").cloned().unwrap_or(Value::Null),
+                )?;
+                let project = task.project.clone().map(|bytes| {
+                    self.env.put(EXPORT_PROJECT, bytes);
+                    EXPORT_PROJECT
+                });
+                json!({
+                    "task": task,
+                    "project": project,
+                    "data": self.env.shared_data(),
+                    "status": d.task_status(),
+                })
+            }
+            "web_task_progress" => {
+                d.task_report(number(args, "percent")? as u8, text(args, "message")?);
+                Value::Null
+            }
+            "web_task_finish" => {
+                let result = match args.get("error").filter(|e| !e.is_null()) {
+                    Some(e) => Err(worker_error(d.lang(), "web-error-task", e)),
+                    None => serde_json::from_value(arg(args, "output")?.clone()).map_err(bad_task),
+                };
+                serde_json::to_value(d.task_finish(result)).unwrap_or_default()
+            }
+            "ui_task_start" => serde_json::to_value(d.task_start(
+                text(args, "command")?,
+                args.get("args").cloned().unwrap_or(Value::Null),
+            )?)
+            .unwrap_or_default(),
+            "ui_task_status" => serde_json::to_value(d.task_status()).unwrap_or_default(),
+            "ui_task_cancel" => {
+                d.task_cancel();
                 Value::Null
             }
             "web_print" => {
