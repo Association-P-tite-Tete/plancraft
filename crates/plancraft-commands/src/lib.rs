@@ -140,6 +140,7 @@ pub mod slab_opening;
 pub mod snap;
 pub mod spreadsheet;
 pub mod stair;
+pub mod structure_ui;
 pub mod sun;
 pub mod surface;
 pub mod table_export;

@@ -249,5 +249,6 @@ error-keychain-unavailable = The system keychain is unavailable, the key is not 
 # S12.12
 error-invalid-ids = The IDS file does not conform to the IDS 1.0 schema ({ $detail }).
 error-invalid-ifc = The IFC file cannot be read at line { $line } ({ $detail }).
+error-structure-no-room = No closed room contains this point.
 error-rule-unverified = Rule "{ $rule_id }" is not verified against the official text: the certificate cannot be issued.
 error-lot-not-concerned = Unit "{ $lot_id }" is neither a dwelling nor professional premises: no private floor area.

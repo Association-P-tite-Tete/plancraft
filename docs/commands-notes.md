@@ -1352,6 +1352,18 @@ de l'art (`nature: "practice"`), non réglementaires pour une maison individuell
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S04.3
 
+# Domaine structure : Outils du métier Structure
+
+Aides des outils à la souris du métier Structure (S24.5) : reprise du contour d'une pièce fermée
+(Maj+clic des outils Plancher, Trémie et Faux plafond). Le contrôle d'un escalier en aperçu passe par
+`stair.create` et `stair.check` exécutés sur une copie du document, sans commande à part.
+
+## structure.room_outline
+
+- En bref : entrée `{doc, level_id, point: [x, y]}` ; sortie `{room_id, polygon: [[x, y]…]}`, anneau extérieur de la pièce fermée qui contient le point, tel que `room.list` le donne (face intérieure des murs et doublages), sans répéter le premier sommet ; lecture seule
+- Erreurs : `doc_not_found`, `level_not_found`, `structure_no_room` (aucune pièce fermée ne contient le point)
+- Story : S24.5
+
 # Domaine elec : Électricité
 
 Appareils électriques posés en plan (S08.1), un type par ligne de la légende française des

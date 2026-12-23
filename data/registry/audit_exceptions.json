@@ -1994,6 +1994,12 @@
       "story": "S04.3"
     },
     {
+      "name": "structure.room_outline",
+      "check": "example",
+      "reason": "Demande une pièce fermée, absente du projet des exemples ; testée dans crates/plancraft-commands/tests/structure_ui.rs.",
+      "story": "S24.5"
+    },
+    {
       "name": "sun.set",
       "check": "example",
       "reason": "Un exemple part d'un projet neuf, sans position géographique : aucun appel réussi à montrer sans poser d'abord site.set_location (voir tests/sun.rs et crates/plancraft-render/tests/sun_render.rs).",

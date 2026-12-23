@@ -125,6 +125,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Accrochages (`snap.*`) | [`snap.get`](#snapget), [`snap.restore`](#snaprestore), [`snap.set`](#snapset) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
+| Outils du métier Structure (`structure.*`) | [`structure.room_outline`](#structureroom_outline) |
 | Ensoleillement (`sun.*`) | [`sun.set`](#sunset), [`sun.study`](#sunstudy) |
 | Surfaces (`surface.*`) | [`surface.methods.list`](#surfacemethodslist), [`surface.report`](#surfacereport) |
 | Takeoff (`takeoff.*`) | [`takeoff.compute`](#takeoffcompute), [`takeoff.export`](#takeoffexport), [`takeoff.rules`](#takeoffrules), [`takeoff.shape.create`](#takeoffshapecreate), [`takeoff.shape.delete`](#takeoffshapedelete), [`takeoff.shape.restore`](#takeoffshaperestore), [`takeoff.shape.update`](#takeoffshapeupdate) |
@@ -13436,6 +13437,43 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `rule_missing_for_country`, `stair_not_found`.
 
 Schéma : [`commands/stair.update.schema.json`](commands/stair.update.schema.json)
+
+## Outils du métier Structure (`structure.*`)
+
+Aides des outils à la souris du métier Structure (S24.5) : reprise du contour d'une pièce fermée
+(Maj+clic des outils Plancher, Trémie et Faux plafond). Le contrôle d'un escalier en aperçu passe par
+`stair.create` et `stair.check` exécutés sur une copie du document, sans commande à part.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `structure.room_outline` | read | Donne le contour de la pièce fermée qui contient un point (reprise d'un contour à la souris). |
+
+### `structure.room_outline`
+
+**read** : Donne le contour de la pièce fermée qui contient un point (reprise d'un contour à la souris).
+
+- En bref : entrée `{doc, level_id, point: [x, y]}` ; sortie `{room_id, polygon: [[x, y]…]}`, anneau extérieur de la pièce fermée qui contient le point, tel que `room.list` le donne (face intérieure des murs et doublages), sans répéter le premier sommet ; lecture seule
+- Erreurs : `doc_not_found`, `level_not_found`, `structure_no_room` (aucune pièce fermée ne contient le point)
+- Story : S24.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte | oui | Niveau des pièces. |
+| `point` | tableau de nombre | oui | Point cliqué, en mm. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `polygon` | tableau de tableau de nombre | oui | Anneau extérieur de la pièce, sans répéter le premier sommet, en mm. |
+| `room_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `structure_no_room`.
+
+Schéma : [`commands/structure.room_outline.schema.json`](commands/structure.room_outline.schema.json)
 
 ## Ensoleillement (`sun.*`)
 

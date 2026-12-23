@@ -78,7 +78,9 @@ pub fn id_field(schema: &Value) -> Option<String> {
 
 /// Champs de l'entrée `schema` d'une commande `*.update`, avec les valeurs de `properties`.
 pub fn fields(schema: &Value, properties: &Value) -> Vec<Field> {
-    let id = id_field(schema);
+    // Une commande de création n'a pas forcément d'identifiant : sa première propriété
+    // obligatoire peut être un réglage (hauteur d'un faux plafond).
+    let id = id_field(schema).filter(|n| n.ends_with("id"));
     let mut out = all_fields(schema, properties);
     out.retain(|f| Some(&f.name) != id.as_ref());
     out
@@ -99,6 +101,24 @@ pub fn all_fields(schema: &Value, properties: &Value) -> Vec<Field> {
     // Champs simples d'abord, dans l'ordre du schéma (alphabétique) ; composés à la fin.
     out.sort_by_key(|f| !f.editable);
     out
+}
+
+/// Sous-champs `objet.propriété` d'un champ composé dont la valeur est un objet, d'après son
+/// schéma ; `None` : champ simple, ou objet que rien ne remplit.
+pub fn nested(schema: &Value, f: &Field) -> Option<Vec<Field>> {
+    if f.kind != FieldKind::Complex {
+        return None;
+    }
+    let values = f.value.as_object()?;
+    let defs = schema.get("$defs").cloned().unwrap_or(Value::Null);
+    let prop = resolve(&schema["properties"][&f.name], &defs);
+    let props = prop["properties"].as_object()?;
+    Some(
+        props
+            .iter()
+            .map(|(k, p)| field(&format!("{}.{k}", f.name), p, &defs, values.get(k)))
+            .collect(),
+    )
 }
 
 fn field(name: &str, prop: &Value, defs: &Value, value: Option<&Value>) -> Field {

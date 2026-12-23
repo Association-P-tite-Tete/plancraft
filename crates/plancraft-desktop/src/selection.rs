@@ -305,11 +305,14 @@ impl Desktop {
     }
 
     /// Bouton gauche relâché : un clic, la fin d'un rectangle ou d'un glissement de poignée.
-    /// `shift` : ajoute à la sélection ou en retire (REQ-03).
+    /// `shift` : ajoute à la sélection ou en retire (REQ-03) ; avec un outil de structure, reprend
+    /// un contour (S24.5/REQ-02).
     pub fn release(&mut self, px: [f64; 2], shift: bool) -> Result<(), UiError> {
         let Some(press) = self.press.take() else {
             return Ok(());
         };
+        // Maj+clic avec un outil de structure : reprise d'un contour (S24.5).
+        self.shift = shift;
         let marquee = self.marquee.take();
         let near = |from: [f64; 2]| (px[0] - from[0]).hypot(px[1] - from[1]) <= DRAG_SLOP_PX;
         match press {

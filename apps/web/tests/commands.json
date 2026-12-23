@@ -378,6 +378,7 @@
     "stair.list",
     "stair.restore",
     "stair.update",
+    "structure.room_outline",
     "sun.set",
     "surface.methods.list",
     "surface.report",

@@ -336,6 +336,8 @@ impl App {
             "web_pointer" => {
                 let p = [number(args, "x")?, number(args, "y")?];
                 let shift = args.get("shift").and_then(Value::as_bool).unwrap_or(false);
+                // S24.5 : Maj+clic reprend le contour d'une pièce.
+                d.set_shift(shift);
                 let ev = match text(args, "kind")? {
                     "move" => Pointer::Move(p),
                     "click" => Pointer::Click(p),

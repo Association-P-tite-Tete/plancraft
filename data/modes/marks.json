@@ -384,6 +384,7 @@
     "railing.restore": "simple",
     "railing.update": "simple",
     "stair.restore": "simple",
+    "structure.room_outline": "simple",
     "stair.update": "simple",
     "sun.set": "simple",
     "sun.study": "simple",
