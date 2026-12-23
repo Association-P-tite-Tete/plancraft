@@ -637,7 +637,7 @@ aux cloisons. Elle s'arrête sur la face d'un mur qu'elle touche sans le couper 
 
 ## partition.create
 
-- En bref : entrée de `wall.create` sans `thickness`, plus `partitiontype_id?` (défaut : « Cloison 72/48 », `0193d2a0-0000-7000-8000-000000000011`, 73 mm) et `snap?` (mm, défaut 50 ; 0 : pas d'accrochage) ; la première et la dernière extrémité d'une ligne ouverte se posent sur la face de mur la plus proche à moins de `snap` ; sortie `{wall_ids}` ; inverse : `wall.delete` des cloisons créées
+- En bref : entrée de `wall.create` sans `thickness`, plus `partitiontype_id?` (défaut : « Cloison 72/48 », `0193d2a0-0000-7000-8000-000000000011`, 73 mm) et `snap?` (mm, défaut 50 ; 0 : pas d'accrochage) ; la première et la dernière extrémité d'une ligne ouverte se posent sur la face de mur la plus proche à moins de `snap`, en glissant le long de la cloison : l'accrochage ne change jamais sa direction ; dans l'alignement d'un mur, elle rejoint son extrémité, sur l'axe ; un mur parallèle n'accroche pas ; sortie `{wall_ids}` ; inverse : `wall.delete` des cloisons créées
 - Erreurs : celles de `wall.create`, plus `walltype_not_found` (type absent du projet)
 - Story : S03.3
 
