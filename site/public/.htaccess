@@ -10,12 +10,16 @@ AddDefaultCharset utf-8
 </IfModule>
 
 # Ce fichier remplace celui que Hostinger génère, qui peut porter la redirection vers HTTPS : elle est
-# reprise ici. Derrière le CDN, seul X-Forwarded-Proto dit le protocole du visiteur ; sans cet
-# en-tête, aucune redirection, donc pas de boucle possible.
+# reprise ici. Le CDN reçoit le visiteur et transmet son protocole dans X-Forwarded-Proto. Jamais de
+# redirection quand la requête arrive déjà en HTTPS au serveur, même si cet en-tête dit « http ».
+# Une boucle resterait possible si le CDN joignait le serveur en HTTP et annonçait « http » pour un
+# visiteur en HTTPS : à contrôler en ligne. 302 le temps de ces contrôles, car un navigateur garde
+# une 301 en mémoire ; passer ensuite à 301.
 <IfModule mod_rewrite.c>
   RewriteEngine On
+  RewriteCond %{HTTPS} !=on [NC]
   RewriteCond %{HTTP:X-Forwarded-Proto} ^http$ [NC]
-  RewriteRule ^ https://plancraft.ptitetete.org%{REQUEST_URI} [R=301,L]
+  RewriteRule ^ https://plancraft.ptitetete.org%{REQUEST_URI} [R=302,L]
 </IfModule>
 
 # Une page demandée avec « Accept: text/markdown » est servie en Markdown (index.md, écrit à la
