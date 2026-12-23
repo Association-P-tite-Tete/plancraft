@@ -335,7 +335,7 @@ pub const TRADE_STYLES: [&str; 3] = ["electricite", "plomberie", "toiture"];
 
 /// Noms des repères de coupe et d'élévation trop grands pour la fenêtre `vp` : ils n'y sont pas
 /// dessinés.
-fn hidden_names(p: &Project, vp: &Viewport) -> Vec<(ProjectId, String)> {
+pub fn hidden_names(p: &Project, vp: &Viewport) -> Vec<(ProjectId, String)> {
     let Some((pl, PlacedView::Plan(v), _)) = placement(p, vp) else {
         return Vec::new();
     };
@@ -796,8 +796,12 @@ pub struct ListedViewport {
     pub window: Option<[f64; 4]>,
     /// Le dessin déborde du cadre et y est rogné (REQ-09).
     pub clipped: bool,
+    /// Noms de repères de coupe et d'élévation trop grands pour le cadre : ils n'y sont pas
+    /// dessinés.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hidden_names: Vec<String>,
     /// Réseaux dessinés par-dessus la vue (S08.7).
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub networks: Vec<ViewNetwork>,
 }
 
@@ -853,6 +857,7 @@ pub fn describe_viewport(p: &Project, vp: &Viewport) -> ListedViewport {
         center_fixed: vp.center.is_some(),
         window: pl.map(|pl| pl.window()),
         clipped,
+        hidden_names: hidden_names(p, vp).into_iter().map(|(_, n)| n).collect(),
         networks: vp.networks.clone(),
     }
 }

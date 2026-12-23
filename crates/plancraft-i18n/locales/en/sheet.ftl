@@ -13,6 +13,7 @@ sheet-table-move-summary = Moves a table placed on a sheet (top-left corner, in 
 sheet-editor-viewport = Viewport
 sheet-editor-scale = Scale
 sheet-editor-clipped = The view overflows its frame: enlarge the viewport or change the scale.
+sheet-editor-names-hidden = Marker names too large for the viewport, not drawn: { $names }. Enlarge the viewport or shorten these names.
 sheet-editor-titleblock = Title block
 sheet-editor-revisions = Revisions
 sheet-editor-revision-placeholder = Description of the change

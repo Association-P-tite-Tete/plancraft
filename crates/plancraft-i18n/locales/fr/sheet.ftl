@@ -13,6 +13,7 @@ sheet-table-move-summary = Déplace un tableau posé sur une feuille (coin haut 
 sheet-editor-viewport = Fenêtre de vue
 sheet-editor-scale = Échelle
 sheet-editor-clipped = La vue dépasse son cadre : agrandir la fenêtre ou changer d'échelle.
+sheet-editor-names-hidden = Noms de repères trop grands pour la fenêtre, non dessinés : { $names }. Agrandir la fenêtre ou raccourcir ces noms.
 sheet-editor-titleblock = Cartouche
 sheet-editor-revisions = Révisions
 sheet-editor-revision-placeholder = Description de la modification

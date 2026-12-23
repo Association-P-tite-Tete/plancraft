@@ -11544,17 +11544,25 @@ Il est produit par le script `scripts/samples/make_sample.json` (`plancraft-cli 
 `cargo test -p plancraft-cli --test sample` le rejoue et le compare au fichier fourni
 (`PLANCRAFT_UPDATE_SAMPLE=1` pour le régénérer après un changement de format).
 
+Un second exemple, `assets/samples/maison-de-ville.plancraft`, est une maison de ville à rénover :
+cave, rez-de-chaussée et étage, murs existants doublés, trois escaliers, toiture avec lucarnes,
+mobilier, cuisine, eau et évacuations, tableau et circuits, chauffage réversible, trois planches A0.
+C'est le projet à ouvrir par défaut pour développer et essayer une fonction sur un cas complet. Il
+est produit par `scripts/samples/make_maison_de_ville.json` et gardé à jour par le même test. Les
+projets du banc de performance (`plancraft-bench`) restent distincts.
+
 | Commande | Nature | Résumé |
 | --- | --- | --- |
-| `sample.open` | session | Ouvre une copie du projet d'exemple fourni (maison de plain-pied d'environ 90 m²), sans chemin de fichier : l'enregistrer demande un nouveau chemin. |
+| `sample.open` | session | Ouvre une copie d'un projet d'exemple fourni (maison de plain-pied d'environ 90 m², ou maison de ville à rénover sur trois niveaux), sans chemin de fichier : l'enregistrer demande un nouveau chemin. |
 
 ### `sample.open`
 
-**session** : Ouvre une copie du projet d'exemple fourni (maison de plain-pied d'environ 90 m²), sans chemin de fichier : l'enregistrer demande un nouveau chemin.
+**session** : Ouvre une copie d'un projet d'exemple fourni (maison de plain-pied d'environ 90 m², ou maison de ville à rénover sur trois niveaux), sans chemin de fichier : l'enregistrer demande un nouveau chemin.
 
-- En bref : entrée `{language?}` ; sortie `{doc, project_id}` ; ouvre une copie sans chemin de fichier
+- En bref : entrée `{language?, sample?}` ; sortie `{doc, project_id}` ; ouvre une copie sans chemin de fichier
 - La copie reçoit un identifiant de projet et des dates propres ; son historique est vide
 - Enregistrer la copie demande un chemin (`project.save` sans `path` : `path_required`) : le fichier fourni reste intact
+- `sample` : `single_storey` (par défaut, maison de plain-pied) ou `townhouse` (maison de ville)
 - Sans exemple dans la langue demandée, l'exemple français est ouvert
 - Annulation : `project.close`
 - Erreur : `sample_unavailable` (exemple illisible)
@@ -11565,6 +11573,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `language` | texte ou `null` | non | Langue de l'exemple (BCP 47) ; sans exemple dans cette langue, l'exemple français. |
+| `sample` | `single_storey`, `townhouse` | non | Exemple à ouvrir ; par défaut la maison de plain-pied. |
 
 Sortie :
 
@@ -12283,8 +12292,8 @@ Schéma : [`commands/sheet.delete.schema.json`](commands/sheet.delete.schema.jso
 
 **read** : Liste les feuilles dans l'ordre de leur numéro, avec format, cadre et fenêtres de vue (échelle, centre, partie visible, rognage).
 
-- En bref : entrée `{doc}` ; sortie `{sheets: [{sheet_id, number, name, format, orientation, size_mm: [largeur, hauteur], margins_mm, frame_mm: [xmin, ymin, xmax, ymax], viewports: [{viewport_id, view_id, kind: "plan"|"elevation"|"section"|"missing", view_name?, rect_mm, scale?, scale_override?, center?, center_fixed, window?, clipped}]}]}`
-- `scale` : échelle effective ; `window` : partie du dessin visible dans le cadre ; `clipped` : le dessin déborde du cadre et y est rogné ; `missing` : l'élévation ou la coupe posée a été supprimée (cadre vide).
+- En bref : entrée `{doc}` ; sortie `{sheets: [{sheet_id, number, name, format, orientation, size_mm: [largeur, hauteur], margins_mm, frame_mm: [xmin, ymin, xmax, ymax], viewports: [{viewport_id, view_id, kind: "plan"|"elevation"|"section"|"missing", view_name?, rect_mm, scale?, scale_override?, center?, center_fixed, window?, clipped, hidden_names?}]}]}`
+- `scale` : échelle effective ; `window` : partie du dessin visible dans le cadre ; `clipped` : le dessin déborde du cadre et y est rogné ; `hidden_names` : noms de repères de coupe ou d'élévation trop grands pour le cadre, non dessinés ; `missing` : l'élévation ou la coupe posée a été supprimée (cadre vide).
 - Story : S11.1
 
 Entrée :
@@ -14734,6 +14743,17 @@ Sortie de la commande :
       "slot": "right"
     },
     {
+      "component": "materials",
+      "icon": "brush",
+      "id": "materials",
+      "name": "Matériaux",
+      "refresh": [
+        "material.list",
+        "material.areas"
+      ],
+      "slot": "right"
+    },
+    {
       "component": "sheets",
       "icon": "sheet",
       "id": "sheets",
@@ -15521,7 +15541,7 @@ Schéma : [`commands/view.3d.orbit.schema.json`](commands/view.3d.orbit.schema.j
 
 **read** : Donne l'objet visible sous un pixel de la vue 3D, le même que la sélection en plan.
 
-- En bref : entrée `{doc, view_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; lance un rayon depuis la caméra de la vue ; sortie `{object_id?, part?, point?}` : l'objet visible le plus proche (le même identifiant que dans la vue plan), la partie touchée (`wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`) et le point en mm ; rien sur le ciel ou le sol ; un plafond ne se touche que par en dessous. Sans GPU ; enregistrée avec le rendu (`plancraft_render::command::registry`).
+- En bref : entrée `{doc, view_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; lance un rayon depuis la caméra de la vue ; sortie `{object_id?, part?, point?, face?: {object_id, face?}}` : l'objet visible le plus proche (le même identifiant que dans la vue plan), la partie touchée (`wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`) et le point en mm ; `face` : la face à passer à `material.pick` ou `material.apply` (le sol de la pièce au-dessus d'un plancher, le mur porteur d'un doublage) ; rien sur le ciel ou le sol ; un plafond ne se touche que par en dessous. Sans GPU ; enregistrée avec le rendu (`plancraft_render::command::registry`).
 - Erreurs : `doc_not_found`, `view_not_found`
 - Story : S06.2
 
@@ -15538,6 +15558,7 @@ Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `face` | PickFace ou `null` | non | Face touchée, pour `material.pick` et `material.apply` (S24.14). |
 | `object_id` | texte ou `null` | non | Objet touché, le même identifiant que dans la vue plan ; absent : rien (ciel, sol). |
 | `part` | texte ou `null` | non | Partie touchée : `wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`. |
 | `point` | tableau de nombre ou `null` | non | Point touché `[x, y, z]` en mm. |

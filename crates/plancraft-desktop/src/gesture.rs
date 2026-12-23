@@ -9,7 +9,7 @@
 
 use plancraft_commands::tools::Gesture;
 use plancraft_model::snap::SnapSettings;
-use plancraft_model::{LengthUnit, ProjectId};
+use plancraft_model::{LengthUnit, ProjectId, Wall, WallSide, WallType};
 use plancraft_render::scene::Point;
 use plancraft_render::snap::{GuideLine, SnapInput, SnapKind};
 use plancraft_render::tools::{parse_length, snap, SnapTarget};
@@ -21,6 +21,9 @@ use serde_json::{json, Map, Value};
 pub struct HostHit {
     pub id: ProjectId,
     pub offset: f64,
+    /// Face nommée de l'hôte `face` (S24.14) : `left`, `right`, `floor`… ; absente : l'objet
+    /// entier.
+    pub face: Option<&'static str>,
 }
 
 /// Évènement passé au moteur, en coordonnées du projet (mm).
@@ -46,7 +49,7 @@ pub enum Step {
     /// Le geste est abandonné (Échap), sans appel.
     Cancelled,
     /// Refus sans appel, clé de traduction du message (`gesture-host-missing`,
-    /// `gesture-polygon-invalid`).
+    /// `gesture-polygon-invalid`, `material-brush-no-face`).
     Refused(&'static str),
 }
 
@@ -287,6 +290,8 @@ impl GestureTool {
         match self.gesture {
             Gesture::Host => match host {
                 Some(h) => self.call(vec![], Some(h)),
+                // S24.14/REQ-04 : pinceau ou pipette hors de toute face.
+                None if self.host == Some("face") => Step::Refused("material-brush-no-face"),
                 None => Step::Refused("gesture-host-missing"),
             },
             Gesture::Polygon
@@ -375,6 +380,21 @@ impl GestureTool {
     }
 }
 
+/// Côté du mur sous le point `p` (S24.14) : `left` ou `right`, de part et d'autre du milieu du
+/// corps, doublages compris, et non de la ligne tracée (mur aligné sur une face).
+pub fn wall_face(w: &Wall, types: &[WallType], p: Point) -> &'static str {
+    use plancraft_commands::material::lining_depth;
+    let f = plancraft_geom::WallFrame::of(w, types);
+    let o = (p[0] - f.origin[0]) * f.n[0] + (p[1] - f.origin[1]) * f.n[1];
+    let hi = f.hi + lining_depth(w, WallSide::Left);
+    let lo = f.lo - lining_depth(w, WallSide::Right);
+    if o >= (hi + lo) / 2.0 {
+        "left"
+    } else {
+        "right"
+    }
+}
+
 /// Champs d'entrée remplis par le geste, d'après les noms lus dans le schéma (`fills`).
 pub fn fill(
     fills: &[String],
@@ -385,6 +405,23 @@ pub fn fill(
     let mut out = Map::new();
     let names: Vec<&str> = fills.iter().map(String::as_str).collect();
     match (gesture, names.as_slice()) {
+        (Gesture::Host, ["target"]) => {
+            if let Some(h) = host {
+                let target = match h.face {
+                    Some(face) => json!({ "kind": "face", "id": h.id, "face": face }),
+                    None => json!({ "kind": "object", "id": h.id }),
+                };
+                out.insert("target".into(), target);
+            }
+        }
+        (Gesture::Host, ["object_id", "face"]) => {
+            if let Some(h) = host {
+                out.insert("object_id".into(), json!(h.id));
+                if let Some(face) = h.face {
+                    out.insert("face".into(), json!(face));
+                }
+            }
+        }
         (Gesture::Host, [id]) => {
             if let Some(h) = host {
                 out.insert((*id).to_owned(), json!(h.id));
