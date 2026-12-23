@@ -204,14 +204,21 @@ fn max_points(r: &Resolved<'_>, c: &ElecCircuit) -> Option<u32> {
     r.number(&key).map(|v| v as u32)
 }
 
-/// Points du circuit : un par socle ou par point (un bloc de N prises compte N).
+/// Points du circuit : un par socle ou par point (un bloc de N prises compte N). Sur un circuit de
+/// volets sans sortie de câble, chaque commande de volet tient lieu du moteur qu'elle alimente.
 pub fn points(p: &Project, c: &ElecCircuit) -> u32 {
-    c.devices
-        .iter()
-        .filter_map(|id| device(p, *id))
-        .filter(|d| is_point(d.kind))
-        .map(|d| d.quantity)
-        .sum()
+    let count = |counted: fn(ElecKind) -> bool| -> u32 {
+        c.devices
+            .iter()
+            .filter_map(|id| device(p, *id))
+            .filter(|d| counted(d.kind))
+            .map(|d| d.quantity)
+            .sum()
+    };
+    match count(is_point) {
+        0 if c.usage == CircuitUsage::Shutters => count(|k| k == ElecKind::ShutterControl),
+        n => n,
+    }
 }
 
 // --- Annulation ------------------------------------------------------------------------------
