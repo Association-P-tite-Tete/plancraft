@@ -12,6 +12,8 @@
     "archive.restore",
     "asset.add",
     "asset.remove",
+    "assistant.ask",
+    "assistant.configure",
     "autosave.configure",
     "autosave.tick",
     "bcf.export",

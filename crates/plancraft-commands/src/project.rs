@@ -75,11 +75,43 @@ pub trait Env: Send + Sync {
         let _ = (bytes, to);
         Err(crate::dxf::converter_missing())
     }
+    /// Lit un secret du trousseau du système (S14.13/REQ-11) ; `None` s'il n'y est pas.
+    fn secret_get(&self, name: &str) -> Result<Option<String>, IoError> {
+        Err(IoError::unsupported(name))
+    }
+    /// Range un secret dans le trousseau du système, jamais dans un fichier de l'application.
+    fn secret_set(&self, name: &str, value: &str) -> Result<(), IoError> {
+        let _ = value;
+        Err(IoError::unsupported(name))
+    }
+    /// Retire un secret du trousseau ; un secret absent n'est pas une erreur.
+    fn secret_delete(&self, name: &str) -> Result<(), IoError> {
+        Err(IoError::unsupported(name))
+    }
+    /// Envoie une requête à un service choisi par l'utilisateur (S14.13) : POST si elle a un
+    /// corps, GET sinon, `https` seulement. Un statut hors 2xx est une réponse, pas une erreur.
+    fn http_send(&self, request: &HttpRequest) -> Result<HttpResponse, IoError> {
+        Err(IoError::unsupported(&request.url))
+    }
     /// Lit une ressource d'un service public en ligne (requête GET, `https` seulement, sans
     /// clé ni identifiant : S20.2/REQ-06). Sans accès au réseau fourni par l'hôte : `io_error`.
     fn http_get(&self, url: &str) -> Result<Vec<u8>, IoError> {
         Err(IoError::unsupported(url))
     }
+}
+
+/// Requête de [`Env::http_send`]. Sans `Debug` : ses en-têtes portent une clé.
+pub struct HttpRequest {
+    pub url: String,
+    pub headers: Vec<(&'static str, String)>,
+    pub body: Option<Vec<u8>>,
+}
+
+/// Réponse de [`Env::http_send`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct HttpResponse {
+    pub status: u16,
+    pub body: Vec<u8>,
 }
 
 /// Clé du stockage de l'application acceptée : relative, sans `..`, `\` ni `:`.
@@ -337,6 +369,22 @@ impl Env for SystemEnv {
         crate::http::get(url)
     }
 
+    fn secret_get(&self, name: &str) -> Result<Option<String>, IoError> {
+        crate::keychain::get(name)
+    }
+
+    fn secret_set(&self, name: &str, value: &str) -> Result<(), IoError> {
+        crate::keychain::set(name, value)
+    }
+
+    fn secret_delete(&self, name: &str) -> Result<(), IoError> {
+        crate::keychain::delete(name)
+    }
+
+    fn http_send(&self, request: &HttpRequest) -> Result<HttpResponse, IoError> {
+        crate::http::send(request)
+    }
+
     fn random_bytes(&self) -> [u8; 10] {
         use std::hash::{BuildHasher, Hasher};
         use std::sync::atomic::{AtomicU64, Ordering};
@@ -461,6 +509,8 @@ pub struct Workspace {
     pub clipboard: Option<crate::edit::Extract>,
     /// Rendu des aperçus de validation, branché par l'appelant qui sait rendre (S02.7/REQ-02).
     previewer: Option<crate::confirm::Previewer>,
+    /// Fournisseur imposé à `assistant.ask` à la place de celui réglé (S14.13, tests).
+    assistant: Option<Arc<dyn crate::assistant::AssistantProvider>>,
 }
 
 impl Workspace {
@@ -486,6 +536,7 @@ impl Workspace {
             confirmation: crate::confirm::Confirmation::default(),
             clipboard: None,
             previewer: None,
+            assistant: None,
         }
     }
 
@@ -532,6 +583,20 @@ impl Workspace {
     /// Rendu des aperçus branché, s'il y en a un.
     pub fn previewer(&self) -> Option<&crate::confirm::Previewer> {
         self.previewer.as_ref()
+    }
+
+    /// Impose le fournisseur de `assistant.ask` (S14.13) ; `None` : celui réglé par
+    /// `assistant.configure`.
+    pub fn set_assistant(
+        &mut self,
+        provider: Option<Arc<dyn crate::assistant::AssistantProvider>>,
+    ) {
+        self.assistant = provider;
+    }
+
+    /// Fournisseur imposé, s'il y en a un.
+    pub fn assistant(&self) -> Option<&Arc<dyn crate::assistant::AssistantProvider>> {
+        self.assistant.as_ref()
     }
 
     /// Branche (ou retire) le récepteur de progression des commandes longues (S02.6).
@@ -935,6 +1000,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::table_export::register(reg)?;
     crate::schedule::register(reg)?;
     crate::proposal::register(reg)?;
+    crate::assistant::register(reg)?;
     crate::underlay::register(reg)?;
     crate::trace::register(reg)?;
     crate::sketch::register(reg)?;

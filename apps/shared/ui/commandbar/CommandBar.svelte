@@ -10,7 +10,7 @@
   import { tradeColor } from "../rail/rail.js";
   import { search, shownValue } from "./commandbar.js";
 
-  let { bar, trades = [], disabled = false, t, pick, setParam, typeLength, applyTool, inlineText = null, submitText, cancelText } = $props();
+  let { bar, trades = [], disabled = false, t, pick, setParam, typeLength, applyTool, openAsk, inlineText = null, submitText, cancelText } = $props();
   let query = $state("");
   let found = $derived(search(trades, t, query));
   let error = $state(null);
@@ -179,8 +179,9 @@
       </ul>
     {/if}
   </div>
-  <button type="button" class="later" disabled title={t("commandbar-later")}>{t("commandbar-dictate")}</button>
-  <button type="button" class="later" disabled title={t("commandbar-later")}>{t("commandbar-ask")}</button>
+  <!-- Demande à l'assistant (S14.13) : le champ s'ouvre au-dessus de la barre. -->
+  <button type="button" data-dictate-button {disabled} onclick={() => apply(openAsk(true))}>{t("commandbar-dictate")}</button>
+  <button type="button" data-ask-button {disabled} onclick={() => apply(openAsk(false))}>{t("commandbar-ask")}</button>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 </section>
 
@@ -189,7 +190,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 100%;
+    flex: 0 0 40px;
     padding: 0 8px;
     overflow-x: auto;
     white-space: nowrap;
