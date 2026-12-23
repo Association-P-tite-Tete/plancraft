@@ -255,8 +255,6 @@ pub struct Status {
     pub doc: Option<String>,
     /// Projet ouvert (nom), ou rien.
     pub project: Option<String>,
-    /// Document affiché : deux projets de même nom n'ont pas le même.
-    pub doc: Option<String>,
     pub path: Option<String>,
     pub modified: bool,
     pub tool: &'static str,
@@ -4050,7 +4048,6 @@ impl Desktop {
         Status {
             doc: self.doc.clone(),
             project,
-            doc: self.doc.clone(),
             path,
             modified: self.modified(),
             tool: self.tool.name(),

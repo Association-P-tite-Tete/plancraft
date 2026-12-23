@@ -502,37 +502,6 @@ fn drop_in_panel(
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    // Fenêtre de 1280 × 800, panneau latéral à droite, barre d'état de 26 dessous.
-    const PANEL: [f64; 4] = [960.0, 44.0, 320.0, 730.0];
-
-    /// S24.19/REQ-08 : le point (30, 100) du panneau, tel que chaque système le donne.
-    #[test]
-    fn s24_19_depot_sous_linux() {
-        for scale in [1.0, 2.0] {
-            let p = drop_in_panel(DropOrigin::Logical, [30.0, 100.0], PANEL, 800.0, scale);
-            assert_eq!(p, [30.0, 100.0]);
-        }
-    }
-
-    #[test]
-    fn s24_19_depot_sous_windows() {
-        let p = drop_in_panel(DropOrigin::Physical, [45.0, 150.0], PANEL, 800.0, 1.5);
-        assert_eq!(p, [30.0, 100.0]);
-    }
-
-    #[test]
-    fn s24_19_depot_sous_macos() {
-        // Dans la fenêtre : x = 960 + 30 ; 144 sous le haut, donc 656 au-dessus du bas.
-        let given = [990.0, PANEL[3] - 656.0];
-        let p = drop_in_panel(DropOrigin::WindowPoints, given, PANEL, 800.0, 2.0);
-        assert_eq!(p, [30.0, 100.0]);
-    }
-}
-
 /// Fichiers déposés sur un panneau ou sur la fenêtre.
 pub fn dropped(app: &AppHandle, ev: &DragDropEvent) {
     let shell = app.state::<Arc<Shell>>().inner().clone();
@@ -569,6 +538,32 @@ pub fn open_dropped(app: &AppHandle, paths: &[std::path::PathBuf]) {
 mod tests {
     use super::*;
     use tauri_runtime_wry::tao::keyboard::ModifiersState;
+
+    // Fenêtre de 1280 × 800, panneau latéral à droite, barre d'état de 26 dessous.
+    const PANEL: [f64; 4] = [960.0, 44.0, 320.0, 730.0];
+
+    /// S24.19/REQ-08 : le point (30, 100) du panneau, tel que chaque système le donne.
+    #[test]
+    fn s24_19_depot_sous_linux() {
+        for scale in [1.0, 2.0] {
+            let p = drop_in_panel(DropOrigin::Logical, [30.0, 100.0], PANEL, 800.0, scale);
+            assert_eq!(p, [30.0, 100.0]);
+        }
+    }
+
+    #[test]
+    fn s24_19_depot_sous_windows() {
+        let p = drop_in_panel(DropOrigin::Physical, [45.0, 150.0], PANEL, 800.0, 1.5);
+        assert_eq!(p, [30.0, 100.0]);
+    }
+
+    #[test]
+    fn s24_19_depot_sous_macos() {
+        // Dans la fenêtre : x = 960 + 30 ; 144 sous le haut, donc 656 au-dessus du bas.
+        let given = [990.0, PANEL[3] - 656.0];
+        let p = drop_in_panel(DropOrigin::WindowPoints, given, PANEL, 800.0, 2.0);
+        assert_eq!(p, [30.0, 100.0]);
+    }
 
     #[test]
     fn s14_9_une_lettre_avec_ctrl_ou_alt_ne_va_pas_a_la_vue() {
