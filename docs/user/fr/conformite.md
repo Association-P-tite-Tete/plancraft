@@ -26,7 +26,8 @@ encore relue sur le texte officiel : vérifiez-la avant de vous y fier.
 En mode avancé, l'onglet **{{t:panel-decency-title}}** vérifie, logement par logement, qu'une pièce
 principale atteint la surface et la hauteur, ou le volume, de la règle du pays (`decency.check`).
 Chaque critère montre la valeur mesurée et le minimum. Sous un rampant, la hauteur retenue est la
-plus basse de la partie habitable, et le volume suit la pente. Un projet divisé donne un résultat
+plus basse de la partie habitable, et le volume suit la pente.
+Une pièce sans plafond défini prend la hauteur du niveau, et le panneau le signale. Un projet divisé donne un résultat
 par lot de type logement.
 
 ## Limites

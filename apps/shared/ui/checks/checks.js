@@ -58,13 +58,27 @@ export function measure(value, unit, lang = "fr") {
   return `${n.format(value)} ${UNITS[unit] ?? unit}`;
 }
 
-/** Avertissements de `decency.check` traduits ; sans règle de décence, texte propre au contrôle. */
+/**
+ * Avertissements de `decency.check` traduits ; sans règle de décence, texte propre au contrôle.
+ * Ceux qui visent des pièces tiennent sur une ligne par code, avec le nom des pièces.
+ */
 export function decencyWarnings(t, report) {
-  return (report?.warnings ?? []).map((w) => ({
-    ...w,
-    text:
+  const out = [];
+  const byCode = new Map();
+  for (const w of report?.warnings ?? []) {
+    const text =
       w.code === "rule_missing_for_country" && !report.thresholds
         ? t("panel-decency-no-rule")
-        : t(`warning-${w.code.replaceAll("_", "-")}`, { rule_id: w.rule_id ?? "" }),
-  }));
+        : t(`warning-${w.code.replaceAll("_", "-")}`, { rule_id: w.rule_id ?? "" });
+    if (!w.room_id) {
+      out.push({ ...w, text });
+    } else if (byCode.has(w.code)) {
+      byCode.get(w.code).names.push(w.name);
+    } else {
+      const line = { code: w.code, text, names: [w.name] };
+      byCode.set(w.code, line);
+      out.push(line);
+    }
+  }
+  return out.map(({ names, ...w }) => (names ? { ...w, text: `${w.text} (${names.join(", ")})` } : w));
 }

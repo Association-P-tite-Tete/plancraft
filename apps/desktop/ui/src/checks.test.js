@@ -18,6 +18,7 @@ const texts = {
   "checks-plumb-counter-slope": "Contre-pente de { $value } %",
   "checks-no-regulatory-check": "Aucune règle pour la juridiction { $jurisdiction }",
   "warning-rule-unverified": "Règle { $rule_id } non vérifiée",
+  "warning-height-assumed": "Hauteur du niveau",
   "warning-profile-not-rental": "Profil autre que location",
   "panel-decency-lot": "Lot { $number }",
   "panel-decency-min": "min. { $value }",
@@ -59,7 +60,8 @@ const decency = {
     { lot_id: "LOT1", number: "1", ok: true, main_room_id: "R1", rooms: [{ room_id: "R1", name: "Séjour", ok: true, criteria: criteria(9.6, 2500, 24) }] },
     { lot_id: "LOT2", number: "2", ok: false, rooms: [{ room_id: "R2", name: "Studio", ok: false, criteria: criteria(7, 2400, 16.8) }] },
   ],
-  warnings: [{ code: "rule_unverified", rule_id: "fr.decence.main_room" }, { code: "profile_not_rental" }],
+  warnings: [{ code: "rule_unverified", rule_id: "fr.decence.main_room" }, { code: "profile_not_rental" },
+    { code: "height_assumed", room_id: "R1", name: "Séjour" }, { code: "height_assumed", room_id: "R2", name: "Studio" }],
 };
 
 function backend(out = report(), dec = decency) {
@@ -198,6 +200,7 @@ describe("panneau Conformité", () => {
     // REQ-07, REQ-08 : informations affichées sans masquer les résultats.
     expect([...container.querySelectorAll("[data-decency-warning]")].map((p) => p.textContent)).toEqual([
       "Règle fr.decence.main_room non vérifiée", "Profil autre que location",
+      "Hauteur du niveau (Séjour, Studio)",
     ]);
     await fireEvent.click(container.querySelector("[data-decency-room=R2] button"));
     await waitFor(() => expect(b.commands()).toContainEqual(["selection.set", { object_ids: ["R2"] }]));

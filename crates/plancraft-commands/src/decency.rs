@@ -101,10 +101,17 @@ pub struct RuleSource {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Warning {
-    /// `rule_unverified`, `rule_missing_for_country`, `profile_not_rental`.
+    /// `rule_unverified`, `rule_missing_for_country`, `profile_not_rental` ; par pièce :
+    /// `height_assumed` (pas de plafond défini : hauteur du niveau) et `room_not_closed` (pièce
+    /// principale possible, ignorée).
     pub code: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rule_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub room_id: Option<ProjectId>,
+    /// Nom de la pièce.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, JsonSchema)]
@@ -146,6 +153,8 @@ fn warn(out: &mut Vec<Warning>, code: &str, rule_id: Option<String>) {
     let w = Warning {
         code: code.to_owned(),
         rule_id,
+        room_id: None,
+        name: None,
     };
     if !out.contains(&w) {
         out.push(w);
@@ -265,12 +274,36 @@ pub fn check_with(
 
     // Mesures de chaque pièce principale possible, par lot.
     let mut by_lot: BTreeMap<Option<ProjectId>, Vec<DecencyRoom>> = BTreeMap::new();
+    // Un logement contrôlé : le lot demandé, sinon chaque lot d'habitation, sinon le projet.
+    let checked = |lot: Option<ProjectId>| match lot {
+        None => p.lots.is_empty(),
+        Some(id) => p.lots.iter().any(|l| {
+            l.id == id
+                && match lot_id {
+                    Some(asked) => asked == id,
+                    None => l.kind == LotKind::Dwelling,
+                }
+        }),
+    };
     for level in &p.levels {
         let flat = clear_height(level, &p.levels);
         for room in level.rooms.iter().filter(|r| main_room_candidate(r.usage)) {
             let Some(&(area_mm2, not_closed)) = habitable.get(&room.id) else {
                 continue;
             };
+            if checked(room.lot_id) && (not_closed || room.ceiling.is_none()) {
+                let code = if not_closed {
+                    "room_not_closed"
+                } else {
+                    "height_assumed"
+                };
+                warnings.push(Warning {
+                    code: code.to_owned(),
+                    rule_id: None,
+                    room_id: Some(room.id),
+                    name: Some(room.name.clone()),
+                });
+            }
             if not_closed {
                 continue;
             }

@@ -421,3 +421,50 @@ fn pieces_de_service_ignorees() {
     assert!(out["dwellings"][0]["rooms"].as_array().unwrap().is_empty());
     assert_eq!(out["dwellings"][0]["ok"], false);
 }
+
+/// Avertissements visant des pièces : `(code, pièce)`.
+fn room_warnings(out: &Value) -> Vec<(String, String)> {
+    out["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|w| Some((w["code"].as_str()?.to_owned(), w["room_id"].as_str()?.to_owned())))
+        .collect()
+}
+
+#[test]
+fn hauteur_supposee_et_piece_non_fermee_signalees() {
+    let mut t = T::new(2500.0);
+    let (a, x) = t.room(4000.0, 4000.0);
+    let (b, _) = t.room(3000.0, 3200.0);
+    let (c, _) = t.room(3000.0, 3200.0);
+    let height = |id: &str| ("height_assumed".to_owned(), id.to_owned());
+    // Projet sans lots : les trois pièces, sans plafond défini.
+    assert_eq!(
+        room_warnings(&t.check()),
+        [height(&a), height(&b), height(&c)]
+    );
+    // Plafond défini : la hauteur n'est plus supposée.
+    t.run(
+        "ceiling.set",
+        json!({"room_id": a, "planes": [{"low_line": [[x, 0], [x + 4000.0, 0]], "low_height": 1000, "slope_deg": 45}], "max_height": 2500}),
+    );
+    assert_eq!(room_warnings(&t.check()), [height(&b), height(&c)]);
+    // Un lot demandé : ses pièces seulement ; une pièce hors lot n'est dans aucun logement.
+    let l1 = t.lot("1", &[&a]);
+    let l2 = t.lot("2", &[&b]);
+    assert_eq!(room_warnings(&t.check()), [height(&b)]);
+    let one = t.run("decency.check", json!({"lot_id": l1}));
+    assert_eq!(room_warnings(&one), []);
+    // Un mur de `b` supprimé : la pièce ignorée est nommée.
+    let wall = t.ws.docs[&t.doc].project.levels[0]
+        .walls
+        .iter()
+        .find(|w| (w.start[0] - 4900.0).abs() < 1.0 && (w.end[0] - 4900.0).abs() < 1.0)
+        .expect("mur")
+        .id;
+    t.run("wall.delete", json!({"wall_ids": [wall]}));
+    let two = t.run("decency.check", json!({"lot_id": l2}));
+    assert_eq!(room_warnings(&two), [("room_not_closed".to_owned(), b)]);
+    assert_eq!(two["dwellings"][0]["ok"], false);
+}

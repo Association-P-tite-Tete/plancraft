@@ -26,7 +26,8 @@ the official text: verify it before relying on it.
 In advanced mode, the **{{t:panel-decency-title}}** tab checks, dwelling by dwelling, that one main
 room reaches the area and the height, or the volume, of the country's rule (`decency.check`). Each
 criterion shows the measured value and the minimum. Under a sloped ceiling, the height used is the
-lowest of the habitable part, and the volume follows the slope. A divided project gives one result
+lowest of the habitable part, and the volume follows the slope. A room with no ceiling defined takes
+the level height, and the panel says so. A divided project gives one result
 per dwelling lot.
 
 ## Limits
