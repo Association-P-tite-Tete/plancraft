@@ -19,6 +19,9 @@ met à jour le ticket « Veille réglementaire : règles à revérifier » quand
 
 Les entrées antérieures au 2026-12-19 ont été reconstituées depuis l'historique du dépôt.
 
+## 2026-12-23 — S05.4 décence, texte relu sans changement de valeur (#355)
+- `fr.decence.main_room` : valeurs inchangées ; source précisée (décret n° 2002-120, art. 4, version consolidée en vigueur au 1er avril 2026, consultée le 2026-12-19) ; reste `unverified` jusqu'à sa relecture.
+
 ## 2026-12-22 — S05.6 surface Carrez, relecture sur le texte (#360)
 - `fr.surface.carrez` : valeurs inchangées ; début de vigueur corrigé du 23 au 29 mai 1997 ; passe de `unverified` à `verified` le 2026-12-19 (décret n° 67-223, art. 4-1 et 4-2, lus dans les copies publiées par la CLCV et Juridoc, date d'après l'index de Légifrance, consultés le 2026-12-19).
 

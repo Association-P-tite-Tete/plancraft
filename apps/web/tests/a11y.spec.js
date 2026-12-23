@@ -127,6 +127,45 @@ for (const theme of ["light", "dark"]) {
   });
 }
 
+/** Deux logements : la petite pièce (séjour) et une pièce de moins de 9 m², chacun son lot. */
+async function twoLots(page) {
+  await room(page);
+  const level_id = await page.evaluate(() => window.plancraft.backend.raw("ui_state").levels.active);
+  await ui(page, "wall.create", { level_id, points: [[7000, 0], [9400, 0], [9400, 2800], [7000, 2800]], closed: true, thickness: 200 });
+  const { rooms } = await read(page, "room.list");
+  await ui(page, "room.update", { room_id: rooms[0].room_id, usage: "living" });
+  for (const [i, r] of rooms.entries()) {
+    const lot = await ui(page, "lot.create", { number: String(i + 1), kind: "dwelling" });
+    await ui(page, "lot.assign_rooms", { lot_id: lot.lot_id, room_ids: [r.room_id] });
+  }
+}
+
+/** Clés de traduction restées telles quelles dans un panneau. */
+const RAW_KEY = /\b(panel|shares|lot|room|decency|checks|warning)-[a-z]+/;
+
+// S05.8 : onglet Tantièmes rempli par le vrai cœur, coefficient changé au clavier.
+for (const theme of ["light", "dark"]) {
+  test(`S05.8 : onglet Tantièmes, thème ${theme}`, async ({ page }) => {
+    await start(page);
+    await twoLots(page);
+    await ui(page, "mode.set", { mode: "advanced" });
+    await ui(page, "theme.set", { theme });
+    await ui(page, "ui.layout.set", { slots: { left: [], right: ["rooms"], bottom: [] } });
+    await page.locator("[data-rooms-tab=shares]").click();
+    await expect(page.locator("[data-shares-lot]")).toHaveCount(2);
+    const shares = () => page.locator("[data-shares-value]").allTextContents();
+    const before = (await shares()).map(Number);
+    expect(before[0] + before[1]).toBe(1000);
+    await page.locator("[data-shares-situation]").first().fill("2");
+    await page.keyboard.press("Tab");
+    await expect.poll(async () => Number((await shares())[0])).toBeGreaterThan(before[0]);
+    const after = (await shares()).map(Number);
+    expect(after[0] + after[1]).toBe(1000);
+    expect(await page.locator("[data-panel-id=rooms]").innerText()).not.toMatch(RAW_KEY);
+    expect(await violations(page)).toEqual([]);
+  });
+}
+
 for (const theme of ["light", "dark"]) {
   test(`REQ-03, REQ-05 : écran d'accueil et assistant de nouveau projet, thème ${theme}`, async ({ page }) => {
     await open(page);
@@ -138,6 +177,23 @@ for (const theme of ["light", "dark"]) {
     await expect(page.locator("[data-newproject]")).toBeVisible();
     for (const v of await violations(page)) found.push(`assistant · ${v}`);
     expect(found).toEqual([]);
+  });
+}
+
+// S05.4 : onglet Décence, un logement qui passe et un qui ne passe pas.
+for (const theme of ["light", "dark"]) {
+  test(`S05.4 : onglet Décence, thème ${theme}`, async ({ page }) => {
+    await start(page);
+    await twoLots(page);
+    await ui(page, "mode.set", { mode: "advanced" });
+    await ui(page, "theme.set", { theme });
+    await ui(page, "ui.layout.set", { slots: { left: [], right: ["checks"], bottom: [] } });
+    await page.locator("[data-checks-tab=decency]").click();
+    await expect(page.locator("[data-decency-dwelling]")).toHaveCount(2);
+    await expect(page.locator("[data-decency-ok=true]")).toHaveCount(1);
+    await expect(page.locator("[data-decency-warning=rule_unverified]")).toBeVisible();
+    expect(await page.locator("[data-panel-id=checks]").innerText()).not.toMatch(RAW_KEY);
+    expect(await violations(page)).toEqual([]);
   });
 }
 

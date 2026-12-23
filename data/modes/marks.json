@@ -40,6 +40,7 @@
     "command.describe": "simple",
     "command.list": "simple",
     "command.sequence": "simple",
+    "decency.check": "advanced",
     "defect.add": "simple",
     "defect.delete": "simple",
     "defect.list": "simple",
@@ -336,6 +337,8 @@
     "section.update": "advanced",
     "selection.get": "simple",
     "selection.set": "simple",
+    "shares.compute": "simple",
+    "shares.export": "advanced",
     "sheet.create": "simple",
     "sheet.delete": "simple",
     "sheet.list": "simple",
@@ -481,6 +484,8 @@
     "walltype.list": "advanced",
     "walltype.restore": "advanced",
     "walltype.update": "advanced",
+    "weighting.restore": "advanced",
+    "weighting.set": "advanced",
     "window.place": "simple"
   },
   "properties": {
