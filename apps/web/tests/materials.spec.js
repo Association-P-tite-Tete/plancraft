@@ -5,6 +5,8 @@ test("S24.14 : choisir un matériau active le Pinceau, la Pipette s'active du pa
   page.on("pageerror", (e) => console.log("erreur de la page :", e.message));
   await page.goto("./");
   await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+  // L'application démarre sur l'écran d'accueil (S25.1).
+  await page.locator("[data-file=new]").click();
   await page.locator("[data-panels-menu]").click();
   await page.locator("[data-panel-open=materials]").click();
   const panel = page.locator("[data-materials-panel]");

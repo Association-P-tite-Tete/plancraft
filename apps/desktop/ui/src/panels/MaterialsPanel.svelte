@@ -6,4 +6,12 @@
   let { state: app, t } = $props();
 </script>
 
-<Materials {t} lang={app.lang} stamp={app} call={api.call} />
+{#if app.status?.project}
+  <Materials {t} lang={app.lang} stamp={app} call={api.call} />
+{:else}
+  <p class="empty">{t("panel-empty")}</p>
+{/if}
+
+<style>
+  .empty { margin: 0; padding: 6px; color: var(--muted); font-size: 12px; }
+</style>
