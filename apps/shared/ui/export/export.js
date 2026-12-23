@@ -37,6 +37,15 @@ export function buildRequest(format, values, checked) {
   return request;
 }
 
+/** Format du dialogue ou document d'un panneau (rapport de visite, S24.19) et nom de fichier sans
+ *  extension : celui du projet, suivi du nom du document pour ne pas écraser le dossier de plans. */
+export function exportTarget(dialog, id) {
+  const format = dialog.formats.find((f) => f.id === id);
+  if (format) return { format, stem: dialog.file_stem };
+  const document = dialog.documents?.find((f) => f.id === id);
+  return { format: document, stem: document ? `${dialog.file_stem} - ${document.name}` : dialog.file_stem };
+}
+
 /** Nom de fichier proposé : nom du projet et extension du fichier écrit (REQ-04) : celle que
  *  nomme l'option `format` si la commande en écrit plusieurs (STL, 3MF), sinon la première. */
 export function fileName(stem, format, options = {}) {

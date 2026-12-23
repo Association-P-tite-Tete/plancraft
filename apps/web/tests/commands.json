@@ -12,6 +12,7 @@
     "archive.restore",
     "asset.add",
     "asset.remove",
+    "asset.thumbnail",
     "assistant.ask",
     "assistant.configure",
     "autosave.configure",

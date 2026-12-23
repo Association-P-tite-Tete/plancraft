@@ -71,6 +71,7 @@ icon-brush-name = Brush
 icon-eyedropper-name = Eyedropper
 icon-check-name = Checks
 icon-alert-name = Alert
+icon-defect-name = Defect
 icon-sliders-name = Settings
 icon-globe-name = Language, standards
 icon-search-name = Search

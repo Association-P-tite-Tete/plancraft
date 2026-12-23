@@ -48,6 +48,9 @@ pub const EXAMPLE_DOC: &str = "doc-1";
 
 static EXCEPTIONS: &str = include_str!("../../../data/registry/audit_exceptions.json");
 
+/// Image du projet des exemples qui visent une ressource : PNG gris de 2 × 2 pixels.
+const EXAMPLE_IMAGE: &str = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAAAAABX3VL4AAAADklEQVR4nGNoaGBoaAAABgYCASzBUNcAAAAASUVORK5CYII=";
+
 /// Environnement des exemples : instant et aléa fixes, pour des sorties toujours identiques
 /// (S02.5/REQ-08).
 pub struct ExampleEnv(AtomicU64);
@@ -95,7 +98,7 @@ impl Conversation for ExampleAssistant {
 }
 
 /// Espace de travail neuf des exemples ; une entrée qui vise le document `doc-1` le trouve
-/// ouvert : projet « Maison » créé par `project.new`.
+/// ouvert : projet « Maison » créé par `project.new`, avec une image si l'exemple en vise une.
 pub fn example_workspace(
     reg: &Registry<Workspace>,
     input: &Value,
@@ -110,6 +113,14 @@ pub fn example_workspace(
             &mut ws,
             Origin::Cli,
         )?;
+        if input.get("asset_id").is_some() {
+            reg.execute_from(
+                "asset.add",
+                json!({ "doc": EXAMPLE_DOC, "media_type": "image/png", "base64": EXAMPLE_IMAGE }),
+                &mut ws,
+                Origin::Cli,
+            )?;
+        }
     }
     Ok(ws)
 }

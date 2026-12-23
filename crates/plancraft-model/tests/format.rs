@@ -1998,6 +1998,39 @@ fn s05_8_ponderation_v69() {
     assert_eq!(plancraft_model::v68_to_v69(v68.clone()).unwrap(), v68);
 }
 
+/// S24.19 : désordre rattaché à un mur, champs facultatifs ; un désordre v69 reste libre.
+#[test]
+fn s24_19_desordre_rattache_v70() {
+    let v69 = json!({
+        "id": "01a24f84-4c00-7000-8000-000000000003", "number": 1,
+        "level_id": "01a24f84-4c00-7000-8000-000000000002", "position": [1000.0, 30.0],
+        "kind": "crack", "severity": 2
+    });
+    let mut d: plancraft_model::Defect = serde_json::from_value(v69.clone()).unwrap();
+    assert_eq!((&d.wall, d.wall_gap), (&None, 0.0));
+    assert_eq!(serde_json::to_value(&d).unwrap(), v69);
+    d.wall = Some(plancraft_model::ElecAnchor {
+        wall_id: d.level_id,
+        offset: 1000.0,
+        side: plancraft_model::WallSide::Left,
+    });
+    d.wall_gap = -70.0;
+    let v = serde_json::to_value(&d).unwrap();
+    assert_eq!(
+        (&v["wall"]["side"], &v["wall_gap"]),
+        (&json!("left"), &json!(-70.0))
+    );
+    assert_eq!(
+        serde_json::from_value::<plancraft_model::Defect>(v).unwrap(),
+        d
+    );
+    let project = json!({ "levels": [], "defects": [v69] });
+    assert_eq!(
+        plancraft_model::v69_to_v70(project.clone()).unwrap(),
+        project
+    );
+}
+
 /// S13.3 : variantes d'aménagement, champ facultatif ; un fichier v46 n'a rien à réécrire.
 #[test]
 fn s13_3_variantes_v47() {
@@ -2440,6 +2473,8 @@ fn s21_3_desordres_v61() {
         number: 1,
         level_id: p.levels[0].id,
         position: [1200.0, 800.0],
+        wall: None,
+        wall_gap: 0.0,
         kind: plancraft_model::DefectKind::Crack,
         severity: 2,
         comment: Some("Fissure verticale".into()),

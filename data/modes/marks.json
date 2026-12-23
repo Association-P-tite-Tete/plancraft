@@ -12,6 +12,7 @@
     "archive.restore": "simple",
     "asset.add": "simple",
     "asset.remove": "simple",
+    "asset.thumbnail": "simple",
     "assistant.ask": "simple",
     "assistant.configure": "simple",
     "autosave.configure": "simple",

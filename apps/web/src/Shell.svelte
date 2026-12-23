@@ -212,9 +212,12 @@
   }
   async function drop(e) {
     if (!hasFiles(e)) return;
+    const taken = e.defaultPrevented;
     e.preventDefault();
     dragDepth = 0;
     dropping = null;
+    // Photo déjà prise par un désordre du panneau (S24.19/REQ-08).
+    if (taken) return;
     const results = await ondropfiles([...e.dataTransfer.files]);
     dropErrors = results
       .filter((r) => r.error)

@@ -248,6 +248,10 @@
   ],
   "v69": [
    "weighting"
+  ],
+  "v70": [
+   "defects[].wall",
+   "defects[].wall_gap"
   ]
  },
  "exempt": {

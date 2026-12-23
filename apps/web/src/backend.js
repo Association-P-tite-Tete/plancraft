@@ -3,6 +3,7 @@
 // passe à `app.call`, prévient les panneaux après chaque changement et redemande l'image de la
 // vue. Ouvrir et enregistrer passent par la page (`files`), le reste par le cœur.
 
+import { SIDE_DROP } from "../../desktop/ui/src/lib/api.js";
 import { isGuideUrl } from "../../shared/ui/help/help.js";
 
 /** Appels sans effet sur l'état : ni rafraîchissement des panneaux, ni nouvelle image. */
@@ -118,7 +119,9 @@ export function webBackend(app, page) {
     call,
     raw,
     changed,
-    listen: async (_name, handler) => {
+    listen: async (name, handler) => {
+      // La page reçoit les dépôts elle-même (évènement `drop` du navigateur).
+      if (name === SIDE_DROP) return () => {};
       listeners.add(handler);
       return () => listeners.delete(handler);
     },

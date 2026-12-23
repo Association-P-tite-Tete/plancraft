@@ -43,7 +43,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Annotation (`annotation.*`) | [`annotation.delete`](#annotationdelete), [`annotation.leader`](#annotationleader), [`annotation.list`](#annotationlist), [`annotation.restore`](#annotationrestore), [`annotation.text`](#annotationtext), [`annotation.update`](#annotationupdate) |
 | Application (`app.*`) | [`app.language.get`](#applanguageget), [`app.language.set`](#applanguageset) |
 | Archives (`archive.*`) | [`archive.list`](#archivelist), [`archive.restore`](#archiverestore) |
-| Ressources (`asset.*`) | [`asset.add`](#assetadd), [`asset.remove`](#assetremove) |
+| Ressources (`asset.*`) | [`asset.add`](#assetadd), [`asset.remove`](#assetremove), [`asset.thumbnail`](#assetthumbnail) |
 | Assistant intégré (`assistant.*`) | [`assistant.ask`](#assistantask), [`assistant.configure`](#assistantconfigure) |
 | Sauvegarde automatique (`autosave.*`) | [`autosave.configure`](#autosaveconfigure), [`autosave.tick`](#autosavetick) |
 | Bcf (`bcf.*`) | [`bcf.export`](#bcfexport), [`bcf.import`](#bcfimport) |
@@ -494,6 +494,7 @@ l'archive tant que le projet la référence.
 | --- | --- | --- |
 | `asset.add` | write | Ajoute une ressource (image, PDF, modèle) au projet, stockée une seule fois. |
 | `asset.remove` | write | Retire une ressource du projet. |
+| `asset.thumbnail` | read | Rend la vignette d'une image du projet (PNG dont le grand côté fait 64, 128 ou 256 px), redressée. |
 
 ### `asset.add`
 
@@ -545,6 +546,53 @@ Aucun champ.
 Erreurs : `asset_in_use`, `asset_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/asset.remove.schema.json`](commands/asset.remove.schema.json)
+
+### `asset.thumbnail`
+
+**read** : Rend la vignette d'une image du projet (PNG dont le grand côté fait 64, 128 ou 256 px), redressée.
+
+- En bref : lecture (S24.19) ; entrée `{doc, asset_id, size_px?: 64|128|256}` (128 par défaut) ; sortie `{asset_id, png_base64, width, height}` : image réduite, grand côté à `size_px` au plus, proportions gardées, redressée d'après l'orientation notée par l'appareil photo ; une image plus petite garde sa taille
+- Sert les vignettes du panneau Désordres, au bureau et dans le navigateur
+- Erreurs : `asset_not_found`, `unsupported_image` (PDF, modèle 3D ou image illisible), `invalid_input` (`size_px`)
+- Story : S24.19
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `asset_id` | texte | oui | Image du projet : empreinte de la ressource. |
+| `doc` | texte | oui | Document visé. |
+| `size_px` | entier ou `null` (min 0) | non | Grand côté de la vignette en pixels : 64, 128 (défaut) ou 256. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `asset_id` | texte | oui |  |
+| `height` | entier (min 0) | oui | Hauteur de la vignette, en pixels. |
+| `png_base64` | texte | oui | Image PNG en base64, aux proportions de l'original et redressée (orientation EXIF). |
+| `width` | entier (min 0) | oui | Largeur de la vignette, en pixels. |
+
+Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `unsupported_image`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command asset.thumbnail '{"asset_id":"61792fd055799a0df9e7ad0d7464c28f15a152fcd02aaa337d62bbd61ae2110d"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "asset_id": "61792fd055799a0df9e7ad0d7464c28f15a152fcd02aaa337d62bbd61ae2110d",
+  "height": 2,
+  "png_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAHUlEQVR4AQESAO3/AICAgP+AgID/AICAgP+AgID/VvQJ/d2Kfl8AAAAASUVORK5CYII=",
+  "width": 2
+}
+```
+
+Schéma : [`commands/asset.thumbnail.schema.json`](commands/asset.thumbnail.schema.json)
 
 ## Assistant intégré (`assistant.*`)
 
@@ -1673,12 +1721,18 @@ les feuilles (catégories `defect`, `defect_mark`, calque PDF « Désordres »).
 
 **write** : Pose sur le plan un repère de désordre numéroté (type, gravité, commentaire, photos, direction de prise de vue).
 
-- En bref : entrée `{doc, level_id, position: [x, y], kind, severity: 1|2|3, comment?, photos?: [chemin], asset_ids?: [ressource], view_dir_deg?, defect_id?}` ; sortie `{defect_id, number, photos}`
+- En bref : entrée `{doc, level_id, position: [x, y], kind, severity: 1|2|3, wall_id?, comment?, photos?: [chemin], asset_ids?: [ressource], view_dir_deg?, defect_id?}` ; sortie `{defect_id, number, photos, wall_id?}`
 - `kind` : `crack`, `damp`, `alignment`, `mould`, `wood`, `equipment`, `other` ; numéro = plus grand du projet + 1
 - Photos PNG, JPEG, WebP ou TIFF ; le rejeu désigne les photos par leur ressource (`asset_ids`), sans relire les fichiers
+- Chaque photo est décodée à l'ajout, par fichier ou par ressource : une image que le décodeur ne lit pas (PNG coupé, par exemple) est refusée au lieu de manquer au rapport de visite ; un JPEG coupé après son en-tête reste lisible, sa fin en gris. Rétablir et rejouer ne refont pas ce contrôle (S24.19)
 - `view_dir_deg` : degrés, sens trigonométrique depuis l'axe +X, ramenés dans `[0, 360)` ; flèche dessinée depuis le repère
-- Erreurs : `unsupported_image` (`/photos/i`), `level_not_found`, `asset_not_found`, `asset_too_large`, `file_not_found`, `invalid_input` (gravité hors 1 à 3)
+- Erreurs : `unsupported_image` (`/photos/i`, `/asset_ids/i`), `level_not_found`, `asset_not_found`, `asset_too_large`, `file_not_found`, `invalid_input` (gravité hors 1 à 3)
+- `wall_id` (S24.19) : mur auquel le désordre est rattaché ; absent, le mur dont l'épaisseur est à moins de 200 mm du point ; `null`, aucun. La position donnée n'est pas déplacée. Erreurs : `wall_not_found` ; `invalid_input` (`/wall_id`) si le point est au-delà des bouts du mur
+- Un désordre rattaché suit son mur : déplacé, tourné ou retourné (la direction de prise de vue tourne aussi, même quand le mur pivote parce que `wall.offset` décale son voisin), changé de niveau, épaissi (il reste à la même distance de la face) ; étiré, il garde sa distance au départ du mur, comme les ouvertures, et reste au bout d'un mur devenu plus court ; coupé, il va au morceau qui le porte ; réuni, au mur gardé ; mur supprimé, il reste noté à sa place, libre. L'annulation rend l'état d'avant
+- Copier un mur ne copie pas ses désordres : ils restent sur le mur d'origine
+- Un désordre d'un projet au format v69 ou antérieur reste libre et garde sa position ; `defect.update` avec `wall_id` ou `position` le rattache. Rejouer une opération enregistrée avant le rattachement donne un désordre libre
 - Annulation : `defect.restore`
+- Outil Désordre de l'application (`defect-add`, S24.19) : un clic pose le repère au point visé, sans accrochage, rattaché au mur cliqué, puis le sélectionne
 - Story : S21.3
 
 Entrée :
@@ -1695,6 +1749,7 @@ Entrée :
 | `position` | tableau de nombre | oui | Position en plan `[x, y]`, en mm. |
 | `severity` | entier (min 0, max 255) | oui | Gravité : 1 (mineure), 2 (moyenne), 3 (grave). |
 | `view_dir_deg` | nombre ou `null` | non | Direction de prise de vue en plan, en degrés, sens trigonométrique depuis l'axe +X. |
+| `wall_id` | texte ou `null` | non | Mur auquel rattacher le désordre : il le suivra. Absent : le mur le plus proche, à moins de 200 mm ; `null` : aucun, le désordre garde sa position. |
 
 Sortie :
 
@@ -1703,8 +1758,9 @@ Sortie :
 | `defect_id` | texte | oui |  |
 | `number` | entier (min 0) | oui | Numéro du repère. |
 | `photos` | tableau de texte | oui | Photos jointes (ressources du projet). |
+| `wall_id` | texte ou `null` | non | Mur auquel le désordre est rattaché ; absent : désordre libre. |
 
-Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `level_not_found`, `unsupported_image`.
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `level_not_found`, `unsupported_image`, `wall_not_found`.
 
 Exemple :
 
@@ -1751,7 +1807,8 @@ Schéma : [`commands/defect.delete.schema.json`](commands/defect.delete.schema.j
 
 **read** : Liste les désordres par numéro, avec leurs photos et leur commentaire.
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{defects: [{defect_id, number, level_id, position, kind, kind_label, severity, comment?, photos: [{asset_id, media_type, name?}], view_dir_deg?}]}` par numéro ; ce que l'interface montre au clic d'un repère
+- En bref : entrée `{doc, level_id?}` ; sortie `{defects: [{defect_id, number, level_id, position, wall_id?, room_id?, room_name?, kind, kind_label, severity, comment?, photos: [{asset_id, media_type, name?}], view_dir_deg?}]}` par numéro ; ce que l'interface montre au clic d'un repère
+- `room_id`, `room_name` (S24.19) : pièce calculée d'après la position ; un repère sur un mur va à la pièce la plus proche à moins de 500 mm
 - Story : S21.3
 
 Entrée :
@@ -1824,7 +1881,8 @@ Schéma : [`commands/defect.restore.schema.json`](commands/defect.restore.schema
 
 **write** : Modifie un désordre : position, type, gravité, commentaire, photos ou direction de prise de vue.
 
-- En bref : entrée `{doc, defect_id, position?, kind?, severity?, comment?, add_photos?, asset_ids?, remove_photos?, view_dir_deg?}` ; sortie `{defect_id, photos}`
+- En bref : entrée `{doc, defect_id, position?, wall_id?, kind?, severity?, comment?, add_photos?, asset_ids?, remove_photos?, view_dir_deg?}` ; sortie `{defect_id, photos, wall_id?}`
+- `wall_id` comme dans `defect.add` ; absent, une nouvelle `position` choisit le mur le plus proche, sinon rien ne change ; `null` détache
 - `comment` vide efface le commentaire, `view_dir_deg: null` efface la direction ; le numéro ne change pas
 - Erreurs : `defect_not_found`, `unsupported_image`, `invalid_input`
 - Story : S21.3
@@ -1843,6 +1901,7 @@ Entrée :
 | `remove_photos` | tableau de texte | non | Photos à retirer du repère (ressources). |
 | `severity` | entier ou `null` (min 0, max 255) | non |  |
 | `view_dir_deg` | nombre ou `null` | non | Direction de prise de vue ; `null` l'efface. |
+| `wall_id` | texte ou `null` | non | Mur auquel rattacher le désordre : il le suivra. Absent : inchangé, ou le mur le plus proche si `position` est donnée ; `null` : détaché. |
 
 Sortie :
 
@@ -1850,8 +1909,9 @@ Sortie :
 | --- | --- | --- | --- |
 | `defect_id` | texte | oui |  |
 | `photos` | tableau de texte | oui | Photos du repère après modification (ressources). |
+| `wall_id` | texte ou `null` | non | Mur auquel le désordre est rattaché ; absent : désordre libre. |
 
-Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `defect_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `unsupported_image`.
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `defect_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `unsupported_image`, `wall_not_found`.
 
 Schéma : [`commands/defect.update.schema.json`](commands/defect.update.schema.json)
 
@@ -8553,6 +8613,7 @@ rouge sur aplat clair, conservé en noir). L'état des lieux se dessine sans cod
 
 - En bref : entrée `{doc, object_ids}` ; sortie `{demolished, deleted}` ; un objet existant est marqué démoli, un objet neuf est supprimé (un plancher lié au niveau ou à une pièce ne se supprime pas : `phase_not_applicable`) ; inverse : `phase.replace`, ou `phase.rollback` quand des objets ont été supprimés
 - Story : S16.2
+- Outil Démolir de l'application (`renovation-demolish`, S24.19) : n'envoie que les éléments existants de la sélection ; un élément neuf visé seul est refusé sans appel, pour ne pas le supprimer par mégarde ; touche X, curseur hachuré à côté du pointeur
 
 Entrée :
 
@@ -12088,6 +12149,7 @@ Schéma : [`commands/selection.get.schema.json`](commands/selection.get.schema.j
 - En bref : entrée `{doc, object_ids, mode?}` (`mode` : `replace` par défaut, `add`, `remove`, `toggle` : ajoute ou retire selon le cas, comme Maj+clic) ; sortie `{object_ids, selection: [{id, category, level_id, update_command?}]}`
 - Sélection du document tenue par la session (hors historique) : l'interface, la CLI et un client MCP connecté voient la même
 - `update_command` : commande `*.update` dont le schéma construit l'inspecteur de l'objet (absente pour une catégorie sans modification)
+- Un repère de désordre se sélectionne aussi (catégorie `defect`, S24.19)
 - Erreur : `object_not_found` (pointeur `/object_ids/<i>`, rien n'est changé)
 - Story : S14.1
 
@@ -12097,7 +12159,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
 | `mode` | `replace`, `add`, `remove`, `toggle` | non | `replace` (par défaut), `add`, `remove` ou `toggle`. |
-| `object_ids` | tableau de texte | oui | Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils). |
+| `object_ids` | tableau de texte | oui | Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils) ou repères de désordre. |
 
 Sortie :
 
@@ -14780,6 +14842,16 @@ Sortie de la commande :
       "slot": "right"
     },
     {
+      "component": "defects",
+      "icon": "defect",
+      "id": "defects",
+      "name": "Désordres",
+      "refresh": [
+        "defect.list"
+      ],
+      "slot": "right"
+    },
+    {
       "component": "dossier",
       "icon": "export",
       "id": "dossier",
@@ -15787,7 +15859,7 @@ Schéma : [`commands/view.export.schema.json`](commands/view.export.schema.json)
 
 **session** : Cadre dans la vue tous les objets du niveau affiché.
 
-- En bref : entrée `{doc, view_id, object_ids?}` ; cadre les objets donnés (murs, pièces : S24.7 ; parcelle : S24.15) ou tout le niveau affiché, avec 5 % de marge ; niveau vide : la parcelle, sinon cadre de 10 × 10 m autour de l'origine ; sortie `{view_id, bbox}`
+- En bref : entrée `{doc, view_id, object_ids?}` ; cadre les objets donnés (murs, pièces : S24.7 ; parcelle : S24.15 ; repères de désordre, avec 2 m autour : S24.19) ou tout le niveau affiché, avec 5 % de marge ; niveau vide : la parcelle, sinon cadre de 10 × 10 m autour de l'origine ; sortie `{view_id, bbox}`
 - Erreurs : `doc_not_found`, `view_not_found`, `object_not_found`
 - Story : S06.1
 

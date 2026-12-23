@@ -1,7 +1,7 @@
 // Exporter et imprimer dans le navigateur (S24.16/REQ-05, REQ-10) : le cœur écrit le fichier
 // dans sa mémoire, la page le télécharge ; l'impression ouvre le PDF de `export.pdf` dans un
 // cadre caché et appelle le dialogue d'impression du navigateur. Rien ne part vers un serveur.
-import { fileName } from "../../shared/ui/export/export.js";
+import { exportTarget, fileName } from "../../shared/ui/export/export.js";
 
 /** Délai avant de rendre l'adresse `blob:` d'un fichier téléchargé, en millisecondes. */
 const REVOKE_MS = 60_000;
@@ -99,8 +99,8 @@ export function pagePrinter(app, raw, { doc = document, openWorker = null, modul
   /** Lance l'export puis télécharge le fichier (REQ-05). */
   function exportFile(request) {
     const dialog = raw("ui_export_dialog");
-    const format = dialog.formats.find((f) => f.id === request.format);
-    const name = fileName(dialog.file_stem, format, request.options);
+    const { format, stem } = exportTarget(dialog, request.format);
+    const name = fileName(stem, format, request.options);
     const path = `/export/${name}`;
     if (openWorker && module) return exportInWorker({ ...request, path }, name);
     const status = raw("ui_export_start", { request: { ...request, path } });

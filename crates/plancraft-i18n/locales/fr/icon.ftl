@@ -71,6 +71,7 @@ icon-brush-name = Pinceau
 icon-eyedropper-name = Pipette
 icon-check-name = Contrôles
 icon-alert-name = Alerte
+icon-defect-name = Désordre
 icon-sliders-name = Réglages
 icon-globe-name = Langue, normes
 icon-search-name = Rechercher

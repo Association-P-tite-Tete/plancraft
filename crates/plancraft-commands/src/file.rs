@@ -456,5 +456,6 @@ pub(crate) fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError
     reg.register_session(ProjectClose)?;
     reg.register_mutation(AssetAdd)?;
     reg.register_mutation(AssetRemove)?;
+    crate::asset_thumbnail::register(reg)?;
     crate::open_any::register(reg)
 }
