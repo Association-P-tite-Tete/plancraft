@@ -14733,6 +14733,17 @@ Sortie de la commande :
       "slot": "right"
     },
     {
+      "component": "materials",
+      "icon": "brush",
+      "id": "materials",
+      "name": "Matériaux",
+      "refresh": [
+        "material.list",
+        "material.areas"
+      ],
+      "slot": "right"
+    },
+    {
       "component": "sheets",
       "icon": "sheet",
       "id": "sheets",
@@ -15520,7 +15531,7 @@ Schéma : [`commands/view.3d.orbit.schema.json`](commands/view.3d.orbit.schema.j
 
 **read** : Donne l'objet visible sous un pixel de la vue 3D, le même que la sélection en plan.
 
-- En bref : entrée `{doc, view_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; lance un rayon depuis la caméra de la vue ; sortie `{object_id?, part?, point?}` : l'objet visible le plus proche (le même identifiant que dans la vue plan), la partie touchée (`wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`) et le point en mm ; rien sur le ciel ou le sol ; un plafond ne se touche que par en dessous. Sans GPU ; enregistrée avec le rendu (`plancraft_render::command::registry`).
+- En bref : entrée `{doc, view_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; lance un rayon depuis la caméra de la vue ; sortie `{object_id?, part?, point?, face?: {object_id, face?}}` : l'objet visible le plus proche (le même identifiant que dans la vue plan), la partie touchée (`wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`) et le point en mm ; `face` : la face à passer à `material.pick` ou `material.apply` (le sol de la pièce au-dessus d'un plancher, le mur porteur d'un doublage) ; rien sur le ciel ou le sol ; un plafond ne se touche que par en dessous. Sans GPU ; enregistrée avec le rendu (`plancraft_render::command::registry`).
 - Erreurs : `doc_not_found`, `view_not_found`
 - Story : S06.2
 
@@ -15537,6 +15548,7 @@ Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `face` | PickFace ou `null` | non | Face touchée, pour `material.pick` et `material.apply` (S24.14). |
 | `object_id` | texte ou `null` | non | Objet touché, le même identifiant que dans la vue plan ; absent : rien (ciel, sol). |
 | `part` | texte ou `null` | non | Partie touchée : `wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`. |
 | `point` | tableau de nombre ou `null` | non | Point touché `[x, y, z]` en mm. |
