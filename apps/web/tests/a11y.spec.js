@@ -166,6 +166,20 @@ for (const theme of ["light", "dark"]) {
   });
 }
 
+for (const theme of ["light", "dark"]) {
+  test(`REQ-03, REQ-05 : écran d'accueil et assistant de nouveau projet, thème ${theme}`, async ({ page }) => {
+    await open(page);
+    await page.evaluate((v) => { document.documentElement.dataset.theme = v; }, theme);
+    const found = [];
+    await expect(page.locator("[data-home]")).toBeVisible();
+    for (const v of await violations(page)) found.push(`accueil · ${v}`);
+    await page.locator("[data-home-new]").click();
+    await expect(page.locator("[data-newproject]")).toBeVisible();
+    for (const v of await violations(page)) found.push(`assistant · ${v}`);
+    expect(found).toEqual([]);
+  });
+}
+
 // S05.4 : onglet Décence, un logement qui passe et un qui ne passe pas.
 for (const theme of ["light", "dark"]) {
   test(`S05.4 : onglet Décence, thème ${theme}`, async ({ page }) => {
@@ -180,20 +194,6 @@ for (const theme of ["light", "dark"]) {
     await expect(page.locator("[data-decency-warning=rule_unverified]")).toBeVisible();
     expect(await page.locator("[data-panel-id=checks]").innerText()).not.toMatch(RAW_KEY);
     expect(await violations(page)).toEqual([]);
-  });
-}
-
-for (const theme of ["light", "dark"]) {
-  test(`REQ-03, REQ-05 : écran d'accueil et assistant de nouveau projet, thème ${theme}`, async ({ page }) => {
-    await open(page);
-    await page.evaluate((v) => { document.documentElement.dataset.theme = v; }, theme);
-    const found = [];
-    await expect(page.locator("[data-home]")).toBeVisible();
-    for (const v of await violations(page)) found.push(`accueil · ${v}`);
-    await page.locator("[data-home-new]").click();
-    await expect(page.locator("[data-newproject]")).toBeVisible();
-    for (const v of await violations(page)) found.push(`assistant · ${v}`);
-    expect(found).toEqual([]);
   });
 }
 
