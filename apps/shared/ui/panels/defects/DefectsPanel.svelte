@@ -17,42 +17,66 @@
   let order = $state(null);
   let over = $state(null);
   let error = $state(null);
+  // À part : la lecture suivante l'efface dès qu'elle réussit.
+  let listError = $state(null);
   let report = $state(null);
   let timer = null;
 
+  // Identité du projet affiché, et non son nom : deux projets peuvent porter le même.
+  let doc = $derived(app?.status?.doc ?? null);
   let shown = $derived(sorted(defects, order));
-  let stamp = $derived(`${app?.status?.project ?? ""}|${app?.status?.history_len ?? 0}|${app?.status?.history_applied ?? 0}`);
+  let stamp = $derived(`${doc}|${app?.status?.history_len ?? 0}|${app?.status?.history_applied ?? 0}`);
   let running = $derived(report?.state === "running");
 
-  async function load(project) {
-    if (!project) {
-      defects = [];
-      return;
-    }
+  // Rien ne passe d'un projet à l'autre : ni message, ni rapport suivi, ni liste.
+  $effect(() => {
+    doc;
+    clearTimeout(timer);
+    defects = [];
+    selected = [];
+    over = null;
+    error = null;
+    listError = null;
+    report = null;
+  });
+
+  // Une réponse arrivée après une demande plus récente est ignorée.
+  let reads = 0;
+  async function load(asked) {
+    const turn = ++reads;
+    if (!asked) return;
     try {
-      defects = (await api.call("defect.list", {}))?.defects ?? [];
+      const found = (await api.call("defect.list", { doc: asked }))?.defects ?? [];
+      if (turn !== reads) return;
+      defects = found;
+      listError = null;
     } catch (e) {
+      if (turn !== reads) return;
       defects = [];
-      error = e?.message ?? String(e);
+      listError = e?.message ?? String(e);
     }
   }
 
   $effect(() => {
     stamp;
-    load(app?.status?.project);
+    load(doc);
   });
 
   // La sélection change aussi dans la vue : relue à chaque état reçu.
-  async function readSelection(project) {
+  let selections = 0;
+  async function readSelection(asked) {
+    const turn = ++selections;
+    let ids = [];
     try {
-      selected = project ? ((await api.call("selection.get", {}))?.object_ids ?? []) : [];
+      if (asked) ids = (await api.call("selection.get", { doc: asked }))?.object_ids ?? [];
     } catch {
-      selected = [];
+      ids = [];
     }
+    if (turn === selections) selected = ids;
   }
   $effect(() => {
     app;
-    readSelection(app?.status?.project);
+    readSelection(doc);
   });
 
   const nextOrder = () => (order = { null: "desc", desc: "asc", asc: null }[order]);
@@ -71,33 +95,46 @@
   const refuse = () => (error = t("defect-photo-invalid"));
 
   /** Images lues par la page (navigateur, bouton Ajouter une photo) : rien n'est ajouté si l'une
-   *  n'est ni PNG ni JPEG (REQ-12). */
+   *  n'est ni PNG ni JPEG (REQ-12), ou si le projet a changé pendant la lecture. */
   async function addFiles(d, files) {
+    const target = doc;
     error = null;
     const photos = [];
     for (const file of files) {
-      const bytes = new Uint8Array(await file.arrayBuffer());
+      let bytes;
+      try {
+        bytes = new Uint8Array(await file.arrayBuffer());
+      } catch {
+        // Dossier déposé, ou fichier disparu : illisible, donc pas une image.
+        bytes = new Uint8Array();
+      }
+      if (doc !== target) return;
       const media_type = photoType(bytes);
       if (!media_type) return refuse();
       photos.push({ media_type, base64: base64(bytes), name: file.name });
     }
     if (!photos.length) return;
-    await run(
-      (async () => {
-        const asset_ids = [];
-        for (const photo of photos) asset_ids.push((await api.call("asset.add", photo)).asset_id);
-        await api.call("defect.update", { defect_id: d.defect_id, asset_ids });
-      })(),
-    );
+    await run(attach(target, async () => {
+      const asset_ids = [];
+      for (const photo of photos) asset_ids.push((await api.call("asset.add", { doc: target, ...photo })).asset_id);
+      await api.call("defect.update", { doc: target, defect_id: d.defect_id, asset_ids });
+    }));
   }
 
   /** Fichiers déposés dans le bureau : la commande les lit et vérifie leur contenu. */
   async function addPaths(d, paths) {
+    const target = doc;
     error = null;
     if (!paths.every(photoPath)) return refuse();
+    await run(attach(target, () => api.call("defect.update", { doc: target, defect_id: d.defect_id, add_photos: paths })));
+  }
+
+  /** Ajout dans le projet `target` ; son échec ne s'affiche que s'il est encore ouvert. */
+  async function attach(target, add) {
     try {
-      await api.call("defect.update", { defect_id: d.defect_id, add_photos: paths });
+      await add();
     } catch (e) {
+      if (doc !== target) return;
       error = e?.code === "unsupported_image" ? t("defect-photo-invalid") : (e?.message ?? String(e));
     }
   }
@@ -118,28 +155,37 @@
 
   const remove = (d) => run(api.call("defect.delete", { defect_id: d.defect_id }));
 
-  function follow(s) {
+  /** Attend l'état `asked` du rapport du projet affiché, puis le suit jusqu'à sa fin. */
+  async function follow(asked) {
+    const target = doc;
+    clearTimeout(timer);
+    let s = null;
+    let failure = null;
+    try {
+      s = await asked;
+    } catch (e) {
+      failure = e?.message ?? String(e);
+    }
+    if (gone || doc !== target) return;
     clearTimeout(timer);
     report = s;
-    if (s?.state === "running") timer = setTimeout(async () => follow(await exporter.status()), POLL_MS);
-    else if (s?.state === "failed") error = s.error?.message ?? s.error?.code ?? "";
+    if (s?.state === "failed") failure = s.error?.message ?? s.error?.code ?? "";
+    if (failure !== null) error = failure;
+    if (s?.state === "running") timer = setTimeout(() => follow(exporter.status()), POLL_MS);
   }
 
   // REQ-11 : la coquille demande où enregistrer, puis `visit.report` écrit le PDF.
-  async function visit() {
+  function visit() {
     error = null;
     report = null;
-    try {
-      follow(await exporter.start({ format: VISIT_REPORT, options: {} }));
-    } catch (e) {
-      error = e?.message ?? String(e);
-    }
+    return follow(exporter.start({ format: VISIT_REPORT, options: {} }));
   }
-  async function cancel() {
-    await exporter.cancel();
-    follow(await exporter.status());
-  }
-  onDestroy(() => clearTimeout(timer));
+  const cancel = () => follow(exporter.cancel().then(() => exporter.status()));
+  let gone = false;
+  onDestroy(() => {
+    gone = true;
+    clearTimeout(timer);
+  });
 </script>
 
 <section class="defects" aria-label={t("panel-defects-name")} data-defects-panel>
@@ -149,7 +195,7 @@
     </button>
     <button type="button" data-defect-report disabled={!defects.length || running} onclick={visit}>{t("defect-panel-report")}</button>
   </div>
-  {#if error}<p class="error" role="alert" data-defect-error>{error}</p>{/if}
+  {#if error ?? listError}<p class="error" role="alert" data-defect-error>{error ?? listError}</p>{/if}
   {#if running}
     <p class="report" role="status" data-defect-report-state="running">
       <progress max="100" value={report.percent ?? 0} aria-label={t("defect-panel-report")}></progress>

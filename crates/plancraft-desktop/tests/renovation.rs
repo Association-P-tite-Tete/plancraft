@@ -151,6 +151,38 @@ fn req02_new_element_refused() {
     assert_eq!(d.demolish(&[]).unwrap_err().code, "selection_required");
 }
 
+/// Un élément déjà démoli visé de nouveau : message, aucune opération ; dans une sélection, seul
+/// ce qui tient encore est démoli.
+#[test]
+fn already_demolished_is_refused() {
+    let _g = gpu();
+    let dir = Dir::new("deja");
+    let (mut d, doc, level) = app(&dir);
+    set_phase(&mut d, "existing");
+    let w = walls(&mut d, &doc, &level);
+    d.demolish(&ids(&w[..1])).unwrap();
+    let before = d.history_len();
+    let err = d.demolish(&ids(&w[..1])).unwrap_err();
+    assert_eq!(err.message, "Cet élément est déjà démoli.");
+    assert_eq!(d.history_len(), before);
+    d.demolish(&ids(&w[..2])).unwrap();
+    assert_eq!(d.history_len(), before + 1);
+    assert_eq!(phase_of(&mut d, &doc, &w[1])["demolished"], true);
+}
+
+/// Deux projets de même nom se distinguent par leur document.
+#[test]
+fn status_names_the_document() {
+    let _g = gpu();
+    let dir = Dir::new("document");
+    let (mut d, doc, _level) = app(&dir);
+    assert_eq!(d.status().doc.as_deref(), Some(doc.as_str()));
+    d.new_project("Rénovation").unwrap();
+    assert!(d.status().doc.is_some_and(|other| other != doc));
+    d.close().unwrap();
+    assert_eq!(d.status().doc, None);
+}
+
 /// REQ-03 : une sélection de trois éléments mêlant neuf et existant : existants démolis en une
 /// opération, neuf laissé tel quel.
 #[test]
@@ -242,6 +274,13 @@ fn req01_req02_click_demolishes() {
     let before = d.history_len();
     d.pointer(Pointer::Click(at)).unwrap_err();
     assert_eq!(d.history_len(), before);
+    // Le contour « à démolir » ne survit ni à une annulation ni à un changement de projet.
+    let at = px(&d, [2000.0, 0.0]);
+    d.pointer(Pointer::Move(at)).unwrap();
+    assert!(d.aimed_demolition().is_some());
+    d.undo().unwrap();
+    assert!(d.aimed_demolition().is_none(), "contour après annulation");
+    d.redo().unwrap();
     click(&mut d, [2000.0, 0.0]);
     assert_eq!(d.history_len(), before + 1);
     assert_eq!(phase_of(&mut d, &doc, &w[0])["demolished"], true);
@@ -316,6 +355,15 @@ fn req07_req10_defect() {
     assert!(b[0] < p[0] && p[0] < b[2] && b[1] < p[1] && p[1] < b[3]);
     // Un repère choisi ne se démolit pas et n'a pas de phase.
     assert_eq!(d.mark_phase("new").unwrap_err().code, "selection_required");
+    // Suppr retire le désordre choisi, annulable.
+    let sel = json!({ "doc": doc, "object_ids": [id] });
+    d.execute("selection.set", sel).unwrap();
+    d.edit_action("delete").unwrap();
+    let list = d.execute("defect.list", json!({ "doc": doc })).unwrap();
+    assert_eq!(list["defects"], json!([]));
+    d.undo().unwrap();
+    let list = d.execute("defect.list", json!({ "doc": doc })).unwrap();
+    assert_eq!(list["defects"][0]["defect_id"], id);
     for _ in 0..3 {
         d.undo().unwrap();
     }

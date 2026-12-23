@@ -1584,8 +1584,9 @@ les feuilles (catégories `defect`, `defect_mark`, calque PDF « Désordres »).
 - En bref : entrée `{doc, level_id, position: [x, y], kind, severity: 1|2|3, comment?, photos?: [chemin], asset_ids?: [ressource], view_dir_deg?, defect_id?}` ; sortie `{defect_id, number, photos}`
 - `kind` : `crack`, `damp`, `alignment`, `mould`, `wood`, `equipment`, `other` ; numéro = plus grand du projet + 1
 - Photos PNG, JPEG, WebP ou TIFF ; le rejeu désigne les photos par leur ressource (`asset_ids`), sans relire les fichiers
+- Chaque photo est décodée en entier à l'ajout, par fichier ou par ressource : une image coupée est refusée au lieu de manquer au rapport de visite (S24.19)
 - `view_dir_deg` : degrés, sens trigonométrique depuis l'axe +X, ramenés dans `[0, 360)` ; flèche dessinée depuis le repère
-- Erreurs : `unsupported_image` (`/photos/i`), `level_not_found`, `asset_not_found`, `asset_too_large`, `file_not_found`, `invalid_input` (gravité hors 1 à 3)
+- Erreurs : `unsupported_image` (`/photos/i`, `/asset_ids/i`), `level_not_found`, `asset_not_found`, `asset_too_large`, `file_not_found`, `invalid_input` (gravité hors 1 à 3)
 - Annulation : `defect.restore`
 - Outil Désordre de l'application (`defect-add`, S24.19) : un clic pose le repère au point visé, sans accrochage, puis le sélectionne ; le repère garde sa position, pas l'identifiant de l'élément visé
 - Story : S21.3

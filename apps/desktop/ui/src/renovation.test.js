@@ -133,8 +133,8 @@ describe("panneau Désordres (S24.19)", () => {
   it("REQ-08 : photo déposée, ajoutée comme ressource puis au désordre", async () => {
     const c = await panel();
     await dropOn(c.querySelector("[data-defect-row=D2]"), [file(JPEG, "fissure.jpg", "image/jpeg")]);
-    await waitFor(() => expect(calls("defect.update")).toEqual([{ defect_id: "D2", asset_ids: ["sha-fissure.jpg"] }]));
-    expect(calls("asset.add")).toEqual([{ media_type: "image/jpeg", base64: base64(new Uint8Array(JPEG)), name: "fissure.jpg" }]);
+    await waitFor(() => expect(calls("defect.update")).toEqual([{ doc: "doc-1", defect_id: "D2", asset_ids: ["sha-fissure.jpg"] }]));
+    expect(calls("asset.add")).toEqual([{ doc: "doc-1", media_type: "image/jpeg", base64: base64(new Uint8Array(JPEG)), name: "fissure.jpg" }]);
   });
 
   it("REQ-12 : un fichier qui n'est ni PNG ni JPEG est refusé, sans rien ajouter", async () => {
@@ -149,17 +149,17 @@ describe("panneau Désordres (S24.19)", () => {
     const c = await panel();
     const row = c.querySelector("[data-defect-row=D1]");
     const doc = { elementFromPoint: (x, y) => (x === 10 && y === 20 ? row.firstElementChild : null) };
-    expect(routeDrop(doc, { paths: ["/p/a.JPG"], x: 5, y: 5 }, 1)).toBe(false);
-    expect(routeDrop(doc, { paths: ["/p/a.JPG"], x: 20, y: 40 }, 2)).toBe(true);
-    await waitFor(() => expect(calls("defect.update")).toEqual([{ defect_id: "D1", add_photos: ["/p/a.JPG"] }]));
-    routeDrop(doc, { paths: ["/p/notes.txt"], x: 10, y: 20 }, 1);
+    expect(routeDrop(doc, { paths: ["/p/a.JPG"], x: 5, y: 5 })).toBe(false);
+    expect(routeDrop(doc, { paths: ["/p/a.JPG"], x: 10, y: 20 })).toBe(true);
+    await waitFor(() => expect(calls("defect.update")).toEqual([{ doc: "doc-1", defect_id: "D1", add_photos: ["/p/a.JPG"] }]));
+    routeDrop(doc, { paths: ["/p/notes.txt"], x: 10, y: 20 });
     await waitFor(() => expect(c.querySelector("[data-defect-error]")?.textContent).toBe("Photo refusée"));
     expect(calls("defect.update")).toHaveLength(1);
     // Contenu qui n'est pas une image : la commande refuse, le même message s'affiche.
     answers["defect.update"] = () => {
       throw Object.assign(new Error("x"), { code: "unsupported_image" });
     };
-    routeDrop(doc, { paths: ["/p/faux.png"], x: 10, y: 20 }, 1);
+    routeDrop(doc, { paths: ["/p/faux.png"], x: 10, y: 20 });
     await waitFor(() => expect(calls("defect.update")).toHaveLength(2));
     await waitFor(() => expect(c.querySelector("[data-defect-error]")?.textContent).toBe("Photo refusée"));
   });
@@ -172,6 +172,105 @@ describe("panneau Désordres (S24.19)", () => {
     expect(backend.calls).toContainEqual(["ui_export", { request: { format: "visit_report", options: {} } }]);
     await waitFor(() => expect(c.querySelector("[data-defect-report-state=running]")).toBeTruthy());
     await waitFor(() => expect(c.querySelector("[data-defect-report-state=done]")).toBeTruthy());
+  });
+
+  describe("changement de projet", () => {
+    // Même nom, même historique : seul le document diffère.
+    const other = () => {
+      const s = appState();
+      s.status = { ...s.status, doc: "doc-2" };
+      return s;
+    };
+    const open = async () => {
+      const r = render(DefectsPanel, { state: appState(), t, run });
+      await waitFor(() => expect(r.container.querySelectorAll("[data-defect-row]").length).toBe(3));
+      return r;
+    };
+    const message = (c) => c.querySelector("[data-defect-error]")?.textContent;
+
+    it("la liste est relue, les messages et le rapport disparaissent", async () => {
+      answers.ui_export = () => ({ state: "done", path: "/r.pdf" });
+      const { container: c, rerender } = await open();
+      await fireEvent.click(c.querySelector("[data-defect-report]"));
+      await waitFor(() => expect(c.querySelector("[data-defect-report-state=done]")).toBeTruthy());
+      await dropOn(c.querySelector("[data-defect-row=D1]"), [file([1, 2], "notes.txt", "text/plain")]);
+      await waitFor(() => expect(message(c)).toBe("Photo refusée"));
+      answers["defect.list"] = ({ args }) => ({ defects: args.doc === "doc-2" ? [defect(9, 1)] : DEFECTS });
+      await rerender({ state: other(), t, run });
+      await waitFor(() => expect(c.querySelector("[data-defect-row=D9]")).toBeTruthy());
+      expect(c.querySelectorAll("[data-defect-row]").length).toBe(1);
+      expect(message(c)).toBeUndefined();
+      expect(c.querySelector("[data-defect-report-state]")).toBeNull();
+    });
+
+    it("une photo encore en lecture n'est pas ajoutée à l'autre projet", async () => {
+      const { container: c, rerender } = await open();
+      let read;
+      const slow = { name: "a.png", arrayBuffer: () => new Promise((r) => (read = r)) };
+      await dropOn(c.querySelector("[data-defect-row=D1]"), [slow]);
+      await rerender({ state: other(), t, run });
+      read(new Uint8Array(PNG).buffer);
+      await new Promise((r) => setTimeout(r, 20));
+      expect(calls("asset.add")).toEqual([]);
+      expect(calls("defect.update")).toEqual([]);
+    });
+
+    it("le rapport n'est plus suivi", async () => {
+      answers.ui_export = () => ({ state: "running", percent: 1 });
+      const { container: c, rerender } = await open();
+      await fireEvent.click(c.querySelector("[data-defect-report]"));
+      await waitFor(() => expect(c.querySelector("[data-defect-report-state=running]")).toBeTruthy());
+      await rerender({ state: other(), t, run });
+      await new Promise((r) => setTimeout(r, 250));
+      expect(backend.calls.filter(([k]) => k === "ui_export_status")).toEqual([]);
+      expect(c.querySelector("[data-defect-report-state]")).toBeNull();
+    });
+
+    it("une réponse en retard de l'ancien projet est ignorée", async () => {
+      const late = {};
+      answers["defect.list"] = ({ args }) => new Promise((r) => (late[args.doc] = r));
+      const { container: c, rerender } = render(DefectsPanel, { state: appState(), t, run });
+      await waitFor(() => expect(late["doc-1"]).toBeTruthy());
+      await rerender({ state: other(), t, run });
+      await waitFor(() => expect(late["doc-2"]).toBeTruthy());
+      late["doc-2"]({ defects: [defect(9, 1)] });
+      late["doc-1"]({ defects: DEFECTS });
+      await waitFor(() => expect(c.querySelector("[data-defect-row=D9]")).toBeTruthy());
+      expect(c.querySelectorAll("[data-defect-row]").length).toBe(1);
+    });
+  });
+
+  it("une erreur de lecture de la liste s'efface à la lecture suivante", async () => {
+    answers["defect.list"] = () => {
+      throw new Error("panne");
+    };
+    const { container: c, rerender } = render(DefectsPanel, { state: appState(), t, run });
+    await waitFor(() => expect(c.querySelector("[data-defect-error]")?.textContent).toBe("panne"));
+    delete answers["defect.list"];
+    const next = appState();
+    next.status = { ...next.status, history_len: 5, history_applied: 5 };
+    await rerender({ state: next, t, run });
+    await waitFor(() => expect(c.querySelectorAll("[data-defect-row]").length).toBe(3));
+    expect(c.querySelector("[data-defect-error]")).toBeNull();
+  });
+
+  it("un dossier déposé est refusé avec un message", async () => {
+    const c = await panel();
+    const folder = { name: "photos", arrayBuffer: async () => Promise.reject(new Error("NotReadableError")) };
+    await dropOn(c.querySelector("[data-defect-row=D1]"), [folder]);
+    await waitFor(() => expect(c.querySelector("[data-defect-error]")?.textContent).toBe("Photo refusée"));
+    expect(calls("asset.add")).toEqual([]);
+  });
+
+  it("l'avancement illisible du rapport s'affiche et arrête le suivi", async () => {
+    answers.ui_export = () => ({ state: "running", percent: 10 });
+    answers.ui_export_status = () => {
+      throw new Error("perdu");
+    };
+    const c = await panel();
+    await fireEvent.click(c.querySelector("[data-defect-report]"));
+    await waitFor(() => expect(c.querySelector("[data-defect-error]")?.textContent).toBe("perdu"));
+    expect(c.querySelector("[data-defect-report-state]")).toBeNull();
   });
 
   it("retrait d'un désordre", async () => {

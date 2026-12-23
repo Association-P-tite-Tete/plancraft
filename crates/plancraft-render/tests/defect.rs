@@ -307,6 +307,39 @@ fn req07_fichier_non_image_refuse() {
     assert!(t.project().defects.is_empty());
 }
 
+/// S24.19 : une image coupée, reconnue à son en-tête, est refusée à l'ajout (par fichier ou par
+/// ressource) au lieu de manquer au rapport.
+#[test]
+fn s24_19_photo_coupee_refusee() {
+    let mut t = T::new();
+    let mut cut = photo(10, None);
+    cut.truncate(cut.len() / 2);
+    t.file("/visite/coupee.jpg", cut);
+    let asset = t.ok(
+        "asset.add",
+        json!({"path": "/visite/coupee.jpg", "media_type": "image/jpeg"}),
+    )["asset_id"]
+        .clone();
+    let input = |key: &str, v: serde_json::Value| {
+        let mut i = json!({"level_id": t.level, "position": [0.0, 0.0], "kind": "other",
+                           "severity": 1});
+        i[key] = json!([v]);
+        i
+    };
+    let (by_path, by_asset) = (
+        input("photos", json!("/visite/coupee.jpg")),
+        input("asset_ids", asset),
+    );
+    for (i, at) in [(by_path, "/photos/0"), (by_asset, "/asset_ids/0")] {
+        let e = t.run("defect.add", i).unwrap_err();
+        assert_eq!(
+            (e.code.as_str(), e.path.as_str()),
+            ("unsupported_image", at)
+        );
+    }
+    assert!(t.project().defects.is_empty());
+}
+
 #[test]
 fn rejeu_sans_relire_les_photos() {
     let mut t = T::new();

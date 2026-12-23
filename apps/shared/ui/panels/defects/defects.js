@@ -34,9 +34,10 @@ export function base64(bytes) {
   return btoa(s);
 }
 
-/** Dépôt du bureau en pixels physiques : donné à la ligne de désordre visée. Faux : aucune. */
-export function routeDrop(doc, { paths, x, y }, ratio) {
-  const row = doc.elementFromPoint?.(x / ratio, y / ratio)?.closest("[data-defect-row]");
+/** Dépôt du bureau, en pixels CSS du panneau (la coquille a converti la position du système) :
+ *  donné à la ligne de désordre visée. Faux : aucune. */
+export function routeDrop(doc, { paths, x, y }) {
+  const row = doc.elementFromPoint?.(x, y)?.closest("[data-defect-row]");
   if (!row) return false;
   row.dispatchEvent(new CustomEvent(PHOTOS_EVENT, { detail: { paths } }));
   return true;

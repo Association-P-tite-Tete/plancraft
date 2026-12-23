@@ -22,17 +22,30 @@ pub fn phased(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
         .collect()
 }
 
-/// Éléments existants de `ids` (à phase) à démolir ; `Err` : aucun, avec le premier élément neuf
-/// visé.
-pub fn demolishable(p: &Project, ids: &[ProjectId]) -> Result<Vec<ProjectId>, ProjectId> {
-    let existing: Vec<ProjectId> = ids
+/// Ce que l'outil Démolir refuse, quand rien de visé n'est à démolir.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Refused {
+    /// Élément neuf, le premier visé.
+    New(ProjectId),
+    /// Tout l'existant visé est déjà démoli.
+    Demolished,
+}
+
+/// Éléments existants de `ids` (à phase) encore à démolir.
+pub fn demolishable(p: &Project, ids: &[ProjectId]) -> Result<Vec<ProjectId>, Refused> {
+    let (existing, new): (Vec<ProjectId>, Vec<ProjectId>) = ids
         .iter()
         .copied()
-        .filter(|id| p.phase_of(*id).created == CreatedPhase::Existing)
+        .partition(|id| p.phase_of(*id).created == CreatedPhase::Existing);
+    let standing: Vec<ProjectId> = existing
+        .iter()
+        .copied()
+        .filter(|id| !p.phase_of(*id).demolished)
         .collect();
-    match (existing.is_empty(), ids.first()) {
-        (true, Some(first)) => Err(*first),
-        _ => Ok(existing),
+    match (standing.is_empty(), existing.is_empty(), new.first()) {
+        (true, false, _) => Err(Refused::Demolished),
+        (true, true, Some(first)) => Err(Refused::New(*first)),
+        _ => Ok(standing),
     }
 }
 

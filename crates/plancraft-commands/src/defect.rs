@@ -87,9 +87,7 @@ fn add_photos(
                 .at(format!("/photos/{i}"))
         };
         let kind = plancraft_io::underlay::sniff(&bytes).ok_or_else(unsupported)?;
-        if kind == plancraft_io::underlay::Kind::Pdf
-            || plancraft_io::underlay::image_size(&bytes).is_err()
-        {
+        if kind == plancraft_io::underlay::Kind::Pdf {
             return Err(unsupported());
         }
         if bytes.len() as u64 > max {
@@ -98,12 +96,27 @@ fn add_photos(
                 .param("max", max)
                 .at(format!("/photos/{i}")));
         }
+        // Décodée en entier : une image coupée manquerait au rapport de visite sans un mot.
+        if plancraft_io::underlay::decode_image(&bytes).is_err() {
+            return Err(unsupported());
+        }
         let name = path
             .rsplit(['/', '\\'])
             .next()
             .filter(|n| !n.is_empty())
             .map(str::to_owned);
         loaded.push((sha256_hex(&bytes), kind.media_type(), name, bytes));
+    }
+    let d = ws.doc(doc)?;
+    for (i, id) in existing.iter().enumerate() {
+        // Une photo déjà portée par un désordre a été contrôlée à son ajout.
+        let known = d.project.defects.iter().any(|x| x.photos.contains(id));
+        let bad = |b: &Arc<Vec<u8>>| plancraft_io::underlay::decode_image(b).is_err();
+        if !known && d.assets.get(id).is_some_and(bad) {
+            return Err(CommandError::new("unsupported_image")
+                .param("path", id.clone())
+                .at(format!("/asset_ids/{i}")));
+        }
     }
     let d = ws.doc_mut(doc)?;
     for (i, id) in existing.iter().enumerate() {

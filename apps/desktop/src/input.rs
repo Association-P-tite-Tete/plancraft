@@ -384,9 +384,93 @@ pub fn dropped_on(app: &AppHandle, label: &str, ev: &DragDropEvent) {
     let shell = app.state::<Arc<Shell>>().inner().clone();
     shell.desktop().set_dropping(None);
     shell.refresh();
-    let at = serde_json::json!({ "paths": paths, "x": position.x, "y": position.y });
-    if app.emit_to(label, crate::SIDE_DROP, at).is_err() {
+    let at = app.get_window(crate::MAIN).and_then(|w| {
+        let layout = shell.layout(&w)?;
+        let scale = w.scale_factor().ok()?;
+        let height = f64::from(w.inner_size().ok()?.height) / scale;
+        let given = [position.x, position.y];
+        Some(drop_in_panel(
+            DROP_ORIGIN,
+            given,
+            layout.side(),
+            height,
+            scale,
+        ))
+    });
+    let sent = at.is_some_and(|[x, y]| {
+        let at = serde_json::json!({ "paths": paths, "x": x, "y": y });
+        app.emit_to(label, crate::SIDE_DROP, at).is_ok()
+    });
+    if !sent {
         open_dropped(app, paths);
+    }
+}
+
+/// Repère de la position d'un dépôt dans une webview enfant. La bibliothèque de fenêtres annonce
+/// des pixels physiques partout, mais transmet ce que donne chaque système.
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[allow(dead_code)] // Un seul repère sert sur chaque système ; les trois sont testés partout.
+enum DropOrigin {
+    /// Linux (GTK) : pixels logiques, depuis le coin haut gauche de la webview.
+    Logical,
+    /// Windows : pixels physiques, depuis le coin haut gauche de la webview.
+    Physical,
+    /// macOS : points de la fenêtre ; `y` vaut la hauteur de la webview moins la distance au bas
+    /// de la fenêtre.
+    WindowPoints,
+}
+
+#[cfg(target_os = "windows")]
+const DROP_ORIGIN: DropOrigin = DropOrigin::Physical;
+#[cfg(target_os = "macos")]
+const DROP_ORIGIN: DropOrigin = DropOrigin::WindowPoints;
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+const DROP_ORIGIN: DropOrigin = DropOrigin::Logical;
+
+/// Position `at` d'un dépôt, en pixels CSS du panneau `panel` (`[x, y, l, h]` dans la fenêtre de
+/// hauteur `window_h`, en pixels logiques).
+fn drop_in_panel(
+    origin: DropOrigin,
+    at: [f64; 2],
+    panel: [f64; 4],
+    window_h: f64,
+    scale: f64,
+) -> [f64; 2] {
+    match origin {
+        DropOrigin::Logical => at,
+        DropOrigin::Physical => [at[0] / scale, at[1] / scale],
+        DropOrigin::WindowPoints => [at[0] - panel[0], at[1] + window_h - (panel[1] + panel[3])],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Fenêtre de 1280 × 800, panneau latéral à droite, barre d'état de 26 dessous.
+    const PANEL: [f64; 4] = [960.0, 44.0, 320.0, 730.0];
+
+    /// S24.19/REQ-08 : le point (30, 100) du panneau, tel que chaque système le donne.
+    #[test]
+    fn s24_19_depot_sous_linux() {
+        for scale in [1.0, 2.0] {
+            let p = drop_in_panel(DropOrigin::Logical, [30.0, 100.0], PANEL, 800.0, scale);
+            assert_eq!(p, [30.0, 100.0]);
+        }
+    }
+
+    #[test]
+    fn s24_19_depot_sous_windows() {
+        let p = drop_in_panel(DropOrigin::Physical, [45.0, 150.0], PANEL, 800.0, 1.5);
+        assert_eq!(p, [30.0, 100.0]);
+    }
+
+    #[test]
+    fn s24_19_depot_sous_macos() {
+        // Dans la fenêtre : x = 960 + 30 ; 144 sous le haut, donc 656 au-dessus du bas.
+        let given = [990.0, PANEL[3] - 656.0];
+        let p = drop_in_panel(DropOrigin::WindowPoints, given, PANEL, 800.0, 2.0);
+        assert_eq!(p, [30.0, 100.0]);
     }
 }
 

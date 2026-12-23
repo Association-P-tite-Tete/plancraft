@@ -11,7 +11,7 @@
   // photo (S24.19/REQ-08), sinon les fichiers s'ouvrent comme ailleurs (S25.9/REQ-07).
   onMount(() => {
     const off = api.onSideDrop(({ payload }) => {
-      if (!routeDrop(document, payload, window.devicePixelRatio || 1)) run(api.openDropped(payload.paths));
+      if (!routeDrop(document, payload)) run(api.openDropped(payload.paths));
     });
     return () => off.then?.((f) => f?.());
   });

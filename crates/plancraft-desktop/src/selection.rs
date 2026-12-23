@@ -32,9 +32,9 @@ const COPY_OFFSET: [f64; 2] = [500.0, -500.0];
 /// Nombres d'exemplaires proposés par le menu Réseau.
 const ARRAY_COUNTS: [u32; 5] = [2, 3, 4, 5, 10];
 
-/// Outils ouverts par le menu contextuel : axe d'une symétrie, pas d'un réseau.
 /// Préfixe des actions Marquer comme existant ou neuf (S24.19).
 const MARK_ACTION: &str = "phase:";
+/// Outils ouverts par le menu contextuel : axe d'une symétrie, pas d'un réseau.
 const MIRROR_TOOL: &str = "edit-mirror";
 const ARRAY_TOOL: &str = "edit-array";
 
@@ -112,6 +112,12 @@ fn blank(kind: HandleKind, role: &str, point: [f64; 2], command: &str, field: &s
         unit: HandleUnit::Length,
         relative: false,
     }
+}
+
+/// Désordres parmi `ids`.
+fn defects(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
+    let found = p.defects.iter().map(|d| d.id);
+    found.filter(|id| ids.contains(id)).collect()
 }
 
 fn object(v: Value) -> Map<String, Value> {
@@ -543,7 +549,7 @@ impl Desktop {
             .project_of_doc(|p| {
                 (
                     !copyable(p, &ids).is_empty(),
-                    !deletable(p, &ids).is_empty(),
+                    !deletable(p, &ids).is_empty() || !defects(p, &ids).is_empty(),
                     !crate::renovation::phased(p, &ids).is_empty(),
                 )
             })
@@ -619,11 +625,15 @@ impl Desktop {
                 }
             }
             "delete" => {
-                let ids = self
-                    .project_of_doc(|p| deletable(p, &ids))
+                let (ids, defects) = self
+                    .project_of_doc(|p| (deletable(p, &ids), defects(p, &ids)))
                     .unwrap_or_default();
                 if !ids.is_empty() {
                     self.execute("edit.delete", json!({ "doc": doc, "ids": ids }))?;
+                }
+                // Un désordre a sa propre commande (S24.19).
+                for id in defects {
+                    self.execute("defect.delete", json!({ "doc": doc, "defect_id": id }))?;
                 }
             }
             "mirror" => {

@@ -247,6 +247,8 @@ pub enum Pointer {
 pub struct Status {
     /// Projet ouvert (nom), ou rien.
     pub project: Option<String>,
+    /// Document affiché : deux projets de même nom n'ont pas le même.
+    pub doc: Option<String>,
     pub path: Option<String>,
     pub modified: bool,
     pub tool: &'static str,
@@ -629,6 +631,9 @@ impl Desktop {
                 .push(name, LogOrigin::Ui, error);
         }
         if !read && result.is_ok() {
+            // L'élément visé par Démolir a pu changer ou disparaître (annulation, autre projet) :
+            // remontré au prochain mouvement (S24.19).
+            self.demolition = None;
             // Onglets ouverts, fermés ou vues supprimées : la zone de dessin se redécoupe.
             self.relayout();
         }
@@ -2241,7 +2246,12 @@ impl Desktop {
                     json!({ "doc": doc, "object_ids": ids }),
                 )
                 .map(|_| ()),
-            Err(id) => Err(self.ui_error(
+            Err(renovation::Refused::Demolished) => Err(self.ui_error(
+                "phase_not_applicable",
+                "renovation-demolish-done",
+                json!({}),
+            )),
+            Err(renovation::Refused::New(id)) => Err(self.ui_error(
                 "phase_not_applicable",
                 "renovation-demolish-new",
                 json!({ "object_id": id.to_string() }),
@@ -3825,6 +3835,7 @@ impl Desktop {
         let command_bar = self.command_bar();
         Status {
             project,
+            doc: self.doc.clone(),
             path,
             modified: self.modified(),
             tool: self.tool.name(),
