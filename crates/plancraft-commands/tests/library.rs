@@ -94,6 +94,90 @@ fn req03_licence_non_admise_refusee() {
     assert!(problems[2].contains("source"));
 }
 
+/// S14.23, REQ-01, REQ-02, REQ-06, REQ-07 : licence, auteur, source et poids des modèles
+/// réalistes ; au moins 30 objets, dans sept familles.
+#[test]
+fn s14_23_modeles_realistes_controles() {
+    let files = library::realistic_files();
+    let problems = library::check_realistic(library::catalog(), &files);
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+    for (id, _) in &files {
+        assert!(library::item(id).is_some(), "{id} : modèle sans objet");
+    }
+    let with: Vec<&Item> = library::catalog()
+        .iter()
+        .filter(|i| i.realistic.is_some())
+        .collect();
+    assert!(with.len() >= 30, "{}", with.len());
+    for c in [
+        "living", "dining", "bedroom", "kitchen", "bathroom", "outdoor",
+    ] {
+        assert!(with.iter().any(|i| i.category == c), "{c}");
+    }
+    assert!(with.iter().any(|i| i.subcategory == "plants"));
+    // Sortie de `library.list`.
+    let out = query("library.list", json!({"category": "living"}));
+    let sofa = out["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["item_id"] == "sofa-3")
+        .unwrap();
+    assert!(sofa["realistic"]["source"]
+        .as_str()
+        .unwrap()
+        .starts_with("https://"));
+}
+
+/// S14.23, REQ-06, REQ-07 : licence non admise, modèle ou ensemble trop lourd, fichier ou origine
+/// absents.
+#[test]
+fn s14_23_modele_realiste_refuse() {
+    let mut i = library::item("sofa-3").unwrap().clone();
+    let check = |i: &Item, f: &[(&str, usize)]| library::check_realistic(&[i.clone()], f);
+    assert!(check(&i, &[("sofa-3", 1 << 20)]).is_empty());
+    assert_eq!(check(&i, &[("sofa-3", 1_258_291)]).len(), 1);
+    assert_eq!(check(&i, &[("sofa-3", 9), ("autre", 31 << 20)]).len(), 1);
+    assert_eq!(check(&i, &[]).len(), 1);
+    i.realistic.as_mut().unwrap().license = "CC-BY-NC-4.0".into();
+    assert!(check(&i, &[("sofa-3", 9)])[0].contains("CC-BY-NC-4.0"));
+    i.realistic.as_mut().unwrap().author = " ".into();
+    assert_eq!(check(&i, &[("sofa-3", 9)]).len(), 2);
+    i.realistic = None;
+    assert_eq!(check(&i, &[("sofa-3", 9)]).len(), 1);
+}
+
+/// S14.23, REQ-04 : chaque modèle tient dans l'emprise de son objet à 10 mm près, posé au sol
+/// de celui-ci ; seule une robinetterie ou une lampe peut dépasser en hauteur.
+#[test]
+fn s14_23_encombrement_des_modeles() {
+    let mut bad = Vec::new();
+    for (id, _) in library::realistic_files() {
+        let size = library::item(id).unwrap().size;
+        let model = library::realistic_model(id).unwrap_or_else(|| panic!("{id} : illisible"));
+        let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
+        for q in model
+            .all_nodes()
+            .iter()
+            .flat_map(|n| &n.primitives)
+            .flat_map(|p| &p.positions)
+        {
+            let r = plancraft_commands::imported::to_project(*q);
+            for k in 0..3 {
+                lo[k] = lo[k].min(r[k]);
+                hi[k] = hi[k].max(r[k]);
+            }
+        }
+        let flat = (0..2).all(|k| lo[k] >= -size[k] / 2.0 - 10.0 && hi[k] <= size[k] / 2.0 + 10.0);
+        // Au moins un des deux côtés est rempli.
+        let full = (0..2).any(|k| hi[k] - lo[k] >= size[k] - 20.0);
+        if !flat || !full || lo[2] < -10.0 || hi[2] > size[2] + 450.0 {
+            bad.push(format!("{id} : {lo:.0?} {hi:.0?} pour {size:?}"));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 /// REQ-05 : recherche dans les noms et mots-clés traduits, sans tenir compte des accents ;
 /// « sofa » en anglais trouve les canapés.
 #[test]

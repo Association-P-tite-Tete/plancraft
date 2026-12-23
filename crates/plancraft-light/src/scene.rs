@@ -257,6 +257,11 @@ pub fn fresnel(f0: f32, cos: f32) -> f32 {
 pub const DIELECTRIC: f32 = 0.04;
 
 impl Scene {
+    /// Nombre de triangles de la scène.
+    pub fn triangle_count(&self) -> usize {
+        self.owner.len()
+    }
+
     pub fn new(
         meshes: Vec<Mesh>,
         materials: Vec<Material>,

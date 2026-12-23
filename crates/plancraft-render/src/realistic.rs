@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
+use plancraft_commands::file::Warning;
 use plancraft_commands::view3d::{view3d, View3d, DEFAULT_VIEW_3D};
 use plancraft_commands::{CommandError, CommandInfo, Example, Query, Workspace};
 use plancraft_geom::slabs::{difference, ring_region, union};
@@ -189,15 +190,7 @@ pub struct RealisticOutput {
     pub ai_generated: bool,
     /// Objets rendus en volumes simples faute de modèle réaliste lisible (S14.23/REQ-05).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub warnings: Vec<RealisticWarning>,
-}
-
-/// Avertissement du rendu : son code, et l'article de la bibliothèque concerné.
-#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
-pub struct RealisticWarning {
-    /// `realistic_model_missing`.
-    pub code: &'static str,
-    pub item_id: String,
+    pub warnings: Vec<Warning>,
 }
 
 // --- Matières --------------------------------------------------------------------------------
@@ -594,12 +587,7 @@ pub fn realistic_parts(
 }
 
 /// Scène du moteur, altitude au-dessus de tout en mètres, et avertissements.
-pub fn scene(
-    p: &Project,
-    assets: &Assets,
-    o: &Options,
-    load: Load,
-) -> (Scene, f32, Vec<RealisticWarning>) {
+pub fn scene(p: &Project, assets: &Assets, o: &Options, load: Load) -> (Scene, f32, Vec<Warning>) {
     let view = View3d {
         visible_levels: o.levels.clone(),
         ..View3d::default()
@@ -621,7 +609,8 @@ pub fn scene(
     let mut parts = scene_3d(p, &view).parts;
     crate::dress::dress(p, &view, &mut parts);
     // Objets qui ont un modèle réaliste : il remplace leurs volumes simples.
-    let mut warnings: Vec<RealisticWarning> = Vec::new();
+    let mut warnings: Vec<Warning> = Vec::new();
+    let mut missing = std::collections::BTreeSet::new();
     let mut models: Vec<(Part, usize, bool)> = Vec::new();
     for level in shown() {
         for obj in &level.objects {
@@ -632,10 +621,13 @@ pub fn scene(
                 continue;
             }
             let Some(model) = load(&item.id) else {
-                if !warnings.iter().any(|w| w.item_id == item.id) {
-                    warnings.push(RealisticWarning {
-                        code: "realistic_model_missing",
-                        item_id: item.id.clone(),
+                if missing.insert(item.id.clone()) {
+                    warnings.push(Warning {
+                        code: "realistic_model_missing".into(),
+                        message_key: "warning-realistic-model-missing".into(),
+                        params: [("item_id".to_owned(), item.id.clone().into())]
+                            .into_iter()
+                            .collect(),
                     });
                 }
                 continue;

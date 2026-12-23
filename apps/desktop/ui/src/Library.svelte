@@ -1,5 +1,6 @@
 <script>
-  // Panneau Bibliothèque (S14.4/REQ-04 à REQ-06) : catégories, recherche, vignettes. Cliquer un
+  // Panneau Bibliothèque (S14.4/REQ-04 à REQ-06) : catégories, recherche, vignettes ; ◆ signale un
+  // modèle réaliste (S14.23). Cliquer un
   // objet choisit l'outil de pose ; la pose, la recherche et le catalogue sont des commandes
   // de l'application (`library.list`, `library.search`, `library.place`). Onglet Mes blocs
   // (S14.5) : blocs de l'utilisateur (`block.list`, `block.place`) et enregistrement de la
@@ -128,11 +129,19 @@
           onclick={() => run(api.setTool(`place:${item.item_id}`))}
         >
           <VolumeThumb itemId={item.item_id} svg={item.thumbnail} load={api.thumbnail} />
-          <span>{item.name}</span>
+          <span>
+            {item.name}
+            {#if item.realistic}
+              <span class="mark" role="img" data-realistic aria-label={t("panel-library-realistic")} title={t("panel-library-realistic")}>◆</span>
+            {/if}
+          </span>
         </button>
       </li>
     {/each}
   </ul>
+  {#if data.items.some((i) => i.realistic)}
+    <p class="empty" aria-hidden="true"><span class="mark">◆</span> {t("panel-library-realistic")}</p>
+  {/if}
 {/if}
 {/if}
 
@@ -151,5 +160,6 @@
     width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px;
     padding: 4px; font-size: 0.846rem; line-height: 1.2;
   }
+  .mark { color: var(--muted); font-size: 0.692rem; }
   .grid span { text-align: center; overflow-wrap: anywhere; }
 </style>

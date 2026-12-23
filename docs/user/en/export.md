@@ -27,6 +27,9 @@ the current 3D view, with sun and sky light, soft shadows, reflections and mater
 - the lawn and horizon around the house;
 - a horizontal cut, for a furnished plan seen from above.
 
+Library furniture, plants and appliances marked ◆ appear there with a detailed model, at the size and
+position of the placed object.
+
 It takes from a few seconds to several minutes depending on size and quality; you can cancel it. No AI
 model is used.
 

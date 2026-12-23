@@ -825,6 +825,9 @@ pub struct ListedItem {
     pub license: String,
     pub author: String,
     pub source: String,
+    /// Origine du modèle réaliste montré par `render.realistic` ; absente : volumes simples.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub realistic: Option<Origin3d>,
     /// Vignette SVG (vue de trois quarts).
     pub thumbnail: String,
 }
@@ -843,6 +846,7 @@ fn listed(i: &Item, lang: &str) -> ListedItem {
         license: i.license.clone(),
         author: i.author.clone(),
         source: i.source.clone(),
+        realistic: i.realistic.clone(),
         thumbnail: thumbnail(&i.id).map_or_else(
             || {
                 crate::imported::entry(&i.id)

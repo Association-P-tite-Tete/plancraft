@@ -1,5 +1,5 @@
 //! Tests de la story S06.11 : `render.realistic`, scène du projet traduite pour le moteur, coupe,
-//! annulation. Aucun moteur graphique requis (REQ-15).
+//! annulation ; story S14.23 : modèles réalistes des objets. Aucun moteur graphique requis (REQ-15).
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -9,7 +9,7 @@ use plancraft_commands::{CommandError, Env, IoError, Progress, Registry, Workspa
 use plancraft_geom::Point;
 use plancraft_render::command::registry;
 use plancraft_render::model3d::scene_3d;
-use plancraft_render::realistic::{cut, rings, Quality};
+use plancraft_render::realistic::{cut, realistic_parts, rings, scene, Load, Options, Quality};
 use serde_json::{json, Value};
 
 struct TestEnv {
@@ -287,4 +287,125 @@ fn req16_the_house_stands_on_a_lawn_under_the_sky() {
     };
     assert!(band(h - 8..h, 1) > band(h - 8..h, 2) + 10.0, "herbe");
     assert!(band(0..6, 2) > band(0..6, 0), "ciel");
+}
+
+// --- S14.23 : modèles réalistes des objets ---------------------------------------------------
+
+fn sofa(t: &mut T) -> String {
+    let level = t.level.clone();
+    t.ok(
+        "library.place",
+        json!({"level_id": level, "item_id": "sofa-3", "point": [4000, 3000]}),
+    )["object_id"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// Triangles de la scène et avertissements, avec les modèles que donne `load`.
+fn count(t: &T, load: Load) -> (usize, Vec<Value>) {
+    let d = &t.ws.docs[&t.doc];
+    let o = Options {
+        levels: None,
+        cut_height_mm: None,
+        sun: None,
+        lamps: false,
+        surroundings: false,
+        ground: false,
+    };
+    let (s, _, w) = scene(&d.project, &d.assets, &o, load);
+    (
+        s.triangle_count(),
+        w.iter().map(|w| serde_json::to_value(w).unwrap()).collect(),
+    )
+}
+
+#[test]
+fn s14_23_req03_req05_a_model_replaces_the_simple_volumes_or_a_warning_is_given() {
+    let mut t = T::new();
+    let (empty, _) = count(&t, |_| None);
+    sofa(&mut t);
+    sofa(&mut t);
+    let (simple, warnings) = count(&t, |_| None);
+    assert!(simple > empty);
+    assert_eq!(
+        warnings,
+        [json!({
+            "code": "realistic_model_missing",
+            "message_key": "warning-realistic-model-missing",
+            "params": {"item_id": "sofa-3"}
+        })]
+    );
+    let load = plancraft_commands::library::realistic_model;
+    let model = load("sofa-3").unwrap();
+    let faces: usize = model
+        .all_nodes()
+        .iter()
+        .flat_map(|n| &n.primitives)
+        .map(|p| p.indices.len() / 3)
+        .sum();
+    let (real, warnings) = count(&t, load);
+    assert_eq!(real, empty + 2 * faces);
+    assert!(warnings.is_empty());
+}
+
+#[test]
+fn s14_23_req04_the_model_fills_the_turned_and_widened_object() {
+    let mut t = T::new();
+    let id = sofa(&mut t);
+    t.ok(
+        "object.resize",
+        json!({"object_id": id, "size_mm": [2600, 1000, 850]}),
+    );
+    t.ok(
+        "object.rotate",
+        json!({"object_ids": [id], "angle_deg": 90}),
+    );
+    let level = &t.ws.docs[&t.doc].project.levels[0];
+    let o = &level.objects[0];
+    let item = plancraft_commands::library::item("sofa-3").unwrap();
+    let model = plancraft_commands::library::realistic_model("sofa-3").unwrap();
+    let all: Vec<_> = realistic_parts(level, o, item, &model)
+        .into_iter()
+        .flat_map(|(p, _)| p.positions)
+        .collect();
+    let bounds = |k: usize, q: &[[f64; 3]]| {
+        q.iter()
+            .fold((f64::MAX, f64::MIN), |b, p| (b.0.min(p[k]), b.1.max(p[k])))
+    };
+    let foot: Vec<[f64; 3]> = plancraft_commands::object::footprint(o)
+        .iter()
+        .map(|q| [q[0], q[1], 0.0])
+        .collect();
+    for k in 0..2 {
+        let (a, b) = (bounds(k, &all), bounds(k, &foot));
+        assert!((a.0 - b.0).abs() <= 10.0, "{k} : {a:?} {b:?}");
+        assert!((a.1 - b.1).abs() <= 10.0, "{k} : {a:?} {b:?}");
+    }
+    let z = bounds(2, &all);
+    assert!(z.0.abs() <= 10.0 && (z.1 - 850.0).abs() <= 10.0, "{z:?}");
+    // Le dossier est du côté opposé à l'avant de l'objet.
+    let front = plancraft_commands::object::to_level(o, [0.0, 1.0]);
+    let axis = [front[0] - o.point[0], front[1] - o.point[1]];
+    let top: Vec<f64> = all
+        .iter()
+        .filter(|p| p[2] > 750.0)
+        .map(|p| (p[0] - o.point[0]) * axis[0] + (p[1] - o.point[1]) * axis[1])
+        .collect();
+    let mean = top.iter().sum::<f64>() / top.len() as f64;
+    assert!(mean < -100.0, "{mean}");
+}
+
+#[test]
+fn s14_23_req09_the_real_time_view_keeps_the_simple_volumes() {
+    let mut t = T::new();
+    let id = sofa(&mut t);
+    let p = &t.ws.docs[&t.doc].project;
+    let n: usize = scene_3d(p, &Default::default())
+        .parts
+        .iter()
+        .filter(|x| x.object_id.to_string() == id)
+        .map(|x| x.triangles.len())
+        .sum();
+    assert!((1..500).contains(&n), "{n}");
 }

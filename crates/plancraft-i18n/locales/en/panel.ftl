@@ -19,6 +19,7 @@ panel-library-title = Library
 panel-library-search = Search for an object
 panel-library-category = Category
 panel-library-empty = No object found.
+panel-library-realistic = Realistic model in presentation images
 panel-library-catalog = Catalogue
 panel-library-blocks-title = My blocks
 panel-library-blocks-name = Block name

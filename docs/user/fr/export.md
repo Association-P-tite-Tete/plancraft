@@ -27,6 +27,9 @@ matières. Placez d'abord la vue 3D à l'endroit voulu, puis choisissez :
 - la pelouse et l'horizon autour de la maison ;
 - une coupe horizontale, pour un plan meublé vu de dessus.
 
+Les meubles, plantes et appareils de la bibliothèque marqués ◆ y apparaissent avec un modèle détaillé, à
+la taille et à la place de l'objet posé.
+
 Le calcul prend de quelques secondes à plusieurs minutes selon la taille et la qualité ; vous pouvez
 l'annuler. Il n'utilise aucun modèle d'IA.
 
