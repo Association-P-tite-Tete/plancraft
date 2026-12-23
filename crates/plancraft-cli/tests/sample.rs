@@ -12,7 +12,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use plancraft_cli::{run_steps, Script};
-use plancraft_commands::sample::{SAMPLE_APPLICATION, SAMPLE_PATH, SAMPLE_SCRIPT, TOUR_KEY};
+use plancraft_commands::sample::{
+    SAMPLE_APPLICATION, SAMPLE_PATH, SAMPLE_SCRIPT, TOUR_KEY, TOWNHOUSE_PATH, TOWNHOUSE_SCRIPT,
+};
 use plancraft_commands::{Env, IoError, Registry, Workspace};
 use plancraft_model::{read_archive, write_archive};
 use plancraft_render::command::registry;
@@ -75,9 +77,9 @@ fn ok(reg: &Registry<Workspace>, ws: &mut Workspace, name: &str, input: Value) -
 }
 
 /// Rejoue le script et rend l'archive de l'exemple (sans historique).
-fn build_sample() -> Vec<u8> {
+fn build_sample(script: &str) -> Vec<u8> {
     let script: Script =
-        serde_json::from_slice(&std::fs::read(root().join(SAMPLE_SCRIPT)).unwrap()).unwrap();
+        serde_json::from_slice(&std::fs::read(root().join(script)).unwrap()).unwrap();
     let reg = registry();
     let mut ws = workspace();
     let report = run_steps(&reg, &mut ws, &script.steps, None, "fr");
@@ -96,8 +98,18 @@ fn build_sample() -> Vec<u8> {
 /// Le fichier fourni est celui que produit le script, au format courant (piège de la story).
 #[test]
 fn exemple_a_jour() {
-    let built = build_sample();
-    let path = root().join(SAMPLE_PATH);
+    a_jour(SAMPLE_SCRIPT, SAMPLE_PATH);
+}
+
+/// Même garde pour la maison de ville, projet de référence pour développer.
+#[test]
+fn maison_de_ville_a_jour() {
+    a_jour(TOWNHOUSE_SCRIPT, TOWNHOUSE_PATH);
+}
+
+fn a_jour(script: &str, path: &str) {
+    let built = build_sample(script);
+    let path = root().join(path);
     if std::env::var_os("PLANCRAFT_UPDATE_SAMPLE").is_some() {
         std::fs::write(&path, &built).unwrap();
     }
@@ -203,6 +215,53 @@ fn req04_licence() {
     assert!(p.assets.is_empty(), "ressources : {:?}", p.assets.keys());
     assert!(p.imported_items.is_empty(), "objets importés");
     assert!(ws.docs[&doc].assets.is_empty());
+}
+
+/// Maison de ville : trois niveaux habitables et deux toits d'annexe, tous les métiers, trois
+/// planches A0, sans ressource importée, sans adresse ni personne nommée.
+#[test]
+fn maison_de_ville_contenu() {
+    let reg = registry();
+    let mut ws = user_workspace();
+    let out = ok(&reg, &mut ws, "sample.open", json!({"sample": "townhouse"}));
+    let doc = out["doc"].as_str().unwrap().to_owned();
+    let p = &ws.docs[&doc].project;
+    assert_eq!(p.levels.len(), 5);
+    assert!(p.assets.is_empty() && p.imported_items.is_empty());
+    assert!(ws.docs[&doc].assets.is_empty());
+    let d = ok(&reg, &mut ws, "project.describe", json!({ "doc": doc }));
+    let total = |k: &str| -> u64 {
+        let levels = d["levels"].as_array().unwrap();
+        levels.iter().filter_map(|l| l["counts"][k].as_u64()).sum()
+    };
+    for (kind, min) in [
+        ("wall", 30),
+        ("partition", 15),
+        ("door", 10),
+        ("window", 8),
+        ("stair", 3),
+        ("roof", 3),
+        ("furniture", 30),
+        ("cabinet", 5),
+        ("electrical", 100),
+        ("plumbing", 8),
+        ("pipe", 30),
+        ("room", 13),
+    ] {
+        assert!(total(kind) >= min, "{kind} : {} < {min}", total(kind));
+    }
+    let sheets = ok(&reg, &mut ws, "sheet.list", json!({ "doc": doc }));
+    let sheets = sheets["sheets"].as_array().unwrap();
+    assert_eq!(sheets.len(), 3);
+    assert!(sheets.iter().all(|s| s["format"] == "A0"), "{sheets:?}");
+    let a = ok(
+        &reg,
+        &mut ws,
+        "export.anonymize_preview",
+        json!({ "doc": doc }),
+    );
+    assert_eq!(a["fields"], json!([]), "aucune donnée personnelle : {a}");
+    assert_eq!(a["free_text_hits"], json!([]), "aucun texte à risque : {a}");
 }
 
 /// REQ-05 à REQ-08 : visite proposée tant qu'elle n'est ni terminée ni passée ; 6 étapes dans

@@ -27,6 +27,8 @@ lequel a raison et corrige l'autre dans la même PR.
   part, à vérifier aussi quand lui ou une crate dont il dépend change.
 - Navigateur : `cd apps/web && npm ci && npm run wasm && npm run build && npx playwright test`
   (`wasm-bindgen-cli` à la version du `Cargo.lock`).
+- Projet à ouvrir pour essayer une fonction sur un cas complet : `assets/samples/maison-de-ville.plancraft`
+  ou `sample.open` avec `{"sample": "townhouse"}`.
 - Commande ajoutée ou modifiée : `data/modes/marks.json`, textes fr et en, `docs/commands-notes.md`,
   un exemple d'appel, puis `cargo run -p plancraft-cli -- docs commands`, `… docs audit --check` et
   `PLANCRAFT_UPDATE_FIXTURES=1 cargo test -p plancraft-web -p plancraft-desktop`.

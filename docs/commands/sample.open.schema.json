@@ -7,6 +7,23 @@
     "sample_unavailable"
   ],
   "input": {
+    "$defs": {
+      "SampleKind": {
+        "description": "Exemple à ouvrir.",
+        "oneOf": [
+          {
+            "const": "single_storey",
+            "description": "Maison de plain-pied, une feuille A3 : premier contact et visite guidée.",
+            "type": "string"
+          },
+          {
+            "const": "townhouse",
+            "description": "Maison de ville à rénover, trois niveaux, trois planches A0 : projet complet.",
+            "type": "string"
+          }
+        ]
+      }
+    },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
@@ -17,6 +34,11 @@
           "string",
           "null"
         ],
+        "x-plancraft-mode": "simple"
+      },
+      "sample": {
+        "$ref": "#/$defs/SampleKind",
+        "description": "Exemple à ouvrir ; par défaut la maison de plain-pied.",
         "x-plancraft-mode": "simple"
       }
     },
