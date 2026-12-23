@@ -28,6 +28,8 @@
     "boxing.restore": "advanced",
     "boxing.update": "advanced",
     "cadastre.search": "simple",
+    "carrez.certificate": "simple",
+    "carrez.report": "simple",
     "ceiling.below": "simple",
     "ceiling.height_at": "simple",
     "ceiling.set": "simple",
