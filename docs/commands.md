@@ -11461,11 +11461,11 @@ projets du banc de performance (`plancraft-bench`) restent distincts.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
-| `sample.open` | session | Ouvre une copie du projet d'exemple fourni (maison de plain-pied d'environ 90 m²), sans chemin de fichier : l'enregistrer demande un nouveau chemin. |
+| `sample.open` | session | Ouvre une copie d'un projet d'exemple fourni (maison de plain-pied d'environ 90 m², ou maison de ville à rénover sur trois niveaux), sans chemin de fichier : l'enregistrer demande un nouveau chemin. |
 
 ### `sample.open`
 
-**session** : Ouvre une copie du projet d'exemple fourni (maison de plain-pied d'environ 90 m²), sans chemin de fichier : l'enregistrer demande un nouveau chemin.
+**session** : Ouvre une copie d'un projet d'exemple fourni (maison de plain-pied d'environ 90 m², ou maison de ville à rénover sur trois niveaux), sans chemin de fichier : l'enregistrer demande un nouveau chemin.
 
 - En bref : entrée `{language?, sample?}` ; sortie `{doc, project_id}` ; ouvre une copie sans chemin de fichier
 - La copie reçoit un identifiant de projet et des dates propres ; son historique est vide

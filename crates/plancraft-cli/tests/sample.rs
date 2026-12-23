@@ -264,6 +264,18 @@ fn maison_de_ville_contenu() {
     assert_eq!(a["free_text_hits"], json!([]), "aucun texte à risque : {a}");
 }
 
+/// Un exemple inconnu est refusé à la lecture de l'entrée, sans ouvrir de document.
+#[test]
+fn exemple_inconnu() {
+    let reg = registry();
+    let mut ws = user_workspace();
+    let e = reg
+        .execute("sample.open", json!({"sample": "castle"}), &mut ws)
+        .unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+    assert!(ws.docs.is_empty(), "aucun document ouvert");
+}
+
 /// REQ-05 à REQ-08 : visite proposée tant qu'elle n'est ni terminée ni passée ; 6 étapes dans
 /// l'ordre ; état gardé hors du projet.
 #[test]
