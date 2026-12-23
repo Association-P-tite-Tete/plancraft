@@ -10,6 +10,20 @@
   let chosen = $state(undefined);
   let shown = $derived(currentTrade(trades, chosen, active));
   let palette = $derived(trades.find((x) => x.id === shown));
+
+  // Infobulle enrichie (S25.4/REQ-09) : après 800 ms de survol d'un outil, son nom, son raccourci
+  // et la première phrase de sa page d'aide.
+  const TOOLTIP_DELAY_MS = 800;
+  let hint = $state(null);
+  let timer;
+  function hover(tool) {
+    clearTimeout(timer);
+    timer = setTimeout(() => (hint = tool.id), TOOLTIP_DELAY_MS);
+  }
+  function leave() {
+    clearTimeout(timer);
+    hint = null;
+  }
 </script>
 
 <div class="rail">
@@ -48,6 +62,11 @@
             disabled={disabled || !tool.available}
             title={tool.available ? t(`tool-${tool.id}`) : t("tool-unavailable")}
             onclick={() => pick(tool.id)}
+            onpointerenter={() => hover(tool)}
+            onpointerleave={leave}
+            onfocus={() => hover(tool)}
+            onblur={leave}
+            aria-describedby={hint === tool.id ? `hint-${tool.id}` : undefined}
           >
             <Icon id={tool.icon} size={28} />
             <span class="label">{t(`tool-${tool.id}`)}</span>
@@ -55,6 +74,13 @@
               <kbd title={t("tool-shortcut", { key: tool.shortcut })}>{tool.shortcut}</kbd>
             {/if}
           </button>
+          {#if hint === tool.id}
+            <div class="hint" role="tooltip" id="hint-{tool.id}" data-hint={tool.id}>
+              <strong>{t(`tool-${tool.id}`)}</strong>
+              {#if tool.shortcut}<kbd>{tool.shortcut}</kbd>{/if}
+              {#if tool.help}<p>{tool.help}</p>{/if}
+            </div>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -68,7 +94,7 @@
     flex-direction: column;
     gap: 6px;
     padding: 6px 4px;
-    width: 64px;
+    width: max(64px, 5rem);
     border-right: 1px solid var(--line);
     overflow-y: auto;
   }
@@ -83,7 +109,7 @@
     background: none;
   }
   .trade[aria-pressed="true"] { border-color: var(--trade); }
-  .name { font-size: 10px; line-height: 1.1; text-align: center; }
+  .name { font-size: 0.769rem; line-height: 1.1; text-align: center; }
   .palette {
     list-style: none;
     margin: 0;
@@ -103,8 +129,27 @@
     background: none;
     text-align: left;
   }
-  .tool.active { background: var(--trade); color: var(--paper); }
+  .tool.active { background: var(--trade); color: var(--paper); font-weight: 600; box-shadow: inset 4px 0 0 var(--ink); }
+  /* L'icône suit le texte de la pastille : même contraste sur la couleur du métier. */
+  .tool.active :global(.icon) { color: inherit; }
+  /* Contour de focus lisible sur la couleur du métier (S14.14/REQ-02). */
+  .tool.active:focus-visible { outline-color: var(--paper); }
   .tool:disabled { opacity: 0.45; }
   .label { flex: 1; }
-  kbd { font-size: 11px; opacity: 0.8; }
+  kbd { font-size: 0.846rem; }
+  li { position: relative; }
+  .hint {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: 100%;
+    z-index: 10;
+    padding: 6px 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--paper);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+    font-size: 0.923rem;
+  }
+  .hint p { margin: 4px 0 0; }
 </style>

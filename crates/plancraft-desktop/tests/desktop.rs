@@ -526,7 +526,15 @@ fn s14_9_rail_et_palette() {
     assert_eq!(rail[0].icon, "metier-structure");
     // REQ-04 : outils triés par rang.
     let elec: Vec<&str> = rail[3].tools.iter().map(|t| t.id.as_str()).collect();
-    assert_eq!(elec, ["outlet", "switch", "light", "panel", "circuit"]);
+    assert_eq!(
+        elec[..6],
+        ["outlet", "switch", "light", "panel", "elec-link", "circuit"]
+    );
+    // S24.8/REQ-01 : puis un outil par type d'appareil.
+    assert!(
+        elec[6..].iter().all(|id| id.starts_with("elec-")),
+        "{elec:?}"
+    );
     assert!(rail[3].tools.windows(2).all(|w| w[0].rank <= w[1].rank));
 
     // REQ-05 : mode simple, outils avancés masqués, Mur et Cloison à la même place.
@@ -574,8 +582,8 @@ fn s14_9_palette_de_l_interface_a_jour() {
     use plancraft_commands::mode::Mode;
     let reg = plancraft_render::command::registry();
     let got = serde_json::to_string_pretty(&json!({
-        "advanced": plancraft_desktop::palette::palette(&reg, Mode::Advanced),
-        "simple": plancraft_desktop::palette::palette(&reg, Mode::Simple),
+        "advanced": plancraft_desktop::palette::palette(&reg, Mode::Advanced, "fr"),
+        "simple": plancraft_desktop::palette::palette(&reg, Mode::Simple, "fr"),
     }))
     .unwrap()
         + "\n";
@@ -865,6 +873,63 @@ fn outils_cuisine_et_toiture() {
     assert_eq!(d.selection().unwrap().selection[0].category, "roof");
 }
 
+/// S13.3/REQ-05 : sélecteur de variante et comparaison de 2 à 4 variantes côte à côte.
+#[test]
+fn s13_3_variantes_dans_l_interface() {
+    let _g = gpu();
+    let dir = Dir::new("variantes");
+    let mut d = app(&dir);
+    d.new_project("Variantes").unwrap();
+    let doc = d.doc().unwrap().to_owned();
+    let main = d.variants().unwrap()["variants"][0]["variant_id"].clone();
+    assert_eq!(
+        d.variants().unwrap()["variants"].as_array().unwrap().len(),
+        1
+    );
+    let mut ids = vec![main.as_str().unwrap().to_owned()];
+    for name in ["Option A", "Option B"] {
+        let out = d
+            .execute("variant.create", json!({ "doc": doc, "name": name }))
+            .unwrap();
+        ids.push(out["variant_id"].as_str().unwrap().to_owned());
+    }
+
+    // Bascule depuis l'interface : la variante devient la courante, l'annulation revient.
+    d.switch_variant(&ids[1]).unwrap();
+    let list = d.variants().unwrap();
+    let active: Vec<&str> = list["variants"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|v| v["active"] == json!(true))
+        .map(|v| v["variant_id"].as_str().unwrap())
+        .collect();
+    assert_eq!(active, [ids[1].as_str()]);
+    d.undo().unwrap();
+    assert_eq!(d.variants().unwrap()["variants"][0]["active"], json!(true));
+
+    // Côte à côte : 3 variantes, indicateurs pour chacune.
+    let out = d.compare_variants(&ids, 320, 240).unwrap();
+    let figures = out["variants"].as_array().unwrap();
+    assert_eq!(figures.len(), 3);
+    for (f, id) in figures.iter().zip(&ids) {
+        assert_eq!(f["variant_id"], json!(id));
+        assert!(f["floor_mm2"].is_number());
+        assert!(f["rooms"].is_number());
+    }
+    // 1 ou 5 variantes : refusé.
+    assert_eq!(
+        d.compare_variants(&ids[..1], 320, 240).unwrap_err().code,
+        "invalid_input"
+    );
+    let five = vec![ids[0].clone(); 5];
+    assert_eq!(
+        d.compare_variants(&five, 320, 240).unwrap_err().code,
+        "invalid_input"
+    );
+    assert!(d.strings().contains_key("variant-compare-title"));
+}
+
 /// S14.6 : « Remplacer partout » depuis la sélection, puis annulation en une fois.
 #[test]
 fn s14_6_remplacer_partout_depuis_la_selection() {
@@ -1069,4 +1134,367 @@ fn s14_11_journal_survol_et_retour_cible() {
     assert_eq!(d.undo_to("inconnu").unwrap_err().code, "op_not_found");
     assert_eq!(walls(&mut d).len(), 1);
     assert!(d.strings().contains_key("journal-back-here"));
+}
+
+/// S25.10 : après un arrêt brutal, la reprise propose la récupération (REQ-01 à REQ-05).
+#[test]
+fn s25_10_reprise_apres_arret_brutal() {
+    let dir = Dir::new("reprise");
+    let path = dir.0.join("maison.plancraft");
+    let p = path.to_str().unwrap();
+    {
+        let mut d = app(&dir);
+        assert!(!d.begin_session());
+        d.execute("autosave.configure", json!({ "interval_s": 1 }))
+            .unwrap();
+        d.new_project("Maison").unwrap();
+        d.save(Some(p)).unwrap();
+        let doc = d.doc().unwrap().to_owned();
+        let level = d.levels().unwrap()["active"].clone();
+        d.execute(
+            "wall.create",
+            json!({ "doc": doc, "level_id": level, "points": [[0, 0], [4000, 0]], "thickness": 200 }),
+        )
+        .unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        let tick = d.execute("autosave.tick", json!({})).unwrap();
+        assert_eq!(tick["written"], json!([doc]));
+        // Arrêt brutal : ni end_session ni fermeture.
+    }
+    let saved = std::fs::read(&path).unwrap();
+    let mut d = app(&dir);
+    assert!(d.begin_session(), "arrêt non propre détecté");
+    let items = d.recoveries().unwrap();
+    assert_eq!(items.len(), 1);
+    let id = items[0]["project_id"].as_str().unwrap().to_owned();
+    // Comparer : un mur seulement dans la récupération, rien d'ouvert ni de retiré.
+    let cmp = d.compare_recovery(&id).unwrap().expect("fichier d'origine");
+    assert_eq!(
+        cmp["unmatched"]["ours"].as_array().unwrap().len(),
+        1,
+        "{cmp}"
+    );
+    assert!(d.doc().is_none());
+    assert_eq!(d.recoveries().unwrap().len(), 1);
+    // Restaurer : projet modifié, lié au fichier, fichier inchangé.
+    d.restore_recovery(&id).unwrap();
+    assert!(d.modified());
+    assert_eq!(d.path().as_deref(), Some(p));
+    assert_eq!(walls(&mut d).len(), 1);
+    assert_eq!(std::fs::read(&path).unwrap(), saved);
+    d.end_session();
+    assert!(!dir.0.join("donnees/session.lock").exists());
+}
+
+/// S25.9 : double-clic et dépôt passent par `file.open_any` (REQ-02, REQ-04, REQ-07, REQ-08).
+#[test]
+fn s25_9_open_any_opens_once_and_imports_into_the_shown_project() {
+    let dir = Dir::new("open-any");
+    let path = dir.0.join("maison.plancraft");
+    let mut d = app(&dir);
+    d.new_project("Maison").unwrap();
+    d.save(Some(path.to_str().unwrap())).unwrap();
+    d.close().unwrap();
+    let p = path.to_str().unwrap();
+    assert_eq!(d.detect(p).unwrap(), "plancraft");
+    let first = d.open_any(p).unwrap();
+    assert_eq!(first["action"], "opened");
+    let doc = d.doc().unwrap().to_owned();
+    // REQ-04 : le même fichier transmis deux fois reste un seul document.
+    let again = d.open_any(p).unwrap();
+    assert_eq!(again["already_open"], true);
+    assert_eq!(d.doc(), Some(doc.as_str()));
+    // REQ-07, REQ-08 : deux fichiers déposés, deux résultats, importés dans le projet affiché.
+    let corpus = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/corpus");
+    let dropped = [
+        corpus.join("dxf/ezdxf-small-r14.dxf"),
+        corpus.join("pdf_underlay/imagemagick-plan.png"),
+    ];
+    let results: Vec<Value> = dropped
+        .iter()
+        .map(|f| d.open_any(f.to_str().unwrap()).unwrap())
+        .collect();
+    assert_eq!(results[0]["command"], "import.dxf");
+    assert_eq!(results[1]["command"], "underlay.import");
+    assert!(results.iter().all(|r| r["doc"] == doc.as_str()));
+    assert_eq!(d.doc(), Some(doc.as_str()));
+    // REQ-09 : format inconnu, message traduit qui nomme le fichier.
+    let junk = dir.0.join("bruit.bin");
+    std::fs::write(&junk, [0u8, 159, 3, 250, 7, 1, 0, 200]).unwrap();
+    let e = d.open_any(junk.to_str().unwrap()).unwrap_err();
+    assert_eq!(e.code, "format_unknown");
+    assert!(e.message.contains("bruit.bin"), "{}", e.message);
+}
+
+/// S25.9/REQ-01 : l'installateur associe `.plancraft` à l'application, avec une icône.
+#[test]
+fn s25_9_installer_declares_the_file_association() {
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../apps/desktop");
+    let conf: Value =
+        serde_json::from_str(&std::fs::read_to_string(root.join("tauri.conf.json")).unwrap())
+            .unwrap();
+    let assoc = conf["bundle"]["fileAssociations"].as_array().unwrap();
+    assert!(assoc.iter().any(|a| a["ext"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|e| e == "plancraft")
+        && a["mimeType"] == "application/x-plancraft"));
+    let icons = conf["bundle"]["icon"].as_array().unwrap();
+    for ext in ["png", "ico", "icns"] {
+        let icon = icons
+            .iter()
+            .filter_map(Value::as_str)
+            .find(|i| i.ends_with(ext))
+            .unwrap_or_else(|| panic!("icône .{ext} absente : {icons:?}"));
+        assert!(root.join(icon).is_file(), "{icon}");
+    }
+}
+
+/// S22.2 : langue du système à la première ouverture, changée à chaud, gardée hors projet.
+#[test]
+fn s22_2_langue_changee_a_chaud() {
+    let _g = gpu();
+    let dir = Dir::new("langue");
+    let env = || Arc::new(SystemEnv::with_data_dir(dir.0.join("donnees")));
+    // REQ-01 : système en en-GB, aucune langue choisie : anglais.
+    let mut d = Desktop::with_adapter(env(), "en-GB", Adapter::Software);
+    assert_eq!(d.lang(), "en");
+    assert_eq!(d.strings()["menu-file"], "File");
+    // Système dans une langue non livrée : français.
+    assert_eq!(
+        Desktop::with_adapter(env(), "de-DE", Adapter::Software).lang(),
+        "fr"
+    );
+    d.new_project("Langue").unwrap();
+    // REQ-02 : changement sans redémarrer, textes de l'interface et messages dans la langue.
+    d.set_language("fr").unwrap();
+    assert_eq!(d.lang(), "fr");
+    assert_eq!(d.strings()["menu-file"], "Fichier");
+    assert_eq!(d.strings()["prefs-language-title"], "Langue");
+    assert_eq!(d.strings()["prefs-language-name-en"], "English");
+    assert!(!d.modified(), "la langue ne touche pas le projet");
+    assert_eq!(d.status().project.as_deref(), Some("Langue"));
+    // REQ-05 : langue non livrée refusée, langue inchangée, message dans la langue active.
+    let e = d.set_language("xx").unwrap_err();
+    assert_eq!(e.code, "unknown_language");
+    assert!(
+        e.message.contains("xx") && e.message.contains("livrée"),
+        "{}",
+        e.message
+    );
+    assert_eq!(d.lang(), "fr");
+    d.set_language("en").unwrap();
+    assert!(d
+        .set_language("xx")
+        .unwrap_err()
+        .message
+        .contains("available"));
+    // REQ-03 : redémarrage, même système en en-GB mais choix gardé.
+    d.set_language("fr").unwrap();
+    let d2 = Desktop::with_adapter(env(), "en-GB", Adapter::Software);
+    assert_eq!(d2.lang(), "fr");
+}
+
+/// S25.2 : préférences relues au démarrage (sauvegarde automatique) et langue à chaud.
+#[test]
+fn s25_2_preferences_au_demarrage() {
+    let _g = gpu();
+    let dir = Dir::new("prefs");
+    let env = || Arc::new(SystemEnv::with_data_dir(dir.0.join("donnees")));
+    let mut d = Desktop::with_adapter(env(), "fr-FR", Adapter::Software);
+    d.execute(
+        "prefs.set",
+        json!({"values": {"autosave.interval_s": 300, "autosave.keep_archives": 3}}),
+    )
+    .unwrap();
+    // REQ-11 : la langue change sans redémarrer.
+    d.execute("prefs.set", json!({"values": {"language": "en"}}))
+        .unwrap();
+    assert_eq!(d.lang(), "en");
+    assert_eq!(d.strings()["menu-file"], "File");
+    // REQ-13 : fenêtre générée depuis le schéma, un groupe par `groups`.
+    let form = d.prefs().unwrap();
+    assert_eq!(form["groups"].as_array().unwrap().len(), 6);
+    assert_eq!(form["values"]["autosave.interval_s"], 300);
+    d.set_pref("theme", json!("dark")).unwrap();
+    d.reset_prefs(&["theme".to_owned()]).unwrap();
+    assert_eq!(d.prefs().unwrap()["values"]["theme"], "system");
+    // REQ-04, REQ-10 : relu et appliqué au lancement suivant.
+    let mut d = Desktop::with_adapter(env(), "fr-FR", Adapter::Software);
+    assert_eq!(d.lang(), "en");
+    let s = d.execute("autosave.configure", json!({})).unwrap();
+    assert_eq!(s["interval_s"], 300);
+    assert_eq!(s["keep_archives"], 3);
+}
+
+/// S25.1 : écran d'accueil (récents, gabarits, valeurs par défaut) et nouveau projet guidé.
+#[test]
+fn s25_1_accueil_et_nouveau_projet() {
+    let _g = gpu();
+    let dir = Dir::new("accueil");
+    let mut d = app(&dir);
+
+    // REQ-01 : sans projet, l'écran d'accueil remplace la vue plan.
+    assert!(d.status().project.is_none());
+    let home = d.home().unwrap();
+    assert_eq!(home["open"], false);
+    assert_eq!(home["recent"], json!([]));
+
+    // REQ-10 : assistant prérempli depuis les préférences.
+    d.set_pref("country", json!("BE")).unwrap();
+    d.set_pref("units.length", json!("cm")).unwrap();
+    let home = d.home().unwrap();
+    assert_eq!(home["defaults"]["country"], "BE");
+    assert_eq!(home["defaults"]["units"]["length"], "centimeter");
+    let countries = home["countries"].as_array().unwrap();
+    assert!(countries.contains(&json!("BE")) && countries.contains(&json!("FR")));
+
+    // REQ-12 : nom vide refusé, aucun projet créé.
+    let e = d.create_project(json!({ "name": "  " })).unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+    assert!(d.doc().is_none());
+
+    // REQ-09, REQ-11 : création avec niveaux et cave, profil pays posé dans un groupe.
+    d.create_project(json!({
+        "name": "Essai",
+        "country": "BE",
+        "template_id": "",
+        "units": home["defaults"]["units"],
+        "levels": { "count": 2, "basement": true },
+    }))
+    .unwrap();
+    assert_eq!(d.status().project.as_deref(), Some("Essai"));
+    let levels = d.levels().unwrap();
+    assert_eq!(levels["levels"].as_array().unwrap().len(), 3);
+    let locale = d.ui_call("project.get_locale", json!({})).unwrap();
+    assert_eq!(locale["locale"]["jurisdiction"], "BE");
+    // Une seule annulation : projet fermé, retour à l'accueil.
+    d.undo().unwrap();
+    assert!(d.doc().is_none());
+    assert_eq!(d.home().unwrap()["open"], false);
+
+    // Pays couvert par un pack (FR) : profil posé par project.set_locale dans un groupe, que la
+    // même annulation unique défait en fermant le projet.
+    d.create_project(json!({ "name": "Essai FR", "country": "FR" }))
+        .unwrap();
+    let ops = d.ui_call("history.list", json!({})).unwrap();
+    assert_eq!(ops["ops"][0]["command"], "project.set_locale");
+    assert_eq!(ops["ops"][0]["group"]["label"], "project.new");
+    d.undo().unwrap();
+    assert!(d.doc().is_none());
+
+    // REQ-07 : gabarits fournis et de l'utilisateur.
+    d.create_project(json!({ "name": "Modèle" })).unwrap();
+    d.ui_call("template.save", json!({ "name": "Mon modèle" }))
+        .unwrap();
+    let home = d.home().unwrap();
+    let sources: Vec<&str> = home["templates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["source"].as_str().unwrap())
+        .collect();
+    assert!(
+        sources.contains(&"builtin") && sources.contains(&"user"),
+        "{sources:?}"
+    );
+    // Une autre opération après la création : annuler ne ferme plus le projet tant qu'elle
+    // n'est pas annulée.
+    d.set_tool("wall").unwrap();
+    d.pointer(Pointer::Click([200.0, 300.0])).unwrap();
+    d.pointer(Pointer::Click([600.0, 300.0])).unwrap();
+    d.key("Enter").unwrap();
+    d.undo().unwrap();
+    assert!(d.doc().is_some());
+
+    // REQ-02, REQ-04, REQ-05 : enregistré, puis fichier disparu et oublié.
+    let path = dir
+        .0
+        .join("modele.plancraft")
+        .to_string_lossy()
+        .into_owned();
+    d.save(Some(&path)).unwrap();
+    let recent = d.home().unwrap()["recent"].clone();
+    assert_eq!(recent[0]["path"], json!(path));
+    assert_eq!(recent[0]["exists"], true);
+    assert!(recent[0]["thumbnail"].is_string());
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(d.home().unwrap()["recent"][0]["exists"], false);
+    assert_eq!(d.forget_recent(&path).unwrap()["removed"], true);
+    assert_eq!(d.home().unwrap()["recent"], json!([]));
+}
+
+/// S03.11 : outils Scinder, Joindre, Prolonger et Décaler de la palette Structure.
+#[test]
+fn s03_11_outils_d_edition_des_murs() {
+    let _g = gpu();
+    let dir = Dir::new("outils-murs");
+    let mut d = app(&dir);
+    d.new_project("Murs").unwrap();
+    let doc = d.doc().unwrap().to_owned();
+    let level = d.levels().unwrap()["active"].clone();
+    let wall = |d: &mut Desktop, a: [f64; 2], b: [f64; 2]| {
+        let out = d
+            .execute(
+                "wall.create",
+                json!({ "doc": doc, "level_id": level, "points": [a, b], "thickness": 200 }),
+            )
+            .unwrap();
+        out["wall_ids"][0].as_str().unwrap().to_owned()
+    };
+    let main = wall(&mut d, [0.0, 0.0], [6000.0, 0.0]);
+    let stub = wall(&mut d, [3000.0, 1000.0], [3000.0, 3000.0]);
+    let select = |d: &mut Desktop, ids: Vec<Value>| {
+        d.execute(
+            "selection.set",
+            json!({ "doc": doc, "object_ids": ids, "mode": "replace" }),
+        )
+        .unwrap();
+    };
+    d.fit().unwrap();
+    let _ = render(&mut d);
+
+    // Prolonger : mur choisi, puis clic sur la cible.
+    d.set_tool("wall-extend").unwrap();
+    let px = d.to_screen([1000.0, 0.0]).unwrap();
+    assert_eq!(
+        d.pointer(Pointer::Click(px)).unwrap_err().code,
+        "selection_required"
+    );
+    d.set_tool("select").unwrap();
+    select(&mut d, vec![json!(stub)]);
+    d.set_tool("wall-extend").unwrap();
+    d.pointer(Pointer::Click(px)).unwrap();
+    let w = walls(&mut d);
+    let s = w.iter().find(|w| w["wall_id"] == json!(stub)).unwrap();
+    assert_eq!(s["start"], json!([3000.0, 0.0]));
+
+    // Scinder : un clic au point de coupe.
+    d.set_tool("wall-split").unwrap();
+    let _ = render(&mut d);
+    let px = d.to_screen([2000.0, 0.0]).unwrap();
+    d.pointer(Pointer::Click(px)).unwrap();
+    let w = walls(&mut d);
+    assert_eq!(w.len(), 3);
+    let piece = w
+        .iter()
+        .map(|w| w["wall_id"].clone())
+        .find(|id| *id != json!(main) && *id != json!(stub))
+        .unwrap();
+
+    // Joindre : les deux morceaux choisis, puis Entrée.
+    select(&mut d, vec![json!(main), piece]);
+    d.set_tool("wall-join").unwrap();
+    d.key("Enter").unwrap();
+    assert_eq!(walls(&mut d).len(), 2);
+
+    // Décaler : distance de la barre, positive vers la droite du tracé.
+    select(&mut d, vec![json!(main)]);
+    d.set_tool("wall-offset").unwrap();
+    d.set_tool_param("distance", json!("-0,5 m")).unwrap();
+    d.key("Enter").unwrap();
+    let w = walls(&mut d);
+    let m = w.iter().find(|w| w["wall_id"] == json!(main)).unwrap();
+    assert_eq!(m["start"], json!([0.0, 500.0]));
 }

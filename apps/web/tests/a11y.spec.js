@@ -1,0 +1,330 @@
+// S14.14 : accessibilité de l'interface. L'analyse automatique (axe-core, règles WCAG 2.2 A et
+// AA) parcourt chaque panneau dans les deux thèmes ; le parcours au clavier, le focus, le texte
+// à 200 % et le mouvement réduit sont vérifiés à part, une analyse ne les voit pas.
+import { test, expect } from "@playwright/test";
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+
+const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+const PANELS = JSON.parse(readFileSync(new URL("../../../data/ui/panels.json", import.meta.url), "utf8")).panels;
+const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+async function open(page) {
+  page.on("pageerror", (e) => console.log("erreur de la page :", e.message));
+  await page.goto("./");
+  await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+}
+
+/** Page ouverte, puis nouveau projet : l'écran d'accueil laisse la place à la vue (S25.1). */
+async function start(page) {
+  await open(page);
+  await page.locator("[data-file=new]").click();
+  await expect(page.locator("[data-project]")).toHaveText("Nouveau projet");
+}
+
+/** Commande du registre par l'interface : les panneaux se rafraîchissent. */
+const ui = (page, command, args = {}) =>
+  page.evaluate(([c, a]) => window.plancraft.backend.call("ui_call", { command: c, args: a }), [command, args]);
+
+/** Commande de lecture sur le document affiché. */
+const read = (page, name, input = {}) =>
+  page.evaluate(
+    ([n, i]) => {
+      const p = window.plancraft;
+      return JSON.parse(p.app.call("web_execute", JSON.stringify({ name: n, input: { doc: p.doc(), ...i } })));
+    },
+    [name, input],
+  );
+
+/** Petite pièce fermée, avec une porte : de quoi remplir les panneaux. */
+async function room(page) {
+  const level_id = await page.evaluate(() => window.plancraft.backend.raw("ui_state").levels.active);
+  const out = await ui(page, "wall.create", {
+    level_id,
+    points: [[0, 0], [5000, 0], [5000, 4000], [0, 4000]],
+    closed: true,
+    thickness: 200,
+  });
+  await ui(page, "door.place", { wall_id: out.wall_ids[0], offset: 2000, width: 900, height: 2150, kind: "swing" });
+}
+
+/** Défauts trouvés par axe-core : une ligne par élément, avec la règle et le sélecteur. */
+async function violations(page) {
+  if (!(await page.evaluate(() => "axe" in window))) await page.addScriptTag({ path: AXE });
+  return page.evaluate(async (tags) => {
+    const out = await window.axe.run(document, { runOnly: { type: "tag", values: tags } });
+    return out.violations.flatMap((v) => v.nodes.map((n) => `${v.id} : ${n.target.join(" ")} (${n.html.slice(0, 160)})`));
+  }, TAGS);
+}
+
+/** Tabule jusqu'à l'élément `selector` ; échoue s'il n'est pas atteignable au clavier. */
+async function tabTo(page, selector, key = "Tab") {
+  for (let i = 0; i < 150; i += 1) {
+    if (await page.evaluate((s) => !!document.activeElement?.matches(s), selector)) return;
+    await page.keyboard.press(key);
+  }
+  throw new Error(`élément hors d'atteinte au clavier : ${selector}`);
+}
+
+/** Avance de zone en zone (F6) jusqu'à `region`. */
+async function regionTo(page, region) {
+  for (let i = 0; i < 8; i += 1) {
+    await page.keyboard.press("F6");
+    const at = await page.evaluate(() => document.activeElement?.closest("[data-region]")?.dataset.region);
+    if (at === region) return;
+  }
+  throw new Error(`zone hors d'atteinte par F6 : ${region}`);
+}
+
+async function press(page, key, times) {
+  for (let i = 0; i < times; i += 1) await page.keyboard.press(key);
+}
+
+for (const theme of ["light", "dark"]) {
+  test(`REQ-03, REQ-05, REQ-09 : aucun défaut détectable, thème ${theme}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await start(page);
+    await room(page);
+    await ui(page, "mode.set", { mode: "advanced" });
+    await ui(page, "theme.set", { theme });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    // Un mur choisi : l'inspecteur montre ses champs.
+    const walls = await read(page, "wall.list");
+    await ui(page, "selection.set", { object_ids: [walls.walls[0].wall_id ?? walls.walls[0].id] });
+    const found = [];
+    for (const p of PANELS) {
+      await ui(page, "ui.layout.set", { slots: { left: [], right: [p.id], bottom: [] } });
+      await expect(page.locator(`[data-panel-id="${p.id}"] > *`).first()).toBeVisible();
+      for (const v of await violations(page)) found.push(`${p.id} · ${v}`);
+    }
+    await page.keyboard.press("Control+,");
+    await expect(page.locator("[data-prefs-modal] input, [data-prefs-modal] select").first()).toBeVisible();
+    for (const v of await violations(page)) found.push(`preferences · ${v}`);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+e");
+    await expect(page.locator("[data-export-dialog]")).toBeVisible();
+    for (const v of await violations(page)) found.push(`export · ${v}`);
+    expect([...new Set(found)]).toEqual([]);
+  });
+}
+
+// S24.13 : la petite pièce laisse le panneau Conformité presque vide ; un escalier trop court le
+// remplit, et une règle dépliée montre son explication.
+for (const theme of ["light", "dark"]) {
+  test(`REQ-03, REQ-05 : panneau Conformité avec des points et une règle dépliée, thème ${theme}`, async ({ page }) => {
+    await start(page);
+    await room(page);
+    await ui(page, "theme.set", { theme });
+    const from_level_id = await page.evaluate(() => window.plancraft.backend.raw("ui_state").levels.active);
+    const up = await ui(page, "level.create", { name: "R+1", kind: "storey", storey_height: 2700, floor_thickness: 220 });
+    await ui(page, "stair.create", {
+      from_level_id, to_level_id: up.level_id, shape: "straight", origin: [1000, 1500], direction_deg: 0, width: 900, going: 200,
+    });
+    await ui(page, "ui.layout.set", { slots: { left: [], right: ["checks"], bottom: [] } });
+    await page.locator("[data-finding-explain]").first().click();
+    await expect(page.locator("[data-rule-explain]").first()).toBeVisible();
+    expect(await violations(page)).toEqual([]);
+  });
+}
+
+for (const theme of ["light", "dark"]) {
+  test(`REQ-03, REQ-05 : écran d'accueil et assistant de nouveau projet, thème ${theme}`, async ({ page }) => {
+    await open(page);
+    await page.evaluate((v) => { document.documentElement.dataset.theme = v; }, theme);
+    const found = [];
+    await expect(page.locator("[data-home]")).toBeVisible();
+    for (const v of await violations(page)) found.push(`accueil · ${v}`);
+    await page.locator("[data-home-new]").click();
+    await expect(page.locator("[data-newproject]")).toBeVisible();
+    for (const v of await violations(page)) found.push(`assistant · ${v}`);
+    expect(found).toEqual([]);
+  });
+}
+
+test("REQ-09 : un bouton sans nom fait échouer le contrôle, qui le nomme", async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => {
+    const b = document.createElement("button");
+    b.id = "bouton-sans-nom";
+    document.querySelector("[data-region=files]").append(b);
+  });
+  const found = await violations(page);
+  expect(found.some((v) => v.startsWith("button-name") && v.includes("#bouton-sans-nom"))).toBe(true);
+});
+
+test("REQ-01 : murs, porte, annulation et enregistrement au clavier seul", async ({ page }) => {
+  await start(page);
+  // Outil Mur dans la palette, puis la vue : départ, 4 m à droite, 3 m en bas, fin.
+  await regionTo(page, "rail");
+  await tabTo(page, "[data-tool=wall]");
+  await page.keyboard.press("Enter");
+  await regionTo(page, "view");
+  await expect(page.locator("[data-view-hint]")).toBeVisible();
+  const walls = async () => (await read(page, "wall.list")).walls;
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Space");
+  const step = await page.evaluate(() => {
+    const at = () => window.plancraft.backend.raw("ui_state").status.cursor;
+    window.before = at();
+    return at();
+  });
+  await page.keyboard.press("ArrowRight");
+  const moved = await page.evaluate(() => window.plancraft.backend.raw("ui_state").status.cursor);
+  const mm = moved[0] - step[0];
+  expect(mm).toBeGreaterThan(0);
+  await press(page, "ArrowRight", Math.round(4000 / mm) - 1);
+  await page.keyboard.press("Space");
+  await press(page, "ArrowDown", Math.round(3000 / mm));
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Enter");
+  expect(await walls()).toHaveLength(2);
+
+  // Porte au milieu du deuxième mur.
+  await regionTo(page, "rail");
+  await tabTo(page, "[data-trade=openings]");
+  await page.keyboard.press("Enter");
+  await tabTo(page, "[data-tool=door]");
+  await page.keyboard.press("Enter");
+  await regionTo(page, "view");
+  await press(page, "ArrowUp", Math.round(1500 / mm) + 1);
+  await page.keyboard.press("Space");
+  const doors = async () => (await read(page, "project.describe", { categories: ["door"] })).objects;
+  expect(await doors()).toHaveLength(1);
+  await page.keyboard.press("Control+z");
+  expect(await doors()).toHaveLength(0);
+
+  // Enregistrer sous, depuis la barre de fichiers.
+  await page.evaluate(() => { window.showSaveFilePicker = undefined; });
+  await regionTo(page, "files");
+  await tabTo(page, "[data-file=save_as]");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Enter")]);
+  expect(download.suggestedFilename()).toMatch(/\.plancraft$/);
+});
+
+test("REQ-02 : contour de focus d'au moins 2 px, contraste 3:1 avec le fond", async ({ page }) => {
+  await start(page);
+  await regionTo(page, "rail");
+  const seen = [];
+  for (let i = 0; i < 12; i += 1) {
+    const f = await page.evaluate(() => {
+      const el = document.activeElement;
+      const lum = (c) => {
+        const [r, g, b] = c.match(/[\d.]+/g).map(Number).map((v) => v / 255)
+          .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      let bg = el;
+      while (bg && /rgba\(.*, 0\)|transparent/.test(getComputedStyle(bg).backgroundColor)) bg = bg.parentElement;
+      const s = getComputedStyle(el);
+      const [a, b] = [lum(s.outlineColor), lum(getComputedStyle(bg ?? document.body).backgroundColor)];
+      return {
+        name: el.dataset.tool ?? el.dataset.trade ?? el.tagName,
+        style: s.outlineStyle,
+        width: parseFloat(s.outlineWidth),
+        contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
+      };
+    });
+    seen.push(f);
+    await page.keyboard.press("Tab");
+  }
+  expect(seen.filter((f) => f.style !== "solid" || f.width < 2 || f.contrast < 3)).toEqual([]);
+});
+
+test("REQ-03, REQ-04 : outils nommés, état pressé, outil actif et erreur sans la couleur", async ({ page }) => {
+  await start(page);
+  await page.locator("[data-tool=wall]").click();
+  const tools = await page.locator("[data-palette] button").evaluateAll((all) =>
+    all.map((b) => ({ name: b.innerText.trim(), pressed: b.getAttribute("aria-pressed"), weight: getComputedStyle(b).fontWeight })),
+  );
+  expect(tools.length).toBeGreaterThan(0);
+  expect(tools.filter((x) => !x.name || !["true", "false"].includes(x.pressed))).toEqual([]);
+  // L'outil actif se distingue aussi par la graisse, donc en niveaux de gris.
+  const [on, off] = [tools.filter((x) => x.pressed === "true"), tools.filter((x) => x.pressed === "false")];
+  expect(on).toHaveLength(1);
+  expect(off.some((x) => x.weight === on[0].weight)).toBe(false);
+  const mark = await page.evaluate(() => {
+    const p = document.createElement("p");
+    p.className = "error";
+    document.body.append(p);
+    return getComputedStyle(p, "::before").content;
+  });
+  expect(mark).toContain("⚠");
+});
+
+test("REQ-06 : texte à 200 %, aucun libellé coupé, vue encore utilisable", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await start(page);
+  await room(page);
+  await page.locator("[data-tool=wall]").click();
+  await page.addStyleTag({ content: ":root { font-size: 162.5% !important; }" });
+  await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+  await page.waitForTimeout(300);
+  const cut = await page.evaluate(() => {
+    const out = [];
+    const walker = document.createTreeWalker(document.querySelector(".web"), NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.data.trim()) continue;
+      const own = n.parentElement;
+      if (getComputedStyle(own).visibility === "hidden" || own.closest("select, svg, [aria-hidden=true]")) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      const r = range.getBoundingClientRect();
+      if (r.width === 0) continue;
+      // Coupé : dépasse un ancêtre qui cache le débordement avant d'en trouver un qui défile.
+      let [x, y] = [true, true];
+      for (let p = own; p && (x || y); p = p.parentElement) {
+        const s = getComputedStyle(p);
+        const b = p.getBoundingClientRect();
+        if (/auto|scroll/.test(s.overflowX)) x = false;
+        if (/auto|scroll/.test(s.overflowY)) y = false;
+        const hidden = (v) => /hidden|clip/.test(v);
+        if ((x && hidden(s.overflowX) && (r.right > b.right + 2 || r.left < b.left - 2)) ||
+            (y && hidden(s.overflowY) && (r.bottom > b.bottom + 2 || r.top < b.top - 2))) {
+          out.push(`${n.data.trim().slice(0, 40)} · ${p.className || p.tagName}`);
+          break;
+        }
+      }
+    }
+    return out;
+  });
+  expect(cut).toEqual([]);
+  const view = await page.locator("canvas[tabindex]").boundingBox();
+  expect(view.width).toBeGreaterThan(300);
+  expect(view.height).toBeGreaterThan(200);
+});
+
+test("REQ-07 : mouvement réduit, transitions à zéro", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await start(page);
+  const d = await page.evaluate(() => {
+    const p = document.createElement("p");
+    p.style.cssText = "transition: opacity 2s; animation: x 2s infinite";
+    document.body.append(p);
+    const s = getComputedStyle(p);
+    return [s.transitionDuration, s.animationDuration];
+  });
+  expect(d.map(parseFloat)).toEqual([0, 0]);
+});
+
+test("REQ-08 : liste des objets, flèches puis Entrée, choisi dans la vue et l'inspecteur", async ({ page }) => {
+  await start(page);
+  await room(page);
+  await ui(page, "ui.layout.set", { slots: { left: [], right: ["outline", "inspector"], bottom: [] } });
+  const list = page.locator("[data-outline-list]");
+  await expect(list).toBeVisible();
+  await regionTo(page, "side");
+  await tabTo(page, "[data-outline-list]");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  const second = page.locator("[data-outline-list] [role=option]").nth(1);
+  await expect(second).toHaveAttribute("aria-selected", "true");
+  await expect(second).toContainText("Mur");
+  expect((await read(page, "selection.get")).object_ids).toEqual([await second.getAttribute("data-object")]);
+  await expect(page.locator(".inspector [data-field]").first()).toBeVisible();
+  // Maj+Entrée ajoute, le filtre réduit la liste.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Shift+Enter");
+  await expect(page.locator("[data-outline-list] [aria-selected=true]")).toHaveCount(2);
+  await page.locator("[data-outline-filter]").selectOption("door");
+  await expect(page.locator("[data-outline-list] [role=option]")).toHaveCount(1);
+});

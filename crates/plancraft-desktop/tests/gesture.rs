@@ -118,7 +118,8 @@ fn req04_req05_hote() {
     let out = d.execute("opening.list", json!({ "doc": doc })).unwrap();
     let o = &out["openings"][0];
     assert!(
-        (o["offset"].as_f64().unwrap() - 1500.0).abs() < 5.0,
+        // S24.4 : le curseur vise le milieu de la porte (830 mm), l'offset en est le bord.
+        (o["offset"].as_f64().unwrap() - (1500.0 - 415.0)).abs() < 5.0,
         "{out}"
     );
     assert_eq!(d.history_len(), before + 1);
@@ -260,9 +261,17 @@ fn req11_longueur_au_clavier() {
 fn req16_erreur_de_commande() {
     let _g = gpu();
     let dir = Dir::new("erreur");
-    let (mut d, _, _) = app(&dir);
+    let (mut d, doc, _) = app(&dir);
+    // S24.5 : sans niveau supérieur, l'outil refuse dès le premier clic ; on donne un étage et
+    // un nombre de marches que la commande refuse (marches trop hautes).
+    d.execute(
+        "level.create",
+        json!({ "doc": doc, "name": "R+1", "kind": "storey", "storey_height": 2700.0,
+                "floor_thickness": 220.0 }),
+    )
+    .unwrap();
     d.set_tool("stair").unwrap();
-    // Escalier sur un seul niveau : pas de niveau d'arrivée, la commande refuse.
+    d.set_tool_param("risers", json!(6)).unwrap();
     click(&mut d, [0.0, 0.0]);
     let e = try_click(&mut d, [3000.0, 0.0]).unwrap_err();
     assert!(!e.message.is_empty() && e.message != e.code, "{e:?}");
@@ -318,11 +327,21 @@ fn req19_req20_poignee_generique() {
         axis: Some([0.0, 1.0]),
         command: "wall.update".into(),
         field: "height".into(),
+        role: None,
+        value: None,
+        also: None,
         step: None,
         input: json!({ "doc": doc, "wall_id": wall })
             .as_object()
             .cloned()
             .unwrap(),
+        center: None,
+        base: None,
+        scale: None,
+        range: None,
+        range_error: None,
+        unit: Default::default(),
+        relative: false,
     };
     let height = |d: &mut Desktop| {
         d.execute("wall.list", json!({ "doc": doc })).unwrap()["walls"][0]["height"]

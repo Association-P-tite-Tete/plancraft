@@ -16,3 +16,8 @@ legend-phase-show-hint = Show the phase legend
 legend-phase-view-hint = Show this state in the view
 legend-phase-tool = Created object: { $state }
 legend-phase-state = State: { $state }
+
+# Water networks in a legend
+legend-pipe-cold = Cold water
+legend-pipe-hot = Hot water
+legend-pipe-waste = Drainage

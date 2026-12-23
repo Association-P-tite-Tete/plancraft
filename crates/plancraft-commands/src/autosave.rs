@@ -85,9 +85,28 @@ pub(crate) fn recovery_newer_than(
     saved_at(&bytes).filter(|at| at > file_saved_at)
 }
 
-/// Supprime la récupération du projet (enregistré ou fermé normalement).
+/// Supprime la récupération du projet (enregistré ou fermé normalement) et sa fiche (S25.10).
 pub(crate) fn forget_recovery(ws: &Workspace, id: ProjectId) {
     let _ = ws.env().data_delete(&recovery_key(id));
+    crate::recovery::forget(ws, id);
+}
+
+/// Range `bytes` comme nouvelle archive datée du projet, sans rétention (récupération
+/// abandonnée, S25.10/REQ-05) ; rend son identifiant.
+pub(crate) fn store_archive(
+    ws: &Workspace,
+    id: ProjectId,
+    bytes: &[u8],
+) -> Result<String, IoError> {
+    let env = ws.env();
+    let existing = list(env, id)?;
+    let mut ms = env.now_millis().max(0);
+    while existing.iter().any(|(a, _)| *a == format!("{ms:015}")) {
+        ms += 1;
+    }
+    let archive_id = format!("{ms:015}");
+    env.data_write(&archive_key(id, &archive_id), bytes)?;
+    Ok(archive_id)
 }
 
 /// Garde le contenu actuel de `path` comme archive datée, puis applique la rétention
@@ -230,6 +249,8 @@ impl Session<Workspace> for AutosaveTick {
             let bytes = write_archive(&d.project, &d.assets, &extra, APPLICATION, ws.now());
             match ws.env().data_write(&recovery_key(d.project.id), &bytes) {
                 Ok(()) => {
+                    // Fiche de la récupération : fichier d'origine (S25.10).
+                    crate::recovery::note_recovery(ws, d.project.id, d.path.as_deref());
                     let s = &mut ws.doc_mut(&doc)?.save_state;
                     s.recovered_revision = s.revision;
                     out.written.push(doc);
@@ -345,7 +366,7 @@ impl Session<Workspace> for ArchiveRestore {
             .env()
             .data_read(&key)
             .map_err(|_| not_found(&input.archive_id))?;
-        let (mut document, warnings, _) = load_document(&bytes, &key)?;
+        let (mut document, warnings, _, _) = load_document(&bytes, &key)?;
         // La récupération reprend le travail sur le même fichier ; une archive datée s'ouvre
         // sans fichier, pour ne pas écraser la version courante par mégarde.
         if recovery {

@@ -1,5 +1,5 @@
 //! Disposition de la fenêtre (S14.1/REQ-02) : barre d'outils en haut, rail des métiers et
-//! palette à gauche (S14.9), panneau latéral (inspecteur et journal) à droite, barre de
+//! palette à gauche (S14.9), onglets de vues au-dessus de la vue (S24.3), panneau latéral (inspecteur et journal) à droite, barre de
 //! commande sous la vue (S14.10), barre d'état en bas, vue plan au centre. Les panneaux sont
 //! des webviews enfants posées à côté de la vue, jamais par-dessus (spike S00.7, condition 2).
 
@@ -11,8 +11,13 @@ pub const STATUS: f64 = 26.0;
 pub const SIDE: f64 = 320.0;
 /// Hauteur de la barre de commande, bande sous la vue (S14.10).
 pub const COMMANDBAR: f64 = 40.0;
+/// Hauteur de la barre des onglets de vues, au-dessus de la vue (S24.3).
+pub const VIEWS: f64 = 30.0;
 /// Largeur du rail des métiers et de la palette du métier choisi (S14.9).
 pub const RAIL: f64 = 220.0;
+
+/// Agrandissement du texte pris en compte au plus.
+pub const TEXT_MAX: f64 = 2.5;
 
 /// Zones d'une fenêtre de `width` × `height` pixels physiques à l'échelle `scale`.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -23,6 +28,11 @@ pub struct Layout {
     /// Hauteur (pixels logiques) prise en haut de la fenêtre par la barre de menus quand elle en
     /// fait partie (GTK, Linux) ; 0 ailleurs. Les panneaux se placent sous elle, la vue aussi.
     top: f64,
+    /// Hauteur (pixels logiques) du bandeau de proposition, au-dessus de la barre de commande
+    /// (S14.13) ; 0 sans proposition ni demande.
+    band: f64,
+    /// Agrandissement du texte demandé au système (S14.14/REQ-06) : 1 par défaut.
+    text: f64,
 }
 
 impl Layout {
@@ -32,6 +42,8 @@ impl Layout {
             height: f64::from(height),
             scale: if scale > 0.0 { scale } else { 1.0 },
             top: 0.0,
+            band: 0.0,
+            text: 1.0,
         }
     }
 
@@ -39,6 +51,49 @@ impl Layout {
     pub fn with_top(mut self, top: f64) -> Self {
         self.top = top.max(0.0);
         self
+    }
+
+    /// Avec un texte agrandi `text` fois : les bandes et les panneaux suivent, pour ne couper
+    /// aucun libellé (S14.14/REQ-06).
+    pub fn with_text(mut self, text: f64) -> Self {
+        self.text = if text.is_finite() {
+            text.clamp(1.0, TEXT_MAX)
+        } else {
+            1.0
+        };
+        self
+    }
+
+    /// Avec un bandeau de `band` pixels logiques au texte normal, agrandi comme les autres
+    /// bandes et pris sur la vue, au plus la moitié de sa hauteur. À appeler après
+    /// [`Self::with_top`] et [`Self::with_text`].
+    pub fn with_band(mut self, band: f64) -> Self {
+        let free = self.logical().1 - self.bars();
+        self.band = self.tall(band).clamp(0.0, (free / 2.0).max(0.0));
+        self
+    }
+
+    /// Hauteur des bandes fixes au-dessus et au-dessous de la vue.
+    fn bars(&self) -> f64 {
+        self.tall(TOOLBAR) + self.tall(VIEWS) + self.tall(STATUS) + self.tall(COMMANDBAR)
+    }
+
+    /// Hauteur d'une bande au texte agrandi.
+    fn tall(&self, height: f64) -> f64 {
+        height * self.text
+    }
+
+    /// Largeur d'un panneau au texte agrandi, bornée à une part de la fenêtre pour garder la vue.
+    fn wide(&self, width: f64, share: f64) -> f64 {
+        (width * self.text).min((self.width / self.scale * share).max(width))
+    }
+
+    fn rail_width(&self) -> f64 {
+        self.wide(RAIL, 0.3)
+    }
+
+    fn side_width(&self) -> f64 {
+        self.wide(SIDE, 0.35)
     }
 
     /// Taille de la zone des panneaux (sous la barre de menus).
@@ -53,24 +108,35 @@ impl Layout {
     pub fn view(&self) -> [f64; 4] {
         let (w, h) = self.logical();
         [
-            RAIL,
-            TOOLBAR,
-            (w - SIDE - RAIL).max(1.0),
-            (h - TOOLBAR - STATUS - COMMANDBAR).max(1.0),
+            self.rail_width(),
+            self.tall(TOOLBAR) + self.tall(VIEWS),
+            (w - self.side_width() - self.rail_width()).max(1.0),
+            (h - self.bars() - self.band).max(1.0),
         ]
     }
 
-    /// Barre de commande : bande sous la vue, de même largeur, hors de la surface de rendu
+    /// Barre des onglets de vues : bande au-dessus de la vue, de même largeur (S24.3).
+    pub fn views(&self) -> [f64; 4] {
+        let v = self.view();
+        [v[0], self.tall(TOOLBAR), v[2], self.tall(VIEWS)]
+    }
+
+    /// Barre de commande et bandeau de proposition : bande sous la vue, de même largeur, hors de la surface de rendu
     /// (S14.10, ADR 0001 : pas de superposition).
     pub fn commandbar(&self) -> [f64; 4] {
         let v = self.view();
-        [v[0], v[1] + v[3], v[2], COMMANDBAR]
+        [v[0], v[1] + v[3], v[2], self.tall(COMMANDBAR) + self.band]
     }
 
     /// Rail des métiers et palette, à gauche de la vue (S14.9).
     pub fn rail(&self) -> [f64; 4] {
         let (_, h) = self.logical();
-        [0.0, TOOLBAR, RAIL, (h - TOOLBAR - STATUS).max(1.0)]
+        [
+            0.0,
+            self.tall(TOOLBAR),
+            self.rail_width(),
+            (h - self.tall(TOOLBAR) - self.tall(STATUS)).max(1.0),
+        ]
     }
 
     /// Vue plan dans la fenêtre (barre de menus comprise), en pixels logiques.
@@ -88,22 +154,22 @@ impl Layout {
 
     pub fn toolbar(&self) -> [f64; 4] {
         let (w, _) = self.logical();
-        [0.0, 0.0, w, TOOLBAR]
+        [0.0, 0.0, w, self.tall(TOOLBAR)]
     }
 
     pub fn side(&self) -> [f64; 4] {
         let (w, h) = self.logical();
         [
-            (w - SIDE).max(0.0),
-            TOOLBAR,
-            SIDE.min(w),
-            (h - TOOLBAR - STATUS).max(1.0),
+            (w - self.side_width()).max(0.0),
+            self.tall(TOOLBAR),
+            self.side_width().min(w),
+            (h - self.tall(TOOLBAR) - self.tall(STATUS)).max(1.0),
         ]
     }
 
     pub fn status(&self) -> [f64; 4] {
         let (w, h) = self.logical();
-        [0.0, (h - STATUS).max(0.0), w, STATUS]
+        [0.0, (h - self.tall(STATUS)).max(0.0), w, self.tall(STATUS)]
     }
 
     /// Point de saisie (pixels physiques) → point de la vue, s'il y est. Sous Linux, la vue est
@@ -134,21 +200,46 @@ mod tests {
     #[test]
     fn zones_cover_the_window_without_overlap() {
         let l = Layout::new(2560, 1600, 2.0);
-        assert_eq!(l.view(), [220.0, 44.0, 740.0, 690.0]);
-        assert_eq!(l.view_px(), [440, 88, 1480, 1380]);
+        assert_eq!(l.view(), [220.0, 74.0, 740.0, 660.0]);
+        assert_eq!(l.views(), [220.0, 44.0, 740.0, 30.0]);
+        assert_eq!(l.view_px(), [440, 148, 1480, 1320]);
         assert_eq!(l.commandbar(), [220.0, 734.0, 740.0, 40.0]);
         assert_eq!(l.rail(), [0.0, 44.0, 220.0, 730.0]);
         assert_eq!(l.side(), [960.0, 44.0, 320.0, 730.0]);
         assert_eq!(l.status(), [0.0, 774.0, 1280.0, 26.0]);
-        assert_eq!(l.in_view([450.0, 90.0]), Some([10.0, 2.0]));
-        assert_eq!(l.in_view([450.0, 10.0]), None);
+        assert_eq!(l.in_view([450.0, 150.0]), Some([10.0, 2.0]));
+        assert_eq!(l.in_view([450.0, 100.0]), None);
         assert_eq!(l.in_view([10.0, 200.0]), None);
         assert_eq!(l.in_view([1930.0, 200.0]), None);
         // Barre de menus GTK de 24 px : panneaux et vue en dessous.
         let l = Layout::new(1280, 800, 1.0).with_top(24.0);
-        assert_eq!(l.view(), [220.0, 44.0, 740.0, 666.0]);
-        assert_eq!(l.view_px(), [220, 68, 740, 666]);
+        assert_eq!(l.view(), [220.0, 74.0, 740.0, 636.0]);
+        assert_eq!(l.view_px(), [220, 98, 740, 636]);
         assert_eq!(l.commandbar(), [220.0, 710.0, 740.0, 40.0]);
         assert_eq!(l.status(), [0.0, 750.0, 1280.0, 26.0]);
+        // Bandeau de proposition (S14.13) : pris sur la vue, jamais par-dessus.
+        let b = l.with_band(190.0);
+        assert_eq!(b.view(), [220.0, 74.0, 740.0, 446.0]);
+        assert_eq!(b.commandbar(), [220.0, 520.0, 740.0, 230.0]);
+        assert_eq!(b.status(), l.status());
+        let small = Layout::new(720, 300, 1.0).with_band(190.0);
+        assert_eq!(small.view()[3], 80.0);
+    }
+
+    #[test]
+    fn enlarged_text_grows_bars_and_keeps_the_view() {
+        let l = Layout::new(1280, 800, 1.0).with_text(2.0);
+        assert_eq!(l.toolbar()[3], 88.0);
+        assert_eq!(l.status(), [0.0, 748.0, 1280.0, 52.0]);
+        assert_eq!(l.rail()[2], 384.0);
+        assert_eq!(l.side()[2], 448.0);
+        assert_eq!(l.view(), [384.0, 148.0, 448.0, 520.0]);
+        // Le bandeau de proposition grandit aussi, sans prendre plus de la moitié de la vue.
+        assert_eq!(l.with_band(100.0).view()[3], 320.0);
+        assert_eq!(l.with_band(190.0).view()[3], 260.0);
+        // Valeurs absurdes : bornées.
+        let same = Layout::new(1280, 800, 1.0);
+        assert_eq!(same.with_text(f64::NAN), same);
+        assert_eq!(same.with_text(0.5), same);
     }
 }

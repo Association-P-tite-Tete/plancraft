@@ -56,8 +56,17 @@ fn req02_filtre_par_metier() {
         .iter()
         .map(|c| c["name"].as_str().unwrap())
         .collect();
-    assert_eq!(names, ["door.place", "window.place"]);
-    let window = &commands[1];
+    // S24.4 : ouverture libre et niche rejoignent le métier.
+    assert_eq!(
+        names,
+        [
+            "door.place",
+            "niche.place",
+            "opening.free.place",
+            "window.place"
+        ]
+    );
+    let window = &commands[3];
     let ids: Vec<&str> = window["tools"]
         .as_array()
         .unwrap()
@@ -213,7 +222,16 @@ fn s24_1_req01_chaque_outil_a_un_geste() {
         }
         if t.gesture == Gesture::Host {
             let host = t.host.as_deref().expect("hôte");
-            assert_eq!(t.fills, [format!("{host}_id"), "offset".to_owned()]);
+            // Position le long de l'hôte facultative (élévation d'un mur, S24.3/REQ-10).
+            // Mur cible d'un autre mur (`to_wall_id`), point de coupe `at` (S03.11).
+            let ids = [format!("{host}_id"), format!("to_{host}_id")];
+            assert!(ids.contains(&t.fills[0]), "{}", t.id);
+            assert!(
+                t.fills.len() == 1
+                    || (t.fills.len() == 2 && ["offset", "at"].contains(&t.fills[1].as_str())),
+                "{}",
+                t.id
+            );
         }
     }
     let gesture = |id: &str| TOOLS.iter().find(|t| t.id == id).unwrap().gesture;
@@ -236,7 +254,7 @@ fn s24_1_req01_chaque_outil_a_un_geste() {
         shortcut: None,
         defaults: "",
         gesture: Gesture::Host,
-        host: Some("level"),
+        host: Some("door"),
     };
     let err = reg.declare_tools(&[bad]).unwrap_err();
     assert_eq!(err.code, "tool_gesture_invalid");

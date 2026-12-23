@@ -1,0 +1,272 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les diagnostics avec leur fin de validité, leur statut et les alertes d'expiration.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "lot_id": {
+        "description": "Seulement les diagnostics de ce lot et ceux de tout le bien.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Alert": {
+        "description": "Alerte de projet (REQ-04) : diagnostic expiré ou bientôt expiré.",
+        "properties": {
+          "diagnostic_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/$defs/Status"
+          },
+          "type": {
+            "$ref": "#/$defs/DiagnosticKind"
+          },
+          "valid_until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "diagnostic_id",
+          "type",
+          "status"
+        ],
+        "type": "object"
+      },
+      "DiagnosticKind": {
+        "description": "Type de diagnostic (S21.1/REQ-02).",
+        "oneOf": [
+          {
+            "const": "asbestos",
+            "description": "Amiante.",
+            "type": "string"
+          },
+          {
+            "const": "lead",
+            "description": "Plomb (constat de risque d'exposition).",
+            "type": "string"
+          },
+          {
+            "const": "termites",
+            "description": "Termites.",
+            "type": "string"
+          },
+          {
+            "const": "electrical",
+            "description": "Installation intérieure d'électricité.",
+            "type": "string"
+          },
+          {
+            "const": "gas",
+            "description": "Installation intérieure de gaz.",
+            "type": "string"
+          },
+          {
+            "const": "dpe",
+            "description": "Performance énergétique.",
+            "type": "string"
+          },
+          {
+            "const": "risks",
+            "description": "État des risques.",
+            "type": "string"
+          },
+          {
+            "const": "sanitation",
+            "description": "Assainissement non collectif.",
+            "type": "string"
+          },
+          {
+            "const": "measurement",
+            "description": "Mesurage (surface privative ou habitable).",
+            "type": "string"
+          }
+        ]
+      },
+      "DiagnosticUsage": {
+        "description": "Usage pour lequel le diagnostic est produit : les durées diffèrent.",
+        "oneOf": [
+          {
+            "const": "sale",
+            "description": "Vente.",
+            "type": "string"
+          },
+          {
+            "const": "rental",
+            "description": "Location.",
+            "type": "string"
+          }
+        ]
+      },
+      "ListEntry": {
+        "properties": {
+          "below_threshold": {
+            "type": "boolean"
+          },
+          "date": {
+            "type": "string"
+          },
+          "days_left": {
+            "description": "Jours restants jusqu'à la fin (négatif ou nul : expiré).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "file": {
+            "description": "Rapport joint (ressource du projet).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "lot_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "description": "Précision : `below_threshold`, `no_fixed_term`, `renew_required`, `legacy_dpe`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "result": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rule_id": {
+            "description": "Règle du référentiel appliquée.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/$defs/Status"
+          },
+          "type": {
+            "$ref": "#/$defs/DiagnosticKind"
+          },
+          "usage": {
+            "$ref": "#/$defs/DiagnosticUsage"
+          },
+          "valid_until": {
+            "description": "Fin de validité exclue : le diagnostic n'est plus valable ce jour-là. `null` : sans limite\nde durée, non exigé pour cet usage, à refaire ou sans règle pour ce pays.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "date",
+          "usage",
+          "status",
+          "below_threshold"
+        ],
+        "type": "object"
+      },
+      "Status": {
+        "description": "État d'un diagnostic à une date (REQ-05).",
+        "oneOf": [
+          {
+            "const": "valid",
+            "description": "Valable, sans fin proche.",
+            "type": "string"
+          },
+          {
+            "const": "expiring_soon",
+            "description": "Fin de validité dans moins de 30 jours (REQ-04).",
+            "type": "string"
+          },
+          {
+            "const": "expired",
+            "description": "Plus valable.",
+            "type": "string"
+          },
+          {
+            "const": "not_required",
+            "description": "Pas exigé pour cet usage (termites ou assainissement en location).",
+            "type": "string"
+          },
+          {
+            "const": "unknown",
+            "description": "Pas de règle dans le référentiel pour ce pays : validité inconnue.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "alerts": {
+        "description": "Diagnostics expirés ou dont la fin est dans moins de 30 jours.",
+        "items": {
+          "$ref": "#/$defs/Alert"
+        },
+        "type": "array"
+      },
+      "diagnostics": {
+        "description": "Diagnostics par type puis par date.",
+        "items": {
+          "$ref": "#/$defs/ListEntry"
+        },
+        "type": "array"
+      },
+      "today": {
+        "description": "Date du jour utilisée pour les statuts.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "today",
+      "diagnostics",
+      "alerts"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "diagnostic.list"
+}

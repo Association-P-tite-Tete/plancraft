@@ -2,10 +2,14 @@
 //! réglée (centre, zoom, niveau), sélection par clic et surimpressions (objets sélectionnés,
 //! aperçu de l'outil en cours) tracées sur l'image sans refaire le pavage.
 
+use std::collections::{BTreeMap, BTreeSet};
+
+use plancraft_commands::proposal::{diff, proposed_workspace, ChangedObject, Proposal};
 use plancraft_commands::{CommandError, Workspace};
 use plancraft_model::ProjectId;
 
 use crate::command::{plan_drawing_as_set, RenderInput};
+use crate::index::SpatialIndex;
 use crate::scene::{Point, Scene};
 use crate::{Image, PlanRenderer};
 use plancraft_commands::view::PlanView;
@@ -22,6 +26,30 @@ pub fn preview_rgba() -> [u8; 4] {
     plancraft_commands::theme::rgba("accent", plancraft_commands::theme::Resolved::Light)
         .expect("jeton accent")
 }
+
+/// Couleur de l'aperçu d'une proposition, RGBA : magenta du jeton `selection`, distinct par son
+/// tireté (S14.13).
+pub fn proposal_rgba() -> [u8; 4] {
+    selection_rgba()
+}
+
+/// Couleur des objets en conflit avec une proposition, RGBA : jeton `warn` (S14.13/REQ-09).
+pub fn conflict_rgba() -> [u8; 4] {
+    plancraft_commands::theme::rgba("warn", plancraft_commands::theme::Resolved::Light)
+        .expect("jeton warn")
+}
+
+/// Tireté de l'aperçu d'une proposition, en pixels : trait, vide.
+pub const PROPOSAL_DASH: [f64; 2] = [10.0, 6.0];
+
+/// Hauteur des longueurs écrites sur l'aperçu d'une proposition, en pixels.
+const PROPOSAL_TEXT_PX: f64 = 11.0;
+
+/// Écart entre l'objet et sa longueur, en pixels.
+pub const LABEL_GAP_PX: f64 = 14.0;
+
+/// Catégorie des pièces, recalculées après chaque commande.
+const ROOM: &str = "room";
 
 /// Image d'une vue plan et ce qu'il faut pour y retrouver les objets.
 pub struct PlanFrame {
@@ -46,20 +74,12 @@ impl PlanFrame {
 
     /// Contours dessinés des objets `ids`, en mm.
     pub fn outlines(&self, ids: &[ProjectId]) -> Vec<Vec<Point>> {
-        self.scene
-            .items
-            .iter()
-            .filter(|it| ids.contains(&it.object_id) && Some(it.level_id) == self.level)
-            .map(|it| {
-                let mut pts = it.shape.points().to_vec();
-                if matches!(it.shape, crate::scene::Shape::Polygon(_)) {
-                    if let Some(first) = pts.first().copied() {
-                        pts.push(first);
-                    }
-                }
-                pts
-            })
-            .collect()
+        scene_outlines(&self.scene, self.level, ids)
+    }
+
+    /// Objets choisis par un rectangle de sélection, au niveau montré (S24.17).
+    pub fn pick_box(&self, area: &crate::selection_box::SelectionBox) -> Vec<ProjectId> {
+        area.pick(&self.scene, self.level)
     }
 
     /// Trace les objets sélectionnés par-dessus l'image.
@@ -70,13 +90,96 @@ impl PlanFrame {
         }
     }
 
+    /// Trace des traits (mm) par-dessus l'image, d'une couleur et d'une épaisseur en pixels.
+    pub fn draw_strokes(&mut self, strokes: &[Vec<Point>], width: f64, rgba: [u8; 4]) {
+        for line in strokes {
+            let px: Vec<[f64; 2]> = line.iter().map(|p| self.view.to_screen(*p)).collect();
+            draw_polyline(&mut self.image, &px, width, rgba);
+        }
+    }
+
     /// Trace l'aperçu d'un outil (points en mm) par-dessus l'image.
     pub fn draw_preview(&mut self, points: &[Point]) {
+        self.draw_preview_with(points, preview_rgba());
+    }
+
+    /// Comme [`PlanFrame::draw_preview`], dans la couleur `rgba` (avertissement, S24.5).
+    pub fn draw_preview_with(&mut self, points: &[Point], rgba: [u8; 4]) {
         let px: Vec<[f64; 2]> = points.iter().map(|p| self.view.to_screen(*p)).collect();
-        draw_polyline(&mut self.image, &px, 2.0, preview_rgba());
+        draw_polyline(&mut self.image, &px, 2.0, rgba);
         for p in &px {
-            draw_disc(&mut self.image, *p, 3.0, preview_rgba());
+            draw_disc(&mut self.image, *p, 3.0, rgba);
         }
+    }
+
+    /// Pastille de rayon `r` pixels au point `p` (mm) : raccordement d'un sanitaire (S24.9).
+    pub fn draw_dot(&mut self, p: Point, r: f64, rgba: [u8; 4]) {
+        let c = self.view.to_screen(p);
+        draw_disc(&mut self.image, c, r, rgba);
+    }
+
+    /// Trace une ligne (points en mm) en tireté par-dessus l'image (S14.13/REQ-01).
+    pub fn draw_dashed(&mut self, points: &[Point], rgba: [u8; 4]) {
+        let px: Vec<[f64; 2]> = points.iter().map(|p| self.view.to_screen(*p)).collect();
+        for dash in dashes(&px, PROPOSAL_DASH) {
+            draw_polyline(&mut self.image, &dash, 2.0, rgba);
+        }
+    }
+
+    /// Écrit `text` centré au-dessus du point `at` (mm), avec un liseré clair (S14.13).
+    pub fn draw_label(&mut self, text: &str, at: Point, rgba: [u8; 4]) {
+        let c = self.view.to_screen(at);
+        // Traits en pixels, axe y vers le haut autour de l'origine.
+        let strokes: Vec<Vec<[f64; 2]>> = crate::text::strokes(
+            text,
+            [0.0, 0.0],
+            PROPOSAL_TEXT_PX,
+            crate::text::Align::Center,
+        )
+        .into_iter()
+        .map(|l| {
+            l.into_iter()
+                .map(|p| [c[0] + p[0], c[1] - LABEL_GAP_PX - p[1]])
+                .collect()
+        })
+        .collect();
+        for (width, color) in [(5.0, [255; 4]), (1.6, rgba)] {
+            for s in &strokes {
+                draw_polyline(&mut self.image, s, width, color);
+            }
+        }
+    }
+}
+
+/// Contours dessinés des objets `ids` du niveau `level`, en mm.
+fn scene_outlines(scene: &Scene, level: Option<ProjectId>, ids: &[ProjectId]) -> Vec<Vec<Point>> {
+    scene
+        .items
+        .iter()
+        .filter(|it| ids.contains(&it.object_id) && Some(it.level_id) == level)
+        .map(|it| {
+            let mut pts = it.shape.points().to_vec();
+            if matches!(it.shape, crate::scene::Shape::Polygon(_)) {
+                if let Some(first) = pts.first().copied() {
+                    pts.push(first);
+                }
+            }
+            pts
+        })
+        .collect()
+}
+
+/// Entrée de rendu de la vue plan interactive.
+fn plan_input(doc: &str, view_id: &str, viewport: [u32; 2]) -> RenderInput {
+    RenderInput {
+        doc: doc.to_owned(),
+        view: view_id.to_owned(),
+        level_id: None,
+        bbox: None,
+        object_ids: None,
+        width: Some(viewport[0]),
+        height: Some(viewport[1]),
+        labels: false,
     }
 }
 
@@ -90,16 +193,7 @@ pub fn plan_frame(
     view_id: &str,
     viewport: [u32; 2],
 ) -> Result<PlanFrame, CommandError> {
-    let input = RenderInput {
-        doc: doc.to_owned(),
-        view: view_id.to_owned(),
-        level_id: None,
-        bbox: None,
-        object_ids: None,
-        width: Some(viewport[0]),
-        height: Some(viewport[1]),
-        labels: false,
-    };
+    let input = plan_input(doc, view_id, viewport);
     let viewport = [viewport[0].max(1), viewport[1].max(1)];
     let d = plan_drawing_as_set(ws, &input, viewport)?;
     let image = renderer.render_full(&d.scene, &d.view, d.level, d.ghost, &d.underlays);
@@ -122,16 +216,7 @@ pub fn present_plan(
     view_id: &str,
     viewport: [u32; 2],
 ) -> Result<PlanFrame, CommandError> {
-    let input = RenderInput {
-        doc: doc.to_owned(),
-        view: view_id.to_owned(),
-        level_id: None,
-        bbox: None,
-        object_ids: None,
-        width: Some(viewport[0]),
-        height: Some(viewport[1]),
-        labels: false,
-    };
+    let input = plan_input(doc, view_id, viewport);
     let viewport = [viewport[0].max(1), viewport[1].max(1)];
     let d = plan_drawing_as_set(ws, &input, viewport)?;
     renderer
@@ -149,12 +234,157 @@ pub fn present_plan(
     })
 }
 
+/// Aperçu d'une proposition sur la vue plan (S14.13/REQ-01), en mm : tracé en tireté par-dessus
+/// les objets réels, qui ne changent pas.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ProposalOutline {
+    /// Contours des objets ajoutés ou modifiés, tels qu'ils seraient.
+    pub lines: Vec<Vec<Point>>,
+    /// Longueur (mm) des murs et cloisons ajoutés ou allongés, au milieu de l'objet.
+    pub lengths: Vec<(Point, f64)>,
+    /// Objets que la proposition supprime : leur contour vient du plan actuel.
+    pub removed: Vec<ProjectId>,
+    /// Contours proposés des objets en conflit : seuls à montrer celui que le projet a perdu.
+    pub conflicts: BTreeMap<ProjectId, Vec<Vec<Point>>>,
+}
+
+/// Aperçu de `proposal` au niveau `level` de la vue `view_id`, avec les objets `conflicts`. Les
+/// pièces recalculées ne sont tracées que si rien d'autre ne change.
+pub fn proposal_outline(
+    ws: &Workspace,
+    doc: &str,
+    view_id: &str,
+    viewport: [u32; 2],
+    level: Option<ProjectId>,
+    proposal: &Proposal,
+    conflicts: &BTreeSet<ProjectId>,
+) -> Result<ProposalOutline, CommandError> {
+    let d = diff(&proposal.base, &proposal.project);
+    let on_level = |o: &&ChangedObject| Some(o.level_id) == level;
+    let changed: Vec<&ChangedObject> = d.added.iter().chain(&d.modified).filter(on_level).collect();
+    let removed: Vec<&ChangedObject> = d.removed.iter().filter(on_level).collect();
+    let only_rooms = changed.iter().chain(&removed).all(|o| o.category == ROOM);
+    let ids = |v: Vec<&ChangedObject>| -> Vec<ProjectId> {
+        v.into_iter()
+            .filter(|o| only_rooms || o.category != ROOM)
+            .map(|o| o.id)
+            .collect()
+    };
+    let (changed, removed) = (ids(changed), ids(removed));
+    let proposed = proposed_workspace(ws, doc, proposal)?;
+    let input = plan_input(doc, view_id, viewport);
+    let viewport = [viewport[0].max(1), viewport[1].max(1)];
+    let drawing = plan_drawing_as_set(&proposed, &input, viewport)?;
+    let lines = scene_outlines(&drawing.scene, drawing.level, &changed);
+    let conflicts = conflicts
+        .iter()
+        .map(|id| (*id, scene_outlines(&drawing.scene, drawing.level, &[*id])))
+        .collect();
+    let wall = |p: &plancraft_model::Project, id: ProjectId| {
+        p.levels
+            .iter()
+            .flat_map(|l| &l.walls)
+            .find(|w| w.id == id)
+            .map(|w| (w.start, w.end))
+    };
+    let length = |(a, b): (Point, Point)| (b[0] - a[0]).hypot(b[1] - a[1]);
+    let lengths = changed
+        .iter()
+        .filter_map(|id| {
+            let (a, b) = wall(&proposal.project, *id)?;
+            let mm = length((a, b));
+            let same = wall(&proposal.base, *id).is_some_and(|w| (length(w) - mm).abs() < 0.5);
+            (!same).then_some(([(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0], mm))
+        })
+        .collect();
+    Ok(ProposalOutline {
+        lines,
+        lengths,
+        removed,
+        conflicts,
+    })
+}
+
+/// Vue plan sans image, quand la machine n'a aucun adaptateur graphique : la scène et la vue
+/// suffisent à retrouver l'objet sous un clic ([`pick_scene`]).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn plan_scene(
+    ws: &Workspace,
+    doc: &str,
+    view_id: &str,
+    viewport: [u32; 2],
+) -> Result<PlanFrame, CommandError> {
+    let input = plan_input(doc, view_id, viewport);
+    let viewport = [viewport[0].max(1), viewport[1].max(1)];
+    let d = plan_drawing_as_set(ws, &input, viewport)?;
+    Ok(PlanFrame {
+        image: Image {
+            width: 0,
+            height: 0,
+            rgba: Vec::new(),
+        },
+        view: d.view,
+        level: d.level,
+        scene: d.scene,
+    })
+}
+
+/// Comme [`pick`], sans moteur de rendu : l'index des objets est refait à chaque appel.
+pub fn pick_scene(frame: &PlanFrame, px: [f64; 2]) -> Option<ProjectId> {
+    let ids = frame.scene.on_level(frame.level?).map(|(i, _)| i);
+    SpatialIndex::new(&frame.scene, ids)
+        .pick(
+            &frame.scene,
+            frame.view.to_world(px),
+            4.0 / frame.view.px_per_mm(),
+        )
+        .map(|i| frame.scene.items[i].object_id)
+        .filter(|id| !id.is_nil())
+}
+
 /// Objet sous le pixel `px` de l'image, à 4 pixels près.
 pub fn pick(renderer: &mut PlanRenderer, frame: &PlanFrame, px: [f64; 2]) -> Option<ProjectId> {
     renderer
         .pick(&frame.scene, &frame.view, frame.level, px)
         .map(|i| frame.scene.items[i].object_id)
         .filter(|id| !id.is_nil())
+}
+
+/// Traits d'une ligne brisée en tireté `[trait, vide]` ; le motif continue d'un segment à
+/// l'autre.
+pub fn dashes(points: &[[f64; 2]], [on, off]: [f64; 2]) -> Vec<Vec<[f64; 2]>> {
+    let mut out: Vec<Vec<[f64; 2]>> = Vec::new();
+    let (mut drawing, mut left) = (true, on);
+    let mut current: Vec<[f64; 2]> = points.first().copied().into_iter().collect();
+    // Vue très zoomée : nombre de traits borné.
+    let mut budget = 20_000;
+    for w in points.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let len = (b[0] - a[0]).hypot(b[1] - a[1]);
+        let mut done = 0.0;
+        while len - done > left && budget > 0 {
+            budget -= 1;
+            done += left;
+            let t = done / len;
+            let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+            if drawing {
+                current.push(p);
+                out.push(std::mem::take(&mut current));
+            } else {
+                current = vec![p];
+            }
+            drawing = !drawing;
+            left = if drawing { on } else { off };
+        }
+        left -= len - done;
+        if drawing {
+            current.push(b);
+        }
+    }
+    if drawing && current.len() >= 2 {
+        out.push(current);
+    }
+    out
 }
 
 /// Ligne brisée d'épaisseur `width` pixels.
@@ -188,5 +418,23 @@ pub fn draw_disc(img: &mut Image, c: [f64; 2], r: f64, rgba: [u8; 4]) {
                 img.rgba[i..i + 4].copy_from_slice(&rgba);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tirete_continu_d_un_segment_a_l_autre() {
+        let d = dashes(&[[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]], [6.0, 2.0]);
+        assert_eq!(
+            d,
+            vec![
+                vec![[0.0, 0.0], [6.0, 0.0]],
+                vec![[8.0, 0.0], [10.0, 0.0], [10.0, 4.0]],
+                vec![[10.0, 6.0], [10.0, 10.0]],
+            ]
+        );
     }
 }

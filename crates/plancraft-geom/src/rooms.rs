@@ -7,10 +7,14 @@
 
 use i_overlay::core::fill_rule::FillRule;
 use i_overlay::core::overlay_rule::OverlayRule;
+use i_overlay::float::scale::FixedScaleFloatOverlay;
 use i_overlay::float::single::SingleFloatOverlay;
 use plancraft_model::{Wall, WallType};
 
 use crate::{bbox, signed_area, Point};
+
+/// Points par mm de la grille du calcul des pièces (centième de mm).
+const GRID: f64 = 100.0;
 
 /// Région d'une pièce : anneau extérieur (sens trigonométrique) puis trous (sens horaire).
 pub type Region = Vec<Vec<Point>>;
@@ -54,14 +58,21 @@ pub fn room_regions(walls: &[Wall], types: &[WallType]) -> Vec<Region> {
         [x1 + m, y1 + m],
         [x0 - m, y1 + m],
     ]];
-    let mut regions: Vec<Region> = frame
-        .overlay(&all, OverlayRule::Difference, FillRule::NonZero)
+    // Grille fixe du centième de mm : une cloison arrêtée sur la face d'un mur légèrement de
+    // biais (tracé à la souris, coordonnées non rondes) la touche à un millionième de mm près ; sur
+    // la grille automatique, bien plus fine, il restait une fente qui reliait deux pièces.
+    let shapes = frame
+        .overlay_with_fixed_scale_as::<i64>(&all, OverlayRule::Difference, FillRule::NonZero, GRID)
+        .unwrap_or_else(|_| frame.overlay(&all, OverlayRule::Difference, FillRule::NonZero));
+    let mut regions: Vec<Region> = shapes
         .into_iter()
         .filter(|shape| {
             let outer = &shape[0];
+            // Tolérance large : le calcul booléen arrondit les coordonnées à sa grille, qui
+            // dépasse le micromètre quand l'emprise n'a pas de cotes rondes (S03.7).
             !outer
                 .iter()
-                .any(|p| (p[0] - (x0 - m)).abs() < 1e-6 || (p[1] - (y0 - m)).abs() < 1e-6)
+                .any(|p| (p[0] - (x0 - m)).abs() < 1.0 || (p[1] - (y0 - m)).abs() < 1.0)
         })
         .map(|shape| {
             shape

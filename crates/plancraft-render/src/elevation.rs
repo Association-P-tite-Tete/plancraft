@@ -11,8 +11,8 @@ use crate::text::{self, Align};
 pub const MARKER_MM: f64 = 500.0;
 /// Hauteur du nom d'un repère en plan, en mm.
 pub const MARKER_TEXT_MM: f64 = 200.0;
-/// Distance d'un repère de façade au bâtiment, en mm.
-const FACADE_GAP: f64 = 1200.0;
+/// Distance d'un repère de façade au bâtiment, en mm : au-delà des cotes extérieures.
+const FACADE_GAP: f64 = 1700.0;
 /// Distance d'un repère intérieur au mur regardé, en mm.
 const INTERIOR_GAP: f64 = 700.0;
 
@@ -35,6 +35,16 @@ pub(crate) fn item(object: ProjectId, level: ProjectId, category: &str, shape: S
 pub fn elevation_scene(p: &Project, e: &Elevation) -> Result<(Scene, [f64; 4]), CommandError> {
     let d = plancraft_commands::elevation::drawing(p, e)?;
     let mut items = Vec::new();
+    // Parements d'abord : les traits passent au-dessus.
+    for c in plancraft_commands::elevation::claddings(p, &d) {
+        let category = crate::mesh::cladding_category(&c.color);
+        for poly in c.polygons {
+            items.push(Item {
+                stroke: false,
+                ..item(ProjectId::nil(), e.id, &category, Shape::Polygon(poly))
+            });
+        }
+    }
     for l in &d.lines {
         let category = match l.kind {
             LineKind::Visible => "elevation",
@@ -129,20 +139,28 @@ pub fn markers(p: &Project, level: &Level) -> Vec<Item> {
             "elevation_marker",
             Shape::Polyline(tri),
         ));
-        // Nom derrière la base, centré, toujours horizontal.
+        // Nom derrière la base, toujours horizontal : centré au-dessus ou au-dessous d'un repère
+        // vertical, écrit vers l'extérieur à côté d'un repère horizontal.
         let c = [
             m[0] + n[0] * (0.3 * MARKER_MM + 1.2 * MARKER_TEXT_MM),
             m[1] + n[1] * (0.3 * MARKER_MM + 1.2 * MARKER_TEXT_MM),
         ];
+        let align = if n[0].abs() <= n[1].abs() {
+            Align::Center
+        } else if n[0] > 0.0 {
+            Align::Left
+        } else {
+            Align::Right
+        };
         let at = [c[0], c[1] - MARKER_TEXT_MM / 2.0];
-        for s in text::strokes(&e.name, at, MARKER_TEXT_MM, Align::Center) {
+        for s in text::strokes(&e.name, at, MARKER_TEXT_MM, align) {
             out.push(item(e.id, level.id, "text", Shape::Polyline(s)));
         }
         out.push(text::anchor_item(
             level.id,
             e.id,
             &e.name,
-            text::anchor_points(&e.name, at, MARKER_TEXT_MM, Align::Center),
+            text::anchor_points(&e.name, at, MARKER_TEXT_MM, align),
         ));
     }
     out

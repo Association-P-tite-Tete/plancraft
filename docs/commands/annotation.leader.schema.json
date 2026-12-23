@@ -85,7 +85,7 @@
         "x-plancraft-mode": "simple"
       },
       "view_id": {
-        "description": "Vue : vue plan (son niveau actif), identifiant d'élévation ou de coupe.",
+        "description": "Vue : vue plan (son niveau actif), identifiant d'élévation, de coupe ou de feuille\n(points en mm papier, origine en bas à gauche).",
         "type": "string",
         "x-plancraft-mode": "simple"
       }

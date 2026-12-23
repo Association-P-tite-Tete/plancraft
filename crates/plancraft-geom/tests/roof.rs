@@ -22,6 +22,7 @@ fn wall(n: u128, a: Point, b: Point) -> Wall {
         category: Default::default(),
         linings: Vec::new(),
         openings: Vec::new(),
+        shape: None,
         niches: Vec::new(),
     }
 }
@@ -62,7 +63,25 @@ fn gable(pitch: f64) -> Roof {
         verge_overhang: 0.0,
         thickness: 250.0,
         base_height: None,
+        edges: Vec::new(),
+        dormers: Vec::new(),
+        windows: Vec::new(),
+        framing: None,
     }
+}
+
+/// Sommets distincts des morceaux d'un pan.
+fn pan_points(pan: &plancraft_geom::roof::Pan) -> Vec<[f64; 2]> {
+    let mut v: Vec<[f64; 2]> = Vec::new();
+    for q in pan.pieces.iter().flatten() {
+        if !v
+            .iter()
+            .any(|o| (o[0] - q[0]).abs() < 1e-6 && (o[1] - q[1]).abs() < 1e-6)
+        {
+            v.push(*q);
+        }
+    }
+    v
 }
 
 fn close(a: f64, b: f64) -> bool {
@@ -130,7 +149,11 @@ fn req02_quatre_pans() {
     r.shape = RoofShape::Hip;
     let g = compute(&p, &p.levels[0], &r).unwrap();
     assert_eq!(g.pans.len(), 4);
-    assert_eq!(g.pans[2].outline.len(), 3, "croupe triangulaire");
+    assert_eq!(
+        pan_points(g.pan(1).unwrap()).len(),
+        3,
+        "croupe triangulaire"
+    );
     let [a, b] = g.ridge;
     assert!(((b[0] - a[0]).abs() - 2000.0).abs() < 1e-6, "10 − 8 m");
     assert!(g.gables.is_empty(), "pas de pignon");
@@ -182,12 +205,12 @@ fn req05_debords() {
     let ys: Vec<f64> = g
         .pans
         .iter()
-        .flat_map(|p| p.outline.iter().map(|q| q[1]))
+        .flat_map(|p| p.pieces.iter().flatten().map(|q| q[1]))
         .collect();
     let xs: Vec<f64> = g
         .pans
         .iter()
-        .flat_map(|p| p.outline.iter().map(|q| q[0]))
+        .flat_map(|p| p.pieces.iter().flatten().map(|q| q[0]))
         .collect();
     let min = |v: &[f64]| v.iter().copied().fold(f64::INFINITY, f64::min);
     let max = |v: &[f64]| v.iter().copied().fold(f64::NEG_INFINITY, f64::max);
@@ -303,15 +326,12 @@ fn faces_tournees_vers_l_exterieur() {
             n[1] += (a[2] - b[2]) * (a[0] + b[0]);
             n[2] += (a[0] - b[0]) * (a[1] + b[1]);
         }
-        let pan = &g.pans[i];
-        let c = pan
-            .outline
+        let pan = g.pan(i).unwrap();
+        let pts = pan_points(pan);
+        let c = pts
             .iter()
             .fold([0.0, 0.0], |s, q| [s[0] + q[0], s[1] + q[1]]);
-        let c = [
-            c[0] / pan.outline.len() as f64,
-            c[1] / pan.outline.len() as f64,
-        ];
+        let c = [c[0] / pts.len() as f64, c[1] / pts.len() as f64];
         let inside = [c[0], c[1], pan.top(c) - g.vertical_thickness / 2.0];
         let fc = f
             .iter()
@@ -369,11 +389,13 @@ fn req09_facades() {
     assert!(roof_lines
         .iter()
         .any(|l| (l.a[1] - l.b[1]).abs() > 100.0 && (l.a[0] - l.b[0]).abs() > 100.0));
-    // Mur pignon visible au-dessus de 2500.
+    // Mur pignon visible au-dessus de 2500, jusque sous le débord de rive qui passe devant lui.
     assert!(east
-        .lines
+        .fills
         .iter()
-        .any(|l| l.object_id == Some(id(11)) && l.a[1].max(l.b[1]) > 4000.0));
+        .filter(|f| f.surface.object_id == id(11))
+        .flat_map(|f| f.polygons.iter().flatten())
+        .any(|q| q[1] > 4000.0));
     let south = plancraft_geom::elevation::drawing(&p, &facade(180.0), "fr").unwrap();
     let ridge = south.lines.iter().find(|l| {
         l.object_id == Some(id(99)) && (l.a[1] - top).abs() < 1e-3 && (l.b[1] - top).abs() < 1e-3
