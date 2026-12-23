@@ -50,9 +50,9 @@
     if (app.status.project) load(levelId, allLevels, phase);
   });
 
-  // S05.8 : onglet du mode avancé, comme ses commandes.
+  // S05.8 : lecture dans tous les modes ; coefficients et export en mode avancé, comme leurs
+  // commandes.
   let advanced = $derived(app.status.mode === "advanced");
-  let current = $derived(tab === "shares" && !advanced ? "rooms" : tab);
 
   // REQ-10 : tantièmes relus à chaque changement du projet ou de la base. Un lot sans pièce est
   // refusé par la commande : son message remplace le tableau.
@@ -68,7 +68,7 @@
 
   $effect(() => {
     stamp;
-    if (app.status.project && current === "shares") loadShares(base);
+    if (app.status.project && tab === "shares") loadShares(base);
   });
 
   function setCoefficient(group, key, value) {
@@ -128,19 +128,17 @@
 
 <section class="rooms-panel" aria-label={t("panel-rooms-name")}>
   <div class="bar" role="tablist">
-    <button type="button" role="tab" data-rooms-tab="rooms" aria-selected={current === "rooms"} onclick={() => (tab = "rooms")}>
+    <button type="button" role="tab" data-rooms-tab="rooms" aria-selected={tab === "rooms"} onclick={() => (tab = "rooms")}>
       {t("panel-rooms-tab-rooms")}
     </button>
-    <button type="button" role="tab" data-rooms-tab="lots" aria-selected={current === "lots"} onclick={() => (tab = "lots")}>
+    <button type="button" role="tab" data-rooms-tab="lots" aria-selected={tab === "lots"} onclick={() => (tab = "lots")}>
       {t("panel-lots-title")}
     </button>
-    {#if advanced}
-      <button type="button" role="tab" data-rooms-tab="shares" aria-selected={current === "shares"} onclick={() => (tab = "shares")}>
-        {t("panel-shares-title")}
-      </button>
-    {/if}
+    <button type="button" role="tab" data-rooms-tab="shares" aria-selected={tab === "shares"} onclick={() => (tab = "shares")}>
+      {t("panel-shares-title")}
+    </button>
   </div>
-  {#if current !== "shares"}
+  {#if tab !== "shares"}
     <div class="filters">
       <label>
         <input type="checkbox" data-rooms-all bind:checked={allLevels} />
@@ -155,7 +153,7 @@
       <p class="warning" data-rooms-warning={w.code}>{warningText(t, w)}</p>
     {/each}
   {/if}
-  {#if current === "rooms"}
+  {#if tab === "rooms"}
     <RoomsList
       groups={rows}
       {usages}
@@ -167,10 +165,11 @@
       onToggle={toggle}
       onUpdate={update}
     />
-  {:else if current === "shares"}
+  {:else if tab === "shares"}
     <SharesTab
       report={shares}
       {base}
+      editable={advanced}
       lang={app.lang}
       {t}
       onBase={(b) => (base = b)}

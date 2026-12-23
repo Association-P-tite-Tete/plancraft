@@ -323,6 +323,13 @@ describe("panneau Pièces", () => {
     expect([coefficient(" 1,05 "), coefficient(""), coefficient("x")]).toEqual([1.05, null, undefined]);
   });
 
+  it("mode simple : tantièmes en lecture seule (S05.8)", async () => {
+    const { container } = await openShares(backend(), { status: { ...appState().status, mode: "simple" } });
+    await waitFor(() => expect(container.querySelectorAll("[data-shares-lot]")).toHaveLength(2));
+    expect(container.querySelector("[data-shares-lot=LOT1]").textContent).toContain("1,05");
+    expect(container.querySelector("[data-shares-situation], [data-shares-usage], [data-shares-export]")).toBeNull();
+  });
+
   it("export du tableau des tantièmes (S05.8/REQ-06)", async () => {
     const b = backend();
     const { container } = await openShares(b);

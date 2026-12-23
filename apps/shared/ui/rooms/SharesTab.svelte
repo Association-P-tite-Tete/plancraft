@@ -3,7 +3,7 @@
   // dans `shares.compute`. Rien n'est réparti ni arrondi ici (INV-7).
   import { m2, codeKey, coefficient, sharesUsages, SHARES_FORMATS } from "./rooms.js";
 
-  let { report = null, base = 1000, lang = "fr", t, onBase = () => {}, onCoefficient = () => {}, onExport = () => {} } = $props();
+  let { report = null, base = 1000, editable = true, lang = "fr", t, onBase = () => {}, onCoefficient = () => {}, onExport = () => {} } = $props();
 
   let format = $state("xlsx");
   let path = $state("");
@@ -30,16 +30,18 @@
     {t("panel-shares-base")}
     <input data-shares-base type="number" min="1" step="1" value={base} onchange={setBase} />
   </label>
-  <span class="spacer"></span>
-  <select data-shares-format aria-label={t("panel-takeoff-format")} bind:value={format}>
-    {#each SHARES_FORMATS as f (f)}
-      <option value={f}>{f.toUpperCase()}</option>
-    {/each}
-  </select>
-  <input data-shares-path aria-label={t("panel-takeoff-path")} placeholder={t("panel-takeoff-path")} bind:value={path} />
-  <button type="button" data-shares-export disabled={!report?.lots?.length} onclick={() => onExport(format, path.trim())}>
-    {t("panel-takeoff-export")}
-  </button>
+  {#if editable}
+    <span class="spacer"></span>
+    <select data-shares-format aria-label={t("panel-takeoff-format")} bind:value={format}>
+      {#each SHARES_FORMATS as f (f)}
+        <option value={f}>{f.toUpperCase()}</option>
+      {/each}
+    </select>
+    <input data-shares-path aria-label={t("panel-takeoff-path")} placeholder={t("panel-takeoff-path")} bind:value={path} />
+    <button type="button" data-shares-export disabled={!report?.lots?.length} onclick={() => onExport(format, path.trim())}>
+      {t("panel-takeoff-export")}
+    </button>
+  {/if}
 </div>
 
 {#if report && !report.lots.length}
@@ -61,13 +63,17 @@
           <td>{lot.number}{#if lot.name} · {lot.name}{/if}</td>
           <td class="num">{m2(lot.floor_mm2, lang)}</td>
           <td class="num">
-            <input
-              data-shares-situation
-              inputmode="decimal"
-              aria-label={t("panel-shares-situation-of", { lot: lot.number })}
-              value={ratio.format(lot.coefficient)}
-              onchange={(e) => set(e, "lots", lot.lot_id, lot.coefficient)}
-            />
+            {#if editable}
+              <input
+                data-shares-situation
+                inputmode="decimal"
+                aria-label={t("panel-shares-situation-of", { lot: lot.number })}
+                value={ratio.format(lot.coefficient)}
+                onchange={(e) => set(e, "lots", lot.lot_id, lot.coefficient)}
+              />
+            {:else}
+              {ratio.format(lot.coefficient)}
+            {/if}
           </td>
           <td class="num" data-shares-weighted>{m2(lot.weighted_mm2, lang)}</td>
           <td class="num" data-shares-value>{lot.shares}</td>
@@ -94,13 +100,17 @@
         <tr>
           <td>{t(codeKey("room-usage", u.usage))}</td>
           <td class="num">
-            <input
-              data-shares-usage={u.usage}
-              inputmode="decimal"
-              aria-label={t("panel-shares-coefficient-of", { usage: t(codeKey("room-usage", u.usage)) })}
-              value={ratio.format(u.coefficient)}
-              onchange={(e) => set(e, "room_types", u.usage, u.coefficient)}
-            />
+            {#if editable}
+              <input
+                data-shares-usage={u.usage}
+                inputmode="decimal"
+                aria-label={t("panel-shares-coefficient-of", { usage: t(codeKey("room-usage", u.usage)) })}
+                value={ratio.format(u.coefficient)}
+                onchange={(e) => set(e, "room_types", u.usage, u.coefficient)}
+              />
+            {:else}
+              {ratio.format(u.coefficient)}
+            {/if}
           </td>
         </tr>
       {/each}

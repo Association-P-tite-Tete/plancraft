@@ -336,7 +336,7 @@
     "section.update": "advanced",
     "selection.get": "simple",
     "selection.set": "simple",
-    "shares.compute": "advanced",
+    "shares.compute": "simple",
     "shares.export": "advanced",
     "sheet.create": "simple",
     "sheet.delete": "simple",
