@@ -394,11 +394,16 @@
           }
         ],
         "description": "Instant d'ensoleillement montré en 3D (S06.8)."
+      },
+      "timezone_manual": {
+        "description": "Fuseau horaire choisi à la main : il diffère de celui déduit du lieu. À redonner à\n`site.set_location` pour le garder.",
+        "type": "boolean"
       }
     },
     "required": [
       "features",
-      "plans"
+      "plans",
+      "timezone_manual"
     ],
     "title": "GetOutput",
     "type": "object"

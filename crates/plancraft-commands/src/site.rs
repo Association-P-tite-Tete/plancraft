@@ -504,6 +504,9 @@ pub struct GetOutput {
     pub plans: Vec<plancraft_model::SitePlan>,
     /// Position géographique (S06.8).
     pub location: Option<plancraft_model::Location>,
+    /// Fuseau horaire choisi à la main : il diffère de celui déduit du lieu. À redonner à
+    /// `site.set_location` pour le garder.
+    pub timezone_manual: bool,
     /// Instant d'ensoleillement montré en 3D (S06.8).
     pub sun: Option<plancraft_model::SunSetting>,
 }
@@ -531,6 +534,11 @@ pub fn describe(p: &Project) -> GetOutput {
         features: p.site.features.clone(),
         plans: p.site.plans.clone(),
         location: p.site.location.clone(),
+        timezone_manual: p
+            .site
+            .location
+            .as_ref()
+            .is_some_and(|l| l.timezone != crate::sun::default_timezone(l.lat, l.lon)),
         sun: p.site.sun.clone(),
     }
 }

@@ -119,7 +119,7 @@
             "type": "string"
           },
           "points": {
-            "description": "Points d'utilisation (un par socle ou par point, REQ-11).",
+            "description": "Points d'utilisation (un par socle ou par point, REQ-11) ; sur un circuit de volets qui n'en a\naucun, un par commande de volet.",
             "format": "uint32",
             "minimum": 0,
             "type": "integer"

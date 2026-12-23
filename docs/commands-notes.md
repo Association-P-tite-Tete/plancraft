@@ -1223,6 +1223,7 @@ N, à droite du dessin. Toutes les commandes `site.*` s'annulent par `site.resto
 - En bref : entrée `{doc}` ; sortie `{parcel: {id, polygon, area_mm2, perimeter_mm, area_m2, perimeter_m}|null, north_deg, ground_ngf_m, level0_ngf_m}` ; lecture seule
 - `area_m2` et `perimeter_m` arrondis à 0,01 (affichage, REQ-04).
 - `parcel.source` : provenance d'une parcelle importée du cadastre (référence, millésime, contenance), absente pour un contour saisi à la main (S24.15, panneau Terrain).
+- `timezone_manual` : le fuseau diffère de celui déduit du lieu ; le panneau Terrain le redonne à `site.set_location` quand seule la position change.
 - Story : S20.1
 
 ## site.parcel.import_cadastre
@@ -1499,7 +1500,9 @@ redonnés. Section, calibre et nombre de points maximal proposés viennent de la
 `fr.electrical.circuits` du référentiel (édition 2002/A3 avant le 2025-09-01, série 2024 ensuite),
 NON vérifiée (avertissement `rule_unverified`) ; sans valeur pour l'usage, il faut les donner. Seuls
 les points d'utilisation comptent (points lumineux, prises, sorties spécialisées), selon leur
-quantité ; une commande ne se rattache pas à un circuit pour être comptée. Le schéma unifilaire se
+quantité ; une commande ne se rattache pas à un circuit pour être comptée, sauf une commande de
+volet sur un circuit de volets sans aucun point d'utilisation : elle compte alors pour le moteur. Le
+schéma unifilaire se
 calcule à la lecture ; l'identifiant du tableau sert de vue (`view.render`, planches). Le plan
 écrit le numéro du circuit près de chaque appareil rattaché, précédé du rang du tableau quand le
 projet en a plusieurs (`2.C3`).

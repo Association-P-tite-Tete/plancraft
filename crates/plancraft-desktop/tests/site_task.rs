@@ -240,3 +240,17 @@ fn req11_etude_annulable() {
     assert_eq!(count(), 2, "l'étude annulée a laissé des images");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Deux projets de même nom, sans opération : l'état les distingue par leur document, le panneau
+/// Terrain relit alors le terrain au lieu de garder celui du précédent.
+#[test]
+fn etat_distingue_deux_projets_de_meme_nom() {
+    let _g = gpu();
+    let (mut d, _env) = app();
+    let first = d.status();
+    d.new_project("Terrain").unwrap();
+    let second = d.status();
+    assert_eq!(first.project, second.project);
+    assert!(first.doc.is_some());
+    assert_ne!(first.doc, second.doc);
+}
