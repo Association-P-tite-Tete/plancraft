@@ -1598,8 +1598,8 @@ projet en a plusieurs (`2.C3`).
 
 ## elec.panel.diagram
 
-- En bref : entrée `{doc, panel_id}` ; sortie `{view_id, paper_mm: [largeur, hauteur], diagram: {lines: [{a, b, object_id?}], texts: [{at, text, height_mm}], bbox}}` ; schéma unifilaire en mm papier (y vers le haut) : arrivée, rail, un groupe par différentiel puis les circuits sans différentiel, puis les autres équipements ; 12 colonnes par rangée au plus (largeur d'une feuille A3), la suite passe à la rangée suivante, reliée à gauche ; par circuit : disjoncteur, numéro, calibre, section, usage (ou libellé), points sur maximum ; `object_id` = équipement ou circuit dessiné ; `view_id` = identifiant du tableau, à passer à `view.render` ou à une planche
-- Erreurs : `doc_not_found`, `panel_not_found`
+- En bref : entrée `{doc, panel_id, width_mm?}` ; sortie `{view_id, paper_mm: [largeur, hauteur], diagram: {lines: [{a, b, object_id?}], texts: [{at, text, height_mm}], bbox}}` ; schéma unifilaire en mm papier (y vers le haut) : arrivée, rail, un groupe par différentiel puis les circuits sans différentiel, puis les autres équipements ; `width_mm` = largeur du schéma (400 par défaut, le cadre d'une A3 ; une fenêtre de feuille impose la sienne si le schéma n'y tient pas) ; au-delà, la suite passe à la rangée suivante, reliée à gauche ; par circuit : disjoncteur, numéro, calibre, section, usage (ou libellé), points sur maximum ; `object_id` = équipement ou circuit dessiné ; `view_id` = identifiant du tableau, à passer à `view.render` ou à une planche
+- Erreurs : `doc_not_found`, `panel_not_found`, `invalid_input` (largeur nulle ou négative)
 - Story : S08.3
 
 ## elec.circuit.create
@@ -2193,8 +2193,8 @@ cartouche : S11.2.
 
 ## sheet.list
 
-- En bref : entrée `{doc}` ; sortie `{sheets: [{sheet_id, number, name, format, orientation, size_mm: [largeur, hauteur], margins_mm, frame_mm: [xmin, ymin, xmax, ymax], viewports: [{viewport_id, view_id, kind: "plan"|"elevation"|"section"|"missing", view_name?, rect_mm, scale?, scale_override?, center?, center_fixed, window?, clipped}]}]}`
-- `scale` : échelle effective ; `window` : partie du dessin visible dans le cadre ; `clipped` : le dessin déborde du cadre et y est rogné ; `missing` : l'élévation ou la coupe posée a été supprimée (cadre vide).
+- En bref : entrée `{doc}` ; sortie `{sheets: [{sheet_id, number, name, format, orientation, size_mm: [largeur, hauteur], margins_mm, frame_mm: [xmin, ymin, xmax, ymax], viewports: [{viewport_id, view_id, kind: "plan"|"elevation"|"section"|"missing", view_name?, rect_mm, scale?, scale_override?, center?, center_fixed, window?, clipped, hidden_names?}]}]}`
+- `scale` : échelle effective ; `window` : partie du dessin visible dans le cadre ; `clipped` : le dessin déborde du cadre et y est rogné ; `hidden_names` : noms de repères de coupe ou d'élévation trop grands pour le cadre, non dessinés ; `missing` : l'élévation ou la coupe posée a été supprimée (cadre vide).
 - Story : S11.1
 
 ## sheet.table.move
@@ -2214,7 +2214,8 @@ feuille. Échelles proposées 1:5, 1:10, 1:20, 1:50, 1:100, 1:200, 1:500, et tou
 libre ; sans échelle, celle de la vue. Sans centre réglé, la fenêtre centre l'emprise des objets du
 niveau de la vue (limitée à son cadrage enregistré), ou le dessin entier d'une élévation ou d'une
 coupe, recalculé quand le modèle change. Le dessin est rogné au cadre ; s'il déborde, l'avertissement
-`viewport_clipped` le signale. Le dessin d'une feuille utilise le style standard ; la vue 3D
+`viewport_clipped` le signale. Un nom de repère de coupe ou d'élévation trop grand pour la fenêtre
+n'est pas dessiné : l'avertissement `marker_name_hidden` donne son nom. Le dessin d'une feuille utilise le style standard ; la vue 3D
 arrivera avec S06.2.
 
 ## viewport.add
