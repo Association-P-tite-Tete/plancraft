@@ -3,8 +3,9 @@
   // une fois par seconde quand le projet change (REQ-12) ; aucun seuil ni calcul propre.
   import { onDestroy } from "svelte";
   import ChecksList from "../../../../shared/ui/checks/ChecksList.svelte";
+  import RulesCoverage from "../../../../shared/ui/checks/RulesCoverage.svelte";
   import DecencyTab from "../../../../shared/ui/checks/DecencyTab.svelte";
-  import { PLAN_VIEW, throttle } from "../../../../shared/ui/checks/checks.js";
+  import { PLAN_VIEW, PROFILES, throttle } from "../../../../shared/ui/checks/checks.js";
   import { api } from "../lib/api.js";
 
   let { state: app, t, run } = $props();
@@ -15,14 +16,17 @@
   let error = $state(null);
   let tab = $state("checks");
   let decency = $state(null);
+  let profile = $state("");
   let alive = true;
   onDestroy(() => (alive = false));
 
   async function load() {
     try {
       const r = await api.call("checks.run", {});
+      const regulatory = await api.call("project.regulatory.get", {});
       if (alive) {
         out = r;
+        profile = regulatory?.profile ?? "";
         error = null;
       }
     } catch (e) {
@@ -58,6 +62,12 @@
   });
 
   let shown = $derived((out?.findings ?? []).filter((f) => !source || f.source === source));
+
+  // S18.9 : le profil choisit les règles appliquées ; le contrôle repart avec l'historique.
+  const setProfile = (value) => run(api.call("project.regulatory.set", { profile: value || null }));
+
+  // Rien n'a été comparé aux règles : l'avertissement en tête remplace « aucun point à corriger ».
+  let checked = $derived(!(out?.warnings ?? []).some((w) => w.code === "nothing_evaluated"));
 
   // REQ-09 : sélection, niveau des objets, cadrage (une catégorie que la vue ne cadre pas reste
   // sélectionnée).
@@ -107,6 +117,15 @@
   {:else}
     <div class="filters">
       <label>
+        {t("panel-checks-profile")}
+        <select data-checks-profile value={profile} onchange={(e) => setProfile(e.currentTarget.value)}>
+          <option value="">{t("profile-none")}</option>
+          {#each PROFILES as p (p)}
+            <option value={p}>{t(`profile-${p}`)}</option>
+          {/each}
+        </select>
+      </label>
+      <label>
         {t("panel-checks-source")}
         <select data-checks-source bind:value={source}>
           <option value="">{t("panel-checks-all")}</option>
@@ -119,7 +138,10 @@
     {#each out?.failed_checks ?? [] as f}
       <p class="error" data-checks-failed={f.source}>{t("panel-checks-failed", { source: f.source, code: f.code })}</p>
     {/each}
-    <ChecksList findings={shown} {explained} {t} onPick={pick} onExplain={explain} />
+    <ChecksList findings={shown} {explained} lang={app.lang} {checked} {t} onPick={pick} onExplain={explain} />
+    {#if out?.rules && (!source || source === "rules.check")}
+      <RulesCoverage rules={out.rules} {explained} {t} onExplain={explain} />
+    {/if}
   {/if}
   {#if error}
     <p class="error" role="alert">{error}</p>
@@ -129,7 +151,7 @@
 <style>
   .tabs { display: flex; gap: 6px; padding: 4px 6px; }
   .tabs button[aria-selected="true"] { background: var(--surface-pressed); border-color: var(--accent); }
-  .filters { display: flex; gap: 6px; align-items: center; padding: 4px 6px; font-size: 0.75rem; }
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 4px 6px; font-size: 0.75rem; }
   .filters label { display: inline-flex; gap: 4px; align-items: center; }
   .warning { color: var(--warn); font-weight: 600; font-size: 0.75rem; margin: 6px 10px; }
 </style>

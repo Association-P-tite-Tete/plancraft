@@ -40,6 +40,29 @@
   "kind": "read",
   "output": {
     "$defs": {
+      "EvaluatedRule": {
+        "description": "Règle comparée au projet.",
+        "properties": {
+          "objects": {
+            "description": "Objets comparés ; 0 : le projet n'a rien à comparer à cette règle.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/$defs/Status"
+          }
+        },
+        "required": [
+          "rule_id",
+          "status",
+          "objects"
+        ],
+        "type": "object"
+      },
       "Finding": {
         "description": "Écart relevé par un contrôle (REQ-07).",
         "properties": {
@@ -48,7 +71,7 @@
             "type": "string"
           },
           "message_key": {
-            "description": "`finding-below-min` ou `finding-above-max`.",
+            "description": "`finding-below-min`, `finding-above-max` ou le message propre au contrôle.",
             "type": "string"
           },
           "object_ids": {
@@ -75,6 +98,29 @@
           "message_key",
           "object_ids",
           "values"
+        ],
+        "type": "object"
+      },
+      "NotEvaluatedRule": {
+        "description": "Règle en vigueur, du profil du projet, que `rules.check` n'évalue pas.",
+        "properties": {
+          "checked_by": {
+            "description": "Commande qui la contrôle à part ; absente : aucun contrôle automatique.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/$defs/Status"
+          }
+        },
+        "required": [
+          "rule_id",
+          "status"
         ],
         "type": "object"
       },
@@ -112,19 +158,48 @@
             "type": "string"
           }
         ]
+      },
+      "Status": {
+        "description": "Statut de vérification d'une version de règle.",
+        "oneOf": [
+          {
+            "const": "verified",
+            "description": "Vérifiée sur le texte officiel par une personne nommée.",
+            "type": "string"
+          },
+          {
+            "const": "unverified",
+            "description": "Saisie mais pas encore vérifiée : tout résultat qui l'utilise porte `rule_unverified`.",
+            "type": "string"
+          }
+        ]
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "description": "Résultat des contrôles d'un projet.",
+    "description": "Résultat de `rules.check` : écarts, et ce qui a été évalué ou non. Une liste d'écarts vide ne\nvaut donc jamais « tout est conforme » à elle seule.",
     "properties": {
+      "evaluated": {
+        "description": "Règles comparées au projet, triées par identifiant.",
+        "items": {
+          "$ref": "#/$defs/EvaluatedRule"
+        },
+        "type": "array"
+      },
       "findings": {
         "items": {
           "$ref": "#/$defs/Finding"
         },
         "type": "array"
       },
+      "not_evaluated": {
+        "description": "Règles en vigueur sans contrôle ici, triées par identifiant.",
+        "items": {
+          "$ref": "#/$defs/NotEvaluatedRule"
+        },
+        "type": "array"
+      },
       "warnings": {
-        "description": "`rule_unverified` pour chaque règle non vérifiée utilisée (REQ-05).",
+        "description": "`profile_missing`, `rule_unverified` pour chaque règle non vérifiée utilisée (REQ-05),\n`nothing_evaluated` si aucun objet n'a été comparé à une règle, `no_regulatory_check`.",
         "items": {
           "$ref": "#/$defs/RuleWarning"
         },
@@ -133,9 +208,11 @@
     },
     "required": [
       "findings",
-      "warnings"
+      "warnings",
+      "evaluated",
+      "not_evaluated"
     ],
-    "title": "CheckReport",
+    "title": "RulesReport",
     "type": "object"
   },
   "title": "rules.check"

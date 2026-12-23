@@ -77,6 +77,29 @@
   "kind": "read",
   "output": {
     "$defs": {
+      "EvaluatedRule": {
+        "description": "Règle comparée au projet.",
+        "properties": {
+          "objects": {
+            "description": "Objets comparés ; 0 : le projet n'a rien à comparer à cette règle.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/$defs/Status"
+          }
+        },
+        "required": [
+          "rule_id",
+          "status",
+          "objects"
+        ],
+        "type": "object"
+      },
       "FailedCheck": {
         "description": "Contrôle qui a renvoyé une erreur (REQ-06).",
         "properties": {
@@ -169,8 +192,53 @@
         ],
         "type": "object"
       },
+      "NotEvaluatedRule": {
+        "description": "Règle en vigueur, du profil du projet, que `rules.check` n'évalue pas.",
+        "properties": {
+          "checked_by": {
+            "description": "Commande qui la contrôle à part ; absente : aucun contrôle automatique.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/$defs/Status"
+          }
+        },
+        "required": [
+          "rule_id",
+          "status"
+        ],
+        "type": "object"
+      },
+      "RulesCoverage": {
+        "description": "Règles du pays : comparées au projet, ou en vigueur sans contrôle automatique (`rules.check`).",
+        "properties": {
+          "evaluated": {
+            "items": {
+              "$ref": "#/$defs/EvaluatedRule"
+            },
+            "type": "array"
+          },
+          "not_evaluated": {
+            "items": {
+              "$ref": "#/$defs/NotEvaluatedRule"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "evaluated",
+          "not_evaluated"
+        ],
+        "type": "object"
+      },
       "RunWarning": {
-        "description": "Avertissement général : `no_regulatory_check` quand le référentiel n'a aucune règle pour la\njuridiction du projet (REQ-13).",
+        "description": "Avertissement général : `no_regulatory_check` quand le référentiel n'a aucune règle pour la\njuridiction du projet (REQ-13), `nothing_evaluated` quand aucun objet du projet n'a été comparé\nà une règle, sinon `profile_missing` quand toutes les règles ont servi faute de profil.",
         "properties": {
           "code": {
             "type": "string"
@@ -203,6 +271,21 @@
             "type": "string"
           }
         ]
+      },
+      "Status": {
+        "description": "Statut de vérification d'une version de règle.",
+        "oneOf": [
+          {
+            "const": "verified",
+            "description": "Vérifiée sur le texte officiel par une personne nommée.",
+            "type": "string"
+          },
+          {
+            "const": "unverified",
+            "description": "Saisie mais pas encore vérifiée : tout résultat qui l'utilise porte `rule_unverified`.",
+            "type": "string"
+          }
+        ]
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -225,6 +308,17 @@
           "type": "string"
         },
         "type": "array"
+      },
+      "rules": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/RulesCoverage"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Présent quand `rules.check` a été exécuté."
       },
       "warnings": {
         "items": {

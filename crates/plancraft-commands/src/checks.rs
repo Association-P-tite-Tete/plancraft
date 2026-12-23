@@ -12,6 +12,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use plancraft_model::ProjectId;
+use plancraft_rules::{EvaluatedRule, NotEvaluatedRule, NOTHING_EVALUATED, PROFILE_MISSING};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -95,8 +96,16 @@ pub struct FailedCheck {
     pub code: String,
 }
 
+/// Règles du pays : comparées au projet, ou en vigueur sans contrôle automatique (`rules.check`).
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct RulesCoverage {
+    pub evaluated: Vec<EvaluatedRule>,
+    pub not_evaluated: Vec<NotEvaluatedRule>,
+}
+
 /// Avertissement général : `no_regulatory_check` quand le référentiel n'a aucune règle pour la
-/// juridiction du projet (REQ-13).
+/// juridiction du projet (REQ-13), `nothing_evaluated` quand aucun objet du projet n'a été comparé
+/// à une règle, sinon `profile_missing` quand toutes les règles ont servi faute de profil.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct RunWarning {
     pub code: String,
@@ -104,13 +113,16 @@ pub struct RunWarning {
     pub jurisdiction: Option<String>,
 }
 
-#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Serialize, JsonSchema)]
 pub struct RunOutput {
     pub findings: Vec<Finding>,
     pub failed_checks: Vec<FailedCheck>,
     /// Contrôles exécutés.
     pub ran: Vec<String>,
     pub warnings: Vec<RunWarning>,
+    /// Présent quand `rules.check` a été exécuté.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rules: Option<RulesCoverage>,
 }
 
 pub struct ChecksRun;
@@ -295,6 +307,15 @@ fn adapt(source: &str, mark: &Value, out: &Value, level: Option<ProjectId>) -> V
     }
 }
 
+/// Règles évaluées et non évaluées, pour un contrôle qui les donne.
+fn coverage(out: &Value) -> Option<RulesCoverage> {
+    let list = |key: &str| out.get(key).cloned();
+    Some(RulesCoverage {
+        evaluated: serde_json::from_value(list("evaluated")?).ok()?,
+        not_evaluated: serde_json::from_value(list("not_evaluated")?).ok()?,
+    })
+}
+
 /// Objets d'une catégorie à itérer (`each`) : identifiant et niveau.
 fn each_of(
     ws: &Workspace,
@@ -323,6 +344,9 @@ fn run(reg: &Registry<Workspace>, input: Value, ws: &mut Workspace) -> Result<Va
     let mut findings = Vec::new();
     let mut failed = Vec::new();
     let mut ran = Vec::new();
+    let mut rules = None;
+    let mut nothing = false;
+    let mut no_profile = false;
     for (name, mark) in discovered(reg) {
         if input
             .sources
@@ -354,7 +378,16 @@ fn run(reg: &Registry<Workspace>, input: Value, ws: &mut Workspace) -> Result<Va
         }
         for (call, level) in calls {
             match reg.execute_unrecorded(name, call, ws) {
-                Ok(out) => findings.extend(adapt(name, &mark, &out.output, level)),
+                Ok(out) => {
+                    findings.extend(adapt(name, &mark, &out.output, level));
+                    if let Some(c) = coverage(&out.output) {
+                        nothing = c.evaluated.iter().all(|e| e.objects == 0);
+                        no_profile = out.output["warnings"]
+                            .as_array()
+                            .is_some_and(|w| w.iter().any(|x| x["code"] == PROFILE_MISSING));
+                        rules = Some(c);
+                    }
+                }
                 Err(e) => failed.push(FailedCheck {
                     source: name.to_owned(),
                     code: e.code.clone(),
@@ -388,6 +421,17 @@ fn run(reg: &Registry<Workspace>, input: Value, ws: &mut Workspace) -> Result<Va
             code: "no_regulatory_check".into(),
             jurisdiction: Some(jurisdiction),
         });
+    } else if nothing {
+        warnings.push(RunWarning {
+            code: NOTHING_EVALUATED.into(),
+            jurisdiction: None,
+        });
+    } else if no_profile {
+        // Toutes les règles ont servi, même celles d'un autre profil (S18.9/REQ-05).
+        warnings.push(RunWarning {
+            code: PROFILE_MISSING.into(),
+            jurisdiction: None,
+        });
     }
     findings.retain(|f| {
         input.severity_min.is_none_or(|m| f.severity >= m)
@@ -402,6 +446,7 @@ fn run(reg: &Registry<Workspace>, input: Value, ws: &mut Workspace) -> Result<Va
         failed_checks: failed,
         ran,
         warnings,
+        rules,
     })
     .expect("résultats sérialisables"))
 }

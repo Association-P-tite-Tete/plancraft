@@ -127,6 +127,7 @@ pub mod replace;
 pub mod roof;
 pub mod room;
 pub mod room_label;
+mod rule_measure;
 pub mod rules;
 pub mod sample;
 pub mod saved_view;

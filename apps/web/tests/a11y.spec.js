@@ -123,6 +123,10 @@ for (const theme of ["light", "dark"]) {
     await ui(page, "ui.layout.set", { slots: { left: [], right: ["checks"], bottom: [] } });
     await page.locator("[data-finding-explain]").first().click();
     await expect(page.locator("[data-rule-explain]").first()).toBeVisible();
+    // Règles non évaluées dépliées (#570).
+    await page.locator("[data-rules-not-evaluated] summary").click();
+    await page.locator("[data-rule-explain-toggle]").first().click();
+    expect(await page.locator("[data-panel-id=checks]").innerText()).not.toMatch(RAW_KEY);
     expect(await violations(page)).toEqual([]);
   });
 }

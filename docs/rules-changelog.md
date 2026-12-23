@@ -19,6 +19,15 @@ met à jour le ticket « Veille réglementaire : règles à revérifier » quand
 
 Les entrées antérieures au 2026-12-19 ont été reconstituées depuis l'historique du dépôt.
 
+## 2026-12-23 — contrôles de `rules.check` (#585)
+Aucune valeur, source ni statut ne change : ces règles disent maintenant comment elles se contrôlent.
+- `fr.stairs.new_dwelling` : contrôles de largeur, hauteur de marche et giron ; limitée au profil `new_sale` (l'accessibilité des maisons individuelles neuves ne vise pas celle que le propriétaire construit pour son propre usage : CCH, ancien art. R. 111-18-4, d'après les fiches publiques de la DREAL Occitanie et de la DDT du Haut-Rhin, lues le 2026-12-23). Les maisons construites pour être louées sont aussi visées, mais le profil `rental` couvre surtout l'ancien : elles ne sont pas contrôlées.
+- `fr.safety.window_guard`, `fr.safety.guardrail_height` : contrôle des étages, en avertissement.
+- `fr.decence.main_room` : contrôlée par `decency.check`, limitée au profil `rental` (décret n° 2002-120 : logements loués).
+- `fr.stairs.blondel`, `fr.stairs.riser_height`, `fr.stairs.headroom`, `zz.stairs.blondel`, `zz.stairs.riser_height`, `zz.stairs.headroom` : contrôlées par `stair.check`.
+- `fr.construction.guardrail_gaps` : contrôlée par `railing.check`.
+- `fr.plumbing.waste_slope` : contrôlée par `plumb.check`.
+
 ## 2026-12-23 — S05.4 décence, règle validée (#578)
 - `fr.decence.main_room` : valeurs inchangées (9 m² et 2,20 m, ou 20 m³, seuils compris) ; passe de `unverified` à `verified` le 2026-12-23 (Association P'tite Tête) pour le critère dimensionnel national (décret n° 2002-120, art. 4 ; surface et volume habitables : CCH, art. R. 156-1). Résumé complété : règlement sanitaire départemental et colocation à baux individuels hors de la règle.
 

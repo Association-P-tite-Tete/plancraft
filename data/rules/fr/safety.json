@@ -9,6 +9,14 @@
         "fr": "Aux étages d'habitation hors rez-de-chaussée, la protection d'un balcon, d'une terrasse, d'une galerie ou d'une loggia monte au moins à 1 000 mm. Elle peut descendre à 800 mm seulement si son épaisseur dépasse strictement 500 mm ; à 500 mm exactement, 1 000 mm restent exigés. Article R. 134-59 depuis le 1er juillet 2021, ancien R. 111-15 avant.",
         "en": "On residential floors other than the ground floor, the protection of a balcony, terrace, gallery or loggia rises to at least 1,000 mm. It may go down to 800 mm only if its thickness is strictly over 500 mm; at exactly 500 mm, 1,000 mm remain required. Article R. 134-59 since 1 July 2021, former R. 111-15 before."
       },
+      "check": {
+        "evaluator": "min",
+        "object": "railing",
+        "property": "height",
+        "parameter": "min_height",
+        "severity": "warning",
+        "scope": "upper_floors"
+      },
       "versions": [
         {
           "valid_from": "1969-01-01",
@@ -118,6 +126,18 @@
             "thickness_strict": true,
             "min_height": 1000
           }
+        },
+        {
+          "name": "garde-corps de 900 mm",
+          "date": "2026-12-19",
+          "measure": 900,
+          "finding": true
+        },
+        {
+          "name": "garde-corps au seuil",
+          "date": "2026-12-19",
+          "measure": 1000,
+          "finding": false
         }
       ]
     },
@@ -128,6 +148,15 @@
       "summary": {
         "fr": "Aux étages concernés, si la partie basse d'une fenêtre est à strictement moins de 900 mm du plancher, prévoir une barre d'appui et une protection atteignant au moins 1 000 mm au-dessus du plancher. Les fenêtres ouvrant sur un balcon, une terrasse ou une galerie sont exclues.",
         "en": "On the floors concerned, if the bottom of a window is strictly less than 900 mm above the floor, provide a rail and a protection reaching at least 1,000 mm above the floor. Windows opening onto a balcony, terrace or gallery are excluded."
+      },
+      "check": {
+        "evaluator": "min",
+        "object": "window",
+        "property": "sill",
+        "parameter": "sill_threshold",
+        "severity": "warning",
+        "message_key": "finding-low-window",
+        "scope": "upper_floors"
       },
       "versions": [
         {
@@ -197,6 +226,18 @@
             "sill_threshold": 900,
             "sill_strict": true
           }
+        },
+        {
+          "name": "allège de 600 mm",
+          "date": "2026-12-19",
+          "measure": 600,
+          "finding": true
+        },
+        {
+          "name": "allège au seuil",
+          "date": "2026-12-19",
+          "measure": 900,
+          "finding": false
         }
       ]
     },

@@ -59,10 +59,17 @@ parent. Deux packs pour la même juridiction sont refusés (`pack_conflict`).
 - `nature` (facultatif) : `regulation` (texte réglementaire, par défaut) ou `practice` (règle de
   l'art, usage de la profession non obligatoire, par exemple la loi de Blondel).
 - `check` (facultatif) : contrôle évalué par `rules.check` (`min` ou `max` d'une propriété d'objet
-  comparée à un paramètre).
+  comparée à un paramètre), ou liste de contrôles de propriétés différentes. Objets : `door`,
+  `window`, `wall`, `stair`, `railing`. `scope: "upper_floors"` ne garde que les objets au-dessus du
+  rez-de-chaussée (une fenêtre doit donner sur le vide). `message_key` nomme un message du
+  catalogue quand « sous le minimum » ne dit pas quoi faire. Une règle sans `check` reste
+  annoncée : `rules.check` la liste dans `not_evaluated`.
+- `checked_by` (facultatif) : commande qui contrôle la règle quand une comparaison simple ne suffit
+  pas (`stair.check`, `decency.check`…).
 - `cases` : au moins un **cas de test**, exécuté à chaque chargement du pack et par la CI. Un cas
   a un `name`, une `date` et les valeurs attendues des `parameters` de la version en vigueur à
-  cette date ; pour une règle à contrôle, une `measure` et l'écart attendu (`finding`).
+  cette date ; pour une règle à contrôle, une `measure` et l'écart attendu (`finding`), avec la `property` mesurée si la règle a plusieurs
+  contrôles.
 - `profiles` (facultatif) : profils réglementaires de projet auxquels la règle s'applique
   (`new_sale` neuf vendu, `new_own` neuf pour soi, `renovation`, `rental` location ; S18.9).
   Absent : la règle s'applique à tous les profils. `rules.check` n'applique à un projet que les

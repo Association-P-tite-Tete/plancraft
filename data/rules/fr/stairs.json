@@ -10,6 +10,7 @@
         "en": "Blondel relation, a comfort reference from the public site guide on timber stairs: twice the riser height plus the going, measured on the walking line, stays strictly between 580 and 660 mm for ordinary buildings, and between 600 and 640 mm in buildings open to the public. It does not replace the check of regulatory dimensions."
       },
       "nature": "practice",
+      "checked_by": "stair.check",
       "versions": [
         {
           "valid_from": "1900-01-01",
@@ -85,6 +86,7 @@
         "en": "Riser height of a house stair: 175 mm as an internal comfort target and 200 mm as a design reference to be confirmed, with no regulatory maximum. For the indoor stair of a dwelling under article 12 of the order of 24 December 2015, the 180 mm limit applies: 190 mm is a non-conformity there."
       },
       "nature": "practice",
+      "checked_by": "stair.check",
       "versions": [
         {
           "valid_from": "1900-01-01",
@@ -155,6 +157,7 @@
         "en": "Headroom, a reference from the public site guide on timber stairs: measured vertically between the pitch line and the obstacle above, 1.90 m minimum, 2.10 m recommended in private dwellings and 2.20 m in public places."
       },
       "nature": "practice",
+      "checked_by": "stair.check",
       "versions": [
         {
           "valid_from": "1900-01-01",
@@ -227,6 +230,32 @@
         "fr": "Escalier intérieur d'un logement sur plusieurs niveaux relevant de l'article 12 de l'arrêté du 24 décembre 2015 : largeur d'au moins 800 mm, mesurée à l'aplomb de la main courante si elle empiète de plus de 100 mm, marches d'au plus 180 mm, giron d'au moins 240 mm. Entre parois pleines, au moins une main courante conforme ; sur un côté ouvert, le garde-corps en tient lieu. Ne s'applique pas aux parties communes.",
         "en": "Indoor stair of a multi-level dwelling under article 12 of the order of 24 December 2015: width at least 800 mm, measured at the handrail if it projects more than 100 mm, risers at most 180 mm, going at least 240 mm. Between solid walls, at least one compliant handrail; on an open side, the guardrail takes its place. Does not apply to common areas."
       },
+      "check": [
+        {
+          "evaluator": "min",
+          "object": "stair",
+          "property": "clear_width",
+          "parameter": "min_width",
+          "severity": "error"
+        },
+        {
+          "evaluator": "max",
+          "object": "stair",
+          "property": "riser_height",
+          "parameter": "max_riser",
+          "severity": "error"
+        },
+        {
+          "evaluator": "min",
+          "object": "stair",
+          "property": "going",
+          "parameter": "min_going",
+          "severity": "error"
+        }
+      ],
+      "profiles": [
+        "new_sale"
+      ],
       "versions": [
         {
           "valid_from": "2016-04-01",
@@ -301,6 +330,48 @@
             "handrail_encroachment_max": 100,
             "common_parts_excluded": true
           }
+        },
+        {
+          "name": "largeur de 750 mm",
+          "date": "2026-12-19",
+          "property": "clear_width",
+          "measure": 750,
+          "finding": true
+        },
+        {
+          "name": "largeur au seuil",
+          "date": "2026-12-19",
+          "property": "clear_width",
+          "measure": 800,
+          "finding": false
+        },
+        {
+          "name": "marche de 190 mm",
+          "date": "2026-12-19",
+          "property": "riser_height",
+          "measure": 190,
+          "finding": true
+        },
+        {
+          "name": "marche au seuil",
+          "date": "2026-12-19",
+          "property": "riser_height",
+          "measure": 180,
+          "finding": false
+        },
+        {
+          "name": "giron de 230 mm",
+          "date": "2026-12-19",
+          "property": "going",
+          "measure": 230,
+          "finding": true
+        },
+        {
+          "name": "giron au seuil",
+          "date": "2026-12-19",
+          "property": "going",
+          "measure": 240,
+          "finding": false
         }
       ]
     }

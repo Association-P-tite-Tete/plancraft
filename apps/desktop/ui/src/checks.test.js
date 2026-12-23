@@ -6,7 +6,7 @@ import ChecksPanel from "./panels/ChecksPanel.svelte";
 import { setBackend } from "./lib/api.js";
 import { translator } from "./lib/i18n.js";
 import { appState, strings } from "./fixtures.js";
-import { bySeverity, throttle, measure } from "../../../shared/ui/checks/checks.js";
+import { bySeverity, throttle, measure, message } from "../../../shared/ui/checks/checks.js";
 
 const texts = {
   ...strings,
@@ -23,6 +23,11 @@ const texts = {
   "panel-decency-lot": "Lot { $number }",
   "panel-decency-min": "min. { $value }",
   "panel-decency-no-rule": "Aucune règle de décence",
+  "checks-nothing-evaluated": "Aucune règle du pays n'a pu être comparée",
+  "finding-below-min": "{ $property } vaut { $value }, sous le minimum de { $limit }.",
+  "finding-property-riser-height": "Hauteur de marche",
+  "panel-checks-rules-evaluated": "Règles comparées : { $count }",
+  "panel-checks-rules-by": "contrôle : { $source }",
   "panel-checks-version": "version { $version }",
   "panel-checks-verified-on": "vérifiée le { $date }",
 };
@@ -77,6 +82,8 @@ function backend(out = report(), dec = decency) {
       switch (args.command) {
         case "checks.run":
           return out;
+        case "project.regulatory.get":
+          return { profile: "renovation", reference_date: "2026-12-23" };
         case "decency.check":
           return dec;
         case "selection.set":
@@ -170,6 +177,42 @@ describe("panneau Conformité", () => {
     const first = container.querySelector(".checks-panel").firstElementChild;
     expect(first.dataset.checksWarning).toBe("no_regulatory_check");
     expect(first.textContent).toContain("ZZ");
+  });
+
+  it("règles comparées et non évaluées, rien d'évalué annoncé (#570)", async () => {
+    const rules = {
+      evaluated: [{ rule_id: "fr.a.b", status: "verified", objects: 2 }, { rule_id: "fr.a.c", status: "verified", objects: 0 }],
+      not_evaluated: [{ rule_id: "fr.stairs.blondel", status: "verified", checked_by: "stair.check" }, { rule_id: "fr.electrical.rooms", status: "unverified" }],
+    };
+    const b = backend(report({ findings: [], rules, warnings: [{ code: "nothing_evaluated" }] }));
+    const { container } = mount(b);
+    await waitFor(() => expect(container.querySelector("[data-checks-rules]")).toBeTruthy());
+    expect(container.querySelector("[data-checks-warning=nothing_evaluated]").textContent).toContain("Aucune règle du pays");
+    expect(container.querySelector("[data-checks-empty]")).toBeNull();
+    expect(container.querySelector("[data-rules-evaluated]").textContent).toBe("Règles comparées : 1");
+    const items = [...container.querySelectorAll("[data-rules-not-evaluated] li")].map((l) => l.textContent.replace(/\s+/g, " ").trim());
+    expect(items[0]).toContain("contrôle : stair.check");
+    expect(items[1]).toContain("Règle non vérifiée");
+    await fireEvent.click(container.querySelector('[data-rule-explain-toggle="fr.electrical.rooms"]'));
+    await waitFor(() => expect(b.commands()).toContainEqual(["rules.explain", { id: "fr.electrical.rooms", language: "fr" }]));
+    await waitFor(() => expect(container.querySelector("[data-rules-not-evaluated]").textContent).toContain("ne dépasse pas la limite"));
+  });
+
+  it("profil réglementaire lu et choisi dans le panneau (#570)", async () => {
+    const b = backend();
+    const { container } = mount(b);
+    const sel = container.querySelector("[data-checks-profile]");
+    await waitFor(() => expect(sel.value).toBe("renovation"));
+    for (const [value, profile] of [["new_sale", "new_sale"], ["", null]]) {
+      sel.value = value;
+      await fireEvent.change(sel);
+      await waitFor(() => expect(b.commands()).toContainEqual(["project.regulatory.set", { profile }]));
+    }
+  });
+
+  it("résultat de rules.check : propriété, valeurs et unité lisibles (#570)", () => {
+    const text = message(t, { message_key: "finding-below-min", params: { property: "riser_height", value: 214.2857, limit: 180, unit: "mm" } }, "fr");
+    expect(text).toBe("Hauteur de marche vaut 214,3 mm, sous le minimum de 180 mm.");
   });
 
   it("filtre par source et contrôles en échec", async () => {

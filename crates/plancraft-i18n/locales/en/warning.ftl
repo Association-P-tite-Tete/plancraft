@@ -27,6 +27,7 @@ warning-profile-not-rental = The project's regulatory profile is not "rental": t
 warning-local-rules-to-check = National criterion only: local health regulations may be stricter and must be checked.
 warning-individual-leases-not-covered = A house share with individual leases has its own criteria, which this check does not cover.
 warning-symbol-fallback = Symbol "{ $kind }" is missing from set { $set }: French symbol used.
+warning-nothing-evaluated = No rule could be compared with the project: no finding does not mean it is compliant.
 warning-no-regulatory-check = Project without a country: no regulatory rule was checked, only ergonomic advice.
 warning-archive-failed = The previous version could not be archived: { $detail }.
 warning-asset-missing = A project asset is missing from the file: { $asset_id }.
