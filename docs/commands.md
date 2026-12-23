@@ -100,7 +100,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Surfaces d'urbanisme (`planning_area.*`) | [`planning_area.report`](#planning_areareport) |
 | Plomberie (`plumb.*`) | [`plumb.bom`](#plumbbom), [`plumb.check`](#plumbcheck), [`plumb.fixture.delete`](#plumbfixturedelete), [`plumb.fixture.list`](#plumbfixturelist), [`plumb.fixture.place`](#plumbfixtureplace), [`plumb.fixture.update`](#plumbfixtureupdate), [`plumb.pipe.create`](#plumbpipecreate), [`plumb.pipe.delete`](#plumbpipedelete), [`plumb.pipe.list`](#plumbpipelist), [`plumb.pipe.restore`](#plumbpiperestore), [`plumb.pipe.update`](#plumbpipeupdate) |
 | Préférences de l'application (`prefs.*`) | [`prefs.get`](#prefsget), [`prefs.reset`](#prefsreset), [`prefs.schema`](#prefsschema), [`prefs.set`](#prefsset) |
-| Pricebook (`pricebook.*`) | [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
+| Pricebook (`pricebook.*`) | [`pricebook.freeze`](#pricebookfreeze), [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
 | Garde-corps (`railing.*`) | [`railing.check`](#railingcheck), [`railing.create`](#railingcreate), [`railing.delete`](#railingdelete), [`railing.list`](#railinglist), [`railing.restore`](#railingrestore), [`railing.update`](#railingupdate) |
@@ -4949,7 +4949,7 @@ Sortie de la commande :
 ```json
 {
   "help_id": "guide.index",
-  "html": "<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n",
+  "html": "<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.takeoff\">Métrés et estimation</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n",
   "language": "fr",
   "title": "Guide utilisateur",
   "topic": "panel:help",
@@ -5044,7 +5044,7 @@ Sortie de la commande :
 ```json
 {
   "help_id": "guide.index",
-  "html": "<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n",
+  "html": "<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.takeoff\">Métrés et estimation</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n",
   "language": "fr",
   "title": "Guide utilisateur",
   "url": "https://plancraft.ptitetete.org/guide/"
@@ -9354,10 +9354,41 @@ Schéma : [`commands/prefs.set.schema.json`](commands/prefs.set.schema.json)
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `pricebook.freeze` | write | Fige les prix : copie dans le projet, datés du jour, les prix de la bibliothèque des codes utilisés par l'estimation, en une seule opération annulable. |
 | `pricebook.import` | write | Importe un bordereau CSV : crée ou met à jour les prix par code et donne les lignes refusées. |
 | `pricebook.list` | read | Liste les prix du bordereau de l'utilisateur ou du projet. |
 | `pricebook.restore` | write | Remet un bordereau tel quel (annulation des commandes de prix). |
 | `pricebook.set` | write | Crée ou modifie un prix du bordereau de l'utilisateur ou du projet ; en portée projet, un code seul copie le prix de la bibliothèque avec sa date. |
+
+### `pricebook.freeze`
+
+**write** : Fige les prix : copie dans le projet, datés du jour, les prix de la bibliothèque des codes utilisés par l'estimation, en une seule opération annulable.
+
+- En bref : entrée `{doc, codes?}` ; sortie `{frozen: [{code, unit_price_cents, copied_on}], skipped: [code]}` ; annulation : bordereau du projet précédent (`pricebook.restore`), une seule opération
+- Copie dans le projet, datés du jour, les prix de la bibliothèque de l'utilisateur ; sans `codes`, ceux des codes cités par les lignes de `estimate.build` ; un prix déjà figé est remplacé par celui de la bibliothèque
+- `skipped` : codes sans prix dans la bibliothèque, laissés tels quels
+- Les prix ne se figent que sur demande : bouton « Figer les prix » du panneau Métrés (S24.12)
+- Erreurs : `nothing_to_freeze` (aucun code à copier, projet inchangé), `doc_not_found`
+- Story : S24.12
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `codes` | tableau de texte ou `null` | non | Codes à figer ; absents : tous les codes des lignes de `estimate.build`. |
+| `doc` | texte | oui | Document visé. |
+| `resolved` | tableau de Price ou `null` | non | Réservé à l'historique : prix déjà copiés, rejoués sans relire la bibliothèque. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `frozen` | tableau de Frozen | oui |  |
+| `skipped` | tableau de texte | oui | Codes sans prix dans la bibliothèque de l'utilisateur, laissés tels quels. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `nothing_to_freeze`.
+
+Schéma : [`commands/pricebook.freeze.schema.json`](commands/pricebook.freeze.schema.json)
 
 ### `pricebook.import`
 
@@ -14487,6 +14518,17 @@ Sortie de la commande :
         "lot.report"
       ],
       "slot": "right"
+    },
+    {
+      "component": "takeoff",
+      "icon": "table",
+      "id": "takeoff",
+      "name": "Métrés",
+      "refresh": [
+        "takeoff.compute",
+        "estimate.build"
+      ],
+      "slot": "bottom"
     },
     {
       "component": "outline",
