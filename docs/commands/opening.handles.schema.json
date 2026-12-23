@@ -1,0 +1,207 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne les poignées d'une ouverture sélectionnée : glissement, largeur, sens et main.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "opening_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "opening_id": {
+        "description": "Ouverture sélectionnée.",
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "opening_id"
+    ],
+    "title": "HandlesInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Handle": {
+        "description": "Poignée d'ouverture.",
+        "properties": {
+          "also": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Linked"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Champ modifié en même temps (largeur côté départ : la position suit)."
+          },
+          "axis": {
+            "description": "Direction du glissement (vecteur unitaire).",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "base": {
+            "description": "Valeur de départ du champ glissé.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "command": {
+            "description": "Commande appelée : `opening.update`.",
+            "type": "string"
+          },
+          "field": {
+            "description": "Champ d'entrée qui reçoit la valeur.",
+            "type": "string"
+          },
+          "input": {
+            "additionalProperties": true,
+            "description": "Autres valeurs de l'entrée : `doc`, `opening_id`.",
+            "type": "object"
+          },
+          "kind": {
+            "$ref": "#/$defs/HandleKind"
+          },
+          "point": {
+            "description": "Position de la poignée, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "role": {
+            "$ref": "#/$defs/Role"
+          },
+          "step": {
+            "description": "Pas d'arrondi (mm).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "value": {
+            "description": "Valeur envoyée par une bascule."
+          }
+        },
+        "required": [
+          "kind",
+          "role",
+          "point",
+          "command",
+          "field",
+          "input"
+        ],
+        "type": "object"
+      },
+      "HandleKind": {
+        "description": "Sorte de poignée, au sens du moteur de poignées.",
+        "oneOf": [
+          {
+            "const": "slide",
+            "description": "Glissement le long de `axis` : la valeur est `base` plus le déplacement (mm).",
+            "type": "string"
+          },
+          {
+            "const": "toggle",
+            "description": "Bascule : un clic envoie `value`.",
+            "type": "string"
+          }
+        ]
+      },
+      "Linked": {
+        "description": "Second champ modifié par le même glissement : `base + factor × déplacement`.",
+        "properties": {
+          "base": {
+            "format": "double",
+            "type": "number"
+          },
+          "factor": {
+            "format": "double",
+            "type": "number"
+          },
+          "field": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "base",
+          "factor"
+        ],
+        "type": "object"
+      },
+      "Role": {
+        "description": "Rôle d'une poignée d'ouverture.",
+        "oneOf": [
+          {
+            "const": "slide",
+            "description": "Glissement le long du mur (losange au milieu).",
+            "type": "string"
+          },
+          {
+            "const": "width_start",
+            "description": "Largeur, bord côté départ du mur (le bord opposé ne bouge pas).",
+            "type": "string"
+          },
+          {
+            "const": "width_end",
+            "description": "Largeur, bord côté fin du mur.",
+            "type": "string"
+          },
+          {
+            "const": "swing",
+            "description": "Sens : face vers laquelle l'ouverture s'ouvre.",
+            "type": "string"
+          },
+          {
+            "const": "hinge",
+            "description": "Main : côté des paumelles.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "handles": {
+        "items": {
+          "$ref": "#/$defs/Handle"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "handles"
+    ],
+    "title": "HandlesOutput",
+    "type": "object"
+  },
+  "title": "opening.handles"
+}

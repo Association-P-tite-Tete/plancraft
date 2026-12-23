@@ -26,6 +26,7 @@ pub mod framing;
 pub mod geo;
 pub mod label;
 pub mod layout;
+pub mod rect;
 pub mod roof;
 pub mod roof_skeleton;
 pub mod rooms;
@@ -37,7 +38,9 @@ pub mod slabs;
 pub mod stairs;
 pub mod sun;
 pub mod temporary;
+pub mod transform;
 pub mod view3d;
+pub mod wall_edit;
 
 use i_overlay::core::fill_rule::FillRule;
 use i_overlay::core::overlay_rule::OverlayRule;

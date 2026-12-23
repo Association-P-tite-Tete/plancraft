@@ -248,7 +248,8 @@ struct Shared<'a> {
 /// les catégories annexes rangées avec leur catégorie principale (repères de cotes avec les
 /// cotes, repères et étiquettes avec les textes…).
 pub(crate) fn layer_key(category: &str) -> &str {
-    match category.split('@').next().unwrap_or(category) {
+    match crate::scene::plain_category(category) {
+        c if c.starts_with(plancraft_commands::view::ELEC_FAMILY_PREFIX) => "electrical",
         "dimension_mark" | "level_mark" | "temporary" | "temporary_mark" => "dimension",
         "label" | "label_background" => "text",
         "elevation_cut" | "elevation_marker" => "elevation",
@@ -533,6 +534,98 @@ fn attribution_pages(
         pages += 1;
     }
     Ok(pages)
+}
+
+/// Ligne de texte d'un document A4 : texte, point d'accroche en mm depuis le coin bas gauche,
+/// hauteur des capitales en mm.
+#[derive(Debug, Clone)]
+pub struct TextLine {
+    pub text: String,
+    pub at: Point,
+    pub size: f64,
+    pub align: crate::text::Align,
+}
+
+/// Page A4 portrait de texte : lignes et filets (segments en mm).
+#[derive(Debug, Clone, Default)]
+pub struct TextPage {
+    pub lines: Vec<TextLine>,
+    pub rules: Vec<[Point; 2]>,
+}
+
+/// Format des pages de texte (A4 portrait), en mm.
+pub const TEXT_PAGE: [f64; 2] = [210.0, 297.0];
+
+/// Document PDF de pages de texte A4 (attestations) : texte en traits, doublé du texte
+/// sélectionnable, comme les feuilles ; métadonnées de `options` (titre, auteur, langue, date,
+/// PDF/A).
+pub fn text_document(options: &PdfOptions, pages: &[TextPage]) -> Result<Vec<u8>, PdfError> {
+    let mut settings = SerializeSettings::default();
+    if options.pdfa {
+        settings.configuration = ConfigurationBuilder::new()
+            .with_archival_validator(Archival::A2_B)
+            .finish()
+            .map_err(|e| PdfError(format!("{e:?}")))?;
+    }
+    let mut doc = Document::new_with(settings);
+    let [y, mo, d, hh, mi, ss] = options.date;
+    let mut meta = Metadata::new()
+        .title(options.title.clone())
+        .description(options.subject.clone())
+        .creator("PlanCraft".into())
+        .producer("PlanCraft".into())
+        .language(options.language.clone())
+        .creation_date(
+            DateTime::new(y)
+                .month(mo as u8)
+                .day(d as u8)
+                .hour(hh as u8)
+                .minute(mi as u8)
+                .second(ss as u8),
+        );
+    if let Some(a) = &options.author {
+        meta = meta.authors(vec![a.clone()]);
+    }
+    doc.set_metadata(meta);
+    let font = Font::new(FONT.to_vec().into(), 0)
+        .ok_or_else(|| PdfError("police intégrée illisible".into()))?;
+    let face =
+        skrifa::FontRef::new(FONT).map_err(|_| PdfError("police intégrée illisible".into()))?;
+    let [w, h] = TEXT_PAGE;
+    for tp in pages {
+        let settings = PageSettings::from_wh((w * PT_PER_MM) as f32, (h * PT_PER_MM) as f32)
+            .ok_or_else(|| PdfError(format!("format de page invalide : {w} × {h} mm")))?;
+        let mut page = doc.start_page_with(settings);
+        let mut surface = page.surface();
+        let k = PT_PER_MM as f32;
+        surface.push_transform(&Transform::from_row(
+            k,
+            0.0,
+            0.0,
+            -k,
+            0.0,
+            (h * PT_PER_MM) as f32,
+        ));
+        let mut painter = PdfPainter {
+            surface: &mut surface,
+        };
+        for r in &tp.rules {
+            painter.stroke(&r[..], false, 0.25, [0, 0, 0, 255]);
+        }
+        for l in &tp.lines {
+            for stroke in crate::text::strokes(&l.text, l.at, l.size, l.align) {
+                painter.stroke(&stroke, false, 0.18, [0, 0, 0, 255]);
+            }
+        }
+        for l in &tp.lines {
+            let anchor = crate::text::anchor_points(&l.text, l.at, l.size, l.align);
+            draw_text(&mut surface, &font, &face, &l.text, &anchor);
+        }
+        surface.pop();
+        surface.finish();
+        page.finish();
+    }
+    doc.finish().map_err(|e| PdfError(format!("{e:?}")))
 }
 
 /// PDF des feuilles `sheets` du projet, une page par feuille ; `logo` : octets de l'image du

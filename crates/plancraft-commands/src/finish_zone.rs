@@ -140,7 +140,11 @@ fn check(
                 .iter()
                 .any(|r| (q[0] - r[0]).hypot(q[1] - r[1]) <= JOIN_TOLERANCE)
         });
-        if a.id == b.id || !touch {
+        // Deux morceaux d'un même mur (murs réunis par `wall.join`) : seulement disjoints.
+        let overlap = a.id == b.id
+            && pair[0].start < pair[1].end + 1e-9
+            && pair[1].start < pair[0].end + 1e-9;
+        if overlap || !touch {
             return Err(CommandError::new("walls_not_contiguous")
                 .param("wall_id", b.id.to_string())
                 .at(format!("/segments/{}/wall_id", i + 1)));

@@ -5,11 +5,12 @@
   // recherche de commande (REQ-06). Aucune règle ici : l'application valide chaque valeur contre
   // le schéma et rend l'erreur traduite (REQ-03, REQ-04).
   import Icon from "../Icon.svelte";
+  import InlineText from "../annotate/InlineText.svelte";
   import { label } from "../../../desktop/ui/src/lib/i18n.js";
   import { tradeColor } from "../rail/rail.js";
   import { search, shownValue } from "./commandbar.js";
 
-  let { bar, trades = [], disabled = false, t, pick, setParam, typeLength, applyTool } = $props();
+  let { bar, trades = [], disabled = false, t, pick, setParam, typeLength, applyTool, inlineText = null, submitText, cancelText } = $props();
   let query = $state("");
   let found = $derived(search(trades, t, query));
   let error = $state(null);
@@ -128,18 +129,30 @@
         </label>
       {/if}
     </div>
+    {#if bar.hint && !inlineText}
+      <span class="hint" data-hint>{t(bar.hint)}</span>
+    {/if}
     {#if bar.apply === true}
       <button type="button" class="chip apply" data-apply title={t("commandbar-apply-hint")} {disabled} onclick={() => apply(applyTool())}>
         {t("commandbar-apply")}
       </button>
     {:else if bar.apply === false}
       <span class="hint" data-place-hint>{t("commandbar-place-hint")}</span>
+    {:else if bar.hint}
+      <span class="hint" data-gesture-hint>{t(bar.hint)}</span>
     {/if}
     <code class="command" data-command>{bar.command}</code>
-    <button type="button" class="quit" title={t("commandbar-quit")} onclick={() => apply(pick("select"))}>✕</button>
+    <button type="button" class="quit" title={t("commandbar-quit")} aria-label={t("commandbar-quit")} onclick={() => apply(pick("select"))}>✕</button>
   {:else}
     <span class="chip tool idle" data-chip="tool"><span class="name">{t("commandbar-select")}</span></span>
     <div class="params"></div>
+  {/if}
+  {#if inlineText}
+    <!-- Bureau : aucune webview au-dessus de la surface de rendu (ADR 0001), le champ de texte
+         en place s'ouvre donc ici (S24.10/REQ-09, REQ-12). -->
+    {#key inlineText.text}
+      <InlineText value={inlineText.text} {t} submit={(text) => apply(submitText(text))} cancel={() => apply(cancelText())} />
+    {/key}
   {/if}
   <div class="search">
     <input
@@ -151,7 +164,7 @@
       onkeydown={searchKeys}
     />
     {#if query.trim()}
-      <ul class="found" role="listbox">
+      <ul class="found">
         {#each found as f (f.tool)}
           <li>
             <button type="button" data-found={f.tool} data-command={f.command} disabled={!f.available} onclick={() => choose(f.tool)}>
@@ -199,8 +212,8 @@
   .params {
     display: flex;
     gap: 6px;
-    flex: 1 1 auto;
-    min-width: 0;
+    /* Ne rétrécit pas : la barre défile au lieu de superposer les réglages. */
+    flex: 1 0 auto;
   }
   .key { color: var(--muted); }
   .param input[type="text"] { width: 7em; }

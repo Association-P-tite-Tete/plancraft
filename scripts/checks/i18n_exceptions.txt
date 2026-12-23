@@ -15,6 +15,8 @@ crates/plancraft-io/src/registry.rs | \n## Manques des formats partiels\n\n
 # jamais montrés dans l'application.
 crates/plancraft-bench/src/lib.rs
 crates/plancraft-bench/src/bin/plancraft-bench.rs
+# Immeuble de référence du banc (S26.1) : noms du projet de test et rapport pour les développeurs.
+crates/plancraft-bench/src/immeuble.rs
 
 # Identifiants de licence SPDX : codes, jamais traduits.
 crates/plancraft-io/src/registry.rs | MIT OR Apache-2.0
@@ -87,3 +89,5 @@ crates/plancraft-io/src/ids/mod.rs | IFCRELVOIDSELEMENT IFCRELFILLSELEMENT
 # Sorties d'exemples du catalogue des commandes (EXAMPLES) : réponses attendues, vérifiées par
 # les tests, jamais affichées par l'application.
 crates/plancraft-commands/src/help.rs | Guide utilisateur
+# S24.16 : commande PowerShell de l'impression Windows, pas un texte affiché
+crates/plancraft-desktop/src/export.rs | Start-Process -FilePath '{}' -Verb Print

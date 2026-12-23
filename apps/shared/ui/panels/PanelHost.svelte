@@ -19,6 +19,20 @@
   let menu = $state(false);
   let bodies = {};
 
+  // Échap ferme le menu, les flèches le parcourent (S14.14/REQ-01).
+  function menuKeys(e) {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (e.key === "Escape") {
+      menu = false;
+      e.currentTarget.parentElement?.querySelector("[data-panels-menu]")?.focus();
+    } else if (step) {
+      const items = [...e.currentTarget.querySelectorAll("button")];
+      items[(items.indexOf(document.activeElement) + step + items.length) % items.length]?.focus();
+    } else return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
   function pick(id) {
     onLayout(activate(layout, place, id));
     bodies[id]?.scrollIntoView?.({ block: "nearest" });
@@ -26,10 +40,10 @@
 </script>
 
 <div class="host" data-slot={place}>
-  <div class="tabs" role="tablist" aria-label={t("menu-view-panels")}>
+  <div class="tabs" role="group" aria-label={t("menu-view-panels")}>
     {#each shown as p (p.id)}
-      <span class="tab" data-panel-tab={p.id} aria-selected={p.id === active} role="tab">
-        <button type="button" class="pick" onclick={() => pick(p.id)} title={p.name}>
+      <span class="tab" class:shown={p.id === active} data-panel-tab={p.id}>
+        <button type="button" class="pick" aria-pressed={p.id === active} onclick={() => pick(p.id)} title={p.name}>
           <Icon id={p.icon} size={16} />
           <span>{p.name}</span>
         </button>
@@ -46,11 +60,11 @@
     {/each}
     {#if closed.length}
       <span class="more">
-        <button type="button" data-panels-menu aria-expanded={menu} onclick={() => (menu = !menu)} title={t("menu-view-panels")}>
+        <button type="button" data-panels-menu aria-expanded={menu} aria-haspopup="menu" aria-label={t("menu-view-panels")} onclick={() => (menu = !menu)} title={t("menu-view-panels")}>
           <Icon id="plus" size={14} />
         </button>
         {#if menu}
-          <span class="menu" role="menu">
+          <span class="menu" role="menu" tabindex="-1" onkeydown={menuKeys}>
             {#each closed as p (p.id)}
               <button
                 type="button"
@@ -89,9 +103,11 @@
   .host { display: flex; flex-direction: column; height: 100%; min-height: 0; }
   .tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--line); }
   .tab { display: inline-flex; align-items: center; border-bottom: 2px solid transparent; }
-  .tab[aria-selected="true"] { border-color: var(--accent); }
-  .tab button { border: none; background: none; padding: 2px 4px; display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
-  .tab[aria-selected="true"] .pick { color: var(--ink); }
+  .tab.shown { border-color: var(--accent); }
+  .tab button { border: none; background: none; padding: 2px 4px; display: inline-flex; gap: 4px; align-items: center; font-size: 0.923rem; color: var(--muted); }
+  .tab.shown .pick { color: var(--ink); font-weight: 600; }
+  /* Cibles d'au moins 24 px (WCAG 2.2, 2.5.8). */
+  .tab button, .more > button { min-width: 24px; min-height: 24px; justify-content: center; }
   .more { position: relative; }
   .more > button { border: none; background: none; padding: 2px 4px; }
   .menu { position: absolute; z-index: 2; right: 0; top: 100%; display: flex; flex-direction: column; background: var(--paper, #fff); border: 1px solid var(--line); }
