@@ -12541,6 +12541,7 @@ Schéma : [`commands/site.feature.place.schema.json`](commands/site.feature.plac
 - En bref : entrée `{doc}` ; sortie `{parcel: {id, polygon, area_mm2, perimeter_mm, area_m2, perimeter_m}|null, north_deg, ground_ngf_m, level0_ngf_m}` ; lecture seule
 - `area_m2` et `perimeter_m` arrondis à 0,01 (affichage, REQ-04).
 - `parcel.source` : provenance d'une parcelle importée du cadastre (référence, millésime, contenance), absente pour un contour saisi à la main (S24.15, panneau Terrain).
+- `timezone_manual` : le fuseau diffère de celui déduit du lieu ; le panneau Terrain le redonne à `site.set_location` quand seule la position change.
 - Story : S20.1
 
 Entrée :
@@ -12561,6 +12562,7 @@ Sortie :
 | `parcel` | ParcelOutput ou `null` | non | Parcelle, ou `null`. |
 | `plans` | tableau de SitePlan | oui | Vues de plan de masse (S20.3). |
 | `sun` | SunSetting ou `null` | non | Instant d'ensoleillement montré en 3D (S06.8). |
+| `timezone_manual` | booléen | oui | Fuseau horaire choisi à la main : il diffère de celui déduit du lieu. À redonner à `site.set_location` pour le garder. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
