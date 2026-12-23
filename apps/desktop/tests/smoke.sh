@@ -72,12 +72,21 @@ if [ -n "$scenario" ]; then
   xdotool mousemove 600 420 click 1; sleep 1           # clic sur le nouveau mur
   # Fenêtre Préférences (S25.2) : ce qu'on y tape reste chez elle. Le mur reste choisi : ni la
   # lettre d'un outil ni Suppr ne doivent atteindre le plan.
-  xdotool key ctrl+comma; sleep 4
-  prefs="$(xdotool search --name '^Préférences$|^Preferences$' | tail -1 || true)"
+  xdotool key ctrl+comma
+  # Affichée, et pas seulement créée : X refuse le focus à une fenêtre encore cachée.
+  prefs=""
+  for _ in $(seq 1 60); do
+    prefs="$(xdotool search --onlyvisible --name '^Préférences$|^Preferences$' 2>/dev/null | tail -1 || true)"
+    [ -n "$prefs" ] && xdotool windowfocus "$prefs" 2>/dev/null && break
+    prefs=""
+    sleep 0.5
+  done
   if [ -z "$prefs" ]; then
     echo "::error::fenêtre Préférences introuvable après Ctrl+virgule"
     prefs_missing=1
   else
+    # Le temps que la page de la fenêtre se charge, puis de nouveau le focus.
+    sleep 4
     xdotool windowmove "$prefs" 700 40 windowraise "$prefs" windowfocus "$prefs"; sleep 1
     xdotool key Delete; sleep 0.5
     xdotool key m; sleep 1
