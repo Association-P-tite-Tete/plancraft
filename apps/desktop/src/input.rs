@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use plancraft_desktop::Pointer;
-use tauri::{AppHandle, DragDropEvent, Manager};
+use tauri::{AppHandle, DragDropEvent, Emitter, Manager};
 use tauri_runtime_wry::tao::event::{
     ElementState, Event, MouseButton, MouseScrollDelta, WindowEvent as TaoEvent,
 };
@@ -372,6 +372,24 @@ pub fn focus_view(app: &AppHandle) {
 #[cfg(not(target_os = "linux"))]
 pub fn focus_view(_: &AppHandle) {}
 
+/// Fichiers déposés dans une webview : le panneau latéral décide lui-même d'un dépôt sur ses
+/// lignes (photo d'un désordre, S24.19/REQ-08), sinon il rend les fichiers à `ui_open_dropped`.
+pub fn dropped_on(app: &AppHandle, label: &str, ev: &DragDropEvent) {
+    let DragDropEvent::Drop { paths, position } = ev else {
+        return dropped(app, ev);
+    };
+    if label != "side" {
+        return dropped(app, ev);
+    }
+    let shell = app.state::<Arc<Shell>>().inner().clone();
+    shell.desktop().set_dropping(None);
+    shell.refresh();
+    let at = serde_json::json!({ "paths": paths, "x": position.x, "y": position.y });
+    if app.emit_to(label, crate::SIDE_DROP, at).is_err() {
+        open_dropped(app, paths);
+    }
+}
+
 /// Fichiers déposés sur un panneau ou sur la fenêtre.
 pub fn dropped(app: &AppHandle, ev: &DragDropEvent) {
     let shell = app.state::<Arc<Shell>>().inner().clone();
@@ -398,7 +416,7 @@ pub fn dropped(app: &AppHandle, ev: &DragDropEvent) {
 }
 
 /// Fichiers déposés (S25.9/REQ-07) : `file.open_any` pour chacun, dans l'ordre.
-fn open_dropped(app: &AppHandle, paths: &[std::path::PathBuf]) {
+pub fn open_dropped(app: &AppHandle, paths: &[std::path::PathBuf]) {
     for p in paths.iter().filter(|p| p.is_file()) {
         crate::actions::open_path(app, &p.to_string_lossy());
     }

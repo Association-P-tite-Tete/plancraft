@@ -69,6 +69,7 @@ icon-levels-name = Levels
 icon-layers-name = Layers
 icon-check-name = Checks
 icon-alert-name = Alert
+icon-defect-name = Defect
 icon-sliders-name = Settings
 icon-globe-name = Language, standards
 icon-search-name = Search

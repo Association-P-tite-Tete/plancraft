@@ -15,6 +15,7 @@
 {:else}
   <span>{t("app-open-hint")}</span>
 {/if}
+{#if s.phases?.banner}<strong class="banner" data-phase-banner>{t(s.phases.banner)}</strong>{/if}
 {#if s.dropping}<strong data-dropping>{t(s.dropping)}</strong>{/if}
 <span class="spacer"></span>
 <span>{t("status-commands", { count: s.log_len })}</span>

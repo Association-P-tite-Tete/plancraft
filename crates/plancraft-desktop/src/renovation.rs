@@ -6,9 +6,24 @@
 //! `phase.demolish` supprimerait un neuf (contrat S16.2). Sur une sélection, les existants sont
 //! démolis en une opération et les neufs laissés tels quels (REQ-03).
 
-use plancraft_model::{CreatedPhase, Project, ProjectId};
+use plancraft_model::{CreatedPhase, PhaseState, Project, ProjectId};
 
-/// Éléments existants de `ids` à démolir ; `Err` : aucun, avec le premier élément neuf visé.
+/// Commande de l'outil Démolir.
+pub const DEMOLISH: &str = "phase.demolish";
+/// Commande de l'outil Désordre.
+pub const DEFECT: &str = "defect.add";
+
+/// Éléments de `ids` qui portent une phase : une pièce ou un repère n'en a pas.
+pub fn phased(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
+    let states = plancraft_commands::phase::states(p);
+    ids.iter()
+        .copied()
+        .filter(|id| states.contains_key(id))
+        .collect()
+}
+
+/// Éléments existants de `ids` (à phase) à démolir ; `Err` : aucun, avec le premier élément neuf
+/// visé.
 pub fn demolishable(p: &Project, ids: &[ProjectId]) -> Result<Vec<ProjectId>, ProjectId> {
     let existing: Vec<ProjectId> = ids
         .iter()
@@ -21,11 +36,19 @@ pub fn demolishable(p: &Project, ids: &[ProjectId]) -> Result<Vec<ProjectId>, Pr
     }
 }
 
-/// Phase active d'après son nom dans la barre d'outils (`existing` ou `new`).
+/// Phase nommée par une entrée du menu contextuel (`existing` ou `new`).
 pub fn parse_phase(name: &str) -> Option<CreatedPhase> {
     match name {
         "existing" => Some(CreatedPhase::Existing),
         "new" => Some(CreatedPhase::New),
         _ => None,
     }
+}
+
+/// Couleur « à démolir » du code graphique (S16.1) si l'outil Démolir peut prendre `id` :
+/// élément existant pas encore démoli.
+pub fn aimed_color(p: &Project, id: ProjectId) -> Option<[u8; 4]> {
+    let state = plancraft_commands::phase::state_of(p, id)?;
+    (state == PhaseState::Kept)
+        .then(|| plancraft_commands::phase::code(p)[&PhaseState::Demolished].rgba())
 }

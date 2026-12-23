@@ -33,6 +33,8 @@ const COPY_OFFSET: [f64; 2] = [500.0, -500.0];
 const ARRAY_COUNTS: [u32; 5] = [2, 3, 4, 5, 10];
 
 /// Outils ouverts par le menu contextuel : axe d'une symétrie, pas d'un réseau.
+/// Préfixe des actions Marquer comme existant ou neuf (S24.19).
+const MARK_ACTION: &str = "phase:";
 const MIRROR_TOOL: &str = "edit-mirror";
 const ARRAY_TOOL: &str = "edit-array";
 
@@ -436,6 +438,7 @@ impl Desktop {
                 rgba: selection_rgba(),
             });
         }
+        out.extend(self.demolition.clone());
         out.extend(self.keyboard_overlay(px_per_mm));
         out.retain(|o| !o.strokes.is_empty());
         out
@@ -536,11 +539,12 @@ impl Desktop {
         if ids.is_empty() {
             return Ok(Vec::new());
         }
-        let (copy, delete) = self
+        let (copy, delete, phased) = self
             .project_of_doc(|p| {
                 (
                     !copyable(p, &ids).is_empty(),
                     !deletable(p, &ids).is_empty(),
+                    !crate::renovation::phased(p, &ids).is_empty(),
                 )
             })
             .unwrap_or_default();
@@ -552,6 +556,14 @@ impl Desktop {
             label: translate(&format!("edit-menu-{id}"), json!({})),
             shortcut: shortcut.map(str::to_owned),
             enabled,
+            children: Vec::new(),
+        };
+        // Marquer comme existant ou comme neuf (S24.19/REQ-06).
+        let mark = |created: &str| MenuEntry {
+            id: format!("{MARK_ACTION}{created}"),
+            label: translate(&format!("renovation-mark-{created}"), json!({})),
+            shortcut: None,
+            enabled: phased,
             children: Vec::new(),
         };
         let mut array = entry("array", None, copy);
@@ -571,12 +583,15 @@ impl Desktop {
             entry("mirror", None, copy),
             array,
             entry("delete", Some(&suppr), delete),
+            mark("existing"),
+            mark("new"),
             entry("properties", None, true),
         ])
     }
 
     /// Action du menu contextuel ou d'un raccourci : `copy` (Ctrl+C), `paste` (Ctrl+V),
-    /// `duplicate` (Ctrl+D), `delete` (Suppr), `mirror`, `array:<n>`, `properties`.
+    /// `duplicate` (Ctrl+D), `delete` (Suppr), `mirror`, `array:<n>`, `properties`,
+    /// `phase:existing`, `phase:new`.
     pub fn edit_action(&mut self, action: &str) -> Result<(), UiError> {
         let doc = self.doc_or_err()?;
         let ids = self.selected_ids();
@@ -625,6 +640,7 @@ impl Desktop {
                 show_inspector(&mut layout);
                 self.execute("ui.layout.set", layout)?;
             }
+            a if a.starts_with(MARK_ACTION) => self.mark_phase(&a[MARK_ACTION.len()..])?,
             a => {
                 let Some(count) = a.strip_prefix("array:").and_then(|n| n.parse::<u32>().ok())
                 else {

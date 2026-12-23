@@ -65,11 +65,7 @@ pub async fn start(app: &AppHandle, request: Value) -> Result<Option<ExportStatu
         serde_json::from_value(v).map_err(|_| bad_request())?
     };
     let dialog = s.desktop().export_dialog()?;
-    let format = dialog
-        .formats
-        .iter()
-        .find(|f| f.id == req.format)
-        .ok_or_else(bad_request)?;
+    let (format, stem) = dialog.target(&req.format).ok_or_else(bad_request)?;
     let ext = format
         .extension(&req.options)
         .trim_start_matches('.')
@@ -77,7 +73,7 @@ pub async fn start(app: &AppHandle, request: Value) -> Result<Option<ExportStatu
     let mut picker = app
         .dialog()
         .file()
-        .set_file_name(format!("{}.{ext}", dialog.file_stem));
+        .set_file_name(format!("{}.{ext}", stem));
     if !ext.is_empty() {
         picker = picker.add_filter(format.name.clone(), &[ext.as_str()]);
     }

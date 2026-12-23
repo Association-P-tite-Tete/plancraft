@@ -41,6 +41,7 @@ pub fn update_command(category: &str) -> Option<&'static str> {
         "electrical" => "elec.update",
         "furniture" | "plumbing" => "object.update",
         "pipe" => "plumb.pipe.update",
+        "defect" => "defect.update",
         _ => return None,
     })
 }
@@ -58,7 +59,8 @@ pub fn current(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
 pub struct SetInput {
     /// Document visé.
     pub doc: String,
-    /// Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils).
+    /// Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils)
+    /// ou repères de désordre.
     pub object_ids: Vec<ProjectId>,
     /// `replace` (par défaut), `add`, `remove` ou `toggle`.
     #[serde(default)]

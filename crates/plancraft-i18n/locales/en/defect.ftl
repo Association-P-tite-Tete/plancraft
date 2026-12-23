@@ -16,3 +16,17 @@ defect-kind-other = Other
 defect-severity-1 = minor
 defect-severity-2 = moderate
 defect-severity-3 = serious
+
+# Defects panel (S24.19)
+defect-panel-empty = No defects yet: place them on the plan with the Defect tool.
+defect-panel-drop-hint = Drop a photo on a defect to add it.
+defect-panel-row = No. { $number } · { $kind }
+defect-panel-no-room = Outside any room
+defect-panel-photos = { $count } photo(s)
+defect-panel-add-photo = Add a photo to defect no. { $number }
+defect-panel-delete = Remove defect no. { $number }
+defect-panel-sort-number = Sort: number
+defect-panel-sort-desc = Sort: most severe first
+defect-panel-sort-asc = Sort: least severe first
+defect-panel-report = Visit report
+defect-photo-invalid = Photo refused: only PNG and JPEG images are accepted.

@@ -43,6 +43,7 @@ tool-railing = Guardrail
 tool-stair = Stair
 tool-roof = Roof
 tool-renovation-demolish = Demolish
+tool-defect-add = Defect
 tool-door = Door
 tool-window = Window
 tool-frenchdoor = French door

@@ -104,6 +104,10 @@ pub const UI_PREFIXES: &[&str] = &[
     "diagnostic-status-",
     "diagnostic-usage-",
     "dossier-section-",
+    // Panneau Désordres (S24.19).
+    "defect-panel-",
+    "defect-photo-",
+    "defect-severity-",
     // Panneau Tableau (S24.8) : types d'appareils, usages des circuits.
     "elec-kind-",
     "elec-circuit-usage-",
@@ -333,6 +337,8 @@ pub struct Desktop {
     marquee: Option<plancraft_render::selection_box::SelectionBox>,
     /// Contours de la sélection au début du glissement d'une poignée (S24.17/REQ-09).
     ghost: Strokes,
+    /// Élément visé par l'outil Démolir (S24.19).
+    demolition: Option<selection::Overlaid>,
     /// Alt maintenu : accrochages suspendus (S24.18/REQ-07).
     snap_suspended: bool,
     /// Vue où se posent cotes et annotations (S24.10/REQ-13).
@@ -505,6 +511,7 @@ impl Desktop {
             marquee: None,
             keyboard_cursor: None,
             ghost: Vec::new(),
+            demolition: None,
             snap_suspended: false,
             ask: Arc::default(),
             outline: None,
@@ -970,6 +977,7 @@ impl Desktop {
     /// Choisit l'outil : `select`, `wall` ou `place:<objet>` (objet de la bibliothèque).
     pub fn set_tool(&mut self, name: &str) -> Result<(), UiError> {
         self.opening_preview = None;
+        self.demolition = None;
         let key = if name.starts_with("place:") {
             "place"
         } else {
@@ -1206,7 +1214,8 @@ impl Desktop {
                 })
                 .unwrap_or_default();
         }
-        t.suspended = self.snap_suspended;
+        // Un désordre se pose au point cliqué, jamais ramené sur l'axe d'un mur (S24.19/REQ-07).
+        t.suspended = self.snap_suspended || t.command == renovation::DEFECT;
     }
 
     /// Hôte de la catégorie `host` sous le pixel `px` : identifiant et position le long de son
@@ -1454,6 +1463,14 @@ impl Desktop {
                 self.select_tool();
                 let doc = self.doc_or_err()?;
                 return self.select_created(&doc, &v);
+            }
+            // Désordre posé : choisi, pour préciser type, gravité et commentaire (S24.19).
+            if command == renovation::DEFECT {
+                let doc = self.doc_or_err()?;
+                self.execute(
+                    "selection.set",
+                    json!({ "doc": doc, "object_ids": [v["defect_id"]] }),
+                )?;
             }
             // Nouveaux objets : nouvelles cibles d'accrochage.
             if let Ok(Some(fresh)) = self.gesture_tool(id) {
@@ -2184,7 +2201,7 @@ impl Desktop {
             return Err(self.ui_error("tool_not_found", "commandbar-no-tool", json!({})));
         };
         let t = t.clone();
-        if t.command == "phase.demolish" {
+        if t.command == renovation::DEMOLISH {
             let ids: Vec<ProjectId> = self
                 .selection()
                 .map(|s| s.selection.iter().map(|o| o.id).collect())
@@ -2205,14 +2222,21 @@ impl Desktop {
                 json!({}),
             ));
         }
-        let targets = {
-            let ws = self.ws();
-            let p = &ws.doc(&doc).map_err(|e| self.error(&e))?.project;
-            renovation::demolishable(p, ids)
-        };
+        let targets = self
+            .project_of_doc(|p| {
+                let ids = renovation::phased(p, ids);
+                renovation::demolishable(p, &ids)
+            })
+            .unwrap_or_else(|| Ok(Vec::new()));
         match targets {
+            // Pièce, cote ou repère visé : rien à démolir.
+            Ok(ids) if ids.is_empty() => Err(self.ui_error(
+                "selection_required",
+                "renovation-demolish-nothing",
+                json!({}),
+            )),
             Ok(ids) => self
-                .execute("phase.demolish", json!({ "doc": doc, "object_ids": ids }))
+                .execute(renovation::DEMOLISH, json!({ "doc": doc, "object_ids": ids }))
                 .map(|_| ()),
             Err(id) => Err(self.ui_error(
                 "phase_not_applicable",
@@ -2222,17 +2246,20 @@ impl Desktop {
         }
     }
 
-    /// Phase active de la saisie (S24.19/REQ-04) : `existing` ou `new`, par `project.set_info`.
-    pub fn set_active_phase(&mut self, phase: &str) -> Result<(), UiError> {
-        let doc = self.doc_or_err()?;
-        if renovation::parse_phase(phase).is_none() {
-            return Err(self.ui_error("invalid_input", "renovation-phase-invalid", json!({})));
-        }
-        self.execute(
-            "project.set_info",
-            json!({ "doc": doc, "active_phase": phase }),
-        )
-        .map(|_| ())
+    /// Élément existant sous le pixel, montré dans le style « à démolir » avant le clic.
+    fn aim_demolition(&mut self, px: [f64; 2]) {
+        let Some(id) = self.pick(px) else {
+            self.demolition = None;
+            return;
+        };
+        let rgba = self
+            .project_of_doc(|p| renovation::aimed_color(p, id))
+            .flatten();
+        self.demolition = rgba.zip(self.frame.as_ref()).map(|(rgba, f)| selection::Overlaid {
+            strokes: f.outlines(&[id]),
+            width: 4.0,
+            rgba,
+        });
     }
 
     /// Menu contextuel Marquer comme existant ou comme neuf (S24.19/REQ-06) : `phase.set` sur
@@ -2246,10 +2273,13 @@ impl Desktop {
             .selection()
             .map(|s| s.selection.iter().map(|o| o.id).collect())
             .unwrap_or_default();
+        let ids = self
+            .project_of_doc(|p| renovation::phased(p, &ids))
+            .unwrap_or_default();
         if ids.is_empty() {
             return Err(self.ui_error(
                 "selection_required",
-                "renovation-demolish-nothing",
+                "renovation-mark-nothing",
                 json!({}),
             ));
         }
@@ -2621,9 +2651,13 @@ impl Desktop {
                     json!({ "doc": doc, "object_ids": ids, "mode": "replace" }),
                 )?;
             }
+            (Tool::Apply(t), Pointer::Move(_)) if t.command == renovation::DEMOLISH => {
+                self.aim_demolition(px);
+            }
             (Tool::Select | Tool::Apply(_), Pointer::Move(_)) => {}
-            (Tool::Apply(t), Pointer::Click(_)) if t.command == "phase.demolish" => {
+            (Tool::Apply(t), Pointer::Click(_)) if t.command == renovation::DEMOLISH => {
                 // Démolir : un clic sur un élément le démolit (S24.19/REQ-01).
+                self.demolition = None;
                 match self.pick(px) {
                     Some(id) => self.demolish(&[id])?,
                     None => {

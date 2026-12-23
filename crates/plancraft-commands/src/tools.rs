@@ -45,7 +45,7 @@ pub fn trade_icon(trade: &str) -> Option<&'static str> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Gesture {
-    /// Un clic : le point cliqué (`point`, `center` ou `origin`).
+    /// Un clic : le point cliqué (`point`, `center`, `origin` ou `position`).
     Point,
     /// Un clic sur un objet hôte : `<hôte>_id` et `offset`, position le long de l'hôte (mm).
     Host,
@@ -98,7 +98,7 @@ pub fn fills(gesture: Gesture, host: Option<&str>, schema: &Value) -> Result<Vec
     };
     let found = match gesture {
         Gesture::Apply => return Ok(Vec::new()),
-        Gesture::Point => first(&[&["point"], &["center"], &["origin"]]),
+        Gesture::Point => first(&[&["point"], &["center"], &["origin"], &["position"]]),
         Gesture::Host => {
             let host = host.ok_or("host")?;
             // Hôte visé par rapport à un autre objet, pris dans la sélection (`to_wall_id`).
@@ -395,6 +395,21 @@ pub const TOOLS: &[ToolSpec] = &[
         "ph-demo",
         80,
         Advanced,
+    ),
+    // Désordre constaté en visite (S24.19) : un clic pose le repère, à préciser ensuite.
+    with(
+        by(
+            tool(
+                "defect-add",
+                "defect.add",
+                "structure",
+                "defect",
+                90,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "crack", "severity": 2}"#,
     ),
     // Ouvertures
     key(

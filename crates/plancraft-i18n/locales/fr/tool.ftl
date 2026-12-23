@@ -43,6 +43,7 @@ tool-railing = Garde-corps
 tool-stair = Escalier
 tool-roof = Toiture
 tool-renovation-demolish = Démolir
+tool-defect-add = Désordre
 tool-door = Porte
 tool-window = Fenêtre
 tool-frenchdoor = Porte-fenêtre

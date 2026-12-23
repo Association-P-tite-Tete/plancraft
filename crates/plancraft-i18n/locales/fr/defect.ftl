@@ -16,3 +16,17 @@ defect-kind-other = Autre
 defect-severity-1 = mineure
 defect-severity-2 = moyenne
 defect-severity-3 = grave
+
+# Panneau Désordres (S24.19)
+defect-panel-empty = Aucun désordre : posez-les sur le plan avec l'outil Désordre.
+defect-panel-drop-hint = Déposez une photo sur un désordre pour l'ajouter.
+defect-panel-row = N° { $number } · { $kind }
+defect-panel-no-room = Hors pièce
+defect-panel-photos = { $count } photo(s)
+defect-panel-add-photo = Ajouter une photo au désordre n° { $number }
+defect-panel-delete = Retirer le désordre n° { $number }
+defect-panel-sort-number = Tri : numéro
+defect-panel-sort-desc = Tri : du plus grave au moins grave
+defect-panel-sort-asc = Tri : du moins grave au plus grave
+defect-panel-report = Rapport de visite
+defect-photo-invalid = Photo refusée : seules les images PNG et JPEG sont acceptées.

@@ -72,6 +72,16 @@
       "help_id": "guide.start"
     },
     {
+      "id": "defects",
+      "component": "defects",
+      "icon": "defect",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["defect.list"],
+      "help_id": "guide.start"
+    },
+    {
       "id": "dossier",
       "component": "dossier",
       "icon": "export",

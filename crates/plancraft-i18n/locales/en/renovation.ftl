@@ -7,3 +7,7 @@ renovation-phase-existing = Existing
 renovation-phase-new = Project
 renovation-mark-existing = Mark as existing
 renovation-mark-new = Mark as new
+renovation-mark-nothing = Select a building element (wall, opening, floor…).
+renovation-phase-label = Phase being drawn
+renovation-phase-existing-hint = What you draw is existing (survey)
+renovation-phase-new-hint = What you draw is new (project)

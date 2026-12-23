@@ -4,6 +4,7 @@
   import { api } from "./lib/api.js";
   import Icon from "../../../shared/ui/Icon.svelte";
   import { nameKey } from "../../../shared/ui/icons.js";
+  import ActivePhase from "../../../shared/ui/phase/ActivePhase.svelte";
   import PhaseLegend from "../../../shared/ui/phase/PhaseLegend.svelte";
 
   let { state, t, run } = $props();
@@ -74,6 +75,7 @@
   </button>
 {/if}
 <span class="sep"></span>
+<ActivePhase phases={state.status.phases} {t} onPick={(phase) => run(api.call("project.set_info", { active_phase: phase }))} />
 <PhaseLegend
   phases={state.status.phases}
   toolState={state.status.tool_state}

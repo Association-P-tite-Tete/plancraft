@@ -487,6 +487,13 @@ pub struct ListedDefect {
     pub number: u32,
     pub level_id: ProjectId,
     pub position: [f64; 2],
+    /// Pièce où se trouve le repère, calculée d'après sa position (S24.19/REQ-09) ; un repère
+    /// posé sur un mur va à la pièce la plus proche. Absente : hors de toute pièce.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub room_id: Option<ProjectId>,
+    /// Nom de cette pièce.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub room_name: Option<String>,
     pub kind: DefectKind,
     /// Type dans la langue du projet.
     pub kind_label: String,
@@ -501,6 +508,39 @@ pub struct ListedDefect {
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct ListOutput {
     pub defects: Vec<ListedDefect>,
+}
+
+/// Distance au contour d'une pièce en deçà de laquelle un repère posé hors d'elle (sur un mur)
+/// lui est rattaché, en mm.
+const ROOM_REACH: f64 = 500.0;
+
+/// Pièce du repère `d` : celle qui le contient, sinon la plus proche à [`ROOM_REACH`] près.
+fn room_of<'a>(p: &'a Project, d: &Defect) -> Option<&'a plancraft_model::Room> {
+    use plancraft_geom::{ceiling::contains, siteplan::closest_on_segment};
+    let level = p.levels.iter().find(|l| l.id == d.level_id)?;
+    let gap = |r: &plancraft_model::Room| {
+        r.polygon
+            .iter()
+            .flat_map(|ring| ring.iter().zip(ring.iter().cycle().skip(1)))
+            .map(|(a, b)| {
+                let q = closest_on_segment(d.position, *a, *b);
+                (q[0] - d.position[0]).hypot(q[1] - d.position[1])
+            })
+            .fold(f64::INFINITY, f64::min)
+    };
+    let inside = level
+        .rooms
+        .iter()
+        .find(|r| contains(&r.polygon, d.position));
+    inside.or_else(|| {
+        level
+            .rooms
+            .iter()
+            .map(|r| (gap(r), r))
+            .filter(|(g, _)| *g <= ROOM_REACH)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, r)| r)
+    })
 }
 
 /// Type d'un désordre dans la langue `lang`.
@@ -539,11 +579,14 @@ impl Query<Workspace> for DefectList {
         Ok(ListOutput {
             defects: defects
                 .into_iter()
-                .map(|d| ListedDefect {
+                .map(|d| (d, room_of(p, d)))
+                .map(|(d, room)| ListedDefect {
                     defect_id: d.id,
                     number: d.number,
                     level_id: d.level_id,
                     position: d.position,
+                    room_id: room.map(|r| r.id),
+                    room_name: room.map(|r| r.name.clone()),
                     kind: d.kind,
                     kind_label: kind_label(&lang, d.kind),
                     severity: d.severity,

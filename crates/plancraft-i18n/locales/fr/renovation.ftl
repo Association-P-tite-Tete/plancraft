@@ -7,3 +7,7 @@ renovation-phase-existing = Existant
 renovation-phase-new = Projet
 renovation-mark-existing = Marquer comme existant
 renovation-mark-new = Marquer comme neuf
+renovation-mark-nothing = Sélectionner un élément du bâtiment (mur, baie, plancher…).
+renovation-phase-label = Phase dessinée
+renovation-phase-existing-hint = Ce que vous dessinez est l'existant (état des lieux)
+renovation-phase-new-hint = Ce que vous dessinez est neuf (projet)
