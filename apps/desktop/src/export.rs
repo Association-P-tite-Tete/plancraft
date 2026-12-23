@@ -70,10 +70,7 @@ pub async fn start(app: &AppHandle, request: Value) -> Result<Option<ExportStatu
         .extension(&req.options)
         .trim_start_matches('.')
         .to_owned();
-    let mut picker = app
-        .dialog()
-        .file()
-        .set_file_name(format!("{}.{ext}", stem));
+    let mut picker = app.dialog().file().set_file_name(format!("{}.{ext}", stem));
     if !ext.is_empty() {
         picker = picker.add_filter(format.name.clone(), &[ext.as_str()]);
     }
