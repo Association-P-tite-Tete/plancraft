@@ -252,6 +252,15 @@ pub fn tool_summary(t: &ToolSpec, lang: &str) -> Option<String> {
 
 /// Première phrase de l'aide de l'outil `id` du métier `trade`.
 pub fn summary_of(id: &str, trade: &str, lang: &str) -> Option<String> {
+    // Pinceau et Pipette (S24.14) : leur page commence par la détection des pièces.
+    let own = match id {
+        "brush" => Some("material-brush-help"),
+        "eyedropper" => Some("material-eyedropper-help"),
+        _ => None,
+    };
+    if let Some(key) = own {
+        return Some(crate::i18n::translate(lang, key, &Default::default()));
+    }
     let p = page(help_id_of(id, trade), lang)?;
     let text = translate_tags(p.lead, lang)
         .split_whitespace()

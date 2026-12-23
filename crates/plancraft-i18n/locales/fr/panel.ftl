@@ -33,6 +33,7 @@ panel-phases-name = Phases
 panel-levels-name = Niveaux et calques
 panel-help-name = Aide
 panel-outline-name = Objets
+panel-materials-name = Matériaux
 panel-empty = Aucun projet ouvert
 panel-close = Fermer le panneau
 
