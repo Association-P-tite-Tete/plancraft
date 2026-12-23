@@ -47,7 +47,7 @@ the areas, a specification and a page about energy, with room for notes.
 5. Click {{t:panel-dossier-write}}.
 
 Images look better when rooms are furnished and floor and wall materials are chosen. The first PDF takes
-several minutes; afterwards, only the images of a changed project are computed again.
+ten to twenty minutes depending on the computer; afterwards, only the images of a changed project are computed again.
 
 In the specification, an item is “kept” or “new” according to its phase, and “to be specified” when the
 project does not say. If an energy certificate is attached to the project, it is printed with its dates.

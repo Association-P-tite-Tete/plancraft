@@ -249,7 +249,7 @@ impl CommandInfo for DossierPreview {
     const LONG_RUNNING: bool = true;
     const EXAMPLES: &'static [Example] = &[Example {
         input: r#"{"doc": "doc-1", "length": "short", "sections": ["energy"], "energy_target": "C", "image": false}"#,
-        output: r#"{"page": 1, "pages": 4, "title": "L'énergie", "slots": [], "texts": [], "missing_sections": [], "warnings": []}"#,
+        output: r#"{"page": 1, "pages": 1, "title": "L'énergie", "slots": [], "texts": [], "missing_sections": [], "warnings": []}"#,
     }];
 }
 

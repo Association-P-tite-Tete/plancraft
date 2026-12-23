@@ -3736,7 +3736,7 @@ modifié.
 - Notice : chaque élément est « conservé », « créé » (phase du projet) ou « à préciser » (donnée absente). Les équipements n'ont pas de phase : `equipment: "kept"|"new"` donne leur état ; absent, ils sont créés dans une construction ou une pièce neuve, sinon à préciser
 - Énergie : le DPE rattaché au projet (`diagnostic.add`) avec ses dates ; sinon `energy_target`, imprimé avec « Ce n'est pas un diagnostic » ; sinon aucune lettre. PlanCraft ne calcule pas de DPE
 - Adresse et contact imprimés seulement sur demande (`show_address`, `contact`) ; le client du projet n'est jamais imprimé dans la brochure
-- `quality` : `draft`, `standard` (par défaut) ou `high`. Comptez plusieurs minutes la première fois en `standard`
+- `quality` : `draft`, `standard` (par défaut) ou `high`. Comptez dix à vingt minutes la première fois en `standard`, selon le processeur
 - Erreurs : `doc_not_found`, `template_not_found`, `write_failed`, `file_not_found`, `unsupported_image`, `io_error`, `view_not_found`, `render_too_large`
 - Stories : S11.4, S11.10
 

@@ -147,6 +147,7 @@ dossier-visit-light = { $count ->
    *[other] Daylight comes through { $count } openings: { $facings }.
 }
 dossier-visit-room-light = { $room } gets daylight from the { $facings }.
+dossier-visit-rooms-light = All get daylight from the { $facings }.
 dossier-visit-through = The room runs through the house from one side to the other.
 dossier-visit-neighbours = A door leads directly to: { $rooms }.
 dossier-visit-stair-here = The stairs start in this room.

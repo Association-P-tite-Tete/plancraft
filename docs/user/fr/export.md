@@ -48,7 +48,7 @@ des notes.
 5. Cliquez sur {{t:panel-dossier-write}}.
 
 Les images sont plus belles si les pièces sont meublées et si les matières des sols et des murs sont
-choisies. La première écriture prend plusieurs minutes ; ensuite, seules les images d'un projet modifié
+choisies. La première écriture prend dix à vingt minutes selon l'ordinateur ; ensuite, seules les images d'un projet modifié
 sont recalculées.
 
 Dans la notice, un élément est « conservé » ou « créé » selon sa phase, et « à préciser » quand le projet

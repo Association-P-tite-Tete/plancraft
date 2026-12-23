@@ -674,15 +674,15 @@ impl<'a> Maker<'a> {
     }
 
     /// Surfaces de toute la maison : pièces par usage, annexes, terrain.
-    fn surface_facts(&self) -> Vec<Fact> {
+    /// Surfaces par pièce ; au-delà de `rooms` pièces, un total par niveau.
+    fn surface_facts(&self, rooms: usize) -> Vec<Fact> {
         let mut rows = Vec::new();
         for l in self.levels() {
             for r in &l.rooms {
                 rows.push(Fact::new(r.name.clone(), self.w.m2(self.area(r))));
             }
         }
-        // Beaucoup de pièces : un total par niveau suffit.
-        if rows.len() > 9 {
+        if rows.len() > rooms {
             rows = self
                 .levels()
                 .iter()
@@ -710,7 +710,7 @@ impl<'a> Maker<'a> {
     }
 
     fn welcome(&mut self) {
-        let facts = self.surface_facts();
+        let facts = self.surface_facts(9);
         let mut body = self.presentation();
         if facts.is_empty() && body.is_empty() {
             return self.miss(Section::Welcome);
@@ -906,7 +906,16 @@ impl<'a> Maker<'a> {
             }
         };
         let mut body = Vec::new();
-        if group.len() > 1 {
+        let same = group.len() > 1
+            && group
+                .windows(2)
+                .all(|x| self.facings(l, x[0]) == self.facings(l, x[1]));
+        if same {
+            let facing = self.facings(l, r);
+            if !facing.is_empty() {
+                body.push(w.f("rooms-light", json!({ "facings": w.list(&facing) })));
+            }
+        } else if group.len() > 1 {
             for x in group {
                 let facing = self.facings(l, x);
                 if !facing.is_empty() {
@@ -1887,30 +1896,6 @@ impl<'a> Maker<'a> {
             seen.push(r.usage);
             new && floor(r) >= SMALL_ROOM
         });
-        let mut page = Page::new(WHITE);
-        let mut keys = Vec::new();
-        let images = self.wants(Section::Rooms);
-        if images && rooms.is_empty() {
-            self.miss(Section::Rooms);
-        }
-        let mut y = 18.0;
-        if images {
-            let two = rooms.len() > 2;
-            for (i, (l, r)) in rooms.iter().take(3).enumerate() {
-                let rect = match (i, two) {
-                    (0, _) => [0.0, 0.0, PAGE[0], 120.0],
-                    (1, true) => [0.0, 202.0, 104.0, 82.0],
-                    (1, false) => [0.0, 202.0, PAGE[0], 82.0],
-                    _ => [106.0, 202.0, 104.0, 82.0],
-                };
-                let key = format!("room:{}", r.id);
-                let shot = cameras::room_shot(self.p, l, r, rect[2] / rect[3]);
-                self.image(&mut page, &key, &r.name, shot, None, rect, false);
-                keys.push(key);
-                y = 130.0;
-            }
-        }
-        y = page.title([MARGIN, y], ROOM, 36.0, INK, &title) + 5.0;
         let mut body = self.presentation();
         if let Some(a) = self.land() {
             body.push(self.w.f("outside-land", json!({ "area": self.w.m2(a) })));
@@ -1933,10 +1918,37 @@ impl<'a> Maker<'a> {
         let text = [c.lead, c.body].join(" ");
         let lines = wrap(Face::Text, TEXT, text.trim(), 82.0);
         let half = lines.len().div_ceil(2);
+        let mut page = Page::new(WHITE);
+        let mut keys = Vec::new();
+        let images = self.wants(Section::Rooms);
+        if images && rooms.is_empty() {
+            self.miss(Section::Rooms);
+        }
+        // La grande image prend la hauteur que le texte laisse.
+        let step = TEXT * LEADING / PT_PER_MM;
+        let hero = (170.0 - half as f64 * step).clamp(96.0, 140.0);
+        let mut y = 18.0;
+        if images {
+            let two = rooms.len() > 2;
+            for (i, (l, r)) in rooms.iter().take(3).enumerate() {
+                let rect = match (i, two) {
+                    (0, _) => [0.0, 0.0, PAGE[0], hero],
+                    (1, true) => [0.0, 202.0, 104.0, 82.0],
+                    (1, false) => [0.0, 202.0, PAGE[0], 82.0],
+                    _ => [106.0, 202.0, 104.0, 82.0],
+                };
+                let key = format!("room:{}", r.id);
+                let shot = cameras::room_shot(self.p, l, r, rect[2] / rect[3]);
+                self.image(&mut page, &key, &r.name, shot, None, rect, false);
+                keys.push(key);
+                y = hero + 10.0;
+            }
+        }
+        y = page.title([MARGIN, y], ROOM, 36.0, INK, &title) + 5.0;
         for (i, part) in lines.chunks(half.max(1)).enumerate() {
             let x = if i == 0 { MARGIN } else { 110.0 };
             for (k, l) in part.iter().enumerate() {
-                let b = y + 4.6 + k as f64 * TEXT * LEADING / PT_PER_MM;
+                let b = y + 4.6 + k as f64 * step;
                 page.line([x, b], Align::Left, Face::Text, TEXT, INK, l);
             }
         }
@@ -2022,7 +2034,7 @@ impl<'a> Maker<'a> {
                 1.4,
                 GREY,
                 &legends.join("   "),
-            ) + 2.0;
+            ) + 4.0;
         }
         if self.wants(Section::Notice) {
             let text = self.works().map(|(_, new)| new);
@@ -2033,8 +2045,11 @@ impl<'a> Maker<'a> {
             let t = page.title([MARGIN, y], 82.0, 22.0, INK, &self.w.t(head)) + 3.0;
             page.para([MARGIN, t], 82.0, Face::Text, 10.0, 1.5, INK, &text);
         }
-        let facts = self.surface_facts();
-        page.facts([112.0, y], 80.0, facts.get(..8).unwrap_or(&facts));
+        // Lignes qui tiennent au-dessus du pied de page ; la couverture porte déjà la cave et
+        // le terrain, premiers retirés.
+        let fit = ((PAGE[1] - 14.0 - y) / 10.4).floor().max(1.0) as usize;
+        let facts = self.surface_facts(fit - 1);
+        page.facts([112.0, y], 80.0, facts.get(..fit).unwrap_or(&facts));
         let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
         self.footer(&mut page, "note-plan", &keys);
         self.push(Section::Plans, &title, page);

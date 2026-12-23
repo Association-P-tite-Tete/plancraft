@@ -251,6 +251,12 @@
         ],
         "x-plancraft-mode": "simple"
       },
+      "image": {
+        "default": true,
+        "description": "`false` : liste des pages, images et textes seulement, sans calculer d'image.",
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
       "images": {
         "additionalProperties": {
           "$ref": "#/$defs/ImageChoice"
@@ -335,7 +341,8 @@
       "doc"
     ],
     "title": "PreviewInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {
@@ -493,8 +500,11 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
       "image": {
-        "description": "Image PNG de la page, en base64.",
-        "type": "string"
+        "description": "Image PNG de la page, en base64 ; absente avec `image: false`.",
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "missing_sections": {
         "items": {
@@ -541,7 +551,6 @@
       "page",
       "pages",
       "title",
-      "image",
       "slots",
       "texts",
       "missing_sections",

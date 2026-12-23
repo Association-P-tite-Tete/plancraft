@@ -2405,7 +2405,7 @@ modifié.
 - Notice : chaque élément est « conservé », « créé » (phase du projet) ou « à préciser » (donnée absente). Les équipements n'ont pas de phase : `equipment: "kept"|"new"` donne leur état ; absent, ils sont créés dans une construction ou une pièce neuve, sinon à préciser
 - Énergie : le DPE rattaché au projet (`diagnostic.add`) avec ses dates ; sinon `energy_target`, imprimé avec « Ce n'est pas un diagnostic » ; sinon aucune lettre. PlanCraft ne calcule pas de DPE
 - Adresse et contact imprimés seulement sur demande (`show_address`, `contact`) ; le client du projet n'est jamais imprimé dans la brochure
-- `quality` : `draft`, `standard` (par défaut) ou `high`. Comptez plusieurs minutes la première fois en `standard`
+- `quality` : `draft`, `standard` (par défaut) ou `high`. Comptez dix à vingt minutes la première fois en `standard`, selon le processeur
 - Erreurs : `doc_not_found`, `template_not_found`, `write_failed`, `file_not_found`, `unsupported_image`, `io_error`, `view_not_found`, `render_too_large`
 - Stories : S11.4, S11.10
 
@@ -2446,8 +2446,8 @@ Schéma : [`commands/dossier.generate.schema.json`](commands/dossier.generate.sc
 
 **read** : Montre une page de la brochure de visite en image, avec la liste des images et des textes modifiables, sans écrire de fichier.
 
-- En bref : entrée `{doc, page?, …choix de la brochure}` ; sortie `{page, pages, title, image, slots: [{key, title, page}], texts: [{key, title, text, page}], missing_sections, warnings}` ; tâche longue par MCP
-- Image PNG (base64) d'une page de la brochure, sans écrire de fichier ; seules les images de cette page sont calculées, en qualité `draft` par défaut
+- En bref : entrée `{doc, page?, image?, …choix de la brochure}` ; sortie `{page, pages, title, image?, slots: [{key, title, page}], texts: [{key, title, text, page}], missing_sections, warnings}` ; tâche longue par MCP
+- Image PNG (base64) d'une page de la brochure, sans écrire de fichier ; seules les images de cette page sont calculées, en qualité `draft` par défaut. `image: false` : listes seules, sans aucun calcul d'image
 - `slots` et `texts` donnent les clés et les textes proposés que `images` et `texts` peuvent remplacer
 - Absent du navigateur, comme `dossier.generate` : le calcul des images figerait l'onglet
 - Erreurs : `template_not_found` (seul `visit` a un aperçu), `page_not_found`, `view_not_found`, `file_not_found`, `unsupported_image`
@@ -2461,6 +2461,7 @@ Entrée :
 | `doc` | texte | oui | Document visé. |
 | `energy_target` | `A`, `B`, `C`, `D`, `E`, `F`, `G` ou `null` | non |  |
 | `equipment` | `kept`, `new` ou `null` | non |  |
+| `image` | booléen | non | `false` : liste des pages, images et textes seulement, sans calculer d'image. |
 | `images` | objet | non | Images choisies, par clé (`slots` de la sortie). |
 | `language` | texte ou `null` | non | Langue (`fr`, `en`) ; absente : celle du projet. |
 | `length` | `full`, `short` ou `null` | non | `short` (4 pages) ou `full` (par défaut). |
@@ -2475,7 +2476,7 @@ Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `image` | texte | oui | Image PNG de la page, en base64. |
+| `image` | texte ou `null` | non | Image PNG de la page, en base64 ; absente avec `image: false`. |
 | `missing_sections` | tableau de `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics`, `welcome`, `outside`, `rooms`, `open_house`, `site`, `notice`, `energy`, `contact` | oui |  |
 | `page` | entier (min 0) | oui |  |
 | `pages` | entier (min 0) | oui |  |
@@ -2489,15 +2490,20 @@ Erreurs : `cancelled`, `command_not_found`, `doc_not_found`, `file_not_found`, `
 Exemple :
 
 ```sh
-plancraft-cli run --project maison.plancraft --command dossier.preview '{"energy_target":"C","length":"short","sections":["energy"]}'
+plancraft-cli run --project maison.plancraft --command dossier.preview '{"energy_target":"C","image":false,"length":"short","sections":["energy"]}'
 ```
 
 Sortie de la commande :
 
 ```json
 {
+  "missing_sections": [],
   "page": 1,
-  "pages": 1
+  "pages": 1,
+  "slots": [],
+  "texts": [],
+  "title": "L'énergie",
+  "warnings": []
 }
 ```
 

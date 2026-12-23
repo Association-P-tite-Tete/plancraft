@@ -147,6 +147,7 @@ dossier-visit-light = { $count ->
    *[other] La lumière entre par { $count } ouvertures : { $facings }.
 }
 dossier-visit-room-light = { $room } reçoit la lumière { $facings }.
+dossier-visit-rooms-light = Toutes reçoivent la lumière { $facings }.
 dossier-visit-through = La pièce traverse la maison d'une façade à l'autre.
 dossier-visit-neighbours = Une porte la relie directement à : { $rooms }.
 dossier-visit-stair-here = L'escalier part de cette pièce.
