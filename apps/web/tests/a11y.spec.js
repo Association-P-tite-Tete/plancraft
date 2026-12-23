@@ -108,6 +108,25 @@ for (const theme of ["light", "dark"]) {
   });
 }
 
+// S24.13 : la petite pièce laisse le panneau Conformité presque vide ; un escalier trop court le
+// remplit, et une règle dépliée montre son explication.
+for (const theme of ["light", "dark"]) {
+  test(`REQ-03, REQ-05 : panneau Conformité avec des points et une règle dépliée, thème ${theme}`, async ({ page }) => {
+    await start(page);
+    await room(page);
+    await ui(page, "theme.set", { theme });
+    const from_level_id = await page.evaluate(() => window.plancraft.backend.raw("ui_state").levels.active);
+    const up = await ui(page, "level.create", { name: "R+1", kind: "storey", storey_height: 2700, floor_thickness: 220 });
+    await ui(page, "stair.create", {
+      from_level_id, to_level_id: up.level_id, shape: "straight", origin: [1000, 1500], direction_deg: 0, width: 900, going: 200,
+    });
+    await ui(page, "ui.layout.set", { slots: { left: [], right: ["checks"], bottom: [] } });
+    await page.locator("[data-finding-explain]").first().click();
+    await expect(page.locator("[data-rule-explain]").first()).toBeVisible();
+    expect(await violations(page)).toEqual([]);
+  });
+}
+
 for (const theme of ["light", "dark"]) {
   test(`REQ-03, REQ-05 : écran d'accueil et assistant de nouveau projet, thème ${theme}`, async ({ page }) => {
     await open(page);

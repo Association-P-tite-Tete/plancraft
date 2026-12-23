@@ -914,6 +914,7 @@ pub enum Severity {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(extend("x-plancraft-check" = {"output": "issues"}))]
 pub struct CheckInput {
     pub doc: String,
     #[serde(default)]

@@ -32,6 +32,9 @@
     ],
     "title": "CheckInput",
     "type": "object",
+    "x-plancraft-check": {
+      "output": "findings"
+    },
     "x-plancraft-mode": "simple"
   },
   "kind": "read",

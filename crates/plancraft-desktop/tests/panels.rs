@@ -106,6 +106,8 @@ fn req09_req10_disposition_gardee() {
             "diagnostics",
             "dossier",
             "rooms",
+            "takeoff",
+            "checks",
             "outline",
             "help"
         ]

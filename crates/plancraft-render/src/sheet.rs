@@ -494,9 +494,8 @@ pub fn sheet_view(sheet: &Sheet, size: [u32; 2]) -> plancraft_commands::view::Pl
 }
 
 /// Image d'une feuille entière, de `size` pixels.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn render_sheet(
-    renderer: &mut crate::PlanRenderer,
+    renderer: &mut impl crate::Raster2d,
     p: &Project,
     sheet: &Sheet,
     size: [u32; 2],
@@ -506,9 +505,8 @@ pub fn render_sheet(
 
 /// Image d'une feuille entière, avec le logo du cartouche (octets de l'image de la ressource
 /// `designer.logo_asset_id`) posé dans sa zone (S11.2/REQ-03) ; sans logo, zone vide (REQ-08).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn render_sheet_with_logo(
-    renderer: &mut crate::PlanRenderer,
+    renderer: &mut impl crate::Raster2d,
     p: &Project,
     sheet: &Sheet,
     size: [u32; 2],

@@ -1358,6 +1358,12 @@
       "story": "S25.2"
     },
     {
+      "name": "pricebook.freeze",
+      "check": "example",
+      "reason": "Copie des prix de la bibliothèque de l'utilisateur, absente de l'espace des exemples : seule l'erreur nothing_to_freeze y serait rejouable (voir crates/plancraft-commands/tests/pricebook_freeze.rs).",
+      "story": "S24.12"
+    },
+    {
       "name": "pricebook.import",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
