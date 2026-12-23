@@ -122,4 +122,8 @@ test("REQ-01 à REQ-08 : une maison dessinée à la souris jusqu'au PDF A3 coté
   const text = (await page1.getTextContent()).items.map((i) => i.str).join(" ");
   expect(text).toContain("10,20");
   expect(text).toContain("8,20");
+  // Le PDF porte les noms des pièces, et aucune cote parasite de quelques millimètres (#545).
+  expect(text).toContain("Pièce 1");
+  expect(text).toContain("Pièce 2");
+  expect(text).not.toMatch(/(^|\s)0,0\d(\s|$)/);
 });
