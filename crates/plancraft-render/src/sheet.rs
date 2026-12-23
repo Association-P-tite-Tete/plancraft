@@ -28,6 +28,8 @@ const TITLE_SCALE_MM: f64 = 3.0;
 /// Lignes de base du titre et de l'échelle, depuis le bas du cadre de la fenêtre.
 const TITLE_BASE_MM: f64 = 6.5;
 const TITLE_SCALE_BASE_MM: f64 = 1.5;
+/// Écart entre le cadre d'une vue et son titre posé dessous, en mm.
+const TITLE_GAP_MM: f64 = 2.0;
 /// Interligne des mentions sous l'échelle.
 const TITLE_NOTE_PITCH_MM: f64 = 4.0;
 
@@ -38,8 +40,9 @@ const TRADE_STYLES: [&str; 3] = ["electricite", "plomberie", "toiture"];
 fn view_scene(
     p: &Project,
     v: PlacedView<'_>,
-    scale: u32,
+    pl: &Placement,
 ) -> Result<(Scene, Option<ProjectId>), CommandError> {
+    let scale = pl.scale;
     match v {
         PlacedView::Plan(saved) => {
             // Mêmes étapes que `view.render` d'une vue enregistrée (S06.6/REQ-06).
@@ -55,6 +58,8 @@ fn view_scene(
             let phased = plancraft_commands::phase::visible_project(p, saved.phase);
             let shown = plancraft_commands::layer::visible_project(&phased, &hidden);
             let mut scene = crate::plan_scene(&shown);
+            let level = plan_level(p, saved);
+            crate::marker_name::take(&shown, &mut scene.items);
             if let Some(phase) = saved.phase {
                 crate::phase::apply(&mut scene, &shown, phase);
             }
@@ -79,11 +84,15 @@ fn view_scene(
             // Repères des objets numérotés (S17.3/REQ-06).
             let marks = crate::schedule::plan_items(&shown, scale, &hidden, &scene.items);
             scene.items.extend(marks);
+            // Noms des repères de coupe et d'élévation, entiers dans la fenêtre.
+            if let Some(level) = level {
+                crate::marker_name::place(&shown, level, scale, pl.window(), &mut scene.items);
+            }
             // Étiquettes des pièces visibles (S05.3), en mm papier à l'échelle de la fenêtre, là où
             // elles ne croisent rien de ce qui précède.
             let labels = crate::room_label::plan_items(&shown, scale, &scene.items);
             scene.items.extend(labels);
-            Ok((scene, plan_level(p, saved)))
+            Ok((scene, level))
         }
         PlacedView::Elevation(e) => {
             let e = plancraft_model::Elevation { scale, ..e.clone() };
@@ -293,15 +302,13 @@ fn frame_item(sheet: &Sheet) -> Item {
     }
 }
 
-/// Titre de la vue et son échelle, centrés en bas du cadre de la fenêtre.
-fn title_items(
-    p: &Project,
-    sheet: &Sheet,
-    vp: &Viewport,
-    v: PlacedView<'_>,
-    scale: u32,
-    out: &mut Vec<Item>,
-) {
+/// Titre de la vue, son échelle et ses mentions, centrés sous le cadre de la fenêtre. Sans place
+/// libre à cet endroit, ils restent en bas du cadre. `drawn` : tout ce que porte déjà la feuille.
+fn title_items(p: &Project, sheet: &Sheet, vp: &Viewport, drawn: &[Item]) -> Vec<Item> {
+    let Some((pl, v, _)) = placement(p, vp) else {
+        return Vec::new();
+    };
+    let scale = pl.scale;
     let tr = |key: &str, name: &str, value: String| {
         let params = serde_json::Map::from_iter([(name.to_owned(), value.into())]);
         plancraft_commands::i18n::translate(&plancraft_commands::notes::language(p), key, &params)
@@ -346,8 +353,47 @@ fn title_items(
         }
         rows.push((text, TITLE_SCALE_MM, TITLE_SCALE_BASE_MM));
     }
+    let last = rows.iter().map(|r| r.2).fold(f64::INFINITY, f64::min);
+    let top = TITLE_MM + rows[0].2;
+    let half = [
+        rows.iter()
+            .map(|(t, size, _)| crate::text::width(t, *size))
+            .fold(0.0, f64::max)
+            / 2.0,
+        (top - last) / 2.0,
+    ];
+    // Titre `dy` plus bas que sa place dans le cadre : traits croisés, autre fenêtre touchée.
+    let f = sheet.frame();
+    let look = |dy: f64| {
+        let c = [x, r[1] + (top + last) / 2.0 - dy];
+        let box_ = [
+            c[0] - half[0],
+            c[1] - half[1],
+            c[0] + half[0],
+            c[1] + half[1],
+        ];
+        let on_paper = box_[1] >= f[1] + TITLE_GAP_MM;
+        let shared = sheet.viewports.iter().any(|o| {
+            let q = o.rect_mm;
+            o.id != vp.id
+                && box_[0] < q[0] + q[2]
+                && box_[2] > q[0]
+                && box_[1] < q[1] + q[3]
+                && box_[3] > q[1]
+        });
+        let free = !crate::room_label::crosses(c, half, sheet.id, drawn);
+        (on_paper, shared, free)
+    };
+    let below = top + TITLE_GAP_MM;
+    let dy = match (look(below), look(0.0)) {
+        ((true, false, true), _) => below,
+        (_, (_, _, true)) => 0.0,
+        ((true, true, true), _) => below,
+        _ => 0.0,
+    };
+    let mut out = Vec::new();
     for (text, size, base) in rows {
-        let at = [x, r[1] + base];
+        let at = [x, r[1] + base - dy];
         for s in crate::text::strokes(&text, at, size, crate::text::Align::Center) {
             out.push(Item {
                 text: None,
@@ -363,6 +409,7 @@ fn title_items(
         let anchor = crate::text::anchor_points(&text, at, size, crate::text::Align::Center);
         out.push(crate::text::anchor_item(sheet.id, vp.id, &text, anchor));
     }
+    out
 }
 
 /// Dessin d'une fenêtre de vue sur la feuille ; rien si la vue posée n'existe plus.
@@ -375,7 +422,7 @@ fn viewport_items(
     let Some((pl, v, _)) = placement(p, vp) else {
         return Ok(());
     };
-    let (view, level) = view_scene(p, v, pl.scale)?;
+    let (view, level) = view_scene(p, v, &pl)?;
     // Un plan de métier ne porte pas les repères de coupe et d'élévation du plan d'architecte.
     let trade = matches!(v, PlacedView::Plan(s) if TRADE_STYLES.contains(&s.style_id.as_str()));
     let marker = |id: ProjectId| {
@@ -410,7 +457,6 @@ fn viewport_items(
         let networks: Vec<&Item> = networks.iter().collect();
         place_items(&networks, &pl, sheet.id, &mut scene.items);
     }
-    title_items(p, sheet, vp, v, pl.scale, &mut scene.items);
     for (k, look) in view.phase_looks {
         scene.phase_looks.entry(k).or_insert(look);
     }
@@ -449,6 +495,11 @@ pub fn sheet_scene(p: &Project, sheet: &Sheet) -> Result<Scene, CommandError> {
     // Cartouche et tableau des indices (S11.2).
     if let Some(i) = p.sheets.iter().position(|s| s.id == sheet.id) {
         scene.items.extend(crate::titleblock::items(p, i));
+    }
+    // Titres en dernier : ils prennent la place que le reste de la feuille laisse libre.
+    for vp in &sheet.viewports {
+        let title = title_items(p, sheet, vp, &scene.items);
+        scene.items.extend(title);
     }
     Ok(scene)
 }

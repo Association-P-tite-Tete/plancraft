@@ -1128,6 +1128,13 @@ impl Query<Workspace> for ElecPanelList {
 pub const DIAGRAM_TEXT_MM: f64 = 2.5;
 /// Largeur d'une colonne (circuit, équipement), en mm papier.
 pub const DIAGRAM_COLUMN_MM: f64 = 32.0;
+/// Colonnes d'une rangée au plus : la largeur utile d'une feuille A3 en paysage.
+pub const DIAGRAM_ROW_COLUMNS: usize = 12;
+/// Écart entre le bas d'une rangée et la barre de la suivante, en mm papier.
+const ROW_GAP_MM: f64 = 10.0;
+/// Abscisse de la liaison des barres principales de deux rangées, et de celle d'un groupe coupé.
+const MAIN_LINK_X: f64 = -5.0;
+const GROUP_LINK_X: f64 = -2.0;
 
 /// Trait du schéma unifilaire, en mm papier (y vers le haut).
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
@@ -1174,17 +1181,31 @@ fn t(lang: &str, key: &str, params: &[(&str, String)]) -> String {
     crate::i18n::translate(lang, key, &m)
 }
 
-/// Libellé d'un usage de circuit, coupé en lignes de 12 caractères au plus.
-fn wrap(text: &str, width: usize) -> Vec<String> {
+/// Texte du schéma coupé entre ses mots, et dans un mot trop long, en lignes de `width` mm au plus.
+fn wrap(text: &str, width: f64) -> Vec<String> {
+    let fits = |s: &str| plancraft_geom::dimension::text_width(s, DIAGRAM_TEXT_MM) <= width;
     let mut out: Vec<String> = Vec::new();
     for w in text.split_whitespace() {
-        match out.last_mut() {
-            Some(l) if l.chars().count() + 1 + w.chars().count() <= width => {
-                l.push(' ');
-                l.push_str(w);
+        if let Some(l) = out.last_mut() {
+            let joined = format!("{l} {w}");
+            if fits(&joined) {
+                *l = joined;
+                continue;
             }
-            _ => out.push(w.to_owned()),
         }
+        let mut row = String::new();
+        for c in w.chars() {
+            row.push(c);
+            if !fits(&row) && row.chars().count() > 1 {
+                // Coupe au trait d'union s'il y en a un, sinon à la lettre qui dépasse.
+                let cut = row[..row.len() - c.len_utf8()]
+                    .rfind('-')
+                    .map_or(row.len() - c.len_utf8(), |i| i + 1);
+                let rest = row.split_off(cut);
+                out.push(std::mem::replace(&mut row, rest));
+            }
+        }
+        out.push(row);
     }
     out
 }
@@ -1219,23 +1240,138 @@ impl Pen {
         }
         y
     }
+
+    /// Descente d'un groupe de largeur `w` : son différentiel et son libellé, ou la mention de son
+    /// absence.
+    fn group_head(&mut self, lang: &str, rcd: Option<&PanelEquipment>, x: f64, w: f64, bus_y: f64) {
+        let cx = x + DIAGRAM_COLUMN_MM / 2.0;
+        let sub_y = bus_y - 20.0;
+        // Libellé à droite, sans atteindre la descente du groupe suivant.
+        let Some(e) = rcd else {
+            self.line([cx, bus_y], [cx, sub_y], None);
+            let label = wrap(&t(lang, "elec-diagram-no-rcd", &[]), w - 3.0);
+            self.lines(cx + 2.0, bus_y - 6.0, label);
+            return;
+        };
+        let id = Some(e.id);
+        self.line([cx, bus_y], [cx, bus_y - 6.0], id);
+        self.rect(cx - 3.0, bus_y - 6.0, cx + 3.0, bus_y - 14.0, id);
+        self.line([cx - 3.0, bus_y - 14.0], [cx + 3.0, bus_y - 6.0], id);
+        self.line([cx, bus_y - 14.0], [cx, sub_y], id);
+        let mut label = vec![t(
+            lang,
+            "elec-diagram-rcd",
+            &[("rating", num(e.rating_a.unwrap_or(0.0), lang))],
+        )];
+        let detail = t(
+            lang,
+            "elec-diagram-rcd-detail",
+            &[
+                ("sensitivity", e.sensitivity_ma.unwrap_or(0).to_string()),
+                ("type", e.rcd_type.map(name_of).unwrap_or_default()),
+            ],
+        );
+        label.extend(wrap(&detail, w - 5.5));
+        self.lines(cx + 4.5, bus_y - 4.0, label);
+    }
+
+    /// Circuit en `cx` sous la barre `sub_y` : disjoncteur et désignation. Rend le bas du texte.
+    fn circuit(
+        &mut self,
+        lang: &str,
+        l: &ListedCircuit,
+        c: &ElecCircuit,
+        cx: f64,
+        sub_y: f64,
+    ) -> f64 {
+        let id = Some(c.id);
+        // Disjoncteur : trait interrompu par un contact incliné et une croix.
+        self.line([cx, sub_y], [cx, sub_y - 6.0], id);
+        self.line([cx, sub_y - 6.0], [cx + 3.0, sub_y - 12.0], id);
+        self.line([cx - 1.2, sub_y - 7.2], [cx + 1.2, sub_y - 4.8], id);
+        self.line([cx - 1.2, sub_y - 4.8], [cx + 1.2, sub_y - 7.2], id);
+        self.line([cx, sub_y - 12.0], [cx, sub_y - 22.0], id);
+        let mut texts = vec![
+            t(
+                lang,
+                "elec-diagram-circuit",
+                &[("number", c.number.to_string())],
+            ),
+            t(
+                lang,
+                "elec-diagram-breaker",
+                &[("rating", num(c.breaker_a, lang))],
+            ),
+            t(
+                lang,
+                "elec-diagram-section",
+                &[("section", num(c.section_mm2, lang))],
+            ),
+        ];
+        let usage = c.label.clone().unwrap_or_else(|| {
+            t(
+                lang,
+                &format!("elec-circuit-usage-{}", name_of(c.usage)),
+                &[],
+            )
+        });
+        texts.extend(wrap(&usage, DIAGRAM_COLUMN_MM - 4.0));
+        texts.push(match l.max_points {
+            Some(m) => t(
+                lang,
+                "elec-diagram-points-max",
+                &[("points", l.points.to_string()), ("max", m.to_string())],
+            ),
+            None => t(
+                lang,
+                "elec-diagram-points",
+                &[("points", l.points.to_string())],
+            ),
+        });
+        self.lines(cx - DIAGRAM_COLUMN_MM / 2.0 + 1.0, sub_y - 22.0, texts)
+    }
+
+    /// Autre équipement en `cx` sous la barre principale. Rend le bas du texte.
+    fn equipment(&mut self, lang: &str, e: &PanelEquipment, cx: f64, bus_y: f64) -> f64 {
+        let id = Some(e.id);
+        let width = DIAGRAM_COLUMN_MM - 4.0;
+        self.line([cx, bus_y], [cx, bus_y - 6.0], id);
+        self.rect(cx - 4.0, bus_y - 6.0, cx + 4.0, bus_y - 14.0, id);
+        let name = format!("elec-panel-equipment-{}", name_of(e.kind));
+        let mut texts = wrap(&t(lang, &name, &[]), width);
+        if let Some(a) = e.rating_a {
+            texts.push(t(lang, "elec-diagram-breaker", &[("rating", num(a, lang))]));
+        }
+        if let Some(l) = &e.label {
+            texts.extend(wrap(l, width));
+        }
+        self.lines(cx - DIAGRAM_COLUMN_MM / 2.0 + 1.0, bus_y - 16.0, texts)
+    }
 }
 
-/// Schéma unifilaire d'un tableau (REQ-07) : arrivée, barre principale, puis un groupe par
-/// différentiel (son symbole, sa barre et ses circuits), les circuits sans différentiel, et les
-/// autres équipements. Chaque circuit : disjoncteur, numéro, calibre, section, usage, points.
-pub fn diagram(p: &Project, panel: &ElecPanel) -> Diagram {
-    let lang = crate::notes::language(p);
-    let r = rule(p);
-    let listed: BTreeMap<ProjectId, ListedCircuit> = listed(p, panel, r.as_ref())
-        .into_iter()
-        .map(|c| (c.circuit_id, c))
-        .collect();
-    let col = DIAGRAM_COLUMN_MM;
-    let mut pen = Pen {
-        d: Diagram::default(),
-    };
-    // Groupes : différentiels dans l'ordre du tableau, puis circuits sans différentiel.
+/// Bloc du schéma : les circuits d'un différentiel (ou sans différentiel), ou un autre équipement.
+enum Block<'a> {
+    Group {
+        rcd: Option<&'a PanelEquipment>,
+        circuits: Vec<&'a ElecCircuit>,
+        /// Suite, sur une nouvelle rangée, d'un groupe plus long qu'une rangée.
+        next: bool,
+    },
+    Other(&'a PanelEquipment),
+}
+
+impl Block<'_> {
+    fn columns(&self) -> usize {
+        match self {
+            Self::Group { circuits, .. } => circuits.len().max(1),
+            Self::Other(_) => 1,
+        }
+    }
+}
+
+/// Blocs du tableau : les différentiels dans l'ordre du tableau, les circuits sans différentiel,
+/// puis les autres équipements.
+fn blocks(panel: &ElecPanel) -> Vec<Block<'_>> {
     let rcds: Vec<&PanelEquipment> = panel
         .equipment
         .iter()
@@ -1260,179 +1396,167 @@ pub fn diagram(p: &Project, panel: &ElecPanel) -> Diagram {
     if !free.is_empty() {
         groups.push((None, free));
     }
-    let others: Vec<&PanelEquipment> = panel
-        .equipment
-        .iter()
-        .filter(|e| e.kind != PanelEquipmentKind::Rcd)
+    let mut out = Vec::new();
+    for (rcd, circuits) in groups {
+        if circuits.is_empty() {
+            out.push(Block::Group {
+                rcd,
+                circuits,
+                next: false,
+            });
+            continue;
+        }
+        for (k, part) in circuits.chunks(DIAGRAM_ROW_COLUMNS).enumerate() {
+            out.push(Block::Group {
+                rcd,
+                circuits: part.to_vec(),
+                next: k > 0,
+            });
+        }
+    }
+    out.extend(
+        panel
+            .equipment
+            .iter()
+            .filter(|e| e.kind != PanelEquipmentKind::Rcd)
+            .map(Block::Other),
+    );
+    out
+}
+
+/// Rangées du schéma : chaque bloc et son abscisse. Un bloc qui dépasserait la largeur d'une
+/// feuille A3 passe à la rangée suivante ; la suite d'un groupe long occupe la sienne.
+fn rows(blocks: Vec<Block<'_>>) -> Vec<Vec<(Block<'_>, f64)>> {
+    let col = DIAGRAM_COLUMN_MM;
+    let is_next = |b: &Block<'_>| matches!(b, Block::Group { next: true, .. });
+    let mut out: Vec<Vec<(Block<'_>, f64)>> = Vec::new();
+    let mut x = 0.0;
+    for b in blocks {
+        let w = col * b.columns() as f64;
+        // Demi-colonne d'écart avant les autres équipements, pour le libellé du dernier groupe.
+        let last = out.last().and_then(|r| r.last()).map(|(l, _)| l);
+        let gap = match (last, &b) {
+            (Some(Block::Group { .. }), Block::Other(_)) => col / 2.0,
+            _ => 0.0,
+        };
+        let full = x + gap + w > col * DIAGRAM_ROW_COLUMNS as f64;
+        if full || is_next(&b) || last.is_none_or(is_next) {
+            out.push(vec![(b, 0.0)]);
+            x = w;
+        } else if let Some(row) = out.last_mut() {
+            row.push((b, x + gap));
+            x += gap + w;
+        }
+    }
+    out
+}
+
+/// Schéma unifilaire d'un tableau (REQ-07) : arrivée, barre principale, puis un groupe par
+/// différentiel (son symbole, sa barre et ses circuits), les circuits sans différentiel, et les
+/// autres équipements. Chaque circuit : disjoncteur, numéro, calibre, section, usage, points.
+/// Un grand tableau se dessine sur plusieurs rangées, reliées à gauche.
+pub fn diagram(p: &Project, panel: &ElecPanel) -> Diagram {
+    let lang = crate::notes::language(p);
+    let r = rule(p);
+    let listed: BTreeMap<ProjectId, ListedCircuit> = listed(p, panel, r.as_ref())
+        .into_iter()
+        .map(|c| (c.circuit_id, c))
         .collect();
-    // Colonnes de chaque groupe, puis des autres équipements.
-    let widths: Vec<f64> = groups
-        .iter()
-        .map(|(_, cs)| col * cs.len().max(1) as f64)
-        .collect();
-    // Demi-colonne d'écart avant les autres équipements, pour le libellé du dernier groupe.
-    let gap = if others.is_empty() { 0.0 } else { col / 2.0 };
-    let total = widths.iter().sum::<f64>() + gap + col * others.len() as f64;
-    let total = total.max(col);
+    let col = DIAGRAM_COLUMN_MM;
+    let mut pen = Pen {
+        d: Diagram::default(),
+    };
     // Titre et arrivée.
-    let (bus_y, feed_top) = (-20.0, 0.0);
+    let first_bus = -20.0;
     pen.text([0.0, 6.0], panel.name.clone());
-    pen.line([col / 2.0, feed_top], [col / 2.0, bus_y], None);
+    pen.line([col / 2.0, 0.0], [col / 2.0, first_bus], None);
     pen.text(
         [col / 2.0 + 2.0, -8.0],
         t(&lang, "elec-diagram-supply", &[]),
     );
-    pen.line(
-        [col / 2.0, bus_y],
-        [total - col / 2.0, bus_y],
-        Some(panel.id),
-    );
-    let mut x = 0.0;
-    let mut bottom: f64 = bus_y;
-    for ((rcd, circuits), w) in groups.iter().zip(&widths) {
-        let x_mid0 = x + col / 2.0;
-        let sub_y = match rcd {
-            Some(e) => {
-                // Différentiel : boîte sur la descente, libellé à droite.
-                let id = Some(e.id);
-                pen.line([x_mid0, bus_y], [x_mid0, bus_y - 6.0], id);
-                pen.rect(x_mid0 - 3.0, bus_y - 6.0, x_mid0 + 3.0, bus_y - 14.0, id);
-                pen.line(
-                    [x_mid0 - 3.0, bus_y - 14.0],
-                    [x_mid0 + 3.0, bus_y - 6.0],
-                    id,
-                );
-                pen.line([x_mid0, bus_y - 14.0], [x_mid0, bus_y - 20.0], id);
-                let rcd_type = e.rcd_type.map(name_of).unwrap_or_default();
-                pen.lines(
-                    x_mid0 + 4.5,
-                    bus_y - 4.0,
-                    vec![
-                        t(
-                            &lang,
-                            "elec-diagram-rcd",
-                            &[("rating", num(e.rating_a.unwrap_or(0.0), &lang))],
-                        ),
-                        t(
-                            &lang,
-                            "elec-diagram-rcd-detail",
-                            &[
-                                ("sensitivity", e.sensitivity_ma.unwrap_or(0).to_string()),
-                                ("type", rcd_type),
-                            ],
-                        ),
-                    ],
-                );
-                bus_y - 20.0
+    let mut bus_y = first_bus;
+    // Barre principale de la dernière rangée reliée, et barre du groupe de la rangée précédente.
+    let mut joined = first_bus;
+    let mut group_y = first_bus;
+    for (k, row) in rows(blocks(panel)).iter().enumerate() {
+        let mut bottom = bus_y;
+        let first = row.first().map(|(b, _)| b);
+        if !matches!(first, Some(Block::Group { next: true, .. })) {
+            let end = row.last().map_or(0.0, |(_, x)| *x) + col / 2.0;
+            pen.line([col / 2.0, bus_y], [end, bus_y], Some(panel.id));
+            if k > 0 {
+                // Liaison à gauche avec la rangée précédente.
+                pen.line([col / 2.0, joined], [MAIN_LINK_X, joined], Some(panel.id));
+                pen.line([MAIN_LINK_X, joined], [MAIN_LINK_X, bus_y], Some(panel.id));
+                pen.line([MAIN_LINK_X, bus_y], [col / 2.0, bus_y], Some(panel.id));
+                joined = bus_y;
             }
-            None => {
-                pen.line([x_mid0, bus_y], [x_mid0, bus_y - 20.0], None);
-                pen.lines(
-                    x_mid0 + 2.0,
-                    bus_y - 6.0,
-                    wrap(&t(&lang, "elec-diagram-no-rcd", &[]), 11),
-                );
-                bus_y - 20.0
-            }
-        };
-        if circuits.len() > 1 {
-            pen.line(
-                [x_mid0, sub_y],
-                [x + w - col / 2.0, sub_y],
-                rcd.map(|e| e.id),
-            );
         }
-        for (k, c) in circuits.iter().enumerate() {
-            let cx = x + col * k as f64 + col / 2.0;
-            let id = Some(c.id);
-            // Disjoncteur : trait interrompu par un contact incliné et une croix.
-            pen.line([cx, sub_y], [cx, sub_y - 6.0], id);
-            pen.line([cx, sub_y - 6.0], [cx + 3.0, sub_y - 12.0], id);
-            pen.line([cx - 1.2, sub_y - 7.2], [cx + 1.2, sub_y - 4.8], id);
-            pen.line([cx - 1.2, sub_y - 4.8], [cx + 1.2, sub_y - 7.2], id);
-            pen.line([cx, sub_y - 12.0], [cx, sub_y - 22.0], id);
-            let l = &listed[&c.id];
-            let mut texts = vec![
-                t(
-                    &lang,
-                    "elec-diagram-circuit",
-                    &[("number", c.number.to_string())],
-                ),
-                t(
-                    &lang,
-                    "elec-diagram-breaker",
-                    &[("rating", num(c.breaker_a, &lang))],
-                ),
-                t(
-                    &lang,
-                    "elec-diagram-section",
-                    &[("section", num(c.section_mm2, &lang))],
-                ),
-            ];
-            let usage = c.label.clone().unwrap_or_else(|| {
-                t(
-                    &lang,
-                    &format!("elec-circuit-usage-{}", name_of(c.usage)),
-                    &[],
-                )
-            });
-            texts.extend(wrap(&usage, 11));
-            texts.push(match l.max_points {
-                Some(m) => t(
-                    &lang,
-                    "elec-diagram-points-max",
-                    &[("points", l.points.to_string()), ("max", m.to_string())],
-                ),
-                None => t(
-                    &lang,
-                    "elec-diagram-points",
-                    &[("points", l.points.to_string())],
-                ),
-            });
-            let y = pen.lines(cx - col / 2.0 + 1.0, sub_y - 22.0, texts);
+        for (b, x) in row {
+            let y = match b {
+                Block::Group {
+                    rcd,
+                    circuits,
+                    next,
+                } => {
+                    let sub_y = bus_y - 20.0;
+                    if *next {
+                        let id = rcd.map(|e| e.id);
+                        pen.line([col / 2.0, group_y], [GROUP_LINK_X, group_y], id);
+                        pen.line([GROUP_LINK_X, group_y], [GROUP_LINK_X, sub_y], id);
+                        pen.line([GROUP_LINK_X, sub_y], [col / 2.0, sub_y], id);
+                    } else {
+                        let w = col * b.columns() as f64;
+                        pen.group_head(&lang, *rcd, *x, w, bus_y);
+                    }
+                    group_y = sub_y;
+                    let mut low = sub_y;
+                    if circuits.len() > 1 {
+                        pen.line(
+                            [x + col / 2.0, sub_y],
+                            [x + col * (circuits.len() as f64 - 0.5), sub_y],
+                            rcd.map(|e| e.id),
+                        );
+                    }
+                    for (k, c) in circuits.iter().enumerate() {
+                        let cx = x + col * k as f64 + col / 2.0;
+                        low = low.min(pen.circuit(&lang, &listed[&c.id], c, cx, sub_y));
+                    }
+                    low
+                }
+                Block::Other(e) => pen.equipment(&lang, e, x + col / 2.0, bus_y),
+            };
             bottom = bottom.min(y);
         }
-        if circuits.is_empty() {
-            bottom = bottom.min(sub_y);
-        }
-        x += w;
-    }
-    x += gap;
-    for e in others {
-        let cx = x + col / 2.0;
-        let id = Some(e.id);
-        pen.line([cx, bus_y], [cx, bus_y - 6.0], id);
-        pen.rect(cx - 4.0, bus_y - 6.0, cx + 4.0, bus_y - 14.0, id);
-        let mut texts = wrap(
-            &t(
-                &lang,
-                &format!("elec-panel-equipment-{}", name_of(e.kind)),
-                &[],
-            ),
-            11,
-        );
-        if let Some(a) = e.rating_a {
-            texts.push(t(
-                &lang,
-                "elec-diagram-breaker",
-                &[("rating", num(a, &lang))],
-            ));
-        }
-        if let Some(l) = &e.label {
-            texts.push(l.clone());
-        }
-        let y = pen.lines(cx - col / 2.0 + 1.0, bus_y - 16.0, texts);
-        bottom = bottom.min(y);
-        x += col;
+        bus_y = bottom - ROW_GAP_MM;
     }
     let mut d = pen.d;
-    d.bbox = [
-        -2.0,
-        bottom - 2.0,
-        total.max(x) + 30.0,
-        6.0 + DIAGRAM_TEXT_MM + 2.0,
-    ];
+    d.bbox = extent(&d);
     d
+}
+
+/// Emprise des traits et des textes, avec 2 mm de marge.
+fn extent(d: &Diagram) -> [f64; 4] {
+    let mut b = [
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    ];
+    let ends = d.lines.iter().flat_map(|l| [l.a, l.b]);
+    let texts = d.texts.iter().flat_map(|t| {
+        let w = plancraft_geom::dimension::text_width(&t.text, t.height_mm);
+        [t.at, [t.at[0] + w, t.at[1] + t.height_mm]]
+    });
+    for q in ends.chain(texts) {
+        b = [
+            b[0].min(q[0]),
+            b[1].min(q[1]),
+            b[2].max(q[0]),
+            b[3].max(q[1]),
+        ];
+    }
+    [b[0] - 2.0, b[1] - 2.0, b[2] + 2.0, b[3] + 2.0]
 }
 
 /// Tableau dont l'identifiant sert de vue (schéma unifilaire).
