@@ -10,8 +10,8 @@
 //! point `m` du modèle va en `centre du cadre + (m − centre de la vue) / échelle` (REQ-06).
 
 use plancraft_model::{
-    Elevation, Orientation, PaperFormat, Project, ProjectId, SavedView, Section, Sheet, Viewport,
-    DEFAULT_SHEET_MARGIN,
+    Elevation, Orientation, PaperFormat, Project, ProjectId, SavedView, Section, Sheet,
+    ViewNetwork, Viewport, DEFAULT_SHEET_MARGIN,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -743,6 +743,9 @@ pub struct ListedViewport {
     pub window: Option<[f64; 4]>,
     /// Le dessin déborde du cadre et y est rogné (REQ-09).
     pub clipped: bool,
+    /// Réseaux dessinés par-dessus la vue (S08.7).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub networks: Vec<ViewNetwork>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -797,6 +800,7 @@ pub fn describe_viewport(p: &Project, vp: &Viewport) -> ListedViewport {
         center_fixed: vp.center.is_some(),
         window: pl.map(|pl| pl.window()),
         clipped,
+        networks: vp.networks.clone(),
     }
 }
 
@@ -858,6 +862,10 @@ pub struct AddInput {
     /// Point du dessin au centre du cadre, en mm ; par défaut le centre du dessin.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub center: Option<[f64; 2]>,
+    /// Réseaux dessinés par-dessus la vue, le reste en gris : `electrical` (cheminement de
+    /// principe depuis l'arrivée et le tableau), `plumbing` (conduites) ; par défaut aucun.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub networks: Vec<ViewNetwork>,
     /// Identifiant imposé (rejeu) ; par défaut un nouveau.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub viewport_id: Option<ProjectId>,
@@ -909,6 +917,7 @@ impl Mutation<Workspace> for ViewportAdd {
             rect_mm: input.rect_mm,
             scale,
             center: input.center,
+            networks: normalized(input.networks),
         };
         check_viewport(Self::NAME, sheet, &vp)?;
         let warnings = warnings(p, &vp);
@@ -963,6 +972,16 @@ pub struct ViewportUpdateInput {
     )]
     #[schemars(with = "Option<[f64; 2]>")]
     pub center: Option<Option<[f64; 2]>>,
+    /// Réseaux dessinés par-dessus la vue ; liste vide : aucun.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub networks: Option<Vec<ViewNetwork>>,
+}
+
+/// Réseaux sans doublon, dans un ordre fixe.
+fn normalized(mut networks: Vec<ViewNetwork>) -> Vec<ViewNetwork> {
+    networks.sort();
+    networks.dedup();
+    networks
 }
 
 pub struct ViewportUpdate;
@@ -1000,6 +1019,9 @@ impl Mutation<Workspace> for ViewportUpdate {
         }
         if let Some(c) = input.center {
             vp.center = c;
+        }
+        if let Some(n) = input.networks {
+            vp.networks = normalized(n);
         }
         check_viewport(Self::NAME, &p.sheets[i], &vp)?;
         let warnings = warnings(p, &vp);

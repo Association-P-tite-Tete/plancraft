@@ -62,6 +62,7 @@ pub mod elec;
 pub mod elec_bom;
 pub mod elec_circuit;
 pub mod elec_link;
+pub mod elec_route;
 pub mod elevation;
 mod error;
 pub mod estimate;

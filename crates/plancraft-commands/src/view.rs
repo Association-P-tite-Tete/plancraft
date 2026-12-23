@@ -720,6 +720,36 @@ pub fn styles() -> Vec<Style> {
     electricite_seule
         .categories
         .extend(ELEC_FAMILIES.map(|(family, color)| (family, solid(0.35, color, None))));
+    // Cheminement de principe (S08.7) : tirets de la couleur des appareils desservis.
+    electricite_seule.categories.extend(
+        [
+            ("route_supply", "electrical_board", 0.7),
+            ("route_light", "electrical_light", 0.3),
+            ("route_socket", "electrical_socket", 0.3),
+            ("route_special", "electrical_special", 0.3),
+            ("route_control", "electrical_light", 0.15),
+            ("route_network", "electrical_network", 0.3),
+        ]
+        .map(|(route, family, stroke_mm)| {
+            let color = ELEC_FAMILIES
+                .iter()
+                .find(|(f, _)| *f == family)
+                .map_or(BLACK, |(_, c)| *c);
+            let dash = Dash::Dashed {
+                on_mm: 2.5,
+                off_mm: 1.0,
+            };
+            (
+                route,
+                CategoryStyle {
+                    stroke_mm,
+                    color,
+                    dash,
+                    fill: None,
+                },
+            )
+        }),
+    );
     let electricite = electricite_seule;
     vec![standard, electricite, plomberie, lots, takeoff, toiture]
 }

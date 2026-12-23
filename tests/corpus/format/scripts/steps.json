@@ -1579,6 +1579,19 @@
     },
     "post_spacing_mm": 1200
    }
+  },
+  {
+   "since": 68,
+   "id": "vpn",
+   "command": "viewport.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "viewport_id": "$ref:vp.viewport_id",
+    "networks": [
+     "electrical",
+     "plumbing"
+    ]
+   }
   }
  ]
 }
