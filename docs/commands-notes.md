@@ -196,6 +196,7 @@ identifiants que dans l'aperçu.
 
 - En bref : entrée `{doc, title, steps: [{command, input}]}` ; sortie `{proposal_id, results}` (sortie de chaque étape) ; exécute les étapes sur une copie du projet, l'original et son historique ne changent pas ; hors historique
 - Étapes : commandes de nature `write` seulement ; leur champ `doc` est remplacé par la copie (il peut être omis) ; les validations des étapes prennent leur choix par défaut (l'accord porte sur la proposition entière)
+- Origine : une proposition créée par un agent connecté en MCP ou par l'assistant intégré le garde en mémoire ; l'application la montre dans le bandeau de proposition (S14.13)
 - Erreurs : `doc_not_found`, `step_failed` (`step`, `command`, `cause`, `cause_params` ; `cause` vaut `step_not_allowed` pour une commande qui n'est pas `write`) ; rien n'est créé
 - Story : S13.2
 
@@ -212,6 +213,7 @@ identifiants que dans l'aperçu.
 - En bref : entrée `{doc, proposal_id}` (et `confirm?: "ask"|"auto"` en MCP) ; sortie `{applied, conflicts: [{id, category, level_id}]}` ; `applied` : nombre d'opérations d'historique, toutes dans un seul groupe au titre de la proposition (un seul Annuler la retire) ; la proposition appliquée est supprimée
 - Validation : point `apply` (choix `apply` par défaut, ou `decline`) avec l'aperçu de la vue plan du projet proposé ; en MCP, résultat `input_required` (MRTR) ; un refus rend `confirmation_declined` et laisse le projet et la proposition tels quels
 - Projet modifié depuis la création : les étapes sont rejouées sur l'état courant ; `conflicts` liste les objets modifiés à la fois par l'utilisateur et par la proposition ; une étape qui ne passe plus rend `proposal_conflict` (`step`, `command`, `cause`) sans rien modifier
+- Historique : l'origine des opérations est celle de la proposition (`mcp` pour un agent ou l'assistant intégré, S14.13), même quand l'utilisateur valide d'un clic
 - Erreurs : `doc_not_found`, `proposal_not_found`, `proposal_conflict`, `input_required`, `confirmation_declined`
 - Story : S13.2
 
@@ -220,6 +222,28 @@ identifiants que dans l'aperçu.
 - En bref : entrée `{doc, proposal_id}` ; sortie `{}` ; supprime la proposition sans l'appliquer ; hors historique
 - Erreurs : `doc_not_found`, `proposal_not_found`
 - Story : S13.2
+
+# Domaine assistant : Assistant intégré
+
+Assistant intégré à l'application (S14.13) : l'utilisateur écrit une demande, un modèle de langage lit le projet et prépare une proposition (`proposal.create`). Il n'a que les commandes de lecture et `proposal.create` : rien ne change sans `proposal.apply`. Un agent externe n'en a pas besoin, il appelle `proposal.create` lui-même par le serveur MCP.
+
+## assistant.ask
+
+- En bref : entrée `{doc, text, language?}` ; sortie `{proposal_id?}` ou `{question?}` (question de précision) ; ne modifie ni le projet ni l'historique ; commande longue (progression et annulation)
+- Ce que le modèle peut faire : décrire les commandes, exécuter les commandes de lecture qui prennent un document (et les catalogues livrés), créer une proposition. Refusés : écrire directement, lire ou écrire un fichier, le réseau, les commandes longues, `command.sequence`
+- Données envoyées au fournisseur : le texte, la langue, le niveau actif et les réponses des commandes de lecture que le modèle demande
+- L'échange tourne sur une copie de l'espace de travail : l'application et les agents continuent de servir ; 24 allers-retours au plus
+- Erreurs : `doc_not_found`, `assistant_not_configured`, `assistant_failed` (`reason` : `auth`, `network`, `rate_limited`, `refused`, `too_long`, `provider`), `cancelled`
+- Story : S14.13
+
+## assistant.configure
+
+- En bref : entrée `{provider: "anthropic", api_key?, model?}` ; sortie `{provider, model, configured}` ; hors historique, réglage de l'utilisateur
+- Clé : rangée dans le trousseau du système (Windows, macOS, Secret Service sous Linux), jamais dans le projet, les préférences ni un journal ; absente, la clé rangée est gardée ; vide, elle est retirée
+- Modèle : `auto` (défaut) prend le plus récent de la gamme conseillée du fournisseur
+- Exposition : interface et CLI seulement ; absente du serveur MCP, une clé ne passe pas par un agent
+- Erreurs : `invalid_input`, `keychain_unavailable`, `storage_failed`
+- Story : S14.13
 
 # Domaine autosave : Sauvegarde automatique
 
@@ -292,6 +316,7 @@ pièces). Toutes les commandes de calques s'annulent par `layer.restore`.
 ## layer.create
 
 - En bref : entrée `{doc, name, color?: "#rrggbb", layer_id?}` ; calque visible et déverrouillé ; nom unique sans tenir compte de la casse ; sortie `{layer_id}`
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Erreurs : `doc_not_found`, `layer_name_taken`
 - Story : S01.5
 
@@ -386,6 +411,18 @@ la face gauche (corps à droite dans le sens du tracé) ; `right`, l'inverse.
 
 - En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, start, end, thickness, height, alignment, length, walltype_id?, category?, outline, layers}]}` ; `category` = `partition` pour une cloison (absent pour un mur) ; `outline` = contour calculé, raccords compris (plusieurs polygones si un mur plus ancien le croise) ; `layers` = couches raccordées `{material_id?, load_bearing, outline}`, une seule pour un mur simple
 - Story : S03.1
+
+## wall.attach_to_roof
+
+- En bref : entrée `{doc, wall_ids, roof_id?}` ; sans `roof_id`, chaque mur suit la toiture qui couvre son tracé (son niveau d'abord, puis les autres) ; sortie `{attached: [{wall_id, roof_id, outline, area_mm2, top_mm}]}`, `outline` en `[t, z]` (t le long du tracé, z altitude absolue) ; inverse : `wall.roof_links.restore`
+- Le mur garde sa hauteur propre dans le modèle ; son haut suit la sous-face des pans le long de son tracé (découpé là où elle est plus basse, élevé là où elle est plus haute), recalculé à chaque lecture (changement de pente ou de hauteur). Hors des pans, le mur garde sa hauteur. Métrés et 3D utilisent ce contour ; les murs sur un pignon sont déjà prolongés par la toiture.
+- Erreurs : `doc_not_found`, `wall_not_found`, `roof_not_found`, `no_roof_above`, `invalid_input`
+- Story : S03.10
+
+## wall.detach_from_roof
+
+- En bref : entrée `{doc, wall_ids}` ; sortie `{detached}` (murs qui suivaient une toiture) ; inverse : `wall.roof_links.restore`
+- Story : S03.10
 
 ## wall.split
 
@@ -688,6 +725,7 @@ garde la même hauteur à toutes les échelles. Libellés : clés `label-room-*`
 ## room_label.move
 
 - En bref : entrée `{doc, room_id, point: [x, y] | null}` ; `null` remet la position automatique ; sortie `{room_id}` ; inverse : `room_label.move` avec la position précédente (`null` = automatique)
+- Position automatique : au milieu de la pièce ; au rendu, l'étiquette s'écarte au plus près là où elle ne croise ni cote, ni repère, ni symbole, à défaut là où elle en croise le moins
 - Erreurs : `doc_not_found`, `room_not_found`, `point_outside_room`
 - Story : S05.3
 
@@ -1018,6 +1056,29 @@ aucun calcul réglementaire ici (surface Carrez : S05.6).
 - Erreurs : `doc_not_found`, `lot_not_found` (identifiant de `lot_ids` inconnu)
 - Story : S05.5
 
+# Domaine carrez : Surface privative (loi Carrez)
+
+Surface privative des lots de copropriété, pièce par pièce, avec la règle `<pays>.surface.carrez`
+du référentiel, et attestation PDF par lot.
+
+## carrez.report
+
+- En bref : entrée `{doc, lot_ids?, phase?: "projected"|"existing"}` ; sortie `{rule: {id, verified}, phase, lots: [{lot_id, number, name?, kind, concerned, reason_key?, measured_mm2, total_mm2, total_m2, rooms: [{room_id, name, level_id, level_name, floor_mm2, area_mm2, area_m2, included, reason_key?, deductions: [{reason_key, area_mm2}]}]}], warnings: [{code, rule_id?, room_id?}]}`
+- Base : contour de la pièce au nu intérieur (S05.1) : murs, cloisons et embrasures de portes et fenêtres sont déjà hors du contour. Déductions de la règle : escaliers et trémies d'escalier (`reason.stairs`), gaines (`reason.ducts`), trémies de vide ; puis parties de hauteur sous `min_height` (`reason.height_below_min`).
+- Exclusions : pièce d'usage exclu par la règle (cave, garage : `reason.carrez.excluded_use`), pièce non fermée (`reason.carrez.not_closed`), lot sous `min_lot_area` (`reason.carrez.small_lot`, total 0, `measured_mm2` garde la somme), lot ni logement ni local professionnel (`concerned: false`, `reason.carrez.not_concerned`).
+- `total_m2` et `area_m2` : arrondis au centième de m².
+- `warnings` : `rule_unverified`, `height_assumed` (pièce sans plafond : hauteur du niveau), `room_not_closed`.
+- Erreurs : `doc_not_found`, `lot_not_found`, `rule_missing_for_country`
+- Story : S05.6
+
+## carrez.certificate
+
+- En bref : entrée `{doc, lot_id, surveyor: {name, company?}, survey_date: "AAAA-MM-JJ", output_path, phase?}` ; sortie `{path, pages, bytes, total_m2}`
+- PDF/A-2b A4 : projet, adresse du chantier, lot, règle et texte source, tableau des pièces (au sol, comptée, motif), total, date du mesurage et mesureur, mention de méthode (surfaces tirées du modèle, à confirmer par un mesurage sur place), ligne de signature. Texte en traits doublé du texte sélectionnable.
+- Refusée tant que la règle de surface privative n'est pas vérifiée (`rule_unverified`, paramètre `rule_id`).
+- Erreurs : `doc_not_found`, `lot_not_found`, `lot_not_concerned`, `rule_missing_for_country`, `rule_unverified`, `invalid_input` (date, mesureur vide), `io_error`
+- Story : S05.6
+
 # Domaine planning_area : Surfaces d'urbanisme
 
 Surface de plancher et emprise au sol des formulaires de déclaration préalable et de permis,
@@ -1214,6 +1275,33 @@ en pointillé sur le niveau juste en dessous.
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S04.2
 
+# Domaine railing : Garde-corps
+
+Garde-corps (`guard`), rampe d'escalier (`handrail`) ou clôture (`fence`) le long d'un tracé
+d'au moins deux points, enregistré sur son niveau. Seuls les paramètres sont gardés : poteaux
+(aux sommets, et à entraxe égal quand `post_spacing_mm` est donné), barreaux et lisses sont
+répartis à chaque lecture. Remplissage `balusters`, `rails` ou `panel` : un entraxe maximal
+(`spacing`, nombre d'intervalles arrondi au-dessus, par travée entre poteaux) ou un nombre
+imposé (`count`, à espacement égal sur tout le tracé), jamais les deux (`conflicting_infill`).
+Le vide contrôlé est l'entraxe moins la section (`bar`, 20 mm par défaut). Attaché à un
+escalier du même niveau (`host_id`), le pied suit la ligne de foulée de la volée et la main
+courante reste parallèle à la pente. `railing.check` lit le référentiel : hauteur minimale
+(`<pays>.safety.guardrail_height`, garde-corps seulement) et vides
+(`<pays>.construction.guardrail_gaps` : petit gabarit pour les barreaux, écart de lisses en zone
+basse quand l'édition en vigueur le prévoit) ; aucune valeur dans le code, et les clôtures ne
+sont pas contrôlées. Métré : catégorie `railing` en ml, poteaux en unités.
+
+## railing.create
+
+- En bref : entrée `{doc, level_id, points, kind, height_mm, infill: {type, spacing?, count?, bar?}, post_spacing_mm?, host_id?, railing_id?}` ; sortie `{railing_id, layout}` (longueur, poteaux, remplissage, entraxe, vide, pied et main courante en 3D) ; inverse : `railing.delete`
+- Erreurs : `doc_not_found`, `level_not_found`, `stair_not_found`, `invalid_path`, `conflicting_infill`, `invalid_input`
+- Story : S03.8
+
+## railing.check
+
+- En bref : entrée `{doc, railing_id?}` ; sortie `{findings, warnings}` comme `rules.check` (`finding-below-min` pour la hauteur, `finding-above-max` pour un vide, avec l'id de la règle) ; `rule_unverified` pour chaque règle non vérifiée utilisée
+- Story : S03.8
+
 # Domaine stair : Escaliers
 
 Escalier droit, quart tournant (gauche ou droite) ou demi-tour entre deux niveaux, enregistré sur
@@ -1264,6 +1352,18 @@ de l'art (`nature: "practice"`), non réglementaires pour une maison individuell
 - En bref : entrée `{doc, level_id?}` ; sortie `{stairs: [{stair_id, from_level_id, stair, computed?, error?}]}` ; `computed` comme la sortie de `stair.create`, absent avec `error` si l'escalier ne se calcule plus (niveau d'arrivée supprimé)
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S04.3
+
+# Domaine structure : Outils du métier Structure
+
+Aides des outils à la souris du métier Structure (S24.5) : reprise du contour d'une pièce fermée
+(Maj+clic des outils Plancher, Trémie et Faux plafond). Le contrôle d'un escalier en aperçu passe par
+`stair.create` et `stair.check` exécutés sur une copie du document, sans commande à part.
+
+## structure.room_outline
+
+- En bref : entrée `{doc, level_id, point: [x, y]}` ; sortie `{room_id, polygon: [[x, y]…]}`, anneau extérieur de la pièce fermée qui contient le point, tel que `room.list` le donne (face intérieure des murs et doublages), sans répéter le premier sommet ; lecture seule
+- Erreurs : `doc_not_found`, `level_not_found`, `structure_no_room` (aucune pièce fermée ne contient le point)
+- Story : S24.5
 
 # Domaine elec : Électricité
 
@@ -1458,6 +1558,13 @@ projet en a plusieurs (`2.C3`).
 - En bref : entrée `{doc, panel_id?}` ; sortie `{circuits: [{circuit_id, panel_id, number, usage, section_mm2, breaker_a, rcd_id?, label?, devices, points, max_points?, overloaded}], unassigned, warnings}` ; `points` = points d'utilisation rattachés (quantité comprise) ; `overloaded` = plus de points que le maximum de la règle pour l'usage et la section ; `unassigned` = points d'utilisation sans circuit ; `warnings` porte `rule_unverified`, ou `rule_missing_for_country` sans règle pour le pays
 - Erreurs : `doc_not_found`, `panel_not_found`
 - Story : S08.3
+
+## elec.route.list
+
+- En bref : entrée `{doc, panel_id?, circuit_id?}` ; sortie `{indicative: true, routes: [{family, panel_id, circuit_id?, device_id?, points: [[x, y, z]…], length_mm}], total_mm}` ; `family` parmi `supply` (arrivée), `lighting`, `sockets`, `special`, `control` (commande vers son point lumineux), `network` (communication) ; `z` = altitude absolue en mm
+- Tracé de principe calculé à la lecture : du raccordement électrique du terrain (`site.feature.place`) au tableau, puis du tableau au plafond du niveau de chaque appareil, le long des axes du mur du tableau, et à la verticale de l'appareil. Le parcours évite les trémies et le dehors quand un détour à angle droit le permet. Une commande liée (`elec.link`) rejoint son point lumineux ; RJ45 et télévision partent du coffret de communication, à défaut du tableau. Sans raccordement, pas de tracé d'arrivée. Ni structure, ni regroupements : il ne remplace pas l'étude d'un électricien
+- Erreurs : `doc_not_found`, `panel_not_found`, `circuit_not_found`
+- Story : S08.7
 
 ## elec.bom
 
@@ -1916,6 +2023,8 @@ sortie vectorielle (`elevation.drawing`) ; l'identifiant d'une élévation sert 
 ## elevation.drawing
 
 - En bref : entrée `{doc, view_id}` ; sortie `{view_id, name, scale, paper_mm: [largeur, hauteur], drawing: {lines: [{a, b, kind: "visible"|"cut"|"level", object_id?}], texts: [{at, text, height_mm}], bbox}}`
+- Façade : altitude de chaque niveau, puis hauteurs d'égout et de faîtage de chaque toiture ; ce qui est sous le sol fini ne se dessine pas, sauf si une porte y est vue (tirets, sans couleur)
+- Au rendu (image, feuille, PDF, DXF), chaque surface de façade prend la couleur de son matériau, à défaut une couleur par famille : mur, toiture, vitrage, porte
 - Story : S06.3
 
 # Domaine section : Coupes
@@ -2028,15 +2137,16 @@ arrivera avec S06.2.
 
 ## viewport.add
 
-- En bref : entrée `{doc, sheet_id, view_id, rect_mm: [x, y, largeur, hauteur], scale?: "1:50"|50, center?: [x, y], viewport_id?}` ; sortie `{viewport_id, warnings}` ; inverse : `sheet.restore`
+- En bref : entrée `{doc, sheet_id, view_id, rect_mm: [x, y, largeur, hauteur], scale?: "1:50"|50, center?: [x, y], networks?: ["electrical"|"plumbing"], viewport_id?}` ; sortie `{viewport_id, warnings}` ; inverse : `sheet.restore`
 - Cadre vide ou hors de la feuille : `invalid_input`.
-- La vue garde son style ; son nom et son échelle s'écrivent centrés en bas du cadre. Un plan de métier (`electricite`, `plomberie`, `toiture`) laisse de côté les repères de coupe et d'élévation.
+- `networks` (S08.7) : réseaux dessinés par-dessus la vue, le bâtiment en gris. Sur une coupe ou une élévation, `plumbing` ajoute les conduites et `electrical` le cheminement de principe (`elec.route.list`), à leur altitude ; sur un plan, `electrical` ajoute le cheminement du niveau. Une mention sous l'échelle nomme chaque réseau.
+- La vue garde son style ; son nom et son échelle s'écrivent centrés en bas du cadre. Un plan de métier (`electricite`, `plomberie`, `toiture`) laisse de côté les repères de coupe et d'élévation. Le style `toiture` écrit la pente de chaque pan, en degrés et en pourcentage, à côté d'une flèche dans le sens de l'écoulement.
 - Story : S11.1
 
 ## viewport.update
 
-- En bref : entrée `{doc, viewport_id, rect_mm?, scale?: "1:50"|50|null, center?: [x, y]|null}` ; sortie `{viewport_id, warnings}` ; inverse : `sheet.restore`
-- `null` rend l'échelle de la vue ou le centrage automatique.
+- En bref : entrée `{doc, viewport_id, rect_mm?, scale?: "1:50"|50|null, center?: [x, y]|null, networks?}` ; sortie `{viewport_id, warnings}` ; inverse : `sheet.restore`
+- `null` rend l'échelle de la vue ou le centrage automatique ; `networks` vide : aucun réseau.
 - Story : S11.1
 
 ## viewport.delete
@@ -2194,6 +2304,7 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 ## view.save
 
 - En bref : entrée `{doc, name, from_view_id?, level_id?, layers?, phase?: "existing"|"demolition"|"project"|"overlay", scale?: "1:50", style_id?, bbox?: [xmin, ymin, xmax, ymax], view_id?}` ; sortie `{view_id}` ; inverse : `view.restore`
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Les réglages partent de la vue ouverte `from_view_id` (`plan` par défaut) : niveau affiché, calques non masqués (absent s'il n'y a rien de masqué : tous les calques, même ceux créés ensuite), phase, échelle, style, partie visible ; les champs donnés les remplacent. Nom unique sans tenir compte de la casse.
 - Erreurs : `doc_not_found`, `view_not_found`, `view_name_taken`, `level_not_found`, `layer_not_found`, `style_not_found`, `invalid_scale`, `invalid_input`
 - Story : S06.6
@@ -2714,6 +2825,7 @@ de PDF y est rasterisée à la finesse du zoom.
 ## annotation.text
 
 - En bref : entrée `{doc, view_id, point, text, size_mm?, align?, rotation_deg?, annotation_id?}` ; sortie `{annotation_id}` ; inverse : `annotation.restore` (supprime)
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Vue : vue plan (le texte est rangé sur son niveau actif), identifiant d'élévation ou de coupe
 - Plusieurs lignes séparées par `\n` ; `point` est sur la ligne de base de la première, les suivantes dessous
 - `size_mm` : hauteur des capitales en mm papier (2,5 par défaut, de 0,5 à 100), la même au 1:50 et au 1:100
@@ -2725,6 +2837,7 @@ de PDF y est rasterisée à la finesse du zoom.
 ## annotation.leader
 
 - En bref : entrée `{doc, view_id, target: {point?, object_id?}, text_point, text, size_mm?, annotation_id?}` ; sortie `{annotation_id}` ; inverse : `annotation.restore` (supprime)
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - `target.object_id` : la pointe se pose au centre de l'emprise de l'objet (ou sur `target.point`) et suit l'objet quand il bouge ; objet supprimé, elle reste au dernier point enregistré
 - Trait du texte à la pointe, pointe pleine, texte du côté opposé à la pointe
 - Erreurs : `object_not_found` (chemin `/target/object_id`), `view_not_found`, `invalid_input` (ni point ni objet)
@@ -2734,8 +2847,8 @@ de PDF y est rasterisée à la finesse du zoom.
 
 - En bref : entrée `{doc, view_id, point, count?, categories?, size_mm?, legend_id?}` ; sortie `{legend_id, entries}` ; inverse : `annotation.restore` (supprime)
 - Légende vivante : une ligne par type de symbole présent dans la vue (symbole, libellé dans la langue du projet, nombre si `count`), recalculée à chaque rendu ; rien de dessiné sans symbole
-- Catégories : `electrical` (appareils électriques du niveau), `plumbing` (réseaux d'eau et d'évacuation présents, trait de leur couleur)
-- `view_id` peut être une feuille : la légende réunit alors les plans posés sur elle
+- Catégories : `electrical` (appareils électriques du niveau), `plumbing` (réseaux d'eau et d'évacuation présents, trait de leur couleur), `materials` (parements des façades : un carré de couleur par matériau vu, avec `color`)
+- `view_id` peut être une feuille : la légende réunit alors les plans et les façades posés sur elle
 - `point` : coin haut gauche du cadre, en mm de la vue, ou en mm papier sur une feuille
 - Erreurs : `view_not_found`, `invalid_input` (catégorie inconnue)
 - Story : S07.3
@@ -2778,6 +2891,7 @@ de PDF y est rasterisée à la finesse du zoom.
 ## material.create
 
 - En bref : entrée `{doc, name, family, color, texture_asset?, texture_scale_mm?, roughness?, hatch?, license?, material_id?}` ; sortie `{material_id}` ; inverse : `material.restore` (supprime)
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Texture : ressource du projet ajoutée par `asset.add` ; elle ne peut plus être retirée tant qu'un matériau l'utilise (`asset_in_use`)
 - Licence obligatoire avec une texture : identifiant SPDX CC0-1.0 ou CC-BY-* (sans NC ni ND) et auteur ; sinon `license_required`
 - Identifiant `prj-…` par défaut
@@ -2875,7 +2989,7 @@ de PDF y est rasterisée à la finesse du zoom.
 
 - En bref : entrée `{doc, category, name?, columns?: [{prop, label?}], sort?: [{prop, descending?}], group?, level_ids?, numbering?: {pattern}}` ; sortie `{schedule_id}` ; annulation : supprime la nomenclature et les repères posés
 - Colonnes absentes : colonnes par défaut de la catégorie ; libellé absent : nom de la propriété dans la langue du projet, avec l'unité des longueurs (`Largeur (cm)`) et des surfaces
-- Numérotation : `{level}` (0 pour le premier niveau hors sol, négatif en dessous), `{n}` ou `{n:02}` (compteur sur 2 chiffres, par niveau si `{level}` est présent) ; `P{level}{n:02}` donne `P001` ; les repères sont posés sur les objets qui n'en ont pas
+- Numérotation : `{level}` (0 pour le premier niveau hors sol, négatif en dessous), `{n}` ou `{n:02}` (compteur sur 2 chiffres, par niveau si `{level}` est présent) ; `P{level}{n:02}` donne `P001` ; les repères sont posés sur les objets qui n'en ont pas ; en plan, un repère s'écarte de 70 cm au plus pour ne pas croiser un trait
 - Erreurs : `unknown_category`, `unknown_column` (colonne ou clé de tri), `level_not_found`, `invalid_input` (modèle sans compteur, nom vide)
 - Story : S17.3
 

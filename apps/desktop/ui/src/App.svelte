@@ -7,7 +7,9 @@
   import ViewTabs from "../../../shared/ui/views/ViewTabs.svelte";
   import Rail from "../../../shared/ui/rail/Rail.svelte";
   import CommandBar from "../../../shared/ui/commandbar/CommandBar.svelte";
+  import ProposalBand from "../../../shared/ui/proposal/ProposalBand.svelte";
   import VariantCompare from "../../../shared/ui/variant/VariantCompare.svelte";
+  import ViewKeys from "../../../shared/ui/a11y/ViewKeys.svelte";
   import ExportDialog from "../../../shared/ui/export/ExportDialog.svelte";
   import Side from "./Side.svelte";
   import StatusBar from "./StatusBar.svelte";
@@ -15,7 +17,8 @@
   import Home from "../../../shared/ui/home/Home.svelte";
   import "./app.css";
 
-  let { panel = "side" } = $props();
+  /** `viewKeys` : la vue de dessin est hors de la page (bureau), un relais prend son focus. */
+  let { panel = "side", viewKeys = false } = $props();
   let state = $state(null);
   let error = $state(null);
   let t = $derived(translator(state?.strings));
@@ -48,6 +51,16 @@
     return () => stop?.();
   });
 
+  // Bandeau de proposition (S14.13) : les erreurs s'affichent dans le bandeau.
+  let dictating = $state(false);
+  const then = (f) => async (...args) => {
+    try {
+      await f(...args);
+    } finally {
+      await refresh();
+    }
+  };
+
   async function run(promise) {
     try {
       error = null;
@@ -57,10 +70,18 @@
     }
     await refresh();
   }
+  // Bandes (barres d'outils, de commande, d'état, onglets) : la molette les fait défiler en
+  // largeur quand leur contenu dépasse (S14.14/REQ-06).
+  const BAND = ".panel.toolbar, .panel.status, .commandbar, .views";
+  function wheel(e) {
+    const band = e.target.closest?.(BAND);
+    if (!band || e.deltaX || e.ctrlKey || band.scrollWidth <= band.clientWidth) return;
+    band.scrollLeft += e.deltaY;
+  }
 </script>
 
 {#if state}
-  <div class="panel {panel}" data-panel={panel} lang={state.lang}>
+  <div class="panel {panel}" onwheel={wheel} data-panel={panel} lang={state.lang}>
     {#if panel === "export" || panel === "print"}
       <ExportDialog {exporter} {t} mode={panel} />
     {:else if panel === "toolbar"}
@@ -72,6 +93,9 @@
         {t}
         call={(command, args) => run(api.call(command, args))}
       />
+      {#if viewKeys && state.status.project}
+        <ViewKeys {t} onkey={(key) => run(api.key(key))} />
+      {/if}
     {:else if panel === "rail"}
       <Rail
         trades={state.status.palette ?? []}
@@ -80,7 +104,19 @@
         {t}
         pick={(id) => run(api.setTool(id))}
       />
-    {:else if panel === "commandbar"}
+    {:else if panel === "commandbar" || panel === "proposal"}
+      <ProposalBand
+        band={state.proposal}
+        {dictating}
+        {t}
+        ask={then(api.ask)}
+        close={() => run(api.openAsk(false))}
+        apply={then(api.applyProposal)}
+        discard={then(api.discardProposal)}
+        revise={then(api.reviseProposal)}
+        configure={then((input) => api.call("assistant.configure", input))}
+      />
+      {#if panel === "commandbar"}
       <CommandBar
         bar={state.status.command_bar}
         trades={state.status.palette ?? []}
@@ -111,7 +147,12 @@
           await api.typeLength(text);
           await refresh();
         }}
+        openAsk={(dictate) => {
+          dictating = dictate;
+          return run(api.openAsk(true));
+        }}
       />
+      {/if}
     {:else if panel === "compare"}
       <VariantCompare
         variants={state.variants?.variants ?? []}

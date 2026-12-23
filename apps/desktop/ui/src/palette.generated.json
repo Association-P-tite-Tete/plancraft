@@ -98,6 +98,26 @@
         },
         {
           "available": true,
+          "command": "dropceiling.create",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "dropceiling",
+          "id": "dropceiling",
+          "level": "simple",
+          "rank": 52
+        },
+        {
+          "available": true,
+          "command": "boxing.create",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "boxing",
+          "id": "boxing",
+          "level": "advanced",
+          "rank": 55
+        },
+        {
+          "available": true,
           "command": "stair.create",
           "help": "Un projet commence avec un rez-de-chaussée.",
           "help_id": "guide.levels",
@@ -105,6 +125,16 @@
           "id": "stair",
           "level": "simple",
           "rank": 60
+        },
+        {
+          "available": true,
+          "command": "railing.create",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "railing",
+          "id": "railing",
+          "level": "simple",
+          "rank": 65
         },
         {
           "available": true,
@@ -563,6 +593,16 @@
         },
         {
           "available": true,
+          "command": "dropceiling.create",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "dropceiling",
+          "id": "dropceiling",
+          "level": "simple",
+          "rank": 52
+        },
+        {
+          "available": true,
           "command": "stair.create",
           "help": "Un projet commence avec un rez-de-chaussée.",
           "help_id": "guide.levels",
@@ -570,6 +610,16 @@
           "id": "stair",
           "level": "simple",
           "rank": 60
+        },
+        {
+          "available": true,
+          "command": "railing.create",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "railing",
+          "id": "railing",
+          "level": "simple",
+          "rank": 65
         },
         {
           "available": true,

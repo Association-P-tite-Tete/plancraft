@@ -261,9 +261,17 @@ fn req11_longueur_au_clavier() {
 fn req16_erreur_de_commande() {
     let _g = gpu();
     let dir = Dir::new("erreur");
-    let (mut d, _, _) = app(&dir);
+    let (mut d, doc, _) = app(&dir);
+    // S24.5 : sans niveau supérieur, l'outil refuse dès le premier clic ; on donne un étage et
+    // un nombre de marches que la commande refuse (marches trop hautes).
+    d.execute(
+        "level.create",
+        json!({ "doc": doc, "name": "R+1", "kind": "storey", "storey_height": 2700.0,
+                "floor_thickness": 220.0 }),
+    )
+    .unwrap();
     d.set_tool("stair").unwrap();
-    // Escalier sur un seul niveau : pas de niveau d'arrivée, la commande refuse.
+    d.set_tool_param("risers", json!(6)).unwrap();
     click(&mut d, [0.0, 0.0]);
     let e = try_click(&mut d, [3000.0, 0.0]).unwrap_err();
     assert!(!e.message.is_empty() && e.message != e.code, "{e:?}");

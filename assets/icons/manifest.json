@@ -81,6 +81,33 @@
    "command_hint": "slab.create"
   },
   {
+   "id": "dropceiling",
+   "style": "calque",
+   "file": "outils/dropceiling.svg",
+   "family": "Structure",
+   "accent": "#15202B",
+   "label_fr": "Faux plafond",
+   "command_hint": "dropceiling.create"
+  },
+  {
+   "id": "boxing",
+   "style": "calque",
+   "file": "outils/boxing.svg",
+   "family": "Structure",
+   "accent": "#15202B",
+   "label_fr": "Coffrage",
+   "command_hint": "boxing.create"
+  },
+  {
+   "id": "railing",
+   "style": "calque",
+   "file": "outils/railing.svg",
+   "family": "Structure",
+   "accent": "#15202B",
+   "label_fr": "Garde-corps",
+   "command_hint": "railing.create"
+  },
+  {
    "id": "shaft",
    "style": "calque",
    "file": "outils/shaft.svg",

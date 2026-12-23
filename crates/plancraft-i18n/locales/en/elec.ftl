@@ -95,3 +95,6 @@ elec-diagram-breaker = { $rating } A
 elec-diagram-section = { $section } mm²
 elec-diagram-points = { $points } pts
 elec-diagram-points-max = { $points }/{ $max } pts
+
+# Routing (S08.7)
+elec-route-list-summary = Returns the schematic electrical routing: from the incoming supply to the panel, then from the panel to each circuit device, with lengths.

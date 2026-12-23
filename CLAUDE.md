@@ -34,6 +34,13 @@ lequel a raison et corrige l'autre dans la même PR.
   `PLANCRAFT_UPDATE_SCHEMA=1 cargo test -p plancraft-model --test format` et
   `cargo run -p plancraft-cli -- docs formats`. D'autres PR ouvertes visent souvent le même
   numéro : renuméroter en intégrant `main`.
+- `SCHEMA_VERSION` changé : ajouter le projet témoin de la version NN (clone complet requis). Étape
+  `since: NN` dans `tests/corpus/format/scripts/steps.json`, commit,
+  `cargo run -p plancraft-cli -- dev corpus-format --version NN`, puis
+  `python3 scripts/checks/format_corpus.py fields` et
+  `PLANCRAFT_UPDATE_CORPUS=1 cargo test -p plancraft-model --test format_versions`.
+- Champ d'entrée d'une commande renommé ou retiré : compléter `upgrade_input` (`history.rs`), sinon
+  l'historique des anciens projets ne se rejoue plus.
 - Après toute régénération, relire le diff : un écart non voulu est un bug, pas une référence à jour.
 
 ## Pièges

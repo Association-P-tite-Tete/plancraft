@@ -11,7 +11,7 @@
 
 use plancraft_commands::sheet::{placement, plan_level, PlacedView, Placement};
 use plancraft_commands::CommandError;
-use plancraft_model::{Project, ProjectId, Sheet, Viewport};
+use plancraft_model::{Project, ProjectId, Sheet, ViewNetwork, Viewport};
 
 use crate::scene::{Item, Layer, Point, Scene, Shape};
 
@@ -28,6 +28,8 @@ const TITLE_SCALE_MM: f64 = 3.0;
 /// Lignes de base du titre et de l'échelle, depuis le bas du cadre de la fenêtre.
 const TITLE_BASE_MM: f64 = 6.5;
 const TITLE_SCALE_BASE_MM: f64 = 1.5;
+/// Interligne des mentions sous l'échelle.
+const TITLE_NOTE_PITCH_MM: f64 = 4.0;
 
 /// Styles des plans de métier.
 const TRADE_STYLES: [&str; 3] = ["electricite", "plomberie", "toiture"];
@@ -62,13 +64,12 @@ fn view_scene(
             if saved.style_id == crate::takeoff::STYLE {
                 crate::takeoff::apply(&mut scene, &shown, scale);
             }
+            if saved.style_id == crate::model::ROOF_STYLE {
+                scene.items.extend(crate::model::roof_slopes(&shown));
+            }
             scene
                 .items
                 .extend(crate::dimension::plan_items(p, scale, &hidden)?);
-            // Étiquettes des pièces visibles (S05.3), en mm papier à l'échelle de la fenêtre.
-            scene
-                .items
-                .extend(crate::room_label::plan_items(&shown, scale));
             // Textes, repères et légendes (S07.3) à l'échelle de la fenêtre.
             scene
                 .items
@@ -76,9 +77,12 @@ fn view_scene(
             // Désordres de visite (S21.3).
             scene.items.extend(crate::defect::plan_items(p, scale));
             // Repères des objets numérotés (S17.3/REQ-06).
-            scene
-                .items
-                .extend(crate::schedule::plan_items(&shown, scale, &hidden));
+            let marks = crate::schedule::plan_items(&shown, scale, &hidden, &scene.items);
+            scene.items.extend(marks);
+            // Étiquettes des pièces visibles (S05.3), en mm papier à l'échelle de la fenêtre, là où
+            // elles ne croisent rien de ce qui précède.
+            let labels = crate::room_label::plan_items(&shown, scale, &scene.items);
+            scene.items.extend(labels);
             Ok((scene, plan_level(p, saved)))
         }
         PlacedView::Elevation(e) => {
@@ -330,6 +334,18 @@ fn title_items(
         let s = tr("sheet-title-scale", "scale", scale.to_string());
         rows.push((s, TITLE_SCALE_MM, TITLE_SCALE_BASE_MM));
     }
+    // Réseaux ajoutés à la vue, sous l'échelle : le cheminement électrique est de principe.
+    for n in &vp.networks {
+        let key = match n {
+            ViewNetwork::Electrical => "sheet-title-networks-electrical",
+            ViewNetwork::Plumbing => "sheet-title-networks-plumbing",
+        };
+        let text = tr(key, "", String::new());
+        for row in &mut rows {
+            row.2 += TITLE_NOTE_PITCH_MM;
+        }
+        rows.push((text, TITLE_SCALE_MM, TITLE_SCALE_BASE_MM));
+    }
     for (text, size, base) in rows {
         let at = [x, r[1] + base];
         for s in crate::text::strokes(&text, at, size, crate::text::Align::Center) {
@@ -372,17 +388,27 @@ fn viewport_items(
         .collect();
     let first = scene.items.len();
     place_items(&items, &pl, sheet.id, &mut scene.items);
-    // La vue garde son style : ses catégories le nomment (`plomberie/pipe_cold`).
-    if let PlacedView::Plan(saved) = v {
-        if saved.style_id != plancraft_commands::view::PlanView::default().style_id
-            && plancraft_commands::view::style(&saved.style_id).is_some()
-        {
-            for it in &mut scene.items[first..] {
-                if it.text.is_none() {
-                    it.category = format!("{}/{}", saved.style_id, it.category);
-                }
+    // La vue garde son style : ses catégories le nomment (`plomberie/pipe_cold`). Une vue
+    // verticale qui montre des réseaux prend le style de leur métier.
+    let style = match v {
+        PlacedView::Plan(saved) => Some(saved.style_id.as_str()),
+        PlacedView::Elevation(_) | PlacedView::Section(_) => crate::network::style(&vp.networks),
+        PlacedView::SitePlan(_) | PlacedView::Diagram(_) => None,
+    };
+    if let Some(id) = style.filter(|id| {
+        *id != plancraft_commands::view::PlanView::default().style_id
+            && plancraft_commands::view::style(id).is_some()
+    }) {
+        for it in &mut scene.items[first..] {
+            if it.text.is_none() {
+                it.category = format!("{id}/{}", it.category);
             }
         }
+    }
+    if let Some(level) = level {
+        let networks = crate::network::items(p, v, &vp.networks, level, pl.scale);
+        let networks: Vec<&Item> = networks.iter().collect();
+        place_items(&networks, &pl, sheet.id, &mut scene.items);
     }
     title_items(p, sheet, vp, v, pl.scale, &mut scene.items);
     for (k, look) in view.phase_looks {
