@@ -29,6 +29,12 @@ def problems(r):
         for command in ("wall.create", "selection.set"):
             if command not in log:
                 out.append(f"{command} absent du journal après le scénario : {log}")
+        # Suppr et une lettre d'outil ont été tapés dans la fenêtre Préférences.
+        if "edit.delete" in log:
+            out.append("Suppr tapé dans les Préférences a supprimé la sélection du plan")
+        tool = (r.get("status") or {}).get("tool")
+        if tool != "select":
+            out.append(f"outil après une lettre tapée dans les Préférences : {tool}")
         form = r.get("inspector") or {}
         if form.get("command") != "wall.update":
             out.append(f"inspecteur du mur attendu : {form.get('command')}")

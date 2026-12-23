@@ -195,9 +195,18 @@ pub fn primitive_strokes(
 }
 
 /// Scène du schéma unifilaire d'un tableau (S08.3/REQ-07), en mm papier, au « niveau » de
-/// l'identifiant du tableau ; et l'emprise à cadrer.
-pub fn diagram_scene(p: &Project, panel: &plancraft_model::ElecPanel) -> (Scene, [f64; 4]) {
-    let d = plancraft_commands::elec_circuit::diagram(p, panel);
+/// l'identifiant du tableau ; et l'emprise à cadrer. `width_mm` : largeur de la fenêtre où il est
+/// posé.
+pub fn diagram_scene(
+    p: &Project,
+    panel: &plancraft_model::ElecPanel,
+    width_mm: Option<f64>,
+) -> (Scene, [f64; 4]) {
+    use plancraft_commands::elec_circuit::{diagram, diagram_within};
+    let d = match width_mm {
+        Some(w) => diagram_within(p, panel, w),
+        None => diagram(p, panel, None),
+    };
     let mut items = Vec::new();
     for l in &d.lines {
         let line = vec![l.a, l.b];

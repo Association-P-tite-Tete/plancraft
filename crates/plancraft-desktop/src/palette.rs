@@ -114,6 +114,20 @@ pub fn palette(reg: &Registry<Workspace>, mode: Mode, lang: &str) -> Vec<Trade> 
         .collect()
 }
 
+/// Outil dont le raccourci déclaré au registre est `key` (majuscule ou minuscule), parmi ceux que
+/// le mode montre et que l'application conduit.
+pub fn by_shortcut(reg: &Registry<Workspace>, mode: Mode, key: &str) -> Option<String> {
+    reg.tools()
+        .find(|(_, t)| {
+            t.shortcut
+                .as_deref()
+                .is_some_and(|s| s.eq_ignore_ascii_case(key))
+                && shown(t.level, mode)
+                && interactive(&t.id)
+        })
+        .map(|(_, t)| t.id.clone())
+}
+
 /// Peut-on prendre l'outil `id` dans le mode `mode` ? Code d'erreur sinon : `tool_hidden`
 /// (outil avancé en mode simple) ou `tool_unavailable` (pas encore conduit à la souris).
 pub fn check(reg: &Registry<Workspace>, id: &str, mode: Mode) -> Result<(), &'static str> {

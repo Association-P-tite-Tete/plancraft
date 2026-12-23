@@ -8,6 +8,7 @@ warning-profile-missing = The project has no regulatory profile: all rules were 
 warning-elec-outside-room = Electrical device { $device_id } is not inside any room.
 warning-elec-light-without-control = Light point { $device_id } has no control.
 warning-viewport-clipped = The view overflows the frame of viewport "{ $viewport_id }" at this scale: it is clipped to the frame.
+warning-marker-name-hidden = The name of marker "{ $name }" is too large for viewport "{ $viewport_id }": it is not drawn. Enlarge the viewport or shorten the name.
 warning-price-missing = Line without a price: counted as zero.
 warning-price-not-found = Requested price not found in the price book.
 warning-unit-mismatch = The price unit differs from the line unit: line counted as zero.

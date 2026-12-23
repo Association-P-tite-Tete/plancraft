@@ -13,7 +13,7 @@
 //! - F6, Maj+F6 : focus à la zone suivante ou précédente de la fenêtre (S14.14).
 //! - Fichier déposé sur la fenêtre : ouvert (REQ-03).
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use plancraft_desktop::Pointer;
@@ -22,6 +22,7 @@ use tauri_runtime_wry::tao::event::{
     ElementState, Event, MouseButton, MouseScrollDelta, WindowEvent as TaoEvent,
 };
 use tauri_runtime_wry::tao::keyboard::Key;
+use tauri_runtime_wry::tao::window::WindowId;
 
 use crate::layout::Layout;
 use crate::Shell;
@@ -49,6 +50,32 @@ struct State {
     last_click: Option<(Instant, [f64; 2])>,
     /// Touche Ctrl (Cmd sur macOS) enfoncée : raccourcis des onglets de vues (S24.3).
     ctrl: bool,
+    /// Touche Alt enfoncée : une lettre avec Alt appartient aux menus, pas aux outils.
+    alt: bool,
+}
+
+impl State {
+    /// Suit les touches Ctrl, Maj et Alt.
+    fn track_modifiers(&mut self, event: &TaoEvent) {
+        match event {
+            // La fenêtre perd le focus : les touches relâchées ailleurs ne lui seront pas annoncées
+            // (Alt+Tab garde le relâchement d'Alt pour le gestionnaire de fenêtres).
+            TaoEvent::Focused(false) => {
+                self.ctrl = false;
+                self.shift = false;
+                self.alt = false;
+            }
+            TaoEvent::ModifiersChanged(m) => {
+                self.ctrl = m.control_key() || m.super_key();
+                self.shift = m.shift_key();
+                self.alt = m.alt_key();
+            }
+            TaoEvent::KeyboardInput { event: k, .. } if k.logical_key == Key::Alt => {
+                self.alt = k.state == ElementState::Pressed;
+            }
+            _ => {}
+        }
+    }
 }
 
 /// Greffon de la boucle tao.
@@ -67,6 +94,8 @@ pub struct InputPlugin {
     shell: Arc<Shell>,
     app: AppHandle,
     state: Mutex<State>,
+    /// Fenêtre principale : la première créée, donc la première qui donne un évènement.
+    main: OnceLock<WindowId>,
 }
 
 type T = tauri::EventLoopMessage;
@@ -78,6 +107,7 @@ impl tauri_runtime_wry::PluginBuilder<T> for Input {
             shell: self.shell,
             app: self.app,
             state: Mutex::default(),
+            main: OnceLock::new(),
         }
     }
 }
@@ -132,13 +162,21 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
         _: tauri_runtime_wry::EventLoopIterationContext<'_, T>,
         _: &tauri_runtime_wry::WebContextStore,
     ) -> bool {
-        let Event::WindowEvent { event, .. } = event else {
+        let Event::WindowEvent {
+            window_id, event, ..
+        } = event
+        else {
             return false;
         };
+        // Préférences, exports, comparaison : ce qui s'y tape ou s'y clique n'atteint pas le plan.
+        if self.main.get_or_init(|| *window_id) != window_id && !releases_modifier(event) {
+            return false;
+        }
         let Some(layout) = self.layout() else {
             return false;
         };
         let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        st.track_modifiers(event);
         match event {
             TaoEvent::CursorMoved { position, .. } => {
                 let p = [position.x, position.y];
@@ -253,16 +291,17 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                     .set_snap_suspended(k.state == ElementState::Pressed);
                 self.shell.refresh();
             }
-            TaoEvent::ModifiersChanged(m) => {
-                st.ctrl = m.control_key() || m.super_key();
-                st.shift = m.shift_key();
+            TaoEvent::Focused(false) => {
+                drop(st);
+                self.shell.desktop().set_snap_suspended(false);
+                self.shell.refresh();
             }
             TaoEvent::KeyboardInput { event: k, .. } if k.state == ElementState::Pressed => {
                 // Un panneau a le focus : la touche est la sienne (S14.14).
                 if panel_has_focus(&self.app) {
                     return false;
                 }
-                let (ctrl, shift) = (st.ctrl, st.shift);
+                let (ctrl, shift, alt) = (st.ctrl, st.shift, st.alt);
                 drop(st);
                 let edit = match &k.logical_key {
                     Key::Character(c) if ctrl => match c.to_ascii_lowercase().as_str() {
@@ -303,29 +342,7 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                     self.shell.refresh();
                     return false;
                 }
-                // Repère clavier (S14.14) : pas fin avec Maj.
-                let arrow = |name: &str| {
-                    if shift {
-                        format!("Shift+{name}")
-                    } else {
-                        name.to_owned()
-                    }
-                };
-                let key = match &k.logical_key {
-                    Key::Enter => Some("Enter".to_owned()),
-                    Key::Tab => Some("Tab".to_owned()),
-                    Key::Escape => Some("Escape".to_owned()),
-                    Key::Backspace => Some("Backspace".to_owned()),
-                    Key::Delete => Some("Delete".to_owned()),
-                    Key::ArrowLeft => Some(arrow("ArrowLeft")),
-                    Key::ArrowRight => Some(arrow("ArrowRight")),
-                    Key::ArrowUp => Some(arrow("ArrowUp")),
-                    Key::ArrowDown => Some(arrow("ArrowDown")),
-                    Key::F9 => Some("F9".to_owned()),
-                    Key::F10 => Some("F10".to_owned()),
-                    other => other.to_text().map(str::to_owned),
-                };
-                if let Some(key) = key {
+                if let Some(key) = view_key(&k.logical_key, ctrl || alt, shift) {
                     let r = self.shell.desktop().key(&key);
                     self.report(r);
                     self.shell.refresh();
@@ -338,6 +355,48 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
             _ => {}
         }
         false
+    }
+}
+
+/// Évènement d'une autre fenêtre à lire quand même : une touche de modification relâchée hors de la
+/// fenêtre principale (Ctrl+virgule ouvre les Préférences) y resterait sinon enfoncée. Un appui fait
+/// dans l'autre fenêtre ne compte pas : son relâchement peut se perdre (Alt+F4, Alt+Tab).
+fn releases_modifier(event: &TaoEvent) -> bool {
+    match event {
+        TaoEvent::ModifiersChanged(m) => m.is_empty(),
+        TaoEvent::KeyboardInput { event: k, .. } => {
+            k.logical_key == Key::Alt && k.state == ElementState::Released
+        }
+        _ => false,
+    }
+}
+
+/// Touche à passer à la vue de dessin, comme `viewKey` dans le navigateur. `menu` : Ctrl, Cmd ou
+/// Alt est enfoncé, la lettre appartient alors aux menus.
+fn view_key(key: &Key, menu: bool, shift: bool) -> Option<String> {
+    // Repère clavier (S14.14) : pas fin avec Maj.
+    let arrow = |name: &str| {
+        Some(if shift {
+            format!("Shift+{name}")
+        } else {
+            name.to_owned()
+        })
+    };
+    let named = |name: &str| Some(name.to_owned());
+    match key {
+        Key::Enter => named("Enter"),
+        Key::Tab => named("Tab"),
+        Key::Escape => named("Escape"),
+        Key::Backspace => named("Backspace"),
+        Key::Delete => named("Delete"),
+        Key::ArrowLeft => arrow("ArrowLeft"),
+        Key::ArrowRight => arrow("ArrowRight"),
+        Key::ArrowUp => arrow("ArrowUp"),
+        Key::ArrowDown => arrow("ArrowDown"),
+        Key::F9 => named("F9"),
+        Key::F10 => named("F10"),
+        Key::Character(c) if menu && c.chars().all(char::is_alphabetic) => None,
+        other => other.to_text().map(str::to_owned),
     }
 }
 
@@ -401,5 +460,48 @@ pub fn dropped(app: &AppHandle, ev: &DragDropEvent) {
 fn open_dropped(app: &AppHandle, paths: &[std::path::PathBuf]) {
     for p in paths.iter().filter(|p| p.is_file()) {
         crate::actions::open_path(app, &p.to_string_lossy());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tauri_runtime_wry::tao::keyboard::ModifiersState;
+
+    #[test]
+    fn s14_9_une_lettre_avec_ctrl_ou_alt_ne_va_pas_a_la_vue() {
+        let m = Key::Character("m");
+        assert_eq!(view_key(&m, false, false).as_deref(), Some("m"));
+        assert_eq!(view_key(&m, true, false), None);
+        // Une longueur se tape aussi avec AltGr (vu comme Ctrl et Alt sous Windows).
+        assert_eq!(
+            view_key(&Key::Character("4"), true, false).as_deref(),
+            Some("4")
+        );
+        assert_eq!(
+            view_key(&Key::ArrowUp, false, true).as_deref(),
+            Some("Shift+ArrowUp")
+        );
+    }
+
+    #[test]
+    fn s14_9_perdre_le_focus_relache_les_modificateurs() {
+        let mut st = State::default();
+        st.track_modifiers(&TaoEvent::ModifiersChanged(ModifiersState::all()));
+        assert!(st.ctrl && st.shift && st.alt);
+        st.track_modifiers(&TaoEvent::Focused(true));
+        assert!(st.ctrl && st.shift && st.alt);
+        st.track_modifiers(&TaoEvent::Focused(false));
+        assert!(!st.ctrl && !st.shift && !st.alt);
+    }
+
+    #[test]
+    fn s14_9_une_autre_fenetre_ne_fait_que_relacher_les_modificateurs() {
+        let changed = |m| releases_modifier(&TaoEvent::ModifiersChanged(m));
+        assert!(changed(ModifiersState::empty()));
+        assert!(!changed(ModifiersState::ALT));
+        assert!(!changed(ModifiersState::CONTROL));
+        assert!(!releases_modifier(&TaoEvent::Focused(false)));
+        assert!(!releases_modifier(&TaoEvent::CloseRequested));
     }
 }

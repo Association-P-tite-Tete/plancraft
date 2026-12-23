@@ -3,6 +3,7 @@
 
 use plancraft_commands::CommandError;
 use plancraft_geom::elevation::LineKind;
+use plancraft_geom::marker::ARROW_MM;
 use plancraft_model::{Level, Project, ProjectId, Section};
 
 use crate::elevation::item;
@@ -13,10 +14,6 @@ use crate::text::{self, Align};
 /// Épaisseur papier sous laquelle une couche coupée est remplie sans hachure, en mm (piège de
 /// la story : plaque de 12,5 mm au 1:100).
 pub const THIN_PAPER_MM: f64 = 0.5;
-/// Longueur des flèches du repère de coupe en plan, en mm.
-pub const ARROW_MM: f64 = 600.0;
-/// Hauteur du nom du repère de coupe en plan, en mm.
-pub const NAME_MM: f64 = 250.0;
 /// Longueur des traits forts aux extrémités de la ligne de coupe en plan, en mm.
 const END_MM: f64 = 400.0;
 
@@ -162,14 +159,10 @@ pub fn markers(p: &Project, level: &Level) -> Vec<Item> {
 pub(crate) fn names(p: &Project, level: &Level) -> Vec<MarkerName> {
     let mut out = Vec::new();
     for s in &p.sections {
-        let Some(line) = plancraft_geom::section::clean_line(&s.line) else {
+        let Some((tips, n)) = plancraft_geom::marker::section_tips(s) else {
             continue;
         };
-        let Some(n) = plancraft_geom::section::look_direction(&line, s.look) else {
-            continue;
-        };
-        for end in [line[0], line[line.len() - 1]] {
-            let tip = [end[0] + n[0] * ARROW_MM, end[1] + n[1] * ARROW_MM];
+        for tip in tips {
             out.push(MarkerName {
                 object: s.id,
                 level: level.id,
@@ -179,7 +172,7 @@ pub(crate) fn names(p: &Project, level: &Level) -> Vec<MarkerName> {
                 away: n,
                 gap: 0.9,
                 align: Align::Center,
-                height: NAME_MM,
+                height: plancraft_geom::marker::SECTION_NAME_MM,
             });
         }
     }

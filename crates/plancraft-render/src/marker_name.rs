@@ -2,16 +2,13 @@
 //! feuille, de taille constante sur le papier, entiers dans le cadre de la vue et à l'écart des
 //! cotes et des symboles.
 
+use plancraft_geom::marker::{name_half, name_height, within, wraps, LINE_PITCH};
 use plancraft_model::{Project, ProjectId};
 
 use crate::elevation::item;
 use crate::scene::{Item, Point, Shape};
 use crate::text::{self, Align};
 
-/// Échelle à laquelle la taille d'un nom en mm du projet est celle du papier.
-const PAPER_SCALE: f64 = 50.0;
-/// Marge libre autour d'un nom, en hauteurs de capitale.
-const CLEARANCE: f64 = 0.3;
 /// Éloignement le plus grand d'un nom de sa place habituelle, en mm papier.
 const REACH_MM: f64 = 25.0;
 /// Pas de recherche d'une place libre, en mm papier.
@@ -51,7 +48,7 @@ impl MarkerName {
 
     /// Lignes `rows` de hauteur `h`, centrées en hauteur sur `c`.
     fn rows(&self, rows: &[&str], c: Point, h: f64, align: Align) -> Vec<Item> {
-        let pitch = crate::room_label::LINE_PITCH * h;
+        let pitch = LINE_PITCH * h;
         let top = c[1] - h / 2.0 + (rows.len() - 1) as f64 * pitch / 2.0;
         let mut out = Vec::new();
         for (k, row) in rows.iter().enumerate() {
@@ -80,22 +77,18 @@ impl MarkerName {
         drawn: &[Item],
         taken: &mut Vec<[f64; 4]>,
     ) -> (usize, Vec<Item>) {
-        let within = |p: Point| {
-            p[0] >= window[0] && p[0] <= window[2] && p[1] >= window[1] && p[1] <= window[3]
-        };
-        if !within(self.marker) {
+        if !within(self.marker, window) {
             return (0, Vec::new());
         }
-        let h = self.height / PAPER_SCALE * scale;
+        let h = name_height(self.height, scale);
         let place = self.place(h);
         let walls = walls(drawn, self.level);
         let same_side = |c: Point| !walls.iter().any(|w| cross([self.marker, c], *w));
         for (keep_side, keep_clear) in [(true, true), (false, true), (false, false)] {
             let mut best: Option<(usize, f64, Vec<&str>, Point, Point)> = None;
             for rows in wraps(&self.text) {
+                let half = name_half(&rows, h);
                 let w = rows.iter().map(|r| text::width(r, h)).fold(0.0, f64::max);
-                let tall = h * (1.0 + (rows.len() - 1) as f64 * crate::room_label::LINE_PITCH);
-                let half = [w / 2.0 + CLEARANCE * h, tall / 2.0 + CLEARANCE * h];
                 // Centre habituel du texte, ramené dans la fenêtre.
                 let shift = match self.align {
                     Align::Left => w / 2.0,
@@ -112,7 +105,7 @@ impl MarkerName {
                     continue;
                 }
                 // Plusieurs lignes : le bloc s'éloigne d'autant du repère.
-                let extra = (tall - h) / 2.0;
+                let extra = (rows.len() - 1) as f64 * LINE_PITCH * h / 2.0;
                 let usual = [place[0] + shift, place[1] + self.away[1] * extra];
                 let at = [
                     usual[0].clamp(bounds[0], bounds[2]),
@@ -237,42 +230,4 @@ pub(crate) fn place(
         }
     }
     items.extend(best.1);
-}
-
-/// Découpes d'un nom entre ses mots : sur une ligne, puis sur deux et plus, la plus étroite de
-/// chaque nombre de lignes.
-fn wraps(name: &str) -> Vec<Vec<&str>> {
-    let cuts: Vec<usize> = name
-        .char_indices()
-        .filter(|(i, c)| *c == ' ' && *i > 0)
-        .map(|(i, _)| i)
-        .collect();
-    let mut out = vec![vec![name]];
-    for lines in 2..=(cuts.len() + 1).min(3) {
-        let mut best: Option<(usize, Vec<&str>)> = None;
-        let mut pick = |at: &[usize]| {
-            let mut rows = Vec::new();
-            let mut from = 0;
-            for c in at {
-                rows.push(name[from..*c].trim());
-                from = *c;
-            }
-            rows.push(name[from..].trim());
-            let w = rows.iter().map(|r| r.chars().count()).max().unwrap_or(0);
-            if best.as_ref().is_none_or(|b| w < b.0) {
-                best = Some((w, rows));
-            }
-        };
-        for (i, a) in cuts.iter().enumerate() {
-            if lines == 2 {
-                pick(&[*a]);
-            } else {
-                for b in &cuts[i + 1..] {
-                    pick(&[*a, *b]);
-                }
-            }
-        }
-        out.extend(best.map(|b| b.1));
-    }
-    out
 }
