@@ -19,6 +19,7 @@ const texts = {
   "warning-height-assumed": "Hauteur du niveau prise par défaut.",
   "warning-rule-unverified": "La règle « { $rule_id } » n'est pas encore vérifiée.",
   "panel-rooms-unverified-badge": "non vérifiée",
+  "panel-shares-not-closed": "Lot { $number }, { $name } : non comptée",
   "panel-lots-create": "Créer le lot ({ $count } pièce(s))",
 };
 const t = translator(texts);
@@ -78,8 +79,10 @@ const lotReport = {
   unassigned_rooms: [{ room_id: "R1", level_id: "L0", name: "Cuisine" }],
 };
 
-const sharesReport = (base) => ({
+const sharesReport = (base, over = {}) => ({
   base,
+  total: base,
+  warnings: [],
   lots: [
     {
       lot_id: "LOT1", number: "1", name: "Studio", floor_mm2: 50e6, rooms_weighted_mm2: 45e6, coefficient: 1.05, weighted_mm2: 47.25e6, shares: base * 0.6,
@@ -93,6 +96,7 @@ const sharesReport = (base) => ({
       rooms: [{ room_id: "R4", name: "Pièce", floor_mm2: 31.5e6, coefficient: 1, weighted_mm2: 31.5e6 }],
     },
   ],
+  ...over,
 });
 
 const describeOut = {
@@ -101,7 +105,7 @@ const describeOut = {
 };
 
 /** Coquille de test : chaque `ui_call` est noté et reçoit une sortie de commande fictive. */
-function backend({ verified = true, empty = false, fail = null } = {}) {
+function backend({ verified = true, empty = false, fail = null, shares = {} } = {}) {
   const calls = [];
   return {
     calls,
@@ -121,7 +125,7 @@ function backend({ verified = true, empty = false, fail = null } = {}) {
         case "lot.report":
           return lotReport;
         case "shares.compute":
-          return sharesReport(a.base);
+          return sharesReport(a.base, shares);
         case "shares.export":
           return { path: a.path, rows: 2 };
         case "command.describe":
@@ -321,6 +325,17 @@ describe("panneau Pièces", () => {
     expect(cellar.value).toBe("0,5");
     expect(b.commands().filter(([c]) => c === "weighting.set")).toHaveLength(before);
     expect([coefficient(" 1,05 "), coefficient(""), coefficient("x")]).toEqual([1.05, null, undefined]);
+  });
+
+  it("pièce non fermée et surfaces nulles signalées, total réel (S05.8)", async () => {
+    const warnings = [{ code: "room_not_closed", lot_id: "LOT1", number: "1", room_id: "R9", name: "Bureau" }, { code: "no_weighted_area" }];
+    const { container } = await openShares(backend({ shares: { total: 0, warnings } }));
+    await waitFor(() => expect(container.querySelectorAll("[data-shares-warning]")).toHaveLength(2));
+    expect(container.querySelector("[data-shares-warning=room_not_closed]").textContent).toBe("Lot 1, Bureau : non comptée");
+    expect(container.querySelector("[data-shares-total]").textContent).toBe("0");
+    expect(container.querySelector("[data-shares-export]").disabled).toBe(true);
+    // Les coefficients restent modifiables pour sortir de la situation.
+    expect(container.querySelector("[data-shares-situation]")).toBeTruthy();
   });
 
   it("mode simple : tantièmes en lecture seule (S05.8)", async () => {

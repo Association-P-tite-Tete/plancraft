@@ -116,6 +116,8 @@ panel-shares-shares = Tantièmes
 panel-shares-coefficient = Coefficient
 panel-shares-coefficient-of = Coefficient de l'usage { $usage }
 panel-shares-empty = Aucun lot privatif : créez les lots dans l'onglet Lots.
+panel-shares-not-closed = Lot { $number }, { $name } : pièce non fermée, non comptée dans les tantièmes.
+panel-shares-no-weight = Toutes les surfaces pondérées sont nulles : aucun tantième réparti. Donnez un coefficient supérieur à 0.
 panel-shares-hint = Coefficients indicatifs, sans valeur réglementaire : à valider par le géomètre. Champ vidé : valeur fournie.
 
 # Panneau Métrés et estimation (S24.12)

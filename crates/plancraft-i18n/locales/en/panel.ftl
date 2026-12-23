@@ -116,6 +116,8 @@ panel-shares-shares = Shares
 panel-shares-coefficient = Coefficient
 panel-shares-coefficient-of = Coefficient for use { $usage }
 panel-shares-empty = No private lot: create the lots in the Lots tab.
+panel-shares-not-closed = Lot { $number }, { $name }: room not closed, left out of the shares.
+panel-shares-no-weight = Every weighted area is zero: no shares were split. Enter a coefficient above 0.
 panel-shares-hint = Indicative coefficients with no regulatory value: to be confirmed by the surveyor. Cleared field: supplied value.
 
 # Takeoff and estimate panel (S24.12)

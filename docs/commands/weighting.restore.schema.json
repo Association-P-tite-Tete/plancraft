@@ -4,6 +4,7 @@
   "errors": [
     "command_not_found",
     "doc_not_found",
+    "invalid_coefficient",
     "invalid_input"
   ],
   "input": {

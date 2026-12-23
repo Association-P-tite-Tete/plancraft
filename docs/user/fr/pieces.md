@@ -33,7 +33,8 @@ des pièces puis ouvrez **{{t:panel-lots-title}}** pour les réunir en un lot.
 L'onglet **{{t:panel-shares-title}}** répartit une base (1000, 10000…) entre les lots selon leur
 surface pondérée (`shares.compute`). Chaque usage de pièce a son coefficient, et chaque lot un
 coefficient de situation (étage, orientation, vue) : en mode avancé, modifiez-les dans le tableau
-(`weighting.set`). La somme des tantièmes égale toujours la base. Le tableau s'exporte en tableur
+(`weighting.set`). La somme des tantièmes égale la base.
+Une pièce non fermée n'est pas comptée : le panneau et le fichier exporté la signalent. Le tableau s'exporte en tableur
 (`shares.export`). Les coefficients fournis sont indicatifs : le géomètre valide la répartition.
 
 Voir aussi : [murs](murs.md), [niveaux](niveaux.md).
