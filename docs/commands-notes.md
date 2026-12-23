@@ -412,6 +412,18 @@ la face gauche (corps à droite dans le sens du tracé) ; `right`, l'inverse.
 - En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, start, end, thickness, height, alignment, length, walltype_id?, category?, outline, layers}]}` ; `category` = `partition` pour une cloison (absent pour un mur) ; `outline` = contour calculé, raccords compris (plusieurs polygones si un mur plus ancien le croise) ; `layers` = couches raccordées `{material_id?, load_bearing, outline}`, une seule pour un mur simple
 - Story : S03.1
 
+## wall.attach_to_roof
+
+- En bref : entrée `{doc, wall_ids, roof_id?}` ; sans `roof_id`, chaque mur suit la toiture qui couvre son tracé (son niveau d'abord, puis les autres) ; sortie `{attached: [{wall_id, roof_id, outline, area_mm2, top_mm}]}`, `outline` en `[t, z]` (t le long du tracé, z altitude absolue) ; inverse : `wall.roof_links.restore`
+- Le mur garde sa hauteur propre dans le modèle ; son haut suit la sous-face des pans le long de son tracé (découpé là où elle est plus basse, élevé là où elle est plus haute), recalculé à chaque lecture (changement de pente ou de hauteur). Hors des pans, le mur garde sa hauteur. Métrés et 3D utilisent ce contour ; les murs sur un pignon sont déjà prolongés par la toiture.
+- Erreurs : `doc_not_found`, `wall_not_found`, `roof_not_found`, `no_roof_above`, `invalid_input`
+- Story : S03.10
+
+## wall.detach_from_roof
+
+- En bref : entrée `{doc, wall_ids}` ; sortie `{detached}` (murs qui suivaient une toiture) ; inverse : `wall.roof_links.restore`
+- Story : S03.10
+
 ## wall.split
 
 - En bref : entrée `{doc, wall_id, at}` ; coupe à `at` mm du départ ; le premier morceau garde l'identifiant, le second en reçoit un neuf ; baies, niches, accroches au-delà de la coupe passent au second morceau (distance diminuée de `at`) ; un doublage ou une zone de revêtement à cheval est coupé en deux ; l'épaisseur variable (S03.7) est partagée au point de coupe ; sortie `{wall_ids: [id, id]}` ; inverse : `wall.edit_restore`

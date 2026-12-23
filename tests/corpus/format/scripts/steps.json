@@ -1541,6 +1541,18 @@
     "doc": "$ref:p.doc",
     "datetime": "2026-06-21T14:00:00"
    }
+  },
+  {
+   "since": 66,
+   "id": "wrf",
+   "command": "wall.attach_to_roof",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_ids": [
+     "$ref:w1.wall_ids.0",
+     "$ref:w1.wall_ids.1"
+    ]
+   }
   }
  ]
 }

@@ -193,6 +193,7 @@ error-tool-duplicate = Tool “{ $id }” is declared twice (command “{ $comma
 error-tool-not-found = No tool “{ $tool }” in the registry.
 error-tool-gesture-invalid = The “{ $gesture }” gesture of tool “{ $tool }” does not find its fields in command “{ $command }”.
 error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.
+error-no-roof-above = No roof plane covers wall “{ $wall_id }”.
 error-split-out-of-range = The cut point must lie inside the wall ({ $length } mm long), at least 1 mm from its ends.
 error-split-through-opening = The cut point goes through opening or niche "{ $opening_id }".
 error-walls-not-aligned = The two walls are not aligned (0.5° and 1 mm tolerance).

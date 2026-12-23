@@ -2318,10 +2318,22 @@
       "story": "S21.3"
     },
     {
+      "name": "wall.attach_to_roof",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.10"
+    },
+    {
       "name": "wall.delete",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S03.1"
+    },
+    {
+      "name": "wall.detach_from_roof",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.10"
     },
     {
       "name": "wall.edit_restore",
@@ -2388,6 +2400,18 @@
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S03.1"
+    },
+    {
+      "name": "wall.roof_links.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.10"
+    },
+    {
+      "name": "wall.roof_outline",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.10"
     },
     {
       "name": "wall.set_type",

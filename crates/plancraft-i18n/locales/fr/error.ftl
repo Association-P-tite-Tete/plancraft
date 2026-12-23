@@ -194,6 +194,7 @@ error-tool-duplicate = L'outil « { $id } » est déclaré deux fois (commande �
 error-tool-not-found = Aucun outil « { $tool } » au registre.
 error-tool-gesture-invalid = Le geste « { $gesture } » de l'outil « { $tool } » ne trouve pas ses champs dans la commande « { $command } ».
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
+error-no-roof-above = Aucun pan de toiture ne couvre le mur « { $wall_id } ».
 error-split-out-of-range = Le point de coupe doit être à l'intérieur du mur ({ $length } mm de long), à au moins 1 mm de ses extrémités.
 error-split-through-opening = Le point de coupe traverse l'ouverture ou la niche « { $opening_id } ».
 error-walls-not-aligned = Les deux murs ne sont pas alignés (0,5° et 1 mm de tolérance).

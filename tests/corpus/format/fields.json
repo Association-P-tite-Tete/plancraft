@@ -236,6 +236,9 @@
   "v65": [
    "site.location",
    "site.sun"
+  ],
+  "v66": [
+   "levels[].roof_attachments"
   ]
  },
  "exempt": {

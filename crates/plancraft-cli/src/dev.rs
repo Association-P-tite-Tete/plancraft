@@ -144,10 +144,12 @@ fn version_at(repo: &Path, commit: &str) -> Option<u32> {
 }
 
 /// Branche où chercher `version` : `origin/main` pour une version que main a déjà dépassée (une
-/// branche qui a intégré main d'un coup n'en a pas les versions intermédiaires), sinon `HEAD`.
+/// branche qui a intégré main d'un coup n'en a pas les versions intermédiaires) ou que `HEAD` a
+/// dépassée (la branche a pu porter ce numéro avant d'être renumérotée), sinon `HEAD`.
 fn branch_for(repo: &Path, version: u32) -> &'static str {
     match version_at(repo, "origin/main") {
         Some(main) if version < main => "origin/main",
+        Some(main) if version == main && version_at(repo, "HEAD") > Some(main) => "origin/main",
         _ => "HEAD",
     }
 }
