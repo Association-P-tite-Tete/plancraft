@@ -239,6 +239,9 @@
   ],
   "v66": [
    "levels[].roof_attachments"
+  ],
+  "v67": [
+   "levels[].railings"
   ]
  },
  "exempt": {
