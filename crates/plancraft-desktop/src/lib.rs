@@ -323,6 +323,9 @@ pub struct Desktop {
     /// Outil actif partagé tel que l'application l'a vu en dernier (S14.10) : un autre état
     /// dans l'espace de travail vient de `tool.set` d'un assistant ou de la CLI.
     shared_seen: Option<ActiveTool>,
+    /// Dernier matériau choisi pour le Pinceau (S24.14) : repris quand l'outil est activé sans
+    /// matériau (barre d'outils, touche B).
+    last_material: Option<String>,
     /// Poignée en cours de glissement (S24.1/REQ-19).
     drag: Option<handles::Drag>,
     /// Bouton gauche enfoncé (S24.17).
@@ -431,6 +434,18 @@ pub struct OverlayIssue {
     pub error: bool,
 }
 
+/// Outil Pinceau (S24.14).
+const BRUSH: &str = "brush";
+
+/// Matériau `m` donné au Pinceau `at` activé sans matériau ; `null` (retrait) est gardé.
+fn fill_brush(at: &mut ActiveTool, m: String) {
+    if at.tool == BRUSH {
+        at.params
+            .entry("material_id")
+            .or_insert_with(|| Value::String(m));
+    }
+}
+
 impl Desktop {
     /// Application sur un espace de travail neuf. `lang` : langue du système (`en-GB`,
     /// `fr_FR.UTF-8`) ; l'interface prend la langue choisie par l'utilisateur s'il en a gardé
@@ -500,6 +515,7 @@ impl Desktop {
             canvas: None,
             frame: None,
             shared_seen: None,
+            last_material: None,
             drag: None,
             press: None,
             marquee: None,
@@ -1265,7 +1281,7 @@ impl Desktop {
                 .flat_map(|l| l.walls.iter())
                 .find(|w| w.id == id)
             {
-                return Some(hit(id, Some(openings::face(w.start, w.end, world))));
+                return Some(hit(id, Some(gesture::wall_face(w, &p.wall_types, world))));
             }
             let o = plancraft_commands::describe::find_object(p, id)?;
             match o.category {
@@ -1482,7 +1498,13 @@ impl Desktop {
                         params.insert("wall_id".into(), json!(wall));
                     }
                 }
-                self.run_gesture_call(id, command, params, hit)
+                match (command == "material.apply")
+                    .then(|| self.brush_refusal(&params))
+                    .flatten()
+                {
+                    Some(key) => Err(self.ui_error(&key.replace('-', "_"), key, json!({}))),
+                    None => self.run_gesture_call(id, command, params, hit),
+                }
             }
         };
         self.publish_gesture();
@@ -1516,6 +1538,13 @@ impl Desktop {
                 )?;
                 self.sync_tool();
                 return Ok(());
+            }
+            if command == "material.pick" {
+                if let Tool::Gesture(t) = &mut self.tool {
+                    t.done();
+                }
+                let key = "material-pick-none";
+                return Err(self.ui_error("material_pick_none", key, json!({})));
             }
             self.open_created(command, &v);
             self.stair_check = None;
@@ -2007,19 +2036,69 @@ impl Desktop {
     /// Retient l'outil `name` comme outil actif partagé (S14.10), avec ses paramètres en cours
     /// s'il l'est déjà ; `None` : outil propre à l'interface (pose d'un objet).
     fn share_tool(&mut self, name: Option<&str>) {
+        self.keep_material();
         let shared = {
             let mut ws = self.ws();
-            let shared = name.and_then(|n| {
+            let mut shared = name.and_then(|n| {
                 ws.active_tool
                     .as_ref()
                     .filter(|t| t.tool == n)
                     .cloned()
                     .or_else(|| active_tool::build(&self.registry, n, None).ok())
             });
+            if let (Some(at), Some(m)) = (shared.as_mut(), self.known_material(&ws)) {
+                fill_brush(at, m);
+            }
             ws.active_tool = shared.clone();
             shared
         };
         self.shared_seen = shared;
+        let shared = self.shared_seen.as_ref().filter(|t| t.tool == BRUSH);
+        if let (Some(at), Tool::Gesture(t)) = (shared, &mut self.tool) {
+            t.params = at.params.clone();
+        }
+    }
+
+    /// Retient le matériau du Pinceau actif (S24.14).
+    fn keep_material(&mut self) {
+        let m = self
+            .ws()
+            .active_tool
+            .as_ref()
+            .filter(|t| t.tool == BRUSH)
+            .and_then(|t| t.params.get("material_id")?.as_str().map(str::to_owned));
+        if m.is_some() {
+            self.last_material = m;
+        }
+    }
+
+    /// Dernier matériau du Pinceau, s'il existe dans le projet affiché.
+    fn known_material(&self, ws: &Workspace) -> Option<String> {
+        let p = &ws.doc(self.doc.as_ref()?).ok()?.project;
+        self.last_material
+            .clone()
+            .filter(|m| plancraft_commands::material::exists(p, m))
+    }
+
+    /// Refus d'un coup de pinceau qui n'aurait pas d'effet attendu (S24.14) : aucun matériau
+    /// choisi (`null`, lui, retire), ou retrait d'une face sans matériau propre.
+    fn brush_refusal(&self, params: &serde_json::Map<String, Value>) -> Option<&'static str> {
+        use plancraft_commands::material::{effective, holder, Source};
+        match params.get("material_id") {
+            None => return Some("material-brush-no-material"),
+            Some(Value::Null) => {}
+            Some(_) => return None,
+        }
+        let target = &params.get("target")?;
+        let id = target["id"].as_str()?.parse::<ProjectId>().ok()?;
+        let ws = self.ws();
+        let p = &ws.doc(self.doc.as_ref()?).ok()?.project;
+        let face = target["face"].as_str();
+        match (effective(p, holder(p, id)?, face).1, face) {
+            (Source::Face, _) | (Source::Object, None) => None,
+            (Source::Construction, _) => Some("material-brush-nothing"),
+            _ => Some("material-brush-inherited"),
+        }
     }
 
     /// Paramètres partagés de l'outil `name` : ceux en cours s'il est l'outil actif, sinon ses
@@ -2049,9 +2128,14 @@ impl Desktop {
             return;
         }
         self.shared_seen = shared.clone();
-        let Some(at) = shared else {
+        let Some(mut at) = shared else {
             return;
         };
+        self.keep_material();
+        let known = self.known_material(&self.ws());
+        if let Some(m) = known {
+            fill_brush(&mut at, m);
+        }
         if at.tool != self.tool.name() && self.set_tool(&at.tool).is_err() {
             self.tool = Tool::Select;
         }
@@ -2236,6 +2320,7 @@ impl Desktop {
         }
         let seen = self.ws().active_tool.clone();
         self.shared_seen = seen;
+        self.keep_material();
         Ok(())
     }
 
@@ -2565,6 +2650,8 @@ impl Desktop {
 
     /// Évènement de pointage, de la souris ou du repère clavier (S14.14).
     pub(crate) fn pointer_at(&mut self, event: Pointer) -> Result<(), UiError> {
+        // Outil choisi par `tool.set` (panneau Matériaux, assistant) : il conduit ce clic.
+        self.sync_tool();
         let px = match event {
             Pointer::Move(p) | Pointer::Click(p) => p,
         };

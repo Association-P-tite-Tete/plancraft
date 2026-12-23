@@ -34,6 +34,7 @@ The **{{t:panel-materials-name}}** panel lists the materials of the project, the
 with the area each one covers. Choose a material, then click a face with the **{{t:tool-brush}}**
 (B key): the floor of a room, one side of a wall, in the plan or in 3D (`material.apply`). The
 **{{t:tool-eyedropper}}** (I key) picks up the material of a face;
-**{{t:material-panel-remove}}** takes it off.
+**{{t:material-panel-remove}}** takes it off. Taken up again without choosing a material, the brush
+keeps the last one.
 
 See also: [walls](murs.md), [levels](niveaux.md).

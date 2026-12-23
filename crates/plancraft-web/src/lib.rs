@@ -150,6 +150,8 @@ impl App {
             "ui_state" => {
                 // Langue changée par `app.language.set` : messages du pont dans la nouvelle.
                 d.sync_language();
+                // Outil choisi par `tool.set` : la barre de commande le suit (S14.10).
+                d.sync_tool();
                 LANG.with(|l| *l.borrow_mut() = d.lang().to_owned());
                 let open = d.doc().is_some();
                 let selection_count = if open {

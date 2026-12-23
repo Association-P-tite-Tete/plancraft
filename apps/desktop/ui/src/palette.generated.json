@@ -243,7 +243,7 @@
         {
           "available": true,
           "command": "material.apply",
-          "help": "Un contour fermé de murs devient une pièce, sans action de votre part (room.detect).",
+          "help": "Pose le matériau choisi dans le panneau Matériaux sur la face cliquée.",
           "help_id": "guide.rooms",
           "icon": "brush",
           "id": "brush",
@@ -254,7 +254,7 @@
         {
           "available": true,
           "command": "material.pick",
-          "help": "Un contour fermé de murs devient une pièce, sans action de votre part (room.detect).",
+          "help": "Reprend le matériau de la face cliquée et passe au pinceau.",
           "help_id": "guide.rooms",
           "icon": "eyedropper",
           "id": "eyedropper",
@@ -1162,7 +1162,7 @@
         {
           "available": true,
           "command": "material.apply",
-          "help": "Un contour fermé de murs devient une pièce, sans action de votre part (room.detect).",
+          "help": "Pose le matériau choisi dans le panneau Matériaux sur la face cliquée.",
           "help_id": "guide.rooms",
           "icon": "brush",
           "id": "brush",
@@ -1173,7 +1173,7 @@
         {
           "available": true,
           "command": "material.pick",
-          "help": "Un contour fermé de murs devient une pièce, sans action de votre part (room.detect).",
+          "help": "Reprend le matériau de la face cliquée et passe au pinceau.",
           "help_id": "guide.rooms",
           "icon": "eyedropper",
           "id": "eyedropper",

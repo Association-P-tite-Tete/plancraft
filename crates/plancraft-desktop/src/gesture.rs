@@ -9,7 +9,7 @@
 
 use plancraft_commands::tools::Gesture;
 use plancraft_model::snap::SnapSettings;
-use plancraft_model::{LengthUnit, ProjectId};
+use plancraft_model::{LengthUnit, ProjectId, Wall, WallSide, WallType};
 use plancraft_render::scene::Point;
 use plancraft_render::snap::{GuideLine, SnapInput, SnapKind};
 use plancraft_render::tools::{parse_length, snap, SnapTarget};
@@ -377,6 +377,21 @@ impl GestureTool {
             (dx / d, dy / d)
         };
         Some([last[0] + ux * len, last[1] + uy * len])
+    }
+}
+
+/// Côté du mur sous le point `p` (S24.14) : `left` ou `right`, de part et d'autre du milieu du
+/// corps, doublages compris, et non de la ligne tracée (mur aligné sur une face).
+pub fn wall_face(w: &Wall, types: &[WallType], p: Point) -> &'static str {
+    use plancraft_commands::material::lining_depth;
+    let f = plancraft_geom::WallFrame::of(w, types);
+    let o = (p[0] - f.origin[0]) * f.n[0] + (p[1] - f.origin[1]) * f.n[1];
+    let hi = f.hi + lining_depth(w, WallSide::Left);
+    let lo = f.lo - lining_depth(w, WallSide::Right);
+    if o >= (hi + lo) / 2.0 {
+        "left"
+    } else {
+        "right"
     }
 }
 
