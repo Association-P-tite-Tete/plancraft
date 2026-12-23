@@ -44,6 +44,7 @@ self.addEventListener("fetch", (e) => {
 export default defineConfig({
   plugins: [svelte(), plancraftTokens(), serviceWorker()],
   base: "./",
+  worker: { format: "es" },
   build: { outDir: "dist", emptyOutDir: true, target: "es2022", chunkSizeWarningLimit: 4096 },
   server: { fs: { allow: [".", "../desktop/ui", "../shared", "../../assets", "../../design"] } },
   resolve: {

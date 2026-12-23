@@ -4,6 +4,7 @@
 import "virtual:plancraft-tokens.css";
 import { mount, tick } from "svelte";
 import init, { PlanCraft, openRenderer } from "../pkg/plancraft_web.js";
+import wasmUrl from "../pkg/plancraft_web_bg.wasm?url";
 import { setBackend } from "../../desktop/ui/src/lib/api.js";
 import { webBackend } from "./backend.js";
 import { pagePrinter } from "./print.js";
@@ -13,8 +14,19 @@ import * as prefsStore from "./prefs.js";
 import Shell from "./Shell.svelte";
 import tokens from "../../../design/tokens.json";
 
+/** Cœur compilé une fois, partagé avec le worker d'export (S14.22/REQ-11). */
+async function compile(url) {
+  try {
+    return await WebAssembly.compileStreaming(fetch(url));
+  } catch {
+    // Serveur sans le type `application/wasm`.
+    return WebAssembly.compile(await (await fetch(url)).arrayBuffer());
+  }
+}
+
 async function start() {
-  await init();
+  const module = await compile(wasmUrl);
+  await init({ module_or_path: module });
   const app = new PlanCraft(navigator.language || "fr");
   let shell;
   let frame = 0;
@@ -48,7 +60,10 @@ async function start() {
     if (props.backend) prefsStore.saveRecent(props.backend.raw("web_recent"));
   };
   const files = pageFiles(app, () => props.backend, storage, stored);
-  const printer = pagePrinter(app, (name, args) => props.backend.raw(name, args));
+  const printer = pagePrinter(app, (name, args) => props.backend.raw(name, args), {
+    module,
+    openWorker: () => new Worker(new URL("./export.worker.js", import.meta.url), { type: "module" }),
+  });
   props.backend = webBackend(app, {
     redraw,
     file: files.run,
@@ -56,6 +71,7 @@ async function start() {
     // Sans projet (écran d'accueil), rien à exporter ni à imprimer, comme au bureau.
     dialog: (name) => (props.dialog = props.backend.raw("ui_state").status.project ? name : null),
     exportFile: printer.exportFile,
+    cancelExport: printer.cancelExport,
     print: printer.print,
   });
   props.files = files.run;
