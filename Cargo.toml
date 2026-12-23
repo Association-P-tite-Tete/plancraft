@@ -12,6 +12,10 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/Association-P-tite-Tete/plancraft"
 
 # Application navigateur (S14.2) : WebAssembly compact (apps/web/build-wasm.sh).
+# Le lancer de rayons (S06.11) reste utilisable en construction de développement et en essai.
+[profile.dev.package.plancraft-light]
+opt-level = 3
+
 [profile.web]
 inherits = "release"
 opt-level = "s"

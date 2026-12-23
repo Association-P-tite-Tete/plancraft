@@ -1595,7 +1595,7 @@ objets au sol ne s'accrochent pas.
 
 ## library.list
 
-- En bref : entrée `{category?, language?, doc?}` ; sortie `{categories: [{category, name, subcategories, count}], items: [{item_id, name_key, name, category, subcategory, layer, mounting, size, license, author, source, thumbnail}]}` ; `thumbnail` = vignette SVG (96 px) ; noms dans `language` (`fr` par défaut, région ignorée) ; sans `category`, tout le catalogue
+- En bref : entrée `{category?, language?, doc?}` ; sortie `{categories: [{category, name, subcategories, count}], items: [{item_id, name_key, name, category, subcategory, layer, mounting, size, license, author, source, realistic?, thumbnail}]}` ; `realistic` = `{license, author, source}` du modèle montré par `render.realistic` ; `thumbnail` = vignette SVG (96 px) ; noms dans `language` (`fr` par défaut, région ignorée) ; sans `category`, tout le catalogue
 - `doc` (S12.5) : les objets importés de ce document (`import.model`) sont ajoutés, sous-catégorie `imported`, nom saisi à l'import, vignette = contour vu de dessus
 - Erreurs : `doc_not_found` (avec `doc`)
 - Story : S14.4, S12.5
@@ -3777,6 +3777,18 @@ retouchée plus tard par un modèle génératif devra porter le type de source I
 - Taille jusqu'à 7680 × 4320, paysage ou portrait ; `watermark: true` écrit « image non contractuelle » (langue du projet) dans le coin bas droit
 - Erreurs : `render_too_large`, `render_unavailable`, `write_failed`, `view_not_found`
 - Story : S06.5
+
+## render.realistic
+
+- En bref : entrée `{doc, view_id?, camera?: {eye, target, fov_deg?} | {top: {center, width_mm}}, level_ids?, cut_height_mm?, sun?: {azimuth_deg, altitude_deg}, lamps?, surroundings?, background?: "sky"|"transparent", exposure_ev?, quality?: "draft"|"standard"|"high", width_px?, height_px?, path, watermark?}` ; sortie `{path, width_px, height_px, samples, ai_generated: false, warnings?: [{code, message_key, params}]}` ; tâche longue par MCP
+- Image calculée par lancer de rayons sur le processeur seul : soleil, ciel, lumière renvoyée par les parois, reflets, vitrages, motifs des matières (parquet, carrelage, brique, tuiles…). Même entrée, même image
+- Sans `camera`, celle de la vue 3D (`3d` par défaut) ; `top` : vue de dessus à l'échelle, `width_mm` couverts par la largeur de l'image
+- `cut_height_mm` : coupe au-dessus du plancher du plus haut niveau montré ; ce qui dépasse est retiré et les murs coupés sont pleins. Avec `top` et `background: "transparent"` : plan meublé à poser dans une page
+- Sans `sun`, le soleil du projet (`sun.set`), sinon un après-midi d'été ; hauteur négative : nuit. `lamps` allume les objets de la catégorie Éclairage
+- Un objet de la bibliothèque qui a un modèle réaliste (`library.list`, champ `realistic`) est montré avec lui, à la taille et dans le sens de l'objet posé ; s'il ne se lit pas, volumes simples et avertissement `realistic_model_missing`
+- Rayons par pixel : 24 (`draft`), 96 (`standard`), 256 (`high`) ; le temps suit la taille et la qualité. Exposition automatique, corrigée par `exposure_ev`
+- Erreurs : `render_too_large` (plus de 7680 × 4320), `view_not_found`, `level_not_found`, `cancelled`, `write_failed`
+- Story : S06.11, S14.23
 
 ## render.panorama
 

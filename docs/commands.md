@@ -105,7 +105,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
 | Projets récents (`recent.*`) | [`recent.forget`](#recentforget), [`recent.list`](#recentlist) |
 | Reprise après plantage (`recovery.*`) | [`recovery.discard`](#recoverydiscard), [`recovery.list`](#recoverylist), [`recovery.open`](#recoveryopen) |
-| Rendus haute définition (`render.*`) | [`render.image`](#renderimage), [`render.panorama`](#renderpanorama) |
+| Rendus haute définition (`render.*`) | [`render.image`](#renderimage), [`render.panorama`](#renderpanorama), [`render.realistic`](#renderrealistic) |
 | Revision_table (`revision_table.*`) | [`revision_table.place`](#revision_tableplace) |
 | Toitures (`roof.*`) | [`roof.delete`](#roofdelete), [`roof.edge.set`](#roofedgeset), [`roof.generate`](#roofgenerate), [`roof.handles`](#roofhandles), [`roof.list`](#rooflist), [`roof.pick`](#roofpick), [`roof.plane.update`](#roofplaneupdate), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
 | Fenêtres de toit (`roof_window.*`) | [`roof_window.delete`](#roof_windowdelete), [`roof_window.place`](#roof_windowplace) |
@@ -6864,7 +6864,7 @@ Schéma : [`commands/library.imported.delete.schema.json`](commands/library.impo
 
 **read** : Liste les objets de la bibliothèque, par catégorie, avec leur vignette.
 
-- En bref : entrée `{category?, language?, doc?}` ; sortie `{categories: [{category, name, subcategories, count}], items: [{item_id, name_key, name, category, subcategory, layer, mounting, size, license, author, source, thumbnail}]}` ; `thumbnail` = vignette SVG (96 px) ; noms dans `language` (`fr` par défaut, région ignorée) ; sans `category`, tout le catalogue
+- En bref : entrée `{category?, language?, doc?}` ; sortie `{categories: [{category, name, subcategories, count}], items: [{item_id, name_key, name, category, subcategory, layer, mounting, size, license, author, source, realistic?, thumbnail}]}` ; `realistic` = `{license, author, source}` du modèle montré par `render.realistic` ; `thumbnail` = vignette SVG (96 px) ; noms dans `language` (`fr` par défaut, région ignorée) ; sans `category`, tout le catalogue
 - `doc` (S12.5) : les objets importés de ce document (`import.model`) sont ajoutés, sous-catégorie `imported`, nom saisi à l'import, vignette = contour vu de dessus
 - Erreurs : `doc_not_found` (avec `doc`)
 - Story : S14.4, S12.5
@@ -10105,6 +10105,7 @@ retouchée plus tard par un modèle génératif devra porter le type de source I
 | --- | --- | --- |
 | `render.image` | read | Écrit une image PNG haute définition de la vue 3D (jusqu'à 7680 × 4320) depuis une caméra, avec ombres et lissage, sans modèle génératif. |
 | `render.panorama` | read | Écrit un panorama 360° équirectangulaire (2:1) vu depuis un point du plan. |
+| `render.realistic` | read | Calcule une image réaliste par lancer de rayons : lumière du soleil et du ciel, ombres douces, reflets, matières, jardin, coupe de plan ; sans modèle génératif ni carte graphique. |
 
 ### `render.image`
 
@@ -10175,6 +10176,73 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `render_too_large`, `render_unavailable`, `view_not_found`, `write_failed`.
 
 Schéma : [`commands/render.panorama.schema.json`](commands/render.panorama.schema.json)
+
+### `render.realistic`
+
+**read** : Calcule une image réaliste par lancer de rayons : lumière du soleil et du ciel, ombres douces, reflets, matières, jardin, coupe de plan ; sans modèle génératif ni carte graphique.
+
+- En bref : entrée `{doc, view_id?, camera?: {eye, target, fov_deg?} | {top: {center, width_mm}}, level_ids?, cut_height_mm?, sun?: {azimuth_deg, altitude_deg}, lamps?, surroundings?, background?: "sky"|"transparent", exposure_ev?, quality?: "draft"|"standard"|"high", width_px?, height_px?, path, watermark?}` ; sortie `{path, width_px, height_px, samples, ai_generated: false, warnings?: [{code, message_key, params}]}` ; tâche longue par MCP
+- Image calculée par lancer de rayons sur le processeur seul : soleil, ciel, lumière renvoyée par les parois, reflets, vitrages, motifs des matières (parquet, carrelage, brique, tuiles…). Même entrée, même image
+- Sans `camera`, celle de la vue 3D (`3d` par défaut) ; `top` : vue de dessus à l'échelle, `width_mm` couverts par la largeur de l'image
+- `cut_height_mm` : coupe au-dessus du plancher du plus haut niveau montré ; ce qui dépasse est retiré et les murs coupés sont pleins. Avec `top` et `background: "transparent"` : plan meublé à poser dans une page
+- Sans `sun`, le soleil du projet (`sun.set`), sinon un après-midi d'été ; hauteur négative : nuit. `lamps` allume les objets de la catégorie Éclairage
+- Un objet de la bibliothèque qui a un modèle réaliste (`library.list`, champ `realistic`) est montré avec lui, à la taille et dans le sens de l'objet posé ; s'il ne se lit pas, volumes simples et avertissement `realistic_model_missing`
+- Rayons par pixel : 24 (`draft`), 96 (`standard`), 256 (`high`) ; le temps suit la taille et la qualité. Exposition automatique, corrigée par `exposure_ev`
+- Erreurs : `render_too_large` (plus de 7680 × 4320), `view_not_found`, `level_not_found`, `cancelled`, `write_failed`
+- Story : S06.11, S14.23
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `background` | `sky`, `transparent` | non |  |
+| `camera` | objet ou objet ou `null` | non |  |
+| `cut_height_mm` | nombre ou `null` (min 1.0) | non | Coupe horizontale : hauteur au-dessus du plancher du plus haut niveau montré, en mm. Ce qui dépasse est retiré, les murs coupés sont pleins. |
+| `doc` | texte | oui | Document visé. |
+| `exposure_ev` | nombre ou `null` (min -6.0, max 6.0) | non | Correction de l'exposition automatique, en valeurs photographiques. |
+| `height_px` | entier (min 1) | non | Hauteur de l'image, en pixels. |
+| `lamps` | booléen | non | Allume les luminaires posés. |
+| `level_ids` | tableau de texte ou `null` | non | Niveaux montrés. |
+| `path` | texte | oui | Fichier `.png` écrit. |
+| `quality` | `standard`, `draft`, `high` | non |  |
+| `sun` | SunInput ou `null` | non | Soleil ; celui du projet (`sun.set`) par défaut, sinon un après-midi d'été. |
+| `surroundings` | booléen ou `null` | non | Entoure la maison d'une pelouse et d'un horizon ; vrai par défaut, sans effet sur un fond transparent. |
+| `view_id` | texte ou `null` | non | Vue 3D d'où viennent la caméra (si `camera` est absent) et les niveaux montrés (si `level_ids` est absent) ; `3d` par défaut. |
+| `watermark` | booléen | non | Mention « image non contractuelle » dans le coin bas droit. |
+| `width_px` | entier (min 1) | non | Largeur de l'image, en pixels. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ai_generated` | booléen | oui | Toujours faux : l'image vient du moteur seul, sans modèle génératif. |
+| `height_px` | entier (min 0) | oui |  |
+| `path` | texte | oui |  |
+| `samples` | entier (min 0) | oui | Rayons calculés par pixel. |
+| `warnings` | tableau de Warning | non | Objets rendus en volumes simples faute de modèle réaliste lisible (S14.23/REQ-05). |
+| `width_px` | entier (min 0) | oui |  |
+
+Erreurs : `cancelled`, `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `render_too_large`, `view_not_found`, `write_failed`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command render.realistic '{"camera":{"eye":[800,800,1500],"fov_deg":55,"target":[5000,4000,1200]},"height_px":64,"path":"sejour.png","quality":"draft","width_px":96}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "ai_generated": false,
+  "height_px": 64,
+  "path": "sejour.png",
+  "samples": 24,
+  "width_px": 96
+}
+```
+
+Schéma : [`commands/render.realistic.schema.json`](commands/render.realistic.schema.json)
 
 ## Revision_table (`revision_table.*`)
 
