@@ -31,6 +31,7 @@ pub mod interactive;
 pub mod iptc;
 pub mod kitchen;
 pub mod lot;
+mod marker_name;
 pub mod material;
 pub mod mesh;
 pub mod model;
