@@ -243,9 +243,7 @@
           "kind",
           "rect_mm",
           "center_fixed",
-          "clipped",
-          "hidden_names",
-          "networks"
+          "clipped"
         ],
         "type": "object"
       },
