@@ -6760,7 +6760,7 @@ Schéma : [`commands/library.imported.delete.schema.json`](commands/library.impo
 
 **read** : Liste les objets de la bibliothèque, par catégorie, avec leur vignette.
 
-- En bref : entrée `{category?, language?, doc?}` ; sortie `{categories: [{category, name, subcategories, count}], items: [{item_id, name_key, name, category, subcategory, layer, mounting, size, license, author, source, thumbnail}]}` ; `thumbnail` = vignette SVG (96 px) ; noms dans `language` (`fr` par défaut, région ignorée) ; sans `category`, tout le catalogue
+- En bref : entrée `{category?, language?, doc?}` ; sortie `{categories: [{category, name, subcategories, count}], items: [{item_id, name_key, name, category, subcategory, layer, mounting, size, license, author, source, realistic?, thumbnail}]}` ; `realistic` = `{license, author, source}` du modèle montré par `render.realistic` ; `thumbnail` = vignette SVG (96 px) ; noms dans `language` (`fr` par défaut, région ignorée) ; sans `category`, tout le catalogue
 - `doc` (S12.5) : les objets importés de ce document (`import.model`) sont ajoutés, sous-catégorie `imported`, nom saisi à l'import, vignette = contour vu de dessus
 - Erreurs : `doc_not_found` (avec `doc`)
 - Story : S14.4, S12.5
@@ -10074,14 +10074,15 @@ Schéma : [`commands/render.panorama.schema.json`](commands/render.panorama.sche
 
 **read** : Calcule une image réaliste par lancer de rayons : lumière du soleil et du ciel, ombres douces, reflets, matières, jardin, coupe de plan ; sans modèle génératif ni carte graphique.
 
-- En bref : entrée `{doc, view_id?, camera?: {eye, target, fov_deg?} | {top: {center, width_mm}}, level_ids?, cut_height_mm?, sun?: {azimuth_deg, altitude_deg}, lamps?, surroundings?, background?: "sky"|"transparent", exposure_ev?, quality?: "draft"|"standard"|"high", width_px?, height_px?, path, watermark?}` ; sortie `{path, width_px, height_px, samples, ai_generated: false}` ; tâche longue par MCP
+- En bref : entrée `{doc, view_id?, camera?: {eye, target, fov_deg?} | {top: {center, width_mm}}, level_ids?, cut_height_mm?, sun?: {azimuth_deg, altitude_deg}, lamps?, surroundings?, background?: "sky"|"transparent", exposure_ev?, quality?: "draft"|"standard"|"high", width_px?, height_px?, path, watermark?}` ; sortie `{path, width_px, height_px, samples, ai_generated: false, warnings?: [{code, message_key, params}]}` ; tâche longue par MCP
 - Image calculée par lancer de rayons sur le processeur seul : soleil, ciel, lumière renvoyée par les parois, reflets, vitrages, motifs des matières (parquet, carrelage, brique, tuiles…). Même entrée, même image
 - Sans `camera`, celle de la vue 3D (`3d` par défaut) ; `top` : vue de dessus à l'échelle, `width_mm` couverts par la largeur de l'image
 - `cut_height_mm` : coupe au-dessus du plancher du plus haut niveau montré ; ce qui dépasse est retiré et les murs coupés sont pleins. Avec `top` et `background: "transparent"` : plan meublé à poser dans une page
 - Sans `sun`, le soleil du projet (`sun.set`), sinon un après-midi d'été ; hauteur négative : nuit. `lamps` allume les objets de la catégorie Éclairage
+- Un objet de la bibliothèque qui a un modèle réaliste (`library.list`, champ `realistic`) est montré avec lui, à la taille et dans le sens de l'objet posé ; s'il ne se lit pas, volumes simples et avertissement `realistic_model_missing`
 - Rayons par pixel : 24 (`draft`), 96 (`standard`), 256 (`high`) ; le temps suit la taille et la qualité. Exposition automatique, corrigée par `exposure_ev`
 - Erreurs : `render_too_large` (plus de 7680 × 4320), `view_not_found`, `level_not_found`, `cancelled`, `write_failed`
-- Story : S06.11
+- Story : S06.11, S14.23
 
 Entrée :
 
@@ -10111,6 +10112,7 @@ Sortie :
 | `height_px` | entier (min 0) | oui |  |
 | `path` | texte | oui |  |
 | `samples` | entier (min 0) | oui | Rayons calculés par pixel. |
+| `warnings` | tableau de Warning | non | Objets rendus en volumes simples faute de modèle réaliste lisible (S14.23/REQ-05). |
 | `width_px` | entier (min 0) | oui |  |
 
 Erreurs : `cancelled`, `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `render_too_large`, `view_not_found`, `write_failed`.

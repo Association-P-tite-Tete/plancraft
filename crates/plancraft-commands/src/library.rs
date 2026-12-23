@@ -320,45 +320,6 @@ pub fn loaded_models() -> usize {
     LOADED.lock().unwrap_or_else(|e| e.into_inner()).len()
 }
 
-/// Licences admises pour un modèle réaliste (S14.23/REQ-06).
-pub const REALISTIC_LICENSES: [&str; 2] = ["CC0-1.0", PROJECT_LICENSE];
-/// Poids maximal d'un modèle réaliste et de leur ensemble, en octets (S14.23/REQ-07).
-pub const REALISTIC_MAX: [usize; 2] = [1 << 20, 30 << 20];
-
-/// Problèmes des modèles réalistes (S14.23) : `models` donne le poids du fichier de chaque objet.
-pub fn check_realistic(items: &[Item], models: &[(&str, usize)]) -> Vec<String> {
-    let mut problems = Vec::new();
-    for i in items {
-        let file = models.iter().find(|(id, _)| *id == i.id);
-        match (&i.realistic, file) {
-            (None, None) => {}
-            (None, Some(_)) => problems.push(format!("{} : modèle réaliste sans origine", i.id)),
-            (Some(_), None) => problems.push(format!("{} : modèle réaliste absent", i.id)),
-            (Some(o), Some((_, bytes))) => {
-                if !REALISTIC_LICENSES.contains(&o.license.as_str()) {
-                    problems.push(format!(
-                        "{} : modèle réaliste sous licence « {} » (admises : {})",
-                        i.id,
-                        o.license,
-                        REALISTIC_LICENSES.join(", ")
-                    ));
-                }
-                if o.author.trim().is_empty() || !o.source.starts_with("https://") {
-                    problems.push(format!("{} : auteur ou source du modèle réaliste", i.id));
-                }
-                if *bytes > REALISTIC_MAX[0] {
-                    problems.push(format!("{} : modèle réaliste de {bytes} octets", i.id));
-                }
-            }
-        }
-    }
-    let total: usize = models.iter().map(|m| m.1).sum();
-    if total > REALISTIC_MAX[1] {
-        problems.push(format!("modèles réalistes : {total} octets en tout"));
-    }
-    problems
-}
-
 /// Poids de chaque modèle réaliste embarqué.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn realistic_files() -> Vec<(&'static str, usize)> {

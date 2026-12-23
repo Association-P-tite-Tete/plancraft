@@ -284,6 +284,29 @@
   },
   "kind": "read",
   "output": {
+    "$defs": {
+      "Warning": {
+        "description": "Avertissement non bloquant (ex. `asset_missing`), traduisible comme une erreur.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message_key": {
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message_key",
+          "params"
+        ],
+        "type": "object"
+      }
+    },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
       "ai_generated": {
@@ -303,6 +326,13 @@
         "format": "uint32",
         "minimum": 0,
         "type": "integer"
+      },
+      "warnings": {
+        "description": "Objets rendus en volumes simples faute de modèle réaliste lisible (S14.23/REQ-05).",
+        "items": {
+          "$ref": "#/$defs/Warning"
+        },
+        "type": "array"
       },
       "width_px": {
         "format": "uint32",

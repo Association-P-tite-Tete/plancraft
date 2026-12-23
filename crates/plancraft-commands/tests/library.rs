@@ -94,12 +94,51 @@ fn req03_licence_non_admise_refusee() {
     assert!(problems[2].contains("source"));
 }
 
+/// Licences admises pour un modèle réaliste (S14.23/REQ-06).
+const REALISTIC_LICENSES: [&str; 2] = ["CC0-1.0", library::PROJECT_LICENSE];
+/// Poids maximal d'un modèle réaliste et de leur ensemble, en octets (S14.23/REQ-07).
+const REALISTIC_MAX: [usize; 2] = [1 << 20, 30 << 20];
+
+/// Problèmes des modèles réalistes (S14.23) : `models` donne le poids du fichier de chaque objet.
+fn check_realistic(items: &[Item], models: &[(&str, usize)]) -> Vec<String> {
+    let mut problems = Vec::new();
+    for i in items {
+        let file = models.iter().find(|(id, _)| *id == i.id);
+        match (&i.realistic, file) {
+            (None, None) => {}
+            (None, Some(_)) => problems.push(format!("{} : modèle réaliste sans origine", i.id)),
+            (Some(_), None) => problems.push(format!("{} : modèle réaliste absent", i.id)),
+            (Some(o), Some((_, bytes))) => {
+                if !REALISTIC_LICENSES.contains(&o.license.as_str()) {
+                    problems.push(format!(
+                        "{} : modèle réaliste sous licence « {} » (admises : {})",
+                        i.id,
+                        o.license,
+                        REALISTIC_LICENSES.join(", ")
+                    ));
+                }
+                if o.author.trim().is_empty() || !o.source.starts_with("https://") {
+                    problems.push(format!("{} : auteur ou source du modèle réaliste", i.id));
+                }
+                if *bytes > REALISTIC_MAX[0] {
+                    problems.push(format!("{} : modèle réaliste de {bytes} octets", i.id));
+                }
+            }
+        }
+    }
+    let total: usize = models.iter().map(|m| m.1).sum();
+    if total > REALISTIC_MAX[1] {
+        problems.push(format!("modèles réalistes : {total} octets en tout"));
+    }
+    problems
+}
+
 /// S14.23, REQ-01, REQ-02, REQ-06, REQ-07 : licence, auteur, source et poids des modèles
 /// réalistes ; au moins 30 objets, dans sept familles.
 #[test]
 fn s14_23_modeles_realistes_controles() {
     let files = library::realistic_files();
-    let problems = library::check_realistic(library::catalog(), &files);
+    let problems = check_realistic(library::catalog(), &files);
     assert!(problems.is_empty(), "{}", problems.join("\n"));
     for (id, _) in &files {
         assert!(library::item(id).is_some(), "{id} : modèle sans objet");
@@ -134,7 +173,7 @@ fn s14_23_modeles_realistes_controles() {
 #[test]
 fn s14_23_modele_realiste_refuse() {
     let mut i = library::item("sofa-3").unwrap().clone();
-    let check = |i: &Item, f: &[(&str, usize)]| library::check_realistic(&[i.clone()], f);
+    let check = |i: &Item, f: &[(&str, usize)]| check_realistic(std::slice::from_ref(i), f);
     assert!(check(&i, &[("sofa-3", 1 << 20)]).is_empty());
     assert_eq!(check(&i, &[("sofa-3", 1_258_291)]).len(), 1);
     assert_eq!(check(&i, &[("sofa-3", 9), ("autre", 31 << 20)]).len(), 1);
