@@ -2,27 +2,57 @@
 // de S20.2 : aucun appel au vrai service.
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
 
 const DIR = new URL("../../../crates/plancraft-commands/tests/fixtures/cadastre/", import.meta.url);
 const INDEX = JSON.parse(readFileSync(new URL("index.json", DIR), "utf8"));
+const SERVICE = "https://data.geopf.fr";
 
-/** Sert les réponses enregistrées ; `gate` retient les réponses, `offline` coupe le réseau,
- *  `status` répond par ce code. */
+/** Service simulé en cours, arrêté après chaque essai. */
+let server = null;
+test.afterEach(() => {
+  server?.closeAllConnections();
+  server?.close();
+  server = null;
+});
+
+/** Sert les réponses enregistrées ; `gate` retient les réponses, `offline` coupe la connexion,
+ *  `status` répond par ce code. Playwright n'intercepte les requêtes d'un worker que dans
+ *  Chromium : ailleurs, l'essai interrogerait le vrai service. Un petit serveur local répond donc,
+ *  et le worker lui adresse ses requêtes. */
 async function cadastre(context, { gate = null, offline = false, status = null } = {}) {
   const urls = [];
-  await context.route("https://data.geopf.fr/**", async (route) => {
-    const url = route.request().url();
+  const cors = { "access-control-allow-origin": "*" };
+  server = createServer(async (req, res) => {
+    const url = `${SERVICE}${req.url}`;
     urls.push(url);
-    if (offline) return route.abort();
-    if (status) return route.fulfill({ status, headers: { "access-control-allow-origin": "*" } });
+    if (offline) return req.socket.destroy();
+    if (status) return res.writeHead(status, cors).end();
     if (gate) await gate;
     const wanted = decodeURIComponent(url);
     const file = Object.entries(INDEX).find(([u]) => decodeURIComponent(u) === wanted)?.[1];
-    if (!file) return route.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" } });
-    return route
-      .fulfill({ body: readFileSync(new URL(file, DIR)), headers: { "access-control-allow-origin": "*" } })
-      .catch(() => {});
+    if (!file) return res.writeHead(404, cors).end();
+    res.writeHead(200, cors).end(readFileSync(new URL(file, DIR)));
   });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  const local = `http://127.0.0.1:${server.address().port}`;
+  await context.addInitScript(
+    ([service, local]) => {
+      const script = (text) => URL.createObjectURL(new Blob([text], { type: "text/javascript" }));
+      const redirect = script(`const open = XMLHttpRequest.prototype.open;
+        XMLHttpRequest.prototype.open = function (method, url, ...rest) {
+          return open.call(this, method, String(url).replace(${JSON.stringify(service)}, ${JSON.stringify(local)}), ...rest);
+        };`);
+      const Native = window.Worker;
+      window.Worker = class extends Native {
+        constructor(url, options) {
+          const real = JSON.stringify(new URL(url, location.href).href);
+          super(script(`import ${JSON.stringify(redirect)}; import ${real};`), options);
+        }
+      };
+    },
+    [SERVICE, local],
+  );
   return urls;
 }
 
@@ -43,6 +73,8 @@ test("REQ-01, REQ-02, REQ-04, REQ-07 : adresse, parcelle importée, plan de mass
   expect(urls).toHaveLength(0);
   await page.locator("[data-site-search]").click();
   await expect(page.locator("[data-site-result]")).toHaveCount(5);
+  // La réponse vient bien du service simulé, pas du vrai.
+  expect(urls.length).toBeGreaterThan(0);
   // La parcelle enregistrée se cherche par sa référence.
   await page.locator("[data-site-query]").fill("21617000BE0312");
   await page.locator("[data-site-search]").click();
@@ -58,11 +90,12 @@ test("REQ-01, REQ-02, REQ-04, REQ-07 : adresse, parcelle importée, plan de mass
 
 test("REQ-02 : annuler l'import ne change rien", async ({ page, context }) => {
   let open;
-  await cadastre(context, { gate: new Promise((r) => (open = r)) });
+  const urls = await cadastre(context, { gate: new Promise((r) => (open = r)) });
   await start(page);
   await page.locator("[data-site-query]").fill("21617000BE0312");
   await page.locator("[data-site-search]").click();
   await expect(page.locator("[data-site-task]")).toBeVisible();
+  await expect.poll(() => urls.length).toBeGreaterThan(0);
   await page.locator("[data-site-cancel]").click();
   await expect(page.locator("[data-site-cancelled]")).toBeVisible();
   await expect(page.locator("[data-site-result]")).toHaveCount(0);
