@@ -30,9 +30,16 @@ tool-unavailable = Pas encore à la souris : passer par la ligne de commande ou 
 tool-active = Outil : { $tool }
 tool-unavailable-named = L'outil « { $tool } » ne se conduit pas encore à la souris.
 tool-partition = Cloison
+tool-wall-split = Scinder
+tool-wall-join = Joindre
+tool-wall-extend = Prolonger
+tool-wall-offset = Décaler
 tool-lining = Doublage
 tool-slab = Dalle
 tool-shaft = Trémie
+tool-dropceiling = Faux plafond
+tool-boxing = Coffrage
+tool-railing = Garde-corps
 tool-stair = Escalier
 tool-roof = Toiture
 tool-door = Porte
@@ -59,6 +66,11 @@ tool-cutout = Découpe
 tool-backsplash = Crédence
 tool-kitchen = Électroménager
 tool-dimension = Cote
+tool-dimension-angular = Cote angulaire
+tool-dimension-radius = Cote de rayon
+tool-annotation-text = Texte
+tool-annotation-leader = Repère à flèche
+tool-level-mark = Repère de niveau
 tool-measure = Mesurer
 tool-section = Coupe
 tool-elevation = Élévation
@@ -67,3 +79,7 @@ tool-sheet = Feuille
 ## Outil actif (S14.10)
 tool-set-summary = Active un outil de l'application avec ses paramètres, validés contre le schéma de sa commande ; partagé par l'interface, la ligne de commande et l'assistant.
 tool-get-summary = Outil actif de l'application, sa commande et ses paramètres.
+
+# Outils du menu contextuel (S24.17)
+tool-edit-mirror = Symétrie
+tool-edit-array = Réseau

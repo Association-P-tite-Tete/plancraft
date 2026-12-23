@@ -47,6 +47,12 @@ pub struct CommandBar {
     /// Indication du geste en cours (S24.1) : clé `gesture-hint-*`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hint: Option<String>,
+    /// Contrôle en cours, déjà traduit (S24.5 : marche, giron et confort de l'escalier).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// Le contrôle en cours avertit (S24.5/REQ-09).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub warning: bool,
 }
 
 /// Le champ est une longueur en mm : nombre dont la description du schéma le dit.
@@ -70,6 +76,12 @@ pub fn fields(schema: &Value, params: &Map<String, Value>, mode: Mode) -> (Vec<F
     let mut hidden = 0;
     let out = inspector::fields(schema, &values)
         .into_iter()
+        .flat_map(|f| match inspector::nested(schema, &f) {
+            // Objet que l'outil remplit (section d'un coffrage, remplissage d'un garde-corps) :
+            // ses propriétés deviennent des pastilles `objet.propriété` (S24.5).
+            Some(subs) => subs,
+            None => vec![f],
+        })
         .filter(is_parameter)
         .filter(|f| {
             let mark = schema["properties"][&f.name][MARK]
@@ -84,6 +96,63 @@ pub fn fields(schema: &Value, params: &Map<String, Value>, mode: Mode) -> (Vec<F
         })
         .collect();
     (out, hidden)
+}
+
+/// Sépare un champ composé (`infill.type`) de son objet ; `None` : champ simple.
+pub fn split(name: &str) -> Option<(&str, &str)> {
+    name.split_once('.')
+}
+
+/// Change le sous-champ `name` (`section.width`) dans `params` ; sans valeur, celle de l'outil
+/// (`defaults`) revient. Un entraxe et un nombre s'excluent : poser l'un retire l'autre.
+pub fn set_nested(
+    params: &mut Map<String, Value>,
+    defaults: &Map<String, Value>,
+    (parent, sub): (&str, &str),
+    value: Option<Value>,
+) {
+    let default = |k: &str| defaults.get(parent).and_then(|d| d.get(k)).cloned();
+    let entry = params
+        .entry(parent)
+        .or_insert_with(|| Value::Object(Map::new()));
+    let Some(o) = entry.as_object_mut() else {
+        return;
+    };
+    let other = match sub {
+        "count" => Some("spacing"),
+        "spacing" => Some("count"),
+        _ => None,
+    };
+    let cleared = value.is_none();
+    match value.or_else(|| default(sub)) {
+        Some(v) => {
+            o.insert(sub.to_owned(), v);
+            if let Some(k) = other {
+                o.remove(k);
+            }
+        }
+        None => {
+            o.remove(sub);
+            if let Some((k, v)) = other
+                .filter(|_| cleared)
+                .and_then(|k| Some((k, default(k)?)))
+            {
+                o.entry(k).or_insert(v);
+            }
+        }
+    }
+}
+
+/// Longueur saisie, avec un signe moins permis devant une valeur simple (décalage d'un mur vers la
+/// gauche, S03.11) ; le schéma ou la commande refuse une longueur négative là où elle n'a pas de
+/// sens.
+fn signed_length(text: &str, unit: LengthUnit) -> Option<f64> {
+    use plancraft_render::tools::eval_length;
+    match text.trim().strip_prefix(['-', '−']) {
+        Some(rest) if !rest.contains(['+', '-', '−']) => eval_length(rest, unit).map(|v| -v),
+        Some(_) => None,
+        None => eval_length(text, unit),
+    }
 }
 
 /// Valeur saisie dans une pastille, convertie d'après son champ : longueur lue dans l'unité du
@@ -101,9 +170,7 @@ pub fn convert(field: Option<&Field>, value: Value, unit: LengthUnit) -> Option<
     };
     let number = || text.trim().replace(',', ".").parse::<f64>().ok();
     let v = match f.kind {
-        FieldKind::Number if is_length(f) => {
-            plancraft_render::tools::eval_length(&text, unit).map(Value::from)
-        }
+        FieldKind::Number if is_length(f) => signed_length(&text, unit).map(Value::from),
         FieldKind::Number => number().map(Value::from),
         FieldKind::Integer => number()
             .filter(|n| n.fract() == 0.0)

@@ -19,8 +19,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use plancraft_geom::rooms::{overlap_area, region_area};
 use plancraft_geom::transform::{round, Transform};
 use plancraft_model::{
-    Cabinet, DrawingLayer, ElecDevice, ElecLink, Finishes, PlacedObject, Project, ProjectId,
-    ProjectMaterial, Room, RoomState, Wall, WallType,
+    Appliance, Cabinet, DrawingLayer, ElecDevice, ElecLink, Finishes, Pipe, PlacedObject, Project,
+    ProjectId, ProjectMaterial, Room, RoomState, Slab, SlabOpening, Stair, Wall, WallType,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -372,7 +372,7 @@ fn room_polygon(r: &Room, t: &Transform) -> Vec<Vec<[f64; 2]>> {
 
 /// Redétecte les pièces du niveau `li` et donne aux nouvelles pièces qui recouvrent l'image
 /// d'une pièce copiée son nom, son usage et sa couleur (REQ-13).
-fn name_rooms(p: &mut Project, li: usize, ex: &Extract, transforms: &[Transform]) {
+pub(crate) fn name_rooms(p: &mut Project, li: usize, ex: &Extract, transforms: &[Transform]) {
     if ex.walls.is_empty() {
         return;
     }
@@ -569,9 +569,20 @@ pub struct RestoreInput {
     pub wall_types: Vec<WallType>,
     pub materials: Vec<ProjectMaterial>,
     pub layers: Vec<DrawingLayer>,
+    /// Présents seulement pour l'annulation de `edit.move` et `edit.rotate` (S24.17).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub appliances: Option<Vec<Appliance>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stairs: Option<Vec<Stair>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slabs: Option<Vec<Slab>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slab_openings: Option<Vec<SlabOpening>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pipes: Option<Vec<Pipe>>,
 }
 
-fn snapshot(doc: &str, p: &Project, li: usize) -> RestoreInput {
+pub(crate) fn snapshot(doc: &str, p: &Project, li: usize) -> RestoreInput {
     let l = &p.levels[li];
     RestoreInput {
         doc: doc.to_owned(),
@@ -588,6 +599,11 @@ fn snapshot(doc: &str, p: &Project, li: usize) -> RestoreInput {
         wall_types: p.wall_types.clone(),
         materials: p.materials.clone(),
         layers: p.layers.clone(),
+        appliances: None,
+        stairs: None,
+        slabs: None,
+        slab_openings: None,
+        pipes: None,
     }
 }
 
@@ -616,8 +632,16 @@ impl Mutation<Workspace> for EditRestore {
             .iter()
             .position(|l| l.id == input.level_id)
             .ok_or_else(|| level_not_found(input.level_id))?;
-        let back = snapshot(&input.doc, p, li);
+        let mut back = snapshot(&input.doc, p, li);
         let l = &mut p.levels[li];
+        fn swap<T>(now: &mut Vec<T>, back: Option<Vec<T>>) -> Option<Vec<T>> {
+            back.map(|b| std::mem::replace(now, b))
+        }
+        back.appliances = swap(&mut l.appliances, input.appliances);
+        back.stairs = swap(&mut l.stairs, input.stairs);
+        back.slabs = swap(&mut l.slabs, input.slabs);
+        back.slab_openings = swap(&mut l.slab_openings, input.slab_openings);
+        back.pipes = swap(&mut l.pipes, input.pipes);
         l.walls = input.walls;
         l.rooms = input.rooms;
         l.room_counter = input.room_counter;
@@ -976,10 +1000,10 @@ impl CommandInfo for EditMirror {
     ];
 }
 
-/// Retourne sur place les éléments `ids` du niveau `li` (REQ-06) : les accroches aux murs
+/// Transforme sur place les éléments `ids` du niveau `li` (S01.9/REQ-06, S24.17) : les accroches aux murs
 /// retournés se mesurent depuis leur nouveau départ ; un élément retourné accroché à un mur
 /// qui ne l'est pas est décroché.
-fn mirror_in_place(
+pub(crate) fn transform_in_place(
     p: &mut Project,
     li: usize,
     ids: &BTreeSet<ProjectId>,
@@ -1122,7 +1146,7 @@ impl Mutation<Workspace> for EditMirror {
             }
         } else {
             let set: BTreeSet<ProjectId> = input.ids.iter().copied().collect();
-            let (changed, detached) = mirror_in_place(p, li, &set, &t);
+            let (changed, detached) = transform_in_place(p, li, &set, &t);
             MirrorOutput {
                 created: Vec::new(),
                 changed,

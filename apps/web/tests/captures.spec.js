@@ -47,6 +47,9 @@ for (const [lang, locale] of Object.entries(LANGS)) {
     test(`une capture par page du guide (${lang})`, async ({ page }) => {
       await page.goto("./");
       await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+      // L'application démarre sur l'écran d'accueil (S25.1) : projet neuf avant la maison.
+      await page.locator("[data-file=new]").click();
+      await page.mouse.move(0, 0);
       await house(page).catch((e) => console.log("maison d'exemple :", String(e)));
       // REQ-04 : interface dans la langue de la page.
       const [mine, other] = WALL[lang];

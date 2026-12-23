@@ -11,6 +11,7 @@ pub mod env;
 
 use std::sync::Arc;
 
+use base64::Engine;
 use plancraft_commands::i18n;
 use plancraft_desktop::{Desktop, Pointer, UiError};
 use serde_json::{json, Value};
@@ -134,6 +135,7 @@ impl App {
                     "views": d.views_state(),
                     "sheet_edit": d.sheet_state(),
                     "help": d.help_state(),
+                    "proposal": d.proposal_state(),
                 })
             }
             // Appel générique d'un panneau (S24.2/REQ-04, REQ-05) : même entrée, même sortie et
@@ -151,6 +153,26 @@ impl App {
             }
             "ui_set_tool" => {
                 d.set_tool(text(args, "name")?)?;
+                Value::Null
+            }
+            // Proposition en attente et demande à l'assistant (S14.13).
+            "ui_open_ask" => {
+                d.open_ask(arg(args, "open")?.as_bool().unwrap_or(false));
+                Value::Null
+            }
+            "ui_ask" => {
+                d.ask(text(args, "text")?)?;
+                Value::Null
+            }
+            "ui_apply_proposal" => d.apply_proposal(text(args, "id")?)?,
+            "ui_discard_proposal" => d.discard_proposal(text(args, "id")?)?,
+            "ui_revise_proposal" => {
+                d.revise_proposal(
+                    text(args, "id")?,
+                    number(args, "step")? as usize,
+                    text(args, "name")?,
+                    arg(args, "value")?.clone(),
+                )?;
                 Value::Null
             }
             "ui_set_mode" => {
@@ -189,6 +211,49 @@ impl App {
             "ui_library" => d.library(opt_text(args, "query"), opt_text(args, "category"))?,
             "ui_blocks" => d.blocks()?,
             "ui_save_block" => d.save_block(text(args, "name")?)?,
+            // Écran d'accueil et assistant (S25.1) : mêmes appels que le bureau.
+            "ui_home" => d.home()?,
+            "ui_create_project" => {
+                json!({ "doc": d.create_project(arg(args, "answers")?.clone())? })
+            }
+            "ui_forget_recent" => d.forget_recent(text(args, "path")?)?,
+            // Récents du navigateur (REQ-13) : projets gardés par la page, liste et vignettes
+            // rendues au lancement suivant (base64 par clé).
+            "web_stored" => {
+                let names = arg(args, "names")?
+                    .as_array()
+                    .ok_or_else(|| invalid(BAD_ARGUMENT, "names"))?
+                    .iter()
+                    .filter_map(|n| n.as_str().map(str::to_owned))
+                    .collect();
+                self.env.set_stored(names);
+                Value::Null
+            }
+            "web_recent" => {
+                let b64 = base64::engine::general_purpose::STANDARD;
+                let entries = self.env.data_entries("preferences/recent");
+                Value::Object(
+                    entries
+                        .into_iter()
+                        .map(|(k, v)| (k, Value::String(b64.encode(v))))
+                        .collect(),
+                )
+            }
+            "web_load_recent" => {
+                let b64 = base64::engine::general_purpose::STANDARD;
+                if let Some(map) = arg(args, "entries")?.as_object() {
+                    for (k, v) in map {
+                        let ok = k.starts_with("preferences/recent")
+                            && plancraft_commands::project::is_valid_data_key(k);
+                        if let (true, Some(bytes)) =
+                            (ok, v.as_str().and_then(|s| b64.decode(s).ok()))
+                        {
+                            self.env.put(&format!("data:{k}"), bytes);
+                        }
+                    }
+                }
+                Value::Null
+            }
             // Préférences (S25.2) : mêmes appels que la fenêtre du bureau.
             "ui_prefs" => d.prefs()?,
             "ui_set_pref" => {
@@ -228,6 +293,29 @@ impl App {
             }
             "ui_action" => self.action(text(args, "name")?)?,
             "ui_help" => serde_json::to_value(d.help(opt_text(args, "panel"))?).unwrap_or_default(),
+            // Dialogue Exporter et imprimer (S24.16) : mêmes appels que la coquille du bureau ;
+            // le chemin est un fichier du cœur que la page télécharge (REQ-05) ou imprime
+            // (REQ-10).
+            "ui_export_dialog" => serde_json::to_value(d.export_dialog()?).unwrap_or_default(),
+            "ui_export_start" => {
+                let req = serde_json::from_value(arg(args, "request")?.clone())
+                    .map_err(|_| invalid(BAD_ARGUMENT, "request"))?;
+                serde_json::to_value(d.export_start(req)?).unwrap_or_default()
+            }
+            "ui_export_status" => serde_json::to_value(d.export_status()).unwrap_or_default(),
+            "ui_export_cancel" => {
+                d.export_cancel();
+                Value::Null
+            }
+            "web_print" => {
+                let ids = args
+                    .get("sheetIds")
+                    .filter(|v| !v.is_null())
+                    .map(|v| serde_json::from_value(v.clone()))
+                    .transpose()
+                    .map_err(|_| invalid(BAD_ARGUMENT, "sheetIds"))?;
+                d.print_pdf(ids, text(args, "path")?)?
+            }
             "web_document" => json!(d.doc()),
             "web_writes" => json!(d.writes(text(args, "command")?)),
             "web_execute" => d.execute(text(args, "name")?, arg(args, "input")?.clone())?,
@@ -247,12 +335,38 @@ impl App {
             }
             "web_pointer" => {
                 let p = [number(args, "x")?, number(args, "y")?];
+                let shift = args.get("shift").and_then(Value::as_bool).unwrap_or(false);
+                // S24.5 : Maj+clic reprend le contour d'une pièce.
+                d.set_shift(shift);
                 let ev = match text(args, "kind")? {
                     "move" => Pointer::Move(p),
                     "click" => Pointer::Click(p),
+                    // Bouton gauche (S24.17) : rectangle de sélection, poignées, Maj+clic.
+                    "down" => {
+                        d.press(p)?;
+                        return Ok(Value::Null);
+                    }
+                    "up" => {
+                        d.release(p, shift)?;
+                        return Ok(Value::Null);
+                    }
+                    "cancel" => {
+                        d.cancel_press();
+                        return Ok(Value::Null);
+                    }
                     _ => return Err(invalid(BAD_ARGUMENT, "kind")),
                 };
                 d.pointer(ev)?;
+                Value::Null
+            }
+            // Double-clic et champ de texte en place (S24.10/REQ-09, REQ-12).
+            "web_double_click" => json!(d.double_click([number(args, "x")?, number(args, "y")?])?),
+            "ui_annotation_text" => {
+                d.annotation_text(text(args, "text")?)?;
+                Value::Null
+            }
+            "ui_cancel_text" => {
+                d.cancel_text()?;
                 Value::Null
             }
             "web_zoom" => {
@@ -265,6 +379,9 @@ impl App {
             "web_pan" => {
                 d.pan_px(number(args, "dx")?, number(args, "dy")?)?;
                 Value::Null
+            }
+            "web_context_menu" => {
+                json!(d.context_menu([number(args, "x")?, number(args, "y")?])?)
             }
             "web_snap_suspend" => {
                 d.set_snap_suspended(args.get("on").and_then(Value::as_bool).unwrap_or(false));
@@ -304,6 +421,8 @@ impl App {
             "fit" => d.fit()?,
             "zoom_in" => d.zoom_center(ZOOM_STEP)?,
             "zoom_out" => d.zoom_center(1.0 / ZOOM_STEP)?,
+            // Copier, coller, dupliquer, menu contextuel (S24.17).
+            n if n.starts_with("edit:") => d.edit_action(&n["edit:".len()..])?,
             n if n.starts_with("theme:") => d.set_theme(&n["theme:".len()..])?,
             other => return Err(invalid("web-error-call", other)),
         }

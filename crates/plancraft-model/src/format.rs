@@ -6,7 +6,19 @@ use crate::Project;
 
 /// Version courante du schéma de `project.json`. Tout champ ajouté l'incrémente, avec une
 /// migration testée dans [`MIGRATIONS`] (INV-9).
-pub const SCHEMA_VERSION: u32 = 66;
+pub const SCHEMA_VERSION: u32 = 68;
+
+/// Version 66 → 67 (S03.8) : garde-corps des niveaux (`railings`) ; champ facultatif, rien à
+/// réécrire.
+pub fn v66_to_v67(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 65 → 66 (S03.10) : murs qui suivent une toiture (`roof_attachments` des niveaux) ;
+/// champ facultatif, rien à réécrire.
+pub fn v65_to_v66(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
 
 /// Version 63 → 64 (S03.7) : forme des murs anciens (`Wall.shape` : épaisseur variable, faux
 /// aplombs), champ facultatif ; un fichier v63 n'a rien à réécrire.
@@ -100,9 +112,9 @@ pub fn v64_to_v65(value: Value) -> Result<Value, FormatError> {
     Ok(value)
 }
 
-/// Version 65 → 66 (S08.7) : réseaux dessinés sur une vue posée (`sheets.viewports.networks`) ;
+/// Version 67 → 68 (S08.7) : réseaux dessinés sur une vue posée (`sheets.viewports.networks`) ;
 /// champ facultatif, rien à réécrire.
-pub fn v65_to_v66(value: Value) -> Result<Value, FormatError> {
+pub fn v67_to_v68(value: Value) -> Result<Value, FormatError> {
     Ok(value)
 }
 
@@ -453,6 +465,7 @@ pub const MIGRATIONS: &[Migration] = &[
     v42_to_v43, v43_to_v44, v44_to_v45, v45_to_v46, v46_to_v47, v47_to_v48, v48_to_v49, v49_to_v50,
     v50_to_v51, v51_to_v52, v52_to_v53, v53_to_v54, v54_to_v55, v55_to_v56, v56_to_v57, v57_to_v58,
     v58_to_v59, v59_to_v60, v60_to_v61, v61_to_v62, v62_to_v63, v63_to_v64, v64_to_v65, v65_to_v66,
+    v66_to_v67, v67_to_v68,
 ];
 
 /// Version 1 → 2 (S01.4) : chaque niveau reçoit un type et une épaisseur de plancher, et

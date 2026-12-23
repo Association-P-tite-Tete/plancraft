@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne l'accroche d'objet la plus proche du curseur (extrémité, coin ou milieu d'un mur, bord ou milieu d'une ouverture) dans la tolérance, sinon le point libre.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "view_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "point": {
+        "description": "Point sous le curseur, en mm de la vue (`[u, z]` dans une élévation).",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "tolerance_mm": {
+        "description": "Distance maximale entre le curseur et le point d'accroche, en mm du projet.",
+        "format": "double",
+        "minimum": 0.0,
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "view_id": {
+        "description": "Vue : vue plan (son niveau actif) ou identifiant d'élévation.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "view_id",
+      "point",
+      "tolerance_mm"
+    ],
+    "title": "AnchorAtInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "AnchorRef": {
+        "description": "Point d'un objet visé par une accroche.",
+        "oneOf": [
+          {
+            "const": "start",
+            "description": "Mur : départ de la ligne tracée ; ouverture : bord du tableau côté départ du mur.",
+            "type": "string"
+          },
+          {
+            "const": "end",
+            "description": "Mur : fin de la ligne tracée ; ouverture : bord du tableau côté fin du mur.",
+            "type": "string"
+          },
+          {
+            "const": "start_left",
+            "description": "Mur : coin de la face gauche au départ (raccord compris).",
+            "type": "string"
+          },
+          {
+            "const": "start_right",
+            "description": "Mur : coin de la face droite au départ.",
+            "type": "string"
+          },
+          {
+            "const": "end_left",
+            "description": "Mur : coin de la face gauche à la fin.",
+            "type": "string"
+          },
+          {
+            "const": "end_right",
+            "description": "Mur : coin de la face droite à la fin.",
+            "type": "string"
+          },
+          {
+            "const": "center",
+            "description": "Milieu du mur ou de l'ouverture.",
+            "type": "string"
+          },
+          {
+            "const": "top",
+            "description": "Repère d'altitude : haut du mur.",
+            "type": "string"
+          },
+          {
+            "const": "sill",
+            "description": "Repère d'altitude : allège de l'ouverture.",
+            "type": "string"
+          },
+          {
+            "const": "head",
+            "description": "Repère d'altitude : linteau de l'ouverture.",
+            "type": "string"
+          }
+        ]
+      },
+      "PickedAnchor": {
+        "description": "Accroche d'objet trouvée : objet et point de l'objet.",
+        "properties": {
+          "object_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "ref": {
+            "$ref": "#/$defs/AnchorRef"
+          }
+        },
+        "required": [
+          "object_id",
+          "ref"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "anchor": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/PickedAnchor"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Accroche d'objet la plus proche dans la tolérance ; absente : point libre."
+      },
+      "point": {
+        "description": "Point d'accroche (celui de l'objet) ou point libre donné.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      }
+    },
+    "required": [
+      "point"
+    ],
+    "title": "AnchorAtOutput",
+    "type": "object"
+  },
+  "title": "dimension.anchor_at"
+}
