@@ -49,6 +49,13 @@ export const api = {
   prefs: () => backend.call("ui_prefs"),
   setPref: (key, value) => backend.call("ui_set_pref", { key, value }),
   resetPrefs: (keys) => backend.call("ui_reset_prefs", { keys }),
+  // Proposition en attente et demande à l'assistant (S14.13).
+  openAsk: (open) => backend.call("ui_open_ask", { open }),
+  ask: (text) => backend.call("ui_ask", { text }),
+  applyProposal: (id) => backend.call("ui_apply_proposal", { id }),
+  discardProposal: (id) => backend.call("ui_discard_proposal", { id }),
+  reviseProposal: (id, step, name, value) =>
+    backend.call("ui_revise_proposal", { id, step, name, value }),
   /** Écran d'accueil (S25.1) : récents, gabarits, pays et valeurs par défaut de l'assistant. */
   home: () => backend.call("ui_home"),
   createProject: (answers) => backend.call("ui_create_project", { answers }),
