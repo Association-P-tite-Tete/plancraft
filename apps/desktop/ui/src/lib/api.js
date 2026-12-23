@@ -19,6 +19,8 @@ export const REFRESH = "plancraft://refresh";
 /** Évènement : la webview nommée reçoit le focus du clavier (S14.14). */
 export const FOCUS_REGION = "plancraft://focus-region";
 
+/** Évènement : fichiers déposés sur le panneau latéral du bureau (S24.19). */
+export const SIDE_DROP = "plancraft://side-drop";
 /** Intervalle de lecture de l'état d'une tâche longue, en millisecondes. */
 const TASK_POLL_MS = 150;
 
@@ -98,6 +100,9 @@ export const api = {
   /** Taille du texte mesurée dans la page (S14.14/REQ-06). */
   textScale: (pixels) => backend.call("ui_text_scale", { pixels }),
   onFocusRegion: (handler) => backend.listen(FOCUS_REGION, handler),
+  /** Dépôt du bureau sur le panneau latéral : `{ paths, x, y }` en pixels physiques. */
+  onSideDrop: (handler) => backend.listen(SIDE_DROP, handler),
+  openDropped: (paths) => backend.call("ui_open_dropped", { paths }),
   onRefresh: (handler) => backend.listen(REFRESH, handler),
 };
 

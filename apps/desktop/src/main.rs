@@ -34,6 +34,8 @@ use crate::layout::Layout;
 pub const REFRESH: &str = "plancraft://refresh";
 /// Évènement : la webview nommée prend le focus du clavier (S14.14).
 pub const FOCUS_REGION: &str = "plancraft://focus-region";
+/// Évènement : fichiers déposés sur le panneau latéral (S24.19/REQ-08).
+pub const SIDE_DROP: &str = "plancraft://side-drop";
 /// Libellé de la fenêtre principale.
 pub const MAIN: &str = "main";
 /// Fenêtre Préférences (S25.2).
@@ -558,6 +560,13 @@ fn ui_set_view_phase(
     r.map_err(err)
 }
 
+/// Fichiers déposés sur le panneau latéral et qu'aucun panneau n'a pris (S24.19) : ouverts ou
+/// importés, comme ailleurs dans la fenêtre (S25.9/REQ-07).
+#[tauri::command]
+fn ui_open_dropped(app: tauri::AppHandle, paths: Vec<std::path::PathBuf>) {
+    input::open_dropped(&app, &paths);
+}
+
 /// Type d'erreur d'analyse d'un identifiant de niveau.
 mod uuid_error {
     pub type Error = <plancraft_model::ProjectId as std::str::FromStr>::Err;
@@ -917,6 +926,7 @@ fn main() {
             ui_set_mode,
             ui_set_level,
             ui_set_view_phase,
+            ui_open_dropped,
             ui_set_property,
             ui_log_rows,
             ui_journal_rows,
@@ -1013,7 +1023,7 @@ fn main() {
                 let app2 = app.handle().clone();
                 panel.on_webview_event(move |ev| {
                     if let tauri::WebviewEvent::DragDrop(d) = ev {
-                        input::dropped(&app2, d);
+                        input::dropped_on(&app2, label, d);
                     }
                 });
             }

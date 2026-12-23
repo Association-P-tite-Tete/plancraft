@@ -22,6 +22,9 @@ const HIDDEN: &[&str] = &["doc", "path", "sheet_ids"];
 const VIEW_ID: &str = "view_id";
 /// Champ des feuilles exportées (REQ-03).
 pub const SHEETS: &str = "sheet_ids";
+/// Rapport de visite (S21.3), lancé par le panneau Désordres (S24.19).
+pub const VISIT_REPORT: &str = "visit_report";
+const VISIT_COMMAND: &str = "visit.report";
 /// Dossier des options retenues par projet, dans le stockage de l'application (REQ-11).
 const MEMORY_DIR: &str = "export";
 
@@ -104,10 +107,24 @@ pub struct ExportSheet {
     pub name: String,
 }
 
+impl ExportDialog {
+    /// Format ou document `id`, avec le nom de fichier proposé sans extension : celui du projet,
+    /// suivi du nom du document pour ne pas proposer d'écraser le dossier de plans.
+    pub fn target(&self, id: &str) -> Option<(&ExportFormat, String)> {
+        let format = self.formats.iter().find(|f| f.id == id);
+        format.map(|f| (f, self.file_stem.clone())).or_else(|| {
+            let f = self.documents.iter().find(|f| f.id == id)?;
+            Some((f, format!("{} - {}", self.file_stem, f.name)))
+        })
+    }
+}
+
 /// Contenu du dialogue : formats, feuilles, choix retenus, nom de fichier proposé.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ExportDialog {
     pub formats: Vec<ExportFormat>,
+    /// Documents lancés par un panneau, hors de la liste du dialogue : rapport de visite (S24.19).
+    pub documents: Vec<ExportFormat>,
     pub sheets: Vec<ExportSheet>,
     /// Format retenu au dernier export réussi de ce projet (REQ-11).
     pub format: Option<String>,
@@ -268,6 +285,10 @@ fn remembered(env: &dyn Env, project_id: &str) -> Remembered {
 }
 
 fn remember(env: &dyn Env, project_id: &str, req: &ExportRequest) {
+    // Un document de panneau ne change pas le format proposé par le dialogue.
+    if req.format == VISIT_REPORT {
+        return;
+    }
     let mut r = remembered(env, project_id);
     r.format = Some(req.format.clone());
     r.options
@@ -367,10 +388,35 @@ impl Desktop {
         Ok(ExportDialog {
             format: memory.format.filter(|m| formats.iter().any(|f| &f.id == m)),
             can_print: self.registry.input_schema("export.pdf").is_ok(),
+            documents: self.export_documents(),
             formats,
             sheets,
             file_stem,
         })
+    }
+
+    /// Documents d'un panneau (S24.19/REQ-11) : même dialogue d'enregistrement, même progression
+    /// et même annulation qu'un export, sans figurer parmi les formats proposés.
+    fn export_documents(&self) -> Vec<ExportFormat> {
+        let Ok(schema) = self.registry.input_schema(VISIT_COMMAND) else {
+            return Vec::new();
+        };
+        vec![ExportFormat {
+            id: VISIT_REPORT.into(),
+            name: label(&self.lang, "defect-panel-report", VISIT_REPORT),
+            extensions: vec![".pdf".into()],
+            command: VISIT_COMMAND.into(),
+            sheets: false,
+            long_running: self.registry.is_long_running(VISIT_COMMAND),
+            fixed: Map::new(),
+            options: self.export_options(
+                VISIT_COMMAND,
+                schema,
+                &Map::new(),
+                None,
+                &Choices::default(),
+            ),
+        }]
     }
 
     /// Façades et coupes du projet, dans l'ordre de leurs listes.
@@ -501,10 +547,11 @@ impl Desktop {
     /// format, feuilles cochées, document et chemin.
     fn export_input(&mut self, req: &ExportRequest) -> Result<(ExportFormat, Value), UiError> {
         let doc = self.doc_or_err()?;
-        let format = self
-            .export_dialog()?
+        let dialog = self.export_dialog()?;
+        let format = dialog
             .formats
             .into_iter()
+            .chain(dialog.documents)
             .find(|f| f.id == req.format)
             .ok_or_else(|| {
                 self.ui_error(

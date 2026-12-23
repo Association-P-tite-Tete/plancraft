@@ -30,6 +30,7 @@ panel-inspector-name = Properties
 panel-library-name = Library
 panel-journal-name = Journal
 panel-phases-name = Phases
+panel-defects-name = Defects
 panel-levels-name = Levels and layers
 panel-help-name = Help
 panel-outline-name = Objects

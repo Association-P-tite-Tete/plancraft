@@ -899,6 +899,22 @@
             "number",
             "null"
           ]
+        },
+        "wall": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElecAnchor"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Mur auquel le désordre est rattaché (S24.19) : il le suit quand le mur bouge. Absent :\ndésordre libre, qui garde sa position."
+        },
+        "wall_gap": {
+          "description": "Distance entre la face du mur `wall` et le désordre, en mm : positive devant la face,\nnégative dans l'épaisseur du mur.",
+          "format": "double",
+          "type": "number"
         }
       },
       "required": [

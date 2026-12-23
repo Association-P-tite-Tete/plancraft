@@ -415,6 +415,9 @@ impl Mutation<Workspace> for WallUpdate {
                 }
             }
         }
+        // Désordres rattachés (S24.19) : la direction de prise de vue tourne avec le mur.
+        let old = [before.start, before.end];
+        crate::defect::turn_views(&mut p.defects, input.wall_id, old, [start, end]);
         Ok(Done {
             output: WallOutput {
                 wall_id: input.wall_id,

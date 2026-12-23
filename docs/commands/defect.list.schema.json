@@ -118,6 +118,21 @@
             "minItems": 2,
             "type": "array"
           },
+          "room_id": {
+            "description": "Pièce où se trouve le repère, calculée d'après sa position (S24.19/REQ-09) ; un repère\nposé sur un mur va à la pièce la plus proche. Absente : hors de toute pièce.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "room_name": {
+            "description": "Nom de cette pièce.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "severity": {
             "format": "uint8",
             "maximum": 255,
@@ -128,6 +143,14 @@
             "format": "double",
             "type": [
               "number",
+              "null"
+            ]
+          },
+          "wall_id": {
+            "description": "Mur auquel le désordre est rattaché ; absent : désordre libre.",
+            "format": "uuid",
+            "type": [
+              "string",
               "null"
             ]
           }

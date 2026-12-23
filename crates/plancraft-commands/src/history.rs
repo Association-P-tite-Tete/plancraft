@@ -771,8 +771,12 @@ impl Session<Workspace> for HistoryEndGroup {
 
 pub(crate) fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_meta::<HistoryUndo>(Kind::Session, undo)?;
-    reg.register_meta::<HistoryRedo>(Kind::Session, redo)?;
-    reg.register_meta::<HistoryReplay>(Kind::Session, replay)?;
+    reg.register_meta::<HistoryRedo>(Kind::Session, |reg, input, ws| {
+        ws.as_replay(|ws| redo(reg, input, ws))
+    })?;
+    reg.register_meta::<HistoryReplay>(Kind::Session, |reg, input, ws| {
+        ws.as_replay(|ws| replay(reg, input, ws))
+    })?;
     reg.register_query(HistoryList)?;
     reg.register_session(HistoryBeginGroup)?;
     reg.register_session(HistoryEndGroup)?;

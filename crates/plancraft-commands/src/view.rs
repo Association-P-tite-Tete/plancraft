@@ -30,6 +30,8 @@ pub const DEFAULT_VIEW: &str = "plan";
 pub const DEFAULT_CUT_HEIGHT: f64 = 1000.0;
 /// Étendue cadrée quand le niveau ne contient aucun objet : 10 m × 10 m autour de l'origine.
 pub const EMPTY_EXTENT: BBox = [-1000.0, -1000.0, 9000.0, 9000.0];
+/// Abords cadrés autour d'un repère de désordre par `view.fit`, en mm de chaque côté.
+const DEFECT_SURROUND: f64 = 2000.0;
 /// Marge laissée autour des objets par `view.fit`, en fraction de la fenêtre.
 const FIT_MARGIN: f64 = 0.05;
 
@@ -273,6 +275,13 @@ pub fn objects_extent(p: &Project, ids: &[ProjectId]) -> Result<Option<BBox>, Pr
     for id in ids {
         if let Some(w) = p.levels.iter().flat_map(|l| &l.walls).find(|w| w.id == *id) {
             rects.push(plancraft_geom::wall_rectangle_typed(w, &p.wall_types));
+            continue;
+        }
+        // Repère de désordre (S24.19/REQ-10) : ses abords.
+        if let Some(d) = p.defects.iter().find(|d| d.id == *id) {
+            let [x, y] = d.position;
+            let r = DEFECT_SURROUND;
+            rects.push(vec![[x - r, y - r], [x + r, y + r]]);
             continue;
         }
         if let Some(s) = p.site.parcel.iter().find(|s| s.id == *id) {

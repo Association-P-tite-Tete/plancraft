@@ -47,7 +47,7 @@ pub fn trade_icon(trade: &str) -> Option<&'static str> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Gesture {
-    /// Un clic : le point cliqué (`point`, `center` ou `origin`).
+    /// Un clic : le point cliqué (`point`, `center`, `origin` ou `position`).
     Point,
     /// Un clic sur un objet hôte : `<hôte>_id` et `offset`, position le long de l'hôte (mm).
     Host,
@@ -390,6 +390,33 @@ pub const TOOLS: &[ToolSpec] = &[
     with(
         tool("roof", "roof.generate", "structure", "roof", 70, Simple),
         r#"{"shape": "gable"}"#,
+    ),
+    // Rénovation (S24.19) : un clic démolit l'élément existant visé, Entrée la sélection.
+    key(
+        tool(
+            "renovation-demolish",
+            "phase.demolish",
+            "structure",
+            "ph-demo",
+            80,
+            Advanced,
+        ),
+        "X",
+    ),
+    // Désordre constaté en visite (S24.19) : un clic pose le repère, à préciser ensuite.
+    with(
+        by(
+            tool(
+                "defect-add",
+                "defect.add",
+                "structure",
+                "defect",
+                90,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "crack", "severity": 2}"#,
     ),
     // Ouvertures
     key(

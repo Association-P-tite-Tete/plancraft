@@ -595,6 +595,15 @@
    "label_fr": "Alerte"
   },
   {
+   "id": "defect",
+   "style": "calque",
+   "file": "outils/defect.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Désordre",
+   "command_hint": "defect.add"
+  },
+  {
    "id": "sliders",
    "style": "calque",
    "file": "outils/sliders.svg",
