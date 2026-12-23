@@ -3007,6 +3007,9 @@ impl Desktop {
             }
             return Ok(());
         }
+        if self.tool_shortcut(key)? {
+            return Ok(());
+        }
         if let Tool::Place(t) = &mut self.tool {
             match key {
                 "Escape" => self.select_tool(),
