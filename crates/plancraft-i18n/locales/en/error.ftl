@@ -63,6 +63,8 @@ error-parcel-not-found = { $source ->
    *[other] The project has no parcel.
 }
 error-parcel-missing = The project has no parcel: draw it or import it from the cadastre before the site plan.
+error-invalid-location = Invalid location ({ $field }): latitude from -90 to 90°, longitude from -180 to 180°, known IANA time zone (for example Europe/Paris).
+error-location-missing = The project is not placed on the map: give its latitude and longitude before setting the sun.
 error-feature-not-found = Site element “{ $feature_id }” does not exist.
 error-cadastre-unreachable = The cadastre service ({ $service }) is not responding: check the Internet connection, then try again.
 error-invalid-length = Cannot read “{ $text }”: type a positive length or a simple calculation, such as 350-7 or 120/2.
@@ -191,6 +193,18 @@ error-tool-duplicate = Tool “{ $id }” is declared twice (command “{ $comma
 error-tool-not-found = No tool “{ $tool }” in the registry.
 error-tool-gesture-invalid = The “{ $gesture }” gesture of tool “{ $tool }” does not find its fields in command “{ $command }”.
 error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.
+error-split-out-of-range = The cut point must lie inside the wall ({ $length } mm long), at least 1 mm from its ends.
+error-split-through-opening = The cut point goes through opening or niche "{ $opening_id }".
+error-walls-not-aligned = The two walls are not aligned (0.5° and 1 mm tolerance).
+error-walls-differ = The two walls do not share type, thickness, height and category.
+error-walls-not-touching = The two walls do not meet end to end.
+error-no-intersection = The wall's extension does not meet the target wall's line.
+error-walls-not-chained = The walls do not form a single chain connected end to end.
+error-element-not-found = Element "{ $id }" does not exist in this document.
+error-clipboard-empty = The clipboard is empty: copy some elements first.
+error-array-too-large = Array of { $count } copies refused: { $max } at most.
+error-degenerate-axis = The mirror axis must go through two distinct points.
+error-last-level = Level "{ $name }" is the only one in the project: it cannot be deleted.
 error-help-not-found = No help page for “{ $id }”.
 
 error-export-too-large = The file would exceed { $max_bytes } bytes ({ $bytes } bytes), even with textures reduced to the smallest size.
@@ -228,3 +242,9 @@ error-assistant-failed = { $reason ->
    *[provider] The assistant returned no usable answer. { $detail }
 }
 error-keychain-unavailable = The system keychain is unavailable, the key is not saved: { $detail }
+
+# S12.12
+error-invalid-ids = The IDS file does not conform to the IDS 1.0 schema ({ $detail }).
+error-invalid-ifc = The IFC file cannot be read at line { $line } ({ $detail }).
+error-rule-unverified = Rule "{ $rule_id }" is not verified against the official text: the certificate cannot be issued.
+error-lot-not-concerned = Unit "{ $lot_id }" is neither a dwelling nor professional premises: no private floor area.

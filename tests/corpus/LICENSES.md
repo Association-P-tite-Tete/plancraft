@@ -60,6 +60,26 @@ fait les conversions par des outils indépendants.
 | `ifc/plancraft-maison-r1-cave.ifc` | MIT | Projet PlanCraft | produit par le projet : `export.ifc`, test `corpus.rs` |
 | `ifc/buildingsmart-simple-scene-ifc4.ifc` | CC-BY-4.0 | buildingSMART International Ltd. | jeu de certification buildingSMART, `IFC 4.0.2.1 (IFC 4 ADD2 TC1)/Simple-Scene/Building-Architecture.ifc`, https://github.com/buildingSMART/Sample-Test-Files ; adapté : en-tête sans le nom du logiciel d'origine (`tools/make_corpus.sh`) |
 | `ifc/buildingsmart-simple-scene-ifc4x3.ifc` | CC-BY-4.0 | buildingSMART International Ltd. | jeu de certification buildingSMART, `IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Building-Architecture.ifc`, https://github.com/buildingSMART/Sample-Test-Files ; adapté : en-tête sans le nom du logiciel d'origine (`tools/make_corpus.sh`) |
+| `ids/plancraft-murs-coupe-feu.ids` | MIT | Projet PlanCraft | écrit pour le projet (contrôle IDS, S12.12) |
+| `ids/plancraft-maquette-livrable.ids` | MIT | Projet PlanCraft | écrit pour le projet (contrôle IDS, S12.12) |
+| `ids/plancraft-restrictions.ids` | MIT | Projet PlanCraft | écrit pour le projet (contrôle IDS, S12.12) |
 
 Outils de production (non lus comme corpus) : `tools/make_corpus.sh` et
 `tools/plan-maison-plain-pied.svg` (plan exporté par `view.export`, MIT).
+
+## Témoins du format de projet (S26.4)
+
+Hors corpus d'échange (non contrôlés par `corpus.rs`) : un projet par version du format, pour
+vérifier les migrations. Tous produits ou écrits par le projet PlanCraft.
+
+- `format/vNN.plancraft` : CC0-1.0, produits par `plancraft-cli dev corpus-format --version NN`
+  (binaire du dernier commit de chaque version) ;
+- `format/vNN.expected.json` : CC0-1.0, projets migrés écrits par le test `format_versions.rs`
+  (`PLANCRAFT_UPDATE_CORPUS=1`) ;
+- `format/fields.json` : CC0-1.0, produit par `scripts/checks/format_corpus.py fields` ;
+- `format/scripts/steps.json`, `format/scripts/files/temoin.dxf` (deux lignes DXF R12) et
+  `format/scripts/files/temoin.glb` (un triangle glTF) : CC0-1.0, écrits à la main ;
+- `format/tools/corpus_driver.rs` : MIT OR Apache-2.0, pilote du format v1 (CLI sans `run`).
+- `format/scripts/files/http/` : réponses enregistrées du plan cadastral (Géoplateforme de l'IGN,
+  mairie de Talant), copiées de `crates/plancraft-commands/tests/fixtures/cadastre/` pour le témoin
+  v51 : © IGN, Licence Ouverte Etalab 2.0.

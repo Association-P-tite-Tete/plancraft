@@ -23,6 +23,8 @@ pub enum SelectionMode {
     Add,
     /// Les objets donnés sortent.
     Remove,
+    /// Chaque objet donné s'ajoute, ou sort s'il était déjà choisi (Maj+clic, S24.17).
+    Toggle,
 }
 
 /// Commande de modification d'un objet de catégorie `category` (inspecteur, REQ-05, REQ-06) ;
@@ -58,7 +60,7 @@ pub struct SetInput {
     pub doc: String,
     /// Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils).
     pub object_ids: Vec<ProjectId>,
-    /// `replace` (par défaut), `add` ou `remove`.
+    /// `replace` (par défaut), `add`, `remove` ou `toggle`.
     #[serde(default)]
     pub mode: SelectionMode,
 }
@@ -138,6 +140,14 @@ impl Session<Workspace> for SelectionSet {
                 }
             }
             SelectionMode::Remove => ids.retain(|id| !input.object_ids.contains(id)),
+            SelectionMode::Toggle => {
+                for id in input.object_ids {
+                    match ids.iter().position(|x| *x == id) {
+                        Some(i) => drop(ids.remove(i)),
+                        None => ids.push(id),
+                    }
+                }
+            }
         }
         d.selection = ids;
         Ok(output(&d.project, &d.selection))

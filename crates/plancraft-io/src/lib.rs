@@ -10,6 +10,7 @@
 
 pub mod bcf;
 pub mod dxf;
+pub mod ids;
 pub mod ifc;
 pub mod mesh;
 pub mod photo;

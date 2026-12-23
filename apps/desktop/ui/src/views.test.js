@@ -23,7 +23,7 @@ describe("onglets de vues (S24.3)", () => {
     expect(tabs).toEqual(["plan", "3d", "S1"]);
     expect(container.querySelector("[data-view-tab=plan]").textContent).toContain("Plan");
     expect(container.querySelector("[data-view-tab=S1]").textContent).toContain("Coupe AA");
-    const selected = [...container.querySelectorAll("[aria-selected=true]")].map((e) => e.dataset.viewTab);
+    const selected = [...container.querySelectorAll("[data-view-tab] [aria-pressed=true]")].map((e) => e.parentElement.dataset.viewTab);
     expect(selected).toEqual(["plan", "3d"]);
     // Le plan ne se ferme pas.
     expect(container.querySelector("[data-view-close=plan]")).toBeNull();

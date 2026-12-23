@@ -279,7 +279,7 @@
     border-top: 2px solid var(--selection);
   }
   p { margin: 0; }
-  .note { color: var(--muted); font-size: 12px; }
+  .note { color: var(--muted); font-size: 0.923rem; }
   .row, form, header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .row input { flex: 1 1 16em; min-width: 0; }
   .setup, .ask, .card { display: grid; gap: 6px; }

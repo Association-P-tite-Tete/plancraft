@@ -14,10 +14,12 @@ on:
 # Condition répétée dans les matrices (le contexte env n'y est pas disponible) :
 #   github.event_name != 'pull_request'
 
-# Une seule exécution par branche ou PR : une nouvelle poussée annule la précédente.
+# Une seule exécution par branche ou PR : une nouvelle poussée annule la précédente. Sur main,
+# l'exécution en cours va au bout (seules celles en attente sont remplacées) : sinon des fusions
+# rapprochées annulent tout et une régression macOS reste invisible pendant des heures.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -47,6 +49,11 @@ jobs:
       # Installe la version, les composants et les cibles de rust-toolchain.toml (REQ-02).
       - run: rustup toolchain install
       - run: rustc --version
+      # Image et outils Apple visibles en annotation : macos-latest change de version sans commit.
+      - name: Versions macOS et Xcode
+        if: runner.os == 'macOS'
+        run: |
+          echo "::notice title=Outils Apple::macOS $(sw_vers -productVersion), image ${ImageOS:-?} ${ImageVersion:-?}, $(xcodebuild -version | tr '\n' ' '), SDK $(xcrun --show-sdk-version), présents : $(ls -d /Applications/Xcode*.app | xargs -n1 basename | tr '\n' ' ')"
       # Cache des dépendances et de target/ entre exécutions (REQ-08).
       - uses: Swatinem/rust-cache@v2
       # Rendu logiciel Vulkan (lavapipe) pour les tests de rendu sans GPU (S06.1/REQ-12) : sous
@@ -65,7 +72,11 @@ jobs:
           echo "PLANCRAFT_REQUIRE_GPU=1" >> "$GITHUB_ENV"
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
+      # --no-fail-fast : tous les tests en échec d'un coup, pas seulement ceux du premier binaire.
+      # Les échecs sortent en annotations et dans le résumé du job (scripts/ci/run_annotated.sh).
+      - name: Tests du workspace
+        shell: bash
+        run: bash scripts/ci/run_annotated.sh "Tests ${{ matrix.os }}" cargo test --workspace --no-fail-fast
       # Catalogue des commandes à jour et exemples vérifiés (S02.5/REQ-05, REQ-08).
       - run: cargo run -q -p plancraft-cli -- docs commands --check
       # Table des formats à jour (S12.8/REQ-04).
@@ -100,6 +111,16 @@ jobs:
       # BCF 3.0 (S12.11) : schémas XSD publics et relecture par une bibliothèque BCF libre tierce.
       - run: python3 scripts/ci/check_bcf.py target/tmp/plancraft-reference.bcf
       - run: python3 scripts/ci/check_bcf.py tests/corpus/bcf/bcf-client-mur.bcf tests/corpus/bcf/bcf-client-orthogonal.bcf
+      # Contrôle IDS (S12.12/REQ-06) : suite publique de buildingSMART, téléchargée à un commit
+      # fixé (CC BY-ND, non copiée dans le dépôt) ; taux de réussite publié dans le résumé.
+      - run: bash scripts/ci/fetch_ids_suite.sh target/ids-suite
+      - run: cargo test -p plancraft-io --test ids_suite
+        env:
+          PLANCRAFT_IDS_SUITE: ${{ github.workspace }}/target/ids-suite
+          PLANCRAFT_IDS_REPORT: ${{ github.workspace }}/target/ids-suite-report.txt
+      - if: always()
+        run: cat target/ids-suite-report.txt >> "$GITHUB_STEP_SUMMARY" || true
+      - run: python3 -c "import glob, xmlschema; s = xmlschema.XMLSchema('target/ids-suite/ids.xsd'); [s.validate(f) for f in sorted(glob.glob('tests/corpus/ids/*.ids'))]"
 
   # Export DXF du projet de référence relu par une bibliothèque DXF indépendante (S12.4) : audit,
   # version R2013, calques, mur de 5000, textes, cotes et hachures. ezdxf (MIT) est un outil de
@@ -262,7 +283,7 @@ jobs:
         run: |
           args=(--bundles "${{ matrix.bundles }}")
           if [ -n "${{ matrix.target }}" ]; then args+=(--target "${{ matrix.target }}"); fi
-          ./ui/node_modules/.bin/tauri build "${args[@]}"
+          bash ../../scripts/ci/run_annotated.sh "Paquets ${{ matrix.os }}" ./ui/node_modules/.bin/tauri build --verbose "${args[@]}"
       - uses: actions/upload-artifact@v4
         with:
           name: plancraft-desktop-${{ runner.os }}
