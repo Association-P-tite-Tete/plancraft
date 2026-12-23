@@ -1027,6 +1027,21 @@ l'affichage, sur le total exact.
 - En bref : entrée `{doc}` ; sortie `{methods: [{id, label_key, reference, default}]}` : méthodes du pack de la juridiction du projet (celles du parent pour une région qui n'en déclare pas) ; lecture seule
 - Story : S23.4
 
+# Domaine decency : Décence et habitabilité
+
+Contrôle du logement décent, pièce principale par pièce principale, avec la règle de décence du
+pays du projet (référentiel, INV-7) et, s'il y en a, la règle plus stricte d'un pack régional.
+
+## decency.check
+
+- En bref : entrée `{doc, lot_id?, phase?: "projected"|"existing"}` ; sortie `{rule_ids, sources: [{rule_id, jurisdiction, verified}], thresholds?: {min_area, min_ceiling_height, min_volume}, dwellings: [{lot_id?, number?, ok, main_room_id?, rooms: [{room_id, name, ok, criteria: [{key, unit, measured, threshold, ok}]}]}], warnings: [{code, rule_id?, room_id?, name?}]}`
+- Logements : un par lot d'habitation (`dwelling`), ou le projet entier s'il n'est pas divisé ; avec `lot_id`, ce lot seul. Pièces principales possibles : séjour, salle à manger, chambre, bureau et pièces sans usage ; les pièces non fermées sont ignorées et signalées.
+- Critères (`area` en m², `ceiling_height` en mm, `volume` en m³) mesurés sur la partie habitable de la pièce : surface habitable de `surface.report` ; plus basse hauteur sous plafond de la partie à au moins la hauteur minimale de la surface habitable ; volume intégré sous le plafond (rampants compris, pas surface × hauteur maximale). Pièce conforme : surface et hauteur atteintes, ou volume atteint. Logement conforme : une pièce principale conforme au moins (`main_room_id`, la plus grande).
+- Règle locale (REQ-03) : pour chaque seuil, la valeur la plus stricte des packs de la juridiction du projet et de ses parents (`sources`).
+- `warnings` : `rule_unverified` (décence ou surface habitable), `rule_missing_for_country` (sans règle : pas de logements), `profile_not_rental` (profil réglementaire autre que `rental`, ou absent ; résultats donnés quand même) ; par pièce principale possible : `height_assumed` (sans plafond défini, hauteur du niveau retenue : à mesurer sur place) et `room_not_closed` (pièce ignorée).
+- Erreurs : `doc_not_found`, `lot_not_found`
+- Story : S05.4
+
 # Domaine lot : Lots
 
 Un lot regroupe des pièces d'un ou de plusieurs niveaux (appartement en duplex, cave, parking,
@@ -1077,20 +1092,6 @@ aucun calcul réglementaire ici (surface Carrez : S05.6).
 - Erreurs : `doc_not_found`, `lot_not_found` (identifiant de `lot_ids` inconnu)
 - Story : S05.5
 
-# Domaine decency : Décence et habitabilité
-
-Contrôle du logement décent, pièce principale par pièce principale, avec la règle de décence du
-pays du projet (référentiel, INV-7) et, s'il y en a, la règle plus stricte d'un pack régional.
-
-## decency.check
-
-- En bref : entrée `{doc, lot_id?, phase?: "projected"|"existing"}` ; sortie `{rule_ids, sources: [{rule_id, jurisdiction, verified}], thresholds?: {min_area, min_ceiling_height, min_volume}, dwellings: [{lot_id?, number?, ok, main_room_id?, rooms: [{room_id, name, ok, criteria: [{key, unit, measured, threshold, ok}]}]}], warnings: [{code, rule_id?, room_id?, name?}]}`
-- Logements : un par lot d'habitation (`dwelling`), ou le projet entier s'il n'est pas divisé ; avec `lot_id`, ce lot seul. Pièces principales possibles : séjour, salle à manger, chambre, bureau et pièces sans usage ; les pièces non fermées sont ignorées et signalées.
-- Critères (`area` en m², `ceiling_height` en mm, `volume` en m³) mesurés sur la partie habitable de la pièce : surface habitable de `surface.report` ; plus basse hauteur sous plafond de la partie à au moins la hauteur minimale de la surface habitable ; volume intégré sous le plafond (rampants compris, pas surface × hauteur maximale). Pièce conforme : surface et hauteur atteintes, ou volume atteint. Logement conforme : une pièce principale conforme au moins (`main_room_id`, la plus grande).
-- Règle locale (REQ-03) : pour chaque seuil, la valeur la plus stricte des packs de la juridiction du projet et de ses parents (`sources`).
-- `warnings` : `rule_unverified` (décence ou surface habitable), `rule_missing_for_country` (sans règle : pas de logements), `profile_not_rental` (profil réglementaire autre que `rental`, ou absent ; résultats donnés quand même) ; par pièce principale possible : `height_assumed` (sans plafond défini, hauteur du niveau retenue : à mesurer sur place) et `room_not_closed` (pièce ignorée).
-- Erreurs : `doc_not_found`, `lot_not_found`
-- Story : S05.4
 # Domaine weighting : Pondération des surfaces
 
 Coefficients de pondération d'une division en lots : un par usage de pièce, un de situation par
