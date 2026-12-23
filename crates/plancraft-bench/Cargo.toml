@@ -1,0 +1,36 @@
+[package]
+name = "plancraft-bench"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Banc de performance de PlanCraft (S00.5) : projets de référence, ouverture, temps de trame, budgets"
+publish = false
+
+[dependencies]
+flate2 = "1.1.11"
+plancraft-commands = { version = "0.0.1", path = "../plancraft-commands" }
+plancraft-geom = { version = "0.0.1", path = "../plancraft-geom" }
+plancraft-model = { version = "0.0.1", path = "../plancraft-model" }
+plancraft-render = { version = "0.0.1", path = "../plancraft-render" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+
+# Profil d'une opération du banc au-delà de son seuil (S26.1/REQ-10), outil de mesure seulement.
+[target.'cfg(unix)'.dependencies]
+pprof = { version = "0.15.0", default-features = false }
+
+[dev-dependencies]
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
+
+[[bench]]
+name = "open"
+harness = false
+
+[[bench]]
+name = "budgets"
+harness = false
+
+[[bench]]
+name = "immeuble"
+harness = false

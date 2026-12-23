@@ -16,11 +16,17 @@ export function setBackend(b) {
 /** Évènement envoyé par l'application quand son état change. */
 export const REFRESH = "plancraft://refresh";
 
+/** Évènement : la webview nommée reçoit le focus du clavier (S14.14). */
+export const FOCUS_REGION = "plancraft://focus-region";
+
 export const api = {
   state: () => backend.call("ui_state"),
   setTool: (name) => backend.call("ui_set_tool", { name }),
   setToolParam: (name, value) => backend.call("ui_set_tool_param", { name, value }),
   typeLength: (text) => backend.call("ui_type_length", { text }),
+  /** Champ de texte en place (S24.10) : texte validé, ou abandon. */
+  annotationText: (text) => backend.call("ui_annotation_text", { text }),
+  cancelText: () => backend.call("ui_cancel_text"),
   applyTool: () => backend.call("ui_apply_tool"),
   setMode: (mode) => backend.call("ui_set_mode", { mode }),
   setLevel: (levelId) => backend.call("ui_set_level", { levelId }),
@@ -45,11 +51,43 @@ export const api = {
   prefs: () => backend.call("ui_prefs"),
   setPref: (key, value) => backend.call("ui_set_pref", { key, value }),
   resetPrefs: (keys) => backend.call("ui_reset_prefs", { keys }),
+  // Proposition en attente et demande à l'assistant (S14.13).
+  openAsk: (open) => backend.call("ui_open_ask", { open }),
+  ask: (text) => backend.call("ui_ask", { text }),
+  applyProposal: (id) => backend.call("ui_apply_proposal", { id }),
+  discardProposal: (id) => backend.call("ui_discard_proposal", { id }),
+  reviseProposal: (id, step, name, value) =>
+    backend.call("ui_revise_proposal", { id, step, name, value }),
+  /** Écran d'accueil (S25.1) : récents, gabarits, pays et valeurs par défaut de l'assistant. */
+  home: () => backend.call("ui_home"),
+  createProject: (answers) => backend.call("ui_create_project", { answers }),
+  forgetRecent: (path) => backend.call("ui_forget_recent", { path }),
+  openRecent: (path) => backend.call("ui_open_recent", { path }),
   /** Appel générique d'un panneau (S24.2) : une commande du registre, sa sortie JSON. */
   call: (command, args = {}) => backend.call("ui_call", { command, args }),
   /** F1 (S25.4) : panneau Aide ouvert sur l'aide du contexte ; `panel` a le focus. */
   help: (panel) => backend.call("ui_help", { panel: panel ?? null }),
   /** Lien vers le guide publié en ligne (S25.4/REQ-08). */
   openUrl: (url) => backend.call("ui_open_url", { url }),
+  /** Touche passée à la vue de dessin par un panneau (S14.14/REQ-01). */
+  key: (key) => backend.call("ui_key", { key }),
+  /** F6 dans une webview (S14.14/REQ-01) : focus à la zone suivante de la fenêtre. */
+  focusRegion: (from, back) => backend.call("ui_focus_region", { from, back }),
+  /** Taille du texte mesurée dans la page (S14.14/REQ-06). */
+  textScale: (pixels) => backend.call("ui_text_scale", { pixels }),
+  onFocusRegion: (handler) => backend.listen(FOCUS_REGION, handler),
   onRefresh: (handler) => backend.listen(REFRESH, handler),
+};
+
+/**
+ * Dialogue Exporter et imprimer (S24.16) : la coquille choisit le chemin (dialogue
+ * d'enregistrement du système, ou téléchargement dans le navigateur) et imprime.
+ */
+export const exporter = {
+  dialog: () => backend.call("ui_export_dialog"),
+  start: (request) => backend.call("ui_export", { request }),
+  status: () => backend.call("ui_export_status"),
+  cancel: () => backend.call("ui_export_cancel"),
+  print: (sheetIds) => backend.call("ui_print", { sheetIds }),
+  close: () => backend.call("ui_close_dialog"),
 };

@@ -526,10 +526,10 @@ impl Query<Workspace> for DropCeilingList {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Section {
-    /// Largeur (en plan).
+    /// Largeur en mm (en plan).
     #[schemars(extend("exclusiveMinimum" = 0))]
     pub width: f64,
-    /// Hauteur (retombée sous le plafond).
+    /// Hauteur en mm (retombée sous le plafond).
     #[schemars(extend("exclusiveMinimum" = 0))]
     pub height: f64,
 }

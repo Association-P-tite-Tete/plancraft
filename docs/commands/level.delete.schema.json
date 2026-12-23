@@ -5,6 +5,7 @@
     "command_not_found",
     "doc_not_found",
     "invalid_input",
+    "last_level",
     "level_not_empty",
     "level_not_found"
   ],

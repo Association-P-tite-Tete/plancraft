@@ -1127,7 +1127,7 @@ impl Query<Workspace> for ElecPanelList {
 /// Hauteur des textes du schéma, en mm papier.
 pub const DIAGRAM_TEXT_MM: f64 = 2.5;
 /// Largeur d'une colonne (circuit, équipement), en mm papier.
-pub const DIAGRAM_COLUMN_MM: f64 = 22.0;
+pub const DIAGRAM_COLUMN_MM: f64 = 32.0;
 
 /// Trait du schéma unifilaire, en mm papier (y vers le haut).
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]

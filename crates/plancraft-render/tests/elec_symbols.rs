@@ -124,7 +124,9 @@ fn req07_symbole_distinct_par_type() {
             .filter(|it| it.object_id == d.id)
             .collect();
         assert!(!items.is_empty(), "{k:?}");
-        assert!(items.iter().all(|it| it.category == "electrical"));
+        assert!(items
+            .iter()
+            .all(|it| it.category.starts_with("electrical_")));
         let rel: Vec<Vec<(i64, i64)>> = strokes_of(&scene, d.id)
             .iter()
             .map(|s| {
@@ -246,6 +248,6 @@ fn s08_2_req02_trait_de_liaison() {
     ];
     assert!((mid[0] - chord[0]).hypot(mid[1] - chord[1]) > 100.0);
     let item = scene.items.iter().find(|i| i.object_id == id(300)).unwrap();
-    assert_eq!(item.category, "electrical");
+    assert!(item.category.starts_with("electrical_"));
     assert!(strokes_of(&scene, id(301)).is_empty());
 }

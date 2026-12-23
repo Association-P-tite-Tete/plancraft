@@ -91,7 +91,12 @@ pub(crate) fn clear_of_niches(
 }
 
 /// Contrôle complet d'une niche dans son mur.
-fn check(command: &str, w: &Wall, types: &[WallType], n: &Niche) -> Result<(), CommandError> {
+pub(crate) fn check(
+    command: &str,
+    w: &Wall,
+    types: &[WallType],
+    n: &Niche,
+) -> Result<(), CommandError> {
     let pos = |v: f64| v.is_finite() && v > 0.0;
     if !(n.offset.is_finite() && n.offset >= 0.0) {
         return Err(invalid(command, "/offset"));

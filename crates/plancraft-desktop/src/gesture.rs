@@ -240,7 +240,11 @@ impl GestureTool {
                 }
             }
             Input::Char(c) => {
-                if self.takes_value() || (!self.points.is_empty() && self.gesture.draws()) {
+                // Geste `host` : distance tapée le long de l'hôte (S24.4/REQ-04).
+                if self.takes_value()
+                    || self.gesture == Gesture::Host
+                    || (!self.points.is_empty() && self.gesture.draws())
+                {
                     self.typed.push(c);
                 }
                 Step::Pending
@@ -402,6 +406,14 @@ pub fn fill(
                 .rem_euclid(360.0);
             out.insert("origin".into(), json!(a));
             out.insert("direction_deg".into(), json!(round(deg)));
+        }
+        // Pas d'un réseau (S24.17) : le vecteur du premier point au second.
+        (Gesture::Segment, ["step"]) if points.len() >= 2 => {
+            let (a, b) = (&points[0], &points[1]);
+            out.insert(
+                "step".into(),
+                json!([round(b[0] - a[0]), round(b[1] - a[1])]),
+            );
         }
         (_, [f]) => {
             out.insert((*f).to_owned(), json!(points));

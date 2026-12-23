@@ -30,7 +30,9 @@ panel-inspector-name = Properties
 panel-library-name = Library
 panel-journal-name = Journal
 panel-phases-name = Phases
+panel-levels-name = Levels and layers
 panel-help-name = Help
+panel-outline-name = Objects
 panel-empty = No project open
 panel-close = Close panel
 
@@ -86,3 +88,21 @@ panel-elec-unassign = Remove from circuit
 panel-elec-new-circuit = New circuit
 panel-elec-no-selection = First select electrical devices in the view.
 panel-elec-moved = { $count } device(s) moved from their previous circuit.
+
+# Rooms, areas and lots panel (S24.7)
+panel-rooms-name = Rooms
+panel-rooms-tab-rooms = Rooms
+panel-rooms-name-col = Name
+panel-rooms-usage = Use
+panel-rooms-floor = Floor
+panel-rooms-habitable = Habitable
+panel-rooms-total = Level total
+panel-rooms-all-levels = All levels
+panel-rooms-phase = Phase
+panel-rooms-phase-existing = Existing
+panel-rooms-phase-projected = Proposed
+panel-rooms-empty = No closed room on this level: close the walls for a room to appear.
+panel-rooms-select-hint = Click: select and frame; double click: rename
+panel-lots-create = Create the lot ({ $count } room(s))
+panel-rooms-unverified-badge = unverified
+panel-rooms-unverified-badge-hint = Value computed with a rule not yet checked against the official text.
