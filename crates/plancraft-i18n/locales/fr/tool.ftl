@@ -114,6 +114,19 @@ tool-elec-earth-electrode = Prise de terre
 tool-set-summary = Active un outil de l'application avec ses paramètres, validés contre le schéma de sa commande ; partagé par l'interface, la ligne de commande et l'assistant.
 tool-get-summary = Outil actif de l'application, sa commande et ses paramètres.
 
+# Sanitaires et réseaux (S24.9)
+tool-plumb-network = Réseau
+tool-plumb-basin = Vasque
+tool-plumb-shower-tray = Receveur de douche
+tool-plumb-bathtub = Baignoire
+tool-plumb-wall-hung-wc = WC suspendu
+tool-plumb-bidet = Bidet
+tool-plumb-sink = Évier
+tool-plumb-washing-machine = Lave-linge
+tool-plumb-dishwasher = Lave-vaisselle
+tool-plumb-water-heater = Ballon d'eau chaude
+tool-plumb-outdoor-tap = Robinet extérieur
+
 # Outils du menu contextuel (S24.17)
 tool-edit-mirror = Symétrie
 tool-edit-array = Réseau
