@@ -9,7 +9,6 @@ commandbar-length-placeholder = Longueur du segment, Entrée
 commandbar-hidden = Réglages avancés masqués : { $count }
 commandbar-dictate = Dicter
 commandbar-ask = Demander
-commandbar-later = Bientôt disponible
 commandbar-quit = Quitter l'outil (Échap)
 commandbar-no-tool = Aucun outil actif.
 commandbar-no-segment = Aucun segment en cours : posez d'abord un point de départ.

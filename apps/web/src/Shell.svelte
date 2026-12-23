@@ -257,6 +257,23 @@
       for (const p of pts.slice(1)) g.lineTo(p[0], p[1]);
       g.stroke();
     };
+    // Proposition en attente (S14.13/REQ-01) : tireté magenta, longueurs, objets en conflit.
+    const p = o.proposal;
+    if (p) {
+      g.setLineDash(p.dash);
+      for (const l of p.lines) line(l, 2, rgba(p.rgba));
+      g.setLineDash([]);
+      for (const l of p.conflicts) line(l, 4, rgba(p.conflict_rgba));
+      g.font = `600 ${13 * dpr()}px sans-serif`;
+      g.textAlign = "center";
+      for (const [text, [x, y]] of p.labels) {
+        g.lineWidth = 4;
+        g.strokeStyle = "white";
+        g.strokeText(text, x, y);
+        g.fillStyle = rgba(p.rgba);
+        g.fillText(text, x, y);
+      }
+    }
     for (const l of o.selection) line(l, 3, rgba(o.selection_rgba));
     // Aperçu coté d'une ouverture (S24.4).
     for (const l of o.opening ?? []) line(l, 2, rgba(o.opening_rgba));
@@ -362,6 +379,7 @@
       </ul>
     {/if}
   </main>
+  <div class="proposal" data-region="proposal"><App panel="proposal" /></div>
   {#if menu}
     <ContextMenu
       entries={menu.entries}
@@ -391,8 +409,8 @@
   .web {
     display: grid;
     grid-template-columns: clamp(220px, 17rem, 30vw) minmax(0, 1fr) clamp(320px, 24.6rem, 35vw);
-    grid-template-rows: auto minmax(44px, auto) auto minmax(0, 1fr) minmax(26px, auto);
-    grid-template-areas: "files files files" "toolbar toolbar toolbar" "rail viewtabs side" "rail view side" "status status status";
+    grid-template-rows: auto minmax(44px, auto) auto minmax(0, 1fr) auto minmax(26px, auto);
+    grid-template-areas: "files files files" "toolbar toolbar toolbar" "rail viewtabs side" "rail view side" "rail proposal side" "status status status";
     height: 100vh;
   }
   .files { grid-area: files; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
@@ -412,6 +430,8 @@
   .home :global([data-panel="home"]:has([data-home], [data-newproject])) { pointer-events: auto; height: 100%; overflow: auto; background: var(--paper); }
   .inline { position: absolute; z-index: 2; transform: translateY(-50%); }
   .nogpu { position: absolute; inset: auto 0 auto 0; top: 40%; text-align: center; z-index: 2; color: var(--warn); font-weight: 600; }
+  .proposal { grid-area: proposal; min-width: 0; max-height: 40vh; overflow: auto; }
+  .proposal :global(.panel) { height: auto; }
   .side { grid-area: side; min-height: 0; overflow: hidden; }
   .status { grid-area: status; }
   .error { position: absolute; bottom: 4px; left: 8px; z-index: 1; }

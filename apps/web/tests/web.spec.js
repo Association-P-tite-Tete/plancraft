@@ -288,3 +288,52 @@ test("S25.4 REQ-02, REQ-04 : F1 ouvre le panneau Aide, page lue sans réseau", a
   expect(failed).toEqual([]);
   await context.setOffline(false);
 });
+
+test("S14.13 : proposition en attente, aperçu, retouche, validation et rejet", async ({ page }) => {
+  await start(page);
+  await newProject(page);
+  const propose = () =>
+    page.evaluate(() => {
+      const p = window.plancraft;
+      const exec = (name, input) =>
+        JSON.parse(p.app.call("web_execute", JSON.stringify({ name, input: { doc: p.doc(), ...input } })));
+      const level = exec("level.list", {}).levels[0].level_id;
+      const step = { command: "partition.create", input: { level_id: level, points: [[0, 0], [2570, 0]] } };
+      const id = exec("proposal.create", { title: "Cloison", steps: [step] }).proposal_id;
+      p.backend.changed();
+      return id;
+    });
+  /** Pixels magenta du canevas des tracés, relus après le prochain dessin. */
+  const magenta = () =>
+    page.evaluate(() => {
+      const c = document.querySelector("canvas.overlay");
+      const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] > 180 && d[i + 1] < 80 && d[i + 2] > 60 && d[i + 3] > 200) n += 1;
+      return n;
+    });
+
+  await propose();
+  const band = page.locator("[data-proposal]");
+  await expect(band.locator("[data-param=length]")).toContainText("2,57 m");
+  await expect.poll(magenta).toBeGreaterThan(50);
+  expect(await walls(page)).toBe(0);
+
+  await band.locator("[data-edit-proposal]").click();
+  await band.locator("[data-param=length] input").fill("3,00");
+  await band.locator("[data-param=length] input").press("Enter");
+  await expect(band.locator("[data-param=length] input")).toHaveValue("3,00 m");
+  expect(await walls(page)).toBe(0);
+
+  await band.locator("[data-apply-proposal]").click();
+  await expect(band).toHaveCount(0);
+  expect(await walls(page)).toBe(1);
+
+  await propose();
+  await expect.poll(magenta).toBeGreaterThan(50);
+  await page.locator("[data-proposal]").focus();
+  await page.keyboard.press("Escape");
+  await expect(band).toHaveCount(0);
+  await expect.poll(magenta).toBe(0);
+  expect(await walls(page)).toBe(1);
+});

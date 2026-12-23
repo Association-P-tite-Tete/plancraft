@@ -234,6 +234,18 @@ error-format-not-supported = « { $name } » est au format { $format_id }, que P
 # S25.2
 error-storage-failed = Les préférences ne peuvent pas être enregistrées dans « { $path } ».
 
+# Assistant intégré (S14.13)
+error-assistant-not-configured = Aucun assistant n'est réglé : ajoutez la clé d'API d'un fournisseur, ou connectez un agent externe en MCP.
+error-assistant-failed = { $reason ->
+    [auth] Le fournisseur de l'assistant refuse la clé : vérifiez-la dans le réglage de l'assistant. { $detail }
+    [network] Le fournisseur de l'assistant ne répond pas : vérifiez la connexion à Internet. { $detail }
+    [rate_limited] Le fournisseur de l'assistant est surchargé ou votre quota est atteint : réessayez plus tard. { $detail }
+    [refused] L'assistant a refusé cette demande.
+    [too_long] L'assistant n'a pas abouti : demandez une modification plus simple.
+   *[provider] L'assistant n'a pas rendu de réponse utilisable. { $detail }
+}
+error-keychain-unavailable = Le trousseau du système est indisponible, la clé n'est pas enregistrée : { $detail }
+
 # S12.12
 error-invalid-ids = Le fichier IDS n'est pas conforme au schéma IDS 1.0 ({ $detail }).
 error-invalid-ifc = Le fichier IFC est illisible à la ligne { $line } ({ $detail }).

@@ -38,6 +38,7 @@ pub mod active_tool;
 pub mod annotation;
 pub mod anonymize;
 pub mod appliance;
+pub mod assistant;
 pub mod audit;
 pub mod autosave;
 pub mod block;
@@ -82,6 +83,8 @@ pub mod ifc_validate;
 pub mod imported;
 pub mod io;
 pub mod issue;
+#[cfg(not(target_arch = "wasm32"))]
+mod keychain;
 pub mod kitchen;
 pub mod kitchen_services;
 pub mod language;
@@ -171,5 +174,7 @@ pub use error::{codes, message_key, CommandError};
 pub use progress::Progress;
 #[cfg(not(target_arch = "wasm32"))]
 pub use project::SystemEnv;
-pub use project::{registry, Document, Env, IoError, SaveState, Workspace};
+pub use project::{
+    registry, Document, Env, HttpRequest, HttpResponse, IoError, SaveState, Workspace,
+};
 pub use registry::{schema, AfterMutation, Guard, MetaFn, MetaFromFn, Outcome, Recorder, Registry};

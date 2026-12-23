@@ -28,6 +28,9 @@ pub struct Layout {
     /// Hauteur (pixels logiques) prise en haut de la fenêtre par la barre de menus quand elle en
     /// fait partie (GTK, Linux) ; 0 ailleurs. Les panneaux se placent sous elle, la vue aussi.
     top: f64,
+    /// Hauteur (pixels logiques) du bandeau de proposition, au-dessus de la barre de commande
+    /// (S14.13) ; 0 sans proposition ni demande.
+    band: f64,
     /// Agrandissement du texte demandé au système (S14.14/REQ-06) : 1 par défaut.
     text: f64,
 }
@@ -39,6 +42,7 @@ impl Layout {
             height: f64::from(height),
             scale: if scale > 0.0 { scale } else { 1.0 },
             top: 0.0,
+            band: 0.0,
             text: 1.0,
         }
     }
@@ -58,6 +62,20 @@ impl Layout {
             1.0
         };
         self
+    }
+
+    /// Avec un bandeau de `band` pixels logiques au texte normal, agrandi comme les autres
+    /// bandes et pris sur la vue, au plus la moitié de sa hauteur. À appeler après
+    /// [`Self::with_top`] et [`Self::with_text`].
+    pub fn with_band(mut self, band: f64) -> Self {
+        let free = self.logical().1 - self.bars();
+        self.band = self.tall(band).clamp(0.0, (free / 2.0).max(0.0));
+        self
+    }
+
+    /// Hauteur des bandes fixes au-dessus et au-dessous de la vue.
+    fn bars(&self) -> f64 {
+        self.tall(TOOLBAR) + self.tall(VIEWS) + self.tall(STATUS) + self.tall(COMMANDBAR)
     }
 
     /// Hauteur d'une bande au texte agrandi.
@@ -93,8 +111,7 @@ impl Layout {
             self.rail_width(),
             self.tall(TOOLBAR) + self.tall(VIEWS),
             (w - self.side_width() - self.rail_width()).max(1.0),
-            (h - self.tall(TOOLBAR) - self.tall(VIEWS) - self.tall(STATUS) - self.tall(COMMANDBAR))
-                .max(1.0),
+            (h - self.bars() - self.band).max(1.0),
         ]
     }
 
@@ -104,11 +121,11 @@ impl Layout {
         [v[0], self.tall(TOOLBAR), v[2], self.tall(VIEWS)]
     }
 
-    /// Barre de commande : bande sous la vue, de même largeur, hors de la surface de rendu
+    /// Barre de commande et bandeau de proposition : bande sous la vue, de même largeur, hors de la surface de rendu
     /// (S14.10, ADR 0001 : pas de superposition).
     pub fn commandbar(&self) -> [f64; 4] {
         let v = self.view();
-        [v[0], v[1] + v[3], v[2], self.tall(COMMANDBAR)]
+        [v[0], v[1] + v[3], v[2], self.tall(COMMANDBAR) + self.band]
     }
 
     /// Rail des métiers et palette, à gauche de la vue (S14.9).
@@ -200,6 +217,13 @@ mod tests {
         assert_eq!(l.view_px(), [220, 98, 740, 636]);
         assert_eq!(l.commandbar(), [220.0, 710.0, 740.0, 40.0]);
         assert_eq!(l.status(), [0.0, 750.0, 1280.0, 26.0]);
+        // Bandeau de proposition (S14.13) : pris sur la vue, jamais par-dessus.
+        let b = l.with_band(190.0);
+        assert_eq!(b.view(), [220.0, 74.0, 740.0, 446.0]);
+        assert_eq!(b.commandbar(), [220.0, 520.0, 740.0, 230.0]);
+        assert_eq!(b.status(), l.status());
+        let small = Layout::new(720, 300, 1.0).with_band(190.0);
+        assert_eq!(small.view()[3], 80.0);
     }
 
     #[test]
@@ -210,6 +234,9 @@ mod tests {
         assert_eq!(l.rail()[2], 384.0);
         assert_eq!(l.side()[2], 448.0);
         assert_eq!(l.view(), [384.0, 148.0, 448.0, 520.0]);
+        // Le bandeau de proposition grandit aussi, sans prendre plus de la moitié de la vue.
+        assert_eq!(l.with_band(100.0).view()[3], 320.0);
+        assert_eq!(l.with_band(190.0).view()[3], 260.0);
         // Valeurs absurdes : bornées.
         let same = Layout::new(1280, 800, 1.0);
         assert_eq!(same.with_text(f64::NAN), same);
