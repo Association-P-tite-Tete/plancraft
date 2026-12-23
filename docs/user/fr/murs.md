@@ -31,6 +31,7 @@ cloisons et doublages sont des murs d'un type plus mince.
   cliqué ; un carré hachuré accompagne le pointeur (`phase.demolish`).
 - L'outil **{{t:tool-defect-add}}** pose un repère numéroté (`defect.add`). Posé sur un mur, il le suit
   quand le mur bouge ; si le mur est supprimé, le repère reste à sa place.
+  Copier un mur ne copie pas ses repères.
 - Le panneau **{{t:panel-defects-name}}** liste les repères : déposez-y une photo sur une ligne, sa vignette
   s'affiche.
 

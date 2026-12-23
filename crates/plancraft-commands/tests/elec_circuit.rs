@@ -369,6 +369,41 @@ fn assert_readable(d: &Value) {
     }
 }
 
+/// #565 : une commande de volet compte pour un point sur un circuit de volets tant qu'aucun
+/// point d'utilisation n'y est relié, jamais sur un autre circuit.
+#[test]
+fn commandes_de_volet_comptees_sur_leur_circuit() {
+    let mut t = T::new();
+    let panel = t.panel();
+    let a = t.place("shutter_control", [1000.0, 0.0]);
+    let b = t.place("shutter_control", [2000.0, 0.0]);
+    let motor = t.place("cable_outlet", [3000.0, 0.0]);
+    let points = |t: &mut T, usage: &str, devices: Value| {
+        let c = t.circuit(
+            &panel,
+            json!({"usage": usage, "section_mm2": 1.5, "breaker_a": 16}),
+        )["circuit_id"]
+            .clone();
+        t.run(
+            "elec.circuit.assign",
+            json!({"circuit_id": c, "device_ids": devices}),
+        );
+        let list = t.circuits();
+        let row = list["circuits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["circuit_id"] == c)
+            .unwrap()["points"]
+            .clone();
+        t.run("elec.circuit.delete", json!({"circuit_id": c}));
+        row
+    };
+    assert_eq!(points(&mut t, "shutters", json!([a, b])), 2);
+    assert_eq!(points(&mut t, "shutters", json!([a, b, motor])), 1);
+    assert_eq!(points(&mut t, "lighting", json!([a, b])), 0);
+}
+
 /// #537 : 24 circuits sur 4 différentiels tiennent sur une feuille A3 à l'échelle 1:1, sans texte
 /// qui se chevauche.
 #[test]

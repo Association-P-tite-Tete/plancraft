@@ -31,6 +31,7 @@ walls of a thinner type.
   as demolished; a hatched square follows the pointer (`phase.demolish`).
 - The **{{t:tool-defect-add}}** tool places a numbered marker (`defect.add`). Placed on a wall, it follows
   the wall when it moves; if the wall is deleted, the marker stays where it is.
+  Copying a wall does not copy its markers.
 - The **{{t:panel-defects-name}}** panel lists the markers: drop a photo on a row and its thumbnail appears.
 
 See also: [openings](ouvertures.md), [rooms](pieces.md).

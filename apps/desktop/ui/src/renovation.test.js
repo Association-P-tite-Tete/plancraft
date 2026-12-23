@@ -118,8 +118,8 @@ describe("panneau Désordres (S24.19)", () => {
     expect(order()).toEqual(["D1", "D2", "D3"]);
   });
 
-  it("vignettes : quatre au plus par désordre, puis leur nombre ; une image illisible reste vide", async () => {
-    const photos = ["a", "b", "c", "d", "e", "f"].map((n) => ({ asset_id: n, media_type: "image/png", name: `${n}.png` }));
+  it("vignettes : quatre au plus par désordre, puis leur nombre ; une image illisible le dit", async () => {
+    const photos = ["a", "b", "c", "d", "e", "f"].map((n) => ({ asset_id: n, media_type: "image/png", name: n === "c" ? null : `${n}.png` }));
     answers["defect.list"] = () => ({ defects: [defect(1, 2, { photos }), defect(2, 1, { photos: photos.slice(0, 1) }), defect(3, 1)] });
     answers["asset.thumbnail"] = ({ args }) => {
       if (args.asset_id === "b") throw { code: "unsupported_image", message: "illisible" };
@@ -132,6 +132,8 @@ describe("panneau Désordres (S24.19)", () => {
     expect(first.getAttribute("src")).toBe("data:image/png;base64,img-a");
     expect(first.getAttribute("alt")).toBe("a.png");
     expect(row(1).querySelector("[data-defect-thumb-empty=b]").classList.contains("missing")).toBe(true);
+    expect(row(1).querySelector("[data-defect-thumb-empty=b]").getAttribute("aria-label")).toBe("b.png : image illisible");
+    expect(row(1).querySelector("[data-defect-thumb=c]").getAttribute("alt")).toBe("Photo sans nom");
     expect(row(1).querySelector("[data-defect-more]").textContent).toBe("+2");
     expect(row(2).querySelectorAll("[data-defect-thumb]").length).toBe(1);
     expect(row(3).querySelector(".thumbs")).toBeNull();

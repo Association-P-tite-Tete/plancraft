@@ -93,6 +93,9 @@
     }
   });
 
+  /** Nom d'une photo ; une photo ajoutée sans nom a un texte de repli. */
+  const photoName = (p) => p.name || t("defect-panel-photo");
+
   const nextOrder = () => (order = { null: "desc", desc: "asc", asc: null }[order]);
 
   // REQ-10 : niveau du désordre, sélection, puis cadrage sur son repère.
@@ -244,9 +247,11 @@
             <span class="thumbs">
               {#each d.photos.slice(0, SHOWN_PHOTOS) as p (p.asset_id)}
                 {#if images[p.asset_id]}
-                  <img src={images[p.asset_id]} alt={p.name ?? ""} title={p.name} data-defect-thumb={p.asset_id} />
+                  <img src={images[p.asset_id]} alt={photoName(p)} title={photoName(p)} data-defect-thumb={p.asset_id} />
                 {:else}
-                  <span class="thumb" class:missing={images[p.asset_id] === null} title={p.name} data-defect-thumb-empty={p.asset_id}></span>
+                  {@const broken = images[p.asset_id] === null}
+                  {@const text = broken ? t("defect-panel-photo-unreadable", { name: photoName(p) }) : photoName(p)}
+                  <span class="thumb" class:missing={broken} role="img" aria-label={text} title={text} data-defect-thumb-empty={p.asset_id}>{broken ? "?" : ""}</span>
                 {/if}
               {/each}
               {#if d.photos.length > SHOWN_PHOTOS}<span class="meta more" data-defect-more>+{d.photos.length - SHOWN_PHOTOS}</span>{/if}
@@ -288,7 +293,7 @@
   .meta { color: var(--muted); font-size: 0.923rem; flex-basis: 100%; }
   .thumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex-basis: 100%; }
   .thumbs img, .thumb { width: 40px; height: 40px; object-fit: cover; border: 1px solid var(--line); background: var(--surface-pressed); }
-  .thumb.missing { border-style: dashed; }
+  .thumb.missing { display: inline-flex; align-items: center; justify-content: center; border-style: dashed; color: var(--muted); }
   .more { flex-basis: auto; }
   .photo, .delete { min-width: 24px; min-height: 24px; display: inline-flex; align-items: center; justify-content: center; border: none; background: none; }
   .photo { position: relative; }

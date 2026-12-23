@@ -588,6 +588,35 @@ fn s24_19_le_desordre_suit_son_mur() {
     );
 }
 
+/// Mur pivoté par ses extrémités (`wall.update`) : la direction de la photo tourne avec lui ;
+/// étiré dans son axe, elle ne change pas.
+#[test]
+fn s24_19_direction_de_photo_mur_pivote() {
+    let mut t = T::new();
+    let w = t.wall([0.0, 0.0], [4000.0, 0.0]);
+    t.defect([1000.0, 100.0], json!({ "view_dir_deg": 270.0 }));
+    t.defect(
+        [1000.0, 100.0],
+        json!({ "wall_id": null, "view_dir_deg": 270.0 }),
+    );
+    let dir = |t: &T, i: usize| t.project().defects[i].view_dir_deg.unwrap();
+    t.followed(
+        "wall.update",
+        json!({ "wall_id": w, "end": [6000, 0] }),
+        |t| assert_eq!(dir(t, 0), 270.0),
+    );
+    t.followed(
+        "wall.update",
+        json!({ "wall_id": w, "end": [0, 4000] }),
+        |t| {
+            near(t.at(0), [-100.0, 1000.0]);
+            let d = dir(t, 0);
+            assert!(d.min(360.0 - d) < 0.01, "{d}");
+            assert_eq!(dir(t, 1), 270.0, "désordre libre");
+        },
+    );
+}
+
 /// Étirer : sans effet tant que le désordre reste sur le mur ; raccourci, il reste au bout, et
 /// retrouve sa place si le mur est rallongé. Épaissi, le désordre reste sur la face.
 #[test]

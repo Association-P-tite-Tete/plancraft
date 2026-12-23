@@ -19,6 +19,9 @@ met à jour le ticket « Veille réglementaire : règles à revérifier » quand
 
 Les entrées antérieures au 2026-12-19 ont été reconstituées depuis l'historique du dépôt.
 
+## 2026-12-23 — S05.4 décence, règle validée (#578)
+- `fr.decence.main_room` : valeurs inchangées (9 m² et 2,20 m, ou 20 m³, seuils compris) ; passe de `unverified` à `verified` le 2026-12-23 (Association P'tite Tête) pour le critère dimensionnel national (décret n° 2002-120, art. 4 ; surface et volume habitables : CCH, art. R. 156-1). Résumé complété : règlement sanitaire départemental et colocation à baux individuels hors de la règle.
+
 ## 2026-12-23 — S05.4 décence, texte relu sans changement de valeur (#355)
 - `fr.decence.main_room` : valeurs inchangées ; source précisée (décret n° 2002-120, art. 4, version consolidée en vigueur au 1er avril 2026, consultée le 2026-12-19) ; reste `unverified` jusqu'à sa relecture.
 

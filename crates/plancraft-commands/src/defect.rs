@@ -277,6 +277,19 @@ fn anchored(p: &Project, d: &Defect, a: &ElecAnchor) -> Option<[f64; 2]> {
     Some(round_point(f.at(t, f.face(a.side) + out)))
 }
 
+/// Mur `wall_id` tourné de `turned` degrés : la direction de prise de vue de ses désordres tourne
+/// avec lui. L'étape d'annulation vient de [`follow_walls`].
+pub(crate) fn turn_views(defects: &mut [Defect], wall_id: ProjectId, turned: f64) {
+    if turned.abs() < 1e-6 {
+        return;
+    }
+    for d in defects.iter_mut() {
+        if d.wall.as_ref().is_some_and(|a| a.wall_id == wall_id) {
+            d.view_dir_deg = d.view_dir_deg.map(|v| norm(v + turned));
+        }
+    }
+}
+
 /// Suite de toute commande modifiante (S24.19) : les désordres rattachés aux murs qui ont bougé
 /// les suivent ; ceux dont le mur a disparu restent en place, libres. Rend, par document,
 /// l'étape d'annulation qui remet les désordres d'avant.
