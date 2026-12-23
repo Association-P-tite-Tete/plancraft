@@ -876,3 +876,51 @@ fn titre_d_une_fenetre_etroite_a_cote_d_une_autre() {
         }
     }
 }
+
+/// #571 : entre le bord de la feuille et une voisine, la mention des réseaux passe à la ligne ;
+/// rien ne touche la voisine ni ne sort du cadre.
+#[test]
+fn mention_des_reseaux_entre_le_bord_et_une_voisine() {
+    let mut t = T::new();
+    t.wall(json!([[0, 0], [8000, 0]]));
+    let l = t.level.clone();
+    let view = T::id(
+        &t.ok(
+            "view.save",
+            json!({"name": "Rez-de-chaussée", "level_id": l, "scale": "1:50"}),
+        )["view_id"],
+    );
+    let a1 = t.sheet("A1", "landscape");
+    let frame = t.get_sheet(&a1).frame();
+    let mut add = |x: f64, networks: Value| {
+        T::id(
+            &t.ok(
+                "viewport.add",
+                json!({"sheet_id": a1, "view_id": view, "rect_mm": [x, 300, 20, 100],
+                   "center": [90000, 90000], "networks": networks}),
+            )["viewport_id"],
+        )
+    };
+    let narrow = add(frame[0], json!(["electrical", "plumbing"]));
+    add(frame[0] + 30.0, json!([]));
+    let texts: Vec<_> = t
+        .scene(&a1)
+        .items
+        .into_iter()
+        .filter(|it| it.object_id.to_string() == narrow && it.text.is_some())
+        .collect();
+    assert!(texts.len() > 4, "{}", texts.len());
+    for (k, it) in texts.iter().enumerate() {
+        let b = it.bbox();
+        assert!(
+            b[0] >= frame[0] - 1e-6 && b[2] <= frame[0] + 30.0,
+            "{:?} {b:?}",
+            it.text
+        );
+        // Les lignes ne se recouvrent pas.
+        for o in &texts[k + 1..] {
+            let q = o.bbox();
+            assert!(b[1] >= q[3] || b[3] <= q[1], "{:?} {:?}", it.text, o.text);
+        }
+    }
+}

@@ -369,36 +369,39 @@ fn title_items(p: &Project, sheet: &Sheet, vp: &Viewport, drawn: &[Item]) -> Vec
     };
     let r = vp.rect_mm;
     let span = title_span(sheet, vp);
-    let title = plancraft_geom::dimension::wrap_text(
-        &title,
-        TITLE_MM,
-        r[2].max(TITLE_MIN_WIDTH_MM.min(span[1] - span[0])),
-    );
-    let lines = title.len();
-    let mut rows: Vec<(String, f64, f64)> = title
-        .into_iter()
-        .enumerate()
-        .map(|(k, t)| {
-            let above = (lines - 1 - k) as f64 * TITLE_PITCH_MM;
-            (t, TITLE_MM, TITLE_BASE_MM + above)
-        })
-        .collect();
+    let width = r[2].max(TITLE_MIN_WIDTH_MM.min(span[1] - span[0]));
+    let wrap = |t: &str, size: f64| plancraft_geom::dimension::wrap_text(t, size, width);
+    // Sous le titre : l'échelle, puis les réseaux ajoutés à la vue (le cheminement électrique est
+    // de principe).
+    let mut small = Vec::new();
     if !matches!(v, PlacedView::Diagram(_)) {
         let s = tr("sheet-title-scale", "scale", scale.to_string());
-        rows.push((s, TITLE_SCALE_MM, TITLE_SCALE_BASE_MM));
+        small.extend(wrap(&s, TITLE_SCALE_MM));
     }
-    // Réseaux ajoutés à la vue, sous l'échelle : le cheminement électrique est de principe.
+    let scale_lines = small.len().min(1);
     for n in &vp.networks {
         let key = match n {
             ViewNetwork::Electrical => "sheet-title-networks-electrical",
             ViewNetwork::Plumbing => "sheet-title-networks-plumbing",
         };
-        let text = tr(key, "", String::new());
-        for row in &mut rows {
-            row.2 += TITLE_NOTE_PITCH_MM;
-        }
-        rows.push((text, TITLE_SCALE_MM, TITLE_SCALE_BASE_MM));
+        small.extend(wrap(&tr(key, "", String::new()), TITLE_SCALE_MM));
     }
+    // Lignes de bas en haut : la dernière reste à sa place, chacune relève celles du dessus.
+    let raised = (small.len() - scale_lines) as f64 * TITLE_NOTE_PITCH_MM;
+    let title = wrap(&title, TITLE_MM);
+    let (lines, notes) = (title.len(), small.len());
+    let rows: Vec<(String, f64, f64)> = title
+        .into_iter()
+        .enumerate()
+        .map(|(k, t)| {
+            let above = (lines - 1 - k) as f64 * TITLE_PITCH_MM;
+            (t, TITLE_MM, TITLE_BASE_MM + raised + above)
+        })
+        .chain(small.into_iter().enumerate().map(|(k, t)| {
+            let above = (notes - 1 - k) as f64 * TITLE_NOTE_PITCH_MM;
+            (t, TITLE_SCALE_MM, TITLE_SCALE_BASE_MM + above)
+        }))
+        .collect();
     let last = rows.iter().map(|r| r.2).fold(f64::INFINITY, f64::min);
     let top = TITLE_MM + rows.first().map_or(TITLE_BASE_MM, |r| r.2);
     let half = [
@@ -411,9 +414,7 @@ fn title_items(p: &Project, sheet: &Sheet, vp: &Viewport, drawn: &[Item]) -> Vec
     // Titre `dy` plus bas que sa place dans le cadre : traits croisés, autre fenêtre touchée.
     let f = sheet.frame();
     let middle = r[0] + r[2] / 2.0;
-    let x = centered(middle, half[0], span)
-        .or_else(|| centered(middle, half[0], [f[0], f[2]]))
-        .unwrap_or(middle);
+    let x = centered(middle, half[0], span).unwrap_or(middle.max(f[0]).min(f[2]));
     let look = |dy: f64| {
         let c = [x, r[1] + (top + last) / 2.0 - dy];
         let box_ = [

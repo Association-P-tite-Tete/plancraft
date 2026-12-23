@@ -798,10 +798,10 @@ pub struct ListedViewport {
     pub clipped: bool,
     /// Noms de repères de coupe et d'élévation trop grands pour le cadre : ils n'y sont pas
     /// dessinés.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hidden_names: Vec<String>,
     /// Réseaux dessinés par-dessus la vue (S08.7).
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub networks: Vec<ViewNetwork>,
 }
 
