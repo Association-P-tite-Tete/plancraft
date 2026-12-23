@@ -9,6 +9,8 @@ order: 12
 In **{{t:menu-view-panels}}**, the **{{t:panel-takeoff-name}}** panel gives the quantities read from
 the plan (`takeoff.compute`), grouped by lot, room or phase. A click on a line selects its objects.
 
+![Quantities panel](/guide/captures/en/metres.png)
+
 ## Estimate
 
 The Estimate tab applies your prices to the quantities (`estimate.build`): net total, VAT per rate

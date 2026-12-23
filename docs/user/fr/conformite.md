@@ -11,6 +11,8 @@ projet : règles du pays, escaliers, évacuations et cuisine (`checks.run`). Les
 erreurs, avertissements et conseils. La liste se met à jour quand vous modifiez le plan ; le choix
 **{{t:panel-checks-source}}** n'affiche qu'un seul contrôle.
 
+![Panneau Conformité avec une règle dépliée](/guide/captures/fr/conformite.png)
+
 ## Aller à l'objet
 
 Un clic sur un point sélectionne l'objet concerné, ouvre son niveau et le cadre dans la vue.
@@ -29,6 +31,8 @@ Chaque critère montre la valeur mesurée et le minimum. Sous un rampant, la hau
 plus basse de la partie habitable, et le volume suit la pente.
 Une pièce sans plafond défini prend la hauteur du niveau, et le panneau le signale. Un projet divisé donne un résultat
 par lot de type logement.
+
+![Onglet Décence](/guide/captures/fr/conformite-decence.png)
 
 Ce contrôle s'arrête au critère national. Le règlement sanitaire départemental peut être plus strict :
 vérifiez-le auprès de la mairie. Une colocation à baux individuels a ses propres critères, que PlanCraft

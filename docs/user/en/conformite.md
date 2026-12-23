@@ -11,6 +11,8 @@ project: country rules, stairs, drainage and kitchen (`checks.run`). The points 
 errors, warnings and advice. The list updates when you change the plan; the
 **{{t:panel-checks-source}}** choice shows a single check.
 
+![Checks panel with a rule expanded](/guide/captures/en/conformite.png)
+
 ## Going to the object
 
 A click on a point selects the object, opens its level and frames it in the view.
@@ -29,6 +31,8 @@ criterion shows the measured value and the minimum. Under a sloped ceiling, the 
 lowest of the habitable part, and the volume follows the slope. A room with no ceiling defined takes
 the level height, and the panel says so. A divided project gives one result
 per dwelling lot.
+
+![Decent housing tab](/guide/captures/en/conformite-decence.png)
 
 This check stops at the national criterion. Local health regulations may be stricter: check them with
 the town hall. A house share with individual leases has its own criteria, which PlanCraft does not
