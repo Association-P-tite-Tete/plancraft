@@ -178,7 +178,7 @@ fn motion(d: &Drag) -> Option<Transform> {
 }
 
 impl Desktop {
-    fn project_of_doc<T>(&self, read: impl FnOnce(&Project) -> T) -> Option<T> {
+    pub(crate) fn project_of_doc<T>(&self, read: impl FnOnce(&Project) -> T) -> Option<T> {
         let doc = self.doc.as_ref()?;
         let ws = self.ws();
         ws.doc(doc).ok().map(|d| read(&d.project))
@@ -216,6 +216,7 @@ impl Desktop {
     /// Bouton gauche enfoncé au pixel `px` : saisit une poignée, ou commence un rectangle de
     /// sélection si le pointeur s'éloigne ensuite.
     pub fn press(&mut self, px: [f64; 2]) -> Result<(), UiError> {
+        self.hide_keyboard_cursor();
         self.press = Some(Press::Pending(px));
         self.marquee = None;
         if self.drag.is_some() || !matches!(self.tool, Tool::Select) || self.elsewhere(px) {
@@ -432,6 +433,7 @@ impl Desktop {
                 rgba: selection_rgba(),
             });
         }
+        out.extend(self.keyboard_overlay(px_per_mm));
         out.retain(|o| !o.strokes.is_empty());
         out
     }

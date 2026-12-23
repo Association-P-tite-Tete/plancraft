@@ -93,12 +93,12 @@
   ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
   .recent ul { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
   .recent li { display: grid; gap: 4px; }
-  .open { display: grid; gap: 2px; text-align: left; padding: 6px; border: 1px solid var(--line, #ddd); border-radius: var(--radius-2, 6px); background: var(--surface, #fff); }
-  img, .nothumb { width: 100%; aspect-ratio: 4 / 3; height: auto; background: var(--surface-2, #f3f4f6); border-radius: 4px; }
+  .open { display: grid; gap: 2px; text-align: left; padding: 6px; border: 1px solid var(--line, #ddd); border-radius: var(--radius-2, 6px); background: var(--surface-paper); }
+  img, .nothumb { width: 100%; aspect-ratio: 4 / 3; height: auto; background: var(--surface-pressed); border-radius: 4px; }
   .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .date, small, .empty { color: var(--ink-2, #666); font-size: 0.8rem; }
+  .date, small, .empty { color: var(--muted); font-size: 0.8rem; }
   .missing { opacity: 0.55; }
-  .gone { color: var(--danger, #b91c1c); font-size: 0.8rem; }
+  .gone { color: var(--warn); font-size: 0.8rem; }
   .start { display: grid; align-content: start; gap: 8px; }
   .templates button { display: flex; justify-content: space-between; width: 100%; }
 </style>

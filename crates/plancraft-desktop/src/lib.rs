@@ -16,6 +16,7 @@ pub mod help;
 pub mod home;
 pub mod inspector;
 pub mod journal;
+pub mod keyboard;
 pub mod lang;
 pub mod layout;
 pub mod log;
@@ -96,6 +97,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "diagnostic-status-",
     "diagnostic-usage-",
     "dossier-section-",
+    "a11y-",
     "export-dialog-",
     "export-format-",
     "export-option-",
@@ -303,6 +305,8 @@ pub struct Desktop {
     drag: Option<handles::Drag>,
     /// Bouton gauche enfoncé (S24.17).
     press: Option<selection::Press>,
+    /// Repère déplacé aux flèches, en mm (S14.14) ; absent quand la souris a la main.
+    keyboard_cursor: Option<[f64; 2]>,
     /// Rectangle de sélection en cours (S24.17).
     marquee: Option<plancraft_render::selection_box::SelectionBox>,
     /// Contours de la sélection au début du glissement d'une poignée (S24.17/REQ-09).
@@ -428,6 +432,7 @@ impl Desktop {
             drag: None,
             press: None,
             marquee: None,
+            keyboard_cursor: None,
             ghost: Vec::new(),
             snap_suspended: false,
             annotation_view: PLAN_VIEW.to_owned(),
@@ -2139,6 +2144,12 @@ impl Desktop {
 
     /// Pointeur dans la vue : sélection par clic, ou point de l'outil en cours (REQ-04).
     pub fn pointer(&mut self, event: Pointer) -> Result<(), UiError> {
+        self.hide_keyboard_cursor();
+        self.pointer_at(event)
+    }
+
+    /// Évènement de pointage, de la souris ou du repère clavier (S14.14).
+    pub(crate) fn pointer_at(&mut self, event: Pointer) -> Result<(), UiError> {
         let px = match event {
             Pointer::Move(p) | Pointer::Click(p) => p,
         };
@@ -2429,6 +2440,11 @@ impl Desktop {
         if self.sheet_key(key) {
             return Ok(());
         }
+        if self.keyboard_key(key)? {
+            return Ok(());
+        }
+        // Maj ne change que le pas du repère clavier (S14.14).
+        let key = key.strip_prefix(keyboard::FINE).unwrap_or(key);
         if let Some(drag) = &mut self.drag {
             match key {
                 "Enter" => return self.end_handle().map(|_| ()),
