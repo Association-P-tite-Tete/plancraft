@@ -30,15 +30,20 @@ async function start() {
   const app = new PlanCraft(navigator.language || "fr");
   let shell;
   let frame = 0;
+  // Images présentées : les essais attendent qu'il augmente plutôt qu'un délai fixe (S26.3).
+  let frames = 0;
   const redraw = () => {
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
       try {
         shell?.drawOverlay(JSON.parse(app.present()));
-      } catch {
+      } catch (e) {
+        // Image non présentée : signalée, sinon un canevas resté sur l'image précédente passe inaperçu.
+        console.warn("plancraft: present", e);
         shell?.drawOverlay(null);
       }
+      document.documentElement.dataset.frame = String(++frames);
     });
   };
   const props = $state({
@@ -74,7 +79,13 @@ async function start() {
     cancelExport: printer.cancelExport,
     print: printer.print,
   });
-  props.files = files.run;
+  // Boutons de fichiers de la page : les panneaux relisent l'état une fois le projet ouvert
+  // (nom du projet, niveaux), comme après un projet gardé dans le navigateur.
+  props.files = (action) =>
+    files.run(action).then((out) => {
+      props.backend.changed();
+      return out;
+    });
   props.onopenstored = (name) => files.openStored(name).then(() => props.backend.changed());
   // S25.9/REQ-07, REQ-10 : fichiers déposés, un `file.open_any` chacun.
   props.ondropfiles = (list) =>
