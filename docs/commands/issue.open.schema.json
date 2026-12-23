@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Ouvre une remarque : la vue 3D reprend la caméra du point de vue et les objets liés sont sélectionnés.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "issue_not_found",
+    "viewpoint_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "issue_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "viewpoint_id": {
+        "default": null,
+        "description": "Point de vue ; absent : le premier.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "issue_id"
+    ],
+    "title": "OpenInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "camera": {
+        "description": "Caméra appliquée.",
+        "type": "boolean"
+      },
+      "missing_guids": {
+        "description": "GlobalId sans objet dans le projet.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "object_ids": {
+        "description": "Objets sélectionnés.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "view_id": {
+        "description": "Vue 3D réglée.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "view_id",
+      "camera",
+      "object_ids",
+      "missing_guids"
+    ],
+    "title": "OpenOutput",
+    "type": "object"
+  },
+  "title": "issue.open"
+}

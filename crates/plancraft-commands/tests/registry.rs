@@ -363,11 +363,14 @@ fn req11_message_francais() {
 fn req12_repli_francais() {
     let (reg, _) = registry();
     let e = err(&reg, "test.echo", json!({"text": 42}));
+    // Clé gardée exprès sans traduction anglaise (catalogue « test ») : repli sur le français.
+    let mut untranslated = plancraft_commands::CommandError::new("invalid_input");
+    untranslated.message_key = "test-untranslated".to_owned();
     assert!(
-        !i18n::has_key("en", &e.message_key),
+        !i18n::has_key("en", &untranslated.message_key),
         "le test suppose la clé absente en anglais"
     );
-    assert_eq!(e.message("en"), e.message("fr"));
+    assert_eq!(untranslated.message("en"), untranslated.message("fr"));
     // Langue inconnue : français aussi ; clé traduite : anglais
     assert_eq!(e.message("xx"), e.message("fr"));
     let nf = err(&reg, "nope.nope", json!({}));

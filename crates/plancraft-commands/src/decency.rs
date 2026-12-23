@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::project::Workspace;
 use crate::surface::{report_with, ReportPhase};
-use crate::{CommandError, CommandInfo, Query, Registry};
+use crate::{CommandError, CommandInfo, Example, Query, Registry};
 
 /// Nom de la règle de décence dans le domaine `decence`.
 const RULE: &str = "main_room";
@@ -125,6 +125,10 @@ impl CommandInfo for DecencyCheck {
     const NAME: &'static str = "decency.check";
     const SUMMARY_KEY: &'static str = "decency-check-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found", "lot_not_found"];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1"}"#,
+        output: r#"{"rule_ids": ["fr.decence.main_room", "fr.surface.habitable"], "sources": [{"rule_id": "fr.decence.main_room", "jurisdiction": "FR", "verified": false}], "thresholds": {"min_area": 9.0, "min_ceiling_height": 2200.0, "min_volume": 20.0}, "dwellings": [{"ok": false, "rooms": []}], "warnings": [{"code": "rule_unverified", "rule_id": "fr.decence.main_room"}, {"code": "profile_not_rental"}]}"#,
+    }];
 }
 
 /// Pièce principale possible : pièce de séjour ou de sommeil, ou pièce sans usage.

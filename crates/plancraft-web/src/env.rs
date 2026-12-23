@@ -13,6 +13,9 @@ use plancraft_commands::{Env, IoError};
 #[derive(Default)]
 pub struct WebEnv {
     files: Mutex<BTreeMap<String, Vec<u8>>>,
+    /// Projets gardés dans le stockage privé de l'origine, par nom (S25.1/REQ-13) : la page
+    /// tient cette liste à jour ; un récent `/<nom>` existe s'il y est.
+    stored: Mutex<Vec<String>>,
 }
 
 fn not_found(path: &str) -> IoError {
@@ -38,6 +41,36 @@ impl WebEnv {
         self.files().get(path).cloned()
     }
 
+    /// Contenu d'un fichier, retiré de la mémoire.
+    pub fn take(&self, path: &str) -> Option<Vec<u8>> {
+        self.files().remove(path)
+    }
+
+    /// Entrées du stockage de l'application (`data:`) utiles à une commande d'export : tout sauf
+    /// les récupérations et archives des projets.
+    pub fn shared_data(&self) -> Vec<String> {
+        self.files()
+            .keys()
+            .filter(|k| k.starts_with("data:") && !k.starts_with("data:projects/"))
+            .cloned()
+            .collect()
+    }
+
+    /// Noms des projets gardés dans le navigateur.
+    pub fn set_stored(&self, names: Vec<String>) {
+        *self.stored.lock().unwrap_or_else(|e| e.into_inner()) = names;
+    }
+
+    /// Entrées du stockage de l'application dont la clé commence par `prefix`.
+    pub fn data_entries(&self, prefix: &str) -> BTreeMap<String, Vec<u8>> {
+        let start = format!("data:{prefix}");
+        self.files()
+            .iter()
+            .filter(|(k, _)| k.starts_with(&start))
+            .map(|(k, v)| (k["data:".len()..].to_owned(), v.clone()))
+            .collect()
+    }
+
     fn read(&self, key: &str) -> Result<Vec<u8>, IoError> {
         self.files().get(key).cloned().ok_or_else(|| not_found(key))
     }
@@ -54,6 +87,17 @@ impl Env for WebEnv {
 
     fn read_file(&self, path: &str) -> Result<Vec<u8>, IoError> {
         self.read(path)
+    }
+
+    fn file_exists(&self, path: &str) -> bool {
+        let name = path.trim_start_matches('/');
+        self.files().contains_key(path)
+            || self
+                .stored
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .iter()
+                .any(|s| s == name)
     }
 
     fn write_file_atomic(&self, path: &str, bytes: &[u8]) -> Result<(), IoError> {
@@ -113,8 +157,10 @@ fn now() -> i64 {
 #[cfg(target_arch = "wasm32")]
 fn random() -> [u8; 10] {
     let mut b = [0u8; 10];
-    let filled = web_sys::window()
-        .and_then(|w| w.crypto().ok())
+    // Lu sur l'objet global : un worker n'a pas de `window`.
+    let filled = js_sys::Reflect::get(&js_sys::global(), &"crypto".into())
+        .ok()
+        .and_then(|c| wasm_bindgen::JsCast::dyn_into::<web_sys::Crypto>(c).ok())
         .is_some_and(|c| c.get_random_values_with_u8_array(&mut b).is_ok());
     if !filled {
         for x in &mut b {

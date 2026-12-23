@@ -378,30 +378,38 @@ fn req07_profil_pas_location() {
 fn req08_regle_non_verifiee_signalee() {
     let mut t = T::new(2500.0);
     t.room(3000.0, 3200.0);
-    // Règle du pack France vérifiée (2026-12-19) : pas d'avertissement pour elle.
-    let out = t.check();
-    assert_eq!(out["sources"][0]["verified"], true);
-    assert!(!out["warnings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|w| w["rule_id"] == "fr.decence.main_room"));
-    // Règle non vérifiée : signalée, résultats donnés quand même.
-    let refs = referential(|r| {
-        let v = r["versions"][0].as_object_mut().unwrap();
-        v.insert("status".into(), json!("unverified"));
-        v.remove("verified_on");
-        v.remove("verified_by");
-    });
+    let cited = |out: &Value| {
+        out["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|w| w["code"] == "rule_unverified" && w["rule_id"] == "fr.decence.main_room")
+    };
+    let status = |s: &'static str| {
+        referential(move |r| {
+            let v = r["versions"][0].as_object_mut().unwrap();
+            v.insert("status".into(), json!(s));
+            v.remove("verified_on");
+            v.remove("verified_by");
+            if s == "verified" {
+                v.insert("verified_on".into(), json!("2026-12-19"));
+                v.insert("verified_by".into(), json!("Test"));
+            }
+        })
+    };
     let p = &t.ws.docs[&t.doc].project;
-    let out =
-        serde_json::to_value(check_with(p, &refs, None, ReportPhase::Projected).unwrap()).unwrap();
-    assert!(out["warnings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|w| w["code"] == "rule_unverified" && w["rule_id"] == "fr.decence.main_room"));
+    let check = |refs| {
+        serde_json::to_value(check_with(p, &refs, None, ReportPhase::Projected).unwrap()).unwrap()
+    };
+    // Règle non vérifiée : signalée, résultats donnés quand même.
+    let out = check(status("unverified"));
+    assert_eq!(out["sources"][0]["verified"], false);
+    assert!(cited(&out));
     assert_eq!(out["dwellings"][0]["ok"], true);
+    // Règle vérifiée : pas d'avertissement pour elle.
+    let out = check(status("verified"));
+    assert_eq!(out["sources"][0]["verified"], true);
+    assert!(!cited(&out));
 }
 
 #[test]

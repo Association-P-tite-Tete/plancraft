@@ -53,7 +53,7 @@ fn project() -> (Project, ProjectId) {
 fn req09_taille_papier_dans_la_scene() {
     let (p, _) = project();
     for scale in [50, 100] {
-        let items = plancraft_render::room_label::plan_items(&p, scale);
+        let items = plancraft_render::room_label::plan_items(&p, scale, &[]);
         assert!(!items.is_empty());
         let ys: Vec<f64> = items
             .iter()
@@ -79,7 +79,7 @@ fn req09_texte_de_2_5_mm_au_1_50_et_au_1_100() {
     };
     for scale in [50, 100] {
         let scene = Scene {
-            items: plancraft_render::room_label::plan_items(&p, scale),
+            items: plancraft_render::room_label::plan_items(&p, scale, &[]),
             ..Default::default()
         };
         let v = PlanView {
@@ -103,4 +103,34 @@ fn req09_texte_de_2_5_mm_au_1_50_et_au_1_100() {
             "1:{scale} : {px} px, attendu {expected:.1}"
         );
     }
+}
+
+/// Une étiquette automatique s'écarte de ce qu'elle croiserait ; déplacée à la main, elle reste.
+#[test]
+fn etiquette_ecartee_d_une_cote() {
+    use plancraft_render::scene::{Item, Shape};
+    let (mut p, level) = project();
+    let line = |y: f64| Item {
+        text: None,
+        object_id: id(9),
+        level_id: level,
+        category: "dimension".into(),
+        version: 0,
+        shape: Shape::Polyline(vec![[0.0, y], [8000.0, y]]),
+        layers: Vec::new(),
+        stroke: true,
+    };
+    let span = |items: &[Item]| {
+        items
+            .iter()
+            .flat_map(|it| it.shape.points().iter().map(|q| q[1]))
+            .fold((f64::MAX, f64::MIN), |(a, b), y| (a.min(y), b.max(y)))
+    };
+    let drawn = [line(3000.0)];
+    let (lo, hi) = span(&plancraft_render::room_label::plan_items(&p, 50, &drawn));
+    assert!(lo > 3000.0 || hi < 3000.0, "{lo} {hi}");
+    assert!((lo + hi) / 2.0 - 3000.0 < 400.0, "au plus près : {lo} {hi}");
+    p.levels[0].rooms[0].label_point = Some([4000.0, 3000.0]);
+    let (lo, hi) = span(&plancraft_render::room_label::plan_items(&p, 50, &drawn));
+    assert!(lo < 3000.0 && hi > 3000.0, "{lo} {hi}");
 }

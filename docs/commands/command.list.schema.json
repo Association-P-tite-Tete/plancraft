@@ -8,7 +8,24 @@
   "input": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
-    "description": "Entrée de `command.list` : aucun paramètre.",
+    "description": "Entrée de `command.list`.",
+    "properties": {
+      "tools": {
+        "default": false,
+        "description": "Rend aussi la liste à plat des outils, avec leur commande et leur geste (S24.1/REQ-02).",
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
+      "trade": {
+        "default": null,
+        "description": "Seulement les commandes qui déclarent un outil de ce métier (S14.9/REQ-02) :\n`structure`, `openings`, `rooms`, `electricity`, `water`, `kitchen_bath`, `dimensions`,\n`layout`.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
     "title": "ListInput",
     "type": "object",
     "x-plancraft-mode": "simple"
@@ -16,6 +33,51 @@
   "kind": "read",
   "output": {
     "$defs": {
+      "Gesture": {
+        "description": "Geste de la souris qui remplit l'entrée de la commande d'un outil (S24.1/REQ-01).",
+        "oneOf": [
+          {
+            "const": "point",
+            "description": "Un clic : le point cliqué (`point`, `center` ou `origin`).",
+            "type": "string"
+          },
+          {
+            "const": "host",
+            "description": "Un clic sur un objet hôte : `<hôte>_id` et `offset`, position le long de l'hôte (mm).",
+            "type": "string"
+          },
+          {
+            "const": "segment",
+            "description": "Deux points : `line`, `points`, `start` et `end`, ou `origin` et `direction_deg`.",
+            "type": "string"
+          },
+          {
+            "const": "polyline",
+            "description": "Une suite de points terminée par Entrée ou double-clic : `points`.",
+            "type": "string"
+          },
+          {
+            "const": "polygon",
+            "description": "Un contour fermé en recliquant le premier point : `polygon` ou `points`.",
+            "type": "string"
+          },
+          {
+            "const": "rectangle",
+            "description": "Deux coins opposés : les 4 sommets dans `polygon` ou `points`.",
+            "type": "string"
+          },
+          {
+            "const": "apply",
+            "description": "Exécution sur la sélection ou l'objet visé, sans point (outil d'application).",
+            "type": "string"
+          },
+          {
+            "const": "anchors",
+            "description": "Accroches visées sous le curseur (S24.10) : point d'un objet `{object_id, ref}` ou point\nlibre, via `dimension.anchor_at` ; remplit `anchors`, `target` et `text_point`, ou\n`object_ref` et `point`.",
+            "type": "string"
+          }
+        ]
+      },
       "Kind": {
         "description": "Nature d'une commande, d'après le trait qu'elle implémente (REQ-07).",
         "oneOf": [
@@ -47,12 +109,160 @@
           },
           "summary_key": {
             "type": "string"
+          },
+          "tools": {
+            "description": "Outils de l'interface qui exécutent la commande (S14.9) : métier, icône, rang, niveau,\nraccourci, valeurs par défaut ; absent si elle n'en déclare aucun.",
+            "items": {
+              "$ref": "#/$defs/Tool"
+            },
+            "type": "array"
           }
         },
         "required": [
           "name",
           "kind",
           "summary_key"
+        ],
+        "type": "object"
+      },
+      "ListedTool": {
+        "description": "Un outil de la liste à plat (`tools: true`) : sa commande, son geste et les champs que le\ngeste remplit.",
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "defaults": {
+            "additionalProperties": true,
+            "description": "Valeurs passées à la commande par l'outil.",
+            "type": "object"
+          },
+          "fills": {
+            "description": "Champs d'entrée remplis par le geste, lus dans le schéma de la commande.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "gesture": {
+            "$ref": "#/$defs/Gesture",
+            "description": "Geste de la souris (S24.1/REQ-02)."
+          },
+          "host": {
+            "description": "Catégorie de l'objet hôte du geste `host`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "level": {
+            "$ref": "#/$defs/Mode",
+            "description": "`simple` ou `advanced` : le mode simple masque les outils avancés (REQ-05)."
+          },
+          "rank": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "shortcut": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trade": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command",
+          "id",
+          "trade",
+          "icon",
+          "rank",
+          "level",
+          "gesture"
+        ],
+        "type": "object"
+      },
+      "Mode": {
+        "description": "Mode de l'interface.",
+        "oneOf": [
+          {
+            "const": "simple",
+            "description": "Peu d'outils, paramètres avancés masqués et remplis par les valeurs du profil.",
+            "type": "string"
+          },
+          {
+            "const": "advanced",
+            "description": "Tous les outils et tous les paramètres.",
+            "type": "string"
+          }
+        ]
+      },
+      "Tool": {
+        "description": "Bloc `tool` d'une commande, tel que `command.list` le rend (REQ-02).",
+        "properties": {
+          "defaults": {
+            "additionalProperties": true,
+            "description": "Valeurs passées à la commande par l'outil.",
+            "type": "object"
+          },
+          "fills": {
+            "description": "Champs d'entrée remplis par le geste, lus dans le schéma de la commande.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "gesture": {
+            "$ref": "#/$defs/Gesture",
+            "description": "Geste de la souris (S24.1/REQ-02)."
+          },
+          "host": {
+            "description": "Catégorie de l'objet hôte du geste `host`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "level": {
+            "$ref": "#/$defs/Mode",
+            "description": "`simple` ou `advanced` : le mode simple masque les outils avancés (REQ-05)."
+          },
+          "rank": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "shortcut": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trade": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "trade",
+          "icon",
+          "rank",
+          "level",
+          "gesture"
         ],
         "type": "object"
       }
@@ -63,6 +273,13 @@
       "commands": {
         "items": {
           "$ref": "#/$defs/ListedCommand"
+        },
+        "type": "array"
+      },
+      "tools": {
+        "description": "Outils déclarés, triés par métier puis rang ; seulement avec `tools: true`.",
+        "items": {
+          "$ref": "#/$defs/ListedTool"
         },
         "type": "array"
       }

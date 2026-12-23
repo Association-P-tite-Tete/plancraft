@@ -1,0 +1,70 @@
+// Panneau Conformité (S24.13) : mise en forme seule. Résultats, gravités, valeurs et limites
+// viennent de `checks.run` ; explications de `rules.explain` (INV-7 : aucun seuil ici).
+
+/** Vue plan de l'application, cadrée sur les objets d'un résultat (REQ-09). */
+export const PLAN_VIEW = "plan";
+
+/** Gravités, de la plus forte à la plus faible (REQ-08). */
+export const SEVERITIES = ["error", "warning", "advice"];
+
+/** Groupes par gravité, avec leur compte, sans groupe vide. */
+export function bySeverity(findings = []) {
+  return SEVERITIES.map((severity) => {
+    const items = findings.filter((f) => f.severity === severity);
+    return { severity, count: items.length, items };
+  }).filter((g) => g.count);
+}
+
+/** Message traduit d'un résultat, avec ses paramètres. */
+export function message(t, f) {
+  return t(f.message_key, { ...(f.params ?? {}) });
+}
+
+/** Clé de traduction d'une source (`stair.check` → `checks-source-stair`). */
+export function sourceKey(source) {
+  return `checks-source-${source.split(".")[0]}`;
+}
+
+/**
+ * Limite le rythme d'un appel (REQ-12) : au plus un appel par `ms` ; une demande faite pendant
+ * l'attente est regroupée en un seul appel à la fin de l'intervalle.
+ */
+export function throttle(fn, ms = 1000, now = () => Date.now(), later = (f, d) => setTimeout(f, d)) {
+  let last = -Infinity;
+  let pending = false;
+  return function request() {
+    if (pending) return;
+    const wait = last + ms - now();
+    if (wait <= 0) {
+      last = now();
+      fn();
+      return;
+    }
+    pending = true;
+    later(() => {
+      pending = false;
+      last = now();
+      fn();
+    }, wait);
+  };
+}
+
+const UNITS = { m2: "m²", m3: "m³", mm: "mm" };
+
+/** Mesure de `decency.check` dans sa langue (INV-8) : deux décimales en m² et m³, mm entiers. */
+export function measure(value, unit, lang = "fr") {
+  const digits = unit === "mm" ? 0 : 2;
+  const n = new Intl.NumberFormat(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return `${n.format(value)} ${UNITS[unit] ?? unit}`;
+}
+
+/** Avertissements de `decency.check` traduits ; sans règle de décence, texte propre au contrôle. */
+export function decencyWarnings(t, report) {
+  return (report?.warnings ?? []).map((w) => ({
+    ...w,
+    text:
+      w.code === "rule_missing_for_country" && !report.thresholds
+        ? t("panel-decency-no-rule")
+        : t(`warning-${w.code.replaceAll("_", "-")}`, { rule_id: w.rule_id ?? "" }),
+  }));
+}

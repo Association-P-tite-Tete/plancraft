@@ -1,5 +1,5 @@
 {
-  "comment": "Pack France, domaine décence (S18.2). Règle vérifiée le 2026-12-19 sur le texte consolidé de l'article 4 du décret n° 2002-120 (S05.4). Résumé reformulé.",
+  "comment": "Pack France, domaine décence (S18.2). Règle non vérifiée tant que Cédric ne l'a pas relue sur le texte officiel (REQ-07). Résumé reformulé.",
   "rules": [
     {
       "id": "fr.decence.main_room",
@@ -34,21 +34,11 @@
             "consulted_on": "2026-12-19",
             "consulted_via": "Légifrance refuse les lectures automatiques (HTTP 403) : texte de la version consolidée Légifrance en vigueur au 1er avril 2026 (« Dernière mise à jour des données de ce texte : 01 janvier 2025 »), reproduite par Sites & Cités (decret-decence-maj-1.docx). Valeurs comparées une à une : 9 m² et 2,20 m « au moins égale », ou 20 m³ « au moins égal »."
           },
-          "status": "verified",
-          "verified_on": "2026-12-19",
-          "verified_by": "Claude (IA), sur le texte consolidé de Légifrance"
+          "status": "unverified"
         }
       ],
       "cases": [
-        {
-          "name": "pièce principale en vigueur",
-          "date": "2026-12-12",
-          "parameters": {
-            "min_area": 9,
-            "min_ceiling_height": 2200,
-            "min_volume": 20
-          }
-        }
+        {"name": "pièce principale en vigueur", "date": "2026-12-12", "parameters": {"min_area": 9, "min_ceiling_height": 2200, "min_volume": 20}}
       ]
     }
   ]

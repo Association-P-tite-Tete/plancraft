@@ -75,7 +75,8 @@ fn r1_cave() -> Bench {
                 b.door(&ext[0], 1200, 900);
                 b.door(&c[0], 3000, 830);
                 b.window(&ext[0], 5500, 1200, 1350, 900);
-                b.window(&ext[2], 1500, 2400, 2150, 0);
+                // Baie du séjour à l'est de la cloison (x de 4900 à 7300).
+                b.window(&ext[2], 700, 2400, 2150, 0);
                 b.window(&ext[2], 5200, 1000, 1250, 900);
             }
             _ => {
@@ -87,6 +88,7 @@ fn r1_cave() -> Bench {
                 b.window(&ext[0], 2000, 1000, 1250, 900);
                 b.window(&ext[0], 6000, 1000, 1250, 900);
                 b.window(&ext[2], 3000, 800, 1000, 1100);
+                b.window(&ext[2], 5500, 1000, 1250, 900);
             }
         }
     }

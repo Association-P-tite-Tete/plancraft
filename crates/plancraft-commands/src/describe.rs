@@ -36,6 +36,11 @@ pub const CATEGORIES: &[&str] = &[
     "slab_opening",
     "stair",
     "electrical",
+    "pipe",
+    "roof",
+    "cabinet",
+    "worktop",
+    "appliance",
 ];
 
 /// Identifiant court : 6 derniers chiffres hexadécimaux (repères des rendus, REQ-08).
@@ -293,7 +298,7 @@ pub fn level_objects(p: &Project, level: &Level) -> Vec<ObjectRef> {
             full,
         });
     }
-    // Toitures (S15.4) : forme, pente, débords ; emprise des pans (pans, faîtage et pignons :
+    // Toitures (S15.4, S15.1) : forme, pente, débords ; emprise des pans (pans, faîtage et pignons :
     // `roof.list`).
     for r in &level.roofs {
         let full = serde_json::to_value(r).unwrap_or_default();
@@ -302,7 +307,7 @@ pub fn level_objects(p: &Project, level: &Level) -> Vec<ObjectRef> {
             &["shape", "pitch_deg", "eave_overhang", "verge_overhang"],
         );
         let outline: Vec<[f64; 2]> = plancraft_geom::roof::compute(p, level, r)
-            .map(|g| g.pans.iter().flat_map(|x| x.outline.clone()).collect())
+            .map(|g| g.surface.iter().flat_map(|f| f.plan()).collect())
             .unwrap_or_default();
         out.push(ObjectRef {
             id: r.id,

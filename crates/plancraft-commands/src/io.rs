@@ -1,5 +1,5 @@
 //! Formats d'échange (E12) : `io.formats.list` (S12.8), registre des formats de `plancraft-io` ;
-//! `export.ifc` (S12.2).
+//! `export.ifc` (S12.2) ; `import.ifc` vit dans [`crate::ifc_import`] (S12.3).
 
 use std::collections::BTreeSet;
 
@@ -22,7 +22,63 @@ pub struct FormatsInput {
 
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct FormatsOutput {
-    pub formats: Vec<Format>,
+    pub formats: Vec<ListedFormat>,
+}
+
+/// Format déclaré et commande qui l'écrit (S24.16/REQ-01).
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListedFormat {
+    #[serde(flatten)]
+    pub format: Format,
+    /// Commande d'export qui écrit ce format, s'il y en a une (`export.pdf`…).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub export_command: Option<&'static str>,
+    /// Entrée imposée à cette commande pour ce format (`{"format": "svg"}` pour `view.export`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub export_input: Option<serde_json::Value>,
+    /// Extension du fichier écrit par l'export (`.glb` pour glTF), point compris.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub export_extension: Option<&'static str>,
+}
+
+/// Format écrit, commande qui l'écrit, entrée (champ, valeur) qui choisit ce format et
+/// extension du fichier écrit.
+pub type ExportOf = (
+    &'static str,
+    &'static str,
+    Option<(&'static str, &'static str)>,
+    &'static str,
+);
+
+/// Commande d'export de chaque format écrit et l'entrée qui choisit ce format (S24.16).
+pub const EXPORTS: &[ExportOf] = &[
+    ("pdf", "export.pdf", None, ".pdf"),
+    ("dxf", "export.dxf", Some(("format", "dxf")), ".dxf"),
+    ("dwg", "export.dxf", Some(("format", "dwg")), ".dwg"),
+    ("ifc4", "export.ifc", None, ".ifc"),
+    ("svg", "view.export", Some(("format", "svg")), ".svg"),
+    ("png_view", "view.export", Some(("format", "png")), ".png"),
+    ("gltf", "export.gltf", None, ".glb"),
+    ("obj", "export.obj", None, ".obj"),
+    ("usdz", "export.usdz", None, ".usdz"),
+    // STL ou 3MF : `format` reste une option de l'export.
+    ("print3d", "export.print3d", None, ".stl"),
+    ("bcf", "bcf.export", None, ".bcf"),
+];
+
+fn listed(format: Format) -> ListedFormat {
+    let export = EXPORTS
+        .iter()
+        .find(|(id, ..)| *id == format.id)
+        .filter(|_| format.direction.covers(Direction::Write));
+    ListedFormat {
+        export_command: export.map(|(_, c, ..)| *c),
+        export_input: export
+            .and_then(|(_, _, i, _)| *i)
+            .map(|(k, v)| serde_json::json!({ k: v })),
+        export_extension: export.map(|(.., e)| *e),
+        format,
+    }
 }
 
 /// `io.formats.list` : formats lus et écrits, version, niveau, manques, bibliothèque, licence
@@ -39,7 +95,10 @@ impl CommandInfo for IoFormatsList {
 impl Query<Workspace> for IoFormatsList {
     fn run(&self, input: FormatsInput, _ws: &Workspace) -> Result<FormatsOutput, CommandError> {
         Ok(FormatsOutput {
-            formats: plancraft_io::filtered(input.direction),
+            formats: plancraft_io::filtered(input.direction)
+                .into_iter()
+                .map(listed)
+                .collect(),
         })
     }
 }
@@ -78,8 +137,7 @@ impl CommandInfo for ExportIfc {
     type Output = ExportIfcOutput;
     const NAME: &'static str = "export.ifc";
     const SUMMARY_KEY: &'static str = "export-ifc-summary";
-    const ERRORS: &'static [&'static str] =
-        &["document_not_found", "unsupported_schema", "io_error"];
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "unsupported_schema", "io_error"];
     const LONG_RUNNING: bool = true;
 }
 
@@ -128,5 +186,7 @@ impl Query<Workspace> for ExportIfc {
 
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_query(IoFormatsList)?;
-    reg.register_query(ExportIfc)
+    reg.register_query(ExportIfc)?;
+    crate::ifc_import::register(reg)?;
+    crate::ifc_validate::register(reg)
 }

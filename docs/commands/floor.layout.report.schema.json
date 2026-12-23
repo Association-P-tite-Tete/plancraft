@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Compte les éléments entiers et coupés, les chutes et la quantité à commander de chaque pièce calepinée, et signale les coupes trop étroites.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "room_id": {
+        "description": "Pièce seule ; par défaut toutes les pièces calepinées.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ReportInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "RoomReport": {
+        "properties": {
+          "cut": {
+            "description": "Éléments coupés.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "full": {
+            "description": "Éléments entiers.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "laid_mm2": {
+            "description": "Surface posée en mm².",
+            "format": "double",
+            "type": "number"
+          },
+          "layout_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "material_id": {
+            "type": "string"
+          },
+          "order_count": {
+            "description": "Éléments à commander, chutes comprises.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "order_mm2": {
+            "description": "Surface commandée en mm².",
+            "format": "double",
+            "type": "number"
+          },
+          "reused": {
+            "description": "Coupes prises dans une chute (réemploi).",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "small_cuts": {
+            "items": {
+              "$ref": "#/$defs/SmallCut"
+            },
+            "type": "array"
+          },
+          "waste_mm2": {
+            "description": "Surface de chutes en mm² : commandé moins posé.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "room_id",
+          "layout_id",
+          "material_id",
+          "full",
+          "cut",
+          "reused",
+          "waste_mm2",
+          "order_count",
+          "order_mm2",
+          "laid_mm2",
+          "small_cuts"
+        ],
+        "type": "object"
+      },
+      "SmallCut": {
+        "description": "Coupe plus étroite que le minimum (REQ-08).",
+        "properties": {
+          "at": {
+            "description": "Centre du morceau en mm dans le repère du niveau.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "width": {
+            "description": "Largeur de la coupe en mm.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "width",
+          "at"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "rooms": {
+        "items": {
+          "$ref": "#/$defs/RoomReport"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "rooms"
+    ],
+    "title": "ReportOutput",
+    "type": "object"
+  },
+  "title": "floor.layout.report"
+}

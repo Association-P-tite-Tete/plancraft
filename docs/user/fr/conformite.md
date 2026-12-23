@@ -1,0 +1,37 @@
+---
+title: Conformité
+help_id: guide.checks
+order: 13
+---
+
+## Lire les résultats
+
+Dans **{{t:menu-view-panels}}**, le panneau **{{t:panel-checks-name}}** réunit tous les contrôles du
+projet : règles du pays, escaliers, évacuations et cuisine (`checks.run`). Les points sont groupés en
+erreurs, avertissements et conseils. La liste se met à jour quand vous modifiez le plan ; le choix
+**{{t:panel-checks-source}}** n'affiche qu'un seul contrôle.
+
+## Aller à l'objet
+
+Un clic sur un point sélectionne l'objet concerné, ouvre son niveau et le cadre dans la vue.
+
+## Comprendre une règle
+
+Dépliez un point issu d'une règle pour lire son texte, sa source, sa version et sa date de
+vérification (`rules.explain`). La mention **{{t:checks-rule-unverified}}** signale une règle pas
+encore relue sur le texte officiel : vérifiez-la avant de vous y fier.
+
+## Décence du logement
+
+En mode avancé, l'onglet **{{t:panel-decency-title}}** vérifie, logement par logement, qu'une pièce
+principale atteint la surface et la hauteur, ou le volume, de la règle du pays (`decency.check`).
+Chaque critère montre la valeur mesurée et le minimum. Sous un rampant, la hauteur retenue est la
+plus basse de la partie habitable, et le volume suit la pente. Un projet divisé donne un résultat
+par lot de type logement.
+
+## Limites
+
+Un panneau vide ne garantit pas que le projet est conforme : seuls les contrôles listés sont faits.
+Sans pays choisi pour le projet, aucun contrôle réglementaire n'est fait et le panneau le signale.
+
+Voir aussi : [pièces](pieces.md), [plomberie](plomberie.md), [cuisine](cuisine.md).

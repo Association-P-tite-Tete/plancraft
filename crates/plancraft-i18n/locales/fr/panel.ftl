@@ -7,7 +7,7 @@ panel-lots-name = Nom
 panel-lots-kind = Nature
 panel-lots-rooms = Pièces
 panel-lots-unassigned = Pièces sans lot
-panel-lots-drop-hint = Glisse des pièces ici pour les rattacher au lot.
+panel-lots-drop-hint = Glissez des pièces ici pour les rattacher au lot.
 panel-estimate-title = Estimation
 panel-estimate-margin = Marge
 panel-estimate-total-ht = Total HT
@@ -24,3 +24,137 @@ panel-library-blocks-title = Mes blocs
 panel-library-blocks-name = Nom du bloc
 panel-library-blocks-save = Enregistrer la sélection
 panel-library-blocks-empty = Aucun bloc enregistré.
+
+# Panneaux déclarés (S24.2)
+panel-inspector-name = Inspecteur
+panel-library-name = Bibliothèque
+panel-journal-name = Journal
+panel-phases-name = Phases
+panel-levels-name = Niveaux et calques
+panel-help-name = Aide
+panel-outline-name = Objets
+panel-empty = Aucun projet ouvert
+panel-close = Fermer le panneau
+
+# Panneau Feuilles (S24.11)
+panel-sheets-name = Feuilles
+panel-sheets-new = Nouvelle feuille
+panel-sheets-new-name = Feuille
+panel-sheets-up = Monter la feuille
+panel-sheets-down = Descendre la feuille
+panel-sheets-viewports = { $count } vue(s)
+panel-sheets-place = Poser sur la feuille
+
+# Panneau Diagnostics (S21.1)
+panel-diagnostics-name = Diagnostics
+panel-diagnostics-empty = Aucun diagnostic rattaché au projet.
+panel-diagnostics-until = valable jusqu'au { $date } (exclu)
+panel-diagnostics-unlimited = sans limite de durée
+panel-diagnostics-file = rapport joint
+panel-diagnostics-delete = Retirer le diagnostic
+panel-diagnostics-add = Ajouter un diagnostic
+panel-diagnostics-type = Type de diagnostic
+panel-diagnostics-date = Date de réalisation
+panel-diagnostics-usage = Usage
+panel-diagnostics-path = Chemin du rapport (PDF), facultatif
+panel-diagnostics-alerts = { $count } diagnostic(s) expiré(s) ou bientôt expiré(s).
+
+# Panneau Dossier acquéreur (S11.4)
+panel-dossier-name = Dossier acquéreur
+panel-dossier-hint = Un PDF : page de garde, sommaire, plans, surfaces par lot, descriptif, visuels et diagnostics.
+panel-dossier-lots = Lots
+panel-dossier-no-lots = Aucun lot : les surfaces portent sur l'ensemble du bien.
+panel-dossier-renders = Visuels
+panel-dossier-renders-hint = Un chemin d'image (PNG, JPEG) par ligne ; le premier illustre la page de garde.
+panel-dossier-path = Fichier PDF
+panel-dossier-path-hint = /chemin/dossier-acquereur.pdf
+panel-dossier-generate = Générer le dossier
+panel-dossier-busy = Génération en cours…
+panel-dossier-done = { $pages } pages écrites dans { $path }.
+panel-dossier-missing = Sections omises faute de données :
+panel-dossier-warning-rule-unverified = Surface calculée avec une règle non vérifiée
+panel-dossier-warning-ai-render = Visuel généré par IA, mention ajoutée
+panel-dossier-warning-diagnostic-expired = Diagnostic expiré, à refaire avant la signature
+
+# Panneau Tableau (S24.8)
+panel-elec-name = Tableau
+panel-elec-empty = Aucun tableau électrique dans le projet.
+panel-elec-place-panel = Poser un tableau
+panel-elec-diagram = Schéma
+panel-elec-no-rcd = Sans différentiel
+panel-elec-devices = { $count } appareil(s)
+panel-elec-assign = Affecter la sélection
+panel-elec-unassign = Retirer du circuit
+panel-elec-new-circuit = Nouveau circuit
+panel-elec-no-selection = Sélectionne d'abord des appareils électriques dans la vue.
+panel-elec-moved = { $count } appareil(s) retiré(s) de leur ancien circuit.
+
+# Panneau Pièces, surfaces et lots (S24.7)
+panel-rooms-name = Pièces
+panel-rooms-tab-rooms = Pièces
+panel-rooms-name-col = Nom
+panel-rooms-usage = Usage
+panel-rooms-floor = Au sol
+panel-rooms-habitable = Habitable
+panel-rooms-total = Total du niveau
+panel-rooms-all-levels = Tous les niveaux
+panel-rooms-phase = Phase
+panel-rooms-phase-existing = Existant
+panel-rooms-phase-projected = Projeté
+panel-rooms-empty = Aucune pièce fermée sur ce niveau : fermez les murs pour qu'une pièce apparaisse.
+panel-rooms-select-hint = Clic : sélectionner et cadrer ; double clic : renommer
+panel-lots-create = Créer le lot ({ $count } pièce(s))
+panel-rooms-unverified-badge = non vérifiée
+panel-rooms-unverified-badge-hint = Valeur calculée avec une règle pas encore vérifiée sur le texte officiel.
+
+# Panneau Métrés et estimation (S24.12)
+panel-takeoff-name = Métrés
+panel-takeoff-tab = Métrés
+panel-takeoff-group-by = Regrouper par
+panel-takeoff-by-lot = Lot
+panel-takeoff-by-room = Pièce
+panel-takeoff-by-phase = Phase
+panel-takeoff-ungrouped = Sans groupe
+panel-takeoff-empty = Aucun ouvrage à métrer pour l'instant.
+panel-takeoff-pick-hint = Sélectionner et cadrer les objets de cette ligne
+panel-takeoff-format = Format
+panel-takeoff-path = Fichier
+panel-takeoff-export = Exporter
+panel-takeoff-exported = Tableau écrit : { $path }
+panel-estimate-designation = Désignation
+panel-estimate-quantity = Quantité
+panel-estimate-unit-price = Prix unitaire HT
+panel-estimate-total = Total HT
+panel-estimate-vat-rate = TVA %
+panel-estimate-price-missing = sans prix
+panel-estimate-price-save = Enregistrer le prix
+panel-estimate-frozen-on = figé le { $date }
+panel-estimate-frozen-delta = (bibliothèque : { $delta } d'écart)
+panel-estimate-freeze = Figer les prix
+panel-estimate-freeze-confirm = Copier { $count } prix de la bibliothèque dans le projet ?
+panel-estimate-cancel = Annuler
+panel-estimate-frozen-done = { $count } prix figés dans le projet.
+
+# Panneau Conformité (S24.13)
+panel-checks-name = Conformité
+panel-checks-empty = Aucun point à corriger.
+panel-checks-severity-error = Erreurs
+panel-checks-severity-warning = Avertissements
+panel-checks-severity-advice = Conseils
+panel-checks-pick-hint = Sélectionner l'objet et le cadrer
+panel-checks-source = Source
+panel-checks-all = Tous les contrôles
+panel-checks-version = version { $version }
+panel-checks-verified-on = vérifiée le { $date }
+panel-checks-failed = Le contrôle { $source } n'a pas pu être fait ({ $code }).
+panel-checks-tab = Contrôles
+panel-decency-title = Décence
+panel-decency-lot = Lot { $number }
+panel-decency-whole = Logement entier
+panel-decency-met = critères atteints
+panel-decency-not-met = critères non atteints
+panel-decency-min = min. { $value }
+panel-decency-no-room = Aucune pièce principale fermée (séjour, salle à manger, chambre, bureau).
+panel-decency-empty = Aucun lot de type logement.
+panel-decency-no-rule = Aucune règle de décence pour le pays du projet.
+panel-decency-hint = Une pièce principale doit atteindre la surface et la hauteur, ou le volume. Équipements et performance énergétique ne sont pas contrôlés.

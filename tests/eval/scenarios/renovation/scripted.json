@@ -1,0 +1,26 @@
+{
+  "steps": [
+    {
+      "propose": "Démolition de la cloison et ouverture au nord",
+      "steps": [
+        {
+          "command": "phase.demolish",
+          "input": {
+            "object_ids": [
+              "${uuid:r-cloison}"
+            ]
+          }
+        },
+        {
+          "command": "opening.free.place",
+          "input": {
+            "wall_id": "${uuid:r-nord}",
+            "offset": 3000,
+            "width": 1200,
+            "height": 2150
+          }
+        }
+      ]
+    }
+  ]
+}

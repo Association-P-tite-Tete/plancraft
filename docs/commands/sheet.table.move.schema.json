@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Déplace un tableau posé sur une feuille (coin haut gauche, en mm papier).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "table_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "position": {
+        "description": "Nouveau coin haut gauche du tableau, en mm sur la feuille ; arrondi au 0,1 mm.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "table_id": {
+        "description": "Tableau posé sur une feuille (`schedule.place`).",
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "table_id",
+      "position"
+    ],
+    "title": "TableMoveInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "position": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "table_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "table_id",
+      "position"
+    ],
+    "title": "TableMoveOutput",
+    "type": "object"
+  },
+  "title": "sheet.table.move"
+}

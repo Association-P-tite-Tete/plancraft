@@ -1,0 +1,327 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Nomenclature plomberie : longueurs de tube par réseau, matériau et diamètre, raccords et appareils sanitaires, pour le chiffrage.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "BomGroupBy": {
+        "description": "Regroupement (REQ-06).",
+        "enum": [
+          "room",
+          "project"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "group_by": {
+        "$ref": "#/$defs/BomGroupBy",
+        "default": "project",
+        "description": "`room` ou `project` (défaut).",
+        "x-plancraft-mode": "simple"
+      },
+      "waste_pct": {
+        "description": "Coefficient de chute des tubes, en % (défaut 10).",
+        "format": "double",
+        "maximum": 100.0,
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "BomInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "BomFitting": {
+        "properties": {
+          "dn": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "dn_small": {
+            "description": "Diamètre réduit d'une réduction.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "group": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/BomGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "$ref": "#/$defs/FittingKind"
+          },
+          "network": {
+            "$ref": "#/$defs/PipeNetwork"
+          },
+          "qty": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "network",
+          "kind",
+          "qty"
+        ],
+        "type": "object"
+      },
+      "BomFixture": {
+        "properties": {
+          "fixture_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/BomGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "qty": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": {
+            "$ref": "#/$defs/FixtureKind"
+          }
+        },
+        "required": [
+          "type",
+          "qty",
+          "fixture_ids"
+        ],
+        "type": "object"
+      },
+      "BomGroup": {
+        "description": "Groupe d'une ligne ; absent pour le projet entier.",
+        "properties": {
+          "room_id": {
+            "description": "Pièce ; absente : hors pièce.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "BomPipe": {
+        "properties": {
+          "dn": {
+            "description": "Diamètre extérieur en mm ; absent : non précisé.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "group": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/BomGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "length_mm": {
+            "description": "Longueur majorée de la chute, arrondie au mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "material": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "network": {
+            "$ref": "#/$defs/PipeNetwork"
+          }
+        },
+        "required": [
+          "network",
+          "length_mm"
+        ],
+        "type": "object"
+      },
+      "FittingKind": {
+        "description": "Sorte de raccord (REQ-02).",
+        "enum": [
+          "elbow",
+          "tee",
+          "reducer"
+        ],
+        "type": "string"
+      },
+      "FixtureKind": {
+        "description": "Type d'appareil sanitaire (REQ-02).",
+        "oneOf": [
+          {
+            "enum": [
+              "bidet"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "washbasin",
+            "description": "Lavabo.",
+            "type": "string"
+          },
+          {
+            "const": "basin",
+            "description": "Vasque à poser.",
+            "type": "string"
+          },
+          {
+            "const": "shower",
+            "description": "Douche (receveur et paroi).",
+            "type": "string"
+          },
+          {
+            "const": "shower_tray",
+            "description": "Receveur de douche seul.",
+            "type": "string"
+          },
+          {
+            "const": "bathtub",
+            "description": "Baignoire.",
+            "type": "string"
+          },
+          {
+            "const": "wc",
+            "description": "WC posé.",
+            "type": "string"
+          },
+          {
+            "const": "wall_hung_wc",
+            "description": "WC suspendu.",
+            "type": "string"
+          },
+          {
+            "const": "sink",
+            "description": "Évier.",
+            "type": "string"
+          },
+          {
+            "const": "washing_machine",
+            "description": "Lave-linge.",
+            "type": "string"
+          },
+          {
+            "const": "dishwasher",
+            "description": "Lave-vaisselle.",
+            "type": "string"
+          },
+          {
+            "const": "water_heater",
+            "description": "Ballon d'eau chaude.",
+            "type": "string"
+          },
+          {
+            "const": "outdoor_tap",
+            "description": "Robinet extérieur.",
+            "type": "string"
+          }
+        ]
+      },
+      "PipeNetwork": {
+        "description": "Réseau d'un tronçon de plomberie (S09.2).",
+        "oneOf": [
+          {
+            "const": "cold",
+            "description": "Eau froide.",
+            "type": "string"
+          },
+          {
+            "const": "hot",
+            "description": "Eau chaude.",
+            "type": "string"
+          },
+          {
+            "const": "waste",
+            "description": "Évacuation des eaux usées et des eaux vannes.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "fittings": {
+        "items": {
+          "$ref": "#/$defs/BomFitting"
+        },
+        "type": "array"
+      },
+      "fixtures": {
+        "items": {
+          "$ref": "#/$defs/BomFixture"
+        },
+        "type": "array"
+      },
+      "pipes": {
+        "items": {
+          "$ref": "#/$defs/BomPipe"
+        },
+        "type": "array"
+      },
+      "waste_pct": {
+        "format": "double",
+        "type": "number"
+      }
+    },
+    "required": [
+      "pipes",
+      "fittings",
+      "fixtures",
+      "waste_pct"
+    ],
+    "title": "BomOutput",
+    "type": "object"
+  },
+  "title": "plumb.bom"
+}

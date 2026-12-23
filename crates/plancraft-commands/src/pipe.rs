@@ -254,6 +254,25 @@ fn push_warning(w: &mut Vec<RuleWarning>, r: &Resolved<'_>) {
     }
 }
 
+/// Avertissement `diameter_to_verify` quand la règle de diamètre ne donne pas de minimum
+/// universel par appareil (paramètre `sizing` à `to_verify`) : le dimensionnement dépend de
+/// données que le projet ne porte pas encore (raccordement, longueur, matériau, groupement).
+fn push_sizing_warning(w: &mut Vec<RuleWarning>, r: &Resolved<'_>) {
+    let to_verify = r
+        .version
+        .parameters
+        .get("sizing")
+        .and_then(|x| x.value.as_str())
+        == Some("to_verify");
+    let x = RuleWarning {
+        code: "diameter_to_verify".into(),
+        rule_id: r.rule.id.clone(),
+    };
+    if to_verify && !w.contains(&x) {
+        w.push(x);
+    }
+}
+
 /// Diamètre minimal exigé par les appareils `fixtures` (le plus exigeant, REQ-05, REQ-07).
 fn required_diameter(
     r: &Resolved<'_>,
@@ -526,6 +545,8 @@ fn settle(p: &mut Project, li: usize, pi: usize, propose: bool) -> PipeOutput {
             diameter = required_diameter(&r, &graph.upstream[pi]);
             if diameter.is_some() {
                 push_warning(&mut warnings, &r);
+            } else if !graph.upstream[pi].is_empty() {
+                push_sizing_warning(&mut warnings, &r);
             }
         }
     }
@@ -893,6 +914,7 @@ pub enum Severity {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(extend("x-plancraft-check" = {"output": "issues"}))]
 pub struct CheckInput {
     pub doc: String,
     #[serde(default)]
@@ -937,7 +959,7 @@ pub fn check(p: &Project, level_id: Option<ProjectId>) -> CheckOutput {
     let range = slope_rule.as_ref().and_then(|r| {
         Some((
             r.number("min_slope")?,
-            r.number("max_slope")?,
+            r.number("max_slope"),
             r.rule.id.clone(),
         ))
     });
@@ -994,14 +1016,21 @@ pub fn check(p: &Project, level_id: Option<ProjectId>) -> CheckOutput {
                         Some(*min),
                         Some(id.clone()),
                     ));
-                } else if v > *max + 1e-9 {
+                } else if let Some(max) = max.filter(|m| v > *m + 1e-9) {
                     issues.push(issue(
                         Some(k),
                         IssueKind::SlopeHigh,
                         v,
-                        Some(*max),
+                        Some(max),
                         Some(id.clone()),
                     ));
+                }
+            }
+            if let Some(r) = &diameter_rule {
+                if !graph.upstream[i].is_empty()
+                    && required_diameter(r, &graph.upstream[i]).is_none()
+                {
+                    push_sizing_warning(&mut warnings, r);
                 }
             }
             if let (Some(r), Some(d)) = (&diameter_rule, x.diameter_mm) {
@@ -1037,5 +1066,6 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(PlumbPipeRestore)?;
     reg.register_query(PlumbPipeList)?;
     reg.register_query(PlumbCheck)?;
+    crate::plumb_bom::register(reg)?;
     Ok(())
 }
