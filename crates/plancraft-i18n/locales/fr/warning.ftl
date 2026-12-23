@@ -28,3 +28,5 @@ warning-cutout-outside-worktop = Une découpe sort du plan de travail : ses meub
 warning-worktop-too-long = Morceau de plan de travail de { $length } mm, plus long que les { $max_length } mm du matériau : joint proposé.
 warning-symbol-fallback = Le symbole « { $kind } » manque au jeu { $set } : symbole français utilisé.
 warning-no-regulatory-check = Projet sans pays : aucune règle réglementaire n'a été vérifiée, seulement des conseils d'ergonomie.
+warning-height-assumed = Pièce sans plafond défini : hauteur du niveau prise par défaut.
+warning-rule-missing-for-country = Aucune règle de surface habitable pour ce pays : surfaces au sol seulement.

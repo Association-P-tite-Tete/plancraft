@@ -22,4 +22,10 @@ Sélectionnez une pièce pour lui donner un nom et un usage (séjour, chambre, g
 niveau, selon la méthode de votre pays (surface habitable, loi Carrez, surface de plancher en
 France). Les parties sous 1,80 m et les trémies d'escalier sont déduites, avec le motif.
 
+## Panneau Pièces
+
+Dans **{{t:menu-view-panels}}**, le panneau **{{t:panel-rooms-name}}** liste les pièces du niveau
+avec leurs surfaces. Un clic sélectionne la pièce et la cadre, un double clic la renomme. Cochez
+des pièces puis ouvrez **{{t:panel-lots-title}}** pour les réunir en un lot.
+
 Voir aussi : [murs](murs.md), [niveaux](niveaux.md).
