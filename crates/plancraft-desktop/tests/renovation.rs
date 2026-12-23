@@ -38,6 +38,22 @@ fn app(dir: &Dir) -> (Desktop, String, Value) {
     (d, doc, level)
 }
 
+/// Image du plan, dont dépend l'objet visé sous le curseur. Faux : pas de moteur de rendu (macOS en
+/// CI), l'essai s'arrête là ; `PLANCRAFT_REQUIRE_GPU` en fait un échec.
+fn drawn(d: &mut Desktop) -> bool {
+    match d.frame() {
+        Ok(_) => true,
+        Err(e) => {
+            assert!(
+                e.code == "render_unavailable"
+                    && std::env::var_os("PLANCRAFT_REQUIRE_GPU").is_none(),
+                "rendu : {e:?}"
+            );
+            false
+        }
+    }
+}
+
 /// Trois murs ouverts (polyligne), dans la phase active.
 fn walls(d: &mut Desktop, doc: &str, level: &Value) -> Vec<String> {
     d.execute(
@@ -213,7 +229,9 @@ fn req01_req02_click_demolishes() {
     )
     .unwrap();
     d.fit().unwrap();
-    d.frame().unwrap();
+    if !drawn(&mut d) {
+        return;
+    }
     d.set_tool("renovation-demolish").unwrap();
     let at = px(&d, [2000.0, 0.0]);
     d.pointer(Pointer::Move(at)).unwrap();
@@ -237,7 +255,9 @@ fn req06_context_menu() {
     let (mut d, doc, level) = app(&dir);
     let w = walls(&mut d, &doc, &level);
     d.fit().unwrap();
-    d.frame().unwrap();
+    if !drawn(&mut d) {
+        return;
+    }
     let at = px(&d, [2000.0, 0.0]);
     let menu = d.context_menu(at).unwrap();
     let e = menu.iter().find(|e| e.id == "phase:existing").unwrap();
@@ -257,7 +277,6 @@ fn defect(d: &mut Desktop, doc: &str, level: &Value, at: [f64; 2]) -> Value {
     )
     .unwrap();
     d.fit().unwrap();
-    d.frame().unwrap();
     d.set_tool("defect-add").unwrap();
     click(d, at);
     d.execute("defect.list", json!({ "doc": doc })).unwrap()["defects"][0].clone()
