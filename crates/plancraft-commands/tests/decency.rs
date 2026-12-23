@@ -428,7 +428,12 @@ fn room_warnings(out: &Value) -> Vec<(String, String)> {
         .as_array()
         .unwrap()
         .iter()
-        .filter_map(|w| Some((w["code"].as_str()?.to_owned(), w["room_id"].as_str()?.to_owned())))
+        .filter_map(|w| {
+            Some((
+                w["code"].as_str()?.to_owned(),
+                w["room_id"].as_str()?.to_owned(),
+            ))
+        })
         .collect()
 }
 

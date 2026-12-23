@@ -209,8 +209,22 @@
       "Warning": {
         "properties": {
           "code": {
-            "description": "`rule_unverified`, `rule_missing_for_country`, `profile_not_rental`.",
+            "description": "`rule_unverified`, `rule_missing_for_country`, `profile_not_rental` ; par pièce :\n`height_assumed` (pas de plafond défini : hauteur du niveau) et `room_not_closed` (pièce\nprincipale possible, ignorée).",
             "type": "string"
+          },
+          "name": {
+            "description": "Nom de la pièce.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "rule_id": {
             "type": [
