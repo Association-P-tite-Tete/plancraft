@@ -36,6 +36,11 @@ pub const CATEGORIES: &[&str] = &[
     "slab_opening",
     "stair",
     "electrical",
+    "pipe",
+    "roof",
+    "cabinet",
+    "worktop",
+    "appliance",
 ];
 
 /// Identifiant court : 6 derniers chiffres hexadécimaux (repères des rendus, REQ-08).

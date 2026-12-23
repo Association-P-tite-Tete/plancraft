@@ -1,0 +1,282 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Nomenclature électrique : appareils par type, protections du tableau et longueurs de câble par section, pour le chiffrage.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "BomGroupBy": {
+        "description": "Regroupement des appareils (REQ-02).",
+        "enum": [
+          "room",
+          "circuit",
+          "project"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "cable_factor": {
+        "description": "Majoration des longueurs de câble (défaut 1,3) : 1 = distance de Manhattan seule.",
+        "format": "double",
+        "minimum": 1.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "group_by": {
+        "$ref": "#/$defs/BomGroupBy",
+        "default": "project",
+        "description": "`room`, `circuit` ou `project` (défaut).",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "BomInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "BomCable": {
+        "description": "Longueur de câble d'une section, majorée (REQ-04).",
+        "properties": {
+          "length_mm": {
+            "format": "double",
+            "type": "number"
+          },
+          "section_mm2": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "section_mm2",
+          "length_mm"
+        ],
+        "type": "object"
+      },
+      "BomCircuitCable": {
+        "description": "Longueur de câble d'un circuit, majorée.",
+        "properties": {
+          "circuit_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "length_mm": {
+            "format": "double",
+            "type": "number"
+          },
+          "number": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "panel_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "section_mm2": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "circuit_id",
+          "panel_id",
+          "number",
+          "section_mm2",
+          "length_mm"
+        ],
+        "type": "object"
+      },
+      "BomDevice": {
+        "description": "Quantité d'appareils d'un type (REQ-01).",
+        "properties": {
+          "device_ids": {
+            "description": "Appareils comptés.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/BomGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "qty": {
+            "description": "Postes : un bloc de N prises compte N.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "range": {
+            "description": "Gamme : le modèle électrique n'en porte pas encore, toujours absente.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "description": "Type d'appareil (`socket`, `switch`…).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "qty",
+          "device_ids"
+        ],
+        "type": "object"
+      },
+      "BomGroup": {
+        "description": "Groupe d'une ligne d'appareils ; absent pour le projet entier.",
+        "properties": {
+          "circuit_id": {
+            "description": "Circuit de l'appareil ; absent : rattaché à aucun circuit.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "circuit_number": {
+            "description": "Numéro du circuit dans son tableau.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "room_id": {
+            "description": "Pièce de l'appareil ; absente : hors pièce.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "BomProtection": {
+        "description": "Protection du tableau (REQ-03) : disjoncteur par calibre, ou équipement.",
+        "properties": {
+          "kind": {
+            "description": "`breaker` (disjoncteur de circuit), `rcd` (interrupteur différentiel), `surge`, `ev`,\n`contactor` ou `comm`.",
+            "type": "string"
+          },
+          "qty": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rating_a": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "rcd_type": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RcdType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sensitivity_ma": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "qty"
+        ],
+        "type": "object"
+      },
+      "RcdType": {
+        "description": "Type d'un interrupteur différentiel.",
+        "enum": [
+          "AC",
+          "A",
+          "F"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "cable_factor": {
+        "format": "double",
+        "type": "number"
+      },
+      "cables": {
+        "description": "Par section, de la plus petite à la plus grande.",
+        "items": {
+          "$ref": "#/$defs/BomCable"
+        },
+        "type": "array"
+      },
+      "circuit_cables": {
+        "description": "Détail par circuit, dans l'ordre des tableaux puis des numéros.",
+        "items": {
+          "$ref": "#/$defs/BomCircuitCable"
+        },
+        "type": "array"
+      },
+      "devices": {
+        "items": {
+          "$ref": "#/$defs/BomDevice"
+        },
+        "type": "array"
+      },
+      "protections": {
+        "items": {
+          "$ref": "#/$defs/BomProtection"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "devices",
+      "protections",
+      "cables",
+      "circuit_cables",
+      "cable_factor"
+    ],
+    "title": "BomOutput",
+    "type": "object"
+  },
+  "title": "elec.bom"
+}

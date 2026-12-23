@@ -24,6 +24,8 @@ pub enum HandleKind {
     Slide,
     /// Déplacement libre : la valeur est le nouveau point `[x, y]` (mm).
     Move,
+    /// Bascule (S24.4) : un clic envoie `value`, sans glissement.
+    Toggle,
     /// Rotation autour de `center` : la valeur est l'angle tourné, en degrés (sens
     /// trigonométrique), ajouté à `base` (S15.5).
     Rotate,
@@ -38,10 +40,22 @@ pub enum HandleUnit {
     Angle,
 }
 
-/// Contrat d'une poignée : `{kind, point, axis?, command, field, step?, input?}`.
+/// Second champ modifié par le même glissement : `base + factor × déplacement` (S24.4).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Linked {
+    pub field: String,
+    pub base: f64,
+    pub factor: f64,
+}
+
+/// Contrat d'une poignée : `{kind, role?, point, axis?, command, field, value?, also?, step?,
+/// input?, center?, base?, scale?, range?, range_error?, unit, relative?}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Handle {
     pub kind: HandleKind,
+    /// Rôle propre au métier (`slide`, `width_start`, `swing`…), pour le dessin et l'infobulle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
     /// Position de la poignée (mm).
     pub point: Point,
     /// Direction du glissement (`slide`), normalisée par le moteur.
@@ -51,6 +65,12 @@ pub struct Handle {
     pub command: String,
     /// Champ d'entrée qui reçoit la valeur.
     pub field: String,
+    /// Valeur envoyée par une bascule.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<Value>,
+    /// Champ modifié en même temps par le glissement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub also: Option<Linked>,
     /// Pas d'arrondi de la valeur (mm).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub step: Option<f64>,
@@ -75,6 +95,10 @@ pub struct Handle {
     /// Unité de la valeur (saisie au clavier).
     #[serde(default)]
     pub unit: HandleUnit,
+    /// Poignée `move` dont la valeur est le déplacement `[dx, dy]` et non le nouveau point
+    /// (S24.17).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub relative: bool,
 }
 
 /// Glissement d'une poignée en cours.
@@ -190,9 +214,27 @@ impl Drag {
                     None => (b + turned).rem_euclid(360.0),
                 }
             }
-            HandleKind::Move => return None,
+            HandleKind::Move | HandleKind::Toggle => return None,
         };
-        Some(self.snap_step(v))
+        // Une valeur tapée est prise telle quelle : le pas ne vaut que pour le pointeur.
+        Some(match typed {
+            Some(t) => (t * 100.0).round() / 100.0,
+            None => self.snap_step(v),
+        })
+    }
+
+    /// Le glissement ne change rien : ni saisie, ni déplacement retenu (S24.17).
+    pub fn is_idle(&self) -> bool {
+        if !self.typed.is_empty() {
+            return false;
+        }
+        match self.handle.kind {
+            HandleKind::Move => self.start == self.cursor,
+            HandleKind::Rotate => self
+                .scalar()
+                .is_some_and(|v| (v - self.handle.base.unwrap_or(0.0)).rem_euclid(360.0) < 1e-9),
+            HandleKind::Slide | HandleKind::Toggle => false,
+        }
     }
 
     /// Vrai si la valeur demandée sort des bornes de la poignée.
@@ -227,6 +269,7 @@ impl Drag {
             self.cursor[1] - self.start[1],
         ];
         match self.handle.kind {
+            HandleKind::Toggle => self.handle.value.clone().unwrap_or(Value::Null),
             // Valeurs à un nombre, rendues plus haut.
             HandleKind::Slide | HandleKind::Rotate => Value::Null,
             HandleKind::Move => {
@@ -242,7 +285,11 @@ impl Drag {
                     }
                     None => d,
                 };
-                let p = self.handle.point;
+                let p = if self.handle.relative {
+                    [0.0, 0.0]
+                } else {
+                    self.handle.point
+                };
                 json!([self.snap_step(p[0] + d[0]), self.snap_step(p[1] + d[1])])
             }
         }
@@ -251,8 +298,43 @@ impl Drag {
     /// Relâchement (ou Entrée) : l'appel unique de la poignée (REQ-19).
     pub fn release(&self) -> (String, Value) {
         let mut input = self.handle.input.clone();
-        input.insert(self.handle.field.clone(), self.value());
+        let value = self.value();
+        if let (HandleKind::Slide, Some(l), Some(v)) =
+            (self.handle.kind, &self.handle.also, value.as_f64())
+        {
+            // Déplacement réellement retenu (valeur tapée, pas et bornes compris).
+            let moved = (v - self.handle.base.unwrap_or(0.0)) / self.handle.scale.unwrap_or(1.0);
+            let linked = self.snap_step(l.base + l.factor * moved);
+            input.insert(l.field.clone(), json!(linked));
+        }
+        input.insert(self.handle.field.clone(), value);
         (self.handle.command.clone(), Value::Object(input))
+    }
+}
+
+/// Repère dessiné d'une poignée, en mm, de demi-taille `r` : losange pour le glissement le
+/// long du mur, carré pour une largeur ou un déplacement, triangle pour une bascule (S24.4).
+pub fn marker(h: &Handle, r: f64) -> Vec<Point> {
+    let [x, y] = h.point;
+    match (h.kind, h.role.as_deref()) {
+        (HandleKind::Toggle, _) => vec![[x - r, y - r], [x + r, y - r], [x, y + r], [x - r, y - r]],
+        (HandleKind::Slide, Some("slide")) => {
+            vec![[x - r, y], [x, y - r], [x + r, y], [x, y + r], [x - r, y]]
+        }
+        // Rond au-dessus de la sélection : tourner (S24.17).
+        (HandleKind::Rotate, _) => (0..=16)
+            .map(|k| {
+                let a = f64::from(k) / 16.0 * std::f64::consts::TAU;
+                [x + r * a.cos(), y + r * a.sin()]
+            })
+            .collect(),
+        _ => vec![
+            [x - r, y - r],
+            [x + r, y - r],
+            [x + r, y + r],
+            [x - r, y + r],
+            [x - r, y - r],
+        ],
     }
 }
 
@@ -267,6 +349,9 @@ mod tests {
             axis: Some([0.0, 2.0]),
             command: "test.handle".into(),
             field: "offset".into(),
+            role: None,
+            value: None,
+            also: None,
             step: None,
             input: Map::new(),
             center: None,
@@ -275,6 +360,7 @@ mod tests {
             range: None,
             range_error: None,
             unit: HandleUnit::Length,
+            relative: false,
         }
     }
 

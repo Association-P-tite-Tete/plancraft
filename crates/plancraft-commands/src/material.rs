@@ -378,7 +378,7 @@ pub fn finish(p: &Project, h: Holder<'_>, face: &str) -> Option<String> {
 /// polygone ; plancher = aire nette (trémies déduites).
 pub fn face_area(p: &Project, f: &FaceRef<'_>) -> f64 {
     let mm2 = match f.holder {
-        Holder::Wall(_, w) => {
+        Holder::Wall(l, w) => {
             let holes: f64 = w
                 .openings
                 .iter()
@@ -387,13 +387,15 @@ pub fn face_area(p: &Project, f: &FaceRef<'_>) -> f64 {
                     o.width * h
                 })
                 .sum();
-            // Face réelle (S03.7/REQ-06) : oblique d'un mur d'épaisseur variable, inclinée d'un
-            // faux aplomb.
-            let (len, h) = match side(f.face) {
-                Some(s) => (w.face_length(&p.wall_types, s), w.face_height(s)),
-                None => (w.length(), w.height),
-            };
-            (len * h - holes).max(0.0)
+            // Contour suivant la toiture pour un mur attaché (S03.10/REQ-05), ramené à la face
+            // réelle (S03.7/REQ-06) : oblique d'un mur d'épaisseur variable, inclinée d'un faux
+            // aplomb.
+            let ratio = |real: f64, plain: f64| if plain > 0.0 { real / plain } else { 1.0 };
+            let k = side(f.face).map_or(1.0, |s| {
+                ratio(w.face_length(&p.wall_types, s), w.length())
+                    * ratio(w.face_height(s), w.height)
+            });
+            (crate::wall_roof::face_area(p, l, w) * k - holes).max(0.0)
         }
         Holder::Room(l, id) => l
             .rooms
@@ -665,6 +667,17 @@ impl Mutation<Workspace> for MaterialCreate {
             output: CreateOutput { material_id: id },
             inverse,
         })
+    }
+
+    /// Rejeu déterministe (S26.4) : l'identifiant créé est enregistré dans l'historique.
+    fn recorded_input(
+        &self,
+        input: &serde_json::Value,
+        output: &CreateOutput,
+    ) -> serde_json::Value {
+        let mut v = input.clone();
+        v["material_id"] = serde_json::Value::String(output.material_id.clone());
+        v
     }
 }
 

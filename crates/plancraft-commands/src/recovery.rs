@@ -204,7 +204,7 @@ impl Session<Workspace> for RecoveryOpen {
         let key = recovery_key(id);
         let bytes = ws.env().data_read(&key).map_err(|_| not_found(id))?;
         // Illisible (REQ-10) : rien n'est retiré, le dossier est donné pour l'ouvrir à la main.
-        let (mut document, warnings, _) = load_document(&bytes, &key).map_err(|e| {
+        let (mut document, warnings, _, _) = load_document(&bytes, &key).map_err(|e| {
             CommandError::new("recovery_unreadable")
                 .param("project_id", id.to_string())
                 .param("folder", format!("projects/{id}"))

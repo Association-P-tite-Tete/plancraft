@@ -1,0 +1,25 @@
+# English catalogue, domain "levels" (S24.6, Levels and layers panel). Fluent format: key = text.
+
+levels-tab = Levels
+levels-name = Name
+levels-kind = Kind
+levels-elevation = Elevation (m)
+levels-storey-height = Storey height (m)
+levels-clear-height = Clear height (m)
+levels-floor-thickness = Floor (m)
+levels-kind-cellar = Cellar
+levels-kind-basement = Basement
+levels-kind-ground-floor = Ground floor
+levels-kind-storey = Storey
+levels-kind-attic = Attic
+levels-propagate = Shift the levels above
+levels-add-above = Add above
+levels-add-below = Add below
+levels-add-ok = Create
+levels-cancel = Cancel
+levels-delete = Delete level
+levels-new-name = New level
+levels-ghost = Ghost level
+levels-ghost-none = None
+levels-ghost-below = Below
+levels-ghost-above = Above

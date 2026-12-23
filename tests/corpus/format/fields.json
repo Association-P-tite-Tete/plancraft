@@ -1,0 +1,249 @@
+{
+ "description": "Chemins JSON apparus avec chaque version du format (racines seulement), lus dans le schéma publié du dernier commit de la version. Généré par scripts/checks/format_corpus.py fields ; `exempt` (écrit à la main, gardé) liste les champs qu'aucune commande n'écrit, avec la raison.",
+ "versions": {
+  "v01": [
+   "assets",
+   "country",
+   "created_at",
+   "display_units",
+   "extensions",
+   "id",
+   "language",
+   "levels",
+   "modified_at",
+   "name",
+   "schema_version"
+  ],
+  "v02": [
+   "levels[].floor_thickness",
+   "levels[].kind",
+   "levels[].storey_height"
+  ],
+  "v03": [
+   "levels[].walls",
+   "preferences"
+  ],
+  "v04": [
+   "levels[].walls[].reference",
+   "levels[].walls[].walltype_id",
+   "wall_types"
+  ],
+  "v05": [
+   "levels[].walls[].category",
+   "levels[].walls[].linings"
+  ],
+  "v06": [
+   "levels[].walls[].openings"
+  ],
+  "v07": [
+   "levels[].walls[].openings[].setting",
+   "levels[].walls[].openings[].shutter",
+   "levels[].walls[].openings[].sill"
+  ],
+  "v08": [
+   "levels[].room_counter",
+   "levels[].rooms"
+  ],
+  "v09": [
+   "floor_types",
+   "levels[].slabs"
+  ],
+  "v10": [
+   "levels[].rooms[].ceiling"
+  ],
+  "v11": [
+   "levels[].slab_openings"
+  ],
+  "v12": [
+   "levels[].stairs"
+  ],
+  "v13": [
+   "layers",
+   "object_layers"
+  ],
+  "v14": [
+   "info"
+  ],
+  "v15": [
+   "elevations"
+  ],
+  "v16": [
+   "dimensions"
+  ],
+  "v17": [
+   "dimensions{}.level_marks",
+   "dimensions{}.manual"
+  ],
+  "v18": [
+   "views"
+  ],
+  "v19": [
+   "info.active_phase",
+   "phases"
+  ],
+  "v20": [
+   "phase_styles"
+  ],
+  "v21": [
+   "sections"
+  ],
+  "v22": [
+   "site"
+  ],
+  "v23": [
+   "levels[].underlays"
+  ],
+  "v24": [
+   "levels[].rooms[].lot_id",
+   "lots"
+  ],
+  "v25": [
+   "levels[].rooms[].label_point",
+   "room_labels"
+  ],
+  "v26": [
+   "info.regulatory"
+  ],
+  "v27": [
+   "sheets"
+  ],
+  "v28": [
+   "levels[].electrical_devices"
+  ],
+  "v29": [
+   "electrical_links"
+  ],
+  "v30": [
+   "sheets[].revisions",
+   "sheets[].titleblock"
+  ],
+  "v31": [
+   "annotations"
+  ],
+  "v32": [
+   "finishes",
+   "materials"
+  ],
+  "v33": [
+   "levels[].takeoff_shapes"
+  ],
+  "v34": [
+   "marks",
+   "schedules",
+   "sheets[].tables"
+  ],
+  "v35": [
+   "prices"
+  ],
+  "v36": [
+   "locale"
+  ],
+  "v37": [
+   "levels[].underlays[].vector"
+  ],
+  "v38": [
+   "levels[].objects"
+  ],
+  "v39": [
+   "levels[].pipes"
+  ],
+  "v40": [
+   "electrical_panels"
+  ],
+  "v41": [
+   "levels[].cabinets"
+  ],
+  "v42": [
+   "imported_items"
+  ],
+  "v43": [
+   "levels[].worktops"
+  ],
+  "v44": [
+   "levels[].roofs"
+  ],
+  "v45": [
+   "levels[].appliances"
+  ],
+  "v46": [
+   "levels[].underlays[].calibrated"
+  ],
+  "v47": [
+   "variants"
+  ],
+  "v48": [
+   "levels[].walls[].niches",
+   "levels[].walls[].openings[].arch",
+   "levels[].walls[].openings[].lintel"
+  ],
+  "v49": [
+   "levels[].roofs[].dormers",
+   "levels[].roofs[].edges",
+   "levels[].roofs[].windows"
+  ],
+  "v50": [
+   "levels[].sketch_blocks"
+  ],
+  "v51": [
+   "site.geo",
+   "site.parcel.source",
+   "site.reference_buildings"
+  ],
+  "v52": [
+   "levels[].boxings",
+   "levels[].drop_ceilings"
+  ],
+  "v53": [
+   "levels[].roofs[].framing"
+  ],
+  "v54": [
+   "site.features",
+   "site.plans"
+  ],
+  "v55": [
+   "issues"
+  ],
+  "v56": [
+   "levels[].guides",
+   "snap"
+  ],
+  "v57": [
+   "levels[].wall_finish_zones"
+  ],
+  "v58": [
+   "sheets[].revision_scheme",
+   "sheets[].revision_tables",
+   "sheets[].revisions[].author"
+  ],
+  "v59": [
+   "info.cadastral_refs"
+  ],
+  "v60": [
+   "description"
+  ],
+  "v61": [
+   "defects"
+  ],
+  "v62": [
+   "levels[].floor_layouts"
+  ],
+  "v63": [
+   "diagnostics"
+  ],
+  "v64": [
+   "levels[].walls[].shape"
+  ],
+  "v65": [
+   "site.location",
+   "site.sun"
+  ],
+  "v66": [
+   "levels[].roof_attachments"
+  ]
+ },
+ "exempt": {
+  "v01": {
+   "extensions": "réservé aux données d'extensions tierces : aucune commande du registre ne l'écrit"
+  }
+ }
+}

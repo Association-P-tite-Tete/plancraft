@@ -66,6 +66,7 @@ fn house(base: Project) -> Project {
         cabinets: Vec::new(),
         roofs: Vec::new(),
         railings: Vec::new(),
+        roof_attachments: Vec::new(),
         sketch_blocks: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),

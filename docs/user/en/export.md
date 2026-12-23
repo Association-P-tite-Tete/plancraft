@@ -11,12 +11,19 @@ order: 11
 
 ![Export](/guide/captures/en/export.png)
 
+The {{t:menu-file}} menu opens the same dialog for every format ({{t:menu-file-export}}, Ctrl+E): pick
+the format, its options and the sheets. {{t:menu-file-print}} (Ctrl+P) prints the checked sheets;
+keep the actual size (100%) so that the scale is right.
+
 ## Exchange with other software
 
 - `export.dxf`: 2D plan for drawing software.
 - `export.ifc`: building information model (BIM).
 - `export.gltf` and `export.obj`: 3D model.
-- `view.export`: SVG or PNG image of the view.
+- `export.usdz`: 3D model for phones and tablets.
+- `export.print3d`: model for 3D printing (STL or 3MF); its scale is required.
+- `bcf.export`: issues to share with the other parties.
+- `view.export`: SVG or PNG image of a plan, an elevation or a section.
 
 The formats read and written are listed by `io.formats.list`.
 
