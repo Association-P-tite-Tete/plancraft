@@ -10,6 +10,7 @@
 //! - Clavier : longueur tapée, Entrée, Échap, Retour arrière pour l'outil en cours ; objets
 //!   sélectionnés : Suppr, `r` (quart de tour) et flèches (S14.4).
 //! - Ctrl+Tab, Ctrl+W, Ctrl+\\ : onglet de vue suivant, fermer l'onglet, partager (S24.3).
+//! - F6, Maj+F6 : focus à la zone suivante ou précédente de la fenêtre (S14.14).
 //! - Fichier déposé sur la fenêtre : ouvert (REQ-03).
 
 use std::sync::{Arc, Mutex};
@@ -171,6 +172,7 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                         if let Some(v) = layout.pointer_in_view(p) {
                             st.left_down = true;
                             drop(st);
+                            focus_view(&self.app);
                             let r = self.shell.desktop().press(v);
                             self.report(r);
                             self.shell.refresh();
@@ -256,7 +258,11 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                 st.shift = m.shift_key();
             }
             TaoEvent::KeyboardInput { event: k, .. } if k.state == ElementState::Pressed => {
-                let ctrl = st.ctrl;
+                // Un panneau a le focus : la touche est la sienne (S14.14).
+                if panel_has_focus(&self.app) {
+                    return false;
+                }
+                let (ctrl, shift) = (st.ctrl, st.shift);
                 drop(st);
                 let edit = match &k.logical_key {
                     Key::Character(c) if ctrl => match c.to_ascii_lowercase().as_str() {
@@ -286,22 +292,35 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                     self.shell.refresh();
                     return false;
                 }
+                // F6 (S14.14/REQ-01) : zone suivante de la fenêtre.
+                if k.logical_key == Key::F6 {
+                    crate::focus_region(&self.app, "views", shift);
+                    return false;
+                }
                 if let Some(action) = shortcut {
                     let r = self.shell.desktop().view_shortcut(action);
                     self.report(r);
                     self.shell.refresh();
                     return false;
                 }
+                // Repère clavier (S14.14) : pas fin avec Maj.
+                let arrow = |name: &str| {
+                    if shift {
+                        format!("Shift+{name}")
+                    } else {
+                        name.to_owned()
+                    }
+                };
                 let key = match &k.logical_key {
                     Key::Enter => Some("Enter".to_owned()),
                     Key::Tab => Some("Tab".to_owned()),
                     Key::Escape => Some("Escape".to_owned()),
                     Key::Backspace => Some("Backspace".to_owned()),
                     Key::Delete => Some("Delete".to_owned()),
-                    Key::ArrowLeft => Some("ArrowLeft".to_owned()),
-                    Key::ArrowRight => Some("ArrowRight".to_owned()),
-                    Key::ArrowUp => Some("ArrowUp".to_owned()),
-                    Key::ArrowDown => Some("ArrowDown".to_owned()),
+                    Key::ArrowLeft => Some(arrow("ArrowLeft")),
+                    Key::ArrowRight => Some(arrow("ArrowRight")),
+                    Key::ArrowUp => Some(arrow("ArrowUp")),
+                    Key::ArrowDown => Some(arrow("ArrowDown")),
                     Key::F9 => Some("F9".to_owned()),
                     Key::F10 => Some("F10".to_owned()),
                     other => other.to_text().map(str::to_owned),
@@ -321,6 +340,37 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
         false
     }
 }
+
+/// Un panneau a le focus du clavier. Sous Linux, GTK donne aussi chaque touche à la fenêtre : sans
+/// ce contrôle, une flèche du relais clavier compterait deux fois et une lettre tapée dans un
+/// champ choisirait un outil. Ailleurs, la fenêtre ne reçoit que ses propres touches.
+#[cfg(target_os = "linux")]
+fn panel_has_focus(app: &AppHandle) -> bool {
+    use gtk::prelude::*;
+    app.get_window(crate::MAIN)
+        .and_then(|w| w.gtk_window().ok())
+        .is_some_and(|w| w.focused_widget().is_some())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn panel_has_focus(_: &AppHandle) -> bool {
+    false
+}
+
+/// La vue reprend le clavier aux panneaux : clic dans la vue, texte en place terminé.
+#[cfg(target_os = "linux")]
+pub fn focus_view(app: &AppHandle) {
+    use gtk::prelude::*;
+    if let Some(w) = app
+        .get_window(crate::MAIN)
+        .and_then(|w| w.gtk_window().ok())
+    {
+        w.set_focus(None::<&gtk::Widget>);
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn focus_view(_: &AppHandle) {}
 
 /// Fichiers déposés sur un panneau ou sur la fenêtre.
 pub fn dropped(app: &AppHandle, ev: &DragDropEvent) {

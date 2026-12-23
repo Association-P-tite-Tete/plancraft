@@ -18,7 +18,7 @@ test("REQ-14 : ouvrir la 3D, partager, outil Coupe ; mêmes onglets que le burea
 
   // Ouvrir la 3D depuis la barre : nouvel onglet actif ; le navigateur dit qu'il montre le plan.
   await page.locator("[data-view-open-3d]").click();
-  await expect(page.locator('[data-view-tab="3d"]')).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator('[data-view-tab="3d"] .pick')).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("[data-view-elsewhere]")).toBeVisible();
   // Partager : plan à gauche, 3D à droite.
   await page.locator("[data-view-split]").click();
@@ -40,7 +40,7 @@ test("REQ-14 : ouvrir la 3D, partager, outil Coupe ; mêmes onglets que le burea
     (vid) => window.plancraft.backend.call("ui_call", { command: "ui.views.open", args: { view: { kind: "section", id: vid } } }),
     id,
   );
-  await expect(page.locator(`[data-view-tab="${id}"]`)).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(`[data-view-tab="${id}"] .pick`)).toHaveAttribute("aria-pressed", "true");
   v = await views(page);
   expect(v.tabs.map((t) => t.tab_id)).toEqual(["plan", "3d", id]);
 

@@ -36,6 +36,15 @@ or an AI assistant.
 - Ctrl+C, Ctrl+V and Ctrl+D copy, paste and duplicate; Delete removes (`edit.delete`).
 - Right-click opens the selection menu: duplicate, mirror, array, delete, properties.
 
+## Use the keyboard only
+
+- F6 moves to the next area of the window (tools, view, command bar, panels), Shift+F6 to the
+  previous one; Tab goes from button to button.
+- In the view, the arrow keys move a marker on the grid (ten times finer with Shift), Space
+  clicks, Enter finishes the drawing, Escape drops it.
+- The **{{t:panel-outline-name}}** panel lists the objects on the level: arrow keys to browse,
+  Enter to select, Shift+Enter to add to the selection.
+
 ## Set up the application
 
 Ctrl+, opens the preferences: language, units of new projects, theme, automatic backup. Simple

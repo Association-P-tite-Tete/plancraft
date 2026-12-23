@@ -94,7 +94,7 @@
     flex-direction: column;
     gap: 6px;
     padding: 6px 4px;
-    width: 64px;
+    width: max(64px, 5rem);
     border-right: 1px solid var(--line);
     overflow-y: auto;
   }
@@ -109,7 +109,7 @@
     background: none;
   }
   .trade[aria-pressed="true"] { border-color: var(--trade); }
-  .name { font-size: 10px; line-height: 1.1; text-align: center; }
+  .name { font-size: 0.769rem; line-height: 1.1; text-align: center; }
   .palette {
     list-style: none;
     margin: 0;
@@ -129,10 +129,14 @@
     background: none;
     text-align: left;
   }
-  .tool.active { background: var(--trade); color: var(--paper); }
+  .tool.active { background: var(--trade); color: var(--paper); font-weight: 600; box-shadow: inset 4px 0 0 var(--ink); }
+  /* L'icône suit le texte de la pastille : même contraste sur la couleur du métier. */
+  .tool.active :global(.icon) { color: inherit; }
+  /* Contour de focus lisible sur la couleur du métier (S14.14/REQ-02). */
+  .tool.active:focus-visible { outline-color: var(--paper); }
   .tool:disabled { opacity: 0.45; }
   .label { flex: 1; }
-  kbd { font-size: 11px; opacity: 0.8; }
+  kbd { font-size: 0.846rem; }
   li { position: relative; }
   .hint {
     position: absolute;
@@ -145,7 +149,7 @@
     border-radius: 6px;
     background: var(--paper);
     box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
-    font-size: 12px;
+    font-size: 0.923rem;
   }
   .hint p { margin: 4px 0 0; }
 </style>

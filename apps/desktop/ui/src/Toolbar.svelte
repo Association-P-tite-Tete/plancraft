@@ -110,5 +110,5 @@
   .variant { display: inline-flex; align-items: center; gap: 6px; }
   .level { display: inline-flex; align-items: center; gap: 6px; }
   .active-tool { font-weight: 600; margin-right: 8px; }
-  .hint { color: var(--muted); font-size: 12px; margin-right: 12px; }
+  .hint { color: var(--muted); font-size: 0.923rem; margin-right: 12px; }
 </style>
