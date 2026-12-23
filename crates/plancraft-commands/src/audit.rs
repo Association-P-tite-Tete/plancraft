@@ -67,6 +67,10 @@ impl Env for ExampleEnv {
         b[2..].copy_from_slice(&self.0.fetch_add(1, Ordering::SeqCst).to_be_bytes());
         b
     }
+    /// Un exemple qui écrit un fichier aboutit sans rien laisser sur le disque.
+    fn write_file_atomic(&self, _path: &str, _bytes: &[u8]) -> Result<(), crate::IoError> {
+        Ok(())
+    }
 }
 
 /// Espace de travail neuf des exemples ; une entrée qui vise le document `doc-1` le trouve

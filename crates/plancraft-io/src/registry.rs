@@ -164,7 +164,7 @@ pub fn formats() -> Vec<Format> {
         },
         Format {
             id: "png_realistic",
-            name: "Image réaliste (PNG)",
+            name: "PNG (path-traced)",
             version: "PNG 1.2".into(),
             direction: Write,
             level: Level::Complete,

@@ -47,6 +47,7 @@ pub mod phase;
 pub mod print3d;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod proposal;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod realistic;
 pub mod room_label;
 pub mod scene;
@@ -57,6 +58,7 @@ pub mod sheet;
 pub mod site;
 pub mod siteplan;
 pub mod snap;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod sun_study;
 pub mod sunlight;
 pub mod svg;

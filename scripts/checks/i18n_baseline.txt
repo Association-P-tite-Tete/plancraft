@@ -140,7 +140,6 @@ crates/plancraft-io/src/registry.rs | IFC 4 ADD2 TC1, vue de référence
 crates/plancraft-io/src/registry.rs | IFC2X3 refusé
 crates/plancraft-io/src/registry.rs | IFCXML et IFCZIP
 crates/plancraft-io/src/registry.rs | Image PNG d'une vue
-crates/plancraft-io/src/registry.rs | Image réaliste (PNG)
 crates/plancraft-io/src/registry.rs | MTL : couleur, transparence, rugosité (Pr), métal (Pm), texture de couleur (map_Kd)
 crates/plancraft-io/src/registry.rs | Maquette imprimable (STL, 3MF)
 crates/plancraft-io/src/registry.rs | Modèle du projet (JSON)

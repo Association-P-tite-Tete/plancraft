@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use plancraft_commands::view3d::{view3d, View3d, DEFAULT_VIEW_3D};
-use plancraft_commands::{CommandError, CommandInfo, Query, Workspace};
+use plancraft_commands::{CommandError, CommandInfo, Example, Query, Workspace};
 use plancraft_geom::slabs::{difference, ring_region, union};
 use plancraft_geom::sun::SunPosition;
 use plancraft_geom::view3d::{self as v3g, P3};
@@ -765,6 +765,10 @@ impl CommandInfo for RenderRealistic {
         "write_failed",
     ];
     const LONG_RUNNING: bool = true;
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "camera": {"eye": [800, 800, 1500], "target": [5000, 4000, 1200], "fov_deg": 55}, "quality": "draft", "width_px": 96, "height_px": 64, "path": "sejour.png"}"#,
+        output: r#"{"path": "sejour.png", "width_px": 96, "height_px": 64, "samples": 24, "ai_generated": false}"#,
+    }];
 }
 
 impl Query<Workspace> for RenderRealistic {

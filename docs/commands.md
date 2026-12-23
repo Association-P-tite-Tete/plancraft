@@ -10017,6 +10017,24 @@ Sortie :
 
 Erreurs : `cancelled`, `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `render_too_large`, `view_not_found`, `write_failed`.
 
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command render.realistic '{"camera":{"eye":[800,800,1500],"fov_deg":55,"target":[5000,4000,1200]},"height_px":64,"path":"sejour.png","quality":"draft","width_px":96}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "ai_generated": false,
+  "height_px": 64,
+  "path": "sejour.png",
+  "samples": 24,
+  "width_px": 96
+}
+```
+
 Schéma : [`commands/render.realistic.schema.json`](commands/render.realistic.schema.json)
 
 ## Revision_table (`revision_table.*`)
