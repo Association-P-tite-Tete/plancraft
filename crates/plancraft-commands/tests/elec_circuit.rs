@@ -333,6 +333,119 @@ fn req07_schema() {
     assert_eq!(e.code, "panel_not_found");
 }
 
+/// Textes du schéma : `(texte, [xmin, ymin, xmax, ymax])`.
+fn diagram_texts(d: &Value) -> Vec<(String, [f64; 4])> {
+    d["texts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| {
+            let (s, h) = (
+                t["text"].as_str().unwrap(),
+                t["height_mm"].as_f64().unwrap(),
+            );
+            let (x, y) = (t["at"][0].as_f64().unwrap(), t["at"][1].as_f64().unwrap());
+            let w = plancraft_geom::dimension::text_width(s, h);
+            (s.to_owned(), [x, y, x + w, y + h])
+        })
+        .collect()
+}
+
+/// Ni texte sur un autre, ni trait dans un texte.
+fn assert_readable(d: &Value) {
+    let texts = diagram_texts(d);
+    for (k, (name, a)) in texts.iter().enumerate() {
+        for (other, b) in &texts[..k] {
+            let apart = a[0] >= b[2] || b[0] >= a[2] || a[1] >= b[3] || b[1] >= a[3];
+            assert!(apart, "{name} sur {other}");
+        }
+        for l in d["lines"].as_array().unwrap() {
+            let at = |p: &str, k: usize| l[p][k].as_f64().unwrap();
+            let (x0, x1) = (at("a", 0).min(at("b", 0)), at("a", 0).max(at("b", 0)));
+            let (y0, y1) = (at("a", 1).min(at("b", 1)), at("a", 1).max(at("b", 1)));
+            let apart = x0 >= a[2] || x1 <= a[0] || y0 >= a[3] || y1 <= a[1];
+            assert!(apart, "trait dans {name}");
+        }
+    }
+}
+
+/// #537 : 24 circuits sur 4 différentiels tiennent sur une feuille A3 à l'échelle 1:1, sans texte
+/// qui se chevauche.
+#[test]
+fn schema_de_24_circuits_sur_une_feuille_a3() {
+    let mut t = T::new();
+    let panel = t.panel();
+    let usages = ["worktop_sockets", "washing_machine", "heating", "shutters"];
+    for k in 0..4 {
+        let rcd = t.run(
+            "elec.panel.add_device",
+            json!({"panel_id": panel, "kind": "rcd", "rcd_type": "AC"}),
+        )["equipment_id"]
+            .clone();
+        for j in 0..6 {
+            t.circuit(
+                &panel,
+                json!({"usage": usages[(k + j) % 4], "rcd_id": rcd, "section_mm2": 2.5, "breaker_a": 20,
+                    "label": if j == 0 { json!("Électroménager de l'arrière-cuisine") } else { Value::Null }}),
+            );
+        }
+    }
+    for kind in ["surge", "contactor", "comm"] {
+        t.run(
+            "elec.panel.add_device",
+            json!({"panel_id": panel, "kind": kind}),
+        );
+    }
+    let out = t.run("elec.panel.diagram", json!({"panel_id": panel}));
+    let (w, h) = (
+        out["paper_mm"][0].as_f64().unwrap(),
+        out["paper_mm"][1].as_f64().unwrap(),
+    );
+    // Intérieur du cadre d'une A3 en paysage, marges de 10 mm.
+    assert!(w <= 400.0 && h <= 277.0, "{w} × {h}");
+    let texts = diagram_texts(&out["diagram"]);
+    for n in 1..=24 {
+        assert!(texts.iter().any(|(s, _)| *s == format!("C{n}")), "C{n}");
+    }
+    assert_readable(&out["diagram"]);
+}
+
+/// #537 : un différentiel de plus d'une rangée se poursuit à la rangée suivante.
+#[test]
+fn schema_d_un_groupe_plus_long_qu_une_rangee() {
+    let mut t = T::new();
+    let panel = t.panel();
+    let mut rcds = Vec::new();
+    for count in [15, 1, 1] {
+        let rcd = t.run(
+            "elec.panel.add_device",
+            json!({"panel_id": panel, "kind": "rcd", "rcd_type": "AC"}),
+        )["equipment_id"]
+            .clone();
+        for _ in 0..count {
+            t.circuit(&panel, json!({"usage": "sockets", "rcd_id": rcd}));
+        }
+        rcds.push(rcd);
+    }
+    let out = t.run("elec.panel.diagram", json!({"panel_id": panel}));
+    assert!(out["paper_mm"][0].as_f64().unwrap() <= 400.0);
+    assert_readable(&out["diagram"]);
+    let texts = diagram_texts(&out["diagram"]);
+    let mut heights: Vec<i64> = texts
+        .iter()
+        .filter(|(s, _)| s.starts_with('C'))
+        .map(|(_, b)| b[1].round() as i64)
+        .collect();
+    heights.sort_unstable();
+    heights.dedup();
+    assert_eq!(heights.len(), 3, "trois rangées de circuits");
+    // Le différentiel coupé n'est dessiné qu'une fois.
+    assert_eq!(
+        texts.iter().filter(|(s, _)| s.starts_with("ID ")).count(),
+        3
+    );
+}
+
 /// REQ-09 : circuit de plaque de cuisson : section et calibre de la règle FR ; prises en
 /// 1,5 mm² : 16 A ; sans valeur pour l'usage : il faut les donner.
 #[test]

@@ -4,6 +4,7 @@ use plancraft_commands::CommandError;
 use plancraft_geom::elevation::{azimuth_normal, LineKind};
 use plancraft_model::{Elevation, ElevationKind, Level, Project, ProjectId, WallSide};
 
+use crate::marker_name::MarkerName;
 use crate::scene::{Item, Point, Scene, Shape};
 use crate::text::{self, Align};
 
@@ -139,31 +140,37 @@ pub fn markers(p: &Project, level: &Level) -> Vec<Item> {
             "elevation_marker",
             Shape::Polyline(tri),
         ));
-        // Nom derrière la base, toujours horizontal : centré au-dessus ou au-dessous d'un repère
-        // vertical, écrit vers l'extérieur à côté d'un repère horizontal.
-        let c = [
-            m[0] + n[0] * (0.3 * MARKER_MM + 1.2 * MARKER_TEXT_MM),
-            m[1] + n[1] * (0.3 * MARKER_MM + 1.2 * MARKER_TEXT_MM),
-        ];
-        let align = if n[0].abs() <= n[1].abs() {
-            Align::Center
-        } else if n[0] > 0.0 {
-            Align::Left
-        } else {
-            Align::Right
-        };
-        let at = [c[0], c[1] - MARKER_TEXT_MM / 2.0];
-        for s in text::strokes(&e.name, at, MARKER_TEXT_MM, align) {
-            out.push(item(e.id, level.id, "text", Shape::Polyline(s)));
-        }
-        out.push(text::anchor_item(
-            level.id,
-            e.id,
-            &e.name,
-            text::anchor_points(&e.name, at, MARKER_TEXT_MM, align),
-        ));
     }
+    out.extend(names(p, level).iter().flat_map(MarkerName::items));
     out
+}
+
+/// Noms des repères d'élévation : derrière la base, toujours horizontaux ; centrés au-dessus ou
+/// au-dessous d'un repère vertical, écrits vers l'extérieur à côté d'un repère horizontal.
+pub(crate) fn names(p: &Project, level: &Level) -> Vec<MarkerName> {
+    p.elevations
+        .iter()
+        .filter_map(|e| {
+            let (m, n) = marker_place(p, level, e)?;
+            Some(MarkerName {
+                object: e.id,
+                level: level.id,
+                text: e.name.clone(),
+                marker: m,
+                base: [m[0] + n[0] * 0.3 * MARKER_MM, m[1] + n[1] * 0.3 * MARKER_MM],
+                away: n,
+                gap: 1.2,
+                align: if n[0].abs() <= n[1].abs() {
+                    Align::Center
+                } else if n[0] > 0.0 {
+                    Align::Left
+                } else {
+                    Align::Right
+                },
+                height: MARKER_TEXT_MM,
+            })
+        })
+        .collect()
 }
 
 /// Position du repère et direction vers l'observateur.

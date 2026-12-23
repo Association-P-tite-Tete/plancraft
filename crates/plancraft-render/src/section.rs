@@ -6,6 +6,7 @@ use plancraft_geom::elevation::LineKind;
 use plancraft_model::{Level, Project, ProjectId, Section};
 
 use crate::elevation::item;
+use crate::marker_name::MarkerName;
 use crate::scene::{Item, Layer, Point, Scene, Shape};
 use crate::text::{self, Align};
 
@@ -150,20 +151,36 @@ pub fn markers(p: &Project, level: &Level) -> Vec<Item> {
                 "section_marker",
                 Shape::Polyline(vec![head(1.0), tip, head(-1.0)]),
             ));
-            // Nom au-delà de la pointe, centré, toujours horizontal.
-            let c = [
-                tip[0] + n[0] * 0.9 * NAME_MM,
-                tip[1] + n[1] * 0.9 * NAME_MM - NAME_MM / 2.0,
-            ];
-            for st in text::strokes(&s.name, c, NAME_MM, Align::Center) {
-                out.push(item(s.id, level.id, "text", Shape::Polyline(st)));
-            }
-            out.push(text::anchor_item(
-                level.id,
-                s.id,
-                &s.name,
-                text::anchor_points(&s.name, c, NAME_MM, Align::Center),
-            ));
+        }
+    }
+    out.extend(names(p, level).iter().flat_map(MarkerName::items));
+    out
+}
+
+/// Noms des repères de coupe : au-delà de la pointe de chaque flèche, centrés, toujours
+/// horizontaux.
+pub(crate) fn names(p: &Project, level: &Level) -> Vec<MarkerName> {
+    let mut out = Vec::new();
+    for s in &p.sections {
+        let Some(line) = plancraft_geom::section::clean_line(&s.line) else {
+            continue;
+        };
+        let Some(n) = plancraft_geom::section::look_direction(&line, s.look) else {
+            continue;
+        };
+        for end in [line[0], line[line.len() - 1]] {
+            let tip = [end[0] + n[0] * ARROW_MM, end[1] + n[1] * ARROW_MM];
+            out.push(MarkerName {
+                object: s.id,
+                level: level.id,
+                text: s.name.clone(),
+                marker: tip,
+                base: tip,
+                away: n,
+                gap: 0.9,
+                align: Align::Center,
+                height: NAME_MM,
+            });
         }
     }
     out

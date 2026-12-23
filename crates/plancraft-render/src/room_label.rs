@@ -122,6 +122,20 @@ pub(crate) fn clear_near(
     level: ProjectId,
     drawn: &[Item],
 ) -> Point {
+    clear_within(at, half, [reach, STEP], level, drawn, |_| true).1
+}
+
+/// Comme [`clear_near`], par pas de `search[1]` jusqu'à `search[0]`, parmi les centres
+/// `allowed` ; avec le nombre de traits croisés, `usize::MAX` si aucun centre ne convient.
+pub(crate) fn clear_within(
+    at: Point,
+    half: Point,
+    search: [f64; 2],
+    level: ProjectId,
+    drawn: &[Item],
+    allowed: impl Fn(Point) -> bool,
+) -> (usize, Point) {
+    let [reach, step] = search;
     let area = [
         at[0] - reach - half[0],
         at[1] - reach - half[1],
@@ -137,23 +151,40 @@ pub(crate) fn clear_near(
             .filter(|[a, b]| touches(*a, *b, c, half))
             .count()
     };
-    let mut best = (crossed(at), 0.0, at);
-    let n = (reach / STEP) as i32;
+    let first = if allowed(at) { crossed(at) } else { usize::MAX };
+    let mut best = (first, 0.0, at);
+    let n = (reach / step) as i32;
     for i in -n..=n {
         for j in -n..=n {
-            let d = [f64::from(i) * STEP, f64::from(j) * STEP];
+            let d = [f64::from(i) * step, f64::from(j) * step];
             let far = d[0].hypot(d[1]);
             if best.0 == 0 && far >= best.1 || far > reach {
                 continue;
             }
             let c = [at[0] + d[0], at[1] + d[1]];
+            if !allowed(c) {
+                continue;
+            }
             let k = crossed(c);
             if k < best.0 || k == best.0 && far < best.1 {
                 best = (k, far, c);
             }
         }
     }
-    best.2
+    (best.0, best.2)
+}
+
+/// Vrai si un texte de centre `c` et de demi-côtés `half` croise un trait des éléments `drawn`.
+pub(crate) fn crosses(c: Point, half: Point, level: ProjectId, drawn: &[Item]) -> bool {
+    let area = [
+        c[0] - half[0],
+        c[1] - half[1],
+        c[0] + half[0],
+        c[1] + half[1],
+    ];
+    segments(drawn, level, area, |_| false)
+        .iter()
+        .any(|[a, b]| touches(*a, *b, c, half))
 }
 
 /// Point d'une étiquette automatique : le point habituel s'il ne croise rien, sinon le point de

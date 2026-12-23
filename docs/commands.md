@@ -3576,7 +3576,7 @@ Schéma : [`commands/elec.panel.delete.schema.json`](commands/elec.panel.delete.
 
 **read** : Donne le schéma unifilaire d'un tableau, en vue vectorielle à poser sur une feuille.
 
-- En bref : entrée `{doc, panel_id}` ; sortie `{view_id, paper_mm: [largeur, hauteur], diagram: {lines: [{a, b, object_id?}], texts: [{at, text, height_mm}], bbox}}` ; schéma unifilaire en mm papier (y vers le haut) : arrivée, rail, un groupe par différentiel puis les circuits sans différentiel, puis les autres équipements ; par circuit : disjoncteur, numéro, calibre, section, usage (ou libellé), points sur maximum ; `object_id` = équipement ou circuit dessiné ; `view_id` = identifiant du tableau, à passer à `view.render` ou à une planche
+- En bref : entrée `{doc, panel_id}` ; sortie `{view_id, paper_mm: [largeur, hauteur], diagram: {lines: [{a, b, object_id?}], texts: [{at, text, height_mm}], bbox}}` ; schéma unifilaire en mm papier (y vers le haut) : arrivée, rail, un groupe par différentiel puis les circuits sans différentiel, puis les autres équipements ; 12 colonnes par rangée au plus (largeur d'une feuille A3), la suite passe à la rangée suivante, reliée à gauche ; par circuit : disjoncteur, numéro, calibre, section, usage (ou libellé), points sur maximum ; `object_id` = équipement ou circuit dessiné ; `view_id` = identifiant du tableau, à passer à `view.render` ou à une planche
 - Erreurs : `doc_not_found`, `panel_not_found`
 - Story : S08.3
 
