@@ -344,6 +344,8 @@ describe("panneau Terrain (S24.15)", () => {
     await rerender(onDoc("doc-2"));
     backend.release();
     await waitFor(() => expect(container.querySelector("[data-site-task]")).toBeNull());
+    // Le résultat s'afficherait juste après la fin de la tâche.
+    await new Promise((r) => setTimeout(r, 20));
     expect(container.querySelector("[data-site-images]")).toBeNull();
     expect(container.querySelector("[data-site-error]")).toBeNull();
   });
@@ -357,6 +359,8 @@ describe("panneau Terrain (S24.15)", () => {
     await rerender(onDoc("doc-2"));
     backend.release();
     await waitFor(() => expect(container.querySelector("[data-site-task]")).toBeNull());
+    // Le résultat s'afficherait juste après la fin de la tâche.
+    await new Promise((r) => setTimeout(r, 20));
     expect(container.querySelector("[data-site-results]")).toBeNull();
   });
 
