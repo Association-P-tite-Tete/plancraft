@@ -319,4 +319,16 @@ fn trait_garde_si_la_hauteur_le_plan_ou_le_materiau_change() {
     p.levels[0].walls[3].walltype_id = Some(id(50));
     assert_eq!(north_verticals(&p, 5000.0), [[0.0, 2500.0]]);
     assert_eq!(north_verticals(&p, 3000.0), [[0.0, 2500.0]]);
+    // Finition posée sur la face extérieure d'un seul mur ; la même partout l'efface.
+    let mut p = project(split_north());
+    let paint = |p: &mut Project, n: u128| {
+        p.finishes
+            .faces
+            .insert(id(n), [("right".to_owned(), "brick".to_owned())].into());
+    };
+    paint(&mut p, 13);
+    assert_eq!(north_verticals(&p, 5000.0), [[0.0, 2500.0]]);
+    paint(&mut p, 12);
+    assert!(north_verticals(&p, 5000.0).is_empty());
+    assert_eq!(north_verticals(&p, 3000.0), [[0.0, 2500.0]]);
 }

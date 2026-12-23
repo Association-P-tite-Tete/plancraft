@@ -895,17 +895,17 @@ fn joints(p: &Project, level: &Level, pieces: &[Vec<Vec<Point>>], frame: &Frame)
                 if dot(out, frame.d) >= -1e-9 || facing.abs() < 0.5 {
                     continue;
                 }
-                let band = if facing > 0.0 {
-                    bands[i].last()
+                let side = if facing > 0.0 {
+                    WallSide::Left
                 } else {
-                    bands[i].first()
+                    WallSide::Right
                 };
                 sides.push(Side {
                     wall: i,
                     a,
                     b,
                     out,
-                    material: band.and_then(|b| b.material_id.as_deref()),
+                    material: face_material(p, level, w, &bands[i], side),
                 });
             }
         }
@@ -929,6 +929,34 @@ fn joints(p: &Project, level: &Level, pieces: &[Vec<Vec<Point>>], frame: &Frame)
         }
     }
     out
+}
+
+/// Matériau vu sur la face d'un mur : finition posée sur la face, le mur, le niveau ou le projet ;
+/// à défaut, doublage ou couche de ce côté. `None` : mur simple sans finition.
+fn face_material<'a>(
+    p: &'a Project,
+    level: &Level,
+    w: &Wall,
+    bands: &'a [plancraft_model::Band],
+    side: WallSide,
+) -> Option<&'a str> {
+    let f = &p.finishes;
+    let (name, band) = match side {
+        WallSide::Left => ("left", bands.last()),
+        WallSide::Right => ("right", bands.first()),
+    };
+    f.faces
+        .get(&w.id)
+        .and_then(|faces| faces.get(name))
+        .or_else(|| f.objects.get(&w.id))
+        .or_else(|| f.levels.get(&level.id))
+        .or(f.project.as_ref())
+        .map(String::as_str)
+        .or_else(|| {
+            let lined = w.linings.iter().any(|l| l.side == side);
+            lined.then_some("plasterboard")
+        })
+        .or_else(|| band.and_then(|b| b.material_id.as_deref()))
 }
 
 /// Écart sous lequel deux faces parallèles sont dans le même plan, en mm.
