@@ -179,7 +179,7 @@
     if (typing(focused)) return;
     // Un bouton ou une liste au focus garde Entrée, Espace et les flèches.
     const inView = !focused || focused === document.body || focused === canvas;
-    if (!inView && keptByControl(e)) return;
+    if (!inView && keptByControl(e, focused)) return;
     const key = viewKey(e);
     if (!key) return;
     // Boîte modale ouverte : une lettre ne choisit pas un outil derrière elle.
