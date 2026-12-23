@@ -28,7 +28,7 @@
           <tr>
             <th>{t("panel-rooms-name-col")}</th>
             {#each d.rooms[0].criteria as c (c.key)}
-              <th class="num">{t(codeKey("decency-criterion", c.key))}</th>
+              <th class="num">{t(codeKey("panel-decency-criterion", c.key))}</th>
             {/each}
           </tr>
         </thead>
