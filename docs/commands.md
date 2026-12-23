@@ -14553,7 +14553,6 @@ Sortie de la commande :
     },
     {
       "component": "materials",
-      "help_id": "guide.rooms",
       "icon": "brush",
       "id": "materials",
       "name": "Matériaux",
