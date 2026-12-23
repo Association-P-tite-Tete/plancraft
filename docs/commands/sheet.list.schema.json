@@ -166,6 +166,13 @@
             "description": "Le dessin déborde du cadre et y est rogné (REQ-09).",
             "type": "boolean"
           },
+          "hidden_names": {
+            "description": "Noms de repères de coupe et d'élévation trop grands pour le cadre : ils n'y sont pas\ndessinés.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "kind": {
             "$ref": "#/$defs/PlacedKind",
             "description": "Sorte de vue posée."
@@ -237,6 +244,7 @@
           "rect_mm",
           "center_fixed",
           "clipped",
+          "hidden_names",
           "networks"
         ],
         "type": "object"

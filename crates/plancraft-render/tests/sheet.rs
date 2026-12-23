@@ -702,6 +702,12 @@ fn nom_de_repere_trop_grand_signale() {
         add(&mut t, &view, [200.0, 100.0, 18.0, 60.0]),
         ["Cuisine côté évier"]
     );
+    // La liste des feuilles suit un changement de nom fait après la pose.
+    let hidden = |t: &mut T| t.ok("sheet.list", json!({}))["sheets"][0]["viewports"][1].clone();
+    assert_eq!(
+        hidden(&mut t)["hidden_names"],
+        json!(["Cuisine côté évier"])
+    );
     let l = t.level.clone();
     let trade = T::id(
         &t.ok(
@@ -797,6 +803,47 @@ fn schema_unifilaire_sur_une_feuille_a4() {
     let (window, e) = (pl.window(), extent.unwrap());
     assert!((window[3] - e[3]).abs() < 1e-6, "{window:?} {e:?}");
     assert!(window[1] > e[1], "{window:?} {e:?}");
+}
+
+/// #550 : le titre d'une fenêtre étroite au bord de la feuille reste dans le cadre.
+#[test]
+fn titre_d_une_fenetre_etroite_au_bord() {
+    let mut t = T::new();
+    t.wall(json!([[0, 0], [8000, 0]]));
+    let l = t.level.clone();
+    let view = T::id(
+        &t.ok(
+            "view.save",
+            json!({"name": "Plan du rez-de-chaussée après travaux", "level_id": l, "scale": "1:50"}),
+        )["view_id"],
+    );
+    let a1 = t.sheet("A1", "landscape");
+    let frame = t.get_sheet(&a1).frame();
+    for x in [frame[0], frame[2] - 20.0] {
+        t.ok(
+            "viewport.add",
+            json!({"sheet_id": a1, "view_id": view, "rect_mm": [x, 300, 20, 100], "center": [90000, 90000]}),
+        );
+    }
+    let titles: Vec<_> = t
+        .scene(&a1)
+        .items
+        .into_iter()
+        .filter(|it| {
+            it.text
+                .as_deref()
+                .is_some_and(|s| s.contains("chaussée") || s.contains("1:50"))
+        })
+        .collect();
+    assert!(titles.len() >= 4, "{}", titles.len());
+    for it in titles {
+        let b = it.bbox();
+        assert!(
+            b[0] >= frame[0] - 1e-6 && b[2] <= frame[2] + 1e-6,
+            "{:?} {b:?}",
+            it.text
+        );
+    }
 }
 
 /// #550 : le titre d'une fenêtre étroite n'atteint pas la fenêtre d'à côté.

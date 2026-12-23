@@ -54,6 +54,16 @@ struct State {
     alt: bool,
 }
 
+impl State {
+    /// La fenêtre perd le focus : les touches relâchées ailleurs ne lui seront pas annoncées
+    /// (Alt+Tab garde le relâchement d'Alt pour le gestionnaire de fenêtres).
+    fn release_modifiers(&mut self) {
+        self.ctrl = false;
+        self.shift = false;
+        self.alt = false;
+    }
+}
+
 /// Greffon de la boucle tao.
 pub struct Input {
     shell: Arc<Shell>,
@@ -260,10 +270,17 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
             }
             // Alt maintenu : accrochages suspendus (S24.18/REQ-07).
             TaoEvent::KeyboardInput { event: k, .. } if k.logical_key == Key::Alt => {
+                st.alt = k.state == ElementState::Pressed;
                 drop(st);
                 self.shell
                     .desktop()
                     .set_snap_suspended(k.state == ElementState::Pressed);
+                self.shell.refresh();
+            }
+            TaoEvent::Focused(false) => {
+                st.release_modifiers();
+                drop(st);
+                self.shell.desktop().set_snap_suspended(false);
                 self.shell.refresh();
             }
             TaoEvent::ModifiersChanged(m) => {
@@ -456,6 +473,18 @@ mod tests {
             view_key(&Key::ArrowUp, false, true).as_deref(),
             Some("Shift+ArrowUp")
         );
+    }
+
+    #[test]
+    fn s14_9_perdre_le_focus_relache_les_modificateurs() {
+        let mut st = State {
+            ctrl: true,
+            shift: true,
+            alt: true,
+            ..State::default()
+        };
+        st.release_modifiers();
+        assert!(!st.ctrl && !st.shift && !st.alt);
     }
 
     #[test]
