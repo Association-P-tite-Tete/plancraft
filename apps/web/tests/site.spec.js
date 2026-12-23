@@ -6,13 +6,15 @@ import { readFileSync } from "node:fs";
 const DIR = new URL("../../../crates/plancraft-commands/tests/fixtures/cadastre/", import.meta.url);
 const INDEX = JSON.parse(readFileSync(new URL("index.json", DIR), "utf8"));
 
-/** Sert les réponses enregistrées ; `gate` retient les réponses, `offline` coupe le réseau. */
-async function cadastre(context, { gate = null, offline = false } = {}) {
+/** Sert les réponses enregistrées ; `gate` retient les réponses, `offline` coupe le réseau,
+ *  `status` répond par ce code. */
+async function cadastre(context, { gate = null, offline = false, status = null } = {}) {
   const urls = [];
   await context.route("https://data.geopf.fr/**", async (route) => {
     const url = route.request().url();
     urls.push(url);
     if (offline) return route.abort();
+    if (status) return route.fulfill({ status, headers: { "access-control-allow-origin": "*" } });
     if (gate) await gate;
     const wanted = decodeURIComponent(url);
     const file = Object.entries(INDEX).find(([u]) => decodeURIComponent(u) === wanted)?.[1];
@@ -70,10 +72,15 @@ test("REQ-02 : annuler l'import ne change rien", async ({ page, context }) => {
   await expect(page.locator("[data-site-result]")).toHaveCount(1);
 });
 
-test("REQ-03 : service injoignable, contour à la main proposé", async ({ page, context }) => {
-  await cadastre(context, { offline: true });
-  await start(page);
-  await page.locator("[data-site-query]").fill("21617000BE0312");
-  await page.locator("[data-site-search]").click();
-  await expect(page.locator("[data-site-offline]")).toBeVisible();
-});
+// Texte du panneau comparé plutôt que l'élément cherché : un échec montre ce qui est affiché.
+for (const [name, options] of [["réseau coupé", { offline: true }], ["service en panne", { status: 503 }]]) {
+  test(`REQ-03 : ${name}, contour à la main proposé`, async ({ page, context }) => {
+    const urls = await cadastre(context, options);
+    await start(page);
+    await page.locator("[data-site-query]").fill("21617000BE0312");
+    await page.locator("[data-site-search]").click();
+    await expect.poll(() => urls.length).toBeGreaterThan(0);
+    await expect(page.locator("[data-site-panel]")).toContainText("Dessiner le contour", { timeout: 40_000 });
+    await expect(page.locator("[data-site-manual]")).toBeVisible();
+  });
+}
