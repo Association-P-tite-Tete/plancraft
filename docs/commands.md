@@ -5021,7 +5021,7 @@ Sortie de la commande :
 ```json
 {
   "help_id": "guide.index",
-  "html": "<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.takeoff\">Métrés et estimation</a></li>\n<li><a href=\"help:guide.checks\">Conformité</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n",
+  "html": "<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.takeoff\">Métrés et estimation</a></li>\n<li><a href=\"help:guide.checks\">Conformité</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n<li><a href=\"help:guide.site\">Terrain et ensoleillement</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n",
   "language": "fr",
   "title": "Guide utilisateur",
   "topic": "panel:help",
@@ -5116,7 +5116,7 @@ Sortie de la commande :
 ```json
 {
   "help_id": "guide.index",
-  "html": "<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.takeoff\">Métrés et estimation</a></li>\n<li><a href=\"help:guide.checks\">Conformité</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n",
+  "html": "<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.takeoff\">Métrés et estimation</a></li>\n<li><a href=\"help:guide.checks\">Conformité</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n<li><a href=\"help:guide.site\">Terrain et ensoleillement</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n",
   "language": "fr",
   "title": "Guide utilisateur",
   "url": "https://plancraft.ptitetete.org/guide/"
@@ -12350,6 +12350,7 @@ Schéma : [`commands/site.feature.place.schema.json`](commands/site.feature.plac
 
 - En bref : entrée `{doc}` ; sortie `{parcel: {id, polygon, area_mm2, perimeter_mm, area_m2, perimeter_m}|null, north_deg, ground_ngf_m, level0_ngf_m}` ; lecture seule
 - `area_m2` et `perimeter_m` arrondis à 0,01 (affichage, REQ-04).
+- `parcel.source` : provenance d'une parcelle importée du cadastre (référence, millésime, contenance), absente pour un contour saisi à la main (S24.15, panneau Terrain).
 - Story : S20.1
 
 Entrée :
@@ -12383,7 +12384,7 @@ Schéma : [`commands/site.get.schema.json`](commands/site.get.schema.json)
 - Remplace la parcelle par son contour officiel du plan cadastral (service WFS de la Géoplateforme de l'IGN, données PCI Express sous Licence Ouverte Etalab 2.0). Coordonnées projetées en Lambert-93 (EPSG:2154 ; outre-mer : UTM, EPSG:5490, 2972, 2975, 4471), puis ramenées au repère du plan en mm autour d'une origine arrondie au mètre, enregistrée dans `site.geo` (gardée si le plan est déjà placé dans la même projection).
 - `area_mm2` : surface du contour ; `source.contenance_m2` : contenance cadastrale (surface fiscale), qui peut en différer. `source` donne aussi la référence, le millésime (`vintage`, édition des données publiée par le service, `null` si illisible), la date d'import et la licence.
 - `buildings: true` : emprises des bâtiments existants qui recouvrent la parcelle d'au moins 1 m², enregistrées comme contours de référence (`site.reference_buildings`, nature `hard` ou `light`) et tracées avec la parcelle ; sans l'option, les contours de référence précédents sont retirés.
-- Nord : posé d'après la convergence des méridiens au centre de la parcelle si le nord du projet n'est pas encore réglé (`north_deg` de la sortie), inchangé sinon (`north_deg: null`).
+- Nord : posé d'après la convergence des méridiens au centre de la parcelle si le nord du projet n'est pas encore réglé (`north_deg` de la sortie), inchangé sinon (`north_deg: null`). De même, la position du soleil (`site.set_location`) prend le centre de la parcelle si elle n'est pas encore réglée (S24.15).
 - Service injoignable, délai dépassé ou réponse illisible : `cadastre_unreachable` (`service`), projet inchangé ; parcelle inconnue : `parcel_not_found`. Commande longue (tâche MCP).
 - L'historique enregistre le résultat lu : annuler puis rétablir, ou rejouer l'historique, ne refait aucune requête.
 - Story : S20.2
@@ -13677,7 +13678,7 @@ Schéma : [`commands/sun.set.schema.json`](commands/sun.set.schema.json)
 **read** : Écrit une série d'images de la vue 3D au fil d'une journée, à intervalle donné.
 
 - En bref : entrée `{doc, date, from, to, step_min, camera?, dir, width_px?, height_px?}` ; sortie `{images: [{time, path, azimuth_deg, elevation_deg}]}` ; lecture seule, tâche longue
-- Une image PNG par pas de `from` à `to` compris (heures locales `HH:MM`), vue par la caméra de la vue 3D `camera` (`3d` par défaut), 1280 × 720 pixels par défaut ; 200 images au plus. Fichiers `sun-AAAA-MM-JJ-HHMM.png` dans le dossier `dir`, qui doit exister (sinon `write_failed`). Le réglage de `sun.set` n'est pas modifié.
+- Une image PNG par pas de `from` à `to` compris (heures locales `HH:MM`), vue par la caméra de la vue 3D `camera` (`3d` par défaut), 1280 × 720 pixels par défaut ; 200 images au plus. Fichiers `sun-AAAA-MM-JJ-HHMM.png` dans le dossier `dir`, qui doit exister (sinon `write_failed`). Le réglage de `sun.set` n'est pas modifié. Les images sont écrites une fois toutes calculées : une étude annulée n'en laisse aucune (S24.15).
 - Story : S06.8
 
 Entrée :
@@ -14632,6 +14633,16 @@ Sortie de la commande :
       "name": "Aide",
       "refresh": [],
       "slot": "right"
+    },
+    {
+      "component": "site",
+      "icon": "metier-terrain",
+      "id": "site",
+      "name": "Terrain",
+      "refresh": [
+        "site.get"
+      ],
+      "slot": "right"
     }
   ]
 }
@@ -14724,7 +14735,8 @@ Schéma : [`commands/ui.views.list.schema.json`](commands/ui.views.list.schema.j
 
 - En bref : entrée `{doc, view: {kind, id?}, pane?}` ; sortie `{tab_id, title}` ; hors historique (affichage)
 - Une vue déjà ouverte est activée sans second onglet ; `pane: "right"` l'ouvre dans la moitié droite et partage la zone de dessin
-- Erreurs : `view_not_found` (vue absente du projet, onglets inchangés) ; `invalid_input` (`/view/id` manquant pour une coupe, une élévation ou une feuille)
+- Erreurs : `view_not_found` (vue absente du projet, onglets inchangés) ; `invalid_input` (`/view/id` manquant pour une coupe, une élévation, une feuille ou un plan de masse)
+- `site_plan` : plan de masse (S20.3) ; le panneau Terrain ouvre ainsi celui qu'il vient de créer (S24.15)
 - Les outils Coupe et Élévation de l'application ouvrent la vue créée par cette commande (REQ-09, REQ-10)
 - Story : S24.3
 
@@ -15568,7 +15580,7 @@ Schéma : [`commands/view.export.schema.json`](commands/view.export.schema.json)
 
 **session** : Cadre dans la vue tous les objets du niveau affiché.
 
-- En bref : entrée `{doc, view_id, object_ids?}` ; cadre les objets donnés (murs, pièces : S24.7) ou tout le niveau affiché, avec 5 % de marge ; niveau vide : cadre de 10 × 10 m autour de l'origine ; sortie `{view_id, bbox}`
+- En bref : entrée `{doc, view_id, object_ids?}` ; cadre les objets donnés (murs, pièces : S24.7 ; parcelle : S24.15) ou tout le niveau affiché, avec 5 % de marge ; niveau vide : la parcelle, sinon cadre de 10 × 10 m autour de l'origine ; sortie `{view_id, bbox}`
 - Erreurs : `doc_not_found`, `view_not_found`, `object_not_found`
 - Story : S06.1
 
@@ -15584,7 +15596,7 @@ Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `bbox` | tableau de nombre | oui | Rectangle cadré `[xmin, ymin, xmax, ymax]` en mm ; 10 m × 10 m depuis l'origine si le niveau est vide. |
+| `bbox` | tableau de nombre | oui | Rectangle cadré `[xmin, ymin, xmax, ymax]` en mm ; niveau vide : la parcelle, à défaut 10 m × 10 m depuis l'origine. |
 | `view_id` | texte | oui |  |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`, `view_not_found`.

@@ -8,6 +8,7 @@ import wasmUrl from "../pkg/plancraft_web_bg.wasm?url";
 import { setBackend } from "../../desktop/ui/src/lib/api.js";
 import { webBackend } from "./backend.js";
 import { pagePrinter } from "./print.js";
+import { pageTasks } from "./tasks.js";
 import { pageFiles } from "./files.js";
 import * as storage from "./storage.js";
 import * as prefsStore from "./prefs.js";
@@ -65,10 +66,10 @@ async function start() {
     if (props.backend) prefsStore.saveRecent(props.backend.raw("web_recent"));
   };
   const files = pageFiles(app, () => props.backend, storage, stored);
-  const printer = pagePrinter(app, (name, args) => props.backend.raw(name, args), {
-    module,
-    openWorker: () => new Worker(new URL("./export.worker.js", import.meta.url), { type: "module" }),
-  });
+  const raw = (name, args) => props.backend.raw(name, args);
+  const openWorker = () => new Worker(new URL("./export.worker.js", import.meta.url), { type: "module" });
+  const printer = pagePrinter(app, raw, { module, openWorker });
+  const tasks = pageTasks(app, raw, { module, openWorker, changed: () => props.backend.changed() });
   props.backend = webBackend(app, {
     redraw,
     file: files.run,
@@ -78,6 +79,8 @@ async function start() {
     exportFile: printer.exportFile,
     cancelExport: printer.cancelExport,
     print: printer.print,
+    startTask: tasks.start,
+    cancelTask: tasks.cancel,
   });
   // Boutons de fichiers de la page : les panneaux relisent l'état une fois le projet ouvert
   // (nom du projet, niveaux), comme après un projet gardé dans le navigateur.

@@ -95,6 +95,17 @@
               "type": "array"
             },
             "type": "array"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ParcelSource"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Provenance d'une parcelle importée (référence cadastrale, millésime, contenance),\nabsente pour un contour saisi à la main (S24.15/REQ-04)."
           }
         },
         "required": [
@@ -104,6 +115,55 @@
           "perimeter_mm",
           "area_m2",
           "perimeter_m"
+        ],
+        "type": "object"
+      },
+      "ParcelSource": {
+        "additionalProperties": false,
+        "description": "Provenance d'une parcelle importée (S20.2/REQ-05).",
+        "properties": {
+          "contenance_m2": {
+            "description": "Contenance cadastrale (surface fiscale) en m², distincte de la surface du contour.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "dataset": {
+            "description": "Jeu de données lu.",
+            "type": "string"
+          },
+          "imported_on": {
+            "description": "Date de l'import, `AAAA-MM-JJ` (UTC).",
+            "type": "string"
+          },
+          "licence": {
+            "description": "Licence des données.",
+            "type": "string"
+          },
+          "provider": {
+            "description": "Fournisseur de données : `fr-cadastre` (plan cadastral français, IGN).",
+            "type": "string"
+          },
+          "reference": {
+            "description": "Référence de la parcelle chez le fournisseur (identifiant cadastral à 14 caractères).",
+            "type": "string"
+          },
+          "vintage": {
+            "description": "Millésime (édition) des données, `AAAA-MM-JJ`, s'il est publié.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "provider",
+          "reference",
+          "dataset",
+          "imported_on",
+          "licence"
         ],
         "type": "object"
       },
