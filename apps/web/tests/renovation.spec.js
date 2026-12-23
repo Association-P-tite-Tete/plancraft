@@ -1,0 +1,125 @@
+// S24.19 : rénovation à la souris dans le navigateur : phase active, démolition d'un clic,
+// désordre avec photo, rapport de visite (Playwright).
+import { test, expect } from "@playwright/test";
+import { readFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { deflateSync } from "node:zlib";
+
+/** Image PNG grise de 8 × 8 pixels. */
+function png() {
+  const crc = (b) => {
+    let c = ~0;
+    for (const x of b) {
+      c ^= x;
+      for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1;
+    }
+    return ~c >>> 0;
+  };
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const [len, sum] = [Buffer.alloc(4), Buffer.alloc(4)];
+    len.writeUInt32BE(data.length);
+    sum.writeUInt32BE(crc(body));
+    return Buffer.concat([len, body, sum]);
+  };
+  const head = Buffer.from([0, 0, 0, 8, 0, 0, 0, 8, 8, 0, 0, 0, 0]);
+  const rows = Buffer.concat(Array.from({ length: 8 }, () => Buffer.from([0, ...Array(8).fill(128)])));
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", head),
+    chunk("IDAT", deflateSync(rows)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+const execute = (page, name, input = {}) =>
+  page.evaluate(
+    ([n, i]) => {
+      const p = window.plancraft;
+      return JSON.parse(p.app.call("web_execute", JSON.stringify({ name: n, input: { doc: p.doc(), ...i } })));
+    },
+    [name, input],
+  );
+
+/** Dépose un fichier sur l'élément `selector`, comme depuis le gestionnaire de fichiers. */
+async function dropFile(page, selector, name, type, bytes) {
+  const data = await page.evaluateHandle(
+    ([n, t, b]) => {
+      const dt = new DataTransfer();
+      dt.items.add(new File([new Uint8Array(b)], n, { type: t }));
+      return dt;
+    },
+    [name, type, [...bytes]],
+  );
+  for (const e of ["dragenter", "dragover", "drop"]) await page.dispatchEvent(selector, e, { dataTransfer: data });
+}
+
+test("S24.19 : état des lieux, démolition, désordre avec photo et rapport de visite", async ({ page }) => {
+  page.on("pageerror", (e) => console.log("erreur de la page :", e.message));
+  await page.goto("./");
+  await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+  await page.locator("[data-file=new]").click();
+  await page.evaluate(() => window.plancraft.backend.call("ui_set_mode", { mode: "advanced" }));
+
+  // REQ-04, REQ-05 : phase Existant, bandeau affiché.
+  await page.locator("[data-pick-phase=existing]").click();
+  await expect(page.locator("[data-active-phase=existing]")).toBeVisible();
+  await expect(page.locator("[data-phase-banner]")).toBeVisible();
+  const levels = await page.evaluate(() => window.plancraft.backend.raw("ui_state").levels);
+  const { wall_ids } = await execute(page, "wall.create", {
+    level_id: levels.active, thickness: 200, closed: true, points: [[0, 0], [5000, 0], [5000, 4000], [0, 4000]],
+  });
+  await page.locator("[data-pick-phase=new]").click();
+  await expect(page.locator("[data-phase-banner]")).toHaveCount(0);
+  await page.evaluate(() => window.plancraft.backend.call("ui_action", { name: "fit" }));
+
+  // Pixel de la page où tombe un point du plan.
+  const at = async (x, y) => {
+    const v = await execute(page, "view.get", { view_id: "plan" });
+    const box = await page.locator("canvas[tabindex]").boundingBox();
+    const [a, b, c, d] = v.visible;
+    return { x: ((x - a) / (c - a)) * box.width, y: ((d - y) / (d - b)) * box.height };
+  };
+  const view = page.locator("canvas[tabindex]");
+  const tool = (name) => page.evaluate((n) => window.plancraft.backend.call("ui_set_tool", { name: n }), name);
+
+  // REQ-01 : démolir le mur du haut d'un clic.
+  await tool("renovation-demolish");
+  await view.click({ position: await at(2500, 4000) });
+  const states = (await execute(page, "phase.list")).objects.filter((o) => o.demolished).map((o) => o.object_id);
+  expect(states).toEqual([wall_ids[2]]);
+
+  // REQ-07 : désordre au point cliqué, dans sa pièce.
+  await tool("defect-add");
+  await view.click({ position: await at(1000, 1000) });
+  const [found] = (await execute(page, "defect.list")).defects;
+  expect(Math.hypot(found.position[0] - 1000, found.position[1] - 1000)).toBeLessThan(30);
+  expect(found.room_name).toBeTruthy();
+
+  // REQ-08, REQ-12 : le panneau prend une image, refuse le reste, et la page n'importe rien.
+  await page.locator("[data-panels-menu]").first().click();
+  await page.locator("[data-panel-open=defects]").click();
+  const row = `[data-defect-row="${found.defect_id}"]`;
+  await expect(page.locator(row)).toBeVisible();
+  await dropFile(page, row, "notes.txt", "text/plain", Buffer.from("bonjour"));
+  await expect(page.locator("[data-defect-error]")).toBeVisible();
+  expect((await execute(page, "defect.list")).defects[0].photos).toEqual([]);
+  await dropFile(page, row, "fissure.png", "image/png", png());
+  await expect(page.locator(`${row} [data-defect-photos]`)).toContainText("1");
+  expect((await execute(page, "defect.list")).defects[0].photos[0].name).toBe("fissure.png");
+  await expect(page.locator("[data-dropzone]")).toHaveCount(0);
+  await expect(page.locator("[data-drop-error]")).toHaveCount(0);
+
+  // REQ-10 : le clic cadre le repère.
+  await page.locator(`${row} [data-defect-go]`).click();
+  await expect(page.locator(`${row} [data-defect-go]`)).toHaveAttribute("aria-pressed", "true");
+
+  // REQ-11 : rapport téléchargé.
+  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("[data-defect-report]").click()]);
+  expect(download.suggestedFilename()).toBe("Nouveau projet - Rapport de visite.pdf");
+  const path = join(mkdtempSync(join(tmpdir(), "plancraft-visite-")), "visite.pdf");
+  await download.saveAs(path);
+  expect(readFileSync(path).subarray(0, 4).toString()).toBe("%PDF");
+  await expect(page.locator("[data-defect-report-state=done]")).toBeVisible();
+});

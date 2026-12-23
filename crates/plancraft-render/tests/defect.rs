@@ -323,3 +323,50 @@ fn rejeu_sans_relire_les_photos() {
     t.ok("history.redo", json!({}));
     assert_eq!(t.project().defects[0].photos.len(), 1);
 }
+
+/// S24.19/REQ-09, REQ-10 : pièce déduite de la position (repère dans la pièce, sur son mur, loin
+/// dehors) ; un repère se sélectionne et se cadre ; retiré, il sort de la sélection.
+#[test]
+fn s24_19_piece_selection_et_cadrage() {
+    let mut t = T::new();
+    let level = t.level.clone();
+    t.run(
+        "wall.create",
+        json!({ "level_id": level, "points": [[0, 0], [4000, 0], [4000, 3000], [0, 3000]],
+                "closed": true, "thickness": 200 }),
+    )
+    .unwrap();
+    let mut ids = Vec::new();
+    for at in [[1000, 1000], [2000, 0], [2000, -5000]] {
+        let out = t
+            .run(
+                "defect.add",
+                json!({ "level_id": level, "position": at, "kind": "crack", "severity": 1 }),
+            )
+            .unwrap();
+        ids.push(out["defect_id"].clone());
+    }
+    let list = t.run("defect.list", json!({})).unwrap()["defects"].clone();
+    assert!(list[0]["room_name"].is_string(), "{list}");
+    assert_eq!(list[1]["room_id"], list[0]["room_id"]);
+    assert!(list[2]["room_id"].is_null() && list[2]["room_name"].is_null());
+    let sel = t
+        .run("selection.set", json!({ "object_ids": [ids[2]] }))
+        .unwrap();
+    assert_eq!(sel["selection"][0]["category"], "defect");
+    assert_eq!(sel["selection"][0]["update_command"], "defect.update");
+    let fit = t
+        .run(
+            "view.fit",
+            json!({ "view_id": "plan", "object_ids": [ids[2]] }),
+        )
+        .unwrap();
+    assert_eq!(fit["bbox"], json!([0.0, -7000.0, 4000.0, -3000.0]));
+    // Un repère n'est pas un élément du bâtiment : la description du projet n'en compte pas.
+    let d = t.run("project.describe", json!({})).unwrap();
+    assert!(!d.to_string().contains("\"defect\""));
+    t.run("defect.delete", json!({ "defect_id": ids[2] }))
+        .unwrap();
+    let sel = t.run("selection.get", json!({})).unwrap();
+    assert_eq!(sel["object_ids"], json!([]));
+}

@@ -1587,6 +1587,7 @@ les feuilles (catégories `defect`, `defect_mark`, calque PDF « Désordres »).
 - `view_dir_deg` : degrés, sens trigonométrique depuis l'axe +X, ramenés dans `[0, 360)` ; flèche dessinée depuis le repère
 - Erreurs : `unsupported_image` (`/photos/i`), `level_not_found`, `asset_not_found`, `asset_too_large`, `file_not_found`, `invalid_input` (gravité hors 1 à 3)
 - Annulation : `defect.restore`
+- Outil Désordre de l'application (`defect-add`, S24.19) : un clic pose le repère au point visé, sans accrochage, puis le sélectionne ; le repère garde sa position, pas l'identifiant de l'élément visé
 - Story : S21.3
 
 Entrée :
@@ -1659,7 +1660,8 @@ Schéma : [`commands/defect.delete.schema.json`](commands/defect.delete.schema.j
 
 **read** : Liste les désordres par numéro, avec leurs photos et leur commentaire.
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{defects: [{defect_id, number, level_id, position, kind, kind_label, severity, comment?, photos: [{asset_id, media_type, name?}], view_dir_deg?}]}` par numéro ; ce que l'interface montre au clic d'un repère
+- En bref : entrée `{doc, level_id?}` ; sortie `{defects: [{defect_id, number, level_id, position, room_id?, room_name?, kind, kind_label, severity, comment?, photos: [{asset_id, media_type, name?}], view_dir_deg?}]}` par numéro ; ce que l'interface montre au clic d'un repère
+- `room_id`, `room_name` (S24.19) : pièce calculée d'après la position ; un repère sur un mur va à la pièce la plus proche à moins de 500 mm
 - Story : S21.3
 
 Entrée :
@@ -11985,6 +11987,7 @@ Schéma : [`commands/selection.get.schema.json`](commands/selection.get.schema.j
 - En bref : entrée `{doc, object_ids, mode?}` (`mode` : `replace` par défaut, `add`, `remove`, `toggle` : ajoute ou retire selon le cas, comme Maj+clic) ; sortie `{object_ids, selection: [{id, category, level_id, update_command?}]}`
 - Sélection du document tenue par la session (hors historique) : l'interface, la CLI et un client MCP connecté voient la même
 - `update_command` : commande `*.update` dont le schéma construit l'inspecteur de l'objet (absente pour une catégorie sans modification)
+- Un repère de désordre se sélectionne aussi (catégorie `defect`, S24.19)
 - Erreur : `object_not_found` (pointeur `/object_ids/<i>`, rien n'est changé)
 - Story : S14.1
 
@@ -11994,7 +11997,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
 | `mode` | `replace`, `add`, `remove`, `toggle` | non | `replace` (par défaut), `add`, `remove` ou `toggle`. |
-| `object_ids` | tableau de texte | oui | Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils). |
+| `object_ids` | tableau de texte | oui | Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils) ou repères de désordre. |
 
 Sortie :
 
@@ -14574,6 +14577,16 @@ Sortie de la commande :
       "slot": "right"
     },
     {
+      "component": "defects",
+      "icon": "defect",
+      "id": "defects",
+      "name": "Désordres",
+      "refresh": [
+        "defect.list"
+      ],
+      "slot": "right"
+    },
+    {
       "component": "dossier",
       "icon": "export",
       "id": "dossier",
@@ -15569,7 +15582,7 @@ Schéma : [`commands/view.export.schema.json`](commands/view.export.schema.json)
 
 **session** : Cadre dans la vue tous les objets du niveau affiché.
 
-- En bref : entrée `{doc, view_id, object_ids?}` ; cadre les objets donnés (murs, pièces : S24.7) ou tout le niveau affiché, avec 5 % de marge ; niveau vide : cadre de 10 × 10 m autour de l'origine ; sortie `{view_id, bbox}`
+- En bref : entrée `{doc, view_id, object_ids?}` ; cadre les objets donnés (murs, pièces : S24.7 ; repères de désordre, avec 2 m autour : S24.19) ou tout le niveau affiché, avec 5 % de marge ; niveau vide : cadre de 10 × 10 m autour de l'origine ; sortie `{view_id, bbox}`
 - Erreurs : `doc_not_found`, `view_not_found`, `object_not_found`
 - Story : S06.1
 

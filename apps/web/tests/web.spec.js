@@ -260,7 +260,7 @@ test("S24.17 REQ-01, REQ-10, REQ-11, REQ-14 : rectangle, menu contextuel, copie 
   // Clic droit : le menu propose les cinq entrées ; Dupliquer ajoute deux murs.
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
   const menu = page.locator("[data-context-menu]");
-  await expect(menu.locator("[data-entry]")).toHaveCount(5);
+  await expect(menu.locator("[data-entry]")).toHaveCount(7);
   await menu.locator("[data-entry=duplicate]").click();
   await expect(menu).toHaveCount(0);
   await expect.poll(() => walls(page)).toBe(4);

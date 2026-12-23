@@ -50,7 +50,7 @@
         "x-plancraft-mode": "simple"
       },
       "object_ids": {
-        "description": "Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils).",
+        "description": "Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils)\nou repères de désordre.",
         "items": {
           "format": "uuid",
           "type": "string"

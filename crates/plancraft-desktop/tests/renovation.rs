@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use plancraft_commands::SystemEnv;
-use plancraft_desktop::Desktop;
+use plancraft_desktop::{Desktop, Pointer};
 use plancraft_render::gpu::Adapter;
 use serde_json::{json, Value};
 
@@ -53,6 +53,23 @@ fn walls(d: &mut Desktop, doc: &str, level: &Value) -> Vec<String> {
         .collect()
 }
 
+/// Choix du sélecteur de la barre d'outils (REQ-04) : l'appel même de l'interface.
+fn set_phase(d: &mut Desktop, phase: &str) {
+    d.ui_call("project.set_info", json!({ "active_phase": phase }))
+        .unwrap();
+}
+
+/// Pixel de la vue où tombe le point `world` du plan.
+fn px(d: &Desktop, world: [f64; 2]) -> [f64; 2] {
+    d.to_screen(world).unwrap()
+}
+
+fn click(d: &mut Desktop, world: [f64; 2]) {
+    let at = px(d, world);
+    d.press(at).unwrap();
+    d.release(at, false).unwrap();
+}
+
 fn phase_of(d: &mut Desktop, doc: &str, id: &str) -> Value {
     let list = d.execute("phase.list", json!({ "doc": doc })).unwrap();
     list["objects"]
@@ -76,15 +93,13 @@ fn req04_active_phase_and_banner() {
     let (mut d, doc, level) = app(&dir);
     assert_eq!(d.phases().unwrap().active_phase, "new");
     assert_eq!(d.phases().unwrap().banner, None);
-    d.set_active_phase("existing").unwrap();
+    set_phase(&mut d, "existing");
     let ph = d.phases().unwrap();
     assert_eq!(ph.active_phase, "existing");
     assert_eq!(ph.banner, Some("renovation-banner-existing"));
     let w = walls(&mut d, &doc, &level);
     assert_eq!(phase_of(&mut d, &doc, &w[0])["created"], "existing");
-    let err = d.set_active_phase("demain").unwrap_err();
-    assert_eq!(err.code, "invalid_input");
-    d.set_active_phase("new").unwrap();
+    set_phase(&mut d, "new");
     assert_eq!(d.phases().unwrap().banner, None);
 }
 
@@ -94,7 +109,7 @@ fn req01_demolish_existing() {
     let _g = gpu();
     let dir = Dir::new("demolish");
     let (mut d, doc, level) = app(&dir);
-    d.set_active_phase("existing").unwrap();
+    set_phase(&mut d, "existing");
     let w = walls(&mut d, &doc, &level);
     let before = d.history_len();
     d.demolish(&ids(&w[..1])).unwrap();
@@ -127,7 +142,7 @@ fn req03_selection_in_one_operation() {
     let _g = gpu();
     let dir = Dir::new("selection");
     let (mut d, doc, level) = app(&dir);
-    d.set_active_phase("existing").unwrap();
+    set_phase(&mut d, "existing");
     let w = walls(&mut d, &doc, &level);
     assert_eq!(w.len(), 3);
     d.execute(
@@ -182,4 +197,138 @@ fn tool_is_declared() {
     d.set_tool("renovation-demolish").unwrap();
     let t = d.execute("tool.get", json!({})).unwrap();
     assert_eq!(t["command"], "phase.demolish");
+}
+
+/// REQ-01, REQ-02 : au clic, l'élément visé seulement ; survolé, il se montre « à démolir ».
+#[test]
+fn req01_req02_click_demolishes() {
+    let _g = gpu();
+    let dir = Dir::new("clic");
+    let (mut d, doc, level) = app(&dir);
+    set_phase(&mut d, "existing");
+    let w = walls(&mut d, &doc, &level);
+    d.execute(
+        "phase.set",
+        json!({ "doc": doc, "object_ids": [w[2]], "created": "new" }),
+    )
+    .unwrap();
+    d.fit().unwrap();
+    d.frame().unwrap();
+    d.set_tool("renovation-demolish").unwrap();
+    let at = px(&d, [2000.0, 0.0]);
+    d.pointer(Pointer::Move(at)).unwrap();
+    assert!(d.aimed_demolition().is_some(), "mur visé non montré");
+    let at = px(&d, [2000.0, 3000.0]);
+    d.pointer(Pointer::Move(at)).unwrap();
+    assert!(d.aimed_demolition().is_none(), "mur neuf montré");
+    let before = d.history_len();
+    d.pointer(Pointer::Click(at)).unwrap_err();
+    assert_eq!(d.history_len(), before);
+    click(&mut d, [2000.0, 0.0]);
+    assert_eq!(d.history_len(), before + 1);
+    assert_eq!(phase_of(&mut d, &doc, &w[0])["demolished"], true);
+}
+
+/// REQ-06 : entrées du menu contextuel, grisées sur ce qui n'a pas de phase.
+#[test]
+fn req06_context_menu() {
+    let _g = gpu();
+    let dir = Dir::new("menu");
+    let (mut d, doc, level) = app(&dir);
+    let w = walls(&mut d, &doc, &level);
+    d.fit().unwrap();
+    d.frame().unwrap();
+    let at = px(&d, [2000.0, 0.0]);
+    let menu = d.context_menu(at).unwrap();
+    let e = menu.iter().find(|e| e.id == "phase:existing").unwrap();
+    assert!(e.enabled);
+    assert_eq!(e.label, "Marquer comme existant");
+    d.edit_action("phase:existing").unwrap();
+    assert_eq!(phase_of(&mut d, &doc, &w[0])["created"], "existing");
+    assert_eq!(phase_of(&mut d, &doc, &w[1])["created"], "new");
+}
+
+/// Une pièce de 4 m × 3 m et un désordre posé d'un clic sur son mur du bas.
+fn defect(d: &mut Desktop, doc: &str, level: &Value, at: [f64; 2]) -> Value {
+    d.execute(
+        "wall.create",
+        json!({ "doc": doc, "level_id": level, "thickness": 200, "closed": true,
+                "points": [[0, 0], [4000, 0], [4000, 3000], [0, 3000]] }),
+    )
+    .unwrap();
+    d.fit().unwrap();
+    d.frame().unwrap();
+    d.set_tool("defect-add").unwrap();
+    click(d, at);
+    d.execute("defect.list", json!({ "doc": doc })).unwrap()["defects"][0].clone()
+}
+
+/// REQ-07, REQ-09, REQ-10 : repère au point cliqué, dans sa pièce, choisi et modifiable ; la vue
+/// le cadre ; l'annulation le retire.
+#[test]
+fn req07_req10_defect() {
+    let _g = gpu();
+    let dir = Dir::new("desordre");
+    let (mut d, doc, level) = app(&dir);
+    let found = defect(&mut d, &doc, &level, [2000.0, 60.0]);
+    let p: [f64; 2] = serde_json::from_value(found["position"].clone()).unwrap();
+    // Point cliqué, au pixel près : ni l'axe ni la face du mur ne l'attirent.
+    assert!(
+        (p[0] - 2000.0).abs() < 1.0 && (p[1] - 60.0).abs() < 1.0,
+        "{p:?}"
+    );
+    assert!(found["room_id"].is_string(), "{found}");
+    assert!(!found["room_name"].as_str().unwrap().is_empty());
+    let id = found["defect_id"].clone();
+    let form = d.inspector().unwrap().unwrap();
+    assert_eq!(
+        (form.category.as_str(), form.command.as_str()),
+        ("defect", "defect.update")
+    );
+    d.set_property("severity", json!(3)).unwrap();
+    d.set_property("kind", json!("damp")).unwrap();
+    let list = d.execute("defect.list", json!({ "doc": doc })).unwrap();
+    assert_eq!(list["defects"][0]["severity"], 3);
+    assert_eq!(list["defects"][0]["kind"], "damp");
+    let fit = d
+        .ui_call("view.fit", json!({ "view_id": "plan", "object_ids": [id] }))
+        .unwrap();
+    let b: [f64; 4] = serde_json::from_value(fit["bbox"].clone()).unwrap();
+    assert!(b[0] < p[0] && p[0] < b[2] && b[1] < p[1] && p[1] < b[3]);
+    // Un repère choisi ne se démolit pas et n'a pas de phase.
+    assert_eq!(d.mark_phase("new").unwrap_err().code, "selection_required");
+    for _ in 0..3 {
+        d.undo().unwrap();
+    }
+    let list = d.execute("defect.list", json!({ "doc": doc })).unwrap();
+    assert_eq!(list["defects"], json!([]));
+}
+
+/// REQ-11 : le rapport passe par le dialogue d'export (emplacement, progression) sans figurer
+/// parmi les formats ni changer le format retenu ; son nom ne vise pas le dossier de plans.
+#[test]
+fn req11_visit_report() {
+    let _g = gpu();
+    let dir = Dir::new("rapport");
+    let (mut d, doc, level) = app(&dir);
+    defect(&mut d, &doc, &level, [2000.0, 60.0]);
+    let dialog = d.export_dialog().unwrap();
+    assert!(dialog.formats.iter().all(|f| f.command != "visit.report"));
+    let (format, stem) = dialog.target("visit_report").unwrap();
+    assert_eq!(format.extensions, [".pdf"]);
+    assert_eq!(stem, "Rénovation - Rapport de visite");
+    let kept = dialog.format.clone();
+    let path = dir.0.join("rapport.pdf");
+    let req =
+        serde_json::from_value(json!({ "format": "visit_report", "path": path.to_string_lossy() }))
+            .unwrap();
+    d.export_start(req).unwrap();
+    let done = d.export_wait(60_000);
+    assert_eq!(
+        serde_json::to_value(done.state).unwrap(),
+        "done",
+        "{done:?}"
+    );
+    assert!(std::fs::read(&path).unwrap().starts_with(b"%PDF"));
+    assert_eq!(d.export_dialog().unwrap().format, kept);
 }

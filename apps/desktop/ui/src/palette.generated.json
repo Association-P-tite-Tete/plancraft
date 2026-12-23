@@ -149,10 +149,22 @@
         {
           "available": true,
           "command": "phase.demolish",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
           "icon": "ph-demo",
           "id": "renovation-demolish",
           "level": "advanced",
           "rank": 80
+        },
+        {
+          "available": true,
+          "command": "defect.add",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "defect",
+          "id": "defect-add",
+          "level": "simple",
+          "rank": 90
         }
       ]
     },
@@ -1080,6 +1092,16 @@
           "id": "roof",
           "level": "simple",
           "rank": 70
+        },
+        {
+          "available": true,
+          "command": "defect.add",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "defect",
+          "id": "defect-add",
+          "level": "simple",
+          "rank": 90
         }
       ]
     },

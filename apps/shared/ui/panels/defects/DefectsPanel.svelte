@@ -13,6 +13,7 @@
   const POLL_MS = 150;
 
   let defects = $state([]);
+  let selected = $state([]);
   let order = $state(null);
   let over = $state(null);
   let error = $state(null);
@@ -20,7 +21,6 @@
   let timer = null;
 
   let shown = $derived(sorted(defects, order));
-  let selected = $derived(app?.selection?.object_ids ?? []);
   let stamp = $derived(`${app?.status?.project ?? ""}|${app?.status?.history_len ?? 0}|${app?.status?.history_applied ?? 0}`);
   let running = $derived(report?.state === "running");
 
@@ -40,6 +40,19 @@
   $effect(() => {
     stamp;
     load(app?.status?.project);
+  });
+
+  // La sélection change aussi dans la vue : relue à chaque état reçu.
+  async function readSelection(project) {
+    try {
+      selected = project ? ((await api.call("selection.get", {}))?.object_ids ?? []) : [];
+    } catch {
+      selected = [];
+    }
+  }
+  $effect(() => {
+    app;
+    readSelection(app?.status?.project);
   });
 
   const nextOrder = () => (order = { null: "desc", desc: "asc", asc: null }[order]);

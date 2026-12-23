@@ -2236,7 +2236,10 @@ impl Desktop {
                 json!({}),
             )),
             Ok(ids) => self
-                .execute(renovation::DEMOLISH, json!({ "doc": doc, "object_ids": ids }))
+                .execute(
+                    renovation::DEMOLISH,
+                    json!({ "doc": doc, "object_ids": ids }),
+                )
                 .map(|_| ()),
             Err(id) => Err(self.ui_error(
                 "phase_not_applicable",
@@ -2255,11 +2258,18 @@ impl Desktop {
         let rgba = self
             .project_of_doc(|p| renovation::aimed_color(p, id))
             .flatten();
-        self.demolition = rgba.zip(self.frame.as_ref()).map(|(rgba, f)| selection::Overlaid {
-            strokes: f.outlines(&[id]),
-            width: 4.0,
-            rgba,
-        });
+        self.demolition = rgba
+            .zip(self.frame.as_ref())
+            .map(|(rgba, f)| selection::Overlaid {
+                strokes: f.outlines(&[id]),
+                width: 4.0,
+                rgba,
+            });
+    }
+
+    /// Tracé de l'élément que l'outil Démolir prendrait au prochain clic.
+    pub fn aimed_demolition(&self) -> Option<&selection::Overlaid> {
+        self.demolition.as_ref()
     }
 
     /// Menu contextuel Marquer comme existant ou comme neuf (S24.19/REQ-06) : `phase.set` sur
@@ -2277,11 +2287,7 @@ impl Desktop {
             .project_of_doc(|p| renovation::phased(p, &ids))
             .unwrap_or_default();
         if ids.is_empty() {
-            return Err(self.ui_error(
-                "selection_required",
-                "renovation-mark-nothing",
-                json!({}),
-            ));
+            return Err(self.ui_error("selection_required", "renovation-mark-nothing", json!({})));
         }
         self.execute(
             "phase.set",

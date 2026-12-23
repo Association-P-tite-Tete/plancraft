@@ -104,6 +104,7 @@ fn req09_req10_disposition_gardee() {
             "levels",
             "sheets",
             "diagnostics",
+            "defects",
             "dossier",
             "rooms",
             "takeoff",
