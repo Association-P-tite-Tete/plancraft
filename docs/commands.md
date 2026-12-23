@@ -118,6 +118,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Schedule (`schedule.*`) | [`schedule.categories`](#schedulecategories), [`schedule.compute`](#schedulecompute), [`schedule.create`](#schedulecreate), [`schedule.delete`](#scheduledelete), [`schedule.place`](#scheduleplace), [`schedule.renumber`](#schedulerenumber), [`schedule.restore`](#schedulerestore), [`schedule.unplace`](#scheduleunplace), [`schedule.update`](#scheduleupdate) |
 | Coupes (`section.*`) | [`section.create`](#sectioncreate), [`section.delete`](#sectiondelete), [`section.drawing`](#sectiondrawing), [`section.list`](#sectionlist), [`section.restore`](#sectionrestore), [`section.update`](#sectionupdate) |
 | Sélection partagée (`selection.*`) | [`selection.get`](#selectionget), [`selection.set`](#selectionset) |
+| Tantièmes (`shares.*`) | [`shares.compute`](#sharescompute), [`shares.export`](#sharesexport) |
 | Feuilles de mise en page (`sheet.*`) | [`sheet.create`](#sheetcreate), [`sheet.delete`](#sheetdelete), [`sheet.list`](#sheetlist), [`sheet.restore`](#sheetrestore), [`sheet.revision.add`](#sheetrevisionadd), [`sheet.revision.list`](#sheetrevisionlist), [`sheet.table.move`](#sheettablemove), [`sheet.update`](#sheetupdate) |
 | Terrain (`site.*`) | [`site.feature.delete`](#sitefeaturedelete), [`site.feature.place`](#sitefeatureplace), [`site.get`](#siteget), [`site.parcel.import_cadastre`](#siteparcelimport_cadastre), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_location`](#siteset_location), [`site.set_north`](#siteset_north) |
 | Plan de masse (`siteplan.*`) | [`siteplan.create`](#siteplancreate), [`siteplan.delete`](#siteplandelete), [`siteplan.setback_dims`](#siteplansetback_dims) |
@@ -143,6 +144,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Rapport de visite (`visit.*`) | [`visit.report`](#visitreport) |
 | Murs (`wall.*`) | [`wall.attach_to_roof`](#wallattach_to_roof), [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.detach_from_roof`](#walldetach_from_roof), [`wall.edit_restore`](#walledit_restore), [`wall.extend`](#wallextend), [`wall.finish_zone.create`](#wallfinish_zonecreate), [`wall.finish_zone.delete`](#wallfinish_zonedelete), [`wall.finish_zone.list`](#wallfinish_zonelist), [`wall.finish_zone.restore`](#wallfinish_zonerestore), [`wall.finish_zone.update`](#wallfinish_zoneupdate), [`wall.join`](#walljoin), [`wall.list`](#walllist), [`wall.offset`](#walloffset), [`wall.restore`](#wallrestore), [`wall.roof_links.restore`](#wallroof_linksrestore), [`wall.roof_outline`](#wallroof_outline), [`wall.set_type`](#wallset_type), [`wall.split`](#wallsplit), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
+| Pondération des surfaces (`weighting.*`) | [`weighting.restore`](#weightingrestore), [`weighting.set`](#weightingset) |
 | Fenêtres (`window.*`) | [`window.place`](#windowplace) |
 
 ## Annotation (`annotation.*`)
@@ -12006,6 +12008,95 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_fou
 
 Schéma : [`commands/selection.set.schema.json`](commands/selection.set.schema.json)
 
+## Tantièmes (`shares.*`)
+
+Répartition d'une base (1000, 10000…) entre les lots au prorata de leur surface pondérée, pour
+préparer l'état descriptif de division.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `shares.compute` | read | Calcule la surface pondérée de chaque lot et répartit la base en tantièmes entiers dont la somme égale la base (plus forts restes). |
+| `shares.export` | read | Exporte les surfaces pondérées et les tantièmes par lot en XLSX, ODS ou CSV. |
+
+### `shares.compute`
+
+**read** : Calcule la surface pondérée de chaque lot et répartit la base en tantièmes entiers dont la somme égale la base (plus forts restes).
+
+- En bref : entrée `{doc, base}` ; sortie `{lots: [{lot_id, number, name?, rooms: [{room_id, name, usage?, floor_mm2, coefficient, weighted_mm2}], floor_mm2, rooms_weighted_mm2, coefficient, weighted_mm2, shares}], base, total, warnings: [{code, lot_id?, number?, room_id?, name?}]}`
+- Surface pondérée d'un lot : somme, sur ses pièces fermées, de la surface au sol (`surface.report`, état projeté) multipliée par le coefficient de l'usage, puis multipliée par le coefficient de situation du lot. Les parties communes ne reçoivent pas de tantièmes.
+- Arrondi par la méthode des plus forts restes : la somme des tantièmes égale la base ; à reste égal, le plus petit identifiant de lot l'emporte.
+- `total` : somme des tantièmes répartis. `warnings` : `room_not_closed` (pièce d'un lot non fermée, absente du calcul : les tantièmes sont faux tant qu'elle n'est pas refermée), `no_weighted_area` (surfaces pondérées toutes nulles : tantièmes à 0, `total` à 0).
+- Erreurs : `doc_not_found`, `invalid_input` (base nulle), `empty_lot` (lot sans pièce fermée ; paramètres `lot_id`, `number`), `invalid_coefficient` (coefficient enregistré hors bornes)
+- Story : S05.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `base` | entier (min 1) | oui | Base de répartition (1000, 10000…). |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `base` | entier (min 0) | oui |  |
+| `lots` | tableau de SharesLot | oui | Lots, parties communes exceptées, dans l'ordre du projet. |
+| `total` | entier (min 0) | oui | Somme des tantièmes répartis : la base, ou 0 sans lot ou sans surface pondérée. |
+| `warnings` | tableau de SharesWarning | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `empty_lot`, `invalid_coefficient`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command shares.compute '{"base":1000}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "base": 1000,
+  "lots": [],
+  "total": 0,
+  "warnings": []
+}
+```
+
+Schéma : [`commands/shares.compute.schema.json`](commands/shares.compute.schema.json)
+
+### `shares.export`
+
+**read** : Exporte les surfaces pondérées et les tantièmes par lot en XLSX, ODS ou CSV.
+
+- En bref : entrée `{doc, path, format: "xlsx"|"ods"|"csv", base, locale?}` ; sortie `{path, rows, warnings}` (avertissements de `shares.compute`)
+- Une feuille, une ligne par lot : numéro, nom, surface au sol, surface pondérée des pièces, coefficient de situation, surface pondérée (formule ARRONDI), tantièmes ; total des tantièmes en formule SOMME. CSV : mêmes colonnes, sans total. Sous le tableau, une note par pièce non fermée, donc non comptée.
+- Erreurs : `doc_not_found`, `invalid_input`, `empty_lot`, `invalid_coefficient`, `no_weighted_area` (rien à répartir : aucun fichier écrit), `write_failed`
+- Story : S05.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `base` | entier (min 1) | oui | Base de répartition. |
+| `doc` | texte | oui | Document visé. |
+| `format` | `xlsx`, `ods`, `csv` | oui |  |
+| `locale` | texte ou `null` | non | Langue des libellés et des nombres (`fr`, `en`…) ; absente : celle du projet. |
+| `path` | texte | oui | Fichier à écrire. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `path` | texte | oui |  |
+| `rows` | entier (min 0) | oui | Lots écrits. |
+| `warnings` | tableau de SharesWarning | oui | Avertissements de `shares.compute`, écrits aussi sous le tableau. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `empty_lot`, `invalid_coefficient`, `invalid_input`, `no_weighted_area`, `write_failed`.
+
+Schéma : [`commands/shares.export.schema.json`](commands/shares.export.schema.json)
+
 ## Feuilles de mise en page (`sheet.*`)
 
 Feuilles de mise en page (S11.1) : formats ISO 216 A4 (210 × 297) à A0 (841 × 1189) ou format
@@ -16818,6 +16909,105 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `material_not_found`, `walltype_not_found`.
 
 Schéma : [`commands/walltype.update.schema.json`](commands/walltype.update.schema.json)
+
+## Pondération des surfaces (`weighting.*`)
+
+Coefficients de pondération d'une division en lots : un par usage de pièce, un de situation par
+lot (étage, orientation, vue). Valeurs indicatives fournies (`data/lots/weighting.json`) sans
+caractère normatif ; le géomètre valide la répartition.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `weighting.restore` | write | Remet la pondération des surfaces (annulation). |
+| `weighting.set` | write | Règle les coefficients de pondération par usage de pièce et les coefficients de situation par lot (étage, orientation, vue). Valeurs indicatives sans caractère normatif. |
+
+### `weighting.restore`
+
+**write** : Remet la pondération des surfaces (annulation).
+
+- En bref : entrée `{doc, weighting}` ; remet la pondération du projet (annulation de `weighting.set`).
+- Erreurs : `doc_not_found`, `invalid_coefficient` (mêmes bornes que `weighting.set`, chemin sous `/weighting`)
+- Story : S05.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `weighting` | Weighting | oui | Pondération du projet à remettre. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_coefficient`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command weighting.restore '{"weighting":{}}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
+
+Schéma : [`commands/weighting.restore.schema.json`](commands/weighting.restore.schema.json)
+
+### `weighting.set`
+
+**write** : Règle les coefficients de pondération par usage de pièce et les coefficients de situation par lot (étage, orientation, vue). Valeurs indicatives sans caractère normatif.
+
+- En bref : entrée `{doc, room_types?: {usage: coef|null}, lots?: {lot_id: coef|null}}` ; sortie `{weighting: {room_types, lots}}` (coefficients en vigueur : chaque usage fourni ou saisi, chaque lot du projet)
+- `null` remet la valeur fournie (usage) ou 1 (lot). Un usage sans valeur, ou une pièce sans usage, compte pour 1. Coefficient accepté : de 0 à 100.
+- Erreurs : `doc_not_found`, `invalid_coefficient` (chemin `/room_types/<usage>` ou `/lots/<id>`), `lot_not_found`
+- Annulation : `weighting.restore` avec la pondération précédente.
+- Story : S05.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lots` | objet ou `null` | non | Coefficient de situation par lot ; `null` : revient à 1. |
+| `room_types` | objet ou `null` | non | Coefficient par usage de pièce ; `null` : revient à la valeur fournie. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `weighting` | WeightingOutput | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_coefficient`, `invalid_input`, `lot_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command weighting.set '{"room_types":{"cellar":0.4}}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "weighting": {
+    "lots": {},
+    "room_types": {
+      "attic": 0.5,
+      "cellar": 0.4,
+      "garage": 0.5,
+      "laundry": 0.8,
+      "storage": 0.5,
+      "technical_room": 0.5,
+      "veranda": 0.6
+    }
+  }
+}
+```
+
+Schéma : [`commands/weighting.set.schema.json`](commands/weighting.set.schema.json)
 
 ## Fenêtres (`window.*`)
 

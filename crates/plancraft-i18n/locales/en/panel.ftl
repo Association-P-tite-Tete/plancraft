@@ -106,6 +106,19 @@ panel-rooms-select-hint = Click: select and frame; double click: rename
 panel-lots-create = Create the lot ({ $count } room(s))
 panel-rooms-unverified-badge = unverified
 panel-rooms-unverified-badge-hint = Value computed with a rule not yet checked against the official text.
+panel-shares-title = Shares
+panel-shares-base = Base
+panel-shares-total = Total
+panel-shares-situation = Situation
+panel-shares-situation-of = Situation coefficient of lot { $lot }
+panel-shares-weighted = Weighted
+panel-shares-shares = Shares
+panel-shares-coefficient = Coefficient
+panel-shares-coefficient-of = Coefficient for use { $usage }
+panel-shares-empty = No private lot: create the lots in the Lots tab.
+panel-shares-not-closed = Lot { $number }, { $name }: room not closed, left out of the shares.
+panel-shares-no-weight = Every weighted area is zero: no shares were split. Enter a coefficient above 0.
+panel-shares-hint = Indicative coefficients with no regulatory value: to be confirmed by the surveyor. Cleared field: supplied value.
 
 # Takeoff and estimate panel (S24.12)
 panel-takeoff-name = Takeoff
