@@ -103,6 +103,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Pricebook (`pricebook.*`) | [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
+| Garde-corps (`railing.*`) | [`railing.check`](#railingcheck), [`railing.create`](#railingcreate), [`railing.delete`](#railingdelete), [`railing.list`](#railinglist), [`railing.restore`](#railingrestore), [`railing.update`](#railingupdate) |
 | Projets récents (`recent.*`) | [`recent.forget`](#recentforget), [`recent.list`](#recentlist) |
 | Reprise après plantage (`recovery.*`) | [`recovery.discard`](#recoverydiscard), [`recovery.list`](#recoverylist), [`recovery.open`](#recoveryopen) |
 | Rendus haute définition (`render.*`) | [`render.image`](#renderimage), [`render.panorama`](#renderpanorama) |
@@ -6625,6 +6626,7 @@ Entrée :
 | `name` | texte | oui | Nom, unique dans le projet (`R+1`). |
 | `objects` | tableau de PlacedObject ou `null` | non | Objets de bibliothèque (S14.4), pour rétablir un niveau supprimé. |
 | `pipes` | tableau de Pipe ou `null` | non | Tronçons de plomberie (S09.2), pour rétablir un niveau supprimé. |
+| `railings` | tableau de Railing ou `null` | non | Garde-corps (S03.8), pour rétablir un niveau supprimé. |
 | `roof_attachments` | tableau de RoofAttachment ou `null` | non | Murs attachés à une toiture (S03.10), pour rétablir un niveau supprimé. |
 | `roofs` | tableau de Roof ou `null` | non | Toitures (S15.4), pour rétablir un niveau supprimé. |
 | `room_counter` | entier ou `null` (min 0) | non | Compteur de pièces à remettre (annulation de `level.delete`). |
@@ -9924,6 +9926,282 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `level_not_found`, `proposal_not_found`, `render_unavailable`, `view_not_found`.
 
 Schéma : [`commands/proposal.preview.schema.json`](commands/proposal.preview.schema.json)
+
+## Garde-corps (`railing.*`)
+
+Garde-corps (`guard`), rampe d'escalier (`handrail`) ou clôture (`fence`) le long d'un tracé
+d'au moins deux points, enregistré sur son niveau. Seuls les paramètres sont gardés : poteaux
+(aux sommets, et à entraxe égal quand `post_spacing_mm` est donné), barreaux et lisses sont
+répartis à chaque lecture. Remplissage `balusters`, `rails` ou `panel` : un entraxe maximal
+(`spacing`, nombre d'intervalles arrondi au-dessus, par travée entre poteaux) ou un nombre
+imposé (`count`, à espacement égal sur tout le tracé), jamais les deux (`conflicting_infill`).
+Le vide contrôlé est l'entraxe moins la section (`bar`, 20 mm par défaut). Attaché à un
+escalier du même niveau (`host_id`), le pied suit la ligne de foulée de la volée et la main
+courante reste parallèle à la pente. `railing.check` lit le référentiel : hauteur minimale
+(`<pays>.safety.guardrail_height`, garde-corps seulement) et vides
+(`<pays>.construction.guardrail_gaps` : petit gabarit pour les barreaux, écart de lisses en zone
+basse quand l'édition en vigueur le prévoit) ; aucune valeur dans le code, et les clôtures ne
+sont pas contrôlées. Métré : catégorie `railing` en ml, poteaux en unités.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `railing.check` | read | Compare la hauteur et les vides des garde-corps aux règles du référentiel. |
+| `railing.create` | write | Pose un garde-corps, une rampe ou une clôture le long d'un tracé, avec poteaux, main courante et remplissage. |
+| `railing.delete` | write | Supprime un garde-corps. |
+| `railing.list` | read | Liste les garde-corps avec leurs poteaux, leur remplissage et leur main courante. |
+| `railing.restore` | write | Rétablit un garde-corps (annulation). |
+| `railing.update` | write | Modifie le tracé, le type, la hauteur ou le remplissage d'un garde-corps. |
+
+### `railing.check`
+
+**read** : Compare la hauteur et les vides des garde-corps aux règles du référentiel.
+
+- En bref : entrée `{doc, railing_id?}` ; sortie `{findings, warnings}` comme `rules.check` (`finding-below-min` pour la hauteur, `finding-above-max` pour un vide, avec l'id de la règle) ; `rule_unverified` pour chaque règle non vérifiée utilisée
+- Story : S03.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `railing_id` | texte ou `null` | non | Garde-corps à contrôler ; absent : tous. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `findings` | tableau de Finding | oui |  |
+| `warnings` | tableau de RuleWarning | oui | `rule_unverified` pour chaque règle non vérifiée utilisée (REQ-05). |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `railing_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command railing.check '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "findings": [],
+  "warnings": []
+}
+```
+
+Schéma : [`commands/railing.check.schema.json`](commands/railing.check.schema.json)
+
+### `railing.create`
+
+**write** : Pose un garde-corps, une rampe ou une clôture le long d'un tracé, avec poteaux, main courante et remplissage.
+
+- En bref : entrée `{doc, level_id, points, kind, height_mm, infill: {type, spacing?, count?, bar?}, post_spacing_mm?, host_id?, railing_id?}` ; sortie `{railing_id, layout}` (longueur, poteaux, remplissage, entraxe, vide, pied et main courante en 3D) ; inverse : `railing.delete`
+- Erreurs : `doc_not_found`, `level_not_found`, `stair_not_found`, `invalid_path`, `conflicting_infill`, `invalid_input`
+- Story : S03.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `height_mm` | nombre | oui | Hauteur en mm. |
+| `host_id` | texte ou `null` | non | Escalier porteur (même niveau). |
+| `infill` | RailingInfill | oui |  |
+| `kind` | `guard`, `handrail`, `fence` | oui |  |
+| `level_id` | texte | oui |  |
+| `points` | tableau de tableau de nombre | oui | Tracé `[[x, y]…]` en mm, au moins deux points. |
+| `post_spacing_mm` | nombre ou `null` | non | Entraxe maximal des poteaux en mm. |
+| `railing_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `layout` | Layout | oui |  |
+| `railing_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `conflicting_infill`, `doc_not_found`, `invalid_input`, `invalid_path`, `level_not_found`, `stair_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command railing.create '{"height_mm":1000,"infill":{"count":2,"type":"balusters"},"kind":"guard","level_id":"01a24f84-4c00-7000-8000-000000000002","points":[[0,0],[3000,0]]}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "layout": {
+    "base": [
+      [
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        3000.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "gap": 980.0,
+    "handrail": [
+      [
+        0.0,
+        0.0,
+        1000.0
+      ],
+      [
+        3000.0,
+        0.0,
+        1000.0
+      ]
+    ],
+    "infill": [
+      [
+        1000.0,
+        0.0
+      ],
+      [
+        2000.0,
+        0.0
+      ]
+    ],
+    "length": 3000.0,
+    "posts": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        3000.0,
+        0.0
+      ]
+    ],
+    "spacing": 1000.0
+  },
+  "railing_id": "01a24f84-4c00-7000-8000-000000000003"
+}
+```
+
+Schéma : [`commands/railing.create.schema.json`](commands/railing.create.schema.json)
+
+### `railing.delete`
+
+**write** : Supprime un garde-corps.
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `railing_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `railing_not_found`.
+
+Schéma : [`commands/railing.delete.schema.json`](commands/railing.delete.schema.json)
+
+### `railing.list`
+
+**read** : Liste les garde-corps avec leurs poteaux, leur remplissage et leur main courante.
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `railings` | tableau de ListedRailing | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command railing.list '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "railings": []
+}
+```
+
+Schéma : [`commands/railing.list.schema.json`](commands/railing.list.schema.json)
+
+### `railing.restore`
+
+**write** : Rétablit un garde-corps (annulation).
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `index` | entier ou `null` (min 0) | non |  |
+| `level_id` | texte | oui |  |
+| `railing` | Railing | oui | Garde-corps complet : remplace celui de même identifiant, ou est remis au rang donné. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command railing.restore '{"level_id":"01a24f84-4c00-7000-8000-000000000002","railing":{"height":1000,"id":"01a24f84-4c00-7000-8000-0000000000aa","infill":{"spacing":110,"type":"balusters"},"kind":"guard","points":[[0,0],[3000,0]]}}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
+
+Schéma : [`commands/railing.restore.schema.json`](commands/railing.restore.schema.json)
+
+### `railing.update`
+
+**write** : Modifie le tracé, le type, la hauteur ou le remplissage d'un garde-corps.
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `height_mm` | nombre ou `null` | non |  |
+| `host_id` | texte ou `null` | non | Escalier porteur ; `null` : détaché. |
+| `infill` | RailingInfill ou `null` | non |  |
+| `kind` | `guard`, `handrail`, `fence` ou `null` | non |  |
+| `points` | tableau de tableau de nombre ou `null` | non |  |
+| `post_spacing_mm` | nombre ou `null` | non | Entraxe maximal des poteaux ; `null` : poteaux aux sommets seulement. |
+| `railing_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `layout` | Layout | oui |  |
+| `railing_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `conflicting_infill`, `doc_not_found`, `invalid_input`, `invalid_path`, `railing_not_found`, `stair_not_found`.
+
+Schéma : [`commands/railing.update.schema.json`](commands/railing.update.schema.json)
 
 ## Projets récents (`recent.*`)
 

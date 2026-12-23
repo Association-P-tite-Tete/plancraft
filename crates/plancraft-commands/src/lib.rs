@@ -114,6 +114,7 @@ pub mod pricebook;
 pub mod progress;
 pub mod project;
 pub mod proposal;
+pub mod railing;
 pub mod raster;
 pub mod recent;
 pub mod recovery;

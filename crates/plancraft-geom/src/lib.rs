@@ -26,6 +26,7 @@ pub mod framing;
 pub mod geo;
 pub mod label;
 pub mod layout;
+pub mod railing;
 pub mod rect;
 pub mod roof;
 pub mod roof_skeleton;

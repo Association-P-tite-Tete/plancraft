@@ -1068,6 +1068,7 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
     }
     out.extend(finish_zone_lines(&c));
     out.extend(floor_layout_lines(&c));
+    out.extend(railing_lines(&c));
     out
 }
 
@@ -1163,6 +1164,42 @@ fn finish_zone_lines(c: &Ctx<'_>) -> Vec<Line> {
                 room,
                 z.id,
             ));
+        }
+    }
+    out
+}
+
+/// Lignes des garde-corps (S03.8/REQ-08) : longueur développée en ml et poteaux en unités.
+fn railing_lines(c: &Ctx<'_>) -> Vec<Line> {
+    use crate::railing::CATEGORY;
+    let Some(rule) = c.rule(CATEGORY) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for level in &c.p.levels {
+        for r in &level.railings {
+            let l = crate::railing::layout(c.p, level, r);
+            let kind = serde_json::to_value(r.kind)
+                .ok()
+                .and_then(|v| v.as_str().map(str::to_owned));
+            let line = |part: &str, quantity: f64, unit: &str| Line {
+                line_id: format!("{CATEGORY}:{}{part}", r.id),
+                category: CATEGORY.to_owned(),
+                trade: rule.trade.clone(),
+                description_key: format!("takeoff-category-railing{}", part.replace(':', "-")),
+                label: None,
+                kind: kind.clone(),
+                material_id: None,
+                quantity: round(quantity, unit),
+                unit: unit.to_owned(),
+                room_id: None,
+                lot_id: c.lot(level, None),
+                level_id: level.id,
+                phase: c.phase(r.id),
+                object_ids: vec![r.id],
+            };
+            out.push(line("", l.length / 1000.0, "ml"));
+            out.push(line(":posts", l.posts.len() as f64, "u"));
         }
     }
     out

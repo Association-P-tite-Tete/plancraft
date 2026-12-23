@@ -1553,6 +1553,32 @@
      "$ref:w1.wall_ids.1"
     ]
    }
+  },
+  {
+   "since": 67,
+   "id": "rail",
+   "command": "railing.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l1.level_id",
+    "points": [
+     [
+      1000,
+      3000
+     ],
+     [
+      4000,
+      3000
+     ]
+    ],
+    "kind": "guard",
+    "height_mm": 1000,
+    "infill": {
+     "type": "balusters",
+     "spacing": 110
+    },
+    "post_spacing_mm": 1200
+   }
   }
  ]
 }

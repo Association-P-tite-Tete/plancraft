@@ -1472,6 +1472,18 @@
       "story": "S13.2"
     },
     {
+      "name": "railing.delete",
+      "check": "example",
+      "reason": "Demande un garde-corps déjà posé, absent du projet des exemples ; testée dans crates/plancraft-commands/tests/railing.rs.",
+      "story": "S03.8"
+    },
+    {
+      "name": "railing.update",
+      "check": "example",
+      "reason": "Demande un garde-corps déjà posé, absent du projet des exemples ; testée dans crates/plancraft-commands/tests/railing.rs.",
+      "story": "S03.8"
+    },
+    {
       "name": "recovery.discard",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",

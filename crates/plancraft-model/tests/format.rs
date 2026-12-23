@@ -24,6 +24,7 @@ fn sample() -> Project {
     );
     p.levels.push(Level {
         roof_attachments: Vec::new(),
+        railings: Vec::new(),
         id: id(3),
         name: "Étage".into(),
         elevation: 2700.0,
@@ -54,6 +55,7 @@ fn sample() -> Project {
     });
     p.levels.push(Level {
         roof_attachments: Vec::new(),
+        railings: Vec::new(),
         id: id(4),
         name: "Cave".into(),
         elevation: -2400.25,
@@ -182,6 +184,7 @@ fn req05_aller_retour_par_proprietes() {
             let f = f64::from_bits(0x3ff0_0000_0000_0000 | (next() >> 12)) * 1000.0;
             p.levels.push(Level {
                 roof_attachments: Vec::new(),
+                railings: Vec::new(),
                 id: id(u128::from(next())),
                 name: format!("N{i}"),
                 elevation: f - 3000.0,
@@ -2564,6 +2567,35 @@ fn s03_10_murs_sous_toiture_v66() {
             wall_id: id(95),
             roof_id: id(96),
         });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+}
+
+/// S03.8 : garde-corps des niveaux, champ facultatif ; un fichier v66 n'a rien à réécrire.
+#[test]
+fn s03_8_garde_corps_v67() {
+    let v66 = json!({"levels": [{"walls": []}]});
+    assert_eq!(plancraft_model::v66_to_v67(v66.clone()).unwrap(), v66);
+    let mut p = sample();
+    assert!(serde_json::to_value(&p).unwrap()["levels"][0]
+        .get("railings")
+        .is_none());
+    p.levels[0].railings.push(plancraft_model::Railing {
+        id: id(90),
+        points: vec![[0.0, 0.0], [3000.0, 0.0]],
+        kind: plancraft_model::RailingKind::Guard,
+        height: 1000.0,
+        infill: plancraft_model::RailingInfill {
+            kind: plancraft_model::InfillKind::Balusters,
+            spacing: Some(110.0),
+            count: None,
+            bar: None,
+        },
+        post_spacing: Some(1200.0),
+        host_id: None,
+    });
+    let v = serde_json::to_value(&p).unwrap();
+    assert_eq!(v["levels"][0]["railings"][0]["infill"]["type"], "balusters");
     let bytes = write_project(&p);
     assert_eq!(read_project(&bytes).unwrap(), p);
 }
