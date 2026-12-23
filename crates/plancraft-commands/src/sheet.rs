@@ -185,9 +185,9 @@ fn union(a: Option<[f64; 4]>, b: [f64; 4]) -> Option<[f64; 4]> {
     }))
 }
 
-/// Étendue du dessin d'une vue posée dans une fenêtre de largeur `width` (en mm du dessin), en mm du modèle (ou du repère du dessin pour une élévation ou
-/// une coupe) : emprise des objets du niveau d'une vue enregistrée, limitée à son cadrage s'il
-/// y en a un ; dessin entier d'une élévation ou d'une coupe. Aucune si la vue est vide.
+/// Étendue du dessin d'une vue, en mm du modèle (ou du repère du dessin pour une élévation ou une
+/// coupe) : objets du niveau, limités au cadrage de la vue s'il y en a un, ou dessin entier.
+/// Aucune si la vue est vide. `width` : largeur de la fenêtre où elle est posée, en mm du dessin.
 pub fn view_extent(p: &Project, v: PlacedView<'_>, width: f64) -> Option<[f64; 4]> {
     match v {
         PlacedView::Plan(s) => {
@@ -291,7 +291,16 @@ pub fn placement<'a>(
     let scale = vp.scale.unwrap_or_else(|| v.scale());
     let extent = view_extent(p, v, vp.rect_mm[2] * f64::from(scale));
     let center = vp.center.unwrap_or_else(|| {
-        extent.map_or([0.0, 0.0], |e| [(e[0] + e[2]) / 2.0, (e[1] + e[3]) / 2.0])
+        let Some(e) = extent else {
+            return [0.0, 0.0];
+        };
+        // Schéma plus haut que la fenêtre : l'arrivée et les premières rangées restent visibles.
+        let half = vp.rect_mm[3] / 2.0 * f64::from(scale);
+        let y = match v {
+            PlacedView::Diagram(_) if e[3] - e[1] > 2.0 * half => e[3] - half,
+            _ => (e[1] + e[3]) / 2.0,
+        };
+        [(e[0] + e[2]) / 2.0, y]
     });
     Some((
         Placement {

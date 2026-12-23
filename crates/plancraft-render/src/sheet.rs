@@ -305,8 +305,24 @@ fn frame_item(sheet: &Sheet) -> Item {
     }
 }
 
+/// Largeur donnée au titre d'une vue, en mm : celle de sa fenêtre ; une fenêtre étroite laisse son
+/// titre dépasser, sans atteindre ses voisines de gauche et de droite.
+fn title_width(sheet: &Sheet, vp: &Viewport) -> f64 {
+    let r = vp.rect_mm;
+    let side = sheet
+        .viewports
+        .iter()
+        .map(|o| o.rect_mm)
+        .filter(|q| q[1] < r[1] + r[3] && q[1] + q[3] > r[1])
+        .flat_map(|q| [r[0] - (q[0] + q[2]), q[0] - (r[0] + r[2])])
+        .filter(|gap| *gap >= 0.0)
+        .fold(f64::INFINITY, f64::min);
+    r[2].max(TITLE_MIN_WIDTH_MM.min(r[2] + 2.0 * (side - TITLE_GAP_MM)))
+}
+
 /// Titre de la vue, son échelle et ses mentions, centrés sous le cadre de la fenêtre. Sans place
-/// libre à cet endroit, ils vont en bas du cadre, au-dessus de lui, puis en haut du cadre. `drawn` : tout ce que porte déjà la feuille.
+/// libre à cet endroit, ils vont en bas du cadre, au-dessus de lui, puis en haut du cadre.
+/// `drawn` : tout ce que porte déjà la feuille.
 fn title_items(p: &Project, sheet: &Sheet, vp: &Viewport, drawn: &[Item]) -> Vec<Item> {
     let Some((pl, v, _)) = placement(p, vp) else {
         return Vec::new();
@@ -339,8 +355,7 @@ fn title_items(p: &Project, sheet: &Sheet, vp: &Viewport, drawn: &[Item]) -> Vec
     };
     let r = vp.rect_mm;
     let x = r[0] + r[2] / 2.0;
-    let title =
-        plancraft_geom::dimension::wrap_text(&title, TITLE_MM, r[2].max(TITLE_MIN_WIDTH_MM));
+    let title = plancraft_geom::dimension::wrap_text(&title, TITLE_MM, title_width(sheet, vp));
     let lines = title.len();
     let mut rows: Vec<(String, f64, f64)> = title
         .into_iter()

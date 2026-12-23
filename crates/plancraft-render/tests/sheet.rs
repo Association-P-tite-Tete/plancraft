@@ -784,4 +784,48 @@ fn schema_unifilaire_sur_une_feuille_a4() {
     for n in 1..=8 {
         assert!(texts.contains(&format!("C{n}")), "C{n} : {texts:?}");
     }
+    // Fenêtre trop basse : averti, le haut du schéma reste visible, la suite est rognée.
+    let low = t.sheet("A4", "portrait");
+    let out = t.ok(
+        "viewport.add",
+        json!({"sheet_id": low, "view_id": panel, "rect_mm": [10, 30, 190, 60]}),
+    );
+    assert_eq!(out["warnings"][0]["code"], "viewport_clipped");
+    let vp = &t.get_sheet(&low).viewports[0];
+    let p = &t.ws.docs[&t.doc].project;
+    let (pl, _, extent) = plancraft_commands::sheet::placement(p, vp).unwrap();
+    let (window, e) = (pl.window(), extent.unwrap());
+    assert!((window[3] - e[3]).abs() < 1e-6, "{window:?} {e:?}");
+    assert!(window[1] > e[1], "{window:?} {e:?}");
+}
+
+/// #550 : le titre d'une fenêtre étroite n'atteint pas la fenêtre d'à côté.
+#[test]
+fn titre_d_une_fenetre_etroite_a_cote_d_une_autre() {
+    let mut t = T::new();
+    t.wall(json!([[0, 0], [8000, 0]]));
+    let l = t.level.clone();
+    let view = T::id(
+        &t.ok(
+            "view.save",
+            json!({"name": "Plan du rez-de-chaussée après travaux", "level_id": l, "scale": "1:50"}),
+        )["view_id"],
+    );
+    let a1 = t.sheet("A1", "landscape");
+    let mut add = |rect: [f64; 4]| {
+        T::id(
+            &t.ok(
+                "viewport.add",
+                json!({"sheet_id": a1, "view_id": view, "rect_mm": rect, "center": [90000, 90000]}),
+            )["viewport_id"],
+        )
+    };
+    let narrow = add([100.0, 300.0, 40.0, 100.0]);
+    add([145.0, 300.0, 100.0, 100.0]);
+    for it in t.scene(&a1).items {
+        if it.object_id.to_string() == narrow && it.text.is_some() {
+            let b = it.bbox();
+            assert!(b[2] <= 145.0, "{:?} {b:?}", it.text);
+        }
+    }
 }
