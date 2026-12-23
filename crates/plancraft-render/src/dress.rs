@@ -24,7 +24,9 @@ const SILL: [f64; 3] = [45.0, 45.0, 40.0];
 const GUTTER: f64 = 62.0;
 const RIDGE: f64 = 105.0;
 
-pub(crate) fn dress(p: &Project, view: &View3d, parts: &mut Vec<Part>) {
+/// `closed` ferme les portes intérieures : ouvertes, elles cachent la pièce sur une photo ; un plan
+/// ou une maison ouverte montre leur sens d'ouverture.
+pub(crate) fn dress(p: &Project, view: &View3d, closed: bool, parts: &mut Vec<Part>) {
     let mut added = Vec::new();
     // Plafond et dessous du plancher sont confondus : le plafond passe juste devant.
     for x in parts.iter_mut().filter(|x| x.category == "ceiling") {
@@ -45,7 +47,7 @@ pub(crate) fn dress(p: &Project, view: &View3d, parts: &mut Vec<Part>) {
                 fronts.push((w.id, [k * f.n[0], k * f.n[1], 0.0]));
             }
             for o in &w.openings {
-                joinery(level, &f, o, front, parts, &mut added);
+                joinery(level, &f, o, front, closed, parts, &mut added);
             }
         }
         if let Some(material) = facade(level, &fronts, parts) {
@@ -68,7 +70,7 @@ pub(crate) fn dress(p: &Project, view: &View3d, parts: &mut Vec<Part>) {
     parts.retain(|x| !x.is_empty());
 }
 
-fn centre(level: &Level) -> Point {
+pub(crate) fn centre(level: &Level) -> Point {
     let (mut c, mut n) = ([0.0, 0.0], 0.0);
     for q in level.walls.iter().flat_map(|w| [w.start, w.end]) {
         c = [c[0] + q[0], c[1] + q[1]];
@@ -79,7 +81,7 @@ fn centre(level: &Level) -> Point {
 
 /// Côté extérieur d'un mur de façade : celui qui donne hors du plancher ; aucun pour un mur
 /// porteur intérieur. Sans plancher : celui qui tourne le dos au centre du niveau.
-fn outside(level: &Level, f: &WallFrame, w: &Wall, centre: Point) -> Option<WallSide> {
+pub(crate) fn outside(level: &Level, f: &WallFrame, w: &Wall, centre: Point) -> Option<WallSide> {
     let sides = [WallSide::Right, WallSide::Left];
     let probe = |s: WallSide, d: f64| {
         let k = if s == WallSide::Left { d } else { -d };
@@ -102,7 +104,7 @@ fn outside(level: &Level, f: &WallFrame, w: &Wall, centre: Point) -> Option<Wall
     })
 }
 
-fn inside(q: Point, ring: &[Point]) -> bool {
+pub(crate) fn inside(q: Point, ring: &[Point]) -> bool {
     let mut odd = false;
     for i in 0..ring.len() {
         let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
@@ -120,6 +122,7 @@ fn joinery(
     f: &WallFrame,
     o: &Opening,
     outside: Option<WallSide>,
+    closed: bool,
     parts: &mut [Part],
     added: &mut Vec<Part>,
 ) {
@@ -165,9 +168,14 @@ fn joinery(
         }
         return;
     }
-    // Porte d'entrée : vantail fermé, au nu intérieur, avec sa poignée.
+    // Porte d'entrée, et porte intérieure sur une photo : vantail fermé, avec sa poignée.
+    let category = if outside.is_some() {
+        "entrance"
+    } else {
+        "door"
+    };
     let (Some(out), true) = (
-        outside,
+        outside.or(closed.then_some(o.opens_to)),
         matches!(o.kind, OpeningKind::Swing | OpeningKind::DoubleSwing),
     ) else {
         return;
@@ -179,7 +187,7 @@ fn joinery(
         }
     }
     let mid = (f.lo + f.hi) / 2.0;
-    let mut leaf = Part::new(o.id, level.id, "entrance", None);
+    let mut leaf = Part::new(o.id, level.id, category, None);
     leaf.prism(
         &ring_region(&f.rect(s + fr, e - fr, mid - 25.0, mid + 25.0)),
         z0 + 8.0,

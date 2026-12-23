@@ -45,17 +45,7 @@ const UPRIGHT: f64 = 0.4;
 /// Décalage de la coupe : évite de passer exactement par une arête, en mm.
 const CUT_SHIFT: f64 = 0.37;
 
-/// Qualité du calcul (REQ-10).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Quality {
-    /// Essai rapide.
-    Draft,
-    #[default]
-    Standard,
-    /// Impression en grand format.
-    High,
-}
+pub use crate::dossier::options::Quality;
 
 impl Quality {
     /// Rayons par pixel.
@@ -119,7 +109,7 @@ pub enum Background {
     Transparent,
 }
 
-#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RealisticInput {
     /// Document visé.
@@ -607,7 +597,7 @@ pub fn scene(p: &Project, assets: &Assets, o: &Options, load: Load) -> (Scene, f
     // Abat-jour de chaque luminaire : son morceau le plus clair.
     let mut shades: BTreeMap<ProjectId, (f32, usize)> = BTreeMap::new();
     let mut parts = scene_3d(p, &view).parts;
-    crate::dress::dress(p, &view, &mut parts);
+    crate::dress::dress(p, &view, o.cut_height_mm.is_none(), &mut parts);
     // Objets qui ont un modèle réaliste : il remplace leurs volumes simples.
     let mut warnings: Vec<Warning> = Vec::new();
     let mut missing = std::collections::BTreeSet::new();
@@ -877,78 +867,92 @@ impl CommandInfo for RenderRealistic {
     }];
 }
 
+/// Image d'une demande, sans l'écrire : partagée par `render.realistic` et la brochure (S11.10).
+/// `project` remplace celui du document (état après travaux) ; `progress` reçoit la part faite,
+/// de 0 à 1.
+pub(crate) fn picture(
+    input: &RealisticInput,
+    ws: &Workspace,
+    project: Option<&Project>,
+    mut progress: impl FnMut(f32) -> Result<(), CommandError>,
+) -> Result<(Image, Vec<Warning>), CommandError> {
+    let size = [input.width_px, input.height_px];
+    let (long, short) = (size[0].max(size[1]), size[0].min(size[1]));
+    if long > MAX_IMAGE[0] || short > MAX_IMAGE[1] || short == 0 {
+        return Err(too_large("/width_px", size, MAX_IMAGE));
+    }
+    let d = ws.doc(&input.doc)?;
+    let p = project.unwrap_or(&d.project);
+    let id = input.view_id.as_deref().unwrap_or(DEFAULT_VIEW_3D);
+    let v = view3d(ws, &input.doc, id)?.clone();
+    for (i, id) in input.level_ids.iter().flatten().enumerate() {
+        if !p.levels.iter().any(|l| l.id == *id) {
+            return Err(CommandError::new("level_not_found")
+                .param("level_id", id.to_string())
+                .at(format!("/level_ids/{i}")));
+        }
+    }
+    progress(0.0)?;
+    plancraft_commands::imported::cache(d);
+    let transparent = input.background == Background::Transparent;
+    let (scene, high, warnings) = scene(
+        p,
+        &d.assets,
+        &Options {
+            levels: input.level_ids.clone().or_else(|| v.visible_levels.clone()),
+            cut_height_mm: input.cut_height_mm,
+            sun: input.sun,
+            lamps: input.lamps,
+            surroundings: input.surroundings.unwrap_or(true),
+            ground: !transparent,
+        },
+        plancraft_commands::library::realistic_model,
+    );
+    let camera = match &input.camera {
+        Some(RealisticCamera::Top { top }) => Camera::Top {
+            center: top.center.map(|x| (x / 1000.0) as f32),
+            width: (top.width_mm / 1000.0) as f32,
+            z: high,
+        },
+        Some(RealisticCamera::Eye {
+            eye,
+            target,
+            fov_deg,
+        }) => perspective(*eye, *target, fov_deg.unwrap_or(v.fov_deg)),
+        None => {
+            let c = v.camera(p);
+            perspective(c.position, c.target, c.fov_deg)
+        }
+    };
+    let picture = plancraft_light::render(
+        &scene,
+        &camera,
+        &Settings {
+            width: size[0],
+            height: size[1],
+            samples: input.quality.samples(),
+            bounces: BOUNCES,
+            exposure_ev: input.exposure_ev.unwrap_or(0.0) as f32,
+            transparent,
+            denoise: true,
+        },
+        progress,
+    )?;
+    let img = Image {
+        width: picture.width,
+        height: picture.height,
+        rgba: picture.rgba,
+    };
+    Ok((img, warnings))
+}
+
 impl Query<Workspace> for RenderRealistic {
     fn run(&self, input: RealisticInput, ws: &Workspace) -> Result<RealisticOutput, CommandError> {
-        let size = [input.width_px, input.height_px];
-        let (long, short) = (size[0].max(size[1]), size[0].min(size[1]));
-        if long > MAX_IMAGE[0] || short > MAX_IMAGE[1] || short == 0 {
-            return Err(too_large("/width_px", size, MAX_IMAGE));
-        }
-        let d = ws.doc(&input.doc)?;
-        let p = &d.project;
-        let id = input.view_id.as_deref().unwrap_or(DEFAULT_VIEW_3D);
-        let v = view3d(ws, &input.doc, id)?.clone();
-        for (i, id) in input.level_ids.iter().flatten().enumerate() {
-            if !p.levels.iter().any(|l| l.id == *id) {
-                return Err(CommandError::new("level_not_found")
-                    .param("level_id", id.to_string())
-                    .at(format!("/level_ids/{i}")));
-            }
-        }
-        ws.progress(0, Self::SUMMARY_KEY)?;
-        plancraft_commands::imported::cache(d);
-        let transparent = input.background == Background::Transparent;
-        let (scene, high, warnings) = scene(
-            p,
-            &d.assets,
-            &Options {
-                levels: input.level_ids.or_else(|| v.visible_levels.clone()),
-                cut_height_mm: input.cut_height_mm,
-                sun: input.sun,
-                lamps: input.lamps,
-                surroundings: input.surroundings.unwrap_or(true),
-                ground: !transparent,
-            },
-            plancraft_commands::library::realistic_model,
-        );
-        let camera = match input.camera {
-            Some(RealisticCamera::Top { top }) => Camera::Top {
-                center: top.center.map(|x| (x / 1000.0) as f32),
-                width: (top.width_mm / 1000.0) as f32,
-                z: high,
-            },
-            Some(RealisticCamera::Eye {
-                eye,
-                target,
-                fov_deg,
-            }) => perspective(eye, target, fov_deg.unwrap_or(v.fov_deg)),
-            None => {
-                let c = v.camera(p);
-                perspective(c.position, c.target, c.fov_deg)
-            }
-        };
-        let samples = input.quality.samples();
-        let picture = plancraft_light::render(
-            &scene,
-            &camera,
-            &Settings {
-                width: size[0],
-                height: size[1],
-                samples,
-                bounces: BOUNCES,
-                exposure_ev: input.exposure_ev.unwrap_or(0.0) as f32,
-                transparent,
-                denoise: true,
-            },
-            |k| ws.progress((k * 97.0) as u8, Self::SUMMARY_KEY),
-        )?;
-        let mut img = Image {
-            width: picture.width,
-            height: picture.height,
-            rgba: picture.rgba,
-        };
+        let (mut img, warnings) = picture(&input, ws, None, |k| {
+            ws.progress((k * 97.0) as u8, Self::SUMMARY_KEY)
+        })?;
         if input.watermark {
-            watermark(&mut img, &watermark_label(p));
+            watermark(&mut img, &watermark_label(&ws.doc(&input.doc)?.project));
         }
         ws.env()
             .write_file_atomic(&input.path, &png_with_metadata(&img, None))
@@ -958,7 +962,7 @@ impl Query<Workspace> for RenderRealistic {
             path: input.path,
             width_px: img.width,
             height_px: img.height,
-            samples,
+            samples: input.quality.samples(),
             ai_generated: false,
             warnings,
         })

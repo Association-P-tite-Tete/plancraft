@@ -10,12 +10,33 @@ use plancraft_commands::project::Workspace;
 use plancraft_commands::surface::{report_using, resolve_method, ReportOutput, ReportPhase};
 use plancraft_commands::{CommandError, CommandInfo, Query};
 use plancraft_model::{Project, ProjectId, Sheet, ViewPhase};
+use std::collections::BTreeMap;
+
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 use crate::pdf::{Bookmark, DocPage, ExtraPage, PdfError, PdfOptions, DEFAULT_IMAGE_DPI};
 use crate::visit::{level_bbox, wrap, SCALES};
+
+// La brochure de visite (S11.10) demande le moteur de rendu du bureau.
+#[cfg(not(target_arch = "wasm32"))]
+pub mod cameras;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod notice;
+pub mod options;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod page;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod preview;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod studio;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod text;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod visit;
+
+use options::{Contact, EnergyClass, Equipment, ImageChoice, Length, Quality};
 
 /// Pages de texte : A4 portrait.
 const PAGE: [f64; 2] = [210.0, 297.0];
@@ -32,8 +53,13 @@ const PLAN_MARGIN: f64 = 15.0;
 /// Bas de page : numéro de page.
 const FOOTER_Y: f64 = 10.0;
 
-/// Modèles de dossier disponibles.
+/// Modèles de dossier disponibles : dossier acquéreur, brochure de visite (bureau seulement).
+#[cfg(not(target_arch = "wasm32"))]
+pub const TEMPLATES: &[&str] = &["standard", VISIT];
+#[cfg(target_arch = "wasm32")]
 pub const TEMPLATES: &[&str] = &["standard"];
+/// Brochure de visite (S11.10).
+pub const VISIT: &str = "visit";
 
 /// Sections du dossier, dans leur ordre.
 #[derive(
@@ -53,9 +79,26 @@ pub enum Section {
     Renders,
     /// Diagnostics.
     Diagnostics,
+    /// Brochure : présentation et surfaces.
+    Welcome,
+    /// Brochure : façade du jardin.
+    Outside,
+    /// Brochure : une page par pièce principale.
+    Rooms,
+    /// Brochure : niveaux sans plafond.
+    OpenHouse,
+    /// Brochure : terrain et annexes.
+    Site,
+    /// Brochure : notice descriptive.
+    Notice,
+    /// Brochure : DPE officiel ou objectif.
+    Energy,
+    /// Brochure : notes et contact.
+    Contact,
 }
 
 impl Section {
+    /// Sections du dossier acquéreur.
     pub const ALL: [Section; 6] = [
         Self::Cover,
         Self::Plans,
@@ -63,6 +106,20 @@ impl Section {
         Self::Description,
         Self::Renders,
         Self::Diagnostics,
+    ];
+
+    /// Rubriques de la brochure de visite.
+    pub const VISIT: [Section; 10] = [
+        Self::Cover,
+        Self::Welcome,
+        Self::Outside,
+        Self::Rooms,
+        Self::Plans,
+        Self::OpenHouse,
+        Self::Site,
+        Self::Notice,
+        Self::Energy,
+        Self::Contact,
     ];
 
     fn key(self) -> &'static str {
@@ -73,6 +130,14 @@ impl Section {
             Self::Description => "dossier-section-description",
             Self::Renders => "dossier-section-renders",
             Self::Diagnostics => "dossier-section-diagnostics",
+            Self::Welcome => "dossier-section-welcome",
+            Self::Outside => "dossier-section-outside",
+            Self::Rooms => "dossier-section-rooms",
+            Self::OpenHouse => "dossier-section-open-house",
+            Self::Site => "dossier-section-site",
+            Self::Notice => "dossier-section-notice",
+            Self::Energy => "dossier-section-energy",
+            Self::Contact => "dossier-section-contact",
         }
     }
 }
@@ -84,7 +149,8 @@ pub struct DossierInput {
     pub doc: String,
     /// Fichier `.pdf` écrit.
     pub path: String,
-    /// Modèle de dossier ; absent : `standard`.
+    /// Modèle : `standard` (dossier acquéreur, par défaut) ou `visit` (brochure de visite,
+    /// application de bureau et ligne de commande).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub template_id: Option<String>,
     /// Sections voulues, dans l'ordre du modèle ; absentes : toutes.
@@ -100,13 +166,40 @@ pub struct DossierInput {
     /// Langue du dossier (`fr`, `en`) ; absente : celle du projet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
+    /// Brochure : `short` (4 pages) ou `full` (par défaut).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub length: Option<Length>,
+    /// Brochure : images choisies, par clé (`cover`, `outside`, `room:<pièce>`, `plan:<niveau>`,
+    /// `open:<niveau>`) ; les autres sont cadrées automatiquement.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub images: BTreeMap<String, ImageChoice>,
+    /// Brochure : textes à la place de ceux proposés, par clé (`cover`, `welcome`, `outside`,
+    /// `room:<pièce>`, `plan:<niveau>`, `open`, `site`) ; la première ligne est l'accroche.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub texts: BTreeMap<String, String>,
+    /// Brochure : classe d'énergie visée après travaux, montrée si aucun DPE n'est rattaché.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub energy_target: Option<EnergyClass>,
+    /// Brochure : contact imprimé en dernière page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contact: Option<Contact>,
+    /// Brochure : adresse du bien sur la couverture.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub show_address: bool,
+    /// Brochure : état des équipements (cuisine, sanitaires, réseaux), que le projet ne range pas
+    /// par phase ; absent : créés dans une construction ou une pièce neuve, sinon à préciser.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equipment: Option<Equipment>,
+    /// Brochure : qualité des images ; `standard` par défaut.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quality: Option<Quality>,
 }
 
 /// Avertissement du dossier.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct DossierWarning {
     /// `rule_unverified` (surface sur une règle non vérifiée), `rule_missing_for_country`,
-    /// `diagnostic_expired`, `ai_generated_render`.
+    /// `diagnostic_expired`, `ai_generated_render`, `realistic_model_missing`.
     pub code: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rule_id: Option<String>,
@@ -536,6 +629,9 @@ impl CommandInfo for DossierGenerate {
         "file_not_found",
         "unsupported_image",
         "io_error",
+        "view_not_found",
+        "render_too_large",
+        "cancelled",
     ];
     const LONG_RUNNING: bool = true;
 }
@@ -547,6 +643,10 @@ impl Query<Workspace> for DossierGenerate {
             return Err(CommandError::new("template_not_found")
                 .param("template_id", template.to_owned())
                 .at("/template_id"));
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if template == VISIT {
+            return preview::generate(input, ws);
         }
         let doc = ws.doc(&input.doc)?;
         let p = &doc.project;
@@ -561,7 +661,14 @@ impl Query<Workspace> for DossierGenerate {
         };
         let renders = load_renders(ws, &input.renders)?;
         let today = &ws.now().0[..10];
-        let mut missing = Vec::new();
+        // Une rubrique de la brochure n'existe pas dans ce modèle.
+        let mut missing: Vec<Section> = input
+            .sections
+            .iter()
+            .flatten()
+            .copied()
+            .filter(|s| !Section::ALL.contains(s))
+            .collect();
         let mut warnings = Vec::new();
 
         // Sections de texte, chacune sur ses propres pages.
