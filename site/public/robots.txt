@@ -1,3 +1,6 @@
+# Usage du contenu par les IA (https://contentsignals.org) : recherche et réponses oui, entraînement non.
 User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=no
 Allow: /
 
+Sitemap: https://plancraft.ptitetete.org/sitemap.xml

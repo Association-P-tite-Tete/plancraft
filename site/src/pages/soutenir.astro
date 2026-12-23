@@ -2,8 +2,15 @@
 import Base from "../layouts/Base.astro";
 import Jauge from "../components/Jauge.astro";
 import { ACHATS, PALIERS, URL_DON, eur } from "../data/soutien";
+const FAQ = [
+  { q: "Le logiciel sera-t-il vraiment gratuit ?", r: "Oui. PlanCraft est publié sous licence libre (MIT ou Apache 2.0). Tout le monde pourra l'utiliser, le modifier et le redistribuer, sans abonnement." },
+  { q: "Mon don ouvre-t-il droit à une réduction d'impôt ?", r: "Non. L'association P'tite Tête ne délivre pas de reçu fiscal : les dons ne sont pas déductibles des impôts." },
+  { q: "Pourquoi l'assistant IA a-t-il un coût ?", r: "Un modèle d'IA tourne sur des serveurs facturés à l'usage. Vos dons paient l'assistant en ligne pendant le développement et les essais. Hors ligne, PlanCraft reste utilisable sans IA, et chacun pourra brancher son propre assistant." },
+  { q: "Pourquoi ne pas utiliser les normes gratuitement ?", r: "Nous le faisons quand c'est possible : les textes de loi sont gratuits, et l'édition 2002 de la NF C 15-100, rendue obligatoire par arrêté, se consulte gratuitement en ligne. Mais l'édition 2024, que suivent aujourd'hui les électriciens et le Consuel, les DTU et la norme des garde-corps restent payants." },
+  { q: "Comment suivre l'usage de l'argent ?", r: "Chaque achat sera listé avec sa facture dans le dépôt du projet, et la jauge de cette page sera mise à jour." },
+];
 ---
-<Base title="Soutenir PlanCraft" description="Soutenez PlanCraft : vos dons financent les normes officielles, la signature du logiciel, les serveurs et les services d'IA.">
+<Base title="Soutenir PlanCraft" description="Soutenez PlanCraft : vos dons financent les normes officielles, la signature du logiciel, les serveurs et les services d'IA." faq={FAQ}>
   <header class="band grid">
     <div class="wrap hero">
       <div>
@@ -74,11 +81,7 @@ import { ACHATS, PALIERS, URL_DON, eur } from "../data/soutien";
     <div class="wrap two top">
       <h2>Questions fréquentes</h2>
       <div>
-        <details open><summary>Le logiciel sera-t-il vraiment gratuit ?</summary><p>Oui. PlanCraft est publié sous licence libre (MIT ou Apache 2.0). Tout le monde pourra l'utiliser, le modifier et le redistribuer, sans abonnement.</p></details>
-        <details><summary>Mon don ouvre-t-il droit à une réduction d'impôt ?</summary><p>Non. L'association P'tite Tête ne délivre pas de reçu fiscal : les dons ne sont pas déductibles des impôts.</p></details>
-        <details><summary>Pourquoi l'assistant IA a-t-il un coût ?</summary><p>Un modèle d'IA tourne sur des serveurs facturés à l'usage. Vos dons paient l'assistant en ligne pendant le développement et les essais. Hors ligne, PlanCraft reste utilisable sans IA, et chacun pourra brancher son propre assistant.</p></details>
-        <details><summary>Pourquoi ne pas utiliser les normes gratuitement ?</summary><p>Nous le faisons quand c'est possible : les textes de loi sont gratuits, et l'édition 2002 de la NF C 15-100, rendue obligatoire par arrêté, se consulte gratuitement en ligne. Mais l'édition 2024, que suivent aujourd'hui les électriciens et le Consuel, les DTU et la norme des garde-corps restent payants.</p></details>
-        <details><summary>Comment suivre l'usage de l'argent ?</summary><p>Chaque achat sera listé avec sa facture dans le dépôt du projet, et la jauge de cette page sera mise à jour.</p></details>
+        {FAQ.map((f, i) => <details open={i === 0}><summary>{f.q}</summary><p>{f.r}</p></details>)}
       </div>
     </div>
   </section>

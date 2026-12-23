@@ -1,15 +1,22 @@
 ---
 import "../styles/global.css";
 import { ui, type Lang } from "../i18n/ui";
+import { graphe, jsonLd } from "../agents/identite.mjs";
 
 interface Props {
   title: string;
   description: string;
   lang?: Lang;
   alternate?: string;
+  /** Type schema.org de la page. */
+  type?: "WebPage" | "AboutPage" | "ContactPage";
+  /** Questions affichées sur la page, reprises en données structurées. */
+  faq?: readonly { q: string; r: string }[];
+  /** Page à indexer (non pour la 404). */
+  indexee?: boolean;
 }
 
-const { title, description, lang = "fr", alternate } = Astro.props;
+const { title, description, lang = "fr", alternate, type, faq, indexee = true } = Astro.props;
 const t = ui[lang];
 const path = Astro.url.pathname;
 const full = title === "PlanCraft" ? title : `${title} · PlanCraft`;
@@ -25,6 +32,8 @@ const otherHref = alternate ?? t.other.href;
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="alternate" hreflang={t.other.code} href={new URL(otherHref, Astro.site)} />
+    {indexee && <link rel="alternate" type="text/markdown" href={`${path}index.md`} />}
+    {indexee && <script is:inline type="application/ld+json" set:html={jsonLd(graphe({ path, title, description, lang, type, faq }))} />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta property="og:title" content={full} />
     <meta property="og:description" content={description} />
