@@ -234,3 +234,5 @@ error-storage-failed = Les préférences ne peuvent pas être enregistrées dans
 # S12.12
 error-invalid-ids = Le fichier IDS n'est pas conforme au schéma IDS 1.0 ({ $detail }).
 error-invalid-ifc = Le fichier IFC est illisible à la ligne { $line } ({ $detail }).
+error-rule-unverified = La règle « { $rule_id } » n'est pas vérifiée sur le texte officiel : impossible d'établir l'attestation.
+error-lot-not-concerned = Le lot « { $lot_id } » n'est ni un logement ni un local professionnel : pas de surface privative.

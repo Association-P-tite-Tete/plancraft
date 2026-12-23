@@ -158,6 +158,12 @@
       "story": "S20.2"
     },
     {
+      "name": "carrez.certificate",
+      "check": "example",
+      "reason": "Écrit l'attestation PDF d'un lot sur le disque : l'espace des exemples n'a aucun lot (voir crates/plancraft-render/tests/carrez_certificate.rs).",
+      "story": "S05.6"
+    },
+    {
       "name": "ceiling.below",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",

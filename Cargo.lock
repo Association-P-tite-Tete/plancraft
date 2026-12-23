@@ -3072,6 +3072,7 @@ dependencies = [
  "plancraft-io",
  "plancraft-light",
  "plancraft-model",
+ "plancraft-rules",
  "png",
  "pollster",
  "rstar",
