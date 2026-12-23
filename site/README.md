@@ -51,9 +51,7 @@ Ajouter une langue : un bloc dans `src/i18n/ui.ts`, la langue dans `astro.config
 | JSON-LD dans chaque page | association, site, logiciel, page, fil d'Ariane, questions fréquentes (`identite.mjs`) |
 
 La construction échoue si une page n'a ni `<h1>` ni JSON-LD, manque au plan du site ou contient un
-lien interne mort. `public/.htaccess` est appliqué par le serveur web de Hostinger (LiteSpeed) :
-Markdown quand la requête porte `Accept: text/markdown`, en-tête `Link`, page 404. Ni `astro dev` ni
-`astro preview` ne le lisent : pour l'essayer, servir `dist/` avec Apache (`AllowOverride All`).
+lien interne mort.
 
 L'usage du contenu par les IA est déclaré par `Content-Signal` dans `public/robots.txt`.
 
@@ -84,4 +82,4 @@ Dans hPanel : Sites web > Ajouter un site web > Application web Node.js > Import
 | Domaine | `plancraft.ptitetete.org` |
 
 Aucune variable d'environnement n'est nécessaire. Hostinger copie `dist/` dans le dossier public et le
-sert en fichiers statiques, `.htaccess` compris ; la commande de démarrage ne sert pas les pages.
+sert en fichiers statiques ; la commande de démarrage ne sert pas les pages.
