@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Essai du .dmg tel que l'utilisateur le reçoit (macOS) : image montée, signature de l'application
-# contrôlée, puis démarrage réel depuis le paquet, donc avec sa signature et son « hardened runtime »
-# (lancer le programme hors du paquet ne prouve rien de tout cela).
+# Essai du .dmg (macOS) : image montée, signature de l'application contrôlée, puis démarrage réel
+# depuis le paquet, donc avec sa signature et son « hardened runtime » (lancer le programme hors du
+# paquet ne prouve rien de tout cela). Ne couvre ni la quarantaine d'un fichier téléchargé ni le
+# message de macOS à la première ouverture.
 #
 # Usage : PLANCRAFT_CLI=<plancraft-cli> smoke_dmg.sh <image.dmg> [dossier de sortie]
 set -euo pipefail

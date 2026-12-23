@@ -303,7 +303,7 @@ jobs:
       - name: CLI de l'essai de démarrage
         if: runner.os != 'Windows'
         run: cargo build --release --locked -p plancraft-cli --target-dir apps/desktop/target
-      # macOS : essai du .dmg monté, comme chez l'utilisateur.
+      # macOS : essai du .dmg monté (sans la quarantaine ni le message d'un fichier téléchargé).
       - name: Essai de démarrage
         if: runner.os != 'Windows'
         continue-on-error: ${{ runner.os == 'macOS' }}

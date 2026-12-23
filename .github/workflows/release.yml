@@ -230,6 +230,12 @@ jobs:
           PLANCRAFT_CLI=apps/desktop/target/release/plancraft-cli scripts/ci/smoke_dmg.sh dist/*.dmg sortie-desktop \
             | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
+        if: failure() && runner.os == 'macOS'
+        with:
+          name: essai-dmg-macOS
+          path: sortie-desktop/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.name }}
           path: dist/*
