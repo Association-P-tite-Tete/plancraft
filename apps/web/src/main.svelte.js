@@ -1,6 +1,7 @@
 // Démarrage de l'application navigateur (S14.2) : cœur WebAssembly, rendu du canevas (WebGPU,
 // sinon WebGL2), panneaux du bureau branchés sur le cœur, service worker pour relancer sans
-// réseau. Aucune requête après le chargement (REQ-04).
+// réseau. Après le chargement, aucune requête sans action de l'utilisateur :
+// seuls la recherche au cadastre et l'import d'une parcelle (panneau Terrain) en font (REQ-04, S24.15).
 import "virtual:plancraft-tokens.css";
 import { mount, tick } from "svelte";
 import init, { PlanCraft, openRenderer } from "../pkg/plancraft_web.js";

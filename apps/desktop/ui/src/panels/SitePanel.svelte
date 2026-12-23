@@ -3,6 +3,7 @@
   // soleil. Il n'a pas de logique propre (INV-1) : chaque action est une commande du registre
   // passée par `api.call` (ui_call), la même dans le bureau et dans le navigateur (INV-2).
   // La recherche du cadastre ne part qu'au clic (S14.2/REQ-04).
+  import { onMount, untrack } from "svelte";
   import { api } from "../lib/api.js";
   import { formatArea, round2, results, northFromKey, northFromPointer } from "../../../../shared/ui/site/site.js";
 
@@ -20,8 +21,9 @@
   let setbacks = $state(null);
   let lat = $state("");
   let lon = $state("");
-  let date = $state("2026-06-21");
-  let time = $state("12:00");
+  const DEFAULT_SUN = ["2026-06-21", "12:00"];
+  let date = $state(DEFAULT_SUN[0]);
+  let time = $state(DEFAULT_SUN[1]);
   let from = $state("08:00");
   let to = $state("20:00");
   let step = $state(60);
@@ -31,37 +33,68 @@
   let cancelled = $state(false);
   let images = $state(null);
   let dragging = $state(false);
+  // Document montré : ce qui dépend du projet repart de zéro quand il change.
+  let shown = null;
+  let reads = 0;
+  // Valeurs enregistrées au dernier passage : un champ n'est réécrit que si la sienne change, une
+  // saisie en cours survit donc aux autres modifications du projet.
+  let saved = {};
 
   let open = $derived(Boolean(app.status.project));
   let parcel = $derived(site?.parcel ?? null);
   let plans = $derived(site?.plans ?? []);
   let activePlan = $derived(plans.find((p) => p.id === plan)?.id ?? plans[0]?.id ?? plan ?? null);
 
+  function reset() {
+    saved = {};
+    [date, time] = DEFAULT_SUN;
+    plan = setbacks = images = found = error = null;
+    offline = cancelled = false;
+  }
+
   async function load() {
+    const read = ++reads;
+    if (shown !== (app.status.doc ?? null)) {
+      shown = app.status.doc ?? null;
+      reset();
+    }
     if (!open) {
       site = null;
       return;
     }
     try {
-      site = await api.call("site.get");
-      north = site?.north_deg ?? 0;
-      ground = site?.ground_ngf_m ?? "";
-      if (site?.location) {
-        lat = site.location.lat;
-        lon = site.location.lon;
-      }
-      if (site?.sun?.datetime) [date, time] = site.sun.datetime.slice(0, 16).split("T");
+      const next = await api.call("site.get");
+      // Une lecture plus récente est partie : celle-ci peut venir d'un autre projet.
+      if (read !== reads) return;
+      site = next;
+      const now = {
+        north: site?.north_deg ?? 0,
+        ground: site?.ground_ngf_m ?? "",
+        lat: site?.location?.lat ?? "",
+        lon: site?.location?.lon ?? "",
+        sun: site?.sun?.datetime ?? "",
+      };
+      const changed = (k) => now[k] !== saved[k];
+      if (changed("north")) north = now.north;
+      if (changed("ground")) ground = now.ground;
+      if (changed("lat") || changed("lon")) [lat, lon] = [now.lat, now.lon];
+      if (changed("sun")) [date, time] = now.sun ? now.sun.slice(0, 16).split("T") : DEFAULT_SUN;
+      saved = now;
+      // Plan annulé ou supprimé : ni « créé », ni retraits à coter dessus.
+      if (plan && !site?.plans?.some((p) => p.id === plan)) plan = setbacks = null;
     } catch {
-      site = null;
+      if (read === reads) site = null;
     }
   }
 
-  // Relecture après chaque changement du projet (historique) ou changement de document.
+  // Relecture après chaque changement du projet (historique) ou changement de document, et
+  // seulement là : l'état de l'application est aussi rafraîchi à chaque mouvement du pointeur.
+  let version = $derived(
+    JSON.stringify([app.status.doc, app.status.project, app.status.history_len, app.status.history_applied]),
+  );
   $effect(() => {
-    void app.status.project;
-    void app.status.history_len;
-    void app.status.history_applied;
-    load();
+    void version;
+    untrack(load);
   });
 
   /** Appel d'une commande ; l'erreur traduite s'affiche en bas du panneau. */
@@ -76,14 +109,22 @@
   }
 
   /** Commande longue, hors du fil de l'interface, avec progression et bouton Annuler. */
-  async function long(command, args) {
+  const long = (command, args) => watch(command, (onstatus) => api.task(command, args, onstatus));
+
+  /** Suit une tâche lancée ou reprise par `follow`. Si le projet change entre-temps, sa fin est
+   *  une erreur muette : ni résultat ni message de l'ancien projet dans le nouveau. */
+  async function watch(command, follow) {
+    const doc = shown;
     error = null;
     offline = false;
     cancelled = false;
     task = { command, percent: 0, message: "" };
     try {
-      return await api.task(command, args, (s) => (task = { command, percent: s.percent, message: s.message }));
+      const out = await follow((s) => (task = { command, percent: s.percent, message: s.message }));
+      if (doc !== shown) throw { code: "document_changed" };
+      return out;
     } catch (e) {
+      if (doc !== shown) throw e;
       if (e?.code === "cadastre_unreachable") offline = true;
       else if (e?.code === "cancelled") cancelled = true;
       else if (command === "cadastre.search" && e?.code === "parcel_not_found") return { parcels: [] };
@@ -93,6 +134,17 @@
       task = null;
     }
   }
+
+  // Panneau rouvert pendant une tâche : progression, bouton Annuler et résultat reviennent.
+  onMount(async () => {
+    try {
+      const s = await api.taskStatus();
+      if (s?.state !== "running" || task) return;
+      const out = await watch(s.command, (onstatus) => api.followTask(s, onstatus));
+      if (s.command === "cadastre.search") found = results(out);
+      if (s.command === "sun.study") images = out.images;
+    } catch {}
+  });
 
   // REQ-01, REQ-03
   async function search(event) {
@@ -117,7 +169,7 @@
   // REQ-05
   async function setNorth(angle) {
     const a = Number(angle);
-    if (!Number.isFinite(a)) return;
+    if (angle === "" || !Number.isFinite(a)) return;
     north = a;
     await call("site.set_north", { angle_deg: a }).catch(() => {});
   }
@@ -166,11 +218,21 @@
     } catch {}
   }
 
+  // Champ vidé (`null` pour un champ numérique) : la valeur enregistrée revient, s'il y en a une.
+  const empty = (v) => v === "" || v === null || v === undefined;
+
   async function setLocation() {
+    // Valeur refusée puis corrigée : son message disparaît, même si rien n'est à enregistrer.
+    error = null;
+    if (empty(lat)) lat = saved.lat ?? "";
+    if (empty(lon)) lon = saved.lon ?? "";
+    if (empty(lat) || empty(lon) || (lat === saved.lat && lon === saved.lon)) return;
     const la = Number(lat);
     const lo = Number(lon);
-    if (!Number.isFinite(la) || !Number.isFinite(lo) || lat === "" || lon === "") return;
-    await call("site.set_location", { lat: la, lon: lo }).catch(() => {});
+    if (!Number.isFinite(la) || !Number.isFinite(lo)) return;
+    // Un fuseau choisi à la main reste ; sinon il suit le lieu.
+    const timezone = site?.timezone_manual ? { timezone: site.location.timezone } : {};
+    await call("site.set_location", { lat: la, lon: lo, ...timezone }).catch(() => {});
   }
 
   // REQ-10 : l'écriture prévient la vue 3D, qui se redessine.
@@ -301,7 +363,11 @@
           max="360"
           data-site-north
           value={round2(north)}
-          onchange={(e) => setNorth(e.currentTarget.value)}
+          onchange={(e) => {
+            // Champ vidé : le nord enregistré revient, il ne passe pas à 0.
+            if (e.currentTarget.value === "") e.currentTarget.value = round2(north);
+            else setNorth(e.currentTarget.value);
+          }}
         />
       </label>
     </div>
