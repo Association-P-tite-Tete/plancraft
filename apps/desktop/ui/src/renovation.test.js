@@ -13,6 +13,8 @@ const t = translator({
   ...strings,
   "defect-panel-row": "N° { $number } · { $kind }",
   "defect-panel-photos": "{ $count } photo(s)",
+  "defect-panel-photo": "Photo sans nom",
+  "defect-panel-photo-unreadable": "{ $name } : image illisible",
   "defect-panel-no-room": "Hors pièce",
   "defect-severity-1": "mineure",
   "defect-severity-2": "moyenne",
