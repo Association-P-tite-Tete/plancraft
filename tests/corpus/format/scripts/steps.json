@@ -1,0 +1,1546 @@
+{
+ "description": "Étapes du projet témoin de chaque version du format (S26.4). Le témoin vNN joue, sur le binaire du dernier commit de main en version NN, les étapes dont since <= NN (et NN <= until si présent), puis l'enregistre. @FILES@ désigne le dossier files/ voisin.",
+ "steps": [
+  {
+   "since": 1,
+   "id": "p",
+   "command": "project.new",
+   "input": {
+    "name": "Témoin de format",
+    "country": "FR"
+   }
+  },
+  {
+   "since": 1,
+   "id": "a",
+   "command": "asset.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "media_type": "image/png",
+    "name": "plan.png",
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAD0lEQVR4nGM4gQQYiOMAAM9hJYGWbiP1AAAAAElFTkSuQmCC"
+   }
+  },
+  {
+   "since": 2,
+   "id": "l0",
+   "command": "level.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Rez-de-chaussée",
+    "kind": "ground_floor",
+    "storey_height": 2700,
+    "floor_thickness": 200
+   }
+  },
+  {
+   "since": 2,
+   "id": "l1",
+   "command": "level.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Étage",
+    "kind": "storey",
+    "storey_height": 2600,
+    "floor_thickness": 220
+   }
+  },
+  {
+   "since": 3,
+   "id": "w",
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      8000,
+      0
+     ],
+     [
+      8000,
+      6000
+     ],
+     [
+      0,
+      6000
+     ]
+    ],
+    "closed": true,
+    "thickness": 200,
+    "height": 2500
+   }
+  },
+  {
+   "since": 3,
+   "id": "w1",
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l1.level_id",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      8000,
+      0
+     ],
+     [
+      8000,
+      6000
+     ],
+     [
+      0,
+      6000
+     ]
+    ],
+    "closed": true,
+    "thickness": 200,
+    "height": 2400
+   }
+  },
+  {
+   "since": 4,
+   "id": "wt",
+   "command": "walltype.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Mur témoin",
+    "layers": [
+     {
+      "material_id": "concrete_block",
+      "thickness": 200,
+      "function": "structure",
+      "load_bearing": true
+     },
+     {
+      "material_id": "mineral_wool",
+      "thickness": 100,
+      "function": "insulation",
+      "load_bearing": false
+     }
+    ]
+   }
+  },
+  {
+   "since": 4,
+   "id": "wst",
+   "command": "wall.set_type",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_ids": [
+     "$ref:w.wall_ids.0"
+    ],
+    "walltype_id": "$ref:wt.walltype_id",
+    "reference": "core_interior"
+   }
+  },
+  {
+   "since": 5,
+   "id": "pa",
+   "command": "partition.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "points": [
+     [
+      4000,
+      0
+     ],
+     [
+      4000,
+      6000
+     ]
+    ]
+   }
+  },
+  {
+   "since": 5,
+   "id": "li",
+   "command": "lining.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "$ref:w.wall_ids.1",
+    "side": "left",
+    "mode": "framed",
+    "insulation": 100,
+    "board": 13,
+    "air_gap": 10
+   }
+  },
+  {
+   "since": 6,
+   "id": "d",
+   "command": "door.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "$ref:w.wall_ids.0",
+    "offset": 1000,
+    "width": 900,
+    "height": 2150,
+    "kind": "swing",
+    "hinge_side": "start",
+    "frame": 60
+   }
+  },
+  {
+   "since": 7,
+   "id": "win",
+   "command": "window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "$ref:w.wall_ids.2",
+    "offset": 2000,
+    "width": 1200,
+    "height": 1350,
+    "kind": "double",
+    "sill": 950,
+    "setting": "inner",
+    "shutter": {
+     "box": "inside",
+     "box_height": 200,
+     "kind": "roller"
+    }
+   }
+  },
+  {
+   "since": 8,
+   "id": "r",
+   "command": "room.detect",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id"
+   }
+  },
+  {
+   "since": 8,
+   "id": "ru",
+   "command": "room.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:r.updated.0",
+    "name": "Séjour",
+    "color": "#e0c080"
+   }
+  },
+  {
+   "since": 9,
+   "id": "ft",
+   "command": "floortype.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Plancher témoin",
+    "layers": [
+     {
+      "material_id": "concrete",
+      "thickness": 200,
+      "function": "structure",
+      "load_bearing": true
+     }
+    ]
+   }
+  },
+  {
+   "since": 9,
+   "id": "sl",
+   "command": "slab.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l1.level_id",
+    "polygon": [
+     [
+      0,
+      0
+     ],
+     [
+      8000,
+      0
+     ],
+     [
+      8000,
+      6000
+     ],
+     [
+      0,
+      6000
+     ]
+    ],
+    "floortype_id": "$ref:ft.floortype_id"
+   }
+  },
+  {
+   "since": 10,
+   "id": "ce",
+   "command": "ceiling.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:r.updated.0",
+    "planes": [
+     {
+      "low_line": [
+       [
+        0,
+        0
+       ],
+       [
+        4000,
+        0
+       ]
+      ],
+      "low_height": 1200,
+      "slope_deg": 35
+     }
+    ]
+   }
+  },
+  {
+   "since": 11,
+   "id": "so",
+   "command": "slab_opening.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l1.level_id",
+    "polygon": [
+     [
+      5000,
+      1000
+     ],
+     [
+      6000,
+      1000
+     ],
+     [
+      6000,
+      4000
+     ],
+     [
+      5000,
+      4000
+     ]
+    ],
+    "usage": "stairs",
+    "guard": {
+     "sides": [
+      0,
+      1
+     ]
+    }
+   }
+  },
+  {
+   "since": 12,
+   "id": "stair",
+   "command": "stair.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "from_level_id": "$ref:l0.level_id",
+    "to_level_id": "$ref:l1.level_id",
+    "shape": "straight",
+    "origin": [
+     5000,
+     1000
+    ],
+    "direction_deg": 90,
+    "width": 900
+   }
+  },
+  {
+   "since": 13,
+   "id": "ly",
+   "command": "layer.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Calque témoin",
+    "color": "#3366cc"
+   }
+  },
+  {
+   "since": 13,
+   "id": "ol",
+   "command": "object.set_layer",
+   "input": {
+    "doc": "$ref:p.doc",
+    "object_ids": [
+     "$ref:pa.wall_ids.0"
+    ],
+    "layer_id": "$ref:ly.layer_id"
+   }
+  },
+  {
+   "since": 14,
+   "id": "info",
+   "command": "project.set_info",
+   "input": {
+    "doc": "$ref:p.doc",
+    "client": {
+     "name": "Client témoin",
+     "email": "client@example.org",
+     "address": {
+      "lines": [
+       "1 rue du Témoin"
+      ],
+      "postal_code": "21000",
+      "city": "Dijon",
+      "country": "FR"
+     }
+    },
+    "designer": {
+     "company_name": "Concepteur témoin",
+     "company_id": "73282932000074"
+    }
+   }
+  },
+  {
+   "since": 15,
+   "id": "el",
+   "command": "elevation.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "kind": "facade",
+    "all_facades": false,
+    "direction": "south",
+    "name": "Façade sud"
+   }
+  },
+  {
+   "since": 16,
+   "id": "da",
+   "command": "dimension.auto",
+   "input": {
+    "doc": "$ref:p.doc",
+    "view_id": "$ref:el.view_ids.0",
+    "exterior": true,
+    "interior": true,
+    "openings": true,
+    "opening_heights": true
+   }
+  },
+  {
+   "since": 17,
+   "id": "dm",
+   "command": "dimension.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "view_id": "$ref:el.view_ids.0",
+    "kind": "linear",
+    "anchors": [
+     {
+      "point": [
+       0,
+       0
+      ]
+     },
+     {
+      "point": [
+       8000,
+       0
+      ]
+     }
+    ],
+    "offset_mm": 500
+   }
+  },
+  {
+   "since": 17,
+   "id": "lm",
+   "command": "level_mark.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "view_id": "$ref:el.view_ids.0",
+    "point": [
+     1000,
+     1000
+    ]
+   }
+  },
+  {
+   "since": 18,
+   "id": "vs",
+   "command": "view.save",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Plan RDC témoin",
+    "level_id": "$ref:l0.level_id",
+    "scale": "1:50"
+   }
+  },
+  {
+   "since": 19,
+   "id": "ph",
+   "command": "phase.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "object_ids": [
+     "$ref:w.wall_ids.3"
+    ],
+    "created": "existing"
+   }
+  },
+  {
+   "since": 19,
+   "id": "pd",
+   "command": "phase.demolish",
+   "input": {
+    "doc": "$ref:p.doc",
+    "object_ids": [
+     "$ref:pa.wall_ids.0"
+    ]
+   }
+  },
+  {
+   "since": 19,
+   "id": "ap",
+   "command": "project.set_info",
+   "input": {
+    "doc": "$ref:p.doc",
+    "active_phase": "new"
+   }
+  },
+  {
+   "since": 20,
+   "id": "ps",
+   "command": "phase.style",
+   "input": {
+    "doc": "$ref:p.doc",
+    "state": "demolished",
+    "color": "#cc0000",
+    "hatch": "cross",
+    "line": "dashed"
+   }
+  },
+  {
+   "since": 21,
+   "id": "sec",
+   "command": "section.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "line": [
+     [
+      0,
+      3000
+     ],
+     [
+      8000,
+      3000
+     ]
+    ],
+    "look": "left",
+    "name": "Coupe AA"
+   }
+  },
+  {
+   "since": 22,
+   "id": "pc",
+   "command": "site.parcel.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "legs": [
+     {
+      "angle_deg": 0,
+      "length_mm": 20000
+     },
+     {
+      "angle_deg": 90,
+      "length_mm": 30000
+     },
+     {
+      "angle_deg": 90,
+      "length_mm": 20000
+     },
+     {
+      "angle_deg": 90,
+      "length_mm": 30000
+     }
+    ],
+    "origin": [
+     -5000,
+     -5000
+    ]
+   }
+  },
+  {
+   "since": 22,
+   "id": "sn",
+   "command": "site.set_north",
+   "input": {
+    "doc": "$ref:p.doc",
+    "angle_deg": -15
+   }
+  },
+  {
+   "since": 22,
+   "id": "sa",
+   "command": "site.set_altitude",
+   "input": {
+    "doc": "$ref:p.doc",
+    "ground_ngf_m": 245.3,
+    "level0_ngf_m": 245.5
+   }
+  },
+  {
+   "since": 23,
+   "id": "ul",
+   "command": "underlay.import",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "asset_id": "$ref:a.asset_id",
+    "mm_per_px": 10,
+    "opacity": 0.5,
+    "name": "Plan scanné"
+   }
+  },
+  {
+   "since": 24,
+   "id": "lot",
+   "command": "lot.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "number": "1",
+    "kind": "dwelling",
+    "name": "Logement témoin",
+    "color": "#336699"
+   }
+  },
+  {
+   "since": 24,
+   "id": "lar",
+   "command": "lot.assign_rooms",
+   "input": {
+    "doc": "$ref:p.doc",
+    "lot_id": "$ref:lot.lot_id",
+    "room_ids": [
+     "$ref:r.updated.0"
+    ]
+   }
+  },
+  {
+   "since": 25,
+   "id": "rls",
+   "command": "room_label.style",
+   "input": {
+    "doc": "$ref:p.doc",
+    "fields": [
+     "name",
+     "floor_area"
+    ],
+    "font": "bold",
+    "size_mm": 3.5,
+    "frame": true
+   }
+  },
+  {
+   "since": 25,
+   "id": "rlm",
+   "command": "room_label.move",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:r.updated.0",
+    "point": [
+     2000,
+     3000
+    ]
+   }
+  },
+  {
+   "since": 26,
+   "id": "reg",
+   "command": "project.regulatory.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "profile": "renovation",
+    "reference_date": "2026-06-01"
+   }
+  },
+  {
+   "since": 27,
+   "id": "sh",
+   "command": "sheet.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Plans",
+    "format": "A3",
+    "orientation": "landscape",
+    "margins_mm": 10
+   }
+  },
+  {
+   "since": 27,
+   "id": "vp",
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "$ref:sh.sheet_id",
+    "view_id": "$ref:vs.view_id",
+    "rect_mm": [
+     20,
+     20,
+     200,
+     150
+    ],
+    "scale": "1:50"
+   }
+  },
+  {
+   "since": 28,
+   "id": "so1",
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "kind": "socket",
+    "point": [
+     500,
+     300
+    ],
+    "quantity": 2
+   }
+  },
+  {
+   "since": 28,
+   "id": "sw",
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "kind": "switch",
+    "point": [
+     1500,
+     300
+    ]
+   }
+  },
+  {
+   "since": 28,
+   "id": "cl",
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "kind": "ceiling_light",
+    "point": [
+     2000,
+     3000
+    ]
+   }
+  },
+  {
+   "since": 29,
+   "id": "lk",
+   "command": "elec.link",
+   "input": {
+    "doc": "$ref:p.doc",
+    "control_id": "$ref:sw.device_id",
+    "target_ids": [
+     "$ref:cl.device_id"
+    ]
+   }
+  },
+  {
+   "since": 30,
+   "id": "tba",
+   "command": "titleblock.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "titleblock_id": "compact",
+    "sheet_ids": [
+     "$ref:sh.sheet_id"
+    ]
+   }
+  },
+  {
+   "since": 30,
+   "id": "tb",
+   "command": "titleblock.set_fields",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "$ref:sh.sheet_id",
+    "fields": {
+     "phase": "APS",
+     "drawn_by": "Témoin"
+    }
+   }
+  },
+  {
+   "since": 30,
+   "id": "rev",
+   "command": "sheet.revision.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "$ref:sh.sheet_id",
+    "description": "Première diffusion",
+    "date": "2026-06-01"
+   },
+   "until": 57
+  },
+  {
+   "since": 31,
+   "id": "at",
+   "command": "annotation.text",
+   "input": {
+    "doc": "$ref:p.doc",
+    "view_id": "$ref:el.view_ids.0",
+    "point": [
+     1000,
+     5000
+    ],
+    "text": "Note témoin"
+   }
+  },
+  {
+   "since": 31,
+   "id": "al",
+   "command": "annotation.leader",
+   "input": {
+    "doc": "$ref:p.doc",
+    "view_id": "$ref:sec.view_id",
+    "target": {
+     "point": [
+      2000,
+      2000
+     ]
+    },
+    "text_point": [
+     3000,
+     4500
+    ],
+    "text": "Repère témoin"
+   }
+  },
+  {
+   "since": 32,
+   "id": "mat",
+   "command": "material.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Enduit témoin",
+    "family": "render",
+    "color": "#d8cfc0"
+   }
+  },
+  {
+   "since": 32,
+   "id": "mapp",
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "material_id": "$ref:mat.material_id",
+    "target": {
+     "kind": "room",
+     "id": "$ref:r.updated.0"
+    }
+   }
+  },
+  {
+   "since": 33,
+   "id": "tk",
+   "command": "takeoff.shape.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      3000,
+      0
+     ],
+     [
+      3000,
+      2000
+     ]
+    ],
+    "closed": true,
+    "name": "Carrelage",
+    "category": "floor"
+   }
+  },
+  {
+   "since": 34,
+   "id": "sch",
+   "command": "schedule.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "category": "doors",
+    "name": "Portes",
+    "numbering": {
+     "pattern": "P{n}"
+    }
+   }
+  },
+  {
+   "since": 34,
+   "id": "spl",
+   "command": "schedule.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "schedule_id": "$ref:sch.schedule_id",
+    "sheet_id": "$ref:sh.sheet_id",
+    "position": [
+     250,
+     20
+    ]
+   }
+  },
+  {
+   "since": 34,
+   "id": "ren",
+   "command": "schedule.renumber",
+   "input": {
+    "doc": "$ref:p.doc",
+    "schedule_id": "$ref:sch.schedule_id"
+   }
+  },
+  {
+   "since": 35,
+   "id": "pr",
+   "command": "pricebook.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "scope": "project",
+    "code": "MUR-01",
+    "label": "Maçonnerie",
+    "unit": "m2",
+    "unit_price_cents": 4500,
+    "vat_rate": 10,
+    "category": "walls"
+   }
+  },
+  {
+   "since": 36,
+   "id": "loc",
+   "command": "project.set_locale",
+   "input": {
+    "doc": "$ref:p.doc",
+    "currency": "EUR",
+    "doc_language": "fr",
+    "jurisdiction": "FR",
+    "locale": "fr-FR",
+    "graphic_conventions": "fr"
+   }
+  },
+  {
+   "since": 37,
+   "id": "dxf",
+   "command": "import.dxf",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l1.level_id",
+    "path": "@FILES@/temoin.dxf",
+    "units": "mm",
+    "name": "Plan DXF"
+   }
+  },
+  {
+   "since": 38,
+   "id": "obj",
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "sofa-2",
+    "level_id": "$ref:l0.level_id",
+    "point": [
+     2000,
+     2000
+    ],
+    "rotation_deg": 90
+   }
+  },
+  {
+   "since": 39,
+   "id": "pipe",
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "network": "cold",
+    "points": [
+     [
+      100,
+      100,
+      0
+     ],
+     [
+      100,
+      2000,
+      0
+     ]
+    ],
+    "diameter_mm": 16,
+    "material": "per"
+   }
+  },
+  {
+   "since": 40,
+   "id": "pan",
+   "command": "elec.panel.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "point": [
+     300,
+     5500
+    ],
+    "name": "Tableau"
+   }
+  },
+  {
+   "since": 40,
+   "id": "cir",
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "$ref:pan.panel_id",
+    "usage": "sockets",
+    "label": "Prises séjour"
+   }
+  },
+  {
+   "since": 40,
+   "id": "cas",
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "$ref:cir.circuit_id",
+    "device_ids": [
+     "$ref:so1.device_id"
+    ]
+   }
+  },
+  {
+   "since": 41,
+   "id": "cab",
+   "command": "kitchen.cabinet.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "kind": "base",
+    "width_mm": 600,
+    "point": [
+     6000,
+     5400
+    ]
+   }
+  },
+  {
+   "since": 41,
+   "id": "cab2",
+   "command": "kitchen.cabinet.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "kind": "sink",
+    "width_mm": 800,
+    "point": [
+     6700,
+     5400
+    ]
+   }
+  },
+  {
+   "since": 42,
+   "id": "imp",
+   "command": "import.model",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Triangle témoin",
+    "category": "living",
+    "path": "@FILES@/temoin.glb",
+    "license": {
+     "spdx": "CC0-1.0",
+     "author": "Contributeurs PlanCraft"
+    }
+   }
+  },
+  {
+   "since": 43,
+   "id": "wtop",
+   "command": "kitchen.worktop.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "cabinet_ids": [
+     "$ref:cab.cabinet_id",
+     "$ref:cab2.cabinet_id"
+    ]
+   }
+  },
+  {
+   "since": 43,
+   "id": "cut",
+   "command": "kitchen.cutout.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "worktop_id": "$ref:wtop.worktop_id",
+    "kind": "sink",
+    "center": [
+     6700,
+     5600
+    ],
+    "width": 500,
+    "depth": 400
+   }
+  },
+  {
+   "since": 43,
+   "id": "bks",
+   "command": "kitchen.backsplash.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "worktop_id": "$ref:wtop.worktop_id",
+    "height_mm": 600
+   }
+  },
+  {
+   "since": 44,
+   "id": "roof",
+   "command": "roof.generate",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l1.level_id",
+    "shape": "gable",
+    "pitch_deg": 35,
+    "eave_overhang": 400
+   }
+  },
+  {
+   "since": 45,
+   "id": "appl",
+   "command": "kitchen.appliance.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "kind": "dishwasher",
+    "level_id": "$ref:l0.level_id",
+    "point": [
+     5300,
+     5400
+    ]
+   }
+  },
+  {
+   "since": 46,
+   "id": "cal",
+   "command": "underlay.calibrate",
+   "input": {
+    "doc": "$ref:p.doc",
+    "underlay_id": "$ref:ul.underlay_id",
+    "p1_px": [
+     0,
+     0
+    ],
+    "p2_px": [
+     3,
+     0
+    ],
+    "distance_mm": 3000
+   }
+  },
+  {
+   "since": 47,
+   "id": "var",
+   "command": "variant.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Variante témoin"
+   }
+  },
+  {
+   "since": 48,
+   "id": "nic",
+   "command": "niche.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "$ref:w.wall_ids.1",
+    "side": "left",
+    "offset": 1500,
+    "width": 600,
+    "height": 800,
+    "sill": 900,
+    "depth": 100
+   }
+  },
+  {
+   "since": 48,
+   "id": "free",
+   "command": "opening.free.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "$ref:w.wall_ids.3",
+    "offset": 2500,
+    "width": 1200,
+    "height": 2200,
+    "shape": "arch",
+    "arch_rise": 300,
+    "lintel": {
+     "height": 200,
+     "bearing": 150
+    }
+   }
+  },
+  {
+   "since": 49,
+   "id": "dor",
+   "command": "dormer.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "plane_id": 0,
+    "kind": "shed",
+    "position": [
+     4000,
+     300
+    ],
+    "width_mm": 1000,
+    "height_mm": 800
+   }
+  },
+  {
+   "since": 49,
+   "id": "rwin",
+   "command": "roof_window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "plane_id": 0,
+    "position": [
+     6500,
+     1000
+    ],
+    "width_mm": 780,
+    "height_mm": 980
+   }
+  },
+  {
+   "since": 49,
+   "id": "edge",
+   "command": "roof.edge.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "edge_index": 3,
+    "kind": "hip"
+   }
+  },
+  {
+   "since": 50,
+   "id": "sk",
+   "command": "sketch.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l1.level_id",
+    "name": "Chambre",
+    "usage": "bedroom",
+    "snap": 0,
+    "points": [
+     [
+      500,
+      500
+     ],
+     [
+      3500,
+      500
+     ],
+     [
+      3500,
+      3500
+     ],
+     [
+      500,
+      3500
+     ]
+    ]
+   }
+  },
+  {
+   "since": 51,
+   "id": "cad",
+   "command": "site.parcel.import_cadastre",
+   "input": {
+    "doc": "$ref:p.doc",
+    "parcel_id": "21617000BE0312",
+    "buildings": true
+   }
+  },
+  {
+   "since": 52,
+   "id": "dc",
+   "command": "dropceiling.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "points": [
+     [
+      5000,
+      4000
+     ],
+     [
+      7500,
+      4000
+     ],
+     [
+      7500,
+      5700
+     ],
+     [
+      5000,
+      5700
+     ]
+    ],
+    "height": 2300
+   }
+  },
+  {
+   "since": 52,
+   "id": "box",
+   "command": "boxing.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "points": [
+     [
+      4100,
+      5800
+     ],
+     [
+      7800,
+      5800
+     ]
+    ],
+    "section": {
+     "width": 200,
+     "height": 200
+    },
+    "against": "ceiling"
+   }
+  },
+  {
+   "since": 53,
+   "id": "fra",
+   "command": "framing.generate",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "system": "traditional",
+    "spacing_mm": 600
+   }
+  },
+  {
+   "since": 54,
+   "id": "tree",
+   "command": "site.feature.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "kind": "tree",
+    "position": [
+     -3000,
+     -3000
+    ],
+    "props": {
+     "label": "Tilleul",
+     "size_mm": 4000
+    }
+   }
+  },
+  {
+   "since": 54,
+   "id": "mas",
+   "command": "siteplan.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "scale": 200,
+    "name": "Plan de masse témoin"
+   }
+  },
+  {
+   "since": 55,
+   "id": "iss",
+   "command": "issue.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "title": "Linteau à vérifier",
+    "comment": "Portée à confirmer.",
+    "object_ids": [
+     "$ref:w.wall_ids.0"
+    ]
+   }
+  },
+  {
+   "since": 56,
+   "id": "gui",
+   "command": "guide.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "from": [
+     0,
+     1200
+    ],
+    "angle_deg": 0
+   }
+  },
+  {
+   "since": 56,
+   "id": "snp",
+   "command": "snap.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "grid_mm": 250,
+    "modes": {
+     "grid": true
+    }
+   }
+  },
+  {
+   "since": 57,
+   "id": "zon",
+   "command": "wall.finish_zone.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "segments": [
+     {
+      "wall_id": "$ref:w.wall_ids.1",
+      "side": "left",
+      "start": 500,
+      "end": 2500
+     }
+    ],
+    "bottom": 0,
+    "top": 2000,
+    "material_id": "wall_tile_white"
+   }
+  },
+  {
+   "since": 58,
+   "id": "rev",
+   "command": "sheet.revision.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_ids": [
+     "$ref:sh.sheet_id"
+    ],
+    "description": "Cloison déplacée",
+    "author": "CT",
+    "date": "2026-01-15",
+    "scheme": "numbers"
+   }
+  },
+  {
+   "since": 58,
+   "id": "rvt",
+   "command": "revision_table.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "$ref:sh.sheet_id",
+    "position": [
+     20,
+     200
+    ]
+   }
+  },
+  {
+   "since": 59,
+   "id": "cadr",
+   "command": "project.set_info",
+   "input": {
+    "doc": "$ref:p.doc",
+    "cadastral_refs": [
+     "BE 312"
+    ]
+   }
+  },
+  {
+   "since": 60,
+   "id": "desc",
+   "command": "description.generate",
+   "input": {
+    "doc": "$ref:p.doc"
+   }
+  },
+  {
+   "since": 61,
+   "id": "def",
+   "command": "defect.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "position": [
+     1000,
+     1000
+    ],
+    "kind": "crack",
+    "severity": 2,
+    "comment": "Fissure en escalier",
+    "asset_ids": [
+     "$ref:a.asset_id"
+    ],
+    "view_dir_deg": 90
+   }
+  },
+  {
+   "since": 62,
+   "id": "lay",
+   "command": "floor.layout.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:r.updated.0",
+    "material_id": "tile",
+    "tile": {
+     "w": 600,
+     "h": 600
+    },
+    "joint": 3,
+    "pattern": "offset",
+    "offset_ratio": 0.5
+   }
+  },
+  {
+   "since": 63,
+   "id": "dia",
+   "command": "diagnostic.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "type": "electrical",
+    "date": "2025-01-10",
+    "usage": "sale",
+    "result": "Anomalies signalées"
+   }
+  },
+  {
+   "since": 64,
+   "id": "wsh",
+   "command": "wall.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "$ref:w.wall_ids.2",
+    "thickness_end": 260
+   }
+  },
+  {
+   "since": 65,
+   "id": "pos",
+   "command": "site.set_location",
+   "input": {
+    "doc": "$ref:p.doc",
+    "lat": 47.32,
+    "lon": 5.04
+   }
+  },
+  {
+   "since": 65,
+   "id": "sun",
+   "command": "sun.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "datetime": "2026-06-21T14:00:00"
+   }
+  }
+ ]
+}

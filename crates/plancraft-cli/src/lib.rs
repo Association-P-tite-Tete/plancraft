@@ -5,6 +5,7 @@
 //! l'origine `cli`, comme l'interface et le serveur MCP.
 
 pub mod catalogue;
+pub mod dev;
 
 use plancraft_commands::confirm::Request;
 use plancraft_commands::{i18n, CommandError, Origin, Registry, Workspace};
