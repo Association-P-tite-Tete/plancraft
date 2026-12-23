@@ -490,6 +490,8 @@ pub fn styles() -> Vec<Style> {
             // Élévations (S06.3) : arêtes vues, parties coupées, traits de niveau, repères.
             ("elevation", solid(0.25, BLACK, None)),
             ("elevation_cut", solid(0.7, BLACK, None)),
+            // Parement d'une façade : la couleur du matériau suit le nom de la catégorie.
+            ("cladding", solid(0.0, WHITE, Some(WHITE))),
             ("level_mark", LEVEL_MARK),
             ("elevation_marker", solid(0.35, BLACK, None)),
             // Coupes (S06.4) : parties coupées (fond blanc sous les hachures, aplat sombre pour
@@ -715,11 +717,44 @@ pub fn styles() -> Vec<Style> {
     toiture.id = "toiture";
     toiture.name = "Toiture";
     toiture.categories.insert("roof", solid(0.35, BLACK, None));
+    toiture
+        .categories
+        .insert("roof_slope", solid(0.25, BLACK, None));
     // Appareils électriques en couleur dans le seul style électricité : les styles repris
     // au-dessus les gardent grisés.
     electricite_seule
         .categories
         .extend(ELEC_FAMILIES.map(|(family, color)| (family, solid(0.35, color, None))));
+    // Cheminement de principe (S08.7) : tirets de la couleur des appareils desservis.
+    electricite_seule.categories.extend(
+        [
+            ("route_supply", "electrical_board", 0.7),
+            ("route_light", "electrical_light", 0.3),
+            ("route_socket", "electrical_socket", 0.3),
+            ("route_special", "electrical_special", 0.3),
+            ("route_control", "electrical_light", 0.15),
+            ("route_network", "electrical_network", 0.3),
+        ]
+        .map(|(route, family, stroke_mm)| {
+            let color = ELEC_FAMILIES
+                .iter()
+                .find(|(f, _)| *f == family)
+                .map_or(BLACK, |(_, c)| *c);
+            let dash = Dash::Dashed {
+                on_mm: 2.5,
+                off_mm: 1.0,
+            };
+            (
+                route,
+                CategoryStyle {
+                    stroke_mm,
+                    color,
+                    dash,
+                    fill: None,
+                },
+            )
+        }),
+    );
     let electricite = electricite_seule;
     vec![standard, electricite, plomberie, lots, takeoff, toiture]
 }

@@ -63,7 +63,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Dossier acquéreur (`dossier.*`) | [`dossier.generate`](#dossiergenerate) |
 | Faux plafonds (`dropceiling.*`) | [`dropceiling.create`](#dropceilingcreate), [`dropceiling.delete`](#dropceilingdelete), [`dropceiling.list`](#dropceilinglist), [`dropceiling.restore`](#dropceilingrestore), [`dropceiling.update`](#dropceilingupdate) |
 | Copier, coller, symétrie, réseau (`edit.*`) | [`edit.array`](#editarray), [`edit.clipboard`](#editclipboard), [`edit.copy`](#editcopy), [`edit.delete`](#editdelete), [`edit.duplicate`](#editduplicate), [`edit.mirror`](#editmirror), [`edit.move`](#editmove), [`edit.paste`](#editpaste), [`edit.restore`](#editrestore), [`edit.rotate`](#editrotate) |
-| Électricité (`elec.*`) | [`elec.bom`](#elecbom), [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
+| Électricité (`elec.*`) | [`elec.bom`](#elecbom), [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.route.list`](#elecroutelist), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild), [`estimate.export`](#estimateexport) |
 | Exports (`export.*`) | [`export.anonymize_preview`](#exportanonymize_preview), [`export.dxf`](#exportdxf), [`export.gltf`](#exportgltf), [`export.ifc`](#exportifc), [`export.obj`](#exportobj), [`export.pdf`](#exportpdf), [`export.print3d`](#exportprint3d), [`export.usdz`](#exportusdz) |
@@ -3092,6 +3092,7 @@ projet en a plusieurs (`2.C3`).
 | `elec.panel.update` | write | Modifie un tableau électrique : nom, niveau, position, rangées, gaine technique. |
 | `elec.place` | write | Pose un appareil électrique (prise, commande, point lumineux, point spécialisé) ; un appareil mural s'accroche à la face de mur à moins de 200 mm (proposée jusqu'à 500 mm), un appareil au plafond suit la pente du plafond. |
 | `elec.restore` | write | Remet les appareils électriques d'un niveau tels qu'ils étaient (annulation). |
+| `elec.route.list` | read | Donne le cheminement électrique de principe : de l'arrivée au tableau, puis du tableau à chaque appareil de circuit, avec les longueurs. |
 | `elec.unlink` | write | Retire une liaison de commande. |
 | `elec.update` | write | Modifie le type, la position, la hauteur, la suspension ou la quantité d'un appareil électrique. |
 
@@ -3694,6 +3695,51 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_foun
 
 Schéma : [`commands/elec.restore.schema.json`](commands/elec.restore.schema.json)
 
+### `elec.route.list`
+
+**read** : Donne le cheminement électrique de principe : de l'arrivée au tableau, puis du tableau à chaque appareil de circuit, avec les longueurs.
+
+- En bref : entrée `{doc, panel_id?, circuit_id?}` ; sortie `{indicative: true, routes: [{family, panel_id, circuit_id?, device_id?, points: [[x, y, z]…], length_mm}], total_mm}` ; `family` parmi `supply` (arrivée), `lighting`, `sockets`, `special`, `control` (commande vers son point lumineux), `network` (communication) ; `z` = altitude absolue en mm
+- Tracé de principe calculé à la lecture : du raccordement électrique du terrain (`site.feature.place`) au tableau, puis du tableau au plafond du niveau de chaque appareil, le long des axes du mur du tableau, et à la verticale de l'appareil. Le parcours évite les trémies et le dehors quand un détour à angle droit le permet. Une commande liée (`elec.link`) rejoint son point lumineux ; RJ45 et télévision partent du coffret de communication, à défaut du tableau. Sans raccordement, pas de tracé d'arrivée. Ni structure, ni regroupements : il ne remplace pas l'étude d'un électricien
+- Erreurs : `doc_not_found`, `panel_not_found`, `circuit_not_found`
+- Story : S08.7
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `circuit_id` | texte ou `null` | non | Un seul circuit ; par défaut tous, arrivées comprises. |
+| `doc` | texte | oui | Document visé. |
+| `panel_id` | texte ou `null` | non | Un seul tableau ; par défaut tous. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `indicative` | booléen | oui | Toujours vrai : tracé de principe calculé, sans structure ni regroupements ; il ne remplace pas l'étude d'un électricien. |
+| `routes` | tableau de Route | oui |  |
+| `total_mm` | nombre | oui | Longueur cumulée des tracés listés, en mm. |
+
+Erreurs : `circuit_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `panel_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command elec.route.list '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "indicative": true,
+  "routes": [],
+  "total_mm": 0.0
+}
+```
+
+Schéma : [`commands/elec.route.list.schema.json`](commands/elec.route.list.schema.json)
+
 ### `elec.unlink`
 
 **write** : Retire une liaison de commande.
@@ -3835,6 +3881,8 @@ Schéma : [`commands/elevation.delete.schema.json`](commands/elevation.delete.sc
 **read** : Renvoie le dessin vectoriel d'une élévation, arêtes cachées retirées.
 
 - En bref : entrée `{doc, view_id}` ; sortie `{view_id, name, scale, paper_mm: [largeur, hauteur], drawing: {lines: [{a, b, kind: "visible"|"cut"|"level", object_id?}], texts: [{at, text, height_mm}], bbox}}`
+- Façade : altitude de chaque niveau, puis hauteurs d'égout et de faîtage de chaque toiture ; ce qui est sous le sol fini ne se dessine pas, sauf si une porte y est vue (tirets, sans couleur)
+- Au rendu (image, feuille, PDF, DXF), chaque surface de façade prend la couleur de son matériau, à défaut une couleur par famille : mur, toiture, vitrage, porte
 - Story : S06.3
 
 Entrée :
@@ -6559,8 +6607,8 @@ Schéma : [`commands/layer.update.schema.json`](commands/layer.update.schema.jso
 
 - En bref : entrée `{doc, view_id, point, count?, categories?, size_mm?, legend_id?}` ; sortie `{legend_id, entries}` ; inverse : `annotation.restore` (supprime)
 - Légende vivante : une ligne par type de symbole présent dans la vue (symbole, libellé dans la langue du projet, nombre si `count`), recalculée à chaque rendu ; rien de dessiné sans symbole
-- Catégories : `electrical` (appareils électriques du niveau), `plumbing` (réseaux d'eau et d'évacuation présents, trait de leur couleur)
-- `view_id` peut être une feuille : la légende réunit alors les plans posés sur elle
+- Catégories : `electrical` (appareils électriques du niveau), `plumbing` (réseaux d'eau et d'évacuation présents, trait de leur couleur), `materials` (parements des façades : un carré de couleur par matériau vu, avec `color`)
+- `view_id` peut être une feuille : la légende réunit alors les plans et les façades posés sur elle
 - `point` : coin haut gauche du cadre, en mm de la vue, ou en mm papier sur une feuille
 - Erreurs : `view_not_found`, `invalid_input` (catégorie inconnue)
 - Story : S07.3
@@ -6569,7 +6617,7 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `categories` | tableau de texte ou `null` | non | Catégories retenues (`electrical`, `plumbing`) ; absentes : toutes. |
+| `categories` | tableau de texte ou `null` | non | Catégories retenues (`electrical`, `plumbing`, `materials`) ; absentes : toutes. |
 | `count` | booléen | non | Nombre d'occurrences de chaque symbole. |
 | `doc` | texte | oui | Document visé. |
 | `legend_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
@@ -11029,6 +11077,7 @@ Schéma : [`commands/room_label.list.schema.json`](commands/room_label.list.sche
 **write** : Place l'étiquette d'une pièce en un point de la pièce, ou la remet en position automatique.
 
 - En bref : entrée `{doc, room_id, point: [x, y] | null}` ; `null` remet la position automatique ; sortie `{room_id}` ; inverse : `room_label.move` avec la position précédente (`null` = automatique)
+- Position automatique : au milieu de la pièce ; au rendu, l'étiquette s'écarte au plus près là où elle ne croise ni cote, ni repère, ni symbole, à défaut là où elle en croise le moins
 - Erreurs : `doc_not_found`, `room_not_found`, `point_outside_room`
 - Story : S05.3
 
@@ -11421,7 +11470,7 @@ Schéma : [`commands/schedule.compute.schema.json`](commands/schedule.compute.sc
 
 - En bref : entrée `{doc, category, name?, columns?: [{prop, label?}], sort?: [{prop, descending?}], group?, level_ids?, numbering?: {pattern}}` ; sortie `{schedule_id}` ; annulation : supprime la nomenclature et les repères posés
 - Colonnes absentes : colonnes par défaut de la catégorie ; libellé absent : nom de la propriété dans la langue du projet, avec l'unité des longueurs (`Largeur (cm)`) et des surfaces
-- Numérotation : `{level}` (0 pour le premier niveau hors sol, négatif en dessous), `{n}` ou `{n:02}` (compteur sur 2 chiffres, par niveau si `{level}` est présent) ; `P{level}{n:02}` donne `P001` ; les repères sont posés sur les objets qui n'en ont pas
+- Numérotation : `{level}` (0 pour le premier niveau hors sol, négatif en dessous), `{n}` ou `{n:02}` (compteur sur 2 chiffres, par niveau si `{level}` est présent) ; `P{level}{n:02}` donne `P001` ; les repères sont posés sur les objets qui n'en ont pas ; en plan, un repère s'écarte de 70 cm au plus pour ne pas croiser un trait
 - Erreurs : `unknown_category`, `unknown_column` (colonne ou clé de tri), `level_not_found`, `invalid_input` (modèle sans compteur, nom vide)
 - Story : S17.3
 
@@ -15784,9 +15833,10 @@ arrivera avec S06.2.
 
 **write** : Pose une vue enregistrée, une élévation ou une coupe dans un cadre de la feuille, à l'échelle choisie.
 
-- En bref : entrée `{doc, sheet_id, view_id, rect_mm: [x, y, largeur, hauteur], scale?: "1:50"|50, center?: [x, y], viewport_id?}` ; sortie `{viewport_id, warnings}` ; inverse : `sheet.restore`
+- En bref : entrée `{doc, sheet_id, view_id, rect_mm: [x, y, largeur, hauteur], scale?: "1:50"|50, center?: [x, y], networks?: ["electrical"|"plumbing"], viewport_id?}` ; sortie `{viewport_id, warnings}` ; inverse : `sheet.restore`
 - Cadre vide ou hors de la feuille : `invalid_input`.
-- La vue garde son style ; son nom et son échelle s'écrivent centrés en bas du cadre. Un plan de métier (`electricite`, `plomberie`, `toiture`) laisse de côté les repères de coupe et d'élévation.
+- `networks` (S08.7) : réseaux dessinés par-dessus la vue, le bâtiment en gris. Sur une coupe ou une élévation, `plumbing` ajoute les conduites et `electrical` le cheminement de principe (`elec.route.list`), à leur altitude ; sur un plan, `electrical` ajoute le cheminement du niveau. Une mention sous l'échelle nomme chaque réseau.
+- La vue garde son style ; son nom et son échelle s'écrivent centrés en bas du cadre. Un plan de métier (`electricite`, `plomberie`, `toiture`) laisse de côté les repères de coupe et d'élévation. Le style `toiture` écrit la pente de chaque pan, en degrés et en pourcentage, à côté d'une flèche dans le sens de l'écoulement.
 - Story : S11.1
 
 Entrée :
@@ -15795,6 +15845,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `center` | tableau de nombre ou `null` | non | Point du dessin au centre du cadre, en mm ; par défaut le centre du dessin. |
 | `doc` | texte | oui | Document visé. |
+| `networks` | tableau de `electrical`, `plumbing` | non | Réseaux dessinés par-dessus la vue, le reste en gris : `electrical` (cheminement de principe depuis l'arrivée et le tableau), `plumbing` (conduites) ; par défaut aucun. |
 | `rect_mm` | tableau de nombre | oui | Cadre `[x, y, largeur, hauteur]` en mm sur la feuille, coin bas gauche en `x, y`. |
 | `scale` | texte ou entier (min 0) ou `null` | non | Échelle `"1:50"` ou dénominateur ; par défaut celle de la vue. Proposées : 1:5, 1:10, 1:20, 1:50, 1:100, 1:200, 1:500 ; toute autre échelle entière est acceptée. |
 | `sheet_id` | texte | oui | Feuille visée. |
@@ -15838,8 +15889,8 @@ Schéma : [`commands/viewport.delete.schema.json`](commands/viewport.delete.sche
 
 **write** : Modifie le cadre, l'échelle ou le centrage d'une fenêtre de vue.
 
-- En bref : entrée `{doc, viewport_id, rect_mm?, scale?: "1:50"|50|null, center?: [x, y]|null}` ; sortie `{viewport_id, warnings}` ; inverse : `sheet.restore`
-- `null` rend l'échelle de la vue ou le centrage automatique.
+- En bref : entrée `{doc, viewport_id, rect_mm?, scale?: "1:50"|50|null, center?: [x, y]|null, networks?}` ; sortie `{viewport_id, warnings}` ; inverse : `sheet.restore`
+- `null` rend l'échelle de la vue ou le centrage automatique ; `networks` vide : aucun réseau.
 - Story : S11.1
 
 Entrée :
@@ -15848,6 +15899,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `center` | tableau de nombre ou `null` | non | Point du dessin au centre du cadre ; `null` : centre du dessin, recalculé. |
 | `doc` | texte | oui | Document visé. |
+| `networks` | tableau de `electrical`, `plumbing` ou `null` | non | Réseaux dessinés par-dessus la vue ; liste vide : aucun. |
 | `rect_mm` | tableau de nombre ou `null` | non | Cadre `[x, y, largeur, hauteur]` en mm sur la feuille. |
 | `scale` | texte ou entier (min 0) ou `null` | non | Échelle `"1:50"` ou dénominateur ; `null` : celle de la vue. |
 | `viewport_id` | texte | oui | Fenêtre visée. |

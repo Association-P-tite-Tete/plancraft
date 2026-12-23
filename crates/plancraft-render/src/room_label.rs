@@ -16,6 +16,11 @@ pub const LINE_PITCH: f64 = 1.6;
 const FRAME_MARGIN: f64 = 0.6;
 /// Décalage du second tracé de la police grasse, en hauteurs de capitale.
 const BOLD_OFFSET: f64 = 0.08;
+/// Marge libre autour d'une étiquette sans cadre, en hauteurs de capitale.
+const CLEARANCE: f64 = 0.4;
+/// Pas de recherche d'une place libre, en mm, et nombre de pas par côté.
+const STEP: f64 = 100.0;
+const MAX_STEPS: f64 = 80.0;
 /// Catégorie de style des étiquettes.
 pub const CATEGORY: &str = "text";
 
@@ -30,6 +35,180 @@ fn item(level: ProjectId, room: ProjectId, shape: Shape) -> Item {
         layers: Vec::new(),
         stroke: true,
     }
+}
+
+/// Demi-largeur et demi-hauteur d'une étiquette, en mm du projet.
+fn half_size(label: &RoomLabel, style: &RoomLabelStyle, scale: u32) -> Point {
+    let h = style.size_mm * f64::from(scale.max(1));
+    let w = label
+        .lines
+        .iter()
+        .map(|l| text::width(l, h))
+        .fold(0.0, f64::max);
+    let total = h + label.lines.len().saturating_sub(1) as f64 * LINE_PITCH * h;
+    let m = if style.frame {
+        FRAME_MARGIN * h
+    } else {
+        CLEARANCE * h
+    };
+    [w / 2.0 + m, total / 2.0 + m]
+}
+
+/// Éléments de fond : une étiquette peut les croiser.
+fn background(category: &str) -> bool {
+    matches!(
+        crate::scene::plain_category(category),
+        "wall"
+            | "room"
+            | "room_not_closed"
+            | "slab"
+            | "roof"
+            | "floor_layout"
+            | "height_threshold"
+            | "drop_ceiling"
+            | "takeoff_area"
+            | "parcel"
+    )
+}
+
+/// Vrai si le segment `a b` touche le rectangle de centre `c` et de demi-côtés `h`.
+fn touches(a: Point, b: Point, c: Point, h: Point) -> bool {
+    let (mut t0, mut t1) = (0.0f64, 1.0f64);
+    for k in 0..2 {
+        let (o, d) = (a[k] - c[k], b[k] - a[k]);
+        if d.abs() < 1e-9 {
+            if o.abs() > h[k] {
+                return false;
+            }
+            continue;
+        }
+        let (x, y) = ((-h[k] - o) / d, (h[k] - o) / d);
+        t0 = t0.max(x.min(y));
+        t1 = t1.min(x.max(y));
+    }
+    t0 <= t1
+}
+
+/// Segments des éléments `drawn` du niveau `level` qui approchent la zone `area` ; les catégories
+/// que `skip` retient ne comptent pas.
+fn segments(
+    drawn: &[Item],
+    level: ProjectId,
+    area: [f64; 4],
+    skip: impl Fn(&str) -> bool,
+) -> Vec<[Point; 2]> {
+    let near =
+        |b: [f64; 4]| b[0] <= area[2] && b[2] >= area[0] && b[1] <= area[3] && b[3] >= area[1];
+    let mut out: Vec<[Point; 2]> = Vec::new();
+    for it in drawn {
+        if it.level_id != level || it.text.is_some() || skip(&it.category) || !near(it.bbox()) {
+            continue;
+        }
+        let pts = it.shape.points();
+        out.extend(pts.windows(2).map(|w| [w[0], w[1]]));
+        if let (Shape::Polygon(_), Some(a), Some(b)) = (&it.shape, pts.last(), pts.first()) {
+            out.push([*a, *b]);
+        }
+    }
+    out
+}
+
+/// Centre d'un petit texte de demi-côtés `half` prévu en `at` : `at` s'il n'y croise rien, sinon
+/// le point le plus proche, à `reach` au plus, où il croise le moins de traits.
+pub(crate) fn clear_near(
+    at: Point,
+    half: Point,
+    reach: f64,
+    level: ProjectId,
+    drawn: &[Item],
+) -> Point {
+    let area = [
+        at[0] - reach - half[0],
+        at[1] - reach - half[1],
+        at[0] + reach + half[0],
+        at[1] + reach + half[1],
+    ];
+    let lines = segments(drawn, level, area, |c| {
+        background(c) && crate::scene::plain_category(c) != "wall"
+    });
+    let crossed = |c: Point| {
+        lines
+            .iter()
+            .filter(|[a, b]| touches(*a, *b, c, half))
+            .count()
+    };
+    let mut best = (crossed(at), 0.0, at);
+    let n = (reach / STEP) as i32;
+    for i in -n..=n {
+        for j in -n..=n {
+            let d = [f64::from(i) * STEP, f64::from(j) * STEP];
+            let far = d[0].hypot(d[1]);
+            if best.0 == 0 && far >= best.1 || far > reach {
+                continue;
+            }
+            let c = [at[0] + d[0], at[1] + d[1]];
+            let k = crossed(c);
+            if k < best.0 || k == best.0 && far < best.1 {
+                best = (k, far, c);
+            }
+        }
+    }
+    best.2
+}
+
+/// Point d'une étiquette automatique : le point habituel s'il ne croise rien, sinon le point de
+/// la pièce le plus proche où elle tient sans rien croiser, à défaut celui qui croise le moins.
+fn clear_point(
+    label: &RoomLabel,
+    style: &RoomLabelStyle,
+    scale: u32,
+    room: &plancraft_geom::rooms::Region,
+    drawn: &[Item],
+) -> Point {
+    let half = half_size(label, style, scale);
+    let area = crate::scene::bbox(room.iter().flatten());
+    let segments = segments(drawn, label.level_id, area, background);
+    let crossed = |c: Point| {
+        segments
+            .iter()
+            .filter(|[a, b]| touches(*a, *b, c, half))
+            .count()
+    };
+    let start = label.point;
+    let mut best = (crossed(start), 0.0, start);
+    if best.0 == 0 {
+        return start;
+    }
+    // Contour de la pièce : l'étiquette entière doit y tenir.
+    let walls: Vec<[Point; 2]> = room
+        .iter()
+        .flat_map(|r| (0..r.len()).map(move |i| [r[i], r[(i + 1) % r.len()]]))
+        .collect();
+    let fits = |c: Point| {
+        plancraft_geom::label::signed_distance(room, c) > 0.0
+            && !walls.iter().any(|[a, b]| touches(*a, *b, c, half))
+    };
+    let (nx, ny) = (
+        ((area[2] - area[0]) / STEP).min(MAX_STEPS) as i32,
+        ((area[3] - area[1]) / STEP).min(MAX_STEPS) as i32,
+    );
+    for i in 0..=nx {
+        for j in 0..=ny {
+            let c = [
+                area[0] + (area[2] - area[0]) * f64::from(i) / f64::from(nx.max(1)),
+                area[1] + (area[3] - area[1]) * f64::from(j) / f64::from(ny.max(1)),
+            ];
+            let far = (c[0] - start[0]).hypot(c[1] - start[1]);
+            if !fits(c) {
+                continue;
+            }
+            let n = crossed(c);
+            if n < best.0 || (n == best.0 && n == 0 && far < best.1) {
+                best = (n, far, c);
+            }
+        }
+    }
+    best.2
 }
 
 /// Éléments de scène d'une étiquette, à l'échelle `1:scale`.
@@ -76,15 +255,21 @@ pub fn label_items(label: &RoomLabel, style: &RoomLabelStyle, scale: u32) -> Vec
 }
 
 /// Étiquettes des pièces de tous les niveaux du projet `p` (déjà réduit aux calques et à la
-/// phase de la vue), à l'échelle `1:scale`.
-pub fn plan_items(p: &Project, scale: u32) -> Vec<Item> {
+/// phase de la vue), à l'échelle `1:scale`. Une étiquette que l'utilisateur n'a pas déplacée se
+/// pose là où elle croise le moins les éléments `drawn` déjà dessinés.
+pub fn plan_items(p: &Project, scale: u32, drawn: &[Item]) -> Vec<Item> {
     let mut out = Vec::new();
     for level in &p.levels {
         if level.rooms.is_empty() {
             continue;
         }
         let st = style(p, level.id);
-        for l in labels(p, level, &st) {
+        for mut l in labels(p, level, &st) {
+            if !l.moved {
+                if let Some(room) = level.rooms.iter().find(|r| r.id == l.room_id) {
+                    l.point = clear_point(&l, &st, scale, &room.polygon, drawn);
+                }
+            }
             out.extend(label_items(&l, &st, scale));
         }
     }

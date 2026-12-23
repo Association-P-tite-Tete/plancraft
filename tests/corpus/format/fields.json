@@ -242,6 +242,9 @@
   ],
   "v67": [
    "levels[].railings"
+  ],
+  "v68": [
+   "sheets[].viewports[].networks"
   ]
  },
  "exempt": {
