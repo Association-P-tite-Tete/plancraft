@@ -154,6 +154,14 @@ fn main() {
     );
     out.push_str(&table("MODELS", &files(&lib.join("models"), "json")));
     out.push_str(&table("THUMBNAILS", &files(&lib.join("thumbnails"), "svg")));
+    // Modèles réalistes (S14.23), lus par `render.realistic` : absents du navigateur, qui ne rend
+    // pas ces images.
+    out.push_str("#[cfg(not(target_arch = \"wasm32\"))]\n");
+    out.push_str("pub(crate) static REALISTIC: &[(&str, &[u8])] = &[\n");
+    for (id, path) in files(&lib.join("realistic"), "glb") {
+        writeln!(out, "    ({id:?}, include_bytes!({path:?})),").unwrap();
+    }
+    out.push_str("];\n");
     let dest = Path::new(&std::env::var("OUT_DIR").unwrap()).join("library_files.rs");
     std::fs::write(dest, out).unwrap();
 }

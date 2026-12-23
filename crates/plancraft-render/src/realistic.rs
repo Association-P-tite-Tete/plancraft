@@ -4,6 +4,8 @@
 //! coupe horizontale à murs pleins pour les plans meublés.
 
 use std::collections::{BTreeMap, HashMap};
+use std::hash::{Hash, Hasher};
+use std::sync::Arc;
 
 use plancraft_commands::view3d::{view3d, View3d, DEFAULT_VIEW_3D};
 use plancraft_commands::{CommandError, CommandInfo, Example, Query, Workspace};
@@ -11,6 +13,7 @@ use plancraft_geom::slabs::{difference, ring_region, union};
 use plancraft_geom::sun::SunPosition;
 use plancraft_geom::view3d::{self as v3g, P3};
 use plancraft_geom::Point;
+use plancraft_io::mesh::Model3;
 use plancraft_light::{
     linear, v3, Camera, Lamp, Material, Mesh, Pattern, Scene, Settings, Sky, Texture, V3,
 };
@@ -184,6 +187,17 @@ pub struct RealisticOutput {
     pub samples: u32,
     /// Toujours faux : l'image vient du moteur seul, sans modèle génératif.
     pub ai_generated: bool,
+    /// Objets rendus en volumes simples faute de modèle réaliste lisible (S14.23/REQ-05).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<RealisticWarning>,
+}
+
+/// Avertissement du rendu : son code, et l'article de la bibliothèque concerné.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct RealisticWarning {
+    /// `realistic_model_missing`.
+    pub code: &'static str,
+    pub item_id: String,
 }
 
 // --- Matières --------------------------------------------------------------------------------
@@ -330,6 +344,26 @@ impl Palette {
             }
         });
         (i, scale)
+    }
+
+    /// Matière `m` du modèle réaliste d'un article. Une matière nommée `glass` est un vitrage.
+    fn model(&mut self, item: &str, model: &Model3, m: usize) -> usize {
+        let Some(x) = model.materials.get(m) else {
+            return self.add("model".into(), |_| Material::default());
+        };
+        self.add(format!("model:{item}:{m}"), |pal| Material {
+            base: v3(x.base_color[0], x.base_color[1], x.base_color[2]),
+            roughness: x.roughness,
+            metallic: x.metallic,
+            glass: x.name == "glass",
+            texture: x.texture.and_then(|t| {
+                let bytes = &model.textures.get(t)?.bytes;
+                let mut h = std::hash::DefaultHasher::new();
+                bytes.hash(&mut h);
+                pal.texture(&format!("model:{:x}", h.finish()), bytes)
+            }),
+            ..Material::default()
+        })
     }
 
     fn texture(&mut self, key: &str, bytes: &[u8]) -> Option<usize> {
@@ -523,8 +557,49 @@ pub struct Options {
     pub ground: bool,
 }
 
-/// Scène du moteur, et altitude au-dessus de tout, en mètres.
-pub fn scene(p: &Project, assets: &Assets, o: &Options) -> (Scene, f32) {
+/// Lit le modèle réaliste d'un article de la bibliothèque.
+pub type Load = fn(&str) -> Option<Arc<Model3>>;
+
+/// Morceaux d'un objet posé, tirés de son modèle réaliste (S14.23/REQ-03, REQ-04) : un par
+/// matière, avec le rang de celle-ci dans le modèle.
+pub fn realistic_parts(
+    level: &plancraft_model::Level,
+    o: &plancraft_model::PlacedObject,
+    item: &plancraft_commands::library::Item,
+    model: &Model3,
+) -> Vec<(Part, usize)> {
+    let k = plancraft_commands::library::scale(item, o.size);
+    let z0 = level.elevation + o.elevation;
+    let mut out = Vec::new();
+    for prim in model.all_nodes().iter().flat_map(|n| &n.primitives) {
+        let mut part = Part::new(o.id, level.id, "furniture", None);
+        part.positions = prim
+            .positions
+            .iter()
+            .map(|q| {
+                let r = plancraft_commands::imported::to_project(*q);
+                let xy = plancraft_commands::object::to_level(o, [r[0] * k[0], r[1] * k[1]]);
+                [xy[0], xy[1], z0 + r[2] * k[2]]
+            })
+            .collect();
+        part.triangles = prim
+            .indices
+            .chunks_exact(3)
+            .map(|t| [t[0], t[1], t[2]])
+            .collect();
+        part.uvs.clone_from(&prim.uvs);
+        out.push((part, prim.material));
+    }
+    out
+}
+
+/// Scène du moteur, altitude au-dessus de tout en mètres, et avertissements.
+pub fn scene(
+    p: &Project,
+    assets: &Assets,
+    o: &Options,
+    load: Load,
+) -> (Scene, f32, Vec<RealisticWarning>) {
     let view = View3d {
         visible_levels: o.levels.clone(),
         ..View3d::default()
@@ -545,6 +620,33 @@ pub fn scene(p: &Project, assets: &Assets, o: &Options) -> (Scene, f32) {
     let mut shades: BTreeMap<ProjectId, (f32, usize)> = BTreeMap::new();
     let mut parts = scene_3d(p, &view).parts;
     crate::dress::dress(p, &view, &mut parts);
+    // Objets qui ont un modèle réaliste : il remplace leurs volumes simples.
+    let mut warnings: Vec<RealisticWarning> = Vec::new();
+    let mut models: Vec<(Part, usize, bool)> = Vec::new();
+    for level in shown() {
+        for obj in &level.objects {
+            let Some(item) = plancraft_commands::object::item_of(obj) else {
+                continue;
+            };
+            if item.realistic.is_none() || !parts.iter().any(|x| x.object_id == obj.id) {
+                continue;
+            }
+            let Some(model) = load(&item.id) else {
+                if !warnings.iter().any(|w| w.item_id == item.id) {
+                    warnings.push(RealisticWarning {
+                        code: "realistic_model_missing",
+                        item_id: item.id.clone(),
+                    });
+                }
+                continue;
+            };
+            parts.retain(|x| x.object_id != obj.id);
+            for (part, m) in realistic_parts(level, obj, item, &model) {
+                let shade = model.materials.get(m).is_some_and(|m| m.name == "shade");
+                models.push((part, pal.model(&item.id, &model, m), shade));
+            }
+        }
+    }
     for (i, part) in parts.iter().enumerate() {
         if lighting.contains(&part.object_id) {
             let c = rgb(color(part)).lum();
@@ -553,6 +655,15 @@ pub fn scene(p: &Project, assets: &Assets, o: &Options) -> (Scene, f32) {
                 *s = (c, i);
             }
         }
+    }
+    // Matière des morceaux tirés d'un modèle réaliste.
+    let mut own: BTreeMap<usize, usize> = BTreeMap::new();
+    for (part, material, shade) in models {
+        own.insert(parts.len(), material);
+        if shade {
+            shades.insert(part.object_id, (f32::INFINITY, parts.len()));
+        }
+        parts.push(part);
     }
     let poche = pal.add("cut".into(), |_| Material {
         base: V3::splat(0.012),
@@ -584,7 +695,10 @@ pub fn scene(p: &Project, assets: &Assets, o: &Options) -> (Scene, f32) {
                 });
             }
         }
-        let (mut material, scale) = pal.of(p, assets, part);
+        let (mut material, scale) = match own.get(&i) {
+            Some(m) => (*m, None),
+            None => pal.of(p, assets, part),
+        };
         if let Some(mm) = scale.filter(|_| pal.materials[material].texture.is_some()) {
             part.uvs = planar_uvs(part, mm);
         }
@@ -645,7 +759,7 @@ pub fn scene(p: &Project, assets: &Assets, o: &Options) -> (Scene, f32) {
     let mut sky = sky(p, o.sun);
     sky.trees = o.surroundings && o.ground;
     let scene = Scene::new(meshes, pal.materials, pal.textures, lamps, sky);
-    (scene, (high / 1000.0) as f32 + 1.0)
+    (scene, (high / 1000.0) as f32 + 1.0, warnings)
 }
 
 /// Terrain : pelouse jusqu'à l'horizon, ou sol neutre ; percé sous la maison, pour qu'une trémie
@@ -792,7 +906,7 @@ impl Query<Workspace> for RenderRealistic {
         ws.progress(0, Self::SUMMARY_KEY)?;
         plancraft_commands::imported::cache(d);
         let transparent = input.background == Background::Transparent;
-        let (scene, high) = scene(
+        let (scene, high, warnings) = scene(
             p,
             &d.assets,
             &Options {
@@ -803,6 +917,7 @@ impl Query<Workspace> for RenderRealistic {
                 surroundings: input.surroundings.unwrap_or(true),
                 ground: !transparent,
             },
+            plancraft_commands::library::realistic_model,
         );
         let camera = match input.camera {
             Some(RealisticCamera::Top { top }) => Camera::Top {
@@ -853,6 +968,7 @@ impl Query<Workspace> for RenderRealistic {
             height_px: img.height,
             samples,
             ai_generated: false,
+            warnings,
         })
     }
 }

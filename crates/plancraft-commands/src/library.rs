@@ -125,6 +125,20 @@ pub struct Item {
     pub author: String,
     /// Origine de l'objet (adresse de la source).
     pub source: String,
+    /// Modèle réaliste montré par `render.realistic` (S14.23) ; absent : volumes simples.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub realistic: Option<Origin3d>,
+}
+
+/// Origine du modèle réaliste d'un objet (S14.23/REQ-01).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Origin3d {
+    /// Licence, expression SPDX : `CC0-1.0` ou celle du projet.
+    pub license: String,
+    pub author: String,
+    /// Adresse de la source.
+    pub source: String,
 }
 
 #[derive(Deserialize)]
@@ -304,6 +318,77 @@ pub fn parse_model(id: &str) -> Result<Model, String> {
 /// Nombre de modèles lus depuis le démarrage (REQ-10).
 pub fn loaded_models() -> usize {
     LOADED.lock().unwrap_or_else(|e| e.into_inner()).len()
+}
+
+/// Licences admises pour un modèle réaliste (S14.23/REQ-06).
+pub const REALISTIC_LICENSES: [&str; 2] = ["CC0-1.0", PROJECT_LICENSE];
+/// Poids maximal d'un modèle réaliste et de leur ensemble, en octets (S14.23/REQ-07).
+pub const REALISTIC_MAX: [usize; 2] = [1 << 20, 30 << 20];
+
+/// Problèmes des modèles réalistes (S14.23) : `models` donne le poids du fichier de chaque objet.
+pub fn check_realistic(items: &[Item], models: &[(&str, usize)]) -> Vec<String> {
+    let mut problems = Vec::new();
+    for i in items {
+        let file = models.iter().find(|(id, _)| *id == i.id);
+        match (&i.realistic, file) {
+            (None, None) => {}
+            (None, Some(_)) => problems.push(format!("{} : modèle réaliste sans origine", i.id)),
+            (Some(_), None) => problems.push(format!("{} : modèle réaliste absent", i.id)),
+            (Some(o), Some((_, bytes))) => {
+                if !REALISTIC_LICENSES.contains(&o.license.as_str()) {
+                    problems.push(format!(
+                        "{} : modèle réaliste sous licence « {} » (admises : {})",
+                        i.id,
+                        o.license,
+                        REALISTIC_LICENSES.join(", ")
+                    ));
+                }
+                if o.author.trim().is_empty() || !o.source.starts_with("https://") {
+                    problems.push(format!("{} : auteur ou source du modèle réaliste", i.id));
+                }
+                if *bytes > REALISTIC_MAX[0] {
+                    problems.push(format!("{} : modèle réaliste de {bytes} octets", i.id));
+                }
+            }
+        }
+    }
+    let total: usize = models.iter().map(|m| m.1).sum();
+    if total > REALISTIC_MAX[1] {
+        problems.push(format!("modèles réalistes : {total} octets en tout"));
+    }
+    problems
+}
+
+/// Poids de chaque modèle réaliste embarqué.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn realistic_files() -> Vec<(&'static str, usize)> {
+    REALISTIC.iter().map(|(id, b)| (*id, b.len())).collect()
+}
+
+/// Modèle réaliste de l'objet `id` (S14.23) : lu au premier rendu qui l'utilise, puis gardé.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn realistic_model(id: &str) -> Option<Arc<plancraft_io::mesh::Model3>> {
+    let mut kept = REALISTIC_LOADED.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(m) = kept.get(id) {
+        return Some(m.clone());
+    }
+    let bytes = REALISTIC.iter().find(|(k, _)| *k == id)?.1;
+    let m = Arc::new(plancraft_io::mesh::read_gltf(bytes, &mut |_| None).ok()?);
+    kept.insert(id.to_owned(), m.clone());
+    Some(m)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+static REALISTIC_LOADED: Mutex<BTreeMap<String, Arc<plancraft_io::mesh::Model3>>> =
+    Mutex::new(BTreeMap::new());
+
+/// Nombre de modèles réalistes lus depuis le démarrage (S14.23/REQ-08).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn loaded_realistic() -> usize {
+    REALISTIC_LOADED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .len()
 }
 
 /// Vignette SVG embarquée de l'objet `id`.
