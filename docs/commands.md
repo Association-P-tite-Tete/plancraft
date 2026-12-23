@@ -44,6 +44,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Application (`app.*`) | [`app.language.get`](#applanguageget), [`app.language.set`](#applanguageset) |
 | Archives (`archive.*`) | [`archive.list`](#archivelist), [`archive.restore`](#archiverestore) |
 | Ressources (`asset.*`) | [`asset.add`](#assetadd), [`asset.remove`](#assetremove) |
+| Assistant intégré (`assistant.*`) | [`assistant.ask`](#assistantask), [`assistant.configure`](#assistantconfigure) |
 | Sauvegarde automatique (`autosave.*`) | [`autosave.configure`](#autosaveconfigure), [`autosave.tick`](#autosavetick) |
 | Bcf (`bcf.*`) | [`bcf.export`](#bcfexport), [`bcf.import`](#bcfimport) |
 | Bibliothèque de l'utilisateur (`block.*`) | [`block.delete`](#blockdelete), [`block.export`](#blockexport), [`block.import`](#blockimport), [`block.list`](#blocklist), [`block.place`](#blockplace), [`block.save`](#blocksave) |
@@ -180,6 +181,7 @@ Schéma : [`commands/annotation.delete.schema.json`](commands/annotation.delete.
 **write** : Pose un repère fléché : une flèche vers un point ou un objet (elle suit l'objet), et un texte.
 
 - En bref : entrée `{doc, view_id, target: {point?, object_id?}, text_point, text, size_mm?, annotation_id?}` ; sortie `{annotation_id}` ; inverse : `annotation.restore` (supprime)
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - `target.object_id` : la pointe se pose au centre de l'emprise de l'objet (ou sur `target.point`) et suit l'objet quand il bouge ; objet supprimé, elle reste au dernier point enregistré
 - Trait du texte à la pointe, pointe pleine, texte du côté opposé à la pointe
 - Erreurs : `object_not_found` (chemin `/target/object_id`), `view_not_found`, `invalid_input` (ni point ni objet)
@@ -262,6 +264,7 @@ Schéma : [`commands/annotation.restore.schema.json`](commands/annotation.restor
 **write** : Pose un texte libre sur une vue (plan, élévation, coupe) : plusieurs lignes, taille en mm papier, alignement, rotation, champs nom du projet, nom du niveau et date.
 
 - En bref : entrée `{doc, view_id, point, text, size_mm?, align?, rotation_deg?, annotation_id?}` ; sortie `{annotation_id}` ; inverse : `annotation.restore` (supprime)
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Vue : vue plan (le texte est rangé sur son niveau actif), identifiant d'élévation ou de coupe
 - Plusieurs lignes séparées par `\n` ; `point` est sur la ligne de base de la première, les suivantes dessous
 - `size_mm` : hauteur des capitales en mm papier (2,5 par défaut, de 0,5 à 100), la même au 1:50 et au 1:100
@@ -536,6 +539,106 @@ Aucun champ.
 Erreurs : `asset_in_use`, `asset_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/asset.remove.schema.json`](commands/asset.remove.schema.json)
+
+## Assistant intégré (`assistant.*`)
+
+Assistant intégré à l'application (S14.13) : l'utilisateur écrit une demande, un modèle de langage lit le projet et prépare une proposition (`proposal.create`). Il n'a que les commandes de lecture et `proposal.create` : rien ne change sans `proposal.apply`. Un agent externe n'en a pas besoin, il appelle `proposal.create` lui-même par le serveur MCP.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `assistant.ask` | session | Demande une modification à l'assistant intégré : rend une proposition à valider ou une question, sans jamais changer le projet. |
+| `assistant.configure` | session | Règle l'assistant intégré : fournisseur, modèle et clé d'API, rangée dans le trousseau du système. |
+
+### `assistant.ask`
+
+**session** : Demande une modification à l'assistant intégré : rend une proposition à valider ou une question, sans jamais changer le projet.
+
+- En bref : entrée `{doc, text, language?}` ; sortie `{proposal_id?}` ou `{question?}` (question de précision) ; ne modifie ni le projet ni l'historique ; commande longue (progression et annulation)
+- Ce que le modèle peut faire : décrire les commandes, exécuter les commandes de lecture qui prennent un document (et les catalogues livrés), créer une proposition. Refusés : écrire directement, lire ou écrire un fichier, le réseau, les commandes longues, `command.sequence`
+- Données envoyées au fournisseur : le texte, la langue, le niveau actif et les réponses des commandes de lecture que le modèle demande
+- L'échange tourne sur une copie de l'espace de travail : l'application et les agents continuent de servir ; 24 allers-retours au plus
+- Erreurs : `doc_not_found`, `assistant_not_configured`, `assistant_failed` (`reason` : `auth`, `network`, `rate_limited`, `refused`, `too_long`, `provider`), `cancelled`
+- Story : S14.13
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `language` | texte ou `null` | non | Langue de la réponse, BCP 47 ; par défaut celle de l'interface. |
+| `text` | texte | oui | Demande de l'utilisateur, en une phrase (« ajoute une cloison entre la cuisine et le séjour »). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `proposal_id` | texte ou `null` | non | Proposition créée (`proposal.preview`, `proposal.apply`, `proposal.discard`). |
+| `question` | texte ou `null` | non | Précision demandée par l'assistant, ou raison pour laquelle il ne propose rien. |
+
+Erreurs : `assistant_failed`, `assistant_not_configured`, `cancelled`, `command_not_found`, `doc_not_found`, `invalid_input`, `keychain_unavailable`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command assistant.ask '{"text":"ajoute une cloison"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "question": "Entre quelles pièces ?"
+}
+```
+
+Schéma : [`commands/assistant.ask.schema.json`](commands/assistant.ask.schema.json)
+
+### `assistant.configure`
+
+**session** : Règle l'assistant intégré : fournisseur, modèle et clé d'API, rangée dans le trousseau du système.
+
+- En bref : entrée `{provider: "anthropic", api_key?, model?}` ; sortie `{provider, model, configured}` ; hors historique, réglage de l'utilisateur
+- Clé : rangée dans le trousseau du système (Windows, macOS, Secret Service sous Linux), jamais dans le projet, les préférences ni un journal ; absente, la clé rangée est gardée ; vide, elle est retirée
+- Modèle : `auto` (défaut) prend le plus récent de la gamme conseillée du fournisseur
+- Exposition : interface et CLI seulement ; absente du serveur MCP, une clé ne passe pas par un agent
+- Erreurs : `invalid_input`, `keychain_unavailable`, `storage_failed`
+- Story : S14.13
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `api_key` | texte ou `null` | non | Clé d'API de l'utilisateur, rangée au trousseau du système. Absente : la clé déjà rangée est gardée ; vide : elle est retirée du trousseau. |
+| `model` | texte ou `null` | non | Modèle du fournisseur ; `auto` (défaut) : le plus récent de sa gamme conseillée. |
+| `provider` | `anthropic` | oui | Fournisseur du modèle. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `configured` | booléen | oui | Une clé est rangée au trousseau : `assistant.ask` peut servir. |
+| `model` | texte | oui |  |
+| `provider` | texte | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`, `keychain_unavailable`, `storage_failed`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command assistant.configure '{"model":"auto","provider":"anthropic"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "configured": false,
+  "model": "auto",
+  "provider": "anthropic"
+}
+```
+
+Schéma : [`commands/assistant.configure.schema.json`](commands/assistant.configure.schema.json)
 
 ## Sauvegarde automatique (`autosave.*`)
 
@@ -6402,6 +6505,7 @@ pièces). Toutes les commandes de calques s'annulent par `layer.restore`.
 **write** : Crée un calque nommé, visible et déverrouillé.
 
 - En bref : entrée `{doc, name, color?: "#rrggbb", layer_id?}` ; calque visible et déverrouillé ; nom unique sans tenir compte de la casse ; sortie `{layer_id}`
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Erreurs : `doc_not_found`, `layer_name_taken`
 - Story : S01.5
 
@@ -7405,6 +7509,7 @@ Schéma : [`commands/material.areas.schema.json`](commands/material.areas.schema
 **write** : Ajoute un matériau au projet : nom, famille, couleur, texture en ressource avec sa licence déclarée, rugosité, hachure.
 
 - En bref : entrée `{doc, name, family, color, texture_asset?, texture_scale_mm?, roughness?, hatch?, license?, material_id?}` ; sortie `{material_id}` ; inverse : `material.restore` (supprime)
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Texture : ressource du projet ajoutée par `asset.add` ; elle ne peut plus être retirée tant qu'un matériau l'utilise (`asset_in_use`)
 - Licence obligatoire avec une texture : identifiant SPDX CC0-1.0 ou CC-BY-* (sans NC ni ND) et auteur ; sinon `license_required`
 - Identifiant `prj-…` par défaut
@@ -9793,6 +9898,7 @@ identifiants que dans l'aperçu.
 - En bref : entrée `{doc, proposal_id}` (et `confirm?: "ask"|"auto"` en MCP) ; sortie `{applied, conflicts: [{id, category, level_id}]}` ; `applied` : nombre d'opérations d'historique, toutes dans un seul groupe au titre de la proposition (un seul Annuler la retire) ; la proposition appliquée est supprimée
 - Validation : point `apply` (choix `apply` par défaut, ou `decline`) avec l'aperçu de la vue plan du projet proposé ; en MCP, résultat `input_required` (MRTR) ; un refus rend `confirmation_declined` et laisse le projet et la proposition tels quels
 - Projet modifié depuis la création : les étapes sont rejouées sur l'état courant ; `conflicts` liste les objets modifiés à la fois par l'utilisateur et par la proposition ; une étape qui ne passe plus rend `proposal_conflict` (`step`, `command`, `cause`) sans rien modifier
+- Historique : l'origine des opérations est celle de la proposition (`mcp` pour un agent ou l'assistant intégré, S14.13), même quand l'utilisateur valide d'un clic
 - Erreurs : `doc_not_found`, `proposal_not_found`, `proposal_conflict`, `input_required`, `confirmation_declined`
 - Story : S13.2
 
@@ -9820,6 +9926,7 @@ Schéma : [`commands/proposal.apply.schema.json`](commands/proposal.apply.schema
 
 - En bref : entrée `{doc, title, steps: [{command, input}]}` ; sortie `{proposal_id, results}` (sortie de chaque étape) ; exécute les étapes sur une copie du projet, l'original et son historique ne changent pas ; hors historique
 - Étapes : commandes de nature `write` seulement ; leur champ `doc` est remplacé par la copie (il peut être omis) ; les validations des étapes prennent leur choix par défaut (l'accord porte sur la proposition entière)
+- Origine : une proposition créée par un agent connecté en MCP ou par l'assistant intégré le garde en mémoire ; l'application la montre dans le bandeau de proposition (S14.13)
 - Erreurs : `doc_not_found`, `step_failed` (`step`, `command`, `cause`, `cause_params` ; `cause` vaut `step_not_allowed` pour une commande qui n'est pas `write`) ; rien n'est créé
 - Story : S13.2
 
@@ -15360,6 +15467,7 @@ Schéma : [`commands/view.restore.schema.json`](commands/view.restore.schema.jso
 **write** : Enregistre une vue nommée (niveau, calques visibles, phase, échelle, style, cadrage), à partir d'une vue ouverte.
 
 - En bref : entrée `{doc, name, from_view_id?, level_id?, layers?, phase?: "existing"|"demolition"|"project"|"overlay", scale?: "1:50", style_id?, bbox?: [xmin, ymin, xmax, ymax], view_id?}` ; sortie `{view_id}` ; inverse : `view.restore`
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Les réglages partent de la vue ouverte `from_view_id` (`plan` par défaut) : niveau affiché, calques non masqués (absent s'il n'y a rien de masqué : tous les calques, même ceux créés ensuite), phase, échelle, style, partie visible ; les champs donnés les remplacent. Nom unique sans tenir compte de la casse.
 - Erreurs : `doc_not_found`, `view_not_found`, `view_name_taken`, `level_not_found`, `layer_not_found`, `style_not_found`, `invalid_scale`, `invalid_input`
 - Story : S06.6

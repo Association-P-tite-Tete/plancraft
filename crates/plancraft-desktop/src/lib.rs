@@ -23,6 +23,7 @@ pub mod log;
 pub mod openings;
 pub mod palette;
 pub mod phase;
+pub mod proposal;
 pub mod replace;
 pub mod selection;
 pub mod sheet_editor;
@@ -98,6 +99,8 @@ pub const UI_PREFIXES: &[&str] = &[
     "diagnostic-status-",
     "diagnostic-usage-",
     "dossier-section-",
+    "assistant-",
+    "proposal-banner-",
     "a11y-",
     "export-dialog-",
     "export-format-",
@@ -331,6 +334,12 @@ pub struct Desktop {
     dropping: Option<&'static str>,
     /// Page demandée au panneau Aide par F1 (S25.4).
     help: help::HelpRequest,
+    /// Demande à l'assistant intégré (S14.13), partagée avec le fil qui l'attend.
+    ask: Arc<Mutex<proposal::Ask>>,
+    /// Aperçu de la proposition montrée.
+    outline: Option<proposal::Cached>,
+    /// Proposition dont la validation a échoué et objets en conflit (S14.13/REQ-09).
+    conflicts: Option<(String, std::collections::BTreeSet<ProjectId>)>,
     /// Export en cours ou dernier export du dialogue Exporter (S24.16).
     export: Arc<export::ExportJob>,
     /// Lecture longue demandée par un panneau (S11.10).
@@ -349,12 +358,28 @@ pub struct Overlay {
     pub preview: Vec<[f64; 2]>,
     pub selection_rgba: [u8; 4],
     pub preview_rgba: [u8; 4],
+    /// Aperçu de la proposition en attente (S14.13/REQ-01).
+    pub proposal: ProposalOverlay,
     /// Aperçu coté d'une ouverture (S24.4) : traits et couleur.
     pub opening: Vec<Vec<[f64; 2]>>,
     pub opening_rgba: [u8; 4],
     /// Sélection en cours (S24.17) : aperçu d'un glissement, rectangle, poignées ;
     /// marque de l'accroche visée par un outil de cote (S24.10/REQ-02).
     pub marks: Vec<Mark>,
+}
+
+/// Aperçu d'une proposition tracé par la page, en pixels du canevas.
+#[derive(Debug, Clone, Serialize)]
+pub struct ProposalOverlay {
+    /// Contours proposés, en tireté.
+    pub lines: Vec<Vec<[f64; 2]>>,
+    /// Longueurs écrites, centrées sur leur point.
+    pub labels: Vec<(String, [f64; 2])>,
+    /// Contours des objets en conflit.
+    pub conflicts: Vec<Vec<[f64; 2]>>,
+    pub dash: [f64; 2],
+    pub rgba: [u8; 4],
+    pub conflict_rgba: [u8; 4],
 }
 
 /// Ligne brisée tracée par-dessus la vue du navigateur, en pixels du canevas.
@@ -439,9 +464,17 @@ impl Desktop {
             keyboard_cursor: None,
             ghost: Vec::new(),
             snap_suspended: false,
+            ask: Arc::default(),
+            outline: None,
+            conflicts: None,
             annotation_view: PLAN_VIEW.to_owned(),
             editing: None,
         }
+    }
+
+    /// Espace de travail partagé avec le pont MCP et les fils de l'application.
+    pub fn shared_workspace(&self) -> Arc<Mutex<Workspace>> {
+        self.workspace.clone()
     }
 
     fn ws(&self) -> MutexGuard<'_, Workspace> {
@@ -2738,6 +2771,17 @@ impl Desktop {
         if preview.len() >= 2 {
             frame.draw_preview(&preview);
         }
+        let proposed = self.proposal_drawing(&frame);
+        for line in &proposed.lines {
+            frame.draw_dashed(line, interactive::proposal_rgba());
+        }
+        for line in &proposed.conflicts {
+            let px: Vec<[f64; 2]> = line.iter().map(|p| frame.to_screen(*p)).collect();
+            interactive::draw_polyline(&mut frame.image, &px, 4.0, interactive::conflict_rgba());
+        }
+        for (at, text) in &proposed.labels {
+            frame.draw_label(text, *at, interactive::proposal_rgba());
+        }
         if let Some((strokes, rgba)) = self.opening_strokes(frame.view.px_per_mm()) {
             frame.draw_strokes(&strokes, 2.0, rgba);
         }
@@ -2823,7 +2867,23 @@ impl Desktop {
             .map(|l| screen(l))
             .collect();
         outlines.extend(self.roof_overlay_lines(&frame));
+        let proposed = self.proposal_drawing(&frame);
         let overlay = Overlay {
+            proposal: ProposalOverlay {
+                lines: proposed.lines.iter().map(|l| screen(l)).collect(),
+                labels: proposed
+                    .labels
+                    .iter()
+                    .map(|(at, text)| {
+                        let [x, y] = frame.to_screen(*at);
+                        (text.clone(), [x, y - interactive::LABEL_GAP_PX])
+                    })
+                    .collect(),
+                conflicts: proposed.conflicts.iter().map(|l| screen(l)).collect(),
+                dash: interactive::PROPOSAL_DASH,
+                rgba: interactive::proposal_rgba(),
+                conflict_rgba: interactive::conflict_rgba(),
+            },
             selection: outlines,
             preview: if preview.len() >= 2 {
                 screen(&preview)
