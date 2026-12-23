@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne l'état de la visite guidée (nouvelle, terminée ou passée), s'il faut la proposer au démarrage et ses étapes.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "title": "StatusInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "TourState": {
+        "description": "État de la visite.",
+        "oneOf": [
+          {
+            "const": "new",
+            "description": "Jamais terminée ni passée : proposée au démarrage.",
+            "type": "string"
+          },
+          {
+            "const": "done",
+            "description": "Terminée.",
+            "type": "string"
+          },
+          {
+            "const": "skipped",
+            "description": "Passée (Échap ou Passer).",
+            "type": "string"
+          }
+        ]
+      },
+      "TourStep": {
+        "additionalProperties": false,
+        "description": "Étape de la visite : élément visé de l'interface et clés de ses textes.",
+        "properties": {
+          "body_key": {
+            "description": "Clé du texte (`tour-<id>-body`).",
+            "type": "string"
+          },
+          "id": {
+            "description": "Identifiant stable de l'étape.",
+            "type": "string"
+          },
+          "target": {
+            "description": "Élément visé : `panel:<id>` ou `tool:<id>` ou zone de l'interface (`area:<id>`).",
+            "type": "string"
+          },
+          "title_key": {
+            "description": "Clé du titre (`tour-<id>-title`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "target",
+          "title_key",
+          "body_key"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "offer": {
+        "description": "Vrai si l'écran d'accueil doit proposer la visite et l'exemple (REQ-05, REQ-08).",
+        "type": "boolean"
+      },
+      "state": {
+        "$ref": "#/$defs/TourState",
+        "description": "`new` (à proposer au démarrage), `done` ou `skipped`."
+      },
+      "step": {
+        "description": "Dernière étape affichée (à partir de 1).",
+        "format": "uint32",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "steps": {
+        "description": "Étapes de la visite, dans l'ordre (REQ-06).",
+        "items": {
+          "$ref": "#/$defs/TourStep"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "state",
+      "offer",
+      "steps"
+    ],
+    "title": "StatusOutput",
+    "type": "object"
+  },
+  "title": "tour.status"
+}

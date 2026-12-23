@@ -25,6 +25,21 @@
           }
         ],
         "description": "Échelle : `\"1:50\"` ou dénominateur `50`."
+      },
+      "ViewNetwork": {
+        "description": "Réseau dessiné sur une vue posée (S08.7).",
+        "oneOf": [
+          {
+            "const": "electrical",
+            "description": "Cheminement électrique de principe : arrivée, tableau, appareils des circuits.",
+            "type": "string"
+          },
+          {
+            "const": "plumbing",
+            "description": "Conduites d'eau et d'évacuation.",
+            "type": "string"
+          }
+        ]
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -47,6 +62,14 @@
       "doc": {
         "description": "Document visé.",
         "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "networks": {
+        "description": "Réseaux dessinés par-dessus la vue, le reste en gris : `electrical` (cheminement de\nprincipe depuis l'arrivée et le tableau), `plumbing` (conduites) ; par défaut aucun.",
+        "items": {
+          "$ref": "#/$defs/ViewNetwork"
+        },
+        "type": "array",
         "x-plancraft-mode": "simple"
       },
       "rect_mm": {

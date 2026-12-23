@@ -68,6 +68,7 @@ pub fn plan_scene(p: &Project) -> Scene {
             let hatched = hatched_layers(layers);
             // Empreinte des couches : un type modifié refait le pavage même à contour égal.
             let layers_fp = layers_fingerprint(&hatched);
+            let last = pieces.len().saturating_sub(1);
             for (k, piece) in pieces.iter().enumerate() {
                 items.push(Item {
                     text: None,
@@ -76,8 +77,12 @@ pub fn plan_scene(p: &Project) -> Scene {
                     category: "wall".into(),
                     version: fingerprint(piece) ^ layers_fp,
                     shape: Shape::Polygon(piece.clone()),
-                    // Les couches vont avec le premier morceau (elles couvrent tous les morceaux).
-                    layers: if k == 0 { hatched.clone() } else { Vec::new() },
+                    // Les couches (elles couvrent tous les morceaux) vont avec le dernier : le fond des suivants couvrirait les hachures.
+                    layers: if k == last {
+                        hatched.clone()
+                    } else {
+                        Vec::new()
+                    },
                     stroke: false,
                 });
             }
@@ -88,6 +93,7 @@ pub fn plan_scene(p: &Project) -> Scene {
                 let lining = &level.walls[s.wall].linings[s.lining];
                 let hatched = hatched_layers(&s.layers);
                 let layers_fp = layers_fingerprint(&hatched);
+                let last = s.polygons.len().saturating_sub(1);
                 for (k, piece) in s.polygons.iter().enumerate() {
                     items.push(Item {
                         text: None,
@@ -96,7 +102,12 @@ pub fn plan_scene(p: &Project) -> Scene {
                         category: "lining".into(),
                         version: fingerprint(piece) ^ layers_fp,
                         shape: Shape::Polygon(piece.clone()),
-                        layers: if k == 0 { hatched.clone() } else { Vec::new() },
+                        // Avec le dernier morceau : le fond des suivants couvrirait les hachures.
+                        layers: if k == last {
+                            hatched.clone()
+                        } else {
+                            Vec::new()
+                        },
                         stroke: true,
                     });
                 }
@@ -117,6 +128,27 @@ pub fn plan_scene(p: &Project) -> Scene {
                         category: category.into(),
                         version: fingerprint(shape.points()),
                         shape,
+                        layers: Vec::new(),
+                        stroke: true,
+                    });
+                }
+            }
+        }
+        // Calepinages (S04.5/REQ-04) : contour de chaque élément posé, joints compris.
+        for l in &level.floor_layouts {
+            let Some((l, room)) = plancraft_commands::floor_layout::of_room(level, l.room_id)
+            else {
+                continue;
+            };
+            for piece in plancraft_commands::floor_layout::pieces(l, room) {
+                for ring in piece.region {
+                    items.push(Item {
+                        text: None,
+                        object_id: l.id,
+                        level_id: level.id,
+                        category: "floor_layout".into(),
+                        version: fingerprint(&ring),
+                        shape: Shape::Polygon(ring),
                         layers: Vec::new(),
                         stroke: true,
                     });
@@ -154,6 +186,51 @@ pub fn plan_scene(p: &Project) -> Scene {
                     });
                 }
             }
+        }
+        // Faux plafonds et coffrages (S04.6/REQ-05) : au-dessus du plan de coupe, en trait
+        // interrompu.
+        for d in &level.drop_ceilings {
+            for ring in plancraft_geom::dropceiling::polygon_of(level, d) {
+                let shape = Shape::Polygon(ring.clone());
+                items.push(Item {
+                    text: None,
+                    object_id: d.id,
+                    level_id: level.id,
+                    category: "hidden".into(),
+                    version: fingerprint(shape.points()),
+                    shape,
+                    layers: Vec::new(),
+                    stroke: true,
+                });
+            }
+        }
+        for b in &level.boxings {
+            for band in plancraft_geom::dropceiling::boxing_bands(b) {
+                let shape = Shape::Polygon(band);
+                items.push(Item {
+                    text: None,
+                    object_id: b.id,
+                    level_id: level.id,
+                    category: "hidden".into(),
+                    version: fingerprint(shape.points()),
+                    shape,
+                    layers: Vec::new(),
+                    stroke: true,
+                });
+            }
+        }
+        // Garde-corps, rampes et clôtures (S03.8) : tracé en trait de garde-corps.
+        for r in &level.railings {
+            items.push(Item {
+                text: None,
+                object_id: r.id,
+                level_id: level.id,
+                category: "guardrail".into(),
+                version: fingerprint(&r.points),
+                shape: Shape::Polyline(r.points.clone()),
+                layers: Vec::new(),
+                stroke: true,
+            });
         }
         // Escaliers (S04.3/REQ-11) : emprise, nez de marche (en pointillé au-delà de la ligne de
         // coupe), ligne de foulée et flèche de montée.
@@ -559,4 +636,151 @@ pub(crate) fn fingerprint(points: &[Point]) -> u64 {
         }
     }
     h
+}
+
+// --- Toiture sélectionnée en vue plan (S15.5) ------------------------------------------------
+
+/// Unité d'affichage des pentes de toiture (préférence `roof_slope_unit`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SlopeUnit {
+    /// Degrés (défaut en France).
+    #[default]
+    Degrees,
+    /// Pourcentage (tangente × 100).
+    Percent,
+    /// Degrés, puis pourcentage : `35° (70 %)`.
+    Both,
+}
+
+/// Catégorie du contour d'égout de la toiture sélectionnée (REQ-03).
+pub const ROOF_SELECTED: &str = "roof_selected";
+/// Catégorie des flèches et textes de pente (REQ-04).
+pub const ROOF_SLOPE: &str = "roof_slope";
+/// Longueur d'une flèche de pente, en mm.
+const SLOPE_ARROW: f64 = 800.0;
+/// Hauteur du texte de pente, en mm.
+const SLOPE_TEXT: f64 = 180.0;
+
+/// Texte d'une pente : `35°` ou `70 %`.
+pub fn slope_text(deg: f64, unit: SlopeUnit) -> String {
+    match unit {
+        SlopeUnit::Degrees => format!("{}°", deg.round()),
+        SlopeUnit::Both => format!(
+            "{} ({})",
+            slope_text(deg, SlopeUnit::Degrees),
+            slope_text(deg, SlopeUnit::Percent)
+        ),
+        SlopeUnit::Percent => format!("{} %", (deg.to_radians().tan() * 100.0).round()),
+    }
+}
+
+/// Surimpression de la toiture `roof_id` sélectionnée : contour d'égout (REQ-03), et sur chaque
+/// pan une flèche descendante avec sa pente (REQ-04). Vide si la toiture n'est pas calculable.
+pub fn roof_overlay(
+    p: &Project,
+    level: &plancraft_model::Level,
+    roof_id: ProjectId,
+    unit: SlopeUnit,
+) -> Vec<Item> {
+    let Some(g) = plancraft_geom::roof::level_roofs(p, level)
+        .into_iter()
+        .find(|g| g.roof_id == roof_id)
+    else {
+        return Vec::new();
+    };
+    let item = |category: &str, line: Vec<Point>| Item {
+        text: None,
+        object_id: roof_id,
+        level_id: level.id,
+        category: category.into(),
+        version: fingerprint(&line),
+        shape: Shape::Polyline(line),
+        layers: Vec::new(),
+        stroke: true,
+    };
+    let mut out = Vec::new();
+    let mut contour = g.eave_outline();
+    if let Some(first) = contour.first().copied() {
+        contour.push(first);
+        out.push(item(ROOF_SELECTED, contour));
+    }
+    out.extend(slope_items(&g, level.id, unit));
+    out
+}
+
+/// Pente de chaque pan d'une toiture : flèche vers l'égout et valeur.
+fn slope_items(
+    g: &plancraft_geom::roof::RoofGeometry,
+    level: ProjectId,
+    unit: SlopeUnit,
+) -> Vec<Item> {
+    let roof_id = g.roof_id;
+    let item = |category: &str, line: Vec<Point>| Item {
+        text: None,
+        object_id: roof_id,
+        level_id: level,
+        category: category.into(),
+        version: fingerprint(&line),
+        shape: Shape::Polyline(line),
+        layers: Vec::new(),
+        stroke: true,
+    };
+    let mut out = Vec::new();
+    for pan in &g.pans {
+        let (Some(c), d) = (g.pan_label_point(pan), pan.downhill()) else {
+            continue;
+        };
+        if d == [0.0, 0.0] {
+            continue;
+        }
+        let h = SLOPE_ARROW / 2.0;
+        let (a, b) = (
+            [c[0] - d[0] * h, c[1] - d[1] * h],
+            [c[0] + d[0] * h, c[1] + d[1] * h],
+        );
+        out.push(item(ROOF_SLOPE, vec![a, b]));
+        // Pointe : deux traits à 30° de part et d'autre de la flèche, vers le bas du pan.
+        let k = SLOPE_ARROW / 5.0;
+        let (cs, sn) = (30f64.to_radians().cos(), 30f64.to_radians().sin());
+        for s in [1.0, -1.0] {
+            let back = [-d[0] * cs - s * -d[1] * sn, -d[1] * cs + s * -d[0] * sn];
+            out.push(item(
+                ROOF_SLOPE,
+                vec![b, [b[0] + back[0] * k, b[1] + back[1] * k]],
+            ));
+        }
+        // Texte à côté de la flèche, sur la normale à gauche de la descente.
+        let side = [-d[1], d[0]];
+        let text = slope_text(pan.slope_deg, unit);
+        let half = [
+            crate::text::width(&text, SLOPE_TEXT) / 2.0,
+            SLOPE_TEXT / 2.0,
+        ];
+        let off = SLOPE_TEXT * 0.8 + side[0].abs() * half[0] + side[1].abs() * half[1];
+        let at = [c[0] + side[0] * off, c[1] + side[1] * off - half[1]];
+        for line in crate::text::strokes(&text, at, SLOPE_TEXT, crate::text::Align::Center) {
+            out.push(item(ROOF_SLOPE, line));
+        }
+        out.push(crate::text::anchor_item(
+            level,
+            roof_id,
+            &text,
+            crate::text::anchor_points(&text, at, SLOPE_TEXT, crate::text::Align::Center),
+        ));
+    }
+    out
+}
+
+/// Style du plan de toiture (S15.1/REQ-07).
+pub const ROOF_STYLE: &str = "toiture";
+
+/// Pentes et sens d'écoulement de toutes les toitures, pour un plan de toiture.
+pub fn roof_slopes(p: &Project) -> Vec<Item> {
+    let mut out = Vec::new();
+    for level in &p.levels {
+        for g in plancraft_geom::roof::level_roofs(p, level) {
+            out.extend(slope_items(&g, level.id, SlopeUnit::Both));
+        }
+    }
+    out
 }

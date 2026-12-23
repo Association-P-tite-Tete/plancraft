@@ -1,0 +1,39 @@
+---
+title: Rooms and areas
+help_id: guide.rooms
+order: 4
+---
+
+## Detected rooms
+
+A closed outline of walls becomes a room without any action from you (`room.detect`). The list of
+rooms on the level comes from `room.list`.
+
+![Rooms and areas](/guide/captures/en/pieces.png)
+
+## Name and use
+
+Select a room to give it a name and a use (living room, bedroom, garage…) with `room.update`. The
+use matters for areas: a garage is not part of the habitable area.
+
+## Areas
+
+`surface.report` gives the floor area and the habitable area of each room and each level, using
+your country's method (habitable area, Carrez law, floor area in France). Parts under 1.80 m and
+stairwells are deducted, with the reason.
+
+## Rooms panel
+
+In **{{t:menu-view-panels}}**, the **{{t:panel-rooms-name}}** panel lists the rooms of the level
+with their areas. A click selects and frames the room, a double click renames it. Tick rooms, then
+open **{{t:panel-lots-title}}** to group them into a unit.
+
+## Shares
+
+In advanced mode, the **{{t:panel-shares-title}}** tab splits a base (1000, 10000…) between the
+lots by weighted area (`shares.compute`). Each room use has its coefficient, and each lot a
+situation coefficient (floor, orientation, view): change them in the table (`weighting.set`). The
+shares always add up to the base. The table exports to a spreadsheet (`shares.export`). The
+supplied coefficients are indicative: the surveyor confirms the split.
+
+See also: [walls](murs.md), [levels](niveaux.md).

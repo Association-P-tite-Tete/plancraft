@@ -15,7 +15,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::scene::{bbox, Item, Scene, Shape};
-use crate::{plan_scene, Adapter, PlanRenderer, UnderlayLayer};
+use crate::{plan_scene, Adapter, Renderer2d, UnderlayLayer};
 
 /// Côté maximal d'une image, en pixels (REQ-09).
 pub const MAX_SIDE: u32 = 4096;
@@ -32,8 +32,8 @@ pub struct RenderInput {
     /// Document visé.
     pub doc: String,
     /// Vue : `plan` (vue plan du document), `3d` (vue 3D du document, S06.2), identifiant d'une
-    /// élévation (S06.3), d'une vue enregistrée (S06.6), d'une feuille de mise en page (S11.1) ou
-    /// d'une autre vue ouverte.
+    /// élévation (S06.3), d'une vue enregistrée (S06.6), d'une feuille de mise en page (S11.1),
+    /// d'un plan de masse (S20.3) ou d'une autre vue ouverte.
     #[serde(default = "plan")]
     pub view: String,
     /// Niveau ; par défaut celui de la vue (ou celui des objets cadrés). En 3D : seul ce niveau
@@ -78,14 +78,14 @@ pub struct RenderOutput {
     pub bbox: [f64; 4],
 }
 
-/// `view.render` ; le rendu est créé au premier appel.
-#[cfg(not(target_arch = "wasm32"))]
+/// `view.render` ; le rendu est créé au premier appel : GPU au bureau, rendu logiciel dans le
+/// navigateur (S14.22).
 pub struct ViewRender {
-    renderer: Mutex<Option<PlanRenderer>>,
+    renderer: Mutex<Option<Renderer2d>>,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     adapter: Adapter,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl ViewRender {
     pub fn new(adapter: Adapter) -> Self {
         Self {
@@ -95,16 +95,22 @@ impl ViewRender {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl ViewRender {
     pub(crate) fn renderer(
         &self,
-    ) -> Result<std::sync::MutexGuard<'_, Option<PlanRenderer>>, CommandError> {
+    ) -> Result<std::sync::MutexGuard<'_, Option<Renderer2d>>, CommandError> {
         let mut guard = self.renderer.lock().unwrap_or_else(|e| e.into_inner());
         if guard.is_none() {
-            *guard = Some(PlanRenderer::new(self.adapter).map_err(|e| {
-                CommandError::new("render_unavailable").param("detail", e.to_string())
-            })?);
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                *guard = Some(crate::PlanRenderer::new(self.adapter).map_err(|e| {
+                    CommandError::new("render_unavailable").param("detail", e.to_string())
+                })?);
+            }
+            #[cfg(target_arch = "wasm32")]
+            {
+                *guard = Some(crate::soft::SoftRenderer::new());
+            }
         }
         Ok(guard)
     }
@@ -130,25 +136,12 @@ impl ViewRender {
         scale: u32,
         viewport: [u32; 2],
     ) -> Result<RenderOutput, CommandError> {
-        let mut v = PlanView {
-            level_id: Some(id),
-            scale,
-            grid: false,
-            viewport,
-            ..PlanView::default()
-        };
-        let margin = 0.05 * (bbox[2] - bbox[0]).max(bbox[3] - bbox[1]).max(1000.0);
-        v.fit([
-            bbox[0] - margin,
-            bbox[1] - margin,
-            bbox[2] + margin,
-            bbox[3] + margin,
-        ]);
+        let v = framed(bbox, id, scale, viewport);
         let mut guard = self.renderer()?;
         let img = guard
             .as_mut()
             .expect("rendu créé")
-            .render_with_ghost(&scene, &v, Some(id), None);
+            .render_full(&scene, &v, Some(id), None, &[]);
         Ok(RenderOutput {
             png_base64: base64::engine::general_purpose::STANDARD.encode(img.to_png()),
             width: img.width,
@@ -230,7 +223,20 @@ impl ViewRender {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+/// Vue 3D dans le navigateur : l'image se lit sur le canevas déjà affiché, pas par commande.
+#[cfg(target_arch = "wasm32")]
+impl ViewRender {
+    fn render_3d(
+        &self,
+        _ws: &Workspace,
+        _input: &RenderInput,
+        _view_id: &str,
+        _viewport: [u32; 2],
+    ) -> Result<RenderOutput, CommandError> {
+        Err(CommandError::new("render_unavailable").param("detail", "3d"))
+    }
+}
+
 impl CommandInfo for ViewRender {
     type Input = RenderInput;
     type Output = RenderOutput;
@@ -242,6 +248,7 @@ impl CommandInfo for ViewRender {
         "level_not_found",
         "object_not_found",
         "image_too_large",
+        "render_too_large",
         "render_unavailable",
     ];
 }
@@ -292,6 +299,45 @@ fn label(text: &str, at: [f64; 2], h: f64) -> Vec<Vec<[f64; 2]>> {
         .collect()
 }
 
+/// Vue d'un dessin (élévation, coupe) d'emprise `bbox`, cadrée avec sa marge.
+fn framed(bbox: [f64; 4], id: ProjectId, scale: u32, viewport: [u32; 2]) -> PlanView {
+    let mut v = PlanView {
+        level_id: Some(id),
+        scale,
+        grid: false,
+        viewport,
+        ..PlanView::default()
+    };
+    let margin = 0.05 * (bbox[2] - bbox[0]).max(bbox[3] - bbox[1]).max(1000.0);
+    v.fit([
+        bbox[0] - margin,
+        bbox[1] - margin,
+        bbox[2] + margin,
+        bbox[3] + margin,
+    ]);
+    v
+}
+
+/// Cadrage que `view.render` donne à l'élévation ou à la coupe `view` dans une image de
+/// `viewport` pixels : pixel → point `[u, z]` du dessin (S24.10/REQ-13) ; `None` pour une autre
+/// vue.
+pub fn drawing_view(
+    p: &plancraft_model::Project,
+    view: &str,
+    viewport: [u32; 2],
+) -> Result<Option<PlanView>, CommandError> {
+    let viewport = [viewport[0].max(1), viewport[1].max(1)];
+    if let Some(e) = plancraft_commands::elevation::by_view(p, view) {
+        let (_, bbox) = crate::elevation::elevation_scene(p, e)?;
+        return Ok(Some(framed(bbox, e.id, e.scale, viewport)));
+    }
+    if let Some(s) = plancraft_commands::section::by_view(p, view) {
+        let (_, bbox) = crate::section::section_scene(p, s)?;
+        return Ok(Some(framed(bbox, s.id, s.scale, viewport)));
+    }
+    Ok(None)
+}
+
 fn union(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
     [
         a[0].min(b[0]),
@@ -301,7 +347,6 @@ fn union(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
     ]
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Query<Workspace> for ViewRender {
     fn run(&self, input: RenderInput, ws: &Workspace) -> Result<RenderOutput, CommandError> {
         let p = &ws.doc(&input.doc)?.project;
@@ -362,6 +407,11 @@ impl Query<Workspace> for ViewRender {
         if let Some(s) = plancraft_commands::section::by_view(p, &input.view) {
             let (scene, bbox) = crate::section::section_scene(p, s)?;
             return self.render_drawing(scene, bbox, s.id, s.scale, [w.max(1), h.max(1)]);
+        }
+        // Plan de masse (S20.3) : son identifiant sert de vue.
+        if let Some(sp) = plancraft_commands::siteplan::by_view(p, &input.view) {
+            let (scene, bbox) = crate::siteplan::siteplan_scene(p, sp)?;
+            return self.render_drawing(scene, bbox, sp.id, sp.scale, [w.max(1), h.max(1)]);
         }
         // Schéma unifilaire d'un tableau (S08.3/REQ-07) : l'identifiant du tableau sert de vue.
         if let Some(x) = plancraft_commands::elec_circuit::by_view(p, &input.view) {
@@ -471,24 +521,27 @@ fn plan_drawing_framed<'w>(
     if v.style_id == crate::takeoff::STYLE {
         crate::takeoff::apply(&mut scene, &shown, v.scale);
     }
+    // Plan de toiture : pente et sens d'écoulement de chaque pan.
+    if v.style_id == crate::model::ROOF_STYLE {
+        scene.items.extend(crate::model::roof_slopes(&shown));
+    }
     // Cotes automatiques (S07.1), à l'échelle de la vue.
     scene
         .items
         .extend(crate::dimension::plan_items(p, v.scale, &v.hidden_layers)?);
-    // Étiquettes des pièces visibles (S05.3), taille en mm papier à l'échelle de la vue.
-    scene
-        .items
-        .extend(crate::room_label::plan_items(&shown, v.scale));
     // Textes, repères et légendes (S07.3), taille en mm papier à l'échelle de la vue.
     scene
         .items
         .extend(crate::annotation::plan_items(p, v.scale, &v.hidden_layers));
+    // Désordres de visite (S21.3).
+    scene.items.extend(crate::defect::plan_items(p, v.scale));
     // Repères des objets numérotés par les nomenclatures (S17.3/REQ-06).
-    scene.items.extend(crate::schedule::plan_items(
-        &shown,
-        v.scale,
-        &v.hidden_layers,
-    ));
+    let marks = crate::schedule::plan_items(&shown, v.scale, &v.hidden_layers, &scene.items);
+    scene.items.extend(marks);
+    // Étiquettes des pièces visibles (S05.3), taille en mm papier à l'échelle de la vue, là où
+    // elles ne croisent rien de ce qui précède.
+    let labels = crate::room_label::plan_items(&shown, v.scale, &scene.items);
+    scene.items.extend(labels);
     // Objets à cadrer : ils doivent exister ; leur niveau sert de niveau par défaut.
     let mut target: Option<[f64; 4]> = input.bbox.or(saved.and_then(|s| s.bbox));
     let mut level = input.level_id;
@@ -698,23 +751,49 @@ impl Query<Workspace> for View3dPick {
     }
 }
 
-/// Registre complet : commandes du projet et `view.render`.
-#[cfg(not(target_arch = "wasm32"))]
+/// Registre complet : commandes du projet et `view.render`. Le navigateur a le même registre
+/// que le bureau (S14.22/REQ-08), sauf [`DESKTOP_ONLY`] : ses images passent par le rendu
+/// logiciel.
 pub fn registry() -> Registry<Workspace> {
     let mut reg = plancraft_commands::registry();
     reg.register_query(ViewRender::new(Adapter::Auto))
         .expect("view.render valide");
     reg.register_query(View3dPick).expect("view.3d.pick valide");
+    reg.register_query(crate::visit::VisitReport)
+        .expect("visit.report valide");
+    reg.register_query(crate::dossier::DossierGenerate)
+        .expect("dossier.generate valide");
+    reg.register_query(crate::app::ViewApp::new(Adapter::Auto))
+        .expect("view.app valide");
+    reg.register_query(crate::app::ViewPlanPick)
+        .expect("view.plan.pick valide");
     reg.register_query(crate::pdf::ExportPdf)
         .expect("export.pdf valide");
+    reg.register_query(plancraft_commands::anonymize::ExportAnonymizePreview)
+        .expect("export.anonymize_preview valide");
+    reg.register_query(crate::carrez::CarrezCertificate)
+        .expect("carrez.certificate valide");
     reg.register_query(crate::export::ViewExport::new(Adapter::Auto))
         .expect("view.export valide");
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        reg.register_query(crate::sun_study::SunStudy::new(Adapter::Auto))
+            .expect("sun.study valide");
+        reg.register_query(crate::hd::RenderImage::new(Adapter::Auto))
+            .expect("render.image valide");
+        reg.register_query(crate::hd::RenderPanorama::new(Adapter::Auto))
+            .expect("render.panorama valide");
+        reg.register_query(crate::print3d::Print3d)
+            .expect("export.print3d valide");
+    }
     reg.register_query(crate::dxf::ExportDxf)
         .expect("export.dxf valide");
     reg.register_query(crate::export3d::ExportGltf)
         .expect("export.gltf valide");
     reg.register_query(crate::export3d::ExportObj)
         .expect("export.obj valide");
+    reg.register_query(crate::export3d::ExportUsdz)
+        .expect("export.usdz valide");
     reg.register_query(crate::proposal::ProposalPreview::new(Adapter::Auto))
         .expect("proposal.preview valide");
     reg.register_query(crate::variant::VariantCompare::new(Adapter::Auto))
@@ -726,29 +805,14 @@ pub fn registry() -> Registry<Workspace> {
     reg
 }
 
-/// Registre du navigateur (S14.2/REQ-02) : celui du bureau, sans les requêtes qui relisent une
-/// image du GPU (`view.render`, `view.export`, `export.pdf`, aperçus) ni `export.dxf` : dans le
-/// navigateur, la vue se dessine directement dans le canevas et la relecture n'y est
-/// qu'asynchrone.
-#[cfg(target_arch = "wasm32")]
-pub fn registry() -> Registry<Workspace> {
-    let mut reg = plancraft_commands::registry();
-    reg.register_query(View3dPick).expect("view.3d.pick valide");
-    reg.register_query(crate::export3d::ExportGltf)
-        .expect("export.gltf valide");
-    reg.register_query(crate::export3d::ExportObj)
-        .expect("export.obj valide");
-    reg
-}
-
-/// Requêtes du bureau absentes du navigateur (S14.2/REQ-02) : elles relisent une image du GPU.
+/// Requêtes du bureau absentes du navigateur (S14.22/REQ-08) : images du moteur 3D avec ombres
+/// (rendus haute définition de S06.5, étude d'ensoleillement de S06.8), sans rendu logiciel, et
+/// maquette imprimable (S12.17), dont le calcul de volumes est natif.
 pub const DESKTOP_ONLY: &[&str] = &[
-    "export.dxf",
-    "export.pdf",
-    "proposal.preview",
-    "variant.compare",
-    "view.export",
-    "view.render",
+    "export.print3d",
+    "render.image",
+    "render.panorama",
+    "sun.study",
 ];
 
 /// Taille des aperçus de validation (S02.7/REQ-02), en pixels.
@@ -757,7 +821,6 @@ pub const PREVIEW_SIZE: [u32; 2] = [640, 480];
 /// Rendu des aperçus de validation (S02.7/REQ-02) : vue plan du document telle que la commande
 /// la propose, au niveau donné. Le rendu est créé au premier aperçu ; sans carte graphique,
 /// l'aperçu manque et la demande part sans image.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn previewer() -> plancraft_commands::confirm::Previewer {
     let render = Arc::new(ViewRender::new(Adapter::Auto));
     Arc::new(move |ws: &Workspace, doc: &str, level_id| {

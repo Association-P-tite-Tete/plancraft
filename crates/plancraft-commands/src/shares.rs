@@ -22,7 +22,7 @@ use crate::project::Workspace;
 use crate::spreadsheet::{column, csv, ods, xlsx, Cell, CsvValue, Expr, Fmt, Sheet, Workbook};
 use crate::surface::{report, ReportPhase};
 use crate::table_export::{language, write, TableFormat};
-use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry};
+use crate::{CommandError, CommandInfo, Done, Example, Inverse, Mutation, Query, Registry};
 
 /// Plus grand coefficient accepté.
 pub const MAX_COEFFICIENT: f64 = 100.0;
@@ -117,6 +117,10 @@ impl CommandInfo for WeightingSet {
     type Input = SetInput;
     type Output = SetOutput;
     const NAME: &'static str = "weighting.set";
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "room_types": {"cellar": 0.4}}"#,
+        output: r#"{"weighting": {"room_types": {"attic": 0.5, "cellar": 0.4, "garage": 0.5, "laundry": 0.8, "storage": 0.5, "technical_room": 0.5, "veranda": 0.6}, "lots": {}}}"#,
+    }];
     const SUMMARY_KEY: &'static str = "weighting-set-summary";
     const ERRORS: &'static [&'static str] =
         &["doc_not_found", "invalid_coefficient", "lot_not_found"];
@@ -191,6 +195,10 @@ impl CommandInfo for WeightingRestore {
     type Input = RestoreInput;
     type Output = Nothing;
     const NAME: &'static str = "weighting.restore";
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "weighting": {}}"#,
+        output: r#"{}"#,
+    }];
     const SUMMARY_KEY: &'static str = "weighting-restore-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found"];
 }
@@ -262,6 +270,10 @@ impl CommandInfo for SharesCompute {
     type Input = ComputeInput;
     type Output = ComputeOutput;
     const NAME: &'static str = "shares.compute";
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "base": 1000}"#,
+        output: r#"{"lots": [], "base": 1000}"#,
+    }];
     const SUMMARY_KEY: &'static str = "shares-compute-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found", "invalid_input", "empty_lot"];
 }

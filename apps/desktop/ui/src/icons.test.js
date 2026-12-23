@@ -38,8 +38,8 @@ describe("composant Icône", () => {
     );
   });
 
-  it("charge les 91 icônes du manifeste", () => {
-    expect(ids()).toHaveLength(91);
+  it("charge les 103 icônes du manifeste", () => {
+    expect(ids()).toHaveLength(103);
     for (const id of ids()) expect(markup(id, () => {})).not.toBe(FALLBACK);
   });
 
@@ -89,7 +89,7 @@ describe("composant Icône", () => {
     expect(container.querySelector("[data-action=undo] [role=img]").getAttribute("aria-label")).toBe(
       "icon-undo-name",
     );
-    expect(container.querySelector("[data-tool=wall] [data-icon=wall] svg")).toBeTruthy();
+    expect(container.querySelector("[data-tool=select] [data-icon=select] svg")).toBeTruthy();
     expect(container.querySelector(".toolbar img, [data-tool] img")).toBeNull();
   });
 });

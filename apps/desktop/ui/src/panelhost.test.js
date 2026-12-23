@@ -1,0 +1,70 @@
+// S24.2 : hôte de panneaux déclarés et appel générique, pilotés avec un moteur factice.
+import { describe, it, expect, beforeEach } from "vitest";
+import { render, fireEvent, waitFor } from "@testing-library/svelte";
+import App from "./App.svelte";
+import { setBackend, api } from "./lib/api.js";
+import { appState, fakeBackend, declaredPanels, defaultLayout } from "./fixtures.js";
+import { PANELS, loader } from "../../../shared/ui/panels/registry.js";
+import { panelsOf, close, open } from "../../../shared/ui/panels/layout.js";
+import panelsData from "../../../../data/ui/panels.json";
+
+let backend;
+beforeEach(() => {
+  backend = fakeBackend(appState());
+  setBackend(backend);
+});
+
+describe("hôte de panneaux (S24.2)", () => {
+  it("REQ-08 : un onglet par panneau déclaré dans l'emplacement droit", async () => {
+    const { container } = render(App, { panel: "side" });
+    await waitFor(() => expect(container.querySelector("[data-slot=right]")).toBeTruthy());
+    const tabs = [...container.querySelectorAll("[data-panel-tab]")].map((e) => e.dataset.panelTab);
+    expect(tabs).toEqual(["inspector", "library", "journal"]);
+    expect(container.querySelector("[data-panel-tab=inspector] .pick").getAttribute("aria-pressed")).toBe("true");
+    await waitFor(() => expect(container.querySelector("[data-panel-id=library] [aria-label]")).toBeTruthy());
+  });
+
+  it("REQ-09 : fermer le Journal enregistre la disposition par ui.layout.set", async () => {
+    const { container } = render(App, { panel: "side" });
+    await waitFor(() => expect(container.querySelector("[data-panel-close=journal]")).toBeTruthy());
+    await fireEvent.click(container.querySelector("[data-panel-close=journal]"));
+    const set = backend.calls.find(([c, a]) => c === "ui_call" && a.command === "ui.layout.set");
+    expect(set[1].args.slots.right).toEqual(["inspector", "library"]);
+  });
+
+  it("rouvre un panneau fermé par le menu Panneaux", async () => {
+    const s = appState();
+    s.layout = close(defaultLayout(), "library");
+    setBackend((backend = fakeBackend(s)));
+    const { container } = render(App, { panel: "side" });
+    await waitFor(() => expect(container.querySelector("[data-panels-menu]")).toBeTruthy());
+    await fireEvent.click(container.querySelector("[data-panels-menu]"));
+    await fireEvent.click(container.querySelector("[data-panel-open=library]"));
+    const set = backend.calls.find(([c, a]) => c === "ui_call" && a.command === "ui.layout.set");
+    expect(set[1].args.slots.right).toEqual(["inspector", "journal", "library"]);
+    expect(set[1].args.active.right).toBe("library");
+  });
+
+  it("REQ-11 : un panneau inconnu de la disposition est ignoré", () => {
+    const layout = { slots: { right: ["ancien-panneau", "inspector"] }, active: {} };
+    expect(panelsOf("right", declaredPanels(), layout).map((p) => p.id)).toEqual(["inspector"]);
+  });
+
+  it("REQ-03 : chaque panneau déclaré a son composant", () => {
+    for (const p of panelsData.panels) expect(loader(p.component), p.id).toBeTypeOf("function");
+    expect(loader("foo")).toBeNull();
+    expect(Object.keys(PANELS).sort()).toEqual(panelsData.panels.map((p) => p.component).sort());
+  });
+
+  it("déplace un panneau vers un autre emplacement", () => {
+    const l = open(defaultLayout(), "journal", "bottom");
+    expect(l.slots.right).toEqual(["inspector", "library"]);
+    expect(l.slots.bottom).toEqual(["journal"]);
+    expect(l.active.bottom).toBe("journal");
+  });
+
+  it("REQ-04 : api.call passe par ui_call", async () => {
+    await api.call("level.list", {});
+    expect(backend.calls.at(-1)).toEqual(["ui_call", { command: "level.list", args: {} }]);
+  });
+});

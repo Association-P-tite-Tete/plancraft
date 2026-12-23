@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Fixe la sélection du document, partagée par toutes ses vues et par l'assistant : remplace, ajoute ou retire des objets.",
+  "description": "Fixe la sélection du document, partagée par toutes ses vues et par l'assistant : remplace, ajoute, retire ou bascule des objets.",
   "errors": [
     "command_not_found",
     "doc_not_found",
@@ -26,6 +26,11 @@
             "const": "remove",
             "description": "Les objets donnés sortent.",
             "type": "string"
+          },
+          {
+            "const": "toggle",
+            "description": "Chaque objet donné s'ajoute, ou sort s'il était déjà choisi (Maj+clic, S24.17).",
+            "type": "string"
           }
         ]
       }
@@ -41,7 +46,7 @@
       "mode": {
         "$ref": "#/$defs/SelectionMode",
         "default": "replace",
-        "description": "`replace` (par défaut), `add` ou `remove`.",
+        "description": "`replace` (par défaut), `add`, `remove` ou `toggle`.",
         "x-plancraft-mode": "simple"
       },
       "object_ids": {

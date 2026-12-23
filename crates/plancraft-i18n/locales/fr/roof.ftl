@@ -17,3 +17,5 @@ roof-window-delete-summary = Retire une fenêtre de toit ; le pan n'est plus per
 roof-edge-eave = Égout
 roof-edge-gable = Pignon
 roof-edge-hip = Croupe
+roof-pick-summary = Renvoie la toiture et le pan sous un point du plan d'un niveau.
+roof-handles-summary = Renvoie les poignées de la toiture en vue plan : pente de chaque pan, débord de chaque côté et direction du faîtage, avec la commande et le champ que chacune règle.

@@ -41,6 +41,12 @@ pub async fn open_renderer(canvas: web_sys::HtmlCanvasElement) -> Result<Rendere
     })
 }
 
+thread_local! {
+    /// Récepteur de la progression de l'export en cours dans ce worker.
+    static ON_PROGRESS: std::cell::RefCell<Option<js_sys::Function>> =
+        const { std::cell::RefCell::new(None) };
+}
+
 /// L'application, côté page.
 #[wasm_bindgen(js_name = PlanCraft)]
 pub struct WebApp {
@@ -95,5 +101,38 @@ impl WebApp {
     /// Contenu d'un fichier écrit par une commande, ou `undefined`.
     pub fn file(&self, path: &str) -> Option<Vec<u8>> {
         self.app.file(path)
+    }
+
+    /// Comme `file`, en retirant le fichier de la mémoire du cœur.
+    #[wasm_bindgen(js_name = takeFile)]
+    pub fn take_file(&self, path: &str) -> Option<Vec<u8>> {
+        self.app.take_file(path)
+    }
+
+    /// Exécute la tâche d'export `task` (JSON de `web_export_detach`) ; `onprogress(pourcent,
+    /// étape)` est appelé pendant le calcul (S14.22/REQ-11).
+    #[wasm_bindgen(js_name = exportRun)]
+    pub fn export_run(
+        &mut self,
+        task: &str,
+        onprogress: js_sys::Function,
+    ) -> Result<String, JsValue> {
+        let task: serde_json::Value =
+            serde_json::from_str(task).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        ON_PROGRESS.with(|f| *f.borrow_mut() = Some(onprogress));
+        let out = self.app.export_run(&task, |percent, message| {
+            ON_PROGRESS.with(|f| {
+                if let Some(f) = f.borrow().as_ref() {
+                    let _ = f.call2(&JsValue::NULL, &percent.into(), &message.into());
+                }
+            });
+        });
+        ON_PROGRESS.with(|f| *f.borrow_mut() = None);
+        out.map(|v| v.to_string()).map_err(|e| {
+            let o: JsValue = js_error(e.clone().into());
+            let path = e.path.map_or(JsValue::NULL, JsValue::from);
+            let _ = js_sys::Reflect::set(&o, &"path".into(), &path);
+            o
+        })
     }
 }

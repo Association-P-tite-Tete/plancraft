@@ -1,0 +1,220 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Assemble le dossier acquéreur en un PDF : page de garde, sommaire, plans existant et projeté, surfaces par lot, descriptif, visuels et diagnostics.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "file_not_found",
+    "invalid_input",
+    "io_error",
+    "template_not_found",
+    "unsupported_image",
+    "write_failed"
+  ],
+  "input": {
+    "$defs": {
+      "Section": {
+        "description": "Sections du dossier, dans leur ordre.",
+        "oneOf": [
+          {
+            "const": "cover",
+            "description": "Page de garde.",
+            "type": "string"
+          },
+          {
+            "const": "plans",
+            "description": "Plans existant et projeté de chaque niveau.",
+            "type": "string"
+          },
+          {
+            "const": "surfaces",
+            "description": "Surfaces par lot.",
+            "type": "string"
+          },
+          {
+            "const": "description",
+            "description": "Descriptif des travaux.",
+            "type": "string"
+          },
+          {
+            "const": "renders",
+            "description": "Visuels.",
+            "type": "string"
+          },
+          {
+            "const": "diagnostics",
+            "description": "Diagnostics.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "language": {
+        "description": "Langue du dossier (`fr`, `en`) ; absente : celle du projet.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "lot_ids": {
+        "description": "Lots du tableau des surfaces ; absents : tous.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "path": {
+        "description": "Fichier `.pdf` écrit.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "renders": {
+        "description": "Visuels à joindre (fichiers PNG, JPEG ou WebP de l'hôte) ; le premier sert de visuel\nprincipal de la page de garde.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "sections": {
+        "description": "Sections voulues, dans l'ordre du modèle ; absentes : toutes.",
+        "items": {
+          "$ref": "#/$defs/Section"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "template_id": {
+        "description": "Modèle de dossier ; absent : `standard`.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "path"
+    ],
+    "title": "DossierInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "DossierWarning": {
+        "description": "Avertissement du dossier.",
+        "properties": {
+          "code": {
+            "description": "`rule_unverified` (surface sur une règle non vérifiée), `rule_missing_for_country`,\n`diagnostic_expired`, `ai_generated_render`.",
+            "type": "string"
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rule_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "Section": {
+        "description": "Sections du dossier, dans leur ordre.",
+        "oneOf": [
+          {
+            "const": "cover",
+            "description": "Page de garde.",
+            "type": "string"
+          },
+          {
+            "const": "plans",
+            "description": "Plans existant et projeté de chaque niveau.",
+            "type": "string"
+          },
+          {
+            "const": "surfaces",
+            "description": "Surfaces par lot.",
+            "type": "string"
+          },
+          {
+            "const": "description",
+            "description": "Descriptif des travaux.",
+            "type": "string"
+          },
+          {
+            "const": "renders",
+            "description": "Visuels.",
+            "type": "string"
+          },
+          {
+            "const": "diagnostics",
+            "description": "Diagnostics.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "missing_sections": {
+        "description": "Sections demandées omises faute de données (REQ-09).",
+        "items": {
+          "$ref": "#/$defs/Section"
+        },
+        "type": "array"
+      },
+      "pages": {
+        "description": "Pages du PDF, attributions comprises.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "path": {
+        "type": "string"
+      },
+      "warnings": {
+        "items": {
+          "$ref": "#/$defs/DossierWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "path",
+      "pages",
+      "missing_sections",
+      "warnings"
+    ],
+    "title": "DossierOutput",
+    "type": "object"
+  },
+  "title": "dossier.generate"
+}

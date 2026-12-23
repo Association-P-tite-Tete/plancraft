@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "panels",
   "description": "Les panneaux lisent l'état de l'application et écoutent ses changements ; les actions passent par les commandes ui_*.",
-  "windows": ["main"],
-  "webviews": ["toolbar", "side", "status"],
+  "windows": ["main", "compare", "preferences", "export", "print"],
+  "webviews": ["toolbar", "side", "status", "preferences", "home"],
   "permissions": ["core:event:default"]
 }

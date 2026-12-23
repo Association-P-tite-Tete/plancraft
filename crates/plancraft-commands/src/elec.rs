@@ -8,8 +8,9 @@
 //! (accrochage ferme à moins de [`SNAP_ATTACH_DISTANCE`], simple proposition jusqu'à
 //! [`SNAP_SUGGEST_DISTANCE`]), regarde vers la pièce et suit le mur quand il bouge
 //! ([`follow_walls`]). Un appareil au plafond suit la pente du plafond de sa pièce, moins sa
-//! suspension ([`ceiling_device_height`]). Sa pièce se déduit de sa position à chaque lecture. Les symboles de plan viennent du jeu du pays du projet
-//! (`data/symbols/<jeu>/elec.json`), le jeu français à défaut ([`symbol_set`]). Les liaisons
+//! suspension ([`ceiling_device_height`]). Sa pièce se déduit de sa position à chaque lecture. Les symboles de plan viennent du jeu de la convention
+//! graphique du projet (`data/symbols/<jeu>/elec.json`, S23.5), le jeu français à défaut
+//! ([`symbol_set`]). Les liaisons
 //! de commande (S08.2) sont dans [`crate::elec_link`] : supprimer un appareil retire ses
 //! liaisons dans la même opération.
 
@@ -150,21 +151,56 @@ pub fn symbol_sets() -> &'static [SymbolSet] {
     })
 }
 
-/// Jeu de symboles du pays `country`, le français s'il n'en a pas (REQ-12).
-pub fn symbol_set(country: &str) -> &'static SymbolSet {
-    let sets = symbol_sets();
+/// Jeu de symboles de la convention graphique `convention` (S23.5 : `locale.graphic_conventions`
+/// du projet, déclarée par le pack de la juridiction ou de son parent), le français s'il n'en a
+/// pas (S08.1/REQ-12, S23.5/REQ-02).
+pub fn symbol_set(convention: &str) -> &'static SymbolSet {
+    symbol_set_in(symbol_sets(), convention)
+}
+
+/// [`symbol_set`] parmi `sets` (le premier est le jeu français, repli de tous).
+pub fn symbol_set_in<'a>(sets: &'a [SymbolSet], convention: &str) -> &'a SymbolSet {
     sets.iter()
-        .find(|s| s.set.eq_ignore_ascii_case(country))
+        .find(|s| s.set.eq_ignore_ascii_case(convention))
         .unwrap_or(&sets[0])
 }
 
-/// Symbole d'un type dans le jeu du pays, repris du jeu français s'il y manque.
-pub fn symbol(country: &str, kind: ElecKind) -> &'static [Primitive] {
-    symbol_set(country)
-        .symbols
-        .get(&kind)
-        .or_else(|| symbol_sets()[0].symbols.get(&kind))
-        .map_or(&[], Vec::as_slice)
+/// Symbole d'un type dans le jeu de la convention, repris du jeu français s'il y manque.
+pub fn symbol(convention: &str, kind: ElecKind) -> &'static [Primitive] {
+    symbol_in(symbol_sets(), convention, kind).0
+}
+
+/// Symbole d'un type parmi `sets` ; `true` quand il manque au jeu actif et vient du jeu français
+/// (S23.5/REQ-06).
+pub fn symbol_in<'a>(
+    sets: &'a [SymbolSet],
+    convention: &str,
+    kind: ElecKind,
+) -> (&'a [Primitive], bool) {
+    match symbol_set_in(sets, convention).symbols.get(&kind) {
+        Some(prims) => (prims.as_slice(), false),
+        None => (sets[0].symbols.get(&kind).map_or(&[], Vec::as_slice), true),
+    }
+}
+
+/// Convention graphique du projet (S23.5), en minuscules.
+pub fn convention(p: &Project) -> String {
+    p.locale.graphic_conventions.to_ascii_lowercase()
+}
+
+/// Avertissement d'un symbole repris du jeu français (S23.5/REQ-06).
+pub fn symbol_fallback(set: &str, kind: ElecKind) -> Warning {
+    let mut params = serde_json::Map::new();
+    params.insert("set".into(), Value::String(set.to_owned()));
+    params.insert(
+        "kind".into(),
+        serde_json::to_value(kind).unwrap_or(Value::Null),
+    );
+    Warning {
+        code: "symbol_fallback".into(),
+        message_key: "warning-symbol-fallback".into(),
+        params,
+    }
 }
 
 // --- Géométrie -------------------------------------------------------------------------------
@@ -921,7 +957,7 @@ pub struct ListedLink {
 
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct ListOutput {
-    /// Jeu de symboles utilisé pour le pays du projet (`fr` à défaut).
+    /// Jeu de symboles de la convention graphique du projet (`fr` à défaut, S23.5).
     pub symbol_set: String,
     /// Appareils par niveau puis par pièce (dans l'ordre des pièces, hors pièce à la fin).
     pub devices: Vec<ListedDevice>,
@@ -1004,7 +1040,7 @@ impl Query<Workspace> for ElecList {
                     .unwrap_or(crate::elec_link::Assembly::Simple),
             })
             .collect();
-        let warnings = devices
+        let mut warnings: Vec<Warning> = devices
             .iter()
             .filter(|d| {
                 crate::elec_link::is_light(d.kind)
@@ -1012,8 +1048,15 @@ impl Query<Workspace> for ElecList {
             })
             .map(|d| light_without_control(d.device_id))
             .collect();
+        let set = symbol_set(&convention(p));
+        let missing: std::collections::BTreeSet<ElecKind> = devices
+            .iter()
+            .map(|d| d.kind)
+            .filter(|k| symbol_in(symbol_sets(), &set.set, *k).1)
+            .collect();
+        warnings.extend(missing.into_iter().map(|k| symbol_fallback(&set.set, k)));
         Ok(ListOutput {
-            symbol_set: symbol_set(&p.country).set.clone(),
+            symbol_set: set.set.clone(),
             devices,
             links,
             warnings,
