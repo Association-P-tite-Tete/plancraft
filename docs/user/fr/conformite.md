@@ -34,6 +34,10 @@ par lot de type logement.
 
 ![Onglet Décence](/guide/captures/fr/conformite-decence.png)
 
+Ce contrôle s'arrête au critère national. Le règlement sanitaire départemental peut être plus strict :
+vérifiez-le auprès de la mairie. Une colocation à baux individuels a ses propres critères, que PlanCraft
+ne contrôle pas.
+
 ## Limites
 
 Un panneau vide ne garantit pas que le projet est conforme : seuls les contrôles listés sont faits.

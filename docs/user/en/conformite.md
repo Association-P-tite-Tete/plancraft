@@ -34,6 +34,10 @@ per dwelling lot.
 
 ![Decent housing tab](/guide/captures/en/conformite-decence.png)
 
+This check stops at the national criterion. Local health regulations may be stricter: check them with
+the town hall. A house share with individual leases has its own criteria, which PlanCraft does not
+check.
+
 ## Limits
 
 An empty panel does not guarantee that the project is compliant: only the listed checks are made.
