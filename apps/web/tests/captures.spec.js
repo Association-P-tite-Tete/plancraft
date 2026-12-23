@@ -53,7 +53,7 @@ async function undo(page, n) {
   for (let i = 0; i < n; i++) await action(page, "undo");
 }
 
-/** Une scène par capture du guide, jouées dans cet ordre sur le même projet (`c` : ids et textes). */
+/** Une scène par capture du guide (mode avancé, celui d'un premier démarrage), jouées dans cet ordre sur le même projet (`c` : ids et textes). */
 const SCENES = {
   async murs(page, c) {
     c.level = await page.evaluate(() => window.plancraft.backend.raw("ui_state").levels.active);
@@ -97,18 +97,16 @@ const SCENES = {
     await action(page, "fit");
   },
   async "pieces-tantiemes"(page, c) {
-    // Deux lots le temps de la capture ; coefficients modifiables en mode avancé.
+    // Deux lots le temps de la capture.
     for (const [number, room_ids] of [["1", [c.rooms[0]]], ["2", c.rooms.slice(1)]]) {
       const { lot_id } = await ui(page, "lot.create", { number, kind: "dwelling" });
-      await ui(page, "lot.assign", { lot_id, room_ids });
+      await ui(page, "lot.assign_rooms", { lot_id, room_ids });
     }
-    await ui(page, "mode.set", { mode: "advanced" });
     await page.locator("[data-rooms-tab=shares]").click();
     await expect(page.locator("[data-shares-lot]")).toHaveCount(2);
     await expect(page.locator("[data-shares-total]")).toHaveText("1000");
   },
   async "pieces-materiaux"(page, c) {
-    await ui(page, "mode.set", { mode: "simple" });
     await undo(page, 4);
     await ui(page, "material.apply", { material_id: "oak_parquet", target: { kind: "face", id: c.rooms[0], face: "floor" } });
     await panels(page, ["materials"]);
@@ -205,12 +203,10 @@ const SCENES = {
     await action(page, "fit");
   },
   async "conformite-decence"(page) {
-    await ui(page, "mode.set", { mode: "advanced" });
     await page.locator("[data-checks-tab=decency]").click();
     await expect(page.locator("[data-decency-dwelling]")).toHaveCount(1);
   },
   async assistant(page, c) {
-    await ui(page, "mode.set", { mode: "simple" });
     await action(page, "undo");
     await trade(page, "openings");
     await panels(page, ["journal"]);
@@ -226,8 +222,15 @@ const SCENES = {
     c.proposal = proposal_id;
     await action(page, "fit");
   },
-  async feuilles(page, c) {
+  async terrain(page, c) {
     await ui(page, "proposal.discard", { proposal_id: c.proposal });
+    await ui(page, "site.parcel.set", { points: [[-4000, -6000], [16000, -6000], [15000, 13000], [-4000, 12000]] });
+    await trade(page, "site");
+    await panels(page, ["site"]);
+    await expect(page.locator("[data-site-parcel]")).toBeVisible();
+    await action(page, "fit");
+  },
+  async feuilles(page, c) {
     const { sheet_id } = await ui(page, "sheet.create", { name: c.text.sheet, format: "A3", orientation: "landscape" });
     const { views } = await ui(page, "view.list");
     await ui(page, "viewport.add", {
@@ -238,13 +241,6 @@ const SCENES = {
     await trade(page, "layout");
     await panels(page, ["sheets"]);
     await ui(page, "ui.views.open", { view: { kind: "sheet", id: sheet_id } });
-  },
-  async terrain(page) {
-    await ui(page, "ui.views.open", { view: { kind: "plan" } });
-    await ui(page, "site.parcel.set", { points: [[-4000, -6000], [16000, -6000], [15000, 13000], [-4000, 12000]] });
-    await panels(page, ["site"]);
-    await expect(page.locator("[data-site-parcel]")).toBeVisible();
-    await action(page, "fit");
   },
   async export(page) {
     await page.keyboard.press("Control+e");
