@@ -379,7 +379,7 @@
       </ul>
     {/if}
   </main>
-  <div class="proposal"><App panel="proposal" /></div>
+  <div class="proposal" data-region="proposal"><App panel="proposal" /></div>
   {#if menu}
     <ContextMenu
       entries={menu.entries}

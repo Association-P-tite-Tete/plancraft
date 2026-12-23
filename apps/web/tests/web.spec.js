@@ -291,6 +291,7 @@ test("S25.4 REQ-02, REQ-04 : F1 ouvre le panneau Aide, page lue sans réseau", a
 
 test("S14.13 : proposition en attente, aperçu, retouche, validation et rejet", async ({ page }) => {
   await start(page);
+  await newProject(page);
   const propose = () =>
     page.evaluate(() => {
       const p = window.plancraft;
