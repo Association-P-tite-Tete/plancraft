@@ -55,12 +55,26 @@ struct State {
 }
 
 impl State {
-    /// La fenêtre perd le focus : les touches relâchées ailleurs ne lui seront pas annoncées
-    /// (Alt+Tab garde le relâchement d'Alt pour le gestionnaire de fenêtres).
-    fn release_modifiers(&mut self) {
-        self.ctrl = false;
-        self.shift = false;
-        self.alt = false;
+    /// Suit les touches Ctrl, Maj et Alt.
+    fn track_modifiers(&mut self, event: &TaoEvent) {
+        match event {
+            // La fenêtre perd le focus : les touches relâchées ailleurs ne lui seront pas annoncées
+            // (Alt+Tab garde le relâchement d'Alt pour le gestionnaire de fenêtres).
+            TaoEvent::Focused(false) => {
+                self.ctrl = false;
+                self.shift = false;
+                self.alt = false;
+            }
+            TaoEvent::ModifiersChanged(m) => {
+                self.ctrl = m.control_key() || m.super_key();
+                self.shift = m.shift_key();
+                self.alt = m.alt_key();
+            }
+            TaoEvent::KeyboardInput { event: k, .. } if k.logical_key == Key::Alt => {
+                self.alt = k.state == ElementState::Pressed;
+            }
+            _ => {}
+        }
     }
 }
 
@@ -162,6 +176,7 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
             return false;
         };
         let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        st.track_modifiers(event);
         match event {
             TaoEvent::CursorMoved { position, .. } => {
                 let p = [position.x, position.y];
@@ -270,7 +285,6 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
             }
             // Alt maintenu : accrochages suspendus (S24.18/REQ-07).
             TaoEvent::KeyboardInput { event: k, .. } if k.logical_key == Key::Alt => {
-                st.alt = k.state == ElementState::Pressed;
                 drop(st);
                 self.shell
                     .desktop()
@@ -278,15 +292,9 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                 self.shell.refresh();
             }
             TaoEvent::Focused(false) => {
-                st.release_modifiers();
                 drop(st);
                 self.shell.desktop().set_snap_suspended(false);
                 self.shell.refresh();
-            }
-            TaoEvent::ModifiersChanged(m) => {
-                st.ctrl = m.control_key() || m.super_key();
-                st.shift = m.shift_key();
-                st.alt = m.alt_key();
             }
             TaoEvent::KeyboardInput { event: k, .. } if k.state == ElementState::Pressed => {
                 // Un panneau a le focus : la touche est la sienne (S14.14).
@@ -351,10 +359,11 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
 }
 
 /// Évènement d'une autre fenêtre à lire quand même : une touche de modification relâchée hors de la
-/// fenêtre principale (Ctrl+virgule ouvre les Préférences) y resterait sinon enfoncée.
+/// fenêtre principale (Ctrl+virgule ouvre les Préférences) y resterait sinon enfoncée. Un appui fait
+/// dans l'autre fenêtre ne compte pas : son relâchement peut se perdre (Alt+F4, Alt+Tab).
 fn releases_modifier(event: &TaoEvent) -> bool {
     match event {
-        TaoEvent::ModifiersChanged(_) => true,
+        TaoEvent::ModifiersChanged(m) => m.is_empty(),
         TaoEvent::KeyboardInput { event: k, .. } => {
             k.logical_key == Key::Alt && k.state == ElementState::Released
         }
@@ -477,22 +486,22 @@ mod tests {
 
     #[test]
     fn s14_9_perdre_le_focus_relache_les_modificateurs() {
-        let mut st = State {
-            ctrl: true,
-            shift: true,
-            alt: true,
-            ..State::default()
-        };
-        st.release_modifiers();
+        let mut st = State::default();
+        st.track_modifiers(&TaoEvent::ModifiersChanged(ModifiersState::all()));
+        assert!(st.ctrl && st.shift && st.alt);
+        st.track_modifiers(&TaoEvent::Focused(true));
+        assert!(st.ctrl && st.shift && st.alt);
+        st.track_modifiers(&TaoEvent::Focused(false));
         assert!(!st.ctrl && !st.shift && !st.alt);
     }
 
     #[test]
-    fn s14_9_une_autre_fenetre_ne_donne_que_les_modificateurs() {
-        assert!(releases_modifier(&TaoEvent::ModifiersChanged(
-            ModifiersState::empty()
-        )));
-        assert!(!releases_modifier(&TaoEvent::Focused(true)));
+    fn s14_9_une_autre_fenetre_ne_fait_que_relacher_les_modificateurs() {
+        let changed = |m| releases_modifier(&TaoEvent::ModifiersChanged(m));
+        assert!(changed(ModifiersState::empty()));
+        assert!(!changed(ModifiersState::ALT));
+        assert!(!changed(ModifiersState::CONTROL));
+        assert!(!releases_modifier(&TaoEvent::Focused(false)));
         assert!(!releases_modifier(&TaoEvent::CloseRequested));
     }
 }

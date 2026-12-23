@@ -4020,11 +4020,19 @@ Il est produit par le script `scripts/samples/make_sample.json` (`plancraft-cli 
 `cargo test -p plancraft-cli --test sample` le rejoue et le compare au fichier fourni
 (`PLANCRAFT_UPDATE_SAMPLE=1` pour le régénérer après un changement de format).
 
+Un second exemple, `assets/samples/maison-de-ville.plancraft`, est une maison de ville à rénover :
+cave, rez-de-chaussée et étage, murs existants doublés, trois escaliers, toiture avec lucarnes,
+mobilier, cuisine, eau et évacuations, tableau et circuits, chauffage réversible, trois planches A0.
+C'est le projet à ouvrir par défaut pour développer et essayer une fonction sur un cas complet. Il
+est produit par `scripts/samples/make_maison_de_ville.json` et gardé à jour par le même test. Les
+projets du banc de performance (`plancraft-bench`) restent distincts.
+
 ## sample.open
 
-- En bref : entrée `{language?}` ; sortie `{doc, project_id}` ; ouvre une copie sans chemin de fichier
+- En bref : entrée `{language?, sample?}` ; sortie `{doc, project_id}` ; ouvre une copie sans chemin de fichier
 - La copie reçoit un identifiant de projet et des dates propres ; son historique est vide
 - Enregistrer la copie demande un chemin (`project.save` sans `path` : `path_required`) : le fichier fourni reste intact
+- `sample` : `single_storey` (par défaut, maison de plain-pied) ou `townhouse` (maison de ville)
 - Sans exemple dans la langue demandée, l'exemple français est ouvert
 - Annulation : `project.close`
 - Erreur : `sample_unavailable` (exemple illisible)
