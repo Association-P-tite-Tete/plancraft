@@ -96,7 +96,7 @@ fn add_photos(
                 .param("max", max)
                 .at(format!("/photos/{i}")));
         }
-        // Décodée en entier : une image coupée manquerait au rapport de visite sans un mot.
+        // Décodée en entier : une image illisible manquerait au rapport de visite sans un mot.
         if plancraft_io::underlay::decode_image(&bytes).is_err() {
             return Err(unsupported());
         }
@@ -107,8 +107,10 @@ fn add_photos(
             .map(str::to_owned);
         loaded.push((sha256_hex(&bytes), kind.media_type(), name, bytes));
     }
+    let direct = !ws.replaying();
     let d = ws.doc(doc)?;
-    for (i, id) in existing.iter().enumerate() {
+    // Une photo de l'historique a pu être admise avant ce contrôle : le rejeu la garde.
+    for (i, id) in existing.iter().enumerate().filter(|_| direct) {
         // Une photo déjà portée par un désordre a été contrôlée à son ajout.
         let known = d.project.defects.iter().any(|x| x.photos.contains(id));
         let bad = |b: &Arc<Vec<u8>>| plancraft_io::underlay::decode_image(b).is_err();

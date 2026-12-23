@@ -371,6 +371,41 @@ fn req07_req10_defect() {
     assert_eq!(list["defects"], json!([]));
 }
 
+/// Suppr sur un mur et deux désordres : une seule annulation rend le tout, un seul
+/// rétablissement le retire.
+#[test]
+fn delete_wall_and_defects_in_one_undo() {
+    let _g = gpu();
+    let dir = Dir::new("suppr");
+    let (mut d, doc, level) = app(&dir);
+    let mut chosen = walls(&mut d, &doc, &level)[..1].to_vec();
+    for x in [1000, 2000] {
+        let input = json!({ "doc": doc, "level_id": level, "position": [x, 1000],
+                            "kind": "crack", "severity": 1 });
+        let out = d.execute("defect.add", input).unwrap();
+        chosen.push(out["defect_id"].as_str().unwrap().to_owned());
+    }
+    let count = |d: &mut Desktop| {
+        let list = |d: &mut Desktop, name: &str, key: &str| {
+            let out = d.execute(name, json!({ "doc": doc })).unwrap();
+            out[key].as_array().unwrap().len()
+        };
+        (
+            list(d, "wall.list", "walls"),
+            list(d, "defect.list", "defects"),
+        )
+    };
+    assert_eq!(count(&mut d), (3, 2));
+    let sel = json!({ "doc": doc, "object_ids": chosen });
+    d.execute("selection.set", sel).unwrap();
+    d.edit_action("delete").unwrap();
+    assert_eq!(count(&mut d), (2, 0));
+    d.undo().unwrap();
+    assert_eq!(count(&mut d), (3, 2));
+    d.redo().unwrap();
+    assert_eq!(count(&mut d), (2, 0));
+}
+
 /// REQ-11 : le rapport passe par le dialogue d'export (emplacement, progression) sans figurer
 /// parmi les formats ni changer le format retenu ; son nom ne vise pas le dossier de plans.
 #[test]

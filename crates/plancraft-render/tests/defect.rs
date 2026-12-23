@@ -307,17 +307,27 @@ fn req07_fichier_non_image_refuse() {
     assert!(t.project().defects.is_empty());
 }
 
-/// S24.19 : une image coupée, reconnue à son en-tête, est refusée à l'ajout (par fichier ou par
+/// PNG reconnu à son en-tête mais coupé au milieu de ses pixels.
+fn cut_png() -> Vec<u8> {
+    let raster = Raster {
+        width: 16,
+        height: 12,
+        rgba: (0..16 * 12 * 4).map(|i| (i * 37 % 251) as u8).collect(),
+    };
+    let mut png = encode_image(&raster, Kind::Png);
+    png.truncate(png.len() / 2);
+    png
+}
+
+/// S24.19 : une image illisible, reconnue à son en-tête, est refusée à l'ajout (par fichier ou par
 /// ressource) au lieu de manquer au rapport.
 #[test]
 fn s24_19_photo_coupee_refusee() {
     let mut t = T::new();
-    let mut cut = photo(10, None);
-    cut.truncate(cut.len() / 2);
-    t.file("/visite/coupee.jpg", cut);
+    t.file("/visite/coupee.png", cut_png());
     let asset = t.ok(
         "asset.add",
-        json!({"path": "/visite/coupee.jpg", "media_type": "image/jpeg"}),
+        json!({"path": "/visite/coupee.png", "media_type": "image/png"}),
     )["asset_id"]
         .clone();
     let input = |key: &str, v: serde_json::Value| {
@@ -327,7 +337,7 @@ fn s24_19_photo_coupee_refusee() {
         i
     };
     let (by_path, by_asset) = (
-        input("photos", json!("/visite/coupee.jpg")),
+        input("photos", json!("/visite/coupee.png")),
         input("asset_ids", asset),
     );
     for (i, at) in [(by_path, "/photos/0"), (by_asset, "/asset_ids/0")] {
@@ -338,6 +348,39 @@ fn s24_19_photo_coupee_refusee() {
         );
     }
     assert!(t.project().defects.is_empty());
+}
+
+/// S24.19 : un projet d'avant ce contrôle garde sa photo illisible ; annuler, rétablir et rejouer
+/// ne perdent ni le désordre ni les suivants. Après quoi un ajout direct est encore contrôlé.
+#[test]
+fn s24_19_rejeu_d_une_photo_admise_avant_le_controle() {
+    let mut t = T::new();
+    t.file("/visite/p.jpg", photo(10, None));
+    let add = |photos: Value| {
+        json!({"level_id": t.level, "position": [0.0, 0.0], "kind": "wood", "severity": 3,
+               "photos": photos})
+    };
+    let (first, second) = (add(json!(["/visite/p.jpg"])), add(json!([])));
+    let id = t.ok("defect.add", first)["photos"][0].clone();
+    let id = id.as_str().unwrap().to_owned();
+    t.ok("defect.add", second);
+    let d = t.ws.docs.get_mut(&t.doc).unwrap();
+    d.assets.insert(id.clone(), Arc::new(cut_png()));
+    t.ok("history.undo", json!({}));
+    t.ok("history.undo", json!({}));
+    t.ok("history.redo", json!({}));
+    t.ok("history.redo", json!({}));
+    assert_eq!(t.project().defects.len(), 2);
+    assert_eq!(t.project().defects[0].photos, std::slice::from_ref(&id));
+    let copy = t.ok("history.replay", json!({}))["doc"].clone();
+    let copy = &t.ws.docs[copy.as_str().unwrap()].project;
+    assert_eq!(copy.defects, t.project().defects);
+    t.ok("history.undo", json!({}));
+    t.ok("history.undo", json!({}));
+    let direct = json!({"level_id": t.level, "position": [0.0, 0.0], "kind": "wood",
+                        "severity": 3, "asset_ids": [id]});
+    let e = t.run("defect.add", direct).unwrap_err();
+    assert_eq!(e.code, "unsupported_image");
 }
 
 #[test]

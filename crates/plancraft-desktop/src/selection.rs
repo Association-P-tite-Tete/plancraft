@@ -628,13 +628,23 @@ impl Desktop {
                 let (ids, defects) = self
                     .project_of_doc(|p| (deletable(p, &ids), defects(p, &ids)))
                     .unwrap_or_default();
-                if !ids.is_empty() {
-                    self.execute("edit.delete", json!({ "doc": doc, "ids": ids }))?;
+                if defects.is_empty() {
+                    if !ids.is_empty() {
+                        self.execute("edit.delete", json!({ "doc": doc, "ids": ids }))?;
+                    }
+                    return Ok(());
                 }
-                // Un désordre a sa propre commande (S24.19).
-                for id in defects {
-                    self.execute("defect.delete", json!({ "doc": doc, "defect_id": id }))?;
-                }
+                // Un désordre a sa propre commande (S24.19) : groupées, elles s'annulent en une
+                // fois (S24.17/REQ-14).
+                let label = plancraft_commands::i18n::translate(
+                    &self.lang,
+                    "edit-menu-delete",
+                    &Map::new(),
+                );
+                self.execute("history.begin_group", json!({ "doc": doc, "label": label }))?;
+                let done = self.delete_all(&doc, &ids, &defects);
+                self.execute("history.end_group", json!({ "doc": doc }))?;
+                done?;
             }
             "mirror" => {
                 let ids = copied();
@@ -664,6 +674,22 @@ impl Desktop {
                     json!({ "ids": ids, "kind": "linear", "count": count }),
                 );
             }
+        }
+        Ok(())
+    }
+
+    /// Supprime les éléments `ids`, puis les désordres `defects` ; s'arrête au premier refus.
+    fn delete_all(
+        &mut self,
+        doc: &str,
+        ids: &[ProjectId],
+        defects: &[ProjectId],
+    ) -> Result<(), UiError> {
+        if !ids.is_empty() {
+            self.execute("edit.delete", json!({ "doc": doc, "ids": ids }))?;
+        }
+        for id in defects {
+            self.execute("defect.delete", json!({ "doc": doc, "defect_id": id }))?;
         }
         Ok(())
     }
