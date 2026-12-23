@@ -9,7 +9,6 @@ commandbar-length-placeholder = Segment length, Enter
 commandbar-hidden = Advanced settings hidden: { $count }
 commandbar-dictate = Dictate
 commandbar-ask = Ask
-commandbar-later = Coming soon
 commandbar-quit = Leave the tool (Esc)
 commandbar-no-tool = No active tool.
 commandbar-no-segment = No segment in progress: place a starting point first.

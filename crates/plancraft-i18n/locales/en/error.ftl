@@ -231,6 +231,18 @@ error-format-not-supported = "{ $name }" is in the { $format_id } format, which 
 # S25.2
 error-storage-failed = The preferences cannot be saved to "{ $path }".
 
+# Built-in assistant (S14.13)
+error-assistant-not-configured = No assistant is set up: add a provider's API key, or connect an external agent over MCP.
+error-assistant-failed = { $reason ->
+    [auth] The assistant's provider rejects the key: check it in the assistant settings. { $detail }
+    [network] The assistant's provider does not answer: check the Internet connection. { $detail }
+    [rate_limited] The assistant's provider is overloaded or your quota is used up: try again later. { $detail }
+    [refused] The assistant refused this request.
+    [too_long] The assistant did not finish: ask for a simpler change.
+   *[provider] The assistant returned no usable answer. { $detail }
+}
+error-keychain-unavailable = The system keychain is unavailable, the key is not saved: { $detail }
+
 # S12.12
 error-invalid-ids = The IDS file does not conform to the IDS 1.0 schema ({ $detail }).
 error-invalid-ifc = The IFC file cannot be read at line { $line } ({ $detail }).

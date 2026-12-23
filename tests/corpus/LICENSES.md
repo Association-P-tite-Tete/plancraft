@@ -66,3 +66,20 @@ fait les conversions par des outils indépendants.
 
 Outils de production (non lus comme corpus) : `tools/make_corpus.sh` et
 `tools/plan-maison-plain-pied.svg` (plan exporté par `view.export`, MIT).
+
+## Témoins du format de projet (S26.4)
+
+Hors corpus d'échange (non contrôlés par `corpus.rs`) : un projet par version du format, pour
+vérifier les migrations. Tous produits ou écrits par le projet PlanCraft.
+
+- `format/vNN.plancraft` : CC0-1.0, produits par `plancraft-cli dev corpus-format --version NN`
+  (binaire du dernier commit de chaque version) ;
+- `format/vNN.expected.json` : CC0-1.0, projets migrés écrits par le test `format_versions.rs`
+  (`PLANCRAFT_UPDATE_CORPUS=1`) ;
+- `format/fields.json` : CC0-1.0, produit par `scripts/checks/format_corpus.py fields` ;
+- `format/scripts/steps.json`, `format/scripts/files/temoin.dxf` (deux lignes DXF R12) et
+  `format/scripts/files/temoin.glb` (un triangle glTF) : CC0-1.0, écrits à la main ;
+- `format/tools/corpus_driver.rs` : MIT OR Apache-2.0, pilote du format v1 (CLI sans `run`).
+- `format/scripts/files/http/` : réponses enregistrées du plan cadastral (Géoplateforme de l'IGN,
+  mairie de Talant), copiées de `crates/plancraft-commands/tests/fixtures/cadastre/` pour le témoin
+  v51 : © IGN, Licence Ouverte Etalab 2.0.
