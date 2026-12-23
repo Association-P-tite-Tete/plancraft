@@ -108,6 +108,7 @@ panel-rooms-unverified-badge = non vérifiée
 panel-rooms-unverified-badge-hint = Valeur calculée avec une règle pas encore vérifiée sur le texte officiel.
 panel-shares-title = Tantièmes
 panel-shares-base = Base
+panel-shares-total = Total
 panel-shares-situation = Situation
 panel-shares-situation-of = Coefficient de situation du lot { $lot }
 panel-shares-weighted = Pondérée
