@@ -262,17 +262,22 @@ pub fn level_extent(p: &Project, level: ProjectId) -> Option<BBox> {
     plancraft_geom::bbox(rects.iter().flatten())
 }
 
-/// Emprise des objets désignés, ou l'identifiant du premier objet introuvable.
+/// Emprise des objets désignés (murs, pièces), ou l'identifiant du premier objet introuvable.
 pub fn objects_extent(p: &Project, ids: &[ProjectId]) -> Result<Option<BBox>, ProjectId> {
     let mut rects = Vec::new();
     for id in ids {
-        let w = p
+        if let Some(w) = p.levels.iter().flat_map(|l| &l.walls).find(|w| w.id == *id) {
+            rects.push(plancraft_geom::wall_rectangle_typed(w, &p.wall_types));
+            continue;
+        }
+        // Pièce (S24.7/REQ-03) : son contour extérieur.
+        let r = p
             .levels
             .iter()
-            .flat_map(|l| &l.walls)
-            .find(|w| w.id == *id)
+            .flat_map(|l| &l.rooms)
+            .find(|r| r.id == *id)
             .ok_or(*id)?;
-        rects.push(plancraft_geom::wall_rectangle_typed(w, &p.wall_types));
+        rects.push(r.polygon.first().cloned().unwrap_or_default());
     }
     Ok(plancraft_geom::bbox(rects.iter().flatten()))
 }
@@ -385,9 +390,9 @@ const CIRCUIT_BLUE: [u8; 4] = [20, 70, 170, 255];
 const TEMPORARY_BLUE: [u8; 4] = [0, 122, 204, 255];
 /// Réseaux de plomberie (S09.2/REQ-09) : eau froide en bleu continu, eau chaude en rouge
 /// tireté, évacuation en brun épais.
-const PIPE_COLD: [u8; 4] = [0, 90, 200, 255];
-const PIPE_HOT: [u8; 4] = [200, 30, 30, 255];
-const PIPE_WASTE: [u8; 4] = [120, 80, 40, 255];
+pub const PIPE_COLD: [u8; 4] = [0, 90, 200, 255];
+pub const PIPE_HOT: [u8; 4] = [200, 30, 30, 255];
+pub const PIPE_WASTE: [u8; 4] = [120, 80, 40, 255];
 
 /// Meubles de cuisine (S10.1) : meubles posés au sol en trait continu, meubles hauts en tireté.
 const CABINET_GREY: [u8; 4] = [60, 60, 60, 255];

@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "p",
+      "command": "project.new",
+      "input": {
+        "name": "Maison",
+        "language": "fr-FR",
+        "country": "FR"
+      }
+    },
+    {
+      "command": "dimension.auto",
+      "input": {
+        "doc": "$ref:p.doc",
+        "view_id": "plan"
+      }
+    },
+    {
+      "command": "dimension.auto_style",
+      "input": {
+        "doc": "$ref:p.doc",
+        "view_id": "plan",
+        "unit": "m",
+        "precision": 0.01
+      }
+    },
+    {
+      "id": "v",
+      "command": "view.list",
+      "input": {
+        "doc": "$ref:p.doc"
+      }
+    },
+    {
+      "id": "s",
+      "command": "sheet.create",
+      "input": {
+        "doc": "$ref:p.doc",
+        "name": "Plan du rez-de-chaussée",
+        "format": "A3",
+        "orientation": "landscape"
+      }
+    },
+    {
+      "command": "viewport.add",
+      "input": {
+        "doc": "$ref:p.doc",
+        "sheet_id": "$ref:s.sheet_id",
+        "view_id": "$ref:v.views.0.view_id",
+        "rect_mm": [
+          20,
+          40,
+          300,
+          240
+        ],
+        "scale": "1:50",
+        "center": [
+          5000,
+          4000
+        ]
+      }
+    },
+    {
+      "command": "project.save",
+      "input": {
+        "doc": "$ref:p.doc",
+        "path": "maison-a3.plancraft"
+      }
+    }
+  ]
+}

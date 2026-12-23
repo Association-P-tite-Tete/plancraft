@@ -52,6 +52,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Cadastre (`cadastre.*`) | [`cadastre.search`](#cadastresearch) |
 | Surface privative (loi Carrez) (`carrez.*`) | [`carrez.certificate`](#carrezcertificate), [`carrez.report`](#carrezreport) |
 | Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
+| Contrôles réunis (`checks.*`) | [`checks.run`](#checksrun) |
 | Registre (`command.*`) | [`command.audit`](#commandaudit), [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Rapports d'incident (`crash.*`) | [`crash.report`](#crashreport) |
 | Désordres de visite (`defect.*`) | [`defect.add`](#defectadd), [`defect.delete`](#defectdelete), [`defect.list`](#defectlist), [`defect.restore`](#defectrestore), [`defect.update`](#defectupdate) |
@@ -100,7 +101,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Surfaces d'urbanisme (`planning_area.*`) | [`planning_area.report`](#planning_areareport) |
 | Plomberie (`plumb.*`) | [`plumb.bom`](#plumbbom), [`plumb.check`](#plumbcheck), [`plumb.fixture.delete`](#plumbfixturedelete), [`plumb.fixture.list`](#plumbfixturelist), [`plumb.fixture.place`](#plumbfixtureplace), [`plumb.fixture.update`](#plumbfixtureupdate), [`plumb.pipe.create`](#plumbpipecreate), [`plumb.pipe.delete`](#plumbpipedelete), [`plumb.pipe.list`](#plumbpipelist), [`plumb.pipe.restore`](#plumbpiperestore), [`plumb.pipe.update`](#plumbpipeupdate) |
 | Préférences de l'application (`prefs.*`) | [`prefs.get`](#prefsget), [`prefs.reset`](#prefsreset), [`prefs.schema`](#prefsschema), [`prefs.set`](#prefsset) |
-| Pricebook (`pricebook.*`) | [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
+| Pricebook (`pricebook.*`) | [`pricebook.freeze`](#pricebookfreeze), [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
 | Garde-corps (`railing.*`) | [`railing.check`](#railingcheck), [`railing.create`](#railingcreate), [`railing.delete`](#railingdelete), [`railing.list`](#railinglist), [`railing.restore`](#railingrestore), [`railing.update`](#railingupdate) |
@@ -1327,6 +1328,74 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `room_not_found`.
 
 Schéma : [`commands/ceiling.set.schema.json`](commands/ceiling.set.schema.json)
+
+## Contrôles réunis (`checks.*`)
+
+Tous les contrôles du projet dans une seule liste (S24.13) : chaque commande de contrôle se
+déclare par la marque `x-plancraft-check` de son schéma d'entrée (`output` : forme de sa sortie,
+`findings`, `issues` ou `checks` ; `each` : champ d'identifiant itéré sur une catégorie d'objets ;
+`severity` : gravité d'un contrôle en échec). Aujourd'hui : `rules.check`, `stair.check` (pour
+chaque escalier), `plumb.check`, `kitchen.check` (conseils). Un contrôle ajouté plus tard n'a
+qu'à poser la marque.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `checks.run` | read | Exécute tous les contrôles du projet (règles, escaliers, réseaux, ergonomie) et rend leurs résultats dans une liste commune : source, gravité, message, objets, règle, valeur et limite. |
+
+### `checks.run`
+
+**read** : Exécute tous les contrôles du projet (règles, escaliers, réseaux, ergonomie) et rend leurs résultats dans une liste commune : source, gravité, message, objets, règle, valeur et limite.
+
+- En bref : entrée `{doc, sources?: [commande], severity_min?: "advice"|"warning"|"error", level_id?}` ; sortie `{findings: [{source, severity, message_key, params, object_ids, level_id?, rule_id?, rule_status?, value?, limit?, unit?}], failed_checks: [{source, code}], ran: [commande], warnings: [{code, jurisdiction?}]}` ; requête
+- Gravités : `error`, `warning`, sinon conseil (`info` des règles, `recommendation` de la cuisine) ; résultats triés des erreurs aux conseils
+- Messages : clé du contrôle (`finding-below-min`…) ou `checks-<domaine>-<code>` (`checks-stair-riser-too-high`, `checks-plumb-counter-slope`…) ; valeurs et limites relayées, aucun seuil dans la commande
+- `rule_status` : statut de la règle citée au référentiel (`verified`, `unverified`)
+- Un contrôle en erreur va dans `failed_checks` ; les autres résultats restent
+- `level_id` : passé aux contrôles qui le prennent, escaliers de ce niveau seulement, résultats d'autres niveaux écartés
+- `warnings` : `no_regulatory_check` quand le référentiel n'a aucune règle pour la juridiction du projet
+- Erreurs : `doc_not_found`, `invalid_input`
+- Story : S24.13
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Seulement ce niveau : transmis aux contrôles qui le prennent, résultats d'autres niveaux écartés. |
+| `severity_min` | `warning`, `error` ou `advice` ou `null` | non | Gravité minimale gardée. |
+| `sources` | tableau de texte ou `null` | non | Seulement ces commandes de contrôle (`stair.check`…). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `failed_checks` | tableau de FailedCheck | oui |  |
+| `findings` | tableau de Finding | oui |  |
+| `ran` | tableau de texte | oui | Contrôles exécutés. |
+| `warnings` | tableau de RunWarning | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command checks.run '{"sources":["stair.check"]}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "failed_checks": [],
+  "findings": [],
+  "ran": [
+    "stair.check"
+  ],
+  "warnings": []
+}
+```
+
+Schéma : [`commands/checks.run.schema.json`](commands/checks.run.schema.json)
 
 ## Registre (`command.*`)
 
@@ -3344,6 +3413,7 @@ Schéma : [`commands/elec.delete.schema.json`](commands/elec.delete.schema.json)
 - En bref : entrée `{doc, control_id, target_ids, link_ids?}` ; relie la commande à chaque point ; une paire déjà reliée reprend sa liaison ; sortie `{link_ids, assembly}` ; `assembly` = montage des points (`simple`, `two_way` ou `impulse`, le plus complet s'ils diffèrent) ; tout ou rien : une cible refusée n'en relie aucune ; inverse : `elec.link_restore`
 - Erreurs : `doc_not_found`, `device_not_found`, `elec_link_incompatible` (l'appareil ne commande pas, la cible n'est pas commandable, ou bouton-poussoir mêlé à d'autres commandes sur un même point), `invalid_input`
 - Story : S08.2
+- Interface (S24.8) : outil Liaison `elec-link` (raccourci L) : la commande cliquée, puis ses points, Entrée appelle `elec.link` une fois ; refusée, la commande reste choisie ; les liaisons du niveau sont tracées en arcs tant que l'outil est actif
 
 Entrée :
 
@@ -3636,6 +3706,7 @@ Schéma : [`commands/elec.panel.update.schema.json`](commands/elec.panel.update.
 - En bref : entrée `{doc, level_id, kind, point: [x, y], height?, suspension?, quantity?, wall_id?, rotation_deg?, device_id?}` ; `height` (appareil mural) en mm au-dessus du sol fini, par défaut celle du type ; `suspension` (appareil au plafond) en mm sous le plafond, 0 par défaut ; sortie `{device_id, room_id?, wall_id?, snap, suggested_wall_id?, suggested_point?, point, height, warnings}` ; `snap` = `attached` (collé, à moins de 200 mm ou mur imposé), `suggested` (libre, face proposée entre 200 et 500 mm) ou `free` ; `point` = point posé (sur la face du mur si accroché) ; `height` = hauteur posée (au plafond : plafond au point moins la suspension) ; `warnings` porte `elec_outside_room` si l'appareil n'est dans aucune pièce (il est posé quand même) ; inverse : `elec.restore`
 - Erreurs : `doc_not_found`, `level_not_found`, `wall_not_found` (mur imposé absent du niveau), `invalid_input` (type inconnu, hauteur négative, quantité nulle, `wall_id` ou `height` pour un appareil au plafond, `suspension` pour un appareil mural ou plus grande que la hauteur du plafond au point)
 - Story : S08.1
+- Interface (S24.8) : un outil `point` par type d'appareil de `data/elec/devices.json` (`outlet`, `switch`, `light`, puis `elec-<type>`) ; un clic à moins de 200 mm d'un mur passe ce `wall_id`, entre 200 et 500 mm l'aperçu montre l'accroche proposée en tireté ; une longueur tapée avant le clic donne `height` (mural) ou `suspension` (plafond)
 
 Entrée :
 
@@ -4950,7 +5021,7 @@ Sortie de la commande :
 ```json
 {
   "help_id": "guide.index",
-  "html": "<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n",
+  "html": "<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.takeoff\">Métrés et estimation</a></li>\n<li><a href=\"help:guide.checks\">Conformité</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n",
   "language": "fr",
   "title": "Guide utilisateur",
   "topic": "panel:help",
@@ -5045,7 +5116,7 @@ Sortie de la commande :
 ```json
 {
   "help_id": "guide.index",
-  "html": "<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n",
+  "html": "<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.takeoff\">Métrés et estimation</a></li>\n<li><a href=\"help:guide.checks\">Conformité</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n",
   "language": "fr",
   "title": "Guide utilisateur",
   "url": "https://plancraft.ptitetete.org/guide/"
@@ -8311,7 +8382,7 @@ aux cloisons. Elle s'arrête sur la face d'un mur qu'elle touche sans le couper 
 
 **write** : Trace des cloisons (type 72/48 par défaut) dont les extrémités s'accrochent aux faces des murs.
 
-- En bref : entrée de `wall.create` sans `thickness`, plus `partitiontype_id?` (défaut : « Cloison 72/48 », `0193d2a0-0000-7000-8000-000000000011`, 73 mm) et `snap?` (mm, défaut 50 ; 0 : pas d'accrochage) ; la première et la dernière extrémité d'une ligne ouverte se posent sur la face de mur la plus proche à moins de `snap` ; sortie `{wall_ids}` ; inverse : `wall.delete` des cloisons créées
+- En bref : entrée de `wall.create` sans `thickness`, plus `partitiontype_id?` (défaut : « Cloison 72/48 », `0193d2a0-0000-7000-8000-000000000011`, 73 mm) et `snap?` (mm, défaut 50 ; 0 : pas d'accrochage) ; la première et la dernière extrémité d'une ligne ouverte se posent sur la face de mur la plus proche à moins de `snap`, en glissant le long de la cloison : l'accrochage ne change jamais sa direction ; dans l'alignement d'un mur, elle rejoint son extrémité, sur l'axe ; un mur parallèle n'accroche pas ; sortie `{wall_ids}` ; inverse : `wall.delete` des cloisons créées
 - Erreurs : celles de `wall.create`, plus `walltype_not_found` (type absent du projet)
 - Story : S03.3
 
@@ -8817,6 +8888,7 @@ Schéma : [`commands/plumb.fixture.list.schema.json`](commands/plumb.fixture.lis
 - En bref : entrée `{doc, level_id, kind, point: [x, y], rotation_deg?, width?, depth?, height?, wall_id?, fixture_id?}` ; dimensions en mm, par défaut celles du type ; sortie `{fixture_id, item_id, point, rotation_deg, size, room_id?, wall_id?, connections: [{kind, point, height}], warnings}` ; inverse : `object.restore`
 - Erreurs : `doc_not_found`, `level_not_found`, `wall_not_found`, `invalid_input` (type inconnu, dimension nulle)
 - Story : S09.1
+- Interface (S24.9) : un outil `point` par type de `data/plumbing/fixtures.json` (`sink`, `wc`, `shower`, puis `plumb-<type>`) ; l'aperçu montre l'emprise de l'appareil, R la tourne de 90° (`rotation_deg`) ; un clic près d'un mur passe ce `wall_id`, dos au mur
 
 Entrée :
 
@@ -8892,6 +8964,7 @@ Schéma : [`commands/plumb.fixture.update.schema.json`](commands/plumb.fixture.u
 - En bref : entrée `{doc, level_id, network, points: [[x, y, z]…], diameter_mm?, material?, pipe_id?}` ; au moins deux points distincts ; une évacuation sans diamètre reçoit le minimum du référentiel pour les appareils en amont ; sortie `{pipe_id, points, connected_to: [fixture_id], diameter_mm?, slope_pct?: [pente|null], crossings?: [{segment, kind: "wall"|"floor", element_id?, point}], warnings?}` ; inverse : `plumb.pipe.restore`
 - Erreurs : `doc_not_found`, `level_not_found`, `invalid_input`
 - Story : S09.2
+- Interface (S24.9) : outil Réseau `plumb-network` (raccourci E, polyligne) : réseau, diamètre (en mm), pente et hauteur de départ dans la barre ; la pente et la hauteur, réglages de l'outil seul, donnent le `z` de chaque point ; le curseur s'accroche aux raccords des sanitaires à moins de 100 mm et en prend la hauteur ; Entrée appelle la commande une fois ; les défauts de `plumb.check` sont tracés sur le plan
 
 Entrée :
 
@@ -9355,10 +9428,41 @@ Schéma : [`commands/prefs.set.schema.json`](commands/prefs.set.schema.json)
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `pricebook.freeze` | write | Fige les prix : copie dans le projet, datés du jour, les prix de la bibliothèque des codes utilisés par l'estimation, en une seule opération annulable. |
 | `pricebook.import` | write | Importe un bordereau CSV : crée ou met à jour les prix par code et donne les lignes refusées. |
 | `pricebook.list` | read | Liste les prix du bordereau de l'utilisateur ou du projet. |
 | `pricebook.restore` | write | Remet un bordereau tel quel (annulation des commandes de prix). |
 | `pricebook.set` | write | Crée ou modifie un prix du bordereau de l'utilisateur ou du projet ; en portée projet, un code seul copie le prix de la bibliothèque avec sa date. |
+
+### `pricebook.freeze`
+
+**write** : Fige les prix : copie dans le projet, datés du jour, les prix de la bibliothèque des codes utilisés par l'estimation, en une seule opération annulable.
+
+- En bref : entrée `{doc, codes?}` ; sortie `{frozen: [{code, unit_price_cents, copied_on}], skipped: [code]}` ; annulation : bordereau du projet précédent (`pricebook.restore`), une seule opération
+- Copie dans le projet, datés du jour, les prix de la bibliothèque de l'utilisateur ; sans `codes`, ceux des codes cités par les lignes de `estimate.build` ; un prix déjà figé est remplacé par celui de la bibliothèque
+- `skipped` : codes sans prix dans la bibliothèque, laissés tels quels
+- Les prix ne se figent que sur demande : bouton « Figer les prix » du panneau Métrés (S24.12)
+- Erreurs : `nothing_to_freeze` (aucun code à copier, projet inchangé), `doc_not_found`
+- Story : S24.12
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `codes` | tableau de texte ou `null` | non | Codes à figer ; absents : tous les codes des lignes de `estimate.build`. |
+| `doc` | texte | oui | Document visé. |
+| `resolved` | tableau de Price ou `null` | non | Réservé à l'historique : prix déjà copiés, rejoués sans relire la bibliothèque. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `frozen` | tableau de Frozen | oui |  |
+| `skipped` | tableau de texte | oui | Codes sans prix dans la bibliothèque de l'utilisateur, laissés tels quels. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `nothing_to_freeze`.
+
+Schéma : [`commands/pricebook.freeze.schema.json`](commands/pricebook.freeze.schema.json)
 
 ### `pricebook.import`
 
@@ -14479,6 +14583,38 @@ Sortie de la commande :
       "slot": "right"
     },
     {
+      "component": "rooms",
+      "icon": "metier-rooms",
+      "id": "rooms",
+      "name": "Pièces",
+      "refresh": [
+        "surface.report",
+        "lot.report"
+      ],
+      "slot": "right"
+    },
+    {
+      "component": "takeoff",
+      "icon": "table",
+      "id": "takeoff",
+      "name": "Métrés",
+      "refresh": [
+        "takeoff.compute",
+        "estimate.build"
+      ],
+      "slot": "bottom"
+    },
+    {
+      "component": "checks",
+      "icon": "check",
+      "id": "checks",
+      "name": "Conformité",
+      "refresh": [
+        "checks.run"
+      ],
+      "slot": "right"
+    },
+    {
       "component": "outline",
       "icon": "layers",
       "id": "outline",
@@ -15395,8 +15531,9 @@ Schéma : [`commands/view.delete.schema.json`](commands/view.delete.schema.json)
 - SVG : tracés vectoriels en mm du projet, taille physique = étendue ÷ échelle (`scale` imposée ou celle de la vue ; elle fixe aussi la taille des annotations) ; un groupe nommé par catégorie (`walls`, `dimensions`, `labels`, `rooms`…, avec son nom traduit en `<title>`) ; textes en vrais textes (police DejaVu Sans déclarée), éditables ; calques de fond non repris
 - PNG : `width_px` et `height_px`, un seul : l'autre aux proportions du dessin, aucun : grand côté de 2048 pixels (3D : 16:9) ; 16 384 pixels de côté au plus, rendus par tuiles au-delà de la taille de texture du GPU ; fond blanc par défaut (ciel en 3D), `transparent` : canal alpha
 - Commande longue : servie en tâche aux clients MCP qui le demandent
-- Erreurs : `unsupported_view` (3D en SVG), `image_too_large` (chemin `/width_px` ou `/height_px`), `invalid_input` (`view_id` manquant), `view_not_found`, `level_not_found`, `invalid_scale`, `render_unavailable`, `io_error`
-- Story : S12.10
+- Navigateur (S14.22) : fichier écrit dans la mémoire de la page puis proposé au téléchargement ; PNG dessiné par le rendu logiciel, 8192 pixels de côté au plus ; PNG de la vue 3D pas encore disponible (`render_unavailable`)
+- Erreurs : `unsupported_view` (3D en SVG), `image_too_large` (chemin `/width_px` ou `/height_px`), `render_too_large` (navigateur, plus de 8192 pixels de côté, chemin `/width_px`), `invalid_input` (`view_id` manquant), `view_not_found`, `level_not_found`, `invalid_scale`, `render_unavailable`, `io_error`
+- Story : S12.10, S14.22
 
 Entrée :
 
@@ -15423,7 +15560,7 @@ Sortie :
 | `unit` | texte | oui | `mm` (SVG) ou `px` (PNG). |
 | `width` | nombre | oui | Largeur : mm pour le SVG, pixels pour le PNG. |
 
-Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `invalid_scale`, `io_error`, `level_not_found`, `render_unavailable`, `unsupported_view`, `view_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `invalid_scale`, `io_error`, `level_not_found`, `render_too_large`, `render_unavailable`, `unsupported_view`, `view_not_found`.
 
 Schéma : [`commands/view.export.schema.json`](commands/view.export.schema.json)
 
@@ -15431,7 +15568,7 @@ Schéma : [`commands/view.export.schema.json`](commands/view.export.schema.json)
 
 **session** : Cadre dans la vue tous les objets du niveau affiché.
 
-- En bref : entrée `{doc, view_id, object_ids?}` ; cadre les objets donnés ou tout le niveau affiché, avec 5 % de marge ; niveau vide : cadre de 10 × 10 m autour de l'origine ; sortie `{view_id, bbox}`
+- En bref : entrée `{doc, view_id, object_ids?}` ; cadre les objets donnés (murs, pièces : S24.7) ou tout le niveau affiché, avec 5 % de marge ; niveau vide : cadre de 10 × 10 m autour de l'origine ; sortie `{view_id, bbox}`
 - Erreurs : `doc_not_found`, `view_not_found`, `object_not_found`
 - Story : S06.1
 
@@ -15623,9 +15760,9 @@ Schéma : [`commands/view.plan.set.schema.json`](commands/view.plan.set.schema.j
 
 **read** : Rend une vue du projet en image PNG, cadrée sur une zone ou des objets, avec repères facultatifs.
 
-- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view` peut être l'identifiant d'une élévation (S06.3) ou d'une coupe (S06.4) : dessin cadré en entier, sans grille ; `view` peut aussi être l'identifiant d'une feuille (S11.1) : toute la feuille au 1:1 en mm papier (`scale` `1:1`, `bbox` `[0, 0, largeur, hauteur]`), image aux proportions du papier, grand côté de 2048 pixels par défaut ; `view: "3d"` rend la vue 3D (S06.2) en perspective avec ombres, `scale: "perspective"`, depuis la caméra de la vue ou, avec `object_ids` ou `bbox`, cadrée automatiquement dessus ; `level_id` n'y montre que ce niveau ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
-- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_unavailable` (aucun adaptateur graphique, même logiciel)
-- Story : S02.4, S06.2 (vue `3d`)
+- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view` peut être l'identifiant d'une élévation (S06.3) ou d'une coupe (S06.4) : dessin cadré en entier, sans grille ; `view` peut aussi être l'identifiant d'une feuille (S11.1) : toute la feuille au 1:1 en mm papier (`scale` `1:1`, `bbox` `[0, 0, largeur, hauteur]`), image aux proportions du papier, grand côté de 2048 pixels par défaut ; `view: "3d"` rend la vue 3D (S06.2) en perspective avec ombres, `scale: "perspective"`, depuis la caméra de la vue ou, avec `object_ids` ou `bbox`, cadrée automatiquement dessus ; `level_id` n'y montre que ce niveau ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU ; dans le navigateur, images 2D dessinées par le rendu logiciel du cœur (mêmes maillages, même échantillonnage), vue `3d` pas encore disponible (`render_unavailable`)
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_too_large` (navigateur, plus de 8192 pixels de côté), `render_unavailable` (aucun adaptateur graphique, même logiciel)
+- Story : S02.4, S06.2 (vue `3d`), S14.22 (navigateur)
 
 Entrée :
 
@@ -15651,7 +15788,7 @@ Sortie :
 | `scale` | texte | oui | Échelle de la vue `1:50` ; `perspective` pour la vue 3D. |
 | `width` | entier (min 0) | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `level_not_found`, `object_not_found`, `render_unavailable`, `view_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `level_not_found`, `object_not_found`, `render_too_large`, `render_unavailable`, `view_not_found`.
 
 Schéma : [`commands/view.render.schema.json`](commands/view.render.schema.json)
 

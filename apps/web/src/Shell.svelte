@@ -257,6 +257,25 @@
       for (const p of pts.slice(1)) g.lineTo(p[0], p[1]);
       g.stroke();
     };
+    // Liaisons électriques en arcs, outil Liaison actif (S24.8/REQ-07).
+    for (const l of o.links ?? []) line(l, 2, rgba(o.links_rgba));
+    // Défauts du réseau de plomberie et sanitaires raccordés (S24.9/REQ-09 à REQ-11).
+    for (const i of o.issues ?? []) {
+      line(i.points, i.error ? 5 : 3, rgba(o.issues_rgba));
+      const m = i.points[Math.floor((i.points.length - 1) / 2)];
+      if (m && i.label) {
+        g.fillStyle = rgba(o.issues_rgba);
+        g.font = "12px sans-serif";
+        g.textAlign = "start";
+        g.fillText(`▲ ${i.label}`, m[0] + 6, m[1] - 6);
+      }
+    }
+    g.fillStyle = rgba(o.connected_rgba ?? [0, 0, 0, 255]);
+    for (const p of o.connected ?? []) {
+      g.beginPath();
+      g.arc(p[0], p[1], 5, 0, Math.PI * 2);
+      g.fill();
+    }
     // Proposition en attente (S14.13/REQ-01) : tireté magenta, longueurs, objets en conflit.
     const p = o.proposal;
     if (p) {
@@ -279,6 +298,10 @@
     for (const l of o.opening ?? []) line(l, 2, rgba(o.opening_rgba));
     for (const m of o.marks ?? []) line(m.points, m.width, rgba(m.rgba));
     line(o.preview, 2, rgba(o.preview_rgba));
+    // Accroche proposée d'un appareil, en tireté (S24.8/REQ-03).
+    g.setLineDash([8, 6]);
+    line(o.suggestion ?? [], 2, rgba(o.preview_rgba));
+    g.setLineDash([]);
     g.fillStyle = rgba(o.preview_rgba);
     for (const p of o.preview) {
       g.beginPath();

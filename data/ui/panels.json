@@ -82,6 +82,36 @@
       "help_id": "guide.export"
     },
     {
+      "id": "rooms",
+      "component": "rooms",
+      "icon": "metier-rooms",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["surface.report", "lot.report"],
+      "help_id": "guide.rooms"
+    },
+    {
+      "id": "takeoff",
+      "component": "takeoff",
+      "icon": "table",
+      "slot": "bottom",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["takeoff.compute", "estimate.build"],
+      "help_id": "guide.takeoff"
+    },
+    {
+      "id": "checks",
+      "component": "checks",
+      "icon": "check",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["checks.run"],
+      "help_id": "guide.checks"
+    },
+    {
       "id": "outline",
       "component": "outline",
       "icon": "layers",
@@ -100,6 +130,16 @@
       "open": false,
       "refresh": [],
       "help_id": "guide.index"
+    },
+    {
+      "id": "elec",
+      "component": "elec",
+      "icon": "panel",
+      "slot": "right",
+      "mode": "advanced",
+      "open": false,
+      "refresh": ["elec.panel.list", "elec.circuit.list", "elec.list"],
+      "help_id": "guide.start"
     }
   ]
 }

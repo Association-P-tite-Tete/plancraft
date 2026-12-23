@@ -112,6 +112,12 @@ impl PlanFrame {
         }
     }
 
+    /// Pastille de rayon `r` pixels au point `p` (mm) : raccordement d'un sanitaire (S24.9).
+    pub fn draw_dot(&mut self, p: Point, r: f64, rgba: [u8; 4]) {
+        let c = self.view.to_screen(p);
+        draw_disc(&mut self.image, c, r, rgba);
+    }
+
     /// Trace une ligne (points en mm) en tireté par-dessus l'image (S14.13/REQ-01).
     pub fn draw_dashed(&mut self, points: &[Point], rgba: [u8; 4]) {
         let px: Vec<[f64; 2]> = points.iter().map(|p| self.view.to_screen(*p)).collect();
