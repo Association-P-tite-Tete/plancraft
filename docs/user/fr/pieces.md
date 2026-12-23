@@ -28,4 +28,12 @@ Dans **{{t:menu-view-panels}}**, le panneau **{{t:panel-rooms-name}}** liste les
 avec leurs surfaces. Un clic sélectionne la pièce et la cadre, un double clic la renomme. Cochez
 des pièces puis ouvrez **{{t:panel-lots-title}}** pour les réunir en un lot.
 
+## Tantièmes
+
+En mode avancé, l'onglet **{{t:panel-shares-title}}** répartit une base (1000, 10000…) entre les
+lots selon leur surface pondérée (`shares.compute`). Chaque usage de pièce a son coefficient, et
+chaque lot un coefficient de situation (étage, orientation, vue) : modifiez-les dans le tableau
+(`weighting.set`). La somme des tantièmes égale toujours la base. Le tableau s'exporte en tableur
+(`shares.export`). Les coefficients fournis sont indicatifs : le géomètre valide la répartition.
+
 Voir aussi : [murs](murs.md), [niveaux](niveaux.md).

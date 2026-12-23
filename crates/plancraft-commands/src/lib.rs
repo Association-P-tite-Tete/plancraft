@@ -134,6 +134,7 @@ pub mod schedule;
 pub mod section;
 pub mod selection;
 pub mod sh3d;
+pub mod shares;
 pub mod sheet;
 pub mod site;
 pub mod siteplan;

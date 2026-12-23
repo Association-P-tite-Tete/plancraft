@@ -340,6 +340,8 @@
     "section.update",
     "selection.get",
     "selection.set",
+    "shares.compute",
+    "shares.export",
     "sheet.create",
     "sheet.delete",
     "sheet.list",
@@ -478,6 +480,8 @@
     "walltype.list",
     "walltype.restore",
     "walltype.update",
+    "weighting.restore",
+    "weighting.set",
     "window.place"
   ]
 }

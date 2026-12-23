@@ -106,6 +106,16 @@ panel-rooms-select-hint = Clic : sélectionner et cadrer ; double clic : renomme
 panel-lots-create = Créer le lot ({ $count } pièce(s))
 panel-rooms-unverified-badge = non vérifiée
 panel-rooms-unverified-badge-hint = Valeur calculée avec une règle pas encore vérifiée sur le texte officiel.
+panel-shares-title = Tantièmes
+panel-shares-base = Base
+panel-shares-situation = Situation
+panel-shares-situation-of = Coefficient de situation du lot { $lot }
+panel-shares-weighted = Pondérée
+panel-shares-shares = Tantièmes
+panel-shares-coefficient = Coefficient
+panel-shares-coefficient-of = Coefficient de l'usage { $usage }
+panel-shares-empty = Aucun lot privatif : créez les lots dans l'onglet Lots.
+panel-shares-hint = Coefficients indicatifs, sans valeur réglementaire : à valider par le géomètre. Champ vidé : valeur fournie.
 
 # Panneau Métrés et estimation (S24.12)
 panel-takeoff-name = Métrés

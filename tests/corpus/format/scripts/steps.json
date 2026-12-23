@@ -1592,6 +1592,17 @@
      "plumbing"
     ]
    }
+  },
+  {
+   "since": 69,
+   "id": "wgt",
+   "command": "weighting.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_types": {
+     "cellar": 0.4
+    }
+   }
   }
  ]
 }

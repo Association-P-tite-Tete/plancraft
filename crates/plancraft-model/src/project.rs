@@ -192,6 +192,11 @@ pub struct Project {
     /// dans un seul lot.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lots: Vec<Lot>,
+    /// Pondération des surfaces (S05.8) : coefficients propres au projet par usage de pièce et
+    /// coefficients de situation par lot ; ce qui n'y est pas vient des valeurs indicatives
+    /// fournies (`data/lots/weighting.json`).
+    #[serde(default, skip_serializing_if = "Weighting::is_empty")]
+    pub weighting: Weighting,
     /// Diagnostics immobiliers (S21.1).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diagnostics: Vec<crate::Diagnostic>,
@@ -2591,7 +2596,9 @@ pub fn derived_id(base: ProjectId, n: u32, tag: &[u8]) -> ProjectId {
 }
 
 /// Usage d'une pièce (S05.1/REQ-07) ; libellés traduits par `room-usage-<usage>`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum RoomUsage {
     Living,
@@ -2670,6 +2677,25 @@ pub struct Room {
     /// Lot auquel la pièce est rattachée (S05.5) ; absent : pièce sans lot.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lot_id: Option<ProjectId>,
+}
+
+/// Pondération des surfaces d'un projet (S05.8).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Weighting {
+    /// Coefficient par usage de pièce (cave 0,5…), qui remplace la valeur fournie.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub room_types: BTreeMap<RoomUsage, f64>,
+    /// Coefficient de situation par lot (étage, orientation, vue), 1 par défaut.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub lots: BTreeMap<ProjectId, f64>,
+}
+
+impl Weighting {
+    /// Aucun coefficient propre au projet.
+    pub fn is_empty(&self) -> bool {
+        self.room_types.is_empty() && self.lots.is_empty()
+    }
 }
 
 /// Nature d'un lot (S05.5/REQ-02) : logement, local professionnel, cave, garage, stationnement,
@@ -2881,6 +2907,7 @@ impl Project {
             phases: BTreeMap::new(),
             phase_styles: BTreeMap::new(),
             lots: Vec::new(),
+            weighting: Weighting::default(),
             diagnostics: Vec::new(),
             electrical_links: Vec::new(),
             electrical_panels: Vec::new(),

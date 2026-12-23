@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Exporte les surfaces pondérées et les tantièmes par lot en XLSX, ODS ou CSV.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "empty_lot",
+    "invalid_input",
+    "write_failed"
+  ],
+  "input": {
+    "$defs": {
+      "TableFormat": {
+        "description": "Format du fichier.",
+        "enum": [
+          "xlsx",
+          "ods",
+          "csv"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "base": {
+        "description": "Base de répartition.",
+        "format": "uint64",
+        "minimum": 1,
+        "type": "integer",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "format": {
+        "$ref": "#/$defs/TableFormat",
+        "x-plancraft-mode": "simple"
+      },
+      "locale": {
+        "description": "Langue des libellés et des nombres (`fr`, `en`…) ; absente : celle du projet.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "path": {
+        "description": "Fichier à écrire.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "path",
+      "format",
+      "base"
+    ],
+    "title": "ExportInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "path": {
+        "type": "string"
+      },
+      "rows": {
+        "description": "Lots écrits.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "path",
+      "rows"
+    ],
+    "title": "ExportOutput",
+    "type": "object"
+  },
+  "title": "shares.export"
+}

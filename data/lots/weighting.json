@@ -1,0 +1,12 @@
+{
+  "comment": "Pondération des surfaces (S05.8) : coefficient par usage de pièce, appliqué à la surface au sol de la pièce. Valeurs indicatives usuelles, sans caractère normatif : chaque projet les remplace par weighting.set, et le géomètre valide la répartition. Un usage absent, ou une pièce sans usage, compte pour 1.",
+  "room_types": {
+    "cellar": 0.5,
+    "garage": 0.5,
+    "attic": 0.5,
+    "storage": 0.5,
+    "technical_room": 0.5,
+    "veranda": 0.6,
+    "laundry": 0.8
+  }
+}

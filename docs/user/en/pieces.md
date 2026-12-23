@@ -28,4 +28,12 @@ In **{{t:menu-view-panels}}**, the **{{t:panel-rooms-name}}** panel lists the ro
 with their areas. A click selects and frames the room, a double click renames it. Tick rooms, then
 open **{{t:panel-lots-title}}** to group them into a unit.
 
+## Shares
+
+In advanced mode, the **{{t:panel-shares-title}}** tab splits a base (1000, 10000…) between the
+lots by weighted area (`shares.compute`). Each room use has its coefficient, and each lot a
+situation coefficient (floor, orientation, view): change them in the table (`weighting.set`). The
+shares always add up to the base. The table exports to a spreadsheet (`shares.export`). The
+supplied coefficients are indicative: the surveyor confirms the split.
+
 See also: [walls](murs.md), [levels](niveaux.md).
