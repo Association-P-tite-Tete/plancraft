@@ -233,6 +233,7 @@ error-format-not-supported = "{ $name }" is in the { $format_id } format, which 
 
 # S25.2
 error-storage-failed = The preferences cannot be saved to "{ $path }".
+error-nothing-to-freeze = Nothing to freeze: no code in use has a price in your library.
 
 # Built-in assistant (S14.13)
 error-assistant-not-configured = No assistant is set up: add a provider's API key, or connect an external agent over MCP.
