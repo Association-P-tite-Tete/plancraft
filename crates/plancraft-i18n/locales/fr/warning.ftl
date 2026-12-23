@@ -12,6 +12,7 @@ warning-profile-missing = Le projet n'a pas de profil réglementaire : toutes le
 warning-elec-outside-room = L'appareil électrique { $device_id } n'est dans aucune pièce.
 warning-elec-light-without-control = Le point lumineux { $device_id } n'a aucune commande.
 warning-viewport-clipped = La vue déborde du cadre de la fenêtre « { $viewport_id } » à cette échelle : elle est rognée au cadre.
+warning-marker-name-hidden = Le nom du repère « { $name } » est trop grand pour la fenêtre « { $viewport_id } » : il n'est pas dessiné. Agrandissez la fenêtre ou raccourcissez le nom.
 warning-price-missing = Ligne sans prix : comptée à zéro.
 warning-price-not-found = Prix demandé introuvable dans le bordereau.
 warning-unit-mismatch = Le prix n'a pas l'unité de la ligne : ligne comptée à zéro.

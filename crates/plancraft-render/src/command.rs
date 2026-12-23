@@ -415,7 +415,7 @@ impl Query<Workspace> for ViewRender {
         }
         // Schéma unifilaire d'un tableau (S08.3/REQ-07) : l'identifiant du tableau sert de vue.
         if let Some(x) = plancraft_commands::elec_circuit::by_view(p, &input.view) {
-            let (scene, bbox) = crate::elec::diagram_scene(p, x);
+            let (scene, bbox) = crate::elec::diagram_scene(p, x, None);
             return self.render_drawing(scene, bbox, x.id, 1, [w.max(1), h.max(1)]);
         }
         let d = plan_drawing(ws, &input, [w.max(1), h.max(1)])?;

@@ -9,7 +9,7 @@
 //! La scène se dessine à l'échelle 1:1 : traits, hachures et textes, définis en mm papier dans
 //! les styles, gardent l'épaisseur qu'ils ont sur le papier.
 
-use plancraft_commands::sheet::{placement, plan_level, PlacedView, Placement};
+use plancraft_commands::sheet::{placement, plan_level, PlacedView, Placement, TRADE_STYLES};
 use plancraft_commands::CommandError;
 use plancraft_model::{Project, ProjectId, Sheet, ViewNetwork, Viewport};
 
@@ -30,11 +30,14 @@ const TITLE_BASE_MM: f64 = 6.5;
 const TITLE_SCALE_BASE_MM: f64 = 1.5;
 /// Écart entre le cadre d'une vue et son titre posé dessous, en mm.
 const TITLE_GAP_MM: f64 = 2.0;
+/// Écart entre le bord haut du cadre d'une vue et son titre posé dedans, en mm.
+const TITLE_INSET_MM: f64 = 1.5;
+/// Largeur en dessous de laquelle un titre ne passe pas à la ligne, en mm.
+const TITLE_MIN_WIDTH_MM: f64 = 60.0;
+/// Interligne d'un titre sur plusieurs lignes.
+const TITLE_PITCH_MM: f64 = 7.5;
 /// Interligne des mentions sous l'échelle.
 const TITLE_NOTE_PITCH_MM: f64 = 4.0;
-
-/// Styles des plans de métier.
-const TRADE_STYLES: [&str; 3] = ["electricite", "plomberie", "toiture"];
 
 /// Dessin d'une vue posée, dans le repère de la vue, et niveau de scène à retenir.
 fn view_scene(
@@ -113,7 +116,7 @@ fn view_scene(
             Ok((scene, Some(sp.id)))
         }
         PlacedView::Diagram(x) => {
-            let (scene, _) = crate::elec::diagram_scene(p, x);
+            let (scene, _) = crate::elec::diagram_scene(p, x, Some(pl.rect[2] * f64::from(scale)));
             Ok((scene, Some(x.id)))
         }
     }
@@ -303,7 +306,7 @@ fn frame_item(sheet: &Sheet) -> Item {
 }
 
 /// Titre de la vue, son échelle et ses mentions, centrés sous le cadre de la fenêtre. Sans place
-/// libre à cet endroit, ils restent en bas du cadre. `drawn` : tout ce que porte déjà la feuille.
+/// libre à cet endroit, ils vont en bas du cadre, au-dessus de lui, puis en haut du cadre. `drawn` : tout ce que porte déjà la feuille.
 fn title_items(p: &Project, sheet: &Sheet, vp: &Viewport, drawn: &[Item]) -> Vec<Item> {
     let Some((pl, v, _)) = placement(p, vp) else {
         return Vec::new();
@@ -336,7 +339,17 @@ fn title_items(p: &Project, sheet: &Sheet, vp: &Viewport, drawn: &[Item]) -> Vec
     };
     let r = vp.rect_mm;
     let x = r[0] + r[2] / 2.0;
-    let mut rows = vec![(title, TITLE_MM, TITLE_BASE_MM)];
+    let title =
+        plancraft_geom::dimension::wrap_text(&title, TITLE_MM, r[2].max(TITLE_MIN_WIDTH_MM));
+    let lines = title.len();
+    let mut rows: Vec<(String, f64, f64)> = title
+        .into_iter()
+        .enumerate()
+        .map(|(k, t)| {
+            let above = (lines - 1 - k) as f64 * TITLE_PITCH_MM;
+            (t, TITLE_MM, TITLE_BASE_MM + above)
+        })
+        .collect();
     if !matches!(v, PlacedView::Diagram(_)) {
         let s = tr("sheet-title-scale", "scale", scale.to_string());
         rows.push((s, TITLE_SCALE_MM, TITLE_SCALE_BASE_MM));
@@ -354,7 +367,7 @@ fn title_items(p: &Project, sheet: &Sheet, vp: &Viewport, drawn: &[Item]) -> Vec
         rows.push((text, TITLE_SCALE_MM, TITLE_SCALE_BASE_MM));
     }
     let last = rows.iter().map(|r| r.2).fold(f64::INFINITY, f64::min);
-    let top = TITLE_MM + rows[0].2;
+    let top = TITLE_MM + rows.first().map_or(TITLE_BASE_MM, |r| r.2);
     let half = [
         rows.iter()
             .map(|(t, size, _)| crate::text::width(t, *size))
@@ -372,7 +385,7 @@ fn title_items(p: &Project, sheet: &Sheet, vp: &Viewport, drawn: &[Item]) -> Vec
             c[0] + half[0],
             c[1] + half[1],
         ];
-        let on_paper = box_[1] >= f[1] + TITLE_GAP_MM;
+        let on_paper = box_[1] >= f[1] + TITLE_GAP_MM && box_[3] <= f[3] - TITLE_GAP_MM;
         let shared = sheet.viewports.iter().any(|o| {
             let q = o.rect_mm;
             o.id != vp.id
@@ -385,11 +398,24 @@ fn title_items(p: &Project, sheet: &Sheet, vp: &Viewport, drawn: &[Item]) -> Vec
         (on_paper, shared, free)
     };
     let below = top + TITLE_GAP_MM;
-    let dy = match (look(below), look(0.0)) {
-        ((true, false, true), _) => below,
-        (_, (_, _, true)) => 0.0,
-        ((true, true, true), _) => below,
-        _ => 0.0,
+    let above = last - r[3] - TITLE_GAP_MM;
+    let inside_top = top - r[3] + TITLE_INSET_MM;
+    let clear = |dy: f64, may_share: bool| {
+        let (on_paper, shared, free) = look(dy);
+        on_paper && free && (may_share || !shared)
+    };
+    let dy = if clear(below, false) {
+        below
+    } else if look(0.0).2 {
+        0.0
+    } else if clear(above, false) {
+        above
+    } else if look(inside_top).2 {
+        inside_top
+    } else if clear(below, true) {
+        below
+    } else {
+        0.0
     };
     let mut out = Vec::new();
     for (text, size, base) in rows {
