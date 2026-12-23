@@ -105,6 +105,27 @@ test("REQ-02 : annuler l'import ne change rien", async ({ page, context }) => {
   await expect(page.locator("[data-site-result]")).toHaveCount(1);
 });
 
+test("REQ-10 : position tapée champ par champ, gardée au survol du plan", async ({ page, context }) => {
+  await cadastre(context);
+  await start(page);
+  const lat = page.locator("[data-site-lat]");
+  await lat.fill("43.6");
+  await lat.press("Tab");
+  for (const x of [500, 560, 620]) await page.mouse.move(x, 400);
+  await expect(page.locator("[data-site-lon]")).toBeFocused();
+  await expect(lat).toHaveValue("43.6");
+  await page.locator("[data-site-lon]").fill("1.44");
+  await page.locator("[data-site-lon]").press("Tab");
+  const saved = () =>
+    page.evaluate(async () => (await window.plancraft.backend.call("ui_call", { command: "site.get", args: {} })).location);
+  await expect.poll(saved).toMatchObject({ lat: 43.6, lon: 1.44 });
+  // Champ vidé : la valeur enregistrée revient, elle ne passe pas à 0.
+  await lat.fill("");
+  await lat.press("Tab");
+  await expect(lat).toHaveValue("43.6");
+  expect(await saved()).toMatchObject({ lat: 43.6, lon: 1.44 });
+});
+
 // Texte du panneau comparé plutôt que l'élément cherché : un échec montre ce qui est affiché.
 for (const [name, options] of [["réseau coupé", { offline: true }], ["service en panne", { status: 503 }]]) {
   test(`REQ-03 : ${name}, contour à la main proposé`, async ({ page, context }) => {

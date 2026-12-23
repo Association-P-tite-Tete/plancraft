@@ -446,6 +446,70 @@ fn schema_d_un_groupe_plus_long_qu_une_rangee() {
     );
 }
 
+/// #550 : la largeur se demande ; un nom de tableau très long passe à la ligne.
+#[test]
+fn schema_a_la_largeur_demandee() {
+    let mut t = T::new();
+    let panel = t.panel();
+    let rcd = t.run(
+        "elec.panel.add_device",
+        json!({"panel_id": panel, "kind": "rcd", "rcd_type": "AC"}),
+    )["equipment_id"]
+        .clone();
+    for _ in 0..14 {
+        t.circuit(&panel, json!({"usage": "sockets", "rcd_id": rcd}));
+    }
+    let name = "Tableau de répartition du logement principal et de la dépendance ".repeat(4);
+    t.run(
+        "elec.panel.update",
+        json!({"panel_id": panel, "name": name.trim()}),
+    );
+    let mut heights = Vec::new();
+    // A4 en portrait, A3 par défaut, A2, et une largeur plus petite qu'une colonne.
+    for (width, limit) in [
+        (Some(190.0), 190.0),
+        (None, 400.0),
+        (Some(574.0), 574.0),
+        (Some(5.0), 48.0),
+    ] {
+        let mut input = json!({"panel_id": panel});
+        if let Some(w) = width {
+            input["width_mm"] = json!(w);
+        }
+        let out = t.run("elec.panel.diagram", input);
+        let w = out["paper_mm"][0].as_f64().unwrap();
+        assert!(w <= limit, "{width:?} : {w}");
+        assert_readable(&out["diagram"]);
+        heights.push(out["paper_mm"][1].as_f64().unwrap());
+    }
+    assert!(
+        heights[0] > heights[1] && heights[1] > heights[2],
+        "{heights:?}"
+    );
+    // Un différentiel par circuit : son libellé ne dépasse pas en bout de rangée.
+    let panel = t.panel();
+    for _ in 0..12 {
+        let rcd = t.run(
+            "elec.panel.add_device",
+            json!({"panel_id": panel, "kind": "rcd", "rcd_type": "AC"}),
+        )["equipment_id"]
+            .clone();
+        t.circuit(&panel, json!({"usage": "sockets", "rcd_id": rcd}));
+    }
+    let out = t.run("elec.panel.diagram", json!({"panel_id": panel}));
+    assert!(out["paper_mm"][0].as_f64().unwrap() <= 400.0);
+    assert_readable(&out["diagram"]);
+    for bad in [0.0, -10.0] {
+        let e = t
+            .exec(
+                "elec.panel.diagram",
+                json!({"panel_id": panel, "width_mm": bad}),
+            )
+            .unwrap_err();
+        assert_eq!(e.code, "invalid_input");
+    }
+}
+
 /// REQ-09 : circuit de plaque de cuisson : section et calibre de la règle FR ; prises en
 /// 1,5 mm² : 16 A ; sans valeur pour l'usage : il faut les donner.
 #[test]

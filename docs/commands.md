@@ -3666,8 +3666,8 @@ Schéma : [`commands/elec.panel.delete.schema.json`](commands/elec.panel.delete.
 
 **read** : Donne le schéma unifilaire d'un tableau, en vue vectorielle à poser sur une feuille.
 
-- En bref : entrée `{doc, panel_id}` ; sortie `{view_id, paper_mm: [largeur, hauteur], diagram: {lines: [{a, b, object_id?}], texts: [{at, text, height_mm}], bbox}}` ; schéma unifilaire en mm papier (y vers le haut) : arrivée, rail, un groupe par différentiel puis les circuits sans différentiel, puis les autres équipements ; 12 colonnes par rangée au plus (largeur d'une feuille A3), la suite passe à la rangée suivante, reliée à gauche ; par circuit : disjoncteur, numéro, calibre, section, usage (ou libellé), points sur maximum ; `object_id` = équipement ou circuit dessiné ; `view_id` = identifiant du tableau, à passer à `view.render` ou à une planche
-- Erreurs : `doc_not_found`, `panel_not_found`
+- En bref : entrée `{doc, panel_id, width_mm?}` ; sortie `{view_id, paper_mm: [largeur, hauteur], diagram: {lines: [{a, b, object_id?}], texts: [{at, text, height_mm}], bbox}}` ; schéma unifilaire en mm papier (y vers le haut) : arrivée, rail, un groupe par différentiel puis les circuits sans différentiel, puis les autres équipements ; `width_mm` = largeur du schéma (400 par défaut, le cadre d'une A3 ; une fenêtre de feuille impose la sienne si le schéma n'y tient pas) ; au-delà, la suite passe à la rangée suivante, reliée à gauche ; par circuit : disjoncteur, numéro, calibre, section, usage (ou libellé), points sur maximum ; `object_id` = équipement ou circuit dessiné ; `view_id` = identifiant du tableau, à passer à `view.render` ou à une planche
+- Erreurs : `doc_not_found`, `panel_not_found`, `invalid_input` (largeur nulle ou négative)
 - Story : S08.3
 
 Entrée :
@@ -3676,6 +3676,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `doc` | texte | oui |  |
 | `panel_id` | texte | oui |  |
+| `width_mm` | nombre ou `null` | non | Largeur du schéma en mm papier : les circuits passent à la rangée suivante au-delà ; par défaut 400, le cadre d'une feuille A3 en paysage. Une rangée porte au moins un circuit. |
 
 Sortie :
 
@@ -11542,17 +11543,25 @@ Il est produit par le script `scripts/samples/make_sample.json` (`plancraft-cli 
 `cargo test -p plancraft-cli --test sample` le rejoue et le compare au fichier fourni
 (`PLANCRAFT_UPDATE_SAMPLE=1` pour le régénérer après un changement de format).
 
+Un second exemple, `assets/samples/maison-de-ville.plancraft`, est une maison de ville à rénover :
+cave, rez-de-chaussée et étage, murs existants doublés, trois escaliers, toiture avec lucarnes,
+mobilier, cuisine, eau et évacuations, tableau et circuits, chauffage réversible, trois planches A0.
+C'est le projet à ouvrir par défaut pour développer et essayer une fonction sur un cas complet. Il
+est produit par `scripts/samples/make_maison_de_ville.json` et gardé à jour par le même test. Les
+projets du banc de performance (`plancraft-bench`) restent distincts.
+
 | Commande | Nature | Résumé |
 | --- | --- | --- |
-| `sample.open` | session | Ouvre une copie du projet d'exemple fourni (maison de plain-pied d'environ 90 m²), sans chemin de fichier : l'enregistrer demande un nouveau chemin. |
+| `sample.open` | session | Ouvre une copie d'un projet d'exemple fourni (maison de plain-pied d'environ 90 m², ou maison de ville à rénover sur trois niveaux), sans chemin de fichier : l'enregistrer demande un nouveau chemin. |
 
 ### `sample.open`
 
-**session** : Ouvre une copie du projet d'exemple fourni (maison de plain-pied d'environ 90 m²), sans chemin de fichier : l'enregistrer demande un nouveau chemin.
+**session** : Ouvre une copie d'un projet d'exemple fourni (maison de plain-pied d'environ 90 m², ou maison de ville à rénover sur trois niveaux), sans chemin de fichier : l'enregistrer demande un nouveau chemin.
 
-- En bref : entrée `{language?}` ; sortie `{doc, project_id}` ; ouvre une copie sans chemin de fichier
+- En bref : entrée `{language?, sample?}` ; sortie `{doc, project_id}` ; ouvre une copie sans chemin de fichier
 - La copie reçoit un identifiant de projet et des dates propres ; son historique est vide
 - Enregistrer la copie demande un chemin (`project.save` sans `path` : `path_required`) : le fichier fourni reste intact
+- `sample` : `single_storey` (par défaut, maison de plain-pied) ou `townhouse` (maison de ville)
 - Sans exemple dans la langue demandée, l'exemple français est ouvert
 - Annulation : `project.close`
 - Erreur : `sample_unavailable` (exemple illisible)
@@ -11563,6 +11572,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `language` | texte ou `null` | non | Langue de l'exemple (BCP 47) ; sans exemple dans cette langue, l'exemple français. |
+| `sample` | `single_storey`, `townhouse` | non | Exemple à ouvrir ; par défaut la maison de plain-pied. |
 
 Sortie :
 
@@ -12281,8 +12291,8 @@ Schéma : [`commands/sheet.delete.schema.json`](commands/sheet.delete.schema.jso
 
 **read** : Liste les feuilles dans l'ordre de leur numéro, avec format, cadre et fenêtres de vue (échelle, centre, partie visible, rognage).
 
-- En bref : entrée `{doc}` ; sortie `{sheets: [{sheet_id, number, name, format, orientation, size_mm: [largeur, hauteur], margins_mm, frame_mm: [xmin, ymin, xmax, ymax], viewports: [{viewport_id, view_id, kind: "plan"|"elevation"|"section"|"missing", view_name?, rect_mm, scale?, scale_override?, center?, center_fixed, window?, clipped}]}]}`
-- `scale` : échelle effective ; `window` : partie du dessin visible dans le cadre ; `clipped` : le dessin déborde du cadre et y est rogné ; `missing` : l'élévation ou la coupe posée a été supprimée (cadre vide).
+- En bref : entrée `{doc}` ; sortie `{sheets: [{sheet_id, number, name, format, orientation, size_mm: [largeur, hauteur], margins_mm, frame_mm: [xmin, ymin, xmax, ymax], viewports: [{viewport_id, view_id, kind: "plan"|"elevation"|"section"|"missing", view_name?, rect_mm, scale?, scale_override?, center?, center_fixed, window?, clipped, hidden_names?}]}]}`
+- `scale` : échelle effective ; `window` : partie du dessin visible dans le cadre ; `clipped` : le dessin déborde du cadre et y est rogné ; `hidden_names` : noms de repères de coupe ou d'élévation trop grands pour le cadre, non dessinés ; `missing` : l'élévation ou la coupe posée a été supprimée (cadre vide).
 - Story : S11.1
 
 Entrée :
@@ -12530,6 +12540,7 @@ Schéma : [`commands/site.feature.place.schema.json`](commands/site.feature.plac
 - En bref : entrée `{doc}` ; sortie `{parcel: {id, polygon, area_mm2, perimeter_mm, area_m2, perimeter_m}|null, north_deg, ground_ngf_m, level0_ngf_m}` ; lecture seule
 - `area_m2` et `perimeter_m` arrondis à 0,01 (affichage, REQ-04).
 - `parcel.source` : provenance d'une parcelle importée du cadastre (référence, millésime, contenance), absente pour un contour saisi à la main (S24.15, panneau Terrain).
+- `timezone_manual` : le fuseau diffère de celui déduit du lieu ; le panneau Terrain le redonne à `site.set_location` quand seule la position change.
 - Story : S20.1
 
 Entrée :
@@ -12550,6 +12561,7 @@ Sortie :
 | `parcel` | ParcelOutput ou `null` | non | Parcelle, ou `null`. |
 | `plans` | tableau de SitePlan | oui | Vues de plan de masse (S20.3). |
 | `sun` | SunSetting ou `null` | non | Instant d'ensoleillement montré en 3D (S06.8). |
+| `timezone_manual` | booléen | oui | Fuseau horaire choisi à la main : il diffère de celui déduit du lieu. À redonner à `site.set_location` pour le garder. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
@@ -16161,7 +16173,8 @@ feuille. Échelles proposées 1:5, 1:10, 1:20, 1:50, 1:100, 1:200, 1:500, et tou
 libre ; sans échelle, celle de la vue. Sans centre réglé, la fenêtre centre l'emprise des objets du
 niveau de la vue (limitée à son cadrage enregistré), ou le dessin entier d'une élévation ou d'une
 coupe, recalculé quand le modèle change. Le dessin est rogné au cadre ; s'il déborde, l'avertissement
-`viewport_clipped` le signale. Le dessin d'une feuille utilise le style standard ; la vue 3D
+`viewport_clipped` le signale. Un nom de repère de coupe ou d'élévation trop grand pour la fenêtre
+n'est pas dessiné : l'avertissement `marker_name_hidden` donne son nom. Le dessin d'une feuille utilise le style standard ; la vue 3D
 arrivera avec S06.2.
 
 | Commande | Nature | Résumé |
@@ -16198,7 +16211,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `viewport_id` | texte | oui |  |
-| `warnings` | tableau de Warning | oui | `viewport_clipped` si le dessin déborde du cadre (il y est rogné). |
+| `warnings` | tableau de Warning | oui | `viewport_clipped` si le dessin déborde du cadre (il y est rogné) ; `marker_name_hidden` si le nom d'un repère de coupe ou d'élévation est trop grand pour le cadre (il n'est pas dessiné). |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_scale`, `sheet_not_found`, `view_not_found`.
 
@@ -16250,7 +16263,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `viewport_id` | texte | oui |  |
-| `warnings` | tableau de Warning | oui | `viewport_clipped` si le dessin déborde du cadre (il y est rogné). |
+| `warnings` | tableau de Warning | oui | `viewport_clipped` si le dessin déborde du cadre (il y est rogné) ; `marker_name_hidden` si le nom d'un repère de coupe ou d'élévation est trop grand pour le cadre (il n'est pas dessiné). |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_scale`, `viewport_not_found`.
 
