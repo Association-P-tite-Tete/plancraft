@@ -18,6 +18,9 @@ const READS = new Set([
   "ui_export_dialog",
   "ui_export_status",
   "ui_export_cancel",
+  "ui_task_start",
+  "ui_task_status",
+  "ui_task_cancel",
 ]);
 
 /** Actions des boutons qui demandent un fichier : traitées par la page. */
@@ -30,7 +33,8 @@ const DIALOGS = new Set(["export", "print"]);
  * @param {{ call(name: string, args: string): string }} app cœur WebAssembly
  * @param {{ redraw(): void, file(action: string): Promise<unknown>, openRecent?(path: string): Promise<unknown>,
  *   dialog?(name: string | null): void, exportFile?(request: object): object, cancelExport?(): void,
- *   print?(sheetIds: string[] | null): unknown }} page
+ *   print?(sheetIds: string[] | null): unknown, startTask?(command: string, args: object): object,
+ *   cancelTask?(): void }} page
  */
 export function webBackend(app, page) {
   const listeners = new Set();
@@ -84,6 +88,12 @@ export function webBackend(app, page) {
     if (name === "ui_export") return page.exportFile(args.request);
     if (name === "ui_export_cancel" && page.cancelExport) {
       page.cancelExport();
+      return null;
+    }
+    // Tâche longue d'un panneau (S24.15), calculée dans un worker par la page.
+    if (name === "ui_task_start" && page.startTask) return page.startTask(args.command, args.args ?? {});
+    if (name === "ui_task_cancel" && page.cancelTask) {
+      page.cancelTask();
       return null;
     }
     if (name === "ui_print") {

@@ -21,6 +21,8 @@ or an AI assistant.
 ## Find your way
 
 - The toolbar at the top holds the drawing tools; **{{t:tool-select}}** goes back to selection.
+- A tool with a shortcut shows its letter in the palette: type it in the view to pick the tool.
+  A letter typed while drawing or entering a value does not change the tool.
 - The view in the middle shows the current level; **{{t:menu-view-fit}}** frames the whole plan.
 - The right panel shows the properties of the selected object and the log.
 - Every action can be undone with **{{t:menu-edit-undo}}** (Ctrl+Z), including the assistant's

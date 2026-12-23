@@ -101,14 +101,14 @@
 
 <style>
   .host { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-  .tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+  /* Le menu des panneaux se cale sur la barre, pas sur son bouton : il reste dans le panneau. */
+  .tabs { position: relative; display: flex; flex-wrap: wrap; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--line); }
   .tab { display: inline-flex; align-items: center; border-bottom: 2px solid transparent; }
   .tab.shown { border-color: var(--accent); }
   .tab button { border: none; background: none; padding: 2px 4px; display: inline-flex; gap: 4px; align-items: center; font-size: 0.923rem; color: var(--muted); }
   .tab.shown .pick { color: var(--ink); font-weight: 600; }
   /* Cibles d'au moins 24 px (WCAG 2.2, 2.5.8). */
   .tab button, .more > button { min-width: 24px; min-height: 24px; justify-content: center; }
-  .more { position: relative; }
   .more > button { border: none; background: none; padding: 2px 4px; }
   .menu { position: absolute; z-index: 2; right: 0; top: 100%; display: flex; flex-direction: column; background: var(--paper, #fff); border: 1px solid var(--line); }
   .menu button { border: none; background: none; text-align: left; padding: 4px 8px; display: inline-flex; gap: 6px; white-space: nowrap; }

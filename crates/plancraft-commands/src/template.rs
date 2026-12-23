@@ -180,6 +180,7 @@ pub(crate) fn instantiate(
         phase_styles: t.phase_styles,
         // Lots du gabarit (S05.5) : ses pièces y restent rattachées.
         lots: t.lots,
+        weighting: t.weighting,
         // Diagnostics (S21.1) : propres au bien, jamais repris dans un gabarit.
         diagnostics: Vec::new(),
         electrical_links: t.electrical_links,

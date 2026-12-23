@@ -34,6 +34,7 @@ panel-defects-name = Defects
 panel-levels-name = Levels and layers
 panel-help-name = Help
 panel-outline-name = Objects
+panel-materials-name = Materials
 panel-empty = No project open
 panel-close = Close panel
 
@@ -107,6 +108,19 @@ panel-rooms-select-hint = Click: select and frame; double click: rename
 panel-lots-create = Create the lot ({ $count } room(s))
 panel-rooms-unverified-badge = unverified
 panel-rooms-unverified-badge-hint = Value computed with a rule not yet checked against the official text.
+panel-shares-title = Shares
+panel-shares-base = Base
+panel-shares-total = Total
+panel-shares-situation = Situation
+panel-shares-situation-of = Situation coefficient of lot { $lot }
+panel-shares-weighted = Weighted
+panel-shares-shares = Shares
+panel-shares-coefficient = Coefficient
+panel-shares-coefficient-of = Coefficient for use { $usage }
+panel-shares-empty = No private lot: create the lots in the Lots tab.
+panel-shares-not-closed = Lot { $number }, { $name }: room not closed, left out of the shares.
+panel-shares-no-weight = Every weighted area is zero: no shares were split. Enter a coefficient above 0.
+panel-shares-hint = Indicative coefficients with no regulatory value: to be confirmed by the surveyor. Cleared field: supplied value.
 
 # Takeoff and estimate panel (S24.12)
 panel-takeoff-name = Takeoff
@@ -148,3 +162,20 @@ panel-checks-all = All checks
 panel-checks-version = version { $version }
 panel-checks-verified-on = verified on { $date }
 panel-checks-failed = Check { $source } could not run ({ $code }).
+panel-checks-tab = Checks
+panel-decency-title = Decent housing
+panel-decency-criterion-area = Habitable area
+panel-decency-criterion-ceiling-height = Ceiling height
+panel-decency-criterion-volume = Habitable volume
+panel-decency-lot = Lot { $number }
+panel-decency-whole = Whole dwelling
+panel-decency-met = criteria met
+panel-decency-not-met = criteria not met
+panel-decency-min = min. { $value }
+panel-decency-no-room = No closed main room (living room, dining room, bedroom, office).
+panel-decency-empty = No lot of the dwelling type.
+panel-decency-no-rule = No decent housing rule for the project's country.
+panel-decency-hint = One main room must reach the area and the height, or the volume. Equipment and energy performance are not checked.
+
+# Site panel (S24.15)
+panel-site-name = Site

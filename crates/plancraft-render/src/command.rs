@@ -415,7 +415,7 @@ impl Query<Workspace> for ViewRender {
         }
         // Schéma unifilaire d'un tableau (S08.3/REQ-07) : l'identifiant du tableau sert de vue.
         if let Some(x) = plancraft_commands::elec_circuit::by_view(p, &input.view) {
-            let (scene, bbox) = crate::elec::diagram_scene(p, x);
+            let (scene, bbox) = crate::elec::diagram_scene(p, x, None);
             return self.render_drawing(scene, bbox, x.id, 1, [w.max(1), h.max(1)]);
         }
         let d = plan_drawing(ws, &input, [w.max(1), h.max(1)])?;
@@ -718,6 +718,20 @@ pub struct PickOutput {
     /// Point touché `[x, y, z]` en mm.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub point: Option<[f64; 3]>,
+    /// Face touchée, pour `material.pick` et `material.apply` (S24.14).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub face: Option<PickFace>,
+}
+
+/// Face d'un objet sous le pixel : une pièce pour le dessus d'un plancher qu'elle couvre, le mur
+/// porteur pour un doublage.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct PickFace {
+    pub object_id: ProjectId,
+    /// Face nommée : `left`, `right`, `floor`, `ceiling`, `top`, `bottom` ; absente : l'objet
+    /// entier.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub face: Option<&'static str>,
 }
 
 /// `view.3d.pick` : sélection dans la vue 3D par lancer de rayon (S06.2/REQ-10), sans GPU.
@@ -735,17 +749,24 @@ impl Query<Workspace> for View3dPick {
         let v = plancraft_commands::view3d::view3d(ws, &input.doc, &input.view_id)?;
         let viewport = input.viewport.unwrap_or(DEFAULT_SIZE);
         let scene = crate::model3d::scene_3d(p, v);
-        let hit = crate::view3d::pick(&scene, &v.camera(p), viewport, input.pixel);
+        let camera = v.camera(p);
+        let hit = crate::view3d::pick(&scene, &camera, viewport, input.pixel);
+        let (o, d) = camera.ray(viewport, input.pixel);
         Ok(match hit {
             Some((id, part, point)) => PickOutput {
                 object_id: Some(id),
                 part: Some(part.to_owned()),
                 point: Some(point),
+                face: crate::material::face_at(p, &scene, o, d).map(|f| PickFace {
+                    object_id: f.object_id,
+                    face: f.face,
+                }),
             },
             None => PickOutput {
                 object_id: None,
                 part: None,
                 point: None,
+                face: None,
             },
         })
     }

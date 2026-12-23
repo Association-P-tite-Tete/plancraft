@@ -52,6 +52,8 @@ tool-niche = Niche
 tool-rooms = Detect rooms
 tool-text = Label
 tool-table = Area schedule
+tool-brush = Brush
+tool-eyedropper = Eyedropper
 tool-outlet = Socket
 tool-switch = Switch
 tool-light = Light point
@@ -132,3 +134,15 @@ tool-plumb-outdoor-tap = Outdoor tap
 # Context menu tools (S24.17)
 tool-edit-mirror = Mirror
 tool-edit-array = Array
+
+# Site trade tools (S24.15)
+tool-site-parcel = Parcel outline
+tool-site-access = Access
+tool-site-parking = Parking
+tool-site-fence = Fence
+tool-site-tree = Tree
+tool-site-water = Water connection
+tool-site-electricity = Electricity connection
+tool-site-sewer = Sewer
+tool-site-telecom = Telecoms
+tool-site-gas = Gas

@@ -482,6 +482,10 @@ pub struct ParcelOutput {
     pub area_m2: f64,
     /// Périmètre en m, à 0,01 près (affichage).
     pub perimeter_m: f64,
+    /// Provenance d'une parcelle importée (référence cadastrale, millésime, contenance),
+    /// absente pour un contour saisi à la main (S24.15/REQ-04).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<plancraft_model::ParcelSource>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -518,6 +522,7 @@ pub fn describe(p: &Project) -> GetOutput {
                 perimeter_mm: tenth(perimeter),
                 area_m2: hundredth(area / 1e6),
                 perimeter_m: hundredth(perimeter / 1e3),
+                source: parcel.source.clone(),
             }
         }),
         north_deg: p.site.north_deg,
