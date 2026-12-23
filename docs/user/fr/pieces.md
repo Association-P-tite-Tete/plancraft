@@ -47,6 +47,6 @@ avec la surface posée de chacun. Choisissez un matériau, puis cliquez une face
 (`material.apply`). La **{{t:tool-eyedropper}}** (touche I) reprend le matériau d'une face ;
 **{{t:material-panel-remove}}** l'enlève. Repris sans choisir de matériau, le pinceau garde le dernier.
 
-![Panneau Matériaux et parquet posé dans le séjour](/guide/captures/fr/pieces-materiaux.png)
+![Panneau Matériaux : parquet affecté au sol du séjour, avec sa surface](/guide/captures/fr/pieces-materiaux.png)
 
 Voir aussi : [murs](murs.md), [niveaux](niveaux.md).

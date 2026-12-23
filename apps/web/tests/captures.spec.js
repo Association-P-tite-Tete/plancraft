@@ -22,11 +22,13 @@ const WALL = { fr: ["Mur", "Wall"], en: ["Wall", "Mur"] };
 const TEXTS = {
   fr: {
     living: "Séjour", bedroom: "Chambre", bathroom: "Salle de bain",
-    floor: "Étage", sheet: "Plan du rez-de-chaussée", proposal: "Ajouter une fenêtre à la chambre",
+    floor: "Étage", room: /^Pièce \d$/, oak: "Parquet chêne clair",
+    sheet: "Plan du rez-de-chaussée", proposal: "Ajouter une fenêtre à la chambre",
   },
   en: {
     living: "Living room", bedroom: "Bedroom", bathroom: "Bathroom",
-    floor: "First floor", sheet: "Ground floor plan", proposal: "Add a window to the bedroom",
+    floor: "First floor", room: /^Room \d$/, oak: "Light oak parquet",
+    sheet: "Ground floor plan", proposal: "Add a window to the bedroom",
   },
 };
 
@@ -44,6 +46,20 @@ async function select(page, point) {
   await page.locator("[data-tool=select]").first().click();
   await page.mouse.click(...(await planFrame(page)).at(point));
   await expect.poll(() => page.evaluate(() => window.plancraft.backend.raw("ui_state").selection_count)).toBe(1);
+}
+
+/**
+ * Projet neuf dans la langue de la page (REQ-04) : vues, pièces, matériaux et cartouche prennent
+ * leurs noms dans la langue du projet, choisie par le pays à la création. Les règles restent celles
+ * de la France, dont parlent les pages.
+ */
+async function newProject(page, lang) {
+  if (lang === "fr") return page.locator("[data-file=new]").click();
+  await page.evaluate(() => window.plancraft.backend.call("ui_create_project", { answers: { name: "New project", country: "GB" } }));
+  await ui(page, "project.set_locale", { jurisdiction: "FR", doc_language: "en", locale: "en" });
+  // Le premier niveau s'appelle « RDC » dans toutes les langues.
+  const level_id = await page.evaluate(() => window.plancraft.backend.raw("ui_state").levels.active);
+  await ui(page, "level.update", { level_id, name: "Ground floor" });
 }
 
 const deselect = (page) => ui(page, "selection.set", { object_ids: [] });
@@ -65,6 +81,9 @@ const SCENES = {
     await trade(page, "structure");
     await panels(page, ["inspector"]);
     await select(page, [2500, 0]);
+    // Noms donnés aux pièces détectées : langue du projet.
+    const { rooms } = await ui(page, "room.list", { level_id: c.level });
+    for (const r of rooms) expect(r.name).toMatch(c.text.room);
   },
   async ouvertures(page, c) {
     const win = (wall_id, offset, width, height, sill) =>
@@ -111,6 +130,8 @@ const SCENES = {
     await ui(page, "material.apply", { material_id: "oak_parquet", target: { kind: "face", id: c.rooms[0], face: "floor" } });
     await panels(page, ["materials"]);
     await expect(page.locator("[data-material=oak_parquet] [data-area]")).toBeVisible();
+    // Noms des matériaux : langue du projet, pas celle de l'interface.
+    await expect(page.locator("[data-material=oak_parquet] .name")).toHaveText(c.text.oak);
     await page.locator("[data-material=oak_parquet] button").first().click();
     await action(page, "fit");
   },
@@ -229,6 +250,10 @@ const SCENES = {
     await panels(page, ["site"]);
     await expect(page.locator("[data-site-parcel]")).toBeVisible();
     await action(page, "fit");
+    // Vue élargie à la parcelle entière.
+    const { x, y, width, height } = await page.locator("canvas").first().boundingBox();
+    await page.mouse.move(x + width / 2, y + height / 2);
+    await page.mouse.wheel(0, 260);
   },
   async feuilles(page, c) {
     const { sheet_id } = await ui(page, "sheet.create", { name: c.text.sheet, format: "A3", orientation: "landscape" });
@@ -240,6 +265,7 @@ const SCENES = {
     await ui(page, "titleblock.apply", { titleblock_id: titleblocks[0].titleblock_id, sheet_ids: [sheet_id] });
     await trade(page, "layout");
     await panels(page, ["sheets"]);
+    await action(page, "fit");
     await ui(page, "ui.views.open", { view: { kind: "sheet", id: sheet_id } });
   },
   async export(page) {
@@ -269,7 +295,7 @@ for (const [lang, locale] of Object.entries(LANGS)) {
       await page.goto("./");
       await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
       // L'application démarre sur l'écran d'accueil (S25.1) : projet neuf avant la maison.
-      await page.locator("[data-file=new]").click();
+      await newProject(page, lang);
       mkdirSync(new URL(`${lang}/`, OUT), { recursive: true });
       const [mine, other] = WALL[lang];
       const context = { text: TEXTS[lang] };

@@ -47,6 +47,6 @@ with the area each one covers. Choose a material, then click a face with the **{
 **{{t:material-panel-remove}}** takes it off. Taken up again without choosing a material, the brush
 keeps the last one.
 
-![Materials panel and wood flooring laid in the living room](/guide/captures/en/pieces-materiaux.png)
+![Materials panel: oak parquet assigned to the living room floor, with its area](/guide/captures/en/pieces-materiaux.png)
 
 See also: [walls](murs.md), [levels](niveaux.md).
