@@ -305,19 +305,33 @@ fn frame_item(sheet: &Sheet) -> Item {
     }
 }
 
-/// Largeur donnée au titre d'une vue, en mm : celle de sa fenêtre ; une fenêtre étroite laisse son
-/// titre dépasser, sans atteindre ses voisines de gauche et de droite.
-fn title_width(sheet: &Sheet, vp: &Viewport) -> f64 {
+/// Bords gauche et droit entre lesquels tient le titre d'une vue, en mm : une fenêtre étroite
+/// laisse son titre dépasser, sans atteindre ses voisines ni le bord de la feuille.
+fn title_span(sheet: &Sheet, vp: &Viewport) -> [f64; 2] {
     let r = vp.rect_mm;
-    let side = sheet
-        .viewports
-        .iter()
-        .map(|o| o.rect_mm)
-        .filter(|q| q[1] < r[1] + r[3] && q[1] + q[3] > r[1])
-        .flat_map(|q| [r[0] - (q[0] + q[2]), q[0] - (r[0] + r[2])])
-        .filter(|gap| *gap >= 0.0)
-        .fold(f64::INFINITY, f64::min);
-    r[2].max(TITLE_MIN_WIDTH_MM.min(r[2] + 2.0 * (side - TITLE_GAP_MM)))
+    let (left, right) = (r[0], r[0] + r[2]);
+    let f = sheet.frame();
+    let mut span = [f[0], f[2]];
+    let beside = |q: &[f64; 4]| q[1] < r[1] + r[3] && q[1] + q[3] > r[1];
+    for q in sheet.viewports.iter().map(|o| o.rect_mm).filter(beside) {
+        if q[0] + q[2] <= left {
+            span[0] = span[0].max(q[0] + q[2]);
+        }
+        if q[0] >= right {
+            span[1] = span[1].min(q[0]);
+        }
+    }
+    [
+        left.min(span[0] + TITLE_GAP_MM),
+        right.max(span[1] - TITLE_GAP_MM),
+    ]
+}
+
+/// Milieu d'un texte de demi-largeur `half`, au plus près de `x` entre les bords `span` ; `None`
+/// s'il n'y tient pas.
+fn centered(x: f64, half: f64, span: [f64; 2]) -> Option<f64> {
+    let (a, b) = (span[0] + half, span[1] - half);
+    (a <= b).then(|| x.clamp(a, b))
 }
 
 /// Titre de la vue, son échelle et ses mentions, centrés sous le cadre de la fenêtre. Sans place
@@ -354,8 +368,12 @@ fn title_items(p: &Project, sheet: &Sheet, vp: &Viewport, drawn: &[Item]) -> Vec
         _ => v.name().to_owned(),
     };
     let r = vp.rect_mm;
-    let x = r[0] + r[2] / 2.0;
-    let title = plancraft_geom::dimension::wrap_text(&title, TITLE_MM, title_width(sheet, vp));
+    let span = title_span(sheet, vp);
+    let title = plancraft_geom::dimension::wrap_text(
+        &title,
+        TITLE_MM,
+        r[2].max(TITLE_MIN_WIDTH_MM.min(span[1] - span[0])),
+    );
     let lines = title.len();
     let mut rows: Vec<(String, f64, f64)> = title
         .into_iter()
@@ -392,6 +410,10 @@ fn title_items(p: &Project, sheet: &Sheet, vp: &Viewport, drawn: &[Item]) -> Vec
     ];
     // Titre `dy` plus bas que sa place dans le cadre : traits croisés, autre fenêtre touchée.
     let f = sheet.frame();
+    let middle = r[0] + r[2] / 2.0;
+    let x = centered(middle, half[0], span)
+        .or_else(|| centered(middle, half[0], [f[0], f[2]]))
+        .unwrap_or(middle);
     let look = |dy: f64| {
         let c = [x, r[1] + (top + last) / 2.0 - dy];
         let box_ = [
