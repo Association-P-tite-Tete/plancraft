@@ -75,3 +75,21 @@ panel-dossier-missing = Sections left out for lack of data:
 panel-dossier-warning-rule-unverified = Area computed with an unverified rule
 panel-dossier-warning-ai-render = AI-generated visual, notice added
 panel-dossier-warning-diagnostic-expired = Expired diagnostic, to redo before signing
+
+# Rooms, areas and lots panel (S24.7)
+panel-rooms-name = Rooms
+panel-rooms-tab-rooms = Rooms
+panel-rooms-name-col = Name
+panel-rooms-usage = Use
+panel-rooms-floor = Floor
+panel-rooms-habitable = Habitable
+panel-rooms-total = Level total
+panel-rooms-all-levels = All levels
+panel-rooms-phase = Phase
+panel-rooms-phase-existing = Existing
+panel-rooms-phase-projected = Proposed
+panel-rooms-empty = No closed room on this level: close the walls for a room to appear.
+panel-rooms-select-hint = Click: select and frame; double click: rename
+panel-lots-create = Create the lot ({ $count } room(s))
+panel-rooms-unverified-badge = unverified
+panel-rooms-unverified-badge-hint = Value computed with a rule not yet checked against the official text.
