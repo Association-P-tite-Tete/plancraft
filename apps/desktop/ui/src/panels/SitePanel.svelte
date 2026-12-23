@@ -78,7 +78,7 @@
       if (changed("north")) north = now.north;
       if (changed("ground")) ground = now.ground;
       if (changed("lat") || changed("lon")) [lat, lon] = [now.lat, now.lon];
-      if (changed("sun") && now.sun) [date, time] = now.sun.slice(0, 16).split("T");
+      if (changed("sun")) [date, time] = now.sun ? now.sun.slice(0, 16).split("T") : DEFAULT_SUN;
       saved = now;
       // Plan annulé ou supprimé : ni « créé », ni retraits à coter dessus.
       if (plan && !site?.plans?.some((p) => p.id === plan)) plan = setbacks = null;
@@ -111,15 +111,20 @@
   /** Commande longue, hors du fil de l'interface, avec progression et bouton Annuler. */
   const long = (command, args) => watch(command, (onstatus) => api.task(command, args, onstatus));
 
-  /** Suit une tâche lancée ou reprise par `follow`. */
+  /** Suit une tâche lancée ou reprise par `follow`. Si le projet change entre-temps, sa fin est
+   *  une erreur muette : ni résultat ni message de l'ancien projet dans le nouveau. */
   async function watch(command, follow) {
+    const doc = shown;
     error = null;
     offline = false;
     cancelled = false;
     task = { command, percent: 0, message: "" };
     try {
-      return await follow((s) => (task = { command, percent: s.percent, message: s.message }));
+      const out = await follow((s) => (task = { command, percent: s.percent, message: s.message }));
+      if (doc !== shown) throw { code: "document_changed" };
+      return out;
     } catch (e) {
+      if (doc !== shown) throw e;
       if (e?.code === "cadastre_unreachable") offline = true;
       else if (e?.code === "cancelled") cancelled = true;
       else if (command === "cadastre.search" && e?.code === "parcel_not_found") return { parcels: [] };
@@ -146,11 +151,8 @@
     event?.preventDefault();
     if (task || !query.trim()) return;
     found = null;
-    const doc = shown;
     try {
-      const out = await long("cadastre.search", { query: query.trim() });
-      // Projet changé pendant la recherche : ses résultats ne vont pas dans l'autre.
-      if (doc === shown) found = results(out);
+      found = results(await long("cadastre.search", { query: query.trim() }));
     } catch {}
   }
 
@@ -216,10 +218,16 @@
     } catch {}
   }
 
+  // Champ vidé (`null` pour un champ numérique) : la valeur enregistrée revient, s'il y en a une.
+  const empty = (v) => v === "" || v === null || v === undefined;
+
   async function setLocation() {
+    if (empty(lat)) lat = saved.lat ?? "";
+    if (empty(lon)) lon = saved.lon ?? "";
+    if (empty(lat) || empty(lon) || (lat === saved.lat && lon === saved.lon)) return;
     const la = Number(lat);
     const lo = Number(lon);
-    if (!Number.isFinite(la) || !Number.isFinite(lo) || lat === "" || lon === "") return;
+    if (!Number.isFinite(la) || !Number.isFinite(lo)) return;
     // Un fuseau choisi à la main reste ; sinon il suit le lieu.
     const timezone = site?.timezone_manual ? { timezone: site.location.timezone } : {};
     await call("site.set_location", { lat: la, lon: lo, ...timezone }).catch(() => {});

@@ -299,6 +299,55 @@ describe("panneau Terrain (S24.15)", () => {
     await waitFor(() => expect(ui(backend.calls, "site.set_location")).toEqual([{ lat: 43.6, lon: 1.44 }]));
   });
 
+  it("REQ-10 : vider latitude ou longitude rend la valeur enregistrée, sans l'écrire à 0", async () => {
+    setBackend((backend = engine({ site: { location: { lat: 60, lon: 6, timezone: "Etc/UTC" } } })));
+    const { container } = mount();
+    for (const [key, value] of [["lat", "60"], ["lon", "6"]]) {
+      const field = container.querySelector(`[data-site-${key}]`);
+      await waitFor(() => expect(field.value).toBe(value));
+      await fireEvent.input(field, { target: { value: "" } });
+      await fireEvent.change(field);
+      await waitFor(() => expect(field.value).toBe(value));
+    }
+    expect(ui(backend.calls, "site.set_location")).toHaveLength(0);
+  });
+
+  it("projet sans position : un champ vidé reste vide, rien n'est écrit", async () => {
+    setBackend((backend = engine()));
+    const { container } = mount();
+    await waitFor(() => expect(ui(backend.calls, "site.get").length).toBeGreaterThan(0));
+    const [lat, lon] = ["lat", "lon"].map((k) => container.querySelector(`[data-site-${k}]`));
+    await fireEvent.input(lon, { target: { value: "6" } });
+    await fireEvent.input(lat, { target: { value: "60" } });
+    await fireEvent.input(lat, { target: { value: "" } });
+    await fireEvent.change(lat);
+    expect(lat.value).toBe("");
+    expect(ui(backend.calls, "site.set_location")).toHaveLength(0);
+  });
+
+  it("REQ-10 : date du soleil annulée, la date par défaut revient", async () => {
+    setBackend((backend = engine({ site: { sun: { datetime: "2026-12-21T09:30:00" } } })));
+    const { container, rerender } = render(SitePanel, onDoc("doc-1", 5));
+    await waitFor(() => expect(container.querySelector("[data-site-date]").value).toBe("2026-12-21"));
+    backend.setSite({});
+    await rerender(onDoc("doc-1", 4));
+    await waitFor(() => expect(container.querySelector("[data-site-date]").value).toBe("2026-06-21"));
+    expect(container.querySelector("[data-site-time]").value).toBe("12:00");
+  });
+
+  it("étude de l'ancien projet : son résultat n'apparaît pas dans le nouveau", async () => {
+    setBackend((backend = engine({ hold: true, site: { parcel } })));
+    const { container, rerender } = render(SitePanel, onDoc("doc-1"));
+    await fireEvent.input(container.querySelector("[data-site-dir]"), { target: { value: "/tmp/soleil" } });
+    await fireEvent.click(container.querySelector("[data-site-study]"));
+    await waitFor(() => expect(container.querySelector("[data-site-task]")).toBeTruthy());
+    await rerender(onDoc("doc-2"));
+    backend.release();
+    await waitFor(() => expect(container.querySelector("[data-site-task]")).toBeNull());
+    expect(container.querySelector("[data-site-images]")).toBeNull();
+    expect(container.querySelector("[data-site-error]")).toBeNull();
+  });
+
   it("recherche de l'ancien projet : résultats absents du nouveau", async () => {
     setBackend((backend = engine({ hold: true })));
     const { container, rerender } = render(SitePanel, onDoc("doc-1"));
