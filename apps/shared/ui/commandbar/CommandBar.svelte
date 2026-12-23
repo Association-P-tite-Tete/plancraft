@@ -142,7 +142,7 @@
       <span class="hint" data-gesture-hint>{t(bar.hint)}</span>
     {/if}
     <code class="command" data-command>{bar.command}</code>
-    <button type="button" class="quit" title={t("commandbar-quit")} onclick={() => apply(pick("select"))}>✕</button>
+    <button type="button" class="quit" title={t("commandbar-quit")} aria-label={t("commandbar-quit")} onclick={() => apply(pick("select"))}>✕</button>
   {:else}
     <span class="chip tool idle" data-chip="tool"><span class="name">{t("commandbar-select")}</span></span>
     <div class="params"></div>
@@ -164,7 +164,7 @@
       onkeydown={searchKeys}
     />
     {#if query.trim()}
-      <ul class="found" role="listbox">
+      <ul class="found">
         {#each found as f (f.tool)}
           <li>
             <button type="button" data-found={f.tool} data-command={f.command} disabled={!f.available} onclick={() => choose(f.tool)}>
@@ -212,8 +212,8 @@
   .params {
     display: flex;
     gap: 6px;
-    flex: 1 1 auto;
-    min-width: 0;
+    /* Ne rétrécit pas : la barre défile au lieu de superposer les réglages. */
+    flex: 1 0 auto;
   }
   .key { color: var(--muted); }
   .param input[type="text"] { width: 7em; }

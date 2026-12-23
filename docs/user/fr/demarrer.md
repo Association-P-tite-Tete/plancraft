@@ -39,6 +39,15 @@ ligne de commande ou par un assistant IA.
 - Le clic droit ouvre le menu de la sélection : dupliquer, symétrie, réseau, supprimer,
   propriétés.
 
+## Utiliser le clavier seul
+
+- F6 passe à la zone suivante de la fenêtre (outils, vue, barre de commande, panneaux), Maj+F6 à
+  la précédente ; Tab va d'un bouton à l'autre.
+- Dans la vue, les flèches déplacent un repère sur la grille (dix fois plus fin avec Maj), Espace
+  clique, Entrée termine le tracé, Échap l'abandonne.
+- Le panneau **{{t:panel-outline-name}}** liste les objets du niveau : flèches pour parcourir,
+  Entrée pour choisir, Maj+Entrée pour ajouter à la sélection.
+
 ## Régler l'application
 
 Ctrl+, ouvre les préférences : langue, unités des nouveaux projets, thème, sauvegarde
