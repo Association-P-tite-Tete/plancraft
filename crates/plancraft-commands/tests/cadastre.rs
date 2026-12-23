@@ -263,6 +263,11 @@ fn req02_req03_req05_import_du_contour() {
     let north = out["north_deg"].as_f64().unwrap();
     assert!((357.5..360.0).contains(&north), "{north}");
     assert_eq!(s["north_deg"], out["north_deg"]);
+    // S24.15/REQ-04 : `site.get` rend la provenance (référence, millésime, contenance) au
+    // panneau Terrain.
+    assert_eq!(s["parcel"]["source"]["reference"], PARCEL);
+    assert_eq!(s["parcel"]["source"]["vintage"], "2026-06-01");
+    assert_eq!(s["parcel"]["source"]["contenance_m2"], json!(740.0));
     // Le projet garde la provenance.
     let p = t.project();
     assert_eq!(p["site"]["parcel"]["source"]["reference"], PARCEL);

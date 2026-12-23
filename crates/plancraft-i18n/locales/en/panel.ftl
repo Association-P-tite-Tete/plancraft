@@ -160,3 +160,6 @@ panel-checks-all = All checks
 panel-checks-version = version { $version }
 panel-checks-verified-on = verified on { $date }
 panel-checks-failed = Check { $source } could not run ({ $code }).
+
+# Site panel (S24.15)
+panel-site-name = Site

@@ -32,6 +32,8 @@ pub enum ViewKind {
     Section,
     Elevation,
     Sheet,
+    /// Plan de masse (S20.3).
+    SitePlan,
 }
 
 /// Moitié de la zone de dessin.
@@ -48,7 +50,7 @@ pub enum Pane {
 pub struct Tab {
     pub tab_id: String,
     pub kind: ViewKind,
-    /// Vue du projet (coupe, élévation, feuille) ; la vue 3D `3d` ; absent pour le plan.
+    /// Vue du projet (coupe, élévation, feuille, plan de masse) ; la vue 3D `3d` ; absent pour le plan.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
     /// Titre traduit.
@@ -175,6 +177,7 @@ fn title(p: &Project, kind: ViewKind, id: Option<&str>) -> Option<String> {
             .iter()
             .find(|s| Some(s.id) == parsed)
             .map(|s| s.name.clone()),
+        ViewKind::SitePlan => crate::siteplan::by_view(p, id?).map(|s| s.name.clone()),
     }
 }
 
@@ -248,7 +251,7 @@ impl Query<Workspace> for UiViewsList {
 #[serde(deny_unknown_fields)]
 pub struct ViewRef {
     pub kind: ViewKind,
-    /// Identifiant de la coupe, de l'élévation ou de la feuille.
+    /// Identifiant de la coupe, de l'élévation, de la feuille ou du plan de masse.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
 }

@@ -19,6 +19,9 @@ export const REFRESH = "plancraft://refresh";
 /** Évènement : la webview nommée reçoit le focus du clavier (S14.14). */
 export const FOCUS_REGION = "plancraft://focus-region";
 
+/** Intervalle de lecture de l'état d'une tâche longue, en millisecondes. */
+const TASK_POLL_MS = 150;
+
 export const api = {
   state: () => backend.call("ui_state"),
   setTool: (name) => backend.call("ui_set_tool", { name }),
@@ -65,6 +68,19 @@ export const api = {
   openRecent: (path) => backend.call("ui_open_recent", { path }),
   /** Appel générique d'un panneau (S24.2) : une commande du registre, sa sortie JSON. */
   call: (command, args = {}) => backend.call("ui_call", { command, args }),
+  /** Tâche longue d'un panneau (S24.15) : même commande que `call`, hors du fil de l'interface.
+   *  `onstatus({ percent, message })` suit la progression ; rend la sortie de la commande. */
+  task: async (command, args = {}, onstatus = () => {}) => {
+    let s = await backend.call("ui_task_start", { command, args });
+    while (s.state === "running") {
+      onstatus(s);
+      await new Promise((r) => setTimeout(r, TASK_POLL_MS));
+      s = await backend.call("ui_task_status");
+    }
+    if (s.state !== "done") throw s.error ?? { code: s.state, message: "" };
+    return s.output;
+  },
+  cancelTask: () => backend.call("ui_task_cancel"),
   /** F1 (S25.4) : panneau Aide ouvert sur l'aide du contexte ; `panel` a le focus. */
   help: (panel) => backend.call("ui_help", { panel: panel ?? null }),
   /** Lien vers le guide publié en ligne (S25.4/REQ-08). */

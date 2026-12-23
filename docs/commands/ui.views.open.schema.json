@@ -19,21 +19,30 @@
       },
       "ViewKind": {
         "description": "Type de vue d'un onglet.",
-        "enum": [
-          "plan",
-          "3d",
-          "section",
-          "elevation",
-          "sheet"
-        ],
-        "type": "string"
+        "oneOf": [
+          {
+            "enum": [
+              "plan",
+              "3d",
+              "section",
+              "elevation",
+              "sheet"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "site_plan",
+            "description": "Plan de masse (S20.3).",
+            "type": "string"
+          }
+        ]
       },
       "ViewRef": {
         "additionalProperties": false,
         "description": "Vue à ouvrir.",
         "properties": {
           "id": {
-            "description": "Identifiant de la coupe, de l'élévation ou de la feuille.",
+            "description": "Identifiant de la coupe, de l'élévation, de la feuille ou du plan de masse.",
             "type": [
               "string",
               "null"
