@@ -33,6 +33,29 @@ position of the placed object.
 It takes from a few seconds to several minutes depending on size and quality; you can cancel it. No AI
 model is used.
 
+## Visit brochure
+
+The {{t:panel-dossier-name}} panel prepares a document for a buyer or a client:
+{{t:panel-dossier-model-visit}}. It holds realistic images of the house, one furnished plan per level,
+the areas, a specification and a page about energy, with room for notes.
+
+1. Choose the version: {{t:panel-dossier-length-full}}, or {{t:panel-dossier-length-short}}.
+2. Click {{t:panel-dossier-preview}} and browse the pages.
+3. On each page, keep the proposed image or use {{t:panel-dossier-image-view}} or a photo, and edit the
+   text. The first line is the lead.
+4. If you wish, give the target energy class, a contact and the property address.
+5. Click {{t:panel-dossier-write}}.
+
+Images look better when rooms are furnished and floor and wall materials are chosen. The first PDF takes
+several minutes; afterwards, only the images of a changed project are computed again.
+
+In the specification, an item is “kept” or “new” according to its phase, and “to be specified” when the
+project does not say. If an energy certificate is attached to the project, it is printed with its dates.
+Otherwise the target class is shown as a target: only a certified assessor issues an energy certificate.
+
+The same panel also makes the {{t:panel-dossier-model-standard}}, a technical document with dimensioned
+plans, areas per unit and diagnostics. Both are made in the desktop application.
+
 ## Exchange with other software
 
 - `export.dxf`: 2D plan for drawing software.

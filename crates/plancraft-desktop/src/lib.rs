@@ -26,6 +26,7 @@ pub mod phase;
 pub mod replace;
 pub mod selection;
 pub mod sheet_editor;
+pub mod task;
 pub mod views;
 
 use std::collections::BTreeMap;
@@ -332,6 +333,8 @@ pub struct Desktop {
     help: help::HelpRequest,
     /// Export en cours ou dernier export du dialogue Exporter (S24.16).
     export: Arc<export::ExportJob>,
+    /// Lecture longue demandée par un panneau (S11.10).
+    task: Arc<export::ExportJob>,
 }
 
 /// Traits dessinés par-dessus la vue (lignes brisées).
@@ -409,6 +412,7 @@ impl Desktop {
             dropping: None,
             help: Default::default(),
             export: Arc::default(),
+            task: Arc::default(),
             lang,
             doc: None,
             log: Arc::default(),

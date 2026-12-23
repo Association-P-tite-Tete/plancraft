@@ -56,6 +56,15 @@ export const api = {
   openRecent: (path) => backend.call("ui_open_recent", { path }),
   /** Appel générique d'un panneau (S24.2) : une commande du registre, sa sortie JSON. */
   call: (command, args = {}) => backend.call("ui_call", { command, args }),
+  /** Lecture longue (S11.10) : lancée, suivie et annulée sans bloquer la fenêtre. */
+  startTask: (command, args) => backend.call("ui_task_start", { command, args }),
+  taskStatus: () => backend.call("ui_task_status"),
+  cancelTask: () => backend.call("ui_task_cancel"),
+  /** Réglages d'un panneau, gardés par projet dans les données de l'application. */
+  panelMemory: (panel) => backend.call("ui_panel_memory", { panel }),
+  setPanelMemory: (panel, value) => backend.call("ui_set_panel_memory", { panel, value }),
+  /** Dialogue de fichier du système ; `save` : nom proposé pour écrire. */
+  pickFile: (extensions, save = null) => backend.call("ui_pick_file", { save, extensions }),
   /** F1 (S25.4) : panneau Aide ouvert sur l'aide du contexte ; `panel` a le focus. */
   help: (panel) => backend.call("ui_help", { panel: panel ?? null }),
   /** Lien vers le guide publié en ligne (S25.4/REQ-08). */

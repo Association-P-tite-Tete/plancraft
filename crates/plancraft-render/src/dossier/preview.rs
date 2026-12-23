@@ -5,11 +5,13 @@ use std::collections::BTreeMap;
 
 use base64::Engine as _;
 use plancraft_commands::{CommandError, CommandInfo, Example, Query, Workspace};
+use plancraft_io::underlay;
 use plancraft_model::ViewPhase;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::options::{Contact, EnergyClass, Equipment, ImageChoice, Length, Quality};
+use super::page::{Page, PAGE};
 use super::studio::{bookmarks, from_file, write_pdf, Studio};
 use super::visit::{compose, Brochure, Chosen, Options, TextSlot};
 use super::{
@@ -175,10 +177,31 @@ pub struct PreviewInput {
     /// Qualité des images ; `draft` par défaut.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quality: Option<Quality>,
+    /// `false` : liste des pages, images et textes seulement, sans calculer d'image.
+    #[serde(default = "yes")]
+    pub image: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 fn first() -> usize {
     1
+}
+
+/// Page en PNG base64, rasterisée depuis son PDF : l'aperçu montre ce qui sera imprimé.
+fn raster(page: &Page, title: &str, lang: &str, now: &str) -> Result<String, CommandError> {
+    let failed = |detail: String| {
+        CommandError::new("io_error")
+            .param("path", String::new())
+            .param("detail", detail)
+    };
+    let pdf = write_pdf(&[page], &[], title, lang, now).map_err(|e| failed(e.0))?;
+    let (reference, _) = underlay::pdf_page_size(&pdf, 1).map_err(|e| failed(format!("{e:?}")))?;
+    let factor = PAGE[0] / 25.4 * PREVIEW_DPI / f64::from(reference);
+    let raster = underlay::rasterize_pdf(&pdf, 1, factor).map_err(|e| failed(format!("{e:?}")))?;
+    Ok(base64::engine::general_purpose::STANDARD.encode(raster.to_png()))
 }
 
 /// Image de la brochure : clé de l'entrée `images`, nom, page.
@@ -195,8 +218,9 @@ pub struct PreviewOutput {
     pub pages: usize,
     /// Titre de la page.
     pub title: String,
-    /// Image PNG de la page, en base64.
-    pub image: String,
+    /// Image PNG de la page, en base64 ; absente avec `image: false`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
     /// Images que `images` peut remplacer, dans l'ordre des pages.
     pub slots: Vec<ImageSlot>,
     /// Textes que `texts` peut remplacer, tels qu'affichés.
@@ -224,8 +248,8 @@ impl CommandInfo for DossierPreview {
     ];
     const LONG_RUNNING: bool = true;
     const EXAMPLES: &'static [Example] = &[Example {
-        input: r#"{"doc": "doc-1", "length": "short", "sections": ["energy"], "energy_target": "C"}"#,
-        output: r#"{"page": 1, "pages": 1}"#,
+        input: r#"{"doc": "doc-1", "length": "short", "sections": ["energy"], "energy_target": "C", "image": false}"#,
+        output: r#"{"page": 1, "pages": 4, "title": "L'énergie", "slots": [], "texts": [], "missing_sections": [], "warnings": []}"#,
     }];
 }
 
@@ -277,32 +301,23 @@ impl Query<Workspace> for DossierPreview {
                 }
             }
         }
-        let mut studio = Studio::new(ws, &request.doc, &p, quality);
-        let page = &mut b.sheets[i].page;
-        studio.fill(&mut [page], &b.slots, |k| {
-            ws.progress((k * 94.0) as u8, Self::SUMMARY_KEY)
-        })?;
-        let failed = |detail: String| {
-            CommandError::new("io_error")
-                .param("path", String::new())
-                .param("detail", detail)
-        };
         let title = b.sheets[i].title.clone();
-        let pdf = write_pdf(&[&b.sheets[i].page], &[], &title, &lang, &ws.now().0)
-            .map_err(|e| failed(e.0))?;
-        let (reference, _) =
-            plancraft_io::underlay::pdf_page_size(&pdf, 1).map_err(|e| failed(format!("{e:?}")))?;
-        let factor = super::page::PAGE[0] / 25.4 * PREVIEW_DPI / f64::from(reference);
-        let raster = plancraft_io::underlay::rasterize_pdf(&pdf, 1, factor)
-            .map_err(|e| failed(format!("{e:?}")))?;
-        studio.tidy();
-        collect(&mut b.warnings, &studio);
+        let mut image = None;
+        if input.image {
+            let mut studio = Studio::new(ws, &request.doc, &p, quality);
+            studio.fill(&mut [&mut b.sheets[i].page], &b.slots, |k| {
+                ws.progress((k * 94.0) as u8, Self::SUMMARY_KEY)
+            })?;
+            image = Some(raster(&b.sheets[i].page, &title, &lang, &ws.now().0)?);
+            studio.tidy();
+            collect(&mut b.warnings, &studio);
+        }
         ws.progress(100, Self::SUMMARY_KEY)?;
         Ok(PreviewOutput {
             page: input.page,
             pages,
             title,
-            image: base64::engine::general_purpose::STANDARD.encode(raster.to_png()),
+            image,
             slots,
             texts: b.texts,
             missing_sections: b.missing,

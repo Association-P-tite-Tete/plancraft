@@ -108,6 +108,8 @@ pub struct TextSlot {
     pub key: String,
     pub title: String,
     pub text: String,
+    /// Page où il est imprimé, à partir de 1.
+    pub page: usize,
 }
 
 #[derive(Debug, Clone)]
@@ -344,6 +346,7 @@ impl<'a> Maker<'a> {
             key: key.to_owned(),
             title: title.to_owned(),
             text,
+            page: self.out.sheets.len() + 1,
         });
         c
     }

@@ -160,14 +160,21 @@ pub struct ExportStatus {
 #[derive(Default)]
 pub struct ExportJob {
     status: Mutex<ExportStatus>,
-    cancel: AtomicBool,
+    pub(crate) cancel: AtomicBool,
     lang: Mutex<String>,
     /// Pause après chaque étape publiée (essais de l'annulation), en millisecondes.
     throttle_ms: std::sync::atomic::AtomicU64,
 }
 
 impl ExportJob {
-    fn status(&self) -> std::sync::MutexGuard<'_, ExportStatus> {
+    /// Nouvelle tâche : état de départ, annulation remise à zéro.
+    pub(crate) fn begin(&self, lang: &str, status: ExportStatus) {
+        self.cancel.store(false, Ordering::SeqCst);
+        *self.lang.lock().unwrap_or_else(|e| e.into_inner()) = lang.to_owned();
+        *self.status() = status;
+    }
+
+    pub(crate) fn status(&self) -> std::sync::MutexGuard<'_, ExportStatus> {
         self.status.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
@@ -225,7 +232,7 @@ fn key_part(command: &str) -> String {
     command.replace(['.', '_'], "-")
 }
 
-fn translated(lang: &str, e: &CommandError) -> UiError {
+pub(crate) fn translated(lang: &str, e: &CommandError) -> UiError {
     UiError {
         code: e.code.clone(),
         message: i18n::translate(lang, &e.message_key, &e.params),
@@ -265,7 +272,7 @@ fn remember(env: &dyn Env, project_id: &str, req: &ExportRequest) {
 
 impl Desktop {
     /// Identifiant du projet affiché (clé des options retenues).
-    fn project_id(&self) -> Option<String> {
+    pub(crate) fn project_id(&self) -> Option<String> {
         let doc = self.doc.as_ref()?;
         Some(self.ws().doc(doc).ok()?.project.id.to_string())
     }
@@ -534,15 +541,16 @@ impl Desktop {
         }
         let (format, input) = self.export_input(&req)?;
         let job = self.export.clone();
-        job.cancel.store(false, Ordering::SeqCst);
-        *job.lang.lock().unwrap_or_else(|e| e.into_inner()) = self.lang.clone();
-        *job.status() = ExportStatus {
-            state: ExportState::Running,
-            format: Some(req.format.clone()),
-            path: Some(req.path.clone()),
-            cancellable: format.long_running,
-            ..Default::default()
-        };
+        job.begin(
+            &self.lang,
+            ExportStatus {
+                state: ExportState::Running,
+                format: Some(req.format.clone()),
+                path: Some(req.path.clone()),
+                cancellable: format.long_running,
+                ..Default::default()
+            },
+        );
         let mut ws = self.ws().clone();
         ws.set_progress(Some(job.clone() as Arc<dyn Progress>));
         let registry = self.registry.clone();

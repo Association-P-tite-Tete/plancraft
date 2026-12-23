@@ -3714,23 +3714,40 @@ les feuilles (catégories `defect`, `defect_mark`, calque PDF « Désordres »).
 - Erreur : `write_failed`
 - Story : S21.3
 
-# Domaine dossier : Dossier acquéreur
+# Domaine dossier : Dossiers
 
 Dossier de vente d'un bien rénové (S11.4) : un PDF qui assemble, dans l'ordre, la page de garde,
 le sommaire, les plans de chaque niveau, les surfaces par lot, le descriptif des travaux, les
-visuels et les diagnostics. Lecture seule : le projet n'est pas modifié.
+visuels et les diagnostics. Et brochure de visite remise à un acheteur ou un client (S11.10) :
+grandes images réalistes, plans meublés, notice, énergie. Lecture seule : le projet n'est pas
+modifié.
 
 ## dossier.generate
 
-- En bref : entrée `{doc, path, template_id?, sections?, renders?, lot_ids?, language?}` ; sortie `{path, pages, missing_sections, warnings}` ; tâche longue par MCP
-- Sections : `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics` (toutes par défaut) ; une section sans donnée est omise et listée dans `missing_sections`
+- En bref : entrée `{doc, path, template_id?: "standard"|"visit", sections?, renders?, lot_ids?, language?, length?, images?, texts?, energy_target?, contact?, show_address?, equipment?, quality?}` ; sortie `{path, pages, missing_sections, warnings}` ; tâche longue par MCP
+- Gabarit `standard`, dossier acquéreur (par défaut). Sections : `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics` (toutes par défaut) ; une section sans donnée est omise et listée dans `missing_sections`
 - Plans : une feuille A4 paysage par niveau, existant puis projeté quand le projet a des phases, légendée au-dessus du cadre ; signets PDF pour chaque partie
 - Surfaces : habitable et Carrez par lot (ou pour l'ensemble du bien), méthode et règle citées sous le tableau ; une règle non vérifiée donne l'avertissement `rule_unverified`
 - Visuels : images PNG ou JPEG lues sur le disque ; une image marquée comme produite par IA porte une mention visible et donne `ai_generated_render`
 - Diagnostics : validité appréciée au jour de génération ; un diagnostic expiré est signalé dans le PDF et donne `diagnostic_expired`
-- Gabarit : `standard` seul pour l'instant
-- Erreurs : `doc_not_found`, `template_not_found`, `write_failed`, `file_not_found`, `unsupported_image`, `io_error`
-- Story : S11.4
+- Gabarit `visit`, brochure de visite (A4 portrait) : rubriques `cover`, `welcome`, `outside`, `rooms`, `plans`, `open_house`, `site`, `notice`, `energy`, `contact` ; `length: "short"` tient en 4 pages. Le projet est montré dans son état après travaux
+- Images de la brochure : cadrées et calculées par le moteur de `render.realistic`, une par façade principale et par pièce principale, puis un plan meublé et une maquette par niveau. `images` remplace l'une d'elles par une vue 3D (`{view_id}`) ou un fichier (`{path}`), avec les clés rendues par `dossier.preview`. Une image déjà calculée resservira tant que le projet et ses réglages n'ont pas changé
+- Textes de la brochure : composés depuis le projet, sans modèle génératif ; `texts` en remplace un, première ligne en accroche
+- Notice : chaque élément est « conservé », « créé » (phase du projet) ou « à préciser » (donnée absente). Les équipements n'ont pas de phase : `equipment: "kept"|"new"` donne leur état ; absent, ils sont créés dans une construction ou une pièce neuve, sinon à préciser
+- Énergie : le DPE rattaché au projet (`diagnostic.add`) avec ses dates ; sinon `energy_target`, imprimé avec « Ce n'est pas un diagnostic » ; sinon aucune lettre. PlanCraft ne calcule pas de DPE
+- Adresse et contact imprimés seulement sur demande (`show_address`, `contact`) ; le client du projet n'est jamais imprimé dans la brochure
+- `quality` : `draft`, `standard` (par défaut) ou `high`. Comptez plusieurs minutes la première fois en `standard`
+- Erreurs : `doc_not_found`, `template_not_found`, `write_failed`, `file_not_found`, `unsupported_image`, `io_error`, `view_not_found`, `render_too_large`
+- Stories : S11.4, S11.10
+
+## dossier.preview
+
+- En bref : entrée `{doc, page?, image?, …choix de la brochure}` ; sortie `{page, pages, title, image?, slots: [{key, title, page}], texts: [{key, title, text, page}], missing_sections, warnings}` ; tâche longue par MCP
+- Image PNG (base64) d'une page de la brochure, sans écrire de fichier ; seules les images de cette page sont calculées, en qualité `draft` par défaut. `image: false` : listes seules, sans aucun calcul d'image
+- `slots` et `texts` donnent les clés et les textes proposés que `images` et `texts` peuvent remplacer
+- Absent du navigateur, comme `dossier.generate` : le calcul des images figerait l'onglet
+- Erreurs : `template_not_found` (seul `visit` a un aperçu), `page_not_found`, `view_not_found`, `file_not_found`, `unsupported_image`
+- Story : S11.10
 
 # Domaine render : Rendus haute définition
 

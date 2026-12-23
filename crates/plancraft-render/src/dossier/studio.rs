@@ -19,9 +19,9 @@ use crate::realistic::{picture, Background, Quality, RealisticCamera, RealisticI
 
 /// À augmenter quand le moteur change ses images : les images gardées sont alors refaites.
 const ENGINE: u32 = 1;
-/// Pixels par millimètre de papier : essai, impression courante (200 points par pouce), grand
-/// format (300).
-const DENSITY: [f64; 3] = [3.2, 8.0, 11.8];
+/// Pixels par millimètre de papier : essai, impression courante (150 points par pouce), grande
+/// qualité (200).
+const DENSITY: [f64; 3] = [3.2, 5.9, 8.0];
 
 /// Calcule les images d'un document.
 pub struct Studio<'a> {

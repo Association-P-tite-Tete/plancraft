@@ -645,6 +645,48 @@ async fn ui_export(
     export::start(&app, request).await
 }
 
+/// Lecture longue d'un panneau (S11.10) : aperçu ou PDF de la brochure, hors du fil de la
+/// fenêtre.
+#[tauri::command]
+fn ui_task_start(
+    shell: tauri::State<'_, Arc<Shell>>,
+    command: String,
+    args: Value,
+) -> Result<plancraft_desktop::export::ExportStatus, UiError> {
+    shell.desktop().task_start(&command, args)
+}
+
+#[tauri::command]
+fn ui_task_status(shell: tauri::State<'_, Arc<Shell>>) -> plancraft_desktop::export::ExportStatus {
+    shell.desktop().task_status()
+}
+
+#[tauri::command]
+fn ui_task_cancel(shell: tauri::State<'_, Arc<Shell>>) {
+    shell.desktop().task_cancel();
+}
+
+#[tauri::command]
+fn ui_panel_memory(shell: tauri::State<'_, Arc<Shell>>, panel: String) -> Value {
+    shell.desktop().panel_memory(&panel)
+}
+
+#[tauri::command]
+fn ui_set_panel_memory(shell: tauri::State<'_, Arc<Shell>>, panel: String, value: Value) {
+    shell.desktop().set_panel_memory(&panel, &value);
+}
+
+/// Fichier choisi dans le dialogue du système : à écrire (`save` : nom proposé) ou à ouvrir ;
+/// `None` si l'utilisateur renonce.
+#[tauri::command]
+async fn ui_pick_file(
+    app: tauri::AppHandle,
+    save: Option<String>,
+    extensions: Vec<String>,
+) -> Option<String> {
+    export::pick(&app, save, &extensions)
+}
+
 #[tauri::command]
 async fn ui_print(app: tauri::AppHandle, sheet_ids: Option<Vec<String>>) -> Result<(), UiError> {
     export::print(&app, sheet_ids)
@@ -841,6 +883,12 @@ fn main() {
             ui_export_status,
             ui_export_cancel,
             ui_print,
+            ui_task_start,
+            ui_task_status,
+            ui_task_cancel,
+            ui_panel_memory,
+            ui_set_panel_memory,
+            ui_pick_file,
             ui_close_dialog,
             ui_help,
             ui_open_url,
