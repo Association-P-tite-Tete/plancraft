@@ -9,6 +9,7 @@
 
 pub mod annotate;
 pub mod commandbar;
+pub mod elec_ui;
 pub mod export;
 pub mod gesture;
 pub mod handles;
@@ -100,6 +101,10 @@ pub const UI_PREFIXES: &[&str] = &[
     "diagnostic-status-",
     "diagnostic-usage-",
     "dossier-section-",
+    // Panneau Tableau (S24.8) : types d'appareils, usages des circuits.
+    "elec-kind-",
+    "elec-circuit-usage-",
+    "elec-panel-equipment-",
     "room-usage-",
     "opening-kind-",
     "elec-kind-",
@@ -157,6 +162,8 @@ pub enum Tool {
     /// Outil conduit par le geste qu'il déclare au registre (S24.1) : point, hôte, segment,
     /// polyligne, contour, rectangle.
     Gesture(Box<gesture::GestureTool>),
+    /// Outil Liaison (S24.8/REQ-05) : une commande puis les points qu'elle pilote, Entrée.
+    Link(elec_ui::LinkTool),
     /// Cote ou annotation posée à la souris (S24.10) : accroches visées, texte en place.
     Annotate(Box<annotate::AnnotateTool>),
 }
@@ -182,6 +189,7 @@ impl Tool {
             Tool::Place(_) => "place",
             Tool::Apply(t) => t.id,
             Tool::Gesture(t) => t.id,
+            Tool::Link(_) => elec_ui::LINK_TOOL,
             Tool::Annotate(t) => t.id,
         }
     }
@@ -370,6 +378,12 @@ pub struct Overlay {
     pub preview: Vec<[f64; 2]>,
     pub selection_rgba: [u8; 4],
     pub preview_rgba: [u8; 4],
+    /// Liaisons électriques en arcs, outil Liaison actif (S24.8/REQ-07).
+    pub links: Vec<Vec<[f64; 2]>>,
+    pub links_rgba: [u8; 4],
+    /// Accroche proposée d'un appareil, à tracer en tireté (S24.8/REQ-03) ; vide sans
+    /// proposition.
+    pub suggestion: Vec<[f64; 2]>,
     /// Aperçu de la proposition en attente (S14.13/REQ-01).
     pub proposal: ProposalOverlay,
     /// Aperçu coté d'une ouverture (S24.4) : traits et couleur.
@@ -1033,6 +1047,10 @@ impl Desktop {
                 self.tune(&mut t);
                 Tool::Wall(Box::new(t))
             }
+            elec_ui::LINK_TOOL => {
+                self.doc_or_err()?;
+                Tool::Link(elec_ui::LinkTool::default())
+            }
             _ if annotate::Kind::of(name).is_some() => {
                 self.doc_or_err()?;
                 let id = plancraft_commands::tools::TOOLS
@@ -1119,6 +1137,10 @@ impl Desktop {
         t.dims = dims;
         t.host = host;
         t.params = self.shared_params(name);
+        // S24.8/REQ-04 : une longueur tapée avant le clic règle la hauteur de l'appareil.
+        if command == elec_ui::PLACE {
+            t.typed_field = elec_ui::kind(&t.params).map(elec_ui::typed_field);
+        }
         // S24.5/REQ-07 : escalier du niveau actif au niveau immédiatement supérieur.
         if command == "stair.create" {
             if let Some(level) = self.active_level() {
@@ -1371,6 +1393,12 @@ impl Desktop {
             }
             gesture::Step::Call(fills) => {
                 params.extend(fills);
+                // S24.8/REQ-02 : appareil mural cliqué près d'un mur, accroché à ce mur.
+                if command == elec_ui::PLACE && !params.contains_key("wall_id") {
+                    if let Some(wall) = self.elec_attach(&params) {
+                        params.insert("wall_id".into(), json!(wall));
+                    }
+                }
                 self.run_gesture_call(id, command, params, hit)
             }
         };
@@ -1939,7 +1967,7 @@ impl Desktop {
             Tool::Apply(t) => t.params = at.params.clone(),
             Tool::Gesture(t) => t.params = at.params.clone(),
             Tool::Annotate(t) => t.set_params(at.params.clone()),
-            Tool::Select | Tool::Place(_) => {}
+            Tool::Select | Tool::Place(_) | Tool::Link(_) => {}
         }
         // `set_tool` a pu retenir l'outil sans ses paramètres : l'état reçu fait foi.
         self.ws().active_tool = Some(at.clone());
@@ -2011,6 +2039,7 @@ impl Desktop {
         let (drawing, typed) = match &self.tool {
             Tool::Wall(t) => (!t.points().is_empty(), t.typed().to_owned()),
             Tool::Gesture(t) => (!t.points().is_empty(), t.typed().to_owned()),
+            Tool::Link(t) => (!t.is_empty(), String::new()),
             // Pas de longueur à taper pendant la pose d'une cote ou d'un texte.
             Tool::Annotate(_) => (false, String::new()),
             Tool::Select | Tool::Place(_) | Tool::Apply(_) => (false, String::new()),
@@ -2040,6 +2069,7 @@ impl Desktop {
                 .to_owned(),
             ),
             Tool::Gesture(t) => Some(t.hint().to_owned()),
+            Tool::Link(_) => Some("gesture-hint-elec-link".to_owned()),
             Tool::Annotate(t) => Some(t.hint().to_owned()),
             _ => None,
         };
@@ -2104,7 +2134,7 @@ impl Desktop {
             Tool::Apply(t) => t.params = params,
             Tool::Gesture(t) => t.params = params,
             Tool::Annotate(t) => t.set_params(params),
-            Tool::Select | Tool::Place(_) => {}
+            Tool::Select | Tool::Place(_) | Tool::Link(_) => {}
         }
         let seen = self.ws().active_tool.clone();
         self.shared_seen = seen;
@@ -2256,6 +2286,23 @@ impl Desktop {
     /// projet, appliquée au segment en cours dans la direction du curseur.
     pub fn type_length(&mut self, text: &str) -> Result<(), UiError> {
         if let Tool::Gesture(t) = &self.tool {
+            if t.points().is_empty() && t.takes_value() {
+                // S24.8/REQ-04 : valeur retenue pour le prochain clic, sans le provoquer.
+                if plancraft_render::tools::parse_length(text, t.unit).is_none() {
+                    return Err(self.ui_error(
+                        "invalid_length",
+                        "commandbar-invalid-length",
+                        json!({ "text": text }),
+                    ));
+                }
+                for _ in 0..t.typed().chars().count() {
+                    self.gesture_input(gesture::Input::Backspace, None)?;
+                }
+                for c in text.chars() {
+                    self.gesture_input(gesture::Input::Char(c), None)?;
+                }
+                return Ok(());
+            }
             if t.points().is_empty() {
                 return Err(self.ui_error("no_segment", "commandbar-no-segment", json!({})));
             }
@@ -2526,6 +2573,21 @@ impl Desktop {
                 };
                 self.gesture_input(gesture::Input::Click(world, host_hit), hit)?;
             }
+            (Tool::Link(_), Pointer::Move(_)) => {}
+            (Tool::Link(_), Pointer::Click(_)) => {
+                if let Some(id) = self.pick(px) {
+                    let doc = self.doc_or_err()?;
+                    let device = self
+                        .ws()
+                        .doc(&doc)
+                        .is_ok_and(|d| elec_ui::is_device(&d.project, id));
+                    if device {
+                        if let Tool::Link(t) = &mut self.tool {
+                            t.click(id);
+                        }
+                    }
+                }
+            }
             (Tool::Annotate(_), _) => {
                 self.annotate_plan(px, world, matches!(event, Pointer::Click(_)))?;
             }
@@ -2764,6 +2826,16 @@ impl Desktop {
                 _ => Ok(()),
             };
         }
+        if let Tool::Link(t) = &mut self.tool {
+            match key {
+                "Enter" => return self.link_finish(),
+                "Escape" if t.is_empty() => self.select_tool(),
+                "Escape" => *t = elec_ui::LinkTool::default(),
+                "Backspace" => t.back(),
+                _ => {}
+            }
+            return Ok(());
+        }
         if let Tool::Annotate(t) = &self.tool {
             if key == "Escape" && t.points().is_empty() && t.asking().is_none() {
                 self.select_tool();
@@ -2822,7 +2894,8 @@ impl Desktop {
             | Tool::Place(_)
             | Tool::Apply(_)
             | Tool::Gesture(_)
-            | Tool::Annotate(_) => Ok(()),
+            | Tool::Annotate(_)
+            | Tool::Link(_) => Ok(()),
             Tool::Wall(_) => self.tool_event(ev),
         }
     }
@@ -2964,13 +3037,18 @@ impl Desktop {
         let viewport = self.viewport;
         let mut selection = self.selected_ids();
         selection.extend(self.hover.iter().copied());
+        if let Tool::Link(t) = &self.tool {
+            selection.extend(t.picked());
+        }
         let preview = match &self.tool {
             Tool::Wall(t) => t.preview(),
             Tool::Place(t) => t.preview(),
             Tool::Gesture(t) => t.preview(),
             Tool::Annotate(t) => t.preview(),
-            Tool::Select | Tool::Apply(_) => Vec::new(),
+            Tool::Select | Tool::Apply(_) | Tool::Link(_) => Vec::new(),
         };
+        let links = self.link_arcs();
+        let suggestion = self.elec_suggestion();
         let ws = self.workspace.clone();
         let ws = ws.lock().unwrap_or_else(|e| e.into_inner());
         if let Err(e) = self.renderer() {
@@ -3011,6 +3089,7 @@ impl Desktop {
             frame.draw_grid(snap.grid_mm);
         }
         frame.draw_guides(&guides);
+        frame.draw_strokes(&links, 2.0, elec_ui::link_rgba());
         frame.draw_selection(&selection);
         for line in self.roof_overlay_lines(&frame) {
             interactive::draw_polyline(&mut frame.image, &line, 2.0, interactive::selection_rgba());
@@ -3043,6 +3122,9 @@ impl Desktop {
         if let Some((kind, p)) = self.snapped() {
             frame.draw_snap_marker(kind, p);
         }
+        if let Some(s) = suggestion {
+            frame.draw_dashed(&s, interactive::preview_rgba());
+        }
         if let Some((mark, p)) = self.aimed() {
             frame.draw_anchor_mark(mark, p);
         }
@@ -3071,14 +3153,20 @@ impl Desktop {
             return Ok(None);
         };
         let viewport = self.viewport;
-        let selection = self.selected_ids();
+        let mut selection = self.selected_ids();
+        selection.extend(self.hover.iter().copied());
+        if let Tool::Link(t) = &self.tool {
+            selection.extend(t.picked());
+        }
         let preview = match &self.tool {
             Tool::Wall(t) => t.preview(),
             Tool::Place(t) => t.preview(),
             Tool::Gesture(t) => t.preview(),
             Tool::Annotate(t) => t.preview(),
-            Tool::Select | Tool::Apply(_) => Vec::new(),
+            Tool::Select | Tool::Apply(_) | Tool::Link(_) => Vec::new(),
         };
+        let links = self.link_arcs();
+        let suggestion = self.elec_suggestion();
         let mut canvas = self.canvas.take().ok_or_else(|| UiError {
             code: "render_unavailable".into(),
             message: i18n::translate(&self.lang, "error-render-unavailable", &Default::default()),
@@ -3143,6 +3231,9 @@ impl Desktop {
                 Vec::new()
             },
             selection_rgba: interactive::selection_rgba(),
+            links: links.iter().map(|l| screen(l)).collect(),
+            links_rgba: elec_ui::link_rgba(),
+            suggestion: suggestion.map(|s| screen(&s)).unwrap_or_default(),
             preview_rgba: if self.stair_check.as_ref().is_some_and(structure::warns) {
                 structure::warn_rgba()
             } else {
@@ -3495,6 +3586,12 @@ impl Desktop {
         self.hover.clone()
     }
 
+    /// Surligne les objets `ids` dans la vue (survol d'un circuit du panneau Tableau,
+    /// S24.8/REQ-13) ; vide : plus rien.
+    pub fn hover_ids(&mut self, ids: Vec<ProjectId>) {
+        self.hover = ids;
+    }
+
     /// Objets surlignés par le survol du journal.
     pub fn hovered(&self) -> &[ProjectId] {
         &self.hover
@@ -3511,6 +3608,7 @@ impl Desktop {
             | Tool::Place(_)
             | Tool::Apply(_)
             | Tool::Gesture(_)
+            | Tool::Link(_)
             | Tool::Annotate(_) => self.created_state(),
         };
         let v = self.view();
@@ -3537,7 +3635,11 @@ impl Desktop {
             drawing_length: match &self.tool {
                 Tool::Wall(t) => t.current_length(),
                 Tool::Gesture(t) => t.current_length(),
-                Tool::Select | Tool::Place(_) | Tool::Apply(_) | Tool::Annotate(_) => None,
+                Tool::Select
+                | Tool::Place(_)
+                | Tool::Apply(_)
+                | Tool::Annotate(_)
+                | Tool::Link(_) => None,
             },
             inline_text: self.inline_text(),
             assistants: self.assistants.load(Ordering::SeqCst),

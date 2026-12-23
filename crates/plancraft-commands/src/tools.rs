@@ -200,6 +200,18 @@ const fn with(mut t: ToolSpec, defaults: &'static str) -> ToolSpec {
     t
 }
 
+/// Outil d'un type d'appareil électrique (S24.8/REQ-01) : `elec.place` avec sa sorte, geste
+/// `point`, palette avancée.
+const fn elec(id: &'static str, defaults: &'static str, icon: &'static str, rank: u32) -> ToolSpec {
+    with(
+        by(
+            tool(id, "elec.place", "electricity", icon, rank, Mode::Advanced),
+            Gesture::Point,
+        ),
+        defaults,
+    )
+}
+
 use Gesture::{Anchors, Point, Polygon, Polyline, Segment};
 use Mode::{Advanced, Simple};
 
@@ -455,6 +467,166 @@ pub const TOOLS: &[ToolSpec] = &[
         "circuit",
         50,
         Advanced,
+    ),
+    // Liaison commande → points commandés (S24.8/REQ-05) : outil propre de la vue.
+    key(
+        tool(
+            "elec-link",
+            "elec.link",
+            "electricity",
+            "switch",
+            45,
+            Advanced,
+        ),
+        "L",
+    ),
+    // Un outil par type d'appareil de data/elec/devices.json (S24.8/REQ-01).
+    elec(
+        "elec-double-switch",
+        r#"{"kind": "double_switch"}"#,
+        "switch",
+        100,
+    ),
+    elec(
+        "elec-two-way-switch",
+        r#"{"kind": "two_way_switch"}"#,
+        "switch",
+        101,
+    ),
+    elec(
+        "elec-intermediate-switch",
+        r#"{"kind": "intermediate_switch"}"#,
+        "switch",
+        102,
+    ),
+    elec(
+        "elec-pilot-light-switch",
+        r#"{"kind": "pilot_light_switch"}"#,
+        "switch",
+        103,
+    ),
+    elec(
+        "elec-push-button",
+        r#"{"kind": "push_button"}"#,
+        "switch",
+        104,
+    ),
+    elec("elec-dimmer", r#"{"kind": "dimmer"}"#, "switch", 105),
+    elec(
+        "elec-shutter-control",
+        r#"{"kind": "shutter_control"}"#,
+        "switch",
+        106,
+    ),
+    elec("elec-wall-light", r#"{"kind": "wall_light"}"#, "light", 107),
+    elec("elec-spotlight", r#"{"kind": "spotlight"}"#, "light", 108),
+    elec(
+        "elec-batten-light",
+        r#"{"kind": "batten_light"}"#,
+        "light",
+        109,
+    ),
+    elec(
+        "elec-waterproof-light",
+        r#"{"kind": "waterproof_light"}"#,
+        "light",
+        110,
+    ),
+    elec(
+        "elec-switched-socket",
+        r#"{"kind": "switched_socket"}"#,
+        "outlet",
+        111,
+    ),
+    elec(
+        "elec-waterproof-socket",
+        r#"{"kind": "waterproof_socket"}"#,
+        "outlet",
+        112,
+    ),
+    elec("elec-rj45", r#"{"kind": "rj45"}"#, "outlet", 113),
+    elec("elec-tv-socket", r#"{"kind": "tv_socket"}"#, "outlet", 114),
+    elec(
+        "elec-usb-socket",
+        r#"{"kind": "usb_socket"}"#,
+        "outlet",
+        115,
+    ),
+    elec(
+        "elec-cable-outlet",
+        r#"{"kind": "cable_outlet"}"#,
+        "outlet",
+        116,
+    ),
+    elec("elec-socket32a", r#"{"kind": "socket32a"}"#, "outlet", 117),
+    elec("elec-hob", r#"{"kind": "hob"}"#, "outlet", 118),
+    elec("elec-oven", r#"{"kind": "oven"}"#, "outlet", 119),
+    elec(
+        "elec-washing-machine",
+        r#"{"kind": "washing_machine"}"#,
+        "outlet",
+        120,
+    ),
+    elec(
+        "elec-dishwasher",
+        r#"{"kind": "dishwasher"}"#,
+        "outlet",
+        121,
+    ),
+    elec("elec-dryer", r#"{"kind": "dryer"}"#, "outlet", 122),
+    elec(
+        "elec-water-heater",
+        r#"{"kind": "water_heater"}"#,
+        "outlet",
+        123,
+    ),
+    elec(
+        "elec-heating-outlet",
+        r#"{"kind": "heating_outlet"}"#,
+        "outlet",
+        124,
+    ),
+    elec(
+        "elec-ev-charger",
+        r#"{"kind": "ev_charger"}"#,
+        "outlet",
+        125,
+    ),
+    elec(
+        "elec-distribution-board",
+        r#"{"kind": "distribution_board"}"#,
+        "panel",
+        126,
+    ),
+    elec(
+        "elec-communication-box",
+        r#"{"kind": "communication_box"}"#,
+        "panel",
+        127,
+    ),
+    elec(
+        "elec-junction-box",
+        r#"{"kind": "junction_box"}"#,
+        "outlet",
+        128,
+    ),
+    elec(
+        "elec-ventilation",
+        r#"{"kind": "ventilation"}"#,
+        "outlet",
+        129,
+    ),
+    elec(
+        "elec-smoke-detector",
+        r#"{"kind": "smoke_detector"}"#,
+        "outlet",
+        130,
+    ),
+    elec(
+        "elec-earth-electrode",
+        r#"{"kind": "earth_electrode"}"#,
+        "outlet",
+        131,
     ),
     // Eau
     with(
