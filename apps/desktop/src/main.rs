@@ -58,6 +58,8 @@ pub struct Shell {
     app: Mutex<Option<tauri::AppHandle>>,
     /// Hauteur de la barre de menus dans la fenêtre (Linux), en pixels logiques × 100.
     menu_top: std::sync::atomic::AtomicU32,
+    /// Hauteur du bandeau de proposition (S14.13), en pixels logiques × 100.
+    band: std::sync::atomic::AtomicU32,
     /// Agrandissement du texte du système, × 100 (S14.14/REQ-06) ; 0 tant qu'il n'est pas mesuré.
     text_scale: std::sync::atomic::AtomicU32,
     /// Replace la fenêtre enfant de la vue (Linux) quand la disposition change.
@@ -74,11 +76,13 @@ impl Shell {
     pub fn layout(&self, window: &tauri::Window) -> Option<Layout> {
         let (s, k) = (window.inner_size().ok()?, window.scale_factor().ok()?);
         let top = f64::from(self.menu_top.load(Ordering::SeqCst)) / 100.0;
+        let band = f64::from(self.band.load(Ordering::SeqCst)) / 100.0;
         let text = f64::from(self.text_scale.load(Ordering::SeqCst)) / 100.0;
         Some(
             Layout::new(s.width, s.height, k)
                 .with_top(top)
-                .with_text(text),
+                .with_text(text)
+                .with_band(band),
         )
     }
 
@@ -137,10 +141,25 @@ impl Shell {
         self.refresh();
     }
 
-    /// Redessine la vue et prévient les panneaux.
+    /// Redessine la vue et prévient les panneaux. Le bandeau de proposition (S14.13) apparaît,
+    /// grandit ou disparaît : la vue et les panneaux sont replacés.
     pub fn refresh(&self) {
+        let band = (self.desktop().band_height() * 100.0) as u32;
+        let moved = self.band.swap(band, Ordering::SeqCst) != band;
         self.dirty.store(true, Ordering::SeqCst);
         if let Some(app) = self.app.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            if moved {
+                let handle = app.clone();
+                let _ = app.run_on_main_thread(move || {
+                    let shell = handle.state::<Arc<Shell>>();
+                    if let Some(w) = handle.get_window(MAIN) {
+                        place_panels(&shell, &w);
+                        #[cfg(target_os = "linux")]
+                        shell.place_view();
+                    }
+                    shell.dirty.store(true, Ordering::SeqCst);
+                });
+            }
             self.place_home(app);
             let _ = app.emit(REFRESH, ());
         }
@@ -244,6 +263,8 @@ struct UiState {
     sheet_edit: Value,
     /// Page demandée au panneau Aide par F1 (S25.4).
     help: plancraft_desktop::help::HelpRequest,
+    /// Proposition en attente et demande à l'assistant (S14.13).
+    proposal: plancraft_desktop::proposal::BandState,
 }
 
 #[tauri::command]
@@ -281,7 +302,53 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
         views: d.views_state(),
         sheet_edit: d.sheet_state(),
         help: d.help_state().clone(),
+        proposal: d.proposal_state(),
     })
+}
+
+/// Ouvre ou ferme le champ de demande à l'assistant (S14.13).
+#[tauri::command]
+fn ui_open_ask(shell: tauri::State<'_, Arc<Shell>>, open: bool) {
+    shell.desktop().open_ask(open);
+    shell.refresh();
+}
+
+/// Envoie une demande à l'assistant (S14.13/REQ-07) ; la réponse arrive par rafraîchissement.
+#[tauri::command]
+fn ui_ask(shell: tauri::State<'_, Arc<Shell>>, text: String) -> Result<(), UiError> {
+    let r = shell.desktop().ask(&text);
+    shell.refresh();
+    r
+}
+
+/// Valide la proposition montrée (S14.13/REQ-04).
+#[tauri::command]
+fn ui_apply_proposal(shell: tauri::State<'_, Arc<Shell>>, id: String) -> Result<Value, UiError> {
+    let r = shell.desktop().apply_proposal(&id);
+    shell.refresh();
+    r
+}
+
+/// Rejette la proposition montrée (S14.13/REQ-06).
+#[tauri::command]
+fn ui_discard_proposal(shell: tauri::State<'_, Arc<Shell>>, id: String) -> Result<Value, UiError> {
+    let r = shell.desktop().discard_proposal(&id);
+    shell.refresh();
+    r
+}
+
+/// Change un paramètre d'une commande proposée (S14.13/REQ-05).
+#[tauri::command]
+fn ui_revise_proposal(
+    shell: tauri::State<'_, Arc<Shell>>,
+    id: String,
+    step: usize,
+    name: String,
+    value: Value,
+) -> Result<(), UiError> {
+    let r = shell.desktop().revise_proposal(&id, step, &name, value);
+    shell.refresh();
+    r
 }
 
 /// F1 dans un panneau (S25.4/REQ-02) : aide de l'outil actif, sinon du panneau `panel` qui a
@@ -775,6 +842,7 @@ fn main() {
         smoke: std::env::var_os("PLANCRAFT_SMOKE").map(Into::into),
         app: Mutex::new(None),
         menu_top: Default::default(),
+        band: Default::default(),
         text_scale: Default::default(),
         #[cfg(target_os = "linux")]
         place_view: Mutex::new(None),
@@ -845,6 +913,11 @@ fn main() {
             ui_help,
             ui_open_url,
             ui_sheet_place,
+            ui_open_ask,
+            ui_ask,
+            ui_apply_proposal,
+            ui_discard_proposal,
+            ui_revise_proposal,
             ui_key,
             ui_focus_region,
             ui_text_scale

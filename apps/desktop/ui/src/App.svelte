@@ -7,6 +7,7 @@
   import ViewTabs from "../../../shared/ui/views/ViewTabs.svelte";
   import Rail from "../../../shared/ui/rail/Rail.svelte";
   import CommandBar from "../../../shared/ui/commandbar/CommandBar.svelte";
+  import ProposalBand from "../../../shared/ui/proposal/ProposalBand.svelte";
   import VariantCompare from "../../../shared/ui/variant/VariantCompare.svelte";
   import ViewKeys from "../../../shared/ui/a11y/ViewKeys.svelte";
   import ExportDialog from "../../../shared/ui/export/ExportDialog.svelte";
@@ -49,6 +50,16 @@
     api.onRefresh(refresh).then((u) => (stop = u));
     return () => stop?.();
   });
+
+  // Bandeau de proposition (S14.13) : les erreurs s'affichent dans le bandeau.
+  let dictating = $state(false);
+  const then = (f) => async (...args) => {
+    try {
+      await f(...args);
+    } finally {
+      await refresh();
+    }
+  };
 
   async function run(promise) {
     try {
@@ -93,7 +104,19 @@
         {t}
         pick={(id) => run(api.setTool(id))}
       />
-    {:else if panel === "commandbar"}
+    {:else if panel === "commandbar" || panel === "proposal"}
+      <ProposalBand
+        band={state.proposal}
+        {dictating}
+        {t}
+        ask={then(api.ask)}
+        close={() => run(api.openAsk(false))}
+        apply={then(api.applyProposal)}
+        discard={then(api.discardProposal)}
+        revise={then(api.reviseProposal)}
+        configure={then((input) => api.call("assistant.configure", input))}
+      />
+      {#if panel === "commandbar"}
       <CommandBar
         bar={state.status.command_bar}
         trades={state.status.palette ?? []}
@@ -124,7 +147,12 @@
           await api.typeLength(text);
           await refresh();
         }}
+        openAsk={(dictate) => {
+          dictating = dictate;
+          return run(api.openAsk(true));
+        }}
       />
+      {/if}
     {:else if panel === "compare"}
       <VariantCompare
         variants={state.variants?.variants ?? []}
