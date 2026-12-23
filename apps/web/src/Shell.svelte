@@ -182,6 +182,8 @@
     if (!inView && keptByControl(e)) return;
     const key = viewKey(e);
     if (!key) return;
+    // Boîte modale ouverte : une lettre ne choisit pas un outil derrière elle.
+    if ([...key].length === 1 && document.querySelector('[aria-modal="true"]')) return;
     if (inView && keptByControl(e)) e.preventDefault();
     act("web_key", { key });
   }

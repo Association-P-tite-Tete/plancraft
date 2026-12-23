@@ -328,3 +328,40 @@ test("REQ-08 : liste des objets, flèches puis Entrée, choisi dans la vue et l'
   await page.locator("[data-outline-filter]").selectOption("door");
   await expect(page.locator("[data-outline-list] [role=option]")).toHaveCount(1);
 });
+
+test("S14.9/REQ-04 : la lettre affichée par la palette choisit l'outil, sauf pendant une saisie", async ({ page }) => {
+  await start(page);
+  const active = page.locator("[data-tool].active");
+  await page.locator("canvas").first().click({ position: { x: 200, y: 200 } });
+  // Raccourcis lus dans la palette, sans liste dans l'essai.
+  const shortcuts = await page.evaluate(() =>
+    window.plancraft.backend.raw("ui_state").status.palette.flatMap((t) => t.tools).filter((t) => t.shortcut).map((t) => [t.id, t.shortcut]),
+  );
+  expect(shortcuts.length).toBeGreaterThan(3);
+  const current = () => page.evaluate(() => window.plancraft.backend.raw("ui_state").status.command_bar?.tool);
+  for (const [id, key] of shortcuts) {
+    await page.keyboard.press("Escape");
+    await page.keyboard.press(key.toLowerCase());
+    await expect.poll(current).toBe(id);
+  }
+  await expect(active).toHaveCount(1);
+
+  // Une lettre tapée dans un champ, ou derrière une boîte modale, ne change pas d'outil.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("m");
+  await expect.poll(current).toBe("wall");
+  await page.evaluate(() => {
+    const field = document.createElement("input");
+    field.id = "champ";
+    document.querySelector("[data-region=files]").append(field);
+    field.focus();
+  });
+  await page.keyboard.press("p");
+  await expect(page.locator("#champ")).toHaveValue("p");
+  expect(await current()).toBe("wall");
+  await page.locator("#champ").evaluate((e) => e.remove());
+  await page.keyboard.press("Control+,");
+  await expect(page.locator("[data-prefs-modal]")).toBeVisible();
+  await page.keyboard.press("p");
+  expect(await current()).toBe("wall");
+});
