@@ -171,3 +171,47 @@ fn req05_req07_pipette_et_retrait() {
     try_click(&mut d, [2000.0, 60.0]).unwrap();
     assert_eq!(pick(&mut d, &south, "left"), before_left);
 }
+
+/// REQ-03, REQ-04, REQ-05 en 3D : le Pinceau et la Pipette prennent la face sous le clic, sans
+/// toucher à la sélection ; dans le ciel, `material-brush-no-face`.
+#[test]
+fn req03_req04_req05_en_3d() {
+    let _g = gpu();
+    let dir = Dir::new("3d");
+    let (mut d, walls, _) = app(&dir);
+    let south = walls[0].clone();
+    // Face au mur sud, depuis le sud : le centre de la vue est sur sa face extérieure (droite).
+    d.open_view("3d", None).unwrap();
+    d.ui_call(
+        "view.3d.set_camera",
+        json!({ "position": [2000, -6000, 1200], "target": [2000, 0, 1200] }),
+    )
+    .unwrap();
+    d.ui_call(
+        "tool.set",
+        json!({ "tool": "brush", "params": { "material_id": "render" } }),
+    )
+    .unwrap();
+    d.sync_tool();
+    let n = history(&mut d);
+    d.pointer(Pointer::Click([400.0, 300.0])).unwrap();
+    assert_eq!(pick(&mut d, &south, "right"), "render");
+    assert_ne!(pick(&mut d, &south, "left"), "render");
+    assert_eq!(history(&mut d), n + 1);
+    let sel = d.ui_call("selection.get", json!({})).unwrap();
+    assert!(
+        !sel.to_string().contains(south.as_str().unwrap()),
+        "sélection inchangée : {sel}"
+    );
+    let e = d.pointer(Pointer::Click([400.0, 3.0])).unwrap_err();
+    assert_eq!(e.code, "material_brush_no_face");
+    assert_eq!(history(&mut d), n + 1);
+    d.ui_call("tool.set", json!({ "tool": "eyedropper" }))
+        .unwrap();
+    d.sync_tool();
+    d.pointer(Pointer::Click([400.0, 300.0])).unwrap();
+    let tool = d.ui_call("tool.get", json!({})).unwrap();
+    assert_eq!(tool["tool"], "brush");
+    assert_eq!(tool["params"]["material_id"], "render");
+    assert_eq!(history(&mut d), n + 1);
+}

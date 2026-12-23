@@ -27,7 +27,7 @@ fn list(input: Value) -> Result<Value, String> {
 fn req08_liste_complete() {
     let out = list(json!({})).unwrap();
     let icons = out["icons"].as_array().unwrap();
-    assert_eq!(icons.len(), 96);
+    assert_eq!(icons.len(), 105);
     let door = icons.iter().find(|i| i["id"] == "door").unwrap();
     assert_eq!(
         door,

@@ -132,6 +132,46 @@ fn trace_d_un_mur_a_la_souris() {
     assert!(v.is_null());
 }
 
+/// S14.22/REQ-01 à REQ-03 : les commandes d'export sont dans le navigateur ; le fichier s'écrit
+/// en mémoire du cœur, où la page le lit pour le télécharger (dialogue S24.16).
+#[test]
+fn s14_22_exports_dans_le_navigateur() {
+    let mut app = App::new("fr");
+    app.call("ui_action", &json!({ "name": "new" })).unwrap();
+    let doc = app.desktop().doc().unwrap().to_owned();
+    let level = app.call("ui_state", &json!({})).unwrap()["levels"]["active"].clone();
+    app.call(
+        "web_execute",
+        &json!({ "name": "wall.create", "input": {
+            "doc": doc, "level_id": level, "points": [[0, 0], [4000, 0], [4000, 3000]],
+            "thickness": 200 } }),
+    )
+    .unwrap();
+    let mut export = |name: &str, input: Value| {
+        app.call("web_execute", &json!({ "name": name, "input": input }))
+            .map(|_| app.file(input["path"].as_str().unwrap()).expect("écrit"))
+    };
+    let dxf = export("export.dxf", json!({ "doc": doc, "path": "/plan.dxf" })).unwrap();
+    assert!(String::from_utf8_lossy(&dxf).contains("SECTION"));
+    let svg = export(
+        "view.export",
+        json!({ "doc": doc, "view": "plan", "format": "svg", "path": "/plan.svg" }),
+    )
+    .unwrap();
+    assert!(svg.starts_with(b"<?xml"));
+    // Projet sans feuille : le PDF est refusé par la commande, avec son code.
+    let e = export("export.pdf", json!({ "doc": doc, "path": "/plan.pdf" })).unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+    // Le dialogue de S24.16 propose désormais ces formats.
+    let dialog = app
+        .call("ui_export_dialog", &json!({}))
+        .unwrap()
+        .to_string();
+    for f in ["export.pdf", "export.dxf", "view.export"] {
+        assert!(dialog.contains(f), "{f} absent du dialogue");
+    }
+}
+
 /// S24.2/REQ-05 : `ui_call` du navigateur rend les mêmes sorties et les mêmes erreurs que celui
 /// du bureau, et l'état donne les panneaux déclarés et leur disposition.
 #[test]
@@ -193,4 +233,165 @@ fn s24_2_req05_meme_appel_generique() {
     let state = app.call("ui_state", &json!({})).unwrap();
     assert_eq!(state["panels"][0]["id"], "inspector");
     assert_eq!(state["layout"]["active"]["right"], "inspector");
+}
+
+/// S25.9/REQ-10 : le dépôt de fichiers du navigateur suit le parcours `file.open_any`.
+#[test]
+fn s25_9_depot_par_file_open_any() {
+    let corpus = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/corpus");
+    let mut app = App::new("fr");
+    app.put_file(
+        "/appartement.plancraft",
+        std::fs::read(corpus.join("reference/appartement.plancraft")).unwrap(),
+    );
+    let out = app
+        .call("web_open_any", &json!({ "path": "/appartement.plancraft" }))
+        .unwrap();
+    assert_eq!(out["action"], "opened");
+    let doc = app.desktop().doc().unwrap().to_owned();
+    assert_eq!(out["doc"], doc.as_str());
+    app.put_file(
+        "/plan.png",
+        std::fs::read(corpus.join("pdf_underlay/imagemagick-plan.png")).unwrap(),
+    );
+    let out = app
+        .call("web_open_any", &json!({ "path": "/plan.png" }))
+        .unwrap();
+    assert_eq!(out["action"], "imported");
+    assert_eq!(out["command"], "underlay.import");
+    assert_eq!(app.desktop().doc(), Some(doc.as_str()));
+    app.put_file("/bruit.bin", vec![0, 200, 13, 7, 255, 1, 0, 9]);
+    let e = app
+        .call("web_open_any", &json!({ "path": "/bruit.bin" }))
+        .unwrap_err();
+    assert_eq!(e.code, "format_unknown");
+}
+
+/// S24.16/REQ-01, REQ-05 : le dialogue Exporter du navigateur liste les formats de ses
+/// commandes et écrit le fichier dans le cœur, que la page télécharge.
+#[test]
+fn s24_16_exporter_dans_le_navigateur() {
+    let mut app = App::new("fr");
+    app.call("ui_action", &json!({ "name": "new" })).unwrap();
+    let dialog = app.call("ui_export_dialog", &json!({})).unwrap();
+    let ids: Vec<&str> = dialog["formats"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|f| f["id"].as_str())
+        .collect();
+    assert!(ids.contains(&"gltf"), "{ids:?}");
+    let path = "/export/projet.glb";
+    let status = app
+        .call(
+            "ui_export_start",
+            &json!({ "request": { "format": "gltf", "path": path, "options": {} } }),
+        )
+        .unwrap();
+    // Dans le navigateur l'export se fait tout de suite ; hors navigateur (cet essai), en tâche.
+    let mut state = status["state"].clone();
+    for _ in 0..600 {
+        if state != "running" {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        state = app.call("ui_export_status", &json!({})).unwrap()["state"].clone();
+    }
+    assert_eq!(state, "done");
+    assert!(app.file(path).is_some_and(|b| b.starts_with(b"glTF")));
+}
+
+/// S14.22/REQ-11 : l'export confié à une autre instance du cœur (le worker de la page) rend le
+/// même fichier, publie sa progression, et une annulation ne laisse rien.
+#[test]
+fn s14_22_req11_export_dans_une_autre_instance() {
+    use std::sync::Mutex;
+    static SEEN: Mutex<Vec<(u8, String)>> = Mutex::new(Vec::new());
+    let mut page = App::new("fr");
+    page.call("ui_action", &json!({ "name": "new" })).unwrap();
+    let doc = page.desktop().doc().unwrap().to_owned();
+    let level = page.call("ui_state", &json!({})).unwrap()["levels"]["active"].clone();
+    page.call(
+        "web_execute",
+        &json!({ "name": "wall.create", "input": {
+            "doc": doc, "level_id": level, "points": [[0, 0], [4000, 0], [4000, 3000]],
+            "thickness": 200 } }),
+    )
+    .unwrap();
+    for name in ["A", "B"] {
+        page.call(
+            "web_execute",
+            &json!({ "name": "sheet.create", "input": {
+                "doc": doc, "name": name, "format": "A0", "orientation": "landscape" } }),
+        )
+        .unwrap();
+    }
+    let path = "/export/Maison.pdf";
+    let request = json!({ "format": "pdf", "path": path, "options": {} });
+    let args = json!({ "request": request });
+
+    // Annulation : état `cancelled` tout de suite, une fin tardive est ignorée.
+    let detached = page.call("web_export_detach", &args).unwrap();
+    assert_eq!(detached["status"]["state"], "running");
+    assert_eq!(detached["status"]["cancellable"], true);
+    let e = page.call("web_export_detach", &args).unwrap_err();
+    assert_eq!(e.code, "export_running");
+    page.call("ui_export_cancel", &json!({})).unwrap();
+    let status = page
+        .call(
+            "web_export_finish",
+            &json!({ "request": request, "output": {} }),
+        )
+        .unwrap();
+    assert_eq!(status["state"], "cancelled");
+    assert_eq!(status["error"]["code"], "cancelled");
+    assert!(page.file(path).is_none());
+
+    // Export complet : copie du projet passée à la seconde instance.
+    let detached = page.call("web_export_detach", &args).unwrap();
+    let project = detached["project"].as_str().unwrap();
+    let mut worker = App::new("fr");
+    worker.put_file(project, page.take_file(project).unwrap());
+    assert!(page.file(project).is_none());
+    let output = worker
+        .export_run(&detached["task"], |p, m| {
+            SEEN.lock().unwrap().push((p, m.to_owned()));
+        })
+        .unwrap();
+    assert!(output["pages"].as_u64().unwrap() >= 2);
+    assert!(worker.take_file(path).unwrap().starts_with(b"%PDF"));
+    let seen = SEEN.lock().unwrap().clone();
+    assert!(seen.iter().any(|(p, _)| *p > 0 && *p < 100), "{seen:?}");
+    assert!(seen.iter().all(|(_, m)| !m.is_empty()));
+    page.call(
+        "web_export_progress",
+        &json!({ "percent": 47, "message": seen[0].1 }),
+    )
+    .unwrap();
+    let running = page.call("ui_export_status", &json!({})).unwrap();
+    assert_eq!(running["percent"], 47);
+    let status = page
+        .call(
+            "web_export_finish",
+            &json!({ "request": request, "output": output }),
+        )
+        .unwrap();
+    assert_eq!(status["state"], "done");
+    // Le format est retenu pour ce projet, comme après un export du bureau.
+    let dialog = page.call("ui_export_dialog", &json!({})).unwrap();
+    assert_eq!(dialog["format"], "pdf");
+
+    // Arrêt du worker lui-même : échec traduit, le dialogue peut relancer.
+    page.call("web_export_detach", &args).unwrap();
+    let status = page
+        .call(
+            "web_export_finish",
+            &json!({ "request": request, "error": "out of memory" }),
+        )
+        .unwrap();
+    assert_eq!(status["state"], "failed");
+    assert!(status["error"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("out of memory"));
 }

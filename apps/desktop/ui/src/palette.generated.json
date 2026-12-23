@@ -7,6 +7,8 @@
         {
           "available": true,
           "command": "wall.create",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
           "icon": "wall",
           "id": "wall",
           "level": "simple",
@@ -16,6 +18,8 @@
         {
           "available": true,
           "command": "partition.create",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
           "icon": "partition",
           "id": "partition",
           "level": "simple",
@@ -24,7 +28,49 @@
         },
         {
           "available": true,
+          "command": "wall.split",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-split",
+          "id": "wall-split",
+          "level": "simple",
+          "rank": 22
+        },
+        {
+          "available": true,
+          "command": "wall.join",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-join",
+          "id": "wall-join",
+          "level": "simple",
+          "rank": 24
+        },
+        {
+          "available": true,
+          "command": "wall.extend",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-extend",
+          "id": "wall-extend",
+          "level": "simple",
+          "rank": 26
+        },
+        {
+          "available": true,
+          "command": "wall.offset",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-offset",
+          "id": "wall-offset",
+          "level": "simple",
+          "rank": 28
+        },
+        {
+          "available": true,
           "command": "lining.create",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
           "icon": "lining",
           "id": "lining",
           "level": "advanced",
@@ -33,6 +79,8 @@
         {
           "available": true,
           "command": "slab.create",
+          "help": "Un projet commence avec un rez-de-chaussée.",
+          "help_id": "guide.levels",
           "icon": "slab",
           "id": "slab",
           "level": "advanced",
@@ -41,6 +89,8 @@
         {
           "available": true,
           "command": "slab_opening.create",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
           "icon": "shaft",
           "id": "shaft",
           "level": "advanced",
@@ -48,7 +98,29 @@
         },
         {
           "available": true,
+          "command": "dropceiling.create",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "dropceiling",
+          "id": "dropceiling",
+          "level": "simple",
+          "rank": 52
+        },
+        {
+          "available": true,
+          "command": "boxing.create",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "boxing",
+          "id": "boxing",
+          "level": "advanced",
+          "rank": 55
+        },
+        {
+          "available": true,
           "command": "stair.create",
+          "help": "Un projet commence avec un rez-de-chaussée.",
+          "help_id": "guide.levels",
           "icon": "stair",
           "id": "stair",
           "level": "simple",
@@ -56,7 +128,19 @@
         },
         {
           "available": true,
+          "command": "railing.create",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "railing",
+          "id": "railing",
+          "level": "simple",
+          "rank": 65
+        },
+        {
+          "available": true,
           "command": "roof.generate",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
           "icon": "roof",
           "id": "roof",
           "level": "simple",
@@ -71,6 +155,8 @@
         {
           "available": true,
           "command": "door.place",
+          "help": "Une porte ou une fenêtre se pose dans un mur : choisissez le modèle dans la Bibliothèque, puis cliquez sur le mur.",
+          "help_id": "guide.openings",
           "icon": "door",
           "id": "door",
           "level": "simple",
@@ -80,6 +166,8 @@
         {
           "available": true,
           "command": "window.place",
+          "help": "Une porte ou une fenêtre se pose dans un mur : choisissez le modèle dans la Bibliothèque, puis cliquez sur le mur.",
+          "help_id": "guide.openings",
           "icon": "window",
           "id": "window",
           "level": "simple",
@@ -89,10 +177,32 @@
         {
           "available": true,
           "command": "window.place",
+          "help": "Une porte ou une fenêtre se pose dans un mur : choisissez le modèle dans la Bibliothèque, puis cliquez sur le mur.",
+          "help_id": "guide.openings",
           "icon": "frenchdoor",
           "id": "frenchdoor",
           "level": "simple",
           "rank": 30
+        },
+        {
+          "available": true,
+          "command": "opening.free.place",
+          "help": "Une porte ou une fenêtre se pose dans un mur : choisissez le modèle dans la Bibliothèque, puis cliquez sur le mur.",
+          "help_id": "guide.openings",
+          "icon": "opening-free",
+          "id": "opening-free",
+          "level": "advanced",
+          "rank": 40
+        },
+        {
+          "available": true,
+          "command": "niche.place",
+          "help": "Une porte ou une fenêtre se pose dans un mur : choisissez le modèle dans la Bibliothèque, puis cliquez sur le mur.",
+          "help_id": "guide.openings",
+          "icon": "niche",
+          "id": "niche",
+          "level": "advanced",
+          "rank": 50
         }
       ]
     },
@@ -103,6 +213,8 @@
         {
           "available": true,
           "command": "room.detect",
+          "help": "Un contour fermé de murs devient une pièce, sans action de votre part (room.detect).",
+          "help_id": "guide.rooms",
           "icon": "rooms",
           "id": "rooms",
           "level": "simple",
@@ -111,6 +223,8 @@
         {
           "available": true,
           "command": "annotation.text",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
           "icon": "text",
           "id": "text",
           "level": "simple",
@@ -119,6 +233,8 @@
         {
           "available": true,
           "command": "schedule.create",
+          "help": "Un contour fermé de murs devient une pièce, sans action de votre part (room.detect).",
+          "help_id": "guide.rooms",
           "icon": "table",
           "id": "table",
           "level": "advanced",
@@ -127,6 +243,8 @@
         {
           "available": true,
           "command": "material.apply",
+          "help": "Un contour fermé de murs devient une pièce, sans action de votre part (room.detect).",
+          "help_id": "guide.rooms",
           "icon": "brush",
           "id": "brush",
           "level": "simple",
@@ -136,6 +254,8 @@
         {
           "available": true,
           "command": "material.pick",
+          "help": "Un contour fermé de murs devient une pièce, sans action de votre part (room.detect).",
+          "help_id": "guide.rooms",
           "icon": "eyedropper",
           "id": "eyedropper",
           "level": "simple",
@@ -151,6 +271,8 @@
         {
           "available": true,
           "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
           "icon": "outlet",
           "id": "outlet",
           "level": "simple",
@@ -159,6 +281,8 @@
         {
           "available": true,
           "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
           "icon": "switch",
           "id": "switch",
           "level": "simple",
@@ -167,6 +291,8 @@
         {
           "available": true,
           "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
           "icon": "light",
           "id": "light",
           "level": "simple",
@@ -175,6 +301,8 @@
         {
           "available": true,
           "command": "elec.panel.create",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
           "icon": "panel",
           "id": "panel",
           "level": "advanced",
@@ -182,11 +310,344 @@
         },
         {
           "available": true,
+          "command": "elec.link",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-link",
+          "level": "advanced",
+          "rank": 45,
+          "shortcut": "L"
+        },
+        {
+          "available": true,
           "command": "elec.circuit.create",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
           "icon": "circuit",
           "id": "circuit",
           "level": "advanced",
           "rank": 50
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-double-switch",
+          "level": "advanced",
+          "rank": 100
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-two-way-switch",
+          "level": "advanced",
+          "rank": 101
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-intermediate-switch",
+          "level": "advanced",
+          "rank": 102
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-pilot-light-switch",
+          "level": "advanced",
+          "rank": 103
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-push-button",
+          "level": "advanced",
+          "rank": 104
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-dimmer",
+          "level": "advanced",
+          "rank": 105
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-shutter-control",
+          "level": "advanced",
+          "rank": 106
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "light",
+          "id": "elec-wall-light",
+          "level": "advanced",
+          "rank": 107
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "light",
+          "id": "elec-spotlight",
+          "level": "advanced",
+          "rank": 108
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "light",
+          "id": "elec-batten-light",
+          "level": "advanced",
+          "rank": 109
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "light",
+          "id": "elec-waterproof-light",
+          "level": "advanced",
+          "rank": 110
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-switched-socket",
+          "level": "advanced",
+          "rank": 111
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-waterproof-socket",
+          "level": "advanced",
+          "rank": 112
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-rj45",
+          "level": "advanced",
+          "rank": 113
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-tv-socket",
+          "level": "advanced",
+          "rank": 114
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-usb-socket",
+          "level": "advanced",
+          "rank": 115
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-cable-outlet",
+          "level": "advanced",
+          "rank": 116
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-socket32a",
+          "level": "advanced",
+          "rank": 117
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-hob",
+          "level": "advanced",
+          "rank": 118
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-oven",
+          "level": "advanced",
+          "rank": 119
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-washing-machine",
+          "level": "advanced",
+          "rank": 120
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-dishwasher",
+          "level": "advanced",
+          "rank": 121
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-dryer",
+          "level": "advanced",
+          "rank": 122
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-water-heater",
+          "level": "advanced",
+          "rank": 123
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-heating-outlet",
+          "level": "advanced",
+          "rank": 124
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-ev-charger",
+          "level": "advanced",
+          "rank": 125
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "panel",
+          "id": "elec-distribution-board",
+          "level": "advanced",
+          "rank": 126
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "panel",
+          "id": "elec-communication-box",
+          "level": "advanced",
+          "rank": 127
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-junction-box",
+          "level": "advanced",
+          "rank": 128
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-ventilation",
+          "level": "advanced",
+          "rank": 129
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-smoke-detector",
+          "level": "advanced",
+          "rank": 130
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-earth-electrode",
+          "level": "advanced",
+          "rank": 131
         }
       ]
     },
@@ -197,6 +658,8 @@
         {
           "available": true,
           "command": "plumb.pipe.create",
+          "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
+          "help_id": "guide.plumbing",
           "icon": "drop",
           "id": "drop",
           "level": "advanced",
@@ -205,6 +668,8 @@
         {
           "available": true,
           "command": "plumb.pipe.create",
+          "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
+          "help_id": "guide.plumbing",
           "icon": "drain",
           "id": "drain",
           "level": "advanced",
@@ -213,6 +678,8 @@
         {
           "available": true,
           "command": "plumb.fixture.place",
+          "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
+          "help_id": "guide.plumbing",
           "icon": "sink",
           "id": "sink",
           "level": "simple",
@@ -221,6 +688,8 @@
         {
           "available": true,
           "command": "plumb.fixture.place",
+          "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
+          "help_id": "guide.plumbing",
           "icon": "wc",
           "id": "wc",
           "level": "simple",
@@ -229,10 +698,123 @@
         {
           "available": true,
           "command": "plumb.fixture.place",
+          "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
+          "help_id": "guide.plumbing",
           "icon": "shower",
           "id": "shower",
           "level": "simple",
           "rank": 50
+        },
+        {
+          "available": true,
+          "command": "plumb.pipe.create",
+          "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
+          "help_id": "guide.plumbing",
+          "icon": "drop",
+          "id": "plumb-network",
+          "level": "advanced",
+          "rank": 60,
+          "shortcut": "E"
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
+          "help_id": "guide.plumbing",
+          "icon": "sink",
+          "id": "plumb-basin",
+          "level": "advanced",
+          "rank": 100
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
+          "help_id": "guide.plumbing",
+          "icon": "shower",
+          "id": "plumb-shower-tray",
+          "level": "advanced",
+          "rank": 101
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
+          "help_id": "guide.plumbing",
+          "icon": "shower",
+          "id": "plumb-bathtub",
+          "level": "advanced",
+          "rank": 102
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
+          "help_id": "guide.plumbing",
+          "icon": "wc",
+          "id": "plumb-wall-hung-wc",
+          "level": "advanced",
+          "rank": 103
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
+          "help_id": "guide.plumbing",
+          "icon": "wc",
+          "id": "plumb-bidet",
+          "level": "advanced",
+          "rank": 104
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
+          "help_id": "guide.plumbing",
+          "icon": "sink",
+          "id": "plumb-sink",
+          "level": "advanced",
+          "rank": 105
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
+          "help_id": "guide.plumbing",
+          "icon": "drop",
+          "id": "plumb-washing-machine",
+          "level": "advanced",
+          "rank": 106
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
+          "help_id": "guide.plumbing",
+          "icon": "drop",
+          "id": "plumb-dishwasher",
+          "level": "advanced",
+          "rank": 107
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
+          "help_id": "guide.plumbing",
+          "icon": "drop",
+          "id": "plumb-water-heater",
+          "level": "advanced",
+          "rank": 108
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
+          "help_id": "guide.plumbing",
+          "icon": "drop",
+          "id": "plumb-outdoor-tap",
+          "level": "advanced",
+          "rank": 109
         }
       ]
     },
@@ -243,6 +825,8 @@
         {
           "available": true,
           "command": "kitchen.cabinet.place",
+          "help": "Posez les meubles bas, hauts et colonnes avec kitchen.cabinet.place, ou une rangée entière le long d'un mur avec kitchen.run.create.",
+          "help_id": "guide.kitchen",
           "icon": "cabinet",
           "id": "cabinet",
           "level": "simple",
@@ -251,6 +835,8 @@
         {
           "available": true,
           "command": "kitchen.worktop.create",
+          "help": "Posez les meubles bas, hauts et colonnes avec kitchen.cabinet.place, ou une rangée entière le long d'un mur avec kitchen.run.create.",
+          "help_id": "guide.kitchen",
           "icon": "worktop",
           "id": "worktop",
           "level": "simple",
@@ -259,6 +845,8 @@
         {
           "available": true,
           "command": "kitchen.cutout.add",
+          "help": "Posez les meubles bas, hauts et colonnes avec kitchen.cabinet.place, ou une rangée entière le long d'un mur avec kitchen.run.create.",
+          "help_id": "guide.kitchen",
           "icon": "cutout",
           "id": "cutout",
           "level": "simple",
@@ -267,6 +855,8 @@
         {
           "available": true,
           "command": "kitchen.backsplash.create",
+          "help": "Posez les meubles bas, hauts et colonnes avec kitchen.cabinet.place, ou une rangée entière le long d'un mur avec kitchen.run.create.",
+          "help_id": "guide.kitchen",
           "icon": "backsplash",
           "id": "backsplash",
           "level": "simple",
@@ -275,6 +865,8 @@
         {
           "available": true,
           "command": "kitchen.appliance.place",
+          "help": "Posez les meubles bas, hauts et colonnes avec kitchen.cabinet.place, ou une rangée entière le long d'un mur avec kitchen.run.create.",
+          "help_id": "guide.kitchen",
           "icon": "kitchen",
           "id": "kitchen",
           "level": "simple",
@@ -289,6 +881,8 @@
         {
           "available": true,
           "command": "dimension.create",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
           "icon": "dims",
           "id": "dimension",
           "level": "advanced",
@@ -297,7 +891,59 @@
         },
         {
           "available": true,
+          "command": "dimension.create",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
+          "icon": "dims",
+          "id": "dimension-angular",
+          "level": "advanced",
+          "rank": 12
+        },
+        {
+          "available": true,
+          "command": "dimension.create",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
+          "icon": "dims",
+          "id": "dimension-radius",
+          "level": "advanced",
+          "rank": 14
+        },
+        {
+          "available": true,
+          "command": "annotation.text",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
+          "icon": "text",
+          "id": "annotation-text",
+          "level": "simple",
+          "rank": 15
+        },
+        {
+          "available": true,
+          "command": "annotation.leader",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
+          "icon": "pin",
+          "id": "annotation-leader",
+          "level": "simple",
+          "rank": 16
+        },
+        {
+          "available": true,
+          "command": "level_mark.create",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
+          "icon": "levels",
+          "id": "level-mark",
+          "level": "advanced",
+          "rank": 18
+        },
+        {
+          "available": true,
           "command": "dimension.temporary",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
           "icon": "measure",
           "id": "measure",
           "level": "simple",
@@ -306,6 +952,8 @@
         {
           "available": true,
           "command": "section.create",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
           "icon": "section",
           "id": "section",
           "level": "advanced",
@@ -314,6 +962,8 @@
         {
           "available": true,
           "command": "elevation.create",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
           "icon": "elevation",
           "id": "elevation",
           "level": "advanced",
@@ -328,6 +978,8 @@
         {
           "available": true,
           "command": "sheet.create",
+          "help": "Une feuille est une page au format du projet (A4, A3…) sur laquelle on pose des vues : plan, élévation, coupe, 3D.",
+          "help_id": "guide.sheets",
           "icon": "sheet",
           "id": "sheet",
           "level": "advanced",
@@ -344,6 +996,8 @@
         {
           "available": true,
           "command": "wall.create",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
           "icon": "wall",
           "id": "wall",
           "level": "simple",
@@ -353,6 +1007,8 @@
         {
           "available": true,
           "command": "partition.create",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
           "icon": "partition",
           "id": "partition",
           "level": "simple",
@@ -361,7 +1017,59 @@
         },
         {
           "available": true,
+          "command": "wall.split",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-split",
+          "id": "wall-split",
+          "level": "simple",
+          "rank": 22
+        },
+        {
+          "available": true,
+          "command": "wall.join",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-join",
+          "id": "wall-join",
+          "level": "simple",
+          "rank": 24
+        },
+        {
+          "available": true,
+          "command": "wall.extend",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-extend",
+          "id": "wall-extend",
+          "level": "simple",
+          "rank": 26
+        },
+        {
+          "available": true,
+          "command": "wall.offset",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-offset",
+          "id": "wall-offset",
+          "level": "simple",
+          "rank": 28
+        },
+        {
+          "available": true,
+          "command": "dropceiling.create",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "dropceiling",
+          "id": "dropceiling",
+          "level": "simple",
+          "rank": 52
+        },
+        {
+          "available": true,
           "command": "stair.create",
+          "help": "Un projet commence avec un rez-de-chaussée.",
+          "help_id": "guide.levels",
           "icon": "stair",
           "id": "stair",
           "level": "simple",
@@ -369,7 +1077,19 @@
         },
         {
           "available": true,
+          "command": "railing.create",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "railing",
+          "id": "railing",
+          "level": "simple",
+          "rank": 65
+        },
+        {
+          "available": true,
           "command": "roof.generate",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
           "icon": "roof",
           "id": "roof",
           "level": "simple",
@@ -384,6 +1104,8 @@
         {
           "available": true,
           "command": "door.place",
+          "help": "Une porte ou une fenêtre se pose dans un mur : choisissez le modèle dans la Bibliothèque, puis cliquez sur le mur.",
+          "help_id": "guide.openings",
           "icon": "door",
           "id": "door",
           "level": "simple",
@@ -393,6 +1115,8 @@
         {
           "available": true,
           "command": "window.place",
+          "help": "Une porte ou une fenêtre se pose dans un mur : choisissez le modèle dans la Bibliothèque, puis cliquez sur le mur.",
+          "help_id": "guide.openings",
           "icon": "window",
           "id": "window",
           "level": "simple",
@@ -402,6 +1126,8 @@
         {
           "available": true,
           "command": "window.place",
+          "help": "Une porte ou une fenêtre se pose dans un mur : choisissez le modèle dans la Bibliothèque, puis cliquez sur le mur.",
+          "help_id": "guide.openings",
           "icon": "frenchdoor",
           "id": "frenchdoor",
           "level": "simple",
@@ -416,6 +1142,8 @@
         {
           "available": true,
           "command": "room.detect",
+          "help": "Un contour fermé de murs devient une pièce, sans action de votre part (room.detect).",
+          "help_id": "guide.rooms",
           "icon": "rooms",
           "id": "rooms",
           "level": "simple",
@@ -424,6 +1152,8 @@
         {
           "available": true,
           "command": "annotation.text",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
           "icon": "text",
           "id": "text",
           "level": "simple",
@@ -432,6 +1162,8 @@
         {
           "available": true,
           "command": "material.apply",
+          "help": "Un contour fermé de murs devient une pièce, sans action de votre part (room.detect).",
+          "help_id": "guide.rooms",
           "icon": "brush",
           "id": "brush",
           "level": "simple",
@@ -441,6 +1173,8 @@
         {
           "available": true,
           "command": "material.pick",
+          "help": "Un contour fermé de murs devient une pièce, sans action de votre part (room.detect).",
+          "help_id": "guide.rooms",
           "icon": "eyedropper",
           "id": "eyedropper",
           "level": "simple",
@@ -456,6 +1190,8 @@
         {
           "available": true,
           "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
           "icon": "outlet",
           "id": "outlet",
           "level": "simple",
@@ -464,6 +1200,8 @@
         {
           "available": true,
           "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
           "icon": "switch",
           "id": "switch",
           "level": "simple",
@@ -472,6 +1210,8 @@
         {
           "available": true,
           "command": "elec.place",
+          "help": "Prises, interrupteurs, points lumineux et équipements se posent avec elec.place.",
+          "help_id": "guide.electrical",
           "icon": "light",
           "id": "light",
           "level": "simple",
@@ -486,6 +1226,8 @@
         {
           "available": true,
           "command": "plumb.fixture.place",
+          "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
+          "help_id": "guide.plumbing",
           "icon": "sink",
           "id": "sink",
           "level": "simple",
@@ -494,6 +1236,8 @@
         {
           "available": true,
           "command": "plumb.fixture.place",
+          "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
+          "help_id": "guide.plumbing",
           "icon": "wc",
           "id": "wc",
           "level": "simple",
@@ -502,6 +1246,8 @@
         {
           "available": true,
           "command": "plumb.fixture.place",
+          "help": "Lavabo, douche, baignoire, WC, évier se posent avec plumb.fixture.place ; chacun porte ses points de raccordement (eau froide, eau chaude, évacuation).",
+          "help_id": "guide.plumbing",
           "icon": "shower",
           "id": "shower",
           "level": "simple",
@@ -516,6 +1262,8 @@
         {
           "available": true,
           "command": "kitchen.cabinet.place",
+          "help": "Posez les meubles bas, hauts et colonnes avec kitchen.cabinet.place, ou une rangée entière le long d'un mur avec kitchen.run.create.",
+          "help_id": "guide.kitchen",
           "icon": "cabinet",
           "id": "cabinet",
           "level": "simple",
@@ -524,6 +1272,8 @@
         {
           "available": true,
           "command": "kitchen.worktop.create",
+          "help": "Posez les meubles bas, hauts et colonnes avec kitchen.cabinet.place, ou une rangée entière le long d'un mur avec kitchen.run.create.",
+          "help_id": "guide.kitchen",
           "icon": "worktop",
           "id": "worktop",
           "level": "simple",
@@ -532,6 +1282,8 @@
         {
           "available": true,
           "command": "kitchen.cutout.add",
+          "help": "Posez les meubles bas, hauts et colonnes avec kitchen.cabinet.place, ou une rangée entière le long d'un mur avec kitchen.run.create.",
+          "help_id": "guide.kitchen",
           "icon": "cutout",
           "id": "cutout",
           "level": "simple",
@@ -540,6 +1292,8 @@
         {
           "available": true,
           "command": "kitchen.backsplash.create",
+          "help": "Posez les meubles bas, hauts et colonnes avec kitchen.cabinet.place, ou une rangée entière le long d'un mur avec kitchen.run.create.",
+          "help_id": "guide.kitchen",
           "icon": "backsplash",
           "id": "backsplash",
           "level": "simple",
@@ -548,6 +1302,8 @@
         {
           "available": true,
           "command": "kitchen.appliance.place",
+          "help": "Posez les meubles bas, hauts et colonnes avec kitchen.cabinet.place, ou une rangée entière le long d'un mur avec kitchen.run.create.",
+          "help_id": "guide.kitchen",
           "icon": "kitchen",
           "id": "kitchen",
           "level": "simple",
@@ -561,7 +1317,29 @@
       "tools": [
         {
           "available": true,
+          "command": "annotation.text",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
+          "icon": "text",
+          "id": "annotation-text",
+          "level": "simple",
+          "rank": 15
+        },
+        {
+          "available": true,
+          "command": "annotation.leader",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
+          "icon": "pin",
+          "id": "annotation-leader",
+          "level": "simple",
+          "rank": 16
+        },
+        {
+          "available": true,
           "command": "dimension.temporary",
+          "help": "Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures (dimension.auto).",
+          "help_id": "guide.dimensions",
           "icon": "measure",
           "id": "measure",
           "level": "simple",

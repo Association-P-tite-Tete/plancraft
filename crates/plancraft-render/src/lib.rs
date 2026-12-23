@@ -9,51 +9,129 @@
 #![cfg_attr(target_arch = "wasm32", allow(dead_code, unused_imports))]
 
 pub mod annotation;
+pub mod app;
+pub mod carrez;
 pub mod command;
+pub mod defect;
 pub mod dimension;
-#[cfg(not(target_arch = "wasm32"))]
+pub mod dossier;
 pub mod dxf;
 pub mod elec;
 pub mod elevation;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod export;
 pub mod export3d;
 pub mod gpu;
 pub mod gpu3d;
+pub mod grid;
 pub mod hatch;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod hd;
 pub mod index;
 pub mod interactive;
+pub mod iptc;
 pub mod kitchen;
 pub mod lot;
 pub mod material;
 pub mod mesh;
 pub mod model;
 pub mod model3d;
+pub mod network;
 pub mod object;
+pub mod opening_preview;
 pub mod pdf;
 pub mod phase;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod print3d;
 pub mod proposal;
 pub mod room_label;
 pub mod scene;
 pub mod schedule;
 pub mod section;
+pub mod selection_box;
 pub mod sheet;
 pub mod site;
+pub mod siteplan;
+pub mod snap;
+pub mod soft;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod sun_study;
+pub mod sunlight;
 pub mod svg;
 pub mod takeoff;
 pub mod text;
 pub mod titleblock;
 pub mod tools;
 pub mod underlay;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod variant;
 pub mod view3d;
+pub mod visit;
 
 use plancraft_commands::view::{ghost_style, grid_step, style, PlanView, Style, GRID_MIN_PX};
 use plancraft_model::ProjectId;
+
+/// Rendu d'une vue 2D en image : le GPU au bureau, le rendu logiciel dans le navigateur
+/// (S14.22), derrière les mêmes commandes.
+pub trait Raster2d {
+    /// Image de la vue, avec niveau fantôme et calques de fond.
+    fn render_full(
+        &mut self,
+        scene: &Scene,
+        view: &PlanView,
+        level: Option<ProjectId>,
+        ghost: Option<ProjectId>,
+        underlays: &[UnderlayLayer<'_>],
+    ) -> Image;
+    /// Côté maximal d'une tuile d'un grand export, en pixels.
+    fn tile_side(&self) -> u32;
+    /// Fond des prochaines images (`None` : fond habituel).
+    fn set_background(&mut self, rgba: Option<[f64; 4]>);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Raster2d for PlanRenderer {
+    fn render_full(
+        &mut self,
+        scene: &Scene,
+        view: &PlanView,
+        level: Option<ProjectId>,
+        ghost: Option<ProjectId>,
+        underlays: &[UnderlayLayer<'_>],
+    ) -> Image {
+        PlanRenderer::render_full(self, scene, view, level, ghost, underlays)
+    }
+    fn tile_side(&self) -> u32 {
+        self.gpu.max_texture_side()
+    }
+    fn set_background(&mut self, rgba: Option<[f64; 4]>) {
+        self.gpu.set_background(rgba);
+    }
+}
+
+impl Raster2d for soft::SoftRenderer {
+    fn render_full(
+        &mut self,
+        scene: &Scene,
+        view: &PlanView,
+        level: Option<ProjectId>,
+        ghost: Option<ProjectId>,
+        underlays: &[UnderlayLayer<'_>],
+    ) -> Image {
+        soft::SoftRenderer::render_full(self, scene, view, level, ghost, underlays)
+    }
+    fn tile_side(&self) -> u32 {
+        soft::SOFT_TILE
+    }
+    fn set_background(&mut self, rgba: Option<[f64; 4]>) {
+        soft::SoftRenderer::set_background(self, rgba);
+    }
+}
+
+/// Rendu des images 2D des commandes : GPU au bureau, logiciel dans le navigateur.
+#[cfg(not(target_arch = "wasm32"))]
+pub type Renderer2d = PlanRenderer;
+/// Rendu des images 2D des commandes : GPU au bureau, logiciel dans le navigateur.
+#[cfg(target_arch = "wasm32")]
+pub type Renderer2d = soft::SoftRenderer;
 
 pub use gpu::{Adapter, Camera, Gpu, GpuMesh, GpuQuad, GpuTexture, RenderError};
 pub use index::SpatialIndex;
@@ -211,6 +289,15 @@ pub struct PlanRenderer {
 }
 
 impl PlanRenderer {
+    /// Oublie les pavages en cache (plan, niveau fantôme, 3D) : la prochaine image les refait,
+    /// par exemple après un changement de langue de l'interface (S22.2), dont dépendent les
+    /// textes du plan.
+    pub fn invalidate(&mut self) {
+        self.cache = None;
+        self.ghost_cache = None;
+        self.cache3d = None;
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     pub fn new(adapter: Adapter) -> Result<Self, RenderError> {
         Ok(Self {

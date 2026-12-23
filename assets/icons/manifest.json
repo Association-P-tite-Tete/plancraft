@@ -27,6 +27,42 @@
    "command_hint": "wall.create"
   },
   {
+   "id": "wall-split",
+   "style": "calque",
+   "file": "outils/wall-split.svg",
+   "family": "Structure",
+   "accent": "#15202B",
+   "label_fr": "Scinder un mur",
+   "command_hint": "wall.split"
+  },
+  {
+   "id": "wall-join",
+   "style": "calque",
+   "file": "outils/wall-join.svg",
+   "family": "Structure",
+   "accent": "#15202B",
+   "label_fr": "Joindre deux murs",
+   "command_hint": "wall.join"
+  },
+  {
+   "id": "wall-extend",
+   "style": "calque",
+   "file": "outils/wall-extend.svg",
+   "family": "Structure",
+   "accent": "#15202B",
+   "label_fr": "Prolonger un mur",
+   "command_hint": "wall.extend"
+  },
+  {
+   "id": "wall-offset",
+   "style": "calque",
+   "file": "outils/wall-offset.svg",
+   "family": "Structure",
+   "accent": "#15202B",
+   "label_fr": "Décaler des murs",
+   "command_hint": "wall.offset"
+  },
+  {
    "id": "lining",
    "style": "calque",
    "file": "outils/lining.svg",
@@ -43,6 +79,33 @@
    "accent": "#15202B",
    "label_fr": "Dalle",
    "command_hint": "slab.create"
+  },
+  {
+   "id": "dropceiling",
+   "style": "calque",
+   "file": "outils/dropceiling.svg",
+   "family": "Structure",
+   "accent": "#15202B",
+   "label_fr": "Faux plafond",
+   "command_hint": "dropceiling.create"
+  },
+  {
+   "id": "boxing",
+   "style": "calque",
+   "file": "outils/boxing.svg",
+   "family": "Structure",
+   "accent": "#15202B",
+   "label_fr": "Coffrage",
+   "command_hint": "boxing.create"
+  },
+  {
+   "id": "railing",
+   "style": "calque",
+   "file": "outils/railing.svg",
+   "family": "Structure",
+   "accent": "#15202B",
+   "label_fr": "Garde-corps",
+   "command_hint": "railing.create"
   },
   {
    "id": "shaft",
@@ -88,6 +151,24 @@
    "accent": "#8A5A1F",
    "label_fr": "Porte-fenêtre",
    "command_hint": "door.place"
+  },
+  {
+   "id": "opening-free",
+   "style": "calque",
+   "file": "outils/opening-free.svg",
+   "family": "Ouvertures",
+   "accent": "#8A5A1F",
+   "label_fr": "Ouverture libre",
+   "command_hint": "opening.free.place"
+  },
+  {
+   "id": "niche",
+   "style": "calque",
+   "file": "outils/niche.svg",
+   "family": "Ouvertures",
+   "accent": "#8A5A1F",
+   "label_fr": "Niche",
+   "command_hint": "niche.place"
   },
   {
    "id": "window",

@@ -1,0 +1,561 @@
+//! Récupération après plantage et rapport d'incident local (S25.10).
+//!
+//! - Marque de session `session.lock` dans le stockage de l'application : posée au démarrage de
+//!   l'application, retirée à sa fermeture normale ; trouvée au démarrage suivant, elle signale
+//!   un arrêt non propre (REQ-01, REQ-02).
+//! - Fiche `recoveries/<project_id>.json` à côté de chaque récupération écrite par
+//!   `autosave.tick` (S01.7) : chemin d'origine du projet, pour lister les récupérations sans
+//!   parcourir les dossiers. La récupération elle-même ne change ni de format ni de place.
+//! - `recovery.list`, `recovery.open`, `recovery.discard` : reprendre ou abandonner ; une
+//!   récupération abandonnée devient une archive datée, jamais effacée (REQ-05).
+//! - Crochet de panique ([`install_panic_hook`]) posé par l'hôte (bureau, CLI) : rapport
+//!   `crash/<ms>.txt` sans données personnelles (REQ-06, REQ-07), jamais envoyé (REQ-08) ;
+//!   `crash.report` les liste.
+
+use std::sync::Mutex;
+
+use plancraft_model::{format_utc_millis, read_archive, ProjectId, Timestamp};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::file::{load_document, Warning};
+use crate::project::Workspace;
+use crate::{CommandError, CommandInfo, Query, Registry, Session};
+
+/// Marque de session, relative au stockage de l'application.
+pub const SESSION_LOCK: &str = "session.lock";
+/// Dossier des fiches de récupération.
+const INDEX_DIR: &str = "recoveries";
+/// Dossier des rapports d'incident.
+pub const CRASH_DIR: &str = "crash";
+/// Nombre de commandes gardées pour le rapport d'incident.
+pub const RECENT_COMMANDS: usize = 50;
+/// Commandes réservées à l'interface : absentes des outils MCP (exposition de la story).
+pub const INTERFACE_ONLY: &[&str] = &["recovery.open", "recovery.discard", "crash.report"];
+/// Formulaire de ticket du dépôt pour signaler un incident (REQ-09).
+pub const ISSUE_FORM: &str =
+    "https://github.com/Association-P-tite-Tete/plancraft/issues/new?template=incident.yml";
+
+fn index_key(id: ProjectId) -> String {
+    format!("{INDEX_DIR}/{id}.json")
+}
+
+fn recovery_key(id: ProjectId) -> String {
+    format!("projects/{id}/recovery.plancraft")
+}
+
+/// Fiche d'une récupération : de quel fichier elle reprend le travail.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct IndexEntry {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    path: Option<String>,
+}
+
+/// Écrit la fiche d'une récupération (appelé par `autosave.tick`).
+pub(crate) fn note_recovery(ws: &Workspace, id: ProjectId, path: Option<&str>) {
+    let entry = IndexEntry {
+        path: path.map(str::to_owned),
+    };
+    if let Ok(bytes) = serde_json::to_vec(&entry) {
+        let _ = ws.env().data_write(&index_key(id), &bytes);
+    }
+}
+
+/// Retire la fiche d'une récupération (projet enregistré, fermé ou récupération abandonnée).
+pub(crate) fn forget(ws: &Workspace, id: ProjectId) {
+    let _ = ws.env().data_delete(&index_key(id));
+}
+
+// --- Marque de session (REQ-02) --------------------------------------------------------------
+
+/// Démarrage de l'application : note si la session précédente s'est mal terminée (marque
+/// trouvée), puis pose la marque. Rend `true` après un arrêt non propre.
+pub fn begin_session(ws: &mut Workspace) -> bool {
+    let env = ws.env();
+    let unclean = env.data_read(SESSION_LOCK).is_ok();
+    let stamp = format!("{}\n", env.now_millis());
+    let _ = env.data_write(SESSION_LOCK, stamp.as_bytes());
+    ws.unclean_exit = unclean;
+    unclean
+}
+
+/// Fermeture normale de l'application : retire la marque.
+pub fn end_session(ws: &Workspace) {
+    let _ = ws.env().data_delete(SESSION_LOCK);
+}
+
+// --- recovery.list ---------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListInput {}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct RecoveryItem {
+    pub project_id: ProjectId,
+    /// Nom du projet dans la récupération (vide si elle est illisible).
+    pub name: String,
+    /// Fichier du projet que la récupération reprend ; absent pour un projet jamais enregistré.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    /// Date de la récupération (UTC) ; absente si elle est illisible.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saved_at: Option<Timestamp>,
+    /// Plus récente que le fichier du projet (ou fichier absent).
+    pub newer_than_file: bool,
+    /// Récupération illisible : gardée, à ouvrir à la main depuis son dossier (REQ-10).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unreadable: bool,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListOutput {
+    pub items: Vec<RecoveryItem>,
+    /// La session précédente ne s'est pas terminée normalement (marque de session trouvée).
+    pub unclean_exit: bool,
+}
+
+pub struct RecoveryList;
+impl CommandInfo for RecoveryList {
+    type Input = ListInput;
+    type Output = ListOutput;
+    const NAME: &'static str = "recovery.list";
+    const SUMMARY_KEY: &'static str = "recovery-list-summary";
+}
+impl Query<Workspace> for RecoveryList {
+    fn run(&self, _: ListInput, ws: &Workspace) -> Result<ListOutput, CommandError> {
+        let env = ws.env();
+        let mut items = Vec::new();
+        for (key, _) in env.data_list(INDEX_DIR).unwrap_or_default() {
+            let Some(id) = key
+                .strip_prefix(&format!("{INDEX_DIR}/"))
+                .and_then(|n| n.strip_suffix(".json"))
+                .and_then(|s| s.parse::<ProjectId>().ok())
+            else {
+                continue;
+            };
+            let entry: IndexEntry = env
+                .data_read(&key)
+                .ok()
+                .and_then(|b| serde_json::from_slice(&b).ok())
+                .unwrap_or_default();
+            // Fiche sans récupération (déjà enregistrée ailleurs) : ignorée.
+            let Ok(bytes) = env.data_read(&recovery_key(id)) else {
+                continue;
+            };
+            let archive = read_archive(&bytes).ok();
+            let saved_at = archive.as_ref().map(|a| a.manifest.saved_at.clone());
+            let file_saved = entry
+                .path
+                .as_deref()
+                .and_then(|p| env.read_file(p).ok())
+                .and_then(|b| read_archive(&b).ok())
+                .map(|a| a.manifest.saved_at);
+            let newer_than_file = match (&saved_at, &file_saved) {
+                (Some(r), Some(f)) => r > f,
+                _ => true,
+            };
+            items.push(RecoveryItem {
+                project_id: id,
+                name: archive
+                    .as_ref()
+                    .map(|a| a.project.name.clone())
+                    .unwrap_or_default(),
+                path: entry.path,
+                saved_at,
+                newer_than_file,
+                unreadable: archive.is_none(),
+            });
+        }
+        items.sort_by(|a, b| b.saved_at.cmp(&a.saved_at));
+        Ok(ListOutput {
+            items,
+            unclean_exit: ws.unclean_exit,
+        })
+    }
+}
+
+// --- recovery.open ---------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OpenInput {
+    pub project_id: ProjectId,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct OpenOutput {
+    /// Document ouvert depuis la récupération, modifié et lié au fichier d'origine.
+    pub doc: String,
+    pub warnings: Vec<Warning>,
+}
+
+pub struct RecoveryOpen;
+impl CommandInfo for RecoveryOpen {
+    type Input = OpenInput;
+    type Output = OpenOutput;
+    const NAME: &'static str = "recovery.open";
+    const SUMMARY_KEY: &'static str = "recovery-open-summary";
+    const ERRORS: &'static [&'static str] = &["recovery_not_found", "recovery_unreadable"];
+}
+impl Session<Workspace> for RecoveryOpen {
+    fn run(&self, input: OpenInput, ws: &mut Workspace) -> Result<OpenOutput, CommandError> {
+        let id = input.project_id;
+        let key = recovery_key(id);
+        let bytes = ws.env().data_read(&key).map_err(|_| not_found(id))?;
+        // Illisible (REQ-10) : rien n'est retiré, le dossier est donné pour l'ouvrir à la main.
+        let (mut document, warnings, _, _) = load_document(&bytes, &key).map_err(|e| {
+            CommandError::new("recovery_unreadable")
+                .param("project_id", id.to_string())
+                .param("folder", format!("projects/{id}"))
+                .param("cause", e.code)
+                .at("/project_id")
+        })?;
+        let entry: IndexEntry = ws
+            .env()
+            .data_read(&index_key(id))
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
+        // Lié au chemin d'origine, sans l'écrire (REQ-04) : « Enregistrer » le fera.
+        document.path = entry.path;
+        let doc = ws.insert(document);
+        ws.touch(&doc);
+        Ok(OpenOutput { doc, warnings })
+    }
+}
+
+// --- recovery.discard ------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DiscardInput {
+    pub project_id: ProjectId,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct DiscardOutput {
+    /// Archive datée où la récupération a été rangée (`archive.restore` la rouvre).
+    pub archived_as: String,
+}
+
+pub struct RecoveryDiscard;
+impl CommandInfo for RecoveryDiscard {
+    type Input = DiscardInput;
+    type Output = DiscardOutput;
+    const NAME: &'static str = "recovery.discard";
+    const SUMMARY_KEY: &'static str = "recovery-discard-summary";
+    const ERRORS: &'static [&'static str] = &["recovery_not_found", "io_error"];
+}
+impl Session<Workspace> for RecoveryDiscard {
+    fn run(&self, input: DiscardInput, ws: &mut Workspace) -> Result<DiscardOutput, CommandError> {
+        let id = input.project_id;
+        let bytes = ws
+            .env()
+            .data_read(&recovery_key(id))
+            .map_err(|_| not_found(id))?;
+        // Archive datée (REQ-05), sans rétention : une récupération abandonnée n'est jamais
+        // effacée directement.
+        let archived_as =
+            crate::autosave::store_archive(ws, id, &bytes).map_err(|e| e.into_command_error())?;
+        crate::autosave::forget_recovery(ws, id);
+        Ok(DiscardOutput { archived_as })
+    }
+}
+
+fn not_found(id: ProjectId) -> CommandError {
+    CommandError::new("recovery_not_found")
+        .param("project_id", id.to_string())
+        .at("/project_id")
+}
+
+// --- crash.report ----------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ReportInput {}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct CrashReport {
+    /// Clé du rapport dans le stockage de l'application (`crash/<ms>.txt`).
+    pub path: String,
+    pub created_at: Timestamp,
+    /// Version de l'application qui a planté.
+    pub version: String,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ReportOutput {
+    /// Rapports écrits sur cet ordinateur, du plus récent au plus ancien. Rien n'est envoyé.
+    pub reports: Vec<CrashReport>,
+    /// Formulaire de ticket à préremplir pour signaler (le rapport est joint à la main).
+    pub issue_url: String,
+}
+
+pub struct CrashReportList;
+impl CommandInfo for CrashReportList {
+    type Input = ReportInput;
+    type Output = ReportOutput;
+    const NAME: &'static str = "crash.report";
+    const SUMMARY_KEY: &'static str = "crash-report-summary";
+}
+impl Query<Workspace> for CrashReportList {
+    fn run(&self, _: ReportInput, ws: &Workspace) -> Result<ReportOutput, CommandError> {
+        let env = ws.env();
+        let mut reports: Vec<CrashReport> = env
+            .data_list(CRASH_DIR)
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|(key, _)| {
+                let name = key.strip_prefix(&format!("{CRASH_DIR}/"))?;
+                let ms: i64 = name.strip_suffix(".txt")?.parse().ok()?;
+                let text = env.data_read(&key).ok()?;
+                let text = String::from_utf8_lossy(&text);
+                let version = text
+                    .lines()
+                    .find_map(|l| l.strip_prefix("version: "))
+                    .unwrap_or_default()
+                    .to_owned();
+                Some(CrashReport {
+                    path: key,
+                    created_at: Timestamp(format_utc_millis(ms)),
+                    version,
+                })
+            })
+            .collect();
+        reports.reverse();
+        let version = reports.first().map(|r| r.version.as_str()).unwrap_or("");
+        Ok(ReportOutput {
+            issue_url: issue_url(version, std::env::consts::OS),
+            reports,
+        })
+    }
+}
+
+/// Formulaire de ticket prérempli (REQ-09) : version et système seulement ; aucun fichier
+/// n'est envoyé, l'utilisateur joint le rapport lui-même.
+pub fn issue_url(version: &str, os: &str) -> String {
+    let enc = |s: &str| -> String {
+        s.bytes()
+            .map(|b| match b {
+                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                    (b as char).to_string()
+                }
+                _ => format!("%{b:02X}"),
+            })
+            .collect()
+    };
+    format!(
+        "{ISSUE_FORM}&labels=incident&version={}&os={}",
+        enc(version),
+        enc(os)
+    )
+}
+
+// --- Journal des dernières commandes et rapport d'incident (REQ-06, REQ-07) -----------------
+
+/// Dernières commandes exécutées (noms seulement, jamais les arguments) : anneau de taille
+/// fixe, sans allocation, lu par le crochet de panique sans attendre (`try_lock`).
+struct Recent {
+    names: [&'static str; RECENT_COMMANDS],
+    next: usize,
+    len: usize,
+}
+
+static RECENT: Mutex<Recent> = Mutex::new(Recent {
+    names: [""; RECENT_COMMANDS],
+    next: 0,
+    len: 0,
+});
+
+/// Note une commande exécutée (appelé par le registre).
+pub(crate) fn note_command(name: &'static str) {
+    if let Ok(mut r) = RECENT.try_lock() {
+        let i = r.next;
+        r.names[i] = name;
+        r.next = (i + 1) % RECENT_COMMANDS;
+        r.len = (r.len + 1).min(RECENT_COMMANDS);
+    }
+}
+
+/// Dernières commandes, de la plus ancienne à la plus récente (vide si le journal est pris).
+pub fn recent_commands() -> Vec<&'static str> {
+    let Ok(r) = RECENT.try_lock() else {
+        return Vec::new();
+    };
+    let start = (r.next + RECENT_COMMANDS - r.len) % RECENT_COMMANDS;
+    (0..r.len)
+        .map(|i| r.names[(start + i) % RECENT_COMMANDS])
+        .collect()
+}
+
+/// Retire d'un texte ce qui pourrait désigner l'utilisateur (REQ-07) : chemins absolus,
+/// textes entre guillemets (noms de projets, adresses, valeurs saisies), adresses
+/// électroniques. Les messages des pannes du programme gardent leur sens sans eux.
+pub fn scrub(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    let closing = |c: char| match c {
+        '"' => Some('"'),
+        '\'' => Some('\''),
+        '«' => Some('»'),
+        '“' => Some('”'),
+        '`' => Some('`'),
+        _ => None,
+    };
+    let mut prev = ' ';
+    while let Some(c) = chars.next() {
+        if let Some(end) = closing(c) {
+            // Apostrophe dans un mot (« l'index ») : gardée.
+            if c == '\'' && prev.is_alphanumeric() {
+                out.push(c);
+                prev = c;
+                continue;
+            }
+            for d in chars.by_ref() {
+                if d == end {
+                    break;
+                }
+            }
+            out.push_str("<texte>");
+            prev = '>';
+            continue;
+        }
+        let drive = c.is_ascii_alphabetic() && chars.peek() == Some(&':');
+        let starts_path =
+            (c == '/' || c == '\\' || c == '~' || drive) && !prev.is_alphanumeric() && prev != '/';
+        if starts_path {
+            let mut token = String::from(c);
+            while let Some(&d) = chars.peek() {
+                if d.is_whitespace() || matches!(d, ',' | ';' | ')' | ']') {
+                    break;
+                }
+                token.push(d);
+                chars.next();
+            }
+            let pathish = token.len() > 2
+                && (token.contains('/') || token.contains('\\'))
+                && !(drive && token.len() <= 2);
+            if pathish {
+                // Fin de chemin « :ligne:colonne » gardée.
+                out.push_str("<chemin>");
+            } else {
+                out.push_str(&token);
+            }
+            prev = '>';
+            continue;
+        }
+        out.push(c);
+        prev = c;
+    }
+    // Adresses électroniques.
+    out.split(' ')
+        .map(|w| {
+            if w.contains('@') && w.contains('.') {
+                "<adresse>"
+            } else {
+                w
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Pile d'appel réduite aux noms de fonctions (les chemins de fichiers sont retirés, REQ-07).
+fn scrub_backtrace(bt: &str) -> String {
+    bt.lines()
+        .map(str::trim)
+        .filter(|l| !l.starts_with("at "))
+        .map(scrub)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Texte du rapport d'incident (REQ-06, REQ-07) : version, système, message de la panne,
+/// pile d'appel et dernières commandes, sans arguments ni contenu du projet.
+pub fn crash_text(
+    version: &str,
+    created_ms: i64,
+    message: &str,
+    location: Option<(&str, u32)>,
+    backtrace: &str,
+    commands: &[&str],
+) -> String {
+    let mut t = String::new();
+    // Marque de format du rapport (fichier technique, lu par crash.report).
+    t.push_str("format: plancraft-crash-report/1\n");
+    t.push_str(&format!("version: {version}\n"));
+    t.push_str(&format!(
+        "system: {} {}\n",
+        std::env::consts::OS,
+        std::env::consts::ARCH
+    ));
+    t.push_str(&format!("created_at: {}\n", format_utc_millis(created_ms)));
+    t.push_str(&format!("message: {}\n", scrub(message)));
+    if let Some((file, line)) = location {
+        // Fichier source du programme, sans le dossier de la machine qui l'a compilé.
+        let short = file.rsplit(['/', '\\']).next().unwrap_or(file);
+        t.push_str(&format!("location: {short}:{line}\n"));
+    }
+    t.push_str(&format!("\ncommands ({}):\n", commands.len()));
+    for c in commands {
+        t.push_str(&format!("  {c}\n"));
+    }
+    t.push_str("\nbacktrace:\n");
+    t.push_str(&scrub_backtrace(backtrace));
+    t.push('\n');
+    t
+}
+
+/// Appelé avec le chemin du rapport écrit (notification de l'interface).
+#[cfg(not(target_arch = "wasm32"))]
+pub type OnReport = Box<dyn Fn(&std::path::Path) + Send + Sync>;
+
+/// Pose le crochet de panique de l'hôte (REQ-06) : écrit `crash/<ms>.txt` dans `data_dir`, puis
+/// laisse le crochet précédent faire son travail. Aucun accès réseau (REQ-08). `on_report`
+/// reçoit le chemin du rapport écrit (notification de l'interface).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn install_panic_hook(
+    data_dir: std::path::PathBuf,
+    version: &'static str,
+    on_report: Option<OnReport>,
+) {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as i64)
+            .unwrap_or(0);
+        let message = info
+            .payload()
+            .downcast_ref::<&str>()
+            .map(|s| (*s).to_owned())
+            .or_else(|| info.payload().downcast_ref::<String>().cloned())
+            .unwrap_or_default();
+        let location = info.location().map(|l| (l.file(), l.line()));
+        let backtrace = std::backtrace::Backtrace::force_capture().to_string();
+        let text = crash_text(
+            version,
+            ms,
+            &message,
+            location,
+            &backtrace,
+            &recent_commands(),
+        );
+        let dir = data_dir.join(CRASH_DIR);
+        let path = dir.join(format!("{ms}.txt"));
+        if std::fs::create_dir_all(&dir).is_ok() && std::fs::write(&path, text).is_ok() {
+            if let Some(f) = &on_report {
+                f(&path);
+            }
+        }
+        previous(info);
+    }));
+}
+
+pub(crate) fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
+    reg.register_query(RecoveryList)?;
+    reg.register_session(RecoveryOpen)?;
+    reg.register_session(RecoveryDiscard)?;
+    reg.register_query(CrashReportList)
+}

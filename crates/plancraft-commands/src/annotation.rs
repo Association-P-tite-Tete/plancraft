@@ -549,5 +549,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(DimensionCreate)?;
     reg.register_mutation(DimensionUpdate)?;
     reg.register_mutation(DimensionDelete)?;
-    reg.register_mutation(LevelMarkCreate)
+    reg.register_mutation(LevelMarkCreate)?;
+    // Accroche visée sous le curseur (S24.10).
+    crate::dimension_pick::register(reg)
 }

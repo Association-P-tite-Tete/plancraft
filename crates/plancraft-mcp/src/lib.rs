@@ -18,6 +18,7 @@ use std::time::Duration;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
+pub mod app;
 pub mod auth;
 pub mod bridge;
 pub mod confirm;
@@ -206,6 +207,10 @@ impl PlanCraftServer {
 
     /// Exécute une commande du registre avec l'origine `mcp`.
     pub fn execute(&self, name: &str, input: Value) -> Result<Value, CommandError> {
+        interface_only(name)?;
+        if name == ASK {
+            return self.ask_assistant(input, None);
+        }
         let mut ws = self.ws();
         self.registry
             .execute_from(name, input, &mut ws, Origin::Mcp)
@@ -219,6 +224,10 @@ impl PlanCraftServer {
         input: Value,
         progress: Arc<dyn Progress>,
     ) -> Result<Value, CommandError> {
+        interface_only(name)?;
+        if name == ASK {
+            return self.ask_assistant(input, Some(progress));
+        }
         let mut ws = self.ws();
         ws.set_progress(Some(progress));
         let result = self
@@ -227,6 +236,22 @@ impl PlanCraftServer {
             .map(|o| o.output);
         ws.set_progress(None);
         result
+    }
+
+    /// `assistant.ask` (S14.13) : l'échange avec le fournisseur ne bloque ni l'interface ni les
+    /// autres appels.
+    fn ask_assistant(
+        &self,
+        input: Value,
+        progress: Option<Arc<dyn Progress>>,
+    ) -> Result<Value, CommandError> {
+        plancraft_commands::assistant::ask_shared(
+            &self.registry,
+            &self.workspace,
+            input,
+            Origin::Mcp,
+            progress,
+        )
     }
 
     /// Erreur structurée du registre, avec son message traduit (REQ-11).
@@ -242,6 +267,8 @@ impl PlanCraftServer {
 
     /// Un outil par commande du registre, triés par nom (REQ-01).
     pub fn tools(&self) -> Vec<Tool> {
+        // Les commandes réservées à l'interface n'ont pas d'outil (S25.10 : `recovery.list`
+        // seulement côté MCP).
         let list = self
             .execute("command.list", json!({}))
             .expect("command.list est toujours disponible");
@@ -250,6 +277,7 @@ impl PlanCraftServer {
             .into_iter()
             .flatten()
             .filter_map(|c| c["name"].as_str())
+            .filter(|name| interface_only(name).is_ok())
             .filter_map(|name| self.tool(name))
             .collect()
     }
@@ -291,6 +319,10 @@ impl PlanCraftServer {
         meta.insert("plancraft/long_running".into(), d["long_running"].clone());
         if confirms {
             meta.insert("plancraft/confirms".into(), d["confirms"].clone());
+        }
+        if name == app::APP_TOOL {
+            // Ressource d'interface affichée par un client MCP Apps (S02.8/REQ-02).
+            meta.insert("ui".into(), app::tool_meta());
         }
         Some(
             Tool::new(name.to_owned(), summary, input)
@@ -484,11 +516,17 @@ impl PlanCraftServer {
                     &Map::new(),
                 ))
                 .with_mime_type("text/markdown"),
+            Resource::new(app::RESOURCE_APP, "view")
+                .with_title(i18n::translate(&self.lang, "mcp-app-title", &Map::new()))
+                .with_mime_type(app::APP_MIME),
         ]
     }
 
     /// Contenu d'une ressource, lu dans le registre.
     pub fn read(&self, uri: &str) -> Result<ResourceContents, McpError> {
+        if uri == app::RESOURCE_APP {
+            return Ok(app::contents(&self.lang));
+        }
         if uri == RESOURCE_INSTRUCTIONS {
             return Ok(
                 ResourceContents::text(self.instructions(), uri).with_mime_type("text/plain")
@@ -653,12 +691,29 @@ impl PlanCraftServer {
     ) -> Result<CallToolResponse, McpError> {
         // Le serveur décide seul : une commande longue devient une tâche si le client déclare
         // l'extension ; sinon l'appel reste direct (S02.6/REQ-03).
+        if interface_only(&request.name).is_err() {
+            return self
+                .error_result(
+                    &request.name,
+                    &CommandError::new("command_not_found").param("name", request.name.to_string()),
+                )
+                .map(Into::into);
+        }
         let tasks = context
             .client_capabilities()
             .is_some_and(|c| c.supports_tasks());
         if tasks && self.registry.is_long_running(&request.name) {
             let task = self.spawn_task(&request.name, request.arguments);
             return Ok(CallToolResponse::Task(CreateTaskResult::new(task)));
+        }
+        let mut request = request;
+        if request.name == app::APP_TOOL
+            && app::client_supports(context.client_capabilities().as_ref())
+        {
+            // Le client affiche la vue, qui demande ses images elle-même : pas d'image ici
+            // (S02.8/REQ-03) ; sans MCP Apps, l'image et le résumé (REQ-07).
+            let args = request.arguments.get_or_insert_with(JsonObject::new);
+            args.entry("image").or_insert(Value::Bool(false));
         }
         if !self.registry.confirms(&request.name).is_empty() {
             return self.call_confirmed(
@@ -678,10 +733,22 @@ impl PlanCraftServer {
 /// Résultat d'outil d'une commande réussie : la sortie en contenu structuré ; une image rendue
 /// (`view.render`) va aussi en contenu image (S02.4/REQ-10).
 fn success(output: Value) -> CallToolResult {
-    let png = output["png_base64"].as_str().map(str::to_owned);
+    let png = output["png_base64"]
+        .as_str()
+        .or_else(|| output["image_png"].as_str())
+        .map(str::to_owned);
+    // Vue du projet (`view.app`, S02.8/REQ-07) : le résumé lisible en texte.
+    let summary = output["resource_uri"]
+        .is_string()
+        .then(|| output["summary"].as_str().map(str::to_owned))
+        .flatten();
     let mut result = CallToolResult::structured(output);
-    if let Some(png) = png {
-        result.content = vec![ContentBlock::image(png, "image/png")];
+    if png.is_some() || summary.is_some() {
+        result.content = png
+            .map(|png| ContentBlock::image(png, "image/png"))
+            .into_iter()
+            .chain(summary.map(ContentBlock::text))
+            .collect();
     }
     result
 }
@@ -734,11 +801,16 @@ impl ServerHandler for PlanCraftServer {
     fn get_info(&self) -> ServerConfig {
         // Outils, ressources et tâches seulement : ni roots, ni sampling, ni logging (S02.3/REQ-15,
         // S02.6/REQ-01).
-        let capabilities = ServerCapabilities::builder()
+        let mut capabilities = ServerCapabilities::builder()
             .enable_tools()
             .enable_resources()
             .enable_tasks()
             .build();
+        // Extension MCP Apps : vue du projet dans le client (S02.8/REQ-01).
+        capabilities
+            .extensions
+            .get_or_insert_with(Default::default)
+            .insert(app::UI_EXTENSION_ID.into(), app::extension_settings());
         let mut info = ServerConfig::new(capabilities);
         info.server_info = Implementation::new(SERVER_NAME, env!("CARGO_PKG_VERSION"));
         info.protocol_version = PROTOCOL;
@@ -958,5 +1030,24 @@ pub async fn serve_http_with(
         app = app.merge(wk);
     }
     axum::serve(listener, app).await?;
+    Ok(())
+}
+
+/// Demande à l'assistant intégré, exécutée hors du verrou de l'espace de travail.
+const ASK: &str =
+    <plancraft_commands::assistant::AssistantAsk as plancraft_commands::CommandInfo>::NAME;
+
+/// Refuse une commande réservée à l'interface, comme une commande inconnue (S25.10).
+fn interface_only(name: &str) -> Result<(), CommandError> {
+    // Commandes réservées à l'interface : récupération (S25.10), réglages du poste (S25.2) et
+    // clé de l'assistant intégré (S14.13).
+    if plancraft_commands::recovery::INTERFACE_ONLY.contains(&name)
+        || plancraft_commands::prefs::INTERFACE_ONLY.contains(&name)
+        || plancraft_commands::assistant::INTERFACE_ONLY.contains(&name)
+    {
+        return Err(
+            CommandError::new(plancraft_commands::codes::COMMAND_NOT_FOUND).param("name", name),
+        );
+    }
     Ok(())
 }

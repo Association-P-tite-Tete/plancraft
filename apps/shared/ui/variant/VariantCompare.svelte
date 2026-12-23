@@ -93,12 +93,12 @@
 
 <style>
   .compare { padding: 12px; }
-  h1 { font-size: 16px; margin: 0 0 8px; }
+  h1 { font-size: 1.231rem; margin: 0 0 8px; }
   fieldset { display: flex; flex-wrap: wrap; gap: 12px; border: 0; padding: 0; margin: 0 0 12px; }
   .cards { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 12px; }
   article { border: 1px solid var(--line); border-radius: var(--radius-medium); padding: 8px; }
   article.active { border-color: var(--ink); }
-  h2 { font-size: 14px; margin: 0 0 6px; }
+  h2 { font-size: 1.077rem; margin: 0 0 6px; }
   img { width: 100%; height: auto; display: block; background: var(--surface-paper); }
   .noimg, .hint { color: var(--muted); }
   dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 8px 0; }

@@ -7,6 +7,7 @@ repository.workspace = true
 
 [dependencies]
 base64 = "0.23.1"
+jiff = { version = "1.1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 png = "0.18.1"
 jsonschema = { version = "0.64.1", default-features = false }
 plancraft-geom = { version = "0.0.1", path = "../plancraft-geom" }
@@ -22,13 +23,19 @@ thiserror = "2.0.21"
 uuid = { version = "1.29.3", default-features = false, features = ["serde"] }
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
+# Guide utilisateur converti en HTML à la construction (S25.4), jamais lié au produit.
+[build-dependencies]
+pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
+
 [dev-dependencies]
 plancraft-model = { path = "../plancraft-model" }
 
 # Client HTTP des services publics en ligne (cadastre, S20.2), hors navigateur : rustls avec
 # ring (pas aws-lc, dont la licence OpenSSL n'est pas admise) et certificats du système lus par
 # rustls-native-certs (pas de liste de certificats embarquée : licence CDLA non admise).
+# keyring : trousseau du système pour la clé de l'assistant (S14.13), en Rust pur sous Linux.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+keyring = "4.2.0"
 rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-native-certs = "0.8.5"
 ureq = { version = "3.6.0", default-features = false, features = ["gzip", "rustls-no-provider"] }

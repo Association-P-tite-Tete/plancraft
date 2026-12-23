@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Décale perpendiculairement une chaîne de murs raccordés ; les murs voisins raccordés suivent.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "opening_out_of_wall",
+    "wall_not_found",
+    "wall_too_short",
+    "walls_not_chained"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "distance": {
+        "description": "Décalage en mm, perpendiculaire aux tracés : positif vers la droite du premier mur (son\nextérieur), négatif vers sa gauche.",
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "wall_ids": {
+        "description": "Murs de la chaîne, raccordés bout à bout ; le sens du premier donne celui de la chaîne.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "minItems": 1,
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "wall_ids",
+      "distance"
+    ],
+    "title": "OffsetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "changed": {
+        "description": "Murs modifiés : ceux de la chaîne, puis les voisins raccordés qui ont suivi.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "changed"
+    ],
+    "title": "OffsetOutput",
+    "type": "object"
+  },
+  "title": "wall.offset"
+}

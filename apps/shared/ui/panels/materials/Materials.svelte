@@ -59,7 +59,7 @@
 
 <section class="materials" data-materials-panel aria-label={t("panel-materials-name")}>
   <div class="bar">
-    <input type="search" data-material-search placeholder={t("material-panel-search")} bind:value={query} />
+    <input type="search" data-material-search aria-label={t("material-panel-search")} placeholder={t("material-panel-search")} bind:value={query} />
     <button type="button" data-material-eyedropper title={t("tool-eyedropper")} aria-pressed={tool?.tool === "eyedropper"} onclick={eyedropper}>
       {t("tool-eyedropper")}
     </button>
