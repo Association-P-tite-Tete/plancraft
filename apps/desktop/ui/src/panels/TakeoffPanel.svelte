@@ -121,13 +121,15 @@
 </script>
 
 <section class="takeoff-panel" aria-label={t("panel-takeoff-name")}>
-  <div class="bar" role="tablist">
-    <button type="button" role="tab" data-takeoff-tab="takeoff" aria-selected={tab === "takeoff"} onclick={() => (tab = "takeoff")}>
-      {t("panel-takeoff-tab")}
-    </button>
-    <button type="button" role="tab" data-takeoff-tab="estimate" aria-selected={tab === "estimate"} onclick={() => (tab = "estimate")}>
-      {t("panel-estimate-title")}
-    </button>
+  <div class="bar">
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" data-takeoff-tab="takeoff" aria-selected={tab === "takeoff"} onclick={() => (tab = "takeoff")}>
+        {t("panel-takeoff-tab")}
+      </button>
+      <button type="button" role="tab" data-takeoff-tab="estimate" aria-selected={tab === "estimate"} onclick={() => (tab = "estimate")}>
+        {t("panel-estimate-title")}
+      </button>
+    </div>
     <span class="spacer"></span>
     <select data-export-format aria-label={t("panel-takeoff-format")} bind:value={format}>
       {#each FORMATS as f (f)}
@@ -180,6 +182,7 @@
 <style>
   [role="tab"][aria-selected="true"] { background: var(--surface-pressed); border-color: var(--accent); }
   .bar, .filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 4px 6px; }
+  .tabs { display: flex; gap: 6px; }
   .filters label { display: inline-flex; gap: 4px; align-items: center; font-size: 0.75rem; }
   .filters input { width: 4em; }
   .bar input { width: 9em; }
