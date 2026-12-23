@@ -145,6 +145,14 @@
               "number",
               "null"
             ]
+          },
+          "wall_id": {
+            "description": "Mur auquel le désordre est rattaché ; absent : désordre libre.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [

@@ -42,3 +42,33 @@ export function routeDrop(doc, { paths, x, y }) {
   row.dispatchEvent(new CustomEvent(PHOTOS_EVENT, { detail: { paths } }));
   return true;
 }
+
+/** Vignettes montrées par désordre ; au-delà, leur nombre. */
+export const SHOWN_PHOTOS = 4;
+/** Vignettes gardées : une ressource est désignée par son empreinte, son image ne change pas. */
+const KEPT = 200;
+
+/** Lecteur de vignettes : `read(doc, asset_id)` interroge le registre une fois par image, l'une
+ *  après l'autre pour ne pas figer la page. Une image illisible n'a pas de vignette (`null`). */
+export function thumbnails(call) {
+  const kept = new Map();
+  let queue = Promise.resolve();
+  return {
+    read(doc, asset_id) {
+      if (!kept.has(asset_id)) {
+        const asked = queue
+          .then(() => call("asset.thumbnail", { doc, asset_id, size_px: 64 }))
+          .then((out) => `data:image/png;base64,${out.png_base64}`)
+          .catch(() => {
+            // Oubliée : redemandée à la prochaine lecture de la liste.
+            kept.delete(asset_id);
+            return null;
+          });
+        queue = asked;
+        kept.set(asset_id, asked);
+        if (kept.size > KEPT) kept.delete(kept.keys().next().value);
+      }
+      return kept.get(asset_id);
+    },
+  };
+}

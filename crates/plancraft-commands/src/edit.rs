@@ -1055,6 +1055,17 @@ pub(crate) fn transform_in_place(
             fix(a);
         }
     }
+    // Désordres rattachés (S24.19) : la direction de prise de vue tourne avec le mur.
+    for d in p.defects.iter_mut() {
+        let Some(a) = d.wall.as_mut().filter(|a| lengths.contains_key(&a.wall_id)) else {
+            continue;
+        };
+        fix(a);
+        d.view_dir_deg = d.view_dir_deg.map(|v| {
+            // `rotation_deg` prend le devant (-sin r, cos r), à 90° de la direction.
+            (t.rotation_deg(v - 90.0) + 90.0).rem_euclid(360.0)
+        });
+    }
     let facings: BTreeMap<ProjectId, f64> = level
         .electrical_devices
         .iter()

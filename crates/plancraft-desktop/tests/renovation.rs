@@ -286,6 +286,44 @@ fn req01_req02_click_demolishes() {
     assert_eq!(phase_of(&mut d, &doc, &w[0])["demolished"], true);
 }
 
+/// Curseur hachuré : montré avec l'outil Démolir seul, à côté du pointeur, de taille fixe à
+/// l'écran ; la touche X prend l'outil, D reste aux cotes.
+#[test]
+fn hatched_cursor_and_shortcut() {
+    let _g = gpu();
+    let dir = Dir::new("curseur");
+    let (mut d, _doc, _level) = app(&dir);
+    d.key("d").unwrap();
+    assert_eq!(
+        d.execute("tool.get", json!({})).unwrap()["command"],
+        "dimension.create"
+    );
+    assert!(d.demolish_cursor(0.1).is_none());
+    d.key("x").unwrap();
+    assert_eq!(
+        d.execute("tool.get", json!({})).unwrap()["command"],
+        "phase.demolish"
+    );
+    assert!(d.demolish_cursor(0.1).is_none(), "pointeur hors de la vue");
+    let at = px(&d, [1000.0, 1000.0]);
+    d.pointer(Pointer::Move(at)).unwrap();
+    for scale in [0.05, 0.5] {
+        let o = d.demolish_cursor(scale).unwrap();
+        // Un contour et ses hachures.
+        assert!(o.strokes.len() > 4);
+        for p in o.strokes.iter().flatten() {
+            let (x, y) = ((p[0] - 1000.0) * scale, (1000.0 - p[1]) * scale);
+            assert!(
+                (11.0..=29.0).contains(&x) && (11.0..=29.0).contains(&y),
+                "{x} {y}"
+            );
+        }
+    }
+    d.key("Escape").unwrap();
+    d.key("Escape").unwrap();
+    assert!(d.demolish_cursor(0.1).is_none(), "outil quitté");
+}
+
 /// REQ-06 : entrées du menu contextuel, grisées sur ce qui n'a pas de phase.
 #[test]
 fn req06_context_menu() {
@@ -369,6 +407,38 @@ fn req07_req10_defect() {
     }
     let list = d.execute("defect.list", json!({ "doc": doc })).unwrap();
     assert_eq!(list["defects"], json!([]));
+}
+
+/// REQ-07 : un désordre cliqué sur un mur le suit quand on le déplace ; au milieu de la pièce,
+/// il reste libre.
+#[test]
+fn req07_defect_follows_the_clicked_wall() {
+    let _g = gpu();
+    let dir = Dir::new("suit");
+    let (mut d, doc, level) = app(&dir);
+    let found = defect(&mut d, &doc, &level, [2000.0, 60.0]);
+    let wall = found["wall_id"].clone();
+    assert!(wall.is_string(), "{found}");
+    d.set_tool("defect-add").unwrap();
+    click(&mut d, [2000.0, 1500.0]);
+    let list = d.execute("defect.list", json!({ "doc": doc })).unwrap()["defects"].clone();
+    assert!(list[1].get("wall_id").is_none(), "{list}");
+    d.execute(
+        "edit.move",
+        json!({ "doc": doc, "ids": [wall.clone()], "vector": [0, -500] }),
+    )
+    .unwrap();
+    let moved = d.execute("defect.list", json!({ "doc": doc })).unwrap()["defects"].clone();
+    let y = |v: &Value| v["position"][1].as_f64().unwrap();
+    assert!((y(&moved[0]) - y(&list[0]) + 500.0).abs() < 0.02);
+    assert_eq!(moved[1]["position"], list[1]["position"]);
+    // L'inspecteur montre le mur d'accroche.
+    let id = found["defect_id"].clone();
+    d.execute("selection.set", json!({ "doc": doc, "object_ids": [id] }))
+        .unwrap();
+    let form = d.inspector().unwrap().unwrap();
+    let field = form.fields.iter().find(|f| f.name == "wall_id").unwrap();
+    assert_eq!(field.value, wall);
 }
 
 /// Suppr sur un mur et deux désordres : une seule annulation rend le tout, un seul

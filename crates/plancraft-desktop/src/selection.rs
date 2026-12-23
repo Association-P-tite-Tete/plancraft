@@ -445,6 +445,7 @@ impl Desktop {
             });
         }
         out.extend(self.demolition.clone());
+        out.extend(self.demolish_cursor(px_per_mm));
         out.extend(self.keyboard_overlay(px_per_mm));
         out.retain(|o| !o.strokes.is_empty());
         out

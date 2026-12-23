@@ -65,3 +65,37 @@ pub fn aimed_color(p: &Project, id: ProjectId) -> Option<[u8; 4]> {
     (state == PhaseState::Kept)
         .then(|| plancraft_commands::phase::code(p)[&PhaseState::Demolished].rgba())
 }
+
+/// Côté du carré hachuré de l'outil Démolir, en pixels.
+const HATCH_PX: f64 = 16.0;
+/// Écart entre le pointeur et le carré, en pixels : l'élément visé reste visible.
+const HATCH_GAP_PX: f64 = 12.0;
+
+/// Curseur hachuré de l'outil Démolir (S24.19) : un carré hachuré à 45°, en bas à droite du
+/// pointeur `at`, en mm du plan.
+pub fn hatched_cursor(at: [f64; 2], px_per_mm: f64) -> Vec<Vec<[f64; 2]>> {
+    let q = |x: f64, y: f64| {
+        let k = px_per_mm.max(1e-9);
+        [
+            at[0] + (HATCH_GAP_PX + x) / k,
+            at[1] - (HATCH_GAP_PX + y) / k,
+        ]
+    };
+    let s = HATCH_PX;
+    let mut out = vec![vec![
+        q(0.0, 0.0),
+        q(s, 0.0),
+        q(s, s),
+        q(0.0, s),
+        q(0.0, 0.0),
+    ]];
+    // Hachures montantes, tous les quarts de côté le long des bords gauche puis bas.
+    for i in 1..8 {
+        let c = f64::from(i) * s / 4.0;
+        out.push(vec![
+            q((c - s).max(0.0), c.min(s)),
+            q(c.min(s), (c - s).max(0.0)),
+        ]);
+    }
+    out
+}

@@ -1603,6 +1603,20 @@
      "cellar": 0.4
     }
    }
+  },
+  {
+   "since": 70,
+   "id": "dwl",
+   "command": "defect.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "defect_id": "$ref:def.defect_id",
+    "position": [
+     1000,
+     150
+    ],
+    "wall_id": "$ref:w.wall_ids.0"
+   }
   }
  ]
 }

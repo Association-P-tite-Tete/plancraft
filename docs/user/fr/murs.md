@@ -25,4 +25,13 @@ cloisons et doublages sont des murs d'un type plus mince.
 - Supprimez un mur avec la touche Suppr (`wall.delete`) ; les portes et fenêtres qu'il porte
   partent avec lui, et l'annulation les rend.
 
+## Démolir et noter un désordre
+
+- En mode avancé, l'outil **{{t:tool-renovation-demolish}}** (touche X) marque démoli l'élément existant
+  cliqué ; un carré hachuré accompagne le pointeur (`phase.demolish`).
+- L'outil **{{t:tool-defect-add}}** pose un repère numéroté (`defect.add`). Posé sur un mur, il le suit
+  quand le mur bouge ; si le mur est supprimé, le repère reste à sa place.
+- Le panneau **{{t:panel-defects-name}}** liste les repères : déposez-y une photo sur une ligne, sa vignette
+  s'affiche.
+
 Voir aussi : [ouvertures](ouvertures.md), [pièces](pieces.md).

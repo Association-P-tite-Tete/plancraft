@@ -416,13 +416,16 @@ pub fn find_object(p: &Project, id: ProjectId) -> Option<ObjectRef> {
 }
 
 fn defect_object(d: &plancraft_model::Defect) -> ObjectRef {
-    let full = serde_json::to_value(d).unwrap_or_default();
+    let mut full = serde_json::to_value(d).unwrap_or_default();
+    if let Some(a) = &d.wall {
+        full["wall_id"] = json!(a.wall_id);
+    }
     ObjectRef {
         id: d.id,
         category: "defect",
         level_id: d.level_id,
         bbox: bbox_of([&d.position], 0.0),
-        summary: props(&full, &["number", "kind", "severity", "comment"]),
+        summary: props(&full, &["number", "kind", "severity", "comment", "wall_id"]),
         full,
     }
 }

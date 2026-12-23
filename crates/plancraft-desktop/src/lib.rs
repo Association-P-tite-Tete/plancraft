@@ -1521,6 +1521,12 @@ impl Desktop {
                         params.insert("wall_id".into(), json!(wall));
                     }
                 }
+                // S24.19/REQ-07 : désordre rattaché au mur cliqué.
+                if command == renovation::DEFECT && !params.contains_key("wall_id") {
+                    if let Some(wall) = hit.filter(|w| self.beside_wall(*w, &params)) {
+                        params.insert("wall_id".into(), json!(wall));
+                    }
+                }
                 match (command == "material.apply")
                     .then(|| self.brush_refusal(&params))
                     .flatten()
@@ -2432,6 +2438,18 @@ impl Desktop {
         }
     }
 
+    /// Le mur `wall` est-il en face du point où l'outil Désordre pose son repère ?
+    fn beside_wall(&self, wall: ProjectId, params: &serde_json::Map<String, Value>) -> bool {
+        let at = params
+            .get("position")
+            .and_then(|v| serde_json::from_value::<[f64; 2]>(v.clone()).ok());
+        let (Some(at), Some(level)) = (at, self.active_level()) else {
+            return false;
+        };
+        self.project_of_doc(|p| plancraft_commands::defect::beside(p, level, wall, at))
+            .unwrap_or(false)
+    }
+
     /// Élément existant sous le pixel, montré dans le style « à démolir » avant le clic.
     fn aim_demolition(&mut self, px: [f64; 2]) {
         let Some(id) = self.pick(px) else {
@@ -2448,6 +2466,22 @@ impl Desktop {
                 width: 4.0,
                 rgba,
             });
+    }
+
+    /// Curseur hachuré, tant que l'outil Démolir est actif, dans la couleur « à démolir » du code
+    /// graphique.
+    pub fn demolish_cursor(&self, px_per_mm: f64) -> Option<selection::Overlaid> {
+        if !matches!(&self.tool, Tool::Apply(t) if t.command == renovation::DEMOLISH) {
+            return None;
+        }
+        let rgba = self.project_of_doc(|p| {
+            plancraft_commands::phase::code(p)[&plancraft_model::PhaseState::Demolished].rgba()
+        })?;
+        Some(selection::Overlaid {
+            strokes: renovation::hatched_cursor(self.cursor?, px_per_mm),
+            width: 1.5,
+            rgba,
+        })
     }
 
     /// Tracé de l'élément que l'outil Démolir prendrait au prochain clic.

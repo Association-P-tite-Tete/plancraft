@@ -529,6 +529,12 @@ fn change_level(p: &mut Project, from: usize, to: usize, set: &BTreeSet<ProjectI
     l.walls.extend(walls);
     l.objects.extend(objects);
     l.electrical_devices.extend(devices);
+    let id = l.id;
+    for d in p.defects.iter_mut() {
+        if d.wall.as_ref().is_some_and(|a| set.contains(&a.wall_id)) {
+            d.level_id = id;
+        }
+    }
 }
 
 impl Mutation<Workspace> for EditMove {

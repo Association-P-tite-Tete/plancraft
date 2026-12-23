@@ -392,13 +392,16 @@ pub const TOOLS: &[ToolSpec] = &[
         r#"{"shape": "gable"}"#,
     ),
     // Rénovation (S24.19) : un clic démolit l'élément existant visé, Entrée la sélection.
-    tool(
-        "renovation-demolish",
-        "phase.demolish",
-        "structure",
-        "ph-demo",
-        80,
-        Advanced,
+    key(
+        tool(
+            "renovation-demolish",
+            "phase.demolish",
+            "structure",
+            "ph-demo",
+            80,
+            Advanced,
+        ),
+        "X",
     ),
     // Désordre constaté en visite (S24.19) : un clic pose le repère, à préciser ensuite.
     with(

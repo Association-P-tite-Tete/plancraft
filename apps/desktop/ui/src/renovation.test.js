@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { render, fireEvent, waitFor } from "@testing-library/svelte";
 import App from "./App.svelte";
 import DefectsPanel from "../../../shared/ui/panels/defects/DefectsPanel.svelte";
-import { sorted, photoType, photoPath, base64, routeDrop } from "../../../shared/ui/panels/defects/defects.js";
+import { sorted, photoType, photoPath, base64, routeDrop, thumbnails } from "../../../shared/ui/panels/defects/defects.js";
 import { exportTarget } from "../../../shared/ui/export/export.js";
 import { setBackend } from "./lib/api.js";
 import { appState, fakeBackend, phasesFixture, strings } from "./fixtures.js";
@@ -116,6 +116,47 @@ describe("panneau Désordres (S24.19)", () => {
     expect(order()).toEqual(["D2", "D1", "D3"]);
     await fireEvent.click(sort);
     expect(order()).toEqual(["D1", "D2", "D3"]);
+  });
+
+  it("vignettes : quatre au plus par désordre, puis leur nombre ; une image illisible reste vide", async () => {
+    const photos = ["a", "b", "c", "d", "e", "f"].map((n) => ({ asset_id: n, media_type: "image/png", name: `${n}.png` }));
+    answers["defect.list"] = () => ({ defects: [defect(1, 2, { photos }), defect(2, 1, { photos: photos.slice(0, 1) }), defect(3, 1)] });
+    answers["asset.thumbnail"] = ({ args }) => {
+      if (args.asset_id === "b") throw { code: "unsupported_image", message: "illisible" };
+      return { asset_id: args.asset_id, png_base64: `img-${args.asset_id}`, width: 64, height: 48 };
+    };
+    const c = await panel();
+    const row = (n) => c.querySelector(`[data-defect-row=D${n}]`);
+    await waitFor(() => expect(row(1).querySelectorAll("[data-defect-thumb]").length).toBe(3));
+    const first = row(1).querySelector("[data-defect-thumb=a]");
+    expect(first.getAttribute("src")).toBe("data:image/png;base64,img-a");
+    expect(first.getAttribute("alt")).toBe("a.png");
+    expect(row(1).querySelector("[data-defect-thumb-empty=b]").classList.contains("missing")).toBe(true);
+    expect(row(1).querySelector("[data-defect-more]").textContent).toBe("+2");
+    expect(row(2).querySelectorAll("[data-defect-thumb]").length).toBe(1);
+    expect(row(3).querySelector(".thumbs")).toBeNull();
+    expect(c.querySelector("[data-defect-error]")).toBeNull();
+    // Une demande par image, même montrée deux fois.
+    expect(calls("asset.thumbnail").map((a) => a.asset_id)).toEqual(["a", "b", "c", "d"]);
+    expect(calls("asset.thumbnail")[0]).toEqual({ doc: "doc-1", asset_id: "a", size_px: 64 });
+  });
+
+  it("vignettes : une image à la fois, gardée après la première lecture", async () => {
+    const asked = [];
+    let free;
+    const read = thumbnails((_, { asset_id }) => {
+      asked.push(asset_id);
+      return asset_id === "a" ? new Promise((r) => (free = () => r({ png_base64: "x" }))) : Promise.reject(new Error("non"));
+    }).read;
+    const [a, b] = [read("d", "a"), read("d", "b")];
+    await new Promise((r) => setTimeout(r));
+    expect(asked).toEqual(["a"]);
+    free();
+    expect([await a, await b]).toEqual(["data:image/png;base64,x", null]);
+    await read("d", "a");
+    expect(asked).toEqual(["a", "b"]);
+    await read("d", "b");
+    expect(asked).toEqual(["a", "b", "b"]);
   });
 
   it("REQ-10 : un clic sélectionne puis cadre, sur le niveau du désordre", async () => {

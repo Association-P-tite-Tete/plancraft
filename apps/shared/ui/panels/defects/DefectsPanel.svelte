@@ -1,11 +1,11 @@
 <script>
-  // Panneau Désordres (S24.19) : désordres du projet avec gravité, pièce et nombre de photos
-  // (REQ-09), cadrage au clic (REQ-10), photos déposées (REQ-08, REQ-12) et rapport de visite
+  // Panneau Désordres (S24.19) : désordres du projet avec gravité, pièce, nombre et vignettes
+  // des photos (REQ-09), cadrage au clic (REQ-10), photos déposées (REQ-08, REQ-12) et rapport de visite
   // (REQ-11). Tout passe par le registre (`defect.*`, `asset.add`, `visit.report`).
   import { onDestroy } from "svelte";
   import { api, exporter } from "../../../../desktop/ui/src/lib/api.js";
   import { PLAN_VIEW } from "../../rooms/rooms.js";
-  import { PHOTO_TYPES, VISIT_REPORT, sorted, photoType, photoPath, base64 } from "./defects.js";
+  import { PHOTO_TYPES, VISIT_REPORT, SHOWN_PHOTOS, sorted, photoType, photoPath, base64, thumbnails } from "./defects.js";
 
   let { state: app, t, run } = $props();
 
@@ -21,6 +21,7 @@
   let listError = $state(null);
   let report = $state(null);
   let timer = null;
+  let gone = false;
 
   // Identité du projet affiché, et non son nom : deux projets peuvent porter le même.
   let doc = $derived(app?.status?.doc ?? null);
@@ -38,6 +39,7 @@
     error = null;
     listError = null;
     report = null;
+    images = {};
   });
 
   // Une réponse arrivée après une demande plus récente est ignorée.
@@ -77,6 +79,18 @@
   $effect(() => {
     app;
     readSelection(doc);
+  });
+
+  // Vignettes des photos montrées, par ressource : `null`, image illisible.
+  const thumbs = thumbnails(api.call);
+  let images = $state({});
+  $effect(() => {
+    const asked = doc;
+    for (const id of new Set(defects.flatMap((d) => d.photos.slice(0, SHOWN_PHOTOS).map((p) => p.asset_id)))) {
+      thumbs.read(asked, id).then((src) => {
+        if (!gone && doc === asked) images[id] = src;
+      });
+    }
   });
 
   const nextOrder = () => (order = { null: "desc", desc: "asc", asc: null }[order]);
@@ -181,7 +195,6 @@
     return follow(exporter.start({ format: VISIT_REPORT, options: {} }));
   }
   const cancel = () => follow(exporter.cancel().then(() => exporter.status()));
-  let gone = false;
   onDestroy(() => {
     gone = true;
     clearTimeout(timer);
@@ -227,6 +240,18 @@
             · <span data-defect-photos title={d.photos.map((p) => p.name).filter(Boolean).join(", ")}>{t("defect-panel-photos", { count: d.photos.length })}</span>
           </span>
           {#if d.comment}<span class="meta">{d.comment}</span>{/if}
+          {#if d.photos.length}
+            <span class="thumbs">
+              {#each d.photos.slice(0, SHOWN_PHOTOS) as p (p.asset_id)}
+                {#if images[p.asset_id]}
+                  <img src={images[p.asset_id]} alt={p.name ?? ""} title={p.name} data-defect-thumb={p.asset_id} />
+                {:else}
+                  <span class="thumb" class:missing={images[p.asset_id] === null} title={p.name} data-defect-thumb-empty={p.asset_id}></span>
+                {/if}
+              {/each}
+              {#if d.photos.length > SHOWN_PHOTOS}<span class="meta more" data-defect-more>+{d.photos.length - SHOWN_PHOTOS}</span>{/if}
+            </span>
+          {/if}
         </button>
         <label class="photo">
           <span aria-hidden="true">+</span>
@@ -261,6 +286,10 @@
   .severity[data-severity="2"] { border-color: var(--warn); }
   .severity[data-severity="3"] { border-color: var(--warn); background: var(--warn); color: #fff; }
   .meta { color: var(--muted); font-size: 0.923rem; flex-basis: 100%; }
+  .thumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex-basis: 100%; }
+  .thumbs img, .thumb { width: 40px; height: 40px; object-fit: cover; border: 1px solid var(--line); background: var(--surface-pressed); }
+  .thumb.missing { border-style: dashed; }
+  .more { flex-basis: auto; }
   .photo, .delete { min-width: 24px; min-height: 24px; display: inline-flex; align-items: center; justify-content: center; border: none; background: none; }
   .photo { position: relative; }
   .photo input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
