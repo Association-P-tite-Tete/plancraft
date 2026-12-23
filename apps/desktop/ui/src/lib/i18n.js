@@ -17,13 +17,25 @@ export function label(t, key, fallback) {
   return s === key ? fallback : s;
 }
 
-// Types déjà nommés par leur domaine : ouverture, appareil électrique ou sanitaire, usage de pièce.
-const KINDS = ["opening-kind-", "elec-kind-", "plumb-fixture-kind-", "room-usage-"];
+// Types déjà nommés par leur domaine, d'après la commande dont on montre un champ : la même valeur
+// (`wc`, `water_heater`) n'a pas le même nom pour une pièce, un appareil sanitaire ou électrique.
+const KINDS = {
+  door: "opening-kind-",
+  window: "opening-kind-",
+  opening: "opening-kind-",
+  elec: "elec-kind-",
+  plumb: "plumb-fixture-kind-",
+  room: "room-usage-",
+};
 
-/** Libellé d'une valeur de liste fermée : clé de l'inspecteur, sinon nom du type dans son domaine. */
-export function valueLabel(t, value, fallback) {
+/**
+ * Libellé d'une valeur de liste fermée d'un champ de `command` : nom du type dans son domaine,
+ * sinon clé de l'inspecteur, sinon `fallback`.
+ */
+export function valueLabel(t, command, value, fallback) {
   const v = String(value);
-  const keys = [`inspector-value-${v}`, ...KINDS.flatMap((k) => [k + v.replaceAll("_", "-"), k + v])];
-  const key = keys.find((k) => t(k) !== k);
+  const kind = KINDS[String(command).split(".")[0]];
+  const keys = kind ? [kind + v.replaceAll("_", "-"), kind + v] : [];
+  const key = [...keys, `inspector-value-${v}`].find((k) => t(k) !== k);
   return key ? t(key) : fallback;
 }

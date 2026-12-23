@@ -92,13 +92,13 @@
   const NAMES = { length: "proposal-banner-length", level_id: "proposal-banner-level", points: "proposal-banner-outline" };
   const paramName = (p) =>
     NAMES[p.name] ? t(NAMES[p.name]) : label(t, `inspector-field-${p.name}`, p.name);
-  const paramText = (p) => {
+  const paramText = (step, p) => {
     if (p.points) return t("proposal-banner-points", { count: p.points });
-    if (p.kind === "choice") return choiceName(p.choices.find((c) => c.value === p.value) ?? { value: p.value });
+    if (p.kind === "choice") return choiceName(step, p.choices.find((c) => c.value === p.value) ?? { value: p.value });
     if (p.kind === "boolean") return p.value ? "✓" : "✕";
     return p.text;
   };
-  const choiceName = (c) => valueLabel(t, c.value, String(c.value));
+  const choiceName = (step, c) => valueLabel(t, step.command, c.value, String(c.value));
 
   async function commit(step, p, value, input) {
     if (input && value === p.text) return;
@@ -235,7 +235,7 @@
                 <label data-param={p.name} title={p.description}>
                   <span class="note">{paramName(p)}</span>
                   {#if !editing || !p.editable}
-                    <span class="value">{paramText(p)}</span>
+                    <span class="value">{paramText(step, p)}</span>
                   {:else if p.kind === "boolean"}
                     <input type="checkbox" checked={p.value} onchange={(e) => commit(i, p, e.currentTarget.checked)} />
                   {:else if p.kind === "choice"}
@@ -243,7 +243,7 @@
                       value={String(p.choices.findIndex((c) => c.value === p.value))}
                       onchange={(e) => commit(i, p, p.choices[Number(e.currentTarget.value)]?.value)}
                     >
-                      {#each p.choices as c, k (k)}<option value={String(k)}>{choiceName(c)}</option>{/each}
+                      {#each p.choices as c, k (k)}<option value={String(k)}>{choiceName(step, c)}</option>{/each}
                     </select>
                   {:else}
                     <input
