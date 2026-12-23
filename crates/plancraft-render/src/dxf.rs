@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use crate::command::{plan_drawing_scaled, RenderInput};
 use crate::dimension::{DIMENSION_END, DIMENSION_START};
 use crate::pdf::{layer_key, layer_name};
-use crate::scene::{base_category, Item, Point, Scene, Shape};
+use crate::scene::{base_category, plain_category, Item, Point, Scene, Shape};
 use crate::svg::GlyphIndex;
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -221,7 +221,8 @@ fn drawing(v: &View, language: &str) -> Drawing {
     let mut last_layer: Option<String> = None;
     for it in items {
         let base = base_category(&it.category);
-        if base == DIMENSION_START {
+        let plain = plain_category(&it.category);
+        if plain == DIMENSION_START {
             if let Shape::Polyline(p) = &it.shape {
                 if p.len() == 4 {
                     let name = layer(&mut out, "dimension", "dimension");
@@ -230,7 +231,7 @@ fn drawing(v: &View, language: &str) -> Drawing {
             }
             continue;
         }
-        if base == DIMENSION_END {
+        if plain == DIMENSION_END {
             if let Some((name, [a, b, l0, l1], block)) = open.take() {
                 let text = block
                     .iter()
@@ -277,7 +278,8 @@ fn drawing(v: &View, language: &str) -> Drawing {
                 let name = layer(&mut out, key, base);
                 last_layer = Some(name.clone());
                 let cat = v.style.category(base);
-                if let (Shape::Polygon(poly), Some(fill)) = (shape, cat.fill) {
+                let fill = crate::mesh::cladding_fill(&it.category).or(cat.fill);
+                if let (Shape::Polygon(poly), Some(fill)) = (shape, fill) {
                     entities.push(Entity::Hatch {
                         layer: name.clone(),
                         boundary: poly.clone(),
@@ -285,7 +287,7 @@ fn drawing(v: &View, language: &str) -> Drawing {
                     });
                 }
                 for l in &it.layers {
-                    if v.style.hatching {
+                    if v.style.resolve(base).0.hatching {
                         if let Some(h) = crate::hatch::pattern(&l.material) {
                             entities.push(Entity::Hatch {
                                 layer: name.clone(),

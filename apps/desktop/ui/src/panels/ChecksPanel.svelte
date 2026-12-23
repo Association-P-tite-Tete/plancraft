@@ -90,7 +90,7 @@
 </section>
 
 <style>
-  .filters { display: flex; gap: 6px; align-items: center; padding: 4px 6px; font-size: 12px; }
+  .filters { display: flex; gap: 6px; align-items: center; padding: 4px 6px; font-size: 0.75rem; }
   .filters label { display: inline-flex; gap: 4px; align-items: center; }
-  .warning { color: var(--warn); font-weight: 600; font-size: 12px; margin: 6px 10px; }
+  .warning { color: var(--warn); font-weight: 600; font-size: 0.75rem; margin: 6px 10px; }
 </style>

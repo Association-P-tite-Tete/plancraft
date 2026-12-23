@@ -57,15 +57,15 @@
 
 <style>
   .group { margin: 0 6px 8px; }
-  h3 { font-size: 12px; margin: 6px 4px; }
+  h3 { font-size: 0.75rem; margin: 6px 4px; }
   ul { list-style: none; margin: 0; padding: 0; }
-  li { border-top: 1px solid var(--line); padding: 3px 4px; font-size: 12px; }
-  .pick { padding: 0; border: none; text-align: left; display: inline; }
-  .source { color: var(--muted); margin-left: 4px; font-size: 11px; }
+  li { border-top: 1px solid var(--line); padding: 3px 4px; font-size: 0.75rem; }
+  .pick { min-height: 24px; padding: 0; border: none; text-align: left; display: inline-block; }
+  .source { color: var(--muted); margin-left: 4px; font-size: 0.6875rem; }
   .unverified { display: inline-flex; gap: 2px; align-items: center; margin-left: 4px; color: var(--warn); }
-  .more { font-size: 11px; color: var(--muted); padding: 0 2px; }
+  .more { min-height: 24px; font-size: 0.6875rem; color: var(--muted); padding: 0 2px; }
   .explain { margin: 4px 0 2px 8px; color: var(--ink); }
   .explain p { margin: 2px 0; }
-  .ref { color: var(--muted); font-size: 11px; }
+  .ref { color: var(--muted); font-size: 0.6875rem; }
   .empty { color: var(--muted); padding: 10px; }
 </style>

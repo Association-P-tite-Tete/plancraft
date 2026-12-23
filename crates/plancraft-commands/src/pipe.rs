@@ -1066,5 +1066,6 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(PlumbPipeRestore)?;
     reg.register_query(PlumbPipeList)?;
     reg.register_query(PlumbCheck)?;
+    crate::plumb_bom::register(reg)?;
     Ok(())
 }

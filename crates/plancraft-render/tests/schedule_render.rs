@@ -129,15 +129,29 @@ fn req08_tableau_sur_la_feuille_mis_a_jour() {
 fn req06_reperes_en_plan() {
     let (t, _) = setup();
     let p = &t.ws.docs[&t.doc].project;
-    let items = schedule::plan_items(p, 50, &[]);
+    let items = schedule::plan_items(p, 50, &[], &[]);
     let marks: Vec<&str> = items.iter().filter_map(|it| it.text.as_deref()).collect();
     assert_eq!(marks, ["P001", "P002"]);
+    // Un trait déjà dessiné sur un repère : le repère s'écarte, de 70 cm au plus.
+    let first = items.iter().find(|it| it.text.is_some()).unwrap();
+    let b = first.bbox();
+    let y = (b[1] + b[3]) / 2.0;
+    let line = plancraft_render::scene::Item {
+        text: None,
+        category: "dimension".into(),
+        shape: plancraft_render::scene::Shape::Polyline(vec![[b[0] - 300.0, y], [b[2] + 300.0, y]]),
+        ..first.clone()
+    };
+    let moved = schedule::plan_items(p, 50, &[], &[line]);
+    let c = moved.iter().find(|it| it.text.is_some()).unwrap().bbox();
+    assert!(c[1] > y || c[3] < y, "{b:?} {c:?}");
+    assert!((c[0] - b[0]).hypot(c[1] - b[1]) <= 701.0);
     // Masqués avec le calque Textes.
     let text = p
         .default_layer(plancraft_model::LayerCategory::Text)
         .unwrap()
         .id;
-    assert!(schedule::plan_items(p, 50, &[text]).is_empty());
+    assert!(schedule::plan_items(p, 50, &[text], &[]).is_empty());
 }
 
 #[test]

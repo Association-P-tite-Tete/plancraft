@@ -11,6 +11,7 @@
 pub mod annotation;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod app;
+pub mod carrez;
 pub mod command;
 pub mod defect;
 pub mod dimension;
@@ -37,7 +38,9 @@ pub mod material;
 pub mod mesh;
 pub mod model;
 pub mod model3d;
+pub mod network;
 pub mod object;
+pub mod opening_preview;
 pub mod pdf;
 pub mod phase;
 #[cfg(not(target_arch = "wasm32"))]
@@ -48,6 +51,7 @@ pub mod room_label;
 pub mod scene;
 pub mod schedule;
 pub mod section;
+pub mod selection_box;
 pub mod sheet;
 pub mod site;
 pub mod siteplan;

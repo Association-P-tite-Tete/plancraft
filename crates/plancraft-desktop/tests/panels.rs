@@ -101,12 +101,14 @@ fn req09_req10_disposition_gardee() {
             "inspector",
             "library",
             "journal",
+            "levels",
             "sheets",
             "diagnostics",
             "dossier",
             "rooms",
             "takeoff",
             "checks",
+            "outline",
             "help"
         ]
     );

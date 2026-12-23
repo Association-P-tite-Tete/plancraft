@@ -19,3 +19,12 @@ sheet-editor-revision-placeholder = Description de la modification
 sheet-editor-revision-add = Ajouter
 sheet-editor-placing = Cliquer sur la feuille pour poser.
 sheet-editor-cancel = Annuler
+
+# Titre sous chaque vue posée
+sheet-title-section = Coupe { $name }
+sheet-title-elevation = Élévation intérieure { $name }
+sheet-title-diagram = Schéma unifilaire : { $name }
+sheet-title-scale = Échelle 1:{ $scale }
+sheet-title-networks-electrical = Électricité : cheminement de principe
+sheet-title-networks-plumbing = Eau et évacuations
+sheet-network-meter = Arrivée, compteur

@@ -30,7 +30,9 @@ panel-inspector-name = Inspecteur
 panel-library-name = Bibliothèque
 panel-journal-name = Journal
 panel-phases-name = Phases
+panel-levels-name = Niveaux et calques
 panel-help-name = Aide
+panel-outline-name = Objets
 panel-empty = Aucun projet ouvert
 panel-close = Fermer le panneau
 

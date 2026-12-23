@@ -59,6 +59,10 @@ pub enum Gesture {
     Rectangle,
     /// Exécution sur la sélection ou l'objet visé, sans point (outil d'application).
     Apply,
+    /// Accroches visées sous le curseur (S24.10) : point d'un objet `{object_id, ref}` ou point
+    /// libre, via `dimension.anchor_at` ; remplit `anchors`, `target` et `text_point`, ou
+    /// `object_ref` et `point`.
+    Anchors,
 }
 
 impl Gesture {
@@ -71,6 +75,7 @@ impl Gesture {
             Gesture::Polygon => "polygon",
             Gesture::Rectangle => "rectangle",
             Gesture::Apply => "apply",
+            Gesture::Anchors => "anchors",
         }
     }
 
@@ -95,12 +100,18 @@ pub fn fills(gesture: Gesture, host: Option<&str>, schema: &Value) -> Result<Vec
         Gesture::Apply => return Ok(Vec::new()),
         Gesture::Point => first(&[&["point"], &["center"], &["origin"]]),
         Gesture::Host => {
-            let id = format!("{}_id", host.ok_or("host")?);
+            let host = host.ok_or("host")?;
+            // Hôte visé par rapport à un autre objet, pris dans la sélection (`to_wall_id`).
+            let target = format!("to_{host}_id");
+            if has(&target) {
+                return Ok(vec![target]);
+            }
+            let id = format!("{host}_id");
             // Position le long de l'hôte facultative : une élévation ne prend que le mur.
             has(&id).then(|| {
                 let mut v = vec![id];
-                if has("offset") {
-                    v.push("offset".to_owned());
+                if let Some(f) = ["offset", "at"].into_iter().find(|f| has(f)) {
+                    v.push(f.to_owned());
                 }
                 v
             })
@@ -113,6 +124,11 @@ pub fn fills(gesture: Gesture, host: Option<&str>, schema: &Value) -> Result<Vec
         ]),
         Gesture::Polyline => first(&[&["points"]]),
         Gesture::Polygon | Gesture::Rectangle => first(&[&["polygon"], &["points"]]),
+        Gesture::Anchors => first(&[
+            &["anchors"],
+            &["target", "text_point"],
+            &["object_ref", "point"],
+        ]),
     };
     found.ok_or_else(|| gesture.name().to_owned())
 }
@@ -184,7 +200,7 @@ const fn with(mut t: ToolSpec, defaults: &'static str) -> ToolSpec {
     t
 }
 
-use Gesture::{Point, Polygon, Polyline, Segment};
+use Gesture::{Anchors, Point, Polygon, Polyline, Segment};
 use Mode::{Advanced, Simple};
 
 /// Outils déclarés (S14.9/REQ-01), avec leur geste (S24.1/REQ-01).
@@ -210,6 +226,49 @@ pub const TOOLS: &[ToolSpec] = &[
             Polyline,
         ),
         "C",
+    ),
+    // Édition des murs (S03.11) : clic au point de coupe ; sélection ; mur choisi puis clic sur
+    // la cible.
+    on(
+        tool(
+            "wall-split",
+            "wall.split",
+            "structure",
+            "wall-split",
+            22,
+            Simple,
+        ),
+        "wall",
+    ),
+    tool(
+        "wall-join",
+        "wall.join",
+        "structure",
+        "wall-join",
+        24,
+        Simple,
+    ),
+    on(
+        tool(
+            "wall-extend",
+            "wall.extend",
+            "structure",
+            "wall-extend",
+            26,
+            Simple,
+        ),
+        "wall",
+    ),
+    with(
+        tool(
+            "wall-offset",
+            "wall.offset",
+            "structure",
+            "wall-offset",
+            28,
+            Simple,
+        ),
+        r#"{"distance": 100.0}"#,
     ),
     tool(
         "lining",
@@ -237,12 +296,56 @@ pub const TOOLS: &[ToolSpec] = &[
         ),
         r#"{"usage": "shaft"}"#,
     ),
+    // Hauteurs, sections et entraxes : valeurs de départ, modifiables dans la barre de commande ;
+    // les seuils réglementaires restent au référentiel (`railing.check`, INV-7).
+    with(
+        by(
+            tool(
+                "dropceiling",
+                "dropceiling.create",
+                "structure",
+                "dropceiling",
+                52,
+                Simple,
+            ),
+            Polygon,
+        ),
+        r#"{"height": 2400.0}"#,
+    ),
+    with(
+        by(
+            tool(
+                "boxing",
+                "boxing.create",
+                "structure",
+                "boxing",
+                55,
+                Advanced,
+            ),
+            Polyline,
+        ),
+        r#"{"section": {"width": 200.0, "height": 200.0}, "against": "wall"}"#,
+    ),
     with(
         by(
             tool("stair", "stair.create", "structure", "stair", 60, Simple),
             Segment,
         ),
         r#"{"shape": "straight", "width": 900.0}"#,
+    ),
+    with(
+        by(
+            tool(
+                "railing",
+                "railing.create",
+                "structure",
+                "railing",
+                65,
+                Simple,
+            ),
+            Polyline,
+        ),
+        r#"{"kind": "guard", "height_mm": 1000.0, "infill": {"type": "balusters", "spacing": 110.0}}"#,
     ),
     with(
         tool("roof", "roof.generate", "structure", "roof", 70, Simple),
@@ -282,6 +385,28 @@ pub const TOOLS: &[ToolSpec] = &[
             "wall",
         ),
         r#"{"kind": "french_door", "width": 1200.0, "height": 2150.0}"#,
+    ),
+    // S24.4 : ouverture libre et niche, posées sur un mur comme les baies.
+    with(
+        on(
+            tool(
+                "opening-free",
+                "opening.free.place",
+                "openings",
+                "opening-free",
+                40,
+                Advanced,
+            ),
+            "wall",
+        ),
+        r#"{"width": 900.0, "height": 2100.0}"#,
+    ),
+    with(
+        on(
+            tool("niche", "niche.place", "openings", "niche", 50, Advanced),
+            "wall",
+        ),
+        r#"{"width": 600.0, "height": 600.0, "sill": 1000.0, "depth": 100.0}"#,
     ),
     // Pièces et surfaces
     tool("rooms", "room.detect", "rooms", "rooms", 10, Simple),
@@ -433,17 +558,84 @@ pub const TOOLS: &[ToolSpec] = &[
         ),
         r#"{"kind": "hob"}"#,
     ),
-    // Cotation et vues
+    // Cotation et vues : cotes et annotations à la souris (S24.10/REQ-01)
     key(
-        tool(
-            "dimension",
-            "dimension.create",
-            "dimensions",
-            "dims",
-            10,
-            Advanced,
+        with(
+            by(
+                tool(
+                    "dimension",
+                    "dimension.create",
+                    "dimensions",
+                    "dims",
+                    10,
+                    Advanced,
+                ),
+                Anchors,
+            ),
+            r#"{"kind": "linear"}"#,
         ),
         "D",
+    ),
+    with(
+        by(
+            tool(
+                "dimension-angular",
+                "dimension.create",
+                "dimensions",
+                "dims",
+                12,
+                Advanced,
+            ),
+            Anchors,
+        ),
+        r#"{"kind": "angular"}"#,
+    ),
+    with(
+        by(
+            tool(
+                "dimension-radius",
+                "dimension.create",
+                "dimensions",
+                "dims",
+                14,
+                Advanced,
+            ),
+            Anchors,
+        ),
+        r#"{"kind": "radius"}"#,
+    ),
+    by(
+        tool(
+            "annotation-text",
+            "annotation.text",
+            "dimensions",
+            "text",
+            15,
+            Simple,
+        ),
+        Point,
+    ),
+    by(
+        tool(
+            "annotation-leader",
+            "annotation.leader",
+            "dimensions",
+            "pin",
+            16,
+            Simple,
+        ),
+        Anchors,
+    ),
+    by(
+        tool(
+            "level-mark",
+            "level_mark.create",
+            "dimensions",
+            "levels",
+            18,
+            Advanced,
+        ),
+        Anchors,
     ),
     tool(
         "measure",

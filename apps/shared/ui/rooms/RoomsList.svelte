@@ -44,7 +44,7 @@
     {/if}
     <thead>
       <tr>
-        <th></th>
+        <td></td>
         <th>{t("panel-rooms-name-col")}</th>
         <th>{t("panel-rooms-usage")}</th>
         <th class="num">{t("panel-rooms-floor")}</th>
@@ -124,16 +124,16 @@
 {/each}
 
 <style>
-  .rooms { width: calc(100% - 12px); margin: 0 6px 8px; border-collapse: collapse; font-size: 12px; }
+  .rooms { width: calc(100% - 12px); margin: 0 6px 8px; border-collapse: collapse; font-size: 0.75rem; }
   caption { text-align: left; font-weight: 600; padding: 4px 0; }
   th { text-align: left; color: var(--muted); font-weight: normal; padding: 2px 4px; }
   td { padding: 2px 4px; border-top: 1px solid var(--line); vertical-align: top; }
   .num { text-align: right; white-space: nowrap; }
-  .name { padding: 0; border: none; text-align: left; }
+  .name { min-height: 24px; padding: 0; border: none; text-align: left; }
   tr.open { color: var(--muted); }
-  .warning { display: block; color: var(--warn); font-size: 11px; }
+  .warning { display: block; color: var(--warn); font-size: 0.6875rem; }
   .warning code { margin-left: 4px; }
-  .badge { display: inline-block; margin-left: 4px; padding: 0 4px; border-radius: var(--radius-small); background: var(--warn); color: var(--paper); font-size: 10px; }
+  .badge { display: inline-block; margin-left: 4px; padding: 0 4px; border-radius: var(--radius-small); background: var(--warn); color: var(--paper); font-size: 0.625rem; }
   .empty { color: var(--muted); padding: 10px; }
   select { max-width: 9em; }
 </style>

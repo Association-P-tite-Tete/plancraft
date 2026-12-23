@@ -170,6 +170,13 @@
             "$ref": "#/$defs/PlacedKind",
             "description": "Sorte de vue posée."
           },
+          "networks": {
+            "description": "Réseaux dessinés par-dessus la vue (S08.7).",
+            "items": {
+              "$ref": "#/$defs/ViewNetwork"
+            },
+            "type": "array"
+          },
           "rect_mm": {
             "description": "Cadre `[x, y, largeur, hauteur]` en mm sur la feuille.",
             "items": {
@@ -229,7 +236,8 @@
           "kind",
           "rect_mm",
           "center_fixed",
-          "clipped"
+          "clipped",
+          "networks"
         ],
         "type": "object"
       },
@@ -354,6 +362,21 @@
           "description"
         ],
         "type": "object"
+      },
+      "ViewNetwork": {
+        "description": "Réseau dessiné sur une vue posée (S08.7).",
+        "oneOf": [
+          {
+            "const": "electrical",
+            "description": "Cheminement électrique de principe : arrivée, tableau, appareils des circuits.",
+            "type": "string"
+          },
+          {
+            "const": "plumbing",
+            "description": "Conduites d'eau et d'évacuation.",
+            "type": "string"
+          }
+        ]
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
