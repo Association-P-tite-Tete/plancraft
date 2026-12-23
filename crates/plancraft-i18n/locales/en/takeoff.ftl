@@ -51,3 +51,5 @@ takeoff-trade-plumbing = Plumbing
 takeoff-trade-finishes = Painting and finishes
 takeoff-trade-demolition = Demolition
 takeoff-trade-other = Other
+takeoff-category-railing = Guardrails (length)
+takeoff-category-railing-posts = Guardrails (posts)

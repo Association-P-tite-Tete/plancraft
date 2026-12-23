@@ -111,7 +111,7 @@ fn list_get_et_erreurs() {
             "fr.surface.habitable_minimum",
         ]
     );
-    // Relues sur le texte officiel en S18.2.
+    // Relues sur le texte officiel en S18.2 (Carrez : S05.6).
     let verified = run(&reg, &mut ws, "rules.list", json!({"status": "verified"}));
     let ids: Vec<&str> = verified["rules"]
         .as_array()
@@ -123,6 +123,7 @@ fn list_get_et_erreurs() {
     assert_eq!(
         ids,
         [
+            "fr.surface.carrez",
             "fr.surface.carrez_tolerance",
             "fr.surface.floor_area",
             "fr.surface.habitable",

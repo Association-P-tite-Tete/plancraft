@@ -47,3 +47,29 @@ fn req06_liste_et_filtre() {
 fn champ_inconnu_refuse() {
     assert!(list(json!({ "sens": "read" })).is_err());
 }
+
+/// S24.16/REQ-01 : chaque format écrit donne la commande qui l'écrit et l'entrée qui le choisit ;
+/// un format seulement lu n'en a pas.
+#[test]
+fn s24_16_commande_d_export_par_format() {
+    let all = list(json!({})).unwrap();
+    let by = |id: &str| {
+        all["formats"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["id"] == id)
+            .cloned()
+            .unwrap()
+    };
+    assert_eq!(by("pdf")["export_command"], "export.pdf");
+    assert!(by("pdf").get("export_input").is_none());
+    assert_eq!(by("svg")["export_command"], "view.export");
+    assert_eq!(by("svg")["export_input"], json!({ "format": "svg" }));
+    assert_eq!(by("dwg")["export_input"], json!({ "format": "dwg" }));
+    assert!(by("pdf_underlay").get("export_command").is_none());
+    assert_eq!(by("gltf")["export_extension"], ".glb");
+    assert_eq!(by("usdz")["export_command"], "export.usdz");
+    assert_eq!(by("print3d")["export_command"], "export.print3d");
+    assert_eq!(by("bcf")["export_command"], "bcf.export");
+}

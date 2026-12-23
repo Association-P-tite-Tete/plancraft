@@ -1,0 +1,387 @@
+//! Murs qui suivent la toiture (S03.10) : `wall.attach_to_roof`, `wall.detach_from_roof`,
+//! `wall.roof_outline`, `wall.roof_links.restore`.
+//!
+//! Un mur attaché garde sa hauteur propre dans le modèle ; son contour (haut découpé par la
+//! sous-face des pans, ou élevé jusqu'à elle) est recalculé à chaque lecture depuis la toiture,
+//! donc suit tout changement de pente ou de hauteur (REQ-03). Un lien vers un mur ou une
+//! toiture supprimés est ignoré.
+
+use plancraft_geom::roof::{self as roof_geom, RoofGeometry};
+use plancraft_geom::wall_roof;
+use plancraft_model::{Level, Project, ProjectId, RoofAttachment, Wall};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::file::Nothing;
+use crate::project::Workspace;
+use crate::wall::{invalid, level_not_found};
+use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry};
+
+fn wall_not_found(id: ProjectId, at: String) -> CommandError {
+    CommandError::new("wall_not_found")
+        .param("wall_id", id.to_string())
+        .at(at)
+}
+
+fn find_wall(p: &Project, id: ProjectId) -> Option<(usize, &Wall)> {
+    p.levels
+        .iter()
+        .enumerate()
+        .find_map(|(li, l)| l.walls.iter().find(|w| w.id == id).map(|w| (li, w)))
+}
+
+/// Géométrie de la toiture `id`, où qu'elle soit posée.
+fn roof_by_id(p: &Project, id: ProjectId) -> Option<RoofGeometry> {
+    p.levels.iter().find_map(|l| {
+        l.roofs
+            .iter()
+            .find(|r| r.id == id)
+            .and_then(|r| roof_geom::compute(p, l, r).ok())
+    })
+}
+
+/// Toiture suivie par le mur `wall_id` du niveau `level`, si elle existe encore.
+pub fn attached_roof(p: &Project, level: &Level, wall_id: ProjectId) -> Option<RoofGeometry> {
+    level
+        .roof_attachments
+        .iter()
+        .find(|a| a.wall_id == wall_id)
+        .and_then(|a| roof_by_id(p, a.roof_id))
+}
+
+/// Contour `[t, z]` du mur attaché (ou `None` s'il n'est pas attaché ou plus couvert).
+pub fn outline(p: &Project, level: &Level, w: &Wall) -> Option<Vec<[f64; 2]>> {
+    let g = attached_roof(p, level, w.id)?;
+    wall_roof::covered(w, &g).then(|| wall_roof::outline(level, w, &g))
+}
+
+/// Surface d'une face du mur en mm², contour découpé compris (REQ-05).
+pub fn face_area(p: &Project, level: &Level, w: &Wall) -> f64 {
+    outline(p, level, w).map_or(w.length() * w.height, |o| wall_roof::area(&o))
+}
+
+/// Toiture qui couvre le mur : celle demandée, sinon la première qui le couvre (son niveau
+/// d'abord).
+fn covering(p: &Project, li: usize, w: &Wall, roof_id: Option<ProjectId>) -> Option<RoofGeometry> {
+    if let Some(id) = roof_id {
+        return roof_by_id(p, id).filter(|g| wall_roof::covered(w, g));
+    }
+    let order = std::iter::once(li).chain((0..p.levels.len()).filter(|&k| k != li));
+    for k in order {
+        let l = &p.levels[k];
+        for r in &l.roofs {
+            if let Ok(g) = roof_geom::compute(p, l, r) {
+                if wall_roof::covered(w, &g) {
+                    return Some(g);
+                }
+            }
+        }
+    }
+    None
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LevelLinks {
+    pub level_id: ProjectId,
+    pub attachments: Vec<RoofAttachment>,
+}
+
+/// Liens de tous les niveaux touchés, pour l'annulation.
+fn snapshot(p: &Project, levels: &[usize]) -> Vec<LevelLinks> {
+    levels
+        .iter()
+        .map(|&li| LevelLinks {
+            level_id: p.levels[li].id,
+            attachments: p.levels[li].roof_attachments.clone(),
+        })
+        .collect()
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct AttachedWall {
+    pub wall_id: ProjectId,
+    pub roof_id: ProjectId,
+    /// Contour du mur dans son plan `[t, z]` (t le long du tracé, z altitude absolue), mm.
+    pub outline: Vec<[f64; 2]>,
+    /// Surface d'une face en mm².
+    pub area_mm2: f64,
+    /// Altitude du point le plus haut du mur.
+    pub top_mm: f64,
+}
+
+fn attached(level: &Level, w: &Wall, g: &RoofGeometry) -> AttachedWall {
+    let o = wall_roof::outline(level, w, g);
+    AttachedWall {
+        wall_id: w.id,
+        roof_id: g.roof_id,
+        area_mm2: wall_roof::area(&o),
+        top_mm: o.iter().map(|q| q[1]).fold(f64::MIN, f64::max),
+        outline: o,
+    }
+}
+
+// --- wall.attach_to_roof ---------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AttachInput {
+    /// Document visé.
+    pub doc: String,
+    pub wall_ids: Vec<ProjectId>,
+    /// Toiture à suivre ; absente : celle qui couvre chaque mur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roof_id: Option<ProjectId>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct AttachOutput {
+    pub attached: Vec<AttachedWall>,
+}
+
+pub struct WallAttachToRoof;
+impl CommandInfo for WallAttachToRoof {
+    type Input = AttachInput;
+    type Output = AttachOutput;
+    const NAME: &'static str = "wall.attach_to_roof";
+    const SUMMARY_KEY: &'static str = "wall-attach-to-roof-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "wall_not_found",
+        "roof_not_found",
+        "no_roof_above",
+        "invalid_input",
+    ];
+}
+
+impl Mutation<Workspace> for WallAttachToRoof {
+    fn run(
+        &self,
+        input: AttachInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<AttachOutput>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        if input.wall_ids.is_empty() {
+            return Err(invalid(Self::NAME, "/wall_ids"));
+        }
+        if let Some(id) = input.roof_id {
+            if !p.levels.iter().any(|l| l.roofs.iter().any(|r| r.id == id)) {
+                return Err(CommandError::new("roof_not_found")
+                    .param("roof_id", id.to_string())
+                    .at("/roof_id"));
+            }
+        }
+        let mut links = Vec::new();
+        let mut out = Vec::new();
+        for (i, &id) in input.wall_ids.iter().enumerate() {
+            let (li, w) =
+                find_wall(p, id).ok_or_else(|| wall_not_found(id, format!("/wall_ids/{i}")))?;
+            let g = covering(p, li, w, input.roof_id).ok_or_else(|| {
+                CommandError::new("no_roof_above")
+                    .param("wall_id", id.to_string())
+                    .at(format!("/wall_ids/{i}"))
+            })?;
+            out.push(attached(&p.levels[li], w, &g));
+            links.push((
+                li,
+                RoofAttachment {
+                    wall_id: id,
+                    roof_id: g.roof_id,
+                },
+            ));
+        }
+        let mut touched: Vec<usize> = links.iter().map(|l| l.0).collect();
+        touched.sort_unstable();
+        touched.dedup();
+        let before = snapshot(p, &touched);
+        for (li, a) in links {
+            let list = &mut p.levels[li].roof_attachments;
+            list.retain(|x| x.wall_id != a.wall_id);
+            list.push(a);
+        }
+        Ok(Done {
+            output: AttachOutput { attached: out },
+            inverse: Inverse::new(
+                RoofLinksRestore::NAME,
+                RestoreInput {
+                    doc: input.doc,
+                    levels: before,
+                },
+            ),
+        })
+    }
+}
+
+// --- wall.detach_from_roof -------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DetachInput {
+    /// Document visé.
+    pub doc: String,
+    pub wall_ids: Vec<ProjectId>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct DetachOutput {
+    /// Murs qui suivaient une toiture et n'en suivent plus.
+    pub detached: Vec<ProjectId>,
+}
+
+pub struct WallDetachFromRoof;
+impl CommandInfo for WallDetachFromRoof {
+    type Input = DetachInput;
+    type Output = DetachOutput;
+    const NAME: &'static str = "wall.detach_from_roof";
+    const SUMMARY_KEY: &'static str = "wall-detach-from-roof-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found"];
+}
+
+impl Mutation<Workspace> for WallDetachFromRoof {
+    fn run(
+        &self,
+        input: DetachInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<DetachOutput>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let touched: Vec<usize> = (0..p.levels.len())
+            .filter(|&li| {
+                p.levels[li]
+                    .roof_attachments
+                    .iter()
+                    .any(|a| input.wall_ids.contains(&a.wall_id))
+            })
+            .collect();
+        let before = snapshot(p, &touched);
+        let mut detached = Vec::new();
+        for &li in &touched {
+            p.levels[li].roof_attachments.retain(|a| {
+                let hit = input.wall_ids.contains(&a.wall_id);
+                if hit {
+                    detached.push(a.wall_id);
+                }
+                !hit
+            });
+        }
+        Ok(Done {
+            output: DetachOutput { detached },
+            inverse: Inverse::new(
+                RoofLinksRestore::NAME,
+                RestoreInput {
+                    doc: input.doc,
+                    levels: before,
+                },
+            ),
+        })
+    }
+}
+
+// --- wall.roof_links.restore -----------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RestoreInput {
+    /// Document visé.
+    pub doc: String,
+    /// Liens complets des niveaux, remis tels quels.
+    pub levels: Vec<LevelLinks>,
+}
+
+pub struct RoofLinksRestore;
+impl CommandInfo for RoofLinksRestore {
+    type Input = RestoreInput;
+    type Output = Nothing;
+    const NAME: &'static str = "wall.roof_links.restore";
+    const SUMMARY_KEY: &'static str = "wall-roof-links-restore-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found"];
+}
+
+impl Mutation<Workspace> for RoofLinksRestore {
+    fn run(&self, input: RestoreInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let mut idx = Vec::new();
+        for l in &input.levels {
+            let li = p
+                .levels
+                .iter()
+                .position(|x| x.id == l.level_id)
+                .ok_or_else(|| level_not_found(l.level_id))?;
+            idx.push(li);
+        }
+        let before = snapshot(p, &idx);
+        for (li, l) in idx.into_iter().zip(input.levels) {
+            p.levels[li].roof_attachments = l.attachments;
+        }
+        Ok(Done {
+            output: Nothing {},
+            inverse: Inverse::new(
+                Self::NAME,
+                RestoreInput {
+                    doc: input.doc,
+                    levels: before,
+                },
+            ),
+        })
+    }
+}
+
+// --- wall.roof_outline -----------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OutlineInput {
+    /// Document visé.
+    pub doc: String,
+    pub wall_id: ProjectId,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct OutlineOutput {
+    /// Toiture suivie ; absente : mur non attaché (contour rectangulaire de sa hauteur propre).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub roof_id: Option<ProjectId>,
+    pub outline: Vec<[f64; 2]>,
+    pub area_mm2: f64,
+    pub top_mm: f64,
+}
+
+pub struct WallRoofOutline;
+impl CommandInfo for WallRoofOutline {
+    type Input = OutlineInput;
+    type Output = OutlineOutput;
+    const NAME: &'static str = "wall.roof_outline";
+    const SUMMARY_KEY: &'static str = "wall-roof-outline-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "wall_not_found"];
+}
+
+impl Query<Workspace> for WallRoofOutline {
+    fn run(&self, input: OutlineInput, ws: &Workspace) -> Result<OutlineOutput, CommandError> {
+        let p = &ws.doc(&input.doc)?.project;
+        let (li, w) = find_wall(p, input.wall_id)
+            .ok_or_else(|| wall_not_found(input.wall_id, "/wall_id".into()))?;
+        let level = &p.levels[li];
+        if let Some(g) = attached_roof(p, level, w.id).filter(|g| wall_roof::covered(w, g)) {
+            let a = attached(level, w, &g);
+            return Ok(OutlineOutput {
+                roof_id: Some(a.roof_id),
+                outline: a.outline,
+                area_mm2: a.area_mm2,
+                top_mm: a.top_mm,
+            });
+        }
+        let (b, t, len) = (level.elevation, level.elevation + w.height, w.length());
+        Ok(OutlineOutput {
+            roof_id: None,
+            outline: vec![[0.0, b], [len, b], [len, t], [0.0, t]],
+            area_mm2: len * w.height,
+            top_mm: t,
+        })
+    }
+}
+
+pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
+    reg.register_mutation(WallAttachToRoof)?;
+    reg.register_mutation(WallDetachFromRoof)?;
+    reg.register_mutation(RoofLinksRestore)?;
+    reg.register_query(WallRoofOutline)
+}

@@ -142,8 +142,8 @@
   .list li[aria-current="page"] { background: var(--surface-pressed); }
   .open { flex: 1; justify-content: flex-start; gap: 6px; }
   .num { font-variant-numeric: tabular-nums; color: var(--muted); }
-  .meta { margin-left: auto; color: var(--muted); font-size: 12px; }
-  h3 { font-size: 12px; color: var(--muted); margin: 8px 0 2px; }
+  .meta { margin-left: auto; color: var(--muted); font-size: 0.923rem; }
+  h3 { font-size: 0.923rem; color: var(--muted); margin: 8px 0 2px; }
   .fields { display: grid; grid-template-columns: auto 1fr; gap: 2px 6px; margin: 0; }
   .fields dd { margin: 0; }
   .fields input, .revision input { width: 100%; font: inherit; }
