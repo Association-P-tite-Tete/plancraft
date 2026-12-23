@@ -43,6 +43,7 @@ pub mod autosave;
 pub mod block;
 mod builtin;
 pub mod cadastre;
+pub mod carrez;
 pub mod ceiling;
 mod command;
 pub mod confirm;

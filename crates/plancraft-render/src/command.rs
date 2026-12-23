@@ -750,6 +750,8 @@ pub fn registry() -> Registry<Workspace> {
         .expect("export.pdf valide");
     reg.register_query(plancraft_commands::anonymize::ExportAnonymizePreview)
         .expect("export.anonymize_preview valide");
+    reg.register_query(crate::carrez::CarrezCertificate)
+        .expect("carrez.certificate valide");
     reg.register_query(crate::export::ViewExport::new(Adapter::Auto))
         .expect("view.export valide");
     reg.register_query(crate::sun_study::SunStudy::new(Adapter::Auto))
@@ -791,6 +793,9 @@ pub fn registry() -> Registry<Workspace> {
     reg.register_query(View3dPick).expect("view.3d.pick valide");
     reg.register_query(plancraft_commands::anonymize::ExportAnonymizePreview)
         .expect("export.anonymize_preview valide");
+    // Attestation Carrez (S05.6) : PDF de texte, sans relecture du GPU.
+    reg.register_query(crate::carrez::CarrezCertificate)
+        .expect("carrez.certificate valide");
     reg.register_query(crate::export3d::ExportGltf)
         .expect("export.gltf valide");
     reg.register_query(crate::export3d::ExportObj)

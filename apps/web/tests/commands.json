@@ -28,6 +28,8 @@
     "boxing.restore",
     "boxing.update",
     "cadastre.search",
+    "carrez.certificate",
+    "carrez.report",
     "ceiling.below",
     "ceiling.height_at",
     "ceiling.set",
