@@ -259,6 +259,23 @@
     };
     // Liaisons électriques en arcs, outil Liaison actif (S24.8/REQ-07).
     for (const l of o.links ?? []) line(l, 2, rgba(o.links_rgba));
+    // Défauts du réseau de plomberie et sanitaires raccordés (S24.9/REQ-09 à REQ-11).
+    for (const i of o.issues ?? []) {
+      line(i.points, i.error ? 5 : 3, rgba(o.issues_rgba));
+      const m = i.points[Math.floor((i.points.length - 1) / 2)];
+      if (m && i.label) {
+        g.fillStyle = rgba(o.issues_rgba);
+        g.font = "12px sans-serif";
+        g.textAlign = "start";
+        g.fillText(`▲ ${i.label}`, m[0] + 6, m[1] - 6);
+      }
+    }
+    g.fillStyle = rgba(o.connected_rgba ?? [0, 0, 0, 255]);
+    for (const p of o.connected ?? []) {
+      g.beginPath();
+      g.arc(p[0], p[1], 5, 0, Math.PI * 2);
+      g.fill();
+    }
     // Proposition en attente (S14.13/REQ-01) : tireté magenta, longueurs, objets en conflit.
     const p = o.proposal;
     if (p) {

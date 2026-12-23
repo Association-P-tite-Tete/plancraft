@@ -55,9 +55,10 @@ pub struct CommandBar {
     pub warning: bool,
 }
 
-/// Le champ est une longueur en mm : nombre dont la description du schéma le dit.
+/// Le champ est une longueur en mm : nombre dont la description du schéma le dit. Un diamètre
+/// se tape toujours en mm (« 40 » = Ø 40 mm), quelle que soit l'unité du projet (S24.9).
 pub fn is_length(f: &Field) -> bool {
-    f.kind == FieldKind::Number && f.description.contains("mm")
+    f.kind == FieldKind::Number && f.description.contains("mm") && !f.name.starts_with("diameter")
 }
 
 /// Le champ est réglable d'avance par la barre : ni document, ni identifiant, ni géométrie.

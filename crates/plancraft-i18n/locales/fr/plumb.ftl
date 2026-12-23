@@ -30,3 +30,11 @@ plumb-pipe-restore-summary = Rétablit les tronçons de réseau d'un niveau (ann
 plumb-pipe-list-summary = Liste les tronçons de réseau avec leurs raccordements, leurs pentes et leurs traversées de murs et de planchers.
 plumb-bom-summary = Nomenclature plomberie : longueurs de tube par réseau, matériau et diamètre, raccords et appareils sanitaires, pour le chiffrage.
 plumb-check-summary = Contrôle les évacuations : pentes hors de la plage du référentiel, contre-pentes, diamètres trop petits.
+
+# Plomberie à la souris (S24.9)
+plumb-check-slope_low = Pente trop faible : { $value } %
+plumb-check-slope_high = Pente trop forte : { $value } %
+plumb-check-counter_slope = Contre-pente : { $value } %
+plumb-check-diameter_small = Diamètre trop petit : { $value } mm
+plumb-tool-slope = Pente (%)
+plumb-tool-start-z = Hauteur de départ (mm)
