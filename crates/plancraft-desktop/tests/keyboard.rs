@@ -97,3 +97,82 @@ fn req01_le_repere_reste_dans_la_vue() {
     let px = d.to_screen(d.keyboard_cursor().unwrap()).unwrap();
     assert!((0.0..=800.0).contains(&px[0]), "{px:?}");
 }
+
+fn tool(d: &mut Desktop) -> String {
+    d.status().tool.to_owned()
+}
+
+#[test]
+fn raccourcis_lettre_du_registre() {
+    use std::collections::HashSet;
+    let mut d = app("raccourcis");
+    d.execute("mode.set", json!({ "mode": "advanced" }))
+        .unwrap();
+    // Chaque raccourci montré par la palette choisit son outil, en minuscule comme en majuscule.
+    let shown: Vec<(String, String)> = d
+        .status()
+        .palette
+        .iter()
+        .flat_map(|t| &t.tools)
+        .filter_map(|t| Some((t.id.clone(), t.shortcut.clone()?)))
+        .collect();
+    assert!(shown.len() >= 4, "{shown:?}");
+    let letters: HashSet<_> = shown.iter().map(|(_, k)| k.to_lowercase()).collect();
+    assert_eq!(
+        letters.len(),
+        shown.len(),
+        "raccourci en double : {shown:?}"
+    );
+    for (id, key) in &shown {
+        for k in [key.to_lowercase(), key.to_uppercase()] {
+            d.set_tool("select").unwrap();
+            d.key(&k).unwrap();
+            assert_eq!(&tool(&mut d), id, "{k}");
+        }
+    }
+    // Une lettre sans outil ne change rien.
+    d.set_tool("select").unwrap();
+    d.key("z").unwrap();
+    assert_eq!(tool(&mut d), "select");
+}
+
+#[test]
+fn raccourcis_masques_en_mode_simple() {
+    let mut d = app("raccourcis-simple");
+    d.execute("mode.set", json!({ "mode": "simple" })).unwrap();
+    d.key("l").unwrap();
+    assert_eq!(tool(&mut d), "select");
+    d.key("m").unwrap();
+    assert_eq!(tool(&mut d), "wall");
+}
+
+#[test]
+fn raccourcis_muets_pendant_un_geste() {
+    let mut d = app("raccourcis-geste");
+    // F et G gardent leur sens avec une porte ; une autre lettre change d'outil.
+    d.key("p").unwrap();
+    d.key("f").unwrap();
+    d.key("g").unwrap();
+    assert_eq!(tool(&mut d), "door");
+    // Distance tapée le long du mur : « 1 m » n'appelle pas l'outil Mur.
+    d.key("1").unwrap();
+    d.key("m").unwrap();
+    assert_eq!(tool(&mut d), "door");
+    keys(&mut d, "Backspace", 2);
+    d.key("m").unwrap();
+    assert_eq!(tool(&mut d), "wall");
+    // Un point posé : la lettre va à la saisie du mur.
+    d.key("ArrowRight").unwrap();
+    d.key(" ").unwrap();
+    d.key("c").unwrap();
+    assert_eq!(tool(&mut d), "wall");
+}
+
+#[test]
+fn raccourcis_sans_projet() {
+    let dir = std::env::temp_dir().join(format!("plancraft-clavier-vide-{}", std::process::id()));
+    let env = Arc::new(SystemEnv::with_data_dir(dir));
+    let mut d = Desktop::with_adapter(env, "fr", Adapter::Software);
+    d.key("m").unwrap();
+    assert_eq!(tool(&mut d), "select");
+}

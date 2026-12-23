@@ -323,6 +323,8 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                     Key::ArrowDown => Some(arrow("ArrowDown")),
                     Key::F9 => Some("F9".to_owned()),
                     Key::F10 => Some("F10".to_owned()),
+                    // Ctrl+E ou Ctrl+P appartiennent au menu : sans Ctrl, la lettre choisit un outil.
+                    Key::Character(c) if ctrl && c.chars().all(char::is_alphabetic) => None,
                     other => other.to_text().map(str::to_owned),
                 };
                 if let Some(key) = key {
