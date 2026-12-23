@@ -85,3 +85,5 @@ crates/plancraft-io/src/ids/mod.rs | IFCRELVOIDSELEMENT IFCRELFILLSELEMENT
 # Sorties d'exemples du catalogue des commandes (EXAMPLES) : réponses attendues, vérifiées par
 # les tests, jamais affichées par l'application.
 crates/plancraft-commands/src/help.rs | Guide utilisateur
+# S24.16 : commande PowerShell de l'impression Windows, pas un texte affiché
+crates/plancraft-desktop/src/export.rs | Start-Process -FilePath '{}' -Verb Print

@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Tourne un ensemble d'éléments d'un niveau autour d'un point, en une seule opération.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "layer_locked",
+    "object_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "angle_deg": {
+        "description": "Angle en degrés, sens trigonométrique.",
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "center": {
+        "description": "Centre de la rotation, en mm.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "ids": {
+        "description": "Éléments d'un même niveau, comme `edit.move` ; une baie ne tourne qu'avec son mur.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "ids",
+      "center",
+      "angle_deg"
+    ],
+    "title": "RotateInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "detached": {
+        "description": "Éléments décrochés d'un mur qui n'a pas tourné, posés libres.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "rotated": {
+        "description": "Éléments tournés, dans l'ordre demandé.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "rotated",
+      "detached"
+    ],
+    "title": "RotateOutput",
+    "type": "object"
+  },
+  "title": "edit.rotate"
+}

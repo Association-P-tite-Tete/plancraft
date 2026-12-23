@@ -8,6 +8,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod actions;
+mod export;
 mod input;
 mod layout;
 #[cfg(target_os = "linux")]
@@ -37,6 +38,9 @@ pub const MAIN: &str = "main";
 pub const PREFS: &str = "preferences";
 /// Panneaux (webviews enfants) et leur ancre dans `index.html`.
 pub const PANELS: [&str; 6] = ["toolbar", "views", "rail", "side", "commandbar", "status"];
+
+/// Panneau de l'écran d'accueil (S25.1).
+const HOME: &str = "home";
 
 /// État partagé par la boucle d'évènements, le fil de rendu et les panneaux.
 pub struct Shell {
@@ -112,7 +116,21 @@ impl Shell {
     pub fn refresh(&self) {
         self.dirty.store(true, Ordering::SeqCst);
         if let Some(app) = self.app.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            self.place_home(app);
             let _ = app.emit(REFRESH, ());
+        }
+    }
+
+    /// Écran d'accueil (S25.1/REQ-01) : montré à la place de la vue plan quand aucun projet
+    /// n'est ouvert. Le cœur occupé ailleurs : visibilité reprise au rafraîchissement suivant.
+    fn place_home(&self, app: &tauri::AppHandle) {
+        let Ok(d) = self.desktop.try_lock() else {
+            return;
+        };
+        let open = d.doc().is_some();
+        drop(d);
+        if let Some(w) = app.get_webview(HOME) {
+            let _ = if open { w.hide() } else { w.show() };
         }
     }
 
@@ -350,6 +368,38 @@ fn ui_type_length(shell: tauri::State<'_, Arc<Shell>>, text: String) -> Result<(
     r.map_err(err)
 }
 
+/// Texte validé dans le champ en place (S24.10/REQ-09, REQ-12) ; le clavier revient à la vue.
+#[tauri::command]
+fn ui_annotation_text(
+    app: tauri::AppHandle,
+    shell: tauri::State<'_, Arc<Shell>>,
+    text: String,
+) -> Result<(), String> {
+    let r = shell.desktop().annotation_text(&text);
+    focus_view(&app);
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Champ de texte en place abandonné (Échap).
+#[tauri::command]
+fn ui_cancel_text(
+    app: tauri::AppHandle,
+    shell: tauri::State<'_, Arc<Shell>>,
+) -> Result<(), String> {
+    let r = shell.desktop().cancel_text();
+    focus_view(&app);
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Clavier rendu à la fenêtre (vue plan) après une saisie dans un panneau.
+fn focus_view(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_window(MAIN) {
+        let _ = w.set_focus();
+    }
+}
+
 /// Outil exécuté d'un geste, bouton Appliquer de la barre de commande (plan de travail,
 /// crédence, toiture).
 #[tauri::command]
@@ -483,6 +533,37 @@ fn ui_replace_all(
     r.map_err(err)
 }
 
+/// Écran d'accueil (S25.1) : récents, gabarits, pays et valeurs par défaut de l'assistant.
+#[tauri::command]
+fn ui_home(shell: tauri::State<'_, Arc<Shell>>) -> Result<Value, String> {
+    shell.desktop().home().map_err(err)
+}
+
+/// Crée le projet de l'assistant (REQ-09).
+#[tauri::command]
+fn ui_create_project(
+    shell: tauri::State<'_, Arc<Shell>>,
+    answers: Value,
+) -> Result<String, String> {
+    let r = shell.desktop().create_project(answers);
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Retire un récent (REQ-05).
+#[tauri::command]
+fn ui_forget_recent(shell: tauri::State<'_, Arc<Shell>>, path: String) -> Result<Value, String> {
+    let r = shell.desktop().forget_recent(&path);
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Ouvre un récent (REQ-02), comme un fichier passé en argument.
+#[tauri::command]
+fn ui_open_recent(app: tauri::AppHandle, path: String) {
+    actions::open_path(&app, &path);
+}
+
 /// Fenêtre Préférences (S25.2) : schéma, groupes et valeurs.
 #[tauri::command]
 fn ui_prefs(shell: tauri::State<'_, Arc<Shell>>) -> Result<Value, String> {
@@ -509,6 +590,43 @@ fn ui_reset_prefs(shell: tauri::State<'_, Arc<Shell>>, keys: Vec<String>) -> Res
     shell.sync_language();
     shell.refresh();
     r.map_err(err)
+}
+
+#[tauri::command]
+fn ui_export_dialog(
+    shell: tauri::State<'_, Arc<Shell>>,
+) -> Result<plancraft_desktop::export::ExportDialog, UiError> {
+    shell.desktop().export_dialog()
+}
+
+#[tauri::command]
+fn ui_export_status(
+    shell: tauri::State<'_, Arc<Shell>>,
+) -> plancraft_desktop::export::ExportStatus {
+    shell.desktop().export_status()
+}
+
+#[tauri::command]
+fn ui_export_cancel(shell: tauri::State<'_, Arc<Shell>>) {
+    shell.desktop().export_cancel();
+}
+
+#[tauri::command]
+async fn ui_export(
+    app: tauri::AppHandle,
+    request: Value,
+) -> Result<Option<plancraft_desktop::export::ExportStatus>, UiError> {
+    export::start(&app, request).await
+}
+
+#[tauri::command]
+async fn ui_print(app: tauri::AppHandle, sheet_ids: Option<Vec<String>>) -> Result<(), UiError> {
+    export::print(&app, sheet_ids)
+}
+
+#[tauri::command]
+fn ui_close_dialog(window: tauri::Window) {
+    let _ = window.close();
 }
 
 #[tauri::command]
@@ -540,6 +658,7 @@ fn place_panels(shell: &Shell, window: &tauri::Window) {
         ("side", l.side()),
         ("commandbar", l.commandbar()),
         ("status", l.status()),
+        (HOME, l.view_in_window()),
     ] {
         if let Some(w) = window.get_webview(label) {
             let _ = w.set_position(LogicalPosition::new(r[0], r[1]));
@@ -600,6 +719,8 @@ fn main() {
             ui_set_tool_param,
             ui_type_length,
             ui_apply_tool,
+            ui_annotation_text,
+            ui_cancel_text,
             ui_set_mode,
             ui_set_level,
             ui_set_view_phase,
@@ -615,11 +736,21 @@ fn main() {
             ui_switch_variant,
             ui_compare_variants,
             ui_replace_all,
+            ui_home,
+            ui_create_project,
+            ui_forget_recent,
+            ui_open_recent,
             ui_prefs,
             ui_set_pref,
             ui_reset_prefs,
             ui_action,
             ui_call,
+            ui_export_dialog,
+            ui_export,
+            ui_export_status,
+            ui_export_cancel,
+            ui_print,
+            ui_close_dialog,
             ui_help,
             ui_open_url,
             ui_sheet_place
@@ -721,6 +852,14 @@ fn main() {
                 tauri::WindowEvent::DragDrop(ev) => input::dropped(&app_handle, ev),
                 _ => {}
             });
+            // Écran d'accueil par-dessus la vue (S25.1), créé après elle pour rester devant ;
+            // masqué dès qu'un projet est ouvert.
+            let v = l.view_in_window();
+            window.add_child(
+                WebviewBuilder::new(HOME, WebviewUrl::App(format!("index.html#{HOME}").into())),
+                LogicalPosition::new(v[0], v[1]),
+                LogicalSize::new(v[2], v[3]),
+            )?;
             view::start(shell.clone(), window, target);
 
             // Marque de session posée ; après un arrêt non propre, rapport d'incident et

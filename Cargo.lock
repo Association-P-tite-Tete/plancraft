@@ -2927,6 +2927,7 @@ version = "0.0.1"
 dependencies = [
  "base64 0.23.1",
  "plancraft-commands",
+ "plancraft-geom",
  "plancraft-i18n",
  "plancraft-mcp",
  "plancraft-model",
@@ -3074,6 +3075,7 @@ dependencies = [
 name = "plancraft-web"
 version = "0.0.1"
 dependencies = [
+ "base64 0.23.1",
  "js-sys",
  "plancraft-commands",
  "plancraft-desktop",
