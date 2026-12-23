@@ -256,6 +256,9 @@
       "profiles": [
         "new_sale"
       ],
+      "profile_notes": {
+        "rental": "checks-new-rental-not-checked"
+      },
       "versions": [
         {
           "valid_from": "2016-04-01",

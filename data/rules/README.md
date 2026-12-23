@@ -66,6 +66,8 @@ parent. Deux packs pour la même juridiction sont refusés (`pack_conflict`).
   annoncée : `rules.check` la liste dans `not_evaluated`.
 - `checked_by` (facultatif) : commande qui contrôle la règle quand une comparaison simple ne suffit
   pas (`stair.check`, `decency.check`…).
+- `profile_notes` (facultatif) : par profil que la règle ne vise pas, clé du catalogue qui dit ce que
+  ce profil laisse sans contrôle.
 - `cases` : au moins un **cas de test**, exécuté à chaque chargement du pack et par la CI. Un cas
   a un `name`, une `date` et les valeurs attendues des `parameters` de la version en vigueur à
   cette date ; pour une règle à contrôle, une `measure` et l'écart attendu (`finding`), avec la `property` mesurée si la règle a plusieurs

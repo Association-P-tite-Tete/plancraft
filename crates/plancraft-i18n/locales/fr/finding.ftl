@@ -3,6 +3,7 @@
 finding-below-min = { $property } vaut { $value }, sous le minimum de { $limit }.
 finding-above-max = { $property } vaut { $value }, au-dessus du maximum de { $limit }.
 finding-low-window = Fenêtre d'étage à { $value } du plancher, moins de { $limit } : prévoir une barre d'appui et une protection.
+finding-low-guardrail = Garde-corps d'étage de { $value } de haut, moins que les { $limit } exigés.
 finding-property-width = Largeur
 finding-property-clear-width = Largeur de passage
 finding-property-height = Hauteur

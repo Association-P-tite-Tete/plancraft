@@ -331,7 +331,7 @@ impl Check {
 
 /// Marge des comparaisons en mm : absorbe l'arrondi d'une cote calculée (hauteur de marche), sous
 /// la précision affichée.
-const TOLERANCE: f64 = 0.01;
+pub const TOLERANCE: f64 = 0.01;
 
 /// `check` s'écrit comme un contrôle ou comme une liste de contrôles.
 fn one_or_many<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Check>, D::Error> {
@@ -392,6 +392,9 @@ pub struct Rule {
     /// Commande qui contrôle la règle quand une comparaison simple ne suffit pas.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub checked_by: Option<String>,
+    /// Par profil hors de `profiles` : clé du texte qui dit ce que l'exclusion laisse sans contrôle.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub profile_notes: BTreeMap<RegulatoryProfile, String>,
     /// Profils réglementaires auxquels la règle s'applique (S18.9) ; vide : tous.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub profiles: Vec<RegulatoryProfile>,
@@ -1165,6 +1168,18 @@ pub struct NotEvaluatedRule {
     pub checked_by: Option<String>,
 }
 
+/// Règle en vigueur que le profil réglementaire du projet écarte.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct OutOfProfileRule {
+    pub rule_id: String,
+    pub status: Status,
+    /// Profils auxquels la règle s'applique.
+    pub profiles: Vec<RegulatoryProfile>,
+    /// Clé du texte qui dit ce que ce profil laisse sans contrôle (S18.9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note_key: Option<String>,
+}
+
 /// Résultat de `rules.check` : écarts, et ce qui a été évalué ou non. Une liste d'écarts vide ne
 /// vaut donc jamais « tout est conforme » à elle seule.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
@@ -1177,6 +1192,8 @@ pub struct RulesReport {
     pub evaluated: Vec<EvaluatedRule>,
     /// Règles en vigueur sans contrôle ici, triées par identifiant.
     pub not_evaluated: Vec<NotEvaluatedRule>,
+    /// Règles en vigueur écartées par le profil du projet, triées par identifiant.
+    pub out_of_profile: Vec<OutOfProfileRule>,
 }
 
 impl RulesReport {
@@ -1258,7 +1275,7 @@ pub fn profile_warning(project: &Project) -> Option<RuleWarning> {
 
 /// Mesures d'un contrôle que le référentiel ne sait pas faire seul : `(objet, valeur en mm)` ;
 /// `None` : mesure par défaut sur les objets du projet.
-pub type Measure<'a> = &'a dyn Fn(&Check) -> Option<Vec<(ProjectId, f64)>>;
+pub type Measure<'a> = &'a dyn Fn(&Resolved<'_>, &Check) -> Option<Vec<(ProjectId, f64)>>;
 
 /// Juridiction des règles d'un projet : celle de son profil pays (région comprise, S23.1), ou son
 /// pays si le profil en désigne un autre.
@@ -1284,10 +1301,16 @@ pub fn check_with(
 ) -> RulesReport {
     let mut report = RulesReport::default();
     let profile = project.info.regulatory.profile;
-    for r in referential
-        .in_force(jurisdiction(project), domains, date)
-        .filter(|r| r.rule.applies_to(profile))
-    {
+    for r in referential.in_force(jurisdiction(project), domains, date) {
+        if !r.rule.applies_to(profile) {
+            report.out_of_profile.push(OutOfProfileRule {
+                rule_id: r.rule.id.clone(),
+                status: r.version.status,
+                profiles: r.rule.profiles.clone(),
+                note_key: profile.and_then(|p| r.rule.profile_notes.get(&p).cloned()),
+            });
+            continue;
+        }
         if r.rule.check.is_empty() {
             report.not_evaluated.push(NotEvaluatedRule {
                 rule_id: r.rule.id.clone(),
@@ -1303,7 +1326,8 @@ pub fn check_with(
                 continue;
             };
             let unit = &r.version.parameters[&c.parameter].unit;
-            let measured = measure(c).unwrap_or_else(|| objects(project, c.object, &c.property));
+            let measured =
+                measure(&r, c).unwrap_or_else(|| objects(project, c.object, &c.property));
             for (id, value) in measured {
                 seen.insert(id);
                 if !c.fails(value, limit) {
@@ -1345,7 +1369,7 @@ pub fn check(
     domains: Option<&[String]>,
     date: &str,
 ) -> RulesReport {
-    let mut report = check_with(referential, project, domains, date, &|_| None);
+    let mut report = check_with(referential, project, domains, date, &|_, _| None);
     report.warn_if_nothing_evaluated();
     report
 }

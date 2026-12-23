@@ -27,6 +27,10 @@ const texts = {
   "finding-below-min": "{ $property } vaut { $value }, sous le minimum de { $limit }.",
   "finding-property-riser-height": "Hauteur de marche",
   "panel-checks-rules-evaluated": "Règles comparées : { $count }",
+  "panel-checks-advice-evaluated": "Conseils comparés : { $count }",
+  "panel-checks-rules-profiles": "profil : { $profiles }",
+  "profile-new_sale": "Neuf vendu",
+  "checks-new-rental-not-checked": "Escalier d'une maison neuve louée : non contrôlé",
   "panel-checks-rules-by": "contrôle : { $source }",
   "panel-checks-version": "version { $version }",
   "panel-checks-verified-on": "vérifiée le { $date }",
@@ -177,6 +181,8 @@ describe("panneau Conformité", () => {
     const first = container.querySelector(".checks-panel").firstElementChild;
     expect(first.dataset.checksWarning).toBe("no_regulatory_check");
     expect(first.textContent).toContain("ZZ");
+    // Jamais « aucun point à corriger » à côté de « aucun contrôle » (#570).
+    expect(container.querySelector("[data-checks-empty]")).toBeNull();
   });
 
   it("règles comparées et non évaluées, rien d'évalué annoncé (#570)", async () => {
@@ -190,12 +196,31 @@ describe("panneau Conformité", () => {
     expect(container.querySelector("[data-checks-warning=nothing_evaluated]").textContent).toContain("Aucune règle du pays");
     expect(container.querySelector("[data-checks-empty]")).toBeNull();
     expect(container.querySelector("[data-rules-evaluated]").textContent).toBe("Règles comparées : 1");
-    const items = [...container.querySelectorAll("[data-rules-not-evaluated] li")].map((l) => l.textContent.replace(/\s+/g, " ").trim());
+    const items = [...container.querySelectorAll("[data-rules-list=not-evaluated] li")].map((l) => l.textContent.replace(/\s+/g, " ").trim());
     expect(items[0]).toContain("contrôle : stair.check");
     expect(items[1]).toContain("Règle non vérifiée");
     await fireEvent.click(container.querySelector('[data-rule-explain-toggle="fr.electrical.rooms"]'));
     await waitFor(() => expect(b.commands()).toContainEqual(["rules.explain", { id: "fr.electrical.rooms", language: "fr" }]));
-    await waitFor(() => expect(container.querySelector("[data-rules-not-evaluated]").textContent).toContain("ne dépasse pas la limite"));
+    await waitFor(() => expect(container.querySelector("[data-rules-list=not-evaluated]").textContent).toContain("ne dépasse pas la limite"));
+  });
+
+  it("règles sans objet et hors profil nommées, conseils sans pays à part (#570)", async () => {
+    const rules = {
+      evaluated: [{ rule_id: "fr.a.b", status: "verified", objects: 2 }, { rule_id: "fr.a.c", status: "verified", objects: 0 }],
+      not_evaluated: [],
+      out_of_profile: [{ rule_id: "fr.stairs.new_dwelling", status: "verified", profiles: ["new_sale"], note_key: "checks-new-rental-not-checked" }],
+    };
+    const { container } = mount(backend(report({ findings: [], rules })));
+    await waitFor(() => expect(container.querySelector("[data-checks-rules]")).toBeTruthy());
+    const list = (id) => [...container.querySelectorAll(`[data-rules-list=${id}] li`)].map((l) => l.textContent.replace(/\s+/g, " ").trim());
+    expect(list("no-object")).toEqual(["fr.a.c"]);
+    expect(list("out-of-profile")).toEqual([expect.stringContaining("fr.stairs.new_dwelling")]);
+    expect(list("out-of-profile")[0]).toContain("profil : Neuf vendu");
+    expect(container.querySelector("[data-rules-note]").textContent).toBe("Escalier d'une maison neuve louée : non contrôlé");
+    expect(container.querySelector("[data-checks-empty]")).toBeTruthy();
+    const none = mount(backend(report({ findings: [], rules, warnings: [{ code: "no_regulatory_check", jurisdiction: "ZZ" }] })));
+    await waitFor(() => expect(none.container.querySelector("[data-rules-evaluated]")?.textContent).toBe("Conseils comparés : 1"));
+    expect(none.container.querySelector("[data-checks-empty]")).toBeNull();
   });
 
   it("profil réglementaire lu et choisi dans le panneau (#570)", async () => {

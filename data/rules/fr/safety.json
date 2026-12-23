@@ -14,7 +14,8 @@
         "object": "railing",
         "property": "height",
         "parameter": "min_height",
-        "severity": "warning",
+        "severity": "error",
+        "message_key": "finding-low-guardrail",
         "scope": "upper_floors"
       },
       "versions": [

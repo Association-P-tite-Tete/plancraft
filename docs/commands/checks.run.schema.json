@@ -215,8 +215,64 @@
         ],
         "type": "object"
       },
+      "OutOfProfileRule": {
+        "description": "Règle en vigueur que le profil réglementaire du projet écarte.",
+        "properties": {
+          "note_key": {
+            "description": "Clé du texte qui dit ce que ce profil laisse sans contrôle (S18.9).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profiles": {
+            "description": "Profils auxquels la règle s'applique.",
+            "items": {
+              "$ref": "#/$defs/RegulatoryProfile"
+            },
+            "type": "array"
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/$defs/Status"
+          }
+        },
+        "required": [
+          "rule_id",
+          "status",
+          "profiles"
+        ],
+        "type": "object"
+      },
+      "RegulatoryProfile": {
+        "description": "Profil réglementaire d'un projet (S18.9/REQ-01) : choisit les règles qui s'appliquent.",
+        "oneOf": [
+          {
+            "const": "new_sale",
+            "description": "Neuf destiné à la vente.",
+            "type": "string"
+          },
+          {
+            "const": "new_own",
+            "description": "Neuf pour soi.",
+            "type": "string"
+          },
+          {
+            "const": "renovation",
+            "description": "Rénovation.",
+            "type": "string"
+          },
+          {
+            "const": "rental",
+            "description": "Location.",
+            "type": "string"
+          }
+        ]
+      },
       "RulesCoverage": {
-        "description": "Règles du pays : comparées au projet, ou en vigueur sans contrôle automatique (`rules.check`).",
+        "description": "Règles du pays : comparées au projet, en vigueur sans contrôle automatique, ou écartées par le\nprofil du projet (`rules.check`).",
         "properties": {
           "evaluated": {
             "items": {
@@ -229,16 +285,23 @@
               "$ref": "#/$defs/NotEvaluatedRule"
             },
             "type": "array"
+          },
+          "out_of_profile": {
+            "items": {
+              "$ref": "#/$defs/OutOfProfileRule"
+            },
+            "type": "array"
           }
         },
         "required": [
           "evaluated",
-          "not_evaluated"
+          "not_evaluated",
+          "out_of_profile"
         ],
         "type": "object"
       },
       "RunWarning": {
-        "description": "Avertissement général : `no_regulatory_check` quand le référentiel n'a aucune règle pour la\njuridiction du projet (REQ-13), `nothing_evaluated` quand aucun objet du projet n'a été comparé\nà une règle, sinon `profile_missing` quand toutes les règles ont servi faute de profil.",
+        "description": "Avertissement général : `no_regulatory_check` quand le projet est sans pays (conseils\nseulement) ou que le référentiel n'a aucune règle pour sa juridiction (REQ-13), `nothing_evaluated` quand aucun objet du projet n'a été comparé\nà une règle, sinon `profile_missing` quand toutes les règles ont servi faute de profil.",
         "properties": {
           "code": {
             "type": "string"

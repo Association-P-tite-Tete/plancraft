@@ -42,11 +42,16 @@ ne contrôle pas.
 
 Sous les résultats, le panneau indique combien de règles du pays ont été comparées au plan. La liste
 des règles non évaluées se déplie : chaque règle s'ouvre sur son texte, et le contrôle qui la vérifie
-à part est nommé quand il existe. Les autres restent à vérifier par vous.
+à part est nommé quand il existe. Les autres restent à vérifier par vous. Deux autres listes nomment
+les règles sans objet à comparer dans le plan et celles que le profil choisi écarte.
 
 La liste **{{t:panel-checks-profile}}** fixe le profil réglementaire du projet (neuf vendu, neuf pour soi, rénovation, location) :
-seules les règles qui le concernent sont appliquées. À l'étage, une fenêtre basse donne un
-avertissement tant qu'aucun garde-corps n'est dessiné devant elle.
+seules les règles qui le concernent sont appliquées. Avec le profil Location, l'escalier d'une maison
+neuve construite pour être louée n'est pas contrôlé : le panneau le rappelle.
+
+À l'étage, une fenêtre basse donne un avertissement tant qu'aucune protection n'est dessinée. Placez
+un garde-corps assez haut devant la fenêtre, sur toute sa largeur, ou dessinez le plancher du balcon
+et son garde-corps.
 
 ## Limites
 

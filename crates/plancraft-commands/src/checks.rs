@@ -12,7 +12,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use plancraft_model::ProjectId;
-use plancraft_rules::{EvaluatedRule, NotEvaluatedRule, NOTHING_EVALUATED, PROFILE_MISSING};
+use plancraft_rules::{
+    is_no_jurisdiction, EvaluatedRule, NotEvaluatedRule, OutOfProfileRule, NOTHING_EVALUATED,
+    NO_REGULATORY_CHECK, PROFILE_MISSING,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -96,15 +99,17 @@ pub struct FailedCheck {
     pub code: String,
 }
 
-/// Règles du pays : comparées au projet, ou en vigueur sans contrôle automatique (`rules.check`).
+/// Règles du pays : comparées au projet, en vigueur sans contrôle automatique, ou écartées par le
+/// profil du projet (`rules.check`).
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 pub struct RulesCoverage {
     pub evaluated: Vec<EvaluatedRule>,
     pub not_evaluated: Vec<NotEvaluatedRule>,
+    pub out_of_profile: Vec<OutOfProfileRule>,
 }
 
-/// Avertissement général : `no_regulatory_check` quand le référentiel n'a aucune règle pour la
-/// juridiction du projet (REQ-13), `nothing_evaluated` quand aucun objet du projet n'a été comparé
+/// Avertissement général : `no_regulatory_check` quand le projet est sans pays (conseils
+/// seulement) ou que le référentiel n'a aucune règle pour sa juridiction (REQ-13), `nothing_evaluated` quand aucun objet du projet n'a été comparé
 /// à une règle, sinon `profile_missing` quand toutes les règles ont servi faute de profil.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct RunWarning {
@@ -313,6 +318,7 @@ fn coverage(out: &Value) -> Option<RulesCoverage> {
     Some(RulesCoverage {
         evaluated: serde_json::from_value(list("evaluated")?).ok()?,
         not_evaluated: serde_json::from_value(list("not_evaluated")?).ok()?,
+        out_of_profile: serde_json::from_value(list("out_of_profile")?).ok()?,
     })
 }
 
@@ -416,9 +422,13 @@ fn run(reg: &Registry<Workspace>, input: Value, ws: &mut Workspace) -> Result<Va
         .unwrap_or_default()
         .to_uppercase();
     let mut warnings = Vec::new();
-    if !jurisdictions.contains(&jurisdiction.to_uppercase()) && !jurisdictions.contains(&country) {
+    // Le pack sans pays ne contient que des conseils : ce n'est pas un contrôle réglementaire.
+    if is_no_jurisdiction(&jurisdiction)
+        || (!jurisdictions.contains(&jurisdiction.to_uppercase())
+            && !jurisdictions.contains(&country))
+    {
         warnings.push(RunWarning {
-            code: "no_regulatory_check".into(),
+            code: NO_REGULATORY_CHECK.into(),
             jurisdiction: Some(jurisdiction),
         });
     } else if nothing {

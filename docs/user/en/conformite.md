@@ -42,11 +42,15 @@ check.
 
 Below the results, the panel says how many country rules were compared with the plan. The list of
 rules that were not evaluated unfolds: each rule opens on its text, and the check that covers it
-separately is named when there is one. The others are for you to check.
+separately is named when there is one. The others are for you to check. Two more lists name the rules
+with nothing to compare in the plan and those that the chosen profile leaves out.
 
 The **{{t:panel-checks-profile}}** list sets the regulatory profile of the project (new for sale, new for yourself, renovation, rental):
-only the rules that concern it are applied. On upper floors, a low window gives a warning as long as
-no guardrail is drawn in front of it.
+only the rules that concern it are applied. With the Rental profile, the stair of a new house built to
+be rented is not checked: the panel says so.
+
+On upper floors, a low window gives a warning as long as no protection is drawn. Place a high enough
+guardrail right at the window, across its full width, or draw the balcony floor and its guardrail.
 
 ## Limits
 

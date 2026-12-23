@@ -23,10 +23,10 @@
   async function load() {
     try {
       const r = await api.call("checks.run", {});
-      const regulatory = await api.call("project.regulatory.get", {});
+      const saved = await api.call("project.regulatory.get", {});
       if (alive) {
         out = r;
-        profile = regulatory?.profile ?? "";
+        profile = saved?.profile ?? "";
         error = null;
       }
     } catch (e) {
@@ -66,8 +66,11 @@
   // S18.9 : le profil choisit les règles appliquées ; le contrôle repart avec l'historique.
   const setProfile = (value) => run(api.call("project.regulatory.set", { profile: value || null }));
 
-  // Rien n'a été comparé aux règles : l'avertissement en tête remplace « aucun point à corriger ».
-  let checked = $derived(!(out?.warnings ?? []).some((w) => w.code === "nothing_evaluated"));
+  // Aucune règle du pays n'a été comparée : l'avertissement en tête remplace « aucun point à
+  // corriger », et les conseils du pack sans pays ne se lisent pas comme des règles.
+  let warned = $derived(new Set((out?.warnings ?? []).map((w) => w.code)));
+  let regulatory = $derived(!warned.has("no_regulatory_check"));
+  let checked = $derived(regulatory && !warned.has("nothing_evaluated"));
 
   // REQ-09 : sélection, niveau des objets, cadrage (une catégorie que la vue ne cadre pas reste
   // sélectionnée).
@@ -140,7 +143,7 @@
     {/each}
     <ChecksList findings={shown} {explained} lang={app.lang} {checked} {t} onPick={pick} onExplain={explain} />
     {#if out?.rules && (!source || source === "rules.check")}
-      <RulesCoverage rules={out.rules} {explained} {t} onExplain={explain} />
+      <RulesCoverage rules={out.rules} {regulatory} {explained} {t} onExplain={explain} />
     {/if}
   {/if}
   {#if error}

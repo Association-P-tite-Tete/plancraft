@@ -124,8 +124,8 @@ for (const theme of ["light", "dark"]) {
     await page.locator("[data-finding-explain]").first().click();
     await expect(page.locator("[data-rule-explain]").first()).toBeVisible();
     // Règles non évaluées dépliées (#570).
-    await page.locator("[data-rules-not-evaluated] summary").click();
-    await page.locator("[data-rule-explain-toggle]").first().click();
+    for (const summary of await page.locator("[data-rules-list] summary").all()) await summary.click();
+    await page.locator("[data-rules-list=not-evaluated] [data-rule-explain-toggle]").first().click();
     expect(await page.locator("[data-panel-id=checks]").innerText()).not.toMatch(RAW_KEY);
     expect(await violations(page)).toEqual([]);
   });

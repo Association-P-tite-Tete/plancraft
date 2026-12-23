@@ -124,6 +124,62 @@
         ],
         "type": "object"
       },
+      "OutOfProfileRule": {
+        "description": "Règle en vigueur que le profil réglementaire du projet écarte.",
+        "properties": {
+          "note_key": {
+            "description": "Clé du texte qui dit ce que ce profil laisse sans contrôle (S18.9).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profiles": {
+            "description": "Profils auxquels la règle s'applique.",
+            "items": {
+              "$ref": "#/$defs/RegulatoryProfile"
+            },
+            "type": "array"
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/$defs/Status"
+          }
+        },
+        "required": [
+          "rule_id",
+          "status",
+          "profiles"
+        ],
+        "type": "object"
+      },
+      "RegulatoryProfile": {
+        "description": "Profil réglementaire d'un projet (S18.9/REQ-01) : choisit les règles qui s'appliquent.",
+        "oneOf": [
+          {
+            "const": "new_sale",
+            "description": "Neuf destiné à la vente.",
+            "type": "string"
+          },
+          {
+            "const": "new_own",
+            "description": "Neuf pour soi.",
+            "type": "string"
+          },
+          {
+            "const": "renovation",
+            "description": "Rénovation.",
+            "type": "string"
+          },
+          {
+            "const": "rental",
+            "description": "Location.",
+            "type": "string"
+          }
+        ]
+      },
       "RuleWarning": {
         "description": "Avertissement attaché à un résultat calculé avec une règle.",
         "properties": {
@@ -198,6 +254,13 @@
         },
         "type": "array"
       },
+      "out_of_profile": {
+        "description": "Règles en vigueur écartées par le profil du projet, triées par identifiant.",
+        "items": {
+          "$ref": "#/$defs/OutOfProfileRule"
+        },
+        "type": "array"
+      },
       "warnings": {
         "description": "`profile_missing`, `rule_unverified` pour chaque règle non vérifiée utilisée (REQ-05),\n`nothing_evaluated` si aucun objet n'a été comparé à une règle, `no_regulatory_check`.",
         "items": {
@@ -210,7 +273,8 @@
       "findings",
       "warnings",
       "evaluated",
-      "not_evaluated"
+      "not_evaluated",
+      "out_of_profile"
     ],
     "title": "RulesReport",
     "type": "object"

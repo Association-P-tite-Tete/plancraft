@@ -232,14 +232,90 @@ fn fenetre_basse_a_l_etage() {
         .find(|f| f["rule_id"] == WINDOW)
         .unwrap();
     assert_eq!(f["message_key"], "finding-low-window");
-    // Balcon devant la fenêtre : son garde-corps la protège.
+}
+
+/// Le garde-corps doit protéger cette fenêtre : à la fenêtre même, ou au bord d'un balcon dessiné
+/// devant elle, sur toute sa largeur, à la hauteur de la règle.
+#[test]
+fn garde_corps_qui_protege_la_fenetre() {
+    // Fenêtre basse de x = 900 à 1900 sur le mur dont la face extérieure est à y = -200.
+    let flagged = |rail: Value, height: i32, balcony: Option<Value>| {
+        let (mut t, _, up) = T::house();
+        let walls = t.walls(&up, 6000, 4000);
+        t.window(&walls[0], 400);
+        if let Some(polygon) = balcony {
+            t.run("slab.create", json!({"level_id": up, "polygon": polygon}));
+        }
+        t.run(
+            "railing.create",
+            json!({"level_id": up, "points": rail, "kind": "guard", "height_mm": height, "infill": {"type": "panel"}}),
+        );
+        !of(&t.check("renovation"), WINDOW).is_empty()
+    };
+    let balcony = || Some(json!([[0, -200], [3000, -200], [3000, -1400], [0, -1400]]));
+    let edge = || json!([[0, -200], [0, -1400], [3000, -1400], [3000, -200]]);
+    // Au bord du balcon, et à la fenêtre même.
+    assert!(!flagged(edge(), 1000, balcony()));
+    assert!(!flagged(json!([[850, -250], [1950, -250]]), 1000, None));
+    // De l'autre côté du vide : à 15 m, ou à 1,20 m sans plancher entre les deux.
+    assert!(flagged(json!([[0, -15200], [3000, -15200]]), 1000, None));
+    assert!(flagged(edge(), 1000, None));
+    // Balcon présent, mais garde-corps bien au-delà.
+    assert!(flagged(
+        json!([[0, -15200], [3000, -15200]]),
+        1000,
+        balcony()
+    ));
+    // Trop bas ; trop court.
+    assert!(flagged(edge(), 900, balcony()));
+    assert!(flagged(json!([[850, -250], [1950, -250]]), 900, None));
+    assert!(flagged(json!([[1200, -250], [1600, -250]]), 1000, None));
+    assert!(flagged(
+        json!([[1200, -1400], [3000, -1400]]),
+        1000,
+        balcony()
+    ));
+}
+
+/// Projet sans pays : ses conseils ne passent pas pour un contrôle réglementaire.
+#[test]
+fn sans_pays_annonce_par_checks_run() {
+    let mut t = T::open("project.new", json!({"name": "Essai", "country": "ZZ"}));
+    let l0 = t.ws.docs[&t.doc].project.levels[0].id.to_string();
+    let walls = t.walls(&l0, 6000, 4000);
     t.run(
-        "railing.create",
-        json!({"level_id": up, "points": [[0, -1400], [3000, -1400]], "kind": "guard", "height_mm": 1000, "infill": {"type": "panel"}}),
+        "door.place",
+        json!({"wall_id": walls[0], "kind": "swing", "offset": 1000, "width": 930, "height": 2040}),
     );
-    let out = t.check("renovation");
-    assert_eq!(of(&out, WINDOW), []);
-    assert_eq!(objects(&out, WINDOW), Some(1));
+    for profile in [Value::Null, json!("rental")] {
+        t.run("project.regulatory.set", json!({ "profile": profile }));
+        let out = t.run("checks.run", json!({}));
+        let compared = out["rules"]["evaluated"].as_array().unwrap();
+        assert!(compared.iter().any(|r| r["objects"] != 0), "{out}");
+        assert_eq!(codes(&out), ["no_regulatory_check"]);
+        assert_eq!(out["warnings"][0]["jurisdiction"], "ZZ");
+    }
+}
+
+/// Une règle écartée par le profil est nommée, avec ce que la location laisse sans contrôle.
+#[test]
+fn regles_hors_profil_listees() {
+    let mut t = T::townhouse();
+    let mut outside = |profile: &str| {
+        let out = t.check(profile);
+        assert_eq!(
+            t.run("checks.run", json!({}))["rules"]["out_of_profile"],
+            out["out_of_profile"]
+        );
+        out["out_of_profile"].clone()
+    };
+    let stair = json!({"rule_id": STAIR, "status": "verified", "profiles": ["new_sale"]});
+    let decence = json!({"rule_id": DECENCE, "status": "verified", "profiles": ["rental"]});
+    assert_eq!(outside("renovation"), json!([decence, stair]));
+    assert_eq!(outside("new_sale"), json!([decence]));
+    let mut rental = stair;
+    rental["note_key"] = "checks-new-rental-not-checked".into();
+    assert_eq!(outside("rental"), json!([rental]));
 }
 
 /// Garde-corps trop bas : à l'étage ; rien au rez-de-chaussée, rien pour une clôture.
@@ -262,8 +338,13 @@ fn garde_corps_d_etage() {
     let out = t.check("new_own");
     assert_eq!(
         of(&out, RAILING),
-        [(id, "height".into(), 900.0, 1000.0, "warning".into())]
+        [(id.clone(), "height".into(), 900.0, 1000.0, "error".into())]
     );
+    let f = of_rule(&out, RAILING)[0];
+    assert_eq!(f["message_key"], "finding-low-guardrail");
+    // Même règle, même dessin : même gravité que `railing.check`.
+    let own = t.run("railing.check", json!({"railing_id": id}));
+    assert_eq!(of_rule(&own, RAILING)[0]["severity"], f["severity"]);
     assert_eq!(objects(&out, RAILING), Some(2));
 }
 
@@ -347,6 +428,10 @@ fn les_controles_des_packs_sont_joignables() {
         for r in refs.pack(j).unwrap().rules() {
             if let Some(c) = &r.checked_by {
                 assert!(names.contains(&c.as_str()), "{} : {c}", r.id);
+            }
+            for k in r.profile_notes.values() {
+                let s = plancraft_commands::i18n::translate("fr", k, &Default::default());
+                assert_ne!(&s, k, "{}", r.id);
             }
             for c in &r.check {
                 checks += 1;
