@@ -646,11 +646,27 @@ pub(crate) fn walls(
         .collect();
     let lw = level_walls_typed(&solid, &p.wall_types);
     let z0 = level.elevation;
+    let joints = joints(p, level, &lw.pieces, frame);
     for (i, w) in level.walls.iter().enumerate() {
         let z1 = z0 + w.height;
+        let first = edges.len();
         for poly in &lw.pieces[i] {
             prism(w, poly, z0, z1, frame, faces, edges);
         }
+        // Deux faces d'un même plan et d'un même matériau : pas d'arête à leur jonction (#534).
+        for j in joints.iter().filter(|j| j.walls.contains(&i)) {
+            let foot = frame.p3(j.at, z0);
+            for e in &mut edges[first..] {
+                if e.object == Some(w.id) && stands_on(e, foot) {
+                    e.a[1] = e.a[1].max(j.top);
+                }
+            }
+        }
+        let mut k = 0;
+        edges.retain(|e| {
+            k += 1;
+            k <= first || e.object != Some(w.id) || !stands_on(e, e.a) || e.b[1] - e.a[1] > 1e-6
+        });
         for o in &w.openings {
             if o.kind.is_free() {
                 lintel(p, w, o, z0, frame, edges);
@@ -660,6 +676,90 @@ pub(crate) fn walls(
         }
     }
 }
+
+/// Jonction de deux faces vues d'un même plan et d'un même matériau.
+struct Joint {
+    at: Point,
+    /// Rangs des deux murs dans le niveau.
+    walls: [usize; 2],
+    /// Altitude du haut de la partie commune.
+    top: f64,
+}
+
+/// Arête verticale à l'aplomb de `foot`.
+fn stands_on(e: &Edge, foot: P3) -> bool {
+    let near = |q: &P3| {
+        (q[0] - foot[0]).abs() <= crate::TOLERANCE && (q[2] - foot[2]).abs() <= crate::TOLERANCE
+    };
+    near(&e.a) && near(&e.b) && e.a[0] == e.b[0] && e.a[2] == e.b[2]
+}
+
+/// Jonctions sans trait entre les faces vues des murs du niveau.
+fn joints(p: &Project, level: &Level, pieces: &[Vec<Vec<Point>>], frame: &Frame) -> Vec<Joint> {
+    struct Side<'a> {
+        wall: usize,
+        a: Point,
+        b: Point,
+        /// Normale extérieure.
+        out: Point,
+        material: Option<&'a str>,
+    }
+    let bands: Vec<_> = level.walls.iter().map(|w| w.bands(&p.wall_types)).collect();
+    let mut sides: Vec<Side> = Vec::new();
+    for (i, w) in level.walls.iter().enumerate() {
+        let left = [w.start[1] - w.end[1], w.end[0] - w.start[0]];
+        let length = w.length().max(f64::MIN_POSITIVE);
+        for poly in &pieces[i] {
+            for (k, &a) in poly.iter().enumerate() {
+                let b = poly[(k + 1) % poly.len()];
+                let el = (b[0] - a[0]).hypot(b[1] - a[1]);
+                if el < 1e-9 {
+                    continue;
+                }
+                let out = [(b[1] - a[1]) / el, (a[0] - b[0]) / el];
+                let facing = dot(out, left) / length;
+                // Bout de mur : il montre ses couches, pas un parement.
+                if dot(out, frame.d) >= -1e-9 || facing.abs() < 0.5 {
+                    continue;
+                }
+                let band = if facing > 0.0 {
+                    bands[i].last()
+                } else {
+                    bands[i].first()
+                };
+                sides.push(Side {
+                    wall: i,
+                    a,
+                    b,
+                    out,
+                    material: band.and_then(|b| b.material_id.as_deref()),
+                });
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for s in &sides {
+        for t in &sides {
+            let gap = [t.a[0] - s.b[0], t.a[1] - s.b[1]];
+            if gap[0].hypot(gap[1]) <= crate::TOLERANCE
+                && dot(gap, s.out).abs() <= PLANE_EPS
+                && dot(s.out, t.out) > 1.0 - 1e-9
+                && s.material == t.material
+            {
+                let height = level.walls[s.wall].height.min(level.walls[t.wall].height);
+                out.push(Joint {
+                    at: s.b,
+                    walls: [s.wall, t.wall],
+                    top: level.elevation + height,
+                });
+            }
+        }
+    }
+    out
+}
+
+/// Écart sous lequel deux faces parallèles sont dans le même plan, en mm.
+const PLANE_EPS: f64 = 0.1;
 
 /// Corps d'un mur : prisme de son contour, percé de ses ouvertures.
 fn prism(

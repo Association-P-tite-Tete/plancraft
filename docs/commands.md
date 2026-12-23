@@ -3835,6 +3835,7 @@ Schéma : [`commands/elevation.delete.schema.json`](commands/elevation.delete.sc
 **read** : Renvoie le dessin vectoriel d'une élévation, arêtes cachées retirées.
 
 - En bref : entrée `{doc, view_id}` ; sortie `{view_id, name, scale, paper_mm: [largeur, hauteur], drawing: {lines: [{a, b, kind: "visible"|"cut"|"level", object_id?}], texts: [{at, text, height_mm}], bbox}}`
+- Murs alignés : pas de trait vertical entre deux faces d'un même plan qui portent le même matériau de parement ; le trait reste au décroché de hauteur, au changement de plan ou de matériau
 - Story : S06.3
 
 Entrée :
