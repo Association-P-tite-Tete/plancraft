@@ -1,0 +1,26 @@
+---
+import Base from "../layouts/Base.astro";
+import { REPO } from "../agents/identite.mjs";
+---
+<Base title="À propos" type="AboutPage" alternate="/en/about/" description="PlanCraft est un logiciel libre de plans 2D et 3D développé bénévolement par l'association P'tite Tête.">
+  <section class="band">
+    <div class="wrap narrow prose">
+      <h1>À propos</h1>
+      <h2>Le projet</h2>
+      <p>PlanCraft est un logiciel gratuit et ouvert pour dessiner et rénover sa maison, en 2D et en 3D. Il s'adresse aux particuliers qui rénovent, aux artisans, aux entreprises du bâtiment et aux marchands de biens.</p>
+      <p>Il est en développement et n'est pas encore téléchargeable. La <a href="/feuille-de-route/">feuille de route</a> donne les étapes, et le <a href={REPO}>dépôt GitHub</a> montre le travail en cours.</p>
+      <h2>L'association</h2>
+      <p>PlanCraft est porté par l'association P'tite Tête, association loi 1901 dont le siège est à Urcy, en Côte-d'Or. Elle le développe bénévolement. Son site : <a href="https://www.ptitetete.org">www.ptitetete.org</a>.</p>
+      <h2>Nos engagements</h2>
+      <ul>
+        <li>Un logiciel gratuit, sous licence libre MIT ou Apache 2.0, au choix.</li>
+        <li>Un format de projet ouvert et documenté : vos plans restent lisibles sans PlanCraft.</li>
+        <li>Une réalisation indépendante : rien n'est copié d'un logiciel propriétaire.</li>
+        <li>Des contrôles qui citent leur source, et une IA qui attend votre accord avant de modifier un plan.</li>
+      </ul>
+      <h2>Le financement</h2>
+      <p>Les dons paient les normes officielles, la signature du logiciel, les serveurs et les services d'IA. Le détail est sur la page <a href="/soutenir/">Soutenir</a>.</p>
+      <p><a href="/contact/">Nous contacter</a></p>
+    </div>
+  </section>
+</Base>

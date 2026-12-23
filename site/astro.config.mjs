@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
 import { remarkGuide } from "./src/guide/remark-guide.mjs";
+import { agents } from "./src/agents/integration.mjs";
 
 // Pages du guide utilisateur (S25.5), dans l'ordre du sommaire.
 const toc = readFileSync(new URL("../docs/user/sommaire.yaml", import.meta.url), "utf8")
@@ -26,9 +27,12 @@ export default defineConfig({
       title: { fr: "Guide PlanCraft", en: "PlanCraft guide" },
       disable404Route: true,
       pagefind: false,
+      routeMiddleware: "./src/agents/starlight-head.ts",
       sidebar: [
         { label: "Guide", translations: { en: "Guide" }, items: ["guide", ...toc.map((p) => `guide/${p}`)] },
       ],
     }),
+    // Après Starlight, qui écrit le plan du site.
+    agents(),
   ],
 });
