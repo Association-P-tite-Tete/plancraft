@@ -88,12 +88,12 @@
 </table>
 
 <style>
-  .estimate { width: calc(100% - 12px); margin: 0 6px 8px; border-collapse: collapse; font-size: 12px; }
+  .estimate { width: calc(100% - 12px); margin: 0 6px 8px; border-collapse: collapse; font-size: 0.75rem; }
   th { text-align: left; color: var(--muted); font-weight: normal; padding: 2px 4px; }
   td { padding: 2px 4px; border-top: 1px solid var(--line); vertical-align: top; }
   .num { text-align: right; white-space: nowrap; }
   .flag { color: var(--warn); margin-left: 4px; }
   .set { display: inline-flex; gap: 2px; margin-left: 4px; }
   .set input { width: 5em; }
-  .frozen { display: block; color: var(--muted); font-size: 11px; }
+  .frozen { display: block; color: var(--muted); font-size: 0.6875rem; }
 </style>

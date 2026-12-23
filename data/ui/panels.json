@@ -42,6 +42,16 @@
       "help_id": "guide.start"
     },
     {
+      "id": "levels",
+      "component": "levels",
+      "icon": "levels",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["level.list", "layer.list"],
+      "help_id": "guide.levels"
+    },
+    {
       "id": "sheets",
       "component": "sheets",
       "icon": "sheet",
@@ -90,6 +100,16 @@
       "open": false,
       "refresh": ["takeoff.compute", "estimate.build"],
       "help_id": "guide.takeoff"
+    },
+    {
+      "id": "outline",
+      "component": "outline",
+      "icon": "layers",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["project.describe", "selection.get"],
+      "help_id": "guide.start"
     },
     {
       "id": "help",

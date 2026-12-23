@@ -29,10 +29,10 @@
 {/each}
 
 <style>
-  .takeoff { width: calc(100% - 12px); margin: 0 6px 8px; border-collapse: collapse; font-size: 12px; }
+  .takeoff { width: calc(100% - 12px); margin: 0 6px 8px; border-collapse: collapse; font-size: 0.75rem; }
   caption { text-align: left; font-weight: 600; padding: 4px 0; }
   td { padding: 2px 4px; border-top: 1px solid var(--line); }
   .num { text-align: right; white-space: nowrap; }
-  .pick { padding: 0; border: none; text-align: left; }
+  .pick { min-height: 24px; padding: 0; border: none; text-align: left; }
   .empty { color: var(--muted); padding: 10px; }
 </style>

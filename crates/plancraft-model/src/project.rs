@@ -1092,10 +1092,18 @@ pub struct Level {
     /// Meubles de cuisine du niveau (S10.1) : caissons paramétriques et fileurs.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cabinets: Vec<Cabinet>,
+    /// Garde-corps, rampes et clôtures du niveau (S03.8) : tracé et paramètres ; poteaux et
+    /// barreaux sont répartis à la lecture.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub railings: Vec<Railing>,
     /// Toitures posées sur les murs extérieurs du niveau (S15.4) : paramètres seuls ; pans,
     /// débords et pignons sont recalculés depuis les murs à chaque lecture.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub roofs: Vec<Roof>,
+    /// Murs du niveau qui suivent une toiture (S03.10) : haut découpé ou élevé jusqu'à la
+    /// sous-face des pans, recalculé à chaque lecture.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roof_attachments: Vec<RoofAttachment>,
     /// Blocs de pièces de l'esquisse (S13.6) : contours intérieurs, à convertir en murs et
     /// pièces par `sketch.convert`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1338,6 +1346,15 @@ pub struct Roof {
     /// Charpente (S15.2) : paramètres seuls, pièces calculées à la lecture.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub framing: Option<Framing>,
+}
+
+/// Mur attaché à une toiture (S03.10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RoofAttachment {
+    pub wall_id: ProjectId,
+    /// Toiture suivie (sur ce niveau ou un autre).
+    pub roof_id: ProjectId,
 }
 
 /// Type d'un côté de toiture (S15.1).
@@ -1746,6 +1763,73 @@ pub struct Guard {
     /// Hauteur en mm, prise dans le référentiel de règles à la pose (REQ-07).
     #[schemars(extend("exclusiveMinimum" = 0))]
     pub height: f64,
+}
+
+/// Type de garde-corps (S03.8/REQ-07).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RailingKind {
+    /// Garde-corps : protège d'une chute, contrôlé par les règles du référentiel.
+    Guard,
+    /// Rampe d'escalier : suit la volée ; vides contrôlés.
+    Handrail,
+    /// Clôture posée sur le terrain, hors contrôle de garde-corps.
+    Fence,
+}
+
+/// Remplissage entre poteaux (S03.8/REQ-02).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum InfillKind {
+    /// Barreaux verticaux.
+    Balusters,
+    /// Lisses horizontales.
+    Rails,
+    /// Panneau plein (verre, tôle, bois).
+    Panel,
+}
+
+/// Remplissage : un espacement maximal ou un nombre d'éléments, jamais les deux (REQ-03, REQ-04).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RailingInfill {
+    #[serde(rename = "type")]
+    pub kind: InfillKind,
+    /// Entraxe maximal des barreaux (ou des lisses) en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub spacing: Option<f64>,
+    /// Nombre de barreaux (ou de lisses) imposé, répartis à espacement égal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1))]
+    pub count: Option<u32>,
+    /// Section d'un barreau ou d'une lisse en mm ; absente : 20 mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub bar: Option<f64>,
+}
+
+/// Garde-corps, rampe ou clôture le long d'un tracé (S03.8).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Railing {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    /// Tracé `[[x, y]…]` en mm dans le repère du niveau, au moins deux points.
+    #[schemars(length(min = 2))]
+    pub points: Vec<[f64; 2]>,
+    pub kind: RailingKind,
+    /// Hauteur en mm, du sol (ou du nez de marche) au-dessus de la main courante.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub height: f64,
+    pub infill: RailingInfill,
+    /// Entraxe maximal des poteaux en mm ; absent : poteaux aux sommets du tracé seulement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub post_spacing: Option<f64>,
+    /// Escalier porteur (REQ-05) : la main courante suit la pente de sa volée.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_id: Option<ProjectId>,
 }
 
 /// Trémie : ouverture dans les planchers d'un niveau (S04.2).
@@ -2774,6 +2858,8 @@ impl Project {
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
                 roofs: Vec::new(),
+                railings: Vec::new(),
+                roof_attachments: Vec::new(),
                 sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
@@ -3096,6 +3182,36 @@ pub struct Site {
     /// Vues de plan de masse (S20.3).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub plans: Vec<SitePlan>,
+    /// Position géographique du projet pour le calcul du soleil (S06.8).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub location: Option<Location>,
+    /// Instant d'ensoleillement montré en 3D (S06.8) ; absent : lumière par défaut.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sun: Option<SunSetting>,
+}
+
+/// Position géographique du projet (S06.8/REQ-01).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Location {
+    /// Latitude en degrés (nord positif).
+    #[schemars(range(min = -90.0, max = 90.0))]
+    pub lat: f64,
+    /// Longitude en degrés (est positif).
+    #[schemars(range(min = -180.0, max = 180.0))]
+    pub lon: f64,
+    /// Fuseau horaire IANA, par exemple `Europe/Paris`.
+    #[schemars(length(min = 1))]
+    pub timezone: String,
+}
+
+/// Instant d'ensoleillement (S06.8/REQ-03).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SunSetting {
+    /// Date et heure locales au fuseau du projet, `AAAA-MM-JJTHH:MM[:SS]`.
+    #[schemars(length(min = 1))]
+    pub datetime: String,
 }
 
 /// Nature d'un élément du terrain (S20.3/REQ-04).

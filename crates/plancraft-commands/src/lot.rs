@@ -37,7 +37,7 @@ pub fn color(p: &Project, lot: &Lot) -> String {
     })
 }
 
-fn lot_not_found(id: ProjectId) -> CommandError {
+pub(crate) fn lot_not_found(id: ProjectId) -> CommandError {
     CommandError::new("lot_not_found")
         .param("lot_id", id.to_string())
         .at("/lot_id")

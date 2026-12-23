@@ -190,6 +190,34 @@
     "textures": 0,
     "triangles": 630
   },
+  "ids/plancraft-maquette-livrable.ids": {
+    "facets": {
+      "attribute": 1,
+      "classification": 1,
+      "entity": 3,
+      "material": 1,
+      "partOf": 1
+    },
+    "specifications": 3,
+    "title": "Maquette livrable"
+  },
+  "ids/plancraft-murs-coupe-feu.ids": {
+    "facets": {
+      "entity": 1,
+      "property": 1
+    },
+    "specifications": 1,
+    "title": "Murs coupe-feu"
+  },
+  "ids/plancraft-restrictions.ids": {
+    "facets": {
+      "attribute": 1,
+      "entity": 1,
+      "property": 2
+    },
+    "specifications": 1,
+    "title": "Restrictions de valeurs"
+  },
   "ifc/buildingsmart-simple-scene-ifc4.ifc": {
     "by_class": {
       "IFCBUILDINGELEMENTPROXY": {
@@ -340,8 +368,8 @@
       },
       "IFCWINDOW": {
         "meshed": 0,
-        "read": 6,
-        "rebuilt": 6,
+        "read": 7,
+        "rebuilt": 7,
         "skipped": 0
       }
     },
@@ -367,7 +395,7 @@
       {
         "elevation": 2700.0,
         "meshes": 0,
-        "openings": 6,
+        "openings": 7,
         "slabs": 1,
         "spaces": 3,
         "walls": 6
@@ -519,7 +547,7 @@
   },
   "reference/maison-r1-cave.plancraft": {
     "levels": 3,
-    "openings": 12,
+    "openings": 13,
     "room_area_m2": 143.63,
     "rooms": 6,
     "walls": 15

@@ -29,6 +29,7 @@ error-level-not-found = Le niveau « { $level_id } » n'existe pas.
 error-level-overlap = Le niveau « { $name } » chevaucherait le niveau « { $other } ».
 error-level-name-taken = Un niveau s'appelle déjà « { $name } ».
 error-level-not-empty = Le niveau « { $name } » contient { $objects } objet(s) : confirmez la suppression.
+error-last-level = Le niveau « { $name } » est le seul du projet : il ne peut pas être supprimé.
 error-view-name-taken = Une vue nommée « { $name } » existe déjà.
 error-view-not-found = La vue « { $view_id } » n'existe pas.
 error-style-not-found = Le style « { $style_id } » n'existe pas.
@@ -93,6 +94,8 @@ error-parcel-not-found = { $source ->
    *[other] Le projet n'a pas de parcelle.
 }
 error-parcel-missing = Le projet n'a pas de parcelle : dessinez-la ou importez-la du cadastre avant le plan de masse.
+error-invalid-location = Position invalide ({ $field }) : latitude de -90 à 90°, longitude de -180 à 180°, fuseau horaire IANA connu (par exemple Europe/Paris).
+error-location-missing = Le projet n'est pas placé sur la carte : donnez sa latitude et sa longitude avant de régler le soleil.
 error-feature-not-found = L'élément de terrain « { $feature_id } » n'existe pas.
 error-cadastre-unreachable = Le service du cadastre ({ $service }) ne répond pas : vérifiez la connexion à Internet, puis réessayez.
 error-invalid-length = Valeur « { $text } » illisible : tape une longueur positive ou un calcul simple, par exemple 350-7 ou 120/2.
@@ -169,6 +172,8 @@ error-unknown-locale = La locale « { $locale } » n'est pas disponible (langues
 error-invalid-value = La valeur « { $value } » est illisible : nombre, date ISO 8601 (AAAA-MM-JJ) ou code de devise ISO 4217 attendu.
 error-host-too-small = L'appareil de { $width } mm ne tient pas dans un meuble de { $host_width } mm.
 error-appliance-not-found = L'appareil « { $appliance_id } » n'existe pas.
+error-conflicting-infill = Le remplissage ne peut pas imposer à la fois un espacement et un nombre d'éléments.
+error-railing-not-found = Le garde-corps « { $railing_id } » n'existe pas.
 error-invalid-thickness = Épaisseur de mur impossible ({ $thickness } mm) : chaque extrémité doit garder une épaisseur positive, en pied comme en tête une fois les fruits retranchés.
 error-invalid-format = Format de pose invalide : les dimensions de l'élément doivent être positives ({ $w } × { $h } mm) et le joint positif ou nul ({ $joint } mm).
 error-layout-not-found = La pièce « { $room_id } » n'a pas de calepinage.
@@ -191,6 +196,18 @@ error-tool-duplicate = L'outil « { $id } » est déclaré deux fois (commande �
 error-tool-not-found = Aucun outil « { $tool } » au registre.
 error-tool-gesture-invalid = Le geste « { $gesture } » de l'outil « { $tool } » ne trouve pas ses champs dans la commande « { $command } ».
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
+error-no-roof-above = Aucun pan de toiture ne couvre le mur « { $wall_id } ».
+error-split-out-of-range = Le point de coupe doit être à l'intérieur du mur ({ $length } mm de long), à au moins 1 mm de ses extrémités.
+error-split-through-opening = Le point de coupe traverse l'ouverture ou la niche « { $opening_id } ».
+error-walls-not-aligned = Les deux murs ne sont pas alignés (0,5° et 1 mm de tolérance).
+error-walls-differ = Les deux murs n'ont pas même type, épaisseur, hauteur et catégorie.
+error-walls-not-touching = Les deux murs ne se touchent pas bout à bout.
+error-no-intersection = Le prolongement du mur ne rencontre pas le tracé du mur cible.
+error-walls-not-chained = Les murs ne forment pas une seule chaîne raccordée bout à bout.
+error-element-not-found = L'élément « { $id } » n'existe pas dans ce document.
+error-clipboard-empty = Le presse-papiers est vide : copiez d'abord des éléments.
+error-array-too-large = Réseau de { $count } exemplaires refusé : { $max } au plus.
+error-degenerate-axis = L'axe de symétrie doit passer par deux points distincts.
 error-help-not-found = Aucune page d'aide pour « { $id } ».
 
 error-issue-not-found = La remarque « { $issue_id } » n'existe pas.
@@ -217,3 +234,22 @@ error-format-not-supported = « { $name } » est au format { $format_id }, que P
 # S25.2
 error-storage-failed = Les préférences ne peuvent pas être enregistrées dans « { $path } ».
 error-nothing-to-freeze = Aucun prix à figer : aucun code utilisé n'a de prix dans votre bibliothèque.
+
+# Assistant intégré (S14.13)
+error-assistant-not-configured = Aucun assistant n'est réglé : ajoutez la clé d'API d'un fournisseur, ou connectez un agent externe en MCP.
+error-assistant-failed = { $reason ->
+    [auth] Le fournisseur de l'assistant refuse la clé : vérifiez-la dans le réglage de l'assistant. { $detail }
+    [network] Le fournisseur de l'assistant ne répond pas : vérifiez la connexion à Internet. { $detail }
+    [rate_limited] Le fournisseur de l'assistant est surchargé ou votre quota est atteint : réessayez plus tard. { $detail }
+    [refused] L'assistant a refusé cette demande.
+    [too_long] L'assistant n'a pas abouti : demandez une modification plus simple.
+   *[provider] L'assistant n'a pas rendu de réponse utilisable. { $detail }
+}
+error-keychain-unavailable = Le trousseau du système est indisponible, la clé n'est pas enregistrée : { $detail }
+
+# S12.12
+error-invalid-ids = Le fichier IDS n'est pas conforme au schéma IDS 1.0 ({ $detail }).
+error-invalid-ifc = Le fichier IFC est illisible à la ligne { $line } ({ $detail }).
+error-structure-no-room = Aucune pièce fermée ne contient ce point.
+error-rule-unverified = La règle « { $rule_id } » n'est pas vérifiée sur le texte officiel : impossible d'établir l'attestation.
+error-lot-not-concerned = Le lot « { $lot_id } » n'est ni un logement ni un local professionnel : pas de surface privative.

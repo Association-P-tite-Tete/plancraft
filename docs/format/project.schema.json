@@ -2585,6 +2585,26 @@
       ],
       "type": "object"
     },
+    "InfillKind": {
+      "description": "Remplissage entre poteaux (S03.8/REQ-02).",
+      "oneOf": [
+        {
+          "const": "balusters",
+          "description": "Barreaux verticaux.",
+          "type": "string"
+        },
+        {
+          "const": "rails",
+          "description": "Lisses horizontales.",
+          "type": "string"
+        },
+        {
+          "const": "panel",
+          "description": "Panneau plein (verre, tôle, bois).",
+          "type": "string"
+        }
+      ]
+    },
     "Issue": {
       "description": "Remarque liée aux objets (S12.11) : sujet BCF 3.0 avec ses commentaires et points de vue.",
       "properties": {
@@ -3166,6 +3186,20 @@
           },
           "type": "array"
         },
+        "railings": {
+          "description": "Garde-corps, rampes et clôtures du niveau (S03.8) : tracé et paramètres ; poteaux et\nbarreaux sont répartis à la lecture.",
+          "items": {
+            "$ref": "#/$defs/Railing"
+          },
+          "type": "array"
+        },
+        "roof_attachments": {
+          "description": "Murs du niveau qui suivent une toiture (S03.10) : haut découpé ou élevé jusqu'à la\nsous-face des pans, recalculé à chaque lecture.",
+          "items": {
+            "$ref": "#/$defs/RoofAttachment"
+          },
+          "type": "array"
+        },
         "roofs": {
           "description": "Toitures posées sur les murs extérieurs du niveau (S15.4) : paramètres seuls ; pans,\ndébords et pignons sont recalculés depuis les murs à chaque lecture.",
           "items": {
@@ -3486,6 +3520,37 @@
         "currency",
         "vat_profile",
         "graphic_conventions"
+      ],
+      "type": "object"
+    },
+    "Location": {
+      "additionalProperties": false,
+      "description": "Position géographique du projet (S06.8/REQ-01).",
+      "properties": {
+        "lat": {
+          "description": "Latitude en degrés (nord positif).",
+          "format": "double",
+          "maximum": 90.0,
+          "minimum": -90.0,
+          "type": "number"
+        },
+        "lon": {
+          "description": "Longitude en degrés (est positif).",
+          "format": "double",
+          "maximum": 180.0,
+          "minimum": -180.0,
+          "type": "number"
+        },
+        "timezone": {
+          "description": "Fuseau horaire IANA, par exemple `Europe/Paris`.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "lat",
+        "lon",
+        "timezone"
       ],
       "type": "object"
     },
@@ -4548,6 +4613,128 @@
       ],
       "type": "object"
     },
+    "Railing": {
+      "additionalProperties": false,
+      "description": "Garde-corps, rampe ou clôture le long d'un tracé (S03.8).",
+      "properties": {
+        "height": {
+          "description": "Hauteur en mm, du sol (ou du nez de marche) au-dessus de la main courante.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        },
+        "host_id": {
+          "description": "Escalier porteur (REQ-05) : la main courante suit la pente de sa volée.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "infill": {
+          "$ref": "#/$defs/RailingInfill"
+        },
+        "kind": {
+          "$ref": "#/$defs/RailingKind"
+        },
+        "points": {
+          "description": "Tracé `[[x, y]…]` en mm dans le repère du niveau, au moins deux points.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "minItems": 2,
+          "type": "array"
+        },
+        "post_spacing": {
+          "description": "Entraxe maximal des poteaux en mm ; absent : poteaux aux sommets du tracé seulement.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "points",
+        "kind",
+        "height",
+        "infill"
+      ],
+      "type": "object"
+    },
+    "RailingInfill": {
+      "additionalProperties": false,
+      "description": "Remplissage : un espacement maximal ou un nombre d'éléments, jamais les deux (REQ-03, REQ-04).",
+      "properties": {
+        "bar": {
+          "description": "Section d'un barreau ou d'une lisse en mm ; absente : 20 mm.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "count": {
+          "description": "Nombre de barreaux (ou de lisses) imposé, répartis à espacement égal.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "spacing": {
+          "description": "Entraxe maximal des barreaux (ou des lisses) en mm.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "type": {
+          "$ref": "#/$defs/InfillKind"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "RailingKind": {
+      "description": "Type de garde-corps (S03.8/REQ-07).",
+      "oneOf": [
+        {
+          "const": "guard",
+          "description": "Garde-corps : protège d'une chute, contrôlé par les règles du référentiel.",
+          "type": "string"
+        },
+        {
+          "const": "handrail",
+          "description": "Rampe d'escalier : suit la volée ; vides contrôlés.",
+          "type": "string"
+        },
+        {
+          "const": "fence",
+          "description": "Clôture posée sur le terrain, hors contrôle de garde-corps.",
+          "type": "string"
+        }
+      ]
+    },
     "RcdType": {
       "description": "Type d'un interrupteur différentiel.",
       "enum": [
@@ -4804,6 +4991,26 @@
         "eave_overhang",
         "verge_overhang",
         "thickness"
+      ],
+      "type": "object"
+    },
+    "RoofAttachment": {
+      "additionalProperties": false,
+      "description": "Mur attaché à une toiture (S03.10).",
+      "properties": {
+        "roof_id": {
+          "description": "Toiture suivie (sur ce niveau ou un autre).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "wall_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "wall_id",
+        "roof_id"
       ],
       "type": "object"
     },
@@ -5651,6 +5858,17 @@
             "null"
           ]
         },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Location"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Position géographique du projet pour le calcul du soleil (S06.8)."
+        },
         "north_deg": {
           "description": "Direction du nord en plan, en degrés dans `[0, 360)`, comptés dans le sens horaire depuis\nl'axe +Y du plan (haut de la feuille) : 0 = nord en haut, 90 = nord à droite.",
           "format": "double",
@@ -5685,6 +5903,17 @@
             "$ref": "#/$defs/ReferenceBuilding"
           },
           "type": "array"
+        },
+        "sun": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SunSetting"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Instant d'ensoleillement montré en 3D (S06.8) ; absent : lumière par défaut."
         }
       },
       "type": "object"
@@ -6228,6 +6457,21 @@
         }
       ]
     },
+    "SunSetting": {
+      "additionalProperties": false,
+      "description": "Instant d'ensoleillement (S06.8/REQ-03).",
+      "properties": {
+        "datetime": {
+          "description": "Date et heure locales au fuseau du projet, `AAAA-MM-JJTHH:MM[:SS]`.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "datetime"
+      ],
+      "type": "object"
+    },
     "TakeoffShape": {
       "additionalProperties": false,
       "description": "Forme de métré (S17.2) : polygone fermé (surface en m²) ou polyligne ouverte (longueur en ml,\net surface verticale si une hauteur est donnée). La pièce qui la contient est retrouvée à\nchaque calcul.",
@@ -6738,6 +6982,21 @@
       },
       "type": "object"
     },
+    "ViewNetwork": {
+      "description": "Réseau dessiné sur une vue posée (S08.7).",
+      "oneOf": [
+        {
+          "const": "electrical",
+          "description": "Cheminement électrique de principe : arrivée, tableau, appareils des circuits.",
+          "type": "string"
+        },
+        {
+          "const": "plumbing",
+          "description": "Conduites d'eau et d'évacuation.",
+          "type": "string"
+        }
+      ]
+    },
     "ViewPhase": {
       "description": "Phase montrée par une vue (E16) : état des lieux, démolition, projet, superposé.",
       "enum": [
@@ -6769,6 +7028,13 @@
           "description": "Identifiant stable (UUID v7).",
           "format": "uuid",
           "type": "string"
+        },
+        "networks": {
+          "description": "Réseaux dessinés par-dessus la vue (S08.7), le reste en gris ; vide : aucun.",
+          "items": {
+            "$ref": "#/$defs/ViewNetwork"
+          },
+          "type": "array"
         },
         "rect_mm": {
           "description": "Cadre `[x, y, largeur, hauteur]` en mm sur la feuille, coin bas gauche en `x, y`.",

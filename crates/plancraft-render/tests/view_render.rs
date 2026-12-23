@@ -563,11 +563,13 @@ fn s06_6_vue_enregistree_rendue() {
         return;
     };
     assert_eq!(out["scale"], "1:50");
-    // Murs grisés : aucun pixel sombre dans le style Électricité.
+    // Murs grisés : aucun pixel noir dans le style Électricité (les noms des pièces y restent en
+    // gris soutenu, lisibles).
+    let black = |p: [u8; 4]| p[0] < 90 && p[1] < 90 && p[2] < 90;
     let dark_px = |img: &Image| {
         (0..img.height)
             .flat_map(|y| (0..img.width).map(move |x| (x, y)))
-            .filter(|&(x, y)| dark(img.pixel(x, y)))
+            .filter(|&(x, y)| black(img.pixel(x, y)))
             .count()
     };
     assert_eq!(dark_px(&saved), 0);

@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Prolonge ou raccourcit un mur jusqu'au tracé d'un mur cible.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "no_intersection",
+    "opening_out_of_wall",
+    "wall_not_found",
+    "wall_too_short"
+  ],
+  "input": {
+    "$defs": {
+      "WallEnd": {
+        "description": "Extrémité d'un mur.",
+        "enum": [
+          "start",
+          "end"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "end": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/WallEnd"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Extrémité déplacée ; par défaut la plus proche du tracé de la cible.",
+        "x-plancraft-mode": "simple"
+      },
+      "to_wall_id": {
+        "description": "Mur cible : l'extrémité va jusqu'à son tracé.",
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "wall_id": {
+        "description": "Mur à prolonger ou raccourcir.",
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "wall_id",
+      "to_wall_id"
+    ],
+    "title": "ExtendInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "end": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "start": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      }
+    },
+    "required": [
+      "start",
+      "end"
+    ],
+    "title": "ExtendOutput",
+    "type": "object"
+  },
+  "title": "wall.extend"
+}

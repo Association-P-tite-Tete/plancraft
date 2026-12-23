@@ -122,10 +122,10 @@
 
 <section class="takeoff-panel" aria-label={t("panel-takeoff-name")}>
   <div class="bar" role="tablist">
-    <button type="button" role="tab" data-takeoff-tab="takeoff" aria-pressed={tab === "takeoff"} onclick={() => (tab = "takeoff")}>
+    <button type="button" role="tab" data-takeoff-tab="takeoff" aria-selected={tab === "takeoff"} onclick={() => (tab = "takeoff")}>
       {t("panel-takeoff-tab")}
     </button>
-    <button type="button" role="tab" data-takeoff-tab="estimate" aria-pressed={tab === "estimate"} onclick={() => (tab = "estimate")}>
+    <button type="button" role="tab" data-takeoff-tab="estimate" aria-selected={tab === "estimate"} onclick={() => (tab = "estimate")}>
       {t("panel-estimate-title")}
     </button>
     <span class="spacer"></span>
@@ -178,10 +178,11 @@
 </section>
 
 <style>
+  [role="tab"][aria-selected="true"] { background: var(--surface-pressed); border-color: var(--accent); }
   .bar, .filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 4px 6px; }
-  .filters label { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; }
+  .filters label { display: inline-flex; gap: 4px; align-items: center; font-size: 0.75rem; }
   .filters input { width: 4em; }
   .bar input { width: 9em; }
   .spacer { flex: 1; }
-  .notice { color: var(--muted); font-size: 12px; margin: 2px 10px; }
+  .notice { color: var(--muted); font-size: 0.75rem; margin: 2px 10px; }
 </style>

@@ -49,3 +49,9 @@ pub fn open(adapter: Adapter) -> Option<Gpu> {
         }
     }
 }
+
+/// Verrou seul, pour un test qui rend par une commande du registre (son propre rendu).
+#[allow(dead_code)]
+pub fn lock() -> MutexGuard<'static, ()> {
+    GPU.lock().unwrap_or_else(|e| e.into_inner())
+}

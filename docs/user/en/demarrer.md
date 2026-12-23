@@ -26,6 +26,25 @@ or an AI assistant.
 - Every action can be undone with **{{t:menu-edit-undo}}** (Ctrl+Z), including the assistant's
   (`history.undo`).
 
+## Select and edit
+
+- Click an element to select it; Shift+click adds it to the selection or removes it.
+- Drag a rectangle from left to right to select what it fully contains, from right to left to
+  select everything it touches (`selection.set`).
+- Drag the central square to move the selection, the circle to rotate it in 15° steps
+  (`edit.move`, `edit.rotate`). While dragging, type a distance or an angle, then Enter.
+- Ctrl+C, Ctrl+V and Ctrl+D copy, paste and duplicate; Delete removes (`edit.delete`).
+- Right-click opens the selection menu: duplicate, mirror, array, delete, properties.
+
+## Use the keyboard only
+
+- F6 moves to the next area of the window (tools, view, command bar, panels), Shift+F6 to the
+  previous one; Tab goes from button to button.
+- In the view, the arrow keys move a marker on the grid (ten times finer with Shift), Space
+  clicks, Enter finishes the drawing, Escape drops it.
+- The **{{t:panel-outline-name}}** panel lists the objects on the level: arrow keys to browse,
+  Enter to select, Shift+Enter to add to the selection.
+
 ## Set up the application
 
 Ctrl+, opens the preferences: language, units of new projects, theme, automatic backup. Simple

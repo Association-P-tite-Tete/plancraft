@@ -70,6 +70,11 @@
             "const": "apply",
             "description": "Exécution sur la sélection ou l'objet visé, sans point (outil d'application).",
             "type": "string"
+          },
+          {
+            "const": "anchors",
+            "description": "Accroches visées sous le curseur (S24.10) : point d'un objet `{object_id, ref}` ou point\nlibre, via `dimension.anchor_at` ; remplit `anchors`, `target` et `text_point`, ou\n`object_ref` et `point`.",
+            "type": "string"
           }
         ]
       },

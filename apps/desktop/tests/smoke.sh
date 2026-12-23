@@ -56,7 +56,9 @@ if [ -n "$scenario" ]; then
     [ -e "$report.ready" ] && break
     sleep 0.5
   done
-  sleep 4
+  # Au tout premier lancement, les panneaux s'affichent plusieurs secondes après la vue : un clic
+  # trop tôt dans la palette est perdu et le scénario sélectionne au lieu de dessiner.
+  sleep 8
   # Fenêtre en 0,0 (Xvfb sans gestionnaire de fenêtres) ; coordonnées de la disposition par
   # défaut 1280 × 800 : barre de menus, barre d'outils, rail des métiers (220 px) à gauche, vue
   # plan entre le rail et le panneau latéral.

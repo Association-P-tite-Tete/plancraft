@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Décrit le contenu du presse-papiers de session (nombre d'éléments, document d'origine, emprise).",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "title": "ClipboardInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "bbox": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 4,
+        "minItems": 4,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "count": {
+        "description": "Nombre d'éléments dans le presse-papiers (0 s'il est vide).",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "source_doc": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "count"
+    ],
+    "title": "ClipboardOutput",
+    "type": "object"
+  },
+  "title": "edit.clipboard"
+}
