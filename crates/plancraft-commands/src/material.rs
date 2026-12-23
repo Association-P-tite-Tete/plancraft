@@ -668,6 +668,17 @@ impl Mutation<Workspace> for MaterialCreate {
             inverse,
         })
     }
+
+    /// Rejeu déterministe (S26.4) : l'identifiant créé est enregistré dans l'historique.
+    fn recorded_input(
+        &self,
+        input: &serde_json::Value,
+        output: &CreateOutput,
+    ) -> serde_json::Value {
+        let mut v = input.clone();
+        v["material_id"] = serde_json::Value::String(output.material_id.clone());
+        v
+    }
 }
 
 // --- material.apply --------------------------------------------------------------------------

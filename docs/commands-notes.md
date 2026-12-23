@@ -68,9 +68,11 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 
 ## project.new
 
-- En bref : entrée `{name, country?, language?, template_id?}` (pays ISO 3166-1, défaut `FR` ; langue BCP 47, défaut celle du pays) ; sortie `{doc, project_id}` ; projet d'un niveau `RDC` aux unités par défaut du pays ; avec `template_id` (S01.6), niveaux, calques, préférences, bibliothèques et fiche concepteur viennent du gabarit (`maison-individuelle` : RDC et R+1), pays et langue aussi sauf s'ils sont donnés
-- Erreurs : `template_not_found`
-- Story : S01.1, S01.6
+- En bref : entrée `{name, country?, language?, template_id?, levels?, units?}` (pays ISO 3166-1, défaut `FR` ; langue BCP 47, défaut celle du pays) ; sortie `{doc, project_id}` ; projet d'un niveau `RDC` aux unités par défaut du pays ; avec `template_id` (S01.6), niveaux, calques, préférences, bibliothèques et fiche concepteur viennent du gabarit (`maison-individuelle` : RDC et R+1), pays et langue aussi sauf s'ils sont donnés
+- `levels: {count, basement}` (S25.1) : `count` niveaux hors sol, rez-de-chaussée compris (1 à 5), étages ajoutés au-dessus (`R+1`, `R+2`… en français, `Floor 1`… en anglais) ; `basement: true` ajoute une `Cave` sous le rez-de-chaussée ; hauteurs reprises du rez-de-chaussée. `{count: 2, basement: true}` donne Cave, RDC, R+1.
+- `units: {length?, area?}` (S25.1) : unités d'affichage (`millimeter`, `centimeter`, `meter`, `foot_inch` ; `square_meter`, `square_foot`) ; le fichier garde des millimètres (INV-8).
+- Erreurs : `template_not_found`, `invalid_input` (niveaux hors de 1 à 5)
+- Story : S01.1, S01.6, S25.1
 
 ## project.set_info
 
@@ -126,7 +128,8 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 ## project.save
 
 - En bref : entrée `{doc, path?}` (défaut : fichier du document) ; sortie `{path, bytes, warnings}` ; écriture dans un fichier temporaire puis renommage ; la version précédente du fichier devient une archive datée (`archive_failed` en avertissement si impossible) ; la récupération du projet est retirée
-- Story : S01.2
+- S25.1 : l'archive reçoit `thumbnail.png`, vignette du plan (rez-de-chaussée) de 256 × 192 pixels, et le projet passe en tête des projets récents (`recent.list`) ; `project.open` fait de même avec la vignette de l'archive
+- Story : S01.2, S25.1
 
 ## project.close
 
@@ -289,6 +292,7 @@ pièces). Toutes les commandes de calques s'annulent par `layer.restore`.
 ## layer.create
 
 - En bref : entrée `{doc, name, color?: "#rrggbb", layer_id?}` ; calque visible et déverrouillé ; nom unique sans tenir compte de la casse ; sortie `{layer_id}`
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Erreurs : `doc_not_found`, `layer_name_taken`
 - Story : S01.5
 
@@ -1026,6 +1030,29 @@ aucun calcul réglementaire ici (surface Carrez : S05.6).
 - Surfaces de `surface.report` en état projeté, sans autre calcul : `habitable_mm2` absente sans règle de surface habitable pour le pays ; une pièce non fermée reste listée, hors des totaux.
 - Erreurs : `doc_not_found`, `lot_not_found` (identifiant de `lot_ids` inconnu)
 - Story : S05.5
+
+# Domaine carrez : Surface privative (loi Carrez)
+
+Surface privative des lots de copropriété, pièce par pièce, avec la règle `<pays>.surface.carrez`
+du référentiel, et attestation PDF par lot.
+
+## carrez.report
+
+- En bref : entrée `{doc, lot_ids?, phase?: "projected"|"existing"}` ; sortie `{rule: {id, verified}, phase, lots: [{lot_id, number, name?, kind, concerned, reason_key?, measured_mm2, total_mm2, total_m2, rooms: [{room_id, name, level_id, level_name, floor_mm2, area_mm2, area_m2, included, reason_key?, deductions: [{reason_key, area_mm2}]}]}], warnings: [{code, rule_id?, room_id?}]}`
+- Base : contour de la pièce au nu intérieur (S05.1) : murs, cloisons et embrasures de portes et fenêtres sont déjà hors du contour. Déductions de la règle : escaliers et trémies d'escalier (`reason.stairs`), gaines (`reason.ducts`), trémies de vide ; puis parties de hauteur sous `min_height` (`reason.height_below_min`).
+- Exclusions : pièce d'usage exclu par la règle (cave, garage : `reason.carrez.excluded_use`), pièce non fermée (`reason.carrez.not_closed`), lot sous `min_lot_area` (`reason.carrez.small_lot`, total 0, `measured_mm2` garde la somme), lot ni logement ni local professionnel (`concerned: false`, `reason.carrez.not_concerned`).
+- `total_m2` et `area_m2` : arrondis au centième de m².
+- `warnings` : `rule_unverified`, `height_assumed` (pièce sans plafond : hauteur du niveau), `room_not_closed`.
+- Erreurs : `doc_not_found`, `lot_not_found`, `rule_missing_for_country`
+- Story : S05.6
+
+## carrez.certificate
+
+- En bref : entrée `{doc, lot_id, surveyor: {name, company?}, survey_date: "AAAA-MM-JJ", output_path, phase?}` ; sortie `{path, pages, bytes, total_m2}`
+- PDF/A-2b A4 : projet, adresse du chantier, lot, règle et texte source, tableau des pièces (au sol, comptée, motif), total, date du mesurage et mesureur, mention de méthode (surfaces tirées du modèle, à confirmer par un mesurage sur place), ligne de signature. Texte en traits doublé du texte sélectionnable.
+- Refusée tant que la règle de surface privative n'est pas vérifiée (`rule_unverified`, paramètre `rule_id`).
+- Erreurs : `doc_not_found`, `lot_not_found`, `lot_not_concerned`, `rule_missing_for_country`, `rule_unverified`, `invalid_input` (date, mesureur vide), `io_error`
+- Story : S05.6
 
 # Domaine planning_area : Surfaces d'urbanisme
 
@@ -2089,6 +2116,12 @@ ligne de rappel.
 - `kind` : `exterior_openings`, `exterior_steps`, `exterior_overall`, `interior`, `opening`, `level_heights`, `opening_heights` ; cotes manuelles (S07.2) : `linear`, `angular`, `radius`. Points en mm du niveau, ou `[u, z]` du dessin d'une élévation.
 - Story : S07.1
 
+## dimension.anchor_at
+
+- En bref : entrée `{doc, view_id, point, tolerance_mm}` ; sortie `{anchor?: {object_id, ref}, point}` : accroche d'objet la plus proche du point dans la tolérance (extrémités, coins et milieu des murs ; bords et milieu des ouvertures), au point exact de l'objet ; au-delà, pas d'`anchor` et le point donné revient tel quel (point libre). Élévation : points libres seulement. L'interface convertit sa tolérance de 10 px écran en mm selon le zoom. Lecture seule
+- Outils du métier Cotation (S24.10) : `dimension` (linéaire, Tab change l'orientation), `dimension-angular` (deux murs non parallèles), `dimension-radius` (trois points), `annotation-text` (champ de texte en place), `annotation-leader` (cible puis texte), `level-mark` ; geste `anchors`. Le décalage d'une cote posée à la souris est la distance du troisième clic, ramenée en mm papier à l'échelle de la vue
+- Story : S24.10
+
 ## dimension.create
 
 - En bref : entrée `{doc, view_id, kind: "linear"|"angular"|"radius", anchors: [{object_id, ref?} | {point}], orientation?: "aligned"|"horizontal"|"vertical", offset_mm?, override_text?}` ; sortie `{dimension_id, value}` (mm, ou degrés pour une cote angulaire) ; inverse : `dimension.restore`
@@ -2196,6 +2229,7 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 ## view.save
 
 - En bref : entrée `{doc, name, from_view_id?, level_id?, layers?, phase?: "existing"|"demolition"|"project"|"overlay", scale?: "1:50", style_id?, bbox?: [xmin, ymin, xmax, ymax], view_id?}` ; sortie `{view_id}` ; inverse : `view.restore`
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Les réglages partent de la vue ouverte `from_view_id` (`plan` par défaut) : niveau affiché, calques non masqués (absent s'il n'y a rien de masqué : tous les calques, même ceux créés ensuite), phase, échelle, style, partie visible ; les champs donnés les remplacent. Nom unique sans tenir compte de la casse.
 - Erreurs : `doc_not_found`, `view_not_found`, `view_name_taken`, `level_not_found`, `layer_not_found`, `style_not_found`, `invalid_scale`, `invalid_input`
 - Story : S06.6
@@ -2351,8 +2385,9 @@ générée par `plancraft-cli docs formats` et contrôlée en CI (`--check`).
 
 ## io.formats.list
 
-- En bref : entrée `{direction?}` (`read` : formats lus, `write` : formats écrits, `both` : formats lus et écrits) ; sortie `{formats: [{id, name, version, direction, level, missing, extension, library, license, story}]}` ; lecture seule
-- Story : S12.8
+- En bref : entrée `{direction?}` (`read` : formats lus, `write` : formats écrits, `both` : formats lus et écrits) ; sortie `{formats: [{id, name, version, direction, level, missing, extension, library, license, story, export_command?, export_input?, export_extension?}]}` ; lecture seule
+- `export_command` : commande qui écrit le format (`export.pdf`, `export.dxf`, `export.ifc`, `view.export`, `export.gltf`, `export.obj`) ; `export_input` : entrée qu'elle doit recevoir pour ce format (`{"format": "svg"}`) ; `export_extension` : extension du fichier écrit (`.glb` pour glTF). Le dialogue Exporter de l'interface (S24.16) en tire sa liste de formats et ses options (schéma de la commande)
+- Story : S12.8, S24.16
 
 ## io.dwg.convert
 
@@ -2715,6 +2750,7 @@ de PDF y est rasterisée à la finesse du zoom.
 ## annotation.text
 
 - En bref : entrée `{doc, view_id, point, text, size_mm?, align?, rotation_deg?, annotation_id?}` ; sortie `{annotation_id}` ; inverse : `annotation.restore` (supprime)
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Vue : vue plan (le texte est rangé sur son niveau actif), identifiant d'élévation ou de coupe
 - Plusieurs lignes séparées par `\n` ; `point` est sur la ligne de base de la première, les suivantes dessous
 - `size_mm` : hauteur des capitales en mm papier (2,5 par défaut, de 0,5 à 100), la même au 1:50 et au 1:100
@@ -2726,6 +2762,7 @@ de PDF y est rasterisée à la finesse du zoom.
 ## annotation.leader
 
 - En bref : entrée `{doc, view_id, target: {point?, object_id?}, text_point, text, size_mm?, annotation_id?}` ; sortie `{annotation_id}` ; inverse : `annotation.restore` (supprime)
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - `target.object_id` : la pointe se pose au centre de l'emprise de l'objet (ou sur `target.point`) et suit l'objet quand il bouge ; objet supprimé, elle reste au dernier point enregistré
 - Trait du texte à la pointe, pointe pleine, texte du côté opposé à la pointe
 - Erreurs : `object_not_found` (chemin `/target/object_id`), `view_not_found`, `invalid_input` (ni point ni objet)
@@ -2779,6 +2816,7 @@ de PDF y est rasterisée à la finesse du zoom.
 ## material.create
 
 - En bref : entrée `{doc, name, family, color, texture_asset?, texture_scale_mm?, roughness?, hatch?, license?, material_id?}` ; sortie `{material_id}` ; inverse : `material.restore` (supprime)
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Texture : ressource du projet ajoutée par `asset.add` ; elle ne peut plus être retirée tant qu'un matériau l'utilise (`asset_in_use`)
 - Licence obligatoire avec une texture : identifiant SPDX CC0-1.0 ou CC-BY-* (sans NC ni ND) et auteur ; sinon `license_required`
 - Identifiant `prj-…` par défaut
@@ -3337,7 +3375,7 @@ lit les préférences sans régler le poste.
 
 ## prefs.schema
 
-- En bref : entrée `{}` ; sortie `{schema, groups: [{id, label_key, keys}]}` ; 15 préférences, chacune avec `default` et `x-plancraft-label` (clé `prefs-<clé>`) ; groupes Général, Unités, Apparence, Sauvegarde, Dessin, Fichiers
+- En bref : entrée `{}` ; sortie `{schema, groups: [{id, label_key, keys}]}` ; 16 préférences (dont `country`, pays des nouveaux projets, S25.1), chacune avec `default` et `x-plancraft-label` (clé `prefs-<clé>`) ; groupes Général, Unités, Apparence, Sauvegarde, Dessin, Fichiers
 - Story : S25.2
 
 ## prefs.get
@@ -3357,6 +3395,28 @@ lit les préférences sans régler le poste.
 - En bref : entrée `{keys?}` (absentes ou vides : toutes) ; remet les clés à leur valeur par défaut ; sortie `{values, defaults}`
 - Erreurs : `invalid_input`, `storage_failed`
 - Story : S25.2
+
+# Domaine recent : Projets récents
+
+Projets récents du poste (S25.1), rangés dans `preferences/recent.json` du stockage de
+l'application (`{version: 1, items: [{path, name, opened_at}]}`), jamais dans le projet : un chemin
+récent est une donnée personnelle locale. `project.open` et `project.save` mettent le projet en
+tête, sans doublon ; au-delà de 20, le plus ancien sort. La vignette de chaque récent
+(`thumbnail.png` de l'archive, 256 × 192 pixels) est copiée sous `preferences/recent/`. Dans le
+navigateur, la page garde ces entrées dans le stockage local de l'origine et un récent existe s'il
+est parmi les projets gardés. La préférence `files.recent_max` (S25.2) règle seulement la longueur
+du menu Fichier > Récents ; l'écran d'accueil montre les 20.
+
+## recent.list
+
+- En bref : entrée `{}` ; sortie `{items: [{path, name, opened_at, exists, thumbnail?}]}`, au plus 20, du plus récent au plus ancien ; `exists: false` quand le fichier n'est plus à son chemin ; `thumbnail` = PNG en base64
+- Story : S25.1
+
+## recent.forget
+
+- En bref : entrée `{path}` ; sortie `{removed}` ; retire le chemin et sa vignette ; préférence du poste, offerte à l'interface et à la CLI mais pas aux agents MCP (`command_not_found`)
+- Erreurs : `invalid_input` (chemin vide), `storage_failed`
+- Story : S25.1
 
 # Domaine theme : Thème et jetons de design
 

@@ -616,6 +616,8 @@ impl Mutation<Workspace> for ImportIfc {
                         country: None,
                         language: None,
                         template_id: None,
+                        levels: None,
+                        units: None,
                     },
                     ws,
                 )?;

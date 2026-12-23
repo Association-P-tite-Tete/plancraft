@@ -11,6 +11,7 @@
 pub mod annotation;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod app;
+pub mod carrez;
 pub mod command;
 pub mod defect;
 pub mod dimension;
