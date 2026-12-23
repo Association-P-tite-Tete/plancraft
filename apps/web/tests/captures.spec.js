@@ -148,6 +148,7 @@ const SCENES = {
     await ui(page, "kitchen.appliance.place", { kind: "hob", worktop_id: top.worktop_id, point: [1900, 6600] });
     await trade(page, "kitchen_bath");
     await panels(page, ["library"]);
+    await page.locator("[data-library-category]").selectOption("kitchen");
     await action(page, "fit");
   },
   async demarrer(page) {
