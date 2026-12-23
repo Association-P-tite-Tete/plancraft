@@ -62,10 +62,10 @@
 <style>
   .new { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; }
   .new input { width: 6em; }
-  .lots { width: calc(100% - 12px); margin: 0 6px 8px; border-collapse: collapse; font-size: 12px; }
+  .lots { width: calc(100% - 12px); margin: 0 6px 8px; border-collapse: collapse; font-size: 0.75rem; }
   th { text-align: left; color: var(--muted); font-weight: normal; padding: 2px 4px; }
   td { padding: 2px 4px; border-top: 1px solid var(--line); vertical-align: top; }
   .num { text-align: right; white-space: nowrap; }
   .swatch { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; }
-  .unassigned { color: var(--muted); padding: 0 10px; font-size: 12px; }
+  .unassigned { color: var(--muted); padding: 0 10px; font-size: 0.75rem; }
 </style>

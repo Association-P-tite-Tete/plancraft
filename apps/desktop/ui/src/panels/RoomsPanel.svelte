@@ -90,10 +90,10 @@
 
 <section class="rooms-panel" aria-label={t("panel-rooms-name")}>
   <div class="bar" role="tablist">
-    <button type="button" role="tab" data-rooms-tab="rooms" aria-pressed={tab === "rooms"} onclick={() => (tab = "rooms")}>
+    <button type="button" role="tab" data-rooms-tab="rooms" aria-selected={tab === "rooms"} onclick={() => (tab = "rooms")}>
       {t("panel-rooms-tab-rooms")}
     </button>
-    <button type="button" role="tab" data-rooms-tab="lots" aria-pressed={tab === "lots"} onclick={() => (tab = "lots")}>
+    <button type="button" role="tab" data-rooms-tab="lots" aria-selected={tab === "lots"} onclick={() => (tab = "lots")}>
       {t("panel-lots-title")}
     </button>
   </div>
@@ -131,7 +131,8 @@
 </section>
 
 <style>
+  .bar button[aria-selected="true"] { background: var(--surface-pressed); border-color: var(--accent); }
   .bar, .filters { display: flex; gap: 6px; align-items: center; padding: 4px 6px; }
-  .filters label { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; }
-  .warning { color: var(--warn); font-size: 12px; margin: 2px 10px; }
+  .filters label { display: inline-flex; gap: 4px; align-items: center; font-size: 0.75rem; }
+  .warning { color: var(--warn); font-size: 0.75rem; margin: 2px 10px; }
 </style>

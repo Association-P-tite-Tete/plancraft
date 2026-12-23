@@ -155,6 +155,13 @@ pub fn leader_items(p: &Project, key: ProjectId, l: &LeaderAnnotation, scale: u3
 
 /// Symbole d'une entrée de légende, ramené dans une case de côté `side` centrée sur `center`.
 fn legend_symbol(p: &Project, e: &LegendEntry, center: Point, side: f64) -> Vec<Vec<Point>> {
+    if e.category == "materials" {
+        return Vec::new();
+    }
+    if e.category == "plumbing" {
+        let h = side / 2.0;
+        return vec![vec![[center[0] - h, center[1]], [center[0] + h, center[1]]]];
+    }
     let Ok(kind) = serde_json::from_value(serde_json::Value::String(e.symbol.clone())) else {
         return Vec::new();
     };
@@ -183,6 +190,23 @@ fn legend_symbol(p: &Project, e: &LegendEntry, center: Point, side: f64) -> Vec<
         .collect()
 }
 
+/// Catégorie du symbole d'une entrée : la couleur de la légende est celle du dessin. Sur une
+/// feuille (`sheet`), la catégorie nomme le style du plan de ce métier.
+fn legend_category(e: &LegendEntry, sheet: bool) -> String {
+    let (style, category) = if e.category == "plumbing" {
+        ("plomberie", format!("pipe_{}", e.symbol))
+    } else {
+        let kind = serde_json::from_value(serde_json::Value::String(e.symbol.clone()));
+        let family = kind.map_or("electrical", crate::elec::family);
+        ("electricite", family.to_owned())
+    };
+    if sheet {
+        format!("{style}/{category}")
+    } else {
+        category
+    }
+}
+
 /// Éléments d'une légende : titre, une ligne par type de symbole présent (symbole, libellé,
 /// nombre si demandé, REQ-05 à REQ-07), cadre. Rien quand la vue n'a aucun symbole.
 pub fn legend_items(p: &Project, key: ProjectId, g: &Legend, scale: u32) -> Vec<Item> {
@@ -191,6 +215,7 @@ pub fn legend_items(p: &Project, key: ProjectId, g: &Legend, scale: u32) -> Vec<
     if entries.is_empty() {
         return out;
     }
+    let sheet = p.sheets.iter().any(|s| s.id == key);
     let h = g.size_mm * f64::from(scale.max(1));
     let m = LEGEND_MARGIN * h;
     let [x, top] = g.point;
@@ -226,8 +251,27 @@ pub fn legend_items(p: &Project, key: ProjectId, g: &Legend, scale: u32) -> Vec<
     let mut y = top - m - h - 0.6 * h;
     for e in &entries {
         let center = [x + m + LEGEND_SYMBOL * h / 2.0, y - LEGEND_ROW * h / 2.0];
+        // Parement : case pleine de sa couleur, cernée.
+        if let Some(color) = &e.color {
+            let (w, hh) = (LEGEND_SYMBOL * h / 2.0, LEGEND_SYMBOL * h / 3.0);
+            let ring = vec![
+                [center[0] - w, center[1] - hh],
+                [center[0] + w, center[1] - hh],
+                [center[0] + w, center[1] + hh],
+                [center[0] - w, center[1] + hh],
+            ];
+            let mut closed = ring.clone();
+            closed.push(ring[0]);
+            let fill = crate::mesh::cladding_category(color);
+            out.push(Item {
+                stroke: false,
+                ..item(key, g.id, &fill, Shape::Polygon(ring))
+            });
+            out.push(item(key, g.id, CATEGORY, Shape::Polyline(closed)));
+        }
+        let category = legend_category(e, sheet);
         for s in legend_symbol(p, e, center, LEGEND_SYMBOL * h) {
-            out.push(item(key, g.id, CATEGORY, Shape::Polyline(s)));
+            out.push(item(key, g.id, &category, Shape::Polyline(s)));
         }
         let base = center[1] - h / 2.0;
         lines(

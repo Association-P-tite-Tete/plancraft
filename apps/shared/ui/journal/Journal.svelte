@@ -68,11 +68,13 @@
   .empty { color: var(--muted); margin: 4px 10px; }
   .op { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
   .op.undone { color: var(--muted); text-decoration: line-through; }
-  code { font-family: var(--font-mono); font-size: 12px; flex: none; }
+  code { font-family: var(--font-mono); font-size: 0.923rem; flex: none; }
   .summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .origin { font-size: 11px; color: var(--muted); flex: none; text-decoration: none; }
+  .origin { font-size: 0.846rem; color: var(--muted); flex: none; text-decoration: none; }
   .origin.agent { color: var(--ok); font-weight: 600; }
-  .back { visibility: hidden; font-size: 11px; padding: 0 4px; flex: none; text-decoration: none; }
-  .op:hover .back, .op:focus-within .back { visibility: visible; }
+  .back { opacity: 0; font-size: 0.846rem; padding: 0 4px; flex: none; text-decoration: none; }
+  .op:hover .back, .op:focus-within .back { opacity: 1; }
+  :global(.viewport.large) .op { width: max-content; }
+  :global(.viewport.large) .summary { overflow: visible; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>

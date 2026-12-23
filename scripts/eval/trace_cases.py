@@ -225,10 +225,16 @@ def bbox(polys, lines):
     return min(xs), min(ys), max(xs), max(ys)
 
 
-def write_pdf(house, path, scale=50.0):
-    """PDF vectoriel au 1:`scale`, une page A4 paysage, texte Helvetica."""
+def write_pdf(house, path, scale=50.0, note=None, extra=None):
+    """PDF vectoriel au 1:`scale`, une page A4 paysage, texte Helvetica.
+
+    `note` : texte du bas de page (murs et cloisons par défaut) ; `extra` : `(traits, textes)`
+    ajoutés au dessin de la maison (escaliers, noms des pièces), en mm du projet, sans accent."""
     polys, lines, texts = drawing(house)
     x0, y0, x1, y1 = bbox(polys, lines)
+    if extra:
+        lines, texts = lines + extra[0], texts + extra[1]
+    note = note or f"Murs exterieurs 25 cm, cloisons 10 cm - cotes d'axe en m - 1:{scale:.0f}"
     k = 72.0 / 25.4 / scale  # pt par mm du projet
     W, H = 842.0, 595.0
     mx = (W - (x1 - x0) * k) / 2 - x0 * k
@@ -251,7 +257,7 @@ def write_pdf(house, path, scale=50.0):
         x -= c * w / 2
         y -= s * w / 2
         ops.append(f"BT /F1 7 Tf {c:.5f} {s:.5f} {-s:.5f} {c:.5f} {x:.3f} {y:.3f} Tm ({text}) Tj ET")
-    ops.append(f"BT /F1 9 Tf 40 40 Td (Murs exterieurs 25 cm, cloisons 10 cm - cotes d'axe en m - 1:{scale:.0f}) Tj ET")
+    ops.append(f"BT /F1 9 Tf 40 40 Td ({note}) Tj ET")
     content = "\n".join(ops)
     objs = [
         "<< /Type /Catalog /Pages 2 0 R >>",

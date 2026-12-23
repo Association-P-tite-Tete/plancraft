@@ -27,6 +27,10 @@ pub trait Env: Send + Sync {
     fn read_file(&self, path: &str) -> Result<Vec<u8>, IoError> {
         Err(IoError::unsupported(path))
     }
+    /// Le fichier `path` existe chez l'hôte (projets récents, S25.1/REQ-04).
+    fn file_exists(&self, path: &str) -> bool {
+        self.read_file(path).is_ok()
+    }
     /// Écrit un fichier de façon sûre : jamais de fichier cible à moitié écrit (S01.2/REQ-06).
     fn write_file_atomic(&self, path: &str, bytes: &[u8]) -> Result<(), IoError> {
         let _ = bytes;
@@ -71,11 +75,43 @@ pub trait Env: Send + Sync {
         let _ = (bytes, to);
         Err(crate::dxf::converter_missing())
     }
+    /// Lit un secret du trousseau du système (S14.13/REQ-11) ; `None` s'il n'y est pas.
+    fn secret_get(&self, name: &str) -> Result<Option<String>, IoError> {
+        Err(IoError::unsupported(name))
+    }
+    /// Range un secret dans le trousseau du système, jamais dans un fichier de l'application.
+    fn secret_set(&self, name: &str, value: &str) -> Result<(), IoError> {
+        let _ = value;
+        Err(IoError::unsupported(name))
+    }
+    /// Retire un secret du trousseau ; un secret absent n'est pas une erreur.
+    fn secret_delete(&self, name: &str) -> Result<(), IoError> {
+        Err(IoError::unsupported(name))
+    }
+    /// Envoie une requête à un service choisi par l'utilisateur (S14.13) : POST si elle a un
+    /// corps, GET sinon, `https` seulement. Un statut hors 2xx est une réponse, pas une erreur.
+    fn http_send(&self, request: &HttpRequest) -> Result<HttpResponse, IoError> {
+        Err(IoError::unsupported(&request.url))
+    }
     /// Lit une ressource d'un service public en ligne (requête GET, `https` seulement, sans
     /// clé ni identifiant : S20.2/REQ-06). Sans accès au réseau fourni par l'hôte : `io_error`.
     fn http_get(&self, url: &str) -> Result<Vec<u8>, IoError> {
         Err(IoError::unsupported(url))
     }
+}
+
+/// Requête de [`Env::http_send`]. Sans `Debug` : ses en-têtes portent une clé.
+pub struct HttpRequest {
+    pub url: String,
+    pub headers: Vec<(&'static str, String)>,
+    pub body: Option<Vec<u8>>,
+}
+
+/// Réponse de [`Env::http_send`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct HttpResponse {
+    pub status: u16,
+    pub body: Vec<u8>,
 }
 
 /// Clé du stockage de l'application acceptée : relative, sans `..`, `\` ni `:`.
@@ -241,6 +277,10 @@ impl Env for SystemEnv {
         std::fs::read(path).map_err(|e| crate::fs::io_error(path, &e))
     }
 
+    fn file_exists(&self, path: &str) -> bool {
+        std::path::Path::new(path).is_file()
+    }
+
     fn write_file_atomic(&self, path: &str, bytes: &[u8]) -> Result<(), IoError> {
         crate::fs::write_atomic(std::path::Path::new(path), bytes)
             .map_err(|e| crate::fs::io_error(path, &e))
@@ -327,6 +367,22 @@ impl Env for SystemEnv {
 
     fn http_get(&self, url: &str) -> Result<Vec<u8>, IoError> {
         crate::http::get(url)
+    }
+
+    fn secret_get(&self, name: &str) -> Result<Option<String>, IoError> {
+        crate::keychain::get(name)
+    }
+
+    fn secret_set(&self, name: &str, value: &str) -> Result<(), IoError> {
+        crate::keychain::set(name, value)
+    }
+
+    fn secret_delete(&self, name: &str) -> Result<(), IoError> {
+        crate::keychain::delete(name)
+    }
+
+    fn http_send(&self, request: &HttpRequest) -> Result<HttpResponse, IoError> {
+        crate::http::send(request)
     }
 
     fn random_bytes(&self) -> [u8; 10] {
@@ -423,13 +479,13 @@ pub struct Workspace {
     pub ui_theme: Option<crate::theme::Theme>,
     /// Thème du système, fourni par l'hôte (sombre ou non) : résout le thème `system`.
     pub system_dark: bool,
+    /// Outil actif de l'application (S14.10), partagé par l'interface, la CLI et l'agent.
+    pub active_tool: Option<crate::active_tool::ActiveTool>,
     /// Langue de l'interface choisie dans la session (S22.2) ; absente : préférence gardée.
     pub ui_language: Option<String>,
     /// Langues du système, fournies par l'hôte dans l'ordre de préférence (`en-GB`, `fr`) :
     /// langue de l'interface quand aucune n'est choisie (S22.2/REQ-01).
     pub system_languages: Vec<String>,
-    /// Outil actif de l'application (S14.10), partagé par l'interface, la CLI et l'agent.
-    pub active_tool: Option<crate::active_tool::ActiveTool>,
     /// Opérations d'historique gardées en mémoire par document (S01.3/REQ-12).
     pub history_limit: usize,
     /// Réglages de la sauvegarde automatique (S01.7).
@@ -448,8 +504,13 @@ pub struct Workspace {
     rules: Option<Arc<plancraft_rules::Referential>>,
     /// Mode de validation et réponses de la commande en cours (S02.7).
     confirmation: crate::confirm::Confirmation,
+    /// Presse-papiers de session (S01.9) : dernier extrait copié par `edit.copy`, jamais
+    /// enregistré.
+    pub clipboard: Option<crate::edit::Extract>,
     /// Rendu des aperçus de validation, branché par l'appelant qui sait rendre (S02.7/REQ-02).
     previewer: Option<crate::confirm::Previewer>,
+    /// Fournisseur imposé à `assistant.ask` à la place de celui réglé (S14.13, tests).
+    assistant: Option<Arc<dyn crate::assistant::AssistantProvider>>,
 }
 
 impl Workspace {
@@ -461,9 +522,9 @@ impl Workspace {
             ui_mode: None,
             ui_theme: None,
             system_dark: false,
+            active_tool: None,
             ui_language: None,
             system_languages: Vec::new(),
-            active_tool: None,
             history_limit: DEFAULT_HISTORY_LIMIT,
             autosave: AutosaveSettings::default(),
             ui_views: BTreeMap::new(),
@@ -473,7 +534,9 @@ impl Workspace {
             progress: None,
             rules: None,
             confirmation: crate::confirm::Confirmation::default(),
+            clipboard: None,
             previewer: None,
+            assistant: None,
         }
     }
 
@@ -497,6 +560,11 @@ impl Workspace {
         Arc::make_mut(rules).add(pack)
     }
 
+    /// Remplace les packs de règles de la session (référentiel de test, règle modifiée).
+    pub fn set_referential(&mut self, referential: plancraft_rules::Referential) {
+        self.rules = Some(Arc::new(referential));
+    }
+
     /// Règle la validation des commandes suivantes (S02.7) : mode et réponses par point.
     pub fn set_confirmation(&mut self, confirmation: crate::confirm::Confirmation) {
         self.confirmation = confirmation;
@@ -515,6 +583,20 @@ impl Workspace {
     /// Rendu des aperçus branché, s'il y en a un.
     pub fn previewer(&self) -> Option<&crate::confirm::Previewer> {
         self.previewer.as_ref()
+    }
+
+    /// Impose le fournisseur de `assistant.ask` (S14.13) ; `None` : celui réglé par
+    /// `assistant.configure`.
+    pub fn set_assistant(
+        &mut self,
+        provider: Option<Arc<dyn crate::assistant::AssistantProvider>>,
+    ) {
+        self.assistant = provider;
+    }
+
+    /// Fournisseur imposé, s'il y en a un.
+    pub fn assistant(&self) -> Option<&Arc<dyn crate::assistant::AssistantProvider>> {
+        self.assistant.as_ref()
     }
 
     /// Branche (ou retire) le récepteur de progression des commandes longues (S02.6).
@@ -549,6 +631,11 @@ impl Workspace {
     /// Environnement de l'hôte (horloge, aléa, fichiers).
     pub fn env(&self) -> &dyn Env {
         self.env.as_ref()
+    }
+
+    /// Espace de travail vide sur le même environnement : appels à blanc (S24.4/REQ-05).
+    pub fn scratch(&self) -> Workspace {
+        Workspace::new(self.env.clone())
     }
 
     /// Ajoute un document et renvoie son identifiant (`doc-1`, `doc-2`…).
@@ -613,6 +700,33 @@ pub struct NewInput {
     /// Gabarit de départ (S01.6) : `maison-individuelle` ou identifiant d'un gabarit de
     /// l'utilisateur (`template.list`).
     pub template_id: Option<String>,
+    /// Niveaux à créer (S25.1/REQ-11) : niveaux hors sol, rez-de-chaussée compris, et cave.
+    #[serde(default)]
+    pub levels: Option<NewLevels>,
+    /// Unités d'affichage (S25.1/REQ-08) ; par défaut celles du pays. Le fichier garde des
+    /// millimètres (INV-8).
+    #[serde(default)]
+    pub units: Option<NewUnits>,
+}
+
+/// Niveaux d'un nouveau projet (S25.1/REQ-11).
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NewLevels {
+    /// Niveaux hors sol, rez-de-chaussée compris (1 à 5).
+    #[schemars(range(min = 1, max = 5))]
+    pub count: u8,
+    /// Ajouter une cave sous le rez-de-chaussée.
+    #[serde(default)]
+    pub basement: bool,
+}
+
+/// Unités d'affichage d'un nouveau projet ; un champ absent garde la valeur du pays.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NewUnits {
+    pub length: Option<plancraft_model::LengthUnit>,
+    pub area: Option<plancraft_model::AreaUnit>,
 }
 
 /// Sortie de `project.new`.
@@ -677,9 +791,93 @@ impl Session<Workspace> for ProjectNew {
         if input.template_id.is_none() || input.country.is_some() || input.language.is_some() {
             crate::locale::initial(ws.referential(), &mut project);
         }
+        if let Some(levels) = &input.levels {
+            add_levels(ws, &mut project, levels);
+        }
+        if let Some(units) = &input.units {
+            if let Some(l) = units.length {
+                project.display_units.length = l;
+            }
+            if let Some(a) = units.area {
+                project.display_units.area = a;
+            }
+        }
         let project_id = project.id;
         let doc = ws.insert(crate::template::document(project, assets));
         Ok(NewOutput { doc, project_id })
+    }
+}
+
+/// Complète les niveaux d'un nouveau projet (S25.1/REQ-11) : étages ajoutés au-dessus du plus
+/// haut niveau jusqu'à `count` niveaux hors sol, puis une cave sous le rez-de-chaussée si elle
+/// est demandée et absente. Hauteurs reprises du rez-de-chaussée (décision du 2026-12-19 : celles
+/// du profil pays, qui n'en fixe pas d'autres aujourd'hui).
+fn add_levels(ws: &Workspace, p: &mut Project, want: &NewLevels) {
+    use plancraft_model::{Level, LevelKind, Slab};
+    let Some(model) = p
+        .levels
+        .iter()
+        .find(|l| l.kind == LevelKind::GroundFloor)
+        .or_else(|| p.levels.first())
+        .cloned()
+    else {
+        return;
+    };
+    let blank = |id, name: String, kind, elevation| {
+        let mut l = model.clone();
+        (l.id, l.name, l.kind, l.elevation) = (id, name, kind, elevation);
+        l.slabs = vec![Slab::for_level(id)];
+        l.walls.clear();
+        l.rooms.clear();
+        l.room_counter = 0;
+        l.slab_openings.clear();
+        l.stairs.clear();
+        l.electrical_devices.clear();
+        l.objects.clear();
+        l.underlays.clear();
+        l.takeoff_shapes.clear();
+        l.pipes.clear();
+        l.cabinets.clear();
+        l.roofs.clear();
+        l.sketch_blocks.clear();
+        l.worktops.clear();
+        l.appliances.clear();
+        l
+    };
+    let lang = plancraft_model::primary_language(&p.language).to_owned();
+    let name = |key: &str, n: Option<u8>| {
+        let mut args = serde_json::Map::new();
+        if let Some(n) = n {
+            args.insert("n".into(), n.into());
+        }
+        crate::i18n::translate(&lang, key, &args)
+    };
+    let above = |l: &Level| l.elevation >= model.elevation - 1e-6;
+    let mut count = p.levels.iter().filter(|l| above(l)).count();
+    while count < usize::from(want.count) {
+        let top = p
+            .levels
+            .iter()
+            .map(Level::top)
+            .fold(f64::NEG_INFINITY, f64::max);
+        let n = count as u8;
+        let level = blank(
+            ws.new_id(),
+            name("level-name-storey", Some(n)),
+            LevelKind::Storey,
+            top,
+        );
+        p.levels.push(level);
+        count += 1;
+    }
+    if want.basement && !p.levels.iter().any(|l| !above(l)) {
+        let level = blank(
+            ws.new_id(),
+            name("level-name-cellar", None),
+            LevelKind::Cellar,
+            model.elevation - model.storey_height,
+        );
+        p.levels.insert(0, level);
     }
 }
 
@@ -748,11 +946,13 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::sh3d::register(reg)?;
     crate::surface::register(reg)?;
     crate::lot::register(reg)?;
+    crate::carrez::register(reg)?;
     crate::planning_area::register(reg)?;
     crate::slab_opening::register(reg)?;
     crate::stair::register(reg)?;
     crate::elec::register(reg)?;
     crate::elec_link::register(reg)?;
+    crate::elec_route::register(reg)?;
     crate::elec_circuit::register(reg)?;
     crate::library::register(reg)?;
     crate::object::register(reg)?;
@@ -770,6 +970,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::theme::register(reg)?;
     crate::language::register(reg)?;
     crate::prefs::register(reg)?;
+    crate::recent::register(reg)?;
     crate::icon::register(reg)?;
     crate::block::register(reg)?;
     crate::describe::register(reg)?;
@@ -779,6 +980,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::regulatory::register(reg)?;
     crate::elevation::register(reg)?;
     crate::section::register(reg)?;
+    crate::structure_ui::register(reg)?;
     crate::sheet::register(reg)?;
     crate::titleblock::register(reg)?;
     crate::defect::register(reg)?;
@@ -799,12 +1001,15 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::table_export::register(reg)?;
     crate::schedule::register(reg)?;
     crate::proposal::register(reg)?;
+    crate::assistant::register(reg)?;
     crate::underlay::register(reg)?;
     crate::trace::register(reg)?;
     crate::sketch::register(reg)?;
     crate::variant::register(reg)?;
     crate::dxf::register(reg)?;
     crate::selection::register(reg)?;
+    crate::edit::register(reg)?;
+    crate::edit_move::register(reg)?;
     crate::active_tool::register(reg)?;
     crate::history::register(reg)?;
     crate::audit::register(reg)?;

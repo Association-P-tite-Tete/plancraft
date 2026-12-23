@@ -42,7 +42,7 @@ pub struct Part {
     /// Objet du modèle ; nul pour le sol (non sélectionnable).
     pub object_id: ProjectId,
     pub level_id: ProjectId,
-    /// `wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`,
+    /// `wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `railing`, `stair`, `ceiling`,
     /// `floor` (sol fini d'une pièce), `roof` (pan de toiture), `finish` (pellicule de finition d'une face), `furniture`
     /// (objet de bibliothèque), `ground`.
     pub category: &'static str,
@@ -279,11 +279,13 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         walls(p, level, &mut parts);
         slabs(p, level, &mut parts);
         stairs(p, level, &mut parts);
+        railings(p, level, &mut parts);
         ceilings(p, level, &mut parts);
         floors(p, level, &mut parts);
         objects(level, &mut parts);
         cabinets(level, &mut parts);
         roofs(p, level, &mut parts);
+        roof_walls(p, level, &mut parts);
         worktops(p, level, &mut parts);
         appliances(p, level, &mut parts);
         drop_ceilings(p, level, &mut parts);
@@ -664,6 +666,127 @@ fn stairs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
                 level.elevation,
                 level.elevation + (k as f64 + 1.0) * c.riser_height,
             );
+        }
+        parts.push(part);
+    }
+}
+
+/// Section des poteaux et de la main courante d'un garde-corps, en mm.
+const RAILING_POST: f64 = 50.0;
+
+/// Barre à section rectangulaire de `a` à `b` (pente possible) : largeur horizontale `w`, hauteur
+/// verticale `h` sous la ligne `a`-`b`.
+fn railing_bar(part: &mut Part, a: P3, b: P3, w: f64, h: f64) {
+    let l = (b[0] - a[0]).hypot(b[1] - a[1]);
+    if l < 1e-9 {
+        return;
+    }
+    let n = [-(b[1] - a[1]) / l * w / 2.0, (b[0] - a[0]) / l * w / 2.0];
+    let c = |p: P3, s: f64, dz: f64| [p[0] + s * n[0], p[1] + s * n[1], p[2] + dz];
+    let (a0, a1, a2, a3) = (
+        c(a, -1.0, -h),
+        c(a, 1.0, -h),
+        c(a, 1.0, 0.0),
+        c(a, -1.0, 0.0),
+    );
+    let (b0, b1, b2, b3) = (
+        c(b, -1.0, -h),
+        c(b, 1.0, -h),
+        c(b, 1.0, 0.0),
+        c(b, -1.0, 0.0),
+    );
+    part.quad(a3, a2, b2, b3);
+    part.quad(a0, b0, b1, a1);
+    part.quad(a1, b1, b2, a2);
+    part.quad(a0, a3, b3, b0);
+    part.quad(a0, a1, a2, a3);
+    part.quad(b0, b3, b2, b1);
+}
+
+/// Garde-corps (S03.8/REQ-02) : poteaux, main courante, et barreaux, lisses ou panneau ; le pied
+/// suit le sol ou la volée de l'escalier porteur (REQ-05).
+fn railings(p: &Project, level: &Level, parts: &mut Vec<Part>) {
+    use plancraft_geom::railing as g;
+    use plancraft_model::InfillKind;
+    for r in &level.railings {
+        let lay = plancraft_commands::railing::layout(p, level, r);
+        // Abscisses des sommets et altitude du pied à une abscisse.
+        let mut at = vec![0.0];
+        for w in r.points.windows(2) {
+            at.push(at.last().unwrap() + (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]));
+        }
+        let z_at = |s: f64| {
+            let k = at
+                .iter()
+                .rposition(|&a| a <= s)
+                .unwrap_or(0)
+                .min(at.len() - 2);
+            let t = ((s - at[k]) / (at[k + 1] - at[k]).max(1e-9)).clamp(0.0, 1.0);
+            lay.base[k][2] + t * (lay.base[k + 1][2] - lay.base[k][2])
+        };
+        let p3 = |s: f64, dz: f64| {
+            let q = g::point_at(&r.points, s);
+            [q[0], q[1], z_at(s) + dz]
+        };
+        let bar = r
+            .infill
+            .bar
+            .unwrap_or(plancraft_commands::railing::DEFAULT_BAR);
+        let mut part = Part::new(r.id, level.id, "railing", None);
+        let posts = g::posts(&r.points, r.post_spacing);
+        for &s in &posts {
+            let b = p3(s, 0.0);
+            let half = RAILING_POST / 2.0;
+            let ring = vec![
+                [b[0] - half, b[1] - half],
+                [b[0] + half, b[1] - half],
+                [b[0] + half, b[1] + half],
+                [b[0] - half, b[1] + half],
+            ];
+            part.prism(&ring_region(&ring), b[2], b[2] + r.height);
+        }
+        for k in 0..at.len() - 1 {
+            let (s0, s1) = (at[k], at[k + 1]);
+            railing_bar(
+                &mut part,
+                p3(s0, r.height),
+                p3(s1, r.height),
+                RAILING_POST,
+                RAILING_POST,
+            );
+            match r.infill.kind {
+                InfillKind::Rails => {
+                    let (zs, _) = g::spread(r.height, r.infill.spacing, r.infill.count);
+                    for z in zs {
+                        railing_bar(
+                            &mut part,
+                            p3(s0, z + bar / 2.0),
+                            p3(s1, z + bar / 2.0),
+                            bar,
+                            bar,
+                        );
+                    }
+                }
+                InfillKind::Panel => {
+                    let top = r.height - RAILING_POST;
+                    railing_bar(&mut part, p3(s0, top), p3(s1, top), bar, top);
+                }
+                InfillKind::Balusters => {}
+            }
+        }
+        if r.infill.kind == InfillKind::Balusters {
+            let (xs, _) = g::balusters(&r.points, &posts, r.infill.spacing, r.infill.count);
+            for s in xs {
+                let b = p3(s, 0.0);
+                let half = bar / 2.0;
+                let ring = vec![
+                    [b[0] - half, b[1] - half],
+                    [b[0] + half, b[1] - half],
+                    [b[0] + half, b[1] + half],
+                    [b[0] - half, b[1] + half],
+                ];
+                part.prism(&ring_region(&ring), b[2], b[2] + r.height - RAILING_POST);
+            }
         }
         parts.push(part);
     }
@@ -1222,6 +1345,49 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
     }
 }
 
+/// Murs qui suivent la toiture (S03.10) : leurs morceaux sont arasés à la sous-face des pans,
+/// et la partie qui monte au-dessus de leur haut propre est ajoutée (hors pignons déjà prolongés
+/// par la toiture).
+fn roof_walls(p: &Project, level: &Level, parts: &mut Vec<Part>) {
+    let mut extra = Vec::new();
+    for a in &level.roof_attachments {
+        let Some(w) = level.walls.iter().find(|w| w.id == a.wall_id) else {
+            continue;
+        };
+        let Some(g) = plancraft_commands::wall_roof::attached_roof(p, level, w.id) else {
+            continue;
+        };
+        if !plancraft_geom::wall_roof::covered(w, &g) {
+            continue;
+        }
+        for part in parts.iter_mut().filter(|q| q.object_id == w.id) {
+            for v in &mut part.positions {
+                if let Some(z) = g.underside_at([v[0], v[1]]) {
+                    v[2] = v[2].min(z);
+                }
+            }
+        }
+        if g.gables.iter().any(|gb| gb.wall_id == w.id) {
+            continue;
+        }
+        let outline = plancraft_geom::wall_roof::outline(level, w, &g);
+        for ring in plancraft_geom::wall_roof::above(level, w, &outline) {
+            let gable = plancraft_geom::roof::Gable {
+                wall_id: w.id,
+                frame: plancraft_geom::WallFrame::of(w, &p.wall_types),
+                outline: ring,
+                base: level.elevation + w.height,
+            };
+            let mut part = Part::new(w.id, level.id, "wall", None);
+            for face in gable.faces() {
+                polygon(&mut part, &face);
+            }
+            extra.push(part);
+        }
+    }
+    parts.extend(extra);
+}
+
 /// Faces d'une poutre d'axe `a → b`, de largeur horizontale `w` et de hauteur `h`, sommets dans
 /// le sens trigonométrique vus de l'extérieur.
 fn beam(a: P3, b: P3, w: f64, h: f64) -> Vec<Vec<P3>> {
@@ -1290,7 +1456,7 @@ pub fn color(part: &Part) -> [f32; 4] {
         "frame" => [0.36, 0.36, 0.38],
         "glass" => [0.60, 0.76, 0.88],
         "door" => [0.78, 0.66, 0.50],
-        "guardrail" => [0.40, 0.40, 0.42],
+        "guardrail" | "railing" => [0.40, 0.40, 0.42],
         "roof" => [0.62, 0.33, 0.24],
         "framing" => [0.80, 0.64, 0.42],
         "ground" => [0.69, 0.76, 0.60],

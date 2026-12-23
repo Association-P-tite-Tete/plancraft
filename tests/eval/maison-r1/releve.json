@@ -1,0 +1,47 @@
+{
+  "titre": "Relevé de référence de la maison fictive R+1 avec cave",
+  "reference": "../../corpus/reference/maison-r1-cave.plancraft",
+  "echelle": 50,
+  "niveaux": [
+    {
+      "nom": "Cave",
+      "plan": "plans/cave.pdf",
+      "altitude_mm": -2400,
+      "note": "Cave - sol a -2,40 m - hauteur d'etage 2,20 m - murs 25 cm - cotes d'axe en m - 1:50",
+      "pieces": [{ "nom": "Cave", "point": [2000, 3500], "habitable": false, "rectangles_mm": [[7750, 6250]] }],
+      "escalier": { "emprise": [[2650, 655], [4450, 2650]], "marches": 14 },
+      "cotes": [[[0, 1500], [2650, 1500]], [[2400, 0], [2400, 655]]]
+    },
+    {
+      "nom": "RDC",
+      "plan": "plans/rdc.pdf",
+      "altitude_mm": 0,
+      "note": "RDC - sol a 0,00 m - hauteur d'etage 2,70 m - murs 25 cm, cloisons 10 cm - cotes d'axe en m - 1:50",
+      "pieces": [
+        { "nom": "Sejour", "point": [2200, 4700], "habitable": true, "rectangles_mm": [[4325, 6250]] },
+        { "nom": "Cuisine", "point": [6200, 3400], "habitable": true, "rectangles_mm": [[3325, 6250]] }
+      ],
+      "escalier": { "emprise": [[2650, 640], [4450, 2650]], "marches": 15 },
+      "cotes": [[[0, 5700], [4500, 5700]], [[0, 1500], [2650, 1500]], [[2400, 0], [2400, 640]]]
+    },
+    {
+      "nom": "R+1",
+      "plan": "plans/etage.pdf",
+      "altitude_mm": 2700,
+      "note": "R+1 - sol a +2,70 m - hauteur d'etage 2,50 m - murs 25 cm, cloisons 10 cm - cotes d'axe en m - 1:50",
+      "pieces": [
+        { "nom": "Palier", "point": [6300, 1600], "habitable": true, "rectangles_mm": [[7750, 3325]] },
+        { "nom": "Chambre 1", "point": [2300, 5000], "habitable": true, "rectangles_mm": [[3825, 2825]] },
+        { "nom": "Chambre 2", "point": [5700, 5000], "habitable": true, "rectangles_mm": [[3825, 2825]] }
+      ],
+      "tremie": [[2650, 640], [4450, 2650]],
+      "cotes": [[[0, 5700], [4000, 5700]], [[500, 0], [500, 3500]], [[0, 1500], [2650, 1500]], [[4700, 0], [4700, 640]]]
+    }
+  ],
+  "surface_habitable": {
+    "methode": "CCH, art. R156-1 : planchers des pièces, moins les marches et cages d'escalier du RDC et de l'étage ; la cave ne compte pas. Calcul à la main depuis les cotes intérieures, indépendant du logiciel.",
+    "planchers_m2": 95.19,
+    "escaliers_a_deduire_m2": 7.24,
+    "total_m2": 87.96
+  }
+}
