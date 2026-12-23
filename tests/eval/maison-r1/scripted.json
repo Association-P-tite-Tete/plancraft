@@ -1,0 +1,4396 @@
+{
+ "steps": {
+  "1": [
+   {
+    "propose": "Relevé : niveaux et plans en fond",
+    "steps": [
+     {
+      "command": "project.set_info",
+      "input": {
+       "active_phase": "existing"
+      }
+     },
+     {
+      "command": "level.create",
+      "input": {
+       "name": "Cave",
+       "kind": "cellar",
+       "elevation": -2400,
+       "storey_height": 2200,
+       "floor_thickness": 200,
+       "level_id": "${uuid:cave}"
+      }
+     },
+     {
+      "command": "level.create",
+      "input": {
+       "name": "R+1",
+       "kind": "storey",
+       "storey_height": 2500,
+       "floor_thickness": 200,
+       "level_id": "${uuid:r1}"
+      }
+     },
+     {
+      "command": "underlay.import",
+      "input": {
+       "level_id": "${uuid:cave}",
+       "path": "${plans}/cave.pdf",
+       "lines": true,
+       "mm_per_px": 8.466666666666667,
+       "offset": [
+        -3426,
+        -2001.1
+       ]
+      }
+     },
+     {
+      "command": "underlay.import",
+      "input": {
+       "level_id": "${level}",
+       "path": "${plans}/rdc.pdf",
+       "lines": true,
+       "mm_per_px": 8.466666666666667,
+       "offset": [
+        -3426,
+        -2001.1
+       ]
+      }
+     },
+     {
+      "command": "underlay.import",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "path": "${plans}/etage.pdf",
+       "lines": true,
+       "mm_per_px": 8.466666666666667,
+       "offset": [
+        -3426,
+        -2001.1
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "propose": "Relevé : murs et cloisons",
+    "steps": [
+     {
+      "command": "wall.create",
+      "input": {
+       "level_id": "${uuid:cave}",
+       "points": [
+        [
+         0,
+         0
+        ],
+        [
+         8000,
+         0
+        ],
+        [
+         8000,
+         6500
+        ],
+        [
+         0,
+         6500
+        ]
+       ],
+       "closed": true,
+       "thickness": 250,
+       "wall_ids": [
+        "${uuid:cave-sud}",
+        "${uuid:cave-est}",
+        "${uuid:cave-nord}",
+        "${uuid:cave-ouest}"
+       ]
+      }
+     },
+     {
+      "command": "wall.create",
+      "input": {
+       "level_id": "${level}",
+       "points": [
+        [
+         0,
+         0
+        ],
+        [
+         8000,
+         0
+        ],
+        [
+         8000,
+         6500
+        ],
+        [
+         0,
+         6500
+        ]
+       ],
+       "closed": true,
+       "thickness": 250,
+       "wall_ids": [
+        "${uuid:rdc-sud}",
+        "${uuid:rdc-est}",
+        "${uuid:rdc-nord}",
+        "${uuid:rdc-ouest}"
+       ]
+      }
+     },
+     {
+      "command": "wall.create",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "points": [
+        [
+         0,
+         0
+        ],
+        [
+         8000,
+         0
+        ],
+        [
+         8000,
+         6500
+        ],
+        [
+         0,
+         6500
+        ]
+       ],
+       "closed": true,
+       "thickness": 250,
+       "wall_ids": [
+        "${uuid:r1-sud}",
+        "${uuid:r1-est}",
+        "${uuid:r1-nord}",
+        "${uuid:r1-ouest}"
+       ]
+      }
+     },
+     {
+      "command": "wall.create",
+      "input": {
+       "level_id": "${level}",
+       "points": [
+        [
+         4500,
+         125
+        ],
+        [
+         4500,
+         6375
+        ]
+       ],
+       "thickness": 100,
+       "wall_ids": [
+        "${uuid:rdc-c}"
+       ]
+      }
+     },
+     {
+      "command": "wall.create",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "points": [
+        [
+         125,
+         3500
+        ],
+        [
+         7875,
+         3500
+        ]
+       ],
+       "thickness": 100,
+       "wall_ids": [
+        "${uuid:r1-c}"
+       ]
+      }
+     },
+     {
+      "command": "wall.create",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "points": [
+        [
+         4000,
+         3550
+        ],
+        [
+         4000,
+         6375
+        ]
+       ],
+       "thickness": 100,
+       "wall_ids": [
+        "${uuid:r1-c2}"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "propose": "Relevé : composition des murs et toiture",
+    "steps": [
+     {
+      "command": "walltype.create",
+      "input": {
+       "name": "Maçonnerie enduite 25 cm",
+       "walltype_id": "${uuid:t-mac}",
+       "layers": [
+        {
+         "material_id": "render",
+         "thickness": 20,
+         "function": "finish",
+         "load_bearing": false
+        },
+        {
+         "material_id": "concrete_block",
+         "thickness": 200,
+         "function": "structure",
+         "load_bearing": true
+        },
+        {
+         "material_id": "render",
+         "thickness": 30,
+         "function": "finish",
+         "load_bearing": false
+        }
+       ]
+      }
+     },
+     {
+      "command": "walltype.create",
+      "input": {
+       "name": "Pierre 25 cm",
+       "walltype_id": "${uuid:t-pierre}",
+       "layers": [
+        {
+         "material_id": "stone",
+         "thickness": 250,
+         "function": "structure",
+         "load_bearing": true
+        }
+       ]
+      }
+     },
+     {
+      "command": "wall.set_type",
+      "input": {
+       "walltype_id": "${uuid:t-mac}",
+       "wall_ids": [
+        "${uuid:rdc-sud}",
+        "${uuid:rdc-est}",
+        "${uuid:rdc-nord}",
+        "${uuid:rdc-ouest}",
+        "${uuid:r1-sud}",
+        "${uuid:r1-est}",
+        "${uuid:r1-nord}",
+        "${uuid:r1-ouest}"
+       ]
+      }
+     },
+     {
+      "command": "wall.set_type",
+      "input": {
+       "walltype_id": "${uuid:t-pierre}",
+       "wall_ids": [
+        "${uuid:cave-sud}",
+        "${uuid:cave-est}",
+        "${uuid:cave-nord}",
+        "${uuid:cave-ouest}"
+       ]
+      }
+     },
+     {
+      "command": "roof.generate",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "shape": "gable",
+       "pitch_deg": 35,
+       "eave_overhang": 400,
+       "verge_overhang": 200,
+       "roof_id": "${uuid:toit}"
+      }
+     },
+     {
+      "command": "material.create",
+      "input": {
+       "material_id": "tuile_terre_cuite",
+       "name": "Tuile terre cuite",
+       "family": "tile",
+       "color": "#b4593c"
+      }
+     },
+     {
+      "command": "material.create",
+      "input": {
+       "material_id": "porte_peinte",
+       "name": "Porte bois peinte",
+       "family": "wood",
+       "color": "#4f6b5c"
+      }
+     },
+     {
+      "command": "material.apply",
+      "input": {
+       "target": {
+        "kind": "object",
+        "id": "${uuid:toit}"
+       },
+       "material_id": "tuile_terre_cuite"
+      }
+     }
+    ]
+   },
+   {
+    "propose": "Relevé : terrain et raccordements",
+    "steps": [
+     {
+      "command": "site.parcel.set",
+      "input": {
+       "points": [
+        [
+         -6000,
+         -7000
+        ],
+        [
+         14000,
+         -7000
+        ],
+        [
+         14000,
+         15000
+        ],
+        [
+         -6000,
+         15000
+        ]
+       ],
+       "parcel_id": "${uuid:parcelle}"
+      }
+     },
+     {
+      "command": "site.feature.place",
+      "input": {
+       "kind": "access",
+       "position": [
+        3500,
+        -7000
+       ],
+       "props": {
+        "rotation_deg": 90,
+        "label": "Accès"
+       }
+      }
+     },
+     {
+      "command": "site.feature.place",
+      "input": {
+       "kind": "electricity",
+       "points": [
+        [
+         -600,
+         -7000
+        ],
+        [
+         -600,
+         -1500
+        ]
+       ],
+       "feature_id": "${uuid:r-elec}",
+       "props": {
+        "label": "Électricité"
+       }
+      }
+     },
+     {
+      "command": "site.feature.place",
+      "input": {
+       "kind": "water",
+       "points": [
+        [
+         -3800,
+         -7000
+        ],
+        [
+         -3800,
+         200
+        ],
+        [
+         0,
+         200
+        ]
+       ],
+       "feature_id": "${uuid:r-eau}",
+       "props": {
+        "label": "Eau"
+       }
+      }
+     },
+     {
+      "command": "site.feature.place",
+      "input": {
+       "kind": "sewer",
+       "points": [
+        [
+         7800,
+         0
+        ],
+        [
+         7800,
+         -7000
+        ]
+       ],
+       "feature_id": "${uuid:r-ass}",
+       "props": {
+        "label": "Assainissement"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "propose": "Relevé : portes et fenêtres",
+    "steps": [
+     {
+      "command": "door.place",
+      "input": {
+       "wall_id": "${uuid:cave-ouest}",
+       "offset": 1000,
+       "width": 800,
+       "height": 2150,
+       "kind": "swing"
+      }
+     },
+     {
+      "command": "door.place",
+      "input": {
+       "wall_id": "${uuid:rdc-sud}",
+       "offset": 1200,
+       "width": 900,
+       "height": 2150,
+       "kind": "swing",
+       "opening_id": "${uuid:porte-entree}"
+      }
+     },
+     {
+      "command": "door.place",
+      "input": {
+       "wall_id": "${uuid:rdc-c}",
+       "offset": 3000,
+       "width": 830,
+       "height": 2150,
+       "kind": "swing"
+      }
+     },
+     {
+      "command": "window.place",
+      "input": {
+       "wall_id": "${uuid:rdc-sud}",
+       "offset": 5500,
+       "width": 1200,
+       "height": 1350,
+       "sill": 900,
+       "kind": "double"
+      }
+     },
+     {
+      "command": "window.place",
+      "input": {
+       "wall_id": "${uuid:rdc-nord}",
+       "offset": 700,
+       "width": 2400,
+       "height": 2150,
+       "sill": 0,
+       "kind": "french_door"
+      }
+     },
+     {
+      "command": "window.place",
+      "input": {
+       "wall_id": "${uuid:rdc-nord}",
+       "offset": 5200,
+       "width": 1000,
+       "height": 1250,
+       "sill": 900,
+       "kind": "single"
+      }
+     },
+     {
+      "command": "door.place",
+      "input": {
+       "wall_id": "${uuid:r1-c}",
+       "offset": 1000,
+       "width": 830,
+       "height": 2150,
+       "kind": "swing"
+      }
+     },
+     {
+      "command": "door.place",
+      "input": {
+       "wall_id": "${uuid:r1-c}",
+       "offset": 5000,
+       "width": 830,
+       "height": 2150,
+       "kind": "swing"
+      }
+     },
+     {
+      "command": "door.place",
+      "input": {
+       "wall_id": "${uuid:r1-c2}",
+       "offset": 1200,
+       "width": 730,
+       "height": 2150,
+       "kind": "swing"
+      }
+     },
+     {
+      "command": "window.place",
+      "input": {
+       "wall_id": "${uuid:r1-sud}",
+       "offset": 2000,
+       "width": 1000,
+       "height": 1250,
+       "sill": 900,
+       "kind": "single"
+      }
+     },
+     {
+      "command": "window.place",
+      "input": {
+       "wall_id": "${uuid:r1-sud}",
+       "offset": 6000,
+       "width": 1000,
+       "height": 1250,
+       "sill": 900,
+       "kind": "single"
+      }
+     },
+     {
+      "command": "window.place",
+      "input": {
+       "wall_id": "${uuid:r1-nord}",
+       "offset": 3000,
+       "width": 800,
+       "height": 1000,
+       "sill": 1100,
+       "kind": "single"
+      }
+     },
+     {
+      "command": "window.place",
+      "input": {
+       "wall_id": "${uuid:r1-nord}",
+       "offset": 5500,
+       "width": 1000,
+       "height": 1250,
+       "sill": 900,
+       "kind": "single"
+      }
+     },
+     {
+      "command": "material.apply",
+      "input": {
+       "target": {
+        "kind": "object",
+        "id": "${uuid:porte-entree}"
+       },
+       "material_id": "porte_peinte"
+      }
+     }
+    ]
+   },
+   {
+    "propose": "Relevé : escaliers et trémies",
+    "steps": [
+     {
+      "command": "stair.create",
+      "input": {
+       "from_level_id": "${uuid:cave}",
+       "to_level_id": "${level}",
+       "shape": "half",
+       "origin": [
+        3100,
+        2650
+       ],
+       "direction_deg": 270,
+       "width": 900,
+       "stair_id": "${uuid:esc-cave}"
+      }
+     },
+     {
+      "command": "stair.create",
+      "input": {
+       "from_level_id": "${level}",
+       "to_level_id": "${uuid:r1}",
+       "shape": "half",
+       "origin": [
+        3100,
+        2650
+       ],
+       "direction_deg": 270,
+       "width": 900,
+       "stair_id": "${uuid:esc-etage}"
+      }
+     },
+     {
+      "command": "slab_opening.create",
+      "input": {
+       "level_id": "${level}",
+       "polygon": [
+        [
+         2650,
+         640
+        ],
+        [
+         4450,
+         640
+        ],
+        [
+         4450,
+         2650
+        ],
+        [
+         2650,
+         2650
+        ]
+       ],
+       "usage": "stairs"
+      }
+     },
+     {
+      "command": "slab_opening.create",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "polygon": [
+        [
+         2650,
+         640
+        ],
+        [
+         4450,
+         640
+        ],
+        [
+         4450,
+         2650
+        ],
+        [
+         2650,
+         2650
+        ]
+       ],
+       "usage": "stairs",
+       "guard": {
+        "sides": [
+         0,
+         1,
+         3
+        ]
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "2": [
+   {
+    "find_room": [
+     1000,
+     1000
+    ],
+    "input": {
+     "level_id": "${uuid:cave}"
+    },
+    "as": "p-cave"
+   },
+   {
+    "find_room": [
+     1000,
+     5000
+    ],
+    "input": {
+     "level_id": "${level}"
+    },
+    "as": "p-sejour"
+   },
+   {
+    "find_room": [
+     6000,
+     3000
+    ],
+    "input": {
+     "level_id": "${level}"
+    },
+    "as": "p-cuisine"
+   },
+   {
+    "find_room": [
+     1000,
+     1000
+    ],
+    "input": {
+     "level_id": "${uuid:r1}"
+    },
+    "as": "p-palier"
+   },
+   {
+    "find_room": [
+     1000,
+     5000
+    ],
+    "input": {
+     "level_id": "${uuid:r1}"
+    },
+    "as": "p-ch1"
+   },
+   {
+    "find_room": [
+     7000,
+     5000
+    ],
+    "input": {
+     "level_id": "${uuid:r1}"
+    },
+    "as": "p-ch2"
+   },
+   {
+    "propose": "Noms et usages des pièces",
+    "steps": [
+     {
+      "command": "room.update",
+      "input": {
+       "room_id": "${p-cave}",
+       "name": "Cave",
+       "usage": "cellar"
+      }
+     },
+     {
+      "command": "room.update",
+      "input": {
+       "room_id": "${p-sejour}",
+       "name": "Séjour",
+       "usage": "living"
+      }
+     },
+     {
+      "command": "room.update",
+      "input": {
+       "room_id": "${p-cuisine}",
+       "name": "Cuisine",
+       "usage": "kitchen"
+      }
+     },
+     {
+      "command": "room.update",
+      "input": {
+       "room_id": "${p-palier}",
+       "name": "Palier",
+       "usage": "hallway"
+      }
+     },
+     {
+      "command": "room.update",
+      "input": {
+       "room_id": "${p-ch1}",
+       "name": "Chambre 1",
+       "usage": "bedroom"
+      }
+     },
+     {
+      "command": "room.update",
+      "input": {
+       "room_id": "${p-ch2}",
+       "name": "Chambre 2",
+       "usage": "bedroom"
+      }
+     }
+    ]
+   },
+   {
+    "tool": "surface.report",
+    "input": {
+     "phase": "existing"
+    }
+   }
+  ],
+  "3": [
+   {
+    "propose": "Salle d'eau de l'étage",
+    "steps": [
+     {
+      "command": "project.set_info",
+      "input": {
+       "active_phase": "new"
+      }
+     },
+     {
+      "command": "partition.create",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "points": [
+        [
+         5600,
+         125
+        ],
+        [
+         5600,
+         2200
+        ],
+        [
+         7875,
+         2200
+        ]
+       ],
+       "wall_ids": [
+        "${uuid:sde-o}",
+        "${uuid:sde-n}"
+       ]
+      }
+     },
+     {
+      "command": "door.place",
+      "input": {
+       "wall_id": "${uuid:sde-o}",
+       "offset": 1150,
+       "width": 730,
+       "height": 2040,
+       "kind": "swing",
+       "opens_to": "right"
+      }
+     }
+    ]
+   },
+   {
+    "find_room": [
+     7000,
+     1000
+    ],
+    "input": {
+     "level_id": "${uuid:r1}"
+    },
+    "as": "p-sde"
+   },
+   {
+    "find_room": [
+     1000,
+     1000
+    ],
+    "input": {
+     "level_id": "${uuid:r1}"
+    },
+    "as": "p-palier"
+   },
+   {
+    "propose": "Pièces de l'étage après travaux",
+    "steps": [
+     {
+      "command": "room.update",
+      "input": {
+       "room_id": "${p-sde}",
+       "name": "Salle d'eau",
+       "usage": "shower_room"
+      }
+     },
+     {
+      "command": "room.update",
+      "input": {
+       "room_id": "${p-palier}",
+       "name": "Palier",
+       "usage": "hallway"
+      }
+     }
+    ]
+   }
+  ],
+  "4": [
+   {
+    "propose": "Meubles de cuisine",
+    "steps": [
+     {
+      "command": "kitchen.run.create",
+      "input": {
+       "wall_id": "${uuid:rdc-est}",
+       "side": "left",
+       "from": 725,
+       "to": 2225,
+       "kind": "base",
+       "run_id": "${uuid:k-est1}",
+       "cabinet_ids": [
+        "${uuid:k-e1}",
+        "${uuid:k-e2}"
+       ]
+      }
+     },
+     {
+      "command": "kitchen.run.create",
+      "input": {
+       "wall_id": "${uuid:rdc-est}",
+       "side": "left",
+       "from": 2225,
+       "to": 3425,
+       "kind": "base",
+       "preferred_widths": [
+        600
+       ],
+       "run_id": "${uuid:k-est2}",
+       "cabinet_ids": [
+        "${uuid:k-e3}",
+        "${uuid:k-e4}"
+       ]
+      }
+     },
+     {
+      "command": "kitchen.run.create",
+      "input": {
+       "wall_id": "${uuid:rdc-est}",
+       "side": "left",
+       "from": 725,
+       "to": 2225,
+       "kind": "wall",
+       "run_id": "${uuid:k-haut1}"
+      }
+     },
+     {
+      "command": "kitchen.run.create",
+      "input": {
+       "wall_id": "${uuid:rdc-est}",
+       "side": "left",
+       "from": 2825,
+       "to": 3425,
+       "kind": "wall",
+       "run_id": "${uuid:k-haut2}"
+      }
+     },
+     {
+      "command": "kitchen.run.create",
+      "input": {
+       "wall_id": "${uuid:rdc-c}",
+       "side": "right",
+       "from": 0,
+       "to": 2400,
+       "kind": "base",
+       "preferred_widths": [
+        600
+       ],
+       "run_id": "${uuid:k-ouest}",
+       "cabinet_ids": [
+        "${uuid:k-o1}",
+        "${uuid:k-o2}",
+        "${uuid:k-o3}",
+        "${uuid:k-o4}"
+       ]
+      }
+     },
+     {
+      "command": "kitchen.run.create",
+      "input": {
+       "wall_id": "${uuid:rdc-c}",
+       "side": "right",
+       "from": 0,
+       "to": 2400,
+       "kind": "wall",
+       "preferred_widths": [
+        600
+       ],
+       "run_id": "${uuid:k-haut3}"
+      }
+     }
+    ]
+   },
+   {
+    "propose": "Plans de travail et appareils",
+    "steps": [
+     {
+      "command": "kitchen.worktop.create",
+      "input": {
+       "cabinet_ids": [
+        "${uuid:k-e1}",
+        "${uuid:k-e2}",
+        "${uuid:k-e3}",
+        "${uuid:k-e4}"
+       ],
+       "side_overhangs": [
+        600,
+        0
+       ],
+       "worktop_id": "${uuid:k-plan}"
+      }
+     },
+     {
+      "command": "kitchen.worktop.create",
+      "input": {
+       "cabinet_ids": [
+        "${uuid:k-o1}",
+        "${uuid:k-o2}",
+        "${uuid:k-o3}",
+        "${uuid:k-o4}"
+       ],
+       "worktop_id": "${uuid:k-plan2}"
+      }
+     },
+     {
+      "command": "kitchen.appliance.place",
+      "input": {
+       "kind": "sink",
+       "worktop_id": "${uuid:k-plan}",
+       "point": [
+        7575,
+        1175
+       ]
+      }
+     },
+     {
+      "command": "kitchen.appliance.place",
+      "input": {
+       "kind": "dishwasher",
+       "level_id": "${level}",
+       "point": [
+        7575,
+        425
+       ],
+       "rotation_deg": 90
+      }
+     },
+     {
+      "command": "kitchen.appliance.place",
+      "input": {
+       "kind": "hob",
+       "worktop_id": "${uuid:k-plan}",
+       "point": [
+        7575,
+        2525
+       ]
+      }
+     },
+     {
+      "command": "kitchen.appliance.place",
+      "input": {
+       "kind": "oven",
+       "host_cabinet_id": "${uuid:k-e3}"
+      }
+     },
+     {
+      "command": "kitchen.appliance.place",
+      "input": {
+       "kind": "hood",
+       "level_id": "${level}",
+       "point": [
+        7575,
+        2525
+       ],
+       "rotation_deg": 90
+      }
+     },
+     {
+      "command": "kitchen.appliance.place",
+      "input": {
+       "kind": "fridge",
+       "level_id": "${level}",
+       "point": [
+        7550,
+        3750
+       ],
+       "rotation_deg": 90
+      }
+     }
+    ]
+   },
+   {
+    "tool": "kitchen.check",
+    "input": {}
+   }
+  ],
+  "5": [
+   {
+    "propose": "Appareils sanitaires",
+    "steps": [
+     {
+      "command": "kitchen.services.sync",
+      "input": {
+       "level_id": "${level}",
+       "create": true,
+       "worktop_outlets": 4,
+       "ids": [
+        "${uuid:ks-1}",
+        "${uuid:ks-2}",
+        "${uuid:ks-3}",
+        "${uuid:ks-4}",
+        "${uuid:ks-5}",
+        "${uuid:ks-6}",
+        "${uuid:ks-7}",
+        "${uuid:ks-8}",
+        "${uuid:ks-9}",
+        "${uuid:ks-10}",
+        "${uuid:ks-11}"
+       ]
+      }
+     },
+     {
+      "command": "plumb.fixture.update",
+      "input": {
+       "fixture_id": "${uuid:ks-3}",
+       "wall_id": "${uuid:rdc-est}",
+       "point": [
+        7575,
+        425
+       ]
+      }
+     },
+     {
+      "command": "plumb.fixture.place",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "kind": "shower",
+       "point": [
+        7425,
+        575
+       ],
+       "fixture_id": "${uuid:douche}"
+      }
+     },
+     {
+      "command": "plumb.fixture.place",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "kind": "washbasin",
+       "point": [
+        7100,
+        2000
+       ],
+       "fixture_id": "${uuid:lavabo}"
+      }
+     },
+     {
+      "command": "plumb.fixture.place",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "kind": "wc",
+       "point": [
+        6050,
+        300
+       ],
+       "fixture_id": "${uuid:wc}"
+      }
+     },
+     {
+      "command": "plumb.fixture.place",
+      "input": {
+       "level_id": "${uuid:cave}",
+       "kind": "water_heater",
+       "point": [
+        7600,
+        4500
+       ],
+       "fixture_id": "${uuid:ballon}"
+      }
+     }
+    ]
+   },
+   {
+    "propose": "Évacuations",
+    "steps": [
+     {
+      "command": "plumb.pipe.create",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "network": "waste",
+       "points": [
+        [
+         6050,
+         125,
+         180
+        ],
+        [
+         7800,
+         125,
+         145
+        ],
+        [
+         7800,
+         125,
+         -2700
+        ]
+       ]
+      }
+     },
+     {
+      "command": "plumb.pipe.create",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "network": "waste",
+       "points": [
+        [
+         7100,
+         2163,
+         450
+        ],
+        [
+         7100,
+         2163,
+         230
+        ],
+        [
+         7800,
+         2163,
+         216
+        ],
+        [
+         7800,
+         125,
+         120
+        ]
+       ]
+      }
+     },
+     {
+      "command": "plumb.pipe.create",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "network": "waste",
+       "points": [
+        [
+         7425,
+         575,
+         0
+        ],
+        [
+         7425,
+         575,
+         -30
+        ],
+        [
+         7800,
+         575,
+         -38
+        ],
+        [
+         7800,
+         125,
+         -47
+        ]
+       ]
+      }
+     },
+     {
+      "command": "plumb.pipe.create",
+      "input": {
+       "level_id": "${level}",
+       "network": "waste",
+       "points": [
+        [
+         7875,
+         1175,
+         450
+        ],
+        [
+         7875,
+         1175,
+         250
+        ],
+        [
+         7800,
+         1175,
+         248
+        ],
+        [
+         7800,
+         125,
+         227
+        ]
+       ]
+      }
+     },
+     {
+      "command": "plumb.pipe.create",
+      "input": {
+       "level_id": "${level}",
+       "network": "waste",
+       "points": [
+        [
+         7875,
+         575,
+         500
+        ],
+        [
+         7875,
+         575,
+         240
+        ],
+        [
+         7800,
+         575,
+         236
+        ]
+       ]
+      }
+     },
+     {
+      "command": "plumb.pipe.create",
+      "input": {
+       "level_id": "${level}",
+       "network": "waste",
+       "points": [
+        [
+         7800,
+         125,
+         2700
+        ],
+        [
+         7800,
+         125,
+         -400
+        ]
+       ]
+      }
+     },
+     {
+      "command": "plumb.pipe.create",
+      "input": {
+       "level_id": "${uuid:cave}",
+       "network": "waste",
+       "points": [
+        [
+         7875,
+         4500,
+         100
+        ],
+        [
+         7800,
+         4500,
+         99
+        ],
+        [
+         7800,
+         125,
+         50
+        ]
+       ]
+      }
+     },
+     {
+      "command": "plumb.pipe.create",
+      "input": {
+       "level_id": "${uuid:cave}",
+       "network": "waste",
+       "points": [
+        [
+         7800,
+         125,
+         2000
+        ],
+        [
+         7800,
+         125,
+         -100
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "propose": "Eau froide et eau chaude",
+    "steps": [
+     {
+      "command": "plumb.pipe.create",
+      "input": {
+       "level_id": "${uuid:cave}",
+       "network": "cold",
+       "points": [
+        [
+         300,
+         200,
+         1900
+        ],
+        [
+         7700,
+         200,
+         1900
+        ],
+        [
+         7700,
+         4400,
+         1900
+        ],
+        [
+         7875,
+         4400,
+         1900
+        ],
+        [
+         7875,
+         4400,
+         150
+        ]
+       ]
+      }
+     },
+     {
+      "command": "plumb.pipe.create",
+      "input": {
+       "level_id": "${uuid:cave}",
+       "network": "hot",
+       "points": [
+        [
+         7875,
+         4600,
+         150
+        ],
+        [
+         7875,
+         4600,
+         1800
+        ],
+        [
+         7650,
+         4600,
+         1800
+        ],
+        [
+         7650,
+         125,
+         1800
+        ],
+        [
+         7650,
+         125,
+         2400
+        ]
+       ]
+      }
+     },
+     {
+      "command": "plumb.pipe.create",
+      "input": {
+       "level_id": "${uuid:cave}",
+       "network": "cold",
+       "points": [
+        [
+         7700,
+         200,
+         1900
+        ],
+        [
+         7700,
+         125,
+         1900
+        ],
+        [
+         7700,
+         125,
+         2400
+        ]
+       ]
+      }
+     },
+     {
+      "command": "plumb.pipe.create",
+      "input": {
+       "level_id": "${level}",
+       "network": "cold",
+       "points": [
+        [
+         7700,
+         125,
+         -200
+        ],
+        [
+         7700,
+         125,
+         500
+        ],
+        [
+         7875,
+         125,
+         500
+        ],
+        [
+         7875,
+         1075,
+         500
+        ]
+       ]
+      }
+     },
+     {
+      "command": "plumb.pipe.create",
+      "input": {
+       "level_id": "${level}",
+       "network": "cold",
+       "points": [
+        [
+         7875,
+         275,
+         500
+        ],
+        [
+         7875,
+         275,
+         300
+        ]
+       ]
+      }
+     },
+     {
+      "command": "plumb.pipe.create",
+      "input": {
+       "level_id": "${level}",
+       "network": "cold",
+       "points": [
+        [
+         7700,
+         125,
+         500
+        ],
+        [
+         7700,
+         125,
+         2700
+        ]
+       ]
+      }
+     },
+     {
+      "command": "plumb.pipe.create",
+      "input": {
+       "level_id": "${level}",
+       "network": "hot",
+       "points": [
+        [
+         7650,
+         125,
+         -200
+        ],
+        [
+         7650,
+         125,
+         550
+        ],
+        [
+         7875,
+         125,
+         550
+        ],
+        [
+         7875,
+         1275,
+         550
+        ],
+        [
+         7875,
+         1275,
+         500
+        ]
+       ]
+      }
+     },
+     {
+      "command": "plumb.pipe.create",
+      "input": {
+       "level_id": "${level}",
+       "network": "hot",
+       "points": [
+        [
+         7650,
+         125,
+         550
+        ],
+        [
+         7650,
+         125,
+         2700
+        ]
+       ]
+      }
+     },
+     {
+      "command": "plumb.pipe.create",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "network": "cold",
+       "points": [
+        [
+         7700,
+         125,
+         -200
+        ],
+        [
+         7700,
+         125,
+         1050
+        ],
+        [
+         7350,
+         125,
+         1050
+        ]
+       ]
+      }
+     },
+     {
+      "command": "plumb.pipe.create",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "network": "cold",
+       "points": [
+        [
+         7350,
+         125,
+         1050
+        ],
+        [
+         7350,
+         125,
+         150
+        ],
+        [
+         5900,
+         125,
+         150
+        ]
+       ]
+      }
+     },
+     {
+      "command": "plumb.pipe.create",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "network": "cold",
+       "points": [
+        [
+         7700,
+         125,
+         300
+        ],
+        [
+         7875,
+         125,
+         300
+        ],
+        [
+         7875,
+         2163,
+         300
+        ],
+        [
+         7200,
+         2163,
+         300
+        ],
+        [
+         7200,
+         2163,
+         550
+        ]
+       ]
+      }
+     },
+     {
+      "command": "plumb.pipe.create",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "network": "hot",
+       "points": [
+        [
+         7650,
+         125,
+         -200
+        ],
+        [
+         7650,
+         125,
+         1100
+        ],
+        [
+         7500,
+         125,
+         1100
+        ],
+        [
+         7500,
+         125,
+         1050
+        ]
+       ]
+      }
+     },
+     {
+      "command": "plumb.pipe.create",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "network": "hot",
+       "points": [
+        [
+         7650,
+         125,
+         350
+        ],
+        [
+         7875,
+         125,
+         350
+        ],
+        [
+         7875,
+         2163,
+         350
+        ],
+        [
+         7000,
+         2163,
+         350
+        ],
+        [
+         7000,
+         2163,
+         550
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "tool": "plumb.check",
+    "input": {}
+   }
+  ],
+  "6": [
+   {
+    "propose": "Prises et équipements",
+    "steps": [
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${level}",
+       "kind": "socket",
+       "point": [
+        900,
+        6375
+       ],
+       "device_id": "${uuid:pc-rdc-1}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${level}",
+       "kind": "socket",
+       "point": [
+        3300,
+        6375
+       ],
+       "device_id": "${uuid:pc-rdc-2}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${level}",
+       "kind": "socket",
+       "point": [
+        125,
+        5600
+       ],
+       "device_id": "${uuid:pc-rdc-3}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${level}",
+       "kind": "socket",
+       "point": [
+        125,
+        2600
+       ],
+       "device_id": "${uuid:pc-rdc-4}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${level}",
+       "kind": "socket",
+       "point": [
+        4450,
+        5400
+       ],
+       "device_id": "${uuid:pc-rdc-5}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${level}",
+       "kind": "socket",
+       "point": [
+        4600,
+        5200
+       ],
+       "device_id": "${uuid:pc-rdc-6}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${level}",
+       "kind": "socket",
+       "point": [
+        7875,
+        5200
+       ],
+       "device_id": "${uuid:pc-rdc-7}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "kind": "socket",
+       "point": [
+        600,
+        6375
+       ],
+       "device_id": "${uuid:pc-r1-1}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "kind": "socket",
+       "point": [
+        3700,
+        6375
+       ],
+       "device_id": "${uuid:pc-r1-2}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "kind": "socket",
+       "point": [
+        125,
+        4600
+       ],
+       "device_id": "${uuid:pc-r1-3}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "kind": "socket",
+       "point": [
+        5200,
+        6375
+       ],
+       "device_id": "${uuid:pc-r1-4}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "kind": "socket",
+       "point": [
+        7500,
+        6375
+       ],
+       "device_id": "${uuid:pc-r1-5}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "kind": "socket",
+       "point": [
+        7875,
+        4600
+       ],
+       "device_id": "${uuid:pc-r1-6}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "kind": "socket",
+       "point": [
+        600,
+        125
+       ],
+       "device_id": "${uuid:pc-r1-7}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "kind": "socket",
+       "point": [
+        7200,
+        2250
+       ],
+       "device_id": "${uuid:pc-r1-8}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "kind": "waterproof_socket",
+       "point": [
+        6550,
+        2163
+       ],
+       "device_id": "${uuid:pc-r1-9}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:cave}",
+       "kind": "waterproof_socket",
+       "point": [
+        125,
+        2000
+       ],
+       "device_id": "${uuid:pc-cave-1}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:cave}",
+       "kind": "waterproof_socket",
+       "point": [
+        7875,
+        2500
+       ],
+       "device_id": "${uuid:pc-cave-2}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${level}",
+       "kind": "rj45",
+       "point": [
+        3600,
+        6375
+       ],
+       "device_id": "${uuid:rj-sejour}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${level}",
+       "kind": "tv_socket",
+       "point": [
+        3000,
+        6375
+       ],
+       "device_id": "${uuid:tv-sejour}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${level}",
+       "kind": "smoke_detector",
+       "point": [
+        2300,
+        4000
+       ],
+       "device_id": "${uuid:daaf-rdc}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "kind": "smoke_detector",
+       "point": [
+        4900,
+        2500
+       ],
+       "device_id": "${uuid:daaf-r1}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "kind": "ventilation",
+       "point": [
+        6700,
+        1700
+       ],
+       "device_id": "${uuid:vmc-sde}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:cave}",
+       "kind": "water_heater",
+       "point": [
+        7875,
+        4900
+       ],
+       "device_id": "${uuid:el-ballon}"
+      }
+     }
+    ]
+   },
+   {
+    "propose": "Éclairage et commandes",
+    "steps": [
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${level}",
+       "kind": "ceiling_light",
+       "point": [
+        1700,
+        4600
+       ],
+       "device_id": "${uuid:l-sejour}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${level}",
+       "kind": "switch",
+       "point": [
+        1000,
+        125
+       ],
+       "device_id": "${uuid:i-sejour}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${level}",
+       "kind": "ceiling_light",
+       "point": [
+        6000,
+        3600
+       ],
+       "device_id": "${uuid:l-cuisine}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${level}",
+       "kind": "switch",
+       "point": [
+        4600,
+        2800
+       ],
+       "device_id": "${uuid:i-cuisine}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "kind": "ceiling_light",
+       "point": [
+        4900,
+        2900
+       ],
+       "device_id": "${uuid:l-palier}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "kind": "switch",
+       "point": [
+        2400,
+        3450
+       ],
+       "device_id": "${uuid:i-palier}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "kind": "ceiling_light",
+       "point": [
+        2000,
+        5000
+       ],
+       "device_id": "${uuid:l-ch1}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "kind": "switch",
+       "point": [
+        2100,
+        3550
+       ],
+       "device_id": "${uuid:i-ch1}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "kind": "ceiling_light",
+       "point": [
+        6000,
+        5000
+       ],
+       "device_id": "${uuid:l-ch2}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "kind": "switch",
+       "point": [
+        6100,
+        3550
+       ],
+       "device_id": "${uuid:i-ch2}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "kind": "waterproof_light",
+       "point": [
+        6600,
+        1200
+       ],
+       "device_id": "${uuid:l-sde}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:r1}",
+       "kind": "switch",
+       "point": [
+        5636,
+        2110
+       ],
+       "device_id": "${uuid:i-sde}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:cave}",
+       "kind": "waterproof_light",
+       "point": [
+        4000,
+        4000
+       ],
+       "device_id": "${uuid:l-cave}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${uuid:cave}",
+       "kind": "switch",
+       "point": [
+        125,
+        4400
+       ],
+       "device_id": "${uuid:i-cave}"
+      }
+     },
+     {
+      "command": "elec.link",
+      "input": {
+       "control_id": "${uuid:i-sejour}",
+       "target_ids": [
+        "${uuid:l-sejour}"
+       ]
+      }
+     },
+     {
+      "command": "elec.link",
+      "input": {
+       "control_id": "${uuid:i-cuisine}",
+       "target_ids": [
+        "${uuid:l-cuisine}"
+       ]
+      }
+     },
+     {
+      "command": "elec.link",
+      "input": {
+       "control_id": "${uuid:i-palier}",
+       "target_ids": [
+        "${uuid:l-palier}"
+       ]
+      }
+     },
+     {
+      "command": "elec.link",
+      "input": {
+       "control_id": "${uuid:i-ch1}",
+       "target_ids": [
+        "${uuid:l-ch1}"
+       ]
+      }
+     },
+     {
+      "command": "elec.link",
+      "input": {
+       "control_id": "${uuid:i-ch2}",
+       "target_ids": [
+        "${uuid:l-ch2}"
+       ]
+      }
+     },
+     {
+      "command": "elec.link",
+      "input": {
+       "control_id": "${uuid:i-sde}",
+       "target_ids": [
+        "${uuid:l-sde}"
+       ]
+      }
+     },
+     {
+      "command": "elec.link",
+      "input": {
+       "control_id": "${uuid:i-cave}",
+       "target_ids": [
+        "${uuid:l-cave}"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "propose": "Tableau et circuits",
+    "steps": [
+     {
+      "command": "elec.panel.create",
+      "input": {
+       "level_id": "${level}",
+       "point": [
+        500,
+        250
+       ],
+       "rows": 3,
+       "name": "Tableau principal",
+       "panel_id": "${uuid:tableau}"
+      }
+     },
+     {
+      "command": "elec.place",
+      "input": {
+       "level_id": "${level}",
+       "kind": "distribution_board",
+       "point": [
+        500,
+        125
+       ],
+       "device_id": "${uuid:sym-tableau}"
+      }
+     },
+     {
+      "command": "elec.panel.add_device",
+      "input": {
+       "panel_id": "${uuid:tableau}",
+       "kind": "rcd",
+       "rcd_type": "A",
+       "equipment_id": "${uuid:id-a}"
+      }
+     },
+     {
+      "command": "elec.panel.add_device",
+      "input": {
+       "panel_id": "${uuid:tableau}",
+       "kind": "rcd",
+       "rcd_type": "AC",
+       "equipment_id": "${uuid:id-ac}"
+      }
+     },
+     {
+      "command": "elec.panel.add_device",
+      "input": {
+       "panel_id": "${uuid:tableau}",
+       "kind": "rcd",
+       "rcd_type": "AC",
+       "equipment_id": "${uuid:id-ac2}"
+      }
+     },
+     {
+      "command": "elec.circuit.create",
+      "input": {
+       "panel_id": "${uuid:tableau}",
+       "usage": "lighting",
+       "circuit_id": "${uuid:c-ecl1}",
+       "rcd_id": "${uuid:id-a}"
+      }
+     },
+     {
+      "command": "elec.circuit.assign",
+      "input": {
+       "circuit_id": "${uuid:c-ecl1}",
+       "device_ids": [
+        "${uuid:l-sejour}",
+        "${uuid:l-cuisine}",
+        "${uuid:l-cave}"
+       ]
+      }
+     },
+     {
+      "command": "elec.circuit.create",
+      "input": {
+       "panel_id": "${uuid:tableau}",
+       "usage": "lighting",
+       "circuit_id": "${uuid:c-ecl2}",
+       "rcd_id": "${uuid:id-ac}"
+      }
+     },
+     {
+      "command": "elec.circuit.assign",
+      "input": {
+       "circuit_id": "${uuid:c-ecl2}",
+       "device_ids": [
+        "${uuid:l-palier}",
+        "${uuid:l-ch1}",
+        "${uuid:l-ch2}",
+        "${uuid:l-sde}"
+       ]
+      }
+     },
+     {
+      "command": "elec.circuit.create",
+      "input": {
+       "panel_id": "${uuid:tableau}",
+       "usage": "sockets",
+       "circuit_id": "${uuid:c-pc1}",
+       "rcd_id": "${uuid:id-ac}"
+      }
+     },
+     {
+      "command": "elec.circuit.assign",
+      "input": {
+       "circuit_id": "${uuid:c-pc1}",
+       "device_ids": [
+        "${uuid:pc-rdc-1}",
+        "${uuid:pc-rdc-2}",
+        "${uuid:pc-rdc-3}",
+        "${uuid:pc-rdc-4}",
+        "${uuid:pc-rdc-5}",
+        "${uuid:pc-rdc-6}",
+        "${uuid:pc-rdc-7}",
+        "${uuid:pc-cave-1}",
+        "${uuid:pc-cave-2}"
+       ]
+      }
+     },
+     {
+      "command": "elec.circuit.create",
+      "input": {
+       "panel_id": "${uuid:tableau}",
+       "usage": "sockets",
+       "circuit_id": "${uuid:c-pc2}",
+       "rcd_id": "${uuid:id-ac2}"
+      }
+     },
+     {
+      "command": "elec.circuit.assign",
+      "input": {
+       "circuit_id": "${uuid:c-pc2}",
+       "device_ids": [
+        "${uuid:pc-r1-1}",
+        "${uuid:pc-r1-2}",
+        "${uuid:pc-r1-3}",
+        "${uuid:pc-r1-4}",
+        "${uuid:pc-r1-5}",
+        "${uuid:pc-r1-6}",
+        "${uuid:pc-r1-7}",
+        "${uuid:pc-r1-8}",
+        "${uuid:pc-r1-9}"
+       ]
+      }
+     },
+     {
+      "command": "elec.circuit.create",
+      "input": {
+       "panel_id": "${uuid:tableau}",
+       "usage": "worktop_sockets",
+       "circuit_id": "${uuid:c-plan}",
+       "rcd_id": "${uuid:id-ac}"
+      }
+     },
+     {
+      "command": "elec.circuit.assign",
+      "input": {
+       "circuit_id": "${uuid:c-plan}",
+       "device_ids": [
+        "${uuid:ks-8}",
+        "${uuid:ks-9}",
+        "${uuid:ks-10}",
+        "${uuid:ks-11}"
+       ]
+      }
+     },
+     {
+      "command": "elec.circuit.create",
+      "input": {
+       "panel_id": "${uuid:tableau}",
+       "usage": "other",
+       "circuit_id": "${uuid:c-froid}",
+       "rcd_id": "${uuid:id-ac}",
+       "label": "Réfrigérateur",
+       "section_mm2": 2.5,
+       "breaker_a": 20
+      }
+     },
+     {
+      "command": "elec.circuit.assign",
+      "input": {
+       "circuit_id": "${uuid:c-froid}",
+       "device_ids": [
+        "${uuid:ks-7}"
+       ]
+      }
+     },
+     {
+      "command": "elec.circuit.create",
+      "input": {
+       "panel_id": "${uuid:tableau}",
+       "usage": "other",
+       "circuit_id": "${uuid:c-hotte}",
+       "rcd_id": "${uuid:id-a}",
+       "label": "Hotte",
+       "section_mm2": 1.5,
+       "breaker_a": 16
+      }
+     },
+     {
+      "command": "elec.circuit.assign",
+      "input": {
+       "circuit_id": "${uuid:c-hotte}",
+       "device_ids": [
+        "${uuid:ks-6}"
+       ]
+      }
+     },
+     {
+      "command": "elec.circuit.create",
+      "input": {
+       "panel_id": "${uuid:tableau}",
+       "usage": "cooking",
+       "circuit_id": "${uuid:c-plaque}",
+       "rcd_id": "${uuid:id-a}"
+      }
+     },
+     {
+      "command": "elec.circuit.assign",
+      "input": {
+       "circuit_id": "${uuid:c-plaque}",
+       "device_ids": [
+        "${uuid:ks-4}"
+       ]
+      }
+     },
+     {
+      "command": "elec.circuit.create",
+      "input": {
+       "panel_id": "${uuid:tableau}",
+       "usage": "oven",
+       "circuit_id": "${uuid:c-four}",
+       "rcd_id": "${uuid:id-a}"
+      }
+     },
+     {
+      "command": "elec.circuit.assign",
+      "input": {
+       "circuit_id": "${uuid:c-four}",
+       "device_ids": [
+        "${uuid:ks-5}"
+       ]
+      }
+     },
+     {
+      "command": "elec.circuit.create",
+      "input": {
+       "panel_id": "${uuid:tableau}",
+       "usage": "dishwasher",
+       "circuit_id": "${uuid:c-lv}",
+       "rcd_id": "${uuid:id-a}"
+      }
+     },
+     {
+      "command": "elec.circuit.assign",
+      "input": {
+       "circuit_id": "${uuid:c-lv}",
+       "device_ids": [
+        "${uuid:ks-2}"
+       ]
+      }
+     },
+     {
+      "command": "elec.circuit.create",
+      "input": {
+       "panel_id": "${uuid:tableau}",
+       "usage": "water_heater",
+       "circuit_id": "${uuid:c-ballon}",
+       "rcd_id": "${uuid:id-ac2}"
+      }
+     },
+     {
+      "command": "elec.circuit.assign",
+      "input": {
+       "circuit_id": "${uuid:c-ballon}",
+       "device_ids": [
+        "${uuid:el-ballon}"
+       ]
+      }
+     },
+     {
+      "command": "elec.circuit.create",
+      "input": {
+       "panel_id": "${uuid:tableau}",
+       "usage": "ventilation",
+       "circuit_id": "${uuid:c-vmc}",
+       "rcd_id": "${uuid:id-ac2}",
+       "section_mm2": 1.5,
+       "breaker_a": 2
+      }
+     },
+     {
+      "command": "elec.circuit.assign",
+      "input": {
+       "circuit_id": "${uuid:c-vmc}",
+       "device_ids": [
+        "${uuid:vmc-sde}"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "tool": "elec.circuit.list",
+    "input": {}
+   }
+  ],
+  "7": [
+   {
+    "tool": "layer.list",
+    "input": {},
+    "save": {
+     "c-murs": "layers.0.layer_id",
+     "c-baies": "layers.1.layer_id",
+     "c-pieces": "layers.2.layer_id",
+     "c-planchers": "layers.3.layer_id",
+     "c-escaliers": "layers.4.layer_id",
+     "c-elec": "layers.5.layer_id",
+     "c-plomb": "layers.6.layer_id",
+     "c-meubles": "layers.7.layer_id",
+     "c-cotes": "layers.8.layer_id",
+     "c-textes": "layers.9.layer_id"
+    }
+   },
+   {
+    "propose": "Vues du dossier",
+    "steps": [
+     {
+      "command": "view.save",
+      "input": {
+       "name": "Plan de toiture",
+       "level_id": "${uuid:r1}",
+       "style_id": "toiture",
+       "scale": "1:50",
+       "view_id": "${uuid:v-toit}",
+       "layers": [
+        "${c-murs}"
+       ]
+      }
+     },
+     {
+      "command": "view.save",
+      "input": {
+       "name": "Plan coté Cave",
+       "level_id": "${uuid:cave}",
+       "style_id": "standard",
+       "scale": "1:50",
+       "view_id": "${uuid:v-cave}",
+       "layers": [
+        "${c-murs}",
+        "${c-baies}",
+        "${c-pieces}",
+        "${c-planchers}",
+        "${c-escaliers}",
+        "${c-meubles}",
+        "${c-cotes}",
+        "${c-textes}"
+       ]
+      }
+     },
+     {
+      "command": "view.save",
+      "input": {
+       "name": "Plan coté RDC",
+       "level_id": "${level}",
+       "style_id": "standard",
+       "scale": "1:50",
+       "view_id": "${uuid:v-rdc}",
+       "layers": [
+        "${c-murs}",
+        "${c-baies}",
+        "${c-pieces}",
+        "${c-planchers}",
+        "${c-escaliers}",
+        "${c-meubles}",
+        "${c-cotes}",
+        "${c-textes}"
+       ]
+      }
+     },
+     {
+      "command": "view.save",
+      "input": {
+       "name": "Plan coté R+1",
+       "level_id": "${uuid:r1}",
+       "style_id": "standard",
+       "scale": "1:50",
+       "view_id": "${uuid:v-r1}",
+       "layers": [
+        "${c-murs}",
+        "${c-baies}",
+        "${c-pieces}",
+        "${c-planchers}",
+        "${c-escaliers}",
+        "${c-meubles}",
+        "${c-cotes}",
+        "${c-textes}"
+       ]
+      }
+     },
+     {
+      "command": "view.save",
+      "input": {
+       "name": "Électricité Cave",
+       "level_id": "${uuid:cave}",
+       "style_id": "electricite",
+       "scale": "1:50",
+       "view_id": "${uuid:e-cave}",
+       "layers": [
+        "${c-murs}",
+        "${c-baies}",
+        "${c-pieces}",
+        "${c-escaliers}",
+        "${c-elec}",
+        "${c-textes}"
+       ]
+      }
+     },
+     {
+      "command": "view.save",
+      "input": {
+       "name": "Électricité RDC",
+       "level_id": "${level}",
+       "style_id": "electricite",
+       "scale": "1:50",
+       "view_id": "${uuid:e-rdc}",
+       "layers": [
+        "${c-murs}",
+        "${c-baies}",
+        "${c-pieces}",
+        "${c-escaliers}",
+        "${c-elec}",
+        "${c-textes}"
+       ]
+      }
+     },
+     {
+      "command": "view.save",
+      "input": {
+       "name": "Électricité R+1",
+       "level_id": "${uuid:r1}",
+       "style_id": "electricite",
+       "scale": "1:50",
+       "view_id": "${uuid:e-r1}",
+       "layers": [
+        "${c-murs}",
+        "${c-baies}",
+        "${c-pieces}",
+        "${c-escaliers}",
+        "${c-elec}",
+        "${c-textes}"
+       ]
+      }
+     },
+     {
+      "command": "view.save",
+      "input": {
+       "name": "Plomberie Cave",
+       "level_id": "${uuid:cave}",
+       "style_id": "plomberie",
+       "scale": "1:50",
+       "view_id": "${uuid:p-cave}",
+       "layers": [
+        "${c-murs}",
+        "${c-baies}",
+        "${c-pieces}",
+        "${c-escaliers}",
+        "${c-plomb}",
+        "${c-textes}"
+       ]
+      }
+     },
+     {
+      "command": "view.save",
+      "input": {
+       "name": "Plomberie RDC",
+       "level_id": "${level}",
+       "style_id": "plomberie",
+       "scale": "1:50",
+       "view_id": "${uuid:p-rdc}",
+       "layers": [
+        "${c-murs}",
+        "${c-baies}",
+        "${c-pieces}",
+        "${c-escaliers}",
+        "${c-plomb}",
+        "${c-textes}"
+       ]
+      }
+     },
+     {
+      "command": "view.save",
+      "input": {
+       "name": "Plomberie R+1",
+       "level_id": "${uuid:r1}",
+       "style_id": "plomberie",
+       "scale": "1:50",
+       "view_id": "${uuid:p-r1}",
+       "layers": [
+        "${c-murs}",
+        "${c-baies}",
+        "${c-pieces}",
+        "${c-escaliers}",
+        "${c-plomb}",
+        "${c-textes}"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "tool": "view.apply",
+    "input": {
+     "view_id": "${uuid:v-cave}"
+    }
+   },
+   {
+    "propose": "Cotes Cave",
+    "steps": [
+     {
+      "command": "dimension.auto",
+      "input": {
+       "view_id": "plan"
+      }
+     }
+    ]
+   },
+   {
+    "tool": "view.apply",
+    "input": {
+     "view_id": "${uuid:v-rdc}"
+    }
+   },
+   {
+    "propose": "Cotes RDC",
+    "steps": [
+     {
+      "command": "dimension.auto",
+      "input": {
+       "view_id": "plan"
+      }
+     }
+    ]
+   },
+   {
+    "tool": "view.apply",
+    "input": {
+     "view_id": "${uuid:v-r1}"
+    }
+   },
+   {
+    "propose": "Cotes R+1",
+    "steps": [
+     {
+      "command": "dimension.auto",
+      "input": {
+       "view_id": "plan"
+      }
+     }
+    ]
+   },
+   {
+    "propose": "Élévations de la cuisine",
+    "steps": [
+     {
+      "command": "kitchen.elevations",
+      "input": {
+       "level_id": "${level}",
+       "ids": [
+        "${uuid:ec-1}",
+        "${uuid:ec-2}"
+       ]
+      }
+     },
+     {
+      "command": "elevation.update",
+      "input": {
+       "view_id": "${uuid:ec-1}",
+       "scale": 20,
+       "name": "D"
+      }
+     },
+     {
+      "command": "elevation.update",
+      "input": {
+       "view_id": "${uuid:ec-2}",
+       "scale": 20,
+       "name": "E"
+      }
+     }
+    ]
+   },
+   {
+    "propose": "Façades, coupes et plan de masse",
+    "steps": [
+     {
+      "command": "elevation.create",
+      "input": {
+       "kind": "facade",
+       "direction": "south",
+       "name": "Façade sud (avant)",
+       "scale": 50,
+       "ids": [
+        "${uuid:fa-south}"
+       ]
+      }
+     },
+     {
+      "command": "elevation.create",
+      "input": {
+       "kind": "facade",
+       "direction": "north",
+       "name": "Façade nord (arrière)",
+       "scale": 50,
+       "ids": [
+        "${uuid:fa-north}"
+       ]
+      }
+     },
+     {
+      "command": "elevation.create",
+      "input": {
+       "kind": "facade",
+       "direction": "west",
+       "name": "Façade ouest (côté)",
+       "scale": 50,
+       "ids": [
+        "${uuid:fa-west}"
+       ]
+      }
+     },
+     {
+      "command": "elevation.create",
+      "input": {
+       "kind": "facade",
+       "direction": "east",
+       "name": "Façade est (côté)",
+       "scale": 50,
+       "ids": [
+        "${uuid:fa-east}"
+       ]
+      }
+     },
+     {
+      "command": "section.create",
+      "input": {
+       "level_id": "${level}",
+       "line": [
+        [
+         3500,
+         -1550
+        ],
+        [
+         3500,
+         8050
+        ]
+       ],
+       "look": "left",
+       "name": "A",
+       "scale": 50,
+       "view_id": "${uuid:co-a}"
+      }
+     },
+     {
+      "command": "section.create",
+      "input": {
+       "level_id": "${level}",
+       "line": [
+        [
+         6300,
+         -1550
+        ],
+        [
+         6300,
+         8050
+        ]
+       ],
+       "look": "right",
+       "name": "C",
+       "scale": 50,
+       "view_id": "${uuid:co-c}"
+      }
+     },
+     {
+      "command": "section.create",
+      "input": {
+       "level_id": "${level}",
+       "line": [
+        [
+         10400,
+         2900
+        ],
+        [
+         -2400,
+         2900
+        ]
+       ],
+       "look": "left",
+       "name": "B",
+       "scale": 50,
+       "view_id": "${uuid:co-b}"
+      }
+     },
+     {
+      "command": "siteplan.create",
+      "input": {
+       "name": "Plan de masse",
+       "scale": 200,
+       "view_id": "${uuid:masse}"
+      }
+     },
+     {
+      "command": "siteplan.setback_dims",
+      "input": {
+       "view_id": "${uuid:masse}"
+      }
+     }
+    ]
+   }
+  ],
+  "8": [
+   {
+    "propose": "Feuilles de plans",
+    "steps": [
+     {
+      "command": "sheet.create",
+      "input": {
+       "name": "Plan coté Cave",
+       "format": "A2",
+       "orientation": "landscape",
+       "sheet_id": "${uuid:f-cave}"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-cave}",
+       "view_id": "${uuid:v-cave}",
+       "rect_mm": [
+        101,
+        75,
+        392,
+        330
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "titleblock.apply",
+      "input": {
+       "sheet_ids": [
+        "${uuid:f-cave}"
+       ],
+       "titleblock_id": "compact"
+      }
+     },
+     {
+      "command": "titleblock.set_fields",
+      "input": {
+       "sheet_id": "${uuid:f-cave}",
+       "fields": {
+        "phase": "Projet",
+        "drawn_by": "Agent témoin"
+       }
+      }
+     },
+     {
+      "command": "sheet.create",
+      "input": {
+       "name": "Plan coté RDC",
+       "format": "A2",
+       "orientation": "landscape",
+       "sheet_id": "${uuid:f-rdc}"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-rdc}",
+       "view_id": "${uuid:v-rdc}",
+       "rect_mm": [
+        101,
+        75,
+        392,
+        330
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "titleblock.apply",
+      "input": {
+       "sheet_ids": [
+        "${uuid:f-rdc}"
+       ],
+       "titleblock_id": "compact"
+      }
+     },
+     {
+      "command": "titleblock.set_fields",
+      "input": {
+       "sheet_id": "${uuid:f-rdc}",
+       "fields": {
+        "phase": "Projet",
+        "drawn_by": "Agent témoin"
+       }
+      }
+     },
+     {
+      "command": "sheet.create",
+      "input": {
+       "name": "Plan coté R+1",
+       "format": "A2",
+       "orientation": "landscape",
+       "sheet_id": "${uuid:f-r1}"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-r1}",
+       "view_id": "${uuid:v-r1}",
+       "rect_mm": [
+        101,
+        75,
+        392,
+        330
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "titleblock.apply",
+      "input": {
+       "sheet_ids": [
+        "${uuid:f-r1}"
+       ],
+       "titleblock_id": "compact"
+      }
+     },
+     {
+      "command": "titleblock.set_fields",
+      "input": {
+       "sheet_id": "${uuid:f-r1}",
+       "fields": {
+        "phase": "Projet",
+        "drawn_by": "Agent témoin"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "propose": "Feuilles techniques",
+    "steps": [
+     {
+      "command": "sheet.create",
+      "input": {
+       "name": "Plan électrique",
+       "format": "A2",
+       "orientation": "landscape",
+       "sheet_id": "${uuid:f-elec}"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-elec}",
+       "view_id": "${uuid:e-cave}",
+       "rect_mm": [
+        12,
+        190,
+        190,
+        215
+       ],
+       "scale": "1:50",
+       "networks": [
+        "electrical"
+       ]
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-elec}",
+       "view_id": "${uuid:e-rdc}",
+       "rect_mm": [
+        202,
+        190,
+        190,
+        215
+       ],
+       "scale": "1:50",
+       "networks": [
+        "electrical"
+       ]
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-elec}",
+       "view_id": "${uuid:e-r1}",
+       "rect_mm": [
+        392,
+        190,
+        190,
+        215
+       ],
+       "scale": "1:50",
+       "networks": [
+        "electrical"
+       ]
+      }
+     },
+     {
+      "command": "titleblock.apply",
+      "input": {
+       "sheet_ids": [
+        "${uuid:f-elec}"
+       ],
+       "titleblock_id": "compact"
+      }
+     },
+     {
+      "command": "titleblock.set_fields",
+      "input": {
+       "sheet_id": "${uuid:f-elec}",
+       "fields": {
+        "phase": "Projet",
+        "drawn_by": "Agent témoin"
+       }
+      }
+     },
+     {
+      "command": "legend.create",
+      "input": {
+       "view_id": "${uuid:f-elec}",
+       "categories": [
+        "electrical"
+       ],
+       "point": [
+        25,
+        180
+       ],
+       "size_mm": 2.5
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-elec}",
+       "view_id": "${uuid:co-b}",
+       "rect_mm": [
+        130,
+        15,
+        240,
+        175
+       ],
+       "scale": "1:75",
+       "networks": [
+        "electrical"
+       ]
+      }
+     },
+     {
+      "command": "sheet.create",
+      "input": {
+       "name": "Plan de plomberie",
+       "format": "A2",
+       "orientation": "landscape",
+       "sheet_id": "${uuid:f-plomb}"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-plomb}",
+       "view_id": "${uuid:p-cave}",
+       "rect_mm": [
+        12,
+        190,
+        190,
+        215
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-plomb}",
+       "view_id": "${uuid:p-rdc}",
+       "rect_mm": [
+        202,
+        190,
+        190,
+        215
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-plomb}",
+       "view_id": "${uuid:p-r1}",
+       "rect_mm": [
+        392,
+        190,
+        190,
+        215
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "titleblock.apply",
+      "input": {
+       "sheet_ids": [
+        "${uuid:f-plomb}"
+       ],
+       "titleblock_id": "compact"
+      }
+     },
+     {
+      "command": "titleblock.set_fields",
+      "input": {
+       "sheet_id": "${uuid:f-plomb}",
+       "fields": {
+        "phase": "Projet",
+        "drawn_by": "Agent témoin"
+       }
+      }
+     },
+     {
+      "command": "legend.create",
+      "input": {
+       "view_id": "${uuid:f-plomb}",
+       "categories": [
+        "plumbing"
+       ],
+       "point": [
+        25,
+        180
+       ],
+       "size_mm": 2.5
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-plomb}",
+       "view_id": "${uuid:co-c}",
+       "rect_mm": [
+        130,
+        15,
+        240,
+        175
+       ],
+       "scale": "1:75",
+       "networks": [
+        "plumbing"
+       ]
+      }
+     },
+     {
+      "command": "sheet.create",
+      "input": {
+       "name": "Élévations de cuisine",
+       "format": "A2",
+       "orientation": "landscape",
+       "sheet_id": "${uuid:f-cuis}"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-cuis}",
+       "view_id": "${uuid:ec-1}",
+       "rect_mm": [
+        15,
+        215,
+        564,
+        190
+       ],
+       "scale": "1:20"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-cuis}",
+       "view_id": "${uuid:ec-2}",
+       "rect_mm": [
+        15,
+        15,
+        385,
+        190
+       ],
+       "scale": "1:20"
+      }
+     },
+     {
+      "command": "titleblock.apply",
+      "input": {
+       "sheet_ids": [
+        "${uuid:f-cuis}"
+       ],
+       "titleblock_id": "compact"
+      }
+     },
+     {
+      "command": "titleblock.set_fields",
+      "input": {
+       "sheet_id": "${uuid:f-cuis}",
+       "fields": {
+        "phase": "Projet",
+        "drawn_by": "Agent témoin"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "propose": "Feuilles des vues verticales",
+    "steps": [
+     {
+      "command": "sheet.create",
+      "input": {
+       "name": "Façades",
+       "format": "A2",
+       "orientation": "landscape",
+       "sheet_id": "${uuid:f-fac}"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-fac}",
+       "view_id": "${uuid:fa-south}",
+       "rect_mm": [
+        15,
+        215,
+        280,
+        190
+       ],
+       "scale": "1:75"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-fac}",
+       "view_id": "${uuid:fa-north}",
+       "rect_mm": [
+        299,
+        215,
+        280,
+        190
+       ],
+       "scale": "1:75"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-fac}",
+       "view_id": "${uuid:fa-west}",
+       "rect_mm": [
+        15,
+        20,
+        190,
+        190
+       ],
+       "scale": "1:75"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-fac}",
+       "view_id": "${uuid:fa-east}",
+       "rect_mm": [
+        205,
+        20,
+        190,
+        190
+       ],
+       "scale": "1:75"
+      }
+     },
+     {
+      "command": "titleblock.apply",
+      "input": {
+       "sheet_ids": [
+        "${uuid:f-fac}"
+       ],
+       "titleblock_id": "compact"
+      }
+     },
+     {
+      "command": "titleblock.set_fields",
+      "input": {
+       "sheet_id": "${uuid:f-fac}",
+       "fields": {
+        "phase": "Projet",
+        "drawn_by": "Agent témoin"
+       }
+      }
+     },
+     {
+      "command": "legend.create",
+      "input": {
+       "view_id": "${uuid:f-fac}",
+       "categories": [
+        "materials"
+       ],
+       "point": [
+        410,
+        200
+       ],
+       "size_mm": 2.5
+      }
+     },
+     {
+      "command": "sheet.create",
+      "input": {
+       "name": "Coupes",
+       "format": "A2",
+       "orientation": "landscape",
+       "sheet_id": "${uuid:f-coupes}"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-coupes}",
+       "view_id": "${uuid:co-a}",
+       "rect_mm": [
+        15,
+        75,
+        280,
+        330
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-coupes}",
+       "view_id": "${uuid:co-b}",
+       "rect_mm": [
+        299,
+        75,
+        280,
+        330
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "titleblock.apply",
+      "input": {
+       "sheet_ids": [
+        "${uuid:f-coupes}"
+       ],
+       "titleblock_id": "compact"
+      }
+     },
+     {
+      "command": "titleblock.set_fields",
+      "input": {
+       "sheet_id": "${uuid:f-coupes}",
+       "fields": {
+        "phase": "Projet",
+        "drawn_by": "Agent témoin"
+       }
+      }
+     },
+     {
+      "command": "sheet.create",
+      "input": {
+       "name": "Plan de masse",
+       "format": "A3",
+       "orientation": "landscape",
+       "sheet_id": "${uuid:f-masse}"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-masse}",
+       "view_id": "${uuid:masse}",
+       "rect_mm": [
+        15,
+        62,
+        390,
+        225
+       ],
+       "scale": "1:100"
+      }
+     },
+     {
+      "command": "titleblock.apply",
+      "input": {
+       "sheet_ids": [
+        "${uuid:f-masse}"
+       ],
+       "titleblock_id": "compact"
+      }
+     },
+     {
+      "command": "titleblock.set_fields",
+      "input": {
+       "sheet_id": "${uuid:f-masse}",
+       "fields": {
+        "phase": "Projet",
+        "drawn_by": "Agent témoin"
+       }
+      }
+     },
+     {
+      "command": "sheet.create",
+      "input": {
+       "name": "Schéma unifilaire",
+       "format": "A2",
+       "orientation": "landscape",
+       "sheet_id": "${uuid:f-uni}"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-uni}",
+       "view_id": "${uuid:tableau}",
+       "rect_mm": [
+        15,
+        75,
+        564,
+        330
+       ],
+       "scale": "1:1"
+      }
+     },
+     {
+      "command": "titleblock.apply",
+      "input": {
+       "sheet_ids": [
+        "${uuid:f-uni}"
+       ],
+       "titleblock_id": "compact"
+      }
+     },
+     {
+      "command": "titleblock.set_fields",
+      "input": {
+       "sheet_id": "${uuid:f-uni}",
+       "fields": {
+        "phase": "Projet",
+        "drawn_by": "Agent témoin"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "propose": "Planche A0 architecture",
+    "steps": [
+     {
+      "command": "sheet.create",
+      "input": {
+       "name": "Dossier 1 : architecture",
+       "format": "A0",
+       "orientation": "landscape",
+       "sheet_id": "${uuid:f-a0}"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0}",
+       "view_id": "${uuid:v-cave}",
+       "rect_mm": [
+        20,
+        560,
+        384,
+        268
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0}",
+       "view_id": "${uuid:v-rdc}",
+       "rect_mm": [
+        404,
+        560,
+        384,
+        268
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0}",
+       "view_id": "${uuid:v-r1}",
+       "rect_mm": [
+        788,
+        560,
+        384,
+        268
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0}",
+       "view_id": "${uuid:co-a}",
+       "rect_mm": [
+        20,
+        290,
+        290,
+        260
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0}",
+       "view_id": "${uuid:co-b}",
+       "rect_mm": [
+        310,
+        290,
+        290,
+        260
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0}",
+       "view_id": "${uuid:fa-south}",
+       "rect_mm": [
+        600,
+        290,
+        285,
+        260
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0}",
+       "view_id": "${uuid:fa-north}",
+       "rect_mm": [
+        885,
+        290,
+        285,
+        260
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0}",
+       "view_id": "${uuid:fa-west}",
+       "rect_mm": [
+        20,
+        20,
+        250,
+        260
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0}",
+       "view_id": "${uuid:fa-east}",
+       "rect_mm": [
+        270,
+        20,
+        250,
+        260
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0}",
+       "view_id": "${uuid:v-toit}",
+       "rect_mm": [
+        520,
+        20,
+        230,
+        260
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0}",
+       "view_id": "${uuid:masse}",
+       "rect_mm": [
+        750,
+        85,
+        200,
+        195
+       ],
+       "scale": "1:200"
+      }
+     },
+     {
+      "command": "titleblock.apply",
+      "input": {
+       "sheet_ids": [
+        "${uuid:f-a0}"
+       ],
+       "titleblock_id": "compact"
+      }
+     },
+     {
+      "command": "titleblock.set_fields",
+      "input": {
+       "sheet_id": "${uuid:f-a0}",
+       "fields": {
+        "phase": "Projet",
+        "drawn_by": "Agent témoin"
+       }
+      }
+     },
+     {
+      "command": "legend.create",
+      "input": {
+       "view_id": "${uuid:f-a0}",
+       "categories": [
+        "materials"
+       ],
+       "point": [
+        1040,
+        280
+       ],
+       "size_mm": 2.5
+      }
+     },
+     {
+      "command": "schedule.create",
+      "input": {
+       "category": "rooms",
+       "schedule_id": "${uuid:nom-rooms}",
+       "name": "Surfaces des pièces"
+      }
+     },
+     {
+      "command": "schedule.create",
+      "input": {
+       "category": "doors",
+       "schedule_id": "${uuid:nom-doors}",
+       "name": "Portes",
+       "numbering": {
+        "pattern": "P{level}{n:02}"
+       }
+      }
+     },
+     {
+      "command": "schedule.create",
+      "input": {
+       "category": "windows",
+       "schedule_id": "${uuid:nom-windows}",
+       "name": "Fenêtres",
+       "numbering": {
+        "pattern": "F{level}{n:02}"
+       }
+      }
+     },
+     {
+      "command": "schedule.place",
+      "input": {
+       "schedule_id": "${uuid:nom-rooms}",
+       "sheet_id": "${uuid:f-a0}",
+       "position": [
+        955,
+        280
+       ],
+       "text_mm": 2.2,
+       "table_id": "${uuid:tab-rooms}"
+      }
+     },
+     {
+      "command": "schedule.place",
+      "input": {
+       "schedule_id": "${uuid:nom-doors}",
+       "sheet_id": "${uuid:f-a0}",
+       "position": [
+        955,
+        220
+       ],
+       "text_mm": 2.2,
+       "table_id": "${uuid:tab-doors}"
+      }
+     },
+     {
+      "command": "schedule.place",
+      "input": {
+       "schedule_id": "${uuid:nom-windows}",
+       "sheet_id": "${uuid:f-a0}",
+       "position": [
+        955,
+        150
+       ],
+       "text_mm": 2.2,
+       "table_id": "${uuid:tab-windows}"
+      }
+     }
+    ]
+   },
+   {
+    "propose": "Planche A0 réseaux et cuisine",
+    "steps": [
+     {
+      "command": "sheet.create",
+      "input": {
+       "name": "Dossier 2 : réseaux",
+       "format": "A0",
+       "orientation": "landscape",
+       "sheet_id": "${uuid:f-a0b}"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:e-cave}",
+       "rect_mm": [
+        20,
+        575,
+        235,
+        250
+       ],
+       "scale": "1:50",
+       "networks": [
+        "electrical"
+       ]
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:e-rdc}",
+       "rect_mm": [
+        255,
+        575,
+        235,
+        250
+       ],
+       "scale": "1:50",
+       "networks": [
+        "electrical"
+       ]
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:e-r1}",
+       "rect_mm": [
+        490,
+        575,
+        235,
+        250
+       ],
+       "scale": "1:50",
+       "networks": [
+        "electrical"
+       ]
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:p-cave}",
+       "rect_mm": [
+        20,
+        320,
+        235,
+        250
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:p-rdc}",
+       "rect_mm": [
+        255,
+        320,
+        235,
+        250
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:p-r1}",
+       "rect_mm": [
+        490,
+        320,
+        235,
+        250
+       ],
+       "scale": "1:50"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:co-b}",
+       "rect_mm": [
+        20,
+        20,
+        258,
+        295
+       ],
+       "scale": "1:50",
+       "networks": [
+        "electrical"
+       ]
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:co-a}",
+       "rect_mm": [
+        278,
+        20,
+        228,
+        295
+       ],
+       "scale": "1:50",
+       "networks": [
+        "electrical"
+       ]
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:co-c}",
+       "rect_mm": [
+        506,
+        20,
+        228,
+        295
+       ],
+       "scale": "1:50",
+       "networks": [
+        "plumbing"
+       ]
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:ec-1}",
+       "rect_mm": [
+        735,
+        665,
+        435,
+        163
+       ],
+       "scale": "1:25"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:ec-2}",
+       "rect_mm": [
+        735,
+        498,
+        435,
+        163
+       ],
+       "scale": "1:25"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:tableau}",
+       "rect_mm": [
+        735,
+        85,
+        435,
+        150
+       ],
+       "scale": "1:1"
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:p-r1}",
+       "rect_mm": [
+        860,
+        335,
+        145,
+        155
+       ],
+       "scale": "1:20",
+       "center": [
+        6750,
+        700
+       ]
+      }
+     },
+     {
+      "command": "viewport.add",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "view_id": "${uuid:p-rdc}",
+       "rect_mm": [
+        1015,
+        335,
+        155,
+        155
+       ],
+       "scale": "1:20",
+       "center": [
+        6900,
+        700
+       ]
+      }
+     },
+     {
+      "command": "titleblock.apply",
+      "input": {
+       "sheet_ids": [
+        "${uuid:f-a0b}"
+       ],
+       "titleblock_id": "compact"
+      }
+     },
+     {
+      "command": "titleblock.set_fields",
+      "input": {
+       "sheet_id": "${uuid:f-a0b}",
+       "fields": {
+        "phase": "Projet",
+        "drawn_by": "Agent témoin"
+       }
+      }
+     },
+     {
+      "command": "legend.create",
+      "input": {
+       "view_id": "${uuid:f-a0b}",
+       "categories": [
+        "electrical"
+       ],
+       "point": [
+        740,
+        485
+       ],
+       "size_mm": 2.5
+      }
+     },
+     {
+      "command": "legend.create",
+      "input": {
+       "view_id": "${uuid:f-a0b}",
+       "categories": [
+        "plumbing"
+       ],
+       "point": [
+        740,
+        375
+       ],
+       "size_mm": 2.5
+      }
+     }
+    ]
+   },
+   {
+    "tool": "export.pdf",
+    "input": {
+     "path": "${out}/plan-cave.pdf",
+     "sheet_ids": [
+      "${uuid:f-cave}"
+     ]
+    }
+   },
+   {
+    "tool": "export.pdf",
+    "input": {
+     "path": "${out}/plan-rdc.pdf",
+     "sheet_ids": [
+      "${uuid:f-rdc}"
+     ]
+    }
+   },
+   {
+    "tool": "export.pdf",
+    "input": {
+     "path": "${out}/plan-etage.pdf",
+     "sheet_ids": [
+      "${uuid:f-r1}"
+     ]
+    }
+   },
+   {
+    "tool": "export.pdf",
+    "input": {
+     "path": "${out}/plan-electrique.pdf",
+     "sheet_ids": [
+      "${uuid:f-elec}"
+     ]
+    }
+   },
+   {
+    "tool": "export.pdf",
+    "input": {
+     "path": "${out}/schema-unifilaire.pdf",
+     "sheet_ids": [
+      "${uuid:f-uni}"
+     ]
+    }
+   },
+   {
+    "tool": "export.pdf",
+    "input": {
+     "path": "${out}/plan-plomberie.pdf",
+     "sheet_ids": [
+      "${uuid:f-plomb}"
+     ]
+    }
+   },
+   {
+    "tool": "export.pdf",
+    "input": {
+     "path": "${out}/elevations-cuisine.pdf",
+     "sheet_ids": [
+      "${uuid:f-cuis}"
+     ]
+    }
+   },
+   {
+    "tool": "export.pdf",
+    "input": {
+     "path": "${out}/facades.pdf",
+     "sheet_ids": [
+      "${uuid:f-fac}"
+     ]
+    }
+   },
+   {
+    "tool": "export.pdf",
+    "input": {
+     "path": "${out}/coupes.pdf",
+     "sheet_ids": [
+      "${uuid:f-coupes}"
+     ]
+    }
+   },
+   {
+    "tool": "export.pdf",
+    "input": {
+     "path": "${out}/plan-masse.pdf",
+     "sheet_ids": [
+      "${uuid:f-masse}"
+     ]
+    }
+   },
+   {
+    "tool": "export.pdf",
+    "input": {
+     "path": "${out}/dossier-a0.pdf",
+     "sheet_ids": [
+      "${uuid:f-a0}",
+      "${uuid:f-a0b}"
+     ]
+    }
+   },
+   {
+    "tool": "render.image",
+    "input": {
+     "path": "${out}/vue-3d-avant.png",
+     "width_px": 2400,
+     "height_px": 1500,
+     "watermark": true,
+     "camera": {
+      "position": [
+       -7000,
+       -11000,
+       6500
+      ],
+      "target": [
+       4000,
+       3000,
+       2200
+      ],
+      "fov_deg": 45
+     }
+    }
+   },
+   {
+    "tool": "render.image",
+    "input": {
+     "path": "${out}/vue-3d-arriere.png",
+     "width_px": 2400,
+     "height_px": 1500,
+     "watermark": true,
+     "camera": {
+      "position": [
+       16000,
+       17500,
+       7500
+      ],
+      "target": [
+       4000,
+       3500,
+       2200
+      ],
+      "fov_deg": 45
+     }
+    }
+   },
+   {
+    "propose": "Notice descriptive",
+    "steps": [
+     {
+      "command": "description.generate",
+      "input": {
+       "phase": "projected",
+       "language": "fr"
+      }
+     }
+    ]
+   },
+   {
+    "tool": "description.export",
+    "input": {
+     "path": "${out}/notice-descriptive.docx",
+     "format": "docx"
+    }
+   },
+   {
+    "tool": "export.ifc",
+    "input": {
+     "path": "${out}/maison.ifc"
+    }
+   },
+   {
+    "tool": "project.save",
+    "input": {
+     "path": "${out}/maison.plancraft"
+    }
+   }
+  ]
+ }
+}

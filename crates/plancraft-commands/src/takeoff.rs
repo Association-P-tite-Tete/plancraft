@@ -292,7 +292,7 @@ impl Ctx<'_> {
         let rule = self.rule(category)?;
         let quantity = match rule.unit.as_str() {
             // Une règle passée en unités compte les objets.
-            "u" if category != "electrical" => 1.0,
+            "u" if !matches!(category, "electrical" | "plumbing_fitting") => 1.0,
             _ => quantity,
         };
         Some(Line {
@@ -566,7 +566,9 @@ fn wall_lines(c: &Ctx<'_>, level: &Level, w: &Wall) -> Vec<Line> {
         _ => "wall_layer",
     };
     let threshold = c.rule(category).and_then(|r| r.deduct_openings_over_m2);
-    let face = (len * w.height / 1e6 - deducted(w, [0.0, len], threshold)).max(0.0);
+    // Contour découpé ou élevé par la toiture pour un mur attaché (S03.10/REQ-05).
+    let gross = crate::wall_roof::face_area(p, level, w) / 1e6;
+    let face = (gross - deducted(w, [0.0, len], threshold)).max(0.0);
     for (i, b) in w.bands(&p.wall_types).iter().enumerate() {
         out.extend(c.line(
             level,
@@ -1045,6 +1047,9 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
     cache.recomputed = recomputed;
     // Finitions : rapides, recalculées à chaque appel.
     out.extend(finish_lines(&c));
+    // Plomberie (S09.3/REQ-05) : tubes par tronçon et par pièce (chute par défaut), raccords
+    // par tronçon, appareils sanitaires ; recalculés à chaque appel.
+    out.extend(plumbing_lines(&c));
     // Câbles et protections des tableaux électriques (S08.5/REQ-05), recalculés à chaque appel.
     for l in crate::elec_bom::circuit_lines(p) {
         let Some(level) = p.levels.iter().find(|x| x.id == l.level_id) else {
@@ -1063,6 +1068,70 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
     }
     out.extend(finish_zone_lines(&c));
     out.extend(floor_layout_lines(&c));
+    out.extend(railing_lines(&c));
+    out
+}
+
+fn plumbing_lines(c: &Ctx<'_>) -> Vec<Line> {
+    use crate::plumb_bom::{analyse, fitting_kind, pipe_kind, DEFAULT_WASTE_PCT};
+    let a = analyse(c.p);
+    let level = |id: ProjectId| c.p.levels.iter().find(|l| l.id == id);
+    let mut out = Vec::new();
+    let mut runs: BTreeMap<(ProjectId, Option<ProjectId>), (ProjectId, String, f64)> =
+        BTreeMap::new();
+    for r in &a.runs {
+        runs.entry((r.pipe_id, r.room_id))
+            .or_insert((
+                r.level_id,
+                pipe_kind(r.network, r.material.as_deref(), r.dn),
+                0.0,
+            ))
+            .2 += r.length_mm;
+    }
+    for ((pipe, room), (lvl, kind, mm)) in runs {
+        let Some(l) = level(lvl) else { continue };
+        let part = format!(":{}", room.map(|r| r.to_string()).unwrap_or_default());
+        let m = mm * (1.0 + DEFAULT_WASTE_PCT / 100.0) / 1000.0;
+        out.extend(c.line(l, "plumbing_pipe", &part, Some(kind), None, m, room, pipe));
+    }
+    let mut fittings: BTreeMap<(ProjectId, String, Option<ProjectId>), (ProjectId, f64)> =
+        BTreeMap::new();
+    for f in &a.fittings {
+        fittings
+            .entry((f.pipe_id, fitting_kind(f), f.room_id))
+            .or_insert((f.level_id, 0.0))
+            .1 += 1.0;
+    }
+    for ((pipe, kind, room), (lvl, n)) in fittings {
+        let Some(l) = level(lvl) else { continue };
+        let part = format!(
+            ":{kind}:{}",
+            room.map(|r| r.to_string()).unwrap_or_default()
+        );
+        out.extend(c.line(
+            l,
+            "plumbing_fitting",
+            &part,
+            Some(kind),
+            None,
+            n,
+            room,
+            pipe,
+        ));
+    }
+    for f in &a.fixtures {
+        let Some(l) = level(f.level_id) else { continue };
+        out.extend(c.line(
+            l,
+            "plumbing_fixture",
+            "",
+            snake(&f.kind),
+            None,
+            1.0,
+            f.room_id,
+            f.fixture_id,
+        ));
+    }
     out
 }
 
@@ -1095,6 +1164,42 @@ fn finish_zone_lines(c: &Ctx<'_>) -> Vec<Line> {
                 room,
                 z.id,
             ));
+        }
+    }
+    out
+}
+
+/// Lignes des garde-corps (S03.8/REQ-08) : longueur développée en ml et poteaux en unités.
+fn railing_lines(c: &Ctx<'_>) -> Vec<Line> {
+    use crate::railing::CATEGORY;
+    let Some(rule) = c.rule(CATEGORY) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for level in &c.p.levels {
+        for r in &level.railings {
+            let l = crate::railing::layout(c.p, level, r);
+            let kind = serde_json::to_value(r.kind)
+                .ok()
+                .and_then(|v| v.as_str().map(str::to_owned));
+            let line = |part: &str, quantity: f64, unit: &str| Line {
+                line_id: format!("{CATEGORY}:{}{part}", r.id),
+                category: CATEGORY.to_owned(),
+                trade: rule.trade.clone(),
+                description_key: format!("takeoff-category-railing{}", part.replace(':', "-")),
+                label: None,
+                kind: kind.clone(),
+                material_id: None,
+                quantity: round(quantity, unit),
+                unit: unit.to_owned(),
+                room_id: None,
+                lot_id: c.lot(level, None),
+                level_id: level.id,
+                phase: c.phase(r.id),
+                object_ids: vec![r.id],
+            };
+            out.push(line("", l.length / 1000.0, "ml"));
+            out.push(line(":posts", l.posts.len() as f64, "u"));
         }
     }
     out

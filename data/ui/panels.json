@@ -42,6 +42,16 @@
       "help_id": "guide.start"
     },
     {
+      "id": "levels",
+      "component": "levels",
+      "icon": "levels",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["level.list", "layer.list"],
+      "help_id": "guide.levels"
+    },
+    {
       "id": "sheets",
       "component": "sheets",
       "icon": "sheet",
@@ -70,6 +80,26 @@
       "open": false,
       "refresh": ["lot.report"],
       "help_id": "guide.export"
+    },
+    {
+      "id": "rooms",
+      "component": "rooms",
+      "icon": "metier-rooms",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["surface.report", "lot.report"],
+      "help_id": "guide.rooms"
+    },
+    {
+      "id": "outline",
+      "component": "outline",
+      "icon": "layers",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["project.describe", "selection.get"],
+      "help_id": "guide.start"
     },
     {
       "id": "help",

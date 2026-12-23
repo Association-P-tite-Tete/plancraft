@@ -28,6 +28,7 @@ plumb-pipe-update-summary = Modifie un tronçon de réseau : tracé, diamètre, 
 plumb-pipe-delete-summary = Supprime un tronçon de réseau.
 plumb-pipe-restore-summary = Rétablit les tronçons de réseau d'un niveau (annulation).
 plumb-pipe-list-summary = Liste les tronçons de réseau avec leurs raccordements, leurs pentes et leurs traversées de murs et de planchers.
+plumb-bom-summary = Nomenclature plomberie : longueurs de tube par réseau, matériau et diamètre, raccords et appareils sanitaires, pour le chiffrage.
 plumb-check-summary = Contrôle les évacuations : pentes hors de la plage du référentiel, contre-pentes, diamètres trop petits.
 
 # Plomberie à la souris (S24.9)

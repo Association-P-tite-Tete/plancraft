@@ -199,18 +199,19 @@
 
 <style>
   .elec { padding: 6px 10px; display: flex; flex-direction: column; gap: 6px; }
-  h2 { font-family: var(--font-title); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; margin: 0; }
+  h2 { font-family: var(--font-title); font-size: 0.923rem; text-transform: uppercase; letter-spacing: 0.04em; margin: 0; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-  .rcd-name { font-size: 11px; color: var(--muted); }
+  .rcd-name { font-size: 0.846rem; color: var(--muted); }
   ul { list-style: none; margin: 2px 0; padding: 0; }
   li[data-elec-circuit] { border-left: 3px solid var(--trade-electricity, var(--accent)); margin: 2px 0; padding-left: 4px; }
   li.overloaded { border-left-color: var(--danger, #b00020); }
-  .row { display: flex; gap: 6px; width: 100%; border: none; background: none; text-align: left; font-size: 12px; }
+  .row { display: flex; gap: 6px; width: 100%; border: none; background: none; text-align: left; font-size: 0.923rem; }
   .num { font-weight: 600; }
   .spec, .count { color: var(--muted); }
-  .assign { font-size: 11px; }
-  .devices li { display: flex; justify-content: space-between; font-size: 11px; }
+  .assign { font-size: 0.846rem; }
+  .devices li { display: flex; justify-content: space-between; font-size: 0.846rem; }
+  .devices button { min-width: 24px; min-height: 24px; }
   .error { color: var(--danger, #b00020); }
   .notice, .empty { color: var(--muted); }
-  .new { display: flex; gap: 6px; font-size: 12px; align-items: center; }
+  .new { display: flex; gap: 6px; font-size: 0.923rem; align-items: center; }
 </style>

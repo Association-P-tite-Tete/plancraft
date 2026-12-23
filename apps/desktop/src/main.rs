@@ -8,6 +8,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod actions;
+mod export;
 mod input;
 mod layout;
 #[cfg(target_os = "linux")]
@@ -31,12 +32,17 @@ use crate::layout::Layout;
 
 /// Évènement envoyé aux panneaux quand l'état change.
 pub const REFRESH: &str = "plancraft://refresh";
+/// Évènement : la webview nommée prend le focus du clavier (S14.14).
+pub const FOCUS_REGION: &str = "plancraft://focus-region";
 /// Libellé de la fenêtre principale.
 pub const MAIN: &str = "main";
 /// Fenêtre Préférences (S25.2).
 pub const PREFS: &str = "preferences";
 /// Panneaux (webviews enfants) et leur ancre dans `index.html`.
 pub const PANELS: [&str; 6] = ["toolbar", "views", "rail", "side", "commandbar", "status"];
+
+/// Panneau de l'écran d'accueil (S25.1).
+const HOME: &str = "home";
 
 /// État partagé par la boucle d'évènements, le fil de rendu et les panneaux.
 pub struct Shell {
@@ -52,6 +58,13 @@ pub struct Shell {
     app: Mutex<Option<tauri::AppHandle>>,
     /// Hauteur de la barre de menus dans la fenêtre (Linux), en pixels logiques × 100.
     menu_top: std::sync::atomic::AtomicU32,
+    /// Hauteur du bandeau de proposition (S14.13), en pixels logiques × 100.
+    band: std::sync::atomic::AtomicU32,
+    /// Agrandissement du texte du système, × 100 (S14.14/REQ-06) ; 0 tant qu'il n'est pas mesuré.
+    text_scale: std::sync::atomic::AtomicU32,
+    /// Replace la fenêtre enfant de la vue (Linux) quand la disposition change.
+    #[cfg(target_os = "linux")]
+    place_view: Mutex<Option<Box<dyn Fn() + Send>>>,
 }
 
 impl Shell {
@@ -63,7 +76,27 @@ impl Shell {
     pub fn layout(&self, window: &tauri::Window) -> Option<Layout> {
         let (s, k) = (window.inner_size().ok()?, window.scale_factor().ok()?);
         let top = f64::from(self.menu_top.load(Ordering::SeqCst)) / 100.0;
-        Some(Layout::new(s.width, s.height, k).with_top(top))
+        let band = f64::from(self.band.load(Ordering::SeqCst)) / 100.0;
+        let text = f64::from(self.text_scale.load(Ordering::SeqCst)) / 100.0;
+        Some(
+            Layout::new(s.width, s.height, k)
+                .with_top(top)
+                .with_text(text)
+                .with_band(band),
+        )
+    }
+
+    /// Replace la fenêtre enfant de la vue, sur le fil principal.
+    #[cfg(target_os = "linux")]
+    fn place_view(&self) {
+        if let Some(place) = self
+            .place_view
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+        {
+            place();
+        }
     }
 
     /// Texte de l'interface.
@@ -108,11 +141,40 @@ impl Shell {
         self.refresh();
     }
 
-    /// Redessine la vue et prévient les panneaux.
+    /// Redessine la vue et prévient les panneaux. Le bandeau de proposition (S14.13) apparaît,
+    /// grandit ou disparaît : la vue et les panneaux sont replacés.
     pub fn refresh(&self) {
+        let band = (self.desktop().band_height() * 100.0) as u32;
+        let moved = self.band.swap(band, Ordering::SeqCst) != band;
         self.dirty.store(true, Ordering::SeqCst);
         if let Some(app) = self.app.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            if moved {
+                let handle = app.clone();
+                let _ = app.run_on_main_thread(move || {
+                    let shell = handle.state::<Arc<Shell>>();
+                    if let Some(w) = handle.get_window(MAIN) {
+                        place_panels(&shell, &w);
+                        #[cfg(target_os = "linux")]
+                        shell.place_view();
+                    }
+                    shell.dirty.store(true, Ordering::SeqCst);
+                });
+            }
+            self.place_home(app);
             let _ = app.emit(REFRESH, ());
+        }
+    }
+
+    /// Écran d'accueil (S25.1/REQ-01) : montré à la place de la vue plan quand aucun projet
+    /// n'est ouvert. Le cœur occupé ailleurs : visibilité reprise au rafraîchissement suivant.
+    fn place_home(&self, app: &tauri::AppHandle) {
+        let Ok(d) = self.desktop.try_lock() else {
+            return;
+        };
+        let open = d.doc().is_some();
+        drop(d);
+        if let Some(w) = app.get_webview(HOME) {
+            let _ = if open { w.hide() } else { w.show() };
         }
     }
 
@@ -201,6 +263,8 @@ struct UiState {
     sheet_edit: Value,
     /// Page demandée au panneau Aide par F1 (S25.4).
     help: plancraft_desktop::help::HelpRequest,
+    /// Proposition en attente et demande à l'assistant (S14.13).
+    proposal: plancraft_desktop::proposal::BandState,
 }
 
 #[tauri::command]
@@ -238,7 +302,53 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
         views: d.views_state(),
         sheet_edit: d.sheet_state(),
         help: d.help_state().clone(),
+        proposal: d.proposal_state(),
     })
+}
+
+/// Ouvre ou ferme le champ de demande à l'assistant (S14.13).
+#[tauri::command]
+fn ui_open_ask(shell: tauri::State<'_, Arc<Shell>>, open: bool) {
+    shell.desktop().open_ask(open);
+    shell.refresh();
+}
+
+/// Envoie une demande à l'assistant (S14.13/REQ-07) ; la réponse arrive par rafraîchissement.
+#[tauri::command]
+fn ui_ask(shell: tauri::State<'_, Arc<Shell>>, text: String) -> Result<(), UiError> {
+    let r = shell.desktop().ask(&text);
+    shell.refresh();
+    r
+}
+
+/// Valide la proposition montrée (S14.13/REQ-04).
+#[tauri::command]
+fn ui_apply_proposal(shell: tauri::State<'_, Arc<Shell>>, id: String) -> Result<Value, UiError> {
+    let r = shell.desktop().apply_proposal(&id);
+    shell.refresh();
+    r
+}
+
+/// Rejette la proposition montrée (S14.13/REQ-06).
+#[tauri::command]
+fn ui_discard_proposal(shell: tauri::State<'_, Arc<Shell>>, id: String) -> Result<Value, UiError> {
+    let r = shell.desktop().discard_proposal(&id);
+    shell.refresh();
+    r
+}
+
+/// Change un paramètre d'une commande proposée (S14.13/REQ-05).
+#[tauri::command]
+fn ui_revise_proposal(
+    shell: tauri::State<'_, Arc<Shell>>,
+    id: String,
+    step: usize,
+    name: String,
+    value: Value,
+) -> Result<(), UiError> {
+    let r = shell.desktop().revise_proposal(&id, step, &name, value);
+    shell.refresh();
+    r
 }
 
 /// F1 dans un panneau (S25.4/REQ-02) : aide de l'outil actif, sinon du panneau `panel` qui a
@@ -348,6 +458,39 @@ fn ui_type_length(shell: tauri::State<'_, Arc<Shell>>, text: String) -> Result<(
     let r = shell.desktop().type_length(&text);
     shell.refresh();
     r.map_err(err)
+}
+
+/// Texte validé dans le champ en place (S24.10/REQ-09, REQ-12) ; le clavier revient à la vue.
+#[tauri::command]
+fn ui_annotation_text(
+    app: tauri::AppHandle,
+    shell: tauri::State<'_, Arc<Shell>>,
+    text: String,
+) -> Result<(), String> {
+    let r = shell.desktop().annotation_text(&text);
+    focus_view(&app);
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Champ de texte en place abandonné (Échap).
+#[tauri::command]
+fn ui_cancel_text(
+    app: tauri::AppHandle,
+    shell: tauri::State<'_, Arc<Shell>>,
+) -> Result<(), String> {
+    let r = shell.desktop().cancel_text();
+    focus_view(&app);
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Clavier rendu à la fenêtre (vue plan) après une saisie dans un panneau.
+fn focus_view(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_window(MAIN) {
+        let _ = w.set_focus();
+    }
+    input::focus_view(app);
 }
 
 /// Outil exécuté d'un geste, bouton Appliquer de la barre de commande (plan de travail,
@@ -490,6 +633,37 @@ fn ui_replace_all(
     r.map_err(err)
 }
 
+/// Écran d'accueil (S25.1) : récents, gabarits, pays et valeurs par défaut de l'assistant.
+#[tauri::command]
+fn ui_home(shell: tauri::State<'_, Arc<Shell>>) -> Result<Value, String> {
+    shell.desktop().home().map_err(err)
+}
+
+/// Crée le projet de l'assistant (REQ-09).
+#[tauri::command]
+fn ui_create_project(
+    shell: tauri::State<'_, Arc<Shell>>,
+    answers: Value,
+) -> Result<String, String> {
+    let r = shell.desktop().create_project(answers);
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Retire un récent (REQ-05).
+#[tauri::command]
+fn ui_forget_recent(shell: tauri::State<'_, Arc<Shell>>, path: String) -> Result<Value, String> {
+    let r = shell.desktop().forget_recent(&path);
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Ouvre un récent (REQ-02), comme un fichier passé en argument.
+#[tauri::command]
+fn ui_open_recent(app: tauri::AppHandle, path: String) {
+    actions::open_path(&app, &path);
+}
+
 /// Fenêtre Préférences (S25.2) : schéma, groupes et valeurs.
 #[tauri::command]
 fn ui_prefs(shell: tauri::State<'_, Arc<Shell>>) -> Result<Value, String> {
@@ -519,6 +693,43 @@ fn ui_reset_prefs(shell: tauri::State<'_, Arc<Shell>>, keys: Vec<String>) -> Res
 }
 
 #[tauri::command]
+fn ui_export_dialog(
+    shell: tauri::State<'_, Arc<Shell>>,
+) -> Result<plancraft_desktop::export::ExportDialog, UiError> {
+    shell.desktop().export_dialog()
+}
+
+#[tauri::command]
+fn ui_export_status(
+    shell: tauri::State<'_, Arc<Shell>>,
+) -> plancraft_desktop::export::ExportStatus {
+    shell.desktop().export_status()
+}
+
+#[tauri::command]
+fn ui_export_cancel(shell: tauri::State<'_, Arc<Shell>>) {
+    shell.desktop().export_cancel();
+}
+
+#[tauri::command]
+async fn ui_export(
+    app: tauri::AppHandle,
+    request: Value,
+) -> Result<Option<plancraft_desktop::export::ExportStatus>, UiError> {
+    export::start(&app, request).await
+}
+
+#[tauri::command]
+async fn ui_print(app: tauri::AppHandle, sheet_ids: Option<Vec<String>>) -> Result<(), UiError> {
+    export::print(&app, sheet_ids)
+}
+
+#[tauri::command]
+fn ui_close_dialog(window: tauri::Window) {
+    let _ = window.close();
+}
+
+#[tauri::command]
 fn ui_action(app: tauri::AppHandle, name: String) {
     actions::run(&app, &name);
 }
@@ -535,6 +746,68 @@ fn file_arguments(args: &[String], cwd: &std::path::Path) -> Vec<String> {
         .collect()
 }
 
+/// Touche passée à la vue de dessin par le relais clavier d'un panneau (S14.14/REQ-01).
+#[tauri::command]
+fn ui_key(shell: tauri::State<'_, Arc<Shell>>, key: String) -> Result<(), String> {
+    let r = shell.desktop().key(&key);
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Zones de la fenêtre dans l'ordre de F6 : rail et palette, vue (son relais clavier est dans la
+/// barre des onglets), barre de commande, panneaux, barre d'outils.
+const REGIONS: [&str; 5] = ["rail", "views", "commandbar", "side", "toolbar"];
+
+/// Zone suivante après `from`, ou la précédente (`back`).
+fn next_region(from: &str, back: bool) -> &'static str {
+    let n = REGIONS.len();
+    match REGIONS.iter().position(|r| *r == from) {
+        Some(i) => REGIONS[(i + if back { n - 1 } else { 1 }) % n],
+        None if back => REGIONS[n - 1],
+        None => REGIONS[0],
+    }
+}
+
+/// Donne le focus du clavier à la zone suivante de la fenêtre (F6, S14.14/REQ-01).
+pub fn focus_region(app: &tauri::AppHandle, from: &str, back: bool) {
+    let to = next_region(from, back);
+    let Some(w) = app
+        .get_window(MAIN)
+        .and_then(|window| window.get_webview(to))
+    else {
+        return;
+    };
+    if let Err(e) = w.set_focus() {
+        eprintln!("plancraft : focus de la zone {to} : {e}");
+    }
+    let _ = app.emit(FOCUS_REGION, to);
+}
+
+#[tauri::command]
+fn ui_focus_region(app: tauri::AppHandle, from: String, back: bool) {
+    focus_region(&app, &from, back);
+}
+
+/// Agrandissement du texte mesuré par un panneau (S14.14/REQ-06) : `pixels` = pixels physiques
+/// par pixel de style × taille du texte rapportée à la taille normale. Bandes et panneaux suivent.
+#[tauri::command]
+fn ui_text_scale(app: tauri::AppHandle, shell: tauri::State<'_, Arc<Shell>>, pixels: f64) {
+    let Some(window) = app.get_window(MAIN) else {
+        return;
+    };
+    let text = pixels / window.scale_factor().unwrap_or(1.0);
+    if !text.is_finite() {
+        return;
+    }
+    let value = (text.clamp(1.0, layout::TEXT_MAX) * 100.0).round() as u32;
+    if shell.text_scale.swap(value, Ordering::SeqCst) != value {
+        place_panels(&shell, &window);
+        #[cfg(target_os = "linux")]
+        shell.place_view();
+        shell.dirty.store(true, Ordering::SeqCst);
+    }
+}
+
 /// Place les panneaux autour de la vue.
 fn place_panels(shell: &Shell, window: &tauri::Window) {
     let Some(l) = shell.layout(window) else {
@@ -547,6 +820,7 @@ fn place_panels(shell: &Shell, window: &tauri::Window) {
         ("side", l.side()),
         ("commandbar", l.commandbar()),
         ("status", l.status()),
+        (HOME, l.view_in_window()),
     ] {
         if let Some(w) = window.get_webview(label) {
             let _ = w.set_position(LogicalPosition::new(r[0], r[1]));
@@ -575,6 +849,10 @@ fn main() {
         smoke: std::env::var_os("PLANCRAFT_SMOKE").map(Into::into),
         app: Mutex::new(None),
         menu_top: Default::default(),
+        band: Default::default(),
+        text_scale: Default::default(),
+        #[cfg(target_os = "linux")]
+        place_view: Mutex::new(None),
     });
     // Pont `mcp --connect` (REQ-14) sur son propre moteur tokio.
     let runtime = tokio::runtime::Runtime::new().expect("moteur tokio");
@@ -607,6 +885,8 @@ fn main() {
             ui_set_tool_param,
             ui_type_length,
             ui_apply_tool,
+            ui_annotation_text,
+            ui_cancel_text,
             ui_set_mode,
             ui_set_level,
             ui_set_view_phase,
@@ -623,14 +903,32 @@ fn main() {
             ui_switch_variant,
             ui_compare_variants,
             ui_replace_all,
+            ui_home,
+            ui_create_project,
+            ui_forget_recent,
+            ui_open_recent,
             ui_prefs,
             ui_set_pref,
             ui_reset_prefs,
             ui_action,
             ui_call,
+            ui_export_dialog,
+            ui_export,
+            ui_export_status,
+            ui_export_cancel,
+            ui_print,
+            ui_close_dialog,
             ui_help,
             ui_open_url,
-            ui_sheet_place
+            ui_sheet_place,
+            ui_open_ask,
+            ui_ask,
+            ui_apply_proposal,
+            ui_discard_proposal,
+            ui_revise_proposal,
+            ui_key,
+            ui_focus_region,
+            ui_text_scale
         ])
         .setup(move |app| {
             let shell = setup_shell.clone();
@@ -699,14 +997,19 @@ fn main() {
                     xid: child.xid,
                     display: child.display,
                 };
-                let (w, s) = (window.clone(), shell.clone());
+                let (w, s) = (window.clone(), Arc::downgrade(&shell));
+                *shell.place_view.lock().unwrap_or_else(|e| e.into_inner()) =
+                    Some(Box::new(move || {
+                        if let Some(l) = s.upgrade().and_then(|s| s.layout(&w)) {
+                            child.place(rect(l.view_in_window()));
+                        }
+                    }));
+                let s = shell.clone();
                 window.on_window_event(move |ev| {
                     if let tauri::WindowEvent::Resized(_)
                     | tauri::WindowEvent::ScaleFactorChanged { .. } = ev
                     {
-                        if let Some(l) = s.layout(&w) {
-                            child.place(rect(l.view_in_window()));
-                        }
+                        s.place_view();
                     }
                 });
                 target
@@ -729,6 +1032,14 @@ fn main() {
                 tauri::WindowEvent::DragDrop(ev) => input::dropped(&app_handle, ev),
                 _ => {}
             });
+            // Écran d'accueil par-dessus la vue (S25.1), créé après elle pour rester devant ;
+            // masqué dès qu'un projet est ouvert.
+            let v = l.view_in_window();
+            window.add_child(
+                WebviewBuilder::new(HOME, WebviewUrl::App(format!("index.html#{HOME}").into())),
+                LogicalPosition::new(v[0], v[1]),
+                LogicalSize::new(v[2], v[3]),
+            )?;
             view::start(shell.clone(), window, target);
 
             // Marque de session posée ; après un arrêt non propre, rapport d'incident et
@@ -781,4 +1092,21 @@ fn main() {
         let _ = app;
     });
     drop(runtime);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn s14_14_f6_parcourt_toutes_les_zones() {
+        let mut seen = vec![next_region("", false)];
+        while seen.len() < REGIONS.len() {
+            seen.push(next_region(seen[seen.len() - 1], false));
+        }
+        assert_eq!(seen, REGIONS);
+        assert_eq!(next_region("toolbar", false), "rail");
+        assert_eq!(next_region("rail", true), "toolbar");
+        assert!(REGIONS.iter().all(|r| PANELS.contains(r)));
+    }
 }

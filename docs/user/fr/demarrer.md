@@ -28,6 +28,26 @@ ligne de commande ou par un assistant IA.
 - Chaque action s'annule avec **{{t:menu-edit-undo}}** (Ctrl+Z), y compris celles de l'assistant
   (`history.undo`).
 
+## Sélectionner et modifier
+
+- Cliquez un élément pour le choisir ; Maj+clic l'ajoute à la sélection ou l'en retire.
+- Tirez un rectangle de gauche à droite pour choisir ce qu'il contient en entier, de droite à
+  gauche pour choisir tout ce qu'il touche (`selection.set`).
+- Tirez le carré central pour déplacer la sélection, le rond pour la tourner par pas de 15°
+  (`edit.move`, `edit.rotate`). Pendant le geste, tapez une distance ou un angle, puis Entrée.
+- Ctrl+C, Ctrl+V et Ctrl+D copient, collent et dupliquent ; Suppr supprime (`edit.delete`).
+- Le clic droit ouvre le menu de la sélection : dupliquer, symétrie, réseau, supprimer,
+  propriétés.
+
+## Utiliser le clavier seul
+
+- F6 passe à la zone suivante de la fenêtre (outils, vue, barre de commande, panneaux), Maj+F6 à
+  la précédente ; Tab va d'un bouton à l'autre.
+- Dans la vue, les flèches déplacent un repère sur la grille (dix fois plus fin avec Maj), Espace
+  clique, Entrée termine le tracé, Échap l'abandonne.
+- Le panneau **{{t:panel-outline-name}}** liste les objets du niveau : flèches pour parcourir,
+  Entrée pour choisir, Maj+Entrée pour ajouter à la sélection.
+
 ## Régler l'application
 
 Ctrl+, ouvre les préférences : langue, unités des nouveaux projets, thème, sauvegarde

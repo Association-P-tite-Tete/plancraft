@@ -130,20 +130,7 @@ impl ViewRender {
         scale: u32,
         viewport: [u32; 2],
     ) -> Result<RenderOutput, CommandError> {
-        let mut v = PlanView {
-            level_id: Some(id),
-            scale,
-            grid: false,
-            viewport,
-            ..PlanView::default()
-        };
-        let margin = 0.05 * (bbox[2] - bbox[0]).max(bbox[3] - bbox[1]).max(1000.0);
-        v.fit([
-            bbox[0] - margin,
-            bbox[1] - margin,
-            bbox[2] + margin,
-            bbox[3] + margin,
-        ]);
+        let v = framed(bbox, id, scale, viewport);
         let mut guard = self.renderer()?;
         let img = guard
             .as_mut()
@@ -290,6 +277,45 @@ fn label(text: &str, at: [f64; 2], h: f64) -> Vec<Vec<[f64; 2]>> {
             })
         })
         .collect()
+}
+
+/// Vue d'un dessin (élévation, coupe) d'emprise `bbox`, cadrée avec sa marge.
+fn framed(bbox: [f64; 4], id: ProjectId, scale: u32, viewport: [u32; 2]) -> PlanView {
+    let mut v = PlanView {
+        level_id: Some(id),
+        scale,
+        grid: false,
+        viewport,
+        ..PlanView::default()
+    };
+    let margin = 0.05 * (bbox[2] - bbox[0]).max(bbox[3] - bbox[1]).max(1000.0);
+    v.fit([
+        bbox[0] - margin,
+        bbox[1] - margin,
+        bbox[2] + margin,
+        bbox[3] + margin,
+    ]);
+    v
+}
+
+/// Cadrage que `view.render` donne à l'élévation ou à la coupe `view` dans une image de
+/// `viewport` pixels : pixel → point `[u, z]` du dessin (S24.10/REQ-13) ; `None` pour une autre
+/// vue.
+pub fn drawing_view(
+    p: &plancraft_model::Project,
+    view: &str,
+    viewport: [u32; 2],
+) -> Result<Option<PlanView>, CommandError> {
+    let viewport = [viewport[0].max(1), viewport[1].max(1)];
+    if let Some(e) = plancraft_commands::elevation::by_view(p, view) {
+        let (_, bbox) = crate::elevation::elevation_scene(p, e)?;
+        return Ok(Some(framed(bbox, e.id, e.scale, viewport)));
+    }
+    if let Some(s) = plancraft_commands::section::by_view(p, view) {
+        let (_, bbox) = crate::section::section_scene(p, s)?;
+        return Ok(Some(framed(bbox, s.id, s.scale, viewport)));
+    }
+    Ok(None)
 }
 
 fn union(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
@@ -476,14 +502,14 @@ fn plan_drawing_framed<'w>(
     if v.style_id == crate::takeoff::STYLE {
         crate::takeoff::apply(&mut scene, &shown, v.scale);
     }
+    // Plan de toiture : pente et sens d'écoulement de chaque pan.
+    if v.style_id == crate::model::ROOF_STYLE {
+        scene.items.extend(crate::model::roof_slopes(&shown));
+    }
     // Cotes automatiques (S07.1), à l'échelle de la vue.
     scene
         .items
         .extend(crate::dimension::plan_items(p, v.scale, &v.hidden_layers)?);
-    // Étiquettes des pièces visibles (S05.3), taille en mm papier à l'échelle de la vue.
-    scene
-        .items
-        .extend(crate::room_label::plan_items(&shown, v.scale));
     // Textes, repères et légendes (S07.3), taille en mm papier à l'échelle de la vue.
     scene
         .items
@@ -491,11 +517,12 @@ fn plan_drawing_framed<'w>(
     // Désordres de visite (S21.3).
     scene.items.extend(crate::defect::plan_items(p, v.scale));
     // Repères des objets numérotés par les nomenclatures (S17.3/REQ-06).
-    scene.items.extend(crate::schedule::plan_items(
-        &shown,
-        v.scale,
-        &v.hidden_layers,
-    ));
+    let marks = crate::schedule::plan_items(&shown, v.scale, &v.hidden_layers, &scene.items);
+    scene.items.extend(marks);
+    // Étiquettes des pièces visibles (S05.3), taille en mm papier à l'échelle de la vue, là où
+    // elles ne croisent rien de ce qui précède.
+    let labels = crate::room_label::plan_items(&shown, v.scale, &scene.items);
+    scene.items.extend(labels);
     // Objets à cadrer : ils doivent exister ; leur niveau sert de niveau par défaut.
     let mut target: Option<[f64; 4]> = input.bbox.or(saved.and_then(|s| s.bbox));
     let mut level = input.level_id;
@@ -724,6 +751,8 @@ pub fn registry() -> Registry<Workspace> {
         .expect("export.pdf valide");
     reg.register_query(plancraft_commands::anonymize::ExportAnonymizePreview)
         .expect("export.anonymize_preview valide");
+    reg.register_query(crate::carrez::CarrezCertificate)
+        .expect("carrez.certificate valide");
     reg.register_query(crate::export::ViewExport::new(Adapter::Auto))
         .expect("view.export valide");
     reg.register_query(crate::sun_study::SunStudy::new(Adapter::Auto))
@@ -763,6 +792,9 @@ pub fn registry() -> Registry<Workspace> {
     reg.register_query(View3dPick).expect("view.3d.pick valide");
     reg.register_query(plancraft_commands::anonymize::ExportAnonymizePreview)
         .expect("export.anonymize_preview valide");
+    // Attestation Carrez (S05.6) : PDF de texte, sans relecture du GPU.
+    reg.register_query(crate::carrez::CarrezCertificate)
+        .expect("carrez.certificate valide");
     reg.register_query(crate::export3d::ExportGltf)
         .expect("export.gltf valide");
     reg.register_query(crate::export3d::ExportObj)

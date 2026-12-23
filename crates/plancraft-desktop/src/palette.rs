@@ -33,7 +33,11 @@ pub fn gesture_tool(
     name: &str,
 ) -> Option<(&'static str, &'static str, Gesture, Option<&'static str>)> {
     spec(name)
-        .filter(|t| t.gesture != Gesture::Apply && !matches!(t.id, "wall" | "partition"))
+        .filter(|t| {
+            t.gesture != Gesture::Apply
+                && !matches!(t.id, "wall" | "partition")
+                && crate::annotate::Kind::of(t.id).is_none()
+        })
         .map(|t| (t.id, t.command, t.gesture, t.host))
 }
 

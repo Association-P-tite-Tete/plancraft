@@ -28,6 +28,7 @@ plumb-pipe-update-summary = Changes a network run: path, diameter, material.
 plumb-pipe-delete-summary = Deletes a network run.
 plumb-pipe-restore-summary = Restores the network runs of a level (undo).
 plumb-pipe-list-summary = Lists network runs with their connections, slopes and wall and floor crossings.
+plumb-bom-summary = Plumbing bill of materials: pipe lengths by network, material and diameter, fittings and sanitary fixtures, for pricing.
 plumb-check-summary = Checks drains: slopes outside the referential range, back-falls, diameters too small.
 
 # Plumbing with the mouse (S24.9)

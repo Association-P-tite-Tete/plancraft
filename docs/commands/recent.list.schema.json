@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les projets récents (au plus 20), du plus récent au plus ancien, avec leur vignette.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "title": "ListInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "RecentItem": {
+        "description": "Projet récent.",
+        "properties": {
+          "exists": {
+            "description": "Le fichier existe encore à ce chemin (REQ-04).",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Nom du projet à sa dernière ouverture ou son dernier enregistrement.",
+            "type": "string"
+          },
+          "opened_at": {
+            "$ref": "#/$defs/Timestamp",
+            "description": "Dernière ouverture ou dernier enregistrement."
+          },
+          "path": {
+            "description": "Chemin du fichier `.plancraft`.",
+            "type": "string"
+          },
+          "thumbnail": {
+            "description": "Vignette PNG de 256 × 192 pixels, en base64 (REQ-06), si le fichier en avait une.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "name",
+          "opened_at",
+          "exists"
+        ],
+        "type": "object"
+      },
+      "Timestamp": {
+        "description": "Instant en UTC au format RFC 3339, ex. `2026-12-07T13:45:00Z`.",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "items": {
+        "description": "Au plus 20 projets, du plus récent au plus ancien.",
+        "items": {
+          "$ref": "#/$defs/RecentItem"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "items"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "recent.list"
+}

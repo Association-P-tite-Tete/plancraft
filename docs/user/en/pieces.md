@@ -22,4 +22,10 @@ use matters for areas: a garage is not part of the habitable area.
 your country's method (habitable area, Carrez law, floor area in France). Parts under 1.80 m and
 stairwells are deducted, with the reason.
 
+## Rooms panel
+
+In **{{t:menu-view-panels}}**, the **{{t:panel-rooms-name}}** panel lists the rooms of the level
+with their areas. A click selects and frames the room, a double click renames it. Tick rooms, then
+open **{{t:panel-lots-title}}** to group them into a unit.
+
 See also: [walls](murs.md), [levels](niveaux.md).

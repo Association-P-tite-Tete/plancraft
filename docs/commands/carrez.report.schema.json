@@ -1,0 +1,310 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Calcule la surface privative (loi Carrez) de chaque lot, pièce par pièce, avec la règle du pays du projet : surface comptée ou motif d'exclusion, déductions et total en m² à deux décimales.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "lot_not_found",
+    "rule_missing_for_country"
+  ],
+  "input": {
+    "$defs": {
+      "ReportPhase": {
+        "description": "Phase du rapport (REQ-13).",
+        "oneOf": [
+          {
+            "const": "existing",
+            "description": "État des lieux : existant, démolis compris, sans le neuf.",
+            "type": "string"
+          },
+          {
+            "const": "projected",
+            "description": "État projeté : existant conservé et neuf, sans les démolis ni les provisoires.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "lot_ids": {
+        "description": "Lots à mesurer ; absent : tous.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "phase": {
+        "$ref": "#/$defs/ReportPhase",
+        "default": "projected",
+        "description": "État mesuré : projeté (par défaut) ou existant.",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ReportInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "CarrezLot": {
+        "properties": {
+          "concerned": {
+            "description": "Lot de nature logement ou local professionnel (REQ-12).",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/$defs/LotKind"
+          },
+          "lot_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "measured_mm2": {
+            "description": "Somme des pièces comptées, avant le seuil des petits lots.",
+            "format": "double",
+            "type": "number"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "type": "string"
+          },
+          "reason_key": {
+            "description": "Motif d'un lot non compté : `reason.carrez.not_concerned`, `reason.carrez.small_lot`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rooms": {
+            "items": {
+              "$ref": "#/$defs/CarrezRoom"
+            },
+            "type": "array"
+          },
+          "total_m2": {
+            "description": "Surface Carrez en m², deux décimales (REQ-08).",
+            "format": "double",
+            "type": "number"
+          },
+          "total_mm2": {
+            "description": "Surface Carrez du lot (0 pour un lot exclu).",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lot_id",
+          "number",
+          "kind",
+          "concerned",
+          "measured_mm2",
+          "total_mm2",
+          "total_m2",
+          "rooms"
+        ],
+        "type": "object"
+      },
+      "CarrezRoom": {
+        "description": "Pièce du lot et sa justification (REQ-07).",
+        "properties": {
+          "area_m2": {
+            "description": "Surface comptée en m², arrondie au centième.",
+            "format": "double",
+            "type": "number"
+          },
+          "area_mm2": {
+            "description": "Surface comptée (0 si exclue).",
+            "format": "double",
+            "type": "number"
+          },
+          "deductions": {
+            "description": "Parties ôtées d'une pièce comptée (hauteur, escalier, gaine).",
+            "items": {
+              "$ref": "#/$defs/Deduction"
+            },
+            "type": "array"
+          },
+          "floor_mm2": {
+            "description": "Surface au sol du contour.",
+            "format": "double",
+            "type": "number"
+          },
+          "included": {
+            "type": "boolean"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "level_name": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reason_key": {
+            "description": "Motif d'exclusion (`reason.carrez.*`) ; absent pour une pièce comptée.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room_id",
+          "name",
+          "level_id",
+          "level_name",
+          "floor_mm2",
+          "area_mm2",
+          "area_m2",
+          "included",
+          "deductions"
+        ],
+        "type": "object"
+      },
+      "Deduction": {
+        "description": "Surface ôtée d'une pièce, avec son motif.",
+        "properties": {
+          "area_mm2": {
+            "format": "double",
+            "type": "number"
+          },
+          "reason_key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason_key",
+          "area_mm2"
+        ],
+        "type": "object"
+      },
+      "LotKind": {
+        "description": "Nature d'un lot (S05.5/REQ-02) : logement, local professionnel, cave, garage, stationnement,\nannexe, partie commune ; libellés traduits par `lot-kind-<nature>` (tirets).",
+        "enum": [
+          "dwelling",
+          "professional",
+          "cellar",
+          "garage",
+          "parking",
+          "annex",
+          "common_part"
+        ],
+        "type": "string"
+      },
+      "ReportPhase": {
+        "description": "Phase du rapport (REQ-13).",
+        "oneOf": [
+          {
+            "const": "existing",
+            "description": "État des lieux : existant, démolis compris, sans le neuf.",
+            "type": "string"
+          },
+          {
+            "const": "projected",
+            "description": "État projeté : existant conservé et neuf, sans les démolis ni les provisoires.",
+            "type": "string"
+          }
+        ]
+      },
+      "RuleRef": {
+        "description": "Règle appliquée.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "verified"
+        ],
+        "type": "object"
+      },
+      "Warning": {
+        "properties": {
+          "code": {
+            "description": "`rule_unverified`, `height_assumed`, `room_not_closed`.",
+            "type": "string"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rule_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "lots": {
+        "items": {
+          "$ref": "#/$defs/CarrezLot"
+        },
+        "type": "array"
+      },
+      "phase": {
+        "$ref": "#/$defs/ReportPhase"
+      },
+      "rule": {
+        "$ref": "#/$defs/RuleRef"
+      },
+      "warnings": {
+        "items": {
+          "$ref": "#/$defs/Warning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "rule",
+      "phase",
+      "lots",
+      "warnings"
+    ],
+    "title": "ReportOutput",
+    "type": "object"
+  },
+  "title": "carrez.report"
+}

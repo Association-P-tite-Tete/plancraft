@@ -27,10 +27,11 @@
   }
 </script>
 
-<div class="views" role="tablist" aria-label={t("views-tabs")} data-view-tabs>
+<div class="views" role="group" aria-label={t("views-tabs")} data-view-tabs>
   {#each tabs as tab (tab.tab_id)}
-    <span class="tab" role="tab" data-view-tab={tab.tab_id} aria-selected={tab.tab_id === left || tab.tab_id === right}>
-      <button type="button" class="pick" {disabled} onclick={() => call("ui.views.open", { view: view(tab) })}>{title(tab)}</button>
+    {@const shown = tab.tab_id === left || tab.tab_id === right}
+    <span class="tab" class:shown data-view-tab={tab.tab_id}>
+      <button type="button" class="pick" aria-pressed={shown} {disabled} onclick={() => call("ui.views.open", { view: view(tab) })}>{title(tab)}</button>
       {#if tab.kind !== "plan"}
         <button
           type="button"
@@ -67,12 +68,13 @@
 {/if}
 
 <style>
-  .views { display: flex; align-items: stretch; gap: 2px; height: 30px; padding: 2px 6px 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .views { display: flex; align-items: stretch; gap: 2px; min-height: 30px; padding: 2px 6px 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
   .tab { display: inline-flex; align-items: center; border: 1px solid var(--line); border-bottom: none; border-radius: var(--radius-medium) var(--radius-medium) 0 0; background: var(--surface-hover); }
-  .tab[aria-selected="true"] { background: var(--paper); font-weight: 600; }
+  .tab.shown { background: var(--paper); font-weight: 600; }
+  .pick[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 3px; }
   .pick, .close, .add, .split { border: none; background: transparent; padding: 0 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
-  .close { padding: 0 4px; }
+  .close { padding: 0 4px; min-width: 24px; min-height: 24px; justify-content: center; }
   .split { margin-left: auto; }
   .split[aria-pressed="true"] { font-weight: 600; }
-  .elsewhere { margin: 0; padding: 2px 8px; font-size: 12px; color: var(--muted); }
+  .elsewhere { margin: 0; padding: 2px 8px; font-size: 0.923rem; color: var(--muted); }
 </style>

@@ -30,13 +30,13 @@
         "description": "Section d'un coffrage, en mm.",
         "properties": {
           "height": {
-            "description": "Hauteur (retombée sous le plafond).",
+            "description": "Hauteur en mm (retombée sous le plafond).",
             "exclusiveMinimum": 0,
             "format": "double",
             "type": "number"
           },
           "width": {
-            "description": "Largeur (en plan).",
+            "description": "Largeur en mm (en plan).",
             "exclusiveMinimum": 0,
             "format": "double",
             "type": "number"
