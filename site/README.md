@@ -53,9 +53,9 @@ Ajouter une langue : un bloc dans `src/i18n/ui.ts`, la langue dans `astro.config
 La construction échoue si une page n'a ni `<h1>` ni JSON-LD, manque au plan du site ou contient un
 lien interne mort.
 
-`public/.htaccess` est lu par le serveur web de Hostinger (LiteSpeed) et remplace celui que la
-plateforme génère : redirection vers HTTPS, Markdown quand la requête porte `Accept: text/markdown`,
-en-tête `Link`, page 404. Ni `astro dev` ni `astro preview` ne le lisent : pour l'essayer, servir
+`public/.htaccess` est lu par le serveur web de Hostinger (LiteSpeed) : Markdown quand la requête
+porte `Accept: text/markdown`, en-tête `Link`, page 404. La redirection vers HTTPS reste un réglage du
+site dans hPanel. Ni `astro dev` ni `astro preview` ne lisent ce fichier : pour l'essayer, servir
 `dist/` avec Apache (`AllowOverride All`).
 
 L'usage du contenu par les IA est déclaré par `Content-Signal` dans `public/robots.txt`.
