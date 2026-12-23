@@ -78,14 +78,22 @@ pub fn id_field(schema: &Value) -> Option<String> {
 
 /// Champs de l'entrée `schema` d'une commande `*.update`, avec les valeurs de `properties`.
 pub fn fields(schema: &Value, properties: &Value) -> Vec<Field> {
-    let defs = schema.get("$defs").cloned().unwrap_or(Value::Null);
     let id = id_field(schema);
+    let mut out = all_fields(schema, properties);
+    out.retain(|f| Some(&f.name) != id.as_ref());
+    out
+}
+
+/// Champs de l'entrée `schema` d'une commande quelconque, sans le document, avec les valeurs
+/// de `properties`.
+pub fn all_fields(schema: &Value, properties: &Value) -> Vec<Field> {
+    let defs = schema.get("$defs").cloned().unwrap_or(Value::Null);
     let Some(props) = schema["properties"].as_object() else {
         return Vec::new();
     };
     let mut out: Vec<Field> = props
         .iter()
-        .filter(|(name, _)| name.as_str() != "doc" && Some(name.as_str()) != id.as_deref())
+        .filter(|(name, _)| name.as_str() != "doc")
         .map(|(name, prop)| field(name, prop, &defs, properties.get(name)))
         .collect();
     // Champs simples d'abord, dans l'ordre du schéma (alphabétique) ; composés à la fin.

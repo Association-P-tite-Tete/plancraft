@@ -12,6 +12,8 @@
     "archive.restore": "simple",
     "asset.add": "simple",
     "asset.remove": "simple",
+    "assistant.ask": "simple",
+    "assistant.configure": "simple",
     "autosave.configure": "simple",
     "autosave.tick": "simple",
     "bcf.export": "advanced",
