@@ -369,8 +369,8 @@ fn assert_readable(d: &Value) {
     }
 }
 
-/// #565 : une commande de volet compte pour un point sur un circuit de volets tant qu'aucune
-/// sortie de câble n'y est reliée, jamais sur un autre circuit.
+/// #565 : une commande de volet compte pour un point sur un circuit de volets tant qu'aucun
+/// point d'utilisation n'y est relié, jamais sur un autre circuit.
 #[test]
 fn commandes_de_volet_comptees_sur_leur_circuit() {
     let mut t = T::new();

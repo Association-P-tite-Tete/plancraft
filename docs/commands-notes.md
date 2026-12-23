@@ -1500,7 +1500,8 @@ redonnés. Section, calibre et nombre de points maximal proposés viennent de la
 NON vérifiée (avertissement `rule_unverified`) ; sans valeur pour l'usage, il faut les donner. Seuls
 les points d'utilisation comptent (points lumineux, prises, sorties spécialisées), selon leur
 quantité ; une commande ne se rattache pas à un circuit pour être comptée, sauf une commande de
-volet sur un circuit de volets sans sortie de câble : elle compte alors pour le moteur. Le schéma unifilaire se
+volet sur un circuit de volets sans aucun point d'utilisation : elle compte alors pour le moteur. Le
+schéma unifilaire se
 calcule à la lecture ; l'identifiant du tableau sert de vue (`view.render`, planches). Le plan
 écrit le numéro du circuit près de chaque appareil rattaché, précédé du rang du tableau quand le
 projet en a plusieurs (`2.C3`).
