@@ -154,7 +154,8 @@
           "icon": "ph-demo",
           "id": "renovation-demolish",
           "level": "advanced",
-          "rank": 80
+          "rank": 80,
+          "shortcut": "X"
         },
         {
           "available": true,

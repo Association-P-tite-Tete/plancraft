@@ -108,8 +108,21 @@ test("S24.19 : état des lieux, démolition, désordre avec photo et rapport de 
   await dropFile(page, row, "fissure.png", "image/png", png());
   await expect(page.locator(`${row} [data-defect-photos]`)).toContainText("1");
   expect((await execute(page, "defect.list")).defects[0].photos[0].name).toBe("fissure.png");
+  // Vignette de la photo, lue dans le projet.
+  const thumb = page.locator(`${row} img[data-defect-thumb]`);
+  await expect(thumb).toBeVisible();
+  await expect.poll(() => thumb.evaluate((i) => i.naturalWidth)).toBe(8);
   await expect(page.locator("[data-dropzone]")).toHaveCount(0);
   await expect(page.locator("[data-drop-error]")).toHaveCount(0);
+
+  // Rattaché au mur cliqué, un désordre le suit.
+  await tool("defect-add");
+  await view.click({ position: await at(2500, 0) });
+  const onWall = async () => (await execute(page, "defect.list")).defects[1];
+  const noted = await onWall();
+  expect(noted.wall_id).toBe(wall_ids[0]);
+  await execute(page, "edit.move", { ids: [wall_ids[0]], vector: [0, -400] });
+  expect((await onWall()).position[1]).toBeCloseTo(noted.position[1] - 400, 1);
 
   // REQ-10 : le clic cadre le repère.
   await page.locator(`${row} [data-defect-go]`).click();
