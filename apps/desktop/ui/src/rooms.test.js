@@ -6,7 +6,7 @@ import RoomsPanel from "./panels/RoomsPanel.svelte";
 import { setBackend } from "./lib/api.js";
 import { translator } from "./lib/i18n.js";
 import { appState, strings } from "./fixtures.js";
-import { m2, groups, createLot } from "../../../shared/ui/rooms/rooms.js";
+import { m2, groups, createLot, coefficient } from "../../../shared/ui/rooms/rooms.js";
 
 const texts = {
   ...strings,
@@ -19,6 +19,7 @@ const texts = {
   "warning-height-assumed": "Hauteur du niveau prise par défaut.",
   "warning-rule-unverified": "La règle « { $rule_id } » n'est pas encore vérifiée.",
   "panel-rooms-unverified-badge": "non vérifiée",
+  "panel-shares-not-closed": "Lot { $number }, { $name } : non comptée",
   "panel-lots-create": "Créer le lot ({ $count } pièce(s))",
 };
 const t = translator(texts);
@@ -78,13 +79,33 @@ const lotReport = {
   unassigned_rooms: [{ room_id: "R1", level_id: "L0", name: "Cuisine" }],
 };
 
+const sharesReport = (base, over = {}) => ({
+  base,
+  total: base,
+  warnings: [],
+  lots: [
+    {
+      lot_id: "LOT1", number: "1", name: "Studio", floor_mm2: 50e6, rooms_weighted_mm2: 45e6, coefficient: 1.05, weighted_mm2: 47.25e6, shares: base * 0.6,
+      rooms: [
+        { room_id: "R3", name: "Chambre", usage: "bedroom", floor_mm2: 40e6, coefficient: 1, weighted_mm2: 40e6 },
+        { room_id: "R5", name: "Cave", usage: "cellar", floor_mm2: 10e6, coefficient: 0.5, weighted_mm2: 5e6 },
+      ],
+    },
+    {
+      lot_id: "LOT2", number: "2", floor_mm2: 31.5e6, rooms_weighted_mm2: 31.5e6, coefficient: 1, weighted_mm2: 31.5e6, shares: base * 0.4,
+      rooms: [{ room_id: "R4", name: "Pièce", floor_mm2: 31.5e6, coefficient: 1, weighted_mm2: 31.5e6 }],
+    },
+  ],
+  ...over,
+});
+
 const describeOut = {
   "room.update": { input_schema: { $defs: { RoomUsage: { enum: ["kitchen", "bedroom"] } } } },
   "lot.create": { input_schema: { $defs: { LotKind: { enum: ["dwelling", "cellar"] } } } },
 };
 
 /** Coquille de test : chaque `ui_call` est noté et reçoit une sortie de commande fictive. */
-function backend({ verified = true, empty = false, fail = null } = {}) {
+function backend({ verified = true, empty = false, fail = null, shares = {} } = {}) {
   const calls = [];
   return {
     calls,
@@ -103,6 +124,10 @@ function backend({ verified = true, empty = false, fail = null } = {}) {
           return { rooms: roomList.rooms.filter((r) => !a.level_id || r.level_id === a.level_id) };
         case "lot.report":
           return lotReport;
+        case "shares.compute":
+          return sharesReport(a.base, shares);
+        case "shares.export":
+          return { path: a.path, rows: 2 };
         case "command.describe":
           return describeOut[a.name];
         case "lot.create":
@@ -255,6 +280,83 @@ describe("panneau Pièces", () => {
     const { container } = mount(backend({ empty: true }));
     await waitFor(() => expect(container.querySelector("[data-rooms-empty]")).toBeTruthy());
     expect(container.querySelector("[data-rooms-empty]").textContent).toContain("Aucune pièce fermée");
+  });
+
+  async function openShares(b, over) {
+    const m = mount(b, over);
+    await waitFor(() => expect(m.container.querySelector("[data-rooms-tab=shares]")).toBeTruthy());
+    await fireEvent.click(m.container.querySelector("[data-rooms-tab=shares]"));
+    return m;
+  }
+
+  it("onglet Tantièmes : surfaces pondérées et tantièmes de shares.compute (REQ-10)", async () => {
+    const b = backend();
+    const { container } = await openShares(b);
+    await waitFor(() => expect(container.querySelectorAll("[data-shares-lot]")).toHaveLength(2));
+    const lot1 = container.querySelector("[data-shares-lot=LOT1]");
+    expect(lot1.querySelector("[data-shares-weighted]").textContent).toBe(m2(47.25e6, "fr"));
+    expect(lot1.querySelector("[data-shares-value]").textContent).toBe("600");
+    expect(lot1.querySelector("[data-shares-situation]").value).toBe("1,05");
+    expect(container.querySelector("[data-shares-total]").textContent).toBe("1000");
+    // Usages présents dans les lots seulement ; une pièce sans usage n'a pas de coefficient à régler.
+    expect([...container.querySelectorAll("[data-shares-usage]")].map((i) => [i.dataset.sharesUsage, i.value])).toEqual([
+      ["bedroom", "1"], ["cellar", "0,5"],
+    ]);
+    const base = container.querySelector("[data-shares-base]");
+    await fireEvent.change(base, { target: { value: "10000" } });
+    await waitFor(() => expect(container.querySelector("[data-shares-total]").textContent).toBe("10000"));
+    expect(b.commands()).toContainEqual(["shares.compute", { base: 10000 }]);
+  });
+
+  it("coefficients modifiés un par un, champ vidé = valeur fournie (S05.8/REQ-01, REQ-03)", async () => {
+    const b = backend();
+    const { container } = await openShares(b);
+    await waitFor(() => expect(container.querySelector("[data-shares-usage=cellar]")).toBeTruthy());
+    const cellar = container.querySelector("[data-shares-usage=cellar]");
+    await fireEvent.change(cellar, { target: { value: "0,4" } });
+    expect(b.commands()).toContainEqual(["weighting.set", { room_types: { cellar: 0.4 } }]);
+    await fireEvent.change(cellar, { target: { value: "" } });
+    expect(b.commands()).toContainEqual(["weighting.set", { room_types: { cellar: null } }]);
+    const situation = container.querySelector("[data-shares-lot=LOT2] [data-shares-situation]");
+    await fireEvent.change(situation, { target: { value: "1.1" } });
+    expect(b.commands()).toContainEqual(["weighting.set", { lots: { LOT2: 1.1 } }]);
+    const before = b.commands().filter(([c]) => c === "weighting.set").length;
+    await fireEvent.change(cellar, { target: { value: "abc" } });
+    expect(cellar.value).toBe("0,5");
+    expect(b.commands().filter(([c]) => c === "weighting.set")).toHaveLength(before);
+    expect([coefficient(" 1,05 "), coefficient(""), coefficient("x")]).toEqual([1.05, null, undefined]);
+  });
+
+  it("pièce non fermée et surfaces nulles signalées, total réel (S05.8)", async () => {
+    const warnings = [{ code: "room_not_closed", lot_id: "LOT1", number: "1", room_id: "R9", name: "Bureau" }, { code: "no_weighted_area" }];
+    const { container } = await openShares(backend({ shares: { total: 0, warnings } }));
+    await waitFor(() => expect(container.querySelectorAll("[data-shares-warning]")).toHaveLength(2));
+    expect(container.querySelector("[data-shares-warning=room_not_closed]").textContent).toBe("Lot 1, Bureau : non comptée");
+    expect(container.querySelector("[data-shares-total]").textContent).toBe("0");
+    expect(container.querySelector("[data-shares-export]").disabled).toBe(true);
+    // Les coefficients restent modifiables pour sortir de la situation.
+    expect(container.querySelector("[data-shares-situation]")).toBeTruthy();
+  });
+
+  it("mode simple : tantièmes en lecture seule (S05.8)", async () => {
+    const { container } = await openShares(backend(), { status: { ...appState().status, mode: "simple" } });
+    await waitFor(() => expect(container.querySelectorAll("[data-shares-lot]")).toHaveLength(2));
+    expect(container.querySelector("[data-shares-lot=LOT1]").textContent).toContain("1,05");
+    expect(container.querySelector("[data-shares-situation], [data-shares-usage], [data-shares-export]")).toBeNull();
+  });
+
+  it("export du tableau des tantièmes (S05.8/REQ-06)", async () => {
+    const b = backend();
+    const { container } = await openShares(b);
+    await waitFor(() => expect(container.querySelector("[data-shares-export]").disabled).toBe(false));
+    await fireEvent.click(container.querySelector("[data-shares-export]"));
+    expect(b.commands()).toContainEqual(["shares.export", { path: "tantiemes.xlsx", format: "xlsx", base: 1000 }]);
+  });
+
+  it("un lot sans pièce affiche le refus à la place du tableau (S05.8/REQ-07)", async () => {
+    const { container } = await openShares(backend({ fail: "shares.compute" }));
+    await waitFor(() => expect(container.querySelector("[data-shares-error]")?.textContent).toBe("refusé"));
+    expect(container.querySelector("[data-shares-lot]")).toBeNull();
   });
 
   it("les totaux viennent du rapport, sans addition (INV-7)", () => {
