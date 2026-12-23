@@ -1,68 +1,24 @@
 {
  "description": "Chemins JSON apparus avec chaque version du format (racines seulement), lus dans le schéma publié du dernier commit de la version. Généré par scripts/checks/format_corpus.py fields ; `exempt` (écrit à la main, gardé) liste les champs qu'aucune commande n'écrit, avec la raison.",
  "versions": {
-  "v01": [
+  "v14": [
    "assets",
    "country",
    "created_at",
    "display_units",
    "extensions",
+   "floor_types",
    "id",
+   "info",
    "language",
+   "layers",
    "levels",
    "modified_at",
    "name",
-   "schema_version"
-  ],
-  "v02": [
-   "levels[].floor_thickness",
-   "levels[].kind",
-   "levels[].storey_height"
-  ],
-  "v03": [
-   "levels[].walls",
-   "preferences"
-  ],
-  "v04": [
-   "levels[].walls[].reference",
-   "levels[].walls[].walltype_id",
+   "object_layers",
+   "preferences",
+   "schema_version",
    "wall_types"
-  ],
-  "v05": [
-   "levels[].walls[].category",
-   "levels[].walls[].linings"
-  ],
-  "v06": [
-   "levels[].walls[].openings"
-  ],
-  "v07": [
-   "levels[].walls[].openings[].setting",
-   "levels[].walls[].openings[].shutter",
-   "levels[].walls[].openings[].sill"
-  ],
-  "v08": [
-   "levels[].room_counter",
-   "levels[].rooms"
-  ],
-  "v09": [
-   "floor_types",
-   "levels[].slabs"
-  ],
-  "v10": [
-   "levels[].rooms[].ceiling"
-  ],
-  "v11": [
-   "levels[].slab_openings"
-  ],
-  "v12": [
-   "levels[].stairs"
-  ],
-  "v13": [
-   "layers",
-   "object_layers"
-  ],
-  "v14": [
-   "info"
   ],
   "v15": [
    "elevations"
@@ -245,6 +201,9 @@
   ],
   "v68": [
    "sheets[].viewports[].networks"
+  ],
+  "v69": [
+   "weighting"
   ]
  },
  "exempt": {
