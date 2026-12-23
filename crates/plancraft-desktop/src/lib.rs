@@ -245,6 +245,8 @@ pub enum Pointer {
 /// Barre d'état.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Status {
+    /// Identifiant du document ouvert : il change à chaque projet ouvert, même de même nom.
+    pub doc: Option<String>,
     /// Projet ouvert (nom), ou rien.
     pub project: Option<String>,
     pub path: Option<String>,
@@ -3007,6 +3009,9 @@ impl Desktop {
             }
             return Ok(());
         }
+        if self.tool_shortcut(key)? {
+            return Ok(());
+        }
         if let Tool::Place(t) = &mut self.tool {
             match key {
                 "Escape" => self.select_tool(),
@@ -3874,6 +3879,7 @@ impl Desktop {
         };
         let command_bar = self.command_bar();
         Status {
+            doc: self.doc.clone(),
             project,
             path,
             modified: self.modified(),

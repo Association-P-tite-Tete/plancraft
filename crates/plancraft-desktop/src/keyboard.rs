@@ -5,7 +5,7 @@
 //! déplacent les éléments choisis.
 
 use crate::selection::Overlaid;
-use crate::{Desktop, Pointer, Tool, UiError};
+use crate::{palette, Desktop, Pointer, Tool, UiError};
 
 /// Demi-longueur du repère, en pixels.
 const CROSS_PX: f64 = 14.0;
@@ -118,6 +118,59 @@ impl Desktop {
             Tool::Gesture(t) => !t.typed().is_empty(),
             Tool::Wall(t) => !t.typed().is_empty(),
             _ => self.drag.as_ref().is_some_and(|d| !d.typed().is_empty()),
+        }
+    }
+
+    /// Raccourci d'une lettre d'un outil (S14.9/REQ-04) : celui que le registre déclare, montré par
+    /// la palette dans le mode courant. Un geste commencé, une valeur tapée ou une touche qui a
+    /// déjà un sens pour l'outil ou la sélection le font taire.
+    pub(crate) fn tool_shortcut(&mut self, key: &str) -> Result<bool, UiError> {
+        let mut chars = key.chars();
+        let (Some(c), None) = (chars.next(), chars.next()) else {
+            return Ok(false);
+        };
+        if !c.is_alphabetic()
+            || self.doc.is_none()
+            || !self.sheet_state().is_null()
+            || self.gesture_started()
+            || self.key_taken(c)
+        {
+            return Ok(false);
+        }
+        let mode = self.mode();
+        let Some(id) = palette::by_shortcut(&self.registry, mode, key) else {
+            return Ok(false);
+        };
+        self.set_tool(&id).map(|_| true)
+    }
+
+    /// Un point est posé, une valeur tapée ou un rectangle de sélection en cours.
+    fn gesture_started(&self) -> bool {
+        self.typing()
+            || self.marquee.is_some()
+            || match &self.tool {
+                Tool::Wall(t) => !t.points().is_empty(),
+                Tool::Gesture(t) => !t.points().is_empty(),
+                Tool::Annotate(t) => !t.points().is_empty() || t.asking().is_some(),
+                Tool::Link(t) => !t.is_empty(),
+                Tool::Select | Tool::Place(_) | Tool::Apply(_) => false,
+            }
+    }
+
+    /// La lettre a déjà un sens : F et G d'une porte ou d'une fenêtre (S24.4), R d'un objet ou
+    /// d'un sanitaire posé et de la sélection (S14.4, S24.9, S24.17).
+    fn key_taken(&self, c: char) -> bool {
+        match c.to_ascii_lowercase() {
+            'f' | 'g' => {
+                matches!(&self.tool, Tool::Gesture(t) if crate::openings::has_leaf(t.command))
+            }
+            'r' => match &self.tool {
+                Tool::Place(_) => true,
+                Tool::Gesture(t) => t.command == crate::plumb_ui::FIXTURE,
+                Tool::Select => !self.selected_ids().is_empty(),
+                _ => false,
+            },
+            _ => false,
         }
     }
 

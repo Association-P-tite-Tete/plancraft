@@ -185,10 +185,10 @@ fn union(a: Option<[f64; 4]>, b: [f64; 4]) -> Option<[f64; 4]> {
     }))
 }
 
-/// Étendue du dessin d'une vue, en mm du modèle (ou du repère du dessin pour une élévation ou
-/// une coupe) : emprise des objets du niveau d'une vue enregistrée, limitée à son cadrage s'il
-/// y en a un ; dessin entier d'une élévation ou d'une coupe. Aucune si la vue est vide.
-pub fn view_extent(p: &Project, v: PlacedView<'_>) -> Option<[f64; 4]> {
+/// Étendue du dessin d'une vue, en mm du modèle (ou du repère du dessin pour une élévation ou une
+/// coupe) : objets du niveau, limités au cadrage de la vue s'il y en a un, ou dessin entier.
+/// Aucune si la vue est vide. `width` : largeur de la fenêtre où elle est posée, en mm du dessin.
+pub fn view_extent(p: &Project, v: PlacedView<'_>, width: f64) -> Option<[f64; 4]> {
     match v {
         PlacedView::Plan(s) => {
             let level = plan_level(p, s)?;
@@ -215,7 +215,9 @@ pub fn view_extent(p: &Project, v: PlacedView<'_>) -> Option<[f64; 4]> {
         PlacedView::Section(s) => crate::section::drawing(p, s)
             .ok()
             .and_then(|d| union(None, d.bbox)),
-        PlacedView::Diagram(x) => union(None, crate::elec_circuit::diagram(p, x).bbox),
+        PlacedView::Diagram(x) => {
+            union(None, crate::elec_circuit::diagram_within(p, x, width).bbox)
+        }
         // Parcelle, et à sa droite la place de la flèche nord (environ 25 mm sur le papier).
         PlacedView::SitePlan(sp) => {
             let parcel = p.site.parcel.as_ref()?;
@@ -286,13 +288,23 @@ pub fn placement<'a>(
     vp: &Viewport,
 ) -> Option<(Placement, PlacedView<'a>, Option<[f64; 4]>)> {
     let v = placed_view(p, vp.view_id)?;
-    let extent = view_extent(p, v);
+    let scale = vp.scale.unwrap_or_else(|| v.scale());
+    let extent = view_extent(p, v, vp.rect_mm[2] * f64::from(scale));
     let center = vp.center.unwrap_or_else(|| {
-        extent.map_or([0.0, 0.0], |e| [(e[0] + e[2]) / 2.0, (e[1] + e[3]) / 2.0])
+        let Some(e) = extent else {
+            return [0.0, 0.0];
+        };
+        // Schéma plus haut que la fenêtre : l'arrivée et les premières rangées restent visibles.
+        let half = vp.rect_mm[3] / 2.0 * f64::from(scale);
+        let y = match v {
+            PlacedView::Diagram(_) if e[3] - e[1] > 2.0 * half => e[3] - half,
+            _ => (e[1] + e[3]) / 2.0,
+        };
+        [(e[0] + e[2]) / 2.0, y]
     });
     Some((
         Placement {
-            scale: vp.scale.unwrap_or_else(|| v.scale()),
+            scale,
             center,
             rect: vp.rect_mm,
         },
@@ -317,12 +329,53 @@ fn clipped_warning(vp: &Viewport) -> Warning {
     }
 }
 
-fn warnings(p: &Project, vp: &Viewport) -> Vec<Warning> {
-    if clipped(p, vp) {
-        vec![clipped_warning(vp)]
-    } else {
-        Vec::new()
+/// Styles des plans de métier : posés sur une feuille, ils laissent de côté les repères de coupe
+/// et d'élévation.
+pub const TRADE_STYLES: [&str; 3] = ["electricite", "plomberie", "toiture"];
+
+/// Noms des repères de coupe et d'élévation trop grands pour la fenêtre `vp` : ils n'y sont pas
+/// dessinés.
+pub fn hidden_names(p: &Project, vp: &Viewport) -> Vec<(ProjectId, String)> {
+    let Some((pl, PlacedView::Plan(v), _)) = placement(p, vp) else {
+        return Vec::new();
+    };
+    if TRADE_STYLES.contains(&v.style_id.as_str()) {
+        return Vec::new();
     }
+    let hidden: Vec<ProjectId> = match &v.layers {
+        None => Vec::new(),
+        Some(visible) => p
+            .layers
+            .iter()
+            .map(|l| l.id)
+            .filter(|id| !visible.contains(id))
+            .collect(),
+    };
+    let phased = crate::phase::visible_project(p, v.phase);
+    let shown = crate::layer::visible_project(&phased, &hidden);
+    let level = plan_level(p, v).and_then(|id| shown.levels.iter().find(|l| l.id == id));
+    level.map_or_else(Vec::new, |l| {
+        plancraft_geom::marker::names_without_room(&shown, l, f64::from(pl.scale), pl.window())
+    })
+}
+
+fn warnings(p: &Project, vp: &Viewport) -> Vec<Warning> {
+    let mut out = Vec::new();
+    if clipped(p, vp) {
+        out.push(clipped_warning(vp));
+    }
+    for (id, name) in hidden_names(p, vp) {
+        let mut params = serde_json::Map::new();
+        params.insert("viewport_id".into(), vp.id.to_string().into());
+        params.insert("object_id".into(), id.to_string().into());
+        params.insert("name".into(), name.into());
+        out.push(Warning {
+            code: "marker_name_hidden".into(),
+            message_key: "warning-marker-name-hidden".into(),
+            params,
+        });
+    }
+    out
 }
 
 // --- Entrées communes ------------------------------------------------------------------------
@@ -743,8 +796,12 @@ pub struct ListedViewport {
     pub window: Option<[f64; 4]>,
     /// Le dessin déborde du cadre et y est rogné (REQ-09).
     pub clipped: bool,
+    /// Noms de repères de coupe et d'élévation trop grands pour le cadre : ils n'y sont pas
+    /// dessinés.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hidden_names: Vec<String>,
     /// Réseaux dessinés par-dessus la vue (S08.7).
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub networks: Vec<ViewNetwork>,
 }
 
@@ -800,6 +857,7 @@ pub fn describe_viewport(p: &Project, vp: &Viewport) -> ListedViewport {
         center_fixed: vp.center.is_some(),
         window: pl.map(|pl| pl.window()),
         clipped,
+        hidden_names: hidden_names(p, vp).into_iter().map(|(_, n)| n).collect(),
         networks: vp.networks.clone(),
     }
 }
@@ -874,7 +932,9 @@ pub struct AddInput {
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct ViewportOutput {
     pub viewport_id: ProjectId,
-    /// `viewport_clipped` si le dessin déborde du cadre (il y est rogné).
+    /// `viewport_clipped` si le dessin déborde du cadre (il y est rogné) ; `marker_name_hidden`
+    /// si le nom d'un repère de coupe ou d'élévation est trop grand pour le cadre (il n'est pas
+    /// dessiné).
     pub warnings: Vec<Warning>,
 }
 

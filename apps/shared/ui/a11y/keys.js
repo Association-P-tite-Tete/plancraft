@@ -47,7 +47,11 @@ export function viewKey(e) {
   return NAMED.has(e.key) || [...e.key].length === 1 ? e.key : null;
 }
 
-/** Touches qu'un bouton ou une liste au focus garde pour lui. */
-export function keptByControl(e) {
-  return e.key === "Enter" || e.key === " " || /^Arrow/.test(e.key);
+/** Éléments qui cherchent dans leur contenu la lettre tapée. */
+const TYPE_AHEAD = '[role="listbox"], [role="menu"], [role="menubar"], [role="tree"], [role="combobox"]';
+
+/** Touches que l'élément au focus garde pour lui : une liste garde aussi les lettres. */
+export function keptByControl(e, focused = null) {
+  if (e.key === "Enter" || e.key === " " || /^Arrow/.test(e.key)) return true;
+  return [...e.key].length === 1 && !!focused?.closest?.(TYPE_AHEAD);
 }

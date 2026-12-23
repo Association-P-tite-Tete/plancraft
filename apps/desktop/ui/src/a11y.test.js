@@ -28,6 +28,10 @@ describe("touches et zones (REQ-01)", () => {
     expect(viewKey(key("c", { ctrlKey: true }))).toBeNull();
     expect(["Enter", " ", "ArrowUp"].every((k) => keptByControl(key(k)))).toBe(true);
     expect(keptByControl(key("Escape"))).toBe(false);
+    // Une lettre reste à la liste qui a le focus ; un bouton la laisse à la vue (S14.9/REQ-04).
+    const on = (role) => ({ closest: (sel) => (sel.includes(`"${role}"`) ? {} : null) });
+    expect(keptByControl(key("m"), on("listbox"))).toBe(true);
+    expect(keptByControl(key("m"), on("button"))).toBe(false);
   });
 
   it("F6 fait le tour des zones et saute celles sans élément actif", () => {

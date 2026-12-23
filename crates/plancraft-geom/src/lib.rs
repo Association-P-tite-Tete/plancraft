@@ -26,6 +26,7 @@ pub mod framing;
 pub mod geo;
 pub mod label;
 pub mod layout;
+pub mod marker;
 pub mod projection;
 pub mod railing;
 pub mod rect;
