@@ -95,3 +95,6 @@ elec-diagram-breaker = { $rating } A
 elec-diagram-section = { $section } mm²
 elec-diagram-points = { $points } pts
 elec-diagram-points-max = { $points }/{ $max } pts
+
+# Cheminement (S08.7)
+elec-route-list-summary = Donne le cheminement électrique de principe : de l'arrivée au tableau, puis du tableau à chaque appareil de circuit, avec les longueurs.

@@ -25,7 +25,7 @@ use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry}
 /// Hauteur par défaut des textes, en mm papier.
 pub const DEFAULT_SIZE_MM: f64 = 2.5;
 /// Catégories de symboles connues des légendes.
-pub const LEGEND_CATEGORIES: [&str; 2] = ["electrical", "plumbing"];
+pub const LEGEND_CATEGORIES: [&str; 3] = ["electrical", "plumbing", "materials"];
 
 fn invalid(command: &str, path: &str, detail: &str) -> CommandError {
     CommandError::new(crate::codes::INVALID_INPUT)
@@ -126,7 +126,7 @@ pub fn language(p: &Project) -> String {
 /// Entrée d'une légende : un type de symbole présent dans la vue.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct LegendEntry {
-    /// Catégorie du symbole (`electrical`, `plumbing`).
+    /// Catégorie du symbole (`electrical`, `plumbing`, `materials` pour les parements des façades).
     pub category: String,
     /// Type du symbole (`socket`, `switch`…) ou réseau (`cold`, `hot`, `waste`).
     pub symbol: String,
@@ -134,6 +134,9 @@ pub struct LegendEntry {
     pub label: String,
     /// Nombre de symboles de ce type dans la vue (REQ-07).
     pub count: usize,
+    /// Couleur `#rrggbb` d'un parement de façade.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
 }
 
 /// Niveaux décrits par une légende de la vue `key` : le niveau, ou ceux des plans posés sur la
@@ -151,6 +154,23 @@ fn legend_levels(p: &Project, key: ProjectId) -> Vec<&Level> {
             .collect(),
     };
     p.levels.iter().filter(|l| ids.contains(&l.id)).collect()
+}
+
+/// Façades décrites par une légende de la vue `key` : elle-même, ou celles posées sur la feuille.
+fn facades(p: &Project, key: ProjectId) -> Vec<&plancraft_model::Elevation> {
+    let placed = |id: ProjectId| {
+        p.elevations
+            .iter()
+            .find(|e| e.id == id && e.kind == plancraft_model::ElevationKind::Facade)
+    };
+    match p.sheets.iter().find(|s| s.id == key) {
+        Some(s) => s
+            .viewports
+            .iter()
+            .filter_map(|vp| placed(vp.view_id))
+            .collect(),
+        None => placed(key).into_iter().collect(),
+    }
 }
 
 /// Entrées d'une légende de la vue `key`, recalculées depuis les symboles présents (REQ-05,
@@ -188,7 +208,34 @@ pub fn legend_entries(p: &Project, key: ProjectId, legend: &Legend) -> Vec<Legen
                 symbol,
                 label,
                 count,
+                color: None,
             });
+        }
+    }
+    if wanted("materials") {
+        for c in facades(p, key)
+            .into_iter()
+            .filter_map(|e| {
+                Some(crate::elevation::claddings(
+                    p,
+                    &crate::elevation::drawing(p, e).ok()?,
+                ))
+            })
+            .flatten()
+        {
+            match out
+                .iter_mut()
+                .find(|x: &&mut LegendEntry| x.category == "materials" && x.symbol == c.key)
+            {
+                Some(x) => x.count += 1,
+                None => out.push(LegendEntry {
+                    category: "materials".into(),
+                    symbol: c.key,
+                    label: c.label,
+                    count: 1,
+                    color: Some(c.color),
+                }),
+            }
         }
     }
     if wanted("plumbing") {
@@ -212,6 +259,7 @@ pub fn legend_entries(p: &Project, key: ProjectId, legend: &Legend) -> Vec<Legen
                         &serde_json::Map::new(),
                     ),
                     count,
+                    color: None,
                 });
             }
         }
@@ -361,6 +409,17 @@ impl Mutation<Workspace> for AnnotationText {
             inverse,
         })
     }
+
+    /// Rejeu déterministe (S26.4) : l'identifiant créé est enregistré dans l'historique.
+    fn recorded_input(
+        &self,
+        input: &serde_json::Value,
+        output: &AnnotationOutput,
+    ) -> serde_json::Value {
+        let mut v = input.clone();
+        v["annotation_id"] = serde_json::Value::String(output.annotation_id.to_string());
+        v
+    }
 }
 
 // --- annotation.leader -----------------------------------------------------------------------
@@ -476,6 +535,17 @@ impl Mutation<Workspace> for AnnotationLeader {
             inverse,
         })
     }
+
+    /// Rejeu déterministe (S26.4) : l'identifiant créé est enregistré dans l'historique.
+    fn recorded_input(
+        &self,
+        input: &serde_json::Value,
+        output: &AnnotationOutput,
+    ) -> serde_json::Value {
+        let mut v = input.clone();
+        v["annotation_id"] = serde_json::Value::String(output.annotation_id.to_string());
+        v
+    }
 }
 
 // --- legend.create ---------------------------------------------------------------------------
@@ -493,7 +563,7 @@ pub struct LegendInput {
     /// Nombre d'occurrences de chaque symbole.
     #[serde(default)]
     pub count: bool,
-    /// Catégories retenues (`electrical`, `plumbing`) ; absentes : toutes.
+    /// Catégories retenues (`electrical`, `plumbing`, `materials`) ; absentes : toutes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub categories: Option<Vec<String>>,
     /// Hauteur des capitales en mm papier (2,5 par défaut).
@@ -547,6 +617,17 @@ impl Mutation<Workspace> for LegendCreate {
             },
             inverse,
         })
+    }
+
+    /// Rejeu déterministe (S26.4) : l'identifiant créé est enregistré dans l'historique.
+    fn recorded_input(
+        &self,
+        input: &serde_json::Value,
+        output: &LegendOutput,
+    ) -> serde_json::Value {
+        let mut v = input.clone();
+        v["legend_id"] = serde_json::Value::String(output.legend_id.to_string());
+        v
     }
 }
 

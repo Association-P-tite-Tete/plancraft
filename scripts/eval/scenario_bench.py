@@ -166,6 +166,8 @@ def aggregate(value, agg):
         return len(items)
     if name == "distinct":
         return len({json.dumps(v, sort_keys=True) for v in vals if v is not None})
+    if name == "longest":
+        return max((len(v) for v in vals if isinstance(v, list)), default=0)
     nums = [v for v in vals if isinstance(v, (int, float))]
     if name == "sum":
         return sum(nums)

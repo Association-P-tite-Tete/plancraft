@@ -25,3 +25,6 @@ sheet-title-section = Coupe { $name }
 sheet-title-elevation = Élévation intérieure { $name }
 sheet-title-diagram = Schéma unifilaire : { $name }
 sheet-title-scale = Échelle 1:{ $scale }
+sheet-title-networks-electrical = Électricité : cheminement de principe
+sheet-title-networks-plumbing = Eau et évacuations
+sheet-network-meter = Arrivée, compteur

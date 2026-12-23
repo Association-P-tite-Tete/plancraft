@@ -1,0 +1,61 @@
+name: Banc du cas de référence
+# Preuve de la promesse du MVP (S13.5) : un agent MCP produit seul le dossier complet d'une maison
+# R+1 avec cave, puis le banc mesure écarts, contrôles, surfaces, livrables et IFC. L'agent témoin
+# (sans IA) tourne chaque nuit et doit tout réussir ; l'agent Claude seulement si le secret
+# ANTHROPIC_API_KEY existe (appels de modèle payants), et sa note ne fait jamais échouer le job.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Modèle de l'agent Claude
+        default: claude-opus-5-5
+      case:
+        description: Un seul cas (vide pour tous)
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eval-maison
+  cancel-in-progress: false
+
+jobs:
+  bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      CARGO_TERM_COLOR: always
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      MODEL: ${{ inputs.model || 'claude-opus-5-5' }}
+      CASE: ${{ inputs.case }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release -p plancraft-cli
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      # Outils de mesure, jamais liés au produit : validateurs IFC de la CI et lecture des PDF ;
+      # lavapipe donne la capture 3D sans carte graphique.
+      - run: pip install anthropic pytest jsonschema ifcopenshell==0.9.0.post1 ifctester==0.9.0 xmlschema==4.3.2
+      - run: sudo apt-get update -q && sudo apt-get install -y -q poppler-utils mesa-vulkan-drivers
+      - name: Tests du banc
+        run: python3 -m pytest -q scripts/eval/tests/test_house_bench.py
+      - name: Agent témoin
+        run: python3 scripts/eval/house_bench.py --agent scripted ${CASE:+--case "$CASE"} --out target/eval-maison/scripted
+      - name: Agent Claude
+        if: ${{ !cancelled() && env.ANTHROPIC_API_KEY != '' }}
+        run: python3 scripts/eval/house_bench.py --agent claude --model "$MODEL" ${CASE:+--case "$CASE"} --out target/eval-maison/claude
+      - name: Résumé
+        if: always()
+        run: cat target/eval-maison/*/*/rapport.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-maison
+          path: target/eval-maison/
+          retention-days: 90

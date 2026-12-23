@@ -219,6 +219,19 @@ pub fn plan_scene(p: &Project) -> Scene {
                 });
             }
         }
+        // Garde-corps, rampes et clôtures (S03.8) : tracé en trait de garde-corps.
+        for r in &level.railings {
+            items.push(Item {
+                text: None,
+                object_id: r.id,
+                level_id: level.id,
+                category: "guardrail".into(),
+                version: fingerprint(&r.points),
+                shape: Shape::Polyline(r.points.clone()),
+                layers: Vec::new(),
+                stroke: true,
+            });
+        }
         // Escaliers (S04.3/REQ-11) : emprise, nez de marche (en pointillé au-delà de la ligne de
         // coupe), ligne de foulée et flèche de montée.
         for st in &level.stairs {
@@ -635,6 +648,8 @@ pub enum SlopeUnit {
     Degrees,
     /// Pourcentage (tangente × 100).
     Percent,
+    /// Degrés, puis pourcentage : `35° (70 %)`.
+    Both,
 }
 
 /// Catégorie du contour d'égout de la toiture sélectionnée (REQ-03).
@@ -650,6 +665,11 @@ const SLOPE_TEXT: f64 = 180.0;
 pub fn slope_text(deg: f64, unit: SlopeUnit) -> String {
     match unit {
         SlopeUnit::Degrees => format!("{}°", deg.round()),
+        SlopeUnit::Both => format!(
+            "{} ({})",
+            slope_text(deg, SlopeUnit::Degrees),
+            slope_text(deg, SlopeUnit::Percent)
+        ),
         SlopeUnit::Percent => format!("{} %", (deg.to_radians().tan() * 100.0).round()),
     }
 }
@@ -684,6 +704,28 @@ pub fn roof_overlay(
         contour.push(first);
         out.push(item(ROOF_SELECTED, contour));
     }
+    out.extend(slope_items(&g, level.id, unit));
+    out
+}
+
+/// Pente de chaque pan d'une toiture : flèche vers l'égout et valeur.
+fn slope_items(
+    g: &plancraft_geom::roof::RoofGeometry,
+    level: ProjectId,
+    unit: SlopeUnit,
+) -> Vec<Item> {
+    let roof_id = g.roof_id;
+    let item = |category: &str, line: Vec<Point>| Item {
+        text: None,
+        object_id: roof_id,
+        level_id: level,
+        category: category.into(),
+        version: fingerprint(&line),
+        shape: Shape::Polyline(line),
+        layers: Vec::new(),
+        stroke: true,
+    };
+    let mut out = Vec::new();
     for pan in &g.pans {
         let (Some(c), d) = (g.pan_label_point(pan), pan.downhill()) else {
             continue;
@@ -709,20 +751,36 @@ pub fn roof_overlay(
         }
         // Texte à côté de la flèche, sur la normale à gauche de la descente.
         let side = [-d[1], d[0]];
-        let at = [
-            c[0] + side[0] * SLOPE_TEXT * 1.5,
-            c[1] + side[1] * SLOPE_TEXT * 1.5,
-        ];
         let text = slope_text(pan.slope_deg, unit);
+        let half = [
+            crate::text::width(&text, SLOPE_TEXT) / 2.0,
+            SLOPE_TEXT / 2.0,
+        ];
+        let off = SLOPE_TEXT * 0.8 + side[0].abs() * half[0] + side[1].abs() * half[1];
+        let at = [c[0] + side[0] * off, c[1] + side[1] * off - half[1]];
         for line in crate::text::strokes(&text, at, SLOPE_TEXT, crate::text::Align::Center) {
             out.push(item(ROOF_SLOPE, line));
         }
         out.push(crate::text::anchor_item(
-            level.id,
+            level,
             roof_id,
             &text,
             crate::text::anchor_points(&text, at, SLOPE_TEXT, crate::text::Align::Center),
         ));
+    }
+    out
+}
+
+/// Style du plan de toiture (S15.1/REQ-07).
+pub const ROOF_STYLE: &str = "toiture";
+
+/// Pentes et sens d'écoulement de toutes les toitures, pour un plan de toiture.
+pub fn roof_slopes(p: &Project) -> Vec<Item> {
+    let mut out = Vec::new();
+    for level in &p.levels {
+        for g in plancraft_geom::roof::level_roofs(p, level) {
+            out.extend(slope_items(&g, level.id, SlopeUnit::Both));
+        }
     }
     out
 }

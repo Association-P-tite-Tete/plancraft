@@ -20,7 +20,7 @@ describe("hôte de panneaux (S24.2)", () => {
     await waitFor(() => expect(container.querySelector("[data-slot=right]")).toBeTruthy());
     const tabs = [...container.querySelectorAll("[data-panel-tab]")].map((e) => e.dataset.panelTab);
     expect(tabs).toEqual(["inspector", "library", "journal"]);
-    expect(container.querySelector("[data-panel-tab=inspector]").getAttribute("aria-selected")).toBe("true");
+    expect(container.querySelector("[data-panel-tab=inspector] .pick").getAttribute("aria-pressed")).toBe("true");
     await waitFor(() => expect(container.querySelector("[data-panel-id=library] [aria-label]")).toBeTruthy());
   });
 

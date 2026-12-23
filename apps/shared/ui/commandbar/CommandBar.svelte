@@ -10,13 +10,13 @@
   import { tradeColor } from "../rail/rail.js";
   import { search, shownValue } from "./commandbar.js";
 
-  let { bar, trades = [], disabled = false, t, pick, setParam, typeLength, applyTool, inlineText = null, submitText, cancelText } = $props();
+  let { bar, trades = [], disabled = false, t, pick, setParam, typeLength, applyTool, openAsk, inlineText = null, submitText, cancelText } = $props();
   let query = $state("");
   let found = $derived(search(trades, t, query));
   let error = $state(null);
   let length = $state("");
 
-  const fieldName = (f) => label(t, `inspector-field-${f.name}`, f.description || f.name);
+  const fieldName = (f) => label(t, `inspector-field-${f.name.replace(".", "-")}`, f.description || f.name);
 
   // Une valeur refusée garde l'ancienne (l'état n'a pas changé) et affiche l'erreur (REQ-04).
   async function apply(promise, input) {
@@ -129,8 +129,10 @@
         </label>
       {/if}
     </div>
-    {#if bar.hint && !inlineText}
-      <span class="hint" data-hint>{t(bar.hint)}</span>
+    {#if bar.note}
+      <span class="note" class:warning={bar.warning} data-note>{bar.note}</span>
+    {:else if bar.hint && !inlineText}
+      <span class="hint" data-gesture-hint>{t(bar.hint)}</span>
     {/if}
     {#if bar.apply === true}
       <button type="button" class="chip apply" data-apply title={t("commandbar-apply-hint")} {disabled} onclick={() => apply(applyTool())}>
@@ -138,11 +140,9 @@
       </button>
     {:else if bar.apply === false}
       <span class="hint" data-place-hint>{t("commandbar-place-hint")}</span>
-    {:else if bar.hint}
-      <span class="hint" data-gesture-hint>{t(bar.hint)}</span>
     {/if}
     <code class="command" data-command>{bar.command}</code>
-    <button type="button" class="quit" title={t("commandbar-quit")} onclick={() => apply(pick("select"))}>✕</button>
+    <button type="button" class="quit" title={t("commandbar-quit")} aria-label={t("commandbar-quit")} onclick={() => apply(pick("select"))}>✕</button>
   {:else}
     <span class="chip tool idle" data-chip="tool"><span class="name">{t("commandbar-select")}</span></span>
     <div class="params"></div>
@@ -164,7 +164,7 @@
       onkeydown={searchKeys}
     />
     {#if query.trim()}
-      <ul class="found" role="listbox">
+      <ul class="found">
         {#each found as f (f.tool)}
           <li>
             <button type="button" data-found={f.tool} data-command={f.command} disabled={!f.available} onclick={() => choose(f.tool)}>
@@ -179,8 +179,9 @@
       </ul>
     {/if}
   </div>
-  <button type="button" class="later" disabled title={t("commandbar-later")}>{t("commandbar-dictate")}</button>
-  <button type="button" class="later" disabled title={t("commandbar-later")}>{t("commandbar-ask")}</button>
+  <!-- Demande à l'assistant (S14.13) : le champ s'ouvre au-dessus de la barre. -->
+  <button type="button" data-dictate-button {disabled} onclick={() => apply(openAsk(true))}>{t("commandbar-dictate")}</button>
+  <button type="button" data-ask-button {disabled} onclick={() => apply(openAsk(false))}>{t("commandbar-ask")}</button>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 </section>
 
@@ -189,7 +190,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 100%;
+    flex: 0 0 40px;
     padding: 0 8px;
     overflow-x: auto;
     white-space: nowrap;
@@ -212,12 +213,14 @@
   .params {
     display: flex;
     gap: 6px;
-    flex: 1 1 auto;
-    min-width: 0;
+    /* Ne rétrécit pas : la barre défile au lieu de superposer les réglages. */
+    flex: 1 0 auto;
   }
   .key { color: var(--muted); }
   .param input[type="text"] { width: 7em; }
   .hidden, .hint { color: var(--muted); font-style: italic; }
+  .note { font-variant-numeric: tabular-nums; }
+  .note.warning { color: var(--warn, #b42318); }
   .apply { font-weight: 600; border-color: var(--accent); }
   .command {
     font-family: var(--font-mono);

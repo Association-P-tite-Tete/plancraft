@@ -178,7 +178,7 @@ fn motion(d: &Drag) -> Option<Transform> {
 }
 
 impl Desktop {
-    fn project_of_doc<T>(&self, read: impl FnOnce(&Project) -> T) -> Option<T> {
+    pub(crate) fn project_of_doc<T>(&self, read: impl FnOnce(&Project) -> T) -> Option<T> {
         let doc = self.doc.as_ref()?;
         let ws = self.ws();
         ws.doc(doc).ok().map(|d| read(&d.project))
@@ -216,6 +216,7 @@ impl Desktop {
     /// Bouton gauche enfoncé au pixel `px` : saisit une poignée, ou commence un rectangle de
     /// sélection si le pointeur s'éloigne ensuite.
     pub fn press(&mut self, px: [f64; 2]) -> Result<(), UiError> {
+        self.hide_keyboard_cursor();
         self.press = Some(Press::Pending(px));
         self.marquee = None;
         if self.drag.is_some() || !matches!(self.tool, Tool::Select) || self.elsewhere(px) {
@@ -304,11 +305,14 @@ impl Desktop {
     }
 
     /// Bouton gauche relâché : un clic, la fin d'un rectangle ou d'un glissement de poignée.
-    /// `shift` : ajoute à la sélection ou en retire (REQ-03).
+    /// `shift` : ajoute à la sélection ou en retire (REQ-03) ; avec un outil de structure, reprend
+    /// un contour (S24.5/REQ-02).
     pub fn release(&mut self, px: [f64; 2], shift: bool) -> Result<(), UiError> {
         let Some(press) = self.press.take() else {
             return Ok(());
         };
+        // Maj+clic avec un outil de structure : reprise d'un contour (S24.5).
+        self.shift = shift;
         let marquee = self.marquee.take();
         let near = |from: [f64; 2]| (px[0] - from[0]).hypot(px[1] - from[1]) <= DRAG_SLOP_PX;
         match press {
@@ -432,6 +436,7 @@ impl Desktop {
                 rgba: selection_rgba(),
             });
         }
+        out.extend(self.keyboard_overlay(px_per_mm));
         out.retain(|o| !o.strokes.is_empty());
         out
     }

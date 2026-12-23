@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Rétablit les murs attachés à une toiture (annulation).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "LevelLinks": {
+        "additionalProperties": false,
+        "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/$defs/RoofAttachment"
+            },
+            "type": "array"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level_id",
+          "attachments"
+        ],
+        "type": "object"
+      },
+      "RoofAttachment": {
+        "additionalProperties": false,
+        "description": "Mur attaché à une toiture (S03.10).",
+        "properties": {
+          "roof_id": {
+            "description": "Toiture suivie (sur ce niveau ou un autre).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "wall_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wall_id",
+          "roof_id"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "levels": {
+        "description": "Liens complets des niveaux, remis tels quels.",
+        "items": {
+          "$ref": "#/$defs/LevelLinks"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "levels"
+    ],
+    "title": "RestoreInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "wall.roof_links.restore"
+}

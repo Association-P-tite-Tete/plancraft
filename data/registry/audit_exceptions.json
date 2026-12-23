@@ -158,6 +158,12 @@
       "story": "S20.2"
     },
     {
+      "name": "carrez.certificate",
+      "check": "example",
+      "reason": "Écrit l'attestation PDF d'un lot sur le disque : l'espace des exemples n'a aucun lot (voir crates/plancraft-render/tests/carrez_certificate.rs).",
+      "story": "S05.6"
+    },
+    {
       "name": "ceiling.below",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
@@ -1466,6 +1472,18 @@
       "story": "S13.2"
     },
     {
+      "name": "railing.delete",
+      "check": "example",
+      "reason": "Demande un garde-corps déjà posé, absent du projet des exemples ; testée dans crates/plancraft-commands/tests/railing.rs.",
+      "story": "S03.8"
+    },
+    {
+      "name": "railing.update",
+      "check": "example",
+      "reason": "Demande un garde-corps déjà posé, absent du projet des exemples ; testée dans crates/plancraft-commands/tests/railing.rs.",
+      "story": "S03.8"
+    },
+    {
       "name": "recovery.discard",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
@@ -1976,6 +1994,12 @@
       "story": "S04.3"
     },
     {
+      "name": "structure.room_outline",
+      "check": "example",
+      "reason": "Demande une pièce fermée, absente du projet des exemples ; testée dans crates/plancraft-commands/tests/structure_ui.rs.",
+      "story": "S24.5"
+    },
+    {
       "name": "sun.set",
       "check": "example",
       "reason": "Un exemple part d'un projet neuf, sans position géographique : aucun appel réussi à montrer sans poser d'abord site.set_location (voir tests/sun.rs et crates/plancraft-render/tests/sun_render.rs).",
@@ -2312,10 +2336,22 @@
       "story": "S21.3"
     },
     {
+      "name": "wall.attach_to_roof",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.10"
+    },
+    {
       "name": "wall.delete",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S03.1"
+    },
+    {
+      "name": "wall.detach_from_roof",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.10"
     },
     {
       "name": "wall.edit_restore",
@@ -2382,6 +2418,18 @@
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S03.1"
+    },
+    {
+      "name": "wall.roof_links.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.10"
+    },
+    {
+      "name": "wall.roof_outline",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.10"
     },
     {
       "name": "wall.set_type",

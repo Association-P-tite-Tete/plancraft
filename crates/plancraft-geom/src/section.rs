@@ -174,10 +174,12 @@ pub fn drawing(
         }
         for o in &occluders {
             faces.push(Face {
+                surface: None,
                 pts: o.iter().map(|q| [q[0], q[1], 0.0]).collect(),
             });
         }
         let clip = Clip {
+            fills: false,
             u: Some([ua.min(ub), ua.max(ub)]),
             z: None,
             depth: s.depth,
@@ -893,6 +895,7 @@ fn prism(
             continue;
         }
         faces.push(Face {
+            surface: None,
             pts: vec![
                 frame.p3(a, z0),
                 frame.p3(b, z0),
