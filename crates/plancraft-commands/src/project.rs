@@ -1011,6 +1011,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::edit::register(reg)?;
     crate::edit_move::register(reg)?;
     crate::active_tool::register(reg)?;
+    crate::checks::register(reg)?;
     crate::history::register(reg)?;
     crate::audit::register(reg)?;
     crate::help::register(reg)

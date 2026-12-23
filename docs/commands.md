@@ -52,6 +52,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Cadastre (`cadastre.*`) | [`cadastre.search`](#cadastresearch) |
 | Surface privative (loi Carrez) (`carrez.*`) | [`carrez.certificate`](#carrezcertificate), [`carrez.report`](#carrezreport) |
 | Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
+| Contrôles réunis (`checks.*`) | [`checks.run`](#checksrun) |
 | Registre (`command.*`) | [`command.audit`](#commandaudit), [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Rapports d'incident (`crash.*`) | [`crash.report`](#crashreport) |
 | Désordres de visite (`defect.*`) | [`defect.add`](#defectadd), [`defect.delete`](#defectdelete), [`defect.list`](#defectlist), [`defect.restore`](#defectrestore), [`defect.update`](#defectupdate) |
@@ -1327,6 +1328,74 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `room_not_found`.
 
 Schéma : [`commands/ceiling.set.schema.json`](commands/ceiling.set.schema.json)
+
+## Contrôles réunis (`checks.*`)
+
+Tous les contrôles du projet dans une seule liste (S24.13) : chaque commande de contrôle se
+déclare par la marque `x-plancraft-check` de son schéma d'entrée (`output` : forme de sa sortie,
+`findings`, `issues` ou `checks` ; `each` : champ d'identifiant itéré sur une catégorie d'objets ;
+`severity` : gravité d'un contrôle en échec). Aujourd'hui : `rules.check`, `stair.check` (pour
+chaque escalier), `plumb.check`, `kitchen.check` (conseils). Un contrôle ajouté plus tard n'a
+qu'à poser la marque.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `checks.run` | read | Exécute tous les contrôles du projet (règles, escaliers, réseaux, ergonomie) et rend leurs résultats dans une liste commune : source, gravité, message, objets, règle, valeur et limite. |
+
+### `checks.run`
+
+**read** : Exécute tous les contrôles du projet (règles, escaliers, réseaux, ergonomie) et rend leurs résultats dans une liste commune : source, gravité, message, objets, règle, valeur et limite.
+
+- En bref : entrée `{doc, sources?: [commande], severity_min?: "advice"|"warning"|"error", level_id?}` ; sortie `{findings: [{source, severity, message_key, params, object_ids, level_id?, rule_id?, rule_status?, value?, limit?, unit?}], failed_checks: [{source, code}], ran: [commande], warnings: [{code, jurisdiction?}]}` ; requête
+- Gravités : `error`, `warning`, sinon conseil (`info` des règles, `recommendation` de la cuisine) ; résultats triés des erreurs aux conseils
+- Messages : clé du contrôle (`finding-below-min`…) ou `checks-<domaine>-<code>` (`checks-stair-riser-too-high`, `checks-plumb-counter-slope`…) ; valeurs et limites relayées, aucun seuil dans la commande
+- `rule_status` : statut de la règle citée au référentiel (`verified`, `unverified`)
+- Un contrôle en erreur va dans `failed_checks` ; les autres résultats restent
+- `level_id` : passé aux contrôles qui le prennent, escaliers de ce niveau seulement, résultats d'autres niveaux écartés
+- `warnings` : `no_regulatory_check` quand le référentiel n'a aucune règle pour la juridiction du projet
+- Erreurs : `doc_not_found`, `invalid_input`
+- Story : S24.13
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Seulement ce niveau : transmis aux contrôles qui le prennent, résultats d'autres niveaux écartés. |
+| `severity_min` | `warning`, `error` ou `advice` ou `null` | non | Gravité minimale gardée. |
+| `sources` | tableau de texte ou `null` | non | Seulement ces commandes de contrôle (`stair.check`…). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `failed_checks` | tableau de FailedCheck | oui |  |
+| `findings` | tableau de Finding | oui |  |
+| `ran` | tableau de texte | oui | Contrôles exécutés. |
+| `warnings` | tableau de RunWarning | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command checks.run '{"sources":["stair.check"]}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "failed_checks": [],
+  "findings": [],
+  "ran": [
+    "stair.check"
+  ],
+  "warnings": []
+}
+```
+
+Schéma : [`commands/checks.run.schema.json`](commands/checks.run.schema.json)
 
 ## Registre (`command.*`)
 
@@ -4949,7 +5018,7 @@ Sortie de la commande :
 ```json
 {
   "help_id": "guide.index",
-  "html": "<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.takeoff\">Métrés et estimation</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n",
+  "html": "<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.takeoff\">Métrés et estimation</a></li>\n<li><a href=\"help:guide.checks\">Conformité</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n",
   "language": "fr",
   "title": "Guide utilisateur",
   "topic": "panel:help",
@@ -5044,7 +5113,7 @@ Sortie de la commande :
 ```json
 {
   "help_id": "guide.index",
-  "html": "<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.takeoff\">Métrés et estimation</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n",
+  "html": "<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.takeoff\">Métrés et estimation</a></li>\n<li><a href=\"help:guide.checks\">Conformité</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n",
   "language": "fr",
   "title": "Guide utilisateur",
   "url": "https://plancraft.ptitetete.org/guide/"
@@ -14529,6 +14598,16 @@ Sortie de la commande :
         "estimate.build"
       ],
       "slot": "bottom"
+    },
+    {
+      "component": "checks",
+      "icon": "check",
+      "id": "checks",
+      "name": "Conformité",
+      "refresh": [
+        "checks.run"
+      ],
+      "slot": "right"
     },
     {
       "component": "outline",

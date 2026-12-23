@@ -102,6 +102,8 @@ pub const UI_PREFIXES: &[&str] = &[
     "dossier-section-",
     "room-usage-",
     "lot-kind-",
+    "finding-",
+    "checks-",
     "takeoff-category-",
     "warning-",
     "assistant-",

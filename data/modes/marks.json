@@ -35,6 +35,7 @@
     "ceiling.below": "simple",
     "ceiling.height_at": "simple",
     "ceiling.set": "simple",
+    "checks.run": "simple",
     "command.audit": "simple",
     "command.describe": "simple",
     "command.list": "simple",

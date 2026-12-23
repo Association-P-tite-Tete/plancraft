@@ -18,4 +18,5 @@ The guide follows the tasks of a project, from creation to export. Each page nam
 10. [Page layout](feuilles.md)
 11. [Exporting](export.md)
 12. [Takeoff and estimate](metres.md)
-13. [AI assistant](assistant.md)
+13. [Compliance](conformite.md)
+14. [AI assistant](assistant.md)

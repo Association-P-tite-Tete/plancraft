@@ -121,3 +121,16 @@ panel-estimate-freeze = Figer les prix
 panel-estimate-freeze-confirm = Copier { $count } prix de la bibliothèque dans le projet ?
 panel-estimate-cancel = Annuler
 panel-estimate-frozen-done = { $count } prix figés dans le projet.
+
+# Panneau Conformité (S24.13)
+panel-checks-name = Conformité
+panel-checks-empty = Aucun point à corriger.
+panel-checks-severity-error = Erreurs
+panel-checks-severity-warning = Avertissements
+panel-checks-severity-advice = Conseils
+panel-checks-pick-hint = Sélectionner l'objet et le cadrer
+panel-checks-source = Source
+panel-checks-all = Tous les contrôles
+panel-checks-version = version { $version }
+panel-checks-verified-on = vérifiée le { $date }
+panel-checks-failed = Le contrôle { $source } n'a pas pu être fait ({ $code }).
