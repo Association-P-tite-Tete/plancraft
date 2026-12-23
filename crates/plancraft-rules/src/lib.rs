@@ -432,15 +432,13 @@ fn run_case(r: &Rule, c: &Case) -> Result<(), String> {
         }
     }
     if let Some(measure) = c.measure {
+        // Avec plusieurs contrôles, le cas nomme la propriété mesurée.
         let check = match (&c.property, r.check.as_slice()) {
-            (_, []) => return Err("mesure sur une règle sans contrôle".into()),
-            (None, [one]) => one,
-            (None, _) => return Err("property attendue : la règle a plusieurs contrôles".into()),
-            (Some(p), all) => all
-                .iter()
-                .find(|k| k.property == *p)
-                .ok_or_else(|| format!("aucun contrôle de la propriété {p}"))?,
-        };
+            (None, [one]) => Some(one),
+            (Some(p), all) => all.iter().find(|k| k.property == *p),
+            _ => None,
+        }
+        .ok_or("mesure sur une règle sans contrôle")?;
         let limit = v
             .parameters
             .get(&check.parameter)
