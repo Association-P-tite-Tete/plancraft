@@ -10,6 +10,7 @@ material-family-metal = Métal
 material-family-plaster = Plâtre et enduits
 material-family-other = Autres
 material-family-tile = Carrelage et faïence
+material-family-roofing = Couverture
 material-family-flooring = Revêtements de sol
 material-family-paint = Peintures
 material-builtin-concrete-block = Bloc béton (parpaing)

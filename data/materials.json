@@ -40,8 +40,8 @@
     {"id": "polished_concrete", "name": "Béton ciré", "family": "concrete", "hatch": null, "color": "#9a9893", "roughness": 0.4, "texture": {"id": "concrete_polished", "side_mm": 2000}},
     {"id": "carpet_beige", "name": "Moquette beige", "family": "flooring", "hatch": null, "color": "#c9b99a", "roughness": 1.0, "texture": {"id": "carpet_beige", "side_mm": 500}},
     {"id": "slate_floor", "name": "Dallage en ardoise", "family": "stone", "hatch": "masonry", "color": "#4f5559", "roughness": 0.7, "texture": {"id": "stone_slate", "side_mm": 1200}},
-    {"id": "roof_flat_tile", "name": "Tuile plate en terre cuite", "family": "tile", "hatch": null, "color": "#9a5340", "roughness": 0.9, "texture": {"id": "roof_flat_tile", "side_mm": 1320}},
-    {"id": "roof_interlocking_tile", "name": "Tuile mécanique en terre cuite", "family": "tile", "hatch": null, "color": "#b3603f", "roughness": 0.85, "texture": {"id": "roof_interlocking_tile", "side_mm": 1200}},
-    {"id": "roof_slate", "name": "Ardoise de couverture", "family": "stone", "hatch": null, "color": "#565d66", "roughness": 0.6, "texture": {"id": "roof_slate", "side_mm": 1320}}
+    {"id": "roof_flat_tile", "name": "Tuile plate en terre cuite", "family": "roofing", "hatch": null, "color": "#9a5340", "roughness": 0.9, "texture": {"id": "roof_flat_tile", "side_mm": 1320}},
+    {"id": "roof_interlocking_tile", "name": "Tuile mécanique en terre cuite", "family": "roofing", "hatch": null, "color": "#b3603f", "roughness": 0.85, "texture": {"id": "roof_interlocking_tile", "side_mm": 1200}},
+    {"id": "roof_slate", "name": "Ardoise de couverture", "family": "roofing", "hatch": null, "color": "#565d66", "roughness": 0.6, "texture": {"id": "roof_slate", "side_mm": 1320}}
   ]
 }

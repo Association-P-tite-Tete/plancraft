@@ -10,6 +10,7 @@ material-family-metal = Metal
 material-family-plaster = Plaster and render
 material-family-other = Other
 material-family-tile = Tiles
+material-family-roofing = Roofing
 material-family-flooring = Floor coverings
 material-family-paint = Paints
 material-builtin-concrete-block = Concrete block

@@ -2,6 +2,7 @@
 import { describe, it, expect } from "vitest";
 import { render, fireEvent, waitFor } from "@testing-library/svelte";
 import FaceTextures from "../../../shared/ui/panels/materials/FaceTextures.svelte";
+import { swatch } from "../../../shared/ui/panels/materials/textures.js";
 
 const FACE = { face: "covering", material_id: "roof_slate", side_mm: 1320, rotation_deg: 0, offset_mm: [0, 20] };
 const t = (k) => k;
@@ -47,5 +48,14 @@ describe("motif des faces (FaceTextures.svelte)", () => {
     const { container: c } = render(FaceTextures, { call: engine(null).call, t, objectId: "w1" });
     await new Promise((r) => setTimeout(r, 0));
     expect(c.querySelector("[data-face-textures]")).toBeNull();
+  });
+});
+
+describe("vignettes (textures.js)", () => {
+  it("texture fournie : son image ; texture du projet ou aucune : la couleur", () => {
+    const color = "#565d66";
+    expect(swatch({ color, texture: { source: "builtin", texture_id: "roof_slate" } })).toMatch(/roof_slate.* #565d66$/);
+    expect(swatch({ color, texture: { source: "asset", texture_id: "roof_slate" } })).toBe(color);
+    expect(swatch({ color })).toBe(color);
   });
 });
