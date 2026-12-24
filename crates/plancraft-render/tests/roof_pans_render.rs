@@ -255,3 +255,89 @@ fn s15_1_rendus() {
         reference(&img, "s15-1-coupe");
     }
 }
+
+/// Finitions de la toiture en 3D (S06.7, S15.1) : la couverture affectée au toit colore les pans
+/// et les lucarnes ; l'enduit du mur suit dans le pignon et sur la façade des lucarnes.
+#[test]
+fn finitions_du_toit_des_pignons_et_des_lucarnes() {
+    let mut t = T::new("hip");
+    let (d1, d2, _) = t.dress();
+    let roof = t.roof.clone();
+    let color = |t: &T, id: &str, category: &str, face: Option<&str>| {
+        let s = scene_3d(t.project(), &View3d::default());
+        let found: Vec<_> = s
+            .parts
+            .iter()
+            .filter(|p| p.object_id.to_string() == id && p.category == category && p.face == face)
+            .map(|p| (p.rgba, p.bbox()[1][2]))
+            .collect();
+        found
+    };
+    // Sans finition : couleur de la catégorie.
+    assert_eq!(color(&t, &roof, "roof", None)[0].0, None);
+    assert_eq!(color(&t, &d1, "wall", None)[0].0, None);
+    for (id, color) in [("ardoise", "#112233"), ("enduit", "#ddccbb")] {
+        t.ok(
+            "material.create",
+            json!({"material_id": id, "name": id, "family": "render", "color": color}),
+        );
+    }
+    t.ok(
+        "material.apply",
+        json!({"material_id": "ardoise", "target": {"kind": "object", "id": roof}}),
+    );
+    for w in t.walls.clone() {
+        t.ok(
+            "material.apply",
+            json!({"material_id": "enduit", "target": {"kind": "face", "id": w, "face": "right"}}),
+        );
+    }
+    let (slate, render) = (Some([0x11, 0x22, 0x33, 255]), Some([0xdd, 0xcc, 0xbb, 255]));
+    assert_eq!(color(&t, &roof, "roof", None)[0].0, slate);
+    for d in [&d1, &d2] {
+        assert_eq!(color(&t, d, "roof", None)[0].0, slate);
+        assert_eq!(color(&t, d, "wall", None)[0].0, render);
+    }
+    // Pignon au bout de l'aile nord : la pellicule monte au-dessus du mur de 2,50 m.
+    let gable = t.walls[4].clone();
+    let films = color(&t, &gable, "finish", Some("right"));
+    assert!(
+        films.iter().any(|(c, top)| *c == render && *top > 3000.0),
+        "{films:?}"
+    );
+}
+
+/// Une fenêtre du mur qui monte dans la lucarne est sa fenêtre : pas de second vitrage. Sous la
+/// toiture, elle ne change rien.
+#[test]
+fn lucarne_au_dessus_d_une_fenetre_du_mur() {
+    let mut t = T::new("hip");
+    let (d1, d2, _) = t.dress();
+    let glazed = |t: &T, id: &str| {
+        scene_3d(t.project(), &View3d::default())
+            .parts
+            .iter()
+            .any(|p| p.object_id.to_string() == id && p.category == "glass")
+    };
+    let wall = t.walls[0].clone();
+    t.ok(
+        "window.place",
+        json!({"wall_id": wall, "offset": 7000, "width": 900, "height": 1200, "sill": 900, "kind": "double"}),
+    );
+    assert!(glazed(&t, &d2), "fenêtre sous la toiture");
+    let roof = t.roof.clone();
+    t.ok("roof.update", json!({"roof_id": roof, "base_height": 2500}));
+    // Morceau de façade plus haut que l'égout, derrière la lucarne.
+    let level = t.level.clone();
+    let wall = t.ok(
+        "wall.create",
+        json!({"level_id": level, "points": [[5100, 100], [6500, 100]], "thickness": 200, "height": 3600}),
+    )["wall_ids"][0]
+        .clone();
+    t.ok(
+        "window.place",
+        json!({"wall_id": wall, "offset": 250, "width": 900, "height": 1900, "sill": 1400, "kind": "double"}),
+    );
+    assert!(!glazed(&t, &d1), "fenêtre qui monte dans la lucarne");
+    assert!(glazed(&t, &d2));
+}

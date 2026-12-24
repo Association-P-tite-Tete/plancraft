@@ -913,7 +913,13 @@ pub fn compute(p: &Project, level: &Level, roof: &Roof) -> Result<RoofGeometry, 
         if let Some(g) = pans
             .iter()
             .find(|x| x.edge == d.plane as usize)
-            .and_then(|pan| dormer(d, pan, &outline[pan.edge]))
+            .and_then(|pan| {
+                let mut g = dormer(d, pan, &outline[pan.edge])?;
+                if crowns_opening(level, d, pan, &outline[pan.edge]) {
+                    g.faces.retain(|(k, _)| *k != DormerPart::Glass);
+                }
+                Some(g)
+            })
         {
             dormers.push(g);
         }
@@ -1257,6 +1263,39 @@ fn dormer_shape(
             let dr = (height + r) / ta;
             vec![[-w, 0.0], [w, 0.0], [w, de], [0.0, dr], [-w, de]]
         }
+    })
+}
+
+/// Distance au plus, en mm, entre la façade d'une lucarne et le mur dont la baie monte dedans.
+const DORMER_WALL_MARGIN: f64 = 300.0;
+
+/// La lucarne coiffe une baie du mur de façade, qui monte au-dessus du pan : la baie est sa
+/// fenêtre, la lucarne n'en porte pas une seconde.
+fn crowns_opening(level: &Level, d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> bool {
+    let (dir, inward) = e.frame();
+    let foot = pan.top(d.position);
+    let sin_max = GABLE_ANGLE_DEG.to_radians().sin();
+    level.walls.iter().any(|w| {
+        let len = w.length();
+        if len < 1e-6 {
+            return false;
+        }
+        let u = [(w.end[0] - w.start[0]) / len, (w.end[1] - w.start[1]) / len];
+        if (u[0] * dir[1] - u[1] * dir[0]).abs() > sin_max {
+            return false;
+        }
+        w.openings.iter().any(|o| {
+            let t = o.offset + o.width / 2.0;
+            let q = [
+                w.start[0] + u[0] * t - d.position[0],
+                w.start[1] + u[1] * t - d.position[1],
+            ];
+            let along = q[0] * dir[0] + q[1] * dir[1];
+            let depth = q[0] * inward[0] + q[1] * inward[1];
+            along.abs() < d.width / 2.0
+                && depth.abs() <= w.thickness + DORMER_WALL_MARGIN
+                && level.elevation + o.head_height() > foot
+        })
     })
 }
 

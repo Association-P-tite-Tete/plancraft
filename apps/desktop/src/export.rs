@@ -46,9 +46,8 @@ pub fn open_dialog(app: &AppHandle, mode: &str) {
     )
     .title(title)
     .inner_size(640.0, 520.0)
-    .resizable(true)
-    .build();
-    if let Err(e) = built {
+    .resizable(true);
+    if let Err(e) = crate::below_title_bar(built).build() {
         eprintln!("dialogue {mode} : {e}");
     }
 }
