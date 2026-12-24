@@ -74,6 +74,8 @@ pub struct GestureTool {
     pub snap_tolerance: f64,
     /// Réglages d'accrochage du projet (S24.18) ; `None` : accrochage historique.
     pub snap_settings: Option<SnapSettings>,
+    /// Point donné par le repère clavier : il tombe où on l'a mené, sans angle imposé.
+    pub free_angle: bool,
     /// Repères de construction du niveau (S24.18).
     pub guides: Vec<GuideLine>,
     /// Alt maintenu : accrochages suspendus (S24.18/REQ-07).
@@ -117,6 +119,7 @@ impl GestureTool {
             snap_targets: Vec::new(),
             snap_tolerance: 50.0,
             snap_settings: None,
+            free_angle: false,
             guides: Vec::new(),
             suspended: false,
             snapped: None,
@@ -208,10 +211,12 @@ impl GestureTool {
             self.snapped = None;
             return snap(p, &self.snap_targets, self.snap_tolerance);
         };
+        let mut settings = settings.clone();
+        settings.modes.angle &= !self.free_angle;
         let out = plancraft_render::snap::snap(
             p,
             &SnapInput {
-                settings,
+                settings: &settings,
                 targets: &self.snap_targets,
                 guides: &self.guides,
                 tolerance: self.snap_tolerance,

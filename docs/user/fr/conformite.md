@@ -1,7 +1,7 @@
 ---
 title: Conformité
 help_id: guide.checks
-order: 13
+order: 20
 ---
 
 ## Lire les résultats

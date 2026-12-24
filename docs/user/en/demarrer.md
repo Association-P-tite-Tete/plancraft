@@ -43,7 +43,8 @@ or an AI assistant.
 - F6 moves to the next area of the window (tools, view, command bar, panels), Shift+F6 to the
   previous one; Tab goes from button to button.
 - In the view, the arrow keys move a marker on the grid (ten times finer with Shift), Space
-  clicks, Enter finishes the drawing, Escape drops it.
+  clicks, Enter finishes the drawing. Escape drops it, except for a wall or a
+  partition: the segments already placed are kept.
 - The **{{t:panel-outline-name}}** panel lists the objects on the level: arrow keys to browse,
   Enter to select, Shift+Enter to add to the selection.
 
@@ -52,4 +53,5 @@ or an AI assistant.
 Ctrl+, opens the preferences: language, units of new projects, theme, automatic backup. Simple
 mode hides advanced settings (`mode.set`).
 
-Next pages: [walls](murs.md), then [openings](ouvertures.md).
+Next page: [your first plan](premierplan.md), step by step. See also: [walls](murs.md),
+[shortcuts](raccourcis.md), [browser or desktop](versions.md).

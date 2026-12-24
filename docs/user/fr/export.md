@@ -1,30 +1,39 @@
 ---
 title: Exporter
 help_id: guide.export
-order: 11
+order: 17
 ---
 
-## PDF à imprimer
+Un export fait un fichier que les autres peuvent ouvrir sans PlanCraft. Votre projet ne change pas.
 
-`export.pdf` produit un PDF de toutes les feuilles ou d'une sélection, à l'échelle, avec un calque
-par catégorie (murs, cotes, textes…). C'est le format à envoyer à un client ou à imprimer.
+## Exporter
+
+1. Ouvrez **{{t:menu-file-export}}** (Ctrl+E).
+2. Choisissez un format, puis ses options.
+3. Pour un PDF, cochez les feuilles voulues.
+4. Cliquez **{{t:export-dialog-export}}**. Dans le navigateur, le fichier arrive dans vos
+   téléchargements.
 
 ![Export](/guide/captures/fr/export.png)
 
-Le menu {{t:menu-file}} ouvre le même dialogue pour tous les formats ({{t:menu-file-export}}, Ctrl+E) :
-choisissez le format, ses options et les feuilles. {{t:menu-file-print}} (Ctrl+P) imprime les
-feuilles cochées ; gardez la taille réelle (100 %) pour que l'échelle soit juste.
+## Quel format choisir
 
-## Échange avec d'autres logiciels
+| Pour | Format |
+| --- | --- |
+| Envoyer ou imprimer un plan à l'échelle | PDF (il faut une [feuille](feuilles.md)) |
+| Mettre le plan dans un message ou un document | image PNG ou SVG |
+| Un dessinateur, un géomètre, un bureau d'études | DXF |
+| Un architecte qui travaille en maquette numérique | IFC |
+| Un logiciel de 3D | glTF ou OBJ |
+| Voir la maison en réalité augmentée sur un téléphone | USDZ |
+| Une maquette à l'imprimante 3D | STL ou 3MF, avec une échelle à choisir |
 
-- `export.dxf` : plan 2D pour les logiciels de dessin.
-- `export.ifc` : maquette numérique du bâtiment (BIM).
-- `export.gltf` et `export.obj` : modèle 3D.
-- `export.usdz` : modèle 3D pour les téléphones et tablettes.
-- `export.print3d` : maquette à imprimer en 3D (STL ou 3MF) ; son échelle est obligatoire.
-- `bcf.export` : remarques à partager avec les autres intervenants.
-- `view.export` : image SVG ou PNG d'un plan, d'une façade ou d'une coupe.
+## Imprimer
 
-Les formats lus et écrits sont listés par `io.formats.list`.
+**{{t:menu-file-print}}** (Ctrl+P) imprime les feuilles cochées ; gardez la taille réelle (100 %) pour que
+l'échelle soit juste.
 
-Voir aussi : [feuilles](feuilles.md).
+Commandes pour un assistant : `export.pdf`, `view.export`, `export.dxf`, `export.ifc`,
+`export.gltf`, `io.formats.list`.
+
+Voir aussi : [feuilles](feuilles.md), [importer](importer.md).

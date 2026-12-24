@@ -52,7 +52,12 @@ pub fn tool_help_id(t: &ToolSpec) -> &'static str {
 /// Page d'aide de l'outil `id` du métier `trade`.
 pub fn help_id_of(id: &str, trade: &str) -> &'static str {
     match id {
-        "slab" | "stair" => "guide.levels",
+        "lining" | "slab" | "shaft" | "dropceiling" | "boxing" | "stair" | "railing" => {
+            "guide.structure"
+        }
+        "roof" => "guide.roof",
+        "renovation-demolish" | "defect-add" => "guide.renovation",
+        "section" | "elevation" => "guide.views",
         "text" => "guide.dimensions",
         _ => match trade {
             "structure" => "guide.walls",
@@ -198,6 +203,11 @@ pub fn render(p: &Page, lang: &str) -> String {
             &format!("href=\"{}.md\"", q.stem),
             &format!("href=\"help:{}\"", q.help_id),
         );
+        // Lien vers un paragraphe de la page.
+        html = html.replace(
+            &format!("href=\"{}.md#", q.stem),
+            &format!("href=\"help:{}#", q.help_id),
+        );
     }
     for (path, bytes) in CAPTURES {
         if html.contains(path) {
@@ -301,19 +311,19 @@ fn matches(word: &str, query: &str) -> bool {
 }
 
 /// Score d'une page : occurrences des mots cherchés, titre compté trois fois.
-fn score(p: &Page, terms: &[String]) -> u32 {
+fn score(p: &Page, text: &str, terms: &[String]) -> u32 {
     let count = |text: &str| -> u32 {
         words_raw(text)
             .map(fold)
             .filter(|w| terms.iter().any(|t| matches(w, t)))
             .count() as u32
     };
-    3 * count(p.title) + count(p.text)
+    3 * count(p.title) + count(text)
 }
 
 /// Extrait autour de la première occurrence, environ 160 caractères.
-fn excerpt(p: &Page, terms: &[String]) -> String {
-    let words: Vec<&str> = p.text.split_whitespace().collect();
+fn excerpt(text: &str, terms: &[String]) -> String {
+    let words: Vec<&str> = text.split_whitespace().collect();
     let hit = words
         .iter()
         .position(|w| {
@@ -374,7 +384,7 @@ impl CommandInfo for HelpTopic {
     const ERRORS: &'static [&'static str] = &["help_not_found"];
     const EXAMPLES: &'static [Example] = &[Example {
         input: r#"{"id": "guide.index"}"#,
-        output: r##"{"help_id": "guide.index", "html": "<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.takeoff\">Métrés et estimation</a></li>\n<li><a href=\"help:guide.checks\">Conformité</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n<li><a href=\"help:guide.site\">Terrain et ensoleillement</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n", "language": "fr", "title": "Guide utilisateur", "url": "https://plancraft.ptitetete.org/guide/"}"##,
+        output: r##"{"help_id": "guide.index", "html": "<p>Vous débutez ? Commencez par <a href=\"help:guide.first_plan\">votre premier plan</a>, pas à pas.</p>\n<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.first_plan\">Votre premier plan</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.structure\">Dalles, escaliers et doublages</a></li>\n<li><a href=\"help:guide.roof\">Toiture</a></li>\n<li><a href=\"help:guide.renovation\">Rénovation et état des lieux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.library\">Meubles et objets</a></li>\n<li><a href=\"help:guide.views\">Coupes, façades et 3D</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.import\">Partir d'un plan existant</a></li>\n<li><a href=\"help:guide.takeoff\">Métrés et estimation</a></li>\n<li><a href=\"help:guide.checks\">Conformité</a></li>\n<li><a href=\"help:guide.dossier\">Dossier acquéreur et diagnostics</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n<li><a href=\"help:guide.site\">Terrain et ensoleillement</a></li>\n<li><a href=\"help:guide.versions\">Navigateur ou application de bureau</a></li>\n<li><a href=\"help:guide.shortcuts\">Raccourcis clavier et souris</a></li>\n<li><a href=\"help:guide.troubleshooting\">Résoudre un problème</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n", "language": "fr", "title": "Guide utilisateur", "url": "https://plancraft.ptitetete.org/guide/"}"##,
     }];
 }
 
@@ -435,7 +445,7 @@ impl CommandInfo for HelpContext {
     const ERRORS: &'static [&'static str] = &["help_not_found"];
     const EXAMPLES: &'static [Example] = &[Example {
         input: r#"{"panel": "help"}"#,
-        output: r##"{"help_id": "guide.index", "html": "<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.takeoff\">Métrés et estimation</a></li>\n<li><a href=\"help:guide.checks\">Conformité</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n<li><a href=\"help:guide.site\">Terrain et ensoleillement</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n", "language": "fr", "title": "Guide utilisateur", "topic": "panel:help", "url": "https://plancraft.ptitetete.org/guide/"}"##,
+        output: r##"{"help_id": "guide.index", "html": "<p>Vous débutez ? Commencez par <a href=\"help:guide.first_plan\">votre premier plan</a>, pas à pas.</p>\n<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.first_plan\">Votre premier plan</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.structure\">Dalles, escaliers et doublages</a></li>\n<li><a href=\"help:guide.roof\">Toiture</a></li>\n<li><a href=\"help:guide.renovation\">Rénovation et état des lieux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.library\">Meubles et objets</a></li>\n<li><a href=\"help:guide.views\">Coupes, façades et 3D</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.import\">Partir d'un plan existant</a></li>\n<li><a href=\"help:guide.takeoff\">Métrés et estimation</a></li>\n<li><a href=\"help:guide.checks\">Conformité</a></li>\n<li><a href=\"help:guide.dossier\">Dossier acquéreur et diagnostics</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n<li><a href=\"help:guide.site\">Terrain et ensoleillement</a></li>\n<li><a href=\"help:guide.versions\">Navigateur ou application de bureau</a></li>\n<li><a href=\"help:guide.shortcuts\">Raccourcis clavier et souris</a></li>\n<li><a href=\"help:guide.troubleshooting\">Résoudre un problème</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n", "language": "fr", "title": "Guide utilisateur", "topic": "panel:help", "url": "https://plancraft.ptitetete.org/guide/"}"##,
     }];
 }
 
@@ -517,7 +527,7 @@ impl CommandInfo for HelpSearch {
     const ERRORS: &'static [&'static str] = &[];
     const EXAMPLES: &'static [Example] = &[Example {
         input: r#"{"text": "niveau", "limit": 1}"#,
-        output: r##"{"results": [{"excerpt": "Ajouter un niveau Un projet commence avec un rez-de-chaussée. Ajoutez un étage ou un sous-sol avec level.create : hauteur d'étage et épaisseur de plancher se règlent…", "help_id": "guide.levels", "score": 11, "title": "Niveaux"}]}"##,
+        output: r##"{"results": [{"excerpt": "…sous-sol et les combles s'ajoutent dans le panneau Niveaux et calques. Ajouter un niveau Ouvrez le panneau Niveaux et calques : bouton + à droite, ou menu Panneaux.…", "help_id": "guide.levels", "score": 15, "title": "Niveaux"}]}"##,
     }];
 }
 
@@ -537,21 +547,25 @@ impl Query<Workspace> for HelpSearch {
                 .at("/text"));
         }
         let lang = language(input.language.as_deref());
-        let mut scored: Vec<(u32, usize, Page)> = order(lang)
+        // Texte tel qu'il s'affiche : libellés de l'interface traduits.
+        let mut scored: Vec<(u32, usize, Page, String)> = order(lang)
             .into_iter()
             .enumerate()
-            .map(|(i, p)| (score(&p, &terms), i, p))
-            .filter(|(s, _, _)| *s > 0)
+            .map(|(i, p)| {
+                let text = translate_tags(p.text, lang);
+                (score(&p, &text, &terms), i, p, text)
+            })
+            .filter(|(s, ..)| *s > 0)
             .collect();
         scored.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
         Ok(SearchOutput {
             results: scored
                 .into_iter()
                 .take(input.limit as usize)
-                .map(|(score, _, p)| SearchResult {
+                .map(|(score, _, p, text)| SearchResult {
                     help_id: p.help_id.to_owned(),
                     title: p.title.to_owned(),
-                    excerpt: excerpt(&p, &terms),
+                    excerpt: excerpt(&text, &terms),
                     score,
                 })
                 .collect(),

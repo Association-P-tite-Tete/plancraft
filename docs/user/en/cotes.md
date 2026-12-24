@@ -1,24 +1,36 @@
 ---
 title: Dimensioning the plan
 help_id: guide.dimensions
-order: 5
+order: 6
 ---
 
-## Automatic dimensions
+A dimension writes a length on the plan. It stays attached to the walls and changes with them.
 
-Outer and inner dimension chains are computed from the walls and openings (`dimension.auto`).
-Their style (unit, precision, arrows) is set with `dimension.auto_style`.
+## Add a dimension
+
+In advanced mode:
+
+1. Open **{{t:trade-dimensions}}** and choose **{{t:tool-dimension}}** (D key).
+2. Click the two points to measure, for example two wall corners.
+3. Click a third time where the dimension line should be written.
+
+**{{t:tool-dimension-angular}}** measures the angle between two walls: click each wall, then the place
+for the text.
 
 ![Dimensioned plan](/guide/captures/en/cotes.png)
 
-## Manual dimensions
+## Write on the plan
 
-Add a dimension between two points or two walls with `dimension.create`: it stays attached to the
-objects and follows them when they move. A dimension whose object disappears is removed with it.
+- **{{t:tool-annotation-text}}**: click the place, type, Enter.
+- **{{t:tool-annotation-leader}}**: click the object to point at, then the place for the text; type,
+  Enter.
+- **{{t:tool-level-mark}}** (advanced mode): writes the height of the floor at the clicked point.
 
-## Temporary dimensions
+## Dimension the whole plan at once
 
-While moving, temporary dimensions show the distances to nearby walls (`dimension.temporary`);
-type a value to place the object exactly.
+The `dimension.auto` command computes the outer and inner dimension chains. Ask an
+[assistant](assistant.md) for it, or type it in the command bar of the desktop application.
 
-See also: [sheets](feuilles.md).
+Commands for an assistant: `dimension.create`, `dimension.auto_style`.
+
+See also: [layout](feuilles.md), [exporting](export.md).

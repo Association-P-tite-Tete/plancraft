@@ -1,7 +1,7 @@
 ---
 title: Assistant IA
 help_id: guide.assistant
-order: 14
+order: 22
 ---
 
 ## Ce que fait l'assistant

@@ -52,3 +52,46 @@ fn clic_sans_moteur_de_rendu() {
     assert_eq!(json!(pick_scene(&frame, on)), wall);
     assert_eq!(pick_scene(&frame, off), None);
 }
+
+/// Un clic au milieu d'un meuble choisit le meuble, pas la pièce qui l'entoure.
+#[test]
+fn clic_dans_un_meuble() {
+    let reg = plancraft_render::command::registry();
+    let mut ws = Workspace::new(Arc::new(TestEnv(AtomicU64::new(1))));
+    let run = |ws: &mut Workspace, name: &str, input| {
+        reg.execute(name, input, ws)
+            .unwrap_or_else(|e| panic!("{name} : {e:?}"))
+            .output
+    };
+    let doc = run(&mut ws, "project.new", json!({ "name": "Clic" }))["doc"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let level = ws.docs[&doc].project.levels[0].id.to_string();
+    run(
+        &mut ws,
+        "wall.create",
+        json!({ "doc": doc, "level_id": level, "points": [[0, 0], [5000, 0], [5000, 4000], [0, 4000]], "closed": true }),
+    );
+    let cabinet = run(
+        &mut ws,
+        "kitchen.cabinet.place",
+        json!({ "doc": doc, "level_id": level, "kind": "base", "width_mm": 600, "point": [2500, 2000] }),
+    )["cabinet_id"]
+        .clone();
+    let cabinet_level = ws.docs[&doc].project.levels[0].clone();
+    let c = &cabinet_level.cabinets[0];
+    let frame = plan_scene(&ws, &doc, "plan", [800, 600]).unwrap();
+    assert_eq!(
+        json!(pick_scene(
+            &frame,
+            frame.to_screen([c.point[0] + 20.0, c.point[1] + 20.0])
+        )),
+        cabinet
+    );
+    let room = json!(cabinet_level.rooms[0].id);
+    assert_eq!(
+        json!(pick_scene(&frame, frame.to_screen([4500.0, 3500.0]))),
+        room
+    );
+}

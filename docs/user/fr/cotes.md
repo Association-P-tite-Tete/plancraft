@@ -1,24 +1,36 @@
 ---
 title: Coter le plan
 help_id: guide.dimensions
-order: 5
+order: 6
 ---
 
-## Cotes automatiques
+Une cote écrit une longueur sur le plan. Elle reste attachée aux murs et change avec eux.
 
-Les chaînes de cotes extérieures et intérieures se calculent depuis les murs et les ouvertures
-(`dimension.auto`). Leur style (unité, précision, flèches) se règle avec `dimension.auto_style`.
+## Ajouter une cote
+
+En mode avancé :
+
+1. Ouvrez **{{t:trade-dimensions}}** et choisissez **{{t:tool-dimension}}** (touche D).
+2. Cliquez les deux points à mesurer, par exemple deux angles de mur.
+3. Cliquez une troisième fois là où la ligne de cote doit s'écrire.
+
+**{{t:tool-dimension-angular}}** mesure l'angle entre deux murs : cliquez chaque mur, puis la place du
+texte.
 
 ![Plan coté](/guide/captures/fr/cotes.png)
 
-## Cotes manuelles
+## Écrire sur le plan
 
-Ajoutez une cote entre deux points ou deux murs avec `dimension.create` : elle reste attachée aux
-objets et suit leurs déplacements. Une cote dont l'objet disparaît est retirée avec lui.
+- **{{t:tool-annotation-text}}** : cliquez l'endroit, écrivez, Entrée.
+- **{{t:tool-annotation-leader}}** : cliquez l'objet à montrer, puis la place du texte ; écrivez,
+  Entrée.
+- **{{t:tool-level-mark}}** (mode avancé) : écrit l'altitude du sol au point cliqué.
 
-## Cotes temporaires
+## Coter tout le plan d'un coup
 
-Pendant un déplacement, des cotes provisoires montrent les distances aux murs voisins
-(`dimension.temporary`) ; tapez une valeur pour placer l'objet exactement.
+La commande `dimension.auto` calcule les chaînes de cotes extérieures et intérieures. Demandez-la à
+un [assistant](assistant.md), ou tapez-la dans la barre de commande de l'application de bureau.
 
-Voir aussi : [feuilles](feuilles.md).
+Commandes pour un assistant : `dimension.create`, `dimension.auto_style`.
+
+Voir aussi : [feuilles](feuilles.md), [export](export.md).

@@ -1,25 +1,38 @@
 ---
 title: Kitchen
 help_id: guide.kitchen
-order: 9
+order: 13
 ---
 
-## Cabinets
+Line up the base units against a wall, cover them with a worktop, then place the hob.
 
-Place base, wall and tall cabinets with `kitchen.cabinet.place`, or a whole run along a wall with
-`kitchen.run.create`. Width, height and fronts are set with `kitchen.cabinet.update`.
+## Place base units
+
+1. Open **{{t:trade-kitchen-bath}}** and choose **{{t:tool-cabinet}}**.
+2. Click near a wall: a 60 cm unit backs onto it.
+3. Click beside it for the next one: it sticks to the first.
 
 ![Kitchen](/guide/captures/en/cuisine.png)
 
-## Worktop and appliances
+## Worktop
 
-- `kitchen.worktop.create` lays the worktop on the base cabinets; `kitchen.cutout.add` cuts the
-  sink or hob opening.
-- `kitchen.appliance.place` places oven, hob, dishwasher, fridge.
+1. Choose **{{t:tool-worktop}}**.
+2. Click a base unit, then press Enter: the worktop covers it.
 
-## Check and present
+## Hob
 
-`kitchen.check` checks each appliance's needs (sockets, water, waste); `kitchen.elevations`
-produces the dimensioned wall elevations of the kitchen.
+Choose **{{t:tool-kitchen}}** and click where you want it.
 
-See also: [plumbing](plomberie.md), [electrical](electricite.md).
+## What goes through the assistant
+
+Some settings have no button yet: an [assistant](assistant.md) does them for you.
+
+- One worktop over several units: `kitchen.worktop.create`.
+- Wall units, tall units and other widths: `kitchen.cabinet.place`, `kitchen.cabinet.update`, or a
+  whole row with `kitchen.run.create`.
+- The oven, the fridge, the dishwasher: `kitchen.appliance.place`.
+- Checking clearances and distances: `kitchen.check`.
+- Dimensioned wall elevations: `kitchen.elevations`.
+
+See also: [plumbing](plomberie.md), [electrical](electricite.md),
+[furniture and objects](bibliotheque.md).

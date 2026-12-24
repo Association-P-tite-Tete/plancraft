@@ -95,3 +95,42 @@ fn req01_req09_req10_parcours() {
     assert!(explained["summary"].as_str().is_some_and(|s| !s.is_empty()));
     assert!(explained["source"]["version"].is_string());
 }
+
+/// #611 : l'inspecteur d'un escalier propose les niveaux par leur nom.
+#[test]
+fn niveau_d_arrivee_par_son_nom() {
+    let dir = Dir::new("arrivee");
+    let mut d = dir.app();
+    d.new_project("Escalier").unwrap();
+    let l0 = d.status().level_id.unwrap().to_string();
+    let mut level = |name: &str| {
+        let input =
+            json!({"name": name, "kind": "storey", "storey_height": 2700, "floor_thickness": 220});
+        d.ui_call("level.create", input).unwrap()["level_id"].clone()
+    };
+    let (first, second) = (level("Étage"), level("Combles"));
+    let cave = json!({"name": "Cave", "kind": "basement", "storey_height": 2400, "floor_thickness": 220, "elevation": -2620});
+    d.ui_call("level.create", cave).unwrap();
+    let stair = d
+        .ui_call(
+            "stair.create",
+            json!({"from_level_id": l0, "to_level_id": first, "shape": "straight", "origin": [1000, 500], "direction_deg": 0, "width": 900}),
+        )
+        .unwrap()["stair_id"]
+        .clone();
+    d.ui_call("selection.set", json!({ "object_ids": [stair] }))
+        .unwrap();
+    let form = d.inspector().unwrap().unwrap();
+    let f = form
+        .fields
+        .iter()
+        .find(|f| f.name == "to_level_id")
+        .unwrap();
+    assert_eq!(f.value, first);
+    let shown: Vec<_> = f
+        .choices
+        .iter()
+        .map(|c| (c.description.as_str(), &c.value))
+        .collect();
+    assert_eq!(shown, [("Étage", &first), ("Combles", &second)]);
+}

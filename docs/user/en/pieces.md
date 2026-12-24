@@ -1,26 +1,29 @@
 ---
 title: Rooms and areas
 help_id: guide.rooms
-order: 4
+order: 5
 ---
 
-## Detected rooms
-
-A closed outline of walls becomes a room without any action from you (`room.detect`). The list of
-rooms on the level comes from `room.list`.
+As soon as walls form a closed outline, the room is coloured and its area is written in the middle.
 
 ![Rooms and areas](/guide/captures/en/pieces.png)
 
+No area shown? The outline is not closed: bring the wall ends together, see
+[solving a problem](depannage.md).
+
 ## Name and use
 
-Select a room to give it a name and a use (living room, bedroom, garage…) with `room.update`. The
-use matters for areas: a garage is not part of the habitable area.
+1. Click **{{t:tool-select}}**, then the inside of the room.
+2. In **{{t:panel-inspector-name}}**, type its name and choose its use: living room, bedroom, garage…
+
+The use matters for areas: a garage does not count in the habitable area.
 
 ## Areas
 
-`surface.report` gives the floor area and the habitable area of each room and each level, using
-your country's method (habitable area, Carrez law, floor area in France). Parts under 1.80 m and
-stairwells are deducted, with the reason.
+The **{{t:panel-rooms-name}}** panel gives two areas: floor area, and habitable area with the method of your
+country. Parts under
+1.80 m and stair openings are deducted from the habitable area. `surface.report` gives the detail,
+with the reason for each deduction.
 
 ## Rooms panel
 

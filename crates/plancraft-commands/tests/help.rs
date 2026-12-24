@@ -173,6 +173,29 @@ fn req06_recherche() {
     );
 }
 
+/// Aucune balise de libellé ni lien mort : extraits de recherche et pages, dans chaque langue.
+#[test]
+fn textes_et_liens_affichables() {
+    for (lang, ids) in help::help_ids() {
+        for id in ids {
+            let out = run("help.topic", json!({"id": id, "language": lang})).unwrap();
+            let html = out["html"].as_str().unwrap();
+            assert!(
+                !html.contains(".md\"") && !html.contains(".md#"),
+                "{lang}/{id}"
+            );
+        }
+        for text in ["panneau", "panel", "niveau", "level"] {
+            let input = json!({"text": text, "language": lang, "limit": 20});
+            let out = run("help.search", input).unwrap().to_string();
+            assert!(!out.contains("{{t:"), "{lang} {text} : {out}");
+        }
+    }
+    let page = run("help.topic", json!({"id": "guide.shortcuts"})).unwrap();
+    let html = page["html"].as_str().unwrap();
+    assert!(html.contains("href=\"help:guide.start#"), "{html}");
+}
+
 /// REQ-07 : sujet inconnu.
 #[test]
 fn req07_sujet_inconnu() {

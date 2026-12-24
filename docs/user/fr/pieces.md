@@ -1,26 +1,28 @@
 ---
 title: Pièces et surfaces
 help_id: guide.rooms
-order: 4
+order: 5
 ---
 
-## Pièces détectées
-
-Un contour fermé de murs devient une pièce, sans action de votre part (`room.detect`). La liste des
-pièces du niveau s'obtient par `room.list`.
+Dès que des murs forment un contour fermé, la pièce se colore et sa surface s'écrit au milieu.
 
 ![Pièces et surfaces](/guide/captures/fr/pieces.png)
 
+Aucune surface ne s'affiche ? Le contour n'est pas fermé : rapprochez les bouts de mur, voir
+[résoudre un problème](depannage.md).
+
 ## Nom et usage
 
-Sélectionnez une pièce pour lui donner un nom et un usage (séjour, chambre, garage…) avec
-`room.update`. L'usage compte pour les surfaces : un garage n'entre pas dans la surface habitable.
+1. Cliquez **{{t:tool-select}}**, puis l'intérieur de la pièce.
+2. Dans **{{t:panel-inspector-name}}**, écrivez son nom et choisissez son usage : séjour, chambre, garage…
+
+L'usage compte pour les surfaces : un garage n'entre pas dans la surface habitable.
 
 ## Surfaces
 
-`surface.report` donne la surface au sol et la surface habitable de chaque pièce et de chaque
-niveau, selon la méthode de votre pays (surface habitable, loi Carrez, surface de plancher en
-France). Les parties sous 1,80 m et les trémies d'escalier sont déduites, avec le motif.
+Le panneau **{{t:panel-rooms-name}}** donne deux surfaces : au sol, et habitable selon la méthode de
+votre pays. Les parties sous 1,80 m et les trémies d'escalier sont déduites de la surface habitable. `surface.report` donne
+le détail, avec le motif de chaque déduction.
 
 ## Panneau Pièces
 
