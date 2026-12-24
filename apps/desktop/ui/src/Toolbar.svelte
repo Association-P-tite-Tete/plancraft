@@ -14,6 +14,11 @@
   let open = $derived(Boolean(state.status.project));
   // S14.3/REQ-03 : seuls les outils du profil du mode sont montrés.
   let shown = $derived(tools.filter((tool) => !state.status.tools || state.status.tools.includes(tool.name)));
+  let active = $derived(state.status.tool === "select" ? null : t("tool-active", { tool: t(`tool-${state.status.tool}`) }));
+  // Aide du geste, à côté de l'outil actif ; fenêtre étroite : dans son info-bulle.
+  const HELP = { wall: "tool-wall-hint", partition: "tool-wall-hint", place: "tool-place-hint" };
+  let help = $derived(HELP[state.status.tool] ? t(HELP[state.status.tool]) : null);
+  let levelName = $derived(state.levels?.levels?.find((l) => l.level_id === state.levels.active)?.name);
   let other = $derived(state.status.mode === "simple" ? "advanced" : "simple");
 </script>
 
@@ -42,7 +47,7 @@
   <Icon id="plan" label={t("menu-view-fit")} />
 </button>
 <span class="sep"></span>
-<label class="level" title={t("app-level")}>
+<label class="level" title={levelName ? `${t("app-level")}\n${levelName}` : t("app-level")}>
   <Icon id="levels" size={18} />
   <span class="level-name">{t("app-level")}</span>
   <select
@@ -84,16 +89,15 @@
   onView={(phase) => run(api.setViewPhase(phase))}
 />
 <span class="spacer"></span>
-{#if state.status.tool !== "select"}
-  <span class="active-tool" data-active-tool={state.status.tool} title={t("tool-active", { tool: t(`tool-${state.status.tool}`) })}>
-    <span class="full">{t("tool-active", { tool: t(`tool-${state.status.tool}`) })}</span>
+{#if active}
+  <span class="active-tool" data-active-tool={state.status.tool} role="note" title={help ? `${active}\n${help}` : active} aria-label={help ? `${active}. ${help}` : active}>
+    <span class="full">{active}</span>
     <span class="short">{t(`tool-${state.status.tool}`)}</span>
   </span>
 {/if}
-{#if state.status.tool === "wall" || state.status.tool === "partition"}
-  <span class="hint" title={t("tool-wall-hint")}>{t("tool-wall-hint")}</span>
-{:else if state.status.tool === "place"}
-  <span class="hint" data-hint="place" title={t("tool-place-hint")}>{t("tool-place-hint")}</span>
+{#if help}
+  <!-- Déjà dans le nom accessible de l'outil actif. -->
+  <span class="hint" data-hint={state.status.tool === "place" ? "place" : null} title={help} aria-hidden="true">{help}</span>
 {/if}
 {#if state.status.mode}
   <button
@@ -112,15 +116,17 @@
 <style>
   .group { display: flex; gap: 2px; }
   .variant { display: inline-flex; align-items: center; gap: 6px; }
-  .level { display: inline-flex; align-items: center; gap: 6px; }
-  /* Place manquante : l'aide se raccourcit d'abord, puis le nom de l'outil ; les boutons jamais. */
+  .level { display: inline-flex; align-items: center; gap: 6px; min-width: 7em; flex-shrink: 1; }
+  .level select { min-width: 0; flex: 0 1 auto; }
+  /* Place manquante : l'aide se raccourcit d'abord, puis les noms de l'outil et du niveau ; les
+     boutons jamais. */
   .active-tool, .hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .active-tool { font-weight: 600; margin-right: 8px; flex-shrink: 1; min-width: 8em; text-align: right; }
   .hint { color: var(--muted); font-size: 0.923rem; margin-right: 12px; flex-shrink: 1000; }
   .short { display: none; }
   /* Fenêtre étroite : le nom de l'outil sans « Outil : », le niveau par son icône (son nom reste
-     celui de la liste), l'aide au survol. */
-  @media (max-width: 1400px) {
+     celui de la liste), l'aide dans l'info-bulle et le nom accessible de l'outil. */
+  @media (max-width: 1520px) {
     .hint, .full, .level-name { display: none; }
     .short { display: inline; }
   }
