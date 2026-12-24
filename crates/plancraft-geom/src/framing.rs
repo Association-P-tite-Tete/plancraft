@@ -247,11 +247,9 @@ fn traditional(g: &RoofGeometry, f: &Framing, out: &mut FramingGeometry) {
         // Interrompue au droit d'une lucarne à cheval sur l'égout, où le mur monte plus haut.
         let mut plates = vec![[0.0, s_of(&e.b)]];
         for x in &g.dormers {
-            for ring in x.notches.iter().filter(|_| x.plane == pan.edge) {
-                let s = ring.iter().map(s_of);
-                let lo = s.clone().fold(f64::INFINITY, f64::min);
-                let hi = s.fold(f64::NEG_INFINITY, f64::max);
-                plates = cut(&plates, lo, hi);
+            for ends in x.crossings.iter().filter(|_| x.plane == pan.edge) {
+                let [a, b] = [s_of(&ends[0]), s_of(&ends[1])];
+                plates = cut(&plates, a.min(b), a.max(b));
             }
         }
         for [s0, s1] in plates {
@@ -327,7 +325,8 @@ fn traditional(g: &RoofGeometry, f: &Framing, out: &mut FramingGeometry) {
                 });
             }
         }
-        // Chevêtres : en bas et en haut de chaque trémie, entre les chevrons entiers voisins.
+        // Chevêtres : en bas et en haut de chaque trémie, entre les chevrons entiers voisins. Pas
+        // en bas d'une trémie qui atteint l'égout : aucun chevron n'y repose.
         let tr = section(f, MemberKind::Trimmer);
         for h in &holes {
             let left = rafters
@@ -344,7 +343,7 @@ fn traditional(g: &RoofGeometry, f: &Framing, out: &mut FramingGeometry) {
                 if left.is_finite() { left } else { h[0] },
                 if right.is_finite() { right } else { h[1] },
             );
-            for u in [h[2], h[3]] {
+            for u in [h[2], h[3]].into_iter().filter(|&u| u > umin + 1.0) {
                 let (qa, qb) = (at(s0, u), at(s1, u));
                 out.members.push(Member {
                     kind: MemberKind::Trimmer,

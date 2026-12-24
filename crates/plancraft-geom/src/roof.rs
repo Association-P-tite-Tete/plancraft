@@ -377,12 +377,15 @@ pub struct DormerGeometry {
     /// Percements du pan en plus de l'emprise, de l'égout au mur : une baie du mur traverse le pan
     /// et l'interrompt (contours convexes, trigonométriques, disjoints).
     pub notches: Vec<Vec<Point>>,
+    /// Tronçons de l'égout interrompus par une baie du mur, au nu de la lucarne : aussi sans
+    /// percement de plus, quand la lucarne est posée au bord de l'égout.
+    pub crossings: Vec<[Point; 2]>,
 }
 
 impl DormerGeometry {
     /// À cheval sur l'égout, qu'elle interrompt.
     pub fn breaks_eave(&self) -> bool {
-        !self.notches.is_empty()
+        !self.crossings.is_empty()
     }
 
     /// Percements du pan : l'emprise, puis les passages jusqu'à l'égout.
@@ -1571,11 +1574,15 @@ fn pierce(
         let back = b.depths[1].min(0.0);
         for [s0, s1] in &free {
             let (s0, s1) = (s0.max(b.wall[0]), s1.min(b.wall[1]));
-            if s1 - s0 > 1.0 && back - low > 1.0 {
-                let on = |s: f64, u: f64| {
-                    let q = at([s, 0.0, 0.0], u);
-                    [q[0], q[1]]
-                };
+            if s1 - s0 <= 1.0 {
+                continue;
+            }
+            let on = |s: f64, u: f64| {
+                let q = at([s, 0.0, 0.0], u);
+                [q[0], q[1]]
+            };
+            g.crossings.push([on(s0, 0.0), on(s1, 0.0)]);
+            if back - low > 1.0 {
                 g.notches
                     .push(vec![on(s0, low), on(s1, low), on(s1, back), on(s0, back)]);
             }
@@ -1766,6 +1773,7 @@ pub fn dormer(d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> Option
         faces,
         footprint,
         notches: Vec::new(),
+        crossings: Vec::new(),
     })
 }
 

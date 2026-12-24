@@ -313,14 +313,25 @@ fn lucarne_a_cheval_sur_l_egout() {
     // 1,2 m × 370 mm de débord en moins, sur la pente.
     let less = 1.2 * 0.37 * 2f64.sqrt();
     assert!((pan - get(&v, "pan", "m2") - less).abs() < 0.011);
-    let framing = t.ws.docs[&t.doc].project.levels[0].roofs[0]
-        .framing
-        .clone()
-        .unwrap();
-    let plates = plancraft_geom::framing::compute(&g, &framing)
-        .members
-        .iter()
-        .filter(|m| m.kind == MemberKind::WallPlate)
-        .count();
-    assert_eq!(plates, 3);
+    // Lucarne en deçà du débord, puis posée au bord même de l'égout : sablière coupée, et rien ne
+    // passe devant la baie.
+    for overhang in [400, 30] {
+        t.run(
+            "roof.update",
+            json!({"roof_id": roof, "eave_overhang": overhang}),
+        );
+        let g = geometry(&t);
+        assert!(g.dormers[0].breaks_eave(), "débord {overhang}");
+        let framing = t.ws.docs[&t.doc].project.levels[0].roofs[0]
+            .framing
+            .clone()
+            .unwrap();
+        let members = plancraft_geom::framing::compute(&g, &framing).members;
+        let plates = members.iter().filter(|m| m.kind == MemberKind::WallPlate);
+        assert_eq!(plates.count(), 3, "débord {overhang}");
+        let across = members.iter().find(|m| {
+            m.a[1].max(m.b[1]) < 300.0 && m.a[0].min(m.b[0]) < 5000.0 && m.a[0].max(m.b[0]) > 5000.0
+        });
+        assert!(across.is_none(), "débord {overhang} : {across:?}");
+    }
 }
