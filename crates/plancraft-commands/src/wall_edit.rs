@@ -612,7 +612,12 @@ impl Mutation<Workspace> for WallSplit {
             if let Some(m) = p.finishes.objects.get(&from).cloned() {
                 p.finishes.objects.insert(to, m);
             }
+            if let Some(t) = p.finishes.textures.get(&from).cloned() {
+                p.finishes.textures.insert(to, t);
+            }
         }
+        // Le motif réglé reste en place : il se repère depuis le départ de chaque mur.
+        shift_textures(p, b_id, -cut);
         Ok(Done {
             output: SplitOutput {
                 wall_ids: [w.id, b_id],
@@ -626,6 +631,13 @@ impl Mutation<Workspace> for WallSplit {
         let mut v = input.clone();
         v["new_ids"] = serde_json::to_value(&output.new_ids).expect("identifiants sérialisables");
         v
+    }
+}
+
+/// Décale les motifs réglés du mur `id` dont le départ a bougé de `-by` mm le long du tracé.
+fn shift_textures(p: &mut Project, id: ProjectId, by: f64) {
+    for t in p.finishes.textures.get_mut(&id).into_iter().flatten() {
+        t.1.offset_mm[0] = round(t.1.offset_mm[0] + by);
     }
 }
 
@@ -850,6 +862,8 @@ impl Mutation<Workspace> for WallJoin {
         p.phases.remove(&idb);
         p.finishes.faces.remove(&idb);
         p.finishes.objects.remove(&idb);
+        p.finishes.textures.remove(&idb);
+        shift_textures(p, ida, shift_a);
         let w = p.levels[li]
             .walls
             .iter()

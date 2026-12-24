@@ -367,3 +367,40 @@ fn req03_req04_toiture_et_motifs_de_l_objet() {
     assert_eq!(out["textures"].as_array().unwrap().len(), 1);
     assert_eq!(out["textures"][0]["face"], "left");
 }
+
+#[test]
+fn reglage_garde_en_scindant_joignant_et_copiant_un_mur() {
+    let mut t = T::new();
+    let w = t.walls[0].clone();
+    t.ok(
+        "material.texture.set",
+        json!({"object_id": w, "face": "left", "scale_mm": 300, "offset_mm": [100, 20]}),
+    );
+    let faces = |t: &T| {
+        let v = serde_json::to_value(&t.ws.docs[&t.doc].project.finishes.textures).unwrap();
+        v.as_object().unwrap().clone()
+    };
+    // Copie : même réglage.
+    t.ok("edit.duplicate", json!({"ids": [w], "offset": [0, 9000]}));
+    let copied = faces(&t);
+    assert_eq!(copied.len(), 2);
+    assert!(copied.values().all(|f| f["left"]["scale_mm"] == 300.0));
+    t.ok("history.undo", json!({}));
+    // Coupe à 1 m : le motif reste en place, repéré depuis le nouveau départ.
+    let ids = t.ok("wall.split", json!({"wall_id": w, "at": 1000}))["wall_ids"].clone();
+    let b = ids[1].as_str().unwrap().to_owned();
+    let cut = faces(&t);
+    assert_eq!(cut[&w]["left"]["offset_mm"], json!([100.0, 20.0]));
+    assert_eq!(cut[&b]["left"]["offset_mm"], json!([-900.0, 20.0]));
+    // Réunion : le mur gardé retrouve son repère, rien ne reste du mur disparu.
+    t.ok("wall.join", json!({"wall_ids": [b, w]}));
+    let joined = faces(&t);
+    assert_eq!(joined.len(), 1);
+    assert_eq!(joined[&b]["left"]["offset_mm"], json!([100.0, 20.0]));
+    // Annulations : les réglages reviennent tels quels.
+    t.ok("history.undo", json!({}));
+    assert_eq!(faces(&t), cut);
+    t.ok("history.undo", json!({}));
+    assert_eq!(faces(&t).len(), 1);
+    assert_eq!(faces(&t)[&w]["left"]["offset_mm"], json!([100.0, 20.0]));
+}

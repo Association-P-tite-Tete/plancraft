@@ -147,6 +147,31 @@ pub fn bytes<'a>(
     }
 }
 
+/// Couche du tableau de textures : clé de la texture ([`key`]), proportions de l'image
+/// (largeur / hauteur) et niveaux de mipmap.
+pub struct Layer {
+    pub key: String,
+    pub aspect: f32,
+    pub mips: Vec<Vec<u8>>,
+}
+
+impl Layer {
+    /// Couche de l'image `bytes`, si elle est lisible.
+    pub fn decode(key: String, bytes: &[u8]) -> Option<Self> {
+        Some(Self {
+            key,
+            aspect: aspect(bytes)?,
+            mips: mips(layer_rgba(bytes)?, LAYER),
+        })
+    }
+}
+
+/// Largeur divisée par hauteur d'une image, lues dans son en-tête.
+pub fn aspect(bytes: &[u8]) -> Option<f32> {
+    let (w, h) = plancraft_io::underlay::image_size(bytes).ok()?;
+    (w > 0 && h > 0).then(|| w as f32 / h as f32)
+}
+
 /// Image décodée et ramenée à [`LAYER`] × [`LAYER`] px RGBA (moyenne des pixels couverts).
 pub fn layer_rgba(bytes: &[u8]) -> Option<Vec<u8>> {
     let r = plancraft_io::underlay::decode_image(bytes).ok()?;

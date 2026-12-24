@@ -4,6 +4,7 @@
 //! Même périphérique que la vue plan, aux limites WebGL2 (REQ-12) : carte d'ombre de 2 048 px,
 //! uniformes en `vec4` et `mat4x4`.
 
+use crate::textures::Layer;
 use wgpu::util::DeviceExt;
 
 use crate::gpu::{Gpu, SAMPLES};
@@ -76,11 +77,11 @@ fn texture_array(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     side: u32,
-    layers: &[Vec<Vec<u8>>],
+    layers: &[Layer],
 ) -> GpuTextures3 {
     // Au moins deux couches : une seule serait vue comme une texture simple sous WebGL2.
     let count = layers.len().max(2) as u32;
-    let mips = layers.first().map_or(1, |l| l.len()) as u32;
+    let mips = layers.first().map_or(1, |l| l.mips.len()) as u32;
     let texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("textures 3d"),
         size: wgpu::Extent3d {
@@ -96,7 +97,7 @@ fn texture_array(
         view_formats: &[],
     });
     for (z, levels) in layers.iter().enumerate() {
-        for (m, data) in levels.iter().enumerate() {
+        for (m, data) in levels.mips.iter().enumerate() {
             let s = (side >> m).max(1);
             queue.write_texture(
                 wgpu::TexelCopyTextureInfo {
@@ -303,7 +304,16 @@ impl Pipelines3d {
             mipmap_filter: wgpu::MipmapFilterMode::Linear,
             ..Default::default()
         });
-        let no_textures = texture_array(device, queue, 1, &[vec![vec![255; 4]]]);
+        let no_textures = texture_array(
+            device,
+            queue,
+            1,
+            &[Layer {
+                key: String::new(),
+                aspect: 1.0,
+                mips: vec![vec![255; 4]],
+            }],
+        );
         Self {
             main,
             shadow,
@@ -340,10 +350,9 @@ impl Gpu {
         }
     }
 
-    /// Envoie au GPU les couches de textures d'une scène (`layers[i]` : niveaux de mipmap de la
-    /// couche `i`, carrés de côté `side`). Aucune couche, ou plus que le GPU n'en accepte : rien,
+    /// Envoie au GPU les couches de textures d'une scène (carrées, de côté `side`). Aucune couche, ou plus que le GPU n'en accepte : rien,
     /// la scène garde ses couleurs (REQ-11).
-    pub fn upload_textures_3d(&self, side: u32, layers: &[Vec<Vec<u8>>]) -> Option<GpuTextures3> {
+    pub fn upload_textures_3d(&self, side: u32, layers: &[Layer]) -> Option<GpuTextures3> {
         let limits = self.device().limits();
         if layers.is_empty()
             || layers.len() as u32 > limits.max_texture_array_layers

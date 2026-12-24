@@ -7831,10 +7831,10 @@ Schéma : [`commands/material.restore.schema.json`](commands/material.restore.sc
 **write** : Règle le motif de la texture sur une face : taille du motif, rotation, décalage ; annulable.
 
 - En bref : entrée `{doc, object_id, face, scale_mm?, rotation_deg?, offset_mm?: [u, v], reset?}` ; sortie `{object_id, face, texture: {scale_mm?, rotation_deg, offset_mm}}` ; inverse : `material.restore` (réglage précédent)
-- Placement du motif de la texture sur une face nommée (comme `material.apply` : `left`/`right` d'un mur, `floor`/`ceiling` d'une pièce, `top`/`bottom` d'un plancher ; `covering` : toute la couverture d'une toiture) ; enregistré dans `project.json` (`finishes.textures`), même sans finition posée
+- Placement du motif de la texture sur une face nommée (comme `material.apply` : `left`/`right` d'un mur, `floor`/`ceiling` d'une pièce, `top`/`bottom` d'un plancher ; `covering` : toute la couverture d'une toiture, lucarnes comprises, ou une zone de revêtement mural) ; enregistré dans `project.json` (`finishes.textures`), même sans finition posée
 - `scale_mm` : le motif se répète tous les `scale_mm` mm (`null` : côté du motif du matériau) ; `rotation_deg` ramené entre 0 et 360 ; `offset_mm` : origine du motif sur la face ; champs absents gardés ; `reset` repart du placement par défaut
-- Coordonnées sur la face, en mm : le long du mur depuis son départ et en hauteur depuis le niveau ; en plan (x, y) pour un sol, un plafond ou un plancher ; pour une toiture, dans le plan de chaque pan, le long de l'égout puis en montant la pente
-- Vue 3D : texture filtrée avec mipmaps ; sans texture utilisable (image illisible, GPU sans tableau de textures assez grand), couleur de base du matériau
+- Coordonnées sur la face, en mm : le long du mur depuis son départ et en hauteur depuis le niveau (couper ou joindre un mur garde le motif en place ; la façade d'une lucarne continue celui du mur) ; en plan (x, y) pour un sol, un plafond ou un plancher ; pour une toiture, dans le plan de chaque pan, le long de l'égout puis en montant la pente
+- Vue 3D : texture filtrée avec mipmaps ; image non carrée : la largeur du motif est celle réglée, la hauteur suit ses proportions ; sans texture utilisable (image illisible, GPU sans tableau de textures assez grand), couleur de base du matériau
 - Erreurs : `object_not_found`, `invalid_face`, `invalid_input` (échelle ≤ 0, nombres non finis)
 - Story : S06.9
 
@@ -7843,8 +7843,8 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
-| `face` | texte | oui | Face : `left`/`right` (mur), `floor`/`ceiling` (pièce), `top`/`bottom` (plancher), `covering` (toiture). |
-| `object_id` | texte | oui | Objet porteur de la face : mur, pièce, plancher ou toiture. |
+| `face` | texte | oui | Face : `left`/`right` (mur), `floor`/`ceiling` (pièce), `top`/`bottom` (plancher), `covering` (toiture, zone de revêtement). |
+| `object_id` | texte | oui | Objet porteur de la face : mur, pièce, plancher, toiture ou zone de revêtement. |
 | `offset_mm` | tableau de nombre ou `null` | non | Décalage du motif `[u, v]`, en mm. |
 | `reset` | booléen | non | Remet le placement par défaut avant d'appliquer les autres champs. |
 | `rotation_deg` | nombre ou `null` | non | Rotation du motif, en degrés. |

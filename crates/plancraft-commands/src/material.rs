@@ -167,11 +167,34 @@ pub fn texture_transform(p: &Project, id: ProjectId, face: &str) -> TextureTrans
         .unwrap_or_default()
 }
 
-/// Faces de `h` dont le motif se place : les faces nommées, ou toute la couverture d'un toit.
+/// Matière d'une zone de revêtement mural (S03.9).
+fn zone_material(p: &Project, id: ProjectId) -> Option<String> {
+    p.levels
+        .iter()
+        .flat_map(|l| &l.wall_finish_zones)
+        .find(|z| z.id == id)
+        .map(|z| z.material_id.clone())
+}
+
+/// Objet dont le motif se place : ceux de [`holder`] et les zones de revêtement mural, dont la
+/// matière est un réglage de la zone et non une finition.
+fn textured(p: &Project, id: ProjectId) -> Option<Holder<'_>> {
+    holder(p, id).or_else(|| {
+        let l = p
+            .levels
+            .iter()
+            .find(|l| l.wall_finish_zones.iter().any(|z| z.id == id))?;
+        Some(Holder::Other(id, l.id))
+    })
+}
+
+/// Faces de `h` dont le motif se place : les faces nommées, toute la couverture d'un toit ou
+/// d'une zone de revêtement.
 fn texture_faces(p: &Project, h: Holder<'_>) -> &'static [&'static str] {
-    let roof = |id| p.levels.iter().any(|l| l.roofs.iter().any(|r| r.id == id));
+    let mut roofs = p.levels.iter().flat_map(|l| &l.roofs);
     match h {
-        Holder::Other(id, _) if roof(id) => &[COVERING],
+        Holder::Other(id, _) if zone_material(p, id).is_some() => &[COVERING],
+        Holder::Other(id, _) if roofs.any(|r| r.id == id) => &[COVERING],
         _ => h.faces(),
     }
 }
@@ -198,12 +221,10 @@ fn face_textures(p: &Project, h: Holder<'_>, face: Option<&str>) -> Vec<FaceText
         .filter(|f| face.is_none_or(|x| x == **f))
         .filter_map(|f| {
             let named = (*f != COVERING).then_some(*f);
-            let (Some(material_id), source) = effective(p, h, named) else {
-                return None;
-            };
-            if source == Source::Construction {
-                return None;
-            }
+            let material_id = zone_material(p, h.id()).or_else(|| {
+                let (m, source) = effective(p, h, named);
+                m.filter(|_| source != Source::Construction)
+            })?;
             let side_mm = texture(p, &material_id)?.side_mm;
             let t = texture_transform(p, h.id(), f);
             Some(FaceTexture {
@@ -1147,7 +1168,7 @@ impl CommandInfo for MaterialPick {
 impl Query<Workspace> for MaterialPick {
     fn run(&self, input: PickInput, ws: &Workspace) -> Result<PickOutput, CommandError> {
         let p = &ws.doc(&input.doc)?.project;
-        let h = holder(p, input.object_id).ok_or_else(|| {
+        let h = textured(p, input.object_id).ok_or_else(|| {
             CommandError::new("object_not_found")
                 .param("object_id", input.object_id.to_string())
                 .at("/object_id")
@@ -1161,7 +1182,10 @@ impl Query<Workspace> for MaterialPick {
                 ));
             }
         }
-        let (material_id, source) = effective(p, h, input.face.as_deref());
+        let (material_id, source) = match zone_material(p, input.object_id) {
+            Some(m) => (Some(m), Source::Object),
+            None => effective(p, h, input.face.as_deref()),
+        };
         Ok(PickOutput {
             material_id,
             source,
@@ -1249,10 +1273,10 @@ impl Query<Workspace> for MaterialAreas {
 pub struct TextureSetInput {
     /// Document visé.
     pub doc: String,
-    /// Objet porteur de la face : mur, pièce, plancher ou toiture.
+    /// Objet porteur de la face : mur, pièce, plancher, toiture ou zone de revêtement.
     pub object_id: ProjectId,
     /// Face : `left`/`right` (mur), `floor`/`ceiling` (pièce), `top`/`bottom` (plancher),
-    /// `covering` (toiture).
+    /// `covering` (toiture, zone de revêtement).
     pub face: String,
     /// Côté du motif, en mm ; `null` : celui du matériau.
     #[serde(
@@ -1317,7 +1341,7 @@ impl Mutation<Workspace> for MaterialTextureSet {
     ) -> Result<Done<TextureSetOutput>, CommandError> {
         const N: &str = MaterialTextureSet::NAME;
         let p = &ws.doc(&input.doc)?.project;
-        let h = holder(p, input.object_id).ok_or_else(|| {
+        let h = textured(p, input.object_id).ok_or_else(|| {
             CommandError::new("object_not_found")
                 .param("object_id", input.object_id.to_string())
                 .at("/object_id")

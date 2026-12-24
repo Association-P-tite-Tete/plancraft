@@ -91,4 +91,4 @@ material-texture-face-floor = Floor
 material-texture-face-ceiling = Ceiling
 material-texture-face-top = Top
 material-texture-face-bottom = Underside
-material-texture-face-covering = Roof covering
+material-texture-face-covering = Covering

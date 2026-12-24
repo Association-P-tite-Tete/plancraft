@@ -61,6 +61,8 @@ pub struct Part {
     /// Coordonnées de texture par sommet (objet importé texturé, ou finition texturée en nombre
     /// de motifs, S06.9) ; vide : aucune.
     pub uvs: Vec<[f32; 2]>,
+    /// Réglage qui place le motif (S06.9), quand ce n'est pas celui de l'objet du morceau.
+    pub motif: Option<Motif>,
     /// Texture de la finition (S06.9) ; absente : couleur seule.
     pub texture: Option<plancraft_commands::material::TextureInfo>,
 }
@@ -72,6 +74,17 @@ pub enum Look {
     Finish(String),
     /// Matériau `material` du maillage importé de la ressource `asset_id`.
     Imported { asset_id: String, material: usize },
+}
+
+/// Réglage de motif suivi par un morceau (S06.9) : une lucarne prend la matière du toit ou de la
+/// façade, donc aussi son réglage.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Motif {
+    /// Objet et face réglés.
+    pub object_id: ProjectId,
+    pub face: &'static str,
+    /// Mur dont le motif suit le tracé ; absent : chaque face dans son propre plan.
+    pub wall: Option<ProjectId>,
 }
 
 impl Part {
@@ -101,6 +114,7 @@ impl Part {
             positions: Vec::new(),
             triangles: Vec::new(),
             uvs: Vec::new(),
+            motif: None,
             texture: None,
         }
     }
@@ -435,6 +449,11 @@ fn wall_parts(
                 let mut part = Part::new(z.id, level.id, "finish_zone", None);
                 part.rgba = rgba;
                 part.look = Some(Look::Finish(z.material_id.clone()));
+                part.motif = Some(Motif {
+                    object_id: z.id,
+                    face: COVERING,
+                    wall: Some(w.id),
+                });
                 pierced(
                     &mut part,
                     &region,
@@ -1300,11 +1319,16 @@ pub fn face_coords(
     if matches!(part.face, Some("left" | "right")) {
         if let Some(w) = level.walls.iter().find(|w| w.id == part.object_id) {
             let f = WallFrame::of(w, types);
-            let u = (q[0] - f.origin[0]) * f.d[0] + (q[1] - f.origin[1]) * f.d[1];
-            return [u, q[2] - level.elevation];
+            return wall_coords(level, &f, q);
         }
     }
     [q[0], q[1]]
+}
+
+/// Coordonnées, en mm, d'un point sur la face d'un mur : le long du mur et en hauteur.
+fn wall_coords(level: &Level, f: &WallFrame, q: P3) -> [f64; 2] {
+    let u = (q[0] - f.origin[0]) * f.d[0] + (q[1] - f.origin[1]) * f.d[1];
+    [u, q[2] - level.elevation]
 }
 
 /// Coordonnées de texture d'une face : décalage, rotation puis côté du motif (S06.9/REQ-04,
@@ -1340,22 +1364,41 @@ fn texture_part(p: &Project, level: &Level, part: &mut Part) {
     let Some(Look::Finish(m)) = &part.look else {
         return;
     };
-    // Toitures et lucarnes : une seule finition, chaque face dans son propre plan.
-    let sloped = part.face.is_none() && matches!(part.category, "roof" | "wall");
-    let Some(face) = part.face.or(sloped.then_some(COVERING)) else {
+    // Toitures, lucarnes et zones de revêtement : chaque face dans son propre plan.
+    let sloped = part.face.is_none() && matches!(part.category, "roof" | "wall" | "finish_zone");
+    let own = part.face.or(sloped.then_some(COVERING)).map(|face| Motif {
+        object_id: part.object_id,
+        face,
+        wall: None,
+    });
+    let Some(motif) = part.motif.or(own) else {
         return;
     };
     let Some(tex) = plancraft_commands::material::texture(p, m) else {
         return;
     };
-    let t = plancraft_commands::material::texture_transform(p, part.object_id, face);
+    let t = plancraft_commands::material::texture_transform(p, motif.object_id, motif.face);
+    // Le motif d'une façade de lucarne ou d'une zone suit le mur, repéré depuis son départ.
+    let wall = level
+        .walls
+        .iter()
+        .find(|w| motif.wall == Some(w.id))
+        .map(|w| WallFrame::of(w, &p.wall_types));
     part.uvs = if sloped {
         let mut uvs = vec![[0.0; 2]; part.positions.len()];
         for k in 0..part.triangles.len() {
             let [a, b, c] = part.triangle(k);
             let n = v3::normalize(v3::cross(v3::sub(b, a), v3::sub(c, a)));
             for (i, q) in part.triangles[k].into_iter().zip([a, b, c]) {
-                uvs[i as usize] = texture_uv(plane_coords(n, q), &t, tex.side_mm);
+                let c = match &wall {
+                    Some(f)
+                        if (n[0] * f.d[0] + n[1] * f.d[1]).abs() < 0.01 && n[2].abs() < 0.01 =>
+                    {
+                        wall_coords(level, f, q)
+                    }
+                    _ => plane_coords(n, q),
+                };
+                uvs[i as usize] = texture_uv(c, &t, tex.side_mm);
             }
         }
         uvs
@@ -1389,7 +1432,7 @@ fn facade_finish(
     level: &Level,
     footprint: &[Point],
     e: &plancraft_geom::roof::OutlineEdge,
-) -> Option<([u8; 4], Look)> {
+) -> Option<(([u8; 4], Look), Motif)> {
     let (dir, inward) = e.frame();
     let n = footprint.len().max(1) as f64;
     let at = footprint
@@ -1416,11 +1459,13 @@ fn facade_finish(
     // Normale de la face gauche : le tracé tourné d'un quart de tour à gauche.
     let left = [w.start[1] - w.end[1], w.end[0] - w.start[0]];
     let outside = left[0] * inward[0] + left[1] * inward[1] < 0.0;
-    finish_rgba(
-        p,
-        Holder::Wall(level, w),
-        if outside { "left" } else { "right" },
-    )
+    let face = if outside { "left" } else { "right" };
+    let motif = Motif {
+        object_id: w.id,
+        face,
+        wall: Some(w.id),
+    };
+    Some((finish_rgba(p, Holder::Wall(level, w), face)?, motif))
 }
 
 /// Partie d'un mur au-dessus de son haut, sous le rampant : le mur, et la pellicule de finition
@@ -1492,10 +1537,18 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             let mut roof = Part::new(d.id, level.id, "roof", None);
             let mut glass = Part::new(d.id, level.id, "glass", None);
             // Sans finition propre, la lucarne prend celle de la façade et de la couverture.
-            walls.finished(
-                object_finish(p, level, d.id)
-                    .or_else(|| facade_finish(p, level, &d.footprint, &g.outline[d.plane])),
-            );
+            if let Some(own) = object_finish(p, level, d.id) {
+                walls.finished(Some(own));
+            } else if let Some((f, m)) = facade_finish(p, level, &d.footprint, &g.outline[d.plane])
+            {
+                walls.finished(Some(f));
+                walls.motif = Some(m);
+            }
+            roof.motif = Some(Motif {
+                object_id: g.roof_id,
+                face: COVERING,
+                wall: None,
+            });
             roof.finished(covering.clone());
             for (kind, face) in &d.faces {
                 match kind {

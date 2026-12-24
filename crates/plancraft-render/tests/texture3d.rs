@@ -11,6 +11,7 @@ use plancraft_geom::view3d::Camera3;
 use plancraft_model::TextureTransform;
 use plancraft_render::command::registry;
 use plancraft_render::model3d::{face_coords, scene_3d, texture_uv, Part, Scene3d};
+use plancraft_render::textures::Layer;
 use plancraft_render::view3d::{texture_layers, vertices};
 use plancraft_render::{Adapter, Image};
 use serde_json::{json, Value};
@@ -192,11 +193,12 @@ fn req11_sans_texture_couleur_de_base() {
         json!({"material_id": "tile", "target": {"kind": "room", "id": room}}),
     );
     let s = t.scene();
-    let (keys, layers) = texture_layers(&s, &Default::default());
-    assert_eq!(keys, vec!["builtin:tile_ceramic".to_owned()]);
-    assert_eq!(layers[0].len(), 9);
+    let layers = texture_layers(&s, &Default::default(), Vec::new());
+    assert_eq!(layers.len(), 1);
+    assert_eq!(layers[0].key, "builtin:tile_ceramic");
+    assert_eq!(layers[0].mips.len(), 9);
     // Couches envoyées : la finition est texturée ; aucune couche : couleur seule.
-    let with = vertices(&s, &keys);
+    let with = vertices(&s, &layers);
     assert!(with.iter().any(|v| v.layer == 0.0));
     let without = vertices(&s, &[]);
     assert!(without.iter().all(|v| v.layer < 0.0));
@@ -399,4 +401,247 @@ fn req08_rendu_hd_comme_la_vue() {
         .count();
     assert_eq!(green, 0, "couleur de base visible");
     std::fs::remove_dir_all(&dir).ok();
+}
+
+/// Lucarne sans matière propre : motif du toit et de la façade, réglages compris.
+#[test]
+fn req04_lucarne_suit_le_reglage_du_toit_et_du_mur() {
+    let mut t = T::new();
+    let level = t.ws.docs[&t.doc].project.levels[0].id.to_string();
+    let walls = t.ok(
+        "wall.create",
+        json!({"level_id": level, "points": [[10000, 0], [18000, 0], [18000, 8000], [10000, 8000]],
+               "closed": true, "thickness": 200, "height": 2500}),
+    )["wall_ids"]
+        .clone();
+    let roof = t.ok(
+        "roof.generate",
+        json!({"level_id": level, "shape": "gable", "pitch_deg": 45}),
+    )["roof_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let dormer = t.ok(
+        "dormer.create",
+        json!({"roof_id": roof, "plane_id": 0, "kind": "gable", "position": [14000, 0], "width_mm": 1200, "height_mm": 1000}),
+    )["dormer_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    t.ok(
+        "material.apply",
+        json!({"material_id": "roof_flat_tile", "target": {"kind": "object", "id": roof}}),
+    );
+    for w in walls.as_array().unwrap() {
+        for face in ["left", "right"] {
+            t.ok(
+                "material.apply",
+                json!({"material_id": "brick", "target": {"kind": "face", "id": w, "face": face}}),
+            );
+        }
+    }
+    let before = t.scene();
+    let (r0, w0) = (
+        t.part(&before, "roof", &dormer),
+        t.part(&before, "wall", &dormer),
+    );
+    assert!(r0.texture.is_some() && w0.texture.is_some());
+    // Motif deux fois plus petit : toutes les longueurs doublent, sur le toit et la façade.
+    t.ok(
+        "material.texture.set",
+        json!({"object_id": roof, "face": "covering", "scale_mm": 660}),
+    );
+    for w in walls.as_array().unwrap() {
+        for face in ["left", "right"] {
+            t.ok(
+                "material.texture.set",
+                json!({"object_id": w, "face": face, "scale_mm": 450}),
+            );
+        }
+    }
+    let after = t.scene();
+    for (was, now) in [
+        (r0, t.part(&after, "roof", &dormer)),
+        (w0.clone(), t.part(&after, "wall", &dormer)),
+    ] {
+        for (a, b) in was.uvs.iter().zip(&now.uvs) {
+            for k in 0..2 {
+                assert!((2.0 * a[k] - b[k]).abs() < 0.01, "{a:?} {b:?}");
+            }
+        }
+    }
+}
+
+/// Zone de revêtement (crédence) : motif visible et réglable.
+#[test]
+fn req03_zone_de_revetement_texturee() {
+    let mut t = T::new();
+    let w = t.walls[0].clone();
+    let zone = t.ok(
+        "wall.finish_zone.create",
+        json!({"segments": [{"wall_id": w, "side": "left", "start": 1200, "end": 2100}],
+               "bottom": 900, "top": 1500, "material_id": "wall_tile_white"}),
+    )["zone_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    // Devant du carrelage : motif compté depuis le départ du mur et le plancher.
+    let check = |part: &Part, side: f64| {
+        let mut seen = 0;
+        for k in 0..part.triangles.len() {
+            let [a, b, c] = part.triangle(k);
+            let flat = |i: usize| (a[i] - b[i]).abs() < 1e-6 && (a[i] - c[i]).abs() < 1e-6;
+            if flat(0) || flat(2) {
+                continue;
+            }
+            for (i, q) in part.triangles[k].into_iter().zip([a, b, c]) {
+                let uv = part.uvs[i as usize].map(f64::from);
+                assert!((uv[0] - q[0] / side).abs() < 1e-3, "{uv:?} {q:?}");
+                assert!((uv[1] - q[2] / side).abs() < 1e-3, "{uv:?} {q:?}");
+                seen += 1;
+            }
+        }
+        assert!(seen > 0);
+    };
+    let part = t.part(&t.scene(), "finish_zone", &zone);
+    check(&part, part.texture.as_ref().expect("motif").side_mm);
+    let pick = t.ok("material.pick", json!({"object_id": zone}));
+    assert_eq!(pick["textures"][0]["material_id"], "wall_tile_white");
+    t.ok(
+        "material.texture.set",
+        json!({"object_id": zone, "face": "covering", "scale_mm": 300}),
+    );
+    check(&t.part(&t.scene(), "finish_zone", &zone), 300.0);
+}
+
+/// Exports 3D : l'image d'une matière du projet est à l'endroit et garde ses proportions.
+#[test]
+fn req09_image_a_l_endroit_dans_les_exports() {
+    let dir = std::env::temp_dir().join(format!("plancraft-s069-export-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = |n: &str| dir.join(n).to_str().unwrap().to_owned();
+    // Image deux fois plus large que haute.
+    let img = Image {
+        width: 64,
+        height: 32,
+        rgba: [200, 30, 30, 255].repeat(64 * 32),
+    };
+    std::fs::write(file("bande.png"), img.to_png()).unwrap();
+    let mut t = T::new();
+    let mat = t.ok(
+        "material.create",
+        json!({"name": "Bande", "family": "tile", "color": "#00ff00",
+               "texture_path": file("bande.png"), "texture_scale_mm": 5000,
+               "license": {"spdx": "CC0-1.0", "author": "Essai", "source_url": ""}}),
+    )["material_id"]
+        .clone();
+    let w = t.walls[0].clone();
+    t.ok(
+        "material.apply",
+        json!({"material_id": mat, "target": {"kind": "face", "id": w, "face": "left"}}),
+    );
+    // Motif de 5 000 × 2 500 mm sur un mur de 2 500 : une seule fois l'image en hauteur.
+    let input = serde_json::from_value(json!({"doc": t.doc, "path": file("m.glb")})).unwrap();
+    let m = plancraft_render::export3d::model(&t.ws, &input).unwrap();
+    let mut seen = 0;
+    for prim in m.all_nodes().iter().flat_map(|n| &n.primitives) {
+        for (q, uv) in prim.positions.iter().zip(&prim.uvs) {
+            // glTF : hauteur en y (m), v = 0 en haut de l'image et 1 en bas, à un motif près.
+            let v = 1.0 + uv[1];
+            assert!((v - (1.0 - q[1] / 2.5)).abs() < 0.01, "{q:?} {uv:?}");
+            seen += 1;
+        }
+    }
+    assert!(seen > 0);
+    // OBJ et USDZ : origine en bas, v monte avec la hauteur du mur.
+    t.ok("export.obj", json!({"path": file("m.obj")}));
+    let obj = std::fs::read_to_string(file("m.obj")).unwrap();
+    let nums = |l: &str| -> Vec<f64> {
+        l.split_whitespace()
+            .skip(1)
+            .filter_map(|x| x.parse().ok())
+            .collect()
+    };
+    let vs: Vec<Vec<f64>> = obj
+        .lines()
+        .filter(|l| l.starts_with("v "))
+        .map(nums)
+        .collect();
+    let vts: Vec<Vec<f64>> = obj
+        .lines()
+        .filter(|l| l.starts_with("vt "))
+        .map(nums)
+        .collect();
+    let mut pairs = 0;
+    for f in obj.lines().filter(|l| l.starts_with("f ")) {
+        for c in f.split_whitespace().skip(1) {
+            let i: Vec<usize> = c.split('/').filter_map(|x| x.parse().ok()).collect();
+            if c.contains("//") || i.len() < 2 {
+                continue;
+            }
+            let (q, vt) = (&vs[i[0] - 1], &vts[i[1] - 1]);
+            let k = (vt[1] - q[1] / 2.5).rem_euclid(1.0);
+            assert!(!(0.01..=0.99).contains(&k), "{q:?} {vt:?}");
+            pairs += 1;
+        }
+    }
+    assert!(pairs > 0);
+    t.ok("export.usdz", json!({"path": file("m.usdz")}));
+    let raw = std::fs::read(file("m.usdz")).unwrap();
+    let text = String::from_utf8_lossy(&raw);
+    let list = |from: &str, key: &str| -> Vec<Vec<f64>> {
+        let a = from.find(key).unwrap() + key.len();
+        from[a..a + from[a..].find(']').unwrap()]
+            .split(')')
+            .map(|x| {
+                x.split(['(', ','])
+                    .filter_map(|n| n.trim().parse().ok())
+                    .collect::<Vec<f64>>()
+            })
+            .filter(|v| !v.is_empty())
+            .collect()
+    };
+    let st = text.find("primvars:st").expect("coordonnées USD");
+    let start = text[..st].rfind("point3f[] points = [").unwrap();
+    let (pts, sts) = (list(&text[start..], "points = ["), list(&text[st..], "= ["));
+    assert_eq!(pts.len(), sts.len());
+    let top = pts.iter().map(|q| q[1]).fold(f64::MIN, f64::max);
+    for (q, s) in pts.iter().zip(&sts) {
+        let k = (s[1] - q[1] / top).rem_euclid(1.0);
+        assert!(!(0.01..=0.99).contains(&k), "{q:?} {s:?}");
+    }
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// Une couche déjà décodée est reprise ; une image large garde ses proportions.
+#[test]
+fn couches_reprises_et_proportions() {
+    let wide = Image {
+        width: 60,
+        height: 20,
+        rgba: vec![255; 60 * 20 * 4],
+    };
+    let l = Layer::decode("asset:x".into(), &wide.to_png()).unwrap();
+    assert!((l.aspect - 3.0).abs() < 1e-6);
+    let mut t = T::new();
+    let room = t.room.clone();
+    t.ok(
+        "material.apply",
+        json!({"material_id": "tile", "target": {"kind": "room", "id": room}}),
+    );
+    let s = t.scene();
+    let mut first = texture_layers(&s, &Default::default(), Vec::new());
+    first[0].aspect = 3.0;
+    let first = texture_layers(&s, &Default::default(), first);
+    assert_eq!(
+        first[0].aspect, 3.0,
+        "couche reprise, pas décodée de nouveau"
+    );
+    let (a, b) = (
+        vertices(&s, &texture_layers(&s, &Default::default(), Vec::new())),
+        vertices(&s, &first),
+    );
+    for (a, b) in a.iter().zip(&b).filter(|(a, _)| a.layer >= 0.0) {
+        assert!((b.uv[1] - 3.0 * a.uv[1]).abs() < 1e-3 && a.uv[0] == b.uv[0]);
+    }
 }

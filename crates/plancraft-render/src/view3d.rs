@@ -12,7 +12,8 @@ use plancraft_model::{Project, ProjectId};
 
 use crate::gpu3d::{Frame3d, GpuMesh3, GpuTextures3, Vertex3};
 use crate::model3d::{color, scene_3d, Scene3d};
-use crate::{textures, PlanRenderer};
+use crate::textures::{self, Layer};
+use crate::PlanRenderer;
 
 /// Direction de la lumière directionnelle : azimut (degrés depuis l'est, sens trigonométrique)
 /// et hauteur.
@@ -29,6 +30,8 @@ pub(crate) struct Cached3d {
     assets_key: u64,
     mesh: GpuMesh3,
     textures: Option<GpuTextures3>,
+    /// Couches décodées, reprises à la scène suivante.
+    layers: Vec<Layer>,
     pub(crate) scene: Scene3d,
 }
 
@@ -55,30 +58,33 @@ pub fn sun() -> P3 {
     [el.cos() * az.cos(), el.cos() * az.sin(), el.sin()]
 }
 
-/// Couches de textures de la scène (S06.9) : clé de chaque texture utilisée et lisible, dans
-/// l'ordre des couches, et leurs niveaux de mipmap. Au plus [`textures::MAX_LAYERS`].
+/// Couches de textures de la scène (S06.9), dans l'ordre d'envoi, au plus
+/// [`textures::MAX_LAYERS`]. Les couches de `known` (scène précédente) sont reprises sans
+/// décoder leur image de nouveau : une clé désigne toujours le même contenu.
 pub fn texture_layers(
     scene: &Scene3d,
     assets: &plancraft_commands::template::Assets,
-) -> (Vec<String>, Vec<Vec<Vec<u8>>>) {
-    let mut keys = Vec::new();
+    known: Vec<Layer>,
+) -> Vec<Layer> {
+    let mut known = known;
     let mut layers = Vec::new();
     for t in scene.parts.iter().filter_map(|p| p.texture.as_ref()) {
         let k = textures::key(t);
-        if keys.contains(&k) || keys.len() >= textures::MAX_LAYERS {
+        if layers.len() >= textures::MAX_LAYERS || layers.iter().any(|l: &Layer| l.key == k) {
             continue;
         }
-        if let Some(rgba) = textures::bytes(t, assets).and_then(textures::layer_rgba) {
-            keys.push(k);
-            layers.push(textures::mips(rgba, textures::LAYER));
+        if let Some(i) = known.iter().position(|l| l.key == k) {
+            layers.push(known.swap_remove(i));
+        } else if let Some(l) = textures::bytes(t, assets).and_then(|b| Layer::decode(k, b)) {
+            layers.push(l);
         }
     }
-    (keys, layers)
+    layers
 }
 
-/// Sommets GPU de la scène, relatifs à son centre ; `layers` : clés des couches de textures
-/// envoyées (une texture absente garde la couleur du matériau, REQ-11).
-pub fn vertices(scene: &Scene3d, layers: &[String]) -> Vec<Vertex3> {
+/// Sommets GPU de la scène, relatifs à son centre ; `layers` : couches de textures envoyées
+/// (une texture absente garde la couleur du matériau, REQ-11).
+pub fn vertices(scene: &Scene3d, layers: &[Layer]) -> Vec<Vertex3> {
     let o = scene.center;
     let mut out = Vec::new();
     for part in &scene.parts {
@@ -88,8 +94,11 @@ pub fn vertices(scene: &Scene3d, layers: &[String]) -> Vec<Vertex3> {
             .texture
             .as_ref()
             .filter(|_| part.uvs.len() == part.positions.len())
-            .and_then(|t| layers.iter().position(|k| *k == textures::key(t)))
-            .map_or(-1.0, |i| i as f32);
+            .and_then(|t| layers.iter().position(|l| l.key == textures::key(t)));
+        // Une image plus large que haute se répète plus souvent en hauteur : elle garde ses
+        // proportions, la largeur du motif reste celle réglée.
+        let aspect = layer.map_or(1.0, |i| layers[i].aspect);
+        let layer = layer.map_or(-1.0, |i| i as f32);
         for k in 0..part.triangles.len() {
             let [a, b, cc] = part.triangle(k);
             let n = v3::normalize(v3::cross(v3::sub(b, a), v3::sub(cc, a)));
@@ -97,7 +106,8 @@ pub fn vertices(scene: &Scene3d, layers: &[String]) -> Vec<Vertex3> {
             let tri = part.triangles[k];
             for (j, q) in [a, b, cc].into_iter().enumerate() {
                 let uv = if layer >= 0.0 {
-                    part.uvs[tri[j] as usize]
+                    let [u, v] = part.uvs[tri[j] as usize];
+                    [u, v * aspect]
                 } else {
                     [0.0; 2]
                 };
@@ -160,16 +170,18 @@ impl PlanRenderer {
             .is_none_or(|c| c.key != k || c.assets_key != ak)
         {
             let scene = scene_3d(p, view);
-            let (keys, layers) = texture_layers(&scene, assets);
+            let known = self.cache3d.take().map_or_else(Vec::new, |c| c.layers);
+            let layers = texture_layers(&scene, assets, known);
             let textures = self.gpu().upload_textures_3d(textures::LAYER, &layers);
-            let keys = if textures.is_some() { keys } else { Vec::new() };
-            let mesh = self.gpu().upload_3d(&vertices(&scene, &keys));
+            let sent: &[Layer] = if textures.is_some() { &layers } else { &[] };
+            let mesh = self.gpu().upload_3d(&vertices(&scene, sent));
             self.scenes_3d += 1;
             self.cache3d = Some(Cached3d {
                 key: k,
                 assets_key: ak,
                 mesh,
                 textures,
+                layers,
                 scene,
             });
         }
