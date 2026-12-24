@@ -4853,7 +4853,7 @@ Traditionnelle : sablière sur chaque mur d'égout, faîtière, arêtiers et nou
 même nom, pannes intermédiaires pour que la portée horizontale des chevrons ne dépasse pas
 `purlin_span_mm` (3 000 par défaut), chevrons à l'entraxe (le premier et le dernier au nu des
 rives, d'où 18 chevrons par pan de 10 m à 600), interrompus au droit des lucarnes et fenêtres de
-toit, avec deux chevêtres par trémie. Fermettes : en W, perpendiculaires au faîtage principal,
+toit, avec deux chevêtres par trémie (un seul, en haut, si elle atteint l'égout). Fermettes : en W, perpendiculaires au faîtage principal,
 arbalétriers sous la sous-face (débords compris), entrait entre les faces extérieures des murs,
 quatre diagonales ; une travée dont le profil n'est pas un toit à deux versants (aile en retour,
 pignon) n'en reçoit pas et la charpente est signalée `framing_partial`.
