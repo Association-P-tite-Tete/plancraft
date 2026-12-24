@@ -1,0 +1,175 @@
+{
+  "$schema": "./panels.schema.json",
+  "panels": [
+    {
+      "id": "inspector",
+      "component": "inspector",
+      "icon": "sliders",
+      "slot": "right",
+      "mode": "simple",
+      "open": true,
+      "refresh": ["selection.get"],
+      "help_id": "guide.start"
+    },
+    {
+      "id": "library",
+      "component": "library",
+      "icon": "metier-furniture",
+      "slot": "right",
+      "mode": "simple",
+      "open": true,
+      "refresh": ["library.search", "block.list"],
+      "help_id": "guide.library"
+    },
+    {
+      "id": "journal",
+      "component": "journal",
+      "icon": "history",
+      "slot": "right",
+      "mode": "simple",
+      "open": true,
+      "refresh": ["history.list"],
+      "help_id": "guide.start"
+    },
+    {
+      "id": "phases",
+      "component": "phases",
+      "icon": "ph-proj",
+      "slot": "right",
+      "mode": "advanced",
+      "open": false,
+      "refresh": ["phase.list"],
+      "help_id": "guide.renovation"
+    },
+    {
+      "id": "levels",
+      "component": "levels",
+      "icon": "levels",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["level.list", "layer.list"],
+      "help_id": "guide.levels"
+    },
+    {
+      "id": "materials",
+      "component": "materials",
+      "icon": "brush",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["material.list", "material.areas"],
+      "help_id": "guide.rooms"
+    },
+    {
+      "id": "sheets",
+      "component": "sheets",
+      "icon": "sheet",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["sheet.list", "view.list"],
+      "help_id": "guide.sheets"
+    },
+    {
+      "id": "diagnostics",
+      "component": "diagnostics",
+      "icon": "alert",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["diagnostic.list"],
+      "help_id": "guide.dossier"
+    },
+    {
+      "id": "defects",
+      "component": "defects",
+      "icon": "defect",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["defect.list"],
+      "help_id": "guide.renovation"
+    },
+    {
+      "id": "dossier",
+      "component": "dossier",
+      "icon": "export",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["lot.report"],
+      "help_id": "guide.dossier"
+    },
+    {
+      "id": "rooms",
+      "component": "rooms",
+      "icon": "metier-rooms",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["surface.report", "lot.report"],
+      "help_id": "guide.rooms"
+    },
+    {
+      "id": "takeoff",
+      "component": "takeoff",
+      "icon": "table",
+      "slot": "bottom",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["takeoff.compute", "estimate.build"],
+      "help_id": "guide.takeoff"
+    },
+    {
+      "id": "checks",
+      "component": "checks",
+      "icon": "check",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["checks.run"],
+      "help_id": "guide.checks"
+    },
+    {
+      "id": "outline",
+      "component": "outline",
+      "icon": "layers",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["project.describe", "selection.get"],
+      "help_id": "guide.start"
+    },
+    {
+      "id": "help",
+      "component": "help",
+      "icon": "search",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": [],
+      "help_id": "guide.index"
+    },
+    {
+      "id": "elec",
+      "component": "elec",
+      "icon": "panel",
+      "slot": "right",
+      "mode": "advanced",
+      "open": false,
+      "refresh": ["elec.panel.list", "elec.circuit.list", "elec.list"],
+      "help_id": "guide.electrical"
+    },
+    {
+      "id": "site",
+      "component": "site",
+      "icon": "metier-terrain",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["site.get"],
+      "help_id": "guide.site"
+    }
+  ]
+}

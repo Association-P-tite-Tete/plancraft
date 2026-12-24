@@ -353,6 +353,8 @@ pub enum DormerPart {
 #[derive(Debug, Clone, PartialEq)]
 pub struct DormerGeometry {
     pub id: ProjectId,
+    /// Côté qui porte le pan percé.
+    pub plane: usize,
     pub faces: Vec<(DormerPart, Vec<P3>)>,
     /// Emprise en plan (convexe, trigonométrique).
     pub footprint: Vec<Point>,
@@ -362,6 +364,8 @@ pub struct DormerGeometry {
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowGeometry {
     pub id: ProjectId,
+    /// Côté qui porte le pan percé.
+    pub plane: usize,
     /// Contour du vitrage, sur le dessus du pan (trigonométrique vu de dessus).
     pub outline: Vec<P3>,
     pub footprint: Vec<Point>,
@@ -909,7 +913,13 @@ pub fn compute(p: &Project, level: &Level, roof: &Roof) -> Result<RoofGeometry, 
         if let Some(g) = pans
             .iter()
             .find(|x| x.edge == d.plane as usize)
-            .and_then(|pan| dormer(d, pan, &outline[pan.edge]))
+            .and_then(|pan| {
+                let mut g = dormer(d, pan, &outline[pan.edge])?;
+                if crowns_opening(level, d, pan, &outline[pan.edge]) {
+                    g.faces.retain(|(k, _)| *k != DormerPart::Glass);
+                }
+                Some(g)
+            })
         {
             dormers.push(g);
         }
@@ -1107,7 +1117,7 @@ fn gables(
 
 /// Intervalle `[t0, t1]` de `t ∈ [0, 1]` où le segment `a → b` est dans le polygone convexe
 /// trigonométrique.
-fn clip_segment_convex(a: Point, b: Point, poly: &[Point]) -> Option<[f64; 2]> {
+pub(crate) fn clip_segment_convex(a: Point, b: Point, poly: &[Point]) -> Option<[f64; 2]> {
     let (mut t0, mut t1) = (0.0f64, 1.0f64);
     let n = poly.len();
     if n < 3 {
@@ -1256,6 +1266,39 @@ fn dormer_shape(
     })
 }
 
+/// Distance au plus, en mm, entre la façade d'une lucarne et le mur dont la baie monte dedans.
+const DORMER_WALL_MARGIN: f64 = 300.0;
+
+/// La lucarne coiffe une baie du mur de façade, qui monte au-dessus du pan : la baie est sa
+/// fenêtre, la lucarne n'en porte pas une seconde.
+fn crowns_opening(level: &Level, d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> bool {
+    let (dir, inward) = e.frame();
+    let foot = pan.top(d.position);
+    let sin_max = GABLE_ANGLE_DEG.to_radians().sin();
+    level.walls.iter().any(|w| {
+        let len = w.length();
+        if len < 1e-6 {
+            return false;
+        }
+        let u = [(w.end[0] - w.start[0]) / len, (w.end[1] - w.start[1]) / len];
+        if (u[0] * dir[1] - u[1] * dir[0]).abs() > sin_max {
+            return false;
+        }
+        w.openings.iter().any(|o| {
+            let t = o.offset + o.width / 2.0;
+            let q = [
+                w.start[0] + u[0] * t - d.position[0],
+                w.start[1] + u[1] * t - d.position[1],
+            ];
+            let along = q[0] * dir[0] + q[1] * dir[1];
+            let depth = q[0] * inward[0] + q[1] * inward[1];
+            along.abs() < d.width / 2.0
+                && depth.abs() <= w.thickness + DORMER_WALL_MARGIN
+                && level.elevation + o.head_height() > foot
+        })
+    })
+}
+
 /// Lucarne calculée sur son pan ; `None` si elle déborde du pan (`dormer_out_of_plane`).
 pub fn dormer(d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> Option<DormerGeometry> {
     let (dir, inward) = e.frame();
@@ -1386,6 +1429,7 @@ pub fn dormer(d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> Option
     };
     Some(DormerGeometry {
         id: d.id,
+        plane: d.plane as usize,
         faces,
         footprint,
     })
@@ -1417,6 +1461,7 @@ pub fn window(
         .collect();
     Some(WindowGeometry {
         id: w.id,
+        plane: w.plane as usize,
         outline,
         footprint,
     })
@@ -1441,4 +1486,148 @@ pub fn level_roofs(p: &Project, level: &Level) -> Vec<RoofGeometry> {
         .iter()
         .filter_map(|r| compute(p, level, r).ok())
         .collect()
+}
+
+// --- Toiture en vue plan (S15.5) -------------------------------------------------------------
+
+/// Rôle d'une poignée de toiture en vue plan (S15.5/REQ-05).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HandleRole {
+    /// Pente d'un pan (losange).
+    Slope,
+    /// Débord d'égout d'un côté incliné (carré).
+    Eave,
+    /// Débord de rive d'un côté pignon (carré).
+    Verge,
+    /// Direction du faîtage d'un toit à deux pans (cercle de rotation).
+    Ridge,
+}
+
+/// Poignée de toiture, en plan : position, direction du glissement ou centre de rotation, valeur
+/// courante (degrés pour la pente et le faîtage, mm pour les débords).
+#[derive(Debug, Clone, PartialEq)]
+pub struct RoofHandle {
+    pub role: HandleRole,
+    /// Côté qui porte le pan (`Slope`).
+    pub plane: Option<usize>,
+    /// Côté du contour (`Eave`, `Verge`).
+    pub side: Option<usize>,
+    pub point: Point,
+    /// Direction unitaire où la valeur augmente (`Slope`, `Eave`, `Verge`).
+    pub axis: Option<Point>,
+    /// Centre de rotation (`Ridge`).
+    pub center: Option<Point>,
+    pub value: f64,
+}
+
+/// Centre de gravité d'un polygone (moyenne des sommets s'il est dégénéré).
+fn centroid(poly: &[Point]) -> Point {
+    let a = signed_area(poly);
+    let n = poly.len();
+    if a.abs() < 1e-9 || n < 3 {
+        let k = n.max(1) as f64;
+        let s = poly
+            .iter()
+            .fold([0.0, 0.0], |s, p| [s[0] + p[0], s[1] + p[1]]);
+        return [s[0] / k, s[1] / k];
+    }
+    let mut c = [0.0, 0.0];
+    for i in 0..n {
+        let (p, q) = (poly[i], poly[(i + 1) % n]);
+        let w = p[0] * q[1] - q[0] * p[1];
+        c[0] += (p[0] + q[0]) * w;
+        c[1] += (p[1] + q[1]) * w;
+    }
+    [c[0] / (6.0 * a), c[1] / (6.0 * a)]
+}
+
+impl RoofGeometry {
+    /// Pan sous le point `q` vu de dessus, débords compris (S15.5/REQ-02) : côté qui le porte.
+    pub fn pan_at(&self, q: Point) -> Option<usize> {
+        self.surface
+            .iter()
+            .find(|f| sk::inside_convex(&f.plan(), q))
+            .map(|f| f.edge)
+    }
+
+    /// Contour d'égout vu de dessus : le contour des murs élargi des débords (S15.5/REQ-03).
+    pub fn eave_outline(&self) -> Vec<Point> {
+        offset_outline(&self.outline).unwrap_or_default()
+    }
+
+    /// Point d'un pan où poser sa flèche et sa pente : centre de son plus grand morceau.
+    pub fn pan_label_point(&self, pan: &Pan) -> Option<Point> {
+        pan.pieces
+            .iter()
+            .max_by(|a, b| signed_area(a).abs().total_cmp(&signed_area(b).abs()))
+            .map(|p| centroid(p))
+    }
+
+    /// Direction du faîtage, en degrés dans `[0, 180)`.
+    pub fn ridge_direction_deg(&self) -> f64 {
+        let d = self.rect.u[1].atan2(self.rect.u[0]).to_degrees();
+        d.rem_euclid(180.0)
+    }
+
+    /// Poignées de la toiture (S15.5/REQ-05) : une de pente par pan, une de débord par côté du
+    /// contour, une de direction du faîtage pour un toit simple à deux pans.
+    pub fn handles(&self, shape: RoofShape) -> Vec<RoofHandle> {
+        let mut out = Vec::new();
+        for pan in &self.pans {
+            let Some(point) = self.pan_label_point(pan) else {
+                continue;
+            };
+            let d = pan.downhill();
+            out.push(RoofHandle {
+                role: HandleRole::Slope,
+                plane: Some(pan.edge),
+                side: None,
+                point,
+                axis: Some([-d[0], -d[1]]),
+                center: None,
+                value: pan.slope_deg,
+            });
+        }
+        for (i, e) in self.outline.iter().enumerate() {
+            let (_, inner) = e.frame();
+            let out_n = [-inner[0], -inner[1]];
+            let mid = [(e.a[0] + e.b[0]) / 2.0, (e.a[1] + e.b[1]) / 2.0];
+            let (role, value) = if e.inclined() {
+                (HandleRole::Eave, e.eave_overhang)
+            } else {
+                (HandleRole::Verge, e.offset)
+            };
+            out.push(RoofHandle {
+                role,
+                plane: None,
+                side: Some(i),
+                point: [mid[0] + out_n[0] * e.offset, mid[1] + out_n[1] * e.offset],
+                axis: Some(out_n),
+                center: None,
+                value,
+            });
+        }
+        let [a, b] = self.ridge;
+        let long = (b[0] - a[0]).hypot(b[1] - a[1]) > 1e-6;
+        if !self.follows_outline && shape == RoofShape::Gable && long {
+            out.push(RoofHandle {
+                role: HandleRole::Ridge,
+                plane: None,
+                side: None,
+                point: [b[0], b[1]],
+                axis: None,
+                center: Some([(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0]),
+                value: self.ridge_direction_deg(),
+            });
+        }
+        out
+    }
+}
+
+/// Toiture et pan sous le point `q` du niveau (S15.5/REQ-02) : la dernière posée l'emporte.
+pub fn pick(roofs: &[RoofGeometry], q: Point) -> Option<(ProjectId, usize)> {
+    roofs
+        .iter()
+        .rev()
+        .find_map(|g| g.pan_at(q).map(|i| (g.roof_id, i)))
 }

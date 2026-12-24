@@ -18,12 +18,12 @@
         "x-plancraft-mode": "simple"
       },
       "face": {
-        "description": "Face : `left`/`right` (mur), `floor`/`ceiling` (pièce), `top`/`bottom` (plancher).",
+        "description": "Face : `left`/`right` (mur), `floor`/`ceiling` (pièce), `top`/`bottom` (plancher),\n`covering` (toiture).",
         "type": "string",
         "x-plancraft-mode": "simple"
       },
       "object_id": {
-        "description": "Objet porteur de la face : mur, pièce ou plancher.",
+        "description": "Objet porteur de la face : mur, pièce, plancher ou toiture.",
         "format": "uuid",
         "type": "string",
         "x-plancraft-mode": "simple"

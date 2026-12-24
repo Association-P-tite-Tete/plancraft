@@ -22,7 +22,7 @@ pub(crate) fn level_not_found(id: ProjectId) -> CommandError {
         .at("/level_id")
 }
 
-fn wall_not_found(id: ProjectId, path: &str) -> CommandError {
+pub(crate) fn wall_not_found(id: ProjectId, path: &str) -> CommandError {
     CommandError::new("wall_not_found")
         .param("wall_id", id.to_string())
         .at(path)
@@ -171,6 +171,7 @@ impl Mutation<Workspace> for WallCreate {
                 category: Default::default(),
                 linings: Vec::new(),
                 openings: Vec::new(),
+                shape: None,
                 niches: Vec::new(),
             });
         }
@@ -222,6 +223,85 @@ pub struct UpdateInput {
     pub height: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alignment: Option<WallAlignment>,
+    /// Épaisseur à l'extrémité de fin en mm (mur ancien, S03.7) : l'épaisseur varie depuis
+    /// `thickness` au départ ; mur simple seulement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thickness_end: Option<f64>,
+    /// Fruit de chaque face en mm (retrait horizontal en tête, positif vers l'intérieur).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub batter: Option<BatterInput>,
+    /// Forme complète (remplace `thickness_end` et `batter`) ; `{}` rend le mur droit
+    /// d'épaisseur constante. Sert surtout d'annulation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape: Option<plancraft_model::WallShape>,
+}
+
+/// Fruits des faces d'un mur (S03.7/REQ-04).
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BatterInput {
+    /// Fruit de la face gauche en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left: Option<f64>,
+    /// Fruit de la face droite en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub right: Option<f64>,
+}
+
+fn invalid_thickness(field: &str, value: f64) -> CommandError {
+    CommandError::new("invalid_thickness")
+        .param("thickness", value)
+        .at(field)
+}
+
+/// Forme d'un mur après une modification (S03.7) : épaisseurs positives aux deux extrémités,
+/// en pied et en tête (fruits retranchés), pas d'épaisseur variable sur un mur typé.
+fn reshape(
+    w: &Wall,
+    types: &[plancraft_model::WallType],
+    input: &UpdateInput,
+) -> Result<Option<plancraft_model::WallShape>, CommandError> {
+    let mut shape = input
+        .shape
+        .clone()
+        .unwrap_or_else(|| w.shape.clone().unwrap_or_default());
+    if let Some(e) = input.thickness_end {
+        if !(e.is_finite() && e > 0.0) {
+            return Err(invalid_thickness("/thickness_end", e));
+        }
+        shape.thickness_end = Some(e);
+    }
+    if let Some(b) = input.batter {
+        shape.batter_left = b.left.unwrap_or(shape.batter_left);
+        shape.batter_right = b.right.unwrap_or(shape.batter_right);
+    }
+    if shape.thickness_end.is_some() && w.walltype_id.is_some() {
+        return Err(invalid_thickness(
+            "/thickness_end",
+            shape.thickness_end.unwrap_or(0.0),
+        ));
+    }
+    if let Some(e) = shape.thickness_end {
+        if !(e.is_finite() && e > 0.0) {
+            return Err(invalid_thickness("/thickness_end", e));
+        }
+    }
+    if !(shape.batter_left.is_finite() && shape.batter_right.is_finite()) {
+        return Err(invalid_thickness("/batter", 0.0));
+    }
+    let probe = Wall {
+        shape: Some(shape.clone()),
+        ..w.clone()
+    };
+    let len = probe.length();
+    for t in [0.0, len] {
+        let foot = probe.thickness_at(types, t);
+        let top = foot - shape.batter_left - shape.batter_right;
+        if foot <= 0.0 || top <= 0.0 {
+            return Err(invalid_thickness("/batter", top.min(foot)));
+        }
+    }
+    Ok((shape != plancraft_model::WallShape::default()).then_some(shape))
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -242,6 +322,7 @@ impl CommandInfo for WallUpdate {
         "opening_out_of_wall",
         "opening_too_high",
         "wall_too_thin",
+        "invalid_thickness",
         "niche_too_deep",
         "invalid_input",
     ];
@@ -323,6 +404,20 @@ impl Mutation<Workspace> for WallUpdate {
         w.thickness = input.thickness.unwrap_or(w.thickness);
         w.height = input.height.unwrap_or(w.height);
         w.alignment = input.alignment.unwrap_or(w.alignment);
+        let shaped =
+            input.thickness_end.is_some() || input.batter.is_some() || input.shape.is_some();
+        if shaped || w.shape.is_some() {
+            match reshape(w, &types, &input) {
+                Ok(s) => w.shape = s,
+                Err(e) => {
+                    *w = before;
+                    return Err(e);
+                }
+            }
+        }
+        // Désordres rattachés (S24.19) : la direction de prise de vue tourne avec le mur.
+        let old = [before.start, before.end];
+        crate::defect::turn_views(&mut p.defects, input.wall_id, old, [start, end]);
         Ok(Done {
             output: WallOutput {
                 wall_id: input.wall_id,
@@ -337,6 +432,9 @@ impl Mutation<Workspace> for WallUpdate {
                     thickness: input.thickness.map(|_| before.thickness),
                     height: Some(before.height),
                     alignment: Some(before.alignment),
+                    thickness_end: None,
+                    batter: None,
+                    shape: Some(before.shape.clone().unwrap_or_default()),
                 },
             ),
         })
@@ -568,6 +666,12 @@ pub struct ListedWall {
     pub outline: Vec<Vec<[f64; 2]>>,
     /// Couches raccordées, de l'extérieur vers l'intérieur (une seule pour un mur simple).
     pub layers: Vec<ListedLayer>,
+    /// Épaisseur à l'extrémité de fin (mur d'épaisseur variable, S03.7).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thickness_end: Option<f64>,
+    /// Fruits `{left, right}` en mm (S03.7), absents pour un mur d'aplomb.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub batter: Option<[f64; 2]>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -628,6 +732,12 @@ impl Query<Workspace> for WallList {
                             outline: l.polygons,
                         })
                         .collect(),
+                    thickness_end: w.shape.as_ref().and_then(|s| s.thickness_end),
+                    batter: w
+                        .shape
+                        .as_ref()
+                        .filter(|s| s.batter_left != 0.0 || s.batter_right != 0.0)
+                        .map(|s| [s.batter_left, s.batter_right]),
                 });
             }
         }
@@ -640,5 +750,9 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(WallUpdate)?;
     reg.register_mutation(WallDelete)?;
     reg.register_mutation(WallRestore)?;
-    reg.register_query(WallList)
+    crate::wall_edit::register(reg)?;
+    reg.register_query(WallList)?;
+    crate::finish_zone::register(reg)?;
+    // Murs qui suivent la toiture (S03.10).
+    crate::wall_roof::register(reg)
 }

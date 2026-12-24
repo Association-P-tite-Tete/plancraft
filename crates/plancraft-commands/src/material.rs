@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::file::Nothing;
 use crate::project::Workspace;
-use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry};
+use crate::{CommandError, CommandInfo, Done, Example, Inverse, Mutation, Query, Registry};
 
 /// Licences admises pour une texture (INV-4) : CC0 et CC-BY, par leur identifiant SPDX.
 pub fn license_allowed(spdx: &str) -> bool {
@@ -154,6 +154,9 @@ pub fn texture(p: &Project, id: &str) -> Option<TextureInfo> {
         .and_then(builtin_texture_info)
 }
 
+/// Face d'une toiture pour le placement du motif : toute la couverture (S06.9/REQ-04).
+pub const COVERING: &str = "covering";
+
 /// Placement du motif réglé sur la face `face` de l'objet `id` (REQ-04, REQ-05).
 pub fn texture_transform(p: &Project, id: ProjectId, face: &str) -> TextureTransform {
     p.finishes
@@ -162,6 +165,57 @@ pub fn texture_transform(p: &Project, id: ProjectId, face: &str) -> TextureTrans
         .and_then(|f| f.get(face))
         .cloned()
         .unwrap_or_default()
+}
+
+/// Faces de `h` dont le motif se place : les faces nommées, ou toute la couverture d'un toit.
+fn texture_faces(p: &Project, h: Holder<'_>) -> &'static [&'static str] {
+    let roof = |id| p.levels.iter().any(|l| l.roofs.iter().any(|r| r.id == id));
+    match h {
+        Holder::Other(id, _) if roof(id) => &[COVERING],
+        _ => h.faces(),
+    }
+}
+
+/// Motif d'une face : matériau texturé et placement (S06.9).
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct FaceTexture {
+    /// Face à passer à `material.texture.set`.
+    pub face: String,
+    pub material_id: String,
+    /// Côté du motif du matériau, en mm.
+    pub side_mm: f64,
+    /// Côté réglé sur la face, en mm ; absent : celui du matériau.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale_mm: Option<f64>,
+    pub rotation_deg: f64,
+    pub offset_mm: [f64; 2],
+}
+
+/// Motifs visibles de `h` : faces dont la finition a une texture ; `face` : cette face seule.
+fn face_textures(p: &Project, h: Holder<'_>, face: Option<&str>) -> Vec<FaceTexture> {
+    texture_faces(p, h)
+        .iter()
+        .filter(|f| face.is_none_or(|x| x == **f))
+        .filter_map(|f| {
+            let named = (*f != COVERING).then_some(*f);
+            let (Some(material_id), source) = effective(p, h, named) else {
+                return None;
+            };
+            if source == Source::Construction {
+                return None;
+            }
+            let side_mm = texture(p, &material_id)?.side_mm;
+            let t = texture_transform(p, h.id(), f);
+            Some(FaceTexture {
+                face: (*f).to_owned(),
+                material_id,
+                side_mm,
+                scale_mm: t.scale_mm,
+                rotation_deg: t.rotation_deg,
+                offset_mm: t.offset_mm,
+            })
+        })
+        .collect()
 }
 
 fn lang(p: &Project) -> String {
@@ -478,7 +532,7 @@ pub fn finish(p: &Project, h: Holder<'_>, face: &str) -> Option<String> {
 /// polygone ; plancher = aire nette (trémies déduites).
 pub fn face_area(p: &Project, f: &FaceRef<'_>) -> f64 {
     let mm2 = match f.holder {
-        Holder::Wall(_, w) => {
+        Holder::Wall(l, w) => {
             let holes: f64 = w
                 .openings
                 .iter()
@@ -487,7 +541,15 @@ pub fn face_area(p: &Project, f: &FaceRef<'_>) -> f64 {
                     o.width * h
                 })
                 .sum();
-            (w.length() * w.height - holes).max(0.0)
+            // Contour suivant la toiture pour un mur attaché (S03.10/REQ-05), ramené à la face
+            // réelle (S03.7/REQ-06) : oblique d'un mur d'épaisseur variable, inclinée d'un faux
+            // aplomb.
+            let ratio = |real: f64, plain: f64| if plain > 0.0 { real / plain } else { 1.0 };
+            let k = side(f.face).map_or(1.0, |s| {
+                ratio(w.face_length(&p.wall_types, s), w.length())
+                    * ratio(w.face_height(s), w.height)
+            });
+            (crate::wall_roof::face_area(p, l, w) * k - holes).max(0.0)
         }
         Holder::Room(l, id) => l
             .rooms
@@ -499,7 +561,6 @@ pub fn face_area(p: &Project, f: &FaceRef<'_>) -> f64 {
         }),
         Holder::Other(..) => 0.0,
     };
-    let _ = p;
     mm2 / 1e6
 }
 
@@ -679,10 +740,17 @@ pub struct CreateOutput {
 pub fn check_texture_image(bytes: &[u8], path: &str) -> Result<&'static str, CommandError> {
     let media = match plancraft_io::mesh::image_media_type(bytes) {
         Some(m @ ("image/png" | "image/jpeg")) => m,
-        _ => return Err(CommandError::new("unsupported_image").at(path.to_owned())),
+        _ => {
+            return Err(CommandError::new("unsupported_image")
+                .param("path", path.to_owned())
+                .at(path.to_owned()))
+        }
     };
-    let (w, h) = plancraft_io::underlay::image_size(bytes)
-        .map_err(|_| CommandError::new("unsupported_image").at(path.to_owned()))?;
+    let (w, h) = plancraft_io::underlay::image_size(bytes).map_err(|_| {
+        CommandError::new("unsupported_image")
+            .param("path", path.to_owned())
+            .at(path.to_owned())
+    })?;
     if w.max(h) > MAX_TEXTURE_SIDE || bytes.len() > MAX_TEXTURE_BYTES {
         return Err(CommandError::new("texture_too_large")
             .param("width", w)
@@ -861,6 +929,7 @@ impl Mutation<Workspace> for MaterialCreate {
         })
     }
 
+    /// Rejeu déterministe (S26.4) : l'identifiant créé est enregistré dans l'historique.
     /// L'historique garde l'identifiant et l'empreinte de l'image (`blob`) au lieu du chemin :
     /// rejeu sans relire le fichier d'origine (S01.3).
     fn recorded_input(
@@ -1062,6 +1131,9 @@ pub struct PickOutput {
     /// Matériau effectif ; `null` si aucun n'est connu.
     pub material_id: Option<String>,
     pub source: Source,
+    /// Motifs des faces texturées de l'objet, avec leur placement (`material.texture.set`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub textures: Vec<FaceTexture>,
 }
 
 pub struct MaterialPick;
@@ -1093,6 +1165,7 @@ impl Query<Workspace> for MaterialPick {
         Ok(PickOutput {
             material_id,
             source,
+            textures: face_textures(p, h, input.face.as_deref()),
         })
     }
 }
@@ -1176,9 +1249,10 @@ impl Query<Workspace> for MaterialAreas {
 pub struct TextureSetInput {
     /// Document visé.
     pub doc: String,
-    /// Objet porteur de la face : mur, pièce ou plancher.
+    /// Objet porteur de la face : mur, pièce, plancher ou toiture.
     pub object_id: ProjectId,
-    /// Face : `left`/`right` (mur), `floor`/`ceiling` (pièce), `top`/`bottom` (plancher).
+    /// Face : `left`/`right` (mur), `floor`/`ceiling` (pièce), `top`/`bottom` (plancher),
+    /// `covering` (toiture).
     pub face: String,
     /// Côté du motif, en mm ; `null` : celui du matériau.
     #[serde(
@@ -1230,6 +1304,10 @@ impl CommandInfo for MaterialTextureSet {
         "invalid_face",
         "invalid_input",
     ];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "object_id": "01a24f84-4c00-7000-8000-000000000003", "face": "left", "scale_mm": 600, "rotation_deg": 90}"#,
+        output: r#"{"object_id": "01a24f84-4c00-7000-8000-000000000003", "face": "left", "texture": {"scale_mm": 600.0, "rotation_deg": 90.0, "offset_mm": [0.0, 0.0]}}"#,
+    }];
 }
 impl Mutation<Workspace> for MaterialTextureSet {
     fn run(
@@ -1244,7 +1322,11 @@ impl Mutation<Workspace> for MaterialTextureSet {
                 .param("object_id", input.object_id.to_string())
                 .at("/object_id")
         })?;
-        let Some(face) = h.faces().iter().find(|f| **f == input.face).copied() else {
+        let Some(face) = texture_faces(p, h)
+            .iter()
+            .find(|f| **f == input.face)
+            .copied()
+        else {
             return Err(CommandError::new("invalid_face")
                 .param("face", input.face.clone())
                 .at("/face"));

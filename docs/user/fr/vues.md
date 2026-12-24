@@ -1,0 +1,41 @@
+---
+title: Coupes, façades et 3D
+help_id: guide.views
+order: 15
+---
+
+Une coupe ou une élévation se dessine toute seule depuis le plan et se met à jour quand le plan
+change. Leur affichage et la 3D demandent l'application de bureau ; le navigateur montre le plan.
+
+![Trait de coupe sur le plan](/guide/captures/fr/vues.png)
+
+## Voir en 3D
+
+1. Au-dessus de la vue, cliquez **+ {{t:views-tab-3d}}**.
+2. Tirez avec le bouton droit ou le bouton du milieu pour tourner autour de la maison.
+3. La molette approche et éloigne.
+
+Un clic gauche sélectionne l'objet montré : ses propriétés s'ouvrent à droite, comme sur le plan.
+
+## Couper la maison
+
+1. En mode avancé, dans **{{t:trade-dimensions}}**, choisissez **{{t:tool-section}}**.
+2. Cliquez un point d'un côté de la maison, puis un point de l'autre côté : le trait doit la
+   traverser.
+3. La coupe s'ouvre dans un nouvel onglet (`section.create`). Les flèches du trait montrent le côté
+   regardé.
+
+## Montrer un mur ou une façade
+
+- **Un mur** : en mode avancé, choisissez **{{t:tool-elevation}}** et cliquez le mur. Un onglet
+  montre ce mur seul, de face, avec ses ouvertures (`elevation.create`).
+- **Une façade entière, toit compris** : tracez une coupe dehors, devant la maison, d'un bout à
+  l'autre et un peu plus large qu'elle. Rien n'est coupé : la vue montre la façade. De gauche à
+  droite, le trait regarde vers le haut du plan.
+
+## Deux vues côte à côte
+
+**{{t:views-split}}** affiche deux onglets ensemble : le plan à gauche, la 3D ou une coupe à droite.
+La croix d'un onglet le ferme sans supprimer la vue.
+
+Voir aussi : [mettre en page](feuilles.md), [toiture](toiture.md).

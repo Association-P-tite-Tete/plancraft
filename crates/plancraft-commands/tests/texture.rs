@@ -323,3 +323,47 @@ fn req10_image_trop_grande_ou_illisible() {
     }
     assert!(t.ws.docs[&t.doc].project.materials.is_empty());
 }
+
+#[test]
+fn req03_req04_toiture_et_motifs_de_l_objet() {
+    let mut t = T::new();
+    let level = t.ws.docs[&t.doc].project.levels[0].id.to_string();
+    t.ok(
+        "roof.generate",
+        json!({"level_id": level, "shape": "gable"}),
+    );
+    let roof = t.ws.docs[&t.doc].project.levels[0].roofs[0].id.to_string();
+    let pick = |t: &mut T, id: &str| t.ok("material.pick", json!({"object_id": id}));
+    assert!(pick(&mut t, &roof).get("textures").is_none());
+    t.ok(
+        "material.apply",
+        json!({"material_id": "roof_flat_tile", "target": {"kind": "object", "id": roof}}),
+    );
+    t.ok(
+        "material.texture.set",
+        json!({"object_id": roof, "face": "covering", "scale_mm": 900}),
+    );
+    let out = pick(&mut t, &roof);
+    assert_eq!(
+        out["textures"],
+        json!([{"face": "covering", "material_id": "roof_flat_tile", "side_mm": 1320.0,
+                "scale_mm": 900.0, "rotation_deg": 0.0, "offset_mm": [0.0, 0.0]}])
+    );
+    assert_eq!(
+        t.err(
+            "material.texture.set",
+            json!({"object_id": roof, "face": "left", "scale_mm": 900}),
+        )
+        .code,
+        "invalid_face"
+    );
+    // Un mur : seulement sa face texturée.
+    let w = t.walls[0].clone();
+    t.ok(
+        "material.apply",
+        json!({"material_id": "brick", "target": {"kind": "face", "id": w, "face": "left"}}),
+    );
+    let out = pick(&mut t, &w);
+    assert_eq!(out["textures"].as_array().unwrap().len(), 1);
+    assert_eq!(out["textures"][0]["face"], "left");
+}

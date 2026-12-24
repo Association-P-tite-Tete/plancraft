@@ -17,6 +17,7 @@ epics:
       - {id: S00.9, titre: "Spike : PDF A0 vectoriel avec krilla", priorite: mvp, mode: tous, ca: ["Plan de 90 m² hachuré et coté en A0", "Temps de génération mesuré", "Rendu correct dans 3 lecteurs PDF"]}
       - {id: S00.10, titre: "Spike : IFC 4 minimal relu par IfcOpenShell en CI", priorite: mvp, mode: tous, ca: ["Mur, dalle, porte et espace écrits en IFC 4", "Relecture sans erreur par IfcOpenShell dans la CI", "IfcOpenShell jamais lié au produit"]}
       - {id: S00.11, titre: "Spike : serveur MCP 2026-07-28 avec rmcp", priorite: mvp, mode: tous, ca: ["server/discover et un outil répondent", "Version 2026-07-28 fixée explicitement", "Banc de conformité officiel passé ou son absence documentée"]}
+      - {id: S00.12, titre: "Spike : application Tauri sur iPad, iPhone et Android", priorite: v1, mode: tous, ca: ["Deux montages comparés : application navigateur embarquée, ou vue native à côté des panneaux", "Cadence, mémoire, stylet et taille mesurés", "Décision écrite dans l'ADR 0001"]}
   - id: E01
     titre: Modèle de bâtiment et format de projet
     but: Représenter un projet (niveaux, objets, ressources) dans un format ouvert, versionné, annulable.
@@ -112,6 +113,7 @@ epics:
       - {id: S08.4, titre: "Contrôles NF C 15-100 (nombre de prises par pièce, circuits spécialisés)", priorite: v1, mode: avance, ca: ["Rapport de non-conformités par pièce", "Règles par édition (NF C 15-100 2002 et série 2024) choisies par la date de référence du projet (S18.9)"]}
       - {id: S08.5, titre: "Nomenclature électrique pour le chiffrage", priorite: v1, mode: avance, ca: ["Quantités par type d'appareil"]}
       - {id: S08.6, titre: "Placement automatique des prises et points lumineux selon la NF C 15-100", priorite: v1, mode: tous, ca: ["Nombre minimal par pièce posé automatiquement", "Règles issues de S18.5, choisies par la date de référence (S18.9)"]}
+      - {id: S08.7, titre: "Cheminement électrique et réseaux d'eau sur les plans et les vues verticales", priorite: mvp, mode: tous, ca: ["Tracé de principe de l'arrivée au tableau, puis à chaque appareil", "Réseaux d'eau et d'électricité affichés sur une coupe ou une élévation posée sur une feuille"]}
   - id: E09
     titre: Plomberie et eau
     but: Arrivées, évacuations, appareils sanitaires et production d'eau chaude.
@@ -344,6 +346,13 @@ epics:
       - {id: S25.8, titre: "Mises à jour signées de l'application", priorite: v1, mode: tous, ca: ["Vérification des mises à jour au démarrage, désactivable", "Paquet signé vérifié avant installation", "Aucune donnée personnelle envoyée"]}
       - {id: S25.9, titre: "Ouvrir par double-clic et glisser-déposer des fichiers", priorite: mvp, mode: tous, ca: ["Fichier .plancraft associé à l'application", "Glisser un fichier dans la fenêtre l'ouvre ou l'importe selon son format", "Une seule instance de l'application"]}
       - {id: S25.10, titre: "Récupération après plantage et rapport d'incident local", priorite: mvp, mode: tous, ca: ["Au redémarrage, proposition de restaurer la dernière sauvegarde automatique", "Rapport d'incident écrit localement, envoyé seulement par l'utilisateur", "Aucune télémétrie"]}
+      - {id: S25.11, titre: "Application iOS et iPadOS construite et essayée par la CI", priorite: v1, mode: tous, ca: ["Une application pour iPhone et iPad, essayée sur simulateur", "Même registre de commandes, utilisable sans réseau", "Travail sauvegardé à la mise en arrière-plan"]}
+      - {id: S25.12, titre: "Application Android construite et essayée par la CI", priorite: v1, mode: tous, ca: ["AAB et APK construits, essayés sur émulateur", "Niveau d'API, pages de 16 Ko et taille contrôlés par la CI", "Aucune permission sur le stockage, la position ou les contacts"]}
+      - {id: S25.13, titre: "Fichiers sur tablette et téléphone : ouvrir, enregistrer, partager", priorite: v1, mode: tous, ca: ["Ouvrir un projet depuis les fichiers du système ou une autre application", "Enregistrer dans le fichier d'origine, sans perte si l'écriture s'interrompt", "Partager un export par la feuille de partage"]}
+      - {id: S25.14, titre: "Fonctions du bureau adaptées ou absentes sur tablette et téléphone", priorite: v1, mode: tous, ca: ["Fonctions absentes listées avec leur raison et leur remplacement (DWG, pont MCP, mises à jour)", "Impression par le système", "Accord demandé avant le premier envoi à l'assistant"]}
+      - {id: S25.15, titre: "Distribution iPhone et iPad par TestFlight et l'App Store", priorite: v1, mode: tous, ca: ["Paquet signé envoyé à TestFlight à chaque étiquette de version", "Fiche en français et en anglais, captures produites par la CI", "Publication faite à la main par le mainteneur"]}
+      - {id: S25.16, titre: "Distribution Android par Google Play et par APK signé", priorite: v1, mode: tous, ca: ["APK signé et vérifiable sur la page des versions", "AAB envoyé en test interne quand le compte Google Play existe", "Publication faite à la main par le mainteneur"]}
+      - {id: S25.17, titre: "Application Mac dans le Mac App Store", priorite: v2, mode: tous, ca: ["Version en bac à sable avec droits minimaux", "Fichiers récents rouverts sans nouveau choix", "DMG complet inchangé"]}
   - id: E26
     titre: "Qualité : performance, robustesse, bout en bout"
     but: Tenir les promesses de performance sur de grands projets, résister aux fichiers abîmés et vérifier les parcours complets.

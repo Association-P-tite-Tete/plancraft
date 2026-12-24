@@ -212,6 +212,51 @@
       "generator": "scripts/textures/make_textures.py"
     },
     {
+      "id": "roof_flat_tile",
+      "file": "roof_flat_tile.png",
+      "family": "tile",
+      "side_mm": 1320,
+      "materials": [
+        "roof_flat_tile"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "roof_interlocking_tile",
+      "file": "roof_interlocking_tile.png",
+      "family": "tile",
+      "side_mm": 1200,
+      "materials": [
+        "roof_interlocking_tile"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "roof_slate",
+      "file": "roof_slate.png",
+      "family": "stone",
+      "side_mm": 1320,
+      "materials": [
+        "roof_slate"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
       "id": "render_cement",
       "file": "render_cement.png",
       "family": "render",

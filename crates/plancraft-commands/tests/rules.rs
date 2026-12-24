@@ -111,17 +111,19 @@ fn list_get_et_erreurs() {
             "fr.surface.habitable_minimum",
         ]
     );
-    // Relues sur le texte officiel en S18.2.
+    // Relues sur le texte officiel en S18.2 (Carrez : S05.6).
     let verified = run(&reg, &mut ws, "rules.list", json!({"status": "verified"}));
     let ids: Vec<&str> = verified["rules"]
         .as_array()
         .unwrap()
         .iter()
         .map(|r| r["id"].as_str().unwrap())
+        .filter(|id| id.starts_with("fr.surface."))
         .collect();
     assert_eq!(
         ids,
         [
+            "fr.surface.carrez",
             "fr.surface.carrez_tolerance",
             "fr.surface.floor_area",
             "fr.surface.habitable",
@@ -168,12 +170,13 @@ fn req07_check_sur_un_projet() {
         json!({"name": "Maison", "country": "FR"}),
     )["doc"]
         .clone();
-    // Le pack France n'a pas encore de contrôle : aucun écart ; projet sans profil
-    // réglementaire : toutes les règles, avec `profile_missing` (S18.9/REQ-05).
+    // Projet vide, sans profil réglementaire : toutes les règles, avec `profile_missing`
+    // (S18.9/REQ-05), et rien à comparer au projet, ce que le résultat dit (#570).
     let out = run(&reg, &mut ws, "rules.check", json!({"doc": doc}));
+    assert_eq!(out["findings"], json!([]));
     assert_eq!(
-        out,
-        json!({"findings": [], "warnings": [{"code": "profile_missing"}]})
+        out["warnings"],
+        json!([{"code": "profile_missing"}, {"code": "nothing_evaluated"}])
     );
 }
 
@@ -262,9 +265,9 @@ fn s23_1_req10_liste_des_packs() {
     assert!(fr.get("parent").is_none());
     assert_eq!(fr["version"], "1.0.0");
     assert_eq!(fr["published_on"], "2026-12-12");
-    assert_eq!(fr["rules"], 14);
+    assert_eq!(fr["rules"], 54);
     let verified = fr["verified"].as_u64().unwrap();
-    assert!((1..14).contains(&verified), "{verified}");
+    assert!((1..54).contains(&verified), "{verified}");
 }
 
 #[test]

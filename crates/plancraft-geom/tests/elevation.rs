@@ -2,8 +2,8 @@
 
 use plancraft_geom::elevation::{self, LineKind};
 use plancraft_model::{
-    Elevation, ElevationKind, Opening, OpeningKind, Project, ProjectId, Wall, WallAlignment,
-    WallSide,
+    Elevation, ElevationKind, Layer, LayerFunction, Opening, OpeningKind, Project, ProjectId, Wall,
+    WallAlignment, WallSide, WallType,
 };
 
 type Point = [f64; 2];
@@ -25,6 +25,7 @@ fn wall(n: u128, a: Point, b: Point) -> Wall {
         category: Default::default(),
         linings: Vec::new(),
         openings: Vec::new(),
+        shape: None,
         niches: Vec::new(),
     }
 }
@@ -247,4 +248,87 @@ fn papier_et_axes() {
     for (a, e) in axes.iter().zip(expect) {
         assert!(((a - e + 540.0) % 360.0 - 180.0).abs() < 1e-6, "{axes:?}");
     }
+}
+
+/// Traits verticaux de la façade nord à l'abscisse x du plan : `[bas, haut]`, triés.
+fn north_verticals(p: &Project, x: f64) -> Vec<[f64; 2]> {
+    let d = elevation::drawing(p, &facade(0.0, None), "fr").unwrap();
+    let right = d.lines.iter().filter(|l| l.kind == LineKind::Visible);
+    let u1 = right
+        .clone()
+        .flat_map(|l| [l.a[0], l.b[0]])
+        .fold(f64::NEG_INFINITY, f64::max);
+    // Vu du nord : x décroît vers la droite, le bord droit est la face extérieure ouest.
+    let u = u1 - 100.0 - x;
+    let mut out: Vec<[f64; 2]> = right
+        .filter(|l| (l.a[0] - u).abs() < 1.0 && (l.b[0] - u).abs() < 1.0)
+        .map(|l| [l.a[1].min(l.b[1]), l.a[1].max(l.b[1])])
+        // Traits horizontaux vus en bout.
+        .filter(|z| z[1] - z[0] > 1.0)
+        .collect();
+    out.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    out
+}
+
+/// Pièce de 8 × 5 m, mur nord en trois morceaux alignés (#534).
+fn split_north() -> Vec<Wall> {
+    vec![
+        wall(10, [0.0, 0.0], [8000.0, 0.0]),
+        wall(11, [8000.0, 0.0], [8000.0, 5000.0]),
+        wall(12, [8000.0, 5000.0], [5000.0, 5000.0]),
+        wall(13, [5000.0, 5000.0], [3000.0, 5000.0]),
+        wall(14, [3000.0, 5000.0], [0.0, 5000.0]),
+        wall(15, [0.0, 5000.0], [0.0, 0.0]),
+    ]
+}
+
+#[test]
+fn murs_alignes_sans_trait_a_la_jonction() {
+    let p = project(split_north());
+    assert!(north_verticals(&p, 5000.0).is_empty());
+    assert!(north_verticals(&p, 3000.0).is_empty());
+    // Les bords de la façade restent.
+    assert_eq!(north_verticals(&p, -100.0), [[0.0, 2500.0]]);
+    assert_eq!(north_verticals(&p, 8100.0), [[0.0, 2500.0]]);
+}
+
+#[test]
+fn trait_garde_si_la_hauteur_le_plan_ou_le_materiau_change() {
+    // Plus bas : seul le décroché se dessine.
+    let mut p = project(split_north());
+    p.levels[0].walls[3].height = 2000.0;
+    assert_eq!(north_verticals(&p, 5000.0), [[2000.0, 2500.0]]);
+    // Plus épais : la face n'est plus dans le même plan.
+    let mut p = project(split_north());
+    p.levels[0].walls[3].thickness = 300.0;
+    assert_eq!(north_verticals(&p, 5000.0), [[0.0, 2500.0]]);
+    // Autre matériau dans le même plan.
+    let mut p = project(split_north());
+    let ty = WallType {
+        id: id(50),
+        name: "Pierre".into(),
+        name_key: None,
+        layers: vec![Layer {
+            material_id: "stone".into(),
+            thickness: 200.0,
+            function: LayerFunction::Structure,
+            load_bearing: true,
+        }],
+    };
+    p.wall_types.push(ty);
+    p.levels[0].walls[3].walltype_id = Some(id(50));
+    assert_eq!(north_verticals(&p, 5000.0), [[0.0, 2500.0]]);
+    assert_eq!(north_verticals(&p, 3000.0), [[0.0, 2500.0]]);
+    // Finition posée sur la face extérieure d'un seul mur ; la même partout l'efface.
+    let mut p = project(split_north());
+    let paint = |p: &mut Project, n: u128| {
+        p.finishes
+            .faces
+            .insert(id(n), [("right".to_owned(), "brick".to_owned())].into());
+    };
+    paint(&mut p, 13);
+    assert_eq!(north_verticals(&p, 5000.0), [[0.0, 2500.0]]);
+    paint(&mut p, 12);
+    assert!(north_verticals(&p, 5000.0).is_empty());
+    assert_eq!(north_verticals(&p, 3000.0), [[0.0, 2500.0]]);
 }

@@ -97,18 +97,7 @@ pub fn png_with_metadata(img: &Image, ai: Option<(AiInvolvement, &str)>) -> Vec<
     out
 }
 
-/// Type de source IPTC écrit dans un PNG, s'il y en a un.
-pub fn ai_source_type(png_bytes: &[u8]) -> Option<String> {
-    let decoder = png::Decoder::new(std::io::Cursor::new(png_bytes));
-    let reader = decoder.read_info().ok()?;
-    let info = reader.info();
-    info.utf8_text.iter().find_map(|t| {
-        let text = t.get_text().ok()?;
-        let at = text.find("DigitalSourceType=\"")? + "DigitalSourceType=\"".len();
-        let end = text[at..].find('"')?;
-        Some(text[at..at + end].to_owned())
-    })
-}
+pub use crate::iptc::ai_source_type;
 
 // --- Mention « image non contractuelle » ------------------------------------------------------
 
@@ -386,6 +375,7 @@ impl Query<Workspace> for RenderImage {
         ws.progress(0, Self::SUMMARY_KEY)?;
         let mut guard = self.render.renderer()?;
         let r = guard.as_mut().expect("rendu créé");
+        r.scene_3d_with(p, &v, &ws.doc(&input.doc)?.assets);
         let tile = r.gpu().max_texture_side().min(TILE);
         let mut img = crate::export::tiled(size, tile, |t, done, total| {
             ws.progress((done * 90 / total) as u8, Self::SUMMARY_KEY)?;
@@ -516,6 +506,7 @@ impl Query<Workspace> for RenderPanorama {
         ws.progress(0, Self::SUMMARY_KEY)?;
         let mut guard = self.render.renderer()?;
         let r = guard.as_mut().expect("rendu créé");
+        r.scene_3d_with(p, &v, &ws.doc(&input.doc)?.assets);
         let tile = r.gpu().max_texture_side().min(TILE);
         let mut faces = Vec::new();
         for (k, dir) in FACES.iter().enumerate() {

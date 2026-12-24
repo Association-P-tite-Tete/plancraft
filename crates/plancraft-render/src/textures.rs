@@ -70,6 +70,18 @@ static BUILTIN: &[(&str, &[u8])] = &[
         include_bytes!("../../../assets/textures/stone_slate.png"),
     ),
     (
+        "roof_flat_tile",
+        include_bytes!("../../../assets/textures/roof_flat_tile.png"),
+    ),
+    (
+        "roof_interlocking_tile",
+        include_bytes!("../../../assets/textures/roof_interlocking_tile.png"),
+    ),
+    (
+        "roof_slate",
+        include_bytes!("../../../assets/textures/roof_slate.png"),
+    ),
+    (
         "render_cement",
         include_bytes!("../../../assets/textures/render_cement.png"),
     ),

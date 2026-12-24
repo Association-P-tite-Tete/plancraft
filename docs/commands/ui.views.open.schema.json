@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Ouvre une vue (3D, coupe, élévation, feuille) dans un onglet actif, ou active son onglet déjà ouvert.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "view_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Pane": {
+        "description": "Moitié de la zone de dessin.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      },
+      "ViewKind": {
+        "description": "Type de vue d'un onglet.",
+        "oneOf": [
+          {
+            "enum": [
+              "plan",
+              "3d",
+              "section",
+              "elevation",
+              "sheet"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "site_plan",
+            "description": "Plan de masse (S20.3).",
+            "type": "string"
+          }
+        ]
+      },
+      "ViewRef": {
+        "additionalProperties": false,
+        "description": "Vue à ouvrir.",
+        "properties": {
+          "id": {
+            "description": "Identifiant de la coupe, de l'élévation, de la feuille ou du plan de masse.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/$defs/ViewKind"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "pane": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Pane"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Moitié où ouvrir l'onglet ; `right` partage la zone de dessin.",
+        "x-plancraft-mode": "simple"
+      },
+      "view": {
+        "$ref": "#/$defs/ViewRef",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "view"
+    ],
+    "title": "OpenInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "tab_id": {
+        "type": "string"
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "tab_id",
+      "title"
+    ],
+    "title": "OpenOutput",
+    "type": "object"
+  },
+  "title": "ui.views.open"
+}

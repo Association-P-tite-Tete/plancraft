@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Répète des éléments en réseau linéaire ou polaire.",
+  "errors": [
+    "array_too_large",
+    "command_not_found",
+    "doc_not_found",
+    "element_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "ArrayKind": {
+        "oneOf": [
+          {
+            "const": "linear",
+            "description": "Copies alignées, espacées de `step`.",
+            "type": "string"
+          },
+          {
+            "const": "polar",
+            "description": "Copies tournées de `angle` autour de `center`.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "angle": {
+        "description": "Réseau polaire : angle entre deux exemplaires, en degrés (sens trigonométrique).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "center": {
+        "description": "Réseau polaire : centre de rotation, en mm.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "count": {
+        "description": "Nombre d'exemplaires, original compris (2 à 500).",
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "ids": {
+        "description": "Murs, objets et appareils d'un même niveau.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "kind": {
+        "$ref": "#/$defs/ArrayKind",
+        "x-plancraft-mode": "simple"
+      },
+      "new_ids": {
+        "description": "Rempli par l'historique : identifiants des copies.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "step": {
+        "description": "Réseau linéaire : vecteur entre deux exemplaires, en mm.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "ids",
+      "kind",
+      "count"
+    ],
+    "title": "ArrayInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "created": {
+        "description": "Éléments créés, exemplaire par exemplaire.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "detached": {
+        "description": "Copies décrochées d'un mur qui n'est pas répété.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "created",
+      "detached"
+    ],
+    "title": "ArrayOutput",
+    "type": "object"
+  },
+  "title": "edit.array"
+}

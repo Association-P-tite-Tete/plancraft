@@ -9,3 +9,4 @@ trade-water = Water
 trade-kitchen-bath = Kitchen and bath
 trade-dimensions = Dimensions and views
 trade-layout = Layout
+trade-site = Site

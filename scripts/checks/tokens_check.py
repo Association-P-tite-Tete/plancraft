@@ -29,6 +29,7 @@ README_NAMES = {
     "Cuisine et bains": "trade.kitchen_bath",
     "Cotation et vues": "trade.dimensions",
     "Mise en page": "trade.layout",
+    "Terrain": "trade.site",
     "Sélection (réservée à l'application)": "selection",
 }
 SKIP_DIRS = {"node_modules", "dist", "target", "target-desktop", "gen"}

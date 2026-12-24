@@ -176,11 +176,11 @@ fn req06_tableau_des_indices() {
     assert!(tb_top <= 140.0);
     t.ok(
         "sheet.revision.add",
-        json!({"sheet_id": a, "description": "Diffusion", "date": "2026-12-01"}),
+        json!({"sheet_ids": [a], "description": "Diffusion", "date": "2026-12-01"}),
     );
     t.ok(
         "sheet.revision.add",
-        json!({"sheet_id": a, "description": "Cuisine", "date": "2026-12-13"}),
+        json!({"sheet_ids": [a], "description": "Cuisine", "date": "2026-12-13"}),
     );
     let with = t.scene(&a);
     let rev_texts = bbox(
@@ -241,7 +241,7 @@ fn req03_req08_image_et_logo() {
     // 2 px par mm : 840 × 594. Cartouche x 230..410, y 10..70 mm → px x 460..820, y 454..574.
     let size = [840, 594];
     let p = t.ws.docs[&t.doc].project.clone();
-    let img = render_sheet_with_logo(&mut g, &p, &t.get_sheet(&a), size, None).unwrap();
+    let img = render_sheet_with_logo(&mut *g, &p, &t.get_sheet(&a), size, None).unwrap();
     assert!(
         dark_in(&img, 545..815, 460..570) > 200,
         "textes du cartouche"
@@ -265,7 +265,7 @@ fn req03_req08_image_et_logo() {
         json!({"designer": {"company_name": "Atelier Exemple", "logo_asset_id": logo}}),
     );
     let p = t.ws.docs[&t.doc].project.clone();
-    let with = render_sheet_with_logo(&mut g, &p, &t.get_sheet(&a), size, Some(&png)).unwrap();
+    let with = render_sheet_with_logo(&mut *g, &p, &t.get_sheet(&a), size, Some(&png)).unwrap();
     assert!(
         red_in(&with, 462..538, 456..572) > 1000,
         "logo dans sa zone"
@@ -275,4 +275,78 @@ fn req03_req08_image_et_logo() {
         0,
         "logo hors des autres zones"
     );
+}
+
+/// Textes de la scène avec la position de leur repère `(texte, x, y)`.
+fn anchored(s: &Scene) -> Vec<(String, f64, f64)> {
+    s.items
+        .iter()
+        .filter_map(|it| {
+            let p = it.shape.points().first()?;
+            Some((it.text.clone()?, p[0], p[1]))
+        })
+        .collect()
+}
+
+/// S11.8/REQ-03 : le cartouche affiche le dernier indice (« Ind. B ») ; sa date suit.
+#[test]
+fn s11_8_req03_cartouche_ind_b() {
+    let mut t = T::new("fr");
+    let a = t.sheet("compact");
+    for (d, date) in [("Diffusion", "2026-12-01"), ("Cuisine", "2026-12-13")] {
+        t.ok(
+            "sheet.revision.add",
+            json!({"sheet_ids": [a], "description": d, "date": date}),
+        );
+    }
+    let s = t.scene(&a);
+    let txt = anchored(&s);
+    // Cartouche compact 180 × 60 mm dans le coin bas droit (x 230..410, y 10..70).
+    let inside = |x: f64, y: f64| (230.0..=410.0).contains(&x) && (10.0..=70.0).contains(&y);
+    assert!(
+        txt.iter().any(|(t, x, y)| t == "B" && inside(*x, *y)),
+        "{txt:?}"
+    );
+    assert!(!txt.iter().any(|(t, x, y)| t == "A" && inside(*x, *y)));
+    assert!(txt
+        .iter()
+        .any(|(t, x, y)| t == "2026-12-13" && inside(*x, *y)));
+}
+
+/// S11.8/REQ-04 : la table posée liste les indices du plus récent au plus ancien, sous son
+/// en-tête, à partir de son coin haut gauche ; elle remplace le tableau au-dessus du cartouche.
+#[test]
+fn s11_8_req04_table_posee_b_puis_a() {
+    let mut t = T::new("fr");
+    let a = t.sheet("compact");
+    t.ok(
+        "sheet.revision.add",
+        json!({"sheet_ids": [a], "description": "Diffusion", "author": "C. P.", "date": "2026-12-01"}),
+    );
+    t.ok(
+        "sheet.revision.add",
+        json!({"sheet_ids": [a], "description": "Cuisine déplacée", "date": "2026-12-13"}),
+    );
+    let above = anchored(&t.scene(&a));
+    assert!(above.iter().any(|(s, _, y)| s == "Diffusion" && *y > 70.0));
+    t.ok(
+        "revision_table.place",
+        json!({"sheet_id": a, "position": [20.0, 280.0]}),
+    );
+    let txt = anchored(&t.scene(&a));
+    let y_of = |s: &str| {
+        txt.iter()
+            .filter(|(t, x, _)| t == s && *x < 160.0)
+            .map(|(_, _, y)| *y)
+            .next()
+            .unwrap_or_else(|| panic!("{s} absent : {txt:?}"))
+    };
+    let (header, b, a_row) = (y_of("Ind."), y_of("Cuisine déplacée"), y_of("Diffusion"));
+    assert!(header > b && b > a_row, "{header} {b} {a_row}");
+    assert!(header < 280.0 && a_row > 280.0 - 3.0 * 6.0);
+    // Colonne auteur, puisqu'un indice en a un.
+    assert!(txt.iter().any(|(s, _, _)| s == "Auteur"));
+    assert!(txt.iter().any(|(s, _, _)| s == "C. P."));
+    // Plus de tableau au-dessus du cartouche.
+    assert!(!txt.iter().any(|(s, x, _)| s == "Diffusion" && *x >= 230.0));
 }

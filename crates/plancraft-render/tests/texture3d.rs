@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use plancraft_commands::view3d::View3d;
-use plancraft_commands::{Env, Registry, Workspace};
+use plancraft_commands::{Env, IoError, Registry, Workspace};
 use plancraft_geom::view3d::Camera3;
 use plancraft_model::TextureTransform;
 use plancraft_render::command::registry;
@@ -17,6 +17,12 @@ use serde_json::{json, Value};
 
 struct TestEnv(AtomicU64);
 impl Env for TestEnv {
+    fn read_file(&self, path: &str) -> Result<Vec<u8>, IoError> {
+        std::fs::read(path).map_err(|_| IoError::unsupported(path))
+    }
+    fn write_file_atomic(&self, path: &str, bytes: &[u8]) -> Result<(), IoError> {
+        std::fs::write(path, bytes).map_err(|_| IoError::unsupported(path))
+    }
     fn now_millis(&self) -> i64 {
         1_796_651_100_000
     }
@@ -271,4 +277,126 @@ fn req07_vue_3d_texturee() {
     };
     let img = r.render_3d_with(&t.ws.docs[&t.doc].project, &view, &cam, [640, 480], true);
     reference(&img, "s06-9-vue");
+}
+
+/// Toit à deux pans : le motif suit chaque pan, le long de l'égout et en montant la pente.
+#[test]
+fn req03_toiture_dans_le_plan_de_chaque_pan() {
+    let mut t = T::new();
+    let level = t.ws.docs[&t.doc].project.levels[0].id.to_string();
+    t.ok(
+        "roof.generate",
+        json!({"level_id": level, "shape": "gable"}),
+    );
+    let roof = t.ws.docs[&t.doc].project.levels[0].roofs[0].id.to_string();
+    t.ok(
+        "material.apply",
+        json!({"material_id": "roof_flat_tile", "target": {"kind": "object", "id": roof}}),
+    );
+    let s = t.scene();
+    let parts: Vec<&Part> = s
+        .parts
+        .iter()
+        .filter(|p| p.object_id.to_string() == roof && p.texture.is_some())
+        .collect();
+    assert!(!parts.is_empty());
+    let mut slopes = 0;
+    for part in parts {
+        assert_eq!(part.uvs.len(), part.positions.len());
+        for tri in &part.triangles {
+            let [a, b, c] = tri.map(|i| (part.positions[i as usize], part.uvs[i as usize]));
+            for (p, q) in [(a, b), (b, c), (c, a)] {
+                let mm = (0..3)
+                    .map(|k| (p.0[k] - q.0[k]).powi(2))
+                    .sum::<f64>()
+                    .sqrt();
+                let uv = f64::from(p.1[0] - q.1[0]).hypot(f64::from(p.1[1] - q.1[1])) * 1320.0;
+                // Aucune déformation : une longueur sur le toit est la même sur le motif.
+                assert!((mm - uv).abs() < 2.0, "{mm} {uv}");
+                let dz = p.0[2] - q.0[2];
+                if dz.abs() > 200.0 && mm > dz.abs() * 1.01 {
+                    // En montant, le motif monte aussi : le bas des tuiles reste en bas.
+                    assert!(f64::from(p.1[1] - q.1[1]) * dz > 0.0);
+                    slopes += 1;
+                }
+            }
+        }
+    }
+    assert!(slopes > 0, "pans inclinés");
+}
+
+/// REQ-08, REQ-09 : `render.image` montre la même image que la vue, texture du projet comprise.
+#[test]
+fn req08_rendu_hd_comme_la_vue() {
+    let Some(mut r) = gpu::open(Adapter::Auto) else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("plancraft-s069-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let tile = dir.join("carreau.png");
+    let mut pixels = Vec::new();
+    for y in 0..64u32 {
+        for x in 0..64u32 {
+            let on = (x / 32 + y / 32) % 2 == 0;
+            pixels.extend(if on {
+                [200, 30, 30, 255]
+            } else {
+                [30, 30, 200, 255]
+            });
+        }
+    }
+    let img = Image {
+        width: 64,
+        height: 64,
+        rgba: pixels,
+    };
+    std::fs::write(&tile, img.to_png()).unwrap();
+    let mut t = T::new();
+    let mat = t.ok(
+        "material.create",
+        json!({"name": "Damier", "family": "tile", "color": "#00ff00",
+               "texture_path": tile.to_str().unwrap(), "texture_scale_mm": 800,
+               "license": {"spdx": "CC0-1.0", "author": "Essai", "source_url": ""}}),
+    )["material_id"]
+        .clone();
+    let room = t.room.clone();
+    t.ok(
+        "material.apply",
+        json!({"material_id": mat, "target": {"kind": "face", "id": room, "face": "floor"}}),
+    );
+    let cam = Camera3 {
+        position: [2500.0, 1400.0, 6000.0],
+        target: [2500.0, 1500.0, 0.0],
+        fov_deg: 40.0,
+    };
+    let out = dir.join("rendu.png");
+    t.ok(
+        "render.image",
+        json!({"width_px": 640, "height_px": 480, "path": out.to_str().unwrap(),
+               "camera": {"position": cam.position, "target": cam.target, "fov_deg": cam.fov_deg}}),
+    );
+    let hd = Image::from_png(&std::fs::read(&out).unwrap()).unwrap();
+    let doc = &t.ws.docs[&t.doc];
+    let view = View3d::default();
+    r.scene_3d_with(&doc.project, &view, &doc.assets);
+    let live = r.render_3d_with(&doc.project, &view, &cam, [640, 480], true);
+    let mean = hd
+        .rgba
+        .iter()
+        .zip(&live.rgba)
+        .map(|(a, b)| f64::from(a.abs_diff(*b)))
+        .sum::<f64>()
+        / hd.rgba.len() as f64
+        / 255.0;
+    assert!(mean <= 0.02, "écart moyen {mean}");
+    // La texture du projet est bien là : du rouge et du bleu, pas la couleur de base.
+    let center = [320, 240];
+    assert!(spread(&hd, center, 60) > 4.0);
+    let green = hd
+        .rgba
+        .chunks_exact(4)
+        .filter(|p| p[1] > 120 && p[0] < 60 && p[2] < 60)
+        .count();
+    assert_eq!(green, 0, "couleur de base visible");
+    std::fs::remove_dir_all(&dir).ok();
 }

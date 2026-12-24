@@ -16,6 +16,22 @@ async function start(page) {
   return Date.now() - t0;
 }
 
+/** Projet neuf par le bouton Nouveau de la barre de fichiers (l'application démarre sur
+ * l'écran d'accueil, S25.1). */
+async function newProject(page) {
+  await page.locator("[data-file=new]").click();
+  await expect(page.locator("[data-project]")).toHaveText("Nouveau projet");
+}
+
+/** Le service worker télécharge le module wasm à son installation : recharger avant qu'il ait
+ * fini fait échouer le chargement sous Chromium (ERR_CACHE_WRITE_FAILURE). */
+const cached = (page) =>
+  page.evaluate(() =>
+    navigator.serviceWorker
+      ? Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(r, 10_000))]).then(() => null)
+      : null,
+  );
+
 const call = (page, name, args = {}) =>
   page.evaluate(([n, a]) => JSON.parse(window.plancraft.app.call(n, JSON.stringify(a))), [name, args]);
 
@@ -26,13 +42,27 @@ const walls = (page) =>
     return JSON.parse(p.app.call("web_execute", JSON.stringify({ name: "wall.list", input: { doc: p.doc() } }))).walls.length;
   });
 
+/**
+ * Requêtes vers l'extérieur de la page. Les fichiers de l'application elle-même (police chargée
+ * quand un texte s'en sert pour la première fois) ne sont pas des envois vers un serveur.
+ */
+function outgoing(page) {
+  const requests = [];
+  page.on("request", (r) => {
+    const url = new URL(r.url());
+    const own = url.origin === new URL(page.url()).origin && url.pathname.includes("/assets/");
+    if (!/^(blob|data):/.test(r.url()) && !own) requests.push(r.url());
+  });
+  return requests;
+}
+
 test("REQ-01, REQ-05 : chargée sans installation, vue dessinée par WebGPU ou WebGL2", async ({ page }) => {
   const ms = await start(page);
   test.info().annotations.push({ type: "chargement", description: `${ms} ms` });
   const gpu = await page.getAttribute("html", "data-gpu");
   expect(["webgpu", "webgl2"]).toContain(gpu);
   await expect(page.locator("[data-no-gpu]")).toHaveCount(0);
-  await expect(page.locator("[data-project]")).toHaveText("Nouveau projet");
+  await newProject(page);
   // Mur tracé à la souris dans le canevas, comme sur le bureau.
   await page.locator("[data-tool=wall]").click();
   const view = page.locator("canvas[tabindex]");
@@ -54,10 +84,8 @@ test("REQ-02 : même registre que le bureau (moins les relectures d'image)", asy
 
 test("REQ-03, REQ-04 : ouvrir, modifier, enregistrer sur le disque ; aucune requête réseau", async ({ page, browserName }) => {
   await start(page);
-  const requests = [];
-  page.on("request", (r) => {
-    if (!/^(blob|data):/.test(r.url())) requests.push(r.url());
-  });
+  await newProject(page);
+  const requests = outgoing(page);
   await page.evaluate(() => {
     const p = window.plancraft;
     const levels = p.backend.raw("ui_state").levels;
@@ -103,6 +131,220 @@ test("REQ-08 : relance sans réseau après un premier chargement", async ({ page
   await context.setOffline(true);
   await page.reload();
   await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
-  await expect(page.locator("[data-project]")).toHaveText("Nouveau projet");
+  await expect(page.locator("[data-home]")).toBeVisible();
   await context.setOffline(false);
+});
+
+test("S25.2 REQ-12, REQ-13 : préférences gardées dans le navigateur, fenêtre par Ctrl+,", async ({ page }) => {
+  await start(page);
+  await page.keyboard.press("Control+Comma");
+  const modal = page.locator("[data-prefs-modal]");
+  await expect(modal).toBeVisible();
+  await expect(modal.locator("[data-prefs-group]")).toHaveCount(6);
+  await modal.locator("[data-pref='units.length'] select").selectOption("cm");
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("plancraft.preferences")))
+    .toContain('"cm"');
+  await cached(page);
+  await page.reload();
+  await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+  const out = await call(page, "web_execute", { name: "prefs.get", input: { keys: ["units.length"] } });
+  expect(out.values["units.length"]).toBe("cm");
+});
+
+test("S25.1 : écran d'accueil sans projet, récents du navigateur, nouveau projet guidé", async ({ page, browserName }) => {
+  await start(page);
+  // REQ-01 : sans projet, l'écran d'accueil remplace la vue.
+  await expect(page.locator("[data-home]")).toBeVisible();
+  // REQ-08 à REQ-12 : assistant, Créer inactif tant que le nom est vide.
+  await page.locator("[data-home-new]").click();
+  await expect(page.locator("[data-newproject-create]")).toBeDisabled();
+  await expect(page.locator("[data-newproject-reason]")).toBeVisible();
+  await page.locator("[data-newproject-name]").fill("Essai");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-newproject]")).toHaveAttribute("data-step", "country");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.locator("[data-newproject-levels]").fill("2");
+  await page.locator("[data-newproject-basement]").check();
+  await page.locator("[data-newproject-create]").click();
+  await expect(page.locator("[data-home]")).toHaveCount(0);
+  await expect(page.locator("[data-project]")).toHaveText("Essai");
+  const levels = await page.evaluate(() => window.plancraft.backend.raw("ui_state").levels.levels.length);
+  expect(levels).toBe(3);
+
+  // REQ-13 : deux projets gardés dans le navigateur, deux récents, relus au lancement suivant.
+  test.skip(browserName === "webkit", "WebKit n'écrit pas dans son stockage privé sous Playwright");
+  await page.evaluate(() => { window.showSaveFilePicker = undefined; });
+  await Promise.all([page.waitForEvent("download"), page.locator("[data-file=save_as]").click()]);
+  await newProject(page);
+  await Promise.all([page.waitForEvent("download"), page.locator("[data-file=save_as]").click()]);
+  await cached(page);
+  await page.reload();
+  await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+  const recent = page.locator("[data-recent]");
+  await expect(recent).toHaveCount(2);
+  await expect(recent.first()).toHaveAttribute("data-exists", "true");
+  await recent.nth(1).locator("button.open").click();
+  await expect(page.locator("[data-project]")).toHaveText("Essai");
+});
+
+/** Dépose des fichiers sur la page comme le ferait l'utilisateur (événements de glisser-déposer). */
+async function dropFiles(page, files) {
+  const payload = files.map(([name, bytes]) => [name, [...bytes]]);
+  await page.evaluate(async (list) => {
+    const dt = new DataTransfer();
+    for (const [name, bytes] of list) dt.items.add(new File([new Uint8Array(bytes)], name));
+    const target = document.querySelector(".web");
+    target.dispatchEvent(new DragEvent("dragenter", { dataTransfer: dt, bubbles: true, cancelable: true }));
+    target.dispatchEvent(new DragEvent("dragover", { dataTransfer: dt, bubbles: true, cancelable: true }));
+    target.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, payload);
+}
+
+const corpus = (rel) => readFileSync(new URL(`../../../tests/corpus/${rel}`, import.meta.url));
+
+test("S25.9 REQ-07, REQ-08, REQ-10 : dépôt d'un projet, puis d'un plan et d'un fichier inconnu", async ({ page }) => {
+  await start(page);
+  // REQ-10 : un `.plancraft` déposé s'ouvre.
+  await dropFiles(page, [["appartement.plancraft", corpus("reference/appartement.plancraft")]]);
+  await expect
+    .poll(() => page.evaluate(() => window.plancraft.backend.raw("ui_state").status.project))
+    .toBeTruthy();
+  await expect(page.locator("[data-home]")).toHaveCount(0);
+  const doc = await page.evaluate(() => window.plancraft.doc());
+  // REQ-07, REQ-08 : deux fichiers déposés, deux appels ; l'image va dans le projet ouvert, le
+  // fichier inconnu donne une erreur qui le nomme.
+  await dropFiles(page, [
+    ["plan.png", corpus("pdf_underlay/imagemagick-plan.png")],
+    ["bruit.bin", Buffer.from([0, 200, 13, 7, 255, 1, 0, 9])],
+  ]);
+  await expect(page.locator("[data-drop-error]")).toHaveCount(1);
+  await expect(page.locator("[data-drop-error]")).toContainText("bruit.bin");
+  expect(await page.evaluate(() => window.plancraft.doc())).toBe(doc);
+  // L'import est dans l'historique du projet : il s'annule comme `underlay.import`.
+  const ops = await page.evaluate(() => {
+    const p = window.plancraft;
+    return JSON.parse(p.app.call("web_execute", JSON.stringify({ name: "history.list", input: { doc: p.doc() } }))).ops;
+  });
+  expect(ops.map((o) => o.command)).toContain("underlay.import");
+});
+
+/** Nombre d'éléments choisis dans le document affiché. */
+const selected = (page) =>
+  page.evaluate(() => {
+    const p = window.plancraft;
+    return JSON.parse(p.app.call("web_execute", JSON.stringify({ name: "selection.get", input: { doc: p.doc() } }))).object_ids.length;
+  });
+
+test("S24.17 REQ-01, REQ-10, REQ-11, REQ-14 : rectangle, menu contextuel, copie et suppression", async ({ page }) => {
+  await start(page);
+  await newProject(page);
+  const doc = await page.evaluate(() => window.plancraft.doc());
+  const { levels } = await call(page, "ui_state");
+  for (const y of [0, 1500]) {
+    await call(page, "web_execute", {
+      name: "wall.create",
+      input: { doc, level_id: levels.active, points: [[0, y], [3000, y]], thickness: 200 },
+    });
+  }
+  await call(page, "ui_action", { name: "fit" });
+  const box = await page.locator("canvas").first().boundingBox();
+  // Rectangle de gauche à droite autour des deux murs, depuis les coins de la vue.
+  await page.mouse.move(box.x + 6, box.y + 6);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
+  await page.mouse.move(box.x + box.width - 6, box.y + box.height - 6, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => selected(page)).toBe(2);
+  // Clic droit : le menu propose les cinq entrées ; Dupliquer ajoute deux murs.
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
+  const menu = page.locator("[data-context-menu]");
+  await expect(menu.locator("[data-entry]")).toHaveCount(7);
+  await menu.locator("[data-entry=duplicate]").click();
+  await expect(menu).toHaveCount(0);
+  await expect.poll(() => walls(page)).toBe(4);
+  // Suppr retire la sélection (les copies) en une opération, Ctrl+Z la rend.
+  await page.keyboard.press("Delete");
+  await expect.poll(() => walls(page)).toBe(2);
+  await page.keyboard.press("Control+z");
+  await expect.poll(() => walls(page)).toBe(4);
+});
+
+test("S25.4 REQ-02, REQ-04 : F1 ouvre le panneau Aide, page lue sans réseau", async ({ page, context, browserName }) => {
+  test.skip(browserName === "webkit", "service worker non pris en charge par WebKit sous Playwright");
+  await start(page);
+  // Hors ligne après un premier chargement : les fichiers viennent du service worker.
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await page.waitForSelector("html[data-ready=true]");
+  await newProject(page);
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await context.setOffline(true);
+  const failed = [];
+  page.on("requestfailed", (r) => failed.push(r.url()));
+  await page.locator("canvas[tabindex]").focus();
+  await page.keyboard.press("F1");
+  const help = await page.evaluate(() => JSON.parse(window.plancraft.app.call("ui_state", "{}")).help);
+  expect(help.help_id).toMatch(/^guide\./);
+  expect(help.seq).toBeGreaterThan(0);
+  const panel = page.locator("[data-help-panel]");
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText("guide");
+  await expect(panel.locator("a.help-online, .help-online a")).toHaveAttribute("href", /^https:\/\/plancraft\.ptitetete\.org\/guide\//);
+  // Aide d'un outil : page des murs, embarquée dans l'application.
+  const topic = await call(page, "web_execute", { name: "help.topic", input: { id: "tool:wall" } });
+  expect(topic.help_id).toBe("guide.walls");
+  expect(topic.html.length).toBeGreaterThan(100);
+  expect(failed).toEqual([]);
+  await context.setOffline(false);
+});
+
+test("S14.13 : proposition en attente, aperçu, retouche, validation et rejet", async ({ page }) => {
+  await start(page);
+  await newProject(page);
+  const propose = () =>
+    page.evaluate(() => {
+      const p = window.plancraft;
+      const exec = (name, input) =>
+        JSON.parse(p.app.call("web_execute", JSON.stringify({ name, input: { doc: p.doc(), ...input } })));
+      const level = exec("level.list", {}).levels[0].level_id;
+      const step = { command: "partition.create", input: { level_id: level, points: [[0, 0], [2570, 0]] } };
+      const id = exec("proposal.create", { title: "Cloison", steps: [step] }).proposal_id;
+      p.backend.changed();
+      return id;
+    });
+  /** Pixels magenta du canevas des tracés, relus après le prochain dessin. */
+  const magenta = () =>
+    page.evaluate(() => {
+      const c = document.querySelector("canvas.overlay");
+      const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] > 180 && d[i + 1] < 80 && d[i + 2] > 60 && d[i + 3] > 200) n += 1;
+      return n;
+    });
+
+  await propose();
+  const band = page.locator("[data-proposal]");
+  await expect(band.locator("[data-param=length]")).toContainText("2,57 m");
+  await expect.poll(magenta).toBeGreaterThan(50);
+  expect(await walls(page)).toBe(0);
+
+  await band.locator("[data-edit-proposal]").click();
+  await band.locator("[data-param=length] input").fill("3,00");
+  await band.locator("[data-param=length] input").press("Enter");
+  await expect(band.locator("[data-param=length] input")).toHaveValue("3,00 m");
+  expect(await walls(page)).toBe(0);
+
+  await band.locator("[data-apply-proposal]").click();
+  await expect(band).toHaveCount(0);
+  expect(await walls(page)).toBe(1);
+
+  await propose();
+  await expect.poll(magenta).toBeGreaterThan(50);
+  await page.locator("[data-proposal]").focus();
+  await page.keyboard.press("Escape");
+  await expect(band).toHaveCount(0);
+  await expect.poll(magenta).toBe(0);
+  expect(await walls(page)).toBe(1);
 });

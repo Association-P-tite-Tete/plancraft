@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Exporte les surfaces pondérées et les tantièmes par lot en XLSX, ODS ou CSV.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "empty_lot",
+    "invalid_coefficient",
+    "invalid_input",
+    "no_weighted_area",
+    "write_failed"
+  ],
+  "input": {
+    "$defs": {
+      "TableFormat": {
+        "description": "Format du fichier.",
+        "enum": [
+          "xlsx",
+          "ods",
+          "csv"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "base": {
+        "description": "Base de répartition.",
+        "format": "uint64",
+        "minimum": 1,
+        "type": "integer",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "format": {
+        "$ref": "#/$defs/TableFormat",
+        "x-plancraft-mode": "simple"
+      },
+      "locale": {
+        "description": "Langue des libellés et des nombres (`fr`, `en`…) ; absente : celle du projet.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "path": {
+        "description": "Fichier à écrire.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "path",
+      "format",
+      "base"
+    ],
+    "title": "ExportInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "SharesWarning": {
+        "description": "Avertissement de la répartition.",
+        "properties": {
+          "code": {
+            "description": "`room_not_closed` : pièce d'un lot non fermée, donc absente du calcul ;\n`no_weighted_area` : surfaces pondérées toutes nulles, aucun tantième réparti.",
+            "type": "string"
+          },
+          "lot_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Nom de la pièce.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "description": "Numéro du lot.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "path": {
+        "type": "string"
+      },
+      "rows": {
+        "description": "Lots écrits.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "warnings": {
+        "description": "Avertissements de `shares.compute`, écrits aussi sous le tableau.",
+        "items": {
+          "$ref": "#/$defs/SharesWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "path",
+      "rows",
+      "warnings"
+    ],
+    "title": "ExportOutput",
+    "type": "object"
+  },
+  "title": "shares.export"
+}

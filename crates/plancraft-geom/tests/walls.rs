@@ -16,6 +16,7 @@ fn wall(n: u128, a: Point, b: Point, t: f64) -> Wall {
         category: Default::default(),
         linings: Vec::new(),
         openings: Vec::new(),
+        shape: None,
         niches: Vec::new(),
     }
 }
@@ -383,7 +384,7 @@ fn s03_2_req09_raccord_par_couche() {
 
 // --- S03.3 : doublages et accrochage des cloisons -------------------------------------------
 
-use plancraft_geom::{level_linings, snap_to_face};
+use plancraft_geom::{level_linings, snap_end};
 use plancraft_model::{Lining, LiningMode, WallSide};
 
 fn glued(n: u128, side: WallSide) -> Lining {
@@ -472,14 +473,43 @@ fn s03_3_angle_interieur_raccorde() {
 #[test]
 fn s03_3_req03_accrochage_a_une_face() {
     let walls = [wall(1, [0.0, 0.0], [5000.0, 0.0], 200.0)];
+    let snap = |p, from| snap_end(p, from, &walls, &[], 50.0);
     // À 30 mm de la face haute, tolérance 50 : posé sur la face.
     assert_eq!(
-        snap_to_face([2500.0, 130.0], &walls, &[], 50.0),
+        snap([2500.0, 130.0], [2500.0, 3000.0]),
         Some([2500.0, 100.0])
     );
-    assert_eq!(snap_to_face([2500.0, 180.0], &walls, &[], 50.0), None);
+    assert_eq!(snap([2500.0, 180.0], [2500.0, 3000.0]), None);
     assert_eq!(
-        snap_to_face([2500.0, -70.0], &walls, &[], 50.0),
+        snap([2500.0, -70.0], [2500.0, -3000.0]),
         Some([2500.0, -100.0])
     );
+}
+
+/// #535 : l'accrochage garde la direction de la cloison.
+#[test]
+fn accrochage_sans_changer_la_direction() {
+    let walls = [wall(1, [0.0, 0.0], [5000.0, 0.0], 73.0)];
+    let snap = |p, from| snap_end(p, from, &walls, &[], 50.0);
+    // Dans l'alignement : le bout reste sur l'axe, ou rejoint l'extrémité du mur.
+    let next = [9000.0, 0.0];
+    assert_eq!(snap([5000.0, 0.0], next), Some([5000.0, 0.0]));
+    assert_eq!(snap([5030.0, 0.0], next), Some([5000.0, 0.0]));
+    assert_eq!(snap([5060.0, 0.0], next), None);
+    // Parallèle, à 20 mm de la face : rien.
+    assert_eq!(snap([1000.0, 56.5], [4000.0, 56.5]), None);
+    // Oblique à 45° : le bout glisse le long de la cloison jusqu'à la face.
+    let q = snap([1056.5, 56.5], [3000.0, 2000.0]).unwrap();
+    assert!(
+        (q[0] - 1036.5).abs() < 1e-9 && (q[1] - 36.5).abs() < 1e-9,
+        "{q:?}"
+    );
+    // Bout sur l'axe : la face du côté de la cloison, pas celle d'en face.
+    assert_eq!(snap([2500.0, 0.0], [2500.0, 3000.0]), Some([2500.0, 36.5]));
+    assert_eq!(
+        snap([2500.0, 0.0], [2500.0, -3000.0]),
+        Some([2500.0, -36.5])
+    );
+    // Au-delà du bout du mur : pas de face à rejoindre.
+    assert_eq!(snap([5200.0, 40.0], [5200.0, 3000.0]), None);
 }

@@ -23,6 +23,8 @@ pub enum SelectionMode {
     Add,
     /// Les objets donnés sortent.
     Remove,
+    /// Chaque objet donné s'ajoute, ou sort s'il était déjà choisi (Maj+clic, S24.17).
+    Toggle,
 }
 
 /// Commande de modification d'un objet de catégorie `category` (inspecteur, REQ-05, REQ-06) ;
@@ -39,6 +41,7 @@ pub fn update_command(category: &str) -> Option<&'static str> {
         "electrical" => "elec.update",
         "furniture" | "plumbing" => "object.update",
         "pipe" => "plumb.pipe.update",
+        "defect" => "defect.update",
         _ => return None,
     })
 }
@@ -56,9 +59,10 @@ pub fn current(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
 pub struct SetInput {
     /// Document visé.
     pub doc: String,
-    /// Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils).
+    /// Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils)
+    /// ou repères de désordre.
     pub object_ids: Vec<ProjectId>,
-    /// `replace` (par défaut), `add` ou `remove`.
+    /// `replace` (par défaut), `add`, `remove` ou `toggle`.
     #[serde(default)]
     pub mode: SelectionMode,
 }
@@ -138,6 +142,14 @@ impl Session<Workspace> for SelectionSet {
                 }
             }
             SelectionMode::Remove => ids.retain(|id| !input.object_ids.contains(id)),
+            SelectionMode::Toggle => {
+                for id in input.object_ids {
+                    match ids.iter().position(|x| *x == id) {
+                        Some(i) => drop(ids.remove(i)),
+                        None => ids.push(id),
+                    }
+                }
+            }
         }
         d.selection = ids;
         Ok(output(&d.project, &d.selection))

@@ -2,6 +2,7 @@
 //! commande `*.update` du type de l'objet, les valeurs de `object.get`. Aucun formulaire n'est
 //! écrit par type : un nouveau champ de `*.update` apparaît seul dans l'inspecteur.
 
+use plancraft_model::Level;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
@@ -78,19 +79,47 @@ pub fn id_field(schema: &Value) -> Option<String> {
 
 /// Champs de l'entrée `schema` d'une commande `*.update`, avec les valeurs de `properties`.
 pub fn fields(schema: &Value, properties: &Value) -> Vec<Field> {
+    // Une commande de création n'a pas forcément d'identifiant : sa première propriété
+    // obligatoire peut être un réglage (hauteur d'un faux plafond).
+    let id = id_field(schema).filter(|n| n.ends_with("id"));
+    let mut out = all_fields(schema, properties);
+    out.retain(|f| Some(&f.name) != id.as_ref());
+    out
+}
+
+/// Champs de l'entrée `schema` d'une commande quelconque, sans le document, avec les valeurs
+/// de `properties`.
+pub fn all_fields(schema: &Value, properties: &Value) -> Vec<Field> {
     let defs = schema.get("$defs").cloned().unwrap_or(Value::Null);
-    let id = id_field(schema);
     let Some(props) = schema["properties"].as_object() else {
         return Vec::new();
     };
     let mut out: Vec<Field> = props
         .iter()
-        .filter(|(name, _)| name.as_str() != "doc" && Some(name.as_str()) != id.as_deref())
+        .filter(|(name, _)| name.as_str() != "doc")
         .map(|(name, prop)| field(name, prop, &defs, properties.get(name)))
         .collect();
     // Champs simples d'abord, dans l'ordre du schéma (alphabétique) ; composés à la fin.
     out.sort_by_key(|f| !f.editable);
     out
+}
+
+/// Sous-champs `objet.propriété` d'un champ composé dont la valeur est un objet, d'après son
+/// schéma ; `None` : champ simple, ou objet que rien ne remplit.
+pub fn nested(schema: &Value, f: &Field) -> Option<Vec<Field>> {
+    if f.kind != FieldKind::Complex {
+        return None;
+    }
+    let values = f.value.as_object()?;
+    let defs = schema.get("$defs").cloned().unwrap_or(Value::Null);
+    let prop = resolve(&schema["properties"][&f.name], &defs);
+    let props = prop["properties"].as_object()?;
+    Some(
+        props
+            .iter()
+            .map(|(k, p)| field(&format!("{}.{k}", f.name), p, &defs, values.get(k)))
+            .collect(),
+    )
 }
 
 fn field(name: &str, prop: &Value, defs: &Value, value: Option<&Value>) -> Field {
@@ -211,6 +240,29 @@ fn choices(prop: &Value, defs: &Value) -> Vec<Choice> {
         }
     }
     out
+}
+
+/// Champ qui désigne un niveau : liste des niveaux du projet par leur nom, pas un identifiant à
+/// saisir. `own` : niveau de l'objet ; un escalier n'arrive qu'à un niveau plus haut.
+pub fn name_levels(fields: &mut [Field], levels: &[Level], own: &Value) {
+    let floor = levels
+        .iter()
+        .find(|l| l.id.to_string() == own.as_str().unwrap_or_default())
+        .map(|l| l.elevation);
+    for f in fields
+        .iter_mut()
+        .filter(|f| f.kind == FieldKind::Text && f.name.ends_with("level_id"))
+    {
+        f.kind = FieldKind::Choice;
+        f.choices = levels
+            .iter()
+            .filter(|l| f.name != "to_level_id" || floor.is_none_or(|z| l.elevation > z))
+            .map(|l| Choice {
+                value: l.id.to_string().into(),
+                description: l.name.clone(),
+            })
+            .collect();
+    }
 }
 
 /// Entrée de `*.update` pour une nouvelle valeur d'un champ.

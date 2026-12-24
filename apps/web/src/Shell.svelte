@@ -3,17 +3,31 @@
   // d'outils, rail des métiers, panneau latéral, barre d'état) autour de la vue plan dessinée
   // dans un canevas.
   import { onMount } from "svelte";
+  import ContextMenu from "../../shared/ui/context/ContextMenu.svelte";
   import App from "../../desktop/ui/src/App.svelte";
+  import ExportDialog from "../../shared/ui/export/ExportDialog.svelte";
+  import { exporter } from "../../desktop/ui/src/lib/api.js";
   import { translator } from "../../desktop/ui/src/lib/i18n.js";
+  import InlineText from "../../shared/ui/annotate/InlineText.svelte";
+  import { focusedPanel } from "../../shared/ui/help/help.js";
+  import { keptByControl, nextRegion, viewKey } from "../../shared/ui/a11y/keys.js";
 
-  let { backend, strings, gpu, files, projects = [], onopenstored } = $props();
+  let { backend, strings, gpu, files, projects = [], onopenstored, ondropfiles, dialog = null, status = null } = $props();
+  /** Champ de texte en place (S24.10) : posé au point cliqué de la vue. */
+  let inline = $derived(status?.inline_text);
   let t = $derived(translator(strings));
 
+  let page = $state();
   let host = $state();
   let canvas = $state();
   let overlay = $state();
   let showStored = $state(false);
   let error = $state(null);
+  /** Dépôt en cours (S25.9) : texte de la zone surlignée, `null` hors survol. */
+  let dropping = $state(null);
+  /** Erreurs du dernier dépôt, une par fichier. */
+  let dropErrors = $state([]);
+  let dragDepth = 0;
 
   /** Pas de la molette (comme le bureau) et tolérance d'un clic, en pixels. */
   const WHEEL_STEP = 1.15;
@@ -22,21 +36,30 @@
   const dpr = () => window.devicePixelRatio || 1;
   const at = (e) => [e.offsetX * dpr(), e.offsetY * dpr()];
 
-  function act(name, args) {
+  async function act(name, args) {
     try {
-      error = null;
-      backend.call(name, args);
+      // Un simple survol n'efface pas le message d'un clic refusé (S24.10/REQ-08).
+      if (args?.kind !== "move") error = null;
+      await backend.call(name, args);
     } catch (e) {
       error = e?.message ?? String(e);
     }
   }
 
-  let down = null;
+  // Le cœur décide de l'appui, du mouvement et du relâchement (S24.17) : clic, rectangle de
+  // sélection ou poignée. Clic droit sans glisser : menu contextuel de la sélection.
   let panFrom = null;
+  let rightDown = null;
+  /** Menu contextuel ouvert : `{ entries, x, y }`. */
+  let menu = $state(null);
   function pointerdown(e) {
     canvas.focus();
-    if (e.button === 0) down = [e.offsetX, e.offsetY];
-    else if (e.button === 1 || e.button === 2) panFrom = at(e);
+    const p = at(e);
+    if (e.button === 0) act("web_pointer", { kind: "down", x: p[0], y: p[1] });
+    else if (e.button === 1 || e.button === 2) {
+      panFrom = p;
+      rightDown = e.button === 2 ? [e.offsetX, e.offsetY] : null;
+    }
     canvas.setPointerCapture?.(e.pointerId);
   }
   function pointermove(e) {
@@ -49,12 +72,37 @@
     act("web_pointer", { kind: "move", x: p[0], y: p[1] });
   }
   function pointerup(e) {
-    if (e.button === 0 && down && Math.hypot(e.offsetX - down[0], e.offsetY - down[1]) <= CLICK_SLOP) {
-      const p = at(e);
-      act("web_pointer", { kind: "click", x: p[0], y: p[1] });
-    }
-    down = null;
+    const p = at(e);
+    if (e.button === 0) act("web_pointer", { kind: "up", x: p[0], y: p[1], shift: e.shiftKey });
     if (e.button === 1 || e.button === 2) panFrom = null;
+    if (e.button === 2 && rightDown && Math.hypot(e.offsetX - rightDown[0], e.offsetY - rightDown[1]) <= CLICK_SLOP) {
+      openMenu(p, e.clientX, e.clientY);
+    }
+    rightDown = null;
+  }
+
+  async function openMenu(p, x, y) {
+    try {
+      const entries = await backend.call("web_context_menu", { x: p[0], y: p[1] });
+      menu = entries.length ? { entries, x, y } : null;
+    } catch (e) {
+      error = e?.message ?? String(e);
+    }
+  }
+
+  function closeMenu() {
+    menu = null;
+    canvas.focus();
+  }
+  // Double-clic (S24.10/REQ-12) : texte visé ouvert en édition.
+  function dblclick(e) {
+    if (e.button !== 0) return;
+    const p = at(e);
+    act("web_double_click", { x: p[0], y: p[1] });
+  }
+  function closeText(name, args) {
+    act(name, args);
+    canvas.focus();
   }
   function wheel(e) {
     e.preventDefault();
@@ -65,8 +113,39 @@
   }
 
   const typing = (el) => el && (el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA");
+  // Alt maintenu : accrochages suspendus (S24.18/REQ-07).
+  function alt(e) {
+    if (e.key === "Alt") act("web_snap_suspend", { on: e.type === "keydown" });
+  }
+
+  // Fenêtre Préférences (S25.2/REQ-13) : Ctrl+, (Cmd+, sur macOS), boîte modale dans la page.
+  let prefsOpen = $state(false);
+
   function keydown(e) {
+    if (e.key === "Alt") return alt(e);
+    // F1 (S25.4/REQ-02) : panneau Aide sur l'aide de l'outil actif, sinon du panneau qui a le
+    // focus, sinon le sommaire.
+    if (e.key === "F1") {
+      e.preventDefault();
+      act("ui_help", { panel: focusedPanel(document.activeElement) });
+      return;
+    }
     const mod = e.ctrlKey || e.metaKey;
+    if (mod && ["e", "p"].includes(e.key.toLowerCase())) {
+      // Exporter (Ctrl+E), Imprimer (Ctrl+P) : le dialogue de PlanCraft, pas celui de la page.
+      e.preventDefault();
+      act("ui_action", { name: e.key.toLowerCase() === "e" ? "export" : "print" });
+      return;
+    }
+    if (mod && e.key === ",") {
+      e.preventDefault();
+      prefsOpen = !prefsOpen;
+      return;
+    }
+    if (e.key === "Escape" && prefsOpen) {
+      prefsOpen = false;
+      return;
+    }
     if (mod && ["z", "y", "s", "o"].includes(e.key.toLowerCase())) {
       e.preventDefault();
       const k = e.key.toLowerCase();
@@ -76,8 +155,73 @@
       else files("open");
       return;
     }
-    if (mod || e.altKey || typing(document.activeElement)) return;
-    act("web_key", { key: e.key });
+    const edit = { c: "copy", v: "paste", d: "duplicate" }[e.key.toLowerCase()];
+    // Un texte choisi dans un panneau garde la copie du navigateur.
+    if (mod && edit && !typing(document.activeElement) && !String(window.getSelection() ?? "")) {
+      e.preventDefault();
+      act("ui_action", { name: `edit:${edit}` });
+      return;
+    }
+    // F6 (S14.14/REQ-01) : zone suivante de la page, Maj+F6 la précédente.
+    if (e.key === "F6") {
+      e.preventDefault();
+      nextRegion([...page.querySelectorAll("[data-region]")], document.activeElement, e.shiftKey)?.focus();
+      return;
+    }
+    // Tab pendant la pose d'une cote linéaire : orientation (S24.10/REQ-06), pas le focus.
+    if (e.key === "Tab") {
+      if (mod || e.altKey || document.activeElement !== canvas || status?.command_bar?.hint !== "dimension-hint-tab") return;
+      e.preventDefault();
+      act("web_key", { key: "Tab" });
+      return;
+    }
+    const focused = document.activeElement;
+    if (typing(focused)) return;
+    // Un bouton ou une liste au focus garde Entrée, Espace et les flèches.
+    const inView = !focused || focused === document.body || focused === canvas;
+    if (!inView && keptByControl(e, focused)) return;
+    const key = viewKey(e);
+    if (!key) return;
+    // Boîte modale ouverte : une lettre ne choisit pas un outil derrière elle.
+    if ([...key].length === 1 && document.querySelector('[aria-modal="true"]')) return;
+    if (inView && keptByControl(e)) e.preventDefault();
+    act("web_key", { key });
+  }
+
+  /** Types qu'un dépôt importe dans le projet ouvert (le reste s'ouvre comme un projet). */
+  const IMPORT_TYPE = /^(image\/|application\/pdf|model\/)|dxf|dwg|obj/i;
+  const hasFiles = (e) => [...(e.dataTransfer?.types ?? [])].includes("Files");
+  function dragenter(e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth += 1;
+    const items = [...(e.dataTransfer.items ?? [])];
+    const opened = backend.raw("web_document") !== null;
+    const imports = opened && items.length > 0 && items.every((i) => IMPORT_TYPE.test(i.type));
+    dropping = imports ? t("drop-import") : t("drop-open");
+  }
+  function dragover(e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+  }
+  function dragleave(e) {
+    if (!hasFiles(e)) return;
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) dropping = null;
+  }
+  async function drop(e) {
+    if (!hasFiles(e)) return;
+    const taken = e.defaultPrevented;
+    e.preventDefault();
+    dragDepth = 0;
+    dropping = null;
+    // Photo déjà prise par un désordre du panneau (S24.19/REQ-08).
+    if (taken) return;
+    const results = await ondropfiles([...e.dataTransfer.files]);
+    dropErrors = results
+      .filter((r) => r.error)
+      .map((r) => t("drop-error", { name: r.name, message: r.error }));
   }
 
   onMount(() => {
@@ -93,9 +237,11 @@
     });
     ro.observe(host);
     window.addEventListener("keydown", keydown);
+    window.addEventListener("keyup", alt);
     return () => {
       ro.disconnect();
       window.removeEventListener("keydown", keydown);
+      window.removeEventListener("keyup", alt);
     };
   });
 
@@ -116,8 +262,51 @@
       for (const p of pts.slice(1)) g.lineTo(p[0], p[1]);
       g.stroke();
     };
+    // Liaisons électriques en arcs, outil Liaison actif (S24.8/REQ-07).
+    for (const l of o.links ?? []) line(l, 2, rgba(o.links_rgba));
+    // Défauts du réseau de plomberie et sanitaires raccordés (S24.9/REQ-09 à REQ-11).
+    for (const i of o.issues ?? []) {
+      line(i.points, i.error ? 5 : 3, rgba(o.issues_rgba));
+      const m = i.points[Math.floor((i.points.length - 1) / 2)];
+      if (m && i.label) {
+        g.fillStyle = rgba(o.issues_rgba);
+        g.font = "12px sans-serif";
+        g.textAlign = "start";
+        g.fillText(`▲ ${i.label}`, m[0] + 6, m[1] - 6);
+      }
+    }
+    g.fillStyle = rgba(o.connected_rgba ?? [0, 0, 0, 255]);
+    for (const p of o.connected ?? []) {
+      g.beginPath();
+      g.arc(p[0], p[1], 5, 0, Math.PI * 2);
+      g.fill();
+    }
+    // Proposition en attente (S14.13/REQ-01) : tireté magenta, longueurs, objets en conflit.
+    const p = o.proposal;
+    if (p) {
+      g.setLineDash(p.dash);
+      for (const l of p.lines) line(l, 2, rgba(p.rgba));
+      g.setLineDash([]);
+      for (const l of p.conflicts) line(l, 4, rgba(p.conflict_rgba));
+      g.font = `600 ${13 * dpr()}px sans-serif`;
+      g.textAlign = "center";
+      for (const [text, [x, y]] of p.labels) {
+        g.lineWidth = 4;
+        g.strokeStyle = "white";
+        g.strokeText(text, x, y);
+        g.fillStyle = rgba(p.rgba);
+        g.fillText(text, x, y);
+      }
+    }
     for (const l of o.selection) line(l, 3, rgba(o.selection_rgba));
+    // Aperçu coté d'une ouverture (S24.4).
+    for (const l of o.opening ?? []) line(l, 2, rgba(o.opening_rgba));
+    for (const m of o.marks ?? []) line(m.points, m.width, rgba(m.rgba));
     line(o.preview, 2, rgba(o.preview_rgba));
+    // Accroche proposée d'un appareil, en tireté (S24.8/REQ-03).
+    g.setLineDash([8, 6]);
+    line(o.suggestion ?? [], 2, rgba(o.preview_rgba));
+    g.setLineDash([]);
     g.fillStyle = rgba(o.preview_rgba);
     for (const p of o.preview) {
       g.beginPath();
@@ -131,8 +320,18 @@
   }
 </script>
 
-<div class="web" data-gpu={gpu ?? "none"}>
-  <header class="files" role="toolbar" aria-label={t("menu-file")}>
+<!-- Dépôt de fichiers sur toute la page : le même geste existe au clavier (Ouvrir). -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+  bind:this={page}
+  class="web"
+  data-gpu={gpu ?? "none"}
+  ondragenter={dragenter}
+  ondragover={dragover}
+  ondragleave={dragleave}
+  ondrop={drop}
+>
+  <header class="files" data-region="files">
     <button type="button" data-file="new" onclick={() => act("ui_action", { name: "new" })}>{t("menu-file-new")}</button>
     <button type="button" data-file="open" onclick={() => files("open")}>{t("menu-file-open")}</button>
     <button type="button" data-file="stored" onclick={() => (showStored = !showStored)} aria-expanded={showStored}>
@@ -140,6 +339,8 @@
     </button>
     <button type="button" data-file="save" onclick={() => files("save")}>{t("menu-file-save")}</button>
     <button type="button" data-file="save_as" onclick={() => files("save_as")}>{t("menu-file-save_as")}</button>
+    <button type="button" data-file="export" onclick={() => act("ui_action", { name: "export" })}>{t("menu-file-export")}</button>
+    <button type="button" data-file="print" onclick={() => act("ui_action", { name: "print" })}>{t("menu-file-print")}</button>
     <span class="spacer"></span>
     <span class="local" title={t("web-local-hint")}>{t("web-local")}</span>
   </header>
@@ -154,48 +355,119 @@
       {/each}
     </ul>
   {/if}
-  <div class="toolbar"><App panel="toolbar" /></div>
-  <nav class="rail"><App panel="rail" /></nav>
-  <main bind:this={host} class="view">
+  <div class="toolbar" data-region="toolbar"><App panel="toolbar" /></div>
+  <div class="rail" data-region="rail"><App panel="rail" /></div>
+  <div class="viewtabs" data-region="views"><App panel="views" /></div>
+  <main bind:this={host} class="view" data-region="view">
     {#if !gpu}
       <p class="nogpu" role="alert" data-no-gpu>{t("web-no-gpu")}</p>
     {/if}
+    <!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
     <canvas
       bind:this={canvas}
       tabindex="0"
+      role="application"
       aria-label={t("web-view")}
+      aria-describedby="view-hint"
+      data-region-focus
       onpointerdown={pointerdown}
       onpointermove={pointermove}
       onpointerup={pointerup}
+      onpointercancel={() => act("web_pointer", { kind: "cancel", x: 0, y: 0 })}
       onwheel={wheel}
+      ondblclick={dblclick}
       oncontextmenu={(e) => e.preventDefault()}
     ></canvas>
+    <p class="view-hint" id="view-hint" data-view-hint>{t("a11y-view-hint")}</p>
     <canvas bind:this={overlay} class="overlay" aria-hidden="true"></canvas>
+    {#if inline}
+      {#key inline.text}
+        <div class="inline" style:left="{inline.at[0] / dpr()}px" style:top="{inline.at[1] / dpr()}px">
+          <InlineText
+            value={inline.text}
+            {t}
+            submit={(text) => closeText("ui_annotation_text", { text })}
+            cancel={() => closeText("ui_cancel_text")}
+          />
+        </div>
+      {/key}
+    {/if}
+    <!-- Écran d'accueil (S25.1) : par-dessus la vue, monté seulement sans projet ouvert. -->
+    <div class="home"><App panel="home" /></div>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
+    {#if dropping}<div class="dropzone" data-dropzone>{dropping}</div>{/if}
+    {#if dropErrors.length}
+      <ul class="drop-errors">
+        {#each dropErrors as message, i (i)}
+          <li role="alert" data-drop-error>
+            {message}
+            <button type="button" aria-label={t("a11y-dismiss")} onclick={() => (dropErrors = dropErrors.filter((_, j) => j !== i))}>×</button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
   </main>
-  <aside class="side"><App panel="side" /></aside>
+  <div class="proposal" data-region="proposal"><App panel="proposal" /></div>
+  {#if menu}
+    <ContextMenu
+      entries={menu.entries}
+      x={menu.x}
+      y={menu.y}
+      label={t("inspector-title")}
+      onaction={(id) => act("ui_action", { name: `edit:${id}` })}
+      onclose={closeMenu}
+    />
+  {/if}
+  <aside class="side" aria-label={t("menu-view-panels")} data-region="side"><App panel="side" /></aside>
   <footer class="status"><App panel="status" /></footer>
+  {#if prefsOpen}
+    <div class="modal" role="dialog" aria-modal="true" aria-label={t("prefs-title")} data-prefs-modal>
+      <App panel="prefs" />
+      <button type="button" class="close" onclick={() => (prefsOpen = false)}>{t("web-close")}</button>
+    </div>
+  {/if}
+  {#if dialog}
+    <div class="dialog-modal" role="dialog" aria-modal="true">
+      {#key dialog}<ExportDialog {exporter} {t} mode={dialog} />{/key}
+    </div>
+  {/if}
 </div>
 
 <style>
   .web {
     display: grid;
-    grid-template-columns: 220px 1fr 320px;
-    grid-template-rows: auto 44px 1fr 26px;
-    grid-template-areas: "files files files" "toolbar toolbar toolbar" "rail view side" "status status status";
+    grid-template-columns: clamp(220px, 17rem, 30vw) minmax(0, 1fr) clamp(320px, 24.6rem, 35vw);
+    grid-template-rows: auto minmax(44px, auto) auto minmax(0, 1fr) auto minmax(26px, auto);
+    grid-template-areas: "files files files" "toolbar toolbar toolbar" "rail viewtabs side" "rail view side" "rail proposal side" "status status status";
     height: 100vh;
   }
-  .files { grid-area: files; display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
-  .local { font-size: 12px; color: var(--muted); }
+  .files { grid-area: files; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+  .local { font-size: 0.923rem; color: var(--muted); }
   .stored { position: absolute; top: 40px; left: 8px; z-index: 2; margin: 0; padding: 6px; list-style: none; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-medium); min-width: 240px; }
   .muted { color: var(--muted); padding: 4px 6px; }
   .toolbar { grid-area: toolbar; }
+  .viewtabs { grid-area: viewtabs; min-width: 0; }
   .rail { grid-area: rail; min-height: 0; overflow: auto; }
   .view { grid-area: view; position: relative; overflow: hidden; min-width: 0; min-height: 0; }
-  .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+  .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .view canvas:focus-visible { outline-offset: -2px; }
+  .view-hint { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; margin: 0; padding: 4px 8px; background: var(--paper); color: var(--ink); border-top: 1px solid var(--line); visibility: hidden; pointer-events: none; }
+  canvas:focus-visible + .view-hint { visibility: visible; }
   .overlay { pointer-events: none; }
-  .nogpu { position: absolute; inset: auto 0 auto 0; top: 40%; text-align: center; z-index: 1; color: var(--warn); font-weight: 600; }
+  .home { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+  .home :global([data-panel="home"]:has([data-home], [data-newproject])) { pointer-events: auto; height: 100%; overflow: auto; background: var(--paper); }
+  .inline { position: absolute; z-index: 2; transform: translateY(-50%); }
+  .nogpu { position: absolute; inset: auto 0 auto 0; top: 40%; text-align: center; z-index: 2; color: var(--warn); font-weight: 600; }
+  .proposal { grid-area: proposal; min-width: 0; max-height: 40vh; overflow: auto; }
+  .proposal :global(.panel) { height: auto; }
   .side { grid-area: side; min-height: 0; overflow: hidden; }
   .status { grid-area: status; }
   .error { position: absolute; bottom: 4px; left: 8px; z-index: 1; }
+  .modal { position: fixed; top: 8vh; left: 50%; transform: translateX(-50%); z-index: 3; width: min(560px, 94vw); max-height: 84vh; overflow: auto; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-medium); }
+  .modal .close { position: absolute; top: 8px; right: 8px; }
+  .dropzone { position: absolute; inset: 8px; z-index: 3; display: grid; place-items: center; border: 2px dashed var(--accent, var(--line)); border-radius: var(--radius-medium); background: color-mix(in srgb, var(--paper) 80%, transparent); font-size: 1.538rem; font-weight: 600; pointer-events: none; }
+  .drop-errors { position: absolute; top: 8px; right: 8px; z-index: 3; margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; max-width: 60%; }
+  .drop-errors li { display: flex; gap: 8px; align-items: start; padding: 6px 8px; background: var(--paper); border: 1px solid var(--warn); border-radius: var(--radius-medium); }
+  .drop-errors button { border: 0; background: none; cursor: pointer; }
+  .dialog-modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 30%, transparent); }
 </style>

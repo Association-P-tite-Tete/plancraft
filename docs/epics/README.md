@@ -1,6 +1,6 @@
 # Épiques
 
-- [E00 — Socle du projet et outillage](E00.md) (11 stories)
+- [E00 — Socle du projet et outillage](E00.md) (12 stories)
 - [E01 — Modèle de bâtiment et format de projet](E01.md) (9 stories)
 - [E02 — Registre de commandes, CLI et serveur MCP](E02.md) (9 stories)
 - [E03 — Murs, cloisons et ouvertures](E03.md) (11 stories)
@@ -8,7 +8,7 @@
 - [E05 — Pièces et surfaces](E05.md) (8 stories)
 - [E06 — Vues et rendu](E06.md) (10 stories)
 - [E07 — Cotation et annotations](E07.md) (4 stories)
-- [E08 — Électricité](E08.md) (6 stories)
+- [E08 — Électricité](E08.md) (7 stories)
 - [E09 — Plomberie et eau](E09.md) (3 stories)
 - [E10 — Cuisine et salle de bain](E10.md) (5 stories)
 - [E11 — Mise en page et impression](E11.md) (9 stories)
@@ -25,5 +25,5 @@
 - [E22 — Multilingue et localisation](E22.md) (10 stories)
 - [E23 — Règles et conventions par pays](E23.md) (11 stories)
 - [E24 — Parcours complet dans l'interface (bureau et navigateur)](E24.md) (20 stories)
-- [E25 — Démarrage, préférences, aide et distribution](E25.md) (10 stories)
+- [E25 — Démarrage, préférences, aide et distribution](E25.md) (17 stories)
 - [E26 — Qualité : performance, robustesse, bout en bout](E26.md) (5 stories)

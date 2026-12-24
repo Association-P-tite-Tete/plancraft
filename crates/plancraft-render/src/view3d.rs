@@ -10,7 +10,7 @@ use plancraft_commands::view3d::View3d;
 use plancraft_geom::view3d::{self as v3, Camera3, P3};
 use plancraft_model::{Project, ProjectId};
 
-use crate::gpu3d::{Frame3d, GpuMesh3, GpuTextures3, Vertex3, SHADOW_SIZE};
+use crate::gpu3d::{Frame3d, GpuMesh3, GpuTextures3, Vertex3};
 use crate::model3d::{color, scene_3d, Scene3d};
 use crate::{textures, PlanRenderer};
 
@@ -119,33 +119,9 @@ pub fn vertices(scene: &Scene3d, layers: &[String]) -> Vec<Vertex3> {
     out
 }
 
-/// Uniformes d'une image : caméra, lumière et carte d'ombre cadrée sur le bâtiment.
+/// Uniformes d'une image : caméra, lumière fixe et carte d'ombre cadrée sur le bâtiment.
 pub fn frame(scene: &Scene3d, cam: &Camera3, viewport: [u32; 2], shadows: bool) -> Frame3d {
-    let (c, r) = (scene.center, scene.radius);
-    let d = v3::length(v3::sub(cam.position, c));
-    let near = (0.1 * (d - 1.5 * r)).max(30.0);
-    let far = d + 2.0 * r + 4.0 * r.max(20_000.0);
-    let aspect = f64::from(viewport[0].max(1)) / f64::from(viewport[1].max(1));
-    let l = sun();
-    let eye = v3::add(c, v3::scale(l, 2.0 * r));
-    let box_r = 1.2 * r;
-    let light = v3::mul(
-        &v3::orthographic(-box_r, box_r, -box_r, box_r, 0.5 * r, 3.5 * r),
-        &v3::look_at(eye, c),
-    );
-    let rel = v3::sub(cam.position, c);
-    Frame3d {
-        view_proj: v3::to_gpu(&cam.view_proj(aspect, near, far), c),
-        light_view_proj: v3::to_gpu(&light, c),
-        camera_pos: [rel[0] as f32, rel[1] as f32, rel[2] as f32, 1.0],
-        light_dir: [l[0] as f32, l[1] as f32, l[2] as f32, AMBIENT],
-        params: [
-            if shadows { 1.0 } else { 0.0 },
-            1.0 / SHADOW_SIZE as f32,
-            DIFFUSE,
-            0.0005,
-        ],
-    }
+    crate::sunlight::frame_lit(scene, cam, viewport, shadows, &Default::default())
 }
 
 impl PlanRenderer {
@@ -217,7 +193,8 @@ impl PlanRenderer {
         viewport: [u32; 2],
         shadows: bool,
     ) -> crate::Image {
-        let f = frame(self.scene_3d(p, view), cam, viewport, shadows);
+        let light = crate::sunlight::Light::of(p);
+        let f = crate::sunlight::frame_lit(self.scene_3d(p, view), cam, viewport, shadows, &light);
         let cached = self.cache3d.as_ref().expect("scène 3D");
         self.drawn_indices = u64::from(cached.mesh.vertices());
         self.gpu().render_3d(
@@ -242,7 +219,8 @@ impl PlanRenderer {
         tile: [u32; 4],
         shadows: bool,
     ) -> crate::Image {
-        let mut f = frame(self.scene_3d(p, view), cam, full, shadows);
+        let light = crate::sunlight::Light::of(p);
+        let mut f = crate::sunlight::frame_lit(self.scene_3d(p, view), cam, full, shadows, &light);
         let (w, h) = (full[0].max(1) as f32, full[1].max(1) as f32);
         let x0 = 2.0 * tile[0] as f32 / w - 1.0;
         let x1 = 2.0 * (tile[0] + tile[2]) as f32 / w - 1.0;

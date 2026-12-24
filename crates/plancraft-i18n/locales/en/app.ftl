@@ -9,5 +9,10 @@ app-assistant-connected = Assistant connected
 app-level = Level
 app-new-project-name = New project
 app-file-filter = PlanCraft project
+app-file-filter-all = Projects, plans, images and 3D models
 app-error-title = Error
 app-toolbar = Tools
+
+# Interface language (S22.2)
+app-language-set-summary = Changes the interface language, applied at once and kept in the user's preferences (never in the project).
+app-language-get-summary = Returns the active interface language and the shipped languages.

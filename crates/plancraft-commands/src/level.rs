@@ -116,6 +116,9 @@ pub struct CreateInput {
     /// Calques de fond (S12.1), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub underlays: Option<Vec<plancraft_model::Underlay>>,
+    /// Repères de construction (S24.18), pour rétablir un niveau supprimé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guides: Option<Vec<plancraft_model::snap::Guide>>,
     /// Formes de métré (S17.2), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub takeoff_shapes: Option<Vec<plancraft_model::TakeoffShape>>,
@@ -128,6 +131,12 @@ pub struct CreateInput {
     /// Toitures (S15.4), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub roofs: Option<Vec<plancraft_model::Roof>>,
+    /// Garde-corps (S03.8), pour rétablir un niveau supprimé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub railings: Option<Vec<plancraft_model::Railing>>,
+    /// Murs attachés à une toiture (S03.10), pour rétablir un niveau supprimé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roof_attachments: Option<Vec<plancraft_model::RoofAttachment>>,
     /// Blocs d'esquisse (S13.6), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sketch_blocks: Option<Vec<plancraft_model::SketchBlock>>,
@@ -137,6 +146,12 @@ pub struct CreateInput {
     /// Électroménager (S10.3), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub appliances: Option<Vec<plancraft_model::Appliance>>,
+    /// Calepinages des sols (S04.5), pour rétablir un niveau supprimé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub floor_layouts: Option<Vec<plancraft_model::FloorLayout>>,
+    /// Zones de revêtement mural (S03.9), pour rétablir un niveau supprimé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_finish_zones: Option<Vec<plancraft_model::WallFinishZone>>,
     /// Faux plafonds (S04.6), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub drop_ceilings: Option<Vec<plancraft_model::DropCeiling>>,
@@ -206,13 +221,18 @@ impl Mutation<Workspace> for LevelCreate {
             electrical_devices: input.electrical_devices.unwrap_or_default(),
             objects: input.objects.unwrap_or_default(),
             underlays: input.underlays.unwrap_or_default(),
+            guides: input.guides.unwrap_or_default(),
             takeoff_shapes: input.takeoff_shapes.unwrap_or_default(),
             pipes: input.pipes.unwrap_or_default(),
             cabinets: input.cabinets.unwrap_or_default(),
             roofs: input.roofs.unwrap_or_default(),
+            railings: input.railings.unwrap_or_default(),
+            roof_attachments: input.roof_attachments.unwrap_or_default(),
             sketch_blocks: input.sketch_blocks.unwrap_or_default(),
             worktops: input.worktops.unwrap_or_default(),
             appliances: input.appliances.unwrap_or_default(),
+            floor_layouts: input.floor_layouts.unwrap_or_default(),
+            wall_finish_zones: input.wall_finish_zones.unwrap_or_default(),
             drop_ceilings: input.drop_ceilings.unwrap_or_default(),
             boxings: input.boxings.unwrap_or_default(),
         };
@@ -383,8 +403,12 @@ impl CommandInfo for LevelDelete {
     type Output = Nothing;
     const NAME: &'static str = "level.delete";
     const SUMMARY_KEY: &'static str = "level-delete-summary";
-    const ERRORS: &'static [&'static str] =
-        &["doc_not_found", "level_not_found", "level_not_empty"];
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "level_not_found",
+        "level_not_empty",
+        "last_level",
+    ];
 }
 impl Mutation<Workspace> for LevelDelete {
     fn run(&self, input: DeleteInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
@@ -405,6 +429,7 @@ impl Mutation<Workspace> for LevelDelete {
             + p.levels[i].pipes.len()
             + p.levels[i].cabinets.len()
             + p.levels[i].roofs.len()
+            + p.levels[i].railings.len()
             + p.levels[i].sketch_blocks.len()
             + p.levels[i].worktops.len()
             + p.levels[i].appliances.len()
@@ -414,6 +439,13 @@ impl Mutation<Workspace> for LevelDelete {
             return Err(CommandError::new("level_not_empty")
                 .param("name", p.levels[i].name.clone())
                 .param("objects", objects as u64)
+                .at("/level_id"));
+        }
+        // S24.6/REQ-07 : un projet garde toujours au moins un niveau (après `level_not_empty`,
+        // pour que la confirmation d'un niveau occupé reste la première réponse).
+        if p.levels.len() == 1 {
+            return Err(CommandError::new("last_level")
+                .param("name", p.levels[i].name.clone())
                 .at("/level_id"));
         }
         let level = p.levels.remove(i);
@@ -439,14 +471,21 @@ impl Mutation<Workspace> for LevelDelete {
                         .then_some(level.electrical_devices),
                     objects: (!level.objects.is_empty()).then_some(level.objects),
                     underlays: (!level.underlays.is_empty()).then_some(level.underlays),
+                    guides: (!level.guides.is_empty()).then_some(level.guides),
                     takeoff_shapes: (!level.takeoff_shapes.is_empty())
                         .then_some(level.takeoff_shapes),
                     pipes: (!level.pipes.is_empty()).then_some(level.pipes),
                     cabinets: (!level.cabinets.is_empty()).then_some(level.cabinets),
                     roofs: (!level.roofs.is_empty()).then_some(level.roofs),
+                    railings: (!level.railings.is_empty()).then_some(level.railings),
+                    roof_attachments: (!level.roof_attachments.is_empty())
+                        .then_some(level.roof_attachments),
                     sketch_blocks: (!level.sketch_blocks.is_empty()).then_some(level.sketch_blocks),
                     worktops: (!level.worktops.is_empty()).then_some(level.worktops),
                     appliances: (!level.appliances.is_empty()).then_some(level.appliances),
+                    floor_layouts: (!level.floor_layouts.is_empty()).then_some(level.floor_layouts),
+                    wall_finish_zones: (!level.wall_finish_zones.is_empty())
+                        .then_some(level.wall_finish_zones),
                     drop_ceilings: (!level.drop_ceilings.is_empty()).then_some(level.drop_ceilings),
                     boxings: (!level.boxings.is_empty()).then_some(level.boxings),
                 },

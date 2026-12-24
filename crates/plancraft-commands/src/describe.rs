@@ -36,6 +36,11 @@ pub const CATEGORIES: &[&str] = &[
     "slab_opening",
     "stair",
     "electrical",
+    "pipe",
+    "roof",
+    "cabinet",
+    "worktop",
+    "appliance",
 ];
 
 /// Identifiant court : 6 derniers chiffres hexadécimaux (repères des rendus, REQ-08).
@@ -399,12 +404,30 @@ fn room_area(r: &plancraft_model::Room) -> f64 {
     }
 }
 
-/// Objet d'identifiant `id`, où qu'il soit.
+/// Objet d'identifiant `id`, où qu'il soit : élément d'un niveau, ou repère de désordre
+/// (S24.19/REQ-10), qui n'est pas un élément du bâtiment et ne figure pas dans
+/// [`level_objects`].
 pub fn find_object(p: &Project, id: ProjectId) -> Option<ObjectRef> {
     p.levels
         .iter()
         .flat_map(|l| level_objects(p, l))
         .find(|o| o.id == id)
+        .or_else(|| p.defects.iter().find(|d| d.id == id).map(defect_object))
+}
+
+fn defect_object(d: &plancraft_model::Defect) -> ObjectRef {
+    let mut full = serde_json::to_value(d).unwrap_or_default();
+    if let Some(a) = &d.wall {
+        full["wall_id"] = json!(a.wall_id);
+    }
+    ObjectRef {
+        id: d.id,
+        category: "defect",
+        level_id: d.level_id,
+        bbox: bbox_of([&d.position], 0.0),
+        summary: props(&full, &["number", "kind", "severity", "comment", "wall_id"]),
+        full,
+    }
 }
 
 fn intersects(a: &BBox, b: &BBox) -> bool {

@@ -105,14 +105,20 @@ impl Mutation<Workspace> for PartitionCreate {
                     .at("/partitiontype_id")
             })?
             .thickness();
-        // Extrémités accrochées aux faces des murs existants (REQ-03).
+        // Extrémités accrochées aux faces des murs existants (REQ-03), sans changer la direction
+        // de la cloison (#535).
         let mut points = input.points.clone();
         if snap > 0.0 && !input.closed.unwrap_or(false) && points.len() >= 2 {
             let last = points.len() - 1;
-            for i in [0, last] {
-                if let Some(q) =
-                    plancraft_geom::snap_to_face(points[i], &level.walls, &p.wall_types, snap)
-                {
+            for (i, from) in [(0, 1), (last, last - 1)] {
+                // Direction du tracé demandé, avant l'accrochage de l'autre bout.
+                if let Some(q) = plancraft_geom::snap_end(
+                    points[i],
+                    input.points[from],
+                    &level.walls,
+                    &p.wall_types,
+                    snap,
+                ) {
                     points[i] = q;
                 }
             }

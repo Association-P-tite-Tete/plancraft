@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use plancraft_commands::mode::Mode;
-use plancraft_commands::tools::{ToolSpec, TOOLS, TRADES};
+use plancraft_commands::tools::{Gesture, ToolSpec, TOOLS, TRADES};
 use plancraft_commands::{registry, Env, Workspace};
 use serde_json::{json, Value};
 
@@ -56,8 +56,17 @@ fn req02_filtre_par_metier() {
         .iter()
         .map(|c| c["name"].as_str().unwrap())
         .collect();
-    assert_eq!(names, ["door.place", "window.place"]);
-    let window = &commands[1];
+    // S24.4 : ouverture libre et niche rejoignent le métier.
+    assert_eq!(
+        names,
+        [
+            "door.place",
+            "niche.place",
+            "opening.free.place",
+            "window.place"
+        ]
+    );
+    let window = &commands[3];
     let ids: Vec<&str> = window["tools"]
         .as_array()
         .unwrap()
@@ -65,7 +74,7 @@ fn req02_filtre_par_metier() {
         .map(|t| t["id"].as_str().unwrap())
         .collect();
     assert_eq!(ids, ["window", "frenchdoor"]);
-    assert_eq!(window["tools"][0]["defaults"], json!({"kind": "double"}));
+    assert_eq!(window["tools"][0]["defaults"]["kind"], "double");
     assert_eq!(window["tools"][0]["trade"], "openings");
 }
 
@@ -103,6 +112,8 @@ fn req07_metier_inconnu_bloque_la_declaration() {
         level: Mode::Simple,
         shortcut: None,
         defaults: "",
+        gesture: Gesture::Polyline,
+        host: None,
     };
     let err = reg.declare_tools(&[spec]).unwrap_err();
     assert_eq!(err.code, "unknown_trade");
@@ -121,6 +132,8 @@ fn req07_icone_absente_et_doublon_refuses() {
         level: Mode::Simple,
         shortcut: None,
         defaults: "",
+        gesture: Gesture::Polyline,
+        host: None,
     };
     let mut reg = registry();
     assert_eq!(reg.declare_tools(&[base]).unwrap_err().code, "unknown_icon");
@@ -196,4 +209,109 @@ fn chaque_metier_a_sa_pastille() {
             "{trade}"
         );
     }
+}
+
+/// S24.1/REQ-01 : chaque outil déclare un geste connu, dont les champs sont dans le schéma de sa
+/// commande ; un geste sans ses champs bloque la déclaration.
+#[test]
+fn s24_1_req01_chaque_outil_a_un_geste() {
+    let reg = registry();
+    for (command, t) in reg.tools() {
+        if t.gesture != Gesture::Apply {
+            assert!(!t.fills.is_empty(), "{} ({command}) sans champ", t.id);
+        }
+        if t.gesture == Gesture::Host {
+            let host = t.host.as_deref().expect("hôte");
+            if host == "face" {
+                // S24.14 : la face visée, en cible ou en objet et face nommée.
+                assert!(
+                    t.fills == ["target"] || t.fills == ["object_id", "face"],
+                    "{} : {:?}",
+                    t.id,
+                    t.fills
+                );
+            } else {
+                // Position le long de l'hôte facultative (élévation d'un mur, S24.3/REQ-10).
+                // Mur cible d'un autre mur (`to_wall_id`), point de coupe `at` (S03.11).
+                let ids = [format!("{host}_id"), format!("to_{host}_id")];
+                assert!(ids.contains(&t.fills[0]), "{}", t.id);
+                assert!(
+                    t.fills.len() == 1
+                        || (t.fills.len() == 2 && ["offset", "at"].contains(&t.fills[1].as_str())),
+                    "{}",
+                    t.id
+                );
+            }
+        }
+    }
+    let gesture = |id: &str| TOOLS.iter().find(|t| t.id == id).unwrap().gesture;
+    assert_eq!(gesture("stair"), Gesture::Segment);
+    assert_eq!(gesture("slab"), Gesture::Polygon);
+    assert_eq!(gesture("door"), Gesture::Host);
+    assert_eq!(
+        TOOLS.iter().find(|t| t.id == "door").unwrap().host,
+        Some("wall")
+    );
+
+    let mut reg = registry();
+    let bad = ToolSpec {
+        id: "essai",
+        command: "wall.create",
+        trade: "structure",
+        icon: "wall",
+        rank: 1,
+        level: Mode::Simple,
+        shortcut: None,
+        defaults: "",
+        gesture: Gesture::Host,
+        host: Some("door"),
+    };
+    let err = reg.declare_tools(&[bad]).unwrap_err();
+    assert_eq!(err.code, "tool_gesture_invalid");
+    assert_eq!(err.params["gesture"], "host");
+}
+
+/// S24.1/REQ-02 : `command.list {tools: true}` rend la liste à plat des outils, avec geste, hôte
+/// et champs remplis.
+#[test]
+fn s24_1_req02_liste_des_outils_avec_geste() {
+    let out = list(json!({ "tools": true })).unwrap();
+    let tools = out["tools"].as_array().unwrap();
+    assert_eq!(tools.len(), TOOLS.len());
+    let door = tools.iter().find(|t| t["id"] == "door").unwrap();
+    assert_eq!(door["command"], "door.place");
+    assert_eq!(door["gesture"], "host");
+    assert_eq!(door["host"], "wall");
+    assert_eq!(door["fills"], json!(["wall_id", "offset"]));
+    let slab = tools.iter().find(|t| t["id"] == "slab").unwrap();
+    assert_eq!(slab["fills"], json!(["polygon"]));
+    // Sans `tools` : pas de liste à plat.
+    assert!(list(json!({})).unwrap().get("tools").is_none());
+    // Filtre par métier.
+    let water = list(json!({ "tools": true, "trade": "water" })).unwrap();
+    assert!(water["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|t| t["trade"] == "water"));
+}
+
+/// S24.14 : Pinceau et Pipette visent une face (hôte `face`) : `material.apply` reçoit la
+/// cible, `material.pick` l'objet et la face.
+#[test]
+fn s24_14_pinceau_et_pipette() {
+    let reg = registry();
+    let tools: Vec<_> = reg.tools().collect();
+    let find = |id: &str| {
+        tools
+            .iter()
+            .find(|(_, t)| t.id == id)
+            .map(|(c, t)| (c.to_owned(), t.fills.clone(), t.host.clone()))
+    };
+    let (cmd, fills, host) = find("brush").expect("brush");
+    assert_eq!((cmd, host.as_deref()), ("material.apply", Some("face")));
+    assert_eq!(fills, ["target"]);
+    let (cmd, fills, _) = find("eyedropper").expect("eyedropper");
+    assert_eq!(cmd, "material.pick");
+    assert_eq!(fills, ["object_id", "face"]);
 }

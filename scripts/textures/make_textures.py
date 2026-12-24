@@ -149,6 +149,32 @@ def stones(seed, base, joint, cells=6):
     return out
 
 
+def roofing(seed, cols, rows, base, vary=0.09, round_=0.0, stagger=True):
+    """Couverture : rangs horizontaux, bas de chaque rang (bas de l'image) dans l'ombre du bord ;
+    `round_` : galbe des tuiles mécaniques."""
+    r = rng(seed)
+    w, h = N / cols, N / rows
+    y, x = np.mgrid[0:N, 0:N]
+    row = (y // h).astype(int)
+    off = np.where(stagger & (row % 2 == 1), w / 2, 0.0)
+    fx = ((x - off) % N) / w
+    col = fx.astype(int) % cols
+    fx = fx % 1.0
+    fy = (y % h) / h
+    k = r.normal(1.0, vary, (rows, cols))
+    warm = r.normal(0.0, 0.03, (rows, cols))
+    shade = k[row, col] * (0.93 + 0.14 * noise(seed + 1, 16, 3))
+    shade = shade * (0.94 + 0.1 * fy)
+    # Ombre portée du rang du dessus sur le haut du rang, et chant du bas.
+    shade = shade * (1 - 0.42 * np.exp(-(fy * h) / 2.2))
+    shade = shade * np.where((fx * w) < 1.6, 0.74, 1.0)
+    if round_:
+        shade = shade * (1 - round_ / 2 + round_ * np.sin(np.pi * fx))
+    out = tint(base, shade)
+    out[:, :, 0] *= 1 + warm[row, col]
+    return out
+
+
 def carpet(seed, base):
     n = noise(seed, 128, 2)
     r = rng(seed + 1)
@@ -186,6 +212,12 @@ TEXTURES = [
      lambda: tiles(42, 3, 6, color("#bfae90"), color("#8f8470"), 3, 0.1, True)),
     ("stone_slate", "stone", 1200, ["slate_floor"],
      lambda: tiles(43, 2, 2, color("#4f5559"), color("#2f3336"), 2, 0.08)),
+    ("roof_flat_tile", "tile", 1320, ["roof_flat_tile"],
+     lambda: roofing(44, 8, 12, color("#9a5340"))),
+    ("roof_interlocking_tile", "tile", 1200, ["roof_interlocking_tile"],
+     lambda: roofing(45, 6, 4, color("#b3603f"), 0.06, 0.34, False)),
+    ("roof_slate", "stone", 1320, ["roof_slate"],
+     lambda: roofing(46, 6, 12, color("#565d66"), 0.07)),
     ("render_cement", "render", 1000, ["render"],
      lambda: speckle(51, color("#d8d3c8"), 0.12, 48, 0.02)),
     ("render_lime", "render", 1000, ["lime_render"],

@@ -7,3 +7,12 @@ elevation-delete-summary = Deletes an elevation.
 elevation-restore-summary = Restores the project's elevations (undo of elevation commands).
 elevation-list-summary = Lists the project's elevations.
 elevation-drawing-summary = Returns the vector drawing of an elevation, hidden edges removed.
+
+# Heights and claddings of a facade
+elevation-roof-eave = Eave { $altitude }
+elevation-roof-ridge = Ridge { $altitude }
+elevation-roof-flat = Roof { $altitude }
+elevation-cladding-wall = Wall (no material chosen)
+elevation-cladding-roof = Roof (no material chosen)
+elevation-cladding-glass = Glazing
+elevation-cladding-door = Door

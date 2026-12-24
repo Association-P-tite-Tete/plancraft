@@ -3,15 +3,38 @@
 // passe à `app.call`, prévient les panneaux après chaque changement et redemande l'image de la
 // vue. Ouvrir et enregistrer passent par la page (`files`), le reste par le cœur.
 
+import { SIDE_DROP } from "../../desktop/ui/src/lib/api.js";
+import { isGuideUrl } from "../../shared/ui/help/help.js";
+
 /** Appels sans effet sur l'état : ni rafraîchissement des panneaux, ni nouvelle image. */
-const READS = new Set(["ui_state", "ui_log_rows", "ui_journal_rows", "ui_library", "ui_blocks"]);
+const READS = new Set([
+  "ui_state",
+  "ui_log_rows",
+  "ui_journal_rows",
+  "ui_library",
+  "ui_blocks",
+  "ui_prefs",
+  "ui_home",
+  "ui_export_dialog",
+  "ui_export_status",
+  "ui_export_cancel",
+  "ui_task_start",
+  "ui_task_status",
+  "ui_task_cancel",
+]);
 
 /** Actions des boutons qui demandent un fichier : traitées par la page. */
 const FILE_ACTIONS = new Set(["open", "save", "save_as", "close"]);
 
+/** Dialogues ouverts par la page (S24.16) : Exporter, Imprimer. */
+const DIALOGS = new Set(["export", "print"]);
+
 /**
  * @param {{ call(name: string, args: string): string }} app cœur WebAssembly
- * @param {{ redraw(): void, file(action: string): Promise<unknown>, error?(e: unknown): void }} page
+ * @param {{ redraw(): void, file(action: string): Promise<unknown>, openRecent?(path: string): Promise<unknown>,
+ *   dialog?(name: string | null): void, exportFile?(request: object): object, cancelExport?(): void,
+ *   print?(sheetIds: string[] | null): unknown, startTask?(command: string, args: object): object,
+ *   cancelTask?(): void }} page
  */
 export function webBackend(app, page) {
   const listeners = new Set();
@@ -42,15 +65,53 @@ export function webBackend(app, page) {
   }
 
   async function call(name, args) {
+    // Récent du navigateur (S25.1/REQ-13) : projet gardé dans le stockage de l'origine.
+    if (name === "ui_open_recent" && page.openRecent) {
+      const out = await page.openRecent(args.path);
+      changed();
+      return out;
+    }
+    // Lien vers le guide en ligne (S25.4) : la page l'ouvre dans un nouvel onglet.
+    if (name === "ui_open_url") {
+      if (isGuideUrl(args?.url)) globalThis.open?.(args.url, "_blank", "noopener");
+      return null;
+    }
+    // Dialogue Exporter et imprimer (S24.16) : ouvert, fermé, fichier et impression par la page.
+    if (name === "ui_action" && DIALOGS.has(args?.name)) {
+      page.dialog?.(args.name);
+      return null;
+    }
+    if (name === "ui_close_dialog") {
+      page.dialog?.(null);
+      return null;
+    }
+    if (name === "ui_export") return page.exportFile(args.request);
+    if (name === "ui_export_cancel" && page.cancelExport) {
+      page.cancelExport();
+      return null;
+    }
+    // Tâche longue d'un panneau (S24.15), calculée dans un worker par la page.
+    if (name === "ui_task_start" && page.startTask) return page.startTask(args.command, args.args ?? {});
+    if (name === "ui_task_cancel" && page.cancelTask) {
+      page.cancelTask();
+      return null;
+    }
+    if (name === "ui_print") {
+      page.print(args?.sheetIds ?? null);
+      return null;
+    }
     if (name === "ui_action" && FILE_ACTIONS.has(args?.name)) {
       const out = await page.file(args.name);
       changed();
       return out;
     }
+    // Appel générique d'un panneau (S24.2) : seule une commande d'écriture prévient les
+    // panneaux, sinon un panneau qui relit sur rafraîchissement bouclerait.
+    const writes = name === "ui_call" ? raw("web_writes", { command: args?.command }) : !READS.has(name);
     try {
       return raw(name, args);
     } finally {
-      if (!READS.has(name)) changed();
+      if (writes) changed();
     }
   }
 
@@ -58,7 +119,9 @@ export function webBackend(app, page) {
     call,
     raw,
     changed,
-    listen: async (_name, handler) => {
+    listen: async (name, handler) => {
+      // La page reçoit les dépôts elle-même (évènement `drop` du navigateur).
+      if (name === SIDE_DROP) return () => {};
       listeners.add(handler);
       return () => listeners.delete(handler);
     },

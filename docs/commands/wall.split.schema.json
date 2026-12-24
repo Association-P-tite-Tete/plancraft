@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Coupe un mur en deux à une distance de son départ ; baies, niches, doublages et accroches rejoignent leur morceau.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "split_out_of_range",
+    "split_through_opening",
+    "wall_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "at": {
+        "description": "Distance du point de coupe depuis le départ du mur, en mm.",
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "new_ids": {
+        "description": "Identifiants imposés (rejeu) : second morceau puis doublages coupés.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "wall_id": {
+        "description": "Mur à scinder.",
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "wall_id",
+      "at"
+    ],
+    "title": "SplitInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "wall_ids": {
+        "description": "Les deux morceaux : le premier garde l'identifiant d'origine.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      }
+    },
+    "required": [
+      "wall_ids"
+    ],
+    "title": "SplitOutput",
+    "type": "object"
+  },
+  "title": "wall.split"
+}

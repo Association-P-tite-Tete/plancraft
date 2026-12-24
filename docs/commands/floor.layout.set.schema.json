@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Calepine le sol d'une pièce : format et joint, pose droite, décalée, diagonale ou à chevrons, origine et angle ; remplace le calepinage précédent.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_format",
+    "invalid_input",
+    "material_not_found",
+    "room_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "LayoutPattern": {
+        "description": "Motif de pose d'un calepinage (S04.5).",
+        "oneOf": [
+          {
+            "const": "straight",
+            "description": "Pose droite, joints alignés.",
+            "type": "string"
+          },
+          {
+            "const": "offset",
+            "description": "Rangées décalées d'une fraction de la longueur du carreau (`offset_ratio`).",
+            "type": "string"
+          },
+          {
+            "const": "diagonal",
+            "description": "Pose droite tournée de 45° en plus de l'angle de pose.",
+            "type": "string"
+          },
+          {
+            "const": "herringbone",
+            "description": "Chevrons à angle droit : lames alternées dans les deux sens.",
+            "type": "string"
+          }
+        ]
+      },
+      "TileSize": {
+        "additionalProperties": false,
+        "description": "Format d'un élément.",
+        "properties": {
+          "h": {
+            "description": "Largeur en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "w": {
+            "description": "Longueur en mm (le long des rangées).",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "w",
+          "h"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "angle_deg": {
+        "description": "Angle de pose en degrés.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "joint": {
+        "default": 0.0,
+        "description": "Largeur du joint en mm.",
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "layout_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut celui du calepinage remplacé, ou un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "material_id": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "min_cut": {
+        "description": "Largeur sous laquelle une coupe est signalée, en mm (50 par défaut).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "offset_ratio": {
+        "description": "Décalage des rangées en fraction de la longueur (pose décalée), 0,5 par défaut.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "origin": {
+        "description": "Coin d'un élément en mm dans le repère du niveau ; par défaut un élément centré sur la\npièce.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "pattern": {
+        "$ref": "#/$defs/LayoutPattern",
+        "default": "straight",
+        "x-plancraft-mode": "simple"
+      },
+      "reuse_offcuts": {
+        "description": "Réemploi des chutes.",
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "room_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "tile": {
+        "$ref": "#/$defs/TileSize",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "room_id",
+      "material_id",
+      "tile"
+    ],
+    "title": "SetInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "layout_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "layout_id"
+    ],
+    "title": "SetOutput",
+    "type": "object"
+  },
+  "title": "floor.layout.set"
+}

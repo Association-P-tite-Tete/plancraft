@@ -54,6 +54,17 @@
             "format": "uuid",
             "type": "string"
           },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Location"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Centre de la parcelle, pour le soleil (S24.15) ; absent des imports plus anciens."
+          },
           "north_deg": {
             "description": "Nord géographique au centre de la parcelle (degrés, sens horaire depuis +Y).",
             "format": "double",
@@ -83,6 +94,37 @@
           "geo",
           "buildings",
           "north_deg"
+        ],
+        "type": "object"
+      },
+      "Location": {
+        "additionalProperties": false,
+        "description": "Position géographique du projet (S06.8/REQ-01).",
+        "properties": {
+          "lat": {
+            "description": "Latitude en degrés (nord positif).",
+            "format": "double",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "type": "number"
+          },
+          "lon": {
+            "description": "Longitude en degrés (est positif).",
+            "format": "double",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "type": "number"
+          },
+          "timezone": {
+            "description": "Fuseau horaire IANA, par exemple `Europe/Paris`.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "lat",
+          "lon",
+          "timezone"
         ],
         "type": "object"
       },

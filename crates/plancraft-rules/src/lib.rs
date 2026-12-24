@@ -47,8 +47,20 @@ pub const BUILTIN_FILES: &[(&str, &str)] = &[
         include_str!("../../../data/rules/fr/pack.json"),
     ),
     (
+        "fr/construction.json",
+        include_str!("../../../data/rules/fr/construction.json"),
+    ),
+    (
         "fr/decence.json",
         include_str!("../../../data/rules/fr/decence.json"),
+    ),
+    (
+        "fr/diagnostics.json",
+        include_str!("../../../data/rules/fr/diagnostics.json"),
+    ),
+    (
+        "fr/dpe.json",
+        include_str!("../../../data/rules/fr/dpe.json"),
     ),
     (
         "fr/electrical.json",
@@ -69,6 +81,26 @@ pub const BUILTIN_FILES: &[(&str, &str)] = &[
     (
         "fr/surface.json",
         include_str!("../../../data/rules/fr/surface.json"),
+    ),
+    (
+        "fr/thermal.json",
+        include_str!("../../../data/rules/fr/thermal.json"),
+    ),
+    (
+        "fr/thermal_new.json",
+        include_str!("../../../data/rules/fr/thermal_new.json"),
+    ),
+    (
+        "fr/waste.json",
+        include_str!("../../../data/rules/fr/waste.json"),
+    ),
+    (
+        "fr/ventilation.json",
+        include_str!("../../../data/rules/fr/ventilation.json"),
+    ),
+    (
+        "fr/tax.json",
+        include_str!("../../../data/rules/fr/tax.json"),
     ),
     (
         "zz/pack.json",
@@ -236,6 +268,18 @@ pub enum ObjectKind {
     Door,
     Window,
     Wall,
+    Stair,
+    /// Garde-corps (ni rampe ni clôture).
+    Railing,
+}
+
+/// Objets retenus parmi ceux du type contrôlé.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Scope {
+    /// Au-dessus du rez-de-chaussée ; pour une fenêtre, donnant sur le vide (ni sur une pièce ni
+    /// sur un balcon ou une terrasse bordés d'un garde-corps).
+    UpperFloors,
 }
 
 /// Gravité d'un écart.
@@ -255,11 +299,52 @@ pub enum Severity {
 pub struct Check {
     pub evaluator: Evaluator,
     pub object: ObjectKind,
-    /// `width`, `clear_width`, `height`, `sill`, `thickness`.
+    /// `width`, `clear_width`, `height`, `sill`, `thickness`, `riser_height`, `going`.
     pub property: String,
+    /// Objets concernés ; absent : tous ceux du type.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<Scope>,
     /// Nom du paramètre de la règle qui donne la limite.
     pub parameter: String,
     pub severity: Severity,
+    /// Clé du message quand « sous le minimum » ne dit pas quoi faire ; absente, celle de l'évaluateur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message_key: Option<String>,
+}
+
+impl Check {
+    fn message(&self) -> &str {
+        self.message_key.as_deref().unwrap_or(match self.evaluator {
+            Evaluator::Min => "finding-below-min",
+            Evaluator::Max => "finding-above-max",
+        })
+    }
+
+    /// `measure` est un écart pour la limite `limit`.
+    fn fails(&self, measure: f64, limit: f64) -> bool {
+        match self.evaluator {
+            Evaluator::Min => measure < limit - TOLERANCE,
+            Evaluator::Max => measure > limit + TOLERANCE,
+        }
+    }
+}
+
+/// Marge des comparaisons en mm : absorbe l'arrondi d'une cote calculée (hauteur de marche), sous
+/// la précision affichée.
+pub const TOLERANCE: f64 = 0.01;
+
+/// `check` s'écrit comme un contrôle ou comme une liste de contrôles.
+fn one_or_many<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Check>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Checks {
+        One(Check),
+        Many(Vec<Check>),
+    }
+    Ok(match Checks::deserialize(d)? {
+        Checks::One(c) => vec![c],
+        Checks::Many(v) => v,
+    })
 }
 
 /// Cas de test d'une règle (S23.1/REQ-09), exécuté à chaque chargement du pack.
@@ -272,6 +357,9 @@ pub struct Case {
     /// Valeurs attendues des paramètres.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub parameters: BTreeMap<String, Value>,
+    /// Propriété mesurée, quand la règle a plusieurs contrôles.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub property: Option<String>,
     /// Valeur mesurée de la propriété contrôlée (règle à contrôle).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub measure: Option<f64>,
@@ -294,8 +382,19 @@ pub struct Rule {
     /// `regulation` (par défaut) ou `practice` (règle de l'art).
     #[serde(default, skip_serializing_if = "Nature::is_regulation")]
     pub nature: Nature,
+    /// Contrôles évalués par `rules.check` ; vide : la règle n'y est pas évaluée.
+    #[serde(
+        default,
+        deserialize_with = "one_or_many",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub check: Vec<Check>,
+    /// Commande qui contrôle la règle quand une comparaison simple ne suffit pas.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub check: Option<Check>,
+    pub checked_by: Option<String>,
+    /// Par profil hors de `profiles` : clé du texte qui dit ce que l'exclusion laisse sans contrôle.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub profile_notes: BTreeMap<RegulatoryProfile, String>,
     /// Profils réglementaires auxquels la règle s'applique (S18.9) ; vide : tous.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub profiles: Vec<RegulatoryProfile>,
@@ -336,19 +435,19 @@ fn run_case(r: &Rule, c: &Case) -> Result<(), String> {
         }
     }
     if let Some(measure) = c.measure {
-        let check = r
-            .check
-            .as_ref()
-            .ok_or("mesure sur une règle sans contrôle")?;
+        // Avec plusieurs contrôles, le cas nomme la propriété mesurée.
+        let check = match (&c.property, r.check.as_slice()) {
+            (None, [one]) => Some(one),
+            (Some(p), all) => all.iter().find(|k| k.property == *p),
+            _ => None,
+        }
+        .ok_or("mesure sur une règle sans contrôle")?;
         let limit = v
             .parameters
             .get(&check.parameter)
             .and_then(|p| p.value.as_f64())
             .ok_or_else(|| format!("paramètre numérique {} absent", check.parameter))?;
-        let finding = match check.evaluator {
-            Evaluator::Min => measure < limit,
-            Evaluator::Max => measure > limit,
-        };
+        let finding = check.fails(measure, limit);
         if Some(finding) != c.finding {
             return Err(format!(
                 "mesure {measure} : écart {finding}, attendu {:?}",
@@ -428,7 +527,8 @@ impl RuleError {
 /// Avertissement attaché à un résultat calculé avec une règle.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct RuleWarning {
-    /// `rule_unverified`, `translation_missing` ou `profile_missing` (S18.9).
+    /// `rule_unverified`, `translation_missing` ou `profile_missing` (S18.9) ;
+    /// `diameter_to_verify` (contrôle des évacuations, dimensionnement sans minimum universel).
     pub code: String,
     /// Règle visée ; vide pour un avertissement qui ne vise aucune règle (`profile_missing`).
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -488,6 +588,26 @@ pub struct Manifest {
     /// papier, monnaie, TVA, conventions graphiques ; un champ absent vient du pack parent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub defaults: Option<plancraft_model::LocaleDefaults>,
+    /// Méthodes de calcul des surfaces de la juridiction (S23.4) ; vide : celles du parent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub surface_methods: Vec<SurfaceMethod>,
+}
+
+/// Méthode de calcul des surfaces d'un pack (S23.4) : une règle du domaine `surface` dont les
+/// paramètres la décrivent (hauteur minimale, éléments déduits, usages exclus), sans code propre
+/// au pays (REQ-05).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SurfaceMethod {
+    /// Identifiant stable `<pays>.<méthode>` (`fr.habitable`, `ch.sia416`).
+    pub id: String,
+    /// Nom de la règle du domaine `surface` qui porte les paramètres (`habitable`, `sia416`).
+    pub rule: String,
+    /// Référence du texte, écrite telle quelle en tête des tableaux (`CCH, art. R156-1`).
+    pub reference: String,
+    /// Méthode utilisée quand aucune n'est demandée (une au plus ; sinon la première).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub default: bool,
 }
 
 impl Manifest {
@@ -566,6 +686,30 @@ impl Pack {
                     format!("le parent de {j} doit être une autre juridiction de {country}"),
                 ));
             }
+        }
+        let mut method_ids = std::collections::BTreeSet::new();
+        for (i, m) in manifest.surface_methods.iter().enumerate() {
+            if !method_ids.insert(m.id.as_str()) {
+                return Err(bad(
+                    &mfile,
+                    &format!("/surface_methods/{i}/id"),
+                    // Détail technique (code), le message vient de `invalid_pack`.
+                    format!("duplicate_surface_method:{}", m.id),
+                ));
+            }
+        }
+        if manifest
+            .surface_methods
+            .iter()
+            .filter(|m| m.default)
+            .count()
+            > 1
+        {
+            return Err(bad(
+                &mfile,
+                "/surface_methods",
+                "multiple_default_surface_methods".into(),
+            ));
         }
         let origin = origin_language(&country);
         if !manifest.languages.iter().any(|l| l == origin) {
@@ -754,6 +898,7 @@ impl Referential {
                         .collect::<BTreeSet<_>>()
                         .into_iter()
                         .collect(),
+                    surface_methods: Vec::new(),
                     defaults: None,
                 },
                 rules,
@@ -842,6 +987,16 @@ impl Referential {
             }
         }
         Err(RuleError::new(RuleError::RULE_NOT_FOUND).param("id", id))
+    }
+
+    /// Méthodes de calcul des surfaces d'une juridiction (S23.4) : celles de son pack, sinon
+    /// celles du premier parent qui en déclare.
+    pub fn surface_methods(&self, jurisdiction: &str) -> &[SurfaceMethod] {
+        self.chain(jurisdiction)
+            .into_iter()
+            .map(|p| p.manifest.surface_methods.as_slice())
+            .find(|m| !m.is_empty())
+            .unwrap_or(&[])
     }
 
     /// Règle `id` dans sa version en vigueur à `date`, pour le pays de son préfixe (S18.1/REQ-04).
@@ -934,7 +1089,7 @@ fn check_rule(r: &Rule) -> Result<(), String> {
                 }
             }
         }
-        if let Some(c) = &r.check {
+        for c in &r.check {
             if v.parameters
                 .get(&c.parameter)
                 .and_then(|p| p.value.as_f64())
@@ -958,10 +1113,7 @@ fn check_advice(r: &Rule) -> Result<(), String> {
             "le pack sans pays ne contient que des règles de l'art (nature practice)".into(),
         );
     }
-    if r.check
-        .as_ref()
-        .is_some_and(|c| c.severity != Severity::Advice)
-    {
+    if r.check.iter().any(|c| c.severity != Severity::Advice) {
         return Err("contrôle du pack sans pays : sévérité advice seulement".into());
     }
     for v in &r.versions {
@@ -982,7 +1134,7 @@ pub struct Finding {
     /// Juridiction du pack qui a servi la règle (S23.1).
     pub jurisdiction: String,
     pub severity: Severity,
-    /// `finding-below-min` ou `finding-above-max`.
+    /// `finding-below-min`, `finding-above-max` ou le message propre au contrôle.
     pub message_key: String,
     pub object_ids: Vec<ProjectId>,
     /// `{property, value, limit, unit?}`.
@@ -995,6 +1147,65 @@ pub struct CheckReport {
     pub findings: Vec<Finding>,
     /// `rule_unverified` pour chaque règle non vérifiée utilisée (REQ-05).
     pub warnings: Vec<RuleWarning>,
+}
+
+/// Règle comparée au projet.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct EvaluatedRule {
+    pub rule_id: String,
+    pub status: Status,
+    /// Objets comparés ; 0 : le projet n'a rien à comparer à cette règle.
+    pub objects: usize,
+}
+
+/// Règle en vigueur, du profil du projet, que `rules.check` n'évalue pas.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct NotEvaluatedRule {
+    pub rule_id: String,
+    pub status: Status,
+    /// Commande qui la contrôle à part ; absente : aucun contrôle automatique.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checked_by: Option<String>,
+}
+
+/// Règle en vigueur que le profil réglementaire du projet écarte.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct OutOfProfileRule {
+    pub rule_id: String,
+    pub status: Status,
+    /// Profils auxquels la règle s'applique.
+    pub profiles: Vec<RegulatoryProfile>,
+    /// Clé du texte qui dit ce que ce profil laisse sans contrôle (S18.9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note_key: Option<String>,
+}
+
+/// Résultat de `rules.check` : écarts, et ce qui a été évalué ou non. Une liste d'écarts vide ne
+/// vaut donc jamais « tout est conforme » à elle seule.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
+pub struct RulesReport {
+    pub findings: Vec<Finding>,
+    /// `profile_missing`, `rule_unverified` pour chaque règle non vérifiée utilisée (REQ-05),
+    /// `nothing_evaluated` si aucun objet n'a été comparé à une règle, `no_regulatory_check`.
+    pub warnings: Vec<RuleWarning>,
+    /// Règles comparées au projet, triées par identifiant.
+    pub evaluated: Vec<EvaluatedRule>,
+    /// Règles en vigueur sans contrôle ici, triées par identifiant.
+    pub not_evaluated: Vec<NotEvaluatedRule>,
+    /// Règles en vigueur écartées par le profil du projet, triées par identifiant.
+    pub out_of_profile: Vec<OutOfProfileRule>,
+}
+
+impl RulesReport {
+    /// Ajoute `nothing_evaluated` si aucun objet du projet n'a été comparé à une règle.
+    pub fn warn_if_nothing_evaluated(&mut self) {
+        if self.evaluated.iter().all(|e| e.objects == 0) {
+            self.warnings.push(RuleWarning {
+                code: NOTHING_EVALUATED.to_owned(),
+                rule_id: String::new(),
+            });
+        }
+    }
 }
 
 /// Objets d'un type et leurs propriétés en mm.
@@ -1026,6 +1237,8 @@ fn objects(p: &Project, kind: ObjectKind, property: &str) -> Vec<(ProjectId, f64
                     out.extend(v.map(|v| (o.id, v)));
                 }
             }
+            // Mesurés par l'appelant (`Measure`) : ils demandent un calcul sur le projet.
+            ObjectKind::Stair | ObjectKind::Railing => {}
         }
     }
     out
@@ -1034,6 +1247,10 @@ fn objects(p: &Project, kind: ObjectKind, property: &str) -> Vec<(ProjectId, f64
 /// Avertissement d'un contrôle fait sans profil réglementaire (S18.9/REQ-05) : toutes les règles
 /// ont été appliquées. Ne vise aucune règle (`rule_id` vide).
 pub const PROFILE_MISSING: &str = "profile_missing";
+
+/// Avertissement d'un contrôle qui n'a comparé aucun objet à aucune règle : l'absence d'écart ne
+/// dit rien de la conformité. Ne vise aucune règle (`rule_id` vide).
+pub const NOTHING_EVALUATED: &str = "nothing_evaluated";
 
 /// `no_regulatory_check` si le projet est sans pays (S23.3/REQ-03).
 pub fn no_regulatory_warning(project: &Project) -> Option<RuleWarning> {
@@ -1056,56 +1273,103 @@ pub fn profile_warning(project: &Project) -> Option<RuleWarning> {
         })
 }
 
+/// Mesures d'un contrôle que le référentiel ne sait pas faire seul : `(objet, valeur en mm)` ;
+/// `None` : mesure par défaut sur les objets du projet.
+pub type Measure<'a> = &'a dyn Fn(&Resolved<'_>, &Check) -> Option<Vec<(ProjectId, f64)>>;
+
+/// Juridiction des règles d'un projet : celle de son profil pays (région comprise, S23.1), ou son
+/// pays si le profil en désigne un autre.
+fn jurisdiction(project: &Project) -> &str {
+    let j = project.locale.jurisdiction.as_str();
+    if country_of(j) == project.country {
+        j
+    } else {
+        &project.country
+    }
+}
+
 /// Évalue les contrôles des règles du pays du projet (sa juridiction, héritage compris) en
 /// vigueur à `date` (S18.1/REQ-07), limitées à celles du profil réglementaire du projet
-/// (S18.9/REQ-04) ; sans profil, toutes.
-pub fn check(
+/// (S18.9/REQ-04) ; sans profil, toutes. Sans `nothing_evaluated` : l'appelant l'ajoute après ses
+/// propres contrôles ([`RulesReport::warn_if_nothing_evaluated`]).
+pub fn check_with(
     referential: &Referential,
     project: &Project,
     domains: Option<&[String]>,
     date: &str,
-) -> CheckReport {
-    let mut report = CheckReport::default();
+    measure: Measure<'_>,
+) -> RulesReport {
+    let mut report = RulesReport::default();
     let profile = project.info.regulatory.profile;
-    for r in referential
-        .in_force(&project.country, domains, date)
-        .filter(|r| r.rule.applies_to(profile))
-    {
-        let Some(c) = &r.rule.check else {
+    for r in referential.in_force(jurisdiction(project), domains, date) {
+        if !r.rule.applies_to(profile) {
+            report.out_of_profile.push(OutOfProfileRule {
+                rule_id: r.rule.id.clone(),
+                status: r.version.status,
+                profiles: r.rule.profiles.clone(),
+                note_key: profile.and_then(|p| r.rule.profile_notes.get(&p).cloned()),
+            });
             continue;
-        };
-        let Some(limit) = r.number(&c.parameter) else {
+        }
+        if r.rule.check.is_empty() {
+            report.not_evaluated.push(NotEvaluatedRule {
+                rule_id: r.rule.id.clone(),
+                status: r.version.status,
+                checked_by: r.rule.checked_by.clone(),
+            });
             continue;
-        };
-        let unit = r.version.parameters[&c.parameter].unit.clone();
-        let mut used = false;
-        for (id, value) in objects(project, c.object, &c.property) {
-            used = true;
-            let (bad, key) = match c.evaluator {
-                Evaluator::Min => (value < limit, "finding-below-min"),
-                Evaluator::Max => (value > limit, "finding-above-max"),
+        }
+        let mut seen: BTreeSet<ProjectId> = BTreeSet::new();
+        for c in &r.rule.check {
+            // Présent dans chaque version : contrôlé au chargement (`check_rule`).
+            let Some(limit) = r.number(&c.parameter) else {
+                continue;
             };
-            if bad {
+            let unit = &r.version.parameters[&c.parameter].unit;
+            let measured =
+                measure(&r, c).unwrap_or_else(|| objects(project, c.object, &c.property));
+            for (id, value) in measured {
+                seen.insert(id);
+                if !c.fails(value, limit) {
+                    continue;
+                }
                 let mut values = serde_json::json!({
                     "property": c.property, "value": value, "limit": limit,
                 });
-                if let Some(u) = &unit {
+                if let Some(u) = unit {
                     values["unit"] = Value::String(u.clone());
                 }
                 report.findings.push(Finding {
                     rule_id: r.rule.id.clone(),
                     jurisdiction: r.jurisdiction.to_owned(),
                     severity: c.severity,
-                    message_key: key.to_owned(),
+                    message_key: c.message().to_owned(),
                     object_ids: vec![id],
                     values,
                 });
             }
         }
-        if used {
+        if !seen.is_empty() {
             report.warnings.extend(r.warning());
         }
+        report.evaluated.push(EvaluatedRule {
+            rule_id: r.rule.id.clone(),
+            status: r.version.status,
+            objects: seen.len(),
+        });
     }
     report.warnings.extend(no_regulatory_warning(project));
+    report
+}
+
+/// [`check_with`] avec les seules mesures du référentiel (portes, fenêtres, murs).
+pub fn check(
+    referential: &Referential,
+    project: &Project,
+    domains: Option<&[String]>,
+    date: &str,
+) -> RulesReport {
+    let mut report = check_with(referential, project, domains, date, &|_, _| None);
+    report.warn_if_nothing_evaluated();
     report
 }

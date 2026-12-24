@@ -12,14 +12,14 @@ use lyon::path::Path;
 use lyon::tessellation::{
     BuffersBuilder, FillOptions, FillRule, FillTessellator, FillVertex, VertexBuffers,
 };
-use plancraft_commands::material::{lining_depth, Holder};
+use plancraft_commands::material::{lining_depth, Holder, COVERING};
 use plancraft_commands::view3d::View3d;
 use plancraft_geom::roof::DormerPart;
 use plancraft_geom::rooms::Region;
 use plancraft_geom::slabs::{difference, ring_region, union};
 use plancraft_geom::view3d::{self as v3, P3};
 use plancraft_geom::{Point, WallFrame};
-use plancraft_model::{HingeSide, Level, Opening, OpeningKind, Project, ProjectId, WallSide};
+use plancraft_model::{HingeSide, Level, Opening, OpeningKind, Project, ProjectId, Wall, WallSide};
 
 /// Épaisseur d'un vantail de porte, en mm.
 const LEAF: f64 = 40.0;
@@ -42,7 +42,7 @@ pub struct Part {
     /// Objet du modèle ; nul pour le sol (non sélectionnable).
     pub object_id: ProjectId,
     pub level_id: ProjectId,
-    /// `wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`,
+    /// `wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `railing`, `stair`, `ceiling`,
     /// `floor` (sol fini d'une pièce), `roof` (pan de toiture), `finish` (pellicule de finition d'une face), `furniture`
     /// (objet de bibliothèque), `ground`.
     pub category: &'static str,
@@ -75,6 +75,14 @@ pub enum Look {
 }
 
 impl Part {
+    /// Couleur et matériau d'une finition, s'il y en a une.
+    fn finished(&mut self, finish: Option<([u8; 4], Look)>) {
+        if let Some((rgba, look)) = finish {
+            self.rgba = Some(rgba);
+            self.look = Some(look);
+        }
+    }
+
     fn new(
         object_id: ProjectId,
         level_id: ProjectId,
@@ -284,11 +292,13 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         walls(p, level, &mut parts);
         slabs(p, level, &mut parts);
         stairs(p, level, &mut parts);
+        railings(p, level, &mut parts);
         ceilings(p, level, &mut parts);
         floors(p, level, &mut parts);
         objects(level, &mut parts);
         cabinets(level, &mut parts);
         roofs(p, level, &mut parts);
+        roof_walls(p, level, &mut parts);
         worktops(p, level, &mut parts);
         appliances(p, level, &mut parts);
         drop_ceilings(p, level, &mut parts);
@@ -341,11 +351,40 @@ fn walls(p: &Project, level: &Level, parts: &mut Vec<Part>) {
     let geom = plancraft_geom::level_walls_typed(&solid, types);
     let base = level.elevation;
     for (i, w) in level.walls.iter().enumerate() {
+        let first = parts.len();
+        wall_parts(p, level, w, &geom.layers[i], parts);
+        // Faux aplombs (S03.7/REQ-04) : sommets décalés selon leur hauteur.
+        if plancraft_geom::batter::has_batter(w) {
+            let n = plancraft_geom::batter::normal(w);
+            for part in &mut parts[first..] {
+                for q in &mut part.positions {
+                    let d = plancraft_geom::batter::shift(w, types, [q[0], q[1]], q[2] - base);
+                    q[0] += n[0] * d;
+                    q[1] += n[1] * d;
+                }
+            }
+        }
+    }
+
+    linings_3d(p, level, &solid, &geom, parts);
+}
+
+/// Morceaux d'un mur : couches percées des baies, menuiseries, pellicules de finition.
+fn wall_parts(
+    p: &Project,
+    level: &Level,
+    w: &plancraft_model::Wall,
+    layers: &[plancraft_geom::LayerShape],
+    parts: &mut Vec<Part>,
+) {
+    let types = &p.wall_types;
+    let base = level.elevation;
+    {
         let f = WallFrame::of(w, types);
         // Baies : bande traversant le mur, de l'allège au linteau ; niches : creux depuis leur
         // face (S03.6).
         let cuts = wall_cuts(&f, w);
-        for layer in &geom.layers[i] {
+        for layer in layers {
             let region: Region = layer.polygons.iter().flat_map(|q| ring_region(q)).collect();
             let mut part = Part::new(w.id, level.id, "wall", layer.material_id.clone());
             pierced(&mut part, &region, &cuts, base, w.height);
@@ -374,15 +413,58 @@ fn walls(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             pierced(&mut part, &region, &cuts, base, w.height);
             parts.push(part);
         }
+        // Zones de revêtement (S03.9/REQ-06) : pellicule devant la finition, de la hauteur basse
+        // à la haute, percée des baies.
+        for z in &level.wall_finish_zones {
+            let rgba = plancraft_commands::material::color(p, &z.material_id)
+                .as_deref()
+                .and_then(plancraft_commands::phase::parse_color);
+            for seg in z.segments.iter().filter(|s| s.wall_id == w.id) {
+                let sgn = match seg.side {
+                    WallSide::Left => 1.0,
+                    WallSide::Right => -1.0,
+                };
+                let o1 = f.face(seg.side)
+                    + sgn * (lining_depth(w, seg.side) + 2.0 * FINISH_GAP + FINISH_FILM);
+                let o2 = o1 + sgn * FINISH_FILM;
+                let region = ring_region(&f.rect(seg.start, seg.end, o1.min(o2), o1.max(o2)));
+                let shifted: Vec<(Region, f64, f64)> = cuts
+                    .iter()
+                    .map(|(r, a, b)| (r.clone(), a - z.bottom, b - z.bottom))
+                    .collect();
+                let mut part = Part::new(z.id, level.id, "finish_zone", None);
+                part.rgba = rgba;
+                part.look = Some(Look::Finish(z.material_id.clone()));
+                pierced(
+                    &mut part,
+                    &region,
+                    &shifted,
+                    base + z.bottom,
+                    z.top - z.bottom,
+                );
+                parts.push(part);
+            }
+        }
     }
-    // Doublages (S03.3) : interrompus au droit des baies, sur la hauteur du mur.
+}
+
+/// Doublages (S03.3) : interrompus au droit des baies, sur la hauteur du mur.
+fn linings_3d(
+    p: &Project,
+    level: &Level,
+    solid: &[plancraft_model::Wall],
+    geom: &plancraft_geom::LevelWalls,
+    parts: &mut Vec<Part>,
+) {
+    let types = &p.wall_types;
+    let base = level.elevation;
     if level.walls.iter().any(|w| !w.linings.is_empty()) {
         let spans: Vec<Vec<[f64; 2]>> = level
             .walls
             .iter()
             .map(|w| w.openings.iter().map(Opening::span).collect())
             .collect();
-        for s in plancraft_geom::level_linings(&solid, types, &geom, &spans) {
+        for s in plancraft_geom::level_linings(solid, types, geom, &spans) {
             let w = &level.walls[s.wall];
             let lining = &w.linings[s.lining];
             for layer in &s.layers {
@@ -400,7 +482,7 @@ const ARCH_SLICES: usize = 8;
 
 /// Découpes d'un mur `(bande en plan, bas, haut)` : baies sur toute l'épaisseur (un haut cintré
 /// en tranches de largeur décroissante), niches depuis leur face.
-fn wall_cuts(f: &WallFrame, w: &plancraft_model::Wall) -> Vec<(Region, f64, f64)> {
+pub(crate) fn wall_cuts(f: &WallFrame, w: &plancraft_model::Wall) -> Vec<(Region, f64, f64)> {
     let mut cuts = Vec::new();
     for o in &w.openings {
         let [s, e] = o.span();
@@ -605,6 +687,127 @@ fn stairs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
     }
 }
 
+/// Section des poteaux et de la main courante d'un garde-corps, en mm.
+const RAILING_POST: f64 = 50.0;
+
+/// Barre à section rectangulaire de `a` à `b` (pente possible) : largeur horizontale `w`, hauteur
+/// verticale `h` sous la ligne `a`-`b`.
+fn railing_bar(part: &mut Part, a: P3, b: P3, w: f64, h: f64) {
+    let l = (b[0] - a[0]).hypot(b[1] - a[1]);
+    if l < 1e-9 {
+        return;
+    }
+    let n = [-(b[1] - a[1]) / l * w / 2.0, (b[0] - a[0]) / l * w / 2.0];
+    let c = |p: P3, s: f64, dz: f64| [p[0] + s * n[0], p[1] + s * n[1], p[2] + dz];
+    let (a0, a1, a2, a3) = (
+        c(a, -1.0, -h),
+        c(a, 1.0, -h),
+        c(a, 1.0, 0.0),
+        c(a, -1.0, 0.0),
+    );
+    let (b0, b1, b2, b3) = (
+        c(b, -1.0, -h),
+        c(b, 1.0, -h),
+        c(b, 1.0, 0.0),
+        c(b, -1.0, 0.0),
+    );
+    part.quad(a3, a2, b2, b3);
+    part.quad(a0, b0, b1, a1);
+    part.quad(a1, b1, b2, a2);
+    part.quad(a0, a3, b3, b0);
+    part.quad(a0, a1, a2, a3);
+    part.quad(b0, b3, b2, b1);
+}
+
+/// Garde-corps (S03.8/REQ-02) : poteaux, main courante, et barreaux, lisses ou panneau ; le pied
+/// suit le sol ou la volée de l'escalier porteur (REQ-05).
+fn railings(p: &Project, level: &Level, parts: &mut Vec<Part>) {
+    use plancraft_geom::railing as g;
+    use plancraft_model::InfillKind;
+    for r in &level.railings {
+        let lay = plancraft_commands::railing::layout(p, level, r);
+        // Abscisses des sommets et altitude du pied à une abscisse.
+        let mut at = vec![0.0];
+        for w in r.points.windows(2) {
+            at.push(at.last().unwrap() + (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]));
+        }
+        let z_at = |s: f64| {
+            let k = at
+                .iter()
+                .rposition(|&a| a <= s)
+                .unwrap_or(0)
+                .min(at.len() - 2);
+            let t = ((s - at[k]) / (at[k + 1] - at[k]).max(1e-9)).clamp(0.0, 1.0);
+            lay.base[k][2] + t * (lay.base[k + 1][2] - lay.base[k][2])
+        };
+        let p3 = |s: f64, dz: f64| {
+            let q = g::point_at(&r.points, s);
+            [q[0], q[1], z_at(s) + dz]
+        };
+        let bar = r
+            .infill
+            .bar
+            .unwrap_or(plancraft_commands::railing::DEFAULT_BAR);
+        let mut part = Part::new(r.id, level.id, "railing", None);
+        let posts = g::posts(&r.points, r.post_spacing);
+        for &s in &posts {
+            let b = p3(s, 0.0);
+            let half = RAILING_POST / 2.0;
+            let ring = vec![
+                [b[0] - half, b[1] - half],
+                [b[0] + half, b[1] - half],
+                [b[0] + half, b[1] + half],
+                [b[0] - half, b[1] + half],
+            ];
+            part.prism(&ring_region(&ring), b[2], b[2] + r.height);
+        }
+        for k in 0..at.len() - 1 {
+            let (s0, s1) = (at[k], at[k + 1]);
+            railing_bar(
+                &mut part,
+                p3(s0, r.height),
+                p3(s1, r.height),
+                RAILING_POST,
+                RAILING_POST,
+            );
+            match r.infill.kind {
+                InfillKind::Rails => {
+                    let (zs, _) = g::spread(r.height, r.infill.spacing, r.infill.count);
+                    for z in zs {
+                        railing_bar(
+                            &mut part,
+                            p3(s0, z + bar / 2.0),
+                            p3(s1, z + bar / 2.0),
+                            bar,
+                            bar,
+                        );
+                    }
+                }
+                InfillKind::Panel => {
+                    let top = r.height - RAILING_POST;
+                    railing_bar(&mut part, p3(s0, top), p3(s1, top), bar, top);
+                }
+                InfillKind::Balusters => {}
+            }
+        }
+        if r.infill.kind == InfillKind::Balusters {
+            let (xs, _) = g::balusters(&r.points, &posts, r.infill.spacing, r.infill.count);
+            for s in xs {
+                let b = p3(s, 0.0);
+                let half = bar / 2.0;
+                let ring = vec![
+                    [b[0] - half, b[1] - half],
+                    [b[0] + half, b[1] - half],
+                    [b[0] + half, b[1] + half],
+                    [b[0] - half, b[1] + half],
+                ];
+                part.prism(&ring_region(&ring), b[2], b[2] + r.height - RAILING_POST);
+            }
+        }
+        parts.push(part);
+    }
+}
+
 /// Demi-plan `a + bx·x + by·y ≤ 0` appliqué à un polygone convexe (Sutherland-Hodgman).
 fn clip(poly: &[Point], [a, bx, by]: [f64; 3]) -> Vec<Point> {
     let g = |p: Point| a + bx * p[0] + by * p[1];
@@ -733,6 +936,23 @@ fn floors(p: &Project, level: &Level, parts: &mut Vec<Part>) {
         part.face = Some("floor");
         part.one_sided = true;
         part.surface(&room.polygon, |_| level.elevation + FINISH_GAP, false);
+        parts.push(part);
+    }
+    // Calepinages (S04.5/REQ-04) : éléments posés au-dessus de la finition du sol, joints vides.
+    for l in &level.floor_layouts {
+        let Some((l, room)) = plancraft_commands::floor_layout::of_room(level, l.room_id) else {
+            continue;
+        };
+        let mut part = Part::new(l.id, level.id, "floor_layout", None);
+        part.rgba = plancraft_commands::material::color(p, &l.material_id)
+            .as_deref()
+            .and_then(plancraft_commands::phase::parse_color);
+        part.look = Some(Look::Finish(l.material_id.clone()));
+        part.face = Some("floor");
+        part.one_sided = true;
+        for piece in plancraft_commands::floor_layout::pieces(l, room) {
+            part.surface(&piece.region, |_| level.elevation + 2.0 * FINISH_GAP, false);
+        }
         parts.push(part);
     }
 }
@@ -1099,20 +1319,52 @@ pub fn texture_uv(c: [f64; 2], t: &plancraft_model::TextureTransform, side_mm: f
     ]
 }
 
+/// Coordonnées, en mm, d'un point sur le plan d'un triangle de normale `n` : horizontale du plan
+/// puis montée dans la pente, pour que les rangs de tuiles suivent l'égout (S06.9/REQ-03).
+fn plane_coords(n: P3, q: P3) -> [f64; 2] {
+    let flat = n[0].hypot(n[1]);
+    if flat < 1e-6 {
+        return [q[0], q[1]];
+    }
+    let h = [-n[1] / flat, n[0] / flat];
+    // Montée du plan : vers le haut, quel que soit le sens de la normale.
+    let up = [-n[0] * n[2] / flat, -n[1] * n[2] / flat, flat];
+    [
+        q[0] * h[0] + q[1] * h[1],
+        q[0] * up[0] + q[1] * up[1] + q[2] * up[2],
+    ]
+}
+
 /// Texture et coordonnées d'une finition texturée (S06.9) ; les autres morceaux ne changent pas.
 fn texture_part(p: &Project, level: &Level, part: &mut Part) {
-    let (Some(face), Some(Look::Finish(m))) = (part.face, &part.look) else {
+    let Some(Look::Finish(m)) = &part.look else {
+        return;
+    };
+    // Toitures et lucarnes : une seule finition, chaque face dans son propre plan.
+    let sloped = part.face.is_none() && matches!(part.category, "roof" | "wall");
+    let Some(face) = part.face.or(sloped.then_some(COVERING)) else {
         return;
     };
     let Some(tex) = plancraft_commands::material::texture(p, m) else {
         return;
     };
     let t = plancraft_commands::material::texture_transform(p, part.object_id, face);
-    part.uvs = part
-        .positions
-        .iter()
-        .map(|q| texture_uv(face_coords(level, part, *q, &p.wall_types), &t, tex.side_mm))
-        .collect();
+    part.uvs = if sloped {
+        let mut uvs = vec![[0.0; 2]; part.positions.len()];
+        for k in 0..part.triangles.len() {
+            let [a, b, c] = part.triangle(k);
+            let n = v3::normalize(v3::cross(v3::sub(b, a), v3::sub(c, a)));
+            for (i, q) in part.triangles[k].into_iter().zip([a, b, c]) {
+                uvs[i as usize] = texture_uv(plane_coords(n, q), &t, tex.side_mm);
+            }
+        }
+        uvs
+    } else {
+        part.positions
+            .iter()
+            .map(|q| texture_uv(face_coords(level, part, *q, &p.wall_types), &t, tex.side_mm))
+            .collect()
+    };
     part.texture = Some(tex);
 }
 
@@ -1125,11 +1377,110 @@ fn finish_rgba(p: &Project, h: Holder<'_>, face: &str) -> Option<([u8; 4], Look)
         .map(|c| (c, Look::Finish(m)))
 }
 
+/// Finition affectée à un objet sans face (toiture, lucarne).
+fn object_finish(p: &Project, level: &Level, id: ProjectId) -> Option<([u8; 4], Look)> {
+    finish_rgba(p, Holder::Other(id, level.id), "")
+}
+
+/// Finition extérieure du mur le plus proche de l'emprise `footprint`, parmi ceux qui longent le
+/// côté `e` de la toiture.
+fn facade_finish(
+    p: &Project,
+    level: &Level,
+    footprint: &[Point],
+    e: &plancraft_geom::roof::OutlineEdge,
+) -> Option<([u8; 4], Look)> {
+    let (dir, inward) = e.frame();
+    let n = footprint.len().max(1) as f64;
+    let at = footprint
+        .iter()
+        .fold([0.0; 2], |s, q| [s[0] + q[0] / n, s[1] + q[1] / n]);
+    let distance = |w: &Wall| {
+        let len = w.length().max(1e-9);
+        let u = [(w.end[0] - w.start[0]) / len, (w.end[1] - w.start[1]) / len];
+        let t = ((at[0] - w.start[0]) * u[0] + (at[1] - w.start[1]) * u[1]).clamp(0.0, len);
+        (at[0] - w.start[0] - u[0] * t).hypot(at[1] - w.start[1] - u[1] * t)
+    };
+    // Mur le long de ce côté : même direction, axe à moins d'une épaisseur et demie du contour.
+    let along = |w: &&Wall| {
+        let len = w.length().max(1e-9);
+        let d = [w.end[0] - w.start[0], w.end[1] - w.start[1]];
+        let gap = (w.start[0] - e.a[0]) * inward[0] + (w.start[1] - e.a[1]) * inward[1];
+        (d[0] * dir[1] - d[1] * dir[0]).abs() < 0.1 * len && gap.abs() <= 1.5 * w.thickness
+    };
+    let w = level
+        .walls
+        .iter()
+        .filter(along)
+        .min_by(|a, b| distance(a).total_cmp(&distance(b)))?;
+    // Normale de la face gauche : le tracé tourné d'un quart de tour à gauche.
+    let left = [w.start[1] - w.end[1], w.end[0] - w.start[0]];
+    let outside = left[0] * inward[0] + left[1] * inward[1] < 0.0;
+    finish_rgba(
+        p,
+        Holder::Wall(level, w),
+        if outside { "left" } else { "right" },
+    )
+}
+
+/// Partie d'un mur au-dessus de son haut, sous le rampant : le mur, et la pellicule de finition
+/// de chaque face comme sur le reste du mur.
+fn gable_parts(
+    p: &Project,
+    level: &Level,
+    gable: &plancraft_geom::roof::Gable,
+    parts: &mut Vec<Part>,
+) {
+    let mut part = Part::new(gable.wall_id, level.id, "wall", None);
+    for face in gable.faces() {
+        polygon(&mut part, &face);
+    }
+    parts.push(part);
+    let Some(w) = level.walls.iter().find(|w| w.id == gable.wall_id) else {
+        return;
+    };
+    for (side, face, sgn) in [
+        (WallSide::Left, "left", 1.0),
+        (WallSide::Right, "right", -1.0),
+    ] {
+        let Some(finish) = finish_rgba(p, Holder::Wall(level, w), face) else {
+            continue;
+        };
+        let o1 = gable.frame.face(side) + sgn * (lining_depth(w, side) + FINISH_GAP);
+        let o2 = o1 + sgn * FINISH_FILM;
+        let mut film = gable.clone();
+        film.frame.lo = o1.min(o2);
+        film.frame.hi = o1.max(o2);
+        let mut part = Part::new(w.id, level.id, "finish", None);
+        part.finished(Some(finish));
+        part.face = Some(face);
+        for f in film.faces() {
+            polygon(&mut part, &f);
+        }
+        parts.push(part);
+    }
+}
+
 /// Toitures (S15.4/REQ-09) : chaque pan en dalle inclinée de l'épaisseur du complexe ; murs
 /// pignons prolongés jusqu'au rampant (morceaux du mur, REQ-07).
 fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
-    for g in plancraft_geom::roof::level_roofs(p, level) {
+    for r in &level.roofs {
+        let Ok(g) = plancraft_geom::roof::compute(p, level, r) else {
+            continue;
+        };
+        // Charpente (S15.2) : une poutre par pièce, sous la couverture.
+        if let Some(f) = &r.framing {
+            let mut part = Part::new(f.id, level.id, "framing", None);
+            for m in plancraft_geom::framing::compute(&g, f).members {
+                for face in beam(m.a, m.b, m.section.width, m.section.height) {
+                    polygon(&mut part, &face);
+                }
+            }
+            parts.push(part);
+        }
+        let covering = object_finish(p, level, g.roof_id);
         let mut part = Part::new(g.roof_id, level.id, "roof", None);
+        part.finished(covering.clone());
         for (_, face) in g.faces() {
             polygon(&mut part, &face);
         }
@@ -1140,6 +1491,12 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             let mut walls = Part::new(d.id, level.id, "wall", None);
             let mut roof = Part::new(d.id, level.id, "roof", None);
             let mut glass = Part::new(d.id, level.id, "glass", None);
+            // Sans finition propre, la lucarne prend celle de la façade et de la couverture.
+            walls.finished(
+                object_finish(p, level, d.id)
+                    .or_else(|| facade_finish(p, level, &d.footprint, &g.outline[d.plane])),
+            );
+            roof.finished(covering.clone());
             for (kind, face) in &d.faces {
                 match kind {
                     DormerPart::Wall => polygon(&mut walls, face),
@@ -1167,13 +1524,86 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             parts.push(glass);
         }
         for gable in &g.gables {
-            let mut part = Part::new(gable.wall_id, level.id, "wall", None);
-            for face in gable.faces() {
-                polygon(&mut part, &face);
-            }
-            parts.push(part);
+            gable_parts(p, level, gable, parts);
         }
     }
+}
+
+/// Murs qui suivent la toiture (S03.10) : leurs morceaux sont arasés à la sous-face des pans,
+/// et la partie qui monte au-dessus de leur haut propre est ajoutée (hors pignons déjà prolongés
+/// par la toiture).
+fn roof_walls(p: &Project, level: &Level, parts: &mut Vec<Part>) {
+    let mut extra = Vec::new();
+    for a in &level.roof_attachments {
+        let Some(w) = level.walls.iter().find(|w| w.id == a.wall_id) else {
+            continue;
+        };
+        let Some(g) = plancraft_commands::wall_roof::attached_roof(p, level, w.id) else {
+            continue;
+        };
+        if !plancraft_geom::wall_roof::covered(w, &g) {
+            continue;
+        }
+        for part in parts.iter_mut().filter(|q| q.object_id == w.id) {
+            for v in &mut part.positions {
+                if let Some(z) = g.underside_at([v[0], v[1]]) {
+                    v[2] = v[2].min(z);
+                }
+            }
+        }
+        if g.gables.iter().any(|gb| gb.wall_id == w.id) {
+            continue;
+        }
+        let outline = plancraft_geom::wall_roof::outline(level, w, &g);
+        for ring in plancraft_geom::wall_roof::above(level, w, &outline) {
+            let gable = plancraft_geom::roof::Gable {
+                wall_id: w.id,
+                frame: plancraft_geom::WallFrame::of(w, &p.wall_types),
+                outline: ring,
+                base: level.elevation + w.height,
+            };
+            gable_parts(p, level, &gable, &mut extra);
+        }
+    }
+    parts.extend(extra);
+}
+
+/// Faces d'une poutre d'axe `a → b`, de largeur horizontale `w` et de hauteur `h`, sommets dans
+/// le sens trigonométrique vus de l'extérieur.
+fn beam(a: P3, b: P3, w: f64, h: f64) -> Vec<Vec<P3>> {
+    let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let l = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt().max(1e-9);
+    let u = [d[0] / l, d[1] / l, d[2] / l];
+    // Largeur horizontale, perpendiculaire à l'axe ; hauteur perpendiculaire aux deux.
+    let hl = u[0].hypot(u[1]);
+    let s = if hl < 1e-9 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [u[1] / hl, -u[0] / hl, 0.0]
+    };
+    let t = [
+        s[1] * u[2] - s[2] * u[1],
+        s[2] * u[0] - s[0] * u[2],
+        s[0] * u[1] - s[1] * u[0],
+    ];
+    let c = |p: P3, i: f64, j: f64| {
+        [
+            p[0] + s[0] * i * w / 2.0 + t[0] * j * h / 2.0,
+            p[1] + s[1] * i * w / 2.0 + t[1] * j * h / 2.0,
+            p[2] + s[2] * i * w / 2.0 + t[2] * j * h / 2.0,
+        ]
+    };
+    let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
+    let ring = |p: P3| corners.map(|(i, j)| c(p, i, j));
+    let (ra, rb) = (ring(a), ring(b));
+    // `s × t = u` : l'anneau de `b` est trigonométrique vu de `b` (dehors), celui de `a` à
+    // rebours.
+    let mut out = vec![rb.to_vec(), ra.iter().rev().copied().collect()];
+    for k in 0..4 {
+        let n = (k + 1) % 4;
+        out.push(vec![ra[k], ra[n], rb[n], rb[k]]);
+    }
+    out
 }
 
 /// Polygone plan convexe en éventail, dans l'ordre de ses sommets.
@@ -1206,8 +1636,9 @@ pub fn color(part: &Part) -> [f32; 4] {
         "frame" => [0.36, 0.36, 0.38],
         "glass" => [0.60, 0.76, 0.88],
         "door" => [0.78, 0.66, 0.50],
-        "guardrail" => [0.40, 0.40, 0.42],
+        "guardrail" | "railing" => [0.40, 0.40, 0.42],
         "roof" => [0.62, 0.33, 0.24],
+        "framing" => [0.80, 0.64, 0.42],
         "ground" => [0.69, 0.76, 0.60],
         _ => [0.8, 0.8, 0.8],
     };

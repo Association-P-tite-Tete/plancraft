@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Rattache au projet un diagnostic (type, date, usage, résultat, lot, rapport joint) et rend sa fin de validité.",
+  "errors": [
+    "asset_not_found",
+    "asset_too_large",
+    "command_not_found",
+    "doc_not_found",
+    "file_not_found",
+    "invalid_input",
+    "io_error",
+    "lot_not_found",
+    "unknown_diagnostic_type",
+    "unsupported_media_type"
+  ],
+  "input": {
+    "$defs": {
+      "DiagnosticUsage": {
+        "description": "Usage pour lequel le diagnostic est produit : les durées diffèrent.",
+        "oneOf": [
+          {
+            "const": "sale",
+            "description": "Vente.",
+            "type": "string"
+          },
+          {
+            "const": "rental",
+            "description": "Location.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "asset_id": {
+        "description": "Rapport déjà dans le projet (`asset.add`), à la place de `file_path`.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "below_threshold": {
+        "description": "Aucune valeur au-dessus des seuils (plomb : validité sans limite de durée).",
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
+      "date": {
+        "description": "Date de réalisation `AAAA-MM-JJ`.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "diagnostic_id": {
+        "description": "Identifiant imposé (rejeu).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "file_path": {
+        "description": "Rapport à joindre : fichier de l'hôte (PDF, PNG, JPEG, WebP).",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "lot_id": {
+        "description": "Lot concerné ; absent : tout le bien.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "result": {
+        "description": "Résultat résumé, en texte libre.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "type": {
+        "description": "Type de diagnostic : `asbestos`, `lead`, `termites`, `electrical`, `gas`, `dpe`, `risks`,\n`sanitation` ou `measurement` ; un autre type est refusé (`unknown_diagnostic_type`).",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "usage": {
+        "$ref": "#/$defs/DiagnosticUsage",
+        "default": "sale",
+        "description": "Usage ; absent : vente.",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "type",
+      "date"
+    ],
+    "title": "AddInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "diagnostic_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "file": {
+        "description": "Rapport joint (ressource du projet).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "valid_until": {
+        "description": "Fin de validité (exclue) à la date du jour ; absente : sans limite de durée, non exigé\npour cet usage ou sans règle pour ce pays.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "diagnostic_id"
+    ],
+    "title": "AddOutput",
+    "type": "object"
+  },
+  "title": "diagnostic.add"
+}
