@@ -150,7 +150,7 @@ fn req02_severites_du_pack() {
     let checks: Vec<Severity> = pack
         .rules()
         .iter()
-        .filter_map(|r| r.check.as_ref().map(|c| c.severity))
+        .flat_map(|r| r.check.iter().map(|c| c.severity))
         .collect();
     assert!(!checks.is_empty());
     assert!(checks.iter().all(|s| *s == Severity::Advice));

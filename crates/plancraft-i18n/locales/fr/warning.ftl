@@ -31,6 +31,7 @@ warning-profile-not-rental = Le profil réglementaire du projet n'est pas « loc
 warning-local-rules-to-check = Critère national seulement : le règlement sanitaire départemental peut être plus strict, à vérifier.
 warning-individual-leases-not-covered = Une colocation à baux individuels a ses propres critères, que ce contrôle ne couvre pas.
 warning-symbol-fallback = Le symbole « { $kind } » manque au jeu { $set } : symbole français utilisé.
+warning-nothing-evaluated = Aucune règle n'a pu être comparée au projet : l'absence d'écart ne dit rien de sa conformité.
 warning-no-regulatory-check = Projet sans pays : aucune règle réglementaire n'a été vérifiée, seulement des conseils d'ergonomie.
 warning-height-assumed = Pièce sans plafond défini : hauteur du niveau prise par défaut.
 warning-rule-missing-for-country = Aucune règle de surface habitable pour ce pays : surfaces au sol seulement.

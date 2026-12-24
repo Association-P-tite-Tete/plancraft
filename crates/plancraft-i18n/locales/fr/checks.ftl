@@ -2,6 +2,9 @@
 
 checks-run-summary = Exécute tous les contrôles du projet (règles, escaliers, réseaux, ergonomie) et rend leurs résultats dans une liste commune : source, gravité, message, objets, règle, valeur et limite.
 checks-no-regulatory-check = Aucune règle pour la juridiction { $jurisdiction } : aucun contrôle réglementaire n'est fait.
+checks-profile-missing = Le projet n'a pas de profil réglementaire (neuf vendu, neuf pour soi, rénovation, location) : toutes les règles sont appliquées, même celles qui ne le concernent pas.
+checks-nothing-evaluated = Aucune règle du pays n'a pu être comparée au plan : la conformité n'est pas vérifiée.
+checks-new-rental-not-checked = Escalier d'une maison neuve construite pour être louée : non contrôlé avec le profil Location, à vérifier vous-même.
 checks-stair-riser-too-high = Hauteur de marche de { $value } mm, au-dessus de { $limit } mm.
 checks-stair-blondel-out-of-range = Relation 2 h + g de { $value } mm, hors de la plage attendue (limite { $limit } mm).
 checks-stair-headroom-too-low = Échappée de { $value } mm, sous le minimum de { $limit } mm.

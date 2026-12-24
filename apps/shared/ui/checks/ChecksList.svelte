@@ -5,7 +5,7 @@
   import Icon from "../Icon.svelte";
   import { bySeverity, message, sourceKey } from "./checks.js";
 
-  let { findings = [], explained = {}, t, onPick = () => {}, onExplain = () => {} } = $props();
+  let { findings = [], explained = {}, lang = "fr", checked = true, t, onPick = () => {}, onExplain = () => {} } = $props();
   let open = $state({});
   let groups = $derived(bySeverity(findings));
 
@@ -15,7 +15,7 @@
   }
 </script>
 
-{#if !findings.length}
+{#if !findings.length && checked}
   <p class="empty" data-checks-empty>{t("panel-checks-empty")}</p>
 {/if}
 {#each groups as g (g.severity)}
@@ -26,7 +26,7 @@
         {@const key = `${g.severity}-${i}`}
         <li data-finding={f.source}>
           <button type="button" class="pick" data-finding-pick onclick={() => onPick(f)} title={t("panel-checks-pick-hint")}>
-            {message(t, f)}
+            {message(t, f, lang)}
           </button>
           <span class="source">{t(sourceKey(f.source))}</span>
           {#if f.rule_status === "unverified"}

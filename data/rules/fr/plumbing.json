@@ -10,6 +10,7 @@
         "en": "Slope of waste and soil water pipes (NF DTU 60.11 P2, August 2013): minimum 1 %, to be checked section by section; no enforceable upper limit."
       },
       "nature": "practice",
+      "checked_by": "plumb.check",
       "versions": [
         {
           "valid_from": "1900-01-01",
