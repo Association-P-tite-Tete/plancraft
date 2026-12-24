@@ -374,11 +374,21 @@ pub struct DormerGeometry {
     pub edges: Vec<[P3; 2]>,
     /// Emprise en plan (convexe, trigonométrique).
     pub footprint: Vec<Point>,
-    /// Percement du pan : l'emprise, prolongée jusqu'à l'égout quand une baie du mur monte dans
-    /// la lucarne.
-    pub opening: Vec<Point>,
-    /// À cheval sur l'égout : une baie du mur traverse le pan et l'interrompt.
-    pub breaks_eave: bool,
+    /// Percements du pan en plus de l'emprise, de l'égout au mur : une baie du mur traverse le pan
+    /// et l'interrompt (contours convexes, trigonométriques, disjoints).
+    pub notches: Vec<Vec<Point>>,
+}
+
+impl DormerGeometry {
+    /// À cheval sur l'égout, qu'elle interrompt.
+    pub fn breaks_eave(&self) -> bool {
+        !self.notches.is_empty()
+    }
+
+    /// Percements du pan : l'emprise, puis les passages jusqu'à l'égout.
+    pub fn openings(&self) -> impl Iterator<Item = &Vec<Point>> {
+        std::iter::once(&self.footprint).chain(&self.notches)
+    }
 }
 
 /// Fenêtre de toit calculée : contour sur le dessus du pan et emprise percée.
@@ -444,8 +454,9 @@ impl RoofGeometry {
         top_of(&self.surface, q).map(|(z, vt)| z - vt)
     }
 
-    /// Longueurs continues d'égout, en mm : une lucarne qui atteint l'égout l'interrompt.
-    pub fn eave_runs(&self) -> Vec<f64> {
+    /// Longueurs continues de chaque égout, en mm, dans l'ordre : une lucarne qui atteint l'égout
+    /// l'interrompt.
+    pub fn eave_runs(&self) -> Vec<Vec<f64>> {
         let mut out = Vec::new();
         for l in self.lines.iter().filter(|l| l.kind == sk::ArcKind::Eave) {
             let len = (l.b[0] - l.a[0]).hypot(l.b[1] - l.a[1]);
@@ -454,11 +465,14 @@ impl RoofGeometry {
                 // Sondage à 1 mm du bord, côté pan.
                 let (_, n) = self.outline[d.plane].frame();
                 let on = |q: P3| [q[0] + n[0], q[1] + n[1]];
-                if let Some([t0, t1]) = clip_segment_convex(on(l.a), on(l.b), &d.opening) {
-                    kept = crate::framing::cut(&kept, t0, t1);
+                for ring in d.openings() {
+                    if let Some([t0, t1]) = clip_segment_convex(on(l.a), on(l.b), ring) {
+                        kept = crate::framing::cut(&kept, t0, t1);
+                    }
                 }
             }
-            out.extend(kept.iter().map(|[a, b]| (b - a) * len).filter(|x| *x > 1.0));
+            let runs = kept.iter().map(|[a, b]| (b - a) * len);
+            out.push(runs.filter(|x| *x > 1.0).collect());
         }
         out
     }
@@ -980,7 +994,8 @@ pub fn compute(p: &Project, level: &Level, roof: &Roof) -> Result<RoofGeometry, 
     let mut hole_list: Vec<(usize, Vec<Point>)> = Vec::new();
     for g in &dormers {
         if let Some(d) = roof.dormers.iter().find(|d| d.id == g.id) {
-            hole_list.push((d.plane as usize, g.opening.clone()));
+            let plane = d.plane as usize;
+            hole_list.extend(g.openings().map(|x| (plane, x.clone())));
         }
     }
     for g in &windows {
@@ -1320,16 +1335,20 @@ const DORMER_BAY_RISE: f64 = 50.0;
 struct Bay {
     s: [f64; 2],
     z: [f64; 2],
-    /// Retrait de la face extérieure du mur derrière la façade de la lucarne, en mm (négatif : le
+    /// Faces extérieure et intérieure du mur derrière la façade de la lucarne, en mm (négatif : le
     /// mur est devant).
-    depth: f64,
+    depths: [f64; 2],
+    /// Étendue du mur.
+    wall: [f64; 2],
+    /// Part sous le pan, qu'elle traverse.
+    below: bool,
     /// Monte assez dans la lucarne pour en être la baie.
     crowned: bool,
 }
 
-/// Baies du mur de façade qui montent au-dessus du pan, au droit de la lucarne. Porte, fenêtre ou ouverture
-/// libre, la baie reste visible dans la façade percée. Ne comptent ni les niches, ni les cloisons,
-/// ni un mur intérieur parallèle derrière la façade.
+/// Baies du mur de façade qui montent au-dessus du pan, au droit de la lucarne. Porte, fenêtre ou
+/// ouverture libre, la baie reste visible dans la façade percée. Ne comptent ni les niches, ni les
+/// cloisons, ni un mur intérieur parallèle derrière la façade.
 fn crowned_bays(
     p: &Project,
     level: &Level,
@@ -1366,11 +1385,12 @@ fn crowned_bays(
                 .then_some((w, frame, [a.min(b), a.max(b)], [lo.min(hi), lo.max(hi)]))
         })
         .collect();
+    let foot = pan.top(d.position);
     let mut out = Vec::new();
-    for (w, frame, _, depths) in &walls {
+    for (w, frame, wall, depths) in &walls {
         // Pied de la lucarne, ou dessus du pan au nu du mur quand le mur est devant elle.
         let back = depths[0].min(0.0);
-        let foot = pan.top([
+        let base = pan.top([
             d.position[0] + inward[0] * back,
             d.position[1] + inward[1] * back,
         ]);
@@ -1381,7 +1401,7 @@ fn crowned_bays(
             let hidden = walls.iter().any(|(other, _, span, dep)| {
                 other.id != w.id && span[0] < s && s < span[1] && dep[1] <= depths[0] + 1.0
             });
-            if s.abs() >= d.width / 2.0 || top < foot + 1.0 || hidden {
+            if s.abs() >= d.width / 2.0 || top < base + 1.0 || hidden {
                 continue;
             }
             let (a, b) = (
@@ -1391,7 +1411,9 @@ fn crowned_bays(
             out.push(Bay {
                 s: [a.min(b), a.max(b)],
                 z: [level.elevation + o.sill, top],
-                depth: depths[0],
+                depths: *depths,
+                wall: *wall,
+                below: level.elevation + o.sill < base,
                 crowned: top >= foot + DORMER_BAY_RISE,
             });
         }
@@ -1400,9 +1422,9 @@ fn crowned_bays(
 }
 
 /// Prolonge les baies du mur dans la lucarne : façade percée à leur droit, tableaux jusqu'à la
-/// face du mur. La lucarne ne garde son vitrage, au-dessus, que si les baies ne font
-/// que l'affleurer. Une baie qui part sous le pan interrompt aussi l'égout
-/// devant la lucarne.
+/// face du mur. La lucarne ne garde son vitrage, au-dessus, que si les baies ne font que
+/// l'affleurer. Une baie qui part sous le pan interrompt aussi l'égout, au droit du mur qui la
+/// porte ; derrière ce mur, le pan continue jusqu'à la lucarne.
 fn pierce(
     g: &mut DormerGeometry,
     d: &plancraft_model::Dormer,
@@ -1451,6 +1473,7 @@ fn pierce(
             continue;
         }
         let whole: Vec<P3> = f.iter().map(flat).collect();
+        // Baie et profondeur des tableaux : jusqu'à la face du mur, derrière ou devant.
         let holes: Vec<(Vec<Point>, f64)> = bays
             .iter()
             .map(|b| {
@@ -1460,7 +1483,12 @@ fn pierce(
                     [b.s[1], b.z[1]],
                     [b.s[0], b.z[1]],
                 ];
-                (ring, b.depth)
+                let depth = if b.depths[0] > 1.0 {
+                    b.depths[0]
+                } else {
+                    b.depths[1].min(0.0)
+                };
+                (ring, depth)
             })
             .collect();
         let mut pieces = vec![whole.clone()];
@@ -1503,32 +1531,56 @@ fn pierce(
                     let off = v[0] * (mid[1] - p[1]) - v[1] * (mid[0] - p[0]);
                     off.abs() < 1e-6 * v[0].hypot(v[1])
                 });
-                if outer {
+                let on_pan = |q: &P3| (q[1] - foot).abs() < 1e-6;
+                if (outer && *depth > -1.0) || (on_pan(&a) && on_pan(&b)) {
                     continue;
                 }
-                g.edges.push([at(a, 0.0), at(b, 0.0)]);
-                if *depth > 1.0 {
+                if !outer {
+                    g.edges.push([at(a, 0.0), at(b, 0.0)]);
+                }
+                if depth.abs() > 1.0 {
+                    // Fond du tableau ; devant la lucarne, son pied descend avec le pan.
+                    let far = |q: P3| {
+                        let mut x = at(q, *depth);
+                        if *depth < 0.0 && on_pan(&q) {
+                            x[2] = pan.top([x[0], x[1]]);
+                        }
+                        x
+                    };
                     // Tournée vers le vide de la baie, à gauche de `a → b`.
-                    let quad = vec![at(a, 0.0), at(b, 0.0), at(b, *depth), at(a, *depth)];
-                    g.edges.extend(ring_edges(&quad).into_iter().skip(1));
+                    let mut quad = vec![at(a, 0.0), at(b, 0.0), far(b), far(a)];
+                    if *depth < 0.0 {
+                        quad.reverse();
+                    }
+                    g.edges.extend(ring_edges(&quad));
                     g.faces.push((DormerPart::Wall, quad));
                 }
             }
         }
     }
-    if bays.iter().any(|b| b.z[0] < foot) {
-        let low = pan
-            .pieces
-            .iter()
-            .flatten()
-            .map(|q| depth_of(*q))
-            .fold(0.0, f64::min);
-        for q in &mut g.opening {
-            if depth_of(*q).abs() < 1e-6 {
-                *q = [q[0] + inward[0] * low, q[1] + inward[1] * low];
+    // Passages jusqu'à l'égout, au droit des murs percés, jusqu'à leur dos ou à la lucarne.
+    let low = pan
+        .pieces
+        .iter()
+        .flatten()
+        .map(|q| depth_of(*q))
+        .fold(0.0, f64::min);
+    let w = d.width / 2.0;
+    let mut free = vec![[-w, w]];
+    for b in bays.iter().filter(|b| b.below) {
+        let back = b.depths[1].min(0.0);
+        for [s0, s1] in &free {
+            let (s0, s1) = (s0.max(b.wall[0]), s1.min(b.wall[1]));
+            if s1 - s0 > 1.0 && back - low > 1.0 {
+                let on = |s: f64, u: f64| {
+                    let q = at([s, 0.0, 0.0], u);
+                    [q[0], q[1]]
+                };
+                g.notches
+                    .push(vec![on(s0, low), on(s1, low), on(s1, back), on(s0, back)]);
             }
         }
-        g.breaks_eave = true;
+        free = crate::framing::cut(&free, b.wall[0], b.wall[1]);
     }
 }
 
@@ -1712,9 +1764,8 @@ pub fn dormer(d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> Option
         plane: d.plane as usize,
         edges: faces.iter().flat_map(|(_, f)| ring_edges(f)).collect(),
         faces,
-        opening: footprint.clone(),
         footprint,
-        breaks_eave: false,
+        notches: Vec::new(),
     })
 }
 

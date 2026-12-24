@@ -364,6 +364,22 @@ fn fmt_mm(v: f64) -> String {
     }
 }
 
+/// Longueur en dessous de laquelle, en mm, un tronçon de gouttière coupé par une lucarne n'a pas
+/// sa propre descente : il se raccorde au tronçon voisin.
+const MIN_DRAINED_RUN: f64 = 3000.0;
+
+/// Longueurs de gouttière qui partagent leurs descentes, le long d'un même égout.
+fn drained_runs(runs: &[f64]) -> Vec<f64> {
+    let mut out: Vec<f64> = Vec::new();
+    for &run in runs {
+        match out.last_mut() {
+            Some(last) if *last < MIN_DRAINED_RUN || run < MIN_DRAINED_RUN => *last += run,
+            _ => out.push(run),
+        }
+    }
+    out
+}
+
 /// Lignes d'une toiture (S15.3) : surface rampante de chaque pan, ouvertures déduites, et
 /// nombre d'éléments de couverture (`roofing`) ; longueurs de faîtage, arêtiers, noues, rives et
 /// égouts (`roofing`, ml) ; gouttières et descentes (`flashing`) ; bois de charpente en ml par
@@ -384,14 +400,14 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
             .dormers
             .iter()
             .filter(|d| d.plane == pan.edge)
-            .map(|d| &d.opening)
+            .map(|d| d.openings().map(|x| pan.covered_area(x)).sum::<f64>())
             .chain(
                 g.windows
                     .iter()
                     .filter(|w| w.plane == pan.edge)
-                    .map(|w| &w.footprint),
+                    .map(|w| pan.covered_area(&w.footprint)),
             )
-            .map(|ring| pan.covered_area(ring) / cos / 1e6)
+            .map(|a| a / cos / 1e6)
             .filter(|a| threshold.is_none_or(|t| *a > t))
             .sum();
         let net = gross - openings;
@@ -436,7 +452,7 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
     ] {
         // Un égout s'arrête aux lucarnes qui l'interrompent.
         let l = if kind == ArcKind::Eave {
-            g.eave_runs().iter().sum::<f64>()
+            g.eave_runs().iter().flatten().sum::<f64>()
         } else {
             g.lines
                 .iter()
@@ -458,8 +474,13 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
         }
     }
     // Zinguerie : gouttières le long des égouts, interrompues par les lucarnes à cheval ;
-    // descentes par tranche de gouttière continue.
-    let eaves: Vec<f64> = g.eave_runs().iter().map(|l| l / 1000.0).collect();
+    // descentes par tranche de gouttière, un petit tronçon s'écoulant par son voisin.
+    let eaves: Vec<f64> = g
+        .eave_runs()
+        .iter()
+        .flat_map(|runs| drained_runs(runs))
+        .map(|l| l / 1000.0)
+        .collect();
     if !eaves.is_empty() {
         out.extend(roof_line(
             c,
@@ -1480,4 +1501,19 @@ impl Query<Workspace> for TakeoffRules {
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_query(TakeoffCompute)?;
     reg.register_query(TakeoffRules)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::drained_runs;
+
+    /// Un petit tronçon de gouttière coupé par une lucarne se raccorde à son voisin.
+    #[test]
+    fn descentes_des_petits_troncons() {
+        assert_eq!(drained_runs(&[4400.0, 4400.0]), [4400.0, 4400.0]);
+        assert_eq!(drained_runs(&[5000.0, 900.0, 1200.0]), [7100.0]);
+        assert_eq!(drained_runs(&[700.0, 5000.0, 6000.0]), [5700.0, 6000.0]);
+        assert_eq!(drained_runs(&[700.0, 800.0]), [1500.0]);
+        assert!(drained_runs(&[]).is_empty());
+    }
 }

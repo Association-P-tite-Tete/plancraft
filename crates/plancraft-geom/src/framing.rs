@@ -247,8 +247,8 @@ fn traditional(g: &RoofGeometry, f: &Framing, out: &mut FramingGeometry) {
         // Interrompue au droit d'une lucarne à cheval sur l'égout, où le mur monte plus haut.
         let mut plates = vec![[0.0, s_of(&e.b)]];
         for x in &g.dormers {
-            if x.plane == pan.edge && x.breaks_eave {
-                let s = x.opening.iter().map(s_of);
+            for ring in x.notches.iter().filter(|_| x.plane == pan.edge) {
+                let s = ring.iter().map(s_of);
                 let lo = s.clone().fold(f64::INFINITY, f64::min);
                 let hi = s.fold(f64::NEG_INFINITY, f64::max);
                 plates = cut(&plates, lo, hi);
@@ -280,25 +280,32 @@ fn traditional(g: &RoofGeometry, f: &Framing, out: &mut FramingGeometry) {
             }
         }
         // Trémies du pan dans son repère (s, u).
-        let holes: Vec<[f64; 4]> = g
-            .dormers
-            .iter()
-            .filter(|x| x.plane == pan.edge)
-            .map(|x| &x.opening)
-            .chain(
-                g.windows
-                    .iter()
-                    .filter(|x| x.plane == pan.edge)
-                    .map(|x| &x.footprint),
-            )
-            .map(|fp| {
-                let s: Vec<f64> = fp.iter().map(s_of).collect();
-                let u: Vec<f64> = fp.iter().map(u_of).collect();
-                let lo = |v: &[f64]| v.iter().copied().fold(f64::INFINITY, f64::min);
-                let hi = |v: &[f64]| v.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-                [lo(&s), hi(&s), lo(&u), hi(&u)]
-            })
-            .collect();
+        let bounds = |fp: &Vec<Point>| {
+            let s: Vec<f64> = fp.iter().map(s_of).collect();
+            let u: Vec<f64> = fp.iter().map(u_of).collect();
+            let lo = |v: &[f64]| v.iter().copied().fold(f64::INFINITY, f64::min);
+            let hi = |v: &[f64]| v.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+            [lo(&s), hi(&s), lo(&u), hi(&u)]
+        };
+        let mut holes: Vec<[f64; 4]> = Vec::new();
+        for x in g.dormers.iter().filter(|x| x.plane == pan.edge) {
+            // Un passage jusqu'à l'égout qui touche la lucarne ne fait qu'une trémie avec elle.
+            let mut whole = bounds(&x.footprint);
+            for n in x.notches.iter().map(bounds) {
+                if n[3] > whole[2] - 1.0 {
+                    whole[2] = whole[2].min(n[2]);
+                } else {
+                    holes.push(n);
+                }
+            }
+            holes.push(whole);
+        }
+        holes.extend(
+            g.windows
+                .iter()
+                .filter(|x| x.plane == pan.edge)
+                .map(|x| bounds(&x.footprint)),
+        );
         // Chevrons à l'entraxe, interrompus au droit des trémies.
         let half = rafter.width / 2.0;
         let rafters = positions(smin + half, smax - half, f.spacing);

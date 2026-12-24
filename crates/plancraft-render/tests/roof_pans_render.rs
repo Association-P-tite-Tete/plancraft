@@ -345,6 +345,11 @@ fn lucarne_au_dessus_d_une_fenetre_du_mur() {
 /// Jacobine de 1,20 × 1,00 m, sous-face des pans à 2,50 m à la façade, posée à `y` (la face
 /// extérieure du mur est à 0), et morceau de façade plus haut que l'égout, percé par `opening`.
 fn hanging(y: f64, opening: Value) -> (T, String, String) {
+    hanging_on(y, [5100, 6500], 3600, opening)
+}
+
+/// Comme [`hanging`], morceau de façade de `x[0]` à `x[1]`, haut de `height`.
+fn hanging_on(y: f64, x: [i32; 2], height: i32, opening: Value) -> (T, String, String) {
     let mut t = T::new("hip");
     let (d1, _, _) = t.dress();
     let roof = t.roof.clone();
@@ -356,7 +361,7 @@ fn hanging(y: f64, opening: Value) -> (T, String, String) {
     let level = t.level.clone();
     let wall = t.ok(
         "wall.create",
-        json!({"level_id": level, "points": [[5100, 100], [6500, 100]], "thickness": 200, "height": 3600}),
+        json!({"level_id": level, "points": [[x[0], 100], [x[1], 100]], "thickness": 200, "height": height}),
     )["wall_ids"][0]
         .clone();
     let (name, mut input) = (
@@ -480,4 +485,56 @@ fn lucarne_garde_sa_fenetre() {
         json!({"wall_id": wall, "offset": 250, "width": 900, "height": 1900, "sill": 1400, "kind": "double"}),
     );
     assert!(own(&t, &d1), "mur intérieur parallèle");
+}
+
+/// Le toit reste fermé autour d'une lucarne pendante : ni trou vu de dessus, ni fente vue de la
+/// rue, que la lucarne soit au nu du mur, en avant ou en retrait, et même plus large que le mur.
+#[test]
+fn lucarne_pendante_toit_ferme() {
+    for y in [-200.0, 0.0, 250.0, 450.0] {
+        for (x, offset) in [([5100, 6500], 250), ([5300, 6300], 50)] {
+            let (t, _, _) = hanging_on(
+                y,
+                x,
+                3600,
+                json!({"command": "window.place", "input": {"offset": offset, "width": 900, "height": 1900, "sill": 1400, "kind": "double"}}),
+            );
+            let s = scene_3d(t.project(), &View3d::default());
+            let grid = |a: i32, b: i32| (a..b).step_by(20).map(|v| f64::from(v) + 7.0);
+            for px in grid(5000, 6600) {
+                // De dessus : rien sous le haut du mur bas (2,50 m), sauf devant la façade.
+                for py in grid(0, 1500) {
+                    let d = s.pick([px, py, 9000.0], [0.0, 0.0, -1.0]).map(|(_, d)| d);
+                    assert!(
+                        d.is_some_and(|d| 9000.0 - d > 1900.0),
+                        "trou en ({px}, {py}), lucarne à {y}, mur {x:?}"
+                    );
+                }
+                // De la rue : rien au-delà de la façade de la lucarne sur sa largeur.
+                for z in grid(2500, 3600).filter(|_| (5200.0..6400.0).contains(&px)) {
+                    let d = s.pick([px, -5000.0, z], [0.0, 1.0, 0.0]).map(|(_, d)| d);
+                    assert!(
+                        d.is_some_and(|d| d < 5700.0),
+                        "fente en ({px}, {z}), lucarne à {y}, mur {x:?}, {d:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Baie qui sort du pan devant une lucarne en retrait sans atteindre son pied : la lucarne garde
+/// sa fenêtre, au-dessus du mur.
+#[test]
+fn lucarne_en_retrait_au_dessus_d_une_baie_basse() {
+    for y in [250.0, 450.0] {
+        let (t, d1, _) = hanging_on(
+            y,
+            [5100, 6500],
+            3080,
+            json!({"command": "window.place", "input": {"offset": 250, "width": 900, "height": if y > 300.0 { 1660 } else { 1600 }, "sill": 1400, "kind": "double"}}),
+        );
+        assert_eq!(seen(&t, 5700.0, 3500.0), (d1, "glass".into()), "{y}");
+        assert_eq!(seen(&t, 5600.0, 2900.0).1, "glass", "fenêtre du mur, {y}");
+    }
 }

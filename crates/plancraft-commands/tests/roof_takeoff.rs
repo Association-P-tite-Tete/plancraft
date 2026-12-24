@@ -240,7 +240,7 @@ fn lucarne_a_cheval_sur_l_egout() {
     };
     // Lucarne posée sur le pan : l'égout continue devant elle.
     let g = geometry(&t);
-    assert!(!g.dormers[0].breaks_eave);
+    assert!(!g.dormers[0].breaks_eave());
     assert_eq!(get(&t.totals("flashing", json!([])), "gutter", "ml"), 20.0);
     let pan = get(&t.totals("roofing", json!([])), "pan", "m2");
 
@@ -257,7 +257,7 @@ fn lucarne_a_cheval_sur_l_egout() {
     );
     let g = geometry(&t);
     let d = &g.dormers[0];
-    assert!(d.breaks_eave);
+    assert!(d.breaks_eave());
     let z0 = t.ws.docs[&t.doc].project.levels[0].elevation;
     // Aucune face de la lucarne devant la baie, aucun vitrage propre.
     assert!(d.faces.iter().all(|(k, _)| *k != DormerPart::Glass));
