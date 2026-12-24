@@ -19,7 +19,7 @@ use plancraft_geom::rooms::Region;
 use plancraft_geom::slabs::{difference, ring_region, union};
 use plancraft_geom::view3d::{self as v3, P3};
 use plancraft_geom::{Point, WallFrame};
-use plancraft_model::{HingeSide, Level, Opening, OpeningKind, Project, ProjectId, WallSide};
+use plancraft_model::{HingeSide, Level, Opening, OpeningKind, Project, ProjectId, Wall, WallSide};
 
 /// Épaisseur d'un vantail de porte, en mm.
 const LEAF: f64 = 40.0;
@@ -72,6 +72,14 @@ pub enum Look {
 }
 
 impl Part {
+    /// Couleur et matériau d'une finition, s'il y en a une.
+    fn finished(&mut self, finish: Option<([u8; 4], Look)>) {
+        if let Some((rgba, look)) = finish {
+            self.rgba = Some(rgba);
+            self.look = Some(look);
+        }
+    }
+
     fn new(
         object_id: ProjectId,
         level_id: ProjectId,
@@ -1281,6 +1289,90 @@ fn finish_rgba(p: &Project, h: Holder<'_>, face: &str) -> Option<([u8; 4], Look)
         .map(|c| (c, Look::Finish(m)))
 }
 
+/// Finition affectée à un objet sans face (toiture, lucarne).
+fn object_finish(p: &Project, level: &Level, id: ProjectId) -> Option<([u8; 4], Look)> {
+    finish_rgba(p, Holder::Other(id, level.id), "")
+}
+
+/// Finition extérieure du mur le plus proche de l'emprise `footprint`, parmi ceux qui longent le
+/// côté `e` de la toiture.
+fn facade_finish(
+    p: &Project,
+    level: &Level,
+    footprint: &[Point],
+    e: &plancraft_geom::roof::OutlineEdge,
+) -> Option<([u8; 4], Look)> {
+    let (dir, inward) = e.frame();
+    let n = footprint.len().max(1) as f64;
+    let at = footprint
+        .iter()
+        .fold([0.0; 2], |s, q| [s[0] + q[0] / n, s[1] + q[1] / n]);
+    let distance = |w: &Wall| {
+        let len = w.length().max(1e-9);
+        let u = [(w.end[0] - w.start[0]) / len, (w.end[1] - w.start[1]) / len];
+        let t = ((at[0] - w.start[0]) * u[0] + (at[1] - w.start[1]) * u[1]).clamp(0.0, len);
+        (at[0] - w.start[0] - u[0] * t).hypot(at[1] - w.start[1] - u[1] * t)
+    };
+    // Mur le long de ce côté : même direction, axe à moins d'une épaisseur et demie du contour.
+    let along = |w: &&Wall| {
+        let len = w.length().max(1e-9);
+        let d = [w.end[0] - w.start[0], w.end[1] - w.start[1]];
+        let gap = (w.start[0] - e.a[0]) * inward[0] + (w.start[1] - e.a[1]) * inward[1];
+        (d[0] * dir[1] - d[1] * dir[0]).abs() < 0.1 * len && gap.abs() <= 1.5 * w.thickness
+    };
+    let w = level
+        .walls
+        .iter()
+        .filter(along)
+        .min_by(|a, b| distance(a).total_cmp(&distance(b)))?;
+    // Normale de la face gauche : le tracé tourné d'un quart de tour à gauche.
+    let left = [w.start[1] - w.end[1], w.end[0] - w.start[0]];
+    let outside = left[0] * inward[0] + left[1] * inward[1] < 0.0;
+    finish_rgba(
+        p,
+        Holder::Wall(level, w),
+        if outside { "left" } else { "right" },
+    )
+}
+
+/// Partie d'un mur au-dessus de son haut, sous le rampant : le mur, et la pellicule de finition
+/// de chaque face comme sur le reste du mur.
+fn gable_parts(
+    p: &Project,
+    level: &Level,
+    gable: &plancraft_geom::roof::Gable,
+    parts: &mut Vec<Part>,
+) {
+    let mut part = Part::new(gable.wall_id, level.id, "wall", None);
+    for face in gable.faces() {
+        polygon(&mut part, &face);
+    }
+    parts.push(part);
+    let Some(w) = level.walls.iter().find(|w| w.id == gable.wall_id) else {
+        return;
+    };
+    for (side, face, sgn) in [
+        (WallSide::Left, "left", 1.0),
+        (WallSide::Right, "right", -1.0),
+    ] {
+        let Some(finish) = finish_rgba(p, Holder::Wall(level, w), face) else {
+            continue;
+        };
+        let o1 = gable.frame.face(side) + sgn * (lining_depth(w, side) + FINISH_GAP);
+        let o2 = o1 + sgn * FINISH_FILM;
+        let mut film = gable.clone();
+        film.frame.lo = o1.min(o2);
+        film.frame.hi = o1.max(o2);
+        let mut part = Part::new(w.id, level.id, "finish", None);
+        part.finished(Some(finish));
+        part.face = Some(face);
+        for f in film.faces() {
+            polygon(&mut part, &f);
+        }
+        parts.push(part);
+    }
+}
+
 /// Toitures (S15.4/REQ-09) : chaque pan en dalle inclinée de l'épaisseur du complexe ; murs
 /// pignons prolongés jusqu'au rampant (morceaux du mur, REQ-07).
 fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
@@ -1298,7 +1390,9 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             }
             parts.push(part);
         }
+        let covering = object_finish(p, level, g.roof_id);
         let mut part = Part::new(g.roof_id, level.id, "roof", None);
+        part.finished(covering.clone());
         for (_, face) in g.faces() {
             polygon(&mut part, &face);
         }
@@ -1309,6 +1403,12 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             let mut walls = Part::new(d.id, level.id, "wall", None);
             let mut roof = Part::new(d.id, level.id, "roof", None);
             let mut glass = Part::new(d.id, level.id, "glass", None);
+            // Sans finition propre, la lucarne prend celle de la façade et de la couverture.
+            walls.finished(
+                object_finish(p, level, d.id)
+                    .or_else(|| facade_finish(p, level, &d.footprint, &g.outline[d.plane])),
+            );
+            roof.finished(covering.clone());
             for (kind, face) in &d.faces {
                 match kind {
                     DormerPart::Wall => polygon(&mut walls, face),
@@ -1336,11 +1436,7 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             parts.push(glass);
         }
         for gable in &g.gables {
-            let mut part = Part::new(gable.wall_id, level.id, "wall", None);
-            for face in gable.faces() {
-                polygon(&mut part, &face);
-            }
-            parts.push(part);
+            gable_parts(p, level, gable, parts);
         }
     }
 }
@@ -1378,11 +1474,7 @@ fn roof_walls(p: &Project, level: &Level, parts: &mut Vec<Part>) {
                 outline: ring,
                 base: level.elevation + w.height,
             };
-            let mut part = Part::new(w.id, level.id, "wall", None);
-            for face in gable.faces() {
-                polygon(&mut part, &face);
-            }
-            extra.push(part);
+            gable_parts(p, level, &gable, &mut extra);
         }
     }
     parts.extend(extra);
