@@ -3,6 +3,7 @@
 //! ajouté au catalogue n'a besoin d'aucune ligne de code ; chaque modèle n'est lu (analysé) qu'à
 //! sa première utilisation (REQ-10).
 
+use std::collections::HashMap;
 use std::fmt::Write;
 use std::path::Path;
 
@@ -35,7 +36,7 @@ fn table(name: &str, entries: &[(String, String)]) -> String {
 
 /// Guide utilisateur embarqué (S25.4/REQ-04) : chaque page `docs/user/<langue>/<page>.md` est
 /// convertie en HTML ici (pulldown-cmark), avec son titre et son `help_id` ; les captures citées
-/// sont embarquées pour un affichage hors ligne.
+/// sont embarquées, allégées par [`light`], pour un affichage hors ligne.
 fn guide() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/user");
     let captures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../site/public");
@@ -115,21 +116,98 @@ fn guide() {
         }
     }
     pages.push_str("];\n/// Captures citées par le guide : (chemin du site, octets PNG).\npub(crate) static CAPTURES: &[(&str, &[u8])] = &[\n");
-    for url in images {
-        let file = captures.join(url.trim_start_matches('/'));
-        if file.is_file() {
+    let out_dir = std::env::var("OUT_DIR").unwrap();
+    let found: Vec<_> = images
+        .into_iter()
+        .map(|url| (captures.join(url.trim_start_matches('/')), url))
+        .filter(|(file, _)| file.is_file())
+        .collect();
+    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    for (chunk, group) in found.chunks(threads).enumerate() {
+        let light: Vec<_> = std::thread::scope(|s| {
+            let jobs: Vec<_> = group
+                .iter()
+                .map(|(file, _)| s.spawn(move || light(&std::fs::read(file).unwrap())))
+                .collect();
+            jobs.into_iter().map(|j| j.join().unwrap()).collect()
+        });
+        for (i, ((file, url), bytes)) in group.iter().zip(light).enumerate() {
             println!("cargo:rerun-if-changed={}", file.display());
+            let dest = Path::new(&out_dir).join(format!("capture-{:03}.png", chunk * threads + i));
+            std::fs::write(&dest, bytes).unwrap();
             writeln!(
                 pages,
                 "    ({url:?}, include_bytes!({:?})),",
-                file.display().to_string()
+                dest.display().to_string()
             )
             .unwrap();
         }
     }
     pages.push_str("];\n");
-    let dest = Path::new(&std::env::var("OUT_DIR").unwrap()).join("guide_files.rs");
+    let dest = Path::new(&out_dir).join("guide_files.rs");
     std::fs::write(dest, pages).unwrap();
+}
+
+/// Capture allégée pour l'application : palette des 256 couleurs les plus fréquentes, chaque autre
+/// couleur prenant la plus proche. Une copie d'écran d'interface y perd très peu et pèse moins de
+/// la moitié ; le site garde l'original. Une image d'un autre format est rendue telle quelle.
+fn light(data: &[u8]) -> Vec<u8> {
+    let mut reader = png::Decoder::new(std::io::Cursor::new(data))
+        .read_info()
+        .unwrap();
+    let (color, depth) = reader.output_color_type();
+    let bpp = match (color, depth) {
+        (png::ColorType::Rgb, png::BitDepth::Eight) => 3,
+        (png::ColorType::Rgba, png::BitDepth::Eight) => 4,
+        _ => return data.to_vec(),
+    };
+    let mut raw = vec![0; reader.output_buffer_size().unwrap()];
+    let info = reader.next_frame(&mut raw).unwrap();
+    let raw = &raw[..info.buffer_size()];
+    if bpp == 4 && raw.chunks_exact(4).any(|p| p[3] != 255) {
+        return data.to_vec();
+    }
+    let mut count = HashMap::<[u8; 3], usize>::new();
+    for p in raw.chunks_exact(bpp) {
+        *count.entry([p[0], p[1], p[2]]).or_default() += 1;
+    }
+    // Ordre total (fréquence, puis couleur) : la même capture donne toujours les mêmes octets.
+    let mut colors: Vec<_> = count.into_iter().collect();
+    colors.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    let palette: Vec<[u8; 3]> = colors.iter().take(256).map(|c| c.0).collect();
+    let index: HashMap<[u8; 3], u8> = colors
+        .iter()
+        .map(|&(c, _)| {
+            let gap = |p: &[u8; 3]| -> i32 {
+                (0..3)
+                    .map(|k| (i32::from(p[k]) - i32::from(c[k])).pow(2))
+                    .sum()
+            };
+            let near = (0..palette.len())
+                .min_by_key(|&i| gap(&palette[i]))
+                .unwrap();
+            (c, near as u8)
+        })
+        .collect();
+    let pixels: Vec<u8> = raw
+        .chunks_exact(bpp)
+        .map(|p| index[&[p[0], p[1], p[2]]])
+        .collect();
+    let mut out = Vec::new();
+    let mut encoder = png::Encoder::new(&mut out, info.width, info.height);
+    encoder.set_color(png::ColorType::Indexed);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.set_palette(palette.concat());
+    encoder.set_compression(png::Compression::High);
+    encoder.set_filter(png::Filter::NoFilter);
+    let mut writer = encoder.write_header().unwrap();
+    writer.write_image_data(&pixels).unwrap();
+    writer.finish().unwrap();
+    if out.len() < data.len() {
+        out
+    } else {
+        data.to_vec()
+    }
 }
 
 /// En-tête YAML `---` … `---` et corps d'une page.

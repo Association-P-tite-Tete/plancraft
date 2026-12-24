@@ -26,6 +26,7 @@ zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 # Guide utilisateur converti en HTML à la construction (S25.4), jamais lié au produit.
 [build-dependencies]
 pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
+png = "0.18.1"
 
 [dev-dependencies]
 plancraft-model = { path = "../plancraft-model" }
