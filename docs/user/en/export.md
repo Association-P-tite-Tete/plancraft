@@ -4,27 +4,35 @@ help_id: guide.export
 order: 17
 ---
 
-## PDF for printing
+An export makes a file that other people can open without PlanCraft. Your project does not change.
 
-`export.pdf` produces a PDF of all sheets or a selection, to scale, with one layer per category
-(walls, dimensions, texts…). This is the format to send to a client or to print.
+## Export
+
+1. Open **{{t:menu-file-export}}** (Ctrl+E).
+2. Choose a format, then its options.
+3. For a PDF, tick the sheets you want.
+4. Click **{{t:export-dialog-export}}**. In the browser, the file goes to your downloads.
 
 ![Export](/guide/captures/en/export.png)
 
-The {{t:menu-file}} menu opens the same dialog for every format ({{t:menu-file-export}}, Ctrl+E): pick
-the format, its options and the sheets. {{t:menu-file-print}} (Ctrl+P) prints the checked sheets;
-keep the actual size (100%) so that the scale is right.
+## Which format to choose
 
-## Exchange with other software
+| To | Format |
+| --- | --- |
+| Send or print a plan to scale | PDF (you need a [sheet](feuilles.md)) |
+| Put the plan in a message or a document | PNG or SVG image |
+| Work with a drafter, a surveyor, an engineer | DXF |
+| Work with an architect who uses a building model | IFC |
+| Open the house in 3D software | glTF or OBJ |
+| See the house in augmented reality on a phone | USDZ |
+| Print a scale model in 3D | STL or 3MF, with a scale to choose |
 
-- `export.dxf`: 2D plan for drawing software.
-- `export.ifc`: building information model (BIM).
-- `export.gltf` and `export.obj`: 3D model.
-- `export.usdz`: 3D model for phones and tablets.
-- `export.print3d`: model for 3D printing (STL or 3MF); its scale is required.
-- `bcf.export`: issues to share with the other parties.
-- `view.export`: SVG or PNG image of a plan, an elevation or a section.
+## Print
 
-The formats read and written are listed by `io.formats.list`.
+**{{t:menu-file-print}}** (Ctrl+P) prints the ticked sheets; keep the actual size (100 %) so that the
+scale is right.
 
-See also: [sheets](feuilles.md).
+Commands for an assistant: `export.pdf`, `view.export`, `export.dxf`, `export.ifc`,
+`export.gltf`, `io.formats.list`.
+
+See also: [layout](feuilles.md), [importing](importer.md).

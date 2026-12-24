@@ -5224,9 +5224,9 @@ Sortie de la commande :
 {
   "results": [
     {
-      "excerpt": "Ajouter un niveau Un projet commence avec un rez-de-chaussée. Ajoutez un étage ou un sous-sol avec level.create : hauteur d'étage et épaisseur de plancher se règlent…",
+      "excerpt": "…combles s'ajoutent dans le panneau {{t:panel-levels-name}}. Ajouter un niveau Ouvrez le panneau {{t:panel-levels-name}} : bouton + à droite, ou menu {{t:menu-view-panels}}.…",
       "help_id": "guide.levels",
-      "score": 11,
+      "score": 10,
       "title": "Niveaux"
     }
   ]
