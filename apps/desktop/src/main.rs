@@ -225,9 +225,9 @@ impl Shell {
                 // Le temps que leur page s'affiche, pour la capture.
                 std::thread::sleep(Duration::from_millis(15000));
                 if let Some(w) = app.get_webview_window(PREFS) {
-                    let _ = w.eval("document.querySelector('.prefs').scrollTo(0, 1e6)");
+                    let _ = w.eval("setInterval(() => document.querySelector('.prefs')?.scrollTo(0, 1e6), 300)");
                 }
-                std::thread::sleep(Duration::from_millis(3000));
+                std::thread::sleep(Duration::from_millis(15000));
             }
             let title_bars: BTreeMap<String, Option<i64>> = app
                 .iter()
