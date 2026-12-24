@@ -301,7 +301,6 @@ jobs:
             apps/desktop/target/universal-apple-darwin/release/bundle/dmg/*.dmg
       # À part : cette construction comptait dans les dix minutes de l'essai et le faisait expirer.
       - name: CLI de l'essai de démarrage
-        if: runner.os != 'Windows'
         run: cargo build --release --locked -p plancraft-cli --target-dir apps/desktop/target
       # macOS : essai du .dmg monté (sans la quarantaine ni le message d'un fichier téléchargé).
       - name: Essai de démarrage
@@ -315,8 +314,26 @@ jobs:
           else
             PLANCRAFT_APP=apps/desktop/target/release/plancraft apps/desktop/tests/smoke.sh sortie-desktop
           fi | tee -a "$GITHUB_STEP_SUMMARY"
+      # Double-clic sur un .plancraft : le système choisit PlanCraft et le projet s'ouvre (S25.9).
+      - name: Double-clic sur un projet
+        if: runner.os != 'Windows'
+        timeout-minutes: 10
+        run: |
+          export PLANCRAFT_CLI="$PWD/apps/desktop/target/release/plancraft-cli"
+          if [ "$RUNNER_OS" = macOS ]; then
+            scripts/ci/open_with_macos.sh apps/desktop/target/universal-apple-darwin/release/bundle/dmg/*.dmg sortie-desktop
+          else
+            scripts/ci/open_with_linux.sh apps/desktop/target/release/bundle/deb/*.deb sortie-desktop
+          fi | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Double-clic sur un projet (Windows)
+        if: runner.os == 'Windows'
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          ./scripts/ci/open_with_windows.ps1 -Setup (Get-Item apps/desktop/target/release/bundle/nsis/*-setup.exe).FullName `
+            -Cli "$PWD/apps/desktop/target/release/plancraft-cli.exe" -Out sortie-desktop
       - uses: actions/upload-artifact@v4
-        if: always() && runner.os != 'Windows'
+        if: always()
         with:
           name: desktop-essai-${{ runner.os }}
           path: sortie-desktop/

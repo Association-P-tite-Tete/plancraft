@@ -229,6 +229,8 @@ jobs:
           cargo build --release --locked -p plancraft-cli --target-dir apps/desktop/target
           PLANCRAFT_CLI=apps/desktop/target/release/plancraft-cli scripts/ci/smoke_dmg.sh dist/*.dmg sortie-desktop \
             | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANCRAFT_CLI="$PWD/apps/desktop/target/release/plancraft-cli" scripts/ci/open_with_macos.sh dist/*.dmg sortie-desktop \
+            | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: failure() && runner.os == 'macOS'
         with:
