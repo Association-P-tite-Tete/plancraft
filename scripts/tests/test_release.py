@@ -50,6 +50,23 @@ class Version(unittest.TestCase):
         self.assertTrue(release.check_version("0.2.0", tree("0.2.0")))
         self.assertTrue(release.check_version("v0.2", tree("0.2.0")))
 
+    def test_changement_de_version(self):
+        root = tree("0.2.0")
+        (root / "crates/a").mkdir(parents=True)
+        dep = root / "crates/a/Cargo.toml"
+        dep.write_text('[dependencies]\nplancraft-geom = { version = "0.2.0", path = "../g" }\nautre = { version = "0.2.0" }\n')
+        lock = root / "Cargo.lock"
+        lock.write_text('name = "plancraft-geom"\nversion = "0.2.0"\n\nname = "autre"\nversion = "0.2.0"\n')
+        for f in ("apps/desktop/tauri.conf.json", "apps/desktop/ui/package.json", "apps/web/package.json"):
+            (root / f).write_text(json.dumps({"name": "x", "version": "0.2.0"}, indent=2))
+        self.assertEqual(len(release.set_version("0.3.0", root)), 7)
+        self.assertEqual(release.check_version("v0.3.0", root), [])
+        self.assertIn('plancraft-geom = { version = "0.3.0"', dep.read_text())
+        self.assertIn('autre = { version = "0.2.0"', dep.read_text())
+        self.assertEqual(lock.read_text().count("0.2.0"), 1)
+        with self.assertRaises(ValueError):
+            release.set_version("0.3", root)
+
 
 class Notes(unittest.TestCase):
     PRS = [
@@ -79,6 +96,14 @@ class Notes(unittest.TestCase):
         self.assertIn("« Ouvrir quand même »", text)
         self.assertNotIn("« Ouvrir quand même »", release.notes("v0.2.0", self.PRS, ["Windows (MSI, NSIS)"]))
         self.assertNotIn("non signé", release.notes("v0.2.0", self.PRS, []))
+
+    def test_texte_de_presentation_en_tete(self):
+        root = tree("0.2.0")
+        (root / "docs/releases").mkdir(parents=True)
+        (root / "docs/releases/v0.2.0.md").write_text("Le double-clic marche.\n")
+        text = release.notes("v0.2.0", self.PRS, [], root)
+        self.assertLess(text.index("Le double-clic marche."), text.index("(#10)"))
+        self.assertNotIn("Le double-clic marche.", release.notes("v0.2.1", self.PRS, [], root))
 
     def test_titre_epique_depuis_docs(self):
         self.assertIn("Parcours complet", release.epic_title("E24"))

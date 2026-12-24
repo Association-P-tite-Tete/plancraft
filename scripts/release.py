@@ -5,11 +5,14 @@ Sous-commandes :
   check-version <étiquette>        REQ-13 : l'étiquette vX.Y.Z[-pré] doit égaler la version du
                                    workspace, de l'application de bureau, de tauri.conf.json et
                                    des deux package.json ; sinon code 1, avant toute construction.
+  set-version <X.Y.Z>              Écrit la version dans les fichiers ci-dessus, dans les dépendances
+                                   entre crates et dans les verrous Cargo et npm.
   notes --tag T [--prs F] [--unsigned-dir D] [--out F]
                                    REQ-11 : notes de version depuis les PR fusionnées depuis
                                    l'étiquette précédente, groupées par épique d'après le préfixe
                                    du titre (« S24.1 … » → E24) ; REQ-09 : liste des installateurs
                                    non signés. Sans --prs, les PR sont lues par l'API GitHub (gh).
+                                   docs/releases/<étiquette>.md, s'il existe, est mis en tête.
   merge-sbom <sortie> <entrée>...  REQ-10 : un SBOM CycloneDX unique de l'application de bureau
                                    (composants Rust et npm), sans doublons.
   check-sbom <fichier>             REQ-10 : le SBOM contient des composants cargo et npm.
@@ -74,6 +77,38 @@ def check_version(tag: str, root: pathlib.Path = ROOT) -> list[str]:
     ]
 
 
+def set_version(new: str, root: pathlib.Path = ROOT) -> list[str]:
+    """Remplace la version du workspace partout où elle est écrite ; rend les fichiers modifiés."""
+    if not TAG_RE.match(f"v{new}"):
+        raise ValueError(f"version « {new} » : forme attendue X.Y.Z ou X.Y.Z-pré")
+    old = re.escape(versions(root)["Cargo.toml"] or "")
+    # Manifeste : version du paquet, puis dépendance vers une crate du dépôt.
+    toml = [
+        (rf'(?m)^(version\s*=\s*"){old}(")', 0),
+        (rf'(?m)^(plancraft-[\w-]+\s*=\s*\{{[^}}\n]*version\s*=\s*"){old}(")', 0),
+    ]
+    lock = [(rf'(name = "plancraft-[\w-]+"\nversion = "){old}(")', 0)]
+    conf = [(rf'(?m)^(  "version":\s*"){old}(")', 1)]
+    # Verrou npm : la version du paquet y est écrite deux fois, en tête du fichier.
+    npm = [(rf'("name": "plancraft-[\w-]+",\n\s*"version":\s*"){old}(")', 2)]
+    jobs = [(f, toml) for f in [root / "Cargo.toml", root / "apps/desktop/Cargo.toml", *sorted(root.glob("crates/*/Cargo.toml"))]]
+    jobs += [(root / d / "Cargo.lock", lock) for d in (".", "apps/desktop", "fuzz")]
+    jobs += [(root / "apps/desktop/tauri.conf.json", conf)]
+    for d in ("apps/desktop/ui", "apps/web"):
+        jobs += [(root / d / "package.json", conf), (root / d / "package-lock.json", npm)]
+    changed = []
+    for path, rules in jobs:
+        if not path.exists():
+            continue
+        before = after = path.read_text(encoding="utf-8")
+        for pattern, count in rules:
+            after = re.sub(pattern, rf"\g<1>{new}\g<2>", after, count=count)
+        if after != before:
+            path.write_text(after, encoding="utf-8")
+            changed.append(str(path.relative_to(root)))
+    return changed
+
+
 # --- Notes de version -------------------------------------------------------------------------
 
 STORY_RE = re.compile(r"^\s*S(\d{1,2})\.\d+\b")
@@ -104,6 +139,9 @@ def notes(tag: str, prs: list[dict], unsigned: list[str], root: pathlib.Path = R
         groups.setdefault(epic_of(pr["title"]), []).append(pr)
     keys = sorted(k for k in groups if k != OTHER) + ([OTHER] if OTHER in groups else [])
     lines = [f"# PlanCraft {tag}", ""]
+    intro = root / "docs" / "releases" / f"{tag}.md"
+    if intro.exists():
+        lines += [intro.read_text(encoding="utf-8").strip(), "", "# Liste des changements", ""]
     if not prs:
         lines += ["Aucune PR fusionnée depuis la version précédente.", ""]
     for k in keys:
@@ -196,6 +234,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("check-version")
     a.add_argument("tag")
+    a = sub.add_parser("set-version")
+    a.add_argument("version")
     a = sub.add_parser("notes")
     a.add_argument("--tag", required=True)
     a.add_argument("--repo", default="Association-P-tite-Tete/plancraft")
@@ -218,6 +258,10 @@ def main(argv: list[str] | None = None) -> int:
         if not errors:
             print(f"version {args.tag} cohérente : {', '.join(versions())}")
         return 1 if errors else 0
+    if args.cmd == "set-version":
+        for f in set_version(args.version):
+            print(f)
+        return 0
     if args.cmd == "notes":
         prs = json.loads(pathlib.Path(args.prs).read_text()) if args.prs else fetch_prs(args.repo, args.tag)
         unsigned = []
