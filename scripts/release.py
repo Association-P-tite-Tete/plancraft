@@ -259,8 +259,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f"version {args.tag} cohérente : {', '.join(versions())}")
         return 1 if errors else 0
     if args.cmd == "set-version":
-        for f in set_version(args.version):
-            print(f)
+        try:
+            changed = set_version(args.version)
+        except ValueError as e:
+            print(f"::error::{e}")
+            return 1
+        print("\n".join(changed))
         return 0
     if args.cmd == "notes":
         prs = json.loads(pathlib.Path(args.prs).read_text()) if args.prs else fetch_prs(args.repo, args.tag)

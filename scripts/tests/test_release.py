@@ -66,6 +66,7 @@ class Version(unittest.TestCase):
         self.assertEqual(lock.read_text().count("0.2.0"), 1)
         with self.assertRaises(ValueError):
             release.set_version("0.3", root)
+        self.assertEqual(release.main(["set-version", "0.3"]), 1)
 
 
 class Notes(unittest.TestCase):
