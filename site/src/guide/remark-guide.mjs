@@ -46,6 +46,8 @@ export function remarkGuide() {
         const [a, d, b] = [c[i], c[i + 1], c[i + 2]];
         if (a.type === "text" && a.value.endsWith("{{t") && d.type === "textDirective" && b.type === "text" && b.value.startsWith("}}")) {
           c.splice(i, 3, { type: "text", value: `${a.value}:${d.name}${b.value}` });
+          // Le texte recollé peut ouvrir la balise suivante : il est repris au tour suivant.
+          i--;
         }
       }
     });
@@ -54,6 +56,7 @@ export function remarkGuide() {
         if (!(key in strings)) throw new Error(`${where} : clé d'interface inconnue {{t:${key}}}`);
         return strings[key];
       });
+      if (node.value.includes("{{t")) throw new Error(`${where} : balise de libellé non remplacée « ${node.value} »`);
     });
     visit(tree, "link", (node) => {
       const m = /^([a-z0-9_-]+)\.md(#.*)?$/.exec(node.url);
