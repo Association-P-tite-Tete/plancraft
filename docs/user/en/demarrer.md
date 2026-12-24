@@ -52,5 +52,5 @@ or an AI assistant.
 Ctrl+, opens the preferences: language, units of new projects, theme, automatic backup. Simple
 mode hides advanced settings (`mode.set`).
 
-Next page: [your first plan](premierplan.md), step by step. See also: [shortcuts](raccourcis.md),
-[browser or desktop](versions.md).
+Next page: [your first plan](premierplan.md), step by step. See also: [walls](murs.md),
+[shortcuts](raccourcis.md), [browser or desktop](versions.md).

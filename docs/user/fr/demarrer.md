@@ -55,5 +55,5 @@ ligne de commande ou par un assistant IA.
 Ctrl+, ouvre les préférences : langue, unités des nouveaux projets, thème, sauvegarde
 automatique. Le mode simple masque les réglages avancés (`mode.set`).
 
-Page suivante : [votre premier plan](premierplan.md), pas à pas. Voir aussi : [raccourcis](raccourcis.md),
-[navigateur ou bureau](versions.md).
+Page suivante : [votre premier plan](premierplan.md), pas à pas. Voir aussi : [murs](murs.md),
+[raccourcis](raccourcis.md), [navigateur ou bureau](versions.md).
