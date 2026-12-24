@@ -5,7 +5,7 @@ import App from "./App.svelte";
 import { setBackend, api } from "./lib/api.js";
 import { appState, fakeBackend, declaredPanels, defaultLayout } from "./fixtures.js";
 import { PANELS, loader } from "../../../shared/ui/panels/registry.js";
-import { panelsOf, close, open } from "../../../shared/ui/panels/layout.js";
+import { panelsOf, close, open, showsInspector } from "../../../shared/ui/panels/layout.js";
 import panelsData from "../../../../data/ui/panels.json";
 
 let backend;
@@ -20,7 +20,7 @@ describe("hôte de panneaux (S24.2)", () => {
     await waitFor(() => expect(container.querySelector("[data-slot=right]")).toBeTruthy());
     const tabs = [...container.querySelectorAll("[data-panel-tab]")].map((e) => e.dataset.panelTab);
     expect(tabs).toEqual(["inspector", "library", "journal"]);
-    expect(container.querySelector("[data-panel-tab=inspector] .pick").getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelector("[data-panel-tab=inspector] .pick").getAttribute("aria-selected")).toBe("true");
     await waitFor(() => expect(container.querySelector("[data-panel-id=library] [aria-label]")).toBeTruthy());
   });
 
@@ -41,6 +41,42 @@ describe("hôte de panneaux (S24.2)", () => {
       await fireEvent.click(container.querySelector(`[data-panel-tab=${id}] .pick`));
       await waitFor(() => expect(visible()).toEqual([id]));
     }
+  });
+
+  it("flèches, Début et Fin passent d'un onglet à l'autre", async () => {
+    const state = appState();
+    backend = fakeBackend(state);
+    const call = backend.call;
+    backend.call = (name, args) => {
+      if (args?.command === "ui.layout.set") state.layout = args.args;
+      return call(name, args);
+    };
+    setBackend(backend);
+    const { container } = render(App, { panel: "side" });
+    const tab = (id) => container.querySelector(`[data-panel-tab=${id}] [role=tab]`);
+    await waitFor(() => expect(tab("inspector")).toBeTruthy());
+    for (const [key, id] of [["ArrowRight", "library"], ["End", "journal"], ["ArrowRight", "inspector"], ["ArrowLeft", "journal"], ["Home", "inspector"]]) {
+      await fireEvent.keyDown(container.querySelector("[role=tab][aria-selected=true]"), { key });
+      await waitFor(() => expect(tab(id).getAttribute("aria-selected")).toBe("true"));
+      expect(document.activeElement).toBe(tab(id));
+      expect(container.querySelector(`#${tab(id).getAttribute("aria-controls")}`).hidden).toBe(false);
+    }
+  });
+
+  it("choisir un objet ramène l'inspecteur depuis Bibliothèque ou Journal, pas après une création", () => {
+    const shown = declaredPanels().filter((p) => ["inspector", "library", "outline"].includes(p.id));
+    const none = appState({ selection_count: 0, inspector: null });
+    const one = appState();
+    expect(showsInspector(none, one, "library", shown)).toBe(true);
+    expect(showsInspector(none, one, "outline", shown)).toBe(false);
+    expect(showsInspector(one, one, "library", shown)).toBe(false);
+    expect(showsInspector(one, none, "library", shown)).toBe(false);
+    expect(showsInspector(null, one, "library", shown)).toBe(false);
+    expect(showsInspector(none, one, "library", [])).toBe(false);
+    const placed = { ...one, status: { ...one.status, history_len: 5, history_applied: 5 } };
+    expect(showsInspector(none, placed, "library", shown)).toBe(false);
+    const drawing = { ...one, status: { ...one.status, tool: "place" } };
+    expect(showsInspector(none, drawing, "library", shown)).toBe(false);
   });
 
   it("onglet actif masqué par le mode : le premier panneau visible prend sa place", async () => {

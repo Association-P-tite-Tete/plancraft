@@ -7,7 +7,7 @@
   // hauteur ; les autres restent montés et gardent leur état (recherche, défilement).
   import Icon from "../Icon.svelte";
   import { loader } from "./registry.js";
-  import { panelsOf, close, open, activate } from "./layout.js";
+  import { panelsOf, close, open, activate, showsInspector } from "./layout.js";
 
   let { place, panels = [], layout = null, state: app, t, run, onLayout = () => {} } = $props();
 
@@ -18,6 +18,16 @@
   // L'onglet enregistré peut être masqué (mode simple) : le premier visible prend sa place.
   let active = $derived((shown.find((p) => p.id === layout?.active?.[place]) ?? shown[0])?.id);
   let menu = $state(false);
+  const tabId = (id) => `panel-tab-${place}-${id}`;
+  const bodyId = (id) => `panel-body-${place}-${id}`;
+
+  // Choisir un objet dans le plan montre ses propriétés, même depuis la Bibliothèque.
+  let before = null;
+  $effect(() => {
+    const now = app;
+    if (before !== now && showsInspector(before, now, active, shown)) pick("inspector");
+    before = now;
+  });
 
   // Échap ferme le menu, les flèches le parcourent (S14.14/REQ-01).
   function menuKeys(e) {
@@ -33,16 +43,32 @@
     e.stopPropagation();
   }
 
+  // Flèches, Début et Fin passent d'un onglet à l'autre (modèle « tabs » de l'ARIA).
+  function tabKeys(e) {
+    const i = shown.findIndex((p) => p.id === active);
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: shown.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const id = shown[(to + shown.length) % shown.length].id;
+    e.currentTarget.closest(".tabs").querySelector(`[data-panel-tab="${id}"] .pick`)?.focus();
+    pick(id);
+  }
+
   function pick(id) {
     if (id !== active) onLayout(activate(layout, place, id));
   }
 </script>
 
 <div class="host" data-slot={place}>
-  <div class="tabs" role="group" aria-label={t("menu-view-panels")}>
+  <div class="tabs">
+    <!-- Les boutons « fermer » ne sont pas des onglets : la liste ne possède que les onglets. -->
+    {#if shown.length}
+      <span role="tablist" aria-label={t("menu-view-panels")} aria-owns={shown.map((p) => tabId(p.id)).join(" ")}></span>
+    {/if}
     {#each shown as p (p.id)}
       <span class="tab" class:shown={p.id === active} data-panel-tab={p.id}>
-        <button type="button" class="pick" aria-pressed={p.id === active} onclick={() => pick(p.id)} title={p.name}>
+        <button type="button" class="pick" role="tab" id={tabId(p.id)} aria-selected={p.id === active} aria-controls={bodyId(p.id)} tabindex={p.id === active ? 0 : -1} onclick={() => pick(p.id)} onkeydown={tabKeys} title={p.name}>
           <Icon id={p.icon} size={16} />
           <span>{p.name}</span>
         </button>
@@ -85,7 +111,7 @@
   </div>
   {#each shown as p (p.id)}
     {@const load = loader(p.component)}
-    <div class="body {p.id}" data-panel-id={p.id} data-active={p.id === active} hidden={p.id !== active}>
+    <div class="body {p.id}" role="tabpanel" id={bodyId(p.id)} aria-labelledby={tabId(p.id)} data-panel-id={p.id} data-active={p.id === active} hidden={p.id !== active}>
       {#if load}
         {#await load() then mod}
           <mod.default state={app} {t} {run} />

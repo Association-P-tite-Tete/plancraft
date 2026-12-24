@@ -122,8 +122,8 @@ pub fn run(app: &AppHandle, name: &str) {
                     tauri::WebviewUrl::App("index.html#prefs".into()),
                 )
                 .title(s.t("prefs-title"))
-                .inner_size(560.0, 640.0)
-                .build();
+                .inner_size(560.0, 640.0);
+                let r = crate::below_title_bar(r).build();
                 if let Err(e) = r {
                     eprintln!("plancraft : fenêtre Préférences : {e}");
                 }
@@ -467,8 +467,8 @@ fn open_compare(app: &AppHandle) {
         )
         .title(title)
         .inner_size(1200.0, 640.0)
-        .min_inner_size(640.0, 400.0)
-        .build();
+        .min_inner_size(640.0, 400.0);
+        let r = crate::below_title_bar(r).build();
         if let Err(e) = r {
             eprintln!("fenêtre de comparaison : {e}");
         }
