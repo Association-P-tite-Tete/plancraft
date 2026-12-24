@@ -341,3 +341,135 @@ fn lucarne_au_dessus_d_une_fenetre_du_mur() {
     assert!(!glazed(&t, &d1), "fenêtre qui monte dans la lucarne");
     assert!(glazed(&t, &d2));
 }
+
+/// Jacobine de 1,20 × 1,00 m, sous-face des pans à 2,50 m à la façade, posée à `y` (la face
+/// extérieure du mur est à 0), et morceau de façade plus haut que l'égout, percé par `opening`.
+fn hanging(y: f64, opening: Value) -> (T, String, String) {
+    let mut t = T::new("hip");
+    let (d1, _, _) = t.dress();
+    let roof = t.roof.clone();
+    t.ok("roof.update", json!({"roof_id": roof, "base_height": 2500}));
+    t.ok(
+        "dormer.update",
+        json!({"dormer_id": d1, "position": [5800, y], "height_mm": if y > 100.0 { 800 } else { 1000 }}),
+    );
+    let level = t.level.clone();
+    let wall = t.ok(
+        "wall.create",
+        json!({"level_id": level, "points": [[5100, 100], [6500, 100]], "thickness": 200, "height": 3600}),
+    )["wall_ids"][0]
+        .clone();
+    let (name, mut input) = (
+        opening["command"].as_str().unwrap().to_owned(),
+        opening["input"].clone(),
+    );
+    input["wall_id"] = wall.clone();
+    t.ok(&name, input);
+    (t, d1, wall.as_str().unwrap().to_owned())
+}
+
+/// Objet et catégorie vus de face, depuis la rue, au point `(x, z)`.
+fn seen(t: &T, x: f64, z: f64) -> (String, String) {
+    let s = scene_3d(t.project(), &View3d::default());
+    let (k, _) = s
+        .pick([x, -5000.0, z], [0.0, 1.0, 0.0])
+        .expect("rien devant");
+    (s.parts[k].object_id.to_string(), s.parts[k].category.into())
+}
+
+/// Lucarne pendante : du bas au haut de la baie, on voit la vitre de la fenêtre du mur, en 3D et
+/// en façade, que la lucarne soit au nu du mur, en avant ou en retrait.
+#[test]
+fn lucarne_pendante_vitre_visible() {
+    use plancraft_geom::elevation::SurfaceKind;
+    for y in [-200.0, -30.0, 0.0, 250.0, 450.0] {
+        let (mut t, d1, wall) = hanging(
+            y,
+            json!({"command": "window.place", "input": {"offset": 250, "width": 900, "height": 1900, "sill": 1400, "kind": "double"}}),
+        );
+        let window = t.project().levels[0]
+            .walls
+            .iter()
+            .find(|w| w.id.to_string() == wall)
+            .unwrap()
+            .openings[0]
+            .id;
+        // Au-dessus du mur bas de la maison (2,50 m) : égout, pied de la lucarne, linteau à 3,30 m.
+        for z in [2560.0, 2700.0, 3000.0, 3180.0] {
+            assert_eq!(
+                seen(&t, 5600.0, z),
+                (window.to_string(), "glass".into()),
+                "lucarne à {y}, hauteur {z}"
+            );
+        }
+        let id = t.ok(
+            "elevation.create",
+            json!({"kind": "facade", "direction": "south"}),
+        );
+        let e = t
+            .project()
+            .elevations
+            .last()
+            .unwrap_or_else(|| panic!("{id}"));
+        let d = plancraft_geom::elevation::drawing(t.project(), e, "fr").unwrap();
+        let top = d
+            .fills
+            .iter()
+            .filter(|f| f.surface.kind == SurfaceKind::Glass && f.surface.object_id == window)
+            .flat_map(|f| f.polygons.iter().flatten())
+            .map(|q| q[1])
+            .fold(0.0, f64::max);
+        assert!(top > 3180.0, "façade, lucarne à {y} : vitre jusqu'à {top}");
+        assert!(
+            !d.fills
+                .iter()
+                .any(|f| f.surface.kind == SurfaceKind::Glass
+                    && f.surface.object_id.to_string() == d1)
+        );
+    }
+}
+
+/// Ce qui ne monte pas vraiment dans la lucarne ne lui retire pas sa fenêtre : baie qui la touche
+/// à peine, niche, fenêtre d'un mur intérieur parallèle. Une porte qui y monte est sa baie.
+#[test]
+fn lucarne_garde_sa_fenetre() {
+    let own = |t: &T, d: &str| {
+        let s = scene_3d(t.project(), &View3d::default());
+        // Milieu de la hauteur de la lucarne.
+        let (k, _) = s
+            .pick([5700.0, -5000.0, 3300.0], [0.0, 1.0, 0.0])
+            .expect("rien devant");
+        s.parts[k].object_id.to_string() == d && s.parts[k].category == "glass"
+    };
+    let (t, d1, _) = hanging(
+        0.0,
+        json!({"command": "window.place", "input": {"offset": 250, "width": 900, "height": 1450, "sill": 1400, "kind": "double"}}),
+    );
+    assert!(own(&t, &d1), "baie de 45 mm dans la lucarne");
+    let (t, d1, _) = hanging(
+        0.0,
+        json!({"command": "niche.place", "input": {"offset": 250, "width": 900, "height": 1900, "sill": 1400, "depth": 80, "side": "right"}}),
+    );
+    assert!(own(&t, &d1), "niche");
+    let (t, d1, _) = hanging(
+        0.0,
+        json!({"command": "door.place", "input": {"offset": 250, "width": 900, "height": 3300, "kind": "swing"}}),
+    );
+    assert!(!own(&t, &d1), "porte qui monte dans la lucarne");
+
+    // Mur porteur parallèle, juste derrière une façade sans fenêtre.
+    let mut t = T::new("hip");
+    let (d1, _, _) = t.dress();
+    let (roof, level) = (t.roof.clone(), t.level.clone());
+    t.ok("roof.update", json!({"roof_id": roof, "base_height": 2500}));
+    let wall = t.ok(
+        "wall.create",
+        json!({"level_id": level, "points": [[5100, 350], [6500, 350]], "thickness": 200, "height": 3600}),
+    )["wall_ids"][0]
+        .clone();
+    t.ok(
+        "window.place",
+        json!({"wall_id": wall, "offset": 250, "width": 900, "height": 1900, "sill": 1400, "kind": "double"}),
+    );
+    assert!(own(&t, &d1), "mur intérieur parallèle");
+}

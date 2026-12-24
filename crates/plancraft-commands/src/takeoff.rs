@@ -384,14 +384,14 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
             .dormers
             .iter()
             .filter(|d| d.plane == pan.edge)
-            .map(|d| &d.footprint)
+            .map(|d| &d.opening)
             .chain(
                 g.windows
                     .iter()
                     .filter(|w| w.plane == pan.edge)
                     .map(|w| &w.footprint),
             )
-            .map(|fp| ring_area(fp) / cos / 1e6)
+            .map(|ring| pan.covered_area(ring) / cos / 1e6)
             .filter(|a| threshold.is_none_or(|t| *a > t))
             .sum();
         let net = gross - openings;
@@ -434,13 +434,16 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
         (ArcKind::Rake, "rake"),
         (ArcKind::Eave, "eave"),
     ] {
-        let l: f64 = g
-            .lines
-            .iter()
-            .filter(|a| a.kind == kind)
-            .map(len3)
-            .sum::<f64>()
-            / 1000.0;
+        // Un égout s'arrête aux lucarnes qui l'interrompent.
+        let l = if kind == ArcKind::Eave {
+            g.eave_runs().iter().sum::<f64>()
+        } else {
+            g.lines
+                .iter()
+                .filter(|a| a.kind == kind)
+                .map(len3)
+                .sum::<f64>()
+        } / 1000.0;
         if l > 0.0 {
             out.extend(roof_line(
                 c,
@@ -454,14 +457,9 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
             ));
         }
     }
-    // Zinguerie : gouttières le long des égouts, descentes par tranche d'égout.
-    let eaves: Vec<f64> = g
-        .lines
-        .iter()
-        .filter(|a| a.kind == ArcKind::Eave)
-        .map(|a| len3(a) / 1000.0)
-        .filter(|l| *l > 1e-6)
-        .collect();
+    // Zinguerie : gouttières le long des égouts, interrompues par les lucarnes à cheval ;
+    // descentes par tranche de gouttière continue.
+    let eaves: Vec<f64> = g.eave_runs().iter().map(|l| l / 1000.0).collect();
     if !eaves.is_empty() {
         out.extend(roof_line(
             c,

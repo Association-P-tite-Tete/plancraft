@@ -185,7 +185,7 @@ fn covered(p: Point, dir: Point, lo: f64, hi: f64, pieces: &[Vec<Point>]) -> Vec
 }
 
 /// Intervalles moins `[c0, c1]`.
-fn cut(ivs: &[[f64; 2]], c0: f64, c1: f64) -> Vec<[f64; 2]> {
+pub(crate) fn cut(ivs: &[[f64; 2]], c0: f64, c1: f64) -> Vec<[f64; 2]> {
     let mut out = Vec::new();
     for &[a, b] in ivs {
         if c1 <= a || c0 >= b {
@@ -244,12 +244,24 @@ fn traditional(g: &RoofGeometry, f: &Framing, out: &mut FramingGeometry) {
         let wp = section(f, MemberKind::WallPlate);
         let zw = g.eave_z - dz - wp.height / 2.0;
         let off = scale(n, wp.width / 2.0);
-        out.members.push(Member {
-            kind: MemberKind::WallPlate,
-            a: p3(add(e.a, off), zw),
-            b: p3(add(e.b, off), zw),
-            section: wp,
-        });
+        // Interrompue au droit d'une lucarne à cheval sur l'égout, où le mur monte plus haut.
+        let mut plates = vec![[0.0, s_of(&e.b)]];
+        for x in &g.dormers {
+            if x.plane == pan.edge && x.breaks_eave {
+                let s = x.opening.iter().map(s_of);
+                let lo = s.clone().fold(f64::INFINITY, f64::min);
+                let hi = s.fold(f64::NEG_INFINITY, f64::max);
+                plates = cut(&plates, lo, hi);
+            }
+        }
+        for [s0, s1] in plates {
+            out.members.push(Member {
+                kind: MemberKind::WallPlate,
+                a: p3(add(at(s0, 0.0), off), zw),
+                b: p3(add(at(s1, 0.0), off), zw),
+                section: wp,
+            });
+        }
         // Pannes intermédiaires : portées horizontales des chevrons au plus `span`.
         let pu = section(f, MemberKind::Purlin);
         let run = umax.max(0.0);
@@ -272,7 +284,7 @@ fn traditional(g: &RoofGeometry, f: &Framing, out: &mut FramingGeometry) {
             .dormers
             .iter()
             .filter(|x| x.plane == pan.edge)
-            .map(|x| &x.footprint)
+            .map(|x| &x.opening)
             .chain(
                 g.windows
                     .iter()
