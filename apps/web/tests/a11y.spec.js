@@ -382,7 +382,10 @@ test("REQ-08 : liste des objets, flèches puis Entrée, choisi dans la vue et l'
   await expect(second).toHaveAttribute("aria-selected", "true");
   await expect(second).toContainText("Mur");
   expect((await read(page, "selection.get")).object_ids).toEqual([await second.getAttribute("data-object")]);
+  await page.locator("[data-panel-tab=inspector] .pick").click();
   await expect(page.locator(".inspector [data-field]").first()).toBeVisible();
+  await page.locator("[data-panel-tab=outline] .pick").click();
+  await page.locator("[data-outline-list]").focus();
   // Maj+Entrée ajoute, le filtre réduit la liste.
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Shift+Enter");

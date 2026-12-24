@@ -101,6 +101,9 @@ done
 if [ -s "$report" ] && [ -n "$xvfb" ] && command -v import >/dev/null; then
   import -window root "$out/smoke.png" || true
 fi
+if [ -s "$report" ] && [ "$(uname)" = "Darwin" ]; then
+  screencapture -x "$out/smoke.png" || true
+fi
 if ! [ -s "$report" ]; then
   kill "$pid" 2>/dev/null || true
   [ -n "$xvfb" ] && kill "$xvfb" 2>/dev/null

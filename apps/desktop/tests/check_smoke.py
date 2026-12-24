@@ -22,6 +22,9 @@ def problems(r):
     frame = r.get("frame")
     if not frame or frame[0] < 100 or frame[1] < 100:
         out.append(f"image de la vue : {frame}")
+    # macOS : contenu étendu sous la barre de titre, donc barre d'outils couverte.
+    if r.get("os") == "macos" and not (r.get("title_bar") or 0) > 0:
+        out.append(f"contenu de la fenêtre sous la barre de titre : {r.get('title_bar')}")
     if not (r.get("levels") or {}).get("levels"):
         out.append("sélecteur de niveau vide")
     if r.get("scenario"):

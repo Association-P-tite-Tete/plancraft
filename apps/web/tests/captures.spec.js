@@ -300,7 +300,7 @@ const SCENES = {
   },
   async demarrer(page) {
     await trade(page, "structure");
-    await panels(page, ["inspector", "journal"]);
+    await panels(page, ["journal", "inspector"]);
     await action(page, "fit");
   },
   async raccourcis(page) {

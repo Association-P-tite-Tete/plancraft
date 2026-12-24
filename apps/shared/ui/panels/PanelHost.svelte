@@ -3,8 +3,8 @@
   // panneaux déclarés que la disposition y place. Chaque panneau a son onglet (icône du
   // manifeste, nom traduit, bouton fermer) ; le menu « Panneaux » rouvre un panneau fermé dans
   // cet emplacement. Ouvrir, fermer ou déplacer enregistre la disposition (`onLayout`, qui
-  // appelle `ui.layout.set`, REQ-09). Les panneaux restent empilés sous leurs onglets tant que
-  // la coquille n'a qu'une webview par emplacement : l'onglet actif est mis en vue.
+  // appelle `ui.layout.set`, REQ-09). Seul le panneau de l'onglet actif est visible, sur toute la
+  // hauteur ; les autres restent montés et gardent leur état (recherche, défilement).
   import Icon from "../Icon.svelte";
   import { loader } from "./registry.js";
   import { panelsOf, close, open, activate } from "./layout.js";
@@ -15,9 +15,9 @@
   let closed = $derived(
     (panels ?? []).filter((p) => !Object.values(layout?.slots ?? {}).some((ids) => ids.includes(p.id))),
   );
-  let active = $derived(layout?.active?.[place] ?? shown[0]?.id);
+  // L'onglet enregistré peut être masqué (mode simple) : le premier visible prend sa place.
+  let active = $derived((shown.find((p) => p.id === layout?.active?.[place]) ?? shown[0])?.id);
   let menu = $state(false);
-  let bodies = {};
 
   // Échap ferme le menu, les flèches le parcourent (S14.14/REQ-01).
   function menuKeys(e) {
@@ -34,8 +34,7 @@
   }
 
   function pick(id) {
-    onLayout(activate(layout, place, id));
-    bodies[id]?.scrollIntoView?.({ block: "nearest" });
+    if (id !== active) onLayout(activate(layout, place, id));
   }
 </script>
 
@@ -86,7 +85,7 @@
   </div>
   {#each shown as p (p.id)}
     {@const load = loader(p.component)}
-    <div class="body {p.id}" data-panel-id={p.id} data-active={p.id === active} bind:this={bodies[p.id]}>
+    <div class="body {p.id}" data-panel-id={p.id} data-active={p.id === active} hidden={p.id !== active}>
       {#if load}
         {#await load() then mod}
           <mod.default state={app} {t} {run} />
@@ -112,10 +111,9 @@
   .more > button { border: none; background: none; padding: 2px 4px; }
   .menu { position: absolute; z-index: 2; right: 0; top: 100%; display: flex; flex-direction: column; background: var(--paper, #fff); border: 1px solid var(--line); }
   .menu button { border: none; background: none; text-align: left; padding: 4px 8px; display: inline-flex; gap: 6px; white-space: nowrap; }
-  .body { overflow: auto; border-bottom: 1px solid var(--line); min-height: 0; }
-  .body.inspector { flex: 1 1 35%; }
-  .body.library { flex: 1 1 40%; }
-  .body.journal { flex: 1 1 25%; display: flex; flex-direction: column; }
-  .body.phases { flex: 0 0 auto; }
+  .body { flex: 1 1 auto; overflow: auto; min-height: 0; }
+  .body[hidden] { display: none; }
+  .body.journal { display: flex; flex-direction: column; }
+  .body.journal[hidden] { display: none; }
   .empty { color: var(--muted); padding: 10px; }
 </style>
