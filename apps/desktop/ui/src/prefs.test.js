@@ -68,4 +68,13 @@ describe("fenêtre Préférences", () => {
     await fireEvent.click(container.querySelector("[data-prefs-reset=appearance]"));
     expect(b.calls).toContainEqual(["ui_reset_prefs", { keys: ["theme"] }]);
   });
+
+  it("le formulaire défile lui-même : la page du bureau ne défile pas (app.css)", async () => {
+    setBackend(backend());
+    const { container } = render(App, { panel: "prefs" });
+    await waitFor(() => expect(container.querySelector("[data-prefs]")).toBeTruthy());
+    const style = getComputedStyle(container.querySelector("[data-prefs]"));
+    expect(style.overflowY).toBe("auto");
+    expect(style.minHeight).toMatch(/^0/);
+  });
 });

@@ -24,6 +24,33 @@ describe("hôte de panneaux (S24.2)", () => {
     await waitFor(() => expect(container.querySelector("[data-panel-id=library] [aria-label]")).toBeTruthy());
   });
 
+  it("REQ-08 : cliquer un onglet montre son panneau seul", async () => {
+    // Le moteur factice garde la disposition reçue, comme l'application.
+    const state = appState();
+    backend = fakeBackend(state);
+    const call = backend.call;
+    backend.call = (name, args) => {
+      if (args?.command === "ui.layout.set") state.layout = args.args;
+      return call(name, args);
+    };
+    setBackend(backend);
+    const { container } = render(App, { panel: "side" });
+    const visible = () => [...container.querySelectorAll("[data-panel-id]:not([hidden])")].map((e) => e.dataset.panelId);
+    await waitFor(() => expect(visible()).toEqual(["inspector"]));
+    for (const id of ["library", "journal", "inspector"]) {
+      await fireEvent.click(container.querySelector(`[data-panel-tab=${id}] .pick`));
+      await waitFor(() => expect(visible()).toEqual([id]));
+    }
+  });
+
+  it("onglet actif masqué par le mode : le premier panneau visible prend sa place", async () => {
+    const s = appState();
+    s.layout = { ...defaultLayout(), active: { right: "elec" } };
+    setBackend((backend = fakeBackend(s)));
+    const { container } = render(App, { panel: "side" });
+    await waitFor(() => expect(container.querySelector("[data-panel-id=inspector]:not([hidden])")).toBeTruthy());
+  });
+
   it("REQ-09 : fermer le Journal enregistre la disposition par ui.layout.set", async () => {
     const { container } = render(App, { panel: "side" });
     await waitFor(() => expect(container.querySelector("[data-panel-close=journal]")).toBeTruthy());

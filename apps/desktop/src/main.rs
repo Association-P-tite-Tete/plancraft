@@ -210,6 +210,15 @@ impl Shell {
                     std::thread::sleep(Duration::from_millis(200));
                 }
             }
+            // Hauteur de la fenêtre hors de son contenu (barre de titre), en pixels physiques.
+            let title_bar = shell
+                .app
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .as_ref()
+                .and_then(|app| app.get_window(MAIN))
+                .and_then(|w| Some((w.outer_size().ok()?, w.inner_size().ok()?)))
+                .map(|(outer, inner)| i64::from(outer.height) - i64::from(inner.height));
             let report = {
                 let mut d = shell.desktop();
                 let log: Vec<String> = d.log_rows(0, 1000).into_iter().map(|e| e.command).collect();
@@ -224,6 +233,8 @@ impl Shell {
                     "log": log,
                     "lang": d.lang(),
                     "panels": PANELS,
+                    "os": std::env::consts::OS,
+                    "title_bar": title_bar,
                 })
             };
             let _ = std::fs::write(
@@ -981,8 +992,12 @@ fn main() {
             let window = tauri::window::WindowBuilder::new(app, MAIN)
                 .title(shell.t("app-title"))
                 .inner_size(1280.0, 800.0)
-                .min_inner_size(720.0, 480.0)
-                .build()?;
+                .min_inner_size(720.0, 480.0);
+            // macOS : par défaut, Tauri étend le contenu sous la barre de titre, qui couvrait alors
+            // la barre d'outils. Avec ce style, le contenu commence sous elle.
+            #[cfg(target_os = "macos")]
+            let window = window.title_bar_style(tauri::TitleBarStyle::Transparent);
+            let window = window.build()?;
             // Thème du système (S14.7) : résout le thème `system` de `theme.get`.
             if let Ok(theme) = window.theme() {
                 shell.desktop().set_system_dark(theme == tauri::Theme::Dark);

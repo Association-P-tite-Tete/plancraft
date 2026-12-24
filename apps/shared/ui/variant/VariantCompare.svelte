@@ -92,7 +92,7 @@
 </section>
 
 <style>
-  .compare { padding: 12px; }
+  .compare { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px; }
   h1 { font-size: 1.231rem; margin: 0 0 8px; }
   fieldset { display: flex; flex-wrap: wrap; gap: 12px; border: 0; padding: 0; margin: 0 0 12px; }
   .cards { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 12px; }

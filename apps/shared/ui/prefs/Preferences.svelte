@@ -61,7 +61,8 @@
 {/if}
 
 <style>
-  .prefs { display: grid; gap: var(--space-3, 12px); padding: var(--space-3, 12px); }
+  /* Fenêtre du bureau : la page ne défile pas (app.css), le formulaire défile lui-même. */
+  .prefs { flex: 1 1 auto; min-height: 0; overflow-y: auto; align-content: start; display: grid; gap: var(--space-3, 12px); padding: var(--space-3, 12px); }
   h1 { font-size: 1.1rem; margin: 0; }
   fieldset { display: grid; gap: 6px; border: 1px solid var(--line); border-radius: var(--radius-2, 6px); }
   label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; }
