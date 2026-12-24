@@ -28,8 +28,8 @@ Un escalier relie deux niveaux : ajoutez d'abord l'étage du dessus ([niveaux](n
 2. Cliquez le pied de l'escalier, puis un second point dans le sens de la montée.
 3. Le nombre de marches et la longueur se calculent depuis la hauteur d'étage (`stair.create`).
 
-Sélectionnez ensuite l'escalier pour changer sa largeur ou son giron dans
-**{{t:panel-inspector-name}}**. Le panneau **{{t:panel-checks-name}}** signale un escalier trop raide
+Sélectionnez ensuite l'escalier pour changer sa largeur, son giron ou son niveau d'arrivée
+dans **{{t:panel-inspector-name}}**. Le panneau **{{t:panel-checks-name}}** signale un escalier trop raide
 ([conformité](conformite.md)).
 
 ## Garde-corps et coffrage

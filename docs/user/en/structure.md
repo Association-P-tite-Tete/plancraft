@@ -28,7 +28,8 @@ A stair joins two levels: add the upper floor first ([levels](niveaux.md)).
 2. Click the foot of the stair, then a second point in the climbing direction.
 3. The number of steps and the length are computed from the storey height (`stair.create`).
 
-Then select the stair to change its width or its going in **{{t:panel-inspector-name}}**. The
+Then select the stair to change its width, its going or its arrival level in
+**{{t:panel-inspector-name}}**. The
 **{{t:panel-checks-name}}** panel reports a stair that is too steep ([compliance](conformite.md)).
 
 ## Guardrail and boxing

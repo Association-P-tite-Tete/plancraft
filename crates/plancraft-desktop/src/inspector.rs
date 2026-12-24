@@ -243,8 +243,7 @@ fn choices(prop: &Value, defs: &Value) -> Vec<Choice> {
 }
 
 /// Champ qui désigne un niveau : liste des niveaux du projet par leur nom, pas un identifiant à
-/// saisir. `own` : niveau de l'objet ; un escalier ne
-/// peut pas y arriver.
+/// saisir. `own` : niveau de l'objet, qu'un escalier ne peut pas avoir pour arrivée.
 pub fn name_levels(fields: &mut [Field], levels: &[Level], own: &Value) {
     for f in fields
         .iter_mut()
