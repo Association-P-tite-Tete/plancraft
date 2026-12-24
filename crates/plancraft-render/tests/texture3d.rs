@@ -485,7 +485,7 @@ fn req03_zone_de_revetement_texturee() {
         .as_str()
         .unwrap()
         .to_owned();
-    // Devant du carrelage : motif compté depuis le départ du mur et le plancher.
+    // Devant du carrelage : motif compté depuis le bord de la zone et le plancher.
     let check = |part: &Part, side: f64| {
         let mut seen = 0;
         for k in 0..part.triangles.len() {
@@ -496,7 +496,10 @@ fn req03_zone_de_revetement_texturee() {
             }
             for (i, q) in part.triangles[k].into_iter().zip([a, b, c]) {
                 let uv = part.uvs[i as usize].map(f64::from);
-                assert!((uv[0] - q[0] / side).abs() < 1e-3, "{uv:?} {q:?}");
+                assert!(
+                    (uv[0] - (q[0] - 1200.0) / side).abs() < 1e-3,
+                    "{uv:?} {q:?}"
+                );
                 assert!((uv[1] - q[2] / side).abs() < 1e-3, "{uv:?} {q:?}");
                 seen += 1;
             }
@@ -512,6 +515,60 @@ fn req03_zone_de_revetement_texturee() {
         json!({"object_id": zone, "face": "covering", "scale_mm": 300}),
     );
     check(&t.part(&t.scene(), "finish_zone", &zone), 300.0);
+    // Mur coupé au milieu de la zone : le motif continue d'un morceau à l'autre.
+    t.ok("wall.split", json!({"wall_id": w, "at": 1700}));
+    let s = t.scene();
+    let parts: Vec<&Part> = s
+        .parts
+        .iter()
+        .filter(|p| p.category == "finish_zone")
+        .collect();
+    assert_eq!(parts.len(), 2);
+    for p in parts {
+        check(p, 300.0);
+    }
+    // Zone supprimée : son réglage part avec elle, et revient à l'annulation.
+    let count = |t: &T| t.ws.docs[&t.doc].project.finishes.textures.len();
+    assert_eq!(count(&t), 1);
+    t.ok("wall.finish_zone.delete", json!({"zone_id": zone}));
+    assert_eq!(count(&t), 0);
+    t.ok("history.undo", json!({}));
+    assert_eq!(count(&t), 1);
+    check(&t.part(&t.scene(), "finish_zone", &zone), 300.0);
+}
+
+/// Mur en brique au placement par défaut, coupé puis réuni : aucune couture, aucune entrée de trop.
+#[test]
+fn req03_mur_coupe_sans_couture() {
+    let mut t = T::new();
+    let w = t.walls[0].clone();
+    t.ok(
+        "material.apply",
+        json!({"material_id": "brick", "target": {"kind": "face", "id": w, "face": "left"}}),
+    );
+    let check = |t: &T, count: usize| {
+        let s = t.scene();
+        let films: Vec<&Part> = s
+            .parts
+            .iter()
+            .filter(|p| p.category == "finish" && p.face == Some("left") && p.texture.is_some())
+            .collect();
+        assert_eq!(films.len(), count);
+        for p in films {
+            for (q, uv) in p.positions.iter().zip(&p.uvs) {
+                assert!(
+                    (f64::from(uv[0]) - q[0] / 900.0).abs() < 1e-3,
+                    "{uv:?} {q:?}"
+                );
+            }
+        }
+    };
+    check(&t, 1);
+    let b = t.ok("wall.split", json!({"wall_id": w, "at": 1100}))["wall_ids"][1].clone();
+    check(&t, 2);
+    t.ok("wall.join", json!({"wall_ids": [b, w]}));
+    check(&t, 1);
+    assert!(t.ws.docs[&t.doc].project.finishes.textures.is_empty());
 }
 
 /// Exports 3D : l'image d'une matière du projet est à l'endroit et garde ses proportions.

@@ -85,6 +85,8 @@ pub struct Motif {
     pub face: &'static str,
     /// Mur dont le motif suit le tracé ; absent : chaque face dans son propre plan.
     pub wall: Option<ProjectId>,
+    /// Origine du motif le long de ce mur, en mm depuis son départ.
+    pub origin: f64,
 }
 
 impl Part {
@@ -433,7 +435,10 @@ fn wall_parts(
             let rgba = plancraft_commands::material::color(p, &z.material_id)
                 .as_deref()
                 .and_then(plancraft_commands::phase::parse_color);
-            for seg in z.segments.iter().filter(|s| s.wall_id == w.id) {
+            for (k, seg) in z.segments.iter().enumerate() {
+                if seg.wall_id != w.id {
+                    continue;
+                }
                 let sgn = match seg.side {
                     WallSide::Left => 1.0,
                     WallSide::Right => -1.0,
@@ -453,6 +458,7 @@ fn wall_parts(
                     object_id: z.id,
                     face: COVERING,
                     wall: Some(w.id),
+                    origin: plancraft_commands::finish_zone::motif_origin(level, z, k),
                 });
                 pierced(
                     &mut part,
@@ -1370,6 +1376,7 @@ fn texture_part(p: &Project, level: &Level, part: &mut Part) {
         object_id: part.object_id,
         face,
         wall: None,
+        origin: 0.0,
     });
     let Some(motif) = part.motif.or(own) else {
         return;
@@ -1378,7 +1385,8 @@ fn texture_part(p: &Project, level: &Level, part: &mut Part) {
         return;
     };
     let t = plancraft_commands::material::texture_transform(p, motif.object_id, motif.face);
-    // Le motif d'une façade de lucarne ou d'une zone suit le mur, repéré depuis son départ.
+    // Le motif d'une façade de lucarne ou d'une zone suit le mur, repéré depuis son départ
+    // ou depuis le bord de la zone.
     let wall = level
         .walls
         .iter()
@@ -1394,7 +1402,8 @@ fn texture_part(p: &Project, level: &Level, part: &mut Part) {
                     Some(f)
                         if (n[0] * f.d[0] + n[1] * f.d[1]).abs() < 0.01 && n[2].abs() < 0.01 =>
                     {
-                        wall_coords(level, f, q)
+                        let [u, v] = wall_coords(level, f, q);
+                        [u - motif.origin, v]
                     }
                     // Jouées et tableaux : rangs à la même hauteur que sur la façade.
                     Some(_) => plane_coords(n, [q[0], q[1], q[2] - level.elevation]),
@@ -1443,6 +1452,7 @@ fn facade_finish(
         object_id: w.id,
         face,
         wall: Some(w.id),
+        origin: 0.0,
     };
     Some((finish_rgba(p, Holder::Wall(level, w), face)?, motif))
 }
@@ -1527,6 +1537,7 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
                 object_id: g.roof_id,
                 face: COVERING,
                 wall: None,
+                origin: 0.0,
             });
             roof.finished(covering.clone());
             for (kind, face) in &d.faces {

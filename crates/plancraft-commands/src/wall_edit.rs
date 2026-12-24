@@ -23,6 +23,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::material::shift_motif;
 use crate::project::Workspace;
 use crate::wall::{invalid, level_not_found, locate, wall_not_found};
 use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Registry};
@@ -400,7 +401,7 @@ impl Mutation<Workspace> for WallEditRestore {
 
 /// La zone `z` parcourt-elle le mur `w` de son départ vers sa fin ? D'après le mur voisin dans la
 /// zone (avant ou après) ; vrai s'il n'y en a pas.
-fn runs_forward(level: &Level, z: &WallFinishZone, w: &Wall) -> bool {
+pub(crate) fn runs_forward(level: &Level, z: &WallFinishZone, w: &Wall) -> bool {
     let Some(i) = z.segments.iter().position(|s| s.wall_id == w.id) else {
         return true;
     };
@@ -616,8 +617,8 @@ impl Mutation<Workspace> for WallSplit {
                 p.finishes.textures.insert(to, t);
             }
         }
-        // Le motif réglé reste en place : il se repère depuis le départ de chaque mur.
-        shift_textures(p, b_id, -cut);
+        // Le motif reste en place, réglé ou non : il se repère depuis le départ de chaque mur.
+        shift_motif(p, b_id, -cut);
         Ok(Done {
             output: SplitOutput {
                 wall_ids: [w.id, b_id],
@@ -631,13 +632,6 @@ impl Mutation<Workspace> for WallSplit {
         let mut v = input.clone();
         v["new_ids"] = serde_json::to_value(&output.new_ids).expect("identifiants sérialisables");
         v
-    }
-}
-
-/// Décale les motifs réglés du mur `id` dont le départ a bougé de `-by` mm le long du tracé.
-fn shift_textures(p: &mut Project, id: ProjectId, by: f64) {
-    for t in p.finishes.textures.get_mut(&id).into_iter().flatten() {
-        t.1.offset_mm[0] = round(t.1.offset_mm[0] + by);
     }
 }
 
@@ -863,7 +857,7 @@ impl Mutation<Workspace> for WallJoin {
         p.finishes.faces.remove(&idb);
         p.finishes.objects.remove(&idb);
         p.finishes.textures.remove(&idb);
-        shift_textures(p, ida, shift_a);
+        shift_motif(p, ida, shift_a);
         let w = p.levels[li]
             .walls
             .iter()

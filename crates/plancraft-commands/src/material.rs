@@ -167,6 +167,45 @@ pub fn texture_transform(p: &Project, id: ProjectId, face: &str) -> TextureTrans
         .unwrap_or_default()
 }
 
+/// Enregistre le placement `t` ; le placement par défaut ne garde pas d'entrée.
+fn put_transform(p: &mut Project, id: ProjectId, face: &str, t: TextureTransform) {
+    let all = &mut p.finishes.textures;
+    if t != TextureTransform::default() {
+        all.entry(id).or_default().insert(face.to_owned(), t);
+    } else if let Some(faces) = all.get_mut(&id) {
+        faces.remove(face);
+        if faces.is_empty() {
+            all.remove(&id);
+        }
+    }
+}
+
+/// Garde en place les motifs du mur `id`, dont le départ a bougé de `-by` mm le long du tracé :
+/// ceux qui sont réglés et ceux qui se voient au placement par défaut.
+pub(crate) fn shift_motif(p: &mut Project, id: ProjectId, by: f64) {
+    let Some(h) = holder(p, id).filter(|_| by.abs() > 1e-6) else {
+        return;
+    };
+    let mut faces: Vec<String> = face_textures(p, h, None)
+        .into_iter()
+        .map(|f| f.face)
+        .collect();
+    faces.extend(
+        p.finishes
+            .textures
+            .get(&id)
+            .into_iter()
+            .flat_map(|f| f.keys().cloned()),
+    );
+    faces.sort();
+    faces.dedup();
+    for face in faces {
+        let mut t = texture_transform(p, id, &face);
+        t.offset_mm[0] = ((t.offset_mm[0] + by) * 1000.0).round() / 1000.0;
+        put_transform(p, id, &face, t);
+    }
+}
+
 /// Matière d'une zone de revêtement mural (S03.9).
 fn zone_material(p: &Project, id: ProjectId) -> Option<String> {
     p.levels
@@ -1384,19 +1423,8 @@ impl Mutation<Workspace> for MaterialTextureSet {
             t.offset_mm = o;
         }
         let inverse = restore(ws, &input.doc)?;
-        let f = &mut ws.doc_mut(&input.doc)?.project.finishes.textures;
-        if t == TextureTransform::default() {
-            if let Some(faces) = f.get_mut(&input.object_id) {
-                faces.remove(face);
-                if faces.is_empty() {
-                    f.remove(&input.object_id);
-                }
-            }
-        } else {
-            f.entry(input.object_id)
-                .or_default()
-                .insert(face.to_owned(), t.clone());
-        }
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        put_transform(p, input.object_id, face, t.clone());
         Ok(Done {
             output: TextureSetOutput {
                 object_id: input.object_id,
