@@ -4,23 +4,35 @@ help_id: guide.kitchen
 order: 13
 ---
 
-## Meubles
+Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez la plaque.
 
-Posez les meubles bas, hauts et colonnes avec `kitchen.cabinet.place`, ou une rangée entière le
-long d'un mur avec `kitchen.run.create`. Largeur, hauteur et façades se règlent avec
-`kitchen.cabinet.update`.
+## Poser les meubles bas
+
+1. Ouvrez **{{t:trade-kitchen-bath}}** et choisissez **{{t:tool-cabinet}}**.
+2. Cliquez près d'un mur : un meuble de 60 cm s'y adosse.
+3. Cliquez à côté pour le suivant : il se colle au premier.
 
 ![Cuisine](/guide/captures/fr/cuisine.png)
 
-## Plan de travail et électroménager
+## Plan de travail
 
-- `kitchen.worktop.create` pose le plan de travail sur les meubles bas ; `kitchen.cutout.add`
-  y découpe l'évier ou la plaque.
-- `kitchen.appliance.place` pose four, plaque, lave-vaisselle, réfrigérateur.
+1. Choisissez **{{t:tool-worktop}}**.
+2. Cliquez un meuble bas, puis appuyez sur Entrée : le plan de travail le couvre.
 
-## Vérifier et présenter
+## Plaque de cuisson
 
-`kitchen.check` contrôle les besoins (prises, eau, évacuation) de chaque appareil ;
-`kitchen.elevations` produit les élévations murales cotées de la cuisine.
+Choisissez **{{t:tool-kitchen}}** et cliquez à l'endroit voulu.
 
-Voir aussi : [plomberie](plomberie.md), [électricité](electricite.md).
+## Ce qui passe par l'assistant
+
+Certains réglages n'ont pas encore de bouton : un [assistant](assistant.md) les fait pour vous.
+
+- Un plan de travail continu sur plusieurs meubles : `kitchen.worktop.create`.
+- Les meubles hauts, les colonnes et les autres largeurs : `kitchen.cabinet.place`,
+  `kitchen.cabinet.update`, ou une rangée entière avec `kitchen.run.create`.
+- Le four, le réfrigérateur, le lave-vaisselle : `kitchen.appliance.place`.
+- Le contrôle des passages et des distances : `kitchen.check`.
+- Les élévations cotées des murs : `kitchen.elevations`.
+
+Voir aussi : [plomberie](plomberie.md), [électricité](electricite.md),
+[meubles et objets](bibliotheque.md).
