@@ -4,24 +4,38 @@ help_id: guide.levels
 order: 7
 ---
 
+Un projet commence avec un rez-de-chaussée. Les étages, le sous-sol et les combles s'ajoutent dans
+le panneau **{{t:panel-levels-name}}**.
+
 ## Ajouter un niveau
 
-Un projet commence avec un rez-de-chaussée. Ajoutez un étage ou un sous-sol avec `level.create` :
-hauteur d'étage et épaisseur de plancher se règlent avec `level.update`.
+1. Ouvrez le panneau **{{t:panel-levels-name}}** : bouton + à droite, ou menu
+   **{{t:menu-view-panels}}**.
+2. Cliquez **{{t:levels-add-above}}** ou **{{t:levels-add-below}}**.
+3. Donnez un nom, puis cliquez **{{t:levels-add-ok}}**.
 
 ![Niveaux](/guide/captures/fr/niveaux.png)
 
-Le panneau {{t:panel-levels-name}} fait la même chose à la souris : ajouter au-dessus ou en dessous,
-modifier une hauteur par un double-clic, masquer ou verrouiller un calque.
-
 ## Changer de niveau
 
-Le sélecteur de niveau de la barre d'outils change le niveau dessiné. Le niveau du dessous peut
-s'afficher en transparence pour caler les murs (`view.set_ghost_level`).
+La liste de la barre d'outils choisit le niveau que vous dessinez. Pour caler les murs d'un étage sur
+ceux du dessous, choisissez **{{t:levels-ghost-below}}** dans **{{t:levels-ghost}}** : le niveau
+voisin s'affiche en transparence.
+
+## Régler les hauteurs
+
+Double-cliquez une valeur du tableau pour la changer : hauteur d'étage, hauteur sous plafond,
+épaisseur du plancher. Gardez **{{t:levels-propagate}}** coché pour que les étages du dessus suivent.
+
+## Calques
+
+L'onglet Calques masque ou verrouille une catégorie, par exemple les cotes ou les meubles.
 
 ## Supprimer
 
-`level.delete` retire un niveau et tout ce qu'il contient ; l'annulation le rend entier. Le
-seul niveau d'un projet ne peut pas être supprimé.
+**{{t:levels-delete}}** retire un niveau et tout ce qu'il contient ; Ctrl+Z le rend entier. Le seul
+niveau d'un projet ne se supprime pas.
 
-Voir aussi : [murs](murs.md), [pièces](pieces.md).
+Commandes pour un assistant : `level.create`, `level.update`, `level.delete`.
+
+Voir aussi : [murs](murs.md), [structure](structure.md), [toiture](toiture.md).

@@ -4,23 +4,42 @@ help_id: guide.electrical
 order: 11
 ---
 
+Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en
+circuits dans le tableau électrique.
+
 ## Poser les appareils
 
-Prises, interrupteurs, points lumineux et équipements se posent avec `elec.place`. Un appareil
-mural se colle au mur le plus proche et suit ses déplacements ; les symboles suivent les
-conventions graphiques du projet.
+1. Ouvrez **{{t:trade-electricity}}** et choisissez **{{t:tool-outlet}}**, **{{t:tool-switch}}** ou
+   **{{t:tool-light}}**. Le mode avancé en propose une trentaine d'autres.
+2. Cliquez contre un mur : l'appareil s'y colle et suivra ses déplacements. Un point lumineux se
+   pose n'importe où dans la pièce.
+
+Sélectionnez un appareil pour changer son type ou sa hauteur dans **{{t:panel-inspector-name}}**.
 
 ![Plan électrique](/guide/captures/fr/electricite.png)
 
-## Commandes et circuits
+## Relier une commande à ses lampes
 
-- Reliez un interrupteur aux points qu'il commande avec `elec.link`.
-- Créez le tableau (`elec.panel.create`) et ses circuits (`elec.circuit.create`), puis affectez
-  les appareils (`elec.circuit.assign`).
+En mode avancé, choisissez **{{t:tool-elec-link}}** (touche L), cliquez l'interrupteur, puis chaque
+point qu'il commande, et appuyez sur Entrée. Un trait courbe montre la liaison.
+
+## Créer les circuits
+
+1. Posez un **{{t:tool-panel}}** d'un clic sur le plan.
+2. Ouvrez le panneau **{{t:panel-elec-name}}** : bouton + à droite.
+3. Dans **{{t:panel-elec-new-circuit}}**, choisissez l'usage : prises, éclairage, cuisson…
+   La section du câble et le calibre du disjoncteur sont proposés.
+4. Sélectionnez les appareils sur le plan (Maj+clic pour en ajouter), puis cliquez
+   **{{t:panel-elec-assign}}** sous le circuit. Son repère s'écrit à côté de chaque appareil.
+
+**{{t:panel-elec-diagram}}** dessine le schéma du tableau.
 
 ## Contrôler
 
-`rules.check` compare le projet aux règles du pays, dont celles de l'installation électrique, et
-liste les écarts. `elec.list` donne l'inventaire des appareils.
+Le panneau **{{t:panel-checks-name}}** compare le projet aux règles de votre pays, dont celles de
+l'installation électrique : voir [conformité](conformite.md). Il ne remplace pas l'avis d'un
+électricien.
+
+Commandes pour un assistant : `elec.place`, `elec.link`, `elec.circuit.create`, `elec.list`.
 
 Voir aussi : [plomberie](plomberie.md).

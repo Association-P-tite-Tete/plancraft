@@ -4,24 +4,38 @@ help_id: guide.levels
 order: 7
 ---
 
+A project starts with a ground floor. Upper floors, a basement and an attic are added in the
+**{{t:panel-levels-name}}** panel.
+
 ## Add a level
 
-A project starts with a ground floor. Add an upper floor or a basement with `level.create`: storey
-height and floor thickness are set with `level.update`.
+1. Open the **{{t:panel-levels-name}}** panel: + button on the right, or the
+   **{{t:menu-view-panels}}** menu.
+2. Click **{{t:levels-add-above}}** or **{{t:levels-add-below}}**.
+3. Give it a name, then click **{{t:levels-add-ok}}**.
 
 ![Levels](/guide/captures/en/niveaux.png)
 
-The {{t:panel-levels-name}} panel does the same with the mouse: add above or below, change a height
-with a double-click, hide or lock a layer.
-
 ## Switch level
 
-The level selector in the toolbar changes the level being drawn. The level below can be shown
-see-through to line up the walls (`view.set_ghost_level`).
+The list in the toolbar chooses the level you are drawing. To line up the walls of a floor with
+those underneath, choose **{{t:levels-ghost-below}}** in **{{t:levels-ghost}}**: the neighbouring level is
+shown see-through.
+
+## Set the heights
+
+Double-click a value in the table to change it: storey height, ceiling height, floor thickness. Keep
+**{{t:levels-propagate}}** ticked so that the floors above follow.
+
+## Layers
+
+The Layers tab hides or locks a category, for example dimensions or furniture.
 
 ## Delete
 
-`level.delete` removes a level and everything on it; undo brings it back whole. The
-only level of a project cannot be deleted.
+**{{t:levels-delete}}** removes a level and everything on it; Ctrl+Z brings it back whole. The only
+level of a project cannot be deleted.
 
-See also: [walls](murs.md), [rooms](pieces.md).
+Commands for an assistant: `level.create`, `level.update`, `level.delete`.
+
+See also: [walls](murs.md), [structure](structure.md), [roof](toiture.md).
