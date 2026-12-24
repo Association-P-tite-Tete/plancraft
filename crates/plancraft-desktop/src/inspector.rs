@@ -2,6 +2,7 @@
 //! commande `*.update` du type de l'objet, les valeurs de `object.get`. Aucun formulaire n'est
 //! écrit par type : un nouveau champ de `*.update` apparaît seul dans l'inspecteur.
 
+use plancraft_model::Level;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
@@ -239,6 +240,26 @@ fn choices(prop: &Value, defs: &Value) -> Vec<Choice> {
         }
     }
     out
+}
+
+/// Champ qui désigne un niveau : liste des niveaux du projet par leur nom, pas un identifiant à
+/// saisir. `own` : niveau de l'objet ; un escalier ne
+/// peut pas y arriver.
+pub fn name_levels(fields: &mut [Field], levels: &[Level], own: &Value) {
+    for f in fields
+        .iter_mut()
+        .filter(|f| f.kind == FieldKind::Text && f.name.ends_with("level_id"))
+    {
+        f.kind = FieldKind::Choice;
+        f.choices = levels
+            .iter()
+            .map(|l| Choice {
+                value: l.id.to_string().into(),
+                description: l.name.clone(),
+            })
+            .filter(|c| f.name != "to_level_id" || c.value != *own)
+            .collect();
+    }
 }
 
 /// Entrée de `*.update` pour une nouvelle valeur d'un champ.

@@ -3883,14 +3883,16 @@ impl Desktop {
         let mode = self.mode();
         let profile = plancraft_commands::mode::profile(mode);
         let defaults = profile.defaults.get(command.as_str());
-        let (fields, hidden): (Vec<_>, Vec<_>) = inspector::fields(&schema, &object["properties"])
-            .into_iter()
-            .partition(|f| {
-                plancraft_commands::mode::shows(
-                    mode,
-                    plancraft_commands::mode::property_mark(command, &f.name),
-                )
-            });
+        let mut fields = inspector::fields(&schema, &object["properties"]);
+        if let Ok(d) = self.ws().doc(&doc) {
+            inspector::name_levels(&mut fields, &d.project.levels, &object["level_id"]);
+        }
+        let (fields, hidden): (Vec<_>, Vec<_>) = fields.into_iter().partition(|f| {
+            plancraft_commands::mode::shows(
+                mode,
+                plancraft_commands::mode::property_mark(command, &f.name),
+            )
+        });
         // Repère (REQ-09) : une propriété masquée a une valeur autre que celle du profil.
         let advanced_hint = hidden
             .iter()
