@@ -144,6 +144,8 @@ pub struct WallTool {
     /// Réglages d'accrochage du projet (S24.18) : modes, grille, angles contraints. Absents,
     /// seuls comptent les points et les faces des cibles.
     pub snap_settings: Option<SnapSettings>,
+    /// Point donné par le repère clavier : il tombe où on l'a mené, sans angle imposé.
+    pub free_angle: bool,
     /// Repères du niveau.
     pub guides: Vec<GuideLine>,
     /// Alt maintenu : aucun accrochage.
@@ -174,6 +176,7 @@ impl WallTool {
             snap_targets: Vec::new(),
             snap_tolerance: 50.0,
             snap_settings: None,
+            free_angle: false,
             guides: Vec::new(),
             suspended: false,
             command: "wall.create",
@@ -199,6 +202,8 @@ impl WallTool {
             _ if self.suspended => p,
             None => snap(p, &self.snap_targets, self.snap_tolerance),
             Some(settings) => {
+                let mut settings = settings.clone();
+                settings.modes.angle &= !self.free_angle;
                 let (origin, placed) = match self.points.split_last() {
                     Some((last, placed)) => (Some(*last), placed),
                     None => (None, &[][..]),
@@ -208,7 +213,7 @@ impl WallTool {
                 let out = crate::snap::snap(
                     p,
                     &SnapInput {
-                        settings,
+                        settings: &settings,
                         targets: &targets,
                         guides: &self.guides,
                         tolerance: self.snap_tolerance,

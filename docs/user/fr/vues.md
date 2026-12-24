@@ -19,7 +19,7 @@ Un clic gauche sélectionne l'objet montré : ses propriétés s'ouvrent à droi
 
 ## Couper la maison
 
-1. Dans **{{t:trade-dimensions}}**, choisissez **{{t:tool-section}}**.
+1. En mode avancé, dans **{{t:trade-dimensions}}**, choisissez **{{t:tool-section}}**.
 2. Cliquez un point d'un côté de la maison, puis un point de l'autre côté : le trait doit la
    traverser.
 3. La coupe s'ouvre dans un nouvel onglet (`section.create`). Les flèches du trait montrent le côté
@@ -27,8 +27,8 @@ Un clic gauche sélectionne l'objet montré : ses propriétés s'ouvrent à droi
 
 ## Montrer un mur ou une façade
 
-- **Un mur** : choisissez **{{t:tool-elevation}}** et cliquez le mur. Un onglet montre ce mur seul,
-  de face, avec ses ouvertures (`elevation.create`).
+- **Un mur** : en mode avancé, choisissez **{{t:tool-elevation}}** et cliquez le mur. Un onglet
+  montre ce mur seul, de face, avec ses ouvertures (`elevation.create`).
 - **Une façade entière, toit compris** : tracez une coupe dehors, devant la maison, d'un bout à
   l'autre et un peu plus large qu'elle. Rien n'est coupé : la vue montre la façade. De gauche à
   droite, le trait regarde vers le haut du plan.

@@ -5,7 +5,8 @@ order: 8
 ---
 
 These tools complete the walls: slabs, floor openings, suspended ceilings, linings, boxings, stairs and
-guardrails. They are in **{{t:trade-structure}}**, below the drawing tools.
+guardrails. They are in **{{t:trade-structure}}**, below the drawing tools. Simple
+mode shows the suspended ceiling, the stair and the guardrail; the others need advanced mode.
 
 ![Stair in the living room](/guide/captures/en/structure.png)
 
@@ -29,8 +30,8 @@ A stair joins two levels: add the upper floor first ([levels](niveaux.md)).
 3. The number of steps and the length are computed from the storey height (`stair.create`).
 
 Then select the stair to change its width, its going or its arrival level in
-**{{t:panel-inspector-name}}**. The
-**{{t:panel-checks-name}}** panel reports a stair that is too steep ([compliance](conformite.md)).
+**{{t:panel-inspector-name}}**. The **{{t:panel-checks-name}}** panel reports a stair that is too
+steep ([compliance](conformite.md)).
 
 ## Guardrail and boxing
 

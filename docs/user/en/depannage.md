@@ -36,7 +36,8 @@ The browser shows only the plan. Open the project in the desktop application
 
 ## The browser shows an empty page
 
-The message “WebGPU nor WebGL2” means that graphics acceleration is off or that the browser is too old.
+The message “This browser offers neither WebGPU nor WebGL2” means that graphics acceleration is off or
+that the browser is too old.
 Update it, then turn on graphics acceleration in its settings.
 
 ## The application closed without warning

@@ -8,6 +8,9 @@ PlanCraft has two versions: one opens in the browser, with nothing to install, t
 application for Windows, macOS and Linux. The project file is the same. The website announces the
 versions available.
 
+The Windows installer is not signed yet: Windows shows a warning before running it. The Mac one is
+signed and checked by Apple.
+
 ![PlanCraft in the browser](/guide/captures/en/versions.png)
 
 ## What changes

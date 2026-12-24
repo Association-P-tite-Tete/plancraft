@@ -109,6 +109,8 @@ fn niveau_d_arrivee_par_son_nom() {
         d.ui_call("level.create", input).unwrap()["level_id"].clone()
     };
     let (first, second) = (level("Étage"), level("Combles"));
+    let cave = json!({"name": "Cave", "kind": "basement", "storey_height": 2400, "floor_thickness": 220, "elevation": -2620});
+    d.ui_call("level.create", cave).unwrap();
     let stair = d
         .ui_call(
             "stair.create",

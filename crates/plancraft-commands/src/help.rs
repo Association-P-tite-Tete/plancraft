@@ -203,6 +203,11 @@ pub fn render(p: &Page, lang: &str) -> String {
             &format!("href=\"{}.md\"", q.stem),
             &format!("href=\"help:{}\"", q.help_id),
         );
+        // Lien vers un paragraphe de la page.
+        html = html.replace(
+            &format!("href=\"{}.md#", q.stem),
+            &format!("href=\"help:{}#", q.help_id),
+        );
     }
     for (path, bytes) in CAPTURES {
         if html.contains(path) {
@@ -306,19 +311,19 @@ fn matches(word: &str, query: &str) -> bool {
 }
 
 /// Score d'une page : occurrences des mots cherchés, titre compté trois fois.
-fn score(p: &Page, terms: &[String]) -> u32 {
+fn score(p: &Page, text: &str, terms: &[String]) -> u32 {
     let count = |text: &str| -> u32 {
         words_raw(text)
             .map(fold)
             .filter(|w| terms.iter().any(|t| matches(w, t)))
             .count() as u32
     };
-    3 * count(p.title) + count(p.text)
+    3 * count(p.title) + count(text)
 }
 
 /// Extrait autour de la première occurrence, environ 160 caractères.
-fn excerpt(p: &Page, terms: &[String]) -> String {
-    let words: Vec<&str> = p.text.split_whitespace().collect();
+fn excerpt(text: &str, terms: &[String]) -> String {
+    let words: Vec<&str> = text.split_whitespace().collect();
     let hit = words
         .iter()
         .position(|w| {
@@ -522,7 +527,7 @@ impl CommandInfo for HelpSearch {
     const ERRORS: &'static [&'static str] = &[];
     const EXAMPLES: &'static [Example] = &[Example {
         input: r#"{"text": "niveau", "limit": 1}"#,
-        output: r##"{"results": [{"excerpt": "…combles s'ajoutent dans le panneau {{t:panel-levels-name}}. Ajouter un niveau Ouvrez le panneau {{t:panel-levels-name}} : bouton + à droite, ou menu {{t:menu-view-panels}}.…", "help_id": "guide.levels", "score": 10, "title": "Niveaux"}]}"##,
+        output: r##"{"results": [{"excerpt": "…sous-sol et les combles s'ajoutent dans le panneau Niveaux et calques. Ajouter un niveau Ouvrez le panneau Niveaux et calques : bouton + à droite, ou menu Panneaux.…", "help_id": "guide.levels", "score": 15, "title": "Niveaux"}]}"##,
     }];
 }
 
@@ -542,21 +547,25 @@ impl Query<Workspace> for HelpSearch {
                 .at("/text"));
         }
         let lang = language(input.language.as_deref());
-        let mut scored: Vec<(u32, usize, Page)> = order(lang)
+        // Texte tel qu'il s'affiche : libellés de l'interface traduits.
+        let mut scored: Vec<(u32, usize, Page, String)> = order(lang)
             .into_iter()
             .enumerate()
-            .map(|(i, p)| (score(&p, &terms), i, p))
-            .filter(|(s, _, _)| *s > 0)
+            .map(|(i, p)| {
+                let text = translate_tags(p.text, lang);
+                (score(&p, &text, &terms), i, p, text)
+            })
+            .filter(|(s, ..)| *s > 0)
             .collect();
         scored.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
         Ok(SearchOutput {
             results: scored
                 .into_iter()
                 .take(input.limit as usize)
-                .map(|(score, _, p)| SearchResult {
+                .map(|(score, _, p, text)| SearchResult {
                     help_id: p.help_id.to_owned(),
                     title: p.title.to_owned(),
-                    excerpt: excerpt(&p, &terms),
+                    excerpt: excerpt(&text, &terms),
                     score,
                 })
                 .collect(),

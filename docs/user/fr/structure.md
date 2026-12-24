@@ -5,7 +5,8 @@ order: 8
 ---
 
 Ces outils complètent les murs : dalles, trémies, faux plafonds, doublages, coffrages, escaliers et
-garde-corps. Ils se trouvent dans **{{t:trade-structure}}**, sous les outils de mur.
+garde-corps. Ils se trouvent dans **{{t:trade-structure}}**, sous les outils de mur. Le mode
+simple montre le faux plafond, l'escalier et le garde-corps ; les autres demandent le mode avancé.
 
 ![Escalier dans le séjour](/guide/captures/fr/structure.png)
 

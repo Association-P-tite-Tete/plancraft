@@ -2876,6 +2876,12 @@ impl Desktop {
                 }
             };
         }
+        let keyboard = self.keyboard_cursor.is_some();
+        match &mut self.tool {
+            Tool::Wall(t) => t.free_angle = keyboard,
+            Tool::Gesture(t) => t.free_angle = keyboard,
+            _ => {}
+        }
         if self.shift && matches!(event, Pointer::Click(_)) && self.outline_click(world)? {
             return Ok(());
         }

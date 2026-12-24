@@ -5224,9 +5224,9 @@ Sortie de la commande :
 {
   "results": [
     {
-      "excerpt": "…combles s'ajoutent dans le panneau {{t:panel-levels-name}}. Ajouter un niveau Ouvrez le panneau {{t:panel-levels-name}} : bouton + à droite, ou menu {{t:menu-view-panels}}.…",
+      "excerpt": "…sous-sol et les combles s'ajoutent dans le panneau Niveaux et calques. Ajouter un niveau Ouvrez le panneau Niveaux et calques : bouton + à droite, ou menu Panneaux.…",
       "help_id": "guide.levels",
-      "score": 10,
+      "score": 15,
       "title": "Niveaux"
     }
   ]

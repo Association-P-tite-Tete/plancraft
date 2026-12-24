@@ -39,7 +39,8 @@ Les gestes et les touches à connaître pour dessiner plus vite. Sur Mac, Cmd re
 | --- | --- |
 | Chiffres puis Entrée | donner la longueur exacte |
 | Entrée | terminer |
-| Échap | abandonner, puis revenir à la sélection |
+| Échap | mur et cloison : terminer en gardant ce qui est posé ; autres outils : abandonner |
+| Échap, sans tracé en cours | revenir à la sélection |
 | Alt maintenu | suspendre l'accrochage |
 | F9 | afficher ou cacher la grille |
 | F10 | bloquer ou libérer les angles |

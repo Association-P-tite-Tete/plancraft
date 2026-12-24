@@ -61,6 +61,26 @@ fn req01_piece_de_quatre_murs_au_clavier() {
     assert_eq!(rooms["rooms"].as_array().unwrap().len(), 1);
 }
 
+/// Un mur en biais va jusqu'au repère : les angles de 15° ne valent que pour la souris.
+#[test]
+fn mur_en_biais_au_clavier() {
+    let mut d = app("biais");
+    d.set_tool("wall").unwrap();
+    d.key("ArrowRight").unwrap();
+    d.key(" ").unwrap();
+    keys(&mut d, "ArrowRight", 40);
+    keys(&mut d, "ArrowUp", 30);
+    let to = d.keyboard_cursor().unwrap();
+    d.key(" ").unwrap();
+    d.key("Enter").unwrap();
+    let w = walls(&mut d);
+    assert_eq!(w.len(), 1);
+    assert!((length(&w[0]) - 5000.0).abs() < 1.0, "{}", w[0]);
+    for (i, v) in to.iter().enumerate() {
+        assert!((w[0]["end"][i].as_f64().unwrap() - v).abs() < 1.0);
+    }
+}
+
 #[test]
 fn req01_pas_fin_saisie_et_echap() {
     let mut d = app("fin");

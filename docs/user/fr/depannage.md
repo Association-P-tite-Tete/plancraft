@@ -37,9 +37,9 @@ Le navigateur ne montre que le plan. Ouvrez le projet dans l'application de bure
 
 ## Le navigateur affiche une page vide
 
-Le message « WebGPU ni WebGL2 » veut dire que l'accélération graphique est coupée ou que le
-navigateur est trop ancien. Mettez-le à jour, puis activez l'accélération graphique dans ses
-réglages.
+Le message « Ce navigateur n'offre ni WebGPU ni WebGL2 » veut dire que l'accélération graphique est
+coupée ou que le navigateur est trop ancien. Mettez-le à jour, puis activez l'accélération graphique
+dans ses réglages.
 
 ## L'application s'est fermée sans prévenir
 

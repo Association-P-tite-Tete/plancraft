@@ -39,7 +39,8 @@ The gestures and keys to know to draw faster. On a Mac, Cmd replaces Ctrl.
 | --- | --- |
 | Digits then Enter | give the exact length |
 | Enter | finish |
-| Escape | give up, then go back to selection |
+| Escape | wall and partition: finish and keep what is placed; other tools: give up |
+| Escape, with nothing being drawn | go back to selection |
 | Alt held down | suspend snapping |
 | F9 | show or hide the grid |
 | F10 | lock or free the angles |
