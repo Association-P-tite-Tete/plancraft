@@ -19,7 +19,7 @@ use plancraft_geom::rooms::Region;
 use plancraft_geom::slabs::{difference, ring_region, union};
 use plancraft_geom::view3d::{self as v3, P3};
 use plancraft_geom::{Point, WallFrame};
-use plancraft_model::{HingeSide, Level, Opening, OpeningKind, Project, ProjectId, Wall, WallSide};
+use plancraft_model::{HingeSide, Level, Opening, OpeningKind, Project, ProjectId, WallSide};
 
 /// Épaisseur d'un vantail de porte, en mm.
 const LEAF: f64 = 40.0;
@@ -1294,45 +1294,19 @@ fn object_finish(p: &Project, level: &Level, id: ProjectId) -> Option<([u8; 4], 
     finish_rgba(p, Holder::Other(id, level.id), "")
 }
 
-/// Finition extérieure du mur le plus proche de l'emprise `footprint`, parmi ceux qui longent le
-/// côté `e` de la toiture.
+/// Finition extérieure du mur de façade que prolonge une lucarne d'emprise `footprint`.
 fn facade_finish(
     p: &Project,
     level: &Level,
     footprint: &[Point],
     e: &plancraft_geom::roof::OutlineEdge,
 ) -> Option<([u8; 4], Look)> {
-    let (dir, inward) = e.frame();
-    let n = footprint.len().max(1) as f64;
-    let at = footprint
-        .iter()
-        .fold([0.0; 2], |s, q| [s[0] + q[0] / n, s[1] + q[1] / n]);
-    let distance = |w: &Wall| {
-        let len = w.length().max(1e-9);
-        let u = [(w.end[0] - w.start[0]) / len, (w.end[1] - w.start[1]) / len];
-        let t = ((at[0] - w.start[0]) * u[0] + (at[1] - w.start[1]) * u[1]).clamp(0.0, len);
-        (at[0] - w.start[0] - u[0] * t).hypot(at[1] - w.start[1] - u[1] * t)
+    let (w, side) = plancraft_geom::roof::facade_wall(level, footprint, e)?;
+    let face = match side {
+        WallSide::Left => "left",
+        WallSide::Right => "right",
     };
-    // Mur le long de ce côté : même direction, axe à moins d'une épaisseur et demie du contour.
-    let along = |w: &&Wall| {
-        let len = w.length().max(1e-9);
-        let d = [w.end[0] - w.start[0], w.end[1] - w.start[1]];
-        let gap = (w.start[0] - e.a[0]) * inward[0] + (w.start[1] - e.a[1]) * inward[1];
-        (d[0] * dir[1] - d[1] * dir[0]).abs() < 0.1 * len && gap.abs() <= 1.5 * w.thickness
-    };
-    let w = level
-        .walls
-        .iter()
-        .filter(along)
-        .min_by(|a, b| distance(a).total_cmp(&distance(b)))?;
-    // Normale de la face gauche : le tracé tourné d'un quart de tour à gauche.
-    let left = [w.start[1] - w.end[1], w.end[0] - w.start[0]];
-    let outside = left[0] * inward[0] + left[1] * inward[1] < 0.0;
-    finish_rgba(
-        p,
-        Holder::Wall(level, w),
-        if outside { "left" } else { "right" },
-    )
+    finish_rgba(p, Holder::Wall(level, w), face)
 }
 
 /// Partie d'un mur au-dessus de son haut, sous le rampant : le mur, et la pellicule de finition

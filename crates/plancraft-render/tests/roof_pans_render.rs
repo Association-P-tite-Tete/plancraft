@@ -341,3 +341,200 @@ fn lucarne_au_dessus_d_une_fenetre_du_mur() {
     assert!(!glazed(&t, &d1), "fenêtre qui monte dans la lucarne");
     assert!(glazed(&t, &d2));
 }
+
+/// Jacobine de 1,20 × 1,00 m, sous-face des pans à 2,50 m à la façade, posée à `y` (la face
+/// extérieure du mur est à 0), et morceau de façade plus haut que l'égout, percé par `opening`.
+fn hanging(y: f64, opening: Value) -> (T, String, String) {
+    hanging_on(y, [5100, 6500], 3600, opening)
+}
+
+/// Comme [`hanging`], morceau de façade de `x[0]` à `x[1]`, haut de `height`.
+fn hanging_on(y: f64, x: [i32; 2], height: i32, opening: Value) -> (T, String, String) {
+    let mut t = T::new("hip");
+    let (d1, _, _) = t.dress();
+    let roof = t.roof.clone();
+    t.ok("roof.update", json!({"roof_id": roof, "base_height": 2500}));
+    t.ok(
+        "dormer.update",
+        json!({"dormer_id": d1, "position": [5800, y], "height_mm": if y > 100.0 { 800 } else { 1000 }}),
+    );
+    let level = t.level.clone();
+    let wall = t.ok(
+        "wall.create",
+        json!({"level_id": level, "points": [[x[0], 100], [x[1], 100]], "thickness": 200, "height": height}),
+    )["wall_ids"][0]
+        .clone();
+    let (name, mut input) = (
+        opening["command"].as_str().unwrap().to_owned(),
+        opening["input"].clone(),
+    );
+    input["wall_id"] = wall.clone();
+    t.ok(&name, input);
+    (t, d1, wall.as_str().unwrap().to_owned())
+}
+
+/// Objet et catégorie vus de face, depuis la rue, au point `(x, z)`.
+fn seen(t: &T, x: f64, z: f64) -> (String, String) {
+    let s = scene_3d(t.project(), &View3d::default());
+    let (k, _) = s
+        .pick([x, -5000.0, z], [0.0, 1.0, 0.0])
+        .expect("rien devant");
+    (s.parts[k].object_id.to_string(), s.parts[k].category.into())
+}
+
+/// Lucarne pendante : du bas au haut de la baie, on voit la vitre de la fenêtre du mur, en 3D et
+/// en façade, que la lucarne soit au nu du mur, en avant ou en retrait.
+#[test]
+fn lucarne_pendante_vitre_visible() {
+    use plancraft_geom::elevation::SurfaceKind;
+    for y in [-200.0, -30.0, 0.0, 250.0, 450.0] {
+        let (mut t, d1, wall) = hanging(
+            y,
+            json!({"command": "window.place", "input": {"offset": 250, "width": 900, "height": 1900, "sill": 1400, "kind": "double"}}),
+        );
+        let window = t.project().levels[0]
+            .walls
+            .iter()
+            .find(|w| w.id.to_string() == wall)
+            .unwrap()
+            .openings[0]
+            .id;
+        // Au-dessus du mur bas de la maison (2,50 m) : égout, pied de la lucarne, linteau à 3,30 m.
+        for z in [2560.0, 2700.0, 3000.0, 3180.0] {
+            assert_eq!(
+                seen(&t, 5600.0, z),
+                (window.to_string(), "glass".into()),
+                "lucarne à {y}, hauteur {z}"
+            );
+        }
+        let id = t.ok(
+            "elevation.create",
+            json!({"kind": "facade", "direction": "south"}),
+        );
+        let e = t
+            .project()
+            .elevations
+            .last()
+            .unwrap_or_else(|| panic!("{id}"));
+        let d = plancraft_geom::elevation::drawing(t.project(), e, "fr").unwrap();
+        let top = d
+            .fills
+            .iter()
+            .filter(|f| f.surface.kind == SurfaceKind::Glass && f.surface.object_id == window)
+            .flat_map(|f| f.polygons.iter().flatten())
+            .map(|q| q[1])
+            .fold(0.0, f64::max);
+        assert!(top > 3180.0, "façade, lucarne à {y} : vitre jusqu'à {top}");
+        assert!(
+            !d.fills
+                .iter()
+                .any(|f| f.surface.kind == SurfaceKind::Glass
+                    && f.surface.object_id.to_string() == d1)
+        );
+    }
+}
+
+/// Ce qui ne monte pas vraiment dans la lucarne ne lui retire pas sa fenêtre : baie qui la touche
+/// à peine, niche, fenêtre d'un mur intérieur parallèle. Une porte qui y monte est sa baie.
+#[test]
+fn lucarne_garde_sa_fenetre() {
+    let own = |t: &T, d: &str| {
+        let s = scene_3d(t.project(), &View3d::default());
+        // Milieu de la hauteur de la lucarne.
+        let (k, _) = s
+            .pick([5700.0, -5000.0, 3300.0], [0.0, 1.0, 0.0])
+            .expect("rien devant");
+        s.parts[k].object_id.to_string() == d && s.parts[k].category == "glass"
+    };
+    let (t, d1, _) = hanging(
+        0.0,
+        json!({"command": "window.place", "input": {"offset": 250, "width": 900, "height": 1450, "sill": 1400, "kind": "double"}}),
+    );
+    assert!(own(&t, &d1), "baie de 45 mm dans la lucarne");
+    // Son haut n'est pas caché pour autant.
+    assert_ne!(seen(&t, 5600.0, 2840.0).0, d1);
+    let (t, d1, _) = hanging(
+        0.0,
+        json!({"command": "niche.place", "input": {"offset": 250, "width": 900, "height": 1900, "sill": 1400, "depth": 80, "side": "right"}}),
+    );
+    assert!(own(&t, &d1), "niche");
+    let (t, d1, _) = hanging(
+        0.0,
+        json!({"command": "door.place", "input": {"offset": 250, "width": 900, "height": 3300, "kind": "swing"}}),
+    );
+    assert!(!own(&t, &d1), "porte qui monte dans la lucarne");
+    // Porte dont le haut n'entre que de 8 cm : façade pleine au-dessus, pas de vitre isolée.
+    let (t, _, _) = hanging(
+        0.0,
+        json!({"command": "door.place", "input": {"offset": 250, "width": 900, "height": 2885, "kind": "swing"}}),
+    );
+    assert_eq!(seen(&t, 5700.0, 3300.0).1, "wall");
+
+    // Mur porteur parallèle, juste derrière une façade sans fenêtre.
+    let mut t = T::new("hip");
+    let (d1, _, _) = t.dress();
+    let (roof, level) = (t.roof.clone(), t.level.clone());
+    t.ok("roof.update", json!({"roof_id": roof, "base_height": 2500}));
+    let wall = t.ok(
+        "wall.create",
+        json!({"level_id": level, "points": [[5100, 350], [6500, 350]], "thickness": 200, "height": 3600}),
+    )["wall_ids"][0]
+        .clone();
+    t.ok(
+        "window.place",
+        json!({"wall_id": wall, "offset": 250, "width": 900, "height": 1900, "sill": 1400, "kind": "double"}),
+    );
+    assert!(own(&t, &d1), "mur intérieur parallèle");
+}
+
+/// Le toit reste fermé autour d'une lucarne pendante : ni trou vu de dessus, ni fente vue de la
+/// rue, que la lucarne soit au nu du mur, en avant ou en retrait, et même plus large que le mur.
+#[test]
+fn lucarne_pendante_toit_ferme() {
+    for y in [-200.0, 0.0, 250.0, 450.0] {
+        for (x, offset) in [([5100, 6500], 250), ([5300, 6300], 50)] {
+            let (t, _, _) = hanging_on(
+                y,
+                x,
+                3600,
+                json!({"command": "window.place", "input": {"offset": offset, "width": 900, "height": 1900, "sill": 1400, "kind": "double"}}),
+            );
+            let s = scene_3d(t.project(), &View3d::default());
+            let grid = |a: i32, b: i32| (a..b).step_by(20).map(|v| f64::from(v) + 7.0);
+            for px in grid(5000, 6600) {
+                // De dessus : rien sous le haut du mur bas (2,50 m), sauf devant la façade.
+                for py in grid(0, 1500) {
+                    let d = s.pick([px, py, 9000.0], [0.0, 0.0, -1.0]).map(|(_, d)| d);
+                    assert!(
+                        d.is_some_and(|d| 9000.0 - d > 1900.0),
+                        "trou en ({px}, {py}), lucarne à {y}, mur {x:?}"
+                    );
+                }
+                // De la rue : rien au-delà de la façade de la lucarne sur sa largeur.
+                for z in grid(2500, 3600).filter(|_| (5200.0..6400.0).contains(&px)) {
+                    let d = s.pick([px, -5000.0, z], [0.0, 1.0, 0.0]).map(|(_, d)| d);
+                    assert!(
+                        d.is_some_and(|d| d < 5700.0),
+                        "fente en ({px}, {z}), lucarne à {y}, mur {x:?}, {d:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Baie qui sort du pan devant une lucarne en retrait sans atteindre son pied : la lucarne garde
+/// sa fenêtre, au-dessus du mur.
+#[test]
+fn lucarne_en_retrait_au_dessus_d_une_baie_basse() {
+    for y in [250.0, 450.0] {
+        let (t, d1, _) = hanging_on(
+            y,
+            [5100, 6500],
+            3080,
+            json!({"command": "window.place", "input": {"offset": 250, "width": 900, "height": if y > 300.0 { 1660 } else { 1600 }, "sill": 1400, "kind": "double"}}),
+        );
+        assert_eq!(seen(&t, 5700.0, 3500.0), (d1, "glass".into()), "{y}");
+        assert_eq!(seen(&t, 5600.0, 2900.0).1, "glass", "fenêtre du mur, {y}");
+    }
+}

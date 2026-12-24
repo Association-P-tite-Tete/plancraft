@@ -17,6 +17,7 @@ use plancraft_model::{
     Elevation, ElevationKind, Level, OpeningKind, Project, ProjectId, Wall, WallSide,
 };
 
+use crate::roof::DormerPart;
 use crate::{level_walls_typed, Point};
 
 /// Écart de profondeur sous lequel deux éléments sont au même plan (pas de masquage), en mm.
@@ -725,9 +726,29 @@ pub(crate) fn roofs(
             }
         }
         for d in &g.dormers {
-            for (_, f) in &d.faces {
-                solid_face(f, frame, id, roof, faces, edges);
+            // Façade et jouées : parement du mur prolongé, sauf finition propre à la lucarne.
+            let wall = if p.finishes.objects.contains_key(&d.id) {
+                Some(Surface {
+                    kind: SurfaceKind::Roof,
+                    object_id: d.id,
+                })
+            } else {
+                crate::roof::facade_wall(level, &d.footprint, &g.outline[d.plane])
+                    .map(|(w, side)| Surface {
+                        kind: SurfaceKind::Wall(side),
+                        object_id: w.id,
+                    })
+                    .or(roof)
+            };
+            for (kind, f) in &d.faces {
+                let surface = match kind {
+                    DormerPart::Wall => wall,
+                    DormerPart::Roof => roof,
+                    DormerPart::Glass => glazed,
+                };
+                solid_face(f, frame, id, surface, faces, &mut Vec::new());
             }
+            edges.extend(d.edges.iter().map(|[a, b]| line(*a, *b)));
         }
         for w in &g.windows {
             let glass: Vec<[f64; 3]> = w
