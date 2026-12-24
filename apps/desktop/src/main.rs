@@ -217,7 +217,13 @@ impl Shell {
                     let app2 = app.clone();
                     let _ = app.run_on_main_thread(move || actions::run(&app2, action));
                 }
-                std::thread::sleep(Duration::from_millis(4000));
+                // Une machine d'essai lente met plusieurs secondes à les ouvrir (au plus 60 s).
+                let limit = Instant::now() + Duration::from_secs(60);
+                while app.windows().len() < 4 && Instant::now() < limit {
+                    std::thread::sleep(Duration::from_millis(200));
+                }
+                // Le temps que leur page s'affiche, pour la capture.
+                std::thread::sleep(Duration::from_millis(5000));
             }
             let title_bars: BTreeMap<String, Option<i64>> = app
                 .iter()
