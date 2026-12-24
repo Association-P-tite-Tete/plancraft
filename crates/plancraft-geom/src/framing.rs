@@ -185,7 +185,7 @@ fn covered(p: Point, dir: Point, lo: f64, hi: f64, pieces: &[Vec<Point>]) -> Vec
 }
 
 /// Intervalles moins `[c0, c1]`.
-fn cut(ivs: &[[f64; 2]], c0: f64, c1: f64) -> Vec<[f64; 2]> {
+pub(crate) fn cut(ivs: &[[f64; 2]], c0: f64, c1: f64) -> Vec<[f64; 2]> {
     let mut out = Vec::new();
     for &[a, b] in ivs {
         if c1 <= a || c0 >= b {
@@ -244,12 +244,22 @@ fn traditional(g: &RoofGeometry, f: &Framing, out: &mut FramingGeometry) {
         let wp = section(f, MemberKind::WallPlate);
         let zw = g.eave_z - dz - wp.height / 2.0;
         let off = scale(n, wp.width / 2.0);
-        out.members.push(Member {
-            kind: MemberKind::WallPlate,
-            a: p3(add(e.a, off), zw),
-            b: p3(add(e.b, off), zw),
-            section: wp,
-        });
+        // Interrompue au droit d'une lucarne à cheval sur l'égout, où le mur monte plus haut.
+        let mut plates = vec![[0.0, s_of(&e.b)]];
+        for x in &g.dormers {
+            for ends in x.crossings.iter().filter(|_| x.plane == pan.edge) {
+                let [a, b] = [s_of(&ends[0]), s_of(&ends[1])];
+                plates = cut(&plates, a.min(b), a.max(b));
+            }
+        }
+        for [s0, s1] in plates {
+            out.members.push(Member {
+                kind: MemberKind::WallPlate,
+                a: p3(add(at(s0, 0.0), off), zw),
+                b: p3(add(at(s1, 0.0), off), zw),
+                section: wp,
+            });
+        }
         // Pannes intermédiaires : portées horizontales des chevrons au plus `span`.
         let pu = section(f, MemberKind::Purlin);
         let run = umax.max(0.0);
@@ -268,25 +278,32 @@ fn traditional(g: &RoofGeometry, f: &Framing, out: &mut FramingGeometry) {
             }
         }
         // Trémies du pan dans son repère (s, u).
-        let holes: Vec<[f64; 4]> = g
-            .dormers
-            .iter()
-            .filter(|x| x.plane == pan.edge)
-            .map(|x| &x.footprint)
-            .chain(
-                g.windows
-                    .iter()
-                    .filter(|x| x.plane == pan.edge)
-                    .map(|x| &x.footprint),
-            )
-            .map(|fp| {
-                let s: Vec<f64> = fp.iter().map(s_of).collect();
-                let u: Vec<f64> = fp.iter().map(u_of).collect();
-                let lo = |v: &[f64]| v.iter().copied().fold(f64::INFINITY, f64::min);
-                let hi = |v: &[f64]| v.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-                [lo(&s), hi(&s), lo(&u), hi(&u)]
-            })
-            .collect();
+        let bounds = |fp: &Vec<Point>| {
+            let s: Vec<f64> = fp.iter().map(s_of).collect();
+            let u: Vec<f64> = fp.iter().map(u_of).collect();
+            let lo = |v: &[f64]| v.iter().copied().fold(f64::INFINITY, f64::min);
+            let hi = |v: &[f64]| v.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+            [lo(&s), hi(&s), lo(&u), hi(&u)]
+        };
+        let mut holes: Vec<[f64; 4]> = Vec::new();
+        for x in g.dormers.iter().filter(|x| x.plane == pan.edge) {
+            // Un passage jusqu'à l'égout qui touche la lucarne ne fait qu'une trémie avec elle.
+            let mut whole = bounds(&x.footprint);
+            for n in x.notches.iter().map(bounds) {
+                if n[3] > whole[2] - 1.0 {
+                    whole[2] = whole[2].min(n[2]);
+                } else {
+                    holes.push(n);
+                }
+            }
+            holes.push(whole);
+        }
+        holes.extend(
+            g.windows
+                .iter()
+                .filter(|x| x.plane == pan.edge)
+                .map(|x| bounds(&x.footprint)),
+        );
         // Chevrons à l'entraxe, interrompus au droit des trémies.
         let half = rafter.width / 2.0;
         let rafters = positions(smin + half, smax - half, f.spacing);
@@ -308,7 +325,8 @@ fn traditional(g: &RoofGeometry, f: &Framing, out: &mut FramingGeometry) {
                 });
             }
         }
-        // Chevêtres : en bas et en haut de chaque trémie, entre les chevrons entiers voisins.
+        // Chevêtres : en bas et en haut de chaque trémie, entre les chevrons entiers voisins. Pas
+        // en bas d'une trémie qui atteint l'égout : aucun chevron n'y repose.
         let tr = section(f, MemberKind::Trimmer);
         for h in &holes {
             let left = rafters
@@ -325,7 +343,7 @@ fn traditional(g: &RoofGeometry, f: &Framing, out: &mut FramingGeometry) {
                 if left.is_finite() { left } else { h[0] },
                 if right.is_finite() { right } else { h[1] },
             );
-            for u in [h[2], h[3]] {
+            for u in [h[2], h[3]].into_iter().filter(|&u| u > umin + 1.0) {
                 let (qa, qb) = (at(s0, u), at(s1, u));
                 out.members.push(Member {
                     kind: MemberKind::Trimmer,

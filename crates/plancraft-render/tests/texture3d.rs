@@ -645,3 +645,91 @@ fn couches_reprises_et_proportions() {
         assert!((b.uv[1] - 3.0 * a.uv[1]).abs() < 1e-3 && a.uv[0] == b.uv[0]);
     }
 }
+
+/// Lucarne pendante, façade percée par la fenêtre du mur : le motif du mur continue sur les
+/// morceaux de façade, les jouées et les tableaux, rangs à la même hauteur, à un étage.
+#[test]
+fn req03_lucarne_pendante_motif_continu() {
+    let mut t = T::new();
+    let level = t.ok(
+        "level.create",
+        json!({"name": "Combles", "kind": "storey", "elevation": 2730, "storey_height": 2700, "floor_thickness": 200}),
+    )["level_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let walls = t.ok(
+        "wall.create",
+        json!({"level_id": level, "points": [[0, 0], [8000, 0], [8000, 8000], [0, 8000]],
+               "closed": true, "thickness": 200, "height": 2500}),
+    )["wall_ids"]
+        .clone();
+    let roof = t.ok(
+        "roof.generate",
+        json!({"level_id": level, "shape": "gable", "pitch_deg": 45, "ridge_direction_deg": 0, "base_height": 2500}),
+    )["roof_id"]
+        .clone();
+    let dormer = t.ok(
+        "dormer.create",
+        json!({"roof_id": roof, "plane_id": 0, "kind": "gable", "position": [4000, 200], "width_mm": 1200, "height_mm": 1000}),
+    )["dormer_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let mut front = t.ok(
+        "wall.create",
+        json!({"level_id": level, "points": [[3300, 0], [4700, 0]], "thickness": 200, "height": 3600}),
+    )["wall_ids"][0]
+        .clone();
+    t.ok(
+        "window.place",
+        json!({"wall_id": front, "offset": 250, "width": 900, "height": 1900, "sill": 1400, "kind": "double"}),
+    );
+    for w in walls.as_array().unwrap().iter().chain([&front]) {
+        for face in ["left", "right"] {
+            t.ok(
+                "material.apply",
+                json!({"material_id": "brick", "target": {"kind": "face", "id": w, "face": face}}),
+            );
+        }
+    }
+    let s = t.scene();
+    let part = t.part(&s, "wall", &dormer);
+    let side = part.texture.as_ref().expect("motif").side_mm;
+    // Mur dont la façade suit le tracé.
+    let motif = part.motif.expect("réglage de la façade");
+    front = json!(motif.object_id);
+    let x0 = t.ws.docs[&t.doc].project.levels[1]
+        .walls
+        .iter()
+        .find(|w| json!(w.id) == front)
+        .unwrap()
+        .start[0];
+    let (mut facade, mut sides, mut widths) = (0, 0, [f64::MAX, f64::MIN]);
+    for k in 0..part.triangles.len() {
+        let q = part.triangle(k);
+        let flat = |i: usize| (1..3).all(|j| (q[0][i] - q[j][i]).abs() < 1e-6);
+        for (i, q) in part.triangles[k].into_iter().zip(q) {
+            let uv = part.uvs[i as usize].map(f64::from);
+            if flat(0) || flat(1) {
+                assert!(
+                    (uv[1] - (q[2] - 2730.0) / side).abs() < 1e-3,
+                    "{uv:?} {q:?}"
+                );
+            }
+            if flat(1) {
+                assert!(
+                    (uv[0].abs() - (q[0] - x0).abs() / side).abs() < 1e-3,
+                    "{uv:?} {q:?}"
+                );
+                facade += 1;
+                widths = [widths[0].min(q[0]), widths[1].max(q[0])];
+            } else if flat(0) {
+                sides += 1;
+            }
+        }
+    }
+    // Façade percée : plus de deux morceaux, sur toute la largeur ; jouées et tableaux.
+    assert!(facade > 9 && sides > 6, "{facade} {sides}");
+    assert!(widths[1] - widths[0] > 1100.0, "{widths:?}");
+}
