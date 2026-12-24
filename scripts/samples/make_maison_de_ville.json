@@ -2158,7 +2158,7 @@
      "kind": "object",
      "id": "2063b935-bf80-5413-9b91-a598add08265"
     },
-    "material_id": "tuile_vieillie"
+    "material_id": "roof_interlocking_tile"
    }
   },
   {
@@ -2169,7 +2169,7 @@
      "kind": "object",
      "id": "7f35504d-bb47-54e1-8f74-15db6fc8e6fd"
     },
-    "material_id": "tuile_vieillie"
+    "material_id": "roof_interlocking_tile"
    }
   },
   {
@@ -2203,7 +2203,7 @@
      "id": "0d212cd2-c4b9-5722-869e-ca8d7ef3b175",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
@@ -2215,7 +2215,7 @@
      "id": "8beccd7b-4ff4-508b-b08b-ac4314af5a2d",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
@@ -2227,7 +2227,7 @@
      "id": "6d3d3e2e-8dd0-5dc2-be16-7f2f24987f16",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
@@ -2239,7 +2239,7 @@
      "id": "70359b36-1bbb-507b-97a9-7243d7e5c5ff",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
@@ -2251,7 +2251,7 @@
      "id": "49c10cfc-e86e-586e-9ca0-bca378d3fada",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
@@ -2263,7 +2263,7 @@
      "id": "e67d6057-0c0b-54e7-863e-f3ccf4592fd1",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
@@ -2275,7 +2275,7 @@
      "id": "300f87cb-393f-59fa-8e86-9304e20cfa62",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
@@ -2287,7 +2287,7 @@
      "id": "40189daf-1909-5135-8258-b9313f5323e5",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
@@ -2299,7 +2299,7 @@
      "id": "e9ca3dc7-9ec0-5fed-818c-30ce5af66bb7",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
@@ -2311,7 +2311,7 @@
      "id": "c62254ef-aee1-5d19-8039-67f615edc6dd",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
@@ -2323,7 +2323,7 @@
      "id": "5945f9b0-c92a-56fa-82f9-ec8eb96ec8e8",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
@@ -2335,7 +2335,7 @@
      "id": "5522a33a-bc5c-5889-ae0c-a306593eb279",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
@@ -2347,7 +2347,7 @@
      "id": "47d301ab-5140-5ab9-9866-2020023ad4b5",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
@@ -2359,7 +2359,7 @@
      "id": "89bba497-6612-577d-b35c-b78439499d53",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
@@ -2371,7 +2371,7 @@
      "id": "969fec78-57d2-56fa-8921-307955f29218",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
@@ -2383,7 +2383,7 @@
      "id": "42cbcf41-307e-5075-9e6f-db41d54619ba",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
@@ -2395,7 +2395,7 @@
      "id": "b17e57bd-1ef8-54fc-a8f8-c08ce22f5990",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
@@ -2407,7 +2407,7 @@
      "id": "ba27d92f-534b-5995-8fe2-ea830f62e6a7",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
@@ -2419,7 +2419,7 @@
      "id": "8b210d34-a904-5038-9a1d-c8e5bd4c297f",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
@@ -2431,7 +2431,7 @@
      "id": "547df01b-3805-5ddf-b677-3a2d0073fcdd",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
@@ -2443,7 +2443,7 @@
      "id": "14563182-6190-5b9e-accc-f275c35ec544",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
@@ -2455,7 +2455,7 @@
      "id": "1530aa20-d5c2-5329-a1b8-a729f70b9f62",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
@@ -2467,7 +2467,7 @@
      "id": "986fa7b1-4585-549c-8965-bee3ad5edfbb",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
@@ -2479,7 +2479,7 @@
      "id": "ae8504a0-b78a-5f29-9bb9-5d3e3ce3980f",
      "face": "right"
     },
-    "material_id": "enduit_beige"
+    "material_id": "lime_render"
    }
   },
   {
