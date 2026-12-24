@@ -34,15 +34,26 @@ JSON
   "$cli" run "$work/creer.json" >/dev/null
 done
 
-# Enregistrement par macOS après la copie : quelques secondes.
+# Enregistrement par macOS après la copie : quelques secondes. Une autre copie de l'application (celle
+# que Tauri laisse dans target/, l'image montée) porte le même identifiant : macOS pourrait la choisir
+# et l'essai échouerait avec un paquet bon. On la désenregistre, sans l'effacer.
+lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 for n in $(seq 1 15); do
   # Copie faite sans le Finder : certaines versions de macOS ne la remarquent pas d'elles-mêmes.
   if [ "$n" = 5 ]; then
     echo "enregistrement demandé à macOS"
-    /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
+    "$lsregister" -f "$app"
   fi
   swift "$here/type_info.swift" "$work/projet-1.plancraft" "$out/icone-plancraft.png" > "$work/type.txt"
-  grep -q "^defaut=$app\$" "$work/type.txt" && break
+  others="$(sed -n 's/^proposees=//p' "$work/type.txt" | tr ',' '\n' | grep '/PlanCraft\.app$' | grep -vx "$app" || true)"
+  if [ -n "$others" ]; then
+    while IFS= read -r other; do
+      echo "autre copie désenregistrée : $other"
+      "$lsregister" -u "$other" || true
+    done <<< "$others"
+  elif grep -q "^defaut=$app\$" "$work/type.txt"; then
+    break
+  fi
   sleep 2
 done
 cat "$work/type.txt"
