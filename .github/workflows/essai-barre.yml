@@ -1,0 +1,28 @@
+name: Essai barre de titre (temporaire)
+on:
+  push:
+    branches: [claude/project-thread-e3ls8y]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop -> target
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cd apps/desktop/ui && npm ci && npm run build
+      - run: cargo build --locked -p plancraft-cli --target-dir apps/desktop/target
+      - run: cd apps/desktop && cargo build --locked --features tauri/custom-protocol
+      - run: PLANCRAFT_CLI=apps/desktop/target/debug/plancraft-cli PLANCRAFT_APP=apps/desktop/target/debug/plancraft apps/desktop/tests/smoke.sh sortie-essai
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: essai-barre
+          path: sortie-essai/
