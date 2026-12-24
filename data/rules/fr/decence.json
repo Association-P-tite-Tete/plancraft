@@ -9,6 +9,10 @@
         "fr": "Un logement décent a au moins une pièce principale d'une surface habitable d'au moins la surface minimale avec une hauteur sous plafond d'au moins la hauteur minimale, ou d'un volume habitable d'au moins le volume minimal. Surface et volume se calculent comme la surface habitable, sur une même pièce, seuils compris. Critère national seulement : un règlement sanitaire départemental peut être plus strict, et une colocation à baux individuels a ses propres critères.",
         "en": "A decent dwelling has at least one main room whose habitable area is at least the minimum area with a ceiling height of at least the minimum height, or whose habitable volume is at least the minimum volume. Area and volume are computed as for the habitable floor area, on one and the same room, thresholds included. National criterion only: a local health regulation may be stricter, and a house share with individual leases has its own criteria."
       },
+      "checked_by": "decency.check",
+      "profiles": [
+        "rental"
+      ],
       "versions": [
         {
           "valid_from": "2021-07-01",

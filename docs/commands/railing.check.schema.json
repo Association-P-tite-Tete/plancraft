@@ -44,7 +44,7 @@
             "type": "string"
           },
           "message_key": {
-            "description": "`finding-below-min` ou `finding-above-max`.",
+            "description": "`finding-below-min`, `finding-above-max` ou le message propre au contrôle.",
             "type": "string"
           },
           "object_ids": {

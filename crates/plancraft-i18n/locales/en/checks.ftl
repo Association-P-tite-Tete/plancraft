@@ -2,6 +2,9 @@
 
 checks-run-summary = Runs every check of the project (rules, stairs, networks, ergonomics) and returns their results in one common list: source, severity, message, objects, rule, value and limit.
 checks-no-regulatory-check = No rule for jurisdiction { $jurisdiction }: no regulatory check is made.
+checks-profile-missing = The project has no regulatory profile (new for sale, new for yourself, renovation, rental): all rules are applied, even those that do not concern it.
+checks-nothing-evaluated = No country rule could be compared with the plan: compliance is not checked.
+checks-new-rental-not-checked = Stair of a new house built to be rented: not checked with the Rental profile, check it yourself.
 checks-stair-riser-too-high = Riser height of { $value } mm, above { $limit } mm.
 checks-stair-blondel-out-of-range = Step relation 2 r + g of { $value } mm, out of the expected range (limit { $limit } mm).
 checks-stair-headroom-too-low = Headroom of { $value } mm, below the minimum of { $limit } mm.

@@ -1397,13 +1397,14 @@ qu'à poser la marque.
 
 **read** : Exécute tous les contrôles du projet (règles, escaliers, réseaux, ergonomie) et rend leurs résultats dans une liste commune : source, gravité, message, objets, règle, valeur et limite.
 
-- En bref : entrée `{doc, sources?: [commande], severity_min?: "advice"|"warning"|"error", level_id?}` ; sortie `{findings: [{source, severity, message_key, params, object_ids, level_id?, rule_id?, rule_status?, value?, limit?, unit?}], failed_checks: [{source, code}], ran: [commande], warnings: [{code, jurisdiction?}]}` ; requête
+- En bref : entrée `{doc, sources?: [commande], severity_min?: "advice"|"warning"|"error", level_id?}` ; sortie `{findings: [{source, severity, message_key, params, object_ids, level_id?, rule_id?, rule_status?, value?, limit?, unit?}], failed_checks: [{source, code}], ran: [commande], warnings: [{code, jurisdiction?}], rules?: {evaluated, not_evaluated, out_of_profile}}` ; requête
 - Gravités : `error`, `warning`, sinon conseil (`info` des règles, `recommendation` de la cuisine) ; résultats triés des erreurs aux conseils
 - Messages : clé du contrôle (`finding-below-min`…) ou `checks-<domaine>-<code>` (`checks-stair-riser-too-high`, `checks-plumb-counter-slope`…) ; valeurs et limites relayées, aucun seuil dans la commande
 - `rule_status` : statut de la règle citée au référentiel (`verified`, `unverified`)
 - Un contrôle en erreur va dans `failed_checks` ; les autres résultats restent
 - `level_id` : passé aux contrôles qui le prennent, escaliers de ce niveau seulement, résultats d'autres niveaux écartés
-- `warnings` : `no_regulatory_check` quand le référentiel n'a aucune règle pour la juridiction du projet
+- `warnings` : `no_regulatory_check` quand le projet est sans pays (ses conseils ne sont pas un contrôle réglementaire) ou que le référentiel n'a aucune règle pour sa juridiction ; `nothing_evaluated` quand aucun objet n'a été comparé à une règle, sinon `profile_missing` quand toutes les règles ont servi faute de profil réglementaire
+- `rules` : règles évaluées, non évaluées et hors profil de `rules.check`, quand il a été exécuté
 - Erreurs : `doc_not_found`, `invalid_input`
 - Story : S24.13
 
@@ -1423,6 +1424,7 @@ Sortie :
 | `failed_checks` | tableau de FailedCheck | oui |  |
 | `findings` | tableau de Finding | oui |  |
 | `ran` | tableau de texte | oui | Contrôles exécutés. |
+| `rules` | RulesCoverage ou `null` | non | Présent quand `rules.check` a été exécuté. |
 | `warnings` | tableau de RunWarning | oui |  |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
@@ -11442,9 +11444,14 @@ ensuite. Les sorties portent `jurisdiction`, le pack qui a servi la règle. Une 
 
 **read** : Contrôle le projet avec les règles de son pays et renvoie les écarts et les objets concernés.
 
-- En bref : entrée `{doc, domains?}` ; évalue les contrôles des règles du pays du projet ; sortie `{findings: [{rule_id, jurisdiction, severity, message_key, object_ids, values: {property, value, limit, unit?}}], warnings}`
+- En bref : entrée `{doc, domains?}` ; évalue les contrôles des règles du pays du projet ; sortie `{findings: [{rule_id, jurisdiction, severity, message_key, object_ids, values: {property, value, limit, unit?}}], warnings, evaluated: [{rule_id, status, objects}], not_evaluated: [{rule_id, status, checked_by?}], out_of_profile: [{rule_id, status, profiles, note_key?}]}`
+- Ce qui a été vérifié : `evaluated` liste les règles comparées au projet et le nombre d'objets comparés (`objects: 0` : rien à comparer) ; `not_evaluated` liste les règles en vigueur du profil qui n'ont pas de contrôle ici, avec la commande qui les contrôle à part s'il y en a une (`checked_by`). Avertissement `{code: "nothing_evaluated"}` quand aucun objet n'a été comparé à aucune règle : un `findings` vide ne veut alors rien dire
+- Hors profil : `out_of_profile` liste les règles en vigueur que le profil du projet écarte, avec les profils qu'elles visent ; `note_key` nomme le texte qui dit ce que ce profil laisse sans contrôle (`rental` : l'escalier d'une maison neuve construite pour être louée)
+- Règles françaises évaluées : `fr.stairs.new_dwelling` (largeur entre limons, hauteur de marche, giron ; profil `new_sale`, hors parties communes d'un projet divisé), `fr.safety.window_guard` (fenêtre d'étage à allège basse qui donne sur le vide sans protection), `fr.safety.guardrail_height` (garde-corps d'étage, rampes et clôtures exclues), `fr.decence.main_room` (profil `rental`, mesures de `decency.check`, un écart par logement). Un garde-corps trop bas est une erreur, comme dans `railing.check` ; une fenêtre basse donne un avertissement, car sa protection peut exister sans être dessinée
+- Fenêtre protégée : sur toute sa largeur, un garde-corps d'au moins la hauteur de la règle, à la fenêtre même (200 mm au plus de la face du mur, tolérance de dessin) ou au bord d'un plancher continu devant elle (balcon, terrasse). Un garde-corps au-delà du vide, trop bas ou trop court ne compte pas
+- État projeté : un objet démoli n'est pas contrôlé. Juridiction : celle du profil pays, région comprise
 - Profil réglementaire (S18.9) : règles lues à la date de référence du projet (`project.regulatory.set`), seulement celles du profil du projet ; sans profil, toutes les règles et l'avertissement `{code: "profile_missing"}` (sans `rule_id`) en tête de `warnings`
-- Sévérités : `error`, `warning`, `info`, `advice` (conseil sans valeur réglementaire, seule sévérité du pack sans pays). Projet sans pays (juridiction `ZZ`, `none`) : avertissement `{code: "no_regulatory_check"}` en fin de `warnings` (S23.3)
+- Sévérités : `error`, `warning`, `info`, `advice` (conseil sans valeur réglementaire, seule sévérité du pack sans pays). Projet sans pays (juridiction `ZZ`, `none`) : avertissement `{code: "no_regulatory_check"}` dans `warnings` (S23.3)
 - Story : S18.1, S18.9, S23.1, S23.3
 
 Entrée :
@@ -11458,8 +11465,11 @@ Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `evaluated` | tableau de EvaluatedRule | oui | Règles comparées au projet, triées par identifiant. |
 | `findings` | tableau de Finding | oui |  |
-| `warnings` | tableau de RuleWarning | oui | `rule_unverified` pour chaque règle non vérifiée utilisée (REQ-05). |
+| `not_evaluated` | tableau de NotEvaluatedRule | oui | Règles en vigueur sans contrôle ici, triées par identifiant. |
+| `out_of_profile` | tableau de OutOfProfileRule | oui | Règles en vigueur écartées par le profil du projet, triées par identifiant. |
+| `warnings` | tableau de RuleWarning | oui | `profile_missing`, `rule_unverified` pour chaque règle non vérifiée utilisée (REQ-05), `nothing_evaluated` si aucun objet n'a été comparé à une règle, `no_regulatory_check`. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 

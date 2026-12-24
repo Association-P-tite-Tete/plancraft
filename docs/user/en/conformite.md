@@ -38,9 +38,24 @@ This check stops at the national criterion. Local health regulations may be stri
 the town hall. A house share with individual leases has its own criteria, which PlanCraft does not
 check.
 
+## What is checked, and what is not
+
+Below the results, the panel says how many country rules were compared with the plan. The list of
+rules that were not evaluated unfolds: each rule opens on its text, and the check that covers it
+separately is named when there is one. The others are for you to check. Two more lists name the rules
+with nothing to compare in the plan and those that the chosen profile leaves out.
+
+The **{{t:panel-checks-profile}}** list sets the regulatory profile of the project (new for sale, new for yourself, renovation, rental):
+only the rules that concern it are applied. With the Rental profile, the stair of a new house built to
+be rented is not checked: the panel says so.
+
+On upper floors, a low window gives a warning as long as no protection is drawn. Place a high enough
+guardrail right at the window, across its full width, or draw the balcony floor and its guardrail.
+
 ## Limits
 
 An empty panel does not guarantee that the project is compliant: only the listed checks are made.
+When no rule could be compared with the plan, the panel says so at the top.
 When the project has no country, no regulatory check is made and the panel says so.
 
 See also: [rooms](pieces.md), [plumbing](plomberie.md), [kitchen](cuisine.md).
