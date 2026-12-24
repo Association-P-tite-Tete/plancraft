@@ -210,15 +210,26 @@ impl Shell {
                     std::thread::sleep(Duration::from_millis(200));
                 }
             }
-            // Hauteur de la fenêtre hors de son contenu (barre de titre), en pixels physiques.
-            let title_bar = shell
-                .app
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .as_ref()
-                .and_then(|app| app.get_window(MAIN))
-                .and_then(|w| Some((w.outer_size().ok()?, w.inner_size().ok()?)))
-                .map(|(outer, inner)| i64::from(outer.height) - i64::from(inner.height));
+            let app = shell.app.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            // Les autres fenêtres de l'application, ouvertes comme par leur menu.
+            if let (true, Some(app)) = (cfg!(target_os = "macos"), &app) {
+                for action in ["compare_variants", "export", "prefs"] {
+                    let app2 = app.clone();
+                    let _ = app.run_on_main_thread(move || actions::run(&app2, action));
+                }
+                // Une machine d'essai lente met plusieurs secondes à les ouvrir (au plus 60 s).
+                let limit = Instant::now() + Duration::from_secs(60);
+                while app.windows().len() < 4 && Instant::now() < limit {
+                    std::thread::sleep(Duration::from_millis(200));
+                }
+                // Le temps que leur page s'affiche, pour la capture.
+                std::thread::sleep(Duration::from_millis(5000));
+            }
+            let title_bars: BTreeMap<String, Option<i64>> = app
+                .iter()
+                .flat_map(|app| app.windows())
+                .map(|(label, w)| (label, title_bar(&w)))
+                .collect();
             let report = {
                 let mut d = shell.desktop();
                 let log: Vec<String> = d.log_rows(0, 1000).into_iter().map(|e| e.command).collect();
@@ -234,7 +245,7 @@ impl Shell {
                     "lang": d.lang(),
                     "panels": PANELS,
                     "os": std::env::consts::OS,
-                    "title_bar": title_bar,
+                    "title_bars": title_bars,
                 })
             };
             let _ = std::fs::write(
@@ -248,6 +259,22 @@ impl Shell {
             }
         });
     }
+}
+
+type PanelWindow<'a> = tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>;
+
+/// macOS : le contenu de la fenêtre commence sous la barre de titre, comme sur les autres
+/// systèmes. Par défaut, Tauri l'étend dessous.
+pub(crate) fn below_title_bar(builder: PanelWindow<'_>) -> PanelWindow<'_> {
+    #[cfg(target_os = "macos")]
+    let builder = builder.title_bar_style(tauri::TitleBarStyle::Transparent);
+    builder
+}
+
+/// Hauteur de la fenêtre hors de son contenu (barre de titre), en pixels physiques.
+fn title_bar(window: &tauri::Window) -> Option<i64> {
+    let (outer, inner) = (window.outer_size().ok()?, window.inner_size().ok()?);
+    Some(i64::from(outer.height) - i64::from(inner.height))
 }
 
 /// Erreur rendue aux panneaux (message traduit).

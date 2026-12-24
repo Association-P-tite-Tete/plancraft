@@ -212,3 +212,126 @@ fn req05_req06_bois() {
     let bom_m3 = bom["volume_mm3"].as_f64().unwrap() / 1e9;
     assert!((m3 - bom_m3).abs() < 0.01, "{m3} {bom_m3}");
 }
+
+/// Lucarne à cheval : une fenêtre du mur monte dans la lucarne. Une seule baie, sans joint ni
+/// vitrage en double ; débord, égout, gouttière et sablière s'arrêtent de part et d'autre.
+#[test]
+fn lucarne_a_cheval_sur_l_egout() {
+    use plancraft_geom::framing::MemberKind;
+    use plancraft_geom::roof::DormerPart;
+    let mut t = T::new();
+    let roof = t.roof.clone();
+    // Sous-face des pans à 2,50 m à la façade, débord de 400 mm.
+    t.run(
+        "roof.update",
+        json!({"roof_id": roof, "base_height": 2500, "eave_overhang": 400}),
+    );
+    t.run(
+        "framing.generate",
+        json!({"roof_id": roof, "system": "traditional", "spacing_mm": 600}),
+    );
+    t.run(
+        "dormer.create",
+        json!({"roof_id": roof, "plane_id": 0, "kind": "gable", "position": [5000, -30], "width_mm": 1200, "height_mm": 900}),
+    );
+    let geometry = |t: &T| {
+        let p = &t.ws.docs[&t.doc].project;
+        plancraft_geom::roof::level_roofs(p, &p.levels[0]).remove(0)
+    };
+    // Lucarne posée sur le pan : l'égout continue devant elle.
+    let g = geometry(&t);
+    assert!(!g.dormers[0].breaks_eave());
+    assert_eq!(get(&t.totals("flashing", json!([])), "gutter", "ml"), 20.0);
+    let pan = get(&t.totals("roofing", json!([])), "pan", "m2");
+
+    // Morceau de façade plus haut que l'égout, percé d'une fenêtre de 1,00 à 3,20 m.
+    let level = t.ws.docs[&t.doc].project.levels[0].id.to_string();
+    let wall = t.run(
+        "wall.create",
+        json!({"level_id": level, "points": [[4400, 100], [5600, 100]], "thickness": 200, "height": 3400}),
+    )["wall_ids"][0]
+        .clone();
+    t.run(
+        "window.place",
+        json!({"wall_id": wall, "offset": 150, "width": 900, "height": 2200, "sill": 1000, "kind": "double"}),
+    );
+    let g = geometry(&t);
+    let d = &g.dormers[0];
+    assert!(d.breaks_eave());
+    let z0 = t.ws.docs[&t.doc].project.levels[0].elevation;
+    // Aucune face de la lucarne devant la baie, aucun vitrage propre.
+    assert!(d.faces.iter().all(|(k, _)| *k != DormerPart::Glass));
+    let front: Vec<_> = d
+        .faces
+        .iter()
+        .filter(|(_, f)| f.iter().all(|q| (q[1] + 30.0).abs() < 1e-6))
+        .collect();
+    let covered = |x: f64, z: f64| {
+        front.iter().any(|(_, f)| {
+            let n = f.len();
+            (0..n).all(|k| {
+                let (a, b) = (f[k], f[(k + 1) % n]);
+                (b[0] - a[0]) * (z - a[2]) - (b[2] - a[2]) * (x - a[0]) >= -1e-6
+            })
+        })
+    };
+    assert!(!covered(5000.0, z0 + 3190.0), "baie masquée");
+    assert!(covered(5000.0, z0 + 3210.0), "façade au-dessus de la baie");
+    assert!(covered(4480.0, z0 + 3190.0), "façade à côté de la baie");
+    // Tableaux de la lucarne à la face du mur, 30 mm derrière : deux côtés et le linteau, tournés
+    // vers le vide de la baie.
+    let reveals: Vec<_> = d
+        .faces
+        .iter()
+        .filter(|(_, f)| f.len() == 4 && f.iter().all(|q| q[1] > -31.0 && q[1] < 1.0))
+        .filter(|(_, f)| f.iter().any(|q| q[1].abs() < 1e-6))
+        .collect();
+    assert_eq!(reveals.len(), 3);
+    for (_, f) in reveals {
+        let (u, v) = (
+            [f[1][0] - f[0][0], f[1][1] - f[0][1], f[1][2] - f[0][2]],
+            [f[2][0] - f[1][0], f[2][1] - f[1][1], f[2][2] - f[1][2]],
+        );
+        let n = [u[1] * v[2] - u[2] * v[1], u[0] * v[1] - u[1] * v[0]];
+        let to = [5000.0 - f[0][0], z0 + 2000.0 - f[0][2]];
+        assert!(n[0] * to[0] + n[1] * to[1] > 0.0, "tableau à l'envers");
+    }
+    // Pas de trait de joint : le long des jambages prolongés, rien au-dessus de la baie.
+    assert!(!d.edges.iter().any(|[a, b]| {
+        (a[1] + 30.0).abs() < 1e-6
+            && (a[0] - b[0]).abs() < 1e-6
+            && (a[0] - 4550.0).abs() < 1e-6
+            && a[2].max(b[2]) > z0 + 3201.0
+    }));
+    // Débord et égout interrompus sur la largeur de la lucarne : 20 - 1,2 m ; trois tranches.
+    assert!(g.covers([4300.0, -200.0]) && !g.covers([5000.0, -200.0]));
+    let v = t.totals("flashing", json!([]));
+    assert_eq!(get(&v, "gutter", "ml"), 18.8);
+    assert_eq!(get(&v, "downpipe", "u"), 3.0);
+    let v = t.totals("roofing", json!([]));
+    assert_eq!(get(&v, "eave", "ml"), 18.8);
+    // 1,2 m × 370 mm de débord en moins, sur la pente.
+    let less = 1.2 * 0.37 * 2f64.sqrt();
+    assert!((pan - get(&v, "pan", "m2") - less).abs() < 0.011);
+    // Lucarne en deçà du débord, puis posée au bord même de l'égout : sablière coupée, et rien ne
+    // passe devant la baie.
+    for overhang in [400, 30] {
+        t.run(
+            "roof.update",
+            json!({"roof_id": roof, "eave_overhang": overhang}),
+        );
+        let g = geometry(&t);
+        assert!(g.dormers[0].breaks_eave(), "débord {overhang}");
+        let framing = t.ws.docs[&t.doc].project.levels[0].roofs[0]
+            .framing
+            .clone()
+            .unwrap();
+        let members = plancraft_geom::framing::compute(&g, &framing).members;
+        let plates = members.iter().filter(|m| m.kind == MemberKind::WallPlate);
+        assert_eq!(plates.count(), 3, "débord {overhang}");
+        let across = members.iter().find(|m| {
+            m.a[1].max(m.b[1]) < 300.0 && m.a[0].min(m.b[0]) < 5000.0 && m.a[0].max(m.b[0]) > 5000.0
+        });
+        assert!(across.is_none(), "débord {overhang} : {across:?}");
+    }
+}

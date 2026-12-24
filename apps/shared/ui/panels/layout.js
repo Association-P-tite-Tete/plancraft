@@ -34,6 +34,32 @@ export function open(layout, id, slot) {
   return l;
 }
 
+/**
+ * Onglets qui cèdent la place à l'inspecteur quand on choisit un objet dans la vue. Les autres
+ * (Objets, Pièces, Contrôles, Métrés…) choisissent eux-mêmes des objets et gardent la leur.
+ */
+const YIELDS = ["library", "journal"];
+
+/**
+ * Vrai si l'inspecteur doit passer devant : l'outil Sélection vient de choisir un autre objet
+ * (`before` et `now` : états successifs de l'application), sans rien créer ni modifier. Un objet
+ * ajouté à la sélection (Maj+clic) laisse l'onglet en place : on réunit des objets pour un bloc.
+ */
+export function showsInspector(before, now, active, shown) {
+  return (
+    YIELDS.includes(active) &&
+    shown.some((p) => p.id === "inspector") &&
+    now?.status?.tool === "select" &&
+    before?.status?.doc === now.status.doc &&
+    before.status.history_len === now.status.history_len &&
+    before.status.history_applied === now.status.history_applied &&
+    now.selection_count > 0 &&
+    !(before.selection_count > 0 && now.selection_count > before.selection_count) &&
+    (before.selection_count !== now.selection_count ||
+      before.inspector?.object_id !== now.inspector?.object_id)
+  );
+}
+
 /** Active l'onglet `id` de l'emplacement `slot`. */
 export function activate(layout, slot, id) {
   const l = copy(layout);

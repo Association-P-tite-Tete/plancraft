@@ -68,6 +68,14 @@ describe("comparaison côte à côte (S13.3/REQ-05)", () => {
     expect(container.querySelectorAll("[data-variant-card]").length).toBe(0);
   });
 
+  it("la comparaison défile elle-même : la page du bureau ne défile pas (app.css)", async () => {
+    const { container } = mount("compare");
+    await waitFor(() => expect(container.querySelector("[data-compare]")).toBeTruthy());
+    const style = getComputedStyle(container.querySelector("[data-compare]"));
+    expect(style.overflowY).toBe("auto");
+    expect(style.minHeight).toMatch(/^0/);
+  });
+
   it("choisit d'office la courante puis les autres, quatre au plus", () => {
     const many = ["A", "B", "C", "D", "E"].map((id) => ({ variant_id: id, active: id === "C" }));
     expect(defaultPick(many)).toEqual(["C", "A", "B", "D"]);

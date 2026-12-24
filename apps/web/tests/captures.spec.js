@@ -300,10 +300,12 @@ const SCENES = {
   },
   async demarrer(page) {
     await trade(page, "structure");
-    await panels(page, ["journal", "inspector"]);
-    await action(page, "fit");
+    await panels(page, ["inspector", "library", "journal"]);
+    // Mur de gauche du séjour choisi : ses propriétés sont dans le panneau de droite.
+    await select(page, [0, 1500]);
   },
   async raccourcis(page) {
+    await deselect(page);
     await page.locator("[data-tool=wall]").click();
     await panels(page, ["outline"]);
     // Fins d'identifiants tirées au hasard à chaque projet : remplacées par leur rang.
