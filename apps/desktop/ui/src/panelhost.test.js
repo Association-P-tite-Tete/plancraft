@@ -63,6 +63,19 @@ describe("hôte de panneaux (S24.2)", () => {
     }
   });
 
+  it("deux flèches rapides avancent de deux onglets, avant que la disposition soit relue", async () => {
+    const { container } = render(App, { panel: "side" });
+    const tab = (id) => container.querySelector(`[data-panel-tab=${id}] [role=tab]`);
+    await waitFor(() => expect(tab("inspector")).toBeTruthy());
+    tab("inspector").focus();
+    // Le moteur factice ne rend pas la nouvelle disposition : l'onglet actif ne change pas.
+    await fireEvent.keyDown(document.activeElement, { key: "ArrowRight" });
+    await fireEvent.keyDown(document.activeElement, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(tab("journal"));
+    const sets = backend.calls.filter(([c, a]) => c === "ui_call" && a.command === "ui.layout.set");
+    expect(sets.map(([, a]) => a.args.active.right)).toEqual(["library", "journal"]);
+  });
+
   it("choisir un objet ramène l'inspecteur depuis Bibliothèque ou Journal, pas après une création", () => {
     const shown = declaredPanels().filter((p) => ["inspector", "library", "outline"].includes(p.id));
     const none = appState({ selection_count: 0, inspector: null });
@@ -73,6 +86,9 @@ describe("hôte de panneaux (S24.2)", () => {
     expect(showsInspector(one, none, "library", shown)).toBe(false);
     expect(showsInspector(null, one, "library", shown)).toBe(false);
     expect(showsInspector(none, one, "library", [])).toBe(false);
+    // Maj+clic : l'objet s'ajoute à la sélection, la Bibliothèque reste.
+    expect(showsInspector(one, appState({ selection_count: 2 }), "library", shown)).toBe(false);
+    expect(showsInspector(none, appState({ selection_count: 3 }), "library", shown)).toBe(true);
     const placed = { ...one, status: { ...one.status, history_len: 5, history_applied: 5 } };
     expect(showsInspector(none, placed, "library", shown)).toBe(false);
     const drawing = { ...one, status: { ...one.status, tool: "place" } };

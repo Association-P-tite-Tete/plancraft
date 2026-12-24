@@ -44,15 +44,17 @@
   }
 
   // Flèches, Début et Fin passent d'un onglet à l'autre (modèle « tabs » de l'ARIA).
-  function tabKeys(e) {
-    const i = shown.findIndex((p) => p.id === active);
+  // Le départ est l'onglet qui a le clavier : l'onglet actif n'est à jour qu'une fois la
+  // disposition enregistrée, et deux appuis rapides compteraient pour un.
+  function tabKeys(e, from) {
+    const i = shown.findIndex((p) => p.id === from);
     const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: shown.length - 1 }[e.key];
     if (to === undefined) return;
     e.preventDefault();
     e.stopPropagation();
     const id = shown[(to + shown.length) % shown.length].id;
     e.currentTarget.closest(".tabs").querySelector(`[data-panel-tab="${id}"] .pick`)?.focus();
-    pick(id);
+    onLayout(activate(layout, place, id));
   }
 
   function pick(id) {
@@ -68,7 +70,7 @@
     {/if}
     {#each shown as p (p.id)}
       <span class="tab" class:shown={p.id === active} data-panel-tab={p.id}>
-        <button type="button" class="pick" role="tab" id={tabId(p.id)} aria-selected={p.id === active} aria-controls={bodyId(p.id)} tabindex={p.id === active ? 0 : -1} onclick={() => pick(p.id)} onkeydown={tabKeys} title={p.name}>
+        <button type="button" class="pick" role="tab" id={tabId(p.id)} aria-selected={p.id === active} aria-controls={bodyId(p.id)} tabindex={p.id === active ? 0 : -1} onclick={() => pick(p.id)} onkeydown={(e) => tabKeys(e, p.id)} title={p.name}>
           <Icon id={p.icon} size={16} />
           <span>{p.name}</span>
         </button>
