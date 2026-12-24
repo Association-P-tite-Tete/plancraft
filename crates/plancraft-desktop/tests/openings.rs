@@ -302,6 +302,5 @@ fn porte_sur_une_cloison() {
     hover(&mut d, [2000.0, 1500.0]);
     assert!(d.opening_preview().is_some());
     try_click(&mut d, [2000.0, 1500.0]).unwrap();
-    let doors = d.execute("door.list", json!({ "doc": doc })).unwrap();
-    assert_eq!(doors["doors"].as_array().unwrap().len(), 1, "{doors}");
+    assert_eq!(openings(&mut d, &doc).len(), 1);
 }
