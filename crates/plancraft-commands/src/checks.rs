@@ -12,6 +12,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use plancraft_model::ProjectId;
+use plancraft_rules::{
+    is_no_jurisdiction, EvaluatedRule, NotEvaluatedRule, OutOfProfileRule, NOTHING_EVALUATED,
+    NO_REGULATORY_CHECK, PROFILE_MISSING,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -95,8 +99,18 @@ pub struct FailedCheck {
     pub code: String,
 }
 
-/// Avertissement général : `no_regulatory_check` quand le référentiel n'a aucune règle pour la
-/// juridiction du projet (REQ-13).
+/// Règles du pays : comparées au projet, en vigueur sans contrôle automatique, ou écartées par le
+/// profil du projet (`rules.check`).
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct RulesCoverage {
+    pub evaluated: Vec<EvaluatedRule>,
+    pub not_evaluated: Vec<NotEvaluatedRule>,
+    pub out_of_profile: Vec<OutOfProfileRule>,
+}
+
+/// Avertissement général : `no_regulatory_check` quand le projet est sans pays (conseils
+/// seulement) ou que le référentiel n'a aucune règle pour sa juridiction (REQ-13), `nothing_evaluated` quand aucun objet du projet n'a été comparé
+/// à une règle, sinon `profile_missing` quand toutes les règles ont servi faute de profil.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct RunWarning {
     pub code: String,
@@ -104,13 +118,16 @@ pub struct RunWarning {
     pub jurisdiction: Option<String>,
 }
 
-#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Serialize, JsonSchema)]
 pub struct RunOutput {
     pub findings: Vec<Finding>,
     pub failed_checks: Vec<FailedCheck>,
     /// Contrôles exécutés.
     pub ran: Vec<String>,
     pub warnings: Vec<RunWarning>,
+    /// Présent quand `rules.check` a été exécuté.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rules: Option<RulesCoverage>,
 }
 
 pub struct ChecksRun;
@@ -295,6 +312,16 @@ fn adapt(source: &str, mark: &Value, out: &Value, level: Option<ProjectId>) -> V
     }
 }
 
+/// Règles évaluées et non évaluées, pour un contrôle qui les donne.
+fn coverage(out: &Value) -> Option<RulesCoverage> {
+    let list = |key: &str| out.get(key).cloned();
+    Some(RulesCoverage {
+        evaluated: serde_json::from_value(list("evaluated")?).ok()?,
+        not_evaluated: serde_json::from_value(list("not_evaluated")?).ok()?,
+        out_of_profile: serde_json::from_value(list("out_of_profile")?).ok()?,
+    })
+}
+
 /// Objets d'une catégorie à itérer (`each`) : identifiant et niveau.
 fn each_of(
     ws: &Workspace,
@@ -323,6 +350,9 @@ fn run(reg: &Registry<Workspace>, input: Value, ws: &mut Workspace) -> Result<Va
     let mut findings = Vec::new();
     let mut failed = Vec::new();
     let mut ran = Vec::new();
+    let mut rules = None;
+    let mut nothing = false;
+    let mut no_profile = false;
     for (name, mark) in discovered(reg) {
         if input
             .sources
@@ -354,7 +384,16 @@ fn run(reg: &Registry<Workspace>, input: Value, ws: &mut Workspace) -> Result<Va
         }
         for (call, level) in calls {
             match reg.execute_unrecorded(name, call, ws) {
-                Ok(out) => findings.extend(adapt(name, &mark, &out.output, level)),
+                Ok(out) => {
+                    findings.extend(adapt(name, &mark, &out.output, level));
+                    if let Some(c) = coverage(&out.output) {
+                        nothing = c.evaluated.iter().all(|e| e.objects == 0);
+                        no_profile = out.output["warnings"]
+                            .as_array()
+                            .is_some_and(|w| w.iter().any(|x| x["code"] == PROFILE_MISSING));
+                        rules = Some(c);
+                    }
+                }
                 Err(e) => failed.push(FailedCheck {
                     source: name.to_owned(),
                     code: e.code.clone(),
@@ -383,10 +422,25 @@ fn run(reg: &Registry<Workspace>, input: Value, ws: &mut Workspace) -> Result<Va
         .unwrap_or_default()
         .to_uppercase();
     let mut warnings = Vec::new();
-    if !jurisdictions.contains(&jurisdiction.to_uppercase()) && !jurisdictions.contains(&country) {
+    // Le pack sans pays ne contient que des conseils : ce n'est pas un contrôle réglementaire.
+    if is_no_jurisdiction(&jurisdiction)
+        || (!jurisdictions.contains(&jurisdiction.to_uppercase())
+            && !jurisdictions.contains(&country))
+    {
         warnings.push(RunWarning {
-            code: "no_regulatory_check".into(),
+            code: NO_REGULATORY_CHECK.into(),
             jurisdiction: Some(jurisdiction),
+        });
+    } else if nothing {
+        warnings.push(RunWarning {
+            code: NOTHING_EVALUATED.into(),
+            jurisdiction: None,
+        });
+    } else if no_profile {
+        // Toutes les règles ont servi, même celles d'un autre profil (S18.9/REQ-05).
+        warnings.push(RunWarning {
+            code: PROFILE_MISSING.into(),
+            jurisdiction: None,
         });
     }
     findings.retain(|f| {
@@ -402,6 +456,7 @@ fn run(reg: &Registry<Workspace>, input: Value, ws: &mut Workspace) -> Result<Va
         failed_checks: failed,
         ran,
         warnings,
+        rules,
     })
     .expect("résultats sérialisables"))
 }

@@ -123,6 +123,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "kitchen-appliance-kind-",
     "kitchen-cabinet-kind-",
     "finding-",
+    "profile-",
     "checks-",
     "takeoff-category-",
     "warning-",

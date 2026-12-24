@@ -271,8 +271,9 @@ fn req13_sans_regles_et_niveau() {
     let out = t.run("checks.run", json!({}));
     assert_eq!(out["warnings"][0]["code"], "no_regulatory_check");
     let mut t = T::new();
+    // Projet français vide : les règles existent, mais rien ne leur est comparé (#570).
     let out = t.run("checks.run", json!({}));
-    assert_eq!(out["warnings"], json!([]));
+    assert_eq!(out["warnings"], json!([{"code": "nothing_evaluated"}]));
     let up = t.upper();
     t.stair(&up, json!({"going": 220}));
     let l0 = t.l0.clone();

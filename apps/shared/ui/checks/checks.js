@@ -4,6 +4,9 @@
 /** Vue plan de l'application, cadrée sur les objets d'un résultat (REQ-09). */
 export const PLAN_VIEW = "plan";
 
+/** Profils réglementaires d'un projet (`project.regulatory.set`), libellés `profile-…`. */
+export const PROFILES = ["new_sale", "new_own", "renovation", "rental"];
+
 /** Gravités, de la plus forte à la plus faible (REQ-08). */
 export const SEVERITIES = ["error", "warning", "advice"];
 
@@ -15,9 +18,23 @@ export function bySeverity(findings = []) {
   }).filter((g) => g.count);
 }
 
-/** Message traduit d'un résultat, avec ses paramètres. */
-export function message(t, f) {
-  return t(f.message_key, { ...(f.params ?? {}) });
+/**
+ * Message traduit d'un résultat, avec ses paramètres. Ceux de `rules.check` (`finding-…`) sont
+ * génériques : propriété nommée, valeur et limite avec leur unité dans la langue.
+ */
+export function message(t, f, lang = "fr") {
+  const p = { ...(f.params ?? {}) };
+  if (f.message_key?.startsWith("finding-")) {
+    const key = `finding-property-${String(p.property).replaceAll("_", "-")}`;
+    const name = t(key);
+    if (name !== key) p.property = name;
+    for (const k of ["value", "limit"]) {
+      if (typeof p[k] !== "number") continue;
+      const n = new Intl.NumberFormat(lang, { maximumFractionDigits: p.unit === "mm" ? 1 : 2 }).format(p[k]);
+      p[k] = p.unit ? `${n} ${UNITS[p.unit] ?? p.unit}` : n;
+    }
+  }
+  return t(f.message_key, p);
 }
 
 /** Clé de traduction d'une source (`stair.check` → `checks-source-stair`). */

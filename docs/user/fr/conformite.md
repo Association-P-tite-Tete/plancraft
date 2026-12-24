@@ -38,9 +38,25 @@ Ce contrôle s'arrête au critère national. Le règlement sanitaire départemen
 vérifiez-le auprès de la mairie. Une colocation à baux individuels a ses propres critères, que PlanCraft
 ne contrôle pas.
 
+## Ce qui est vérifié, ce qui ne l'est pas
+
+Sous les résultats, le panneau indique combien de règles du pays ont été comparées au plan. La liste
+des règles non évaluées se déplie : chaque règle s'ouvre sur son texte, et le contrôle qui la vérifie
+à part est nommé quand il existe. Les autres restent à vérifier par vous. Deux autres listes nomment
+les règles sans objet à comparer dans le plan et celles que le profil choisi écarte.
+
+La liste **{{t:panel-checks-profile}}** fixe le profil réglementaire du projet (neuf vendu, neuf pour soi, rénovation, location) :
+seules les règles qui le concernent sont appliquées. Avec le profil Location, l'escalier d'une maison
+neuve construite pour être louée n'est pas contrôlé : le panneau le rappelle.
+
+À l'étage, une fenêtre basse donne un avertissement tant qu'aucune protection n'est dessinée. Placez
+un garde-corps assez haut devant la fenêtre, sur toute sa largeur, ou dessinez le plancher du balcon
+et son garde-corps.
+
 ## Limites
 
 Un panneau vide ne garantit pas que le projet est conforme : seuls les contrôles listés sont faits.
+Quand aucune règle n'a pu être comparée au plan, le panneau l'écrit en tête.
 Sans pays choisi pour le projet, aucun contrôle réglementaire n'est fait et le panneau le signale.
 
 Voir aussi : [pièces](pieces.md), [plomberie](plomberie.md), [cuisine](cuisine.md).

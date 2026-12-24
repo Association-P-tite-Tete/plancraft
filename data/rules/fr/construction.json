@@ -10,6 +10,7 @@
         "en": "Guardrail infill (NF P01-012). November 2024 edition, used for permits or declarations filed from 1 June 2025, and without authorisation for contracts from 1 January 2026: non-passage tests, sphere T1 of 110 mm does not pass through from the activity zone up to 800 mm, then T2 of 180 mm up to the minimum height, and T3 of 50 mm up to 600 mm for the repetitive meshes concerned; a gap equal to the diameter does not prove non-passage. Footholds are tested with gauge B and raise the required height (foothold at 300 mm: height raised to 1,300 mm). 1988 edition: kept for files whose contract uses it; the verdict depends on the infill type and is left for review."
       },
       "nature": "practice",
+      "checked_by": "railing.check",
       "versions": [
         {
           "valid_from": "1988-07-01",
