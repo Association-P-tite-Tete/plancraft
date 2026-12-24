@@ -1312,7 +1312,7 @@ fn dormer_shape(
 const DORMER_WALL_MARGIN: f64 = 300.0;
 
 /// Part de la hauteur de façade d'une lucarne qu'une baie du mur doit occuper pour en être la
-/// fenêtre. En dessous, la baie passe sous la lucarne, qui garde la sienne.
+/// fenêtre. En dessous, la lucarne garde la sienne, au-dessus de la baie.
 const DORMER_BAY_RISE: f64 = 0.25;
 
 /// Baie d'un mur de façade qui monte dans une lucarne, dans le repère de la lucarne : abscisses le
@@ -1323,10 +1323,11 @@ struct Bay {
     /// Retrait de la face extérieure du mur derrière la façade de la lucarne, en mm (négatif : le
     /// mur est devant).
     depth: f64,
+    /// Monte assez dans la lucarne pour en être la fenêtre.
+    crowned: bool,
 }
 
-/// Baies du mur de façade que la lucarne coiffe, parce qu'elles montent nettement au-dessus du
-/// pan : elles sont ses fenêtres, la lucarne n'en porte pas d'autre. Porte, fenêtre ou ouverture
+/// Baies du mur de façade qui montent au-dessus du pan, au droit de la lucarne. Porte, fenêtre ou ouverture
 /// libre, la baie reste visible dans la façade percée. Ne comptent ni les niches, ni les cloisons,
 /// ni un mur intérieur parallèle derrière la façade.
 fn crowned_bays(
@@ -1380,7 +1381,7 @@ fn crowned_bays(
             let hidden = walls.iter().any(|(other, _, span, dep)| {
                 other.id != w.id && span[0] < s && s < span[1] && dep[1] <= depths[0] + 1.0
             });
-            if s.abs() >= d.width / 2.0 || top < foot + DORMER_BAY_RISE * d.height || hidden {
+            if s.abs() >= d.width / 2.0 || top < foot + 1.0 || hidden {
                 continue;
             }
             let (a, b) = (
@@ -1391,6 +1392,7 @@ fn crowned_bays(
                 s: [a.min(b), a.max(b)],
                 z: [level.elevation + o.sill, top],
                 depth: depths[0],
+                crowned: top >= foot + DORMER_BAY_RISE * d.height,
             });
         }
     }
@@ -1398,7 +1400,8 @@ fn crowned_bays(
 }
 
 /// Prolonge les baies du mur dans la lucarne : façade percée à leur droit, tableaux jusqu'à la
-/// face du mur, pas de vitrage propre. Une baie qui part sous le pan interrompt aussi l'égout
+/// face du mur. La lucarne ne garde son vitrage, au-dessus, que si aucune baie n'y monte
+/// nettement. Une baie qui part sous le pan interrompt aussi l'égout
 /// devant la lucarne.
 fn pierce(
     g: &mut DormerGeometry,
@@ -1427,6 +1430,17 @@ fn pierce(
     g.edges.clear();
     for (kind, f) in faces {
         if kind == DormerPart::Glass {
+            if bays.iter().any(|b| b.crowned) {
+                continue;
+            }
+            // Bas du vitrage au-dessus des baies.
+            let low = bays
+                .iter()
+                .map(|b| b.z[1] + 0.1 * d.height)
+                .fold(f64::NEG_INFINITY, f64::max);
+            let glass: Vec<P3> = f.iter().map(|q| [q[0], q[1], q[2].max(low)]).collect();
+            g.edges.extend(ring_edges(&glass));
+            g.faces.push((kind, glass));
             continue;
         }
         let front =

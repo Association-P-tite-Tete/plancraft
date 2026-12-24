@@ -3690,8 +3690,8 @@ Lucarnes posées sur un pan de toiture, qu'elles percent (S15.1). La position es
 de la façade, en plan ; la façade est verticale, parallèle à l'égout du pan.
 
 Lucarne pendante, à cheval sur l'égout : quand une fenêtre ou une porte du mur de façade monte dans
-la lucarne, elle en est la baie. La façade de la lucarne est percée à son droit, sans vitrage
-propre, et le débord, l'égout, la gouttière et la sablière s'arrêtent de part et d'autre. Le mur qui
+la lucarne, elle en est la baie. La façade de la lucarne est percée à son droit, et la lucarne
+ne garde son vitrage que si la baie occupe moins du quart de sa hauteur ; le débord, l'égout, la gouttière et la sablière s'arrêtent de part et d'autre. Le mur qui
 porte la baie doit monter au moins jusqu'au haut de celle-ci.
 
 ## dormer.create

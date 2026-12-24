@@ -446,6 +446,8 @@ fn lucarne_garde_sa_fenetre() {
         json!({"command": "window.place", "input": {"offset": 250, "width": 900, "height": 1450, "sill": 1400, "kind": "double"}}),
     );
     assert!(own(&t, &d1), "baie de 45 mm dans la lucarne");
+    // Son haut n'est pas caché pour autant.
+    assert_ne!(seen(&t, 5600.0, 2840.0).0, d1);
     let (t, d1, _) = hanging(
         0.0,
         json!({"command": "niche.place", "input": {"offset": 250, "width": 900, "height": 1900, "sill": 1400, "depth": 80, "side": "right"}}),
