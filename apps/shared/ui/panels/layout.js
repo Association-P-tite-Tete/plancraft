@@ -42,7 +42,8 @@ const YIELDS = ["library", "journal"];
 
 /**
  * Vrai si l'inspecteur doit passer devant : l'outil Sélection vient de choisir un autre objet
- * (`before` et `now` : états successifs de l'application), sans rien créer ni modifier.
+ * (`before` et `now` : états successifs de l'application), sans rien créer ni modifier. Un objet
+ * ajouté à la sélection (Maj+clic) laisse l'onglet en place : on réunit des objets pour un bloc.
  */
 export function showsInspector(before, now, active, shown) {
   return (
@@ -53,6 +54,7 @@ export function showsInspector(before, now, active, shown) {
     before.status.history_len === now.status.history_len &&
     before.status.history_applied === now.status.history_applied &&
     now.selection_count > 0 &&
+    !(before.selection_count > 0 && now.selection_count > before.selection_count) &&
     (before.selection_count !== now.selection_count ||
       before.inspector?.object_id !== now.inspector?.object_id)
   );
