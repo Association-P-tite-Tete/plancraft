@@ -458,6 +458,12 @@ fn lucarne_garde_sa_fenetre() {
         json!({"command": "door.place", "input": {"offset": 250, "width": 900, "height": 3300, "kind": "swing"}}),
     );
     assert!(!own(&t, &d1), "porte qui monte dans la lucarne");
+    // Porte dont le haut n'entre que de 8 cm : façade pleine au-dessus, pas de vitre isolée.
+    let (t, _, _) = hanging(
+        0.0,
+        json!({"command": "door.place", "input": {"offset": 250, "width": 900, "height": 2885, "kind": "swing"}}),
+    );
+    assert_eq!(seen(&t, 5700.0, 3300.0).1, "wall");
 
     // Mur porteur parallèle, juste derrière une façade sans fenêtre.
     let mut t = T::new("hip");

@@ -1311,9 +1311,9 @@ fn dormer_shape(
 /// Distance au plus, en mm, entre la façade d'une lucarne et le mur dont la baie monte dedans.
 const DORMER_WALL_MARGIN: f64 = 300.0;
 
-/// Part de la hauteur de façade d'une lucarne qu'une baie du mur doit occuper pour en être la
-/// fenêtre. En dessous, la lucarne garde la sienne, au-dessus de la baie.
-const DORMER_BAY_RISE: f64 = 0.25;
+/// Hauteur, en mm, à partir de laquelle une baie du mur qui monte dans une lucarne en est la
+/// baie : la lucarne n'a plus de vitrage propre. En dessous, elle l'affleure seulement.
+const DORMER_BAY_RISE: f64 = 50.0;
 
 /// Baie d'un mur de façade qui monte dans une lucarne, dans le repère de la lucarne : abscisses le
 /// long de l'égout et altitudes.
@@ -1323,7 +1323,7 @@ struct Bay {
     /// Retrait de la face extérieure du mur derrière la façade de la lucarne, en mm (négatif : le
     /// mur est devant).
     depth: f64,
-    /// Monte assez dans la lucarne pour en être la fenêtre.
+    /// Monte assez dans la lucarne pour en être la baie.
     crowned: bool,
 }
 
@@ -1392,7 +1392,7 @@ fn crowned_bays(
                 s: [a.min(b), a.max(b)],
                 z: [level.elevation + o.sill, top],
                 depth: depths[0],
-                crowned: top >= foot + DORMER_BAY_RISE * d.height,
+                crowned: top >= foot + DORMER_BAY_RISE,
             });
         }
     }
@@ -1400,8 +1400,8 @@ fn crowned_bays(
 }
 
 /// Prolonge les baies du mur dans la lucarne : façade percée à leur droit, tableaux jusqu'à la
-/// face du mur. La lucarne ne garde son vitrage, au-dessus, que si aucune baie n'y monte
-/// nettement. Une baie qui part sous le pan interrompt aussi l'égout
+/// face du mur. La lucarne ne garde son vitrage, au-dessus, que si les baies ne font
+/// que l'affleurer. Une baie qui part sous le pan interrompt aussi l'égout
 /// devant la lucarne.
 fn pierce(
     g: &mut DormerGeometry,
