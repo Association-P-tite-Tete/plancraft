@@ -1,7 +1,7 @@
 ---
 title: Électricité
 help_id: guide.electrical
-order: 7
+order: 11
 ---
 
 ## Poser les appareils

@@ -1,7 +1,7 @@
 ---
 title: Plumbing
 help_id: guide.plumbing
-order: 8
+order: 12
 ---
 
 ## Fixtures

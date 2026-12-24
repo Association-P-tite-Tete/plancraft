@@ -1,7 +1,7 @@
 ---
 title: Kitchen
 help_id: guide.kitchen
-order: 9
+order: 13
 ---
 
 ## Cabinets

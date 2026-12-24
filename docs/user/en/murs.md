@@ -1,14 +1,17 @@
 ---
 title: Drawing walls
 help_id: guide.walls
-order: 2
+order: 3
 ---
+
+Walls and partitions are drawn point by point, then split, joined, extended or offset.
 
 ## Draw
 
 1. Choose the **{{t:tool-wall}}** tool.
 2. Click the start point then each corner; type the length on the keyboard while drawing.
-   Clicking the first point closes the outline.
+   Clicking the first point closes the outline. Angles settle every 15°: hold Alt to move
+   freely, press F10 to turn this off or on.
 3. Escape ends the drawing. Each segment becomes a wall (`wall.create`).
 
 ![Walls drawn](/guide/captures/en/murs.png)
@@ -25,13 +28,8 @@ walls of a thinner type.
 - Delete a wall with the Delete key (`wall.delete`); the doors and windows it carries go with it,
   and undo brings them back.
 
-## Demolish and record a defect
+## Demolish
 
-- In advanced mode, the **{{t:tool-renovation-demolish}}** tool (X key) marks the existing element you click
-  as demolished; a hatched square follows the pointer (`phase.demolish`).
-- The **{{t:tool-defect-add}}** tool places a numbered marker (`defect.add`). Placed on a wall, it follows
-  the wall when it moves; if the wall is deleted, the marker stays where it is.
-  Copying a wall does not copy its markers.
-- The **{{t:panel-defects-name}}** panel lists the markers: drop a photo on a row and its thumbnail appears.
+To mark a wall as demolished or record a crack, see [renovation](renovation.md).
 
-See also: [openings](ouvertures.md), [rooms](pieces.md).
+See also: [openings](ouvertures.md), [rooms](pieces.md), [structure](structure.md).

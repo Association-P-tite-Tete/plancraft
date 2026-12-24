@@ -1,7 +1,7 @@
 ---
 title: Dimensioning the plan
 help_id: guide.dimensions
-order: 5
+order: 6
 ---
 
 ## Automatic dimensions

@@ -1,7 +1,7 @@
 ---
 title: Métrés et estimation
 help_id: guide.takeoff
-order: 12
+order: 19
 ---
 
 ## Métrés

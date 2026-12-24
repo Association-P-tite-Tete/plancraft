@@ -1,7 +1,7 @@
 ---
 title: Portes et fenêtres
 help_id: guide.openings
-order: 3
+order: 4
 ---
 
 ## Poser

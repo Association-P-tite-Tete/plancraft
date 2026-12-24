@@ -138,7 +138,25 @@ pub const UI_PREFIXES: &[&str] = &[
     "site-panel-",
     "site-north",
     "site-altitude-",
+    // Panneau Aide (S25.4).
+    "help-panel-",
 ];
+
+/// Repères de construction d'un niveau, pour l'accrochage des outils (S24.18).
+fn level_guides(
+    p: &plancraft_model::Project,
+    level: ProjectId,
+) -> Vec<plancraft_render::snap::GuideLine> {
+    p.levels
+        .iter()
+        .filter(|l| l.id == level)
+        .flat_map(|l| &l.guides)
+        .map(|g| plancraft_render::snap::GuideLine {
+            from: g.from,
+            direction: g.direction,
+        })
+        .collect()
+}
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
 const QUIET: &[&str] = &["view.pan", "view.zoom", "view.fit", "ui.layout.set"];
@@ -1234,21 +1252,7 @@ impl Desktop {
             t.snap_targets = wall_snap_targets(&d.project, level);
             // S24.18 : réglages d'accrochage du projet et repères du niveau.
             t.snap_settings = Some(d.project.snap.clone());
-            t.guides = d
-                .project
-                .levels
-                .iter()
-                .find(|l| l.id == level)
-                .map(|l| {
-                    l.guides
-                        .iter()
-                        .map(|g| plancraft_render::snap::GuideLine {
-                            from: g.from,
-                            direction: g.direction,
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
+            t.guides = level_guides(&d.project, level);
         }
         // Un désordre se pose au point cliqué, jamais ramené sur l'axe d'un mur (S24.19/REQ-07).
         t.suspended = self.snap_suspended || t.command == renovation::DEFECT;
@@ -1265,7 +1269,12 @@ impl Desktop {
         let ws = self.ws();
         let d = ws.doc(&doc).ok()?;
         let o = plancraft_commands::describe::find_object(&d.project, id)?;
-        if o.category != host {
+        // Une cloison porte une porte, une prise ou une coupe comme tout autre mur.
+        let category = match o.category {
+            "partition" => "wall",
+            c => c,
+        };
+        if category != host {
             return None;
         }
         let w = d
@@ -2708,7 +2717,11 @@ impl Desktop {
         let ws = self.ws();
         if let Ok(d) = ws.doc(&t.doc) {
             t.snap_targets = wall_snap_targets(&d.project, t.level_id);
+            // S24.18 : réglages d'accrochage du projet et repères du niveau.
+            t.snap_settings = Some(d.project.snap.clone());
+            t.guides = level_guides(&d.project, t.level_id);
         }
+        t.suspended = self.snap_suspended;
     }
 
     fn restart_tool(&mut self) {
@@ -2767,11 +2780,14 @@ impl Desktop {
             json!({ "doc": doc, "modes": { "angle": on } })
         };
         self.execute("snap.set", input)?;
-        if let Tool::Gesture(t) = &mut self.tool {
-            let ws = self.workspace.lock().unwrap_or_else(|e| e.into_inner());
-            if let Ok(d) = ws.doc(&doc) {
-                t.snap_settings = Some(d.project.snap.clone());
-            }
+        let settings = {
+            let ws = self.ws();
+            ws.doc(&doc).ok().map(|d| d.project.snap.clone())
+        };
+        match &mut self.tool {
+            Tool::Gesture(t) => t.snap_settings = settings,
+            Tool::Wall(t) => t.snap_settings = settings,
+            _ => {}
         }
         Ok(())
     }
@@ -2779,8 +2795,10 @@ impl Desktop {
     /// Alt enfoncé (`true`) ou relâché : suspend les accrochages du geste (S24.18/REQ-07).
     pub fn set_snap_suspended(&mut self, on: bool) {
         self.snap_suspended = on;
-        if let Tool::Gesture(t) = &mut self.tool {
-            t.suspended = on;
+        match &mut self.tool {
+            Tool::Gesture(t) => t.suspended = on,
+            Tool::Wall(t) => t.suspended = on,
+            _ => {}
         }
     }
 
@@ -2788,6 +2806,7 @@ impl Desktop {
     pub fn snapped(&self) -> Option<(plancraft_render::snap::SnapKind, [f64; 2])> {
         match &self.tool {
             Tool::Gesture(t) => t.snapped().map(|k| (k, t.cursor())),
+            Tool::Wall(t) => t.snapped(),
             _ => None,
         }
     }

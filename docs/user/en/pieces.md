@@ -1,7 +1,7 @@
 ---
 title: Rooms and areas
 help_id: guide.rooms
-order: 4
+order: 5
 ---
 
 ## Detected rooms

@@ -1,7 +1,7 @@
 ---
 title: Niveaux
 help_id: guide.levels
-order: 6
+order: 7
 ---
 
 ## Ajouter un niveau

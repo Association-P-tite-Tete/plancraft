@@ -1,7 +1,7 @@
 ---
 title: Terrain et ensoleillement
 help_id: guide.site
-order: 15
+order: 23
 ---
 
 ## Trouver la parcelle

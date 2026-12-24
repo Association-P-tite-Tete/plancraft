@@ -13,7 +13,7 @@ const catalogue = (lang) =>
       [...read(`crates/plancraft-i18n/locales/${lang}/${domain}.ftl`).matchAll(/^([a-z][\w-]*) = (.*)$/gm)].map((m) => [m[1], m[2]]),
     ),
   );
-const COMMANDS = ["wall.update", "opening.update", "elec.update", "plumb.fixture.update", "room.update"];
+const COMMANDS = ["wall.update", "opening.update", "elec.update", "plumb.fixture.update", "room.update", "stair.update"];
 
 describe.each(["fr", "en"])("libellés de l'inspecteur (%s)", (lang) => {
   const strings = catalogue(lang);

@@ -5,10 +5,12 @@
 use plancraft_commands::CommandError;
 use plancraft_geom::dimension::Dimensions;
 use plancraft_geom::temporary::{Temporary, TemporaryDimension, TemporaryId};
+use plancraft_model::snap::SnapSettings;
 use plancraft_model::{DimensionStyle, LengthUnit, Project, ProjectId, WallAlignment};
 use serde_json::{json, Value};
 
 use crate::scene::Point;
+use crate::snap::{GuideLine, SnapInput, SnapKind};
 
 /// Évènement d'entrée, en coordonnées du projet (mm).
 #[derive(Debug, Clone, PartialEq)]
@@ -139,6 +141,13 @@ pub struct WallTool {
     /// d'accrochage ; l'application la tire de quelques pixels à l'échelle courante.
     pub snap_targets: Vec<SnapTarget>,
     pub snap_tolerance: f64,
+    /// Réglages d'accrochage du projet (S24.18) : modes, grille, angles contraints. Absents,
+    /// seuls comptent les points et les faces des cibles.
+    pub snap_settings: Option<SnapSettings>,
+    /// Repères du niveau.
+    pub guides: Vec<GuideLine>,
+    /// Alt maintenu : aucun accrochage.
+    pub suspended: bool,
     /// Commande appelée en fin de chaîne : `wall.create` (défaut) ou `partition.create` (outil
     /// Cloison, S14.9), qui n'a pas d'épaisseur (elle vient du type de cloison).
     pub command: &'static str,
@@ -148,6 +157,7 @@ pub struct WallTool {
     pub params: serde_json::Map<String, serde_json::Value>,
     points: Vec<Point>,
     cursor: Point,
+    snapped: Option<SnapKind>,
     typed: String,
 }
 
@@ -163,12 +173,54 @@ impl WallTool {
             close_tolerance: 50.0,
             snap_targets: Vec::new(),
             snap_tolerance: 50.0,
+            snap_settings: None,
+            guides: Vec::new(),
+            suspended: false,
             command: "wall.create",
             params: serde_json::Map::new(),
             points: Vec::new(),
             cursor: [0.0, 0.0],
+            snapped: None,
             typed: String::new(),
         }
+    }
+
+    /// Curseur accroché et mode d'accroche retenu.
+    pub fn snapped(&self) -> Option<(SnapKind, Point)> {
+        self.snapped.map(|k| (k, self.cursor))
+    }
+
+    /// Accroche le curseur à `p` : moteur réglable (S24.18) si le projet a fourni ses réglages,
+    /// sinon accrochage historique. Les points de la chaîne en cours comptent comme des
+    /// extrémités : le contour se ferme malgré l'angle contraint.
+    fn aim(&mut self, p: Point) -> Point {
+        self.snapped = None;
+        self.cursor = match &self.snap_settings {
+            _ if self.suspended => p,
+            None => snap(p, &self.snap_targets, self.snap_tolerance),
+            Some(settings) => {
+                let (origin, placed) = match self.points.split_last() {
+                    Some((last, placed)) => (Some(*last), placed),
+                    None => (None, &[][..]),
+                };
+                let mut targets = self.snap_targets.clone();
+                targets.extend(placed.iter().map(|q| SnapTarget::Point(*q)));
+                let out = crate::snap::snap(
+                    p,
+                    &SnapInput {
+                        settings,
+                        targets: &targets,
+                        guides: &self.guides,
+                        tolerance: self.snap_tolerance,
+                        origin,
+                        suspended: false,
+                    },
+                );
+                self.snapped = out.kind;
+                out.point
+            }
+        };
+        self.cursor
     }
 
     /// Points déjà posés de la chaîne en cours.
@@ -201,12 +253,11 @@ impl WallTool {
     pub fn handle(&mut self, event: ToolEvent) -> Option<CommandCall> {
         match event {
             ToolEvent::Move(p) => {
-                self.cursor = snap(p, &self.snap_targets, self.snap_tolerance);
+                self.aim(p);
                 None
             }
             ToolEvent::Click(p) => {
-                let p = snap(p, &self.snap_targets, self.snap_tolerance);
-                self.cursor = p;
+                let p = self.aim(p);
                 self.typed.clear();
                 let closes =
                     self.points.len() >= 3 && dist(p, self.points[0]) <= self.close_tolerance;

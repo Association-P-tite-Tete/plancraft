@@ -282,3 +282,26 @@ fn req12_repetition() {
     assert_eq!(openings(&mut d, &doc).len(), 3);
     assert_eq!(d.status().tool, "door");
 }
+
+/// Une porte se pose aussi sur une cloison, avec son aperçu.
+#[test]
+fn porte_sur_une_cloison() {
+    let _g = gpu();
+    let dir = Dir::new("cloison");
+    let Some((mut d, doc)) = app(&dir, &[WALL]) else {
+        return;
+    };
+    let level = d.levels().unwrap()["active"].clone();
+    d.execute(
+        "partition.create",
+        json!({ "doc": doc, "level_id": level, "points": [[2000.0, 100.0], [2000.0, 3000.0]] }),
+    )
+    .unwrap();
+    d.frame().unwrap();
+    d.set_tool("door").unwrap();
+    hover(&mut d, [2000.0, 1500.0]);
+    assert!(d.opening_preview().is_some());
+    try_click(&mut d, [2000.0, 1500.0]).unwrap();
+    let doors = d.execute("door.list", json!({ "doc": doc })).unwrap();
+    assert_eq!(doors["doors"].as_array().unwrap().len(), 1, "{doors}");
+}

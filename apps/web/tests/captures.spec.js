@@ -62,7 +62,25 @@ async function newProject(page, lang) {
   await ui(page, "level.update", { level_id, name: "Ground floor" });
 }
 
+/** Dépose un fichier dans la fenêtre, comme depuis le bureau de l'utilisateur. */
+async function dropFile(page, url) {
+  const data = await page.evaluateHandle(([name, b64]) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))], name));
+    return transfer;
+  }, [url.pathname.split("/").pop(), readFileSync(url).toString("base64")]);
+  for (const type of ["dragenter", "dragover", "drop"]) await page.dispatchEvent(".web", type, { dataTransfer: data });
+  await expect.poll(() => page.evaluate(() => window.plancraft.backend.call("ui_call", { command: "history.list" }).then((h) => h.ops.some((o) => o.command === "import.dxf")))).toBe(true);
+}
+
 const deselect = (page) => ui(page, "selection.set", { object_ids: [] });
+
+/** Éloigne la vue à la molette, autour de son centre. */
+async function wheelOut(page, delta) {
+  const { x, y, width, height } = await page.locator("canvas").first().boundingBox();
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.wheel(0, delta);
+}
 
 /** Annule les `n` dernières commandes : objets utiles à une seule capture. */
 async function undo(page, n) {
@@ -71,8 +89,33 @@ async function undo(page, n) {
 
 /** Une scène par capture du guide (mode avancé, celui d'un premier démarrage), jouées dans cet ordre sur le même projet (`c` : ids et textes). */
 const SCENES = {
-  async murs(page, c) {
+  // Les deux premières scènes ont leur propre dessin, annulé avant la maison d'exemple.
+  async importer(page, c) {
     c.level = await page.evaluate(() => window.plancraft.backend.raw("ui_state").levels.active);
+    await dropFile(page, new URL("../../../tests/corpus/dxf/plancraft-maison-plain-pied-r2013.dxf", import.meta.url));
+    await trade(page, "structure");
+    await panels(page, ["inspector"]);
+    await action(page, "fit");
+  },
+  async premierplan(page, c) {
+    await undo(page, 1);
+    const wall = (points, thickness, closed = false) =>
+      ui(page, "wall.create", { level_id: c.level, points, closed, thickness });
+    const outer = (await wall([[0, 5000], [8000, 5000], [8000, 0], [0, 0]], 200, true)).wall_ids;
+    const partition = (await wall([[4800, 5000], [4800, 0]], 100)).wall_ids[0];
+    await ui(page, "door.place", { wall_id: partition, offset: 2100, width: 830, height: 2150, kind: "swing" });
+    await ui(page, "window.place", { wall_id: outer[0], offset: 1500, width: 1400, height: 1350, sill: 900, kind: "double" });
+    const { rooms } = await ui(page, "room.list", { level_id: c.level });
+    const x = (r) => Math.min(...r.polygon.map(([px]) => px));
+    const [left, right] = [...rooms].sort((a, b) => x(a) - x(b));
+    await ui(page, "room.update", { room_id: left.room_id, name: c.text.living, usage: "living" });
+    await ui(page, "room.update", { room_id: right.room_id, name: c.text.bedroom, usage: "bedroom" });
+    await action(page, "fit");
+    await select(page, [1500, 2500]);
+  },
+  async murs(page, c) {
+    await deselect(page);
+    await undo(page, 6);
     const wall = (points, thickness, closed = false) =>
       ui(page, "wall.create", { level_id: c.level, points, closed, thickness });
     c.walls = (await wall([[0, 0], [9000, 0], [9000, 7000], [0, 7000]], 200, true)).wall_ids;
@@ -152,7 +195,62 @@ const SCENES = {
     await panels(page, ["levels"]);
     await action(page, "fit");
   },
+  async structure(page, c) {
+    const { stair_id } = await ui(page, "stair.create", {
+      from_level_id: c.level, to_level_id: c.upper, shape: "straight", origin: [700, 1900], direction_deg: 0, width: 900,
+    });
+    await panels(page, ["inspector"]);
+    await ui(page, "selection.set", { object_ids: [stair_id] });
+    await action(page, "fit");
+  },
+  async toiture(page, c) {
+    await undo(page, 1);
+    const { roof_id } = await ui(page, "roof.generate", { level_id: c.level, shape: "gable", pitch_deg: 35 });
+    await ui(page, "selection.set", { object_ids: [roof_id] });
+    await action(page, "fit");
+  },
+  async vues(page, c) {
+    await deselect(page);
+    await undo(page, 1);
+    await ui(page, "section.create", { level_id: c.level, line: [[-800, 2400], [9800, 2400]], look: "left" });
+    await trade(page, "dimensions");
+    await action(page, "fit");
+    // Vue élargie aux flèches du trait de coupe.
+    await wheelOut(page, 100);
+  },
+  async renovation(page, c) {
+    await undo(page, 1);
+    await ui(page, "phase.set", { object_ids: [...c.walls, c.partition, c.partition2], created: "existing" });
+    await ui(page, "phase.demolish", { object_ids: [c.partition2] });
+    await ui(page, "defect.add", { level_id: c.level, position: [0, 3600], kind: "crack", severity: 2, wall_id: c.walls[3] });
+    await ui(page, "defect.add", { level_id: c.level, position: [6000, 6900], kind: "damp", severity: 3, wall_id: c.walls[2] });
+    await trade(page, "structure");
+    await panels(page, ["defects"]);
+    await ui(page, "phase.view", { view_id: "plan", phase: "overlay" });
+    await action(page, "fit");
+  },
+  async dossier(page) {
+    await undo(page, 5);
+    for (const [type, date] of [["dpe", "2025-06-01"], ["asbestos", "2025-06-01"], ["electrical", "2025-06-01"]])
+      await ui(page, "diagnostic.add", { type, date, usage: "sale" });
+    await trade(page, "rooms");
+    await panels(page, ["diagnostics"]);
+    await action(page, "fit");
+  },
+  async bibliotheque(page, c) {
+    await undo(page, 3);
+    const put = (item_id, point, rotation_deg = 0) => ui(page, "library.place", { level_id: c.level, item_id, point, rotation_deg });
+    await put("sofa-3", [650, 3200], 90);
+    await put("coffee-table", [1900, 3200], 90);
+    await put("dining-table-6", [2600, 5700]);
+    await put("bed-queen", [7850, 2300], 90);
+    await trade(page, "structure");
+    await panels(page, ["library"]);
+    await action(page, "fit");
+  },
   async electricite(page, c) {
+    await undo(page, 4);
+
     const put = (kind, point) => ui(page, "elec.place", { level_id: c.level, kind, point });
     const sockets = [];
     for (const p of [[150, 3200], [4850, 1000], [5150, 1000], [8850, 2500]]) sockets.push((await put("socket", p)).device_id);
@@ -205,6 +303,19 @@ const SCENES = {
     await panels(page, ["inspector", "journal"]);
     await action(page, "fit");
   },
+  async raccourcis(page) {
+    await page.locator("[data-tool=wall]").click();
+    await panels(page, ["outline"]);
+  },
+  async depannage(page) {
+    await page.locator("[data-tool=select]").first().click();
+    await panels(page, ["help"]);
+    await page.locator("[data-help-search]").fill("WebGL2");
+    await page.locator("[data-help-search]").press("Enter");
+    // Résultats de la recherche, et pas une page : elle contiendrait sa propre capture.
+    await expect(page.locator('[data-help-result="guide.troubleshooting"]')).toBeVisible();
+    await expect(page.locator("[data-help-panel]")).not.toContainText("help-panel-");
+  },
   async metres(page) {
     await trade(page, "rooms");
     // Panneau du bas sur le bureau ; le navigateur n'a que la colonne de droite.
@@ -251,9 +362,7 @@ const SCENES = {
     await expect(page.locator("[data-site-parcel]")).toBeVisible();
     await action(page, "fit");
     // Vue élargie à la parcelle entière.
-    const { x, y, width, height } = await page.locator("canvas").first().boundingBox();
-    await page.mouse.move(x + width / 2, y + height / 2);
-    await page.mouse.wheel(0, 260);
+    await wheelOut(page, 260);
   },
   async feuilles(page, c) {
     const { sheet_id } = await ui(page, "sheet.create", { name: c.text.sheet, format: "A3", orientation: "landscape" });
@@ -272,6 +381,15 @@ const SCENES = {
     await page.keyboard.press("Control+e");
     await expect(page.locator("[data-export-dialog]")).toBeVisible();
     await page.locator('[data-format="pdf"]').click();
+  },
+  async versions(page) {
+    await page.locator("[data-export-dialog] [data-action=close]").click();
+    await expect(page.locator("[data-export-dialog]")).toHaveCount(0);
+    await panels(page, ["inspector"]);
+    // Projet enregistré : le navigateur le garde et le propose dans sa liste.
+    await page.locator("[data-file=save]").click();
+    await page.locator("[data-file=stored]").click();
+    await expect(page.locator("[data-stored-project]")).toHaveCount(1);
   },
 };
 

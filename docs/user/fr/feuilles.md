@@ -1,7 +1,7 @@
 ---
 title: Mettre en page
 help_id: guide.sheets
-order: 10
+order: 16
 ---
 
 ## Feuilles

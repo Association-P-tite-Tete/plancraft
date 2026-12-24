@@ -19,7 +19,7 @@
       "mode": "simple",
       "open": true,
       "refresh": ["library.search", "block.list"],
-      "help_id": "guide.start"
+      "help_id": "guide.library"
     },
     {
       "id": "journal",
@@ -39,7 +39,7 @@
       "mode": "advanced",
       "open": false,
       "refresh": ["phase.list"],
-      "help_id": "guide.start"
+      "help_id": "guide.renovation"
     },
     {
       "id": "levels",
@@ -79,7 +79,7 @@
       "mode": "simple",
       "open": false,
       "refresh": ["diagnostic.list"],
-      "help_id": "guide.start"
+      "help_id": "guide.dossier"
     },
     {
       "id": "defects",
@@ -89,7 +89,7 @@
       "mode": "simple",
       "open": false,
       "refresh": ["defect.list"],
-      "help_id": "guide.start"
+      "help_id": "guide.renovation"
     },
     {
       "id": "dossier",
@@ -99,7 +99,7 @@
       "mode": "simple",
       "open": false,
       "refresh": ["lot.report"],
-      "help_id": "guide.export"
+      "help_id": "guide.dossier"
     },
     {
       "id": "rooms",
@@ -159,7 +159,7 @@
       "mode": "advanced",
       "open": false,
       "refresh": ["elec.panel.list", "elec.circuit.list", "elec.list"],
-      "help_id": "guide.start"
+      "help_id": "guide.electrical"
     },
     {
       "id": "site",

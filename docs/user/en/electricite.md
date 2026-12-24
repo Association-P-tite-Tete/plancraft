@@ -1,7 +1,7 @@
 ---
 title: Electrical
 help_id: guide.electrical
-order: 7
+order: 11
 ---
 
 ## Place devices

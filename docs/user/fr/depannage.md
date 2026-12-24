@@ -1,0 +1,59 @@
+---
+title: Résoudre un problème
+help_id: guide.troubleshooting
+order: 26
+---
+
+Les difficultés les plus courantes, et ce qu'il faut faire. Dans tous les cas, Ctrl+Z annule la
+dernière action.
+
+![Panneau Aide](/guide/captures/fr/depannage.png)
+
+## Je ne vois plus mon plan
+
+Cliquez **{{t:menu-view-fit}}** dans la barre du haut : la vue cadre tout le niveau. Si elle reste
+vide, vérifiez le niveau affiché dans la liste de la même barre.
+
+## La surface de la pièce ne s'affiche pas
+
+Une pièce n'est reconnue que si ses murs se touchent tous. Cherchez l'angle ouvert, puis utilisez
+**{{t:tool-wall-extend}}** ou **{{t:tool-wall-join}}** ([murs](murs.md)).
+
+## Rien ne se pose quand je clique
+
+- Une porte ou une fenêtre se pose sur un mur : cliquez dessus.
+- Un escalier demande un niveau au-dessus ([structure](structure.md#escalier)).
+- Certains outils attendent la touche Entrée pour finir : garde-corps, réseau d'eau, toiture.
+
+## Je ne trouve pas un outil
+
+Le mode simple cache les outils avancés. Le bouton en haut à droite change de mode. La touche F1
+ouvre l'aide, avec une recherche.
+
+## La 3D ou une coupe ne s'affiche pas
+
+Le navigateur ne montre que le plan. Ouvrez le projet dans l'application de bureau
+([ce qui change](versions.md)).
+
+## Le navigateur affiche une page vide
+
+Le message « WebGPU ni WebGL2 » veut dire que l'accélération graphique est coupée ou que le
+navigateur est trop ancien. Mettez-le à jour, puis activez l'accélération graphique dans ses
+réglages.
+
+## L'application s'est fermée sans prévenir
+
+Au démarrage suivant, la fenêtre **{{t:recovery-title}}** propose les modifications gardées :
+**{{t:recovery-restore}}** les reprend, **{{t:recovery-compare}}** montre l'écart avec le fichier,
+**{{t:recovery-discard}}** les range dans les archives.
+
+## Mon plan imprimé n'est pas à l'échelle
+
+Dans la fenêtre d'impression, choisissez la taille réelle (100 %), jamais « ajuster à la page »
+([exporter](export.md)).
+
+## Signaler un défaut
+
+Décrivez ce que vous faisiez et ce qui s'est passé sur
+[la page des tickets](https://github.com/Association-P-tite-Tete/plancraft/issues). Cette page est
+publique : n'y joignez ni adresse, ni nom, ni plan d'un vrai logement.

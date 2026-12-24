@@ -1,7 +1,7 @@
 ---
 title: Pièces et surfaces
 help_id: guide.rooms
-order: 4
+order: 5
 ---
 
 ## Pièces détectées

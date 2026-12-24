@@ -1,7 +1,7 @@
 ---
 title: Exporter
 help_id: guide.export
-order: 11
+order: 17
 ---
 
 ## PDF à imprimer

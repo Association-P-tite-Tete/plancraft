@@ -1,7 +1,7 @@
 ---
 title: Coter le plan
 help_id: guide.dimensions
-order: 5
+order: 6
 ---
 
 ## Cotes automatiques
