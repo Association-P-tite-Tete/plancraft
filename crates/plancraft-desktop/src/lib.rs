@@ -690,19 +690,35 @@ impl Desktop {
         }
         // Outil déjà en main : ses accroches suivent ce qui est montré (S24.21/REQ-05).
         if name == "view.visibility.set" && result.is_ok() {
-            if let Some(targets) = self.active_level().map(|l| self.snap_targets(l)) {
-                match &mut self.tool {
-                    Tool::Wall(t) => t.snap_targets = targets,
-                    Tool::Gesture(t) => t.snap_targets = targets,
-                    _ => {}
-                }
-            }
+            self.retarget();
         }
         // Langue à chaud, par sa commande ou par les préférences (S22.2, S25.2/REQ-11).
         if matches!(name, "app.language.set" | "prefs.set" | "prefs.reset") && result.is_ok() {
             self.sync_language();
         }
         result.map_err(|e| self.error(&e))
+    }
+
+    /// Accroches de l'outil en main, relues d'après ce qui est montré (S24.21/REQ-05).
+    pub(crate) fn retarget(&mut self) {
+        if let Some(targets) = self.active_level().map(|l| self.snap_targets(l)) {
+            match &mut self.tool {
+                Tool::Wall(t) => t.snap_targets = targets,
+                Tool::Gesture(t) => t.snap_targets = targets,
+                _ => {}
+            }
+        }
+    }
+
+    /// Exécute la commande de pose de l'outil `tool` ; son métier, masqué entre-temps, est montré
+    /// de nouveau : rien ne se pose sans se voir (S24.21/REQ-06). Un matériau ne crée pas
+    /// d'objet, il ne montre rien.
+    fn pose(&mut self, tool: &str, command: &str, input: Value) -> Result<Value, UiError> {
+        let out = self.execute(command, input)?;
+        if !command.starts_with("material.") {
+            self.reveal_tool(tool)?;
+        }
+        Ok(out)
     }
 
     fn doc_or_err(&self) -> Result<String, UiError> {
@@ -1493,7 +1509,8 @@ impl Desktop {
         if let Some(e) = &preview.error {
             return Err(self.error(e));
         }
-        self.execute(command, preview.input.clone())?;
+        let tool = self.tool.name();
+        self.pose(tool, command, preview.input.clone())?;
         if let Tool::Gesture(t) = &mut self.tool {
             t.done();
         }
@@ -1607,7 +1624,7 @@ impl Desktop {
         };
         let out = self
             .apply_input(&call, None, hit)
-            .and_then(|input| self.execute(command, input));
+            .and_then(|input| self.pose(id, command, input));
         if let Ok(v) = &out {
             let v = v.clone();
             // S24.14/REQ-05 : la pipette passe au pinceau avec le matériau lu, que le panneau
@@ -2015,7 +2032,8 @@ impl Desktop {
             }
             annotate::Step::Call(mut m) => {
                 m.insert("doc".into(), json!(self.doc_or_err()?));
-                self.execute(command, Value::Object(m)).map(|_| ())
+                let tool = self.tool.name();
+                self.pose(tool, command, Value::Object(m)).map(|_| ())
             }
         }
     }
@@ -2671,7 +2689,7 @@ impl Desktop {
         hit: Option<ProjectId>,
     ) -> Result<(), UiError> {
         let input = self.apply_input(t, at, hit)?;
-        let out = self.execute(t.command, input)?;
+        let out = self.pose(t.id, t.command, input)?;
         if at.is_none() {
             let created = out.as_object().and_then(|o| {
                 o.iter()
@@ -3051,7 +3069,8 @@ impl Desktop {
             path: None,
         })?;
         if let Some(block_id) = t.block_id {
-            let out = self.execute(
+            let out = self.pose(
+                &format!("block:{block_id}"),
                 "block.place",
                 json!({ "doc": doc, "block_id": block_id, "level_id": level, "point": world,
                         "rotation_deg": t.rotation_deg }),
@@ -3071,7 +3090,7 @@ impl Desktop {
             "rotation_deg": t.rotation_deg,
         });
         self.apply_defaults("library.place", &mut input);
-        let out = self.execute("library.place", input)?;
+        let out = self.pose(&format!("place:{}", t.item_id), "library.place", input)?;
         self.execute(
             "selection.set",
             json!({ "doc": doc, "object_ids": [out["object_id"]], "mode": "replace" }),
@@ -3364,7 +3383,8 @@ impl Desktop {
         let call = t.handle(ev);
         if let Some(mut call) = call {
             self.apply_defaults(call.command, &mut call.input);
-            self.execute(call.command, call.input)?;
+            let tool = self.tool.name();
+            self.pose(tool, call.command, call.input)?;
             // Nouveaux murs : nouvelles cibles d'accrochage.
             if let Tool::Wall(mut t) = std::mem::replace(&mut self.tool, Tool::Select) {
                 self.tune(&mut t);

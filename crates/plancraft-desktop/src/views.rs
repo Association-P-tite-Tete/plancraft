@@ -58,7 +58,8 @@ impl Desktop {
     }
 
     /// Montre le métier de l'outil `name` s'il est masqué (S24.21/REQ-06) ; un bloc mêle
-    /// plusieurs métiers, tous sont montrés. Affichage seul, rien d'autre ne change.
+    /// plusieurs métiers, tous sont montrés. Affichage seul ; l'outil déjà prêt s'accroche
+    /// aussitôt à ce qui reparaît.
     pub(crate) fn reveal_tool(&mut self, name: &str) -> Result<(), UiError> {
         let Some(doc) = self.doc.clone() else {
             return Ok(());
@@ -74,7 +75,10 @@ impl Desktop {
                 .unwrap_or_default()
         };
         let done = visibility::reveal(&mut self.ws(), &doc, crate::PLAN_VIEW, &trades);
-        done.map(|_| ()).map_err(|e| self.error(&e))
+        if done.map_err(|e| self.error(&e))? {
+            self.retarget();
+        }
+        Ok(())
     }
 
     /// Moitiés affichées, de gauche à droite.

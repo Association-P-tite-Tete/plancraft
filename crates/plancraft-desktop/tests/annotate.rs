@@ -522,6 +522,101 @@ fn s24_21_pas_d_accroche_sur_un_mur_masque() {
     }
 }
 
+/// Métiers montrés dans le plan.
+fn shown(d: &Desktop) -> Vec<String> {
+    let v = d.views_state();
+    let on = v["trades"].as_array().unwrap().iter();
+    on.filter(|t| t["visible"] == true)
+        .map(|t| t["id"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// S24.21/REQ-06 : murs masqués, puis Mur ou Cloison choisi (rail ou `tool.set`) : les murs
+/// reparaissent et le premier clic s'y accroche.
+#[test]
+fn s24_21_premier_clic_accroche_au_metier_remontre() {
+    let _g = gpu();
+    let dir = Dir::new("remontre");
+    let (mut d, doc, level) = app(&dir);
+    d.execute(
+        "wall.create",
+        json!({ "doc": doc, "level_id": level, "points": [[0.0, 0.0], [4000.0, 0.0]] }),
+    )
+    .unwrap();
+    draw(&mut d);
+    for name in ["wall", "partition"] {
+        for by_command in [false, true] {
+            d.set_tool("select").unwrap();
+            d.execute(
+                "view.visibility.set",
+                json!({ "doc": doc, "view_id": "plan", "trades": ["rooms"] }),
+            )
+            .unwrap();
+            if by_command {
+                d.ui_call("tool.set", json!({ "tool": name })).unwrap();
+                d.sync_tool();
+            } else {
+                d.set_tool(name).unwrap();
+            }
+            assert_eq!(shown(&d), ["structure", "rooms"], "{name} {by_command}");
+            click(&mut d, [40.0, 30.0]);
+            let plancraft_desktop::Tool::Wall(t) = d.tool() else {
+                panic!("outil {name}");
+            };
+            assert_eq!(t.points(), [[0.0, 0.0]], "{name} {by_command}");
+        }
+    }
+}
+
+/// S24.21/REQ-06 : métier masqué alors que son outil est en main : ce qui se pose se voit.
+#[test]
+fn s24_21_metier_remontre_a_la_pose() {
+    let _g = gpu();
+    let dir = Dir::new("pose");
+    let (mut d, doc, _) = app(&dir);
+    let hide = |d: &mut Desktop| {
+        d.execute(
+            "view.visibility.set",
+            json!({ "doc": doc, "view_id": "plan", "trades": ["rooms"] }),
+        )
+        .unwrap();
+        draw(d);
+        assert_eq!(shown(d), ["rooms"]);
+    };
+    d.set_tool("wall").unwrap();
+    hide(&mut d);
+    click(&mut d, [0.0, 0.0]);
+    assert_eq!(shown(&d), ["rooms"], "rien n'est encore posé");
+    click(&mut d, [4000.0, 0.0]);
+    d.key("Enter").unwrap();
+    assert_eq!(shown(&d), ["structure", "rooms"]);
+    // Et le mur posé sert d'accroche au suivant.
+    click(&mut d, [40.0, 30.0]);
+    let plancraft_desktop::Tool::Wall(t) = d.tool() else {
+        panic!("outil Mur");
+    };
+    let [x, y] = t.points()[0];
+    assert!(x.abs() < 0.01 && y.abs() < 0.01, "[{x}, {y}]");
+
+    d.set_tool("dimension").unwrap();
+    hide(&mut d);
+    for at in [[0.0, 500.0], [2000.0, 500.0], [1000.0, 1500.0]] {
+        click(&mut d, at);
+    }
+    assert_eq!(shown(&d), ["rooms", "dimensions"]);
+
+    d.set_tool("place:sofa-3").unwrap();
+    hide(&mut d);
+    click(&mut d, [2000.0, 2000.0]);
+    assert_eq!(shown(&d), ["rooms", "kitchen_bath"]);
+    let v = d.execute("selection.get", json!({ "doc": doc })).unwrap();
+    assert_eq!(
+        v["object_ids"].as_array().unwrap().len(),
+        1,
+        "objet posé choisi"
+    );
+}
+
 /// REQ-13 : outil Texte dans l'onglet d'une coupe : `annotation.text` avec la coupe, au point du
 /// dessin cliqué ; le texte se retrouve au double-clic, pas dans le plan. Cote refusée.
 #[test]
