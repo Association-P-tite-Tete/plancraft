@@ -2705,3 +2705,18 @@ fn s06_9_textures_v71() {
     let v70 = json!({"levels": []});
     assert_eq!(plancraft_model::v70_to_v71(v70.clone()).unwrap(), v70);
 }
+
+/// S15.7 : lucarne capucine (format v72), relue à l'identique ; un fichier v71 n'a rien à
+/// réécrire.
+#[test]
+fn s15_7_capucine_v72() {
+    use plancraft_model::DormerKind;
+    let kind = serde_json::to_value(DormerKind::Hip).unwrap();
+    assert_eq!(kind, "hip");
+    assert_eq!(
+        serde_json::from_value::<DormerKind>(kind).unwrap(),
+        DormerKind::Hip
+    );
+    let v71 = json!({"levels": []});
+    assert_eq!(plancraft_model::v71_to_v72(v71.clone()).unwrap(), v71);
+}
