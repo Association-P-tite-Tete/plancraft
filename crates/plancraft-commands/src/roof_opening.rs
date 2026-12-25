@@ -139,30 +139,34 @@ pub struct Aim {
     pub error: Option<CommandError>,
 }
 
-/// Vise le pan sous `point` avec les réglages `params` de l'outil, champs de la
-/// commande ; `None` hors d'une toiture. La pose est essayée
+/// Vise le pan `plane` de la toiture `roof_id`, sous `point`, avec les réglages `params` de l'outil, champs de la
+/// commande ; `None` si ce pan n'existe pas. La pose est essayée
 /// à blanc : l'aperçu a exactement les refus de la commande (REQ-06, REQ-07).
 pub fn aim(
     ws: &Workspace,
     doc: &str,
-    level_id: ProjectId,
+    (roof_id, plane): (ProjectId, u32),
     point: [f64; 2],
     command: &str,
     params: &Map<String, Value>,
 ) -> Option<Aim> {
     let project = &ws.doc(doc).ok()?.project;
-    let level = project.levels.iter().find(|l| l.id == level_id)?;
+    let level = project
+        .levels
+        .iter()
+        .find(|l| l.roofs.iter().any(|r| r.id == roof_id))?;
     let roofs = roof::level_roofs(project, level);
-    let (roof_id, edge) = roof::pick(&roofs, point)?;
     let g = roofs.iter().find(|g| g.roof_id == roof_id)?;
+    let edge = plane as usize;
+    g.pans.iter().find(|x| x.edge == edge)?;
     let mut input = params.clone();
     let position = point.map(|v| (v * 100.0).round() / 100.0);
     input.insert("doc".into(), json!(doc));
     input.insert("roof_id".into(), json!(roof_id));
-    input.insert("plane_id".into(), json!(edge));
+    input.insert("plane_id".into(), json!(plane));
     input.insert("position".into(), json!(position));
     let input = Value::Object(input);
-    let (outlines, error) = match try_place(ws, command, &input, level_id) {
+    let (outlines, error) = match try_place(ws, command, &input, level.id) {
         Ok(o) => (o, None),
         Err(e) => (vec![rectangle(g, edge, position, command, params)], Some(e)),
     };

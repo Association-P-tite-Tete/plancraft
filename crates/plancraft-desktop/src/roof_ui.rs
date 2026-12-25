@@ -5,7 +5,6 @@
 //! décidé ici (INV-1).
 
 use plancraft_commands::roof_opening::{aim, Aim, PLACE_COMMANDS};
-use plancraft_model::ProjectId;
 use serde_json::json;
 
 use crate::{Desktop, Strokes, Tool, UiError};
@@ -36,15 +35,15 @@ impl Desktop {
         self.roof_preview = self.aim_roof(cursor).map(|aim| Preview { cursor, aim });
     }
 
-    fn aim_roof(&self, cursor: [f64; 2]) -> Option<Aim> {
+    fn aim_roof(&mut self, cursor: [f64; 2]) -> Option<Aim> {
         let command = self.roof_command()?;
+        let on = self.roof_at(cursor)?;
         let Tool::Gesture(t) = &self.tool else {
             return None;
         };
         let doc = self.doc.clone()?;
-        let level: ProjectId = serde_json::from_value(json!(self.active_level()?)).ok()?;
         let ws = self.ws();
-        aim(&ws, &doc, level, cursor, command, &t.params)
+        aim(&ws, &doc, on, cursor, command, &t.params)
     }
 
     /// Réglage changé pendant la visée (type, dimensions) : l'emprise suit.
@@ -75,7 +74,7 @@ impl Desktop {
             return Ok(());
         };
         let Some(p) = self.roof_preview.clone() else {
-            return Err(self.ui_error("roof_opening_no_roof", "roof-opening-no-roof", json!({})));
+            return Err(self.ui_error("no_roof_here", "roof-tool-no-roof", json!({})));
         };
         if let Some(e) = &p.aim.error {
             return Err(self.error(e));

@@ -80,7 +80,7 @@
       (async () => {
         const sel = await api.call("selection.set", { object_ids: f.object_ids });
         const level = f.level_id ?? sel?.selection?.[0]?.level_id;
-        if (level && level !== app.status.level_id) await api.setLevel(level);
+        if (level && (app.levels?.roof?.shown || level !== app.status.level_id)) await api.setLevel(level);
         try {
           await api.call("view.fit", { view_id: PLAN_VIEW, object_ids: f.object_ids });
         } catch {

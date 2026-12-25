@@ -10,7 +10,7 @@ use plancraft_commands::edit_move::{copyable, deletable, movable, rotatable, sel
 use plancraft_geom::transform::Transform;
 use plancraft_model::{Project, ProjectId};
 use plancraft_render::selection_box::SelectionBox;
-use plancraft_render::tools::{snap, wall_snap_targets};
+use plancraft_render::tools::snap;
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 
@@ -284,9 +284,7 @@ impl Desktop {
         let (true, false, Some(level)) = (stretch, self.snap_suspended, self.active_level()) else {
             return world;
         };
-        let targets = self
-            .project_of_doc(|p| wall_snap_targets(p, level))
-            .unwrap_or_default();
+        let targets = self.snap_targets(level);
         snap(world, &targets, crate::SNAP_PX / self.px_per_mm())
     }
 
@@ -733,6 +731,19 @@ impl Desktop {
             input["level_id"] = json!(level);
         }
         let out = self.execute("edit.paste", input)?;
+        // Copies que le plan de toiture ne dessine pas : au niveau où elles sont (S24.23).
+        let created: Vec<ProjectId> =
+            serde_json::from_value(out["created"].clone()).unwrap_or_default();
+        let only_roofs = self
+            .project_of_doc(|p| {
+                created
+                    .iter()
+                    .all(|id| p.levels.iter().any(|l| l.roofs.iter().any(|r| r.id == *id)))
+            })
+            .unwrap_or(true);
+        if !only_roofs {
+            self.leave_roof_plan()?;
+        }
         self.select_created(doc, &out)
     }
 

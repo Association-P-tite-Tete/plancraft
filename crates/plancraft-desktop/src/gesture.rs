@@ -231,8 +231,12 @@ impl GestureTool {
     /// Traite un évènement.
     pub fn handle(&mut self, input: Input) -> Step {
         if self.pending {
-            // Appel précédent refusé par la commande : le geste reprend là où il était.
+            // Appel précédent refusé par la commande : le geste reprend là où il était. Un geste
+            // d'un seul point repart de zéro : le clic suivant donne un autre point.
             self.pending = false;
+            if self.gesture == Gesture::Point {
+                self.points.clear();
+            }
         }
         match input {
             Input::Move(p) => {

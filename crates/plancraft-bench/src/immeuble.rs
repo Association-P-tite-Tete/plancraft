@@ -266,13 +266,14 @@ mod tests {
 // --- Banc d'édition et de calcul (REQ-03 à REQ-11) --------------------------------------------
 
 /// Opérations mesurées, dans l'ordre du rapport.
-pub const OPERATIONS: [&str; 6] = [
+pub const OPERATIONS: [&str; 7] = [
     "wall.update",
     "history.undo",
     "surface.report",
     "takeoff.compute",
     "rules.check",
     "export.pdf",
+    "project.tree",
 ];
 
 /// Seuils en millisecondes, lus dans `crates/plancraft-bench/seuils.toml`.
@@ -373,13 +374,44 @@ pub fn une_fois(b: &mut Builder, op: &str) {
             let path = crate::work_dir().join("immeuble-a1.pdf");
             b.ok("export.pdf", json!({"path": path.to_str().unwrap()}));
         }
+        "project.tree" => {
+            b.ok(op, json!({"group_by": "room"}));
+        }
         other => {
             b.ok(other, json!({}));
         }
     }
 }
 
-/// Mesure les six opérations (REQ-03 à REQ-08).
+/// Objets du projet dont on mesure l'arbre (S24.22/REQ-11).
+pub const TREE_OBJECTS: usize = 5000;
+
+/// Mesure `project.tree` sur le niveau courant de l'immeuble répété jusqu'à [`TREE_OBJECTS`]
+/// objets ; le projet est rendu tel quel.
+pub fn mesurer_arbre(b: &mut Builder) -> Mesure {
+    let doc = b.doc.clone();
+    let before = b.project().clone();
+    let count = |p: &plancraft_model::Project| -> usize {
+        let per_level = |l| plancraft_commands::describe::level_objects(p, l).len();
+        p.levels.iter().map(per_level).sum()
+    };
+    let (all, own) = (count(&before), before.levels.len());
+    let p = &mut b.ws.doc_mut(&doc).expect("document").project;
+    for _ in 0..TREE_OBJECTS.div_ceil(all).saturating_sub(1) {
+        p.levels.extend_from_within(..own);
+    }
+    assert!(count(b.project()) >= TREE_OBJECTS);
+    let times = (0..10)
+        .map(|i| {
+            let by = ["category", "room"][i % 2];
+            chrono(|| drop(b.ok("project.tree", json!({"group_by": by}))))
+        })
+        .collect();
+    b.ws.doc_mut(&doc).expect("document").project = before;
+    mesure("project.tree", times)
+}
+
+/// Mesure les sept opérations (REQ-03 à REQ-08, S24.22/REQ-11).
 pub fn mesurer(b: &mut Builder) -> Vec<Mesure> {
     let (id, s, e) = mur_porteur(b);
     let (mut update, mut undo) = (Vec::new(), Vec::new());
@@ -417,6 +449,7 @@ pub fn mesurer(b: &mut Builder) -> Vec<Mesure> {
         mesure("takeoff.compute", takeoff),
         mesure("rules.check", rules),
         mesure("export.pdf", export),
+        mesurer_arbre(b),
     ]
 }
 

@@ -106,8 +106,10 @@ fn from_open_view(p: &Project, v: &PlanView) -> SavedView {
 }
 
 /// Recopie les réglages d'une vue enregistrée dans une vue ouverte (REQ-02). Un niveau ou des
-/// calques qui n'existent plus sont ignorés.
+/// calques qui n'existent plus sont ignorés. Une vue enregistrée montre un niveau : le plan de
+/// toiture est quitté (S24.23/REQ-07).
 pub fn apply(p: &Project, saved: &SavedView, v: &mut PlanView) {
+    v.set_roof_plan(false, p);
     if let Some(id) = saved
         .level_id
         .filter(|id| p.levels.iter().any(|l| l.id == *id))

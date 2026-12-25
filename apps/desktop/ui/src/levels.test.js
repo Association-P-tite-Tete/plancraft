@@ -72,6 +72,21 @@ describe("panneau Niveaux (S24.6)", () => {
     expect(rows[0].querySelector("[data-field=clear_height]").textContent.trim()).toBe("2,50");
   });
 
+  it("S24.23/REQ-01, REQ-02 : la toiture en tête du panneau, absente sans toit", async () => {
+    const picked = [];
+    const { container } = mount(e, { roof: { available: true, shown: true }, setLevel: (id) => picked.push(id) });
+    await ready(container);
+    const roof = container.querySelector("[data-pick=roof]");
+    expect(container.querySelector(".levels tbody tr").contains(roof)).toBe(true);
+    expect(container.querySelectorAll("tr.active")).toHaveLength(1);
+    expect(roof.closest("tr").classList.contains("active")).toBe(true);
+    await fireEvent.click(roof);
+    expect(picked).toEqual(["roof"]);
+    const none = mount(e, { roof: { available: false, shown: false } });
+    await ready(none.container);
+    expect(none.container.querySelector("[data-pick=roof]")).toBeNull();
+  });
+
   it("REQ-02 : clic sur un niveau → niveau actif", async () => {
     const picked = [];
     const { container } = mount(e, { setLevel: (id) => picked.push(id) });

@@ -157,7 +157,7 @@ fn req05_req07_fenetre_et_refus() {
     assert_eq!(e.code, "opening_out_of_plane");
     assert!(!e.message.contains("opening_out_of_plane"), "{}", e.message);
     let e = click(&mut d, [15_000.0, 5000.0]).unwrap_err();
-    assert_eq!(e.code, "roof_opening_no_roof");
+    assert_eq!(e.code, "no_roof_here");
     assert_eq!(e.message, "Cliquez sur un pan de toiture.");
     assert_eq!(placed(&mut d, &doc, "windows").len(), 1);
     d.set_tool("dormer").unwrap();

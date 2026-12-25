@@ -61,10 +61,14 @@ impl T {
             .output
     }
     fn aim(&self, point: [f64; 2], command: &str, params: Value) -> Option<Aim> {
+        let p = &self.ws.docs[&self.doc].project;
+        let level = p.levels.iter().find(|l| l.id == self.level)?;
+        let (roof, plane) =
+            plancraft_geom::roof::pick(&plancraft_geom::roof::level_roofs(p, level), point)?;
         aim(
             &self.ws,
             &self.doc,
-            self.level,
+            (roof, plane as u32),
             point,
             command,
             params.as_object().unwrap(),

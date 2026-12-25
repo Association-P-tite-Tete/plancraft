@@ -7,6 +7,7 @@ trade-rooms = Rooms and areas
 trade-electricity = Electricity
 trade-water = Water
 trade-kitchen-bath = Kitchen and bath
+trade-roof = Roof
 trade-dimensions = Dimensions and views
 trade-layout = Layout
 trade-site = Site

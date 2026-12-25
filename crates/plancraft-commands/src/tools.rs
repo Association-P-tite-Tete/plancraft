@@ -22,6 +22,7 @@ pub const TRADES: &[&str] = &[
     "electricity",
     "water",
     "kitchen_bath",
+    "roof",
     "dimensions",
     "layout",
     "site",
@@ -36,6 +37,7 @@ pub fn trade_icon(trade: &str) -> Option<&'static str> {
         "electricity" => "metier-outlet",
         "water" => "metier-drop",
         "kitchen_bath" => "metier-kitchen",
+        "roof" => "metier-roof",
         "dimensions" => "metier-dims",
         "layout" => "metier-sheet",
         "site" => "metier-terrain",
@@ -386,32 +388,6 @@ pub const TOOLS: &[ToolSpec] = &[
             Polyline,
         ),
         r#"{"kind": "guard", "height_mm": 1000.0, "infill": {"type": "balusters", "spacing": 110.0}}"#,
-    ),
-    with(
-        tool("roof", "roof.generate", "structure", "roof", 70, Simple),
-        r#"{"shape": "gable"}"#,
-    ),
-    // S15.10 : posées d'un clic sur un pan ; types et dimensions de `roof_opening.types`.
-    with(
-        by(
-            tool("dormer", "dormer.create", "structure", "dormer", 72, Simple),
-            Point,
-        ),
-        r#"{"kind": "gable", "width_mm": 1200.0, "height_mm": 1000.0}"#,
-    ),
-    with(
-        by(
-            tool(
-                "roof-window",
-                "roof_window.place",
-                "structure",
-                "roof-window",
-                74,
-                Simple,
-            ),
-            Point,
-        ),
-        r#"{"operation": "pivot", "width_mm": 780.0, "height_mm": 980.0}"#,
     ),
     // Rénovation (S24.19) : un clic démolit l'élément existant visé, Entrée la sélection.
     key(
@@ -882,6 +858,33 @@ pub const TOOLS: &[ToolSpec] = &[
             Point,
         ),
         r#"{"kind": "hob"}"#,
+    ),
+    // Toiture (S24.23) : lucarne et fenêtre de toit posées d'un clic sur un pan ; types et
+    // dimensions de `roof_opening.types` (S15.10).
+    with(
+        tool("roof", "roof.generate", "roof", "roof", 10, Simple),
+        r#"{"shape": "gable"}"#,
+    ),
+    with(
+        by(
+            tool(
+                "roof-window",
+                "roof_window.place",
+                "roof",
+                "roof-window",
+                20,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"operation": "pivot", "width_mm": 780.0, "height_mm": 980.0}"#,
+    ),
+    with(
+        by(
+            tool("dormer", "dormer.create", "roof", "dormer", 30, Simple),
+            Point,
+        ),
+        r#"{"kind": "gable", "width_mm": 1200.0, "height_mm": 1000.0}"#,
     ),
     // Cotation et vues : cotes et annotations à la souris (S24.10/REQ-01)
     key(
