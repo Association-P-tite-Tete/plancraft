@@ -115,6 +115,24 @@ fn req01_selection_au_clic() {
     draw(&mut d);
 }
 
+/// S24.21/REQ-05 : une toiture masquée ne se choisit plus d'un clic, la pièce dessous si.
+#[test]
+fn s24_21_toiture_masquee_ignoree_au_clic() {
+    let _g = gpu();
+    let dir = Dir::new("masquee");
+    let (mut d, doc, id) = app(&dir);
+    for (trades, roof) in [(json!(["rooms"]), false), (json!(["structure"]), true)] {
+        d.execute(
+            "view.visibility.set",
+            json!({ "doc": doc, "view_id": "plan", "trades": trades }),
+        )
+        .unwrap();
+        draw(&mut d);
+        select(&mut d);
+        assert_eq!(d.selection().unwrap().object_ids.contains(&id), roof);
+    }
+}
+
 /// REQ-06, REQ-09 : poignée de pente glissée de +10° : une seule opération, annulée d'un coup.
 #[test]
 fn req06_req09_pente() {

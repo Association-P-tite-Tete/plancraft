@@ -145,6 +145,61 @@ fn req05_un_objet_masque_quitte_la_selection() {
     assert_eq!(ws.docs[&doc].selection, [wall]);
 }
 
+/// Isoler un métier d'un double-clic l'éteint d'abord : sa sélection revient avec lui.
+#[test]
+fn req05_la_selection_revient_avec_son_metier() {
+    let dir = Dir::new("selection-gardee");
+    let mut ws = dir.ws();
+    let doc = sample(&mut ws);
+    let l = &ws.docs[&doc].project.levels[0];
+    let (wall, room) = (l.walls[0].id, l.rooms[0].id);
+    let show = |ws: &mut Workspace, trades: &[&str]| {
+        ok(
+            ws,
+            "view.visibility.set",
+            json!({"doc": doc, "view_id": "plan", "trades": trades}),
+        );
+        ws.docs[&doc].selection.clone()
+    };
+    let select = |ws: &mut Workspace, ids: Value| {
+        ok(ws, "selection.set", json!({"doc": doc, "object_ids": ids}));
+    };
+    select(&mut ws, json!([wall, room]));
+    assert_eq!(show(&mut ws, &["structure"]), [wall]);
+    assert!(show(&mut ws, &[]).is_empty());
+    assert_eq!(show(&mut ws, &["structure", "rooms"]), [wall, room]);
+    // Un autre choix entre-temps : l'ancien ne revient pas.
+    show(&mut ws, &["structure"]);
+    select(&mut ws, json!([]));
+    assert!(show(&mut ws, &ALL).is_empty());
+}
+
+/// Un appareil sanitaire se voit avec l'eau comme avec l'aménagement.
+#[test]
+fn req02_sanitaires_avec_l_eau_ou_l_amenagement() {
+    let dir = Dir::new("sanitaires");
+    let mut ws = dir.ws();
+    let doc = sample(&mut ws);
+    let level = ws.docs[&doc].project.levels[0].id;
+    let mut place = |item: &str| -> plancraft_model::ProjectId {
+        let out = ok(
+            &mut ws,
+            "library.place",
+            json!({"doc": doc, "level_id": level, "item_id": item, "point": [0, 0]}),
+        );
+        serde_json::from_value(out["object_id"].clone()).unwrap()
+    };
+    let (wc, sofa, heater) = (place("wc"), place("sofa-3"), place("water-heater"));
+    let p = &ws.docs[&doc].project;
+    let masked = |t: &[Trade]| {
+        let ids = plancraft_commands::visibility::masked(p, &t.iter().copied().collect());
+        [wc, sofa, heater].map(|id| ids.contains(&id))
+    };
+    assert_eq!(masked(&[Trade::Water]), [false, false, true]);
+    assert_eq!(masked(&[Trade::KitchenBath]), [false, true, false]);
+    assert_eq!(masked(&[Trade::Water, Trade::KitchenBath]), [true; 3]);
+}
+
 #[test]
 fn req06_remontrer_les_metiers_d_un_outil() {
     use plancraft_commands::visibility::of_tool;
@@ -163,12 +218,9 @@ fn req06_remontrer_les_metiers_d_un_outil() {
     assert!(reveal(&mut ws, &doc, "plan", &water).unwrap());
     assert!(!reveal(&mut ws, &doc, "plan", &water).unwrap());
     assert_eq!(visible(&mut ws, &doc), ["structure", "water"]);
+    // Un appareil sanitaire se voit déjà avec l'eau.
     let sanitary = of_tool("water", "plumb.fixture.place");
-    assert!(reveal(&mut ws, &doc, "plan", &sanitary).unwrap());
-    assert_eq!(
-        visible(&mut ws, &doc),
-        ["structure", "water", "kitchen_bath"]
-    );
+    assert!(!reveal(&mut ws, &doc, "plan", &sanitary).unwrap());
 }
 
 #[test]

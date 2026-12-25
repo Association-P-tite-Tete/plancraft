@@ -18,6 +18,9 @@ Au-dessus du plan, un bouton par métier montre ou masque ce qu'il contient : **
 - Un clic éteint un métier, un autre le rallume. Une pastille pleine veut dire affiché.
 - Un double-clic (ou Maj + clic) ne garde que ce métier, avec les murs et les pièces.
 - **{{t:views-trades-all}}** remet tout.
+- Lavabos, douches et WC se voient avec **{{t:views-trade-water}}** comme avec
+  **{{t:views-trade-kitchen-bath}}**.
+- Dans une fenêtre étroite, chaque métier montre son icône ; son nom s'affiche au survol.
 
 Rien n'est supprimé (`view.visibility.set`) : les feuilles et les exports montrent toujours tous les
 métiers. Choisir un outil rallume son métier. PlanCraft retrouve ces réglages à la réouverture du

@@ -2,8 +2,9 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { render, fireEvent, waitFor } from "@testing-library/svelte";
 import App from "./App.svelte";
+import TradeFilter from "../../../shared/ui/views/TradeFilter.svelte";
 import { setBackend } from "./lib/api.js";
-import { appState, fakeBackend } from "./fixtures.js";
+import { appState, fakeBackend, viewTabs } from "./fixtures.js";
 
 let backend;
 beforeEach(() => {
@@ -86,6 +87,18 @@ describe("plan par métier (S24.21)", () => {
       ["structure", "rooms", "electricity", "water", "kitchen_bath", "dimensions"],
       ["structure", "rooms", "electricity", "water", "kitchen_bath", "dimensions"],
     ]);
+  });
+
+  it("bande inactive quand aucune moitié ne montre le plan", async () => {
+    const views = viewTabs();
+    views.active.left = "S1";
+    const { container, rerender } = render(TradeFilter, { views, t: (k) => k, call: () => {} });
+    const states = () => [...container.querySelectorAll("button")].map((b) => b.disabled);
+    expect(states()).toEqual(Array(7).fill(true));
+    expect(toggle(container, "water").title).toBe("views-trades-idle");
+    // Le navigateur dessine toujours le plan.
+    await rerender({ views: { ...views, plan_only: true } });
+    expect(states()).toEqual(Array(7).fill(false));
   });
 
   it("REQ-04 : double-clic ou Maj isole le métier avec les murs et les pièces", async () => {

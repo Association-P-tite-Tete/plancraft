@@ -4,7 +4,7 @@
 //! le registre complet utilisé par la ligne de commande et le serveur MCP. Le rendu est créé au
 //! premier appel (GPU s'il y en a un, sinon adaptateur logiciel) et gardé pour les suivants.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
 use base64::Engine;
@@ -60,10 +60,10 @@ pub struct RenderInput {
     /// Superpose l'identifiant court de chaque objet visible (vue plan).
     #[serde(default)]
     pub labels: bool,
-    /// Dessine aussi les métiers masqués à l'écran (S24.21/REQ-08) : exports et aperçus, qui
-    /// doivent tout montrer. Interne, absent du contrat de la commande.
-    #[serde(skip)]
-    pub every_trade: bool,
+    /// Vue plan : ne dessine que les métiers montrés à l'écran (`view.visibility.set`) ; sans ce
+    /// choix, tous les métiers sont dessinés.
+    #[serde(default)]
+    pub screen_filters: bool,
 }
 
 fn plan() -> String {
@@ -489,17 +489,14 @@ pub(crate) fn plan_drawing_scaled<'w>(
 /// Retire de la scène les objets des métiers masqués (S24.21/REQ-02). Le contour d'ensemble des
 /// murs n'a pas d'identifiant : sa catégorie le range.
 fn hide_trades(scene: &mut Scene, p: &Project, masked: &BTreeSet<Trade>) {
-    let trades: BTreeMap<ProjectId, Trade> = plancraft_commands::visibility::objects(p)
-        .into_iter()
-        .map(|(id, _, t)| (id, t))
-        .collect();
+    let ids = plancraft_commands::visibility::masked(p, masked);
     scene.items.retain(|it| {
-        let trade = if it.object_id.is_nil() {
+        if it.object_id.is_nil() {
             Trade::of_kind(crate::scene::base_category(&it.category))
+                .is_none_or(|t| !masked.contains(&t))
         } else {
-            trades.get(&it.object_id).copied()
-        };
-        trade.is_none_or(|t| !masked.contains(&t))
+            !ids.contains(&it.object_id)
+        }
     });
 }
 
@@ -549,12 +546,12 @@ fn plan_drawing_framed<'w>(
     if v.style_id == crate::model::ROOF_STYLE {
         scene.items.extend(crate::model::roof_slopes(&shown));
     }
-    // Métiers masqués à l'écran (S24.21) : ignorés par une vue enregistrée, un export ou un
-    // aperçu de validation.
-    let masked = if saved.is_some() || input.every_trade {
-        Default::default()
-    } else {
+    // Métiers masqués à l'écran (S24.21) : ignorés par une vue enregistrée, un export, un aperçu
+    // de validation et une image qui ne les demande pas.
+    let masked = if input.screen_filters && saved.is_none() {
         plancraft_commands::visibility::hidden(ws, &input.doc, &input.view)
+    } else {
+        Default::default()
     };
     let drawn = |t: Trade| !masked.contains(&t);
     if !masked.is_empty() {
@@ -899,7 +896,7 @@ pub fn previewer() -> plancraft_commands::confirm::Previewer {
             width: Some(PREVIEW_SIZE[0]),
             height: Some(PREVIEW_SIZE[1]),
             labels: false,
-            every_trade: true,
+            screen_filters: false,
         };
         render.run(input, ws).ok().map(|o| o.png_base64)
     })

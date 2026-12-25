@@ -97,7 +97,8 @@ impl Trade {
     }
 
     /// Métier d'un article de la bibliothèque : un appareil sanitaire fait partie de
-    /// l'aménagement, la production et la réserve d'eau du métier Eau.
+    /// l'aménagement, la production et la réserve d'eau du métier Eau. Un appareil sanitaire
+    /// suit aussi l'eau ([`Self::all_of_item`]).
     pub fn of_item(item: &crate::library::Item) -> Self {
         let network = matches!(item.subcategory.as_str(), "heating" | "utility" | "water");
         match item.layer {
@@ -105,9 +106,21 @@ impl Trade {
             _ => Self::KitchenBath,
         }
     }
+
+    /// Métiers qui montrent un article : un appareil sanitaire se voit avec l'aménagement comme
+    /// avec l'eau, tout autre article avec son seul métier.
+    pub fn all_of_item(item: &crate::library::Item) -> Vec<Self> {
+        let trade = Self::of_item(item);
+        if trade == Self::KitchenBath && item.layer == crate::library::ObjectLayer::Plumbing {
+            vec![Self::Water, trade]
+        } else {
+            vec![trade]
+        }
+    }
 }
 
-/// Objets rangés dans un métier : identifiant, niveau quand l'objet en a un, métier.
+/// Objets rangés dans un métier : identifiant, niveau quand l'objet en a un, métier. Un objet
+/// que montrent plusieurs métiers y figure une fois par métier.
 pub fn objects(p: &Project) -> Vec<(ProjectId, Option<ProjectId>, Trade)> {
     let mut out = Vec::new();
     let mut push = |level: Option<ProjectId>, kind: &str, id: ProjectId| {
@@ -177,11 +190,25 @@ pub fn objects(p: &Project) -> Vec<(ProjectId, Option<ProjectId>, Trade)> {
     }
     for l in &p.levels {
         for o in &l.objects {
-            let t = crate::object::item_of(o).map_or(Trade::KitchenBath, Trade::of_item);
-            out.push((o.id, Some(l.id), t));
+            let trades = crate::object::item_of(o)
+                .map_or_else(|| vec![Trade::KitchenBath], Trade::all_of_item);
+            out.extend(trades.into_iter().map(|t| (o.id, Some(l.id), t)));
         }
     }
     out
+}
+
+/// Objets que masquent les métiers `hidden` : ceux dont aucun métier n'est montré.
+pub fn masked(p: &Project, hidden: &BTreeSet<Trade>) -> BTreeSet<ProjectId> {
+    if hidden.is_empty() {
+        return BTreeSet::new();
+    }
+    let (off, on): (Vec<_>, Vec<_>) = objects(p)
+        .into_iter()
+        .partition(|(_, _, t)| hidden.contains(t));
+    let on: BTreeSet<ProjectId> = on.into_iter().map(|(id, ..)| id).collect();
+    let off = off.into_iter().map(|(id, ..)| id);
+    off.filter(|id| !on.contains(id)).collect()
 }
 
 /// Métiers masqués dans la vue plan `view_id`, vide si tout est montré.
@@ -200,7 +227,20 @@ pub fn hidden(ws: &Workspace, doc: &str, view_id: &str) -> BTreeSet<Trade> {
     }
 }
 
-/// Masque exactement les métiers `hidden` ; les objets masqués quittent la sélection.
+/// Sélection mise de côté quand un métier se masque : rendue quand il se montre de nouveau, si
+/// l'utilisateur n'a rien choisi d'autre ni changé de niveau entre-temps (isoler un métier d'un
+/// double-clic l'éteint d'abord).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SetAside {
+    level: Option<ProjectId>,
+    /// Sélection d'origine.
+    all: Vec<ProjectId>,
+    /// Ce qu'il en est resté.
+    kept: Vec<ProjectId>,
+}
+
+/// Masque exactement les métiers `hidden` ; les objets masqués quittent la sélection, y
+/// reviennent quand leur métier se montre de nouveau.
 fn hide(
     ws: &mut Workspace,
     doc: &str,
@@ -214,26 +254,29 @@ fn hide(
         let ids = hidden.iter().map(|t| t.id().to_owned()).collect();
         tabs.hidden_trades.insert(view_id.to_owned(), ids);
     }
-    crate::ui_views::store(ws, doc, tabs);
+    let level = crate::view::view(ws, doc, view_id)?.active_level(&ws.doc(doc)?.project);
     let d = ws.doc_mut(doc)?;
-    if !hidden.is_empty() && !d.selection.is_empty() {
-        let trades: BTreeMap<ProjectId, Trade> = objects(&d.project)
-            .into_iter()
-            .map(|(id, _, t)| (id, t))
-            .collect();
-        d.selection
-            .retain(|id| trades.get(id).is_none_or(|t| !hidden.contains(t)));
+    let all = match std::mem::take(&mut tabs.set_aside) {
+        a if a.level == level && a.kept == d.selection => {
+            crate::selection::current(&d.project, &a.all)
+        }
+        _ => d.selection.clone(),
+    };
+    let off = masked(&d.project, hidden);
+    let kept: Vec<ProjectId> = all.iter().copied().filter(|id| !off.contains(id)).collect();
+    d.selection.clone_from(&kept);
+    if kept != all {
+        tabs.set_aside = SetAside { level, all, kept };
     }
+    crate::ui_views::store(ws, doc, tabs);
     Ok(())
 }
 
 /// Métiers où tombent les objets que pose l'outil du rail `trade` qui exécute `command`. Un
-/// texte suit les cotes d'où qu'il soit posé ; un appareil sanitaire se pose depuis le métier
-/// Eau et fait partie de l'aménagement.
+/// texte suit les cotes d'où qu'il soit posé.
 pub fn of_tool(trade: &str, command: &str) -> Vec<Trade> {
     match command {
         "annotation.text" | "annotation.leader" => vec![Trade::Dimensions],
-        "plumb.fixture.place" => vec![Trade::Water, Trade::KitchenBath],
         _ => Trade::of_rail(trade).into_iter().collect(),
     }
 }

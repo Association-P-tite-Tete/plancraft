@@ -57,9 +57,13 @@ impl T {
         );
     }
 
-    /// Image du rez-de-chaussée, cadrage fixe ; `None` sans moteur de rendu.
+    /// Image du rez-de-chaussée telle qu'à l'écran, cadrage fixe ; `None` sans moteur de rendu.
     fn image(&mut self) -> Option<String> {
-        let input = json!({"doc": self.doc, "view": "plan", "bbox": [-1000, -1000, 12000, 12000], "width": 900, "height": 900});
+        self.render(true)
+    }
+
+    fn render(&mut self, filters: bool) -> Option<String> {
+        let input = json!({"doc": self.doc, "view": "plan", "screen_filters": filters, "bbox": [-1000, -1000, 12000, 12000], "width": 900, "height": 900});
         match self.reg.execute("view.render", input, &mut self.ws) {
             Ok(o) => Some(o.output["png_base64"].as_str().unwrap().to_owned()),
             Err(e) => {
@@ -134,7 +138,10 @@ fn req05_un_clic_ignore_les_objets_masques() {
         .collect();
     // Pixel d'un point du projet, d'après deux points relevés dans l'image.
     let at = |t: &mut T, px: [f64; 2]| {
-        let out = t.ok("view.plan.pick", json!({"pixel": px}));
+        let out = t.ok(
+            "view.plan.pick",
+            json!({"pixel": px, "screen_filters": true}),
+        );
         [0, 1].map(|i| out["point"][i].as_f64().unwrap())
     };
     let (o, e) = (at(&mut t, [0.0, 0.0]), at(&mut t, [1000.0, 1000.0]));
@@ -146,7 +153,13 @@ fn req05_un_clic_ignore_les_objets_masques() {
         .map(|c| [0, 1].map(|i| 1000.0 * (c[i] - o[i]) / (e[i] - o[i])))
         .collect();
     let found = |t: &mut T| {
-        let hit = |px| t.ok("view.plan.pick", json!({"pixel": px}))["object_id"].clone();
+        let hit = |px| {
+            t.ok(
+                "view.plan.pick",
+                json!({"pixel": px, "screen_filters": true}),
+            )["object_id"]
+                .clone()
+        };
         let hits: Vec<Value> = pixels.iter().map(hit).collect();
         hits.iter()
             .filter(|h| electric.iter().any(|e| **h == json!(e)))
@@ -171,12 +184,31 @@ fn req08_export_et_vue_enregistree_ignorent_les_filtres() {
     let pick = |t: &mut T| {
         (0..1024)
             .step_by(128)
-            .map(|x| t.ok("view.plan.pick", json!({"view": view, "pixel": [x, 384]})))
+            .map(|x| {
+                t.ok(
+                    "view.plan.pick",
+                    json!({"view": view, "pixel": [x, 384], "screen_filters": true}),
+                )
+            })
             .collect::<Vec<_>>()
     };
     let masked = pick(&mut t);
     t.hide(&[]);
     assert_eq!(pick(&mut t), masked);
+}
+
+/// Sans demande expresse, une IA ou un script voit tout le plan.
+#[test]
+fn req08_view_render_ignore_les_filtres_sauf_demande() {
+    let _g = GPU.lock().unwrap_or_else(|e| e.into_inner());
+    let mut t = T::new();
+    let Some(before) = t.render(false) else {
+        return;
+    };
+    assert_eq!(t.image().unwrap(), before);
+    t.hide(&["electricity", "rooms"]);
+    assert_eq!(t.render(false).unwrap(), before);
+    assert_ne!(t.image().unwrap(), before);
 }
 
 #[test]

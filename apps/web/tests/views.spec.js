@@ -49,6 +49,38 @@ test("REQ-14 : ouvrir la 3D, partager, outil Coupe ; mêmes onglets que le burea
   await expect(page.locator("[data-view-tab]")).toHaveCount(2);
 });
 
+test("S24.21 : bande des métiers entière en fenêtre étroite", async ({ page }) => {
+  await start(page);
+  const band = page.locator("[data-trade-filter]");
+  for (const width of [1600, 800]) {
+    await page.setViewportSize({ width, height: 700 });
+    const out = await band.evaluate((b) => {
+      const area = b.getBoundingClientRect();
+      const boxes = [...b.querySelectorAll("button")].map((x) => x.getBoundingClientRect());
+      return boxes.filter((r) => r.width < 24 || r.left < area.left || r.right > area.right || r.bottom > area.bottom).length;
+    });
+    expect(out, `${width} px`).toBe(0);
+    // Réduit à une icône, chaque bouton garde son nom.
+    await expect(band.getByRole("button", { name: "Électricité" })).toBeVisible();
+  }
+  await expect(band.locator("[data-trade-toggle=water] [data-icon]")).toBeVisible();
+});
+
+test("S24.21 REQ-09 : filtres du plan retrouvés après rechargement de la page", async ({ page }) => {
+  await start(page);
+  const call = (name) => page.evaluate((n) => window.plancraft.backend.call(n, { path: "/Filtres.plancraft" }), name);
+  await call("web_save");
+  await page.locator('[data-trade-toggle="water"]').click();
+  await expect(page.locator('[data-trade-toggle="water"]')).toHaveAttribute("aria-pressed", "false");
+  const saved = await page.evaluate(() => Array.from(window.plancraft.app.takeFile("/Filtres.plancraft")));
+  await page.reload();
+  await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+  await page.evaluate((b) => window.plancraft.app.putFile("/Filtres.plancraft", new Uint8Array(b)), saved);
+  await call("web_open");
+  await expect(page.locator('[data-trade-toggle="water"]')).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator('[data-trade-toggle="rooms"]')).toHaveAttribute("aria-pressed", "true");
+});
+
 test("S24.21 : filtres du plan par métier, un seul métier, « Tout »", async ({ page }) => {
   await start(page);
   const button = (id) => page.locator(`[data-trade-toggle="${id}"]`);

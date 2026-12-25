@@ -18,6 +18,9 @@ Above the plan, one button per trade shows or hides what it holds: **{{t:views-t
 - One click turns a trade off, another turns it back on. A full dot means shown.
 - A double-click (or Shift + click) keeps only this trade, with walls and rooms.
 - **{{t:views-trades-all}}** brings everything back.
+- Washbasins, showers and toilets show with **{{t:views-trade-water}}** as well as with
+  **{{t:views-trade-kitchen-bath}}**.
+- In a narrow window, each trade shows its icon; hover to read its name.
 
 Nothing is deleted (`view.visibility.set`): sheets and exports always show every trade. Choosing a
 tool turns its trade back on. PlanCraft remembers these settings when you reopen the project.

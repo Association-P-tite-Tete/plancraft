@@ -12,6 +12,7 @@ views-browser-unavailable = This view is shown in the desktop application; the b
 views-trades = Trades shown on the plan
 views-trades-all = All
 views-trades-all-hint = Show every trade
+views-trades-idle = Show the Plan tab to choose the trades.
 views-trades-hint = Click: show or hide. Double-click: keep only this trade, walls and rooms.
 views-trade-structure = Walls
 views-trade-rooms = Rooms

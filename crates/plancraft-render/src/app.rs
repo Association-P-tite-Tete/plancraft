@@ -148,7 +148,7 @@ impl Query<Workspace> for ViewApp {
                     width: input.width,
                     height: input.height,
                     labels: false,
-                    every_trade: false,
+                    screen_filters: false,
                 },
                 ws,
             )?;
@@ -216,6 +216,9 @@ pub struct PlanPickInput {
     /// `view.render`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub viewport: Option<[u32; 2]>,
+    /// Image rendue avec les métiers montrés à l'écran seulement, comme `view.render`.
+    #[serde(default)]
+    pub screen_filters: bool,
 }
 
 fn plan() -> String {
@@ -271,7 +274,7 @@ impl Query<Workspace> for ViewPlanPick {
             width: Some(w),
             height: Some(h),
             labels: false,
-            every_trade: false,
+            screen_filters: input.screen_filters,
         };
         // Même cadrage que `view.render` pour la même entrée : le pixel désigne le même point.
         let d = plan_drawing(ws, &render, [w.max(1), h.max(1)])?;

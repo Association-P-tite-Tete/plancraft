@@ -79,6 +79,9 @@ pub struct ViewTabs {
     /// [`crate::visibility::Trade`], un inconnu est ignoré.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub hidden_trades: std::collections::BTreeMap<String, Vec<String>>,
+    /// Sélection mise de côté par un métier masqué ; propre à la session.
+    #[serde(skip)]
+    pub set_aside: crate::visibility::SetAside,
 }
 
 fn plan_tab(p: &Project) -> Tab {
@@ -102,6 +105,7 @@ impl ViewTabs {
                 right: None,
             },
             hidden_trades: Default::default(),
+            set_aside: Default::default(),
         }
     }
 

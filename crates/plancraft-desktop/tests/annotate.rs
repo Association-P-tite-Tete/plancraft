@@ -470,8 +470,20 @@ fn req12_double_clic() {
     assert!(d.inline_text().is_none());
     assert_eq!(d.history_len(), before + 1, "abandon");
 
-    let px = d.to_screen([1000.0, 5000.0]).unwrap();
-    assert!(!d.double_click(px).unwrap(), "vide");
+    let empty = d.to_screen([1000.0, 5000.0]).unwrap();
+    assert!(!d.double_click(empty).unwrap(), "vide");
+
+    // Cotes et textes masqués (S24.21/REQ-05) : rien à éditer.
+    d.execute(
+        "view.visibility.set",
+        json!({ "doc": doc, "view_id": "plan", "trades": ["structure"] }),
+    )
+    .unwrap();
+    let line = d.to_screen([3000.0, 1500.0]).unwrap();
+    for hidden in [px, line] {
+        assert!(!d.double_click(hidden).unwrap(), "masqué");
+        assert!(d.inline_text().is_none());
+    }
 }
 
 /// REQ-13 : outil Texte dans l'onglet d'une coupe : `annotation.text` avec la coupe, au point du

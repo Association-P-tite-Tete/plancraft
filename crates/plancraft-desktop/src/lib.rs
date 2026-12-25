@@ -40,6 +40,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use plancraft_commands::active_tool::{self, ActiveTool};
 use plancraft_commands::selection::SelectionOutput;
+use plancraft_commands::visibility::{self, Trade};
 use plancraft_commands::{i18n, CommandError, Env, Origin, Registry, Workspace};
 #[cfg(not(target_arch = "wasm32"))]
 use plancraft_mcp::bridge::{self, Bridge};
@@ -1912,6 +1913,10 @@ impl Desktop {
         };
         let found = {
             let ws = self.ws();
+            // Cotes et textes masqués : rien à éditer (S24.21/REQ-05).
+            if visibility::hidden(&ws, &doc, &view_id).contains(&Trade::Dimensions) {
+                return Ok(false);
+            }
             let target = plancraft_commands::dimension::target(&ws, &doc, &view_id).ok();
             let key = target.map(|t| t.id()).or_else(|| view_id.parse().ok());
             ws.doc(&doc).ok().zip(key).and_then(|(d, key)| {
@@ -3370,6 +3375,10 @@ impl Desktop {
         let (Some(doc), Some(level)) = (self.doc.clone(), self.active_level()) else {
             return hit;
         };
+        // Toitures masquées avec leur métier : le clic les ignore (S24.21/REQ-05).
+        if visibility::hidden(&self.ws(), &doc, PLAN_VIEW).contains(&Trade::Structure) {
+            return hit;
+        }
         let is_room = |ws: &Workspace, id: ProjectId| {
             ws.doc(&doc).is_ok_and(|d| {
                 d.project

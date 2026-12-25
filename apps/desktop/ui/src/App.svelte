@@ -73,7 +73,7 @@
   }
   // Bandes (barres d'outils, de commande, d'état, onglets) : la molette les fait défiler en
   // largeur quand leur contenu dépasse (S14.14/REQ-06).
-  const BAND = ".panel.toolbar, .panel.status, .commandbar, .views, .tradefilter";
+  const BAND = ".panel.toolbar, .panel.status, .commandbar, .views";
   function wheel(e) {
     const band = e.target.closest?.(BAND);
     if (!band || e.deltaX || e.ctrlKey || band.scrollWidth <= band.clientWidth) return;
@@ -95,7 +95,7 @@
         call={(command, args) => run(api.call(command, args))}
       />
       <TradeFilter
-        trades={state.views?.trades ?? []}
+        views={state.views}
         disabled={!state.status.project}
         {t}
         call={(command, args) => run(api.call(command, args))}

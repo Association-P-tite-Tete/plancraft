@@ -12,6 +12,7 @@ views-browser-unavailable = Cette vue s'affiche dans l'application de bureau ; l
 views-trades = Métiers affichés sur le plan
 views-trades-all = Tout
 views-trades-all-hint = Afficher tous les métiers
+views-trades-idle = Montrez l'onglet Plan pour choisir les métiers.
 views-trades-hint = Clic : afficher ou masquer. Double-clic : ne garder que ce métier, les murs et les pièces.
 views-trade-structure = Murs
 views-trade-rooms = Pièces
