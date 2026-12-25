@@ -162,7 +162,10 @@ test("S24.22 : arbre des objets, du panneau au plan et du plan au panneau", asyn
   const box = await canvas.boundingBox();
   for (const { x, y } of spots) {
     await canvas.click({ position: { x: x * box.width, y: y * box.height } });
-    if ((await state()).inspector?.object_id === id) break;
+    // Le clic est traité après coup : laisser au panneau le temps de suivre avant d'en essayer
+    // un autre.
+    const seen = page.locator(`[data-outline-row="${id}"][aria-selected=true]`);
+    if (await seen.waitFor({ timeout: 2000 }).then(() => true, () => false)) break;
   }
   await expect(branch(id)).toHaveAttribute("aria-selected", "true");
   await expect(branch(id)).toBeInViewport();
