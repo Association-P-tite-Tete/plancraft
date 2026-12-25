@@ -68,6 +68,10 @@ describe("fonctions de l'arbre", () => {
     expect(press("ArrowRight", open, 0)).toEqual({ at: 1 });
     expect(press("ArrowLeft", open, 0)).toEqual({ close: "electricity" });
     expect(press("ArrowLeft", open, 1)).toEqual({ at: 0 });
+    // Pendant une recherche, rien ne se replie : la flèche gauche remonte.
+    const found = rows(NODES, new Set(), true);
+    expect(press("ArrowLeft", found, 1, true)).toEqual({ at: 0 });
+    expect(press("ArrowLeft", found, 2, true)).toEqual({ at: 1 });
     expect(press("a", open, 1)).toBeNull();
     expect(press("ArrowDown", [], 0)).toBeNull();
   });
@@ -134,6 +138,32 @@ describe("panneau Objets", () => {
     await fireEvent.keyDown(tree, { key: "m" });
     expect(calls).toContainEqual(["view.visibility.set", { view_id: "plan", show: ["C"] }]);
     expect(calls.some(([c]) => c === "selection.set")).toBe(false);
+  });
+
+  it("une lucarne choisie garde sa ligne, surlignée avec son toit", async () => {
+    const { container, calls } = panel();
+    await waitFor(() => expect(row(container, "roof")).toBeTruthy());
+    const tree = container.querySelector("[role=tree]");
+    await fireEvent.keyDown(tree, { key: "End" });
+    for (let i = 0; i < 4; i++) await fireEvent.keyDown(tree, { key: "ArrowRight" });
+    await fireEvent.keyDown(tree, { key: "Enter" });
+    await waitFor(() => expect(row(container, "D").getAttribute("aria-selected")).toBe("true"));
+    expect(row(container, "R").getAttribute("aria-selected")).toBe("true");
+    expect(tree.getAttribute("aria-activedescendant")).toBe("outline-D");
+    expect(calls).toContainEqual(["selection.set", { object_ids: ["R"], mode: "replace" }]);
+  });
+
+  it("un objet masqué se remontre quand on le choisit", async () => {
+    const { container, calls } = panel();
+    await waitFor(() => expect(row(container, "electricity")).toBeTruthy());
+    const tree = container.querySelector("[role=tree]");
+    await fireEvent.keyDown(tree, { key: "ArrowRight" });
+    await fireEvent.click(row(container, "electricity/lights"));
+    await fireEvent.click(row(container, "C"));
+    await waitFor(() => expect(row(container, "C").getAttribute("aria-selected")).toBe("true"));
+    const names = calls.map(([c]) => c);
+    expect(calls).toContainEqual(["view.visibility.set", { view_id: "plan", show: ["C"] }]);
+    expect(names.indexOf("view.visibility.set")).toBeLessThan(names.indexOf("selection.set"));
   });
 
   it("sans projet, une phrase d'aide", () => {

@@ -58,9 +58,10 @@ const PAGE = 10;
 
 /**
  * Effet d'une touche sur l'arbre (modèle ARIA `tree`), à la ligne `at` : `{at}` déplace, `{open}`
- * déplie, `{close}` replie, `null` : touche sans effet.
+ * déplie, `{close}` replie, `null` : touche sans effet. `all` : tout reste déplié (recherche en
+ * cours), la flèche gauche remonte.
  */
-export function press(key, list, at) {
+export function press(key, list, at, all = false) {
   const row = list[at];
   if (!row) return null;
   const last = list.length - 1;
@@ -81,7 +82,7 @@ export function press(key, list, at) {
       if (row.expanded === false) return { open: row.node.id };
       return { at: row.expanded ? at + 1 : at };
     case "ArrowLeft":
-      if (row.expanded) return { close: row.node.id };
+      if (row.expanded && !all) return { close: row.node.id };
       return { at: Math.max(row.parent, 0) };
     default:
       return null;

@@ -478,3 +478,34 @@ fn req14_suppr_retire_tout_en_une_operation() {
     d.key("r").unwrap();
     assert_eq!(last_op(&mut d).0, "edit.rotate");
 }
+
+/// S24.22 : un objet choisi à un autre niveau (arbre par pièce) n'a pas de poignées sur ce plan.
+#[test]
+fn s24_22_pas_de_poignee_d_un_autre_niveau() {
+    let _g = gpu();
+    let dir = Dir::new("autre-niveau");
+    let Some((mut d, doc)) = app(&dir, &WALLS[..1]) else {
+        return;
+    };
+    let here = d.levels().unwrap()["active"].clone();
+    let up = d
+        .execute(
+            "level.create",
+            json!({ "doc": doc, "name": "Étage", "kind": "storey", "storey_height": 2700, "floor_thickness": 200 }),
+        )
+        .unwrap()["level_id"]
+        .clone();
+    let wall = d
+        .execute(
+            "wall.create",
+            json!({ "doc": doc, "level_id": up, "points": WALLS[1], "thickness": 200 }),
+        )
+        .unwrap()["wall_ids"][0]
+        .clone();
+    d.set_level(serde_json::from_value(here).unwrap()).unwrap();
+    d.execute("selection.set", json!({ "doc": doc, "object_ids": [wall] }))
+        .unwrap();
+    assert!(d.selection_handles().is_empty());
+    d.set_level(serde_json::from_value(up).unwrap()).unwrap();
+    assert!(!d.selection_handles().is_empty());
+}

@@ -2812,8 +2812,12 @@ impl Desktop {
     }
 
     /// Poignées de la sélection : celles de l'ouverture choisie seule (S24.4/REQ-08), sinon
-    /// celles de l'ensemble (S24.17 : déplacer, tourner, étirer un mur).
+    /// celles de l'ensemble (S24.17 : déplacer, tourner, étirer un mur). Aucune si un des objets
+    /// est à un autre niveau que celui du plan : elles déplaceraient ce qui ne se voit pas.
     pub fn selection_handles(&self) -> Vec<handles::Handle> {
+        if self.selected_elsewhere() {
+            return Vec::new();
+        }
         let group = self.edit_handles();
         if !group.is_empty() {
             return group;
@@ -2831,6 +2835,19 @@ impl Desktop {
                 serde_json::from_value::<Vec<handles::Handle>>(o.output["handles"].clone()).ok()
             })
             .unwrap_or_default()
+    }
+
+    /// Un objet choisi est à un autre niveau que celui du plan (S24.22, arbre par pièce).
+    fn selected_elsewhere(&self) -> bool {
+        let (ids, shown) = (self.selected_ids(), self.active_level());
+        !ids.is_empty()
+            && self
+                .project_of_doc(|p| {
+                    visibility::objects(p).iter().any(|(id, level, _)| {
+                        level.is_some() && *level != shown && ids.contains(id)
+                    })
+                })
+                .unwrap_or(false)
     }
 
     /// Bascule la grille (`grid`) ou l'accrochage d'angle, par `snap.set` (annulable).

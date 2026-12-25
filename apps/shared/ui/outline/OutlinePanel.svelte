@@ -30,6 +30,17 @@
   let tree = $state();
   const open = new SvelteSet();
 
+  /** Ligne choisie dans l'arbre : une lucarne se surligne avec son toit. */
+  let picked = $state(null);
+  /** Objet choisi que l'arbre n'a pas encore montré. */
+  let pending = null;
+  /** Document que montre l'arbre. */
+  let current = null;
+
+  /** Filtres de la vue à la dernière lecture de la sélection. */
+  let filters = null;
+
+  let doc = $derived(app?.status?.doc);
   let project = $derived(app?.status?.project);
   let level = $derived(app?.levels?.active ?? app?.status?.level_id ?? null);
   let list = $derived(rows(nodes, open, asked !== ""));
@@ -44,9 +55,10 @@
   let first = $derived(Math.max(0, Math.floor(scrollTop / rowPx) - OVERSCAN));
   let shown = $derived(list.slice(first, Math.ceil((scrollTop + (height || 800)) / rowPx) + OVERSCAN));
 
-  // Ce qui change l'arbre : projet, niveau, historique, filtres de la vue, langue, rangement.
+  // Ce qui change l'arbre : document, niveau, historique, filtres de la vue, langue, rangement.
   let stamp = $derived(
     JSON.stringify([
+      doc,
       project,
       group === "category" ? level : null,
       app?.status?.history_len,
@@ -59,9 +71,21 @@
     ]),
   );
 
+  /** Autre document, même de même nom : rien ne reste du précédent. */
+  function reset() {
+    open.clear();
+    [query, asked, nodes, ready, selected, picked, at, scrollTop] = ["", "", [], false, [], null, 0, 0];
+    [pending, filters] = [null, null];
+    if (tree) tree.scrollTop = 0;
+  }
+
   let turn = 0;
   async function load() {
     const mine = ++turn;
+    if (doc !== current) {
+      current = doc;
+      reset();
+    }
     if (!project || (group === "category" && !level)) {
       [nodes, ready] = [[], false];
       return;
@@ -74,8 +98,12 @@
       const out = await api.call("project.tree", input);
       // Une réponse plus récente a déjà été demandée.
       if (mine !== turn) return;
+      const id = active?.node.id;
       [nodes, ready] = [out.nodes ?? [], true];
-      reveal(selected);
+      // La ligne courante reste la même, quel que soit son nouveau rang.
+      const same = rows(nodes, open, asked !== "").findIndex((r) => r.node.id === id);
+      if (same >= 0) at = same;
+      reveal();
     } catch {
       if (mine === turn) [nodes, ready] = [[], false];
     }
@@ -97,22 +125,38 @@
   });
 
   async function readSelection() {
+    const from = doc;
     let now = [];
     try {
       if (project) now = (await api.call("selection.get", {})).object_ids ?? [];
     } catch {
       // Sans document : rien de choisi.
     }
+    if (from !== doc) return;
+    // Masquer retire un objet de la sélection et le remontrer l'y remet : l'arbre ne bouge pas,
+    // ni quand un objet en est retiré.
+    const masks = JSON.stringify([app?.views?.trades?.map((x) => x.visible), app?.views?.hidden]);
+    const masked = filters !== null && masks !== filters;
+    filters = masks;
     if (JSON.stringify(now) === JSON.stringify(selected)) return;
+    const last = now.at(-1);
+    pending = masked || selected.includes(last) ? null : last;
     selected = now;
-    reveal(now);
+    reveal();
   }
 
-  /** Déplie la branche du dernier objet choisi et amène sa ligne à l'écran (REQ-07). */
-  function reveal(ids) {
-    const id = ids.at(-1);
+  /** Déplie, une fois, la branche de l'objet qui vient d'être choisi et amène sa ligne à
+   *  l'écran (REQ-07). Une relecture de l'arbre ne le refait pas. */
+  function reveal() {
+    const id = pending;
     const path = id && pathTo(nodes, id);
     if (!path) return;
+    pending = null;
+    // Choisi depuis l'arbre, sur sa ligne ou celle d'une de ses parties.
+    if (active?.node.object_id === id) {
+      go(list.indexOf(active));
+      return;
+    }
     path.forEach((x) => open.add(x));
     go(rows(nodes, open, asked !== "").findIndex((r) => r.node.id === id));
   }
@@ -133,10 +177,26 @@
     else open.delete(id);
   }
 
+  /** Choisit l'objet dans le plan : masqué, il est remontré ; ailleurs, son niveau s'affiche. */
   async function choose(node, add = false) {
-    if (!node.object_id) return;
-    await run(api.call("selection.set", { object_ids: [node.object_id], mode: add ? "toggle" : "replace" }));
+    const id = node.object_id;
+    if (!id) return;
+    picked = node.id;
+    await run(
+      (async () => {
+        const adding = !add || !selected.includes(id);
+        if (adding && node.visible === false) await api.call("view.visibility.set", { view_id: PLAN, show: [id] });
+        const out = await api.call("selection.set", { object_ids: [id], mode: add ? "toggle" : "replace" });
+        const to = out?.selection?.find((x) => x.id === id)?.level_id;
+        if (to && to !== level) await api.setLevel(to);
+      })(),
+    );
     await readSelection();
+  }
+
+  function groupBy(g) {
+    [group, at] = [g, 0];
+    pending = selected.at(-1) ?? null;
   }
 
   /** L'œil : masque ou montre l'objet, ou tous ceux de la branche (REQ-09). */
@@ -163,7 +223,7 @@
     } else if (e.key.toLowerCase() === "m") {
       eye(node);
     } else {
-      const to = press(e.key, list, i);
+      const to = press(e.key, list, i, asked !== "");
       if (!to) done = false;
       else if (to.open) toggle(to.open, true);
       else if (to.close) toggle(to.close, false);
@@ -174,7 +234,7 @@
     e.stopPropagation();
   }
 
-  const isSelected = (node) => isObject(node) && selected.includes(node.id);
+  const isSelected = (node) => selected.includes(node.object_id) && (isObject(node) || node.id === picked);
   const rowId = (node) => `outline-${node.id.replaceAll("/", "-")}`;
   const color = (id) => `var(--trade-${{ roof: "structure", furniture: "kitchen-bath" }[id] ?? id.replaceAll("_", "-")})`;
 </script>
@@ -192,7 +252,7 @@
     />
     <div class="groups" role="group" aria-label={t("outline-group")}>
       {#each ["category", "room"] as g (g)}
-        <button type="button" aria-pressed={group === g} data-outline-group={g} onclick={() => ([group, at] = [g, 0])}>
+        <button type="button" aria-pressed={group === g} data-outline-group={g} onclick={() => groupBy(g)}>
           {t(`outline-group-${g}`)}
         </button>
       {/each}

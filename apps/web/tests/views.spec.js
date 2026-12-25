@@ -139,17 +139,31 @@ test("S24.22 : arbre des objets, du panneau au plan et du plan au panneau", asyn
   expect((await state()).inspector.object_id).toBe(await socket.getAttribute("data-object"));
   await expect(page.locator("[data-panel-tab=outline] .pick")).toHaveAttribute("aria-selected", "true");
 
-  // REQ-07 : une porte choisie hors de l'arbre y est dépliée et surlignée.
+  // REQ-07 : une porte cliquée sur le plan y est dépliée et surlignée.
   await page.locator("[data-outline-search]").fill("porte battante");
   const door = page.locator("[data-outline-row][data-object]").first();
   await expect(door).toContainText("Porte battante");
   const id = await door.getAttribute("data-object");
   await page.locator("[data-outline-search]").fill("");
   await expect(branch("electricity")).toBeVisible();
-  await page.evaluate(
-    (x) => window.plancraft.backend.call("ui_call", { command: "selection.set", args: { object_ids: [x], mode: "replace" } }),
-    id,
-  );
+  const spots = await page.evaluate((x) => {
+    const p = window.plancraft;
+    const run = (name, input) => JSON.parse(p.app.call("web_execute", JSON.stringify({ name, input: { doc: p.doc(), ...input } })));
+    const { objects } = run("project.describe", { categories: ["opening"], limit: 500 });
+    const [x0, y0, x1, y1] = objects.find((o) => o.id === x).bbox;
+    const [left, low, right, top] = run("view.get", { view_id: "plan" }).visible;
+    // Milieu du vantail ouvert : gonds à un bout ou à l'autre, d'un côté ou de l'autre du mur.
+    const [cx, cy, half] = [(x0 + x1) / 2, (y0 + y1) / 2, Math.max(x1 - x0, y1 - y0) / 2];
+    const at = [-half, half].flatMap((u) => [-half, half].map((v) => [cx + u, cy + v]));
+    // En part de la largeur et de la hauteur de la vue ; Y du plan vers le haut.
+    return at.map(([px, py]) => ({ x: (px - left) / (right - left), y: (top - py) / (top - low) }));
+  }, id);
+  const canvas = page.locator("canvas[tabindex]");
+  const box = await canvas.boundingBox();
+  for (const { x, y } of spots) {
+    await canvas.click({ position: { x: x * box.width, y: y * box.height } });
+    if ((await state()).inspector?.object_id === id) break;
+  }
   await expect(branch(id)).toHaveAttribute("aria-selected", "true");
   await expect(branch(id)).toBeInViewport();
 
@@ -165,4 +179,112 @@ test("S24.22 : arbre des objets, du panneau au plan et du plan au panneau", asyn
   await page.locator("[data-outline-group=room]").click();
   await expect(page.locator("[data-outline-row][aria-level='1']").first()).toContainText("Toiture");
   await expect(row("Rez-de-chaussée")).toBeVisible();
+});
+
+/** Ouvre la maison d'exemple dans un nouveau document. */
+async function openSample(page) {
+  await page.evaluate((bytes) => {
+    const p = window.plancraft;
+    p.app.putFile("/maison.plancraft", new Uint8Array(bytes));
+    p.app.call("web_open", JSON.stringify({ path: "/maison.plancraft" }));
+    p.backend.changed();
+  }, [...readFileSync(SAMPLE)]);
+}
+const treeRow = (page, id) => page.locator(`[data-outline-row="${id}"]`);
+const status = (page) => page.evaluate(() => window.plancraft.backend.raw("ui_state").status);
+
+test("S24.22 : l'œil et M laissent l'arbre où il est", async ({ page }) => {
+  await start(page);
+  await openSample(page);
+  await treeRow(page, "structure").click();
+  await treeRow(page, "structure/walls").click();
+  await page.locator("[data-outline-row][data-object][aria-level='3']").first().click();
+  await expect(page.locator("[data-outline-row][aria-selected=true]")).toHaveCount(1);
+  await treeRow(page, "structure").click();
+  await treeRow(page, "electricity").click();
+  await treeRow(page, "electricity/sockets").click();
+  const socket = page.locator("[data-outline-row][data-object][aria-level='3']").nth(1);
+  const id = await socket.getAttribute("data-object");
+  const eye = page.locator(`[data-outline-eye="${id}"]`);
+  const still = async () => {
+    await expect(treeRow(page, "structure")).toHaveAttribute("aria-expanded", "false");
+    await expect(treeRow(page, id)).toBeInViewport();
+  };
+  await eye.click();
+  await expect(eye).toHaveAttribute("aria-pressed", "false");
+  await still();
+  // Au clavier, sur la même ligne.
+  await treeRow(page, "electricity/sockets").click();
+  await treeRow(page, "electricity/sockets").click();
+  const tree = page.locator("[data-outline-tree]");
+  await tree.focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(tree).toHaveAttribute("aria-activedescendant", `outline-${id}`);
+  await page.keyboard.press("m");
+  await expect(eye).toHaveAttribute("aria-pressed", "true");
+  await still();
+  await expect(tree).toHaveAttribute("aria-activedescendant", `outline-${id}`);
+});
+
+test("S24.22 : par pièce, choisir un objet affiche son niveau", async ({ page }) => {
+  await start(page);
+  await openSample(page);
+  await page.locator("[data-outline-group=room]").click();
+  const levels = await page.evaluate(() => window.plancraft.backend.raw("ui_state").levels);
+  const other = levels.levels.at(-1).level_id;
+  expect(levels.active).not.toBe(other);
+  await treeRow(page, other).click();
+  const object = page.locator("[data-outline-row][data-object][aria-level='2']").first();
+  await object.click();
+  await expect(object).toHaveAttribute("aria-selected", "true");
+  await expect.poll(async () => (await status(page)).level_id).toBe(other);
+});
+
+test("S24.22 : un autre projet de même nom a son propre arbre", async ({ page }) => {
+  await start(page);
+  await openSample(page);
+  await page.locator("[data-outline-group=room]").click();
+  await expect(treeRow(page, "roof")).toBeVisible();
+  // Une opération dans chacun : même nom, même nombre d'opérations, le second sans toiture.
+  const execute = (name, input) =>
+    page.evaluate(
+      ([n, i]) => {
+        const p = window.plancraft;
+        const out = JSON.parse(p.app.call("web_execute", JSON.stringify({ name: n, input: { doc: p.doc(), ...i } })));
+        p.backend.changed();
+        return out;
+      },
+      [name, input],
+    );
+  const { level_id } = await status(page);
+  await execute("wall.create", { level_id, points: [[0, 0], [1000, 0]], thickness: 200 });
+  const { project, history_len } = await status(page);
+  await expect(treeRow(page, "roof")).toBeVisible();
+  await page.evaluate((bytes) => {
+    const p = window.plancraft;
+    p.app.putFile("/maison.plancraft", new Uint8Array(bytes));
+    p.app.call("web_open", JSON.stringify({ path: "/maison.plancraft" }));
+    const run = (name, input) => JSON.parse(p.app.call("web_execute", JSON.stringify({ name, input: { doc: p.doc(), ...input } })));
+    const roofs = run("project.tree", { group_by: "room" }).nodes.find((x) => x.id === "roof");
+    run("edit.delete", { ids: roofs.children.map((x) => x.object_id) });
+    p.backend.changed();
+  }, [...readFileSync(SAMPLE)]);
+  const now = await status(page);
+  expect([now.project, now.history_len]).toEqual([project, history_len]);
+  await expect(treeRow(page, "roof")).toHaveCount(0);
+});
+
+test("S24.22 : recherche, branches et défilement repartent à zéro à l'ouverture d'un projet", async ({ page }) => {
+  await start(page);
+  await openSample(page);
+  await treeRow(page, "electricity").click();
+  await treeRow(page, "electricity/sockets").click();
+  await page.locator("[data-outline-search]").fill("prise");
+  await expect(treeRow(page, "structure")).toHaveCount(0);
+  await openSample(page);
+  await expect(page.locator("[data-outline-search]")).toHaveValue("");
+  await expect(treeRow(page, "structure")).toBeVisible();
+  await expect(treeRow(page, "electricity")).toHaveAttribute("aria-expanded", "false");
+  expect(await page.locator("[data-outline-tree]").evaluate((x) => x.scrollTop)).toBe(0);
 });
