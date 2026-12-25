@@ -12,7 +12,7 @@ use lyon::path::Path;
 use lyon::tessellation::{
     BuffersBuilder, FillOptions, FillRule, FillTessellator, FillVertex, VertexBuffers,
 };
-use plancraft_commands::material::{lining_depth, Holder};
+use plancraft_commands::material::{lining_depth, Holder, COVERING};
 use plancraft_commands::view3d::View3d;
 use plancraft_geom::roof::DormerPart;
 use plancraft_geom::rooms::Region;
@@ -58,8 +58,13 @@ pub struct Part {
     pub look: Option<Look>,
     pub positions: Vec<P3>,
     pub triangles: Vec<[u32; 3]>,
-    /// Coordonnées de texture par sommet (objet importé texturé) ; vide : aucune.
+    /// Coordonnées de texture par sommet (objet importé texturé, ou finition texturée en nombre
+    /// de motifs, S06.9) ; vide : aucune.
     pub uvs: Vec<[f32; 2]>,
+    /// Réglage qui place le motif (S06.9), quand ce n'est pas celui de l'objet du morceau.
+    pub motif: Option<Motif>,
+    /// Texture de la finition (S06.9) ; absente : couleur seule.
+    pub texture: Option<plancraft_commands::material::TextureInfo>,
 }
 
 /// Matériau d'origine d'un morceau (S12.5/REQ-11).
@@ -69,6 +74,19 @@ pub enum Look {
     Finish(String),
     /// Matériau `material` du maillage importé de la ressource `asset_id`.
     Imported { asset_id: String, material: usize },
+}
+
+/// Réglage de motif suivi par un morceau (S06.9) : une lucarne prend la matière du toit ou de la
+/// façade, donc aussi son réglage.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Motif {
+    /// Objet et face réglés.
+    pub object_id: ProjectId,
+    pub face: &'static str,
+    /// Mur dont le motif suit le tracé ; absent : chaque face dans son propre plan.
+    pub wall: Option<ProjectId>,
+    /// Origine du motif le long de ce mur, en mm depuis son départ.
+    pub origin: f64,
 }
 
 impl Part {
@@ -98,6 +116,8 @@ impl Part {
             positions: Vec::new(),
             triangles: Vec::new(),
             uvs: Vec::new(),
+            motif: None,
+            texture: None,
         }
     }
 
@@ -284,6 +304,7 @@ fn merge(boxes: &[[P3; 2]]) -> Option<[P3; 2]> {
 pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
     let mut parts = Vec::new();
     for level in p.levels.iter().filter(|l| view.shows(l.id)) {
+        let first = parts.len();
         walls(p, level, &mut parts);
         slabs(p, level, &mut parts);
         stairs(p, level, &mut parts);
@@ -297,6 +318,9 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         worktops(p, level, &mut parts);
         appliances(p, level, &mut parts);
         drop_ceilings(p, level, &mut parts);
+        for part in &mut parts[first..] {
+            texture_part(p, level, part);
+        }
     }
     parts.retain(|part| !part.is_empty());
     let boxes: Vec<[P3; 2]> = parts.iter().map(Part::bbox).collect();
@@ -411,7 +435,10 @@ fn wall_parts(
             let rgba = plancraft_commands::material::color(p, &z.material_id)
                 .as_deref()
                 .and_then(plancraft_commands::phase::parse_color);
-            for seg in z.segments.iter().filter(|s| s.wall_id == w.id) {
+            for (k, seg) in z.segments.iter().enumerate() {
+                if seg.wall_id != w.id {
+                    continue;
+                }
                 let sgn = match seg.side {
                     WallSide::Left => 1.0,
                     WallSide::Right => -1.0,
@@ -427,6 +454,12 @@ fn wall_parts(
                 let mut part = Part::new(z.id, level.id, "finish_zone", None);
                 part.rgba = rgba;
                 part.look = Some(Look::Finish(z.material_id.clone()));
+                part.motif = Some(Motif {
+                    object_id: z.id,
+                    face: COVERING,
+                    wall: Some(w.id),
+                    origin: plancraft_commands::finish_zone::motif_origin(level, z, k),
+                });
                 pierced(
                     &mut part,
                     &region,
@@ -1280,6 +1313,115 @@ fn appliances(_p: &Project, level: &Level, parts: &mut Vec<Part>) {
     }
 }
 
+/// Coordonnées d'un sommet sur le plan de sa face, en mm (S06.9/REQ-03) : le long du mur depuis
+/// son départ et en hauteur depuis le pied du niveau ; en plan (x, y) pour un sol, un plafond
+/// (rampant compris, projeté) ou un plancher.
+pub fn face_coords(
+    level: &Level,
+    part: &Part,
+    q: P3,
+    types: &[plancraft_model::WallType],
+) -> [f64; 2] {
+    if matches!(part.face, Some("left" | "right")) {
+        if let Some(w) = level.walls.iter().find(|w| w.id == part.object_id) {
+            let f = WallFrame::of(w, types);
+            return wall_coords(level, &f, q);
+        }
+    }
+    [q[0], q[1]]
+}
+
+/// Coordonnées, en mm, d'un point sur la face d'un mur : le long du mur et en hauteur.
+fn wall_coords(level: &Level, f: &WallFrame, q: P3) -> [f64; 2] {
+    let u = (q[0] - f.origin[0]) * f.d[0] + (q[1] - f.origin[1]) * f.d[1];
+    [u, q[2] - level.elevation]
+}
+
+/// Coordonnées de texture d'une face : décalage, rotation puis côté du motif (S06.9/REQ-04,
+/// REQ-05). En nombre de motifs : 1 = un motif.
+pub fn texture_uv(c: [f64; 2], t: &plancraft_model::TextureTransform, side_mm: f64) -> [f32; 2] {
+    let side = t.scale_mm.unwrap_or(side_mm).max(1.0);
+    let (x, y) = (c[0] - t.offset_mm[0], c[1] - t.offset_mm[1]);
+    let (s, k) = (-t.rotation_deg).to_radians().sin_cos();
+    [
+        ((x * k - y * s) / side) as f32,
+        ((x * s + y * k) / side) as f32,
+    ]
+}
+
+/// Coordonnées, en mm, d'un point sur le plan d'un triangle de normale `n` : horizontale du plan
+/// puis montée dans la pente, pour que les rangs de tuiles suivent l'égout (S06.9/REQ-03).
+fn plane_coords(n: P3, q: P3) -> [f64; 2] {
+    let flat = n[0].hypot(n[1]);
+    if flat < 1e-6 {
+        return [q[0], q[1]];
+    }
+    let h = [-n[1] / flat, n[0] / flat];
+    // Montée du plan : vers le haut, quel que soit le sens de la normale.
+    let up = [-n[0] * n[2] / flat, -n[1] * n[2] / flat, flat];
+    [
+        q[0] * h[0] + q[1] * h[1],
+        q[0] * up[0] + q[1] * up[1] + q[2] * up[2],
+    ]
+}
+
+/// Texture et coordonnées d'une finition texturée (S06.9) ; les autres morceaux ne changent pas.
+fn texture_part(p: &Project, level: &Level, part: &mut Part) {
+    let Some(Look::Finish(m)) = &part.look else {
+        return;
+    };
+    // Toitures, lucarnes et zones de revêtement : chaque face dans son propre plan.
+    let sloped = part.face.is_none() && matches!(part.category, "roof" | "wall" | "finish_zone");
+    let own = part.face.or(sloped.then_some(COVERING)).map(|face| Motif {
+        object_id: part.object_id,
+        face,
+        wall: None,
+        origin: 0.0,
+    });
+    let Some(motif) = part.motif.or(own) else {
+        return;
+    };
+    let Some(tex) = plancraft_commands::material::texture(p, m) else {
+        return;
+    };
+    let t = plancraft_commands::material::texture_transform(p, motif.object_id, motif.face);
+    // Le motif d'une façade de lucarne ou d'une zone suit le mur, repéré depuis son départ
+    // ou depuis le bord de la zone.
+    let wall = level
+        .walls
+        .iter()
+        .find(|w| motif.wall == Some(w.id))
+        .map(|w| WallFrame::of(w, &p.wall_types));
+    part.uvs = if sloped {
+        let mut uvs = vec![[0.0; 2]; part.positions.len()];
+        for k in 0..part.triangles.len() {
+            let [a, b, c] = part.triangle(k);
+            let n = v3::normalize(v3::cross(v3::sub(b, a), v3::sub(c, a)));
+            for (i, q) in part.triangles[k].into_iter().zip([a, b, c]) {
+                let c = match &wall {
+                    Some(f)
+                        if (n[0] * f.d[0] + n[1] * f.d[1]).abs() < 0.01 && n[2].abs() < 0.01 =>
+                    {
+                        let [u, v] = wall_coords(level, f, q);
+                        [u - motif.origin, v]
+                    }
+                    // Jouées et tableaux : rangs à la même hauteur que sur la façade.
+                    Some(_) => plane_coords(n, [q[0], q[1], q[2] - level.elevation]),
+                    None => plane_coords(n, q),
+                };
+                uvs[i as usize] = texture_uv(c, &t, tex.side_mm);
+            }
+        }
+        uvs
+    } else {
+        part.positions
+            .iter()
+            .map(|q| texture_uv(face_coords(level, part, *q, &p.wall_types), &t, tex.side_mm))
+            .collect()
+    };
+    part.texture = Some(tex);
+}
+
 /// Couleur de la finition d'une face, si elle en a une (S06.7).
 fn finish_rgba(p: &Project, h: Holder<'_>, face: &str) -> Option<([u8; 4], Look)> {
     let m = plancraft_commands::material::finish(p, h, face)?;
@@ -1300,13 +1442,19 @@ fn facade_finish(
     level: &Level,
     footprint: &[Point],
     e: &plancraft_geom::roof::OutlineEdge,
-) -> Option<([u8; 4], Look)> {
+) -> Option<(([u8; 4], Look), Motif)> {
     let (w, side) = plancraft_geom::roof::facade_wall(level, footprint, e)?;
     let face = match side {
         WallSide::Left => "left",
         WallSide::Right => "right",
     };
-    finish_rgba(p, Holder::Wall(level, w), face)
+    let motif = Motif {
+        object_id: w.id,
+        face,
+        wall: Some(w.id),
+        origin: 0.0,
+    };
+    Some((finish_rgba(p, Holder::Wall(level, w), face)?, motif))
 }
 
 /// Partie d'un mur au-dessus de son haut, sous le rampant : le mur, et la pellicule de finition
@@ -1378,10 +1526,19 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             let mut roof = Part::new(d.id, level.id, "roof", None);
             let mut glass = Part::new(d.id, level.id, "glass", None);
             // Sans finition propre, la lucarne prend celle de la façade et de la couverture.
-            walls.finished(
-                object_finish(p, level, d.id)
-                    .or_else(|| facade_finish(p, level, &d.footprint, &g.outline[d.plane])),
-            );
+            if let Some(own) = object_finish(p, level, d.id) {
+                walls.finished(Some(own));
+            } else if let Some((f, m)) = facade_finish(p, level, &d.footprint, &g.outline[d.plane])
+            {
+                walls.finished(Some(f));
+                walls.motif = Some(m);
+            }
+            roof.motif = Some(Motif {
+                object_id: g.roof_id,
+                face: COVERING,
+                wall: None,
+                origin: 0.0,
+            });
             roof.finished(covering.clone());
             for (kind, face) in &d.faces {
                 match kind {

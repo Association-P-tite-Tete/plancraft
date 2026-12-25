@@ -1617,6 +1617,22 @@
     ],
     "wall_id": "$ref:w.wall_ids.0"
    }
+  },
+  {
+   "since": 71,
+   "id": "tex",
+   "command": "material.texture.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "object_id": "$ref:w.wall_ids.0",
+    "face": "left",
+    "scale_mm": 600,
+    "rotation_deg": 45,
+    "offset_mm": [
+     150,
+     0
+    ]
+   }
   }
  ]
 }

@@ -218,6 +218,7 @@
     "material.list": "simple",
     "material.pick": "simple",
     "material.restore": "simple",
+    "material.texture.set": "simple",
     "mode.get": "simple",
     "mode.set": "simple",
     "model.compare": "simple",

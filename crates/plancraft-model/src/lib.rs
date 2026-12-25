@@ -40,7 +40,7 @@ pub use format::{
     v47_to_v48, v48_to_v49, v49_to_v50, v4_to_v5, v50_to_v51, v51_to_v52, v52_to_v53, v53_to_v54,
     v54_to_v55, v55_to_v56, v56_to_v57, v57_to_v58, v58_to_v59, v59_to_v60, v5_to_v6, v60_to_v61,
     v61_to_v62, v62_to_v63, v63_to_v64, v64_to_v65, v65_to_v66, v66_to_v67, v67_to_v68, v68_to_v69,
-    v69_to_v70, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10,
+    v69_to_v70, v6_to_v7, v70_to_v71, v7_to_v8, v8_to_v9, v9_to_v10,
 };
 pub use locale::{
     jurisdiction_country, primary_language, LocaleDefaults, LocaleField, LocaleProfile, PaperSize,
@@ -67,9 +67,9 @@ pub use project::{
     RoofWindow, Room, RoomState, RoomUsage, SavedView, Section, Shutter, ShutterBox, ShutterKind,
     Site, SiteFeature, SiteFeatureKind, SitePlan, SketchBlock, Slab, SlabBasis, SlabOpening,
     SlabOpeningUsage, Stair, StairShape, SunSetting, TakeoffShape, TextAlign, TextAnnotation,
-    TimberSection, Timestamp, Underlay, VectorLayer, VectorPath, VectorUnderlay, ViewAnnotations,
-    ViewDimensions, ViewPhase, Wall, WallAlignment, WallCategory, WallFinishZone, WallLayer,
-    WallShape, WallSide, WallType, Weighting, WindowSetting, Worktop, ZoneSegment,
+    TextureTransform, TimberSection, Timestamp, Underlay, VectorLayer, VectorPath, VectorUnderlay,
+    ViewAnnotations, ViewDimensions, ViewPhase, Wall, WallAlignment, WallCategory, WallFinishZone,
+    WallLayer, WallShape, WallSide, WallType, Weighting, WindowSetting, Worktop, ZoneSegment,
     DEFAULT_DROP_CEILING_THICKNESS, DEFAULT_FLOOR_THICKNESS, DEFAULT_MIN_CUT, DEFAULT_VIEW_SCALE,
     DEFAULT_WALL_THICKNESS, MIN_POCKET_WALL, PERSONAL_FIELDS,
 };

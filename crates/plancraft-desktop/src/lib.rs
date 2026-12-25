@@ -80,6 +80,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "panel-",
     "material-panel-",
     "material-brush-",
+    "material-texture-",
     "levels-",
     "layers-",
     "views-",

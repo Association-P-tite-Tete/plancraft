@@ -98,7 +98,8 @@ impl Conversation for ExampleAssistant {
 }
 
 /// Espace de travail neuf des exemples ; une entrée qui vise le document `doc-1` le trouve
-/// ouvert : projet « Maison » créé par `project.new`, avec une image si l'exemple en vise une.
+/// ouvert : projet « Maison » créé par `project.new`, avec une image ou un mur si l'exemple en
+/// vise un.
 pub fn example_workspace(
     reg: &Registry<Workspace>,
     input: &Value,
@@ -117,6 +118,16 @@ pub fn example_workspace(
             reg.execute_from(
                 "asset.add",
                 json!({ "doc": EXAMPLE_DOC, "media_type": "image/png", "base64": EXAMPLE_IMAGE }),
+                &mut ws,
+                Origin::Cli,
+            )?;
+        }
+        // Une face visée : un mur, premier objet créé après le niveau.
+        if input.get("object_id").is_some() && input.get("face").is_some() {
+            let level_id = ws.docs[EXAMPLE_DOC].project.levels[0].id;
+            reg.execute_from(
+                "wall.create",
+                json!({ "doc": EXAMPLE_DOC, "level_id": level_id, "points": [[0, 0], [4000, 0]] }),
                 &mut ws,
                 Origin::Cli,
             )?;

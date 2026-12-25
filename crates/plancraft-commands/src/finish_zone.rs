@@ -6,7 +6,11 @@
 //! peut continuer sur des murs contigus (REQ-03). Sa surface nette retire les ouvertures comprises
 //! dans la zone plus grandes que le seuil de la règle de métré `finish_zone` (REQ-05).
 
-use plancraft_model::{Level, Opening, Project, ProjectId, Wall, WallFinishZone, ZoneSegment};
+use std::collections::BTreeMap;
+
+use plancraft_model::{
+    Level, Opening, Project, ProjectId, TextureTransform, Wall, WallFinishZone, ZoneSegment,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -20,6 +24,23 @@ use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry}
 pub const CATEGORY: &str = "finish_zone";
 /// Distance sous laquelle deux extrémités de murs se touchent, en mm.
 const JOIN_TOLERANCE: f64 = 1.0;
+
+/// Origine du motif du morceau `k` de la zone (S06.9), en mm le long du mur qui le porte : le motif
+/// part du bord de la zone et continue d'un morceau au suivant.
+pub fn motif_origin(level: &Level, z: &WallFinishZone, k: usize) -> f64 {
+    let s = &z.segments[k];
+    let before: f64 = z.segments[..k].iter().map(|s| s.end - s.start).sum();
+    let forward = level
+        .walls
+        .iter()
+        .find(|w| w.id == s.wall_id)
+        .is_none_or(|w| crate::wall_edit::runs_forward(level, z, w));
+    if forward {
+        s.start - before
+    } else {
+        s.end + before
+    }
+}
 
 fn zone_not_found(id: ProjectId) -> CommandError {
     CommandError::new("zone_not_found")
@@ -325,6 +346,7 @@ impl Mutation<Workspace> for ZoneUpdate {
                     level_id: p.levels[li].id,
                     index: Some(k),
                     zone: before,
+                    textures: None,
                 },
             ),
         })
@@ -355,6 +377,7 @@ impl Mutation<Workspace> for ZoneDelete {
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let (li, k) = find_zone(p, input.zone_id).ok_or_else(|| zone_not_found(input.zone_id))?;
         let z = p.levels[li].wall_finish_zones.remove(k);
+        let textures = p.finishes.textures.remove(&input.zone_id);
         Ok(Done {
             output: Nothing {},
             inverse: Inverse::new(
@@ -364,6 +387,7 @@ impl Mutation<Workspace> for ZoneDelete {
                     level_id: p.levels[li].id,
                     index: Some(k),
                     zone: z,
+                    textures,
                 },
             ),
         })
@@ -382,6 +406,9 @@ pub struct RestoreInput {
     pub index: Option<usize>,
     /// Zone complète : remplace celle de même identifiant, ou est remise au rang donné.
     pub zone: WallFinishZone,
+    /// Placement du motif de la zone (S06.9) ; absent : inchangé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub textures: Option<BTreeMap<String, TextureTransform>>,
 }
 
 pub struct ZoneRestore;
@@ -406,6 +433,9 @@ impl Mutation<Workspace> for ZoneRestore {
         if existing.is_some_and(|(l, _)| l != li) {
             return Err(invalid(Self::NAME, "/zone/id"));
         }
+        if let Some(t) = input.textures {
+            p.finishes.textures.insert(id, t);
+        }
         let list = &mut p.levels[li].wall_finish_zones;
         let inverse = match existing.map(|e| e.1) {
             Some(k) => {
@@ -417,6 +447,7 @@ impl Mutation<Workspace> for ZoneRestore {
                         level_id: input.level_id,
                         index: Some(k),
                         zone: before,
+                        textures: None,
                     },
                 )
             }

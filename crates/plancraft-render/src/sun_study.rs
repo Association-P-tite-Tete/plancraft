@@ -179,6 +179,7 @@ impl Query<Workspace> for SunStudy {
             p.site.sun = Some(SunSetting {
                 datetime: datetime.clone(),
             });
+            r.scene_3d_with(&p, &view, &ws.doc(&input.doc)?.assets);
             let img = r.render_3d_with(&p, &view, &cam, size, true);
             let path = format!(
                 "{dir}/sun-{}-{}.png",
