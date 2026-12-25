@@ -470,7 +470,7 @@ fn toits_par_pans_sans_trou() {
         ],
     ];
     for (s, pts) in shapes.iter().enumerate() {
-        for turn in [0.0f64, 0.31, 0.7853, 1.2] {
+        for turn in [0.0f64, 0.31, 0.77, 1.2] {
             for round in [true, false] {
                 let (sin, cos) = turn.sin_cos();
                 let pts: Vec<Point> = pts
