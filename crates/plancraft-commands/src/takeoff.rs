@@ -356,6 +356,18 @@ fn ring_area(r: &[[f64; 2]]) -> f64 {
     plancraft_geom::signed_area(r).abs()
 }
 
+/// Aire d'une face plane dans l'espace, en mm².
+fn face_area(f: &[[f64; 3]]) -> f64 {
+    let mut n = [0.0; 3];
+    for k in 0..f.len() {
+        let (a, b) = (f[k], f[(k + 1) % f.len()]);
+        n[0] += a[1] * b[2] - a[2] * b[1];
+        n[1] += a[2] * b[0] - a[0] * b[2];
+        n[2] += a[0] * b[1] - a[1] * b[0];
+    }
+    (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt() / 2.0
+}
+
 fn fmt_mm(v: f64) -> String {
     if (v - v.round()).abs() < 1e-9 {
         format!("{}", v.round() as i64)
@@ -423,6 +435,33 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
             id,
         ));
     }
+    // Toit des lucarnes capucines (S15.7/REQ-06) : surface rampante des trois pans.
+    let hips = || {
+        r.dormers
+            .iter()
+            .filter(|d| d.kind == plancraft_model::DormerKind::Hip)
+            .filter_map(|d| g.dormers.iter().find(|x| x.id == d.id))
+    };
+    for d in hips() {
+        let area: f64 = d
+            .faces
+            .iter()
+            .filter(|(k, _)| *k == plancraft_geom::roof::DormerPart::Roof)
+            .map(|(_, f)| face_area(f))
+            .sum::<f64>()
+            / 1e6;
+        net_total += area;
+        out.extend(roof_line(
+            c,
+            level,
+            "roofing",
+            &format!("dormer{}", d.id),
+            "pan".into(),
+            area,
+            "m2",
+            id,
+        ));
+    }
     // Éléments de couverture : surface nette × éléments par m², arrondi à l'unité supérieure.
     if let Some(per) = c.rule("roofing").and_then(|x| x.units_per_m2) {
         let n = (net_total * per - 1e-9).ceil();
@@ -438,8 +477,8 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
         ));
     }
     // Linéaires, sur la pente.
-    let len3 = |a: &plancraft_geom::roof_skeleton::Arc| {
-        let d = [a.b[0] - a.a[0], a.b[1] - a.a[1], a.b[2] - a.a[2]];
+    let len3 = |a: &[f64; 3], b: &[f64; 3]| {
+        let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
         (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
     };
     use plancraft_geom::roof_skeleton::ArcKind;
@@ -457,7 +496,13 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
             g.lines
                 .iter()
                 .filter(|a| a.kind == kind)
-                .map(len3)
+                .map(|a| len3(&a.a, &a.b))
+                .chain(
+                    hips()
+                        .flat_map(|d| &d.lines)
+                        .filter(|(k, _)| *k == kind)
+                        .map(|(_, [a, b])| len3(a, b)),
+                )
                 .sum::<f64>()
         } / 1000.0;
         if l > 0.0 {
