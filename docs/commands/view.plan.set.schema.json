@@ -1,12 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Règle la vue plan : niveau affiché, hauteur de coupe, style, échelle, grille.",
+  "description": "Règle la vue plan : niveau affiché ou plan de toiture, hauteur de coupe, style, échelle, grille.",
   "errors": [
     "command_not_found",
     "doc_not_found",
     "invalid_input",
     "invalid_scale",
     "level_not_found",
+    "roof_not_found",
     "style_not_found",
     "view_not_found"
   ],
@@ -42,6 +43,14 @@
         "format": "uuid",
         "type": [
           "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "roof_plan": {
+        "description": "Plan de toiture : tous les toits vus de dessus, quel que soit leur niveau. Choisir un\nniveau en sort.",
+        "type": [
+          "boolean",
           "null"
         ],
         "x-plancraft-mode": "simple"
@@ -95,14 +104,19 @@
   "output": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
+      "roof_plan": {
+        "description": "Le plan de toiture est affiché.",
+        "type": "boolean"
+      },
       "view_id": {
         "type": "string"
       }
     },
     "required": [
-      "view_id"
+      "view_id",
+      "roof_plan"
     ],
-    "title": "ViewOutput",
+    "title": "PlanSetOutput",
     "type": "object"
   },
   "title": "view.plan.set"

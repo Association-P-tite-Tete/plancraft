@@ -45,8 +45,8 @@ or an AI assistant.
 - In the view, the arrow keys move a marker on the grid (ten times finer with Shift), Space
   clicks, Enter finishes the drawing. Escape drops it, except for a wall or a
   partition: the segments already placed are kept.
-- The **{{t:panel-outline-name}}** panel lists the objects on the level: arrow keys to browse,
-  Enter to select, Shift+Enter to add to the selection.
+- The **{{t:panel-outline-name}}** panel arranges the objects in a tree: arrow keys to browse
+  and expand, Enter to select, Shift+Enter to add to the selection, M to hide.
 
 ## Set up the application
 

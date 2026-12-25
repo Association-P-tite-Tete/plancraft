@@ -7,6 +7,7 @@ trade-rooms = Pièces et surfaces
 trade-electricity = Électricité
 trade-water = Eau
 trade-kitchen-bath = Cuisine et bains
+trade-roof = Toiture
 trade-dimensions = Cotation et vues
 trade-layout = Mise en page
 trade-site = Terrain

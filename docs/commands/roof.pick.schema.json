@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Renvoie la toiture et le pan sous un point du plan d'un niveau.",
+  "description": "Renvoie la toiture et le pan sous un point du plan d'un niveau, ou de tout le projet.",
   "errors": [
     "command_not_found",
     "doc_not_found",
@@ -17,8 +17,13 @@
         "x-plancraft-mode": "simple"
       },
       "level_id": {
+        "default": null,
+        "description": "Niveau dont on cherche la toiture ; absent : la plus haute de tout le projet.",
         "format": "uuid",
-        "type": "string",
+        "type": [
+          "string",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       },
       "point": {
@@ -35,7 +40,6 @@
     },
     "required": [
       "doc",
-      "level_id",
       "point"
     ],
     "title": "PickInput",

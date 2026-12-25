@@ -89,7 +89,7 @@ fn req09_seuil_depasse_nomme_l_operation() {
     assert_eq!(over.len(), 1);
     assert_eq!(over[0].operation, "wall.update");
     assert!(rapport(&mesures, &seuils).contains("| `wall.update` | 20 | 0.8 | 1.0 | 0 | dépassé |"));
-    // Seuils du dépôt : les six opérations, rien d'autre.
+    // Seuils du dépôt : les sept opérations, rien d'autre.
     assert_eq!(Seuils::depot().0.len(), OPERATIONS.len());
     assert!(
         Seuils::parse("\"wall.update\" = 50").is_err(),

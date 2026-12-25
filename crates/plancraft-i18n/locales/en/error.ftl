@@ -130,7 +130,10 @@ error-block-name-taken = A block named "{ $name }" already exists in the library
 error-block-not-found = Block not found: { $block_id }.
 error-blocks-overlap = Some blocks overlap: { $block_ids }.
 error-invalid-block = Invalid block file ({ $detail }).
-error-roof-not-found = Roof "{ $roof_id }" does not exist.
+error-roof-not-found = { $roof_id ->
+    [none] This project has no roof.
+   *[other] Roof "{ $roof_id }" does not exist.
+}
 error-no-exterior-walls = Level "{ $level_id }" has no exterior wall to carry a roof.
 error-invalid-slope = A roof plane slope must be above 0° and at most 75°.
 error-edge-not-found = The roof has no side number { $edge_index }.

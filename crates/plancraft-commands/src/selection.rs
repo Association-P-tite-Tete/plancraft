@@ -115,6 +115,11 @@ impl CommandInfo for SelectionSet {
 
 impl Session<Workspace> for SelectionSet {
     fn run(&self, input: SetInput, ws: &mut Workspace) -> Result<SelectionOutput, CommandError> {
+        ws.doc(&input.doc)?;
+        // Un choix, même vide, oublie la sélection mise de côté par un métier masqué (S24.21).
+        if let Some(t) = ws.ui_views.get_mut(&input.doc) {
+            t.set_aside = Default::default();
+        }
         let d = ws.doc_mut(&input.doc)?;
         // Tous les objets vérifiés avant tout changement.
         for (i, id) in input.object_ids.iter().enumerate() {
