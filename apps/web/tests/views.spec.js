@@ -141,31 +141,37 @@ test("S24.22 : arbre des objets, du panneau au plan et du plan au panneau", asyn
 
   // REQ-07 : une porte cliquée sur le plan y est dépliée et surlignée.
   await page.locator("[data-outline-search]").fill("porte battante");
-  const door = page.locator("[data-outline-row][data-object]").first();
-  await expect(door).toContainText("Porte battante");
-  const id = await door.getAttribute("data-object");
+  const doors = page.locator("[data-outline-row][data-object]", { hasText: "Porte battante" });
+  await expect(doors.first()).toBeVisible();
+  const ids = await doors.evaluateAll((rows) => rows.map((r) => r.dataset.object));
   await page.locator("[data-outline-search]").fill("");
   await expect(branch("electricity")).toBeVisible();
-  const spots = await page.evaluate((x) => {
+  const spots = await page.evaluate((ids) => {
     const p = window.plancraft;
     const run = (name, input) => JSON.parse(p.app.call("web_execute", JSON.stringify({ name, input: { doc: p.doc(), ...input } })));
     const { objects } = run("project.describe", { categories: ["opening"], limit: 500 });
-    const [x0, y0, x1, y1] = objects.find((o) => o.id === x).bbox;
     const [left, low, right, top] = run("view.get", { view_id: "plan" }).visible;
-    // Milieu du vantail ouvert : gonds à un bout ou à l'autre, d'un côté ou de l'autre du mur.
-    const [cx, cy, half] = [(x0 + x1) / 2, (y0 + y1) / 2, Math.max(x1 - x0, y1 - y0) / 2];
-    const at = [-half, half].flatMap((u) => [-half, half].map((v) => [cx + u, cy + v]));
-    // En part de la largeur et de la hauteur de la vue ; Y du plan vers le haut.
-    return at.map(([px, py]) => ({ x: (px - left) / (right - left), y: (top - py) / (top - low) }));
-  }, id);
+    return objects.filter((o) => ids.includes(o.id)).flatMap(({ bbox: [x0, y0, x1, y1] }) => {
+      // Milieu du vantail ouvert : gonds à un bout ou à l'autre, d'un côté ou de l'autre du mur.
+      const [cx, cy, half] = [(x0 + x1) / 2, (y0 + y1) / 2, Math.max(x1 - x0, y1 - y0) / 2];
+      const at = [-half, half].flatMap((u) => [-half, half].map((v) => [cx + u, cy + v]));
+      // En part de la largeur et de la hauteur de la vue ; Y du plan vers le haut.
+      return at.map(([px, py]) => ({ x: (px - left) / (right - left), y: (top - py) / (top - low) }));
+    });
+  }, ids);
   const canvas = page.locator("canvas[tabindex]");
   const box = await canvas.boundingBox();
-  for (const { x, y } of spots) {
+  // Première porte touchée, un symbole voisin peut en couvrir une. Le clic est traité après
+  // coup : attendre avant d'en essayer un autre.
+  let id = null;
+  for (const { x, y } of spots.filter((s) => s.x > 0 && s.x < 1 && s.y > 0 && s.y < 1)) {
     await canvas.click({ position: { x: x * box.width, y: y * box.height } });
-    // Le clic est traité après coup : laisser au panneau le temps de suivre avant d'en essayer
-    // un autre.
-    const seen = page.locator(`[data-outline-row="${id}"][aria-selected=true]`);
-    if (await seen.waitFor({ timeout: 2000 }).then(() => true, () => false)) break;
+    const hit = () => page.waitForFunction((ids) => {
+      const now = window.plancraft.backend.raw("ui_state").inspector?.object_id;
+      return ids.includes(now) && now;
+    }, ids, { timeout: 1000 });
+    id = await hit().then((h) => h.jsonValue(), () => null);
+    if (id) break;
   }
   await expect(branch(id)).toHaveAttribute("aria-selected", "true");
   await expect(branch(id)).toBeInViewport();
