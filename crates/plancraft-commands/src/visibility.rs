@@ -2,8 +2,9 @@
 //!
 //! Une vue plan montre ou masque à l'écran les objets d'un métier. C'est un réglage d'affichage
 //! de session : ni le projet ni son historique ne changent (INV-3), les feuilles, les exports
-//! et les vues enregistrées l'ignorent. Un objet se masque aussi un à un (S24.22). Il est gardé avec les onglets de vues du projet
+//! et les vues enregistrées l'ignorent. Il est gardé avec les onglets de vues du projet
 //! ([`crate::ui_views`]), hors du fichier. Un calque masqué (S01.5) le reste quoi qu'il arrive.
+//! Un objet se masque aussi un à un (S24.22), un mur avec ce qu'il porte.
 //!
 //! [`Trade::of_kind`] est la seule table qui range un type d'objet dans un métier.
 
@@ -275,9 +276,9 @@ pub fn hidden(ws: &Workspace, doc: &str, view_id: &str) -> Hidden {
     }
 }
 
-/// Sélection mise de côté quand un métier ou un objet se masque : rendue quand il se montre de nouveau, si
-/// l'utilisateur n'a rien choisi d'autre ni changé de niveau entre-temps (isoler un métier d'un
-/// double-clic l'éteint d'abord).
+/// Sélection mise de côté quand un métier ou un objet se masque : rendue quand il se montre de
+/// nouveau, si l'utilisateur n'a rien choisi d'autre ni changé de niveau entre-temps (isoler un
+/// métier d'un double-clic l'éteint d'abord).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SetAside {
     level: Option<ProjectId>,
