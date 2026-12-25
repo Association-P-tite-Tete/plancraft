@@ -30,6 +30,11 @@ const EPS_T: f64 = 1e-7;
 const EPS_AREA: f64 = 1e-3;
 /// Longueur sous laquelle un segment est nul, en mm.
 const EPS_LEN: f64 = 1e-6;
+/// Sinus de l'angle sous lequel deux côtés sont parallèles : les contours issus des murs portent
+/// un arrondi de l'ordre du millionième de millimètre.
+const EPS_PARALLEL: f64 = 1e-6;
+/// Écart sous lequel deux côtés parallèles sont confondus, en mm.
+const EPS_GAP: f64 = 1e-2;
 
 /// Côté du contour : segment `a → b` (contour dans le sens trigonométrique, intérieur à gauche).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -279,24 +284,29 @@ fn clean(lines: &Lines, mut f: Vec<usize>, t: f64, out: &mut Skeleton) -> Option
         let mut changed = false;
         for k in 0..m {
             let (i, j) = (f[k], f[(k + 1) % m]);
-            let cr = cross(lines.d[i], lines.d[j]);
-            if cr.abs() > 1e-9 {
+            let cr = cross(lines.d[i], lines.d[j]).abs();
+            if cr > EPS_PARALLEL {
                 continue;
             }
             let same = dot(lines.d[i], lines.d[j]) > 0.0;
-            let gap = if same {
-                (lines.c(i, t) - lines.c(j, t)).abs()
-            } else {
-                (lines.c(i, t) + lines.c(j, t)).abs()
-            };
+            // Écart mesuré sur place : loin de l'origine, un angle infime en crée un.
+            let gap = lines
+                .meet(f[(k + m - 1) % m], i, t)
+                .map_or(f64::INFINITY, |p| {
+                    (dot(lines.n[j], p) - lines.c(j, t)).abs()
+                });
+            // Presque parallèles mais écartés : ils se coupent, le front continue.
+            if cr > 1e-9 && (gap >= EPS_GAP || same) {
+                continue;
+            }
             if same {
-                if gap < 1e-6 && (lines.e[i].speed - lines.e[j].speed).abs() < 1e-12 {
+                if gap < EPS_GAP && (lines.e[i].speed - lines.e[j].speed).abs() < 1e-12 {
                     f.remove((k + 1) % m);
                 } else {
                     // Sommet à vitesse infinie : front abandonné.
                     return None;
                 }
-            } else if gap < 1e-6 {
+            } else if gap < EPS_GAP {
                 // Pointe : faîtage entre les deux bases.
                 let prev = f[(k + m - 1) % m];
                 let next = f[(k + 2) % m];

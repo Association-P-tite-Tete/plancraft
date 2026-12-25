@@ -2353,6 +2353,13 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `roof_not_found` (projet sans toiture), `style_not_found`, `invalid_scale`
 - Story : S06.1, S24.23
 
+## view.show_level
+
+- En bref : entrée `{doc, view_id, level_id?}` ; montre le niveau `level_id`, ou le plan de toiture (S24.23) sans `level_id` ; sortie `{view_id, roof_plan}` ; sans annulation : ni le projet, ni son historique, ni les opérations à rétablir ne changent
+- C'est la commande du choix de niveau de l'application ; `view.plan.set` règle le même niveau comme une opération annulable, avec le style, l'échelle et la hauteur de coupe
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `roof_not_found` (projet sans toiture)
+- Story : S24.6, S24.23
+
 ## view.get
 
 - En bref : entrée `{doc, view_id}` ; sortie `{view_id, level_id, cut_height, style_id, scale, grid, center, zoom, viewport, visible, grid_step, roof_plan}` ; dans le plan de toiture, `level_id` est le niveau que couvre le toit le plus haut ; sans niveau choisi, `level_id` est celui le plus proche de l'altitude 0 ; `visible` = emprise `[xmin, ymin, xmax, ymax]` à l'écran, `grid_step` = pas de grille en mm

@@ -379,7 +379,45 @@ fn s24_23_req06_outil_d_un_autre_metier() {
     }
 }
 
-/// S24.23 : un mur collé depuis le plan de toiture se voit au niveau couvert ; un toit y reste.
+/// S24.23 : copier, dupliquer, symétrie, réseau et suppression d'un mur choisi avant de passer en
+/// toiture : le plan revient au niveau du mur. Un toit s'y modifie sans en sortir.
+#[test]
+fn s24_23_modifier_un_mur_depuis_la_toiture() {
+    let _g = gpu();
+    let dir = Dir::new("modifier");
+    let (mut d, doc) = townhouse(&dir);
+    let levels = d.levels().unwrap()["levels"].clone();
+    let level = levels
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|l| l["name"] == "Rez-de-chaussée")
+        .unwrap()["level_id"]
+        .clone();
+    let list = d
+        .execute("wall.list", json!({ "doc": doc, "level_id": level }))
+        .unwrap();
+    let wall = list["walls"][0]["wall_id"].clone();
+    let (roof, _) = on_pan(&mut d, &doc, "Étage");
+    for action in ["mirror", "array:3", "duplicate", "delete"] {
+        for (id, stays) in [(json!(roof), true), (wall.clone(), false)] {
+            if action == "delete" && stays {
+                continue;
+            }
+            d.choose_level("roof").unwrap();
+            let input = json!({ "doc": doc, "object_ids": [id], "mode": "replace" });
+            d.execute("selection.set", input).unwrap();
+            d.edit_action(action).unwrap();
+            assert_eq!(roof_shown(&mut d), stays, "{action}");
+            if !stays {
+                assert_eq!(d.levels().unwrap()["active"], level, "{action}");
+            }
+            d.set_tool("select").unwrap();
+        }
+    }
+}
+
+/// S24.23 : un mur collé depuis le plan de toiture se voit au niveau couvert.
 #[test]
 fn s24_23_coller_depuis_la_toiture() {
     let _g = gpu();
@@ -398,4 +436,37 @@ fn s24_23_coller_depuis_la_toiture() {
     d.edit_action("copy").unwrap();
     d.edit_action("paste").unwrap();
     assert!(!roof_shown(&mut d));
+}
+
+/// Murs en saillie dont deux côtés de toit sont parallèles à un arrondi près : leur croisement, à
+/// des millions de kilomètres, faisait dessiner des tirets sans fin.
+#[test]
+fn murs_en_saillie_dessines() {
+    let _g = gpu();
+    let dir = Dir::new("saillie");
+    let (mut d, doc) = townhouse(&dir);
+    let level = d.levels().unwrap()["active"].clone();
+    d.execute(
+        "wall.create",
+        json!({ "doc": doc, "level_id": level, "thickness": 200, "height": 2500,
+                "points": [[2987.3066104078766, 6316.427566807313],
+                           [5058.554312859, 5761.438417611], [5735, 5400]] }),
+    )
+    .unwrap();
+    draw(&mut d);
+    d.choose_level(level.as_str().unwrap()).unwrap();
+    draw(&mut d);
+    let ws = d.shared_workspace();
+    let ws = ws.lock().unwrap();
+    let p = &ws.doc(&doc).unwrap().project;
+    for g in p
+        .levels
+        .iter()
+        .flat_map(|l| plancraft_geom::roof::level_roofs(p, l))
+    {
+        assert!(!g.simplified, "le toit suit la saillie");
+        for q in g.lines.iter().flat_map(|l| [l.a, l.b]) {
+            assert!(q[0].abs() < 20_000.0 && q[1].abs() < 20_000.0, "{q:?}");
+        }
+    }
 }

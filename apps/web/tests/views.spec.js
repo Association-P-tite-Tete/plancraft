@@ -245,9 +245,12 @@ test("S24.22 : par pièce, choisir un objet affiche son niveau", async ({ page }
   expect(levels.active).not.toBe(other);
   await treeRow(page, other).click();
   const object = page.locator("[data-outline-row][data-object][aria-level='2']").first();
+  const { history_len, modified } = await status(page);
   await object.click();
   await expect(object).toHaveAttribute("aria-selected", "true");
   await expect.poll(async () => (await status(page)).level_id).toBe(other);
+  // #649 : regarder un autre niveau ne modifie pas le projet.
+  expect(await status(page)).toMatchObject({ history_len, modified });
 });
 
 test("S24.22 : un autre projet de même nom a son propre arbre", async ({ page }) => {

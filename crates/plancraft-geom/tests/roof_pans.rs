@@ -353,3 +353,52 @@ fn req07_vues_maison_en_l() {
     let cut = d.cuts.iter().filter(|c| c.object_id == id(99)).count();
     assert!(cut >= 2, "{cut}");
 }
+
+/// Murs en saillie tirés au hasard contre une maison, en biais, parallèles ou alignés : les lignes
+/// et les pans restent près des murs.
+#[test]
+fn saillies_au_hasard_bornees() {
+    let mut seed = 7u64;
+    let mut rnd = |a: f64, b: f64| {
+        seed = seed
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        a + (b - a) * ((seed >> 33) as f64 / (1u64 << 31) as f64)
+    };
+    let mut simplified = 0;
+    for it in 0..2000 {
+        let shape = [RoofShape::Gable, RoofShape::Hip][it % 2];
+        let mut r = by_sides(&project(rect()), shape);
+        r.eave_overhang = 300.0;
+        r.verge_overhang = 60.0;
+        let mut walls = rect();
+        let n = 1 + rnd(0.0, 3.0) as usize;
+        let mut a = [rnd(0.0, 10_000.0), rnd(6000.0, 9500.0)];
+        for k in 0..n {
+            let mut b = [rnd(-1000.0, 11_000.0), rnd(6000.0, 11_000.0)];
+            match it % 3 {
+                0 => b[1] = a[1],
+                1 if k % 2 == 0 => b[0] = a[0],
+                _ => {}
+            }
+            if it % 5 == 0 && k == n - 1 {
+                b[1] = 7900.0;
+            }
+            walls.push(wall(50 + k as u128, a, b));
+            a = b;
+        }
+        let p = project(walls);
+        let g = compute(&p, &p.levels[0], &r).unwrap();
+        simplified += usize::from(g.simplified);
+        let facets = g.surface.iter().flat_map(|f| f.pts.iter().copied());
+        for q in g.lines.iter().flat_map(|l| [l.a, l.b]).chain(facets) {
+            // Pire pointe admise : dix fois le débord de 300.
+            let near = (-4500.0..14_500.0).contains(&q[0]) && (-3500.0..14_500.0).contains(&q[1]);
+            assert!(near, "essai {it} : {q:?}");
+        }
+    }
+    assert!(
+        simplified < 400,
+        "{simplified} contours non suivis sur 2000"
+    );
+}

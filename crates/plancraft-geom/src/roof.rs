@@ -907,8 +907,51 @@ fn contour_of(p: &Project, level: &Level, roof: &Roof) -> Result<Contour, RoofEr
     })
 }
 
-/// Calcule la toiture `roof` du niveau `level`.
+/// Allongement maximal d'une pointe du contour élargi, en nombre de débords.
+const MITER_MAX: f64 = 10.0;
+
+/// Débords et lignes de toiture restent près du contour des murs. Deux côtés voisins presque
+/// parallèles de débords ou de pentes différents se croisent sinon à des kilomètres.
+fn bounded(outline: &[OutlineEdge], grown: &[Point], skel: &sk::Skeleton) -> bool {
+    let reach = outline.iter().map(|e| e.offset).fold(0.0, f64::max) * MITER_MAX + 1.0;
+    let near = |(e, q): (&OutlineEdge, &Point)| (q[0] - e.a[0]).hypot(q[1] - e.a[1]) <= reach;
+    if !outline.iter().zip(grown).all(near) {
+        return false;
+    }
+    let span = |k: usize| {
+        let v = || grown.iter().map(|q| q[k]);
+        (
+            v().fold(f64::INFINITY, f64::min) - 1.0,
+            v().fold(f64::NEG_INFINITY, f64::max) + 1.0,
+        )
+    };
+    let (x, y) = (span(0), span(1));
+    let inside = |q: &P3| q[0] >= x.0 && q[0] <= x.1 && q[1] >= y.0 && q[1] <= y.1;
+    let arcs = skel.arcs.iter().all(|l| inside(&l.a) && inside(&l.b));
+    arcs && skel.facets.iter().all(|f| f.pts.iter().all(inside))
+}
+
+/// Calcule la toiture `roof` du niveau `level`. Un contour que les pans ne savent pas suivre reçoit
+/// la toiture de son rectangle englobant, signalée simplifiée.
 pub fn compute(p: &Project, level: &Level, roof: &Roof) -> Result<RoofGeometry, RoofError> {
+    match compute_exact(p, level, roof)? {
+        Some(g) => Ok(g),
+        None => {
+            let mut plain = roof.clone();
+            plain.edges.clear();
+            let mut g = compute_exact(p, level, &plain)?.ok_or(RoofError::NoExteriorWalls)?;
+            g.simplified = true;
+            Ok(g)
+        }
+    }
+}
+
+/// Toiture posée sur son contour ; `None` si ses lignes s'en échappent.
+fn compute_exact(
+    p: &Project,
+    level: &Level,
+    roof: &Roof,
+) -> Result<Option<RoofGeometry>, RoofError> {
     let Contour {
         pts,
         rect,
@@ -939,6 +982,9 @@ pub fn compute(p: &Project, level: &Level, roof: &Roof) -> Result<RoofGeometry, 
         })
         .collect();
     let skel = sk::skeleton(&skel_edges).ok_or(RoofError::NoExteriorWalls)?;
+    if !bounded(&outline, &grown, &skel) {
+        return Ok(None);
+    }
     let surface: Vec<RoofFacet> = skel
         .facets
         .iter()
@@ -1023,7 +1069,7 @@ pub fn compute(p: &Project, level: &Level, roof: &Roof) -> Result<RoofGeometry, 
         }
         facets = next;
     }
-    Ok(RoofGeometry {
+    Ok(Some(RoofGeometry {
         roof_id: roof.id,
         level_id: level.id,
         rect,
@@ -1041,7 +1087,7 @@ pub fn compute(p: &Project, level: &Level, roof: &Roof) -> Result<RoofGeometry, 
         gables,
         dormers,
         windows,
-    })
+    }))
 }
 
 trait LinesOrApex {

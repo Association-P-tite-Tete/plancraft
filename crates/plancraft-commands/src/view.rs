@@ -1,6 +1,6 @@
 //! Vue plan : état d'affichage, caméra 2D et styles (S06.1).
 //!
-//! `view.plan.set` (modifiante, annulable), `view.zoom`, `view.pan`, `view.fit` (session : état
+//! `view.plan.set` (modifiante, annulable), `view.show_level`, `view.zoom`, `view.pan`, `view.fit` (session : état
 //! d'affichage, hors historique) et `view.get` (lecture). Le rendu lui-même est dans
 //! `plancraft-render`, qui lit cet état sans le modifier.
 //!
@@ -958,17 +958,7 @@ impl Mutation<Workspace> for ViewPlanSet {
         ws: &mut Workspace,
     ) -> Result<Done<PlanSetOutput>, CommandError> {
         if let Some(id) = input.level_id {
-            if !ws
-                .doc(&input.doc)?
-                .project
-                .levels
-                .iter()
-                .any(|l| l.id == id)
-            {
-                return Err(CommandError::new("level_not_found")
-                    .param("level_id", id.to_string())
-                    .at("/level_id"));
-            }
+            check_level(&ws.doc(&input.doc)?.project, id)?;
         }
         if let Some(s) = &input.style_id {
             if style(s).is_none() {
@@ -1028,6 +1018,73 @@ impl Mutation<Workspace> for ViewPlanSet {
             ),
         })
     }
+}
+
+// --- view.show_level -------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ShowLevelInput {
+    /// Document visé.
+    pub doc: String,
+    /// Vue visée.
+    pub view_id: String,
+    /// Niveau à montrer ; absent : le plan de toiture.
+    #[serde(default)]
+    pub level_id: Option<ProjectId>,
+}
+
+/// Change ce que montre la vue plan sans toucher au projet : ni opération d'historique, ni
+/// projet modifié, ni opérations à rétablir perdues.
+pub struct ViewShowLevel;
+impl CommandInfo for ViewShowLevel {
+    type Input = ShowLevelInput;
+    type Output = PlanSetOutput;
+    const NAME: &'static str = "view.show_level";
+    const SUMMARY_KEY: &'static str = "view-show-level-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "view_not_found",
+        "level_not_found",
+        "roof_not_found",
+    ];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "view_id": "plan", "level_id": "01a24f84-4c00-7000-8000-000000000002"}"#,
+        output: r#"{"view_id": "plan", "roof_plan": false}"#,
+    }];
+}
+impl Session<Workspace> for ViewShowLevel {
+    fn run(
+        &self,
+        input: ShowLevelInput,
+        ws: &mut Workspace,
+    ) -> Result<PlanSetOutput, CommandError> {
+        let p = ws.doc(&input.doc)?.project.clone();
+        match input.level_id {
+            Some(id) => check_level(&p, id)?,
+            None if covered_level(&p).is_none() => return Err(crate::roof::no_roof("")),
+            None => {}
+        }
+        let v = view_mut(ws, &input.doc, &input.view_id)?;
+        v.set_roof_plan(input.level_id.is_none(), &p);
+        if input.level_id.is_some() {
+            v.level_id = input.level_id;
+        }
+        Ok(PlanSetOutput {
+            view_id: input.view_id,
+            roof_plan: v.roof_plan,
+        })
+    }
+}
+
+/// Le niveau `id` existe dans le projet.
+fn check_level(p: &Project, id: ProjectId) -> Result<(), CommandError> {
+    if p.levels.iter().any(|l| l.id == id) {
+        return Ok(());
+    }
+    Err(CommandError::new("level_not_found")
+        .param("level_id", id.to_string())
+        .at("/level_id"))
 }
 
 // --- view.get --------------------------------------------------------------------------------
@@ -1248,6 +1305,7 @@ impl Session<Workspace> for ViewFit {
 
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(ViewPlanSet)?;
+    reg.register_session(ViewShowLevel)?;
     reg.register_query(ViewGet)?;
     reg.register_session(ViewZoom)?;
     reg.register_session(ViewPan)?;

@@ -509,3 +509,59 @@ fn s24_22_pas_de_poignee_d_un_autre_niveau() {
     d.set_level(serde_json::from_value(up).unwrap()).unwrap();
     assert!(!d.selection_handles().is_empty());
 }
+
+/// #648 : le surlignage d'un mur reste sur le mur ; les cotes automatiques qui le mesurent, avec
+/// leurs lignes d'attache, n'en font pas partie.
+#[test]
+fn surlignage_limite_au_mur_choisi() {
+    let _g = gpu();
+    let dir = Dir::new("surlignage");
+    let env = Arc::new(SystemEnv::with_data_dir(dir.0.join("donnees")));
+    let mut d = Desktop::with_adapter(env, "fr", Adapter::Software);
+    d.resize(800, 600);
+    d.open(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/samples/maison-de-ville.plancraft"
+    ))
+    .unwrap();
+    if d.frame().is_err() {
+        return;
+    }
+    let walls: Vec<_> = {
+        let level = d.levels().unwrap()["active"].clone();
+        let ws = d.shared_workspace();
+        let ws = ws.lock().unwrap();
+        let p = &ws.doc(d.doc().unwrap()).unwrap().project;
+        let l = p.levels.iter().find(|l| json!(l.id) == level).unwrap();
+        l.walls
+            .iter()
+            .map(|w| (w.id, w.start, w.end, w.thickness))
+            .collect()
+    };
+    let mut renderer = plancraft_render::PlanRenderer::new(Adapter::Software).unwrap();
+    let ws = d.shared_workspace();
+    let frame = plancraft_render::interactive::plan_frame(
+        &mut renderer,
+        &ws.lock().unwrap(),
+        d.doc().unwrap(),
+        "plan",
+        [800, 600],
+    )
+    .unwrap();
+    for (id, a, b, t) in walls {
+        let lines = frame.outlines(&[id]);
+        assert!(!lines.is_empty(), "{id}");
+        // Un raccord d'angle peut dépasser du bout du mur, d'une épaisseur de mur voisin.
+        let m = 2.0 * t.max(300.0);
+        for [x, y] in lines.into_iter().flatten() {
+            assert!(
+                x >= a[0].min(b[0]) - m && x <= a[0].max(b[0]) + m,
+                "{id} : x {x}"
+            );
+            assert!(
+                y >= a[1].min(b[1]) - m && y <= a[1].max(b[1]) + m,
+                "{id} : y {y}"
+            );
+        }
+    }
+}

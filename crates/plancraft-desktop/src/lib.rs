@@ -163,7 +163,13 @@ fn level_guides(
 }
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
-const QUIET: &[&str] = &["view.pan", "view.zoom", "view.fit", "ui.layout.set"];
+const QUIET: &[&str] = &[
+    "view.pan",
+    "view.zoom",
+    "view.fit",
+    "view.show_level",
+    "ui.layout.set",
+];
 
 /// Distance d'accrochage et de fermeture de l'outil Mur, en pixels d'écran.
 const SNAP_PX: f64 = 8.0;
@@ -950,7 +956,7 @@ impl Desktop {
     }
 
     /// Le plan de toiture est affiché (S24.23).
-    fn roof_plan(&self) -> bool {
+    pub(crate) fn roof_plan(&self) -> bool {
         let Some(doc) = &self.doc else {
             return false;
         };
@@ -965,8 +971,8 @@ impl Desktop {
     pub fn show_roof_plan(&mut self) -> Result<(), UiError> {
         let doc = self.doc_or_err()?;
         self.execute(
-            "view.plan.set",
-            json!({ "doc": doc, "view_id": PLAN_VIEW, "roof_plan": true }),
+            "view.show_level",
+            json!({ "doc": doc, "view_id": PLAN_VIEW }),
         )?;
         self.sync_tool();
         Ok(())
@@ -982,7 +988,7 @@ impl Desktop {
     }
 
     /// Revient du plan de toiture au niveau qu'il couvre.
-    pub(crate) fn leave_roof_plan(&mut self) -> Result<(), UiError> {
+    fn leave_roof_plan(&mut self) -> Result<(), UiError> {
         match self.active_level() {
             Some(level) if self.roof_plan() => self.set_level(level),
             _ => Ok(()),
@@ -1040,7 +1046,7 @@ impl Desktop {
     pub fn set_level(&mut self, level_id: ProjectId) -> Result<(), UiError> {
         let doc = self.doc_or_err()?;
         self.execute(
-            "view.plan.set",
+            "view.show_level",
             json!({ "doc": doc, "view_id": PLAN_VIEW, "level_id": level_id }),
         )?;
         self.restart_tool();

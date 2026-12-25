@@ -600,6 +600,9 @@ impl Desktop {
     pub fn edit_action(&mut self, action: &str) -> Result<(), UiError> {
         let doc = self.doc_or_err()?;
         let ids = self.selected_ids();
+        if !matches!(action, "paste" | "copy" | "properties") {
+            self.show_edited(&ids)?;
+        }
         let copied = || {
             self.project_of_doc(|p| copyable(p, &ids))
                 .unwrap_or_default()
@@ -731,20 +734,29 @@ impl Desktop {
             input["level_id"] = json!(level);
         }
         let out = self.execute("edit.paste", input)?;
-        // Copies que le plan de toiture ne dessine pas : au niveau où elles sont (S24.23).
         let created: Vec<ProjectId> =
             serde_json::from_value(out["created"].clone()).unwrap_or_default();
-        let only_roofs = self
-            .project_of_doc(|p| {
-                created
-                    .iter()
-                    .all(|id| p.levels.iter().any(|l| l.roofs.iter().any(|r| r.id == *id)))
-            })
-            .unwrap_or(true);
-        if !only_roofs {
-            self.leave_roof_plan()?;
-        }
+        self.show_edited(&created)?;
         self.select_created(doc, &out)
+    }
+
+    /// Le plan de toiture ne dessine pas certains des objets `ids` : montre leur niveau avant de
+    /// les modifier (S24.23).
+    fn show_edited(&mut self, ids: &[ProjectId]) -> Result<(), UiError> {
+        if !self.roof_plan() {
+            return Ok(());
+        }
+        let level = self.project_of_doc(|p| {
+            let roof = |id| p.levels.iter().any(|l| l.roofs.iter().any(|r| r.id == id));
+            plancraft_commands::visibility::objects(p)
+                .iter()
+                .find(|(id, level, _)| level.is_some() && ids.contains(id) && !roof(*id))
+                .and_then(|(_, level, _)| *level)
+        });
+        match level.flatten() {
+            Some(level) => self.set_level(level),
+            None => Ok(()),
+        }
     }
 
     /// Sélectionne les éléments créés par une copie.
