@@ -261,7 +261,15 @@ pub fn model(ws: &Workspace, input: &Export3dInput) -> Result<Model3, CommandErr
             let uvs = if !textured {
                 Vec::new()
             } else if part.uvs.len() == part.positions.len() {
-                part.uvs.clone()
+                // Motif d'une finition : v monte le long de la face, l'image se lit vers le bas
+                // et garde ses proportions. Objet importé : coordonnées déjà dans l'image.
+                match (&part.texture, &l.texture) {
+                    (Some(_), Some((_, t))) => {
+                        let k = crate::textures::aspect(&t.bytes).unwrap_or(1.0);
+                        part.uvs.iter().map(|[u, v]| [*u, -v * k]).collect()
+                    }
+                    _ => part.uvs.clone(),
+                }
             } else {
                 planar_uvs(part, l.scale_mm.unwrap_or(TEXTURE_SCALE_MM))
             };

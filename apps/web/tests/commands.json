@@ -217,6 +217,7 @@
     "material.list",
     "material.pick",
     "material.restore",
+    "material.texture.set",
     "mode.get",
     "mode.set",
     "model.compare",

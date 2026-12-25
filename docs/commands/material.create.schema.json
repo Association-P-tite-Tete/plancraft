@@ -1,12 +1,16 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Ajoute un matériau au projet : nom, famille, couleur, texture en ressource avec sa licence déclarée, rugosité, hachure.",
+  "description": "Ajoute un matériau au projet : nom, famille, couleur, texture (ressource ou image PNG/JPEG importée) avec sa licence déclarée, rugosité, hachure.",
   "errors": [
     "asset_not_found",
     "command_not_found",
     "doc_not_found",
+    "file_not_found",
     "invalid_input",
-    "license_required"
+    "io_error",
+    "license_required",
+    "texture_too_large",
+    "unsupported_image"
   ],
   "input": {
     "$defs": {
@@ -37,6 +41,14 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
+      "blob": {
+        "description": "Texture déjà chargée dans le document, par son empreinte (rejeu de `texture_path`).",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "color": {
         "description": "Couleur de base, `#rrggbb`.",
         "type": "string",
@@ -101,6 +113,14 @@
         ],
         "x-plancraft-mode": "simple"
       },
+      "texture_path": {
+        "description": "Texture : image PNG ou JPEG de l'hôte, ajoutée aux ressources du projet (S06.9/REQ-09) ;\n4 096 × 4 096 px et 16 Mio au plus.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "texture_scale_mm": {
         "description": "Côté d'un motif de la texture, en mm.",
         "format": "double",
@@ -127,6 +147,13 @@
     "properties": {
       "material_id": {
         "type": "string"
+      },
+      "texture_asset": {
+        "description": "Ressource ajoutée pour la texture (`texture_path`).",
+        "type": [
+          "string",
+          "null"
+        ]
       }
     },
     "required": [

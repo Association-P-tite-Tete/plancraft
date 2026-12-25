@@ -252,7 +252,11 @@
   "v70": [
    "defects[].wall",
    "defects[].wall_gap"
-  ]
+  ],
+  "v71": [
+   "finishes.textures"
+  ],
+  "v72": []
  },
  "exempt": {
   "v01": {

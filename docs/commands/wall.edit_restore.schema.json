@@ -609,6 +609,16 @@
             },
             "description": "Par pièce : son sol, son plafond et les faces des murs qui la bordent.",
             "type": "object"
+          },
+          "textures": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/TextureTransform"
+              },
+              "type": "object"
+            },
+            "description": "Réglage du motif de texture par face d'objet (S06.9) : échelle, rotation, décalage.",
+            "type": "object"
           }
         },
         "type": "object"
@@ -1099,6 +1109,37 @@
             "type": "string"
           }
         ]
+      },
+      "TextureTransform": {
+        "additionalProperties": false,
+        "description": "Placement du motif de texture sur une face (S06.9/REQ-04, REQ-05). Les coordonnées de\ntexture sont en mm monde sur le plan de la face ; le motif est tourné de `rotation_deg`,\ndécalé de `offset_mm`, puis répété tous les `scale_mm` (absent : côté du motif du matériau).",
+        "properties": {
+          "offset_mm": {
+            "description": "Décalage du motif `[u, v]`, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "rotation_deg": {
+            "description": "Rotation du motif, en degrés (sens trigonométrique sur la face).",
+            "format": "double",
+            "type": "number"
+          },
+          "scale_mm": {
+            "description": "Côté du motif, en mm ; absent : celui du matériau.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
       },
       "Wall": {
         "additionalProperties": false,

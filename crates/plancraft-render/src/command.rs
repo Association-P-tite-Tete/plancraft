@@ -164,7 +164,8 @@ impl ViewRender {
         view_id: &str,
         viewport: [u32; 2],
     ) -> Result<RenderOutput, CommandError> {
-        let p = &ws.doc(&input.doc)?.project;
+        let d = ws.doc(&input.doc)?;
+        let p = &d.project;
         let mut v = plancraft_commands::view3d::view3d(ws, &input.doc, view_id)?.clone();
         if let Some(id) = input.level_id {
             if !p.levels.iter().any(|l| l.id == id) {
@@ -176,7 +177,7 @@ impl ViewRender {
         }
         let mut guard = self.renderer()?;
         let r = guard.as_mut().expect("rendu créé");
-        let scene = r.scene_3d(p, &v);
+        let scene = r.scene_3d_with(p, &v, &d.assets);
         // Cadrage demandé : emprise 3D des objets, ou zone en plan sur la hauteur du projet.
         let mut target: Option<[[f64; 3]; 2]> = None;
         if let Some(ids) = &input.object_ids {

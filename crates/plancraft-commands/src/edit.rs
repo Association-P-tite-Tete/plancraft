@@ -283,6 +283,13 @@ pub fn extract(
             .filter(|(id, _)| all.contains(id))
             .map(|(a, b)| (*a, b.clone()))
             .collect(),
+        textures: p
+            .finishes
+            .textures
+            .iter()
+            .filter(|(id, _)| all.contains(id))
+            .map(|(a, b)| (*a, b.clone()))
+            .collect(),
         ..Finishes::default()
     };
     // Références.
@@ -523,6 +530,11 @@ fn place(
     for (old, m) in &ex.finishes.faces {
         if let Some(new) = map.get(old) {
             p.finishes.faces.insert(*new, m.clone());
+        }
+    }
+    for (old, t) in &ex.finishes.textures {
+        if let Some(new) = map.get(old) {
+            p.finishes.textures.insert(*new, t.clone());
         }
     }
     p.electrical_links.extend(links);
