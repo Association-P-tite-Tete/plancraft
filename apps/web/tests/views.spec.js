@@ -329,4 +329,38 @@ test("S24.23 : Toiture dans le choix des niveaux", async ({ page }) => {
   await treeRow(page, "structure/walls").click();
   await page.locator("[data-outline-row][data-object][aria-level='3']").first().click();
   await expect.poll(shown).toBe(false);
+
+  // Un outil d'un autre métier ramène au niveau couvert, du rail comme du clavier.
+  await level.selectOption("roof");
+  await page.locator('[data-trade="structure"]').click();
+  await page.locator('[data-tool="wall"]').click();
+  await expect.poll(shown).toBe(false);
+  await expect(level.locator("option:checked")).toHaveText("Étage");
+  await expect(page.locator('[data-palette="structure"]')).toBeVisible();
+  // L'outil en main est lâché quand la toiture s'affiche.
+  await level.selectOption("roof");
+  await expect(page.locator("[data-active-tool]")).toHaveCount(0);
+  await level.blur();
+  await page.keyboard.press("m");
+  await expect.poll(shown).toBe(false);
+});
+
+test("S24.23 : « Toiture » lisible en fenêtre étroite", async ({ page }) => {
+  await start(page);
+  await openSample(page);
+  const level = page.locator("[data-level]").first();
+  await level.selectOption("roof");
+  await page.setViewportSize({ width: 800, height: 700 });
+  // Largeur donnée à la liste, comparée à celle qu'elle prendrait sans contrainte.
+  const [got, wanted] = await level.evaluate((x) => {
+    const got = x.getBoundingClientRect().width;
+    const free = x.cloneNode(false);
+    free.append(new Option(x.selectedOptions[0].textContent));
+    free.style.cssText = "position: absolute; flex: none; width: max-content";
+    x.parentElement.append(free);
+    const wanted = free.getBoundingClientRect().width;
+    free.remove();
+    return [got, wanted];
+  });
+  expect(got).toBeGreaterThanOrEqual(wanted - 1);
 });

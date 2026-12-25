@@ -515,7 +515,6 @@ fn plan_drawing_framed<'w>(
     let mut v: PlanView = match saved {
         Some(s) => {
             let mut v = view(ws, &input.doc, plancraft_commands::view::DEFAULT_VIEW)?.clone();
-            v.roof_plan = false;
             plancraft_commands::saved_view::apply(p, s, &mut v);
             v
         }

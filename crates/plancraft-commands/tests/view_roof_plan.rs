@@ -170,3 +170,18 @@ fn toit_supprime_retour_au_niveau() {
     }
     assert_eq!(t.view()["roof_plan"], false);
 }
+
+/// Appliquer une vue enregistrée d'un niveau quitte le plan de toiture.
+#[test]
+fn req07_vue_enregistree_quitte_la_toiture() {
+    let mut t = T::house();
+    let rdc = t.level("Rez-de-chaussée");
+    t.set(json!({"level_id": rdc}));
+    let saved = t.ok("view.save", json!({"name": "Rez-de-chaussée meublé"}));
+    t.ok("view.apply", json!({"view_id": saved["view_id"]}));
+    let applied = t.view();
+    assert_eq!(applied["level_id"], rdc);
+    t.set(json!({"roof_plan": true}));
+    t.ok("view.apply", json!({"view_id": saved["view_id"]}));
+    assert_eq!(t.view(), applied);
+}

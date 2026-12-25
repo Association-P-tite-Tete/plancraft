@@ -731,6 +731,19 @@ impl Desktop {
             input["level_id"] = json!(level);
         }
         let out = self.execute("edit.paste", input)?;
+        // Copies que le plan de toiture ne dessine pas : au niveau où elles sont (S24.23).
+        let created: Vec<ProjectId> =
+            serde_json::from_value(out["created"].clone()).unwrap_or_default();
+        let only_roofs = self
+            .project_of_doc(|p| {
+                created
+                    .iter()
+                    .all(|id| p.levels.iter().any(|l| l.roofs.iter().any(|r| r.id == *id)))
+            })
+            .unwrap_or(true);
+        if !only_roofs {
+            self.leave_roof_plan()?;
+        }
         self.select_created(doc, &out)
     }
 

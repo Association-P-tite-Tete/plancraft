@@ -25,7 +25,8 @@ Les murs pignons montent seuls jusqu'à la pente.
 
 Dans la liste des niveaux, choisissez **{{t:levels-roof}}** : tous les toits s'affichent vus de
 dessus, avec leurs pentes, et les murs qu'ils couvrent en gris (`view.plan.set`). Un clic sur un pan
-choisit son toit.
+choisit son toit. Prendre un outil d'un autre métier, comme le mur, ramène au niveau sous le toit, où
+ce que vous posez se voit.
 
 ## Ajouter une lucarne ou une fenêtre de toit
 

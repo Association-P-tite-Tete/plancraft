@@ -301,3 +301,101 @@ fn s24_23_req06_outils_de_toiture() {
         assert_eq!(roof(&mut d, &doc)[list].as_array().unwrap().len(), 1);
     }
 }
+
+fn roof_shown(d: &mut Desktop) -> bool {
+    d.levels().unwrap()["roof"]["shown"] == true
+}
+
+/// S24.23/REQ-06 : un outil d'un autre métier ramène au niveau couvert, où ce qu'il pose se voit.
+#[test]
+fn s24_23_req06_outil_d_un_autre_metier() {
+    let _g = gpu();
+    let dir = Dir::new("autre-metier");
+    let (mut d, doc) = townhouse(&dir);
+    let covered = d.levels().unwrap()["active"].clone();
+    let walls = |d: &mut Desktop| {
+        let input = json!({ "doc": doc, "level_id": covered });
+        d.execute("wall.list", input).unwrap()["walls"]
+            .as_array()
+            .unwrap()
+            .len()
+    };
+    let before = walls(&mut d);
+    // Choisi au rail ou au clavier.
+    d.set_tool("wall").unwrap();
+    assert!(!roof_shown(&mut d));
+    assert_eq!(d.levels().unwrap()["active"], covered);
+    assert_eq!(d.tool().name(), "wall");
+    draw(&mut d);
+    for px in [[40.0, 60.0], [190.0, 60.0]] {
+        d.pointer(Pointer::Move(px)).unwrap();
+        d.pointer(Pointer::Click(px)).unwrap();
+    }
+    d.key("Enter").unwrap();
+    assert_eq!(walls(&mut d), before + 1);
+    // Le mur posé se désigne dans la vue : il y est dessiné.
+    d.set_tool("select").unwrap();
+    d.execute(
+        "selection.set",
+        json!({ "doc": doc, "object_ids": [], "mode": "replace" }),
+    )
+    .unwrap();
+    draw(&mut d);
+    d.pointer(Pointer::Click([115.0, 60.0])).unwrap();
+    assert_eq!(d.selection().unwrap().selection[0].category, "wall");
+
+    // Déjà en main quand la toiture s'affiche : lâché, la toiture reste.
+    d.set_tool("wall").unwrap();
+    d.choose_level("roof").unwrap();
+    assert_eq!(d.tool().name(), "select");
+    assert!(roof_shown(&mut d));
+
+    // Choisi par `tool.set`, autre outil ou le même avec d'autres réglages.
+    for params in [json!({}), json!({ "thickness": 150 })] {
+        d.execute(
+            "view.plan.set",
+            json!({ "doc": doc, "view_id": "plan", "roof_plan": true }),
+        )
+        .unwrap();
+        d.execute("tool.set", json!({ "tool": "wall", "params": params }))
+            .unwrap();
+        d.sync_tool();
+        assert_eq!(d.tool().name(), "wall");
+        assert!(!roof_shown(&mut d));
+    }
+
+    for (tool, stays) in [
+        ("outlet", false),
+        ("dimension", false),
+        ("place:sofa-3", false),
+        ("roof", true),
+        ("dormer", true),
+        ("roof-window", true),
+        ("select", true),
+    ] {
+        d.choose_level("roof").unwrap();
+        d.set_tool(tool).unwrap();
+        assert_eq!(roof_shown(&mut d), stays, "{tool}");
+    }
+}
+
+/// S24.23 : un mur collé depuis le plan de toiture se voit au niveau couvert ; un toit y reste.
+#[test]
+fn s24_23_coller_depuis_la_toiture() {
+    let _g = gpu();
+    let dir = Dir::new("coller");
+    let (mut d, doc) = townhouse(&dir);
+    let level = d.levels().unwrap()["active"].clone();
+    let list = d
+        .execute("wall.list", json!({ "doc": doc, "level_id": level }))
+        .unwrap();
+    let wall = list["walls"][0]["wall_id"].clone();
+    d.execute(
+        "selection.set",
+        json!({ "doc": doc, "object_ids": [wall], "mode": "replace" }),
+    )
+    .unwrap();
+    d.edit_action("copy").unwrap();
+    d.edit_action("paste").unwrap();
+    assert!(!roof_shown(&mut d));
+}

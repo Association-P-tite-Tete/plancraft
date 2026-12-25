@@ -968,8 +968,25 @@ impl Desktop {
             "view.plan.set",
             json!({ "doc": doc, "view_id": PLAN_VIEW, "roof_plan": true }),
         )?;
-        self.restart_tool();
+        self.sync_tool();
         Ok(())
+    }
+
+    /// L'outil `name` pose autre chose qu'un toit : le plan de toiture ne montrerait pas l'objet
+    /// posé (S24.23/REQ-06). Un outil sans métier (sélection, symétrie, réseau) y reste.
+    fn off_roof(&self, name: &str) -> bool {
+        name == "place"
+            || name.starts_with("place:")
+            || name.starts_with("block:")
+            || palette::tool(&self.registry, name).is_some_and(|(_, t)| t.trade != "roof")
+    }
+
+    /// Revient du plan de toiture au niveau qu'il couvre.
+    pub(crate) fn leave_roof_plan(&mut self) -> Result<(), UiError> {
+        match self.active_level() {
+            Some(level) if self.roof_plan() => self.set_level(level),
+            _ => Ok(()),
+        }
     }
 
     /// Choix du sélecteur de niveau : un identifiant de niveau, ou `roof` pour la toiture.
@@ -1137,6 +1154,9 @@ impl Desktop {
     /// métier masqué dans le plan est montré de nouveau (S24.21/REQ-06).
     pub fn set_tool(&mut self, name: &str) -> Result<(), UiError> {
         self.pick_tool(name)?;
+        if self.off_roof(name) {
+            self.leave_roof_plan()?;
+        }
         self.reveal_tool(name)
     }
 
@@ -2326,6 +2346,10 @@ impl Desktop {
     pub fn sync_tool(&mut self) {
         let shared = self.ws().active_tool.clone();
         if shared == self.shared_seen {
+            // Outil déjà en main quand le plan de toiture s'affiche : lâché (S24.23/REQ-06).
+            if self.off_roof(self.tool.name()) && self.roof_plan() {
+                let _ = self.set_tool(active_tool::SELECT);
+            }
             return;
         }
         self.shared_seen = shared.clone();
@@ -2337,8 +2361,12 @@ impl Desktop {
         if let Some(m) = known {
             fill_brush(&mut at, m);
         }
-        if at.tool != self.tool.name() && self.set_tool(&at.tool).is_err() {
-            self.tool = Tool::Select;
+        if at.tool != self.tool.name() {
+            if self.set_tool(&at.tool).is_err() {
+                self.tool = Tool::Select;
+            }
+        } else if self.off_roof(&at.tool) {
+            let _ = self.leave_roof_plan();
         }
         match &mut self.tool {
             Tool::Wall(t) => t.params = at.params.clone(),

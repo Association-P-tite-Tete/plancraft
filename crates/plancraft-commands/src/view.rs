@@ -140,7 +140,7 @@ impl PlanView {
 
     /// Passe au plan de toiture, cadré sur les toits, ou revient au niveau et à son cadrage
     /// (S24.23/REQ-07).
-    fn set_roof_plan(&mut self, on: bool, p: &Project) {
+    pub(crate) fn set_roof_plan(&mut self, on: bool, p: &Project) {
         if on == self.roof_plan {
             return;
         }

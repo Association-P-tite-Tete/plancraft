@@ -22,6 +22,8 @@ slopes at 35°. Gable walls rise to the slope by themselves.
 
 In the list of levels, choose **{{t:levels-roof}}**: all the roofs appear from above, with their
 slopes, over the walls they cover in grey (`view.plan.set`). Click a slope to select its roof.
+Picking a tool from another trade, such as the wall, goes back to the level under the roof, where you
+can see what you place.
 
 ## Add a dormer or a roof window
 

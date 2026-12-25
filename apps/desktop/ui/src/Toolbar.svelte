@@ -119,7 +119,7 @@
 <style>
   .group { display: flex; gap: 2px; }
   .variant { display: inline-flex; align-items: center; gap: 6px; }
-  .level { display: inline-flex; align-items: center; gap: 6px; min-width: 7em; flex-shrink: 1; }
+  .level { display: inline-flex; align-items: center; gap: 6px; min-width: 8.5em; flex-shrink: 1; }
   .level select { min-width: 0; flex: 0 1 auto; }
   /* Place manquante : l'aide se raccourcit d'abord, puis les noms de l'outil et du niveau ; les
      boutons jamais. */
