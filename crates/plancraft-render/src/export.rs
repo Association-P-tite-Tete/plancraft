@@ -274,6 +274,7 @@ impl ViewExport {
                     width: None,
                     height: None,
                     labels: false,
+                    every_trade: true,
                 };
                 // Échelle imposée : annotations (cotes, étiquettes) refaites à cette échelle.
                 let d = plan_drawing_scaled(ws, &ri, [1000, 1000], scale)?;

@@ -31,8 +31,8 @@ code, .mono { font-family: var(--font-mono); }
 
 /* Bandes qui défilent en largeur (S14.14/REQ-06) : sans barre visible, qui prendrait les clics du
    bas des boutons sous Linux ; elles défilent à la molette (App.svelte), à la tabulation et au doigt. */
-.panel.toolbar, .panel.status, .commandbar, .views { scrollbar-width: none; }
-.panel.toolbar::-webkit-scrollbar, .panel.status::-webkit-scrollbar, .commandbar::-webkit-scrollbar, .views::-webkit-scrollbar { display: none; }
+.panel.toolbar, .panel.status, .commandbar, .views, .tradefilter { scrollbar-width: none; }
+.panel.toolbar::-webkit-scrollbar, .panel.status::-webkit-scrollbar, .commandbar::-webkit-scrollbar, .views::-webkit-scrollbar, .tradefilter::-webkit-scrollbar { display: none; }
 /* Focus du clavier (S14.14/REQ-02) : contour de 2 px, contraste contrôlé dans design/tokens.json. */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .panel :focus-visible { outline-offset: -2px; }

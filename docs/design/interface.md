@@ -29,6 +29,10 @@ Huit métiers forment le rail principal, dans cet ordre : Structure, Ouvertures,
 Électricité, Eau, Cuisine et bains, Cotation et vues, Mise en page. Toiture, Terrain et Mobilier
 s'ajoutent quand leurs épiques arrivent. Couleurs : voir `assets/icons/README.md`.
 
+Au-dessus du plan, six filtres montrent ou masquent les métiers à l'écran (S24.21) : Murs, Pièces,
+Électricité, Eau, Aménagement, Cotes, dans les couleurs du rail. Les feuilles et les exports les
+ignorent.
+
 Le rail et les palettes sont générés depuis le registre de commandes : une commande déclare son
 métier, son icône et son niveau (simple ou avancé). Aucun outil n'existe seulement dans l'interface.
 

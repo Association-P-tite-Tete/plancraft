@@ -2433,6 +2433,20 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`
 - Story : S01.8
 
+## view.visibility.get
+
+- En bref : entrée `{doc, view_id}` ; sortie `{trades: [{id, visible, count}]}`, un état par métier dans l'ordre des boutons : `structure` (murs, ouvertures, planchers, escaliers, toitures), `rooms` (pièces, étiquettes, calepinages), `electricity`, `water` (réseaux, production d'eau chaude), `kitchen_bath` (aménagement : cuisine, bains, mobilier), `dimensions` (cotes, textes, repères de coupe et d'élévation) ; `count` compte les objets du niveau affiché
+- Erreurs : `doc_not_found`, `view_not_found`
+- Story : S24.21
+
+## view.visibility.set
+
+- En bref : entrée `{doc, view_id, trades}` ; `trades` est la liste des métiers dessinés, les autres sont masqués ; sortie `{trades}` ; hors historique et hors fichier, gardé avec les onglets de vues du projet
+- Portée : la vue plan à l'écran, `view.render`, `view.app` et `view.plan.pick` ; `view.export`, les feuilles, les vues enregistrées et les aperçus de proposition ou de validation montrent toujours tout ; un calque masqué le reste même si son métier est montré ; terrain et désordres de visite ne sont jamais masqués
+- Un objet masqué ne se choisit plus au clic et quitte la sélection ; choisir un outil montre de nouveau son métier
+- Erreurs : `doc_not_found`, `view_not_found`, `invalid_input` (métier inconnu : rien ne change)
+- Story : S24.21
+
 ## view.3d.set_camera
 
 - En bref : vue 3D (S06.2), état d'affichage hors historique ; entrée `{doc, view_id?: "3d", position: [x, y, z], target: [x, y, z], fov_deg?}` en mm, z altitude absolue, angle de champ vertical de 10 à 120° (50 par défaut) ; sortie `{view_id}`. Chaque document ouvert a une vue 3D `3d` ; sans caméra posée, elle cadre tout le projet visible depuis le sud-ouest, en surplomb.

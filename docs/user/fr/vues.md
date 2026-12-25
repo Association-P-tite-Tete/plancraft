@@ -9,6 +9,20 @@ change. Leur affichage et la 3D demandent l'application de bureau ; le navigateu
 
 ![Trait de coupe sur le plan](/guide/captures/fr/vues.png)
 
+## Alléger le plan : un métier à la fois
+
+Au-dessus du plan, un bouton par métier montre ou masque ce qu'il contient : **{{t:views-trade-structure}}**,
+**{{t:views-trade-rooms}}**, **{{t:views-trade-electricity}}**, **{{t:views-trade-water}}**,
+**{{t:views-trade-kitchen-bath}}** et **{{t:views-trade-dimensions}}**.
+
+- Un clic éteint un métier, un autre le rallume. Une pastille pleine veut dire affiché.
+- Un double-clic (ou Maj + clic) ne garde que ce métier, avec les murs et les pièces.
+- **{{t:views-trades-all}}** remet tout.
+
+Rien n'est supprimé (`view.visibility.set`) : les feuilles et les exports montrent toujours tous les
+métiers. Choisir un outil rallume son métier. PlanCraft retrouve ces réglages à la réouverture du
+projet.
+
 ## Voir en 3D
 
 1. Au-dessus de la vue, cliquez **+ {{t:views-tab-3d}}**.

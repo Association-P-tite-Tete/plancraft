@@ -180,6 +180,7 @@ fn plan_input(doc: &str, view_id: &str, viewport: [u32; 2]) -> RenderInput {
         width: Some(viewport[0]),
         height: Some(viewport[1]),
         labels: false,
+        every_trade: false,
     }
 }
 
@@ -272,7 +273,11 @@ pub fn proposal_outline(
     };
     let (changed, removed) = (ids(changed), ids(removed));
     let proposed = proposed_workspace(ws, doc, proposal)?;
-    let input = plan_input(doc, view_id, viewport);
+    // Un objet proposé se voit même si son métier est masqué (S24.21).
+    let input = RenderInput {
+        every_trade: true,
+        ..plan_input(doc, view_id, viewport)
+    };
     let viewport = [viewport[0].max(1), viewport[1].max(1)];
     let drawing = plan_drawing_as_set(&proposed, &input, viewport)?;
     let lines = scene_outlines(&drawing.scene, drawing.level, &changed);

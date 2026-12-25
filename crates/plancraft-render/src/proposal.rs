@@ -143,6 +143,7 @@ impl Query<Workspace> for ProposalPreview {
             width: Some(w),
             height: Some(h),
             labels: false,
+            every_trade: true,
         };
         let after = self.render.run(request(None, input.level_id), &proposed)?;
         if !input.compare {

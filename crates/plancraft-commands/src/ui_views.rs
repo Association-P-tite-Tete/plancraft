@@ -75,6 +75,10 @@ pub struct ViewTabs {
     pub split: bool,
     pub ratio: f64,
     pub active: Active,
+    /// Métiers masqués à l'écran, par vue plan (S24.21) ; identifiants de
+    /// [`crate::visibility::Trade`], un inconnu est ignoré.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub hidden_trades: std::collections::BTreeMap<String, Vec<String>>,
 }
 
 fn plan_tab(p: &Project) -> Tab {
@@ -97,6 +101,7 @@ impl ViewTabs {
                 left: PLAN_TAB.into(),
                 right: None,
             },
+            hidden_trades: Default::default(),
         }
     }
 
@@ -207,7 +212,7 @@ pub fn tabs(ws: &Workspace, doc: &str) -> Result<ViewTabs, CommandError> {
     Ok(base.unwrap_or_else(|| ViewTabs::new(p)).clean(p))
 }
 
-fn store(ws: &mut Workspace, doc: &str, tabs: ViewTabs) {
+pub(crate) fn store(ws: &mut Workspace, doc: &str, tabs: ViewTabs) {
     if let Some(key) = storage_key(ws, doc) {
         let bytes = serde_json::to_vec(&tabs).expect("onglets sérialisables");
         // Hôte sans stockage : les onglets restent ceux de la session.

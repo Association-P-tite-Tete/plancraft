@@ -9,6 +9,19 @@ needs the desktop application; the browser shows the plan.
 
 ![Section line on the plan](/guide/captures/en/vues.png)
 
+## Lighten the plan: one trade at a time
+
+Above the plan, one button per trade shows or hides what it holds: **{{t:views-trade-structure}}**,
+**{{t:views-trade-rooms}}**, **{{t:views-trade-electricity}}**, **{{t:views-trade-water}}**,
+**{{t:views-trade-kitchen-bath}}** and **{{t:views-trade-dimensions}}**.
+
+- One click turns a trade off, another turns it back on. A full dot means shown.
+- A double-click (or Shift + click) keeps only this trade, with walls and rooms.
+- **{{t:views-trades-all}}** brings everything back.
+
+Nothing is deleted (`view.visibility.set`): sheets and exports always show every trade. Choosing a
+tool turns its trade back on. PlanCraft remembers these settings when you reopen the project.
+
 ## See in 3D
 
 1. Above the view, click **+ {{t:views-tab-3d}}**.

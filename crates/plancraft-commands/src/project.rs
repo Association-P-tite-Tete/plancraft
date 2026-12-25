@@ -986,6 +986,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::ui_layout::register(reg)?;
     crate::snap::register(reg)?;
     crate::ui_views::register(reg)?;
+    crate::visibility::register(reg)?;
     crate::theme::register(reg)?;
     crate::language::register(reg)?;
     crate::prefs::register(reg)?;

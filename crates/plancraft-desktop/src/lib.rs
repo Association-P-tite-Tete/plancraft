@@ -1029,8 +1029,14 @@ impl Desktop {
         &self.tool
     }
 
-    /// Choisit l'outil : `select`, `wall` ou `place:<objet>` (objet de la bibliothèque).
+    /// Choisit l'outil : `select`, `wall` ou `place:<objet>` (objet de la bibliothèque). Un
+    /// métier masqué dans le plan est montré de nouveau (S24.21/REQ-06).
     pub fn set_tool(&mut self, name: &str) -> Result<(), UiError> {
+        self.pick_tool(name)?;
+        self.reveal_tool(name)
+    }
+
+    fn pick_tool(&mut self, name: &str) -> Result<(), UiError> {
         self.opening_preview = None;
         self.demolition = None;
         let key = if name.starts_with("place:") {

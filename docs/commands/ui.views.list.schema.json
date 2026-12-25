@@ -111,6 +111,16 @@
       "active": {
         "$ref": "#/$defs/Active"
       },
+      "hidden_trades": {
+        "additionalProperties": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "description": "Métiers masqués à l'écran, par vue plan (S24.21) ; identifiants de\n[`crate::visibility::Trade`], un inconnu est ignoré.",
+        "type": "object"
+      },
       "ratio": {
         "format": "double",
         "type": "number"

@@ -123,6 +123,7 @@ impl Query<Workspace> for VariantCompare {
             width: Some(w),
             height: Some(h),
             labels: false,
+            every_trade: true,
         };
         // Cadrage commun : emprise de toutes les variantes (REQ-05, côte à côte).
         let mut warnings = Vec::new();

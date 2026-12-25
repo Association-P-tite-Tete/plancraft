@@ -148,6 +148,7 @@ impl Query<Workspace> for ViewApp {
                     width: input.width,
                     height: input.height,
                     labels: false,
+                    every_trade: false,
                 },
                 ws,
             )?;
@@ -270,6 +271,7 @@ impl Query<Workspace> for ViewPlanPick {
             width: Some(w),
             height: Some(h),
             labels: false,
+            every_trade: false,
         };
         // Même cadrage que `view.render` pour la même entrée : le pixel désigne le même point.
         let d = plan_drawing(ws, &render, [w.max(1), h.max(1)])?;

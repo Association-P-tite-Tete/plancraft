@@ -145,6 +145,7 @@ fn view(ws: &Workspace, input: &ExportDxfInput) -> Result<View, CommandError> {
         width: None,
         height: None,
         labels: false,
+        every_trade: true,
     };
     let d = plan_drawing_scaled(ws, &ri, [1000, 1000], None)?;
     Ok(View {

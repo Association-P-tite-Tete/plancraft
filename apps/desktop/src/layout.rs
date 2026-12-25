@@ -1,5 +1,5 @@
 //! Disposition de la fenêtre (S14.1/REQ-02) : barre d'outils en haut, rail des métiers et
-//! palette à gauche (S14.9), onglets de vues au-dessus de la vue (S24.3), panneau latéral (inspecteur et journal) à droite, barre de
+//! palette à gauche (S14.9), onglets de vues et filtres du plan au-dessus de la vue (S24.3, S24.21), panneau latéral (inspecteur et journal) à droite, barre de
 //! commande sous la vue (S14.10), barre d'état en bas, vue plan au centre. Les panneaux sont
 //! des webviews enfants posées à côté de la vue, jamais par-dessus (spike S00.7, condition 2).
 
@@ -11,8 +11,9 @@ pub const STATUS: f64 = 26.0;
 pub const SIDE: f64 = 320.0;
 /// Hauteur de la barre de commande, bande sous la vue (S14.10).
 pub const COMMANDBAR: f64 = 40.0;
-/// Hauteur de la barre des onglets de vues, au-dessus de la vue (S24.3).
-pub const VIEWS: f64 = 30.0;
+/// Hauteur des bandes au-dessus de la vue : onglets de vues (S24.3), 30, et filtres du plan par
+/// métier (S24.21), 32.
+pub const VIEWS: f64 = 62.0;
 /// Largeur du rail des métiers et de la palette du métier choisi (S14.9).
 pub const RAIL: f64 = 220.0;
 
@@ -115,7 +116,7 @@ impl Layout {
         ]
     }
 
-    /// Barre des onglets de vues : bande au-dessus de la vue, de même largeur (S24.3).
+    /// Onglets de vues et filtres du plan : bande au-dessus de la vue, de même largeur (S24.3).
     pub fn views(&self) -> [f64; 4] {
         let v = self.view();
         [v[0], self.tall(TOOLBAR), v[2], self.tall(VIEWS)]
@@ -200,30 +201,30 @@ mod tests {
     #[test]
     fn zones_cover_the_window_without_overlap() {
         let l = Layout::new(2560, 1600, 2.0);
-        assert_eq!(l.view(), [220.0, 74.0, 740.0, 660.0]);
-        assert_eq!(l.views(), [220.0, 44.0, 740.0, 30.0]);
-        assert_eq!(l.view_px(), [440, 148, 1480, 1320]);
+        assert_eq!(l.view(), [220.0, 106.0, 740.0, 628.0]);
+        assert_eq!(l.views(), [220.0, 44.0, 740.0, 62.0]);
+        assert_eq!(l.view_px(), [440, 212, 1480, 1256]);
         assert_eq!(l.commandbar(), [220.0, 734.0, 740.0, 40.0]);
         assert_eq!(l.rail(), [0.0, 44.0, 220.0, 730.0]);
         assert_eq!(l.side(), [960.0, 44.0, 320.0, 730.0]);
         assert_eq!(l.status(), [0.0, 774.0, 1280.0, 26.0]);
-        assert_eq!(l.in_view([450.0, 150.0]), Some([10.0, 2.0]));
-        assert_eq!(l.in_view([450.0, 100.0]), None);
-        assert_eq!(l.in_view([10.0, 200.0]), None);
-        assert_eq!(l.in_view([1930.0, 200.0]), None);
+        assert_eq!(l.in_view([450.0, 214.0]), Some([10.0, 2.0]));
+        assert_eq!(l.in_view([450.0, 200.0]), None);
+        assert_eq!(l.in_view([10.0, 300.0]), None);
+        assert_eq!(l.in_view([1930.0, 300.0]), None);
         // Barre de menus GTK de 24 px : panneaux et vue en dessous.
         let l = Layout::new(1280, 800, 1.0).with_top(24.0);
-        assert_eq!(l.view(), [220.0, 74.0, 740.0, 636.0]);
-        assert_eq!(l.view_px(), [220, 98, 740, 636]);
+        assert_eq!(l.view(), [220.0, 106.0, 740.0, 604.0]);
+        assert_eq!(l.view_px(), [220, 130, 740, 604]);
         assert_eq!(l.commandbar(), [220.0, 710.0, 740.0, 40.0]);
         assert_eq!(l.status(), [0.0, 750.0, 1280.0, 26.0]);
         // Bandeau de proposition (S14.13) : pris sur la vue, jamais par-dessus.
         let b = l.with_band(190.0);
-        assert_eq!(b.view(), [220.0, 74.0, 740.0, 446.0]);
+        assert_eq!(b.view(), [220.0, 106.0, 740.0, 414.0]);
         assert_eq!(b.commandbar(), [220.0, 520.0, 740.0, 230.0]);
         assert_eq!(b.status(), l.status());
         let small = Layout::new(720, 300, 1.0).with_band(190.0);
-        assert_eq!(small.view()[3], 80.0);
+        assert_eq!(small.view()[3], 64.0);
     }
 
     #[test]
@@ -233,10 +234,10 @@ mod tests {
         assert_eq!(l.status(), [0.0, 748.0, 1280.0, 52.0]);
         assert_eq!(l.rail()[2], 384.0);
         assert_eq!(l.side()[2], 448.0);
-        assert_eq!(l.view(), [384.0, 148.0, 448.0, 520.0]);
+        assert_eq!(l.view(), [384.0, 212.0, 448.0, 456.0]);
         // Le bandeau de proposition grandit aussi, sans prendre plus de la moitié de la vue.
-        assert_eq!(l.with_band(100.0).view()[3], 320.0);
-        assert_eq!(l.with_band(190.0).view()[3], 260.0);
+        assert_eq!(l.with_band(100.0).view()[3], 256.0);
+        assert_eq!(l.with_band(190.0).view()[3], 228.0);
         // Valeurs absurdes : bornées.
         let same = Layout::new(1280, 800, 1.0);
         assert_eq!(same.with_text(f64::NAN), same);

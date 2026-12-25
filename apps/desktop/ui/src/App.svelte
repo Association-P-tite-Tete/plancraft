@@ -5,6 +5,7 @@
   import { translator } from "./lib/i18n.js";
   import Toolbar from "./Toolbar.svelte";
   import ViewTabs from "../../../shared/ui/views/ViewTabs.svelte";
+  import TradeFilter from "../../../shared/ui/views/TradeFilter.svelte";
   import Rail from "../../../shared/ui/rail/Rail.svelte";
   import CommandBar from "../../../shared/ui/commandbar/CommandBar.svelte";
   import ProposalBand from "../../../shared/ui/proposal/ProposalBand.svelte";
@@ -72,7 +73,7 @@
   }
   // Bandes (barres d'outils, de commande, d'état, onglets) : la molette les fait défiler en
   // largeur quand leur contenu dépasse (S14.14/REQ-06).
-  const BAND = ".panel.toolbar, .panel.status, .commandbar, .views";
+  const BAND = ".panel.toolbar, .panel.status, .commandbar, .views, .tradefilter";
   function wheel(e) {
     const band = e.target.closest?.(BAND);
     if (!band || e.deltaX || e.ctrlKey || band.scrollWidth <= band.clientWidth) return;
@@ -89,6 +90,12 @@
     {:else if panel === "views"}
       <ViewTabs
         views={state.views}
+        disabled={!state.status.project}
+        {t}
+        call={(command, args) => run(api.call(command, args))}
+      />
+      <TradeFilter
+        trades={state.views?.trades ?? []}
         disabled={!state.status.project}
         {t}
         call={(command, args) => run(api.call(command, args))}
