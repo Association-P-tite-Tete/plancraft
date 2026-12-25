@@ -9,10 +9,10 @@ publish = false
 
 [dependencies]
 flate2 = "1.1.11"
-plancraft-commands = { version = "0.0.1", path = "../plancraft-commands" }
-plancraft-geom = { version = "0.0.1", path = "../plancraft-geom" }
-plancraft-model = { version = "0.0.1", path = "../plancraft-model" }
-plancraft-render = { version = "0.0.1", path = "../plancraft-render" }
+plancraft-commands = { version = "0.0.2", path = "../plancraft-commands" }
+plancraft-geom = { version = "0.0.2", path = "../plancraft-geom" }
+plancraft-model = { version = "0.0.2", path = "../plancraft-model" }
+plancraft-render = { version = "0.0.2", path = "../plancraft-render" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 
