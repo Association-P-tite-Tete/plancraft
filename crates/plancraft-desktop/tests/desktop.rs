@@ -519,6 +519,7 @@ fn s14_9_rail_et_palette() {
             "electricity",
             "water",
             "kitchen_bath",
+            "roof",
             "dimensions",
             "layout",
             "site"

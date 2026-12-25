@@ -2,6 +2,8 @@
 
 levels-tab = Niveaux
 levels-name = Nom
+levels-roof = Toiture
+levels-roof-title = Tous les toits, vus de dessus
 levels-kind = Sorte
 levels-elevation = Altitude (m)
 levels-storey-height = Hauteur d'étage (m)

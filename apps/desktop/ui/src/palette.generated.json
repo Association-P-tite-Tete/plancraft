@@ -138,16 +138,6 @@
         },
         {
           "available": true,
-          "command": "roof.generate",
-          "help": "L'outil Toiture couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
-          "help_id": "guide.roof",
-          "icon": "roof",
-          "id": "roof",
-          "level": "simple",
-          "rank": 70
-        },
-        {
-          "available": true,
           "command": "phase.demolish",
           "help": "Dessinez d'abord la maison telle qu'elle est, puis ce que vous démolissez et ce que vous construisez : PlanCraft garde les trois états dans le même plan.",
           "help_id": "guide.renovation",
@@ -896,6 +886,42 @@
       ]
     },
     {
+      "icon": "metier-roof",
+      "id": "roof",
+      "tools": [
+        {
+          "available": true,
+          "command": "roof.generate",
+          "help": "L'outil Toit couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
+          "help_id": "guide.roof",
+          "icon": "roof",
+          "id": "roof",
+          "level": "simple",
+          "rank": 10
+        },
+        {
+          "available": true,
+          "command": "roof_window.place",
+          "help": "L'outil Toit couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
+          "help_id": "guide.roof",
+          "icon": "window",
+          "id": "roof-window",
+          "level": "simple",
+          "rank": 20
+        },
+        {
+          "available": true,
+          "command": "dormer.create",
+          "help": "L'outil Toit couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
+          "help_id": "guide.roof",
+          "icon": "door",
+          "id": "dormer",
+          "level": "simple",
+          "rank": 30
+        }
+      ]
+    },
+    {
       "icon": "metier-dims",
       "id": "dimensions",
       "tools": [
@@ -1214,16 +1240,6 @@
         },
         {
           "available": true,
-          "command": "roof.generate",
-          "help": "L'outil Toiture couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
-          "help_id": "guide.roof",
-          "icon": "roof",
-          "id": "roof",
-          "level": "simple",
-          "rank": 70
-        },
-        {
-          "available": true,
           "command": "defect.add",
           "help": "Dessinez d'abord la maison telle qu'elle est, puis ce que vous démolissez et ce que vous construisez : PlanCraft garde les trois états dans le même plan.",
           "help_id": "guide.renovation",
@@ -1443,6 +1459,42 @@
           "help_id": "guide.kitchen",
           "icon": "kitchen",
           "id": "kitchen",
+          "level": "simple",
+          "rank": 30
+        }
+      ]
+    },
+    {
+      "icon": "metier-roof",
+      "id": "roof",
+      "tools": [
+        {
+          "available": true,
+          "command": "roof.generate",
+          "help": "L'outil Toit couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
+          "help_id": "guide.roof",
+          "icon": "roof",
+          "id": "roof",
+          "level": "simple",
+          "rank": 10
+        },
+        {
+          "available": true,
+          "command": "roof_window.place",
+          "help": "L'outil Toit couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
+          "help_id": "guide.roof",
+          "icon": "window",
+          "id": "roof-window",
+          "level": "simple",
+          "rank": 20
+        },
+        {
+          "available": true,
+          "command": "dormer.create",
+          "help": "L'outil Toit couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
+          "help_id": "guide.roof",
+          "icon": "door",
+          "id": "dormer",
           "level": "simple",
           "rank": 30
         }

@@ -160,7 +160,10 @@ error-block-name-taken = Un bloc « { $name } » existe déjà dans la biblioth�
 error-block-not-found = Bloc introuvable : { $block_id }.
 error-blocks-overlap = Des blocs se chevauchent : { $block_ids }.
 error-invalid-block = Fichier de bloc invalide ({ $detail }).
-error-roof-not-found = La toiture « { $roof_id } » n'existe pas.
+error-roof-not-found = { $roof_id ->
+    [none] Ce projet n'a pas de toiture.
+   *[other] La toiture « { $roof_id } » n'existe pas.
+}
 error-no-exterior-walls = Le niveau « { $level_id } » n'a aucun mur extérieur pour porter une toiture.
 error-invalid-slope = La pente d'un pan doit être supérieure à 0° et au plus de 75°.
 error-edge-not-found = La toiture n'a pas de côté numéro { $edge_index }.

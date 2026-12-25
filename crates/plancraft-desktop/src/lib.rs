@@ -888,6 +888,11 @@ impl Desktop {
         let doc = self.doc_or_err()?;
         let mut list = self.execute("level.list", json!({ "doc": doc }))?;
         list["active"] = json!(self.active_level());
+        // Plan de toiture (S24.23) : proposé si le projet a un toit, affiché ou non.
+        list["roof"] = json!({
+            "available": self.project_of_doc(|p| plancraft_commands::view::covered_level(p).is_some()),
+            "shown": self.roof_plan(),
+        });
         Ok(list)
     }
 
@@ -942,6 +947,93 @@ impl Desktop {
         plancraft_commands::view::view(&ws, doc, PLAN_VIEW)
             .ok()?
             .active_level(p)
+    }
+
+    /// Le plan de toiture est affiché (S24.23).
+    fn roof_plan(&self) -> bool {
+        let Some(doc) = &self.doc else {
+            return false;
+        };
+        let ws = self.ws();
+        let Ok(d) = ws.doc(doc) else {
+            return false;
+        };
+        plancraft_commands::view::view(&ws, doc, PLAN_VIEW).is_ok_and(|v| v.shows_roofs(&d.project))
+    }
+
+    /// Montre tous les toits vus de dessus (S24.23), jusqu'au choix d'un niveau.
+    pub fn show_roof_plan(&mut self) -> Result<(), UiError> {
+        let doc = self.doc_or_err()?;
+        self.execute(
+            "view.plan.set",
+            json!({ "doc": doc, "view_id": PLAN_VIEW, "roof_plan": true }),
+        )?;
+        self.sync_tool();
+        Ok(())
+    }
+
+    /// L'outil `name` pose autre chose qu'un toit : le plan de toiture ne montrerait pas l'objet
+    /// posé (S24.23/REQ-06). Un outil sans métier (sélection, symétrie, réseau) y reste.
+    fn off_roof(&self, name: &str) -> bool {
+        name == "place"
+            || name.starts_with("place:")
+            || name.starts_with("block:")
+            || palette::tool(&self.registry, name).is_some_and(|(_, t)| t.trade != "roof")
+    }
+
+    /// Revient du plan de toiture au niveau qu'il couvre.
+    pub(crate) fn leave_roof_plan(&mut self) -> Result<(), UiError> {
+        match self.active_level() {
+            Some(level) if self.roof_plan() => self.set_level(level),
+            _ => Ok(()),
+        }
+    }
+
+    /// Choix du sélecteur de niveau : un identifiant de niveau, ou `roof` pour la toiture.
+    pub fn choose_level(&mut self, choice: &str) -> Result<(), UiError> {
+        if choice == "roof" {
+            return self.show_roof_plan();
+        }
+        let id = choice
+            .parse()
+            .map_err(|_| self.ui_error("level_not_found", "app-no-level", json!({})))?;
+        self.set_level(id)
+    }
+
+    /// Toit et pan sous un point du plan, par `roof.pick` : tous les toits dans le plan de
+    /// toiture, ceux du niveau affiché sinon. Un toit masqué, seul ou avec son métier, est ignoré
+    /// (S24.21/REQ-05) ; le plan de toiture dessine tous les métiers.
+    fn roof_at(&mut self, world: [f64; 2]) -> Option<(ProjectId, u32)> {
+        let doc = self.doc.clone()?;
+        let mut input = json!({ "doc": doc, "point": world });
+        let mut hidden = visibility::hidden(&self.ws(), &doc, PLAN_VIEW);
+        if self.roof_plan() {
+            hidden.trades.clear();
+        } else {
+            input["level_id"] = json!(self.active_level()?);
+        }
+        let hit = self.execute("roof.pick", input).ok()?;
+        let roof: ProjectId = serde_json::from_value(hit["roof_id"].clone()).ok()?;
+        if !hidden.is_empty() && self.project_of_doc(|p| hidden.masked(p).contains(&roof))? {
+            return None;
+        }
+        Some((roof, hit["plane_index"].as_u64()? as u32))
+    }
+
+    /// Lucarne ou fenêtre de toit (S24.23/REQ-06) : le pan cliqué la porte. Faux hors d'un toit.
+    fn on_roof(&mut self, command: &str, params: &mut serde_json::Map<String, Value>) -> bool {
+        if !matches!(command, "dormer.create" | "roof_window.place") {
+            return true;
+        }
+        let at = params
+            .get("position")
+            .and_then(|p| serde_json::from_value(p.clone()).ok());
+        let Some((roof, plane)) = at.and_then(|p| self.roof_at(p)) else {
+            return false;
+        };
+        params.insert("roof_id".into(), json!(roof));
+        params.insert("plane_id".into(), json!(plane));
+        true
     }
 
     /// Change le niveau affiché.
@@ -1062,6 +1154,9 @@ impl Desktop {
     /// métier masqué dans le plan est montré de nouveau (S24.21/REQ-06).
     pub fn set_tool(&mut self, name: &str) -> Result<(), UiError> {
         self.pick_tool(name)?;
+        if self.off_roof(name) {
+            self.leave_roof_plan()?;
+        }
         self.reveal_tool(name)
     }
 
@@ -1598,6 +1693,10 @@ impl Desktop {
                     if let Some(wall) = hit.filter(|w| self.beside_wall(*w, &params)) {
                         params.insert("wall_id".into(), json!(wall));
                     }
+                }
+                if !self.on_roof(command, &mut params) {
+                    self.publish_gesture();
+                    return Err(self.ui_error("no_roof_here", "roof-tool-no-roof", json!({})));
                 }
                 match (command == "material.apply")
                     .then(|| self.brush_refusal(&params))
@@ -2247,6 +2346,10 @@ impl Desktop {
     pub fn sync_tool(&mut self) {
         let shared = self.ws().active_tool.clone();
         if shared == self.shared_seen {
+            // Outil déjà en main quand le plan de toiture s'affiche : lâché (S24.23/REQ-06).
+            if self.off_roof(self.tool.name()) && self.roof_plan() {
+                let _ = self.set_tool(active_tool::SELECT);
+            }
             return;
         }
         self.shared_seen = shared.clone();
@@ -2258,8 +2361,12 @@ impl Desktop {
         if let Some(m) = known {
             fill_brush(&mut at, m);
         }
-        if at.tool != self.tool.name() && self.set_tool(&at.tool).is_err() {
-            self.tool = Tool::Select;
+        if at.tool != self.tool.name() {
+            if self.set_tool(&at.tool).is_err() {
+                self.tool = Tool::Select;
+            }
+        } else if self.off_roof(&at.tool) {
+            let _ = self.leave_roof_plan();
         }
         match &mut self.tool {
             Tool::Wall(t) => t.params = at.params.clone(),
@@ -2837,14 +2944,20 @@ impl Desktop {
             .unwrap_or_default()
     }
 
-    /// Un objet choisi est à un autre niveau que celui du plan (S24.22, arbre par pièce).
+    /// Un objet choisi est à un autre niveau que celui du plan (S24.22, arbre par pièce). Le plan
+    /// de toiture montre les toits de tous les niveaux (S24.23).
     fn selected_elsewhere(&self) -> bool {
         let (ids, shown) = (self.selected_ids(), self.active_level());
+        let roofs = self.roof_plan();
         !ids.is_empty()
             && self
                 .project_of_doc(|p| {
+                    let roof = |id| p.levels.iter().any(|l| l.roofs.iter().any(|r| r.id == id));
                     visibility::objects(p).iter().any(|(id, level, _)| {
-                        level.is_some() && *level != shown && ids.contains(id)
+                        ids.contains(id)
+                            && level.is_some()
+                            && *level != shown
+                            && !(roofs && roof(*id))
                     })
                 })
                 .unwrap_or(false)
@@ -3444,7 +3557,7 @@ impl Desktop {
     /// Toiture sous le point (S15.5/REQ-01) quand le clic ne touche qu'une pièce ou rien : la
     /// toiture couvre les pièces vues de dessus, murs et objets gardent la priorité.
     fn roof_or(&mut self, world: [f64; 2], hit: Option<ProjectId>) -> Option<ProjectId> {
-        let (Some(doc), Some(level)) = (self.doc.clone(), self.active_level()) else {
+        let Some(doc) = self.doc.clone() else {
             return hit;
         };
         let is_room = |ws: &Workspace, id: ProjectId| {
@@ -3458,22 +3571,7 @@ impl Desktop {
         if hit.is_some_and(|id| !is_room(&self.ws(), id)) {
             return hit;
         }
-        let roof = self
-            .execute(
-                "roof.pick",
-                json!({ "doc": doc, "level_id": level, "point": world }),
-            )
-            .ok()
-            .and_then(|o| serde_json::from_value::<ProjectId>(o["roof_id"].clone()).ok());
-        // Toiture masquée, seule ou avec son métier : le clic l'ignore (S24.21/REQ-05).
-        let hidden = visibility::hidden(&self.ws(), &doc, PLAN_VIEW);
-        let shown = |id: &ProjectId| {
-            hidden.is_empty()
-                || self
-                    .project_of_doc(|p| !hidden.masked(p).contains(id))
-                    .unwrap_or(false)
-        };
-        roof.filter(shown).or(hit)
+        self.roof_at(world).map(|(roof, _)| roof).or(hit)
     }
 
     fn pick(&mut self, px: [f64; 2]) -> Option<ProjectId> {
@@ -3820,6 +3918,9 @@ impl Desktop {
     /// Poignées de la toiture sélectionnée (S15.5/REQ-05), au contrat du moteur de poignées :
     /// à passer à [`Desktop::begin_handle`].
     pub fn roof_handles(&mut self) -> Vec<handles::Handle> {
+        if self.selected_elsewhere() {
+            return Vec::new();
+        }
         let (Some((roof, _)), Some(doc)) = (self.selected_roof(), self.doc.clone()) else {
             return Vec::new();
         };
@@ -3833,6 +3934,9 @@ impl Desktop {
     /// (S15.5/REQ-03, REQ-04), puis les poignées : losange pour la pente, carré pour un débord,
     /// cercle pour le faîtage.
     fn roof_overlay_lines(&mut self, frame: &PlanFrame) -> Vec<Vec<[f64; 2]>> {
+        if self.selected_elsewhere() {
+            return Vec::new();
+        }
         let Some((roof, level)) = self.selected_roof() else {
             return Vec::new();
         };

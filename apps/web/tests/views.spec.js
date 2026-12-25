@@ -297,3 +297,70 @@ test("S24.22 : recherche, branches et défilement repartent à zéro à l'ouvert
   await expect(treeRow(page, "electricity")).toHaveAttribute("aria-expanded", "false");
   expect(await page.locator("[data-outline-tree]").evaluate((x) => x.scrollTop)).toBe(0);
 });
+
+test("S24.23 : Toiture dans le choix des niveaux", async ({ page }) => {
+  await start(page);
+  const level = page.locator("[data-level]").first();
+  // REQ-02 : pas de toit, pas d'entrée.
+  await expect(level.locator("option", { hasText: "Toiture" })).toHaveCount(0);
+  await openSample(page);
+  // REQ-01 : au-dessus du dernier niveau.
+  await expect(level.locator("option").last()).toHaveText("Toiture", { timeout: 20_000 });
+  const before = await level.inputValue();
+  await level.selectOption("roof");
+  // REQ-06 : la palette Toiture s'ouvre ; les filtres par métier n'ont rien à filtrer.
+  await expect(page.locator('[data-palette="roof"] [data-tool]')).toHaveText([/Toit/, /Fenêtre de toit/, /Lucarne/]);
+  await expect(page.locator("[data-trade-toggle]")).toHaveCount(0);
+  await level.selectOption(before);
+  await expect(page.locator('[data-palette="roof"]')).toHaveCount(0);
+  await expect(page.locator("[data-trade-toggle]").first()).toBeVisible();
+
+  // Un toit choisi dans l'arbre reste au plan de toiture ; un autre objet en fait sortir, même
+  // au niveau que la toiture couvre.
+  const shown = () => page.evaluate(() => window.plancraft.backend.raw("ui_state").levels.roof.shown);
+  await level.selectOption("roof");
+  await page.locator("[data-outline-group=room]").click();
+  await page.locator('[data-outline-row="roof"]').click();
+  await page.locator("[data-outline-row][data-object][aria-level='2']").last().click();
+  await expect(page.locator("[data-outline-row][aria-selected=true]")).not.toHaveCount(0);
+  expect(await shown()).toBe(true);
+  await page.locator("[data-outline-group=category]").click();
+  await treeRow(page, "structure").click();
+  await treeRow(page, "structure/walls").click();
+  await page.locator("[data-outline-row][data-object][aria-level='3']").first().click();
+  await expect.poll(shown).toBe(false);
+
+  // Un outil d'un autre métier ramène au niveau couvert, du rail comme du clavier.
+  await level.selectOption("roof");
+  await page.locator('[data-trade="structure"]').click();
+  await page.locator('[data-tool="wall"]').click();
+  await expect.poll(shown).toBe(false);
+  await expect(level.locator("option:checked")).toHaveText("Étage");
+  await expect(page.locator('[data-palette="structure"]')).toBeVisible();
+  // L'outil en main est lâché quand la toiture s'affiche.
+  await level.selectOption("roof");
+  await expect(page.locator("[data-active-tool]")).toHaveCount(0);
+  await level.blur();
+  await page.keyboard.press("m");
+  await expect.poll(shown).toBe(false);
+});
+
+test("S24.23 : « Toiture » lisible en fenêtre étroite", async ({ page }) => {
+  await start(page);
+  await openSample(page);
+  const level = page.locator("[data-level]").first();
+  await level.selectOption("roof");
+  await page.setViewportSize({ width: 800, height: 700 });
+  // Largeur donnée à la liste, comparée à celle qu'elle prendrait sans contrainte.
+  const [got, wanted] = await level.evaluate((x) => {
+    const got = x.getBoundingClientRect().width;
+    const free = x.cloneNode(false);
+    free.append(new Option(x.selectedOptions[0].textContent));
+    free.style.cssText = "position: absolute; flex: none; width: max-content";
+    x.parentElement.append(free);
+    const wanted = free.getBoundingClientRect().width;
+    free.remove();
+    return [got, wanted];
+  });
+  expect(got).toBeGreaterThanOrEqual(wanted - 1);
+});

@@ -66,6 +66,7 @@ pub fn help_id_of(id: &str, trade: &str) -> &'static str {
             "electricity" => "guide.electrical",
             "water" => "guide.plumbing",
             "kitchen_bath" => "guide.kitchen",
+            "roof" => "guide.roof",
             "dimensions" => "guide.dimensions",
             "layout" => "guide.sheets",
             "site" => "guide.site",
@@ -527,7 +528,7 @@ impl CommandInfo for HelpSearch {
     const ERRORS: &'static [&'static str] = &[];
     const EXAMPLES: &'static [Example] = &[Example {
         input: r#"{"text": "niveau", "limit": 1}"#,
-        output: r##"{"results": [{"excerpt": "…sous-sol et les combles s'ajoutent dans le panneau Niveaux et calques. Ajouter un niveau Ouvrez le panneau Niveaux et calques : bouton + à droite, ou menu Panneaux.…", "help_id": "guide.levels", "score": 15, "title": "Niveaux"}]}"##,
+        output: r##"{"results": [{"excerpt": "…sous-sol et les combles s'ajoutent dans le panneau Niveaux et calques. Ajouter un niveau Ouvrez le panneau Niveaux et calques : bouton + à droite, ou menu Panneaux.…", "help_id": "guide.levels", "score": 16, "title": "Niveaux"}]}"##,
     }];
 }
 

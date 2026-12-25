@@ -3,11 +3,17 @@
   // registre (`status.palette`), déjà filtrés par le mode ; une pastille par métier, dans l'ordre
   // des jetons (REQ-03), outils triés par rang avec icône, nom et raccourci (REQ-04), outil actif
   // en pastille (REQ-06).
+  import { untrack } from "svelte";
   import Icon from "../Icon.svelte";
   import { currentTrade, tradeColor, tradeKey } from "./rail.js";
 
-  let { trades = [], active = undefined, disabled = false, t, pick } = $props();
+  let { trades = [], active = undefined, roof = false, disabled = false, t, pick } = $props();
   let chosen = $state(undefined);
+  // Toiture choisie dans les niveaux (S24.23/REQ-06) : sa palette s'ouvre, et se referme avec elle.
+  $effect(() => {
+    if (roof) chosen = "roof";
+    else if (untrack(() => chosen) === "roof") chosen = undefined;
+  });
   let shown = $derived(currentTrade(trades, chosen, active));
   let palette = $derived(trades.find((x) => x.id === shown));
 

@@ -187,8 +187,10 @@
         const adding = !add || !selected.includes(id);
         if (adding && node.visible === false) await api.call("view.visibility.set", { view_id: PLAN, show: [id] });
         const out = await api.call("selection.set", { object_ids: [id], mode: add ? "toggle" : "replace" });
-        const to = out?.selection?.find((x) => x.id === id)?.level_id;
-        if (to && to !== level) await api.setLevel(to);
+        const item = out?.selection?.find((x) => x.id === id);
+        // Le plan de toiture montre les toits de tous les niveaux, et eux seuls.
+        const seen = app.levels?.roof?.shown ? item?.category === "roof" : item?.level_id === level;
+        if (item?.level_id && !seen) await api.setLevel(item.level_id);
       })(),
     );
     await readSelection();

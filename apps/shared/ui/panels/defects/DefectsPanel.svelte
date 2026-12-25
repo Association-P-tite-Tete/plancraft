@@ -102,7 +102,7 @@
   function goTo(d) {
     return run(
       (async () => {
-        if (d.level_id !== app.status.level_id) await api.setLevel(d.level_id);
+        if (app.levels?.roof?.shown || d.level_id !== app.status.level_id) await api.setLevel(d.level_id);
         await api.call("selection.set", { object_ids: [d.defect_id] });
         await api.call("view.fit", { view_id: PLAN_VIEW, object_ids: [d.defect_id] });
       })(),

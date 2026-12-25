@@ -340,7 +340,7 @@ pub fn plan_scene(p: &Project) -> Scene {
 }
 
 /// Traits de toiture d'un niveau vus de dessus.
-fn roof_items(p: &Project, level: &plancraft_model::Level) -> Vec<Item> {
+pub(crate) fn roof_items(p: &Project, level: &plancraft_model::Level) -> Vec<Item> {
     let mut out = Vec::new();
     for g in plancraft_geom::roof::level_roofs(p, level) {
         let mut push = |line: Vec<Point>| {
@@ -709,7 +709,7 @@ pub fn roof_overlay(
 }
 
 /// Pente de chaque pan d'une toiture : flèche vers l'égout et valeur.
-fn slope_items(
+pub(crate) fn slope_items(
     g: &plancraft_geom::roof::RoofGeometry,
     level: ProjectId,
     unit: SlopeUnit,

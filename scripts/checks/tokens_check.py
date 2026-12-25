@@ -27,6 +27,7 @@ README_NAMES = {
     "Électricité": "trade.electricity",
     "Eau": "trade.water",
     "Cuisine et bains": "trade.kitchen_bath",
+    "Toiture": "trade.roof",
     "Cotation et vues": "trade.dimensions",
     "Mise en page": "trade.layout",
     "Terrain": "trade.site",
