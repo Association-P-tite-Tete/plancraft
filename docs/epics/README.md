@@ -24,6 +24,6 @@
 - [E21 — Diagnostics et état de l'existant](E21.md) (4 stories)
 - [E22 — Multilingue et localisation](E22.md) (10 stories)
 - [E23 — Règles et conventions par pays](E23.md) (11 stories)
-- [E24 — Parcours complet dans l'interface (bureau et navigateur)](E24.md) (20 stories)
+- [E24 — Parcours complet dans l'interface (bureau et navigateur)](E24.md) (25 stories)
 - [E25 — Démarrage, préférences, aide et distribution](E25.md) (17 stories)
 - [E26 — Qualité : performance, robustesse, bout en bout](E26.md) (5 stories)

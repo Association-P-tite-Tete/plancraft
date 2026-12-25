@@ -10,6 +10,7 @@
   {t}
   lang={app.lang}
   active={app.status?.level_id ?? null}
+  roof={app.levels?.roof}
   stamp={app}
   call={api.call}
   setLevel={(id) => run(api.setLevel(id))}

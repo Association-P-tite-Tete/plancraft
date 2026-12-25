@@ -40,6 +40,7 @@ au registre).
 | Électricité | `#C2410C` |
 | Eau | `#0B6BCB` |
 | Cuisine et bains | `#0F766E` |
+| Toiture | `#7A4B2A` |
 | Cotation et vues | `#6D3FC4` |
 | Mise en page | `#4B5563` |
 | Terrain | `#3F7D20` |
