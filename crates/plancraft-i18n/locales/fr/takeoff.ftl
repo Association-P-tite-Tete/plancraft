@@ -32,6 +32,7 @@ takeoff-category-finish-zone = Revêtement mural
 takeoff-category-partial-demolition = Démolition partielle de mur
 takeoff-category-infill = Rebouchage de baie
 takeoff-category-roofing = Couverture
+takeoff-category-roof-window = Fenêtre de toit
 takeoff-category-flashing = Zinguerie
 takeoff-category-framing = Bois de charpente
 takeoff-category-free-opening = Ouverture libre

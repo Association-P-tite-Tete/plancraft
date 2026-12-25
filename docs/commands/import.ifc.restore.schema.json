@@ -2584,6 +2584,20 @@
             "format": "uuid",
             "type": "string"
           },
+          "open_deg": {
+            "description": "Angle de l'ouvrant dessiné ouvert, en degrés ; absent : fermé (S15.8).",
+            "format": "double",
+            "maximum": 45.0,
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "operation": {
+            "$ref": "#/$defs/RoofWindowOperation",
+            "description": "Façon de s'ouvrir (S15.8)."
+          },
           "plane": {
             "description": "Pan percé : rang du côté de la toiture qui le porte.",
             "format": "uint32",
@@ -2615,6 +2629,26 @@
           "height"
         ],
         "type": "object"
+      },
+      "RoofWindowOperation": {
+        "description": "Ouverture d'une fenêtre de toit (S15.8).",
+        "oneOf": [
+          {
+            "const": "fixed",
+            "description": "Fixe : ne s'ouvre pas.",
+            "type": "string"
+          },
+          {
+            "const": "pivot",
+            "description": "À rotation : l'ouvrant tourne autour de son axe à mi-hauteur.",
+            "type": "string"
+          },
+          {
+            "const": "top_hung",
+            "description": "À projection : l'ouvrant tourne autour de son bord haut.",
+            "type": "string"
+          }
+        ]
       },
       "Room": {
         "additionalProperties": false,

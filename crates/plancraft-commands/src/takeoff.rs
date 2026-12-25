@@ -518,6 +518,27 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
             ));
         }
     }
+    // Fenêtres de toit (S15.8/REQ-08), par type et par dimensions.
+    for w in g
+        .windows
+        .iter()
+        .filter_map(|x| r.windows.iter().find(|w| w.id == x.id))
+    {
+        let line = roof_line(
+            c,
+            level,
+            "roof_window",
+            "",
+            snake(&w.operation).unwrap_or_default(),
+            1.0,
+            "u",
+            w.id,
+        );
+        out.extend(line.map(|l| Line {
+            label: Some(format!("{} × {}", fmt_mm(w.width), fmt_mm(w.height))),
+            ..l
+        }));
+    }
     // Zinguerie : gouttières le long des égouts, interrompues par les lucarnes à cheval ;
     // descentes par tranche de gouttière, un petit tronçon s'écoulant par son voisin.
     let eaves: Vec<f64> = g

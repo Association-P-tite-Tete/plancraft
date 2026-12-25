@@ -751,12 +751,14 @@ pub(crate) fn roofs(
             edges.extend(d.edges.iter().map(|[a, b]| line(*a, *b)));
         }
         for w in &g.windows {
-            let glass: Vec<[f64; 3]> = w
-                .outline
-                .iter()
-                .map(|q| [q[0], q[1], q[2] - 20.0])
-                .collect();
-            solid_face(&glass, frame, id, glazed, faces, &mut Vec::new());
+            for (part, f) in &w.faces {
+                let surface = match part {
+                    crate::roof::WindowPart::Glass => glazed,
+                    _ => None,
+                };
+                solid_face(f, frame, id, surface, faces, &mut Vec::new());
+            }
+            edges.extend(w.edges.iter().map(|[a, b]| line(*a, *b)));
         }
         // Murs prolongés jusqu'à leur lucarne : faces du mur, sans trait aux joints.
         for r in &g.rises {

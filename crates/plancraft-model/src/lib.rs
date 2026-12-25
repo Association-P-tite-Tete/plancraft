@@ -64,14 +64,14 @@ pub use project::{
     PhaseState, PhaseStyle, Pipe, PipeNetwork, PlacedObject, Preferences, Project, ProjectId,
     ProjectInfo, ProjectMaterial, Railing, RailingInfill, RailingKind, RcdType, ReferenceBuilding,
     Regulatory, RegulatoryProfile, Roof, RoofAttachment, RoofEdge, RoofEdgeKind, RoofShape,
-    RoofWindow, Room, RoomState, RoomUsage, SavedView, Section, Shutter, ShutterBox, ShutterKind,
-    Site, SiteFeature, SiteFeatureKind, SitePlan, SketchBlock, Slab, SlabBasis, SlabOpening,
-    SlabOpeningUsage, Stair, StairShape, SunSetting, TakeoffShape, TextAlign, TextAnnotation,
-    TextureTransform, TimberSection, Timestamp, Underlay, VectorLayer, VectorPath, VectorUnderlay,
-    ViewAnnotations, ViewDimensions, ViewPhase, Wall, WallAlignment, WallCategory, WallFinishZone,
-    WallLayer, WallShape, WallSide, WallType, Weighting, WindowSetting, Worktop, ZoneSegment,
-    DEFAULT_DROP_CEILING_THICKNESS, DEFAULT_FLOOR_THICKNESS, DEFAULT_MIN_CUT, DEFAULT_VIEW_SCALE,
-    DEFAULT_WALL_THICKNESS, MIN_POCKET_WALL, PERSONAL_FIELDS,
+    RoofWindow, RoofWindowOperation, Room, RoomState, RoomUsage, SavedView, Section, Shutter,
+    ShutterBox, ShutterKind, Site, SiteFeature, SiteFeatureKind, SitePlan, SketchBlock, Slab,
+    SlabBasis, SlabOpening, SlabOpeningUsage, Stair, StairShape, SunSetting, TakeoffShape,
+    TextAlign, TextAnnotation, TextureTransform, TimberSection, Timestamp, Underlay, VectorLayer,
+    VectorPath, VectorUnderlay, ViewAnnotations, ViewDimensions, ViewPhase, Wall, WallAlignment,
+    WallCategory, WallFinishZone, WallLayer, WallShape, WallSide, WallType, Weighting,
+    WindowSetting, Worktop, ZoneSegment, DEFAULT_DROP_CEILING_THICKNESS, DEFAULT_FLOOR_THICKNESS,
+    DEFAULT_MIN_CUT, DEFAULT_VIEW_SCALE, DEFAULT_WALL_THICKNESS, MIN_POCKET_WALL, PERSONAL_FIELDS,
 };
 pub use room_label::{RoomLabelField, RoomLabelFont, RoomLabelStyle, DEFAULT_ROOM_LABEL_MM};
 pub use schedule::{

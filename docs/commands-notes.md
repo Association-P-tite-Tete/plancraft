@@ -37,7 +37,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
   identifiants les ajoute à l'entrée enregistrée pour que le rejeu les réutilise.
 - Exemples : exécutés en CI sur un espace de travail neuf, avec une horloge et un aléa fixes ;
   une entrée qui vise `doc-1` trouve ouvert un projet neuf « Maison » (`maison.plancraft` dans
-  l'appel CLI). Les identifiants affichés sont donc fixes, ceux d'un vrai appel diffèrent.
+  l'appel CLI), avec l'image, le mur ou la fenêtre de toit que l'exemple vise. Les identifiants affichés sont donc fixes, ceux d'un vrai appel diffèrent.
 
 # Domaine command : Registre
 
@@ -3781,9 +3781,16 @@ Fenêtres posées dans la pente d'un pan, qu'elles percent (S15.1).
 
 ## roof_window.place
 
-- En bref : entrée `{doc, roof_id, plane_id, position: [x, y], width_mm, height_mm, window_id?}` ; `position` = centre en plan, largeur le long de l'égout, hauteur dans la pente (emprise en plan : hauteur × cos de la pente) ; sortie `{window_id}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, roof_id, plane_id, position: [x, y], width_mm, height_mm, operation?, open_deg?, window_id?}` ; `operation` = `fixed` (défaut), `pivot` (à rotation, axe à mi-hauteur) ou `top_hung` (à projection, axe en haut) ; `open_deg` = ouvrant dessiné ouvert, de 0 à 45°, refusé sur une fenêtre fixe ; `position` = centre en plan, largeur le long de l'égout, hauteur dans la pente (emprise en plan : hauteur × cos de la pente) ; sortie `{window_id}` ; inverse : `roof.restore`
 - Erreurs : `doc_not_found`, `roof_not_found`, `opening_out_of_plane`, `no_exterior_walls`, `invalid_input`
-- Story : S15.1
+- Story : S15.1, S15.8
+
+## roof_window.update
+
+- En bref : entrée `{doc, window_id, plane_id?, position?, width_mm?, height_mm?, operation?, open_deg?}` (champs de `roof_window.place`, absents : inchangés) ; `open_deg: 0` ou `operation: "fixed"` referme la fenêtre ; sortie `{window_id}` ; inverse : `roof.restore`
+- L'angle d'ouverture sert au dessin : ni les surfaces ni les métrés n'en dépendent
+- Erreurs : `doc_not_found`, `window_not_found`, `opening_out_of_plane`, `no_exterior_walls`, `invalid_input`
+- Story : S15.8
 
 ## roof_window.delete
 

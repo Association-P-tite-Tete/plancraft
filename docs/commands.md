@@ -111,7 +111,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Rendus haute définition (`render.*`) | [`render.image`](#renderimage), [`render.panorama`](#renderpanorama) |
 | Revision_table (`revision_table.*`) | [`revision_table.place`](#revision_tableplace) |
 | Toitures (`roof.*`) | [`roof.delete`](#roofdelete), [`roof.edge.set`](#roofedgeset), [`roof.generate`](#roofgenerate), [`roof.handles`](#roofhandles), [`roof.list`](#rooflist), [`roof.pick`](#roofpick), [`roof.plane.update`](#roofplaneupdate), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
-| Fenêtres de toit (`roof_window.*`) | [`roof_window.delete`](#roof_windowdelete), [`roof_window.place`](#roof_windowplace) |
+| Fenêtres de toit (`roof_window.*`) | [`roof_window.delete`](#roof_windowdelete), [`roof_window.place`](#roof_windowplace), [`roof_window.update`](#roof_windowupdate) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Étiquettes de pièces (`room_label.*`) | [`room_label.list`](#room_labellist), [`room_label.move`](#room_labelmove), [`room_label.restore`](#room_labelrestore), [`room_label.style`](#room_labelstyle) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist), [`rules.packs.list`](#rulespackslist), [`rules.packs.load`](#rulespacksload) |
@@ -11197,6 +11197,7 @@ Fenêtres posées dans la pente d'un pan, qu'elles percent (S15.1).
 | --- | --- | --- |
 | `roof_window.delete` | write | Retire une fenêtre de toit ; le pan n'est plus percé. |
 | `roof_window.place` | write | Perce un pan de toiture d'une fenêtre de toit aux dimensions données. |
+| `roof_window.update` | write | Modifie une fenêtre de toit : pan, position, dimensions, type et angle d'ouverture. |
 
 ### `roof_window.delete`
 
@@ -11225,9 +11226,9 @@ Schéma : [`commands/roof_window.delete.schema.json`](commands/roof_window.delet
 
 **write** : Perce un pan de toiture d'une fenêtre de toit aux dimensions données.
 
-- En bref : entrée `{doc, roof_id, plane_id, position: [x, y], width_mm, height_mm, window_id?}` ; `position` = centre en plan, largeur le long de l'égout, hauteur dans la pente (emprise en plan : hauteur × cos de la pente) ; sortie `{window_id}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, roof_id, plane_id, position: [x, y], width_mm, height_mm, operation?, open_deg?, window_id?}` ; `operation` = `fixed` (défaut), `pivot` (à rotation, axe à mi-hauteur) ou `top_hung` (à projection, axe en haut) ; `open_deg` = ouvrant dessiné ouvert, de 0 à 45°, refusé sur une fenêtre fixe ; `position` = centre en plan, largeur le long de l'égout, hauteur dans la pente (emprise en plan : hauteur × cos de la pente) ; sortie `{window_id}` ; inverse : `roof.restore`
 - Erreurs : `doc_not_found`, `roof_not_found`, `opening_out_of_plane`, `no_exterior_walls`, `invalid_input`
-- Story : S15.1
+- Story : S15.1, S15.8
 
 Entrée :
 
@@ -11235,6 +11236,8 @@ Entrée :
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
 | `height_mm` | nombre | oui | Hauteur dans la pente, en mm. |
+| `open_deg` | nombre ou `null` (min 0.0, max 45.0) | non | Angle de l'ouvrant dessiné ouvert, de 0 à 45° ; refusé sur une fenêtre fixe. |
+| `operation` | `fixed`, `pivot`, `top_hung` ou `null` | non | `fixed` (défaut), `pivot` (à rotation) ou `top_hung` (à projection). |
 | `plane_id` | entier (min 0) | oui | Numéro du côté qui porte le pan percé. |
 | `position` | tableau de nombre | oui | Centre de la fenêtre, en plan `[x, y]`. |
 | `roof_id` | texte | oui |  |
@@ -11250,6 +11253,52 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `no_exterior_walls`, `opening_out_of_plane`, `roof_not_found`.
 
 Schéma : [`commands/roof_window.place.schema.json`](commands/roof_window.place.schema.json)
+
+### `roof_window.update`
+
+**write** : Modifie une fenêtre de toit : pan, position, dimensions, type et angle d'ouverture.
+
+- En bref : entrée `{doc, window_id, plane_id?, position?, width_mm?, height_mm?, operation?, open_deg?}` (champs de `roof_window.place`, absents : inchangés) ; `open_deg: 0` ou `operation: "fixed"` referme la fenêtre ; sortie `{window_id}` ; inverse : `roof.restore`
+- L'angle d'ouverture sert au dessin : ni les surfaces ni les métrés n'en dépendent
+- Erreurs : `doc_not_found`, `window_not_found`, `opening_out_of_plane`, `no_exterior_walls`, `invalid_input`
+- Story : S15.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `height_mm` | nombre ou `null` | non | Hauteur dans la pente, en mm. |
+| `open_deg` | nombre ou `null` (min 0.0, max 45.0) | non | Angle de l'ouvrant dessiné ouvert, de 0 à 45° ; refusé sur une fenêtre fixe. |
+| `operation` | `fixed`, `pivot`, `top_hung` ou `null` | non | `fixed` (défaut), `pivot` (à rotation) ou `top_hung` (à projection). |
+| `plane_id` | entier ou `null` (min 0) | non | Numéro du côté qui porte le pan percé. |
+| `position` | tableau de nombre ou `null` | non | Centre de la fenêtre, en plan `[x, y]`. |
+| `width_mm` | nombre ou `null` | non | Largeur le long de l'égout, en mm. |
+| `window_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `window_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `no_exterior_walls`, `opening_out_of_plane`, `window_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command roof_window.update '{"open_deg":30,"operation":"pivot","window_id":"01a24f84-4c00-7000-8000-0000000000f1"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "window_id": "01a24f84-4c00-7000-8000-0000000000f1"
+}
+```
+
+Schéma : [`commands/roof_window.update.schema.json`](commands/roof_window.update.schema.json)
 
 ## Pièces (`room.*`)
 

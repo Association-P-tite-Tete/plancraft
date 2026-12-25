@@ -47,6 +47,7 @@ error-material-not-found = Le matériau « { $material_id } » n'existe pas.
 error-wall-face-not-found = Aucune face de mur ne correspond : le mur « { $wall_id } » n'existe pas.
 error-lining-not-found = Le doublage « { $lining_id } » n'existe pas.
 error-opening-not-found = L'ouverture « { $opening_id } » n'existe pas.
+error-window-not-found = La fenêtre de toit « { $window_id } » n'existe pas.
 error-opening-out-of-wall = L'ouverture dépasse du mur ({ $length } mm de long).
 error-opening-overlap = L'ouverture chevauche l'ouverture « { $opening_id } » du même mur.
 error-wall-too-thin = Mur trop mince ({ $thickness } mm) : il faut au moins { $minimum } mm pour un galandage.

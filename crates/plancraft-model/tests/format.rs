@@ -2124,6 +2124,8 @@ fn s15_1_toitures_par_pans_v49() {
             position: [4000.0, 6000.0],
             width: 780.0,
             height: 980.0,
+            operation: Default::default(),
+            open_deg: None,
         }],
         ..simple
     };

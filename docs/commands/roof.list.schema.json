@@ -690,6 +690,45 @@
         ],
         "type": "object"
       },
+      "ListedWindow": {
+        "description": "Fenêtre de toit calculée.",
+        "properties": {
+          "footprint": {
+            "description": "Emprise percée dans le pan, en plan.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "open_deg": {
+            "description": "Angle d'ouverture dessiné, en degrés ; absent : fermée.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "operation": {
+            "$ref": "#/$defs/RoofWindowOperation"
+          }
+        },
+        "required": [
+          "id",
+          "footprint",
+          "operation"
+        ],
+        "type": "object"
+      },
       "MemberKind": {
         "description": "Type de pièce de charpente.",
         "oneOf": [
@@ -943,7 +982,7 @@
           "windows": {
             "description": "Fenêtres de toit calculées.",
             "items": {
-              "$ref": "#/$defs/ListedOpening"
+              "$ref": "#/$defs/ListedWindow"
             },
             "type": "array"
           }
@@ -1050,6 +1089,20 @@
             "format": "uuid",
             "type": "string"
           },
+          "open_deg": {
+            "description": "Angle de l'ouvrant dessiné ouvert, en degrés ; absent : fermé (S15.8).",
+            "format": "double",
+            "maximum": 45.0,
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "operation": {
+            "$ref": "#/$defs/RoofWindowOperation",
+            "description": "Façon de s'ouvrir (S15.8)."
+          },
           "plane": {
             "description": "Pan percé : rang du côté de la toiture qui le porte.",
             "format": "uint32",
@@ -1081,6 +1134,26 @@
           "height"
         ],
         "type": "object"
+      },
+      "RoofWindowOperation": {
+        "description": "Ouverture d'une fenêtre de toit (S15.8).",
+        "oneOf": [
+          {
+            "const": "fixed",
+            "description": "Fixe : ne s'ouvre pas.",
+            "type": "string"
+          },
+          {
+            "const": "pivot",
+            "description": "À rotation : l'ouvrant tourne autour de son axe à mi-hauteur.",
+            "type": "string"
+          },
+          {
+            "const": "top_hung",
+            "description": "À projection : l'ouvrant tourne autour de son bord haut.",
+            "type": "string"
+          }
+        ]
       },
       "TimberSection": {
         "additionalProperties": false,

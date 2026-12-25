@@ -30,6 +30,7 @@
     {"category": "partial_demolition", "unit": "m3", "trade": "demolition"},
     {"category": "infill", "unit": "m3", "trade": "structure"},
     {"category": "roofing", "unit": "m2", "trade": "roofing"},
+    {"category": "roof_window", "unit": "u", "trade": "roofing"},
     {"category": "flashing", "unit": "ml", "trade": "roofing", "downpipe_every_m": 12},
     {"category": "framing", "unit": "ml", "trade": "framing"}
   ]

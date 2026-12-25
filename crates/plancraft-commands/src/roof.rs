@@ -23,7 +23,7 @@ use plancraft_geom::roof::{compute, default_edges, RoofError, RoofGeometry};
 use plancraft_geom::roof_skeleton::ArcKind;
 use plancraft_model::{
     CeilingPlane, Dormer, DormerKind, DormerPlacement, Level, Opening, OpeningKind, Project,
-    ProjectId, Roof, RoofEdge, RoofEdgeKind, RoofShape, RoofWindow, WallSide,
+    ProjectId, Roof, RoofEdge, RoofEdgeKind, RoofShape, RoofWindow, RoofWindowOperation, WallSide,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -43,6 +43,8 @@ pub const DEFAULT_EAVE: f64 = 400.0;
 pub const DEFAULT_VERGE: f64 = 200.0;
 /// Épaisseur de complexe par défaut, en mm.
 pub const DEFAULT_THICKNESS: f64 = 250.0;
+/// Plus grand angle d'ouverture dessiné d'une fenêtre de toit, en degrés.
+const MAX_OPEN_DEG: f64 = 45.0;
 /// Pente admise, en degrés.
 const PITCH_RANGE: std::ops::RangeInclusive<f64> = 1.0..=80.0;
 
@@ -551,6 +553,18 @@ pub struct ListedOpening {
     pub footprint: Vec<[f64; 2]>,
 }
 
+/// Fenêtre de toit calculée.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListedWindow {
+    pub id: ProjectId,
+    /// Emprise percée dans le pan, en plan.
+    pub footprint: Vec<[f64; 2]>,
+    pub operation: RoofWindowOperation,
+    /// Angle d'ouverture dessiné, en degrés ; absent : fermée.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open_deg: Option<f64>,
+}
+
 /// Mur pignon prolongé.
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct ListedGable {
@@ -574,7 +588,7 @@ pub struct RoofComputed {
     /// Lucarnes calculées (une lucarne hors de son pan est absente et signalée).
     pub dormers: Vec<ListedOpening>,
     /// Fenêtres de toit calculées.
-    pub windows: Vec<ListedOpening>,
+    pub windows: Vec<ListedWindow>,
     /// Faîtage `[[x, y, z], [x, y, z]]` sur le dessus des pans.
     pub ridge: [[f64; 3]; 2],
     /// Altitude de la sous-face au droit de la face extérieure des murs, en mm.
@@ -665,7 +679,12 @@ impl RoofComputed {
             windows: g
                 .windows
                 .iter()
-                .map(|w| opening(w.id, &w.footprint))
+                .map(|w| ListedWindow {
+                    id: w.id,
+                    footprint: w.footprint.clone(),
+                    operation: w.operation,
+                    open_deg: w.open_deg,
+                })
                 .collect(),
             ridge: g.ridge,
             eave_z: g.eave_z,
@@ -1462,6 +1481,13 @@ pub struct WindowPlaceInput {
     pub width_mm: f64,
     /// Hauteur dans la pente, en mm.
     pub height_mm: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// `fixed` (défaut), `pivot` (à rotation) ou `top_hung` (à projection).
+    pub operation: Option<RoofWindowOperation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Angle de l'ouvrant dessiné ouvert, de 0 à 45° ; refusé sur une fenêtre fixe.
+    #[schemars(range(min = 0.0, max = 45.0))]
+    pub open_deg: Option<f64>,
     /// Identifiant imposé (rejeu) ; par défaut un nouveau.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub window_id: Option<ProjectId>,
@@ -1487,13 +1513,45 @@ impl CommandInfo for RoofWindowPlace {
     ];
 }
 
+/// Pose la fenêtre `w` (nouvelle ou modifiée) sur la toiture `(li, ri)` ; refusée si elle sort de
+/// son pan ou si son angle d'ouverture n'a pas de sens.
+fn put_window(
+    command: &str,
+    p: &mut Project,
+    doc: String,
+    li: usize,
+    ri: usize,
+    mut w: RoofWindow,
+) -> Result<Inverse, CommandError> {
+    check_size(command, w.width, w.height)?;
+    if let Some(a) = w.open_deg {
+        let fixed = w.operation == RoofWindowOperation::Fixed;
+        if !(0.0..=MAX_OPEN_DEG).contains(&a) || (fixed && a > 0.0) {
+            return Err(invalid(command, "/open_deg"));
+        }
+    }
+    // Fermée : rien à noter.
+    w.open_deg = w.open_deg.filter(|a| *a > 0.0);
+    let mut r = p.levels[li].roofs[ri].clone();
+    let id = w.id;
+    match r.windows.iter().position(|x| x.id == id) {
+        Some(k) => r.windows[k] = w,
+        None => r.windows.push(w),
+    }
+    let g = geometry(p, &p.levels[li], &r)?;
+    if !g.windows.iter().any(|w| w.id == id) {
+        return Err(CommandError::new("opening_out_of_plane").param("opening_id", id.to_string()));
+    }
+    let (_, inverse) = replace(p, doc, li, ri, r)?;
+    Ok(inverse)
+}
+
 impl Mutation<Workspace> for RoofWindowPlace {
     fn run(
         &self,
         input: WindowPlaceInput,
         ws: &mut Workspace,
     ) -> Result<Done<WindowOutput>, CommandError> {
-        check_size(Self::NAME, input.width_mm, input.height_mm)?;
         let fresh = ws.new_id();
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let (li, ri) = find(p, input.roof_id).ok_or_else(|| roof_not_found(input.roof_id))?;
@@ -1501,21 +1559,16 @@ impl Mutation<Workspace> for RoofWindowPlace {
         if id_taken(p, id) {
             return Err(invalid(Self::NAME, "/window_id"));
         }
-        let mut r = p.levels[li].roofs[ri].clone();
-        r.windows.push(RoofWindow {
+        let w = RoofWindow {
             id,
             plane: input.plane_id,
             position: input.position,
             width: input.width_mm,
             height: input.height_mm,
-        });
-        let g = geometry(p, &p.levels[li], &r)?;
-        if !g.windows.iter().any(|w| w.id == id) {
-            return Err(
-                CommandError::new("opening_out_of_plane").param("opening_id", id.to_string())
-            );
-        }
-        let (_, inverse) = replace(p, input.doc, li, ri, r)?;
+            operation: input.operation.unwrap_or_default(),
+            open_deg: input.open_deg,
+        };
+        let inverse = put_window(Self::NAME, p, input.doc, li, ri, w)?;
         Ok(Done {
             output: WindowOutput { window_id: id },
             inverse,
@@ -1526,6 +1579,85 @@ impl Mutation<Workspace> for RoofWindowPlace {
         let mut v = input.clone();
         v["window_id"] = Value::String(output.window_id.to_string());
         v
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WindowUpdateInput {
+    /// Document visé.
+    pub doc: String,
+    pub window_id: ProjectId,
+    /// Numéro du côté qui porte le pan percé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plane_id: Option<u32>,
+    /// Centre de la fenêtre, en plan `[x, y]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<[f64; 2]>,
+    /// Largeur le long de l'égout, en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width_mm: Option<f64>,
+    /// Hauteur dans la pente, en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// `fixed` (défaut), `pivot` (à rotation) ou `top_hung` (à projection).
+    pub operation: Option<RoofWindowOperation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Angle de l'ouvrant dessiné ouvert, de 0 à 45° ; refusé sur une fenêtre fixe.
+    #[schemars(range(min = 0.0, max = 45.0))]
+    pub open_deg: Option<f64>,
+}
+
+pub struct RoofWindowUpdate;
+impl CommandInfo for RoofWindowUpdate {
+    type Input = WindowUpdateInput;
+    type Output = WindowOutput;
+    const NAME: &'static str = "roof_window.update";
+    const EXAMPLES: &'static [crate::Example] = &[crate::Example {
+        input: r#"{"doc": "doc-1", "window_id": "01a24f84-4c00-7000-8000-0000000000f1", "operation": "pivot", "open_deg": 30}"#,
+        output: r#"{"window_id": "01a24f84-4c00-7000-8000-0000000000f1"}"#,
+    }];
+    const SUMMARY_KEY: &'static str = "roof-window-update-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "window_not_found",
+        "opening_out_of_plane",
+        "no_exterior_walls",
+        "invalid_input",
+    ];
+}
+
+impl Mutation<Workspace> for RoofWindowUpdate {
+    fn run(
+        &self,
+        input: WindowUpdateInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<WindowOutput>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let (li, ri, wi) = find_window(p, input.window_id).ok_or_else(|| {
+            CommandError::new("window_not_found")
+                .param("window_id", input.window_id.to_string())
+                .at("/window_id")
+        })?;
+        let mut w = p.levels[li].roofs[ri].windows[wi].clone();
+        w.plane = input.plane_id.unwrap_or(w.plane);
+        w.position = input.position.unwrap_or(w.position);
+        w.width = input.width_mm.unwrap_or(w.width);
+        w.height = input.height_mm.unwrap_or(w.height);
+        w.operation = input.operation.unwrap_or(w.operation);
+        // Une fenêtre qui devient fixe se referme.
+        let kept = w
+            .open_deg
+            .filter(|_| w.operation != RoofWindowOperation::Fixed);
+        w.open_deg = input.open_deg.or(kept);
+        let inverse = put_window(Self::NAME, p, input.doc, li, ri, w)?;
+        Ok(Done {
+            output: WindowOutput {
+                window_id: input.window_id,
+            },
+            inverse,
+        })
     }
 }
 
@@ -1826,6 +1958,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(DormerUpdate)?;
     reg.register_mutation(DormerDelete)?;
     reg.register_mutation(RoofWindowPlace)?;
+    reg.register_mutation(RoofWindowUpdate)?;
     reg.register_mutation(RoofWindowDelete)?;
     reg.register_query(RoofList)?;
     reg.register_query(RoofPick)?;

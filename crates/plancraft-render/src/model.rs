@@ -370,6 +370,9 @@ fn roof_items(p: &Project, level: &plancraft_model::Level) -> Vec<Item> {
             }
             push(closed);
         }
+        for [a, b] in g.windows.iter().flat_map(|w| w.symbol()) {
+            push(vec![a, b]);
+        }
         // Faîtage et arêtiers des lucarnes.
         for (_, [a, b]) in g.dormers.iter().flat_map(|d| &d.lines) {
             push(vec![[a[0], a[1]], [b[0], b[1]]]);

@@ -98,8 +98,8 @@ impl Conversation for ExampleAssistant {
 }
 
 /// Espace de travail neuf des exemples ; une entrée qui vise le document `doc-1` le trouve
-/// ouvert : projet « Maison » créé par `project.new`, avec une image ou un mur si l'exemple en
-/// vise un.
+/// ouvert : projet « Maison » créé par `project.new`, avec une image, un mur ou une fenêtre de
+/// toit si l'exemple en vise un.
 pub fn example_workspace(
     reg: &Registry<Workspace>,
     input: &Value,
@@ -128,6 +128,29 @@ pub fn example_workspace(
             reg.execute_from(
                 "wall.create",
                 json!({ "doc": EXAMPLE_DOC, "level_id": level_id, "points": [[0, 0], [4000, 0]] }),
+                &mut ws,
+                Origin::Cli,
+            )?;
+        }
+        // Une fenêtre de toit visée : elle est posée, sous cet identifiant, sur une toiture à
+        // deux pans.
+        if let Some(window_id) = input.get("window_id") {
+            let level_id = ws.docs[EXAMPLE_DOC].project.levels[0].id;
+            reg.execute_from(
+                "wall.create",
+                json!({ "doc": EXAMPLE_DOC, "level_id": level_id, "points": [[0, 0], [8000, 0], [8000, 6000], [0, 6000]], "closed": true }),
+                &mut ws,
+                Origin::Cli,
+            )?;
+            let roof = reg.execute_from(
+                "roof.generate",
+                json!({ "doc": EXAMPLE_DOC, "level_id": level_id, "shape": "gable", "pitch_deg": 40, "ridge_direction_deg": 0 }),
+                &mut ws,
+                Origin::Cli,
+            )?;
+            reg.execute_from(
+                "roof_window.place",
+                json!({ "doc": EXAMPLE_DOC, "roof_id": roof.output["roof_id"], "plane_id": 0, "position": [4000, 1500], "width_mm": 780, "height_mm": 980, "window_id": window_id }),
                 &mut ws,
                 Origin::Cli,
             )?;

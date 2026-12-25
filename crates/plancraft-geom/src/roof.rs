@@ -24,7 +24,7 @@
 
 use plancraft_model::{
     CeilingPlane, DormerKind, DormerPlacement, Level, Project, ProjectId, Roof, RoofEdgeKind,
-    RoofShape, Wall, WallCategory, WallSide,
+    RoofShape, RoofWindowOperation, Wall, WallCategory, WallSide,
 };
 
 use crate::roof_skeleton::{self as sk, ArcKind, SkelEdge};
@@ -479,9 +479,46 @@ pub struct WindowGeometry {
     pub id: ProjectId,
     /// Côté qui porte le pan percé.
     pub plane: usize,
-    /// Contour du vitrage, sur le dessus du pan (trigonométrique vu de dessus).
+    /// Contour extérieur du châssis fermé, sur le dessus du pan (trigonométrique vu de dessus).
     pub outline: Vec<P3>,
     pub footprint: Vec<Point>,
+    pub operation: RoofWindowOperation,
+    /// Angle d'ouverture dessiné, en degrés ; absent : fermée.
+    pub open_deg: Option<f64>,
+    /// Faces du cadre, de l'ouvrant (absent d'une fenêtre fixe) et du vitrage, sommets dans le
+    /// sens trigonométrique vus de l'extérieur du solide ; l'ouvrant et son vitrage sont tournés
+    /// de l'angle d'ouverture (S15.8/REQ-04, REQ-05).
+    pub faces: Vec<(WindowPart, Vec<P3>)>,
+    /// Traits du dessin : tour du cadre et tour du vitrage.
+    pub edges: Vec<[P3; 2]>,
+}
+
+/// Pièce d'une fenêtre de toit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowPart {
+    /// Cadre fixé au toit.
+    Frame,
+    /// Cadre mobile qui porte le vitrage.
+    Sash,
+    Glass,
+}
+
+impl WindowGeometry {
+    /// Symbole en plan, en plus du contour (S15.8/REQ-07) : l'axe à mi-hauteur pour une rotation ;
+    /// deux traits des coins hauts, où est l'axe, au milieu du bas pour une projection.
+    pub fn symbol(&self) -> Vec<[Point; 2]> {
+        let mid = |a: Point, b: Point| [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+        // Bas gauche, bas droit, haut droit, haut gauche.
+        let q = |k: usize| [self.outline[k][0], self.outline[k][1]];
+        match self.operation {
+            RoofWindowOperation::Fixed => Vec::new(),
+            RoofWindowOperation::Pivot => vec![[mid(q(0), q(3)), mid(q(1), q(2))]],
+            RoofWindowOperation::TopHung => {
+                let low = mid(q(0), q(1));
+                vec![[q(3), low], [q(2), low]]
+            }
+        }
+    }
 }
 
 /// Toiture calculée.
@@ -2111,12 +2148,95 @@ pub fn window(
         .iter()
         .map(|q| [q[0], q[1], pan.top(*q)])
         .collect();
+    // Repère du châssis : `s` le long de l'égout, `v` vers le haut de la pente et `n` vers le ciel,
+    // depuis le centre, sur le dessus du pan.
+    let sin = pan.slope_deg.to_radians().sin();
+    let z0 = pan.top(w.position);
+    let p3 = |[s, v, n]: P3| {
+        let u = v * cos - n * sin;
+        let q = at(s, u);
+        [q[0], q[1], z0 + v * sin + n * cos]
+    };
+    let (a, h) = (w.width / 2.0, w.height / 2.0);
+    let member = |full: f64| full.min(w.width / 8.0).min(w.height / 8.0);
+    let (frame, sash) = (member(WINDOW_FRAME), member(WINDOW_SASH));
+    let fixed = w.operation == RoofWindowOperation::Fixed;
+    // Rotation de l'ouvrant : le bas s'écarte vers l'extérieur.
+    let axis = if w.operation == RoofWindowOperation::TopHung {
+        h - frame
+    } else {
+        0.0
+    };
+    let (so, co) = if fixed {
+        (0.0, 1.0)
+    } else {
+        w.open_deg.unwrap_or(0.0).to_radians().sin_cos()
+    };
+    let turned = |[s, v, n]: P3| {
+        let r = v - axis;
+        [s, axis + r * co + n * so, n * co - r * so]
+    };
+    let mut faces = Vec::new();
+    let mut edges = Vec::new();
+    // Quatre pièces d'un cadre de demi-dimensions `(a, h)`, de largeur `m`, entre `n0` et `n1`.
+    let ring = |a: f64, h: f64, m: f64, n: [f64; 2]| {
+        [
+            [[-a, a], [-h, m - h], n],
+            [[-a, a], [h - m, h], n],
+            [[-a, m - a], [m - h, h - m], n],
+            [[a - m, a], [m - h, h - m], n],
+        ]
+    };
+    for b in ring(a, h, frame, [-60.0, 20.0]) {
+        faces.extend(box_faces(b).map(|f| (WindowPart::Frame, f.map(p3).to_vec())));
+    }
+    let (mut ga, mut gh) = (a - frame, h - frame);
+    if !fixed {
+        for b in ring(ga, gh, sash, [-50.0, 15.0]) {
+            faces.extend(
+                box_faces(b).map(|f| (WindowPart::Sash, f.map(|q| p3(turned(q))).to_vec())),
+            );
+        }
+        (ga, gh) = (ga - sash, gh - sash);
+    }
+    let pane = [[-ga, ga], [-gh, gh], [-20.0 - WINDOW_GLASS, -20.0]];
+    faces.extend(box_faces(pane).map(|f| (WindowPart::Glass, f.map(|q| p3(turned(q))).to_vec())));
+    let rect = |a: f64, h: f64, n: f64| [[-a, -h, n], [a, -h, n], [a, h, n], [-a, h, n]];
+    edges.extend(ring_edges(&rect(a, h, 20.0).map(p3)));
+    edges.extend(ring_edges(&rect(ga, gh, -20.0).map(|q| p3(turned(q)))));
+    if so > 1e-9 {
+        edges.extend(ring_edges(
+            &rect(a - frame, h - frame, 15.0).map(|q| p3(turned(q))),
+        ));
+    }
     Some(WindowGeometry {
         id: w.id,
         plane: w.plane as usize,
         outline,
         footprint,
+        operation: w.operation,
+        open_deg: w.open_deg,
+        faces,
+        edges,
     })
+}
+
+/// Largeur vue du cadre et de l'ouvrant d'une fenêtre de toit, et épaisseur de son vitrage, en mm.
+const WINDOW_FRAME: f64 = 45.0;
+const WINDOW_SASH: f64 = 50.0;
+const WINDOW_GLASS: f64 = 12.0;
+
+/// Faces d'une boîte `[x, y, z]` donnée par ses intervalles, vers l'extérieur.
+fn box_faces([x, y, z]: [[f64; 2]; 3]) -> [[P3; 4]; 6] {
+    let c = |i: usize, j: usize, k: usize| [x[i], y[j], z[k]];
+    [
+        [c(0, 0, 1), c(1, 0, 1), c(1, 1, 1), c(0, 1, 1)],
+        [c(0, 0, 0), c(0, 1, 0), c(1, 1, 0), c(1, 0, 0)],
+        [c(0, 0, 0), c(1, 0, 0), c(1, 0, 1), c(0, 0, 1)],
+        [c(1, 1, 0), c(0, 1, 0), c(0, 1, 1), c(1, 1, 1)],
+        [c(0, 1, 0), c(0, 0, 0), c(0, 0, 1), c(0, 1, 1)],
+        [c(1, 0, 0), c(1, 1, 0), c(1, 1, 1), c(1, 0, 1)],
+    ]
 }
 
 fn newell(pts: &[P3]) -> P3 {
