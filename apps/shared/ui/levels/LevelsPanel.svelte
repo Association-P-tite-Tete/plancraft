@@ -5,9 +5,10 @@
   // visibilité dans la vue plan, verrou, sélection rangée sur un calque. Chaque action est une
   // commande du registre (`call`, soit `ui_call`), donc annulable (INV-1, INV-3) ; aucune
   // logique propre au panneau en dehors de `levels.js`.
+  import Icon from "../Icon.svelte";
   import { sortDesc, propose, parseLength, parseElevation, meters, neighbours, ghostChoice, visibleIn } from "./levels.js";
 
-  let { call, setLevel = () => {}, t, lang = "fr", active = null, stamp = null } = $props();
+  let { call, setLevel = () => {}, t, lang = "fr", active = null, roof = null, stamp = null } = $props();
 
   const VIEW = "plan";
   const KINDS = ["cellar", "basement", "ground_floor", "storey", "attic"];
@@ -185,8 +186,17 @@
         </tr>
       </thead>
       <tbody>
+        {#if roof?.available}
+          <tr class:active={roof.shown}>
+            <td colspan="7">
+              <button type="button" class="cell roof" data-pick="roof" title={t("levels-roof-title")} aria-pressed={roof.shown} onclick={() => setLevel("roof")}>
+                <Icon id="metier-roof" size={20} /> {t("levels-roof")}
+              </button>
+            </td>
+          </tr>
+        {/if}
         {#each shown as l (l.level_id)}
-          <tr data-level={l.level_id} data-level-name={l.name} class:active={l.level_id === active}>
+          <tr data-level={l.level_id} data-level-name={l.name} class:active={!roof?.shown && l.level_id === active}>
             {#each ["name", "kind", "elevation", "storey_height", "clear_height", "floor_thickness"] as f (f)}
               <td data-field={f}>
                 {#if editing?.id === l.level_id && editing.field === f}
@@ -302,6 +312,7 @@
 </section>
 
 <style>
+  .roof { display: inline-flex; align-items: center; gap: 6px; }
   .levels-panel { display: grid; gap: 6px; padding: 6px; font-size: 0.923rem; }
   .tabs { display: flex; gap: 4px; }
   .tabs button[aria-selected="true"] { border-bottom: 2px solid var(--accent); }

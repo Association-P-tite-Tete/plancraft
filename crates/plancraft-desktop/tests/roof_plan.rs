@@ -226,3 +226,78 @@ fn req11_hors_limites() {
     assert_eq!(roof(&mut d, &doc)["pitch_deg"], 75.0);
     assert!(d.dragging().is_none());
 }
+
+/// Maison d'exemple, au plan de toiture (S24.23).
+fn townhouse(dir: &Dir) -> (Desktop, String) {
+    let env = Arc::new(SystemEnv::with_data_dir(dir.0.join("donnees")));
+    let mut d = Desktop::with_adapter(env, "fr", Adapter::Software);
+    d.resize(800, 600);
+    d.open(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/samples/maison-de-ville.plancraft"
+    ))
+    .unwrap();
+    d.choose_level("roof").unwrap();
+    draw(&mut d);
+    let doc = d.doc().unwrap().to_owned();
+    (d, doc)
+}
+
+/// Point du plus grand pan du toit porté par le niveau `level`.
+fn on_pan(d: &mut Desktop, doc: &str, level: &str) -> (ProjectId, [f64; 2]) {
+    let ws = d.shared_workspace();
+    let ws = ws.lock().unwrap();
+    let p = &ws.doc(doc).unwrap().project;
+    let l = p.levels.iter().find(|l| l.name == level).unwrap();
+    let g = plancraft_geom::roof::level_roofs(p, l).remove(0);
+    (g.roof_id, g.pan_label_point(&g.pans[0]).unwrap())
+}
+
+/// S24.23/REQ-05 : dans le plan de toiture, un clic sur un pan choisit son toit, même porté par
+/// un autre niveau.
+#[test]
+fn s24_23_req05_pan_choisi() {
+    let _g = gpu();
+    let dir = Dir::new("plan");
+    let (mut d, doc) = townhouse(&dir);
+    let levels = d.levels().unwrap();
+    assert_eq!(levels["roof"], json!({ "available": true, "shown": true }));
+    for level in ["Étage", "Toit buanderie", "Toit véranda"] {
+        let (roof, at) = on_pan(&mut d, &doc, level);
+        let px = d.to_screen(at).unwrap();
+        d.pointer(Pointer::Click(px)).unwrap();
+        assert_eq!(d.selection().unwrap().object_ids, vec![roof], "{level}");
+        assert!(!d.roof_handles().is_empty(), "{level}");
+    }
+    let first = levels["levels"][0]["level_id"].as_str().unwrap().to_owned();
+    d.choose_level(&first).unwrap();
+    assert_eq!(d.levels().unwrap()["roof"]["shown"], false);
+    // Le toit choisi n'est pas à ce niveau : rien à saisir.
+    assert!(d.roof_handles().is_empty());
+}
+
+/// S24.23/REQ-06 : la fenêtre de toit et la lucarne se posent d'un clic sur un pan.
+#[test]
+fn s24_23_req06_outils_de_toiture() {
+    let _g = gpu();
+    let dir = Dir::new("outils");
+    let (mut d, _doc, _) = app(&dir);
+    d.choose_level("roof").unwrap();
+    draw(&mut d);
+    for (tool, at, list) in [
+        ("roof-window", [2500.0, 2000.0], "windows"),
+        ("dormer", [7000.0, 1000.0], "dormers"),
+    ] {
+        d.set_tool(tool).unwrap();
+        // À côté du toit : rien n'est posé, un message le dit.
+        let out = d.to_screen([-500.0, -500.0]).unwrap();
+        assert_eq!(
+            d.pointer(Pointer::Click(out)).unwrap_err().code,
+            "no_roof_here"
+        );
+        let px = d.to_screen(at).unwrap();
+        d.pointer(Pointer::Click(px)).unwrap();
+        let doc = d.doc().unwrap().to_owned();
+        assert_eq!(roof(&mut d, &doc)[list].as_array().unwrap().len(), 1);
+    }
+}

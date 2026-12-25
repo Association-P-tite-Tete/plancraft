@@ -27,7 +27,7 @@ describe("rail des métiers (S14.9)", () => {
     const { container } = mount();
     await waitFor(() => expect(container.querySelector("[data-trade]")).toBeTruthy());
     expect(ids(container.querySelectorAll("[data-trade]"), "data-trade")).toEqual([
-      "structure", "openings", "rooms", "electricity", "water", "kitchen_bath", "dimensions", "layout", "site",
+      "structure", "openings", "rooms", "electricity", "water", "kitchen_bath", "roof", "dimensions", "layout", "site",
     ]);
     expect(container.querySelector("[data-trade=structure] [data-icon=metier-structure] svg")).toBeTruthy();
   });
@@ -44,6 +44,12 @@ describe("rail des métiers (S14.9)", () => {
     expect(container.querySelector("[data-tool=outlet] [data-icon=outlet] svg")).toBeTruthy();
     await fireEvent.click(container.querySelector("[data-trade=structure]"));
     expect(container.querySelector("[data-tool=wall] kbd").textContent).toBe("M");
+  });
+
+  it("ouvre la palette Toiture quand le plan de toiture est choisi (S24.23/REQ-06)", async () => {
+    const { container } = mount({ levels: { levels: [], active: null, roof: { available: true, shown: true } } });
+    await waitFor(() => expect(container.querySelector("[data-palette]")?.dataset.palette).toBe("roof"));
+    expect(ids(container.querySelectorAll("[data-palette] [data-tool]"), "data-tool")).toEqual(["roof", "roof-window", "dormer"]);
   });
 
   it("masque les outils avancés en mode simple sans déplacer les autres (REQ-05)", async () => {

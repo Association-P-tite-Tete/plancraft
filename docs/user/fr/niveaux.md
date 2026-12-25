@@ -22,6 +22,9 @@ La liste de la barre d'outils choisit le niveau que vous dessinez. Pour caler le
 ceux du dessous, choisissez **{{t:levels-ghost-below}}** dans **{{t:levels-ghost}}** : le niveau
 voisin s'affiche en transparence.
 
+**{{t:levels-roof}}**, en dernier dans la liste et en tête du panneau, montre tous les toits vus de
+dessus, sur les murs en gris ([toiture](toiture.md)). Choisissez un niveau pour y revenir.
+
 ## Régler les hauteurs
 
 Double-cliquez une valeur du tableau pour la changer : hauteur d'étage, hauteur sous plafond,

@@ -2,6 +2,8 @@
 
 levels-tab = Levels
 levels-name = Name
+levels-roof = Roof
+levels-roof-title = All roofs, seen from above
 levels-kind = Kind
 levels-elevation = Elevation (m)
 levels-storey-height = Storey height (m)

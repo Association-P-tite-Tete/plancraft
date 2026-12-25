@@ -5233,7 +5233,7 @@ Sortie de la commande :
     {
       "excerpt": "…sous-sol et les combles s'ajoutent dans le panneau Niveaux et calques. Ajouter un niveau Ouvrez le panneau Niveaux et calques : bouton + à droite, ou menu Panneaux.…",
       "help_id": "guide.levels",
-      "score": 15,
+      "score": 16,
       "title": "Niveaux"
     }
   ]
@@ -10971,7 +10971,7 @@ immobiles) : faîtages, arêtiers et noues en découlent.
 | `roof.generate` | write | Génère une toiture à deux ou quatre pans sur les murs extérieurs d'un niveau : pente en degrés ou en pourcentage, débords d'égout et de rive, épaisseur du complexe ; les murs pignons montent jusqu'au rampant. |
 | `roof.handles` | read | Renvoie les poignées de la toiture en vue plan : pente de chaque pan, débord de chaque côté et direction du faîtage, avec la commande et le champ que chacune règle. |
 | `roof.list` | read | Liste les toitures avec leurs pans, leur faîtage, leurs pignons et les plans de plafond rampant dérivés de leur sous-face. |
-| `roof.pick` | read | Renvoie la toiture et le pan sous un point du plan d'un niveau. |
+| `roof.pick` | read | Renvoie la toiture et le pan sous un point du plan d'un niveau, ou de tout le projet. |
 | `roof.plane.update` | write | Règle un pan de toiture : pente (plus de 0 à 75°), débord d'égout et débord de rive ; faîtages, arêtiers et noues sont recalculés. |
 | `roof.restore` | write | Rétablit les toitures d'un niveau (annulation). |
 | `roof.update` | write | Modifie une toiture : forme, pente, direction du faîtage, débords, épaisseur, hauteur de base. |
@@ -11121,9 +11121,9 @@ Schéma : [`commands/roof.list.schema.json`](commands/roof.list.schema.json)
 
 ### `roof.pick`
 
-**read** : Renvoie la toiture et le pan sous un point du plan d'un niveau.
+**read** : Renvoie la toiture et le pan sous un point du plan d'un niveau, ou de tout le projet.
 
-- En bref : entrée `{doc, level_id, point: [x, y]}` ; sortie `{roof_id?, plane_index?}` : toiture et pan sous le point vu de dessus, débords compris (la dernière toiture posée l'emporte) ; rien hors des toitures
+- En bref : entrée `{doc, level_id?, point: [x, y]}` ; sortie `{roof_id?, plane_index?}` : toiture et pan sous le point vu de dessus, débords compris (la dernière toiture posée l'emporte) ; sans `level_id`, la toiture la plus haute de tout le projet (S24.23) ; rien hors des toitures
 - L'application de bureau s'en sert pour sélectionner une toiture d'un clic en vue plan, quand le clic ne touche qu'une pièce ou rien (murs et objets gardent la priorité)
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S15.5
@@ -11133,7 +11133,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
-| `level_id` | texte | oui |  |
+| `level_id` | texte ou `null` | non | Niveau dont on cherche la toiture ; absent : la plus haute de tout le projet. |
 | `point` | tableau de nombre | oui | Point du plan `[x, y]`, en mm. |
 
 Sortie :
@@ -15677,7 +15677,7 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 | `view.list` | read | Liste les vues enregistrées du projet avec leur nom, leur sorte et leurs réglages. |
 | `view.pan` | session | Déplace la vue plan. |
 | `view.plan.pick` | read | Donne l'objet sous un pixel d'une image de la vue plan, pour le sélectionner. |
-| `view.plan.set` | write | Règle la vue plan : niveau affiché, hauteur de coupe, style, échelle, grille. |
+| `view.plan.set` | write | Règle la vue plan : niveau affiché ou plan de toiture, hauteur de coupe, style, échelle, grille. |
 | `view.render` | read | Rend une vue du projet en image PNG, cadrée sur une zone ou des objets, avec repères facultatifs. |
 | `view.restore` | write | Remet les vues enregistrées (annulation des commandes de vues enregistrées). |
 | `view.save` | write | Enregistre une vue nommée (niveau, calques visibles, phase, échelle, style, cadrage), à partir d'une vue ouverte. |
@@ -16047,7 +16047,7 @@ Schéma : [`commands/view.fit.schema.json`](commands/view.fit.schema.json)
 
 **read** : Décrit la vue plan : niveau, style, échelle, centre, zoom, partie visible, pas de grille.
 
-- En bref : entrée `{doc, view_id}` ; sortie `{view_id, level_id, cut_height, style_id, scale, grid, center, zoom, viewport, visible, grid_step}` ; sans niveau choisi, `level_id` est celui le plus proche de l'altitude 0 ; `visible` = emprise `[xmin, ymin, xmax, ymax]` à l'écran, `grid_step` = pas de grille en mm
+- En bref : entrée `{doc, view_id}` ; sortie `{view_id, level_id, cut_height, style_id, scale, grid, center, zoom, viewport, visible, grid_step, roof_plan}` ; dans le plan de toiture, `level_id` est le niveau que couvre le toit le plus haut ; sans niveau choisi, `level_id` est celui le plus proche de l'altitude 0 ; `visible` = emprise `[xmin, ymin, xmax, ymax]` à l'écran, `grid_step` = pas de grille en mm
 - Story : S06.1
 
 Entrée :
@@ -16070,6 +16070,7 @@ Sortie :
 | `hidden_layers` | tableau de texte | oui | Calques masqués dans la vue (S01.5). |
 | `level_id` | texte ou `null` | non | Niveau affiché (après repli sur le rez-de-chaussée). |
 | `phase` | `existing`, `demolition`, `project`, `overlay` ou `null` | non | Phase montrée (S06.6, E16). |
+| `roof_plan` | booléen | oui | Le plan de toiture est affiché ; `level_id` est alors le niveau que couvre le toit le plus haut. |
 | `scale` | texte | oui | Échelle `1:50`. |
 | `style_id` | texte | oui |  |
 | `view_id` | texte | oui |  |
@@ -16180,11 +16181,12 @@ Schéma : [`commands/view.plan.pick.schema.json`](commands/view.plan.pick.schema
 
 ### `view.plan.set`
 
-**write** : Règle la vue plan : niveau affiché, hauteur de coupe, style, échelle, grille.
+**write** : Règle la vue plan : niveau affiché ou plan de toiture, hauteur de coupe, style, échelle, grille.
 
-- En bref : entrée `{doc, view_id, level_id?, cut_height?, style_id?, scale?: "1:50", grid?, viewport?: [largeur, hauteur]}` ; sortie `{view_id}` ; inverse : `view.plan.set` aux valeurs précédentes
-- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `style_not_found`, `invalid_scale`
-- Story : S06.1
+- En bref : entrée `{doc, view_id, level_id?, cut_height?, style_id?, scale?: "1:50", grid?, viewport?: [largeur, hauteur], roof_plan?}` ; sortie `{view_id, roof_plan}` ; inverse : `view.plan.set` aux valeurs précédentes
+- `roof_plan: true` (S24.23) remplace le niveau par le plan de toiture : tous les toits vus de dessus, du plus bas au plus haut, avec leurs pentes, sur les murs qu'ils couvrent en gris ; la vue se cadre sur les toits. Donner `level_id` ou `roof_plan: false` revient au niveau et à son cadrage. `level.list` ne change pas : la toiture n'est pas un niveau. `view.render` avec `level_id` ou `object_ids` rend le niveau, même dans ce plan
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `roof_not_found` (projet sans toiture), `style_not_found`, `invalid_scale`
+- Story : S06.1, S24.23
 
 Entrée :
 
@@ -16194,6 +16196,7 @@ Entrée :
 | `doc` | texte | oui | Document visé. |
 | `grid` | booléen ou `null` | non | Grille affichée. |
 | `level_id` | texte ou `null` | non | Niveau affiché. |
+| `roof_plan` | booléen ou `null` | non | Plan de toiture : tous les toits vus de dessus, quel que soit leur niveau. Choisir un niveau en sort. |
 | `scale` | texte ou `null` | non | Échelle `1:50`. |
 | `style_id` | texte ou `null` | non | Style d'affichage : `standard`, `electricite` ou `plomberie`. |
 | `view_id` | texte | oui | Vue visée (`plan` : vue créée avec le document). |
@@ -16203,9 +16206,10 @@ Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `roof_plan` | booléen | oui | Le plan de toiture est affiché. |
 | `view_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_scale`, `level_not_found`, `style_not_found`, `view_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_scale`, `level_not_found`, `roof_not_found`, `style_not_found`, `view_not_found`.
 
 Schéma : [`commands/view.plan.set.schema.json`](commands/view.plan.set.schema.json)
 

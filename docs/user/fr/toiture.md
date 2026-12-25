@@ -4,7 +4,7 @@ help_id: guide.roof
 order: 9
 ---
 
-L'outil Toiture couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par
+L'outil Toit couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par
 défaut.
 
 ![Toiture à deux pans](/guide/captures/fr/toiture.png)
@@ -13,13 +13,25 @@ défaut.
 
 1. Affichez le dernier niveau de la maison ([niveaux](niveaux.md)) : ses murs doivent former un
    contour fermé.
-2. Dans **{{t:trade-structure}}**, choisissez **{{t:tool-roof}}**.
+2. Dans **{{t:trade-roof}}**, choisissez **{{t:tool-roof}}**.
 3. Dans l'application de bureau, réglez la forme, la pente et les débords dans la barre sous la vue,
    puis cliquez **{{t:commandbar-apply}}**. Dans le navigateur, cliquez une fois dans la vue puis
    appuyez sur Entrée.
 
 Le toit se dessine en pointillé sur le plan (`roof.generate`). Sans réglage, il a deux pans à 35°.
 Les murs pignons montent seuls jusqu'à la pente.
+
+## Voir tous les toits
+
+Dans la liste des niveaux, choisissez **{{t:levels-roof}}** : tous les toits s'affichent vus de
+dessus, avec leurs pentes, et les murs qu'ils couvrent en gris (`view.plan.set`). Un clic sur un pan
+choisit son toit.
+
+## Ajouter une lucarne ou une fenêtre de toit
+
+Dans **{{t:trade-roof}}**, choisissez **{{t:tool-dormer}}** ou **{{t:tool-roof-window}}**, puis cliquez
+l'endroit voulu sur un pan (`dormer.create`, `roof_window.place`). Pour une lucarne, le clic donne le
+pied de sa façade. Elle doit tenir dans le pan : sinon, cliquez plus bas ou réduisez-la.
 
 ## Corriger le toit
 

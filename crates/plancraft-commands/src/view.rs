@@ -66,6 +66,12 @@ pub struct PlanView {
     /// Phase montrée (E16), reprise d'une vue enregistrée (S06.6) ; absente : tous les objets.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phase: Option<ViewPhase>,
+    /// Plan de toiture (S24.23) : tous les toits vus de dessus, à la place d'un niveau.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub roof_plan: bool,
+    /// Centre et zoom du niveau quitté pour le plan de toiture (S24.23/REQ-07).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level_frame: Option<([f64; 2], f64)>,
 }
 
 /// Choix du niveau fantôme (S01.8).
@@ -100,11 +106,56 @@ impl Default for PlanView {
             ghost: None,
             hidden_layers: Vec::new(),
             phase: None,
+            roof_plan: false,
+            level_frame: None,
         }
     }
 }
 
+/// Niveau qui porte le toit le plus haut (S24.23) : celui dont dépend un plan de toiture.
+pub fn covered_level(p: &Project) -> Option<ProjectId> {
+    p.levels
+        .iter()
+        .filter(|l| !l.roofs.is_empty())
+        .max_by(|a, b| a.top().total_cmp(&b.top()))
+        .map(|l| l.id)
+}
+
+/// Emprise de tous les toits vus de dessus, débords compris (S24.23).
+fn roofs_extent(p: &Project) -> Option<BBox> {
+    let outlines: Vec<Vec<[f64; 2]>> = p
+        .levels
+        .iter()
+        .flat_map(|l| plancraft_geom::roof::level_roofs(p, l))
+        .map(|g| g.eave_outline())
+        .collect();
+    plancraft_geom::bbox(outlines.iter().flatten())
+}
+
 impl PlanView {
+    /// Le plan de toiture est affiché : choisi, et le projet a encore un toit.
+    pub fn shows_roofs(&self, p: &Project) -> bool {
+        self.roof_plan && covered_level(p).is_some()
+    }
+
+    /// Passe au plan de toiture, cadré sur les toits, ou revient au niveau et à son cadrage
+    /// (S24.23/REQ-07).
+    fn set_roof_plan(&mut self, on: bool, p: &Project) {
+        if on == self.roof_plan {
+            return;
+        }
+        self.roof_plan = on;
+        if on {
+            self.level_frame = Some((self.center, self.zoom));
+            if let Some(b) = roofs_extent(p) {
+                self.fit(b);
+            }
+        } else if let Some((center, zoom)) = self.level_frame.take() {
+            self.center = center;
+            self.zoom = zoom;
+        }
+    }
+
     /// Pixels d'écran par millimètre du projet.
     pub fn px_per_mm(&self) -> f64 {
         self.zoom * PX_PER_MM / f64::from(self.scale)
@@ -164,6 +215,9 @@ impl PlanView {
     /// Niveau fantôme effectif (REQ-01, REQ-02) : le niveau choisi s'il existe et diffère du
     /// niveau actif, sinon le voisin demandé (immédiatement inférieur ou supérieur).
     pub fn ghost_level(&self, p: &Project) -> Option<ProjectId> {
+        if self.shows_roofs(p) {
+            return None;
+        }
         let active = self.active_level(p)?;
         let elevation = p.levels.iter().find(|l| l.id == active)?.elevation;
         match self.ghost? {
@@ -184,6 +238,11 @@ impl PlanView {
     }
 
     pub fn active_level(&self, p: &Project) -> Option<ProjectId> {
+        if self.roof_plan {
+            if let Some(id) = covered_level(p) {
+                return Some(id);
+            }
+        }
         if let Some(id) = self
             .level_id
             .filter(|id| p.levels.iter().any(|l| l.id == *id))
@@ -859,6 +918,10 @@ pub struct PlanSetInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(length(min = 2, max = 2))]
     pub viewport: Option<Vec<u32>>,
+    /// Plan de toiture : tous les toits vus de dessus, quel que soit leur niveau. Choisir un
+    /// niveau en sort.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roof_plan: Option<bool>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -866,16 +929,24 @@ pub struct ViewOutput {
     pub view_id: String,
 }
 
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct PlanSetOutput {
+    pub view_id: String,
+    /// Le plan de toiture est affiché.
+    pub roof_plan: bool,
+}
+
 pub struct ViewPlanSet;
 impl CommandInfo for ViewPlanSet {
     type Input = PlanSetInput;
-    type Output = ViewOutput;
+    type Output = PlanSetOutput;
     const NAME: &'static str = "view.plan.set";
     const SUMMARY_KEY: &'static str = "view-plan-set-summary";
     const ERRORS: &'static [&'static str] = &[
         "doc_not_found",
         "view_not_found",
         "level_not_found",
+        "roof_not_found",
         "style_not_found",
         "invalid_scale",
     ];
@@ -885,7 +956,7 @@ impl Mutation<Workspace> for ViewPlanSet {
         &self,
         input: PlanSetInput,
         ws: &mut Workspace,
-    ) -> Result<Done<ViewOutput>, CommandError> {
+    ) -> Result<Done<PlanSetOutput>, CommandError> {
         if let Some(id) = input.level_id {
             if !ws
                 .doc(&input.doc)?
@@ -908,10 +979,16 @@ impl Mutation<Workspace> for ViewPlanSet {
         }
         let scale = input.scale.as_deref().map(parse_scale).transpose()?;
         let project = ws.doc(&input.doc)?.project.clone();
+        if input.roof_plan == Some(true) && covered_level(&project).is_none() {
+            return Err(crate::roof::no_roof("/roof_plan"));
+        }
         let v = view_mut(ws, &input.doc, &input.view_id)?;
         let before = v.clone();
         // L'inverse remet le niveau effectivement affiché (le repli par défaut compris).
         let before_level = before.level_id.or_else(|| before.active_level(&project));
+        if let Some(on) = input.roof_plan.or(input.level_id.map(|_| false)) {
+            v.set_roof_plan(on, &project);
+        }
         if input.level_id.is_some() {
             v.level_id = input.level_id;
         }
@@ -931,8 +1008,9 @@ impl Mutation<Workspace> for ViewPlanSet {
             v.viewport = [vp[0].max(1), vp[1].max(1)];
         }
         Ok(Done {
-            output: ViewOutput {
+            output: PlanSetOutput {
                 view_id: input.view_id.clone(),
+                roof_plan: v.roof_plan,
             },
             inverse: Inverse::new(
                 Self::NAME,
@@ -945,6 +1023,7 @@ impl Mutation<Workspace> for ViewPlanSet {
                     scale: Some(format!("1:{}", before.scale)),
                     grid: Some(before.grid),
                     viewport: Some(before.viewport.to_vec()),
+                    roof_plan: Some(before.roof_plan),
                 },
             ),
         })
@@ -991,6 +1070,9 @@ pub struct GetOutput {
     /// Phase montrée (S06.6, E16).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub phase: Option<ViewPhase>,
+    /// Le plan de toiture est affiché ; `level_id` est alors le niveau que couvre le toit le plus
+    /// haut.
+    pub roof_plan: bool,
 }
 
 /// Écart minimal entre deux lignes de grille, en pixels.
@@ -1023,6 +1105,7 @@ impl Query<Workspace> for ViewGet {
             ghost_level_id: v.ghost_level(p),
             hidden_layers: v.hidden_layers.clone(),
             phase: v.phase,
+            roof_plan: v.shows_roofs(p),
             view_id: input.view_id,
         })
     }
@@ -1151,6 +1234,7 @@ impl Session<Workspace> for ViewFit {
                     .param("object_id", id.to_string())
                     .at(format!("/object_ids/{i}"))
             })?,
+            None if v.shows_roofs(&p) => roofs_extent(&p),
             None => v.active_level(&p).and_then(|l| level_extent(&p, l)),
         };
         let bbox = chosen.or_else(|| parcel_extent(&p)).unwrap_or(EMPTY_EXTENT);

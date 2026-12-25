@@ -253,10 +253,7 @@ impl App {
                 Value::Null
             }
             "ui_set_level" => {
-                let id = text(args, "levelId")?
-                    .parse()
-                    .map_err(|_| invalid(BAD_ARGUMENT, "levelId"))?;
-                d.set_level(id)?;
+                d.choose_level(text(args, "levelId")?)?;
                 Value::Null
             }
             "ui_set_property" => {

@@ -94,12 +94,14 @@
         {t}
         call={(command, args) => run(api.call(command, args))}
       />
-      <TradeFilter
-        views={state.views}
-        disabled={!state.status.project}
-        {t}
-        call={(command, args) => run(api.call(command, args))}
-      />
+      {#if !state.levels?.roof?.shown}
+        <TradeFilter
+          views={state.views}
+          disabled={!state.status.project}
+          {t}
+          call={(command, args) => run(api.call(command, args))}
+        />
+      {/if}
       {#if viewKeys && state.status.project}
         <ViewKeys {t} onkey={(key) => run(api.key(key))} />
       {/if}
@@ -107,6 +109,7 @@
       <Rail
         trades={state.status.palette ?? []}
         active={state.status.tool}
+        roof={state.levels?.roof?.shown ?? false}
         disabled={!state.status.project}
         {t}
         pick={(id) => run(api.setTool(id))}

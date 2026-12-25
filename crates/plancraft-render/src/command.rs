@@ -515,6 +515,7 @@ fn plan_drawing_framed<'w>(
     let mut v: PlanView = match saved {
         Some(s) => {
             let mut v = view(ws, &input.doc, plancraft_commands::view::DEFAULT_VIEW)?.clone();
+            v.roof_plan = false;
             plancraft_commands::saved_view::apply(p, s, &mut v);
             v
         }
@@ -537,7 +538,17 @@ fn plan_drawing_framed<'w>(
     let kept = masked.visible_project(p);
     let phased = plancraft_commands::phase::visible_project(&kept, v.phase);
     let shown = plancraft_commands::layer::visible_project(&phased, &v.hidden_layers);
-    let mut scene: Scene = plan_scene(&shown);
+    // Plan de toiture (S24.23) : les toits seuls, sauf niveau ou objets demandés. Il ne suit pas
+    // les métiers masqués du plan des niveaux.
+    let roofs = v.shows_roofs(p) && input.level_id.is_none() && input.object_ids.is_none();
+    if roofs {
+        v.style_id = crate::model::ROOF_STYLE.into();
+    }
+    let mut scene: Scene = if roofs {
+        crate::roof_plan::scene(&shown, v.active_level(p))
+    } else {
+        plan_scene(&shown)
+    };
     // Code graphique des phases (S16.1/REQ-03 à REQ-06).
     if let Some(phase) = v.phase {
         crate::phase::apply(&mut scene, &shown, phase);
@@ -551,40 +562,42 @@ fn plan_drawing_framed<'w>(
         crate::takeoff::apply(&mut scene, &shown, v.scale);
     }
     // Plan de toiture : pente et sens d'écoulement de chaque pan.
-    if v.style_id == crate::model::ROOF_STYLE {
+    if v.style_id == crate::model::ROOF_STYLE && !roofs {
         scene.items.extend(crate::model::roof_slopes(&shown));
     }
-    let masked = masked.trades;
-    let drawn = |t: Trade| !masked.contains(&t);
-    if !masked.is_empty() {
-        hide_trades(&mut scene, p, &masked);
-    }
-    if drawn(Trade::Dimensions) {
-        // Cotes automatiques (S07.1), à l'échelle de la vue.
-        scene
-            .items
-            .extend(crate::dimension::plan_items(p, v.scale, &v.hidden_layers)?);
-        // Textes, repères et légendes (S07.3), taille en mm papier à l'échelle de la vue.
-        scene
-            .items
-            .extend(crate::annotation::plan_items(p, v.scale, &v.hidden_layers));
-    }
-    // Désordres de visite (S21.3).
-    scene.items.extend(crate::defect::plan_items(p, v.scale));
-    // Repères des objets numérotés par les nomenclatures (S17.3/REQ-06).
-    let mut marks = Scene {
-        items: crate::schedule::plan_items(&shown, v.scale, &v.hidden_layers, &scene.items),
-        ..Default::default()
-    };
-    if !masked.is_empty() {
-        hide_trades(&mut marks, p, &masked);
-    }
-    scene.items.append(&mut marks.items);
-    // Étiquettes des pièces visibles (S05.3), taille en mm papier à l'échelle de la vue, là où
-    // elles ne croisent rien de ce qui précède.
-    if drawn(Trade::Rooms) {
-        let labels = crate::room_label::plan_items(&shown, v.scale, &scene.items);
-        scene.items.extend(labels);
+    if !roofs {
+        let masked = masked.trades;
+        let drawn = |t: Trade| !masked.contains(&t);
+        if !masked.is_empty() {
+            hide_trades(&mut scene, p, &masked);
+        }
+        if drawn(Trade::Dimensions) {
+            // Cotes automatiques (S07.1), à l'échelle de la vue.
+            scene
+                .items
+                .extend(crate::dimension::plan_items(p, v.scale, &v.hidden_layers)?);
+            // Textes, repères et légendes (S07.3), taille en mm papier à l'échelle de la vue.
+            scene
+                .items
+                .extend(crate::annotation::plan_items(p, v.scale, &v.hidden_layers));
+        }
+        // Désordres de visite (S21.3).
+        scene.items.extend(crate::defect::plan_items(p, v.scale));
+        // Repères des objets numérotés par les nomenclatures (S17.3/REQ-06).
+        let mut marks = Scene {
+            items: crate::schedule::plan_items(&shown, v.scale, &v.hidden_layers, &scene.items),
+            ..Default::default()
+        };
+        if !masked.is_empty() {
+            hide_trades(&mut marks, p, &masked);
+        }
+        scene.items.append(&mut marks.items);
+        // Étiquettes des pièces visibles (S05.3), taille en mm papier à l'échelle de la vue, là où
+        // elles ne croisent rien de ce qui précède.
+        if drawn(Trade::Rooms) {
+            let labels = crate::room_label::plan_items(&shown, v.scale, &scene.items);
+            scene.items.extend(labels);
+        }
     }
     // Objets à cadrer : ils doivent exister ; leur niveau sert de niveau par défaut.
     let mut target: Option<[f64; 4]> = input.bbox.or(saved.and_then(|s| s.bbox));
@@ -623,7 +636,7 @@ fn plan_drawing_framed<'w>(
     let underlays: Vec<UnderlayLayer<'_>> = p
         .levels
         .iter()
-        .filter(|l| Some(l.id) == level)
+        .filter(|l| Some(l.id) == level && !roofs)
         .flat_map(|l| &l.underlays)
         .filter(|u| u.visible && u.opacity > 0.0)
         .filter_map(|u| {

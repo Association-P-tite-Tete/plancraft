@@ -68,7 +68,7 @@ impl Trade {
     /// page et terrain, que les filtres ne masquent pas.
     pub fn of_rail(trade: &str) -> Option<Self> {
         match trade {
-            "openings" => Some(Self::Structure),
+            "openings" | "roof" => Some(Self::Structure),
             other => Self::from_id(other),
         }
     }

@@ -579,10 +579,7 @@ fn ui_set_mode(shell: tauri::State<'_, Arc<Shell>>, mode: String) -> Result<(), 
 
 #[tauri::command]
 fn ui_set_level(shell: tauri::State<'_, Arc<Shell>>, level_id: String) -> Result<(), String> {
-    let id = level_id
-        .parse()
-        .map_err(|e: uuid_error::Error| e.to_string())?;
-    shell.desktop().set_level(id).map_err(err)?;
+    shell.desktop().choose_level(&level_id).map_err(err)?;
     shell.refresh();
     Ok(())
 }
@@ -603,11 +600,6 @@ fn ui_set_view_phase(
 #[tauri::command]
 fn ui_open_dropped(app: tauri::AppHandle, paths: Vec<std::path::PathBuf>) {
     input::open_dropped(&app, &paths);
-}
-
-/// Type d'erreur d'analyse d'un identifiant de niveau.
-mod uuid_error {
-    pub type Error = <plancraft_model::ProjectId as std::str::FromStr>::Err;
 }
 
 #[tauri::command]

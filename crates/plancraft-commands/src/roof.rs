@@ -52,6 +52,13 @@ pub(crate) fn roof_not_found(id: ProjectId) -> CommandError {
         .at("/roof_id")
 }
 
+/// Aucun toit dans le projet (S24.23).
+pub(crate) fn no_roof(path: &str) -> CommandError {
+    CommandError::new("roof_not_found")
+        .param("roof_id", "none")
+        .at(path)
+}
+
 fn no_exterior_walls(level: ProjectId) -> CommandError {
     CommandError::new("no_exterior_walls").param("level_id", level.to_string())
 }
@@ -1271,7 +1278,9 @@ impl Mutation<Workspace> for RoofWindowDelete {
 pub struct PickInput {
     /// Document visé.
     pub doc: String,
-    pub level_id: ProjectId,
+    /// Niveau dont on cherche la toiture ; absent : la plus haute de tout le projet.
+    #[serde(default)]
+    pub level_id: Option<ProjectId>,
     /// Point du plan `[x, y]`, en mm.
     pub point: [f64; 2],
 }
@@ -1302,13 +1311,24 @@ impl CommandInfo for RoofPick {
 impl Query<Workspace> for RoofPick {
     fn run(&self, input: PickInput, ws: &Workspace) -> Result<PickOutput, CommandError> {
         let p = &ws.doc(&input.doc)?.project;
-        let level = p
-            .levels
-            .iter()
-            .find(|l| l.id == input.level_id)
-            .ok_or_else(|| level_not_found(input.level_id))?;
-        let roofs = plancraft_geom::roof::level_roofs(p, level);
-        let hit = plancraft_geom::roof::pick(&roofs, input.point);
+        let hit = match input.level_id {
+            Some(id) => {
+                let level = p
+                    .levels
+                    .iter()
+                    .find(|l| l.id == id)
+                    .ok_or_else(|| level_not_found(id))?;
+                let roofs = plancraft_geom::roof::level_roofs(p, level);
+                plancraft_geom::roof::pick(&roofs, input.point)
+            }
+            None => p
+                .levels
+                .iter()
+                .flat_map(|l| plancraft_geom::roof::level_roofs(p, l))
+                .filter_map(|g| Some((g.top_at(input.point)?, g.roof_id, g.pan_at(input.point)?)))
+                .max_by(|a, b| a.0.total_cmp(&b.0))
+                .map(|(_, roof, pan)| (roof, pan)),
+        };
         Ok(PickOutput {
             roof_id: hit.map(|h| h.0),
             plane_index: hit.map(|h| h.1 as u32),
