@@ -3684,7 +3684,7 @@ immobiles) : faîtages, arêtiers et noues en découlent.
 
 ## roof.generate
 
-- En bref : entrée `{doc, level_id, shape: "gable"|"hip", pitch_deg? | pitch_pct?, ridge_direction_deg?, eave_overhang?, verge_overhang?, thickness?, base_height?, roof_id?}` (défauts : 35°, égout 400, rive 200, complexe 250 mm, base = haut du plus haut mur extérieur) ; contour non rectangulaire : toiture sur le rectangle englobant orienté et avertissement `roof_simplified` ; deux pans : faîtage parallèle au plus grand côté sauf direction donnée, murs pignons prolongés jusqu'à la sous-face ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, level_id, shape: "gable"|"hip", pitch_deg? | pitch_pct?, ridge_direction_deg?, eave_overhang?, verge_overhang?, thickness?, base_height?, roof_id?}` (défauts : 35°, égout 400, rive 200, complexe 250 mm, base = haut du plus haut mur extérieur) ; contour non rectangulaire : toiture sur le rectangle englobant orienté et avertissement `roof_simplified`, avec `roof_sides_ignored` si des réglages par côté ne s'appliquent pas ; deux pans : faîtage parallèle au plus grand côté sauf direction donnée, murs pignons prolongés jusqu'à la sous-face ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
 - La pente se donne en degrés ou en pourcentage, jamais les deux ; l'épaisseur se mesure perpendiculairement au pan ; la sous-face passe par la face extérieure des murs à la hauteur de base
 - Erreurs : `doc_not_found`, `level_not_found`, `no_exterior_walls`, `invalid_input` (pente hors de 1 à 80°, deux pentes, débord négatif, épaisseur sous 1 mm, hauteur de base non positive)
 - Bureau : outil « Toiture » de la palette Structure, sur le niveau actif (forme, pente et débords dans la barre de commande)

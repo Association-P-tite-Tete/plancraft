@@ -155,10 +155,12 @@ impl PlanFrame {
 /// Contours dessinés des objets `ids` du niveau `level`, en mm.
 fn scene_outlines(scene: &Scene, level: Option<ProjectId>, ids: &[ProjectId]) -> Vec<Vec<Point>> {
     let shown = |it: &&Item| ids.contains(&it.object_id) && Some(it.level_id) == level;
-    // Une cote automatique porte l'identifiant du premier objet qu'elle mesure : elle ne se
-    // surligne, avec son texte, que choisie elle-même (#648). Repères de cote et textes posés
-    // n'ont pas de trait.
-    let label = |it: &Item| it.category.starts_with("dimension") || it.category == "text";
+    // Une cote porte l'identifiant du premier objet qu'elle mesure : elle ne se surligne pas avec
+    // lui (#648). Repères d'altitude et notes ont le leur et se surlignent. Bornes de cote et
+    // textes posés n'ont pas de trait.
+    let label = |it: &Item| {
+        it.category.starts_with("dimension") || it.category == "text" || it.text.is_some()
+    };
     let own: BTreeSet<ProjectId> = scene
         .items
         .iter()

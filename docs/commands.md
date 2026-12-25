@@ -11021,7 +11021,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `roof_id` | texte | oui |  |
-| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté. |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `edge_not_found`, `invalid_input`, `no_exterior_walls`, `roof_not_found`.
 
@@ -11031,7 +11031,7 @@ Schéma : [`commands/roof.edge.set.schema.json`](commands/roof.edge.set.schema.j
 
 **write** : Génère une toiture à deux ou quatre pans sur les murs extérieurs d'un niveau : pente en degrés ou en pourcentage, débords d'égout et de rive, épaisseur du complexe ; les murs pignons montent jusqu'au rampant.
 
-- En bref : entrée `{doc, level_id, shape: "gable"|"hip", pitch_deg? | pitch_pct?, ridge_direction_deg?, eave_overhang?, verge_overhang?, thickness?, base_height?, roof_id?}` (défauts : 35°, égout 400, rive 200, complexe 250 mm, base = haut du plus haut mur extérieur) ; contour non rectangulaire : toiture sur le rectangle englobant orienté et avertissement `roof_simplified` ; deux pans : faîtage parallèle au plus grand côté sauf direction donnée, murs pignons prolongés jusqu'à la sous-face ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, level_id, shape: "gable"|"hip", pitch_deg? | pitch_pct?, ridge_direction_deg?, eave_overhang?, verge_overhang?, thickness?, base_height?, roof_id?}` (défauts : 35°, égout 400, rive 200, complexe 250 mm, base = haut du plus haut mur extérieur) ; contour non rectangulaire : toiture sur le rectangle englobant orienté et avertissement `roof_simplified`, avec `roof_sides_ignored` si des réglages par côté ne s'appliquent pas ; deux pans : faîtage parallèle au plus grand côté sauf direction donnée, murs pignons prolongés jusqu'à la sous-face ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
 - La pente se donne en degrés ou en pourcentage, jamais les deux ; l'épaisseur se mesure perpendiculairement au pan ; la sous-face passe par la face extérieure des murs à la hauteur de base
 - Erreurs : `doc_not_found`, `level_not_found`, `no_exterior_walls`, `invalid_input` (pente hors de 1 à 80°, deux pentes, débord négatif, épaisseur sous 1 mm, hauteur de base non positive)
 - Bureau : outil « Toiture » de la palette Structure, sur le niveau actif (forme, pente et débords dans la barre de commande)
@@ -11058,7 +11058,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `roof_id` | texte | oui |  |
-| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté. |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `no_exterior_walls`.
 
@@ -11184,7 +11184,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `roof_id` | texte | oui |  |
-| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté. |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `edge_not_found`, `invalid_input`, `invalid_slope`, `no_exterior_walls`, `roof_not_found`.
 
@@ -11243,7 +11243,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `roof_id` | texte | oui |  |
-| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté. |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `no_exterior_walls`, `roof_not_found`.
 

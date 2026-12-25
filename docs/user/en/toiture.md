@@ -21,7 +21,7 @@ slopes at 35°. Gable walls rise to the slope by themselves.
 ## See all the roofs
 
 In the list of levels, choose **{{t:levels-roof}}**: all the roofs appear from above, with their
-slopes, over the walls they cover in grey (`view.plan.set`). Click a slope to select its roof.
+slopes, over the walls they cover in grey (`view.show_level`). Click a slope to select its roof.
 Picking a tool from another trade, such as the wall, goes back to the level under the roof, where you
 can see what you place.
 
@@ -30,6 +30,12 @@ can see what you place.
 In **{{t:trade-roof}}**, choose **{{t:tool-dormer}}** or **{{t:tool-roof-window}}**, then click the
 place you want on a slope (`dormer.create`, `roof_window.place`). For a dormer, the click sets the foot
 of its front. It must fit within the slope: otherwise, click lower or make it smaller.
+
+## "Check the roof" in the bottom bar
+
+This message appears when a roof is not drawn as you set it: the walls have a shape it cannot follow,
+or a dormer no longer fits within its slope. Click it: the roof appears, and
+**{{t:inspector-title}}** tells you what to do.
 
 ## Adjust the roof
 

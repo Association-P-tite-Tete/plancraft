@@ -825,27 +825,63 @@ fn resolve_edges(roof: &Roof, pts: &[Point], rect: &OrientedRect) -> Vec<Outline
     out
 }
 
-/// Contour élargi des débords : intersection des côtés décalés vers l'extérieur.
-fn offset_outline(edges: &[OutlineEdge]) -> Option<Vec<Point>> {
-    let n = edges.len();
-    let line = |e: &OutlineEdge| {
+/// Sinus de l'angle sous lequel deux côtés du contour élargi sont parallèles.
+const PARALLEL: f64 = 1e-6;
+
+/// Contour élargi des débords : intersection des côtés décalés vers l'extérieur. Chaque sommet
+/// commence le côté dont l'indice l'accompagne ; un côté que les débords de ses voisins recouvrent
+/// (fond d'un renfoncement plus étroit qu'eux) n'y est pas.
+fn offset_outline(edges: &[OutlineEdge]) -> Option<(Vec<usize>, Vec<Point>)> {
+    let line = |i: usize| {
+        let e = &edges[i];
         let (_, nn) = e.frame();
         (nn, nn[0] * e.a[0] + nn[1] * e.a[1] - e.offset)
     };
-    (0..n)
-        .map(|i| {
-            let (n1, c1) = line(&edges[(i + n - 1) % n]);
-            let (n2, c2) = line(&edges[i]);
+    let length = |i: usize| {
+        let e = &edges[i];
+        (e.b[0] - e.a[0]).hypot(e.b[1] - e.a[1])
+    };
+    let mut kept: Vec<usize> = (0..edges.len()).collect();
+    'again: while kept.len() >= 3 {
+        let n = kept.len();
+        let mut pts = Vec::with_capacity(n);
+        for k in 0..n {
+            let (i, j) = (kept[(k + n - 1) % n], kept[k]);
+            let ((n1, c1), (n2, c2)) = (line(i), line(j));
             let det = n1[0] * n2[1] - n1[1] * n2[0];
-            if det.abs() < 1e-12 {
-                return None;
+            if det.abs() < PARALLEL {
+                // Alignés : reste celui qui déborde le plus. Opposés (renfoncement refermé) : le
+                // plus long.
+                let same = n1[0] * n2[0] + n1[1] * n2[1] > 0.0;
+                let first = if same {
+                    edges[i].offset < edges[j].offset
+                } else {
+                    length(i) < length(j)
+                };
+                kept.remove(if first { (k + n - 1) % n } else { k });
+                continue 'again;
             }
-            Some([
+            pts.push([
                 (c1 * n2[1] - c2 * n1[1]) / det,
                 (n1[0] * c2 - n2[0] * c1) / det,
-            ])
-        })
-        .collect()
+            ]);
+        }
+        // Côté retourné : recouvert. Le premier à disparaître quand les débords grandissent.
+        let gone = (0..n)
+            .filter_map(|k| {
+                let (d, _) = edges[kept[k]].frame();
+                let (a, b): (Point, Point) = (pts[k], pts[(k + 1) % n]);
+                let left = (b[0] - a[0]) * d[0] + (b[1] - a[1]) * d[1];
+                let whole = length(kept[k]);
+                (left <= 1e-6).then(|| (k, whole / (whole - left)))
+            })
+            .min_by(|x, y| x.1.total_cmp(&y.1));
+        match gone {
+            Some((k, _)) => kept.remove(k),
+            None => return Some((kept, pts)),
+        };
+    }
+    None
 }
 
 /// Contour porteur d'une toiture.
@@ -909,13 +945,20 @@ fn contour_of(p: &Project, level: &Level, roof: &Roof) -> Result<Contour, RoofEr
 
 /// Allongement maximal d'une pointe du contour élargi, en nombre de débords.
 const MITER_MAX: f64 = 10.0;
+/// Part de la surface du contour élargi que les pans peuvent manquer (arrondis).
+const COVER_TOLERANCE: f64 = 1e-4;
 
-/// Débords et lignes de toiture restent près du contour des murs. Deux côtés voisins presque
-/// parallèles de débords ou de pentes différents se croisent sinon à des kilomètres.
+/// Débords et lignes de toiture restent près du contour des murs, et les pans le couvrent en
+/// entier. Deux côtés voisins presque parallèles de débords ou de pentes différents se croisent
+/// sinon à des kilomètres.
 fn bounded(outline: &[OutlineEdge], grown: &[Point], skel: &sk::Skeleton) -> bool {
     let reach = outline.iter().map(|e| e.offset).fold(0.0, f64::max) * MITER_MAX + 1.0;
-    let near = |(e, q): (&OutlineEdge, &Point)| (q[0] - e.a[0]).hypot(q[1] - e.a[1]) <= reach;
-    if !outline.iter().zip(grown).all(near) {
+    let near = |q: &Point| {
+        outline
+            .iter()
+            .any(|e| (q[0] - e.a[0]).hypot(q[1] - e.a[1]) <= reach)
+    };
+    if !grown.iter().all(near) {
         return false;
     }
     let span = |k: usize| {
@@ -928,7 +971,11 @@ fn bounded(outline: &[OutlineEdge], grown: &[Point], skel: &sk::Skeleton) -> boo
     let (x, y) = (span(0), span(1));
     let inside = |q: &P3| q[0] >= x.0 && q[0] <= x.1 && q[1] >= y.0 && q[1] <= y.1;
     let arcs = skel.arcs.iter().all(|l| inside(&l.a) && inside(&l.b));
+    // Ni trou ni recouvrement : les pans couvrent exactement le contour élargi.
+    let covered: f64 = skel.facets.iter().map(|f| plan_area3(&f.pts)).sum();
+    let whole = signed_area(grown).abs();
     arcs && skel.facets.iter().all(|f| f.pts.iter().all(inside))
+        && (covered - whole).abs() <= whole * COVER_TOLERANCE
 }
 
 /// Calcule la toiture `roof` du niveau `level`. Un contour que les pans ne savent pas suivre reçoit
@@ -961,12 +1008,14 @@ fn compute_exact(
     let follows_outline = !roof.edges.is_empty();
     let eave_z = level.elevation + base;
     let outline = resolve_edges(roof, &pts, &rect);
-    let grown = offset_outline(&outline).ok_or(RoofError::NoExteriorWalls)?;
-    let n = outline.len();
+    let Some((kept, grown)) = offset_outline(&outline) else {
+        return Ok(None);
+    };
+    let n = kept.len();
     let vt_of = |deg: f64| roof.thickness / deg.to_radians().cos();
     let skel_edges: Vec<SkelEdge> = (0..n)
         .map(|i| {
-            let e = &outline[i];
+            let e = &outline[kept[i]];
             let (speed, start) = if e.inclined() {
                 let tan = e.slope_deg.to_radians().tan();
                 (1.0 / tan, eave_z + vt_of(e.slope_deg) - e.offset * tan)
@@ -981,9 +1030,12 @@ fn compute_exact(
             }
         })
         .collect();
-    let skel = sk::skeleton(&skel_edges).ok_or(RoofError::NoExteriorWalls)?;
+    let mut skel = sk::skeleton(&skel_edges).ok_or(RoofError::NoExteriorWalls)?;
     if !bounded(&outline, &grown, &skel) {
         return Ok(None);
+    }
+    for f in &mut skel.facets {
+        f.edge = kept[f.edge];
     }
     let surface: Vec<RoofFacet> = skel
         .facets
@@ -1940,7 +1992,7 @@ impl RoofGeometry {
 
     /// Contour d'égout vu de dessus : le contour des murs élargi des débords (S15.5/REQ-03).
     pub fn eave_outline(&self) -> Vec<Point> {
-        offset_outline(&self.outline).unwrap_or_default()
+        offset_outline(&self.outline).map_or_else(Vec::new, |(_, pts)| pts)
     }
 
     /// Point d'un pan où poser sa flèche et sa pente : centre de son plus grand morceau.

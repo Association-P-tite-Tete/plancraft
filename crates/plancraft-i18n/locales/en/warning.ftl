@@ -35,3 +35,4 @@ warning-autosave-failed = The recovery save could not be written: { $detail }.
 warning-recovery-available = A recovery save newer than the file exists ({ $at }).
 warning-height-assumed = Room without a defined ceiling: level height assumed.
 warning-rule-missing-for-country = No habitable area rule for this country: floor areas only.
+warning-roof-sides-ignored = The roof cannot follow the wall outline: its settings by side do not apply.

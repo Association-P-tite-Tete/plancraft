@@ -898,6 +898,7 @@ impl Desktop {
         list["roof"] = json!({
             "available": self.project_of_doc(|p| plancraft_commands::view::covered_level(p).is_some()),
             "shown": self.roof_plan(),
+            "notices": self.project_of_doc(plancraft_commands::roof::notices).unwrap_or_default(),
         });
         Ok(list)
     }

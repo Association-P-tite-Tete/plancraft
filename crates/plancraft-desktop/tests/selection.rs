@@ -538,6 +538,10 @@ fn surlignage_limite_au_mur_choisi() {
             .map(|w| (w.id, w.start, w.end, w.thickness))
             .collect()
     };
+    // Un repère d'altitude, dessiné comme une cote, se surligne quand il est choisi.
+    let input = json!({ "doc": d.doc().unwrap(), "view_id": "plan", "point": [1000, 1000] });
+    let out = d.execute("level_mark.create", input).unwrap();
+    let mark = serde_json::from_value(out["mark_id"].clone()).unwrap();
     let mut renderer = plancraft_render::PlanRenderer::new(Adapter::Software).unwrap();
     let ws = d.shared_workspace();
     let frame = plancraft_render::interactive::plan_frame(
@@ -548,6 +552,7 @@ fn surlignage_limite_au_mur_choisi() {
         [800, 600],
     )
     .unwrap();
+    assert!(!frame.outlines(&[mark]).is_empty(), "repère choisi");
     for (id, a, b, t) in walls {
         let lines = frame.outlines(&[id]);
         assert!(!lines.is_empty(), "{id}");

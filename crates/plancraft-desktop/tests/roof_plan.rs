@@ -261,7 +261,10 @@ fn s24_23_req05_pan_choisi() {
     let dir = Dir::new("plan");
     let (mut d, doc) = townhouse(&dir);
     let levels = d.levels().unwrap();
-    assert_eq!(levels["roof"], json!({ "available": true, "shown": true }));
+    assert_eq!(
+        levels["roof"],
+        json!({ "available": true, "shown": true, "notices": [] })
+    );
     for level in ["Étage", "Toit buanderie", "Toit véranda"] {
         let (roof, at) = on_pan(&mut d, &doc, level);
         let px = d.to_screen(at).unwrap();
@@ -469,4 +472,29 @@ fn murs_en_saillie_dessines() {
             assert!(q[0].abs() < 20_000.0 && q[1].abs() < 20_000.0, "{q:?}");
         }
     }
+}
+
+/// Un toit réglé par côtés que les murs ne permettent plus de suivre est signalé dans l'état de
+/// l'application, et l'avertissement part quand les murs le permettent à nouveau.
+#[test]
+fn toit_qui_ne_suit_plus_les_murs_signale() {
+    let _g = gpu();
+    let dir = Dir::new("signale");
+    let (mut d, doc, id) = app(&dir);
+    assert_eq!(d.levels().unwrap()["roof"]["notices"], json!([]));
+    let kind = |d: &mut Desktop, k: u32, kind: &str| {
+        let input = json!({ "doc": doc, "roof_id": id, "edge_index": k, "kind": kind });
+        d.execute("roof.edge.set", input).unwrap()["warnings"].clone()
+    };
+    for k in 0..4 {
+        kind(&mut d, k, "gable");
+    }
+    let notices = d.levels().unwrap()["roof"]["notices"].clone();
+    assert_eq!(notices[0]["roof_id"], json!(id));
+    assert_eq!(
+        notices[0]["warnings"],
+        json!(["roof_simplified", "roof_sides_ignored"])
+    );
+    assert_eq!(kind(&mut d, 0, "eave"), json!([]));
+    assert_eq!(d.levels().unwrap()["roof"]["notices"], json!([]));
 }

@@ -17,7 +17,8 @@
 //! les noues et les rives ; un front qui s'aplatit donne les faîtages.
 //!
 //! Cas dégénérés (piège de la story) : événements simultanés traités un par un avec une
-//! tolérance, côtés parallèles voisins fusionnés ou retirés, nombre d'étapes borné.
+//! tolérance, côtés voisins alignés fusionnés, côtés opposés qui se rejoignent repliés en faîtage (le
+//! plus long continue), nombre d'étapes borné.
 
 /// Point `[x, y]` en mm.
 pub type Point = [f64; 2];
@@ -194,12 +195,14 @@ pub fn skeleton(edges: &[SkelEdge]) -> Option<Skeleton> {
     let mut out = Skeleton::default();
     let mut t = edges.iter().map(|e| e.start).fold(f64::INFINITY, f64::min);
     let mut fronts: Vec<Vec<usize>> = vec![(0..n).collect()];
+    // Points où deux côtés deviennent voisins : bout de la pointe s'ils sont opposés.
+    let mut tips: Vec<Tip> = Vec::new();
     let max_steps = 20 * n * n + 100;
     for _ in 0..max_steps {
         // Fronts nettoyés : côtés parallèles voisins, fronts aplatis.
         let mut kept = Vec::new();
         for f in fronts.drain(..) {
-            if let Some(f) = clean(&lines, f, t, &mut out) {
+            if let Some(f) = clean(&lines, f, t, &mut tips, &mut out) {
                 kept.push(f);
             }
         }
@@ -219,15 +222,20 @@ pub fn skeleton(edges: &[SkelEdge]) -> Option<Skeleton> {
         // Fronts aplatis à cette hauteur : finis, leurs côtés sont des faîtages.
         let mut next = Vec::new();
         for (pi, f) in fronts.drain(..).enumerate() {
-            if let Some(v) = vertices(&lines, &f, t) {
-                if area(&v).abs() < EPS_AREA {
-                    ridges(&v, t, &mut out);
+            let v = vertices(&lines, &f, t);
+            if let Some(v) = &v {
+                if area(v).abs() < EPS_AREA {
+                    ridges(v, t, &mut out);
                     continue;
                 }
             }
             match ev {
                 Event::Edge { p, k } if p == pi => {
                     let mut f = f;
+                    let len_f = f.len();
+                    if let Some(v) = &v {
+                        tips.push((f[(k + len_f - 1) % len_f], f[(k + 1) % len_f], v[k]));
+                    }
                     f.remove(k);
                     next.push(f);
                 }
@@ -235,6 +243,10 @@ pub fn skeleton(edges: &[SkelEdge]) -> Option<Skeleton> {
                     let len_f = f.len();
                     // Sommet k entre f[k-1] (a) et f[k] (b) ; côté touché f[m].
                     let ia = (k + len_f - 1) % len_f;
+                    if let Some(v) = &v {
+                        tips.push((f[m], f[k], v[k]));
+                        tips.push((f[ia], f[m], v[k]));
+                    }
                     let mut p1 = Vec::new();
                     let mut i = k;
                     loop {
@@ -272,10 +284,18 @@ fn vertices(lines: &Lines, f: &[usize], t: f64) -> Option<Vec<Point>> {
         .collect()
 }
 
-/// Front nettoyé : côtés voisins colinéaires de même sens fusionnés, pointes (côtés voisins
-/// opposés et confondus) retirées en faîtage ; front aplati ou trop petit : fini (faîtages
-/// émis), `None`.
-fn clean(lines: &Lines, mut f: Vec<usize>, t: f64, out: &mut Skeleton) -> Option<Vec<usize>> {
+/// Point où les côtés `i` puis `j` du front sont devenus voisins.
+type Tip = (usize, usize, Point);
+
+/// Front nettoyé : côtés voisins alignés de même sens fusionnés, pointes (côtés voisins opposés et
+/// confondus) repliées en faîtage ; front aplati ou trop petit : fini (faîtages émis), `None`.
+fn clean(
+    lines: &Lines,
+    mut f: Vec<usize>,
+    t: f64,
+    tips: &mut Vec<Tip>,
+    out: &mut Skeleton,
+) -> Option<Vec<usize>> {
     loop {
         if f.len() < 3 {
             return None;
@@ -283,48 +303,88 @@ fn clean(lines: &Lines, mut f: Vec<usize>, t: f64, out: &mut Skeleton) -> Option
         let m = f.len();
         let mut changed = false;
         for k in 0..m {
-            let (i, j) = (f[k], f[(k + 1) % m]);
+            let k1 = (k + 1) % m;
+            let (i, j) = (f[k], f[k1]);
+            // Reste infime entre deux côtés alignés : un arrondi l'empêcherait de disparaître.
+            let far = f[(k + 2) % m];
+            if m > 3
+                && cross(lines.d[i], lines.d[far]).abs() < EPS_PARALLEL
+                && dot(lines.d[i], lines.d[far]) > 0.0
+            {
+                if let (Some(a), Some(b)) = (lines.meet(i, j, t), lines.meet(j, far, t)) {
+                    if len(sub(a, b)) < EPS_GAP {
+                        f.remove(k1);
+                        tips.push((i, far, a));
+                        changed = true;
+                        break;
+                    }
+                }
+            }
             let cr = cross(lines.d[i], lines.d[j]).abs();
             if cr > EPS_PARALLEL {
                 continue;
             }
             let same = dot(lines.d[i], lines.d[j]) > 0.0;
-            // Écart mesuré sur place : loin de l'origine, un angle infime en crée un.
-            let gap = lines
-                .meet(f[(k + m - 1) % m], i, t)
-                .map_or(f64::INFINITY, |p| {
-                    (dot(lines.n[j], p) - lines.c(j, t)).abs()
-                });
-            // Presque parallèles mais écartés : ils se coupent, le front continue.
-            if cr > 1e-9 && (gap >= EPS_GAP || same) {
-                continue;
+            // Écart mesuré sur place, aux bouts des deux côtés : loin de l'origine, un angle
+            // infime en crée un.
+            let (prev, next) = (f[(k + m - 1) % m], f[(k + 2) % m]);
+            let (a, b) = (lines.meet(prev, i, t), lines.meet(j, next, t));
+            let off = |p: Option<Point>, l: usize| {
+                p.map_or(f64::INFINITY, |p| {
+                    (dot(lines.n[l], p) - lines.c(l, t)).abs()
+                })
+            };
+            let gap = off(a, j).min(off(b, i));
+            if gap >= EPS_GAP {
+                if cr > 1e-9 {
+                    // Presque parallèles mais écartés : ils se coupent, le front continue.
+                    continue;
+                }
+                return None;
             }
             if same {
-                if gap < EPS_GAP && (lines.e[i].speed - lines.e[j].speed).abs() < 1e-12 {
-                    f.remove((k + 1) % m);
+                // Alignés : un seul pan continue, sans marche ni trou. De pentes différentes, c'est
+                // le plus plat des deux, celui qui avance le plus vite.
+                let (gone, kept) = if lines.rate(i, t) < lines.rate(j, t) {
+                    (k, j)
                 } else {
-                    // Sommet à vitesse infinie : front abandonné.
-                    return None;
+                    (k1, i)
+                };
+                let gone = f.remove(gone);
+                for tip in tips.iter_mut() {
+                    if tip.0 == gone {
+                        tip.0 = kept;
+                    }
+                    if tip.1 == gone {
+                        tip.1 = kept;
+                    }
                 }
-            } else if gap < EPS_GAP {
-                // Pointe : faîtage entre les deux bases.
-                let prev = f[(k + m - 1) % m];
-                let next = f[(k + 2) % m];
-                if let (Some(a), Some(b)) = (lines.meet(prev, i, t), lines.meet(j, next, t)) {
-                    if len(sub(a, b)) > EPS_LEN {
+            } else {
+                // Pointe : faîtage du bout jusqu'à la fin du plus court des deux côtés ; le plus
+                // long continue au-delà.
+                let (a, b) = (a?, b?);
+                let ahead = dot(sub(a, b), lines.d[i]);
+                let base = if ahead > 0.0 { a } else { b };
+                let tip = tips.iter().rev().find(|x| (x.0, x.1) == (i, j));
+                if let Some(&(_, _, tip)) = tip {
+                    if len(sub(base, tip)) > EPS_LEN {
                         out.arcs.push(Arc {
-                            a: [a[0], a[1], t],
-                            b: [b[0], b[1], t],
+                            a: [base[0], base[1], t],
+                            b: [tip[0], tip[1], t],
                             kind: ArcKind::Ridge,
                         });
                     }
                 }
-                let (k1, k2) = (k, (k + 1) % m);
-                let (hi, lo) = (k1.max(k2), k1.min(k2));
-                f.remove(hi);
-                f.remove(lo);
-            } else {
-                return None;
+                if ahead > EPS_GAP {
+                    f.remove(k);
+                    tips.push((prev, j, base));
+                } else if ahead < -EPS_GAP {
+                    f.remove(k1);
+                    tips.push((i, next, base));
+                } else {
+                    f.retain(|x| *x != i && *x != j);
+                    tips.push((prev, next, base));
+                }
             }
             changed = true;
             break;
@@ -388,7 +448,7 @@ fn next_event(lines: &Lines, fronts: &[Vec<usize>], t: f64) -> Option<(f64, Even
         for &i in f {
             let s = lines.e[i].start;
             if lines.e[i].speed > 0.0 && s > t + EPS_T {
-                offer(s, 2, Event::Start);
+                offer(s, 3, Event::Start);
             }
         }
         let Some(v) = vertices(lines, f, t) else {
@@ -441,8 +501,12 @@ fn next_event(lines: &Lines, fronts: &[Vec<usize>], t: f64) -> Option<(f64, Even
                 let d = lines.d[e];
                 let (sa, sb, sh) = (dot(pa, d), dot(pb, d), dot(h, d));
                 let tol = 1e-6 * (1.0 + (sb - sa).abs());
-                if sh > sa.min(sb) + tol && sh < sa.max(sb) - tol {
+                let (lo, hi) = (sa.min(sb), sa.max(sb));
+                if sh > lo + tol && sh < hi - tol {
                     offer(ts, 1, Event::Split { p: pi, k, m: mm });
+                } else if sh > lo - tol && sh < hi + tol {
+                    // Sommet contre sommet : même coupure, le bout de côté nul part ensuite.
+                    offer(ts, 2, Event::Split { p: pi, k, m: mm });
                 }
             }
         }

@@ -348,6 +348,33 @@ test("S24.23 : Toiture dans le choix des niveaux", async ({ page }) => {
   await expect.poll(shown).toBe(false);
 });
 
+test("Toit qui ne suit plus les murs : signalé en bas, expliqué dans les propriétés", async ({ page }) => {
+  await start(page);
+  await openSample(page);
+  const execute = (name, input) =>
+    page.evaluate(
+      ([n, i]) => {
+        const p = window.plancraft;
+        const out = JSON.parse(p.app.call("web_execute", JSON.stringify({ name: n, input: { doc: p.doc(), ...i } })));
+        p.backend.changed();
+        return out;
+      },
+      [name, input],
+    );
+  const alert = page.locator("[data-roof-alert]");
+  await expect(treeRow(page, "roof")).toBeVisible({ timeout: 20_000 });
+  await expect(alert).toHaveCount(0);
+  const { roofs } = await execute("roof.list", {});
+  const { roof_id, computed } = roofs[0];
+  for (let k = 0; k < computed.edges.length; k++) await execute("roof.edge.set", { roof_id, edge_index: k, kind: "gable" });
+  await expect(alert).toHaveText(/Toit à vérifier/);
+  await alert.click();
+  await expect(page.locator('[data-roof-notice="levels-notice-roof-sides-ignored"]')).toBeVisible();
+  // Un côté en pente suffit à fermer ce toit : l'avertissement part.
+  await execute("roof.edge.set", { roof_id, edge_index: 0, kind: "eave" });
+  await expect(alert).toHaveCount(0);
+});
+
 test("S24.23 : « Toiture » lisible en fenêtre étroite", async ({ page }) => {
   await start(page);
   await openSample(page);

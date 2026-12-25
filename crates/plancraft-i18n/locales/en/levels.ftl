@@ -25,3 +25,7 @@ levels-ghost = Ghost level
 levels-ghost-none = None
 levels-ghost-below = Below
 levels-ghost-above = Above
+levels-notice-roof-simplified = The walls do not form a rectangle: this simple roof covers the rectangle around them, so it overhangs in places. To make it follow the walls, ask the assistant to set it side by side.
+levels-notice-roof-sides-ignored = This roof cannot follow the walls: it covers the rectangle around them, and its settings by side do not apply. Straighten the wall that sticks out or makes a slight angle, or keep at least two sloping sides. Your settings come back as soon as they can.
+levels-notice-dormer-out-of-plane = A dormer no longer fits within its slope: it is not drawn. Enlarge the slope, or remove the dormer and place a smaller one, or one lower down.
+levels-notice-opening-out-of-plane = A roof window no longer fits within its slope: it is not drawn. Enlarge the slope, or remove the window and place it elsewhere.

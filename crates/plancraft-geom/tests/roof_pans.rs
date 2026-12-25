@@ -398,7 +398,149 @@ fn saillies_au_hasard_bornees() {
         }
     }
     assert!(
-        simplified < 400,
+        simplified < 100,
         "{simplified} contours non suivis sur 2000"
     );
+}
+
+fn plan_area(pts: &[Point]) -> f64 {
+    let n = pts.len();
+    let cross = |a: Point, b: Point| a[0] * b[1] - a[1] * b[0];
+    (0..n).map(|k| cross(pts[k], pts[(k + 1) % n])).sum::<f64>() / 2.0
+}
+
+/// Contour de la toiture débords compris : côtés de `outline` poussés de leur débord.
+fn with_overhangs(g: &RoofGeometry) -> Vec<Point> {
+    let line = |k: usize| {
+        let e = &g.outline[k % g.outline.len()];
+        let v = [e.b[0] - e.a[0], e.b[1] - e.a[1]];
+        let l = v[0].hypot(v[1]);
+        let n = [-v[1] / l, v[0] / l];
+        (n, n[0] * e.a[0] + n[1] * e.a[1] - e.offset)
+    };
+    (0..g.outline.len())
+        .map(|k| {
+            let ((a, c), (b, d)) = (line(k), line(k + 1));
+            let det = a[0] * b[1] - a[1] * b[0];
+            [(c * b[1] - d * a[1]) / det, (a[0] * d - b[0] * c) / det]
+        })
+        .collect()
+}
+
+/// Maisons en L, en T, en U et à décrochement, droites ou tournées, cotes entières ou non, un côté
+/// réglé à une autre pente : les pans couvrent tout le contour, débords compris, sans trou.
+#[test]
+fn toits_par_pans_sans_trou() {
+    let shapes: [&[Point]; 4] = [
+        &[
+            [0., 0.],
+            [10_000., 0.],
+            [10_000., 5000.],
+            [4600., 5000.],
+            [4600., 9000.],
+            [0., 9000.],
+        ],
+        &[
+            [0., 0.],
+            [12_000., 0.],
+            [12_000., 4500.],
+            [8000., 4500.],
+            [8000., 8000.],
+            [3500., 8000.],
+            [3500., 4500.],
+            [0., 4500.],
+        ],
+        &[
+            [0., 0.],
+            [13_000., 0.],
+            [13_000., 9000.],
+            [9500., 9000.],
+            [9500., 4000.],
+            [3500., 4000.],
+            [3500., 9000.],
+            [0., 9000.],
+        ],
+        &[
+            [0., 0.],
+            [11_000., 0.],
+            [11_000., 8000.],
+            [6000., 8000.],
+            [6000., 7200.],
+            [0., 7200.],
+        ],
+    ];
+    for (s, pts) in shapes.iter().enumerate() {
+        for turn in [0.0f64, 0.31, 0.7853, 1.2] {
+            for round in [true, false] {
+                let (sin, cos) = turn.sin_cos();
+                let pts: Vec<Point> = pts
+                    .iter()
+                    .map(|p| [p[0] * cos - p[1] * sin, p[0] * sin + p[1] * cos])
+                    .map(|q| if round { q.map(f64::round) } else { q })
+                    .collect();
+                let p = project(ring(&pts));
+                for shape in [RoofShape::Gable, RoofShape::Hip] {
+                    let base = by_sides(&p, shape);
+                    for k in 0..=base.edges.len() {
+                        let mut r = base.clone();
+                        (r.eave_overhang, r.verge_overhang) = (400.0, 200.0);
+                        if let Some(e) = r.edges.get_mut(k) {
+                            e.slope_deg = Some(25.0);
+                        }
+                        let what =
+                            format!("forme {s}, {turn} rad, arrondi {round}, {shape:?}, côté {k}");
+                        let g = compute(&p, &p.levels[0], &r).unwrap();
+                        assert!(!g.simplified, "{what}");
+                        let covered: f64 = g.surface.iter().map(|f| plan_area(&f.plan())).sum();
+                        let whole = plan_area(&with_overhangs(&g));
+                        assert!(
+                            (covered / whole - 1.0).abs() < 1e-4,
+                            "{what} : {covered} sur {whole}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// L droit à deux pans : le faîtage de l'aile s'arrête sur le grand pan, qui continue.
+#[test]
+fn faitage_de_l_aile_en_l() {
+    let p = project(ell());
+    let r = by_sides(&p, RoofShape::Gable);
+    let g = compute(&p, &p.levels[0], &r).unwrap();
+    // Point de l'aile ouest, sous le faîtage du grand corps de bâtiment.
+    assert!(g.top_at([2500.0, 4000.0]).is_some());
+    let ridges: Vec<_> = g
+        .lines
+        .iter()
+        .filter(|l| l.kind == ArcKind::Ridge)
+        .collect();
+    let east = ridges
+        .iter()
+        .find(|l| (l.a[1] - 2500.0).abs() < 1.0 && (l.b[1] - 2500.0).abs() < 1.0);
+    let east = east.expect("faîtage de l'aile est");
+    let (x0, x1) = (east.a[0].min(east.b[0]), east.a[0].max(east.b[0]));
+    assert!(
+        (x0 - 5000.0).abs() < 1.0 && (x1 - 10_000.0).abs() < 1.0,
+        "{x0} {x1}"
+    );
+}
+
+/// Un seul côté en pente dans un L : aucun toit ne ferme, le rectangle est signalé.
+#[test]
+fn toit_impossible_signale() {
+    let p = project(ell());
+    let mut r = by_sides(&p, RoofShape::Gable);
+    for (k, e) in r.edges.iter_mut().enumerate() {
+        e.kind = if k == 2 {
+            RoofEdgeKind::Eave
+        } else {
+            RoofEdgeKind::Gable
+        };
+    }
+    let g = compute(&p, &p.levels[0], &r).unwrap();
+    assert!(g.simplified && !g.follows_outline);
+    assert!(g.top_at([2500.0, 6500.0]).is_some());
 }
