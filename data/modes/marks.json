@@ -305,6 +305,7 @@
     "roof.plane.update": "simple",
     "roof.restore": "simple",
     "roof.update": "simple",
+    "roof_opening.types": "simple",
     "roof_window.delete": "simple",
     "roof_window.place": "simple",
     "roof_window.update": "simple",

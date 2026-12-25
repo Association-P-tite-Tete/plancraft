@@ -3798,6 +3798,15 @@ Fenêtres posées dans la pente d'un pan, qu'elles percent (S15.1).
 - Erreurs : `doc_not_found`, `opening_not_found`
 - Story : S15.1
 
+# Domaine roof_opening : Lucarnes et fenêtres de toit
+
+## roof_opening.types
+
+- En bref : entrée `{}` ; sortie `{dormers: [{kind, name_key, icon, width_mm, height_mm}], placements: [{placement, name_key, icon}], windows: [{operation, name_key, icon, width_mm, height_mm}]}` ; `name_key` = clé de traduction, `icon` = dessin du manifeste des icônes, dimensions de départ en mm ; `placement` : `roof` (sur le toit), `wall` (à l'aplomb du mur) ou `hanging` (pendante)
+- Les outils Lucarne et Fenêtre de toit lisent cette liste : un type ajouté ici apparaît dans l'interface
+- Erreurs : aucune
+- Story : S15.10
+
 ## roof.pick
 
 - En bref : entrée `{doc, level_id, point: [x, y]}` ; sortie `{roof_id?, plane_index?}` : toiture et pan sous le point vu de dessus, débords compris (la dernière toiture posée l'emporte) ; rien hors des toitures

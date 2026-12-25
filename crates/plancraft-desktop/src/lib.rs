@@ -28,6 +28,7 @@ pub mod plumb_ui;
 pub mod proposal;
 pub mod renovation;
 pub mod replace;
+pub mod roof_ui;
 pub mod selection;
 pub mod sheet_editor;
 pub mod structure;
@@ -390,6 +391,8 @@ pub struct Desktop {
     created: Option<(String, Option<String>)>,
     /// Aperçu coté de l'ouverture proposée par un outil du métier Ouvertures (S24.4).
     opening_preview: Option<openings::Preview>,
+    /// Emprise de la lucarne ou de la fenêtre de toit visée (S15.10).
+    roof_preview: Option<roof_ui::Preview>,
     /// Fichiers survolés pendant un glisser-déposer (S25.9) : clé du texte de la zone de dépôt.
     dropping: Option<&'static str>,
     /// Page demandée au panneau Aide par F1 (S25.4).
@@ -531,6 +534,7 @@ impl Desktop {
             hover: Vec::new(),
             created: None,
             opening_preview: None,
+            roof_preview: None,
             dropping: None,
             help: Default::default(),
             export: Arc::default(),
@@ -1032,6 +1036,7 @@ impl Desktop {
     /// Choisit l'outil : `select`, `wall` ou `place:<objet>` (objet de la bibliothèque).
     pub fn set_tool(&mut self, name: &str) -> Result<(), UiError> {
         self.opening_preview = None;
+        self.roof_preview = None;
         self.demolition = None;
         let key = if name.starts_with("place:") {
             "place"
@@ -2380,6 +2385,7 @@ impl Desktop {
         let seen = self.ws().active_tool.clone();
         self.shared_seen = seen;
         self.keep_material();
+        self.refresh_roof_preview();
         Ok(())
     }
 
@@ -2890,6 +2896,10 @@ impl Desktop {
             self.update_opening_preview(Some(px), world);
             return self.place_opening();
         }
+        if matches!(event, Pointer::Click(_)) && self.roof_command().is_some() {
+            self.update_roof_preview(world);
+            return self.place_on_roof();
+        }
         match (&mut self.tool, event) {
             (Tool::Select, Pointer::Click(_)) => {
                 let hit = self.pick_unlocked(px);
@@ -2952,6 +2962,9 @@ impl Desktop {
                 self.update_stair_check();
                 if self.opening_command().is_some() {
                     self.update_opening_preview(Some(px), world);
+                }
+                if self.roof_command().is_some() {
+                    self.update_roof_preview(world);
                 }
             }
             (Tool::Gesture(t), Pointer::Click(_))
@@ -3550,6 +3563,9 @@ impl Desktop {
         if let Some((strokes, rgba)) = self.opening_strokes(frame.view.px_per_mm()) {
             frame.draw_strokes(&strokes, 2.0, rgba);
         }
+        if let Some((strokes, rgba)) = self.roof_strokes() {
+            frame.draw_strokes(&strokes, 2.0, rgba);
+        }
         for o in self.selection_overlay(frame.view.px_per_mm()) {
             frame.draw_strokes(&o.strokes, o.width, o.rgba);
         }
@@ -3633,6 +3649,7 @@ impl Desktop {
         let frame = result?;
         let opening = self
             .opening_strokes(frame.view.px_per_mm())
+            .or_else(|| self.roof_strokes())
             .unwrap_or_else(|| (Vec::new(), [0; 4]));
         let marks = self.selection_overlay(frame.view.px_per_mm());
         // Accroche visée par un outil de cote : traits en pixels de l'écran.

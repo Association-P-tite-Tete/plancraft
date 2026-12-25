@@ -7,3 +7,6 @@ dormer-kind-gable = Jacobine
 dormer-kind-shed = Rampante
 dormer-kind-reverse = Chien-assis
 dormer-kind-hip = Capucine
+dormer-placement-roof = Sur le toit
+dormer-placement-wall = À l'aplomb du mur
+dormer-placement-hanging = Pendante, prolonge le mur

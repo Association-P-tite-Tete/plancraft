@@ -1056,16 +1056,51 @@ pub struct DormerCreateInput {
     /// du pan (rampante, 5 au moins) ou 15 (chien-assis).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slope_deg: Option<f64>,
-    /// `roof` (défaut) : façade posée sur le pan, à `position`. `hanging` : lucarne pendante, sa
+    /// `roof` (défaut) : façade posée sur le pan, à `position`. `wall` : façade ramenée à
+    /// l'aplomb de la face extérieure du mur, en face de `position`. `hanging` : lucarne pendante, sa
     /// façade se met au nu extérieur du mur de façade, qui monte jusqu'à elle.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub placement: Option<DormerPlacement>,
+    pub placement: Option<PlacementChoice>,
     /// Baie d'une lucarne pendante, créée dans le mur, au milieu de la lucarne.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bay: Option<BayInput>,
     /// Identifiant imposé (rejeu) ; par défaut un nouveau.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dormer_id: Option<ProjectId>,
+}
+
+/// Position demandée pour une lucarne (S15.10/REQ-04).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PlacementChoice {
+    /// Sur le toit, à la position donnée.
+    #[default]
+    Roof,
+    /// À l'aplomb du mur : façade au nu extérieur du mur qui porte le pan, au-dessus de l'égout.
+    Wall,
+    /// Pendante : la façade prolonge le mur, l'égout est interrompu.
+    Hanging,
+}
+
+impl PlacementChoice {
+    /// Pose enregistrée : l'aplomb du mur est une position sur le toit comme une autre.
+    fn stored(self) -> DormerPlacement {
+        match self {
+            Self::Roof | Self::Wall => DormerPlacement::Roof,
+            Self::Hanging => DormerPlacement::Hanging,
+        }
+    }
+}
+
+/// Ramène la façade de `d` sur la face extérieure du mur qui porte son pan.
+fn on_wall(p: &Project, li: usize, ri: usize, d: &mut Dormer) -> Result<(), CommandError> {
+    let g = geometry(p, &p.levels[li], &p.levels[li].roofs[ri])?;
+    if let Some(e) = g.outline.get(d.plane as usize) {
+        let (dir, _) = e.frame();
+        let s = (d.position[0] - e.a[0]) * dir[0] + (d.position[1] - e.a[1]) * dir[1];
+        d.position = [e.a[0] + dir[0] * s, e.a[1] + dir[1] * s];
+    }
+    Ok(())
 }
 
 /// Nature de la baie d'une lucarne pendante.
@@ -1276,7 +1311,8 @@ impl Mutation<Workspace> for DormerCreate {
     ) -> Result<Done<DormerOutput>, CommandError> {
         check_size(Self::NAME, input.width_mm, input.height_mm)?;
         check_slope(input.slope_deg, "/slope_deg")?;
-        let placement = input.placement.unwrap_or_default();
+        let choice = input.placement.unwrap_or_default();
+        let placement = choice.stored();
         if input.bay.is_some() && placement != DormerPlacement::Hanging {
             return Err(invalid(Self::NAME, "/bay"));
         }
@@ -1305,6 +1341,9 @@ impl Mutation<Workspace> for DormerCreate {
             placement,
             opening_id: fresh_bay,
         };
+        if choice == PlacementChoice::Wall {
+            on_wall(p, li, ri, &mut d)?;
+        }
         let facade = match placement {
             DormerPlacement::Hanging => Some(hang(p, li, ri, &mut d)?),
             DormerPlacement::Roof => None,
@@ -1356,7 +1395,7 @@ pub struct DormerUpdateInput {
     /// `hanging` : la rend pendante. `roof` : la pose sur le pan ; la baie créée avec elle est
     /// retirée du mur.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub placement: Option<DormerPlacement>,
+    pub placement: Option<PlacementChoice>,
 }
 
 pub struct DormerUpdate;
@@ -1397,7 +1436,10 @@ impl Mutation<Workspace> for DormerUpdate {
         d.height = input.height_mm.unwrap_or(d.height);
         d.slope_deg = input.slope_deg.or(d.slope_deg);
         check_size(Self::NAME, d.width, d.height)?;
-        d.placement = input.placement.unwrap_or(d.placement);
+        d.placement = input.placement.map_or(d.placement, PlacementChoice::stored);
+        if input.placement == Some(PlacementChoice::Wall) {
+            on_wall(p, li, ri, &mut d)?;
+        }
         let bay = d.opening_id.and_then(|id| crate::opening::find(p, id));
         let bay = bay.filter(|(bl, _, _)| *bl == li);
         let inverse = if d.placement == DormerPlacement::Roof {

@@ -135,6 +135,114 @@
    "command_hint": "roof.generate"
   },
   {
+   "id": "dormer",
+   "style": "calque",
+   "file": "outils/dormer.svg",
+   "family": "Structure",
+   "accent": "#8A5A1F",
+   "label_fr": "Lucarne",
+   "command_hint": "dormer.create"
+  },
+  {
+   "id": "dormer-gable",
+   "style": "calque",
+   "file": "outils/dormer-gable.svg",
+   "family": "Structure",
+   "accent": "#8A5A1F",
+   "label_fr": "Lucarne jacobine",
+   "command_hint": "dormer.create"
+  },
+  {
+   "id": "dormer-hip",
+   "style": "calque",
+   "file": "outils/dormer-hip.svg",
+   "family": "Structure",
+   "accent": "#8A5A1F",
+   "label_fr": "Lucarne capucine",
+   "command_hint": "dormer.create"
+  },
+  {
+   "id": "dormer-shed",
+   "style": "calque",
+   "file": "outils/dormer-shed.svg",
+   "family": "Structure",
+   "accent": "#8A5A1F",
+   "label_fr": "Lucarne rampante",
+   "command_hint": "dormer.create"
+  },
+  {
+   "id": "dormer-reverse",
+   "style": "calque",
+   "file": "outils/dormer-reverse.svg",
+   "family": "Structure",
+   "accent": "#8A5A1F",
+   "label_fr": "Chien-assis",
+   "command_hint": "dormer.create"
+  },
+  {
+   "id": "dormer-on-roof",
+   "style": "calque",
+   "file": "outils/dormer-on-roof.svg",
+   "family": "Structure",
+   "accent": "#8A5A1F",
+   "label_fr": "Lucarne sur le toit",
+   "command_hint": "dormer.create"
+  },
+  {
+   "id": "dormer-on-wall",
+   "style": "calque",
+   "file": "outils/dormer-on-wall.svg",
+   "family": "Structure",
+   "accent": "#8A5A1F",
+   "label_fr": "Lucarne à l'aplomb du mur",
+   "command_hint": "dormer.create"
+  },
+  {
+   "id": "dormer-on-hanging",
+   "style": "calque",
+   "file": "outils/dormer-on-hanging.svg",
+   "family": "Structure",
+   "accent": "#8A5A1F",
+   "label_fr": "Lucarne pendante",
+   "command_hint": "dormer.create"
+  },
+  {
+   "id": "roof-window",
+   "style": "calque",
+   "file": "outils/roof-window.svg",
+   "family": "Structure",
+   "accent": "#8A5A1F",
+   "label_fr": "Fenêtre de toit",
+   "command_hint": "roof_window.place"
+  },
+  {
+   "id": "roof-window-fixed",
+   "style": "calque",
+   "file": "outils/roof-window-fixed.svg",
+   "family": "Structure",
+   "accent": "#8A5A1F",
+   "label_fr": "Fenêtre de toit fixe",
+   "command_hint": "roof_window.place"
+  },
+  {
+   "id": "roof-window-pivot",
+   "style": "calque",
+   "file": "outils/roof-window-pivot.svg",
+   "family": "Structure",
+   "accent": "#8A5A1F",
+   "label_fr": "Fenêtre de toit à rotation",
+   "command_hint": "roof_window.place"
+  },
+  {
+   "id": "roof-window-top-hung",
+   "style": "calque",
+   "file": "outils/roof-window-top-hung.svg",
+   "family": "Structure",
+   "accent": "#8A5A1F",
+   "label_fr": "Fenêtre de toit à projection",
+   "command_hint": "roof_window.place"
+  },
+  {
    "id": "door",
    "style": "calque",
    "file": "outils/door.svg",

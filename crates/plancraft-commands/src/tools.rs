@@ -391,6 +391,28 @@ pub const TOOLS: &[ToolSpec] = &[
         tool("roof", "roof.generate", "structure", "roof", 70, Simple),
         r#"{"shape": "gable"}"#,
     ),
+    // S15.10 : posées d'un clic sur un pan ; types et dimensions de `roof_opening.types`.
+    with(
+        by(
+            tool("dormer", "dormer.create", "structure", "dormer", 72, Simple),
+            Point,
+        ),
+        r#"{"kind": "gable", "width_mm": 1200.0, "height_mm": 1000.0}"#,
+    ),
+    with(
+        by(
+            tool(
+                "roof-window",
+                "roof_window.place",
+                "structure",
+                "roof-window",
+                74,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"operation": "pivot", "width_mm": 780.0, "height_mm": 980.0}"#,
+    ),
     // Rénovation (S24.19) : un clic démolit l'élément existant visé, Entrée la sélection.
     key(
         tool(

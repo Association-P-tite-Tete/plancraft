@@ -126,6 +126,7 @@ mod registry;
 pub mod regulatory;
 pub mod replace;
 pub mod roof;
+pub mod roof_opening;
 pub mod room;
 pub mod room_label;
 mod rule_measure;
