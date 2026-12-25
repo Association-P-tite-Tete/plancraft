@@ -1,7 +1,8 @@
 <script>
   // Panneau Niveaux et calques (S24.6) : deux onglets. Niveaux : liste du plus haut au plus bas,
   // niveau actif, ajout au-dessus ou en dessous, édition en place (double-clic, Entrée valide,
-  // Échap annule), suppression confirmée, niveau fantôme. Calques : couleur, nombre d'objets,
+  // Échap annule), suppression confirmée, niveau fantôme ; en tête, le plan de toiture si le projet
+  // a un toit (S24.23). Calques : couleur, nombre d'objets,
   // visibilité dans la vue plan, verrou, sélection rangée sur un calque. Chaque action est une
   // commande du registre (`call`, soit `ui_call`), donc annulable (INV-1, INV-3) ; aucune
   // logique propre au panneau en dehors de `levels.js`.
