@@ -294,6 +294,12 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         cabinets(level, &mut parts);
         roofs(p, level, &mut parts);
         roof_walls(p, level, &mut parts);
+        // Murs prolongés jusqu'à leur lucarne pendante (S15.6).
+        for r in plancraft_geom::roof::level_rises(p, level) {
+            for piece in &r.pieces {
+                gable_parts(p, level, piece, &mut parts);
+            }
+        }
         worktops(p, level, &mut parts);
         appliances(p, level, &mut parts);
         drop_ceilings(p, level, &mut parts);

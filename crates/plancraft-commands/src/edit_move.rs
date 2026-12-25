@@ -296,6 +296,8 @@ fn slide_openings(
     cmd: &str,
 ) -> Result<(), CommandError> {
     let types = p.wall_types.clone();
+    let rises = plancraft_geom::roof::level_rises(p, &p.levels[li]);
+    let elevation = p.levels[li].elevation;
     for w in p.levels[li].walls.iter_mut() {
         let len = w.length();
         if len < 1e-6 {
@@ -324,7 +326,8 @@ fn slide_openings(
         }
         for (k, o) in w.openings.iter().enumerate() {
             if alone.contains(&o.id) {
-                crate::opening::check(cmd, w, o, Some(k)).map_err(|e| e.at("/vector"))?;
+                let height = crate::wall_roof::height_over(elevation, w, &rises, o.span());
+                crate::opening::check(cmd, w, o, Some(k), height).map_err(|e| e.at("/vector"))?;
             }
         }
         for n in &w.niches {

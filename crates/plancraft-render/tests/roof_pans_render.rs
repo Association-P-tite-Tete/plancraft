@@ -270,6 +270,64 @@ fn views(t: &mut T, name: &str) {
     }
 }
 
+/// S15.6/REQ-03 à REQ-05 : une seule commande donne une fenêtre du mur qui monte dans la lucarne.
+/// De la rue, on voit la vitre du bas en haut, le mur autour, et ni trou ni trait au raccord.
+#[test]
+fn s15_6_pendante_en_une_commande() {
+    let mut t = T::new("gable");
+    let roof = t.roof.clone();
+    let out = t.ok(
+        "dormer.create",
+        json!({"roof_id": roof, "plane_id": 0, "kind": "gable", "position": [3000, 0], "width_mm": 1300, "height_mm": 900, "placement": "hanging",
+            "bay": {"kind": "window", "width_mm": 900, "height_mm": 2700, "sill_mm": 500}}),
+    );
+    let bay = out["opening_id"].as_str().unwrap().to_owned();
+    for z in [700.0, 1500.0, 2400.0, 2600.0, 2850.0, 3050.0] {
+        assert_eq!(seen(&t, 2900.0, z), (bay.clone(), "glass".into()), "{z}");
+        // Entre la baie et le bord de la lucarne : le mur, sans rien de la toiture.
+        for x in [2400.0, 3600.0] {
+            assert_eq!(seen(&t, x, z).1, "wall", "{x} {z}");
+        }
+    }
+    let cam = Camera3 {
+        position: [8000.0, -9_000.0, 5_000.0],
+        target: [4000.0, 1000.0, 2300.0],
+        fov_deg: 45.0,
+    };
+    {
+        let Some(mut r) = gpu::open(Adapter::Auto) else {
+            return;
+        };
+        let img = r.render_3d_with(t.project(), &View3d::default(), &cam, [640, 480], false);
+        reference(&img, "s15-6-3d");
+    }
+    let south = t.ok(
+        "elevation.create",
+        json!({"kind": "facade", "direction": "south", "scale": 100}),
+    )["view_ids"][0]
+        .clone();
+    if let Some(img) = t
+        .render(json!({"view": south, "width": 600, "height": 400}))
+        .unwrap()
+    {
+        reference(&img, "s15-6-facade-sud");
+    }
+    let level = t.level.clone();
+    for (name, x) in [("s15-6-coupe-baie", 3000), ("s15-6-coupe-mur", 2450)] {
+        let section = t.ok(
+            "section.create",
+            json!({"level_id": level, "line": [[x, -1500], [x, 9500]], "look": "left", "scale": 100}),
+        )["view_id"]
+            .clone();
+        if let Some(img) = t
+            .render(json!({"view": section, "width": 600, "height": 400}))
+            .unwrap()
+        {
+            reference(&img, name);
+        }
+    }
+}
+
 /// Finitions de la toiture en 3D (S06.7, S15.1) : la couverture affectée au toit colore les pans
 /// et les lucarnes ; l'enduit du mur suit dans le pignon et sur la façade des lucarnes.
 #[test]
