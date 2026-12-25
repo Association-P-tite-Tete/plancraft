@@ -132,6 +132,8 @@ pub const UI_PREFIXES: &[&str] = &[
     "assistant-",
     "proposal-banner-",
     "a11y-",
+    // Panneau Objets (S24.22).
+    "outline-",
     "export-dialog-",
     "export-format-",
     "export-option-",
@@ -1281,11 +1283,12 @@ impl Desktop {
             return Vec::new();
         };
         let ws = self.ws();
-        if visibility::hidden(&ws, doc, PLAN_VIEW).contains(&Trade::Structure) {
+        let hidden = visibility::hidden(&ws, doc, PLAN_VIEW);
+        if hidden.trades.contains(&Trade::Structure) {
             return Vec::new();
         }
         ws.doc(doc)
-            .map(|d| wall_snap_targets(&d.project, level))
+            .map(|d| wall_snap_targets(&hidden.visible_project(&d.project), level))
             .unwrap_or_default()
     }
 
@@ -1383,7 +1386,7 @@ impl Desktop {
         let l = p.levels.iter().find(|l| Some(l.id) == level)?;
         l.rooms
             .iter()
-            .filter(|_| !hidden.contains(&Trade::Rooms))
+            .filter(|r| !hidden.trades.contains(&Trade::Rooms) && !hidden.objects.contains(&r.id))
             .find(|r| plancraft_geom::ceiling::contains(&r.polygon, world))
             .map(|r| hit(r.id, Some("floor")))
             .or(slab)
@@ -1960,13 +1963,15 @@ impl Desktop {
         let found = {
             let ws = self.ws();
             // Cotes et textes masqués : rien à éditer (S24.21/REQ-05).
-            if visibility::hidden(&ws, &doc, &view_id).contains(&Trade::Dimensions) {
+            let hidden = visibility::hidden(&ws, &doc, &view_id);
+            if hidden.trades.contains(&Trade::Dimensions) {
                 return Ok(false);
             }
             let target = plancraft_commands::dimension::target(&ws, &doc, &view_id).ok();
             let key = target.map(|t| t.id()).or_else(|| view_id.parse().ok());
             ws.doc(&doc).ok().zip(key).and_then(|(d, key)| {
-                annotate::editable_at(&d.project, key, target, scale, at, EDIT_PX / k)
+                let shown = hidden.visible_project(&d.project);
+                annotate::editable_at(&shown, key, target, scale, at, EDIT_PX / k)
             })
         };
         self.editing = found.map(|(target, text)| annotate::Editing { target, text, px });
@@ -3425,10 +3430,6 @@ impl Desktop {
         let (Some(doc), Some(level)) = (self.doc.clone(), self.active_level()) else {
             return hit;
         };
-        // Toitures masquées avec leur métier : le clic les ignore (S24.21/REQ-05).
-        if visibility::hidden(&self.ws(), &doc, PLAN_VIEW).contains(&Trade::Structure) {
-            return hit;
-        }
         let is_room = |ws: &Workspace, id: ProjectId| {
             ws.doc(&doc).is_ok_and(|d| {
                 d.project
@@ -3447,7 +3448,15 @@ impl Desktop {
             )
             .ok()
             .and_then(|o| serde_json::from_value::<ProjectId>(o["roof_id"].clone()).ok());
-        roof.or(hit)
+        // Toiture masquée, seule ou avec son métier : le clic l'ignore (S24.21/REQ-05).
+        let hidden = visibility::hidden(&self.ws(), &doc, PLAN_VIEW);
+        let shown = |id: &ProjectId| {
+            hidden.is_empty()
+                || self
+                    .project_of_doc(|p| !hidden.masked(p).contains(id))
+                    .unwrap_or(false)
+        };
+        roof.filter(shown).or(hit)
     }
 
     fn pick(&mut self, px: [f64; 2]) -> Option<ProjectId> {

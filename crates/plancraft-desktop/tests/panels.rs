@@ -98,6 +98,7 @@ fn req09_req10_disposition_gardee() {
     assert_eq!(
         ids,
         [
+            "outline",
             "inspector",
             "library",
             "journal",
@@ -110,7 +111,6 @@ fn req09_req10_disposition_gardee() {
             "rooms",
             "takeoff",
             "checks",
-            "outline",
             "help",
             "site"
         ]

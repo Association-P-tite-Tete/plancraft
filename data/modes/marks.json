@@ -284,6 +284,7 @@
     "project.save": "simple",
     "project.set_info": "simple",
     "project.set_locale": "simple",
+    "project.tree": "simple",
     "proposal.apply": "simple",
     "proposal.create": "simple",
     "proposal.discard": "simple",

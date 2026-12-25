@@ -131,6 +131,15 @@ fn s24_21_toiture_masquee_ignoree_au_clic() {
         select(&mut d);
         assert_eq!(d.selection().unwrap().object_ids.contains(&id), roof);
     }
+    // Masquée seule, depuis la liste des objets (S24.22/REQ-09).
+    d.execute(
+        "view.visibility.set",
+        json!({ "doc": doc, "view_id": "plan", "hide": [id] }),
+    )
+    .unwrap();
+    draw(&mut d);
+    select(&mut d);
+    assert!(!d.selection().unwrap().object_ids.contains(&id));
 }
 
 /// REQ-06, REQ-09 : poignée de pente glissée de +10° : une seule opération, annulée d'un coup.

@@ -1,4 +1,4 @@
-//! `cargo bench -p plancraft-bench --bench immeuble` : médianes des six opérations d'édition et de
+//! `cargo bench -p plancraft-bench --bench immeuble` : médianes des sept opérations d'édition et de
 //! calcul sur l'immeuble de 20 logements, comparées à `seuils.toml` (S26.1/REQ-03 à REQ-10).
 //! Sort en échec en nommant chaque opération au-delà de son seuil, après avoir écrit son profil
 //! (piles repliées, lisibles par `inferno-flamegraph`) dans le dossier du banc.

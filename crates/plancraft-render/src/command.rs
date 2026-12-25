@@ -60,8 +60,8 @@ pub struct RenderInput {
     /// Superpose l'identifiant court de chaque objet visible (vue plan).
     #[serde(default)]
     pub labels: bool,
-    /// Vue plan : ne dessine que les métiers montrés à l'écran (`view.visibility.set`) ; sans ce
-    /// choix, tous les métiers sont dessinés.
+    /// Vue plan : ne dessine que les métiers et les objets montrés à l'écran
+    /// (`view.visibility.set`) ; sans ce choix, tout est dessiné.
     #[serde(default)]
     pub screen_filters: bool,
 }
@@ -527,7 +527,15 @@ fn plan_drawing_framed<'w>(
     // Objets des calques masqués dans la vue retirés (S01.5/REQ-05).
     // Objets hors de la phase de la vue retirés (S16.2/REQ-07 : provisoires absents de la
     // vue projet).
-    let phased = plancraft_commands::phase::visible_project(p, v.phase);
+    // Métiers et objets masqués à l'écran (S24.21, S24.22) : ignorés par une vue enregistrée, un
+    // export, un aperçu de validation et une image qui ne les demande pas.
+    let masked = if input.screen_filters && saved.is_none() {
+        plancraft_commands::visibility::hidden(ws, &input.doc, &input.view)
+    } else {
+        Default::default()
+    };
+    let kept = masked.visible_project(p);
+    let phased = plancraft_commands::phase::visible_project(&kept, v.phase);
     let shown = plancraft_commands::layer::visible_project(&phased, &v.hidden_layers);
     let mut scene: Scene = plan_scene(&shown);
     // Code graphique des phases (S16.1/REQ-03 à REQ-06).
@@ -546,13 +554,7 @@ fn plan_drawing_framed<'w>(
     if v.style_id == crate::model::ROOF_STYLE {
         scene.items.extend(crate::model::roof_slopes(&shown));
     }
-    // Métiers masqués à l'écran (S24.21) : ignorés par une vue enregistrée, un export, un aperçu
-    // de validation et une image qui ne les demande pas.
-    let masked = if input.screen_filters && saved.is_none() {
-        plancraft_commands::visibility::hidden(ws, &input.doc, &input.view)
-    } else {
-        Default::default()
-    };
+    let masked = masked.trades;
     let drawn = |t: Trade| !masked.contains(&t);
     if !masked.is_empty() {
         hide_trades(&mut scene, p, &masked);

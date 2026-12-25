@@ -74,7 +74,7 @@
       },
       "screen_filters": {
         "default": false,
-        "description": "Vue plan : ne dessine que les métiers montrés à l'écran (`view.visibility.set`) ; sans ce\nchoix, tous les métiers sont dessinés.",
+        "description": "Vue plan : ne dessine que les métiers et les objets montrés à l'écran\n(`view.visibility.set`) ; sans ce choix, tout est dessiné.",
         "type": "boolean",
         "x-plancraft-mode": "simple"
       },

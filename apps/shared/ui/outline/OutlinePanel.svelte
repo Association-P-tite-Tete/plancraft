@@ -1,173 +1,309 @@
 <script>
-  // Panneau Objets (S14.14/REQ-08) : la liste des objets du niveau actif, lue par
-  // `project.describe`. Elle rend le plan lisible sans la vue : flèches pour parcourir, Entrée
-  // pour choisir l'objet dans la vue et l'inspecteur (`selection.set`), Maj+Entrée pour
-  // l'ajouter à la sélection ou l'en retirer.
+  // Panneau Objets (S24.22) : l'arbre de `project.tree`, par catégorie ou par pièce, avec une
+  // recherche. Il rend le plan lisible sans la vue (S14.14/REQ-08) : flèches pour parcourir et
+  // déplier, Entrée pour choisir l'objet dans la vue (`selection.set`), Maj+Entrée pour
+  // l'ajouter à la sélection. L'œil masque dans le plan (`view.visibility.set`).
+  import { tick, untrack } from "svelte";
+  import { SvelteSet } from "svelte/reactivity";
   import { api } from "../../../desktop/ui/src/lib/api.js";
-  import { PAGE, categories, categoryName, move, objectLabel } from "./outline.js";
+  import Icon from "../Icon.svelte";
+  import { ICONS, isObject, objectIds, pathTo, press, rows } from "./outline.js";
 
   let { state: app, t, run } = $props();
 
-  let objects = $state([]);
-  let counts = $state({});
-  let next = $state(null);
-  let category = $state("");
+  /** Vue plan que règle l'œil. */
+  const PLAN = "plan";
+  /** Attente après la dernière lettre tapée, en ms. */
+  const TYPING_MS = 150;
+  /** Hauteur d'une ligne au texte normal, et lignes dessinées hors de la fenêtre. */
+  const ROW_PX = 28;
+  const BASE_PX = 13;
+  const OVERSCAN = 8;
+
+  let group = $state("category");
+  let query = $state("");
+  let asked = $state("");
+  let nodes = $state.raw([]);
+  let ready = $state(false);
+  let selected = $state.raw([]);
   let at = $state(0);
-  let selected = $state([]);
-  let list = $state();
+  let tree = $state();
+  const open = new SvelteSet();
 
+  let project = $derived(app?.status?.project);
   let level = $derived(app?.levels?.active ?? app?.status?.level_id ?? null);
+  let list = $derived(rows(nodes, open, asked !== ""));
+  let active = $derived(list[Math.min(at, list.length - 1)]);
+
+  // Seules les lignes visibles sont dessinées : un projet peut compter des milliers d'objets.
+  const textScale = () => Math.max(1, parseFloat(getComputedStyle(document.documentElement).fontSize) / BASE_PX || 1);
+  let scale = $state(textScale());
+  let rowPx = $derived(Math.round(ROW_PX * scale));
+  let scrollTop = $state(0);
+  let height = $state(0);
+  let first = $derived(Math.max(0, Math.floor(scrollTop / rowPx) - OVERSCAN));
+  let shown = $derived(list.slice(first, Math.ceil((scrollTop + (height || 800)) / rowPx) + OVERSCAN));
+
+  // Ce qui change l'arbre : projet, niveau, historique, filtres de la vue, langue, rangement.
   let stamp = $derived(
-    `${app?.status?.project ?? ""}/${level}/${app?.status?.history_len ?? 0}/${app?.status?.history_applied ?? 0}/${category}`,
+    JSON.stringify([
+      project,
+      group === "category" ? level : null,
+      app?.status?.history_len,
+      app?.status?.history_applied,
+      app?.views?.trades?.map((x) => x.visible),
+      app?.views?.hidden,
+      app?.lang,
+      group,
+      asked,
+    ]),
   );
-  let kinds = $derived(categories(counts));
 
-  async function page(cursor) {
-    const args = { level_ids: [level], limit: PAGE };
-    if (category) args.categories = [category];
-    if (cursor) args.cursor = cursor;
-    return api.call("project.describe", args);
-  }
-
-  // Le filtre du registre prend aussi le calque (« wall » : murs, cloisons et doublages).
-  const exact = (out) => (out.objects ?? []).filter((o) => !category || o.category === category);
-
-  let asked = 0;
+  let turn = 0;
   async function load() {
-    const mine = ++asked;
-    if (!app?.status?.project || !level) {
-      [objects, counts, next] = [[], {}, null];
+    const mine = ++turn;
+    if (!project || (group === "category" && !level)) {
+      [nodes, ready] = [[], false];
       return;
     }
+    const input = { group_by: group, view_id: PLAN };
+    if (group === "category") input.level_ids = [level];
+    if (asked) input.query = asked;
+    if (app.lang) input.lang = app.lang;
     try {
-      const out = await page();
+      const out = await api.call("project.tree", input);
       // Une réponse plus récente a déjà été demandée.
-      if (mine !== asked) return;
-      objects = exact(out);
-      next = out.next_cursor ?? null;
-      if (!category) counts = out.levels?.[0]?.counts ?? {};
-      at = Math.min(at, Math.max(objects.length - 1, 0));
+      if (mine !== turn) return;
+      [nodes, ready] = [out.nodes ?? [], true];
+      reveal(selected);
     } catch {
-      if (mine === asked) [objects, next] = [[], null];
-    }
-  }
-
-  async function more() {
-    const out = await page(next);
-    objects = [...objects, ...exact(out)];
-    next = out.next_cursor ?? null;
-  }
-
-  async function readSelection() {
-    if (!app?.status?.project) {
-      selected = [];
-      return;
-    }
-    try {
-      selected = (await api.call("selection.get", {})).object_ids ?? [];
-    } catch {
-      selected = [];
+      if (mine === turn) [nodes, ready] = [[], false];
     }
   }
 
   $effect(() => {
     stamp;
-    load();
+    untrack(load);
   });
-  // La sélection change aussi dans la vue : relue à chaque état reçu.
+  $effect(() => {
+    const text = query.trim();
+    const wait = setTimeout(() => (asked = text), TYPING_MS);
+    return () => clearTimeout(wait);
+  });
+  // La sélection change aussi dans la vue : relue à chaque état reçu, sa branche se déplie.
   $effect(() => {
     app;
-    readSelection();
+    untrack(readSelection);
   });
 
-  async function choose(i, toggle = false) {
-    const object = objects[i];
-    if (!object) return;
-    at = i;
-    await run(api.call("selection.set", { object_ids: [object.id], mode: toggle ? "toggle" : "replace" }));
+  async function readSelection() {
+    let now = [];
+    try {
+      if (project) now = (await api.call("selection.get", {})).object_ids ?? [];
+    } catch {
+      // Sans document : rien de choisi.
+    }
+    if (JSON.stringify(now) === JSON.stringify(selected)) return;
+    selected = now;
+    reveal(now);
+  }
+
+  /** Déplie la branche du dernier objet choisi et amène sa ligne à l'écran (REQ-07). */
+  function reveal(ids) {
+    const id = ids.at(-1);
+    const path = id && pathTo(nodes, id);
+    if (!path) return;
+    path.forEach((x) => open.add(x));
+    go(rows(nodes, open, asked !== "").findIndex((r) => r.node.id === id));
+  }
+
+  async function go(to) {
+    if (to < 0) return;
+    at = to;
+    await tick();
+    if (!tree) return;
+    const top = to * rowPx;
+    if (top < tree.scrollTop) tree.scrollTop = top;
+    else if (top + rowPx > tree.scrollTop + tree.clientHeight) tree.scrollTop = top + rowPx - tree.clientHeight;
+    scrollTop = tree.scrollTop;
+  }
+
+  function toggle(id, on = !open.has(id)) {
+    if (on) open.add(id);
+    else open.delete(id);
+  }
+
+  async function choose(node, add = false) {
+    if (!node.object_id) return;
+    await run(api.call("selection.set", { object_ids: [node.object_id], mode: add ? "toggle" : "replace" }));
     await readSelection();
   }
 
+  /** L'œil : masque ou montre l'objet, ou tous ceux de la branche (REQ-09). */
+  function eye(node) {
+    const ids = objectIds(node);
+    if (ids.length) run(api.call("view.visibility.set", { view_id: PLAN, [node.visible ? "hide" : "show"]: ids }));
+  }
+
+  function click(e, i) {
+    at = i;
+    const { node, expanded } = list[i];
+    if (node.object_id) choose(node, e.shiftKey);
+    else if (expanded !== undefined && !asked) toggle(node.id);
+  }
+
   function keydown(e) {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || !active) return;
+    const { node, expanded } = active;
+    const i = list.indexOf(active);
+    let done = true;
     if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      e.stopPropagation();
-      choose(at, e.shiftKey);
-      return;
+      if (node.object_id) choose(node, e.shiftKey);
+      else if (expanded !== undefined) toggle(node.id);
+    } else if (e.key.toLowerCase() === "m") {
+      eye(node);
+    } else {
+      const to = press(e.key, list, i);
+      if (!to) done = false;
+      else if (to.open) toggle(to.open, true);
+      else if (to.close) toggle(to.close, false);
+      else go(to.at);
     }
-    const to = move(e.key, at, objects.length);
-    if (to === null) return;
+    if (!done) return;
     e.preventDefault();
     e.stopPropagation();
-    at = to;
-    list?.querySelector(`[data-index="${to}"]`)?.scrollIntoView?.({ block: "nearest" });
   }
+
+  const isSelected = (node) => isObject(node) && selected.includes(node.id);
+  const rowId = (node) => `outline-${node.id.replaceAll("/", "-")}`;
+  const color = (id) => `var(--trade-${{ roof: "structure", furniture: "kitchen-bath" }[id] ?? id.replaceAll("_", "-")})`;
 </script>
 
+<svelte:window onresize={() => (scale = textScale())} />
+
 <section class="outline-panel" aria-label={t("panel-outline-name")} data-outline-panel>
-  <h2>{t("panel-outline-name")}</h2>
-  {#if kinds.length}
-    <label class="filter">
-      <span>{t("a11y-outline-filter")}</span>
-      <select data-outline-filter bind:value={category}>
-        <option value="">{t("a11y-outline-all")}</option>
-        {#each kinds as k (k.id)}
-          <option value={k.id}>{categoryName(t, k.id)} ({k.count})</option>
-        {/each}
-      </select>
-    </label>
+  {#if project}
+    <input
+      type="search"
+      placeholder={t("outline-search")}
+      aria-label={t("outline-search")}
+      data-outline-search
+      bind:value={query}
+    />
+    <div class="groups" role="group" aria-label={t("outline-group")}>
+      {#each ["category", "room"] as g (g)}
+        <button type="button" aria-pressed={group === g} data-outline-group={g} onclick={() => ([group, at] = [g, 0])}>
+          {t(`outline-group-${g}`)}
+        </button>
+      {/each}
+    </div>
   {/if}
-  {#if objects.length}
-    <p class="hint" id="outline-hint">{t("a11y-outline-hint")}</p>
-    <ul
-      bind:this={list}
-      role="listbox"
+  {#if list.length}
+    <p class="hint" id="outline-hint">{t("outline-hint")}</p>
+    <div
+      class="tree"
+      role="tree"
       tabindex="0"
-      aria-label={t("a11y-outline-list")}
+      aria-label={t("outline-tree")}
       aria-describedby="outline-hint"
       aria-multiselectable="true"
-      aria-activedescendant={`outline-${objects[at]?.id}`}
-      data-outline-list
+      aria-activedescendant={active && rowId(active.node)}
+      data-outline-tree
+      bind:this={tree}
+      bind:clientHeight={height}
+      onscroll={(e) => (scrollTop = e.currentTarget.scrollTop)}
       onkeydown={keydown}
     >
-      {#each objects as object, i (object.id)}
-        <!-- Le clavier est traité par la liste. -->
-        <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <li
-          id={`outline-${object.id}`}
-          role="option"
-          data-index={i}
-          data-object={object.id}
-          class:current={i === at}
-          aria-selected={selected.includes(object.id)}
-          onclick={(e) => choose(i, e.shiftKey)}
-        >
-          <span class="mark" aria-hidden="true">{selected.includes(object.id) ? "✓" : ""}</span>
-          <span>{objectLabel(t, object, app?.lang)}</span>
-          <code>{object.short_id}</code>
-        </li>
-      {/each}
-    </ul>
-    {#if next}
-      <button type="button" data-outline-more onclick={() => run(more())}>{t("a11y-outline-more")}</button>
-    {/if}
-  {:else}
-    <p class="hint" data-outline-empty>{t("a11y-outline-empty")}</p>
+      <div class="space" role="presentation" style:height="{list.length * rowPx}px">
+        {#each shown as row, k (row.node.id)}
+          {@const { node, expanded } = row}
+          {@const i = first + k}
+          <!-- Le clavier est traité par l'arbre. -->
+          <!-- svelte-ignore a11y_click_events_have_key_events -->
+          <div
+            id={rowId(node)}
+            class="row"
+            class:branch={!node.object_id}
+            class:current={row === active}
+            class:off={node.visible === false}
+            role="treeitem"
+            tabindex="-1"
+            aria-level={row.level}
+            aria-setsize={row.size}
+            aria-posinset={row.pos}
+            aria-expanded={expanded}
+            aria-selected={isSelected(node)}
+            data-outline-row={node.id}
+            data-object={node.object_id}
+            style:top="{i * rowPx}px"
+            style:height="{rowPx}px"
+            style:padding-left="{(row.level - 1) * 14 + 4}px"
+            onclick={(e) => click(e, i)}
+          >
+            {#if expanded === undefined}
+              <span class="twist" aria-hidden="true"></span>
+            {:else}
+              <!-- Déplier un objet qui en porte d'autres (une pièce, un toit) sans le choisir. -->
+              <!-- svelte-ignore a11y_no_static_element_interactions -->
+              <span class="twist" aria-hidden="true" data-outline-twist onclick={(e) => { e.stopPropagation(); at = i; toggle(node.id); }}>{expanded ? "▾" : "▸"}</span>
+            {/if}
+            {#if row.level === 1 && ICONS[node.id]}
+              <span class="badge" style:--trade={color(node.id)}><Icon id={ICONS[node.id]} size={20} /></span>
+            {/if}
+            <span class="name" title={node.label}>{node.label}</span>
+            {#if expanded !== undefined}
+              <span class="count">{node.count}</span>
+            {:else if node.detail}
+              <span class="detail">{node.detail}</span>
+            {/if}
+            {#if objectIds(node).length}
+              <button
+                type="button"
+                class="eye"
+                tabindex="-1"
+                aria-pressed={node.visible !== false}
+                aria-label={t(node.visible === false ? "outline-show" : "outline-hide", { name: node.label })}
+                title={t(node.visible === false ? "outline-show" : "outline-hide", { name: node.label })}
+                data-outline-eye={node.id}
+                onclick={(e) => { e.stopPropagation(); eye(node); }}
+              >
+                <Icon id="eye" size={16} />
+              </button>
+            {/if}
+          </div>
+        {/each}
+      </div>
+    </div>
+  {:else if !project || ready}
+    <p class="hint" data-outline-empty>
+      {t(!project ? "outline-no-project" : asked ? "outline-no-match" : "outline-empty")}
+    </p>
   {/if}
 </section>
 
 <style>
-  .outline-panel { padding-bottom: 8px; }
-  .filter { display: flex; align-items: center; gap: 8px; margin: 0 10px 6px; }
-  .hint { color: var(--muted); font-size: 0.923rem; margin: 0 10px 6px; }
-  ul { list-style: none; margin: 0 6px; padding: 2px; max-height: 40vh; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-small); }
-  li { display: flex; align-items: center; gap: 6px; padding: 3px 6px; cursor: pointer; border: 1px dashed transparent; }
-  li:hover { background: var(--surface-hover); }
-  ul:focus-visible li.current { border-color: var(--ink); }
-  li[aria-selected="true"] { background: var(--surface-pressed); font-weight: 600; }
-  .mark { width: 1em; flex: none; }
-  code { margin-left: auto; color: var(--muted); font-size: 0.846rem; }
-  li[aria-selected="true"] code { color: var(--ink); }
-  button { margin: 6px 10px; }
+  .outline-panel { display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 0; padding: 8px 6px; box-sizing: border-box; }
+  input, .groups, .hint { flex: none; }
+  input { margin: 0 4px; min-height: 28px; padding: 2px 8px; border: 1px solid var(--line); border-radius: var(--radius-small); background: var(--paper); color: var(--ink); }
+  .groups { display: flex; margin: 0 4px; border: 1px solid var(--line); border-radius: var(--radius-small); overflow: hidden; }
+  .groups button { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 28px; border: 0; background: transparent; color: var(--ink); cursor: pointer; }
+  .groups button[aria-pressed="true"] { background: var(--ink); color: var(--paper); font-weight: 600; }
+  .hint { margin: 0 6px; color: var(--muted); font-size: 0.923rem; }
+  .tree { flex: 1 1 auto; min-height: 120px; overflow: auto; }
+  .space { position: relative; min-width: 100%; }
+  .row { position: absolute; left: 0; right: 0; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding-right: 4px; border: 1px dashed transparent; border-radius: var(--radius-small); cursor: pointer; white-space: nowrap; }
+  .row:hover { background: var(--surface-hover); }
+  .row.branch { font-weight: 600; }
+  .row.off > :not(.eye) { color: var(--muted); }
+  .row.off .badge { filter: grayscale(1); }
+  .tree:focus-visible .row.current { border-color: var(--ink); }
+  .row[aria-selected="true"] { background: var(--surface-pressed); border-style: solid; border-color: var(--accent); }
+  .row[aria-selected="true"] > :is(.count, .detail) { color: var(--ink); }
+  .twist { flex: none; width: 16px; text-align: center; }
+  .badge { display: inline-flex; flex: none; color: var(--trade); }
+  .name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .count, .detail { flex: none; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+  .eye { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; padding: 0; border: 0; background: transparent; color: var(--ink); cursor: pointer; position: relative; }
+  /* Fermé : l'œil est barré, pas seulement plus clair. */
+  .eye[aria-pressed="false"]::after { content: ""; position: absolute; left: 4px; right: 4px; top: 50%; border-top: 2px solid currentColor; transform: rotate(-45deg); }
 </style>

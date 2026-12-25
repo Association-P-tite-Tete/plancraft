@@ -5,6 +5,7 @@
     "command_not_found",
     "doc_not_found",
     "invalid_input",
+    "object_not_found",
     "view_not_found"
   ],
   "input": {
@@ -53,12 +54,39 @@
         "type": "string",
         "x-plancraft-mode": "simple"
       },
+      "hide": {
+        "description": "Objets à masquer un à un ; un mur emporte ses ouvertures, ses niches et ses doublages.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "show": {
+        "description": "Objets à montrer de nouveau, avec leur métier et le mur qui les porte.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "trades": {
-        "description": "Métiers dessinés, les autres sont masqués ; la liste complète montre tout.",
+        "description": "Métiers dessinés, les autres sont masqués ; absent : inchangés.",
         "items": {
           "$ref": "#/$defs/Trade"
         },
-        "type": "array",
+        "type": [
+          "array",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       },
       "view_id": {
@@ -69,8 +97,7 @@
     },
     "required": [
       "doc",
-      "view_id",
-      "trades"
+      "view_id"
     ],
     "title": "SetInput",
     "type": "object",
@@ -117,6 +144,14 @@
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
+      "hidden": {
+        "description": "Objets masqués un à un.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
       "trades": {
         "description": "Métiers dessinés, dans l'ordre des boutons.",
         "items": {
@@ -126,7 +161,8 @@
       }
     },
     "required": [
-      "trades"
+      "trades",
+      "hidden"
     ],
     "title": "SetOutput",
     "type": "object"

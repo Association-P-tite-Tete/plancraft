@@ -232,3 +232,46 @@ fn un_calque_masque_le_reste_meme_metier_montre() {
     t.hide(&[]);
     assert_eq!(t.image().unwrap(), masked);
 }
+
+/// S24.22/REQ-09 : l'œil d'un objet le retire de l'image, l'export et l'historique l'ignorent.
+#[test]
+fn s24_22_req09_objet_masque_absent_de_l_image() {
+    let _g = GPU.lock().unwrap_or_else(|e| e.into_inner());
+    let mut t = T::new();
+    let project = t.ws.doc(&t.doc).unwrap().project.clone();
+    let l = project
+        .levels
+        .iter()
+        .find(|l| l.objects.iter().any(|o| o.item_id.contains("sofa")))
+        .expect("canapé");
+    let sofa = l
+        .objects
+        .iter()
+        .find(|o| o.item_id.contains("sofa"))
+        .unwrap();
+    let wall = l.walls.iter().find(|w| !w.openings.is_empty()).unwrap();
+    let svg = t.svg("avant-oeil");
+    let set = |t: &mut T, key: &str, id: ProjectId| {
+        t.ok("view.visibility.set", json!({"view_id": "plan", key: [id]}))
+    };
+    let Some(before) = t.image() else {
+        return;
+    };
+    set(&mut t, "hide", sofa.id);
+    let hidden = t.image().unwrap();
+    assert_ne!(hidden, before);
+    set(&mut t, "hide", wall.id);
+    assert_ne!(t.image().unwrap(), hidden, "un mur se masque aussi");
+    assert_eq!(t.svg("oeil"), svg, "l'export montre tout");
+    assert_eq!(t.ws.doc(&t.doc).unwrap().project, project);
+    set(&mut t, "show", wall.id);
+    assert_eq!(t.image().unwrap(), hidden);
+    // Même image qu'un projet sans ce canapé.
+    set(&mut t, "show", sofa.id);
+    assert_eq!(t.image().unwrap(), before);
+    let p = &mut t.ws.doc_mut(&t.doc).unwrap().project;
+    p.levels
+        .iter_mut()
+        .for_each(|l| l.objects.retain(|o| o.id != sofa.id));
+    assert_eq!(t.image().unwrap(), hidden);
+}

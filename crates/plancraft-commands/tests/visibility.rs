@@ -80,7 +80,10 @@ fn req01_req02_req03_six_metiers_masquer_et_tout_remontrer() {
         json!({"doc": doc, "view_id": "plan", "trades": ["dimensions", "structure", "structure"]}),
     );
     // Rendus dans l'ordre des boutons, sans doublon.
-    assert_eq!(out, json!({"trades": ["structure", "dimensions"]}));
+    assert_eq!(
+        out,
+        json!({"trades": ["structure", "dimensions"], "hidden": []})
+    );
     assert_eq!(visible(&mut ws, &doc), ["structure", "dimensions"]);
     let set = json!({"doc": doc, "view_id": "plan", "trades": ALL});
     ok(&mut ws, "view.visibility.set", set);
@@ -203,6 +206,13 @@ fn req02_sanitaires_avec_l_eau_ou_l_amenagement() {
     assert_eq!(masked(&[Trade::Water]), [false, false, true]);
     assert_eq!(masked(&[Trade::KitchenBath]), [false, true, false]);
     assert_eq!(masked(&[Trade::Water, Trade::KitchenBath]), [true; 3]);
+    // Masqué un à un puis remontré, il ne rallume un métier que si aucun des siens ne l'est.
+    let mut show = |trades: &[&str]| {
+        let set = |hide: Value| json!({"doc": doc, "view_id": "plan", "trades": trades, "hide": hide, "show": [wc]});
+        ok(&mut ws, "view.visibility.set", set(json!([wc])))["trades"].clone()
+    };
+    assert_eq!(show(&["water"]), json!(["water"]));
+    assert_eq!(show(&["rooms"]), json!(["rooms", "kitchen_bath"]));
 }
 
 #[test]

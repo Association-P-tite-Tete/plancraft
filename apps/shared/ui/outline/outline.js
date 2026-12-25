@@ -1,43 +1,89 @@
-// Liste des objets du niveau (S14.14/REQ-08) : fonctions pures du panneau.
-import { label } from "../../../desktop/ui/src/lib/i18n.js";
+// Objets en arborescence (S24.22) : fonctions pures du panneau. L'arbre vient de `project.tree`,
+// rien n'est rangé ici.
 
-/** Nombre d'objets lus à la fois. */
-export const PAGE = 500;
+/** Icône des branches principales, celle du métier dans le rail. */
+export const ICONS = {
+  structure: "metier-structure",
+  openings: "metier-door",
+  rooms: "metier-rooms",
+  electricity: "metier-outlet",
+  water: "metier-drop",
+  kitchen_bath: "metier-kitchen",
+  furniture: "metier-furniture",
+  roof: "metier-roof",
+};
 
-/** Nom d'une catégorie d'objet, dans la langue de l'interface. */
-export function categoryName(t, category) {
-  return label(t, `inspector-category-${category}`, category);
+const kids = (node) => node.children ?? [];
+
+/**
+ * Lignes à l'écran, de haut en bas : `{node, level, parent, pos, size, expanded}`. `open` : lignes
+ * dépliées ; `all` : tout déplier (recherche en cours).
+ */
+export function rows(nodes, open, all = false) {
+  const out = [];
+  const walk = (list, level, parent) => {
+    list.forEach((node, i) => {
+      const branch = kids(node).length > 0;
+      const expanded = branch ? all || open.has(node.id) : undefined;
+      const at = out.length;
+      out.push({ node, level, parent, pos: i + 1, size: list.length, expanded });
+      if (expanded) walk(kids(node), level + 1, at);
+    });
+  };
+  walk(nodes, 1, -1);
+  return out;
 }
 
-/** Libellé d'un objet : catégorie, nom s'il en a un, longueur ou largeur en millimètres. */
-export function objectLabel(t, object, lang = undefined) {
-  const parts = [categoryName(t, object.category)];
-  const { name, length, width } = object.props ?? {};
-  if (name) parts.push(name);
-  const size = length ?? width;
-  if (typeof size === "number") {
-    parts.push(t("a11y-outline-size", { size: Math.round(size).toLocaleString(lang) }));
+/** Lignes à déplier pour voir l'objet `id`, de la racine à son parent ; `null` s'il est absent. */
+export function pathTo(nodes, id) {
+  for (const node of nodes) {
+    if (node.object_id === id) return [];
+    const below = pathTo(kids(node), id);
+    if (below) return [node.id, ...below];
   }
-  return parts.join(" · ");
+  return null;
 }
 
-/** Catégories présentes, dans l'ordre de la liste, avec leur nombre d'objets. */
-export function categories(counts = {}) {
-  return Object.entries(counts)
-    .filter(([, n]) => n > 0)
-    .map(([id, count]) => ({ id, count }));
+/** La ligne est un objet entier, pas une partie (lucarne d'un toit). */
+export const isObject = (node) => !!node.object_id && node.object_id === node.id;
+
+/** Objets sous la ligne `node`, elle comprise. */
+export function objectIds(node) {
+  const own = isObject(node) ? [node.id] : [];
+  return own.concat(kids(node).flatMap(objectIds));
 }
 
-/** Position suivante dans une liste de `n` lignes selon la touche, ou `null`. */
-export function move(key, at, n) {
-  if (n === 0) return null;
-  const to = {
-    ArrowDown: Math.min(at + 1, n - 1),
-    ArrowUp: Math.max(at - 1, 0),
-    Home: 0,
-    End: n - 1,
-    PageDown: Math.min(at + 10, n - 1),
-    PageUp: Math.max(at - 10, 0),
-  }[key];
-  return to ?? null;
+/** Pas de la touche Page préc. et Page suiv. */
+const PAGE = 10;
+
+/**
+ * Effet d'une touche sur l'arbre (modèle ARIA `tree`), à la ligne `at` : `{at}` déplace, `{open}`
+ * déplie, `{close}` replie, `null` : touche sans effet.
+ */
+export function press(key, list, at) {
+  const row = list[at];
+  if (!row) return null;
+  const last = list.length - 1;
+  switch (key) {
+    case "ArrowDown":
+      return { at: Math.min(at + 1, last) };
+    case "ArrowUp":
+      return { at: Math.max(at - 1, 0) };
+    case "PageDown":
+      return { at: Math.min(at + PAGE, last) };
+    case "PageUp":
+      return { at: Math.max(at - PAGE, 0) };
+    case "Home":
+      return { at: 0 };
+    case "End":
+      return { at: last };
+    case "ArrowRight":
+      if (row.expanded === false) return { open: row.node.id };
+      return { at: row.expanded ? at + 1 : at };
+    case "ArrowLeft":
+      if (row.expanded) return { close: row.node.id };
+      return { at: Math.max(row.parent, 0) };
+    default:
+      return null;
+  }
 }

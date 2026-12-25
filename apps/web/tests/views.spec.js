@@ -1,5 +1,8 @@
 // S24.3/REQ-14 : onglets de vues dans le navigateur, mêmes commandes que le bureau.
+import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
+
+const SAMPLE = new URL("../../../assets/samples/maison-de-ville.plancraft", import.meta.url);
 
 async function start(page) {
   page.on("pageerror", (e) => console.log("erreur de la page :", e.message));
@@ -111,4 +114,55 @@ test("S24.21 : filtres du plan par métier, un seul métier, « Tout »", async 
   await page.locator("[data-trade-all]").click();
   await expect.poll(pressed).toEqual(all);
   await expect(page.locator("[data-trade-all]")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("S24.22 : arbre des objets, du panneau au plan et du plan au panneau", async ({ page }) => {
+  await start(page);
+  await page.evaluate((bytes) => {
+    const p = window.plancraft;
+    p.app.putFile("/maison.plancraft", new Uint8Array(bytes));
+    p.app.call("web_open", JSON.stringify({ path: "/maison.plancraft" }));
+    p.backend.changed();
+  }, [...readFileSync(SAMPLE)]);
+  const row = (text) => page.locator("[data-outline-row]", { hasText: text });
+  const branch = (id) => page.locator(`[data-outline-row="${id}"]`);
+  await expect(branch("electricity")).toBeVisible();
+  const state = () => page.evaluate(() => window.plancraft.backend.raw("ui_state"));
+  const history = (await state()).status.history_len;
+
+  // REQ-01, REQ-06 : une prise choisie depuis l'arbre l'est dans la vue, l'arbre reste devant.
+  await branch("electricity").click();
+  await branch("electricity/sockets").click();
+  const socket = row("Prise").and(page.locator("[data-object]")).first();
+  await socket.click();
+  await expect(socket).toHaveAttribute("aria-selected", "true");
+  expect((await state()).inspector.object_id).toBe(await socket.getAttribute("data-object"));
+  await expect(page.locator("[data-panel-tab=outline] .pick")).toHaveAttribute("aria-selected", "true");
+
+  // REQ-07 : une porte choisie hors de l'arbre y est dépliée et surlignée.
+  await page.locator("[data-outline-search]").fill("porte battante");
+  const door = page.locator("[data-outline-row][data-object]").first();
+  await expect(door).toContainText("Porte battante");
+  const id = await door.getAttribute("data-object");
+  await page.locator("[data-outline-search]").fill("");
+  await expect(branch("electricity")).toBeVisible();
+  await page.evaluate(
+    (x) => window.plancraft.backend.call("ui_call", { command: "selection.set", args: { object_ids: [x], mode: "replace" } }),
+    id,
+  );
+  await expect(branch(id)).toHaveAttribute("aria-selected", "true");
+  await expect(branch(id)).toBeInViewport();
+
+  // REQ-09 : l'œil masque sans écrire l'historique, « Tout » remontre.
+  await page.locator(`[data-outline-eye="${id}"]`).click();
+  await expect(page.locator(`[data-outline-eye="${id}"]`)).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("[data-trade-all]")).toHaveAttribute("aria-pressed", "false");
+  expect((await state()).status.history_len).toBe(history);
+  await page.locator("[data-trade-all]").click();
+  await expect(page.locator(`[data-outline-eye="${id}"]`)).toHaveAttribute("aria-pressed", "true");
+
+  // REQ-02 à REQ-04 : par pièce, la toiture en tête, puis les niveaux.
+  await page.locator("[data-outline-group=room]").click();
+  await expect(page.locator("[data-outline-row][aria-level='1']").first()).toContainText("Toiture");
+  await expect(row("Rez-de-chaussée")).toBeVisible();
 });

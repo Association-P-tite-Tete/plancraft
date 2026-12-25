@@ -141,7 +141,7 @@
   .menu button { border: none; background: none; text-align: left; padding: 4px 8px; display: inline-flex; gap: 6px; white-space: nowrap; }
   .body { flex: 1 1 auto; overflow: auto; min-height: 0; }
   .body[hidden] { display: none; }
-  .body.journal { display: flex; flex-direction: column; }
-  .body.journal[hidden] { display: none; }
+  .body.journal, .body.outline { display: flex; flex-direction: column; }
+  .body.journal[hidden], .body.outline[hidden] { display: none; }
   .empty { color: var(--muted); padding: 10px; }
 </style>

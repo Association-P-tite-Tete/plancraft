@@ -4,7 +4,7 @@
 # - Immeuble R+8 de 120 logements : temps de trame p99 en plan et en 3D (REQ-08). Sans GPU sur
 #   les machines de GitHub (adaptateur logiciel lavapipe), les budgets de trame sont indicatifs.
 # - wasm de l'application navigateur compressé : échec au-delà de 15 Mo (REQ-09).
-# - Immeuble de 20 logements (S26.1) : six opérations d'édition et de calcul sous leurs seuils
+# - Immeuble de 20 logements (S26.1) : sept opérations d'édition et de calcul sous leurs seuils
 #   (crates/plancraft-bench/seuils.toml), profil en artefact au-delà.
 # - Sur main, le résultat est archivé (artefact bench-main) pour la comparaison suivante (REQ-06).
 name: Banc de performance
