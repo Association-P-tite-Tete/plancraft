@@ -256,3 +256,5 @@ error-invalid-ifc = Le fichier IFC est illisible à la ligne { $line } ({ $detai
 error-structure-no-room = Aucune pièce fermée ne contient ce point.
 error-rule-unverified = La règle « { $rule_id } » n'est pas vérifiée sur le texte officiel : impossible d'établir l'attestation.
 error-lot-not-concerned = Le lot « { $lot_id } » n'est ni un logement ni un local professionnel : pas de surface privative.
+error-texture-too-large = Image trop grande pour une texture : { $width } × { $height } px, { $size } octets (au plus 4096 px de côté et 16 Mio).
+error-invalid-face = La face « { $face } » n'existe pas sur cet objet.

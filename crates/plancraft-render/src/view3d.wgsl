@@ -17,6 +17,9 @@ struct Uniforms {
 @group(0) @binding(0) var<uniform> u: Uniforms;
 @group(0) @binding(1) var shadow_map: texture_depth_2d;
 @group(0) @binding(2) var shadow_sampler: sampler_comparison;
+// Textures des finitions (S06.9) : une couche par texture, mipmaps, répétition.
+@group(0) @binding(3) var textures: texture_2d_array<f32>;
+@group(0) @binding(4) var texture_sampler: sampler;
 
 struct Out {
     @builtin(position) position: vec4<f32>,
@@ -24,6 +27,8 @@ struct Out {
     @location(1) normal: vec3<f32>,
     @location(2) color: vec4<f32>,
     @location(3) one_sided: f32,
+    @location(4) uv: vec2<f32>,
+    @location(5) layer: f32,
 };
 
 @vertex
@@ -32,6 +37,8 @@ fn vs(
     @location(1) n: vec3<f32>,
     @location(2) color: vec4<f32>,
     @location(3) one_sided: f32,
+    @location(4) uv: vec2<f32>,
+    @location(5) layer: f32,
 ) -> Out {
     var o: Out;
     o.position = u.view_proj * vec4<f32>(p, 1.0);
@@ -39,6 +46,8 @@ fn vs(
     o.normal = n;
     o.color = color;
     o.one_sided = one_sided;
+    o.uv = uv;
+    o.layer = layer;
     return o;
 }
 
@@ -63,6 +72,14 @@ fn lit(world: vec3<f32>) -> f32 {
 
 @fragment
 fn fs(i: Out) -> @location(0) vec4<f32> {
+    // Échantillonnée hors de toute branche (dérivées uniformes) ; couche négative : couleur
+    // seule (REQ-11). Image en v vers le bas : v inversé pour garder le motif à l'endroit.
+    let t = textureSample(
+        textures,
+        texture_sampler,
+        vec2<f32>(i.uv.x, -i.uv.y),
+        max(i32(round(i.layer)), 0),
+    );
     var n = normalize(i.normal);
     let to_cam = u.camera_pos.xyz - i.world;
     let facing = dot(n, to_cam);
@@ -83,7 +100,8 @@ fn fs(i: Out) -> @location(0) vec4<f32> {
     // Lumière d'appoint venue du ciel : les faces tournées vers le haut un peu plus claires.
     let sky = 0.08 * (n.z * 0.5 + 0.5);
     let k = u.light_dir.w + sky + u.params.z * lambert * shadow;
-    return vec4<f32>(min(i.color.rgb * k, vec3<f32>(1.0)), 1.0);
+    let base = select(i.color.rgb, t.rgb, i.layer > -0.5);
+    return vec4<f32>(min(base * k, vec3<f32>(1.0)), 1.0);
 }
 
 @vertex

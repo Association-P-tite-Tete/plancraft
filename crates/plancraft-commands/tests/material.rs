@@ -300,9 +300,10 @@ fn req07_req08_materiau_du_projet_et_licence() {
         .unwrap()
         .clone();
     assert_eq!(m["origin"], "project");
-    assert_eq!(m["texture"], asset.as_str());
+    assert_eq!(m["texture"]["texture_id"], asset.as_str());
+    assert_eq!(m["texture"]["source"], "asset");
     assert_eq!(m["color"], "#9e4b33");
-    assert_eq!(m["texture_scale_mm"], 800.0);
+    assert_eq!(m["texture"]["side_mm"], 800.0);
     assert_eq!(m["license"]["author"], "Atelier");
     // La texture est utilisée : la ressource ne peut plus être retirée.
     let e = t.err("asset.remove", json!({"asset_id": asset}));

@@ -256,3 +256,5 @@ error-invalid-ifc = The IFC file cannot be read at line { $line } ({ $detail }).
 error-structure-no-room = No closed room contains this point.
 error-rule-unverified = Rule "{ $rule_id }" is not verified against the official text: the certificate cannot be issued.
 error-lot-not-concerned = Unit "{ $lot_id }" is neither a dwelling nor professional premises: no private floor area.
+error-texture-too-large = Image too large for a texture: { $width } × { $height } px, { $size } bytes (at most 4096 px per side and 16 MiB).
+error-invalid-face = Face “{ $face }” does not exist on this object.

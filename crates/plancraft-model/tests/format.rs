@@ -2679,3 +2679,29 @@ fn s03_8_garde_corps_v67() {
     let bytes = write_project(&p);
     assert_eq!(read_project(&bytes).unwrap(), p);
 }
+
+/// S06.9 : placement des textures par face (format v71), relu à l'identique ; valeurs par
+/// défaut omises ; un fichier v70 n'a rien à réécrire.
+#[test]
+fn s06_9_textures_v71() {
+    use plancraft_model::{ProjectId, TextureTransform};
+    let mut p = sample();
+    let mut faces = std::collections::BTreeMap::new();
+    faces.insert(
+        "floor".to_owned(),
+        TextureTransform {
+            scale_mm: Some(1200.0),
+            rotation_deg: 90.0,
+            offset_mm: [0.0, 0.0],
+        },
+    );
+    p.finishes.textures.insert(ProjectId::from_u128(501), faces);
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let t = &v["finishes"]["textures"][ProjectId::from_u128(501).to_string()]["floor"];
+    assert_eq!(t["scale_mm"], 1200.0);
+    assert!(t.get("offset_mm").is_none(), "décalage nul omis");
+    let v70 = json!({"levels": []});
+    assert_eq!(plancraft_model::v70_to_v71(v70.clone()).unwrap(), v70);
+}

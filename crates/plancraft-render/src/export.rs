@@ -451,6 +451,7 @@ impl ViewExport {
             let cam = v.camera(p);
             let mut guard = self.render.renderer()?;
             let r = guard.as_mut().expect("rendu créé");
+            r.scene_3d_with(p, &v, &ws.doc(&input.doc)?.assets);
             let img = with_background(r, input.background, |r| {
                 let tile = r.tile_side().min(TILE);
                 tiled(size, tile, |t, done, total| {
