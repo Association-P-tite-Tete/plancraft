@@ -5,6 +5,7 @@
 #[cfg(not(target_arch = "wasm32"))]
 use base64::Engine;
 use plancraft_commands::ui_views::{self, Pane, Tab, ViewKind, ViewTabs};
+use plancraft_commands::visibility::{self, Trade};
 #[cfg(not(target_arch = "wasm32"))]
 use plancraft_render::Image;
 use serde_json::{json, Value};
@@ -39,8 +40,45 @@ impl Desktop {
             .unwrap_or(Value::Null);
         if let Some(o) = v.as_object_mut() {
             o.insert("plan_only".into(), json!(cfg!(target_arch = "wasm32")));
+            // Filtres du plan par métier (S24.21/REQ-01).
+            o.remove("hidden_trades");
+            o.insert("trades".into(), self.trades_state());
         }
         v
+    }
+
+    /// Métiers du plan, montrés ou masqués (`view.visibility.get`).
+    fn trades_state(&self) -> Value {
+        let input = json!({ "doc": self.doc, "view_id": crate::PLAN_VIEW });
+        let mut ws = self.ws();
+        self.registry
+            .execute("view.visibility.get", input, &mut ws)
+            .map(|mut r| r.output["trades"].take())
+            .unwrap_or(Value::Null)
+    }
+
+    /// Montre le métier de l'outil `name` s'il est masqué (S24.21/REQ-06) ; un bloc mêle
+    /// plusieurs métiers, tous sont montrés. Affichage seul ; l'outil déjà prêt s'accroche
+    /// aussitôt à ce qui reparaît.
+    pub(crate) fn reveal_tool(&mut self, name: &str) -> Result<(), UiError> {
+        let Some(doc) = self.doc.clone() else {
+            return Ok(());
+        };
+        let trades = if name.starts_with("block:") {
+            Trade::ALL.to_vec()
+        } else if let Some(id) = name.strip_prefix("place:") {
+            let item = plancraft_commands::library::item(id);
+            item.map(Trade::of_item).into_iter().collect()
+        } else {
+            crate::palette::tool(&self.registry, name)
+                .map(|(command, t)| visibility::of_tool(&t.trade, command))
+                .unwrap_or_default()
+        };
+        let done = visibility::reveal(&mut self.ws(), &doc, crate::PLAN_VIEW, &trades);
+        if done.map_err(|e| self.error(&e))? {
+            self.retarget();
+        }
+        Ok(())
     }
 
     /// Moitiés affichées, de gauche à droite.

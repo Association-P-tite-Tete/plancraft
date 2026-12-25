@@ -1,0 +1,419 @@
+//! Plan par métier (S24.21) : `view.visibility.get`, `view.visibility.set`.
+//!
+//! Une vue plan montre ou masque à l'écran les objets d'un métier. C'est un réglage d'affichage
+//! de session : ni le projet ni son historique ne changent (INV-3), les feuilles, les exports
+//! et les vues enregistrées l'ignorent. Il est gardé avec les onglets de vues du projet
+//! ([`crate::ui_views`]), hors du fichier. Un calque masqué (S01.5) le reste quoi qu'il arrive.
+//!
+//! [`Trade::of_kind`] est la seule table qui range un type d'objet dans un métier.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use plancraft_model::{LayerCategory, Project, ProjectId};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::project::Workspace;
+use crate::{CommandError, CommandInfo, Example, Query, Registry, Session};
+
+/// Métier montré ou masqué dans un plan ; mêmes identifiants que les métiers du rail
+/// ([`crate::tools::TRADES`]), donc mêmes couleurs.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Trade {
+    /// Murs, cloisons, doublages, portes et fenêtres, planchers, escaliers, toitures.
+    Structure,
+    /// Pièces, leurs étiquettes et leurs calepinages.
+    Rooms,
+    /// Appareils électriques, liaisons et circuits.
+    Electricity,
+    /// Réseaux d'eau, production d'eau chaude.
+    Water,
+    /// Aménagement : cuisine, bains et mobilier.
+    KitchenBath,
+    /// Cotes, textes, repères de coupe et d'élévation.
+    Dimensions,
+}
+
+impl Trade {
+    /// Tous les métiers, dans l'ordre des boutons (REQ-01).
+    pub const ALL: [Trade; 6] = [
+        Self::Structure,
+        Self::Rooms,
+        Self::Electricity,
+        Self::Water,
+        Self::KitchenBath,
+        Self::Dimensions,
+    ];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Structure => "structure",
+            Self::Rooms => "rooms",
+            Self::Electricity => "electricity",
+            Self::Water => "water",
+            Self::KitchenBath => "kitchen_bath",
+            Self::Dimensions => "dimensions",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|t| t.id() == id)
+    }
+
+    /// Métier montré pour un métier du rail : les ouvertures suivent les murs ; `None` : mise en
+    /// page et terrain, que les filtres ne masquent pas.
+    pub fn of_rail(trade: &str) -> Option<Self> {
+        match trade {
+            "openings" => Some(Self::Structure),
+            other => Self::from_id(other),
+        }
+    }
+
+    /// Métier d'un type d'objet ; `None` : jamais masqué (terrain, désordres de visite).
+    pub fn of_kind(kind: &str) -> Option<Self> {
+        if let Some(category) = crate::layer::category_of(kind) {
+            return Some(match category {
+                LayerCategory::Wall
+                | LayerCategory::Opening
+                | LayerCategory::Slab
+                | LayerCategory::Stair => Self::Structure,
+                LayerCategory::Room => Self::Rooms,
+                LayerCategory::Electrical => Self::Electricity,
+                LayerCategory::Plumbing => Self::Water,
+                LayerCategory::Furniture => Self::KitchenBath,
+                LayerCategory::Dimension | LayerCategory::Text => Self::Dimensions,
+            });
+        }
+        match kind {
+            "roof" | "railing" | "drop_ceiling" | "boxing" => Some(Self::Structure),
+            "floor_layout" => Some(Self::Rooms),
+            "electrical_link" | "electrical_panel" | "circuit" => Some(Self::Electricity),
+            "dimension" | "annotation" | "section" | "elevation" => Some(Self::Dimensions),
+            _ => None,
+        }
+    }
+
+    /// Métier d'un article de la bibliothèque : un appareil sanitaire fait partie de
+    /// l'aménagement, la production et la réserve d'eau du métier Eau. Un appareil sanitaire
+    /// suit aussi l'eau ([`Self::all_of_item`]).
+    pub fn of_item(item: &crate::library::Item) -> Self {
+        let network = matches!(item.subcategory.as_str(), "heating" | "utility" | "water");
+        match item.layer {
+            crate::library::ObjectLayer::Plumbing if network => Self::Water,
+            _ => Self::KitchenBath,
+        }
+    }
+
+    /// Métiers qui montrent un article : un appareil sanitaire se voit avec l'aménagement comme
+    /// avec l'eau, tout autre article avec son seul métier.
+    pub fn all_of_item(item: &crate::library::Item) -> Vec<Self> {
+        let trade = Self::of_item(item);
+        if trade == Self::KitchenBath && item.layer == crate::library::ObjectLayer::Plumbing {
+            vec![Self::Water, trade]
+        } else {
+            vec![trade]
+        }
+    }
+}
+
+/// Objets rangés dans un métier : identifiant, niveau quand l'objet en a un, métier. Un objet
+/// que montrent plusieurs métiers y figure une fois par métier.
+pub fn objects(p: &Project) -> Vec<(ProjectId, Option<ProjectId>, Trade)> {
+    let mut out = Vec::new();
+    let mut push = |level: Option<ProjectId>, kind: &str, id: ProjectId| {
+        if let Some(t) = Trade::of_kind(kind) {
+            out.push((id, level, t));
+        }
+    };
+    for l in &p.levels {
+        let at = Some(l.id);
+        for w in &l.walls {
+            push(at, "wall", w.id);
+            w.openings.iter().for_each(|o| push(at, "opening", o.id));
+            w.niches.iter().for_each(|n| push(at, "niche", n.id));
+            w.linings.iter().for_each(|x| push(at, "lining", x.id));
+        }
+        l.rooms.iter().for_each(|r| push(at, "room", r.id));
+        l.floor_layouts
+            .iter()
+            .for_each(|x| push(at, "floor_layout", x.id));
+        l.slabs.iter().for_each(|s| push(at, "slab", s.id));
+        l.slab_openings
+            .iter()
+            .for_each(|o| push(at, "slab_opening", o.id));
+        l.stairs.iter().for_each(|s| push(at, "stair", s.id));
+        l.roofs.iter().for_each(|r| push(at, "roof", r.id));
+        l.railings.iter().for_each(|r| push(at, "railing", r.id));
+        l.drop_ceilings
+            .iter()
+            .for_each(|d| push(at, "drop_ceiling", d.id));
+        l.boxings.iter().for_each(|b| push(at, "boxing", b.id));
+        l.electrical_devices
+            .iter()
+            .for_each(|d| push(at, "electrical", d.id));
+        l.pipes.iter().for_each(|x| push(at, "pipe", x.id));
+        l.cabinets.iter().for_each(|x| push(at, "cabinet", x.id));
+        l.worktops.iter().for_each(|x| push(at, "worktop", x.id));
+        l.appliances
+            .iter()
+            .for_each(|x| push(at, "appliance", x.id));
+    }
+    p.electrical_links
+        .iter()
+        .for_each(|k| push(None, "electrical_link", k.id));
+    for x in &p.electrical_panels {
+        push(Some(x.level_id), "electrical_panel", x.id);
+        x.circuits.iter().for_each(|c| push(None, "circuit", c.id));
+    }
+    p.sections
+        .iter()
+        .for_each(|s| push(Some(s.level_id), "section", s.id));
+    p.elevations
+        .iter()
+        .for_each(|e| push(None, "elevation", e.id));
+    for (view, d) in &p.dimensions {
+        d.manual
+            .iter()
+            .for_each(|x| push(Some(*view), "dimension", x.id));
+        d.level_marks
+            .iter()
+            .for_each(|x| push(Some(*view), "dimension", x.id));
+    }
+    for (view, a) in &p.annotations {
+        let at = Some(*view);
+        a.texts.iter().for_each(|x| push(at, "annotation", x.id));
+        a.leaders.iter().for_each(|x| push(at, "annotation", x.id));
+        a.legends.iter().for_each(|x| push(at, "annotation", x.id));
+    }
+    for l in &p.levels {
+        for o in &l.objects {
+            let trades = crate::object::item_of(o)
+                .map_or_else(|| vec![Trade::KitchenBath], Trade::all_of_item);
+            out.extend(trades.into_iter().map(|t| (o.id, Some(l.id), t)));
+        }
+    }
+    out
+}
+
+/// Objets que masquent les métiers `hidden` : ceux dont aucun métier n'est montré.
+pub fn masked(p: &Project, hidden: &BTreeSet<Trade>) -> BTreeSet<ProjectId> {
+    if hidden.is_empty() {
+        return BTreeSet::new();
+    }
+    let (off, on): (Vec<_>, Vec<_>) = objects(p)
+        .into_iter()
+        .partition(|(_, _, t)| hidden.contains(t));
+    let on: BTreeSet<ProjectId> = on.into_iter().map(|(id, ..)| id).collect();
+    let off = off.into_iter().map(|(id, ..)| id);
+    off.filter(|id| !on.contains(id)).collect()
+}
+
+/// Métiers masqués dans la vue plan `view_id`, vide si tout est montré.
+pub fn hidden(ws: &Workspace, doc: &str, view_id: &str) -> BTreeSet<Trade> {
+    let of = |t: &crate::ui_views::ViewTabs| {
+        t.hidden_trades
+            .get(view_id)
+            .into_iter()
+            .flatten()
+            .filter_map(|id| Trade::from_id(id))
+            .collect()
+    };
+    match ws.ui_views.get(doc) {
+        Some(t) => of(t),
+        None => crate::ui_views::tabs(ws, doc).map_or_else(|_| BTreeSet::new(), |t| of(&t)),
+    }
+}
+
+/// Sélection mise de côté quand un métier se masque : rendue quand il se montre de nouveau, si
+/// l'utilisateur n'a rien choisi d'autre ni changé de niveau entre-temps (isoler un métier d'un
+/// double-clic l'éteint d'abord).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SetAside {
+    level: Option<ProjectId>,
+    /// Sélection d'origine.
+    all: Vec<ProjectId>,
+    /// Ce qu'il en est resté.
+    kept: Vec<ProjectId>,
+}
+
+/// Masque exactement les métiers `hidden` ; les objets masqués quittent la sélection, y
+/// reviennent quand leur métier se montre de nouveau.
+fn hide(
+    ws: &mut Workspace,
+    doc: &str,
+    view_id: &str,
+    hidden: &BTreeSet<Trade>,
+) -> Result<(), CommandError> {
+    let mut tabs = crate::ui_views::tabs(ws, doc)?;
+    if hidden.is_empty() {
+        tabs.hidden_trades.remove(view_id);
+    } else {
+        let ids = hidden.iter().map(|t| t.id().to_owned()).collect();
+        tabs.hidden_trades.insert(view_id.to_owned(), ids);
+    }
+    let level = crate::view::view(ws, doc, view_id)?.active_level(&ws.doc(doc)?.project);
+    let d = ws.doc_mut(doc)?;
+    let all = match std::mem::take(&mut tabs.set_aside) {
+        a if a.level == level && a.kept == d.selection => {
+            crate::selection::current(&d.project, &a.all)
+        }
+        _ => d.selection.clone(),
+    };
+    let off = masked(&d.project, hidden);
+    let kept: Vec<ProjectId> = all.iter().copied().filter(|id| !off.contains(id)).collect();
+    d.selection.clone_from(&kept);
+    if kept != all {
+        tabs.set_aside = SetAside { level, all, kept };
+    }
+    crate::ui_views::store(ws, doc, tabs);
+    Ok(())
+}
+
+/// Métiers où tombent les objets que pose l'outil du rail `trade` qui exécute `command`. Un
+/// texte suit les cotes d'où qu'il soit posé.
+pub fn of_tool(trade: &str, command: &str) -> Vec<Trade> {
+    match command {
+        "annotation.text" | "annotation.leader" => vec![Trade::Dimensions],
+        _ => Trade::of_rail(trade).into_iter().collect(),
+    }
+}
+
+/// Montre de nouveau les métiers `trades` dans la vue plan (REQ-06). Rend vrai si l'affichage a
+/// changé.
+pub fn reveal(
+    ws: &mut Workspace,
+    doc: &str,
+    view_id: &str,
+    trades: &[Trade],
+) -> Result<bool, CommandError> {
+    let before = hidden(ws, doc, view_id);
+    let after: BTreeSet<Trade> = before
+        .iter()
+        .copied()
+        .filter(|t| !trades.contains(t))
+        .collect();
+    if after == before {
+        return Ok(false);
+    }
+    hide(ws, doc, view_id, &after)?;
+    Ok(true)
+}
+
+// --- view.visibility.get --------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetInput {
+    /// Document visé.
+    pub doc: String,
+    /// Vue plan visée (`plan`).
+    pub view_id: String,
+}
+
+/// État d'un métier dans la vue.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct TradeState {
+    pub id: Trade,
+    /// Dessiné dans la vue.
+    pub visible: bool,
+    /// Nombre d'objets de ce métier au niveau affiché.
+    pub count: usize,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct GetOutput {
+    /// Un état par métier, dans l'ordre des boutons.
+    pub trades: Vec<TradeState>,
+}
+
+/// `view.visibility.get` : métiers montrés et masqués d'une vue plan.
+pub struct ViewVisibilityGet;
+impl CommandInfo for ViewVisibilityGet {
+    type Input = GetInput;
+    type Output = GetOutput;
+    const NAME: &'static str = "view.visibility.get";
+    const SUMMARY_KEY: &'static str = "view-visibility-get-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found"];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "view_id": "plan"}"#,
+        output: r#"{"trades": [{"id": "structure", "visible": true, "count": 1}, {"id": "rooms", "visible": true, "count": 0}, {"id": "electricity", "visible": true, "count": 0}, {"id": "water", "visible": true, "count": 0}, {"id": "kitchen_bath", "visible": true, "count": 0}, {"id": "dimensions", "visible": true, "count": 0}]}"#,
+    }];
+}
+impl Query<Workspace> for ViewVisibilityGet {
+    fn run(&self, input: GetInput, ws: &Workspace) -> Result<GetOutput, CommandError> {
+        let v = crate::view::view(ws, &input.doc, &input.view_id)?;
+        let p = &ws.doc(&input.doc)?.project;
+        let level = v.active_level(p);
+        let hidden = hidden(ws, &input.doc, &input.view_id);
+        let mut counts: BTreeMap<Trade, usize> = BTreeMap::new();
+        for (_, at, t) in objects(p) {
+            if at.is_some() && at == level {
+                *counts.entry(t).or_default() += 1;
+            }
+        }
+        let trades = Trade::ALL
+            .into_iter()
+            .map(|id| TradeState {
+                id,
+                visible: !hidden.contains(&id),
+                count: counts.get(&id).copied().unwrap_or(0),
+            })
+            .collect();
+        Ok(GetOutput { trades })
+    }
+}
+
+// --- view.visibility.set --------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetInput {
+    /// Document visé.
+    pub doc: String,
+    /// Vue plan visée (`plan`).
+    pub view_id: String,
+    /// Métiers dessinés, les autres sont masqués ; la liste complète montre tout.
+    pub trades: Vec<Trade>,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct SetOutput {
+    /// Métiers dessinés, dans l'ordre des boutons.
+    pub trades: Vec<Trade>,
+}
+
+/// `view.visibility.set` : choisit les métiers dessinés dans une vue plan (REQ-02, REQ-03).
+pub struct ViewVisibilitySet;
+impl CommandInfo for ViewVisibilitySet {
+    type Input = SetInput;
+    type Output = SetOutput;
+    const NAME: &'static str = "view.visibility.set";
+    const SUMMARY_KEY: &'static str = "view-visibility-set-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found", "invalid_input"];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "view_id": "plan", "trades": ["structure", "rooms", "water"]}"#,
+        output: r#"{"trades": ["structure", "rooms", "water"]}"#,
+    }];
+}
+impl Session<Workspace> for ViewVisibilitySet {
+    fn run(&self, input: SetInput, ws: &mut Workspace) -> Result<SetOutput, CommandError> {
+        crate::view::view(ws, &input.doc, &input.view_id)?;
+        let shown: BTreeSet<Trade> = input.trades.into_iter().collect();
+        let masked = Trade::ALL
+            .into_iter()
+            .filter(|t| !shown.contains(t))
+            .collect();
+        hide(ws, &input.doc, &input.view_id, &masked)?;
+        Ok(SetOutput {
+            trades: shown.into_iter().collect(),
+        })
+    }
+}
+
+pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
+    reg.register_query(ViewVisibilityGet)?;
+    reg.register_session(ViewVisibilitySet)
+}

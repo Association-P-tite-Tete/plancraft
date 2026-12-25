@@ -456,6 +456,8 @@
     "view.save": "simple",
     "view.set_ghost_level": "simple",
     "view.update": "simple",
+    "view.visibility.get": "simple",
+    "view.visibility.set": "simple",
     "view.zoom": "simple",
     "viewport.add": "simple",
     "viewport.delete": "simple",

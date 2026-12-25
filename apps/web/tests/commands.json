@@ -452,6 +452,8 @@
     "view.save",
     "view.set_ghost_level",
     "view.update",
+    "view.visibility.get",
+    "view.visibility.set",
     "view.zoom",
     "viewport.add",
     "viewport.delete",

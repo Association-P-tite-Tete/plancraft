@@ -10,7 +10,7 @@ use plancraft_commands::edit_move::{copyable, deletable, movable, rotatable, sel
 use plancraft_geom::transform::Transform;
 use plancraft_model::{Project, ProjectId};
 use plancraft_render::selection_box::SelectionBox;
-use plancraft_render::tools::{snap, wall_snap_targets};
+use plancraft_render::tools::snap;
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 
@@ -284,9 +284,7 @@ impl Desktop {
         let (true, false, Some(level)) = (stretch, self.snap_suspended, self.active_level()) else {
             return world;
         };
-        let targets = self
-            .project_of_doc(|p| wall_snap_targets(p, level))
-            .unwrap_or_default();
+        let targets = self.snap_targets(level);
         snap(world, &targets, crate::SNAP_PX / self.px_per_mm())
     }
 

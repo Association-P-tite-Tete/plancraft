@@ -22,3 +22,5 @@ view-render-summary = Rend une vue du projet en image PNG, cadrée sur une zone 
 view-set-ghost-level-summary = Affiche en grisé un niveau voisin (inférieur, supérieur ou choisi) sous le niveau actif de la vue plan, ou le retire.
 view-app-summary = Ouvre la vue plan ou 3D interactive du projet dans le client IA (MCP Apps), ou en donne l'image PNG et un résumé.
 view-plan-pick-summary = Donne l'objet sous un pixel d'une image de la vue plan, pour le sélectionner.
+view-visibility-get-summary = Donne les métiers montrés et masqués dans une vue plan, avec le nombre d'objets de chacun au niveau affiché.
+view-visibility-set-summary = Choisit les métiers dessinés dans une vue plan (murs, pièces, électricité, eau, aménagement, cotes), sans changer le projet.

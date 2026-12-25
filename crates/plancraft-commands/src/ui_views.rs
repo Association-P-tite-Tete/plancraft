@@ -6,8 +6,9 @@
 //! au plus une fois chacune (REQ-03). La zone de dessin peut être partagée en deux moitiés
 //! (REQ-07). Ces commandes sont de session : aucune opération d'historique, rien dans le
 //! projet (INV-3) ; les onglets d'un projet enregistré sont gardés hors du projet, dans le
-//! stockage de l'application (`ui/tabs/<empreinte du chemin>.json`, REQ-13). Un onglet dont la
-//! vue a été supprimée du projet disparaît (REQ-12).
+//! stockage de l'application (`ui/tabs/<empreinte du chemin>.json`, REQ-13), sans leurs titres
+//! et avec l'identifiant du projet : un autre projet enregistré au même endroit ne les reprend
+//! pas. Un onglet dont la vue a été supprimée du projet disparaît (REQ-12).
 
 use plancraft_model::Project;
 use schemars::JsonSchema;
@@ -75,6 +76,13 @@ pub struct ViewTabs {
     pub split: bool,
     pub ratio: f64,
     pub active: Active,
+    /// Métiers masqués à l'écran, par vue plan (S24.21) ; identifiants de
+    /// [`crate::visibility::Trade`], un inconnu est ignoré.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub hidden_trades: std::collections::BTreeMap<String, Vec<String>>,
+    /// Sélection mise de côté par un métier masqué ; propre à la session.
+    #[serde(skip)]
+    pub set_aside: crate::visibility::SetAside,
 }
 
 fn plan_tab(p: &Project) -> Tab {
@@ -97,6 +105,8 @@ impl ViewTabs {
                 left: PLAN_TAB.into(),
                 right: None,
             },
+            hidden_trades: Default::default(),
+            set_aside: Default::default(),
         }
     }
 
@@ -191,25 +201,54 @@ fn fingerprint(path: &str) -> String {
     format!("{h:016x}")
 }
 
-fn storage_key(ws: &Workspace, doc: &str) -> Option<String> {
-    let path = ws.docs.get(doc)?.path.as_ref()?;
-    Some(format!("ui/tabs/{}.json", fingerprint(path)))
+fn storage_key(path: &str) -> String {
+    format!("ui/tabs/{}.json", fingerprint(path))
+}
+
+/// Onglets gardés hors du projet.
+#[derive(Serialize, Deserialize)]
+struct Stored {
+    /// Projet de ces onglets ; absent des fichiers d'avant S24.21.
+    #[serde(default)]
+    project_id: Option<plancraft_model::ProjectId>,
+    #[serde(flatten)]
+    tabs: ViewTabs,
+}
+
+fn stored(ws: &Workspace, doc: &str) -> Option<ViewTabs> {
+    let d = ws.docs.get(doc)?;
+    let bytes = ws.env().data_read(&storage_key(d.path.as_ref()?)).ok()?;
+    let s: Stored = serde_json::from_slice(&bytes).ok()?;
+    let same = s.project_id.is_none_or(|id| id == d.project.id);
+    same.then_some(s.tabs)
+}
+
+/// Oublie les onglets gardés pour le fichier `path` (`recent.forget`).
+pub(crate) fn forget(ws: &Workspace, path: &str) {
+    let _ = ws.env().data_delete(&storage_key(path));
 }
 
 /// Onglets du document : ceux de la session, sinon ceux gardés pour ce projet, sinon le plan
 /// seul (REQ-01, REQ-13).
 pub fn tabs(ws: &Workspace, doc: &str) -> Result<ViewTabs, CommandError> {
     let p = &ws.doc(doc)?.project;
-    let base = ws.ui_views.get(doc).cloned().or_else(|| {
-        let key = storage_key(ws, doc)?;
-        serde_json::from_slice(&ws.env().data_read(&key).ok()?).ok()
-    });
+    let base = ws.ui_views.get(doc).cloned().or_else(|| stored(ws, doc));
     Ok(base.unwrap_or_else(|| ViewTabs::new(p)).clean(p))
 }
 
-fn store(ws: &mut Workspace, doc: &str, tabs: ViewTabs) {
-    if let Some(key) = storage_key(ws, doc) {
-        let bytes = serde_json::to_vec(&tabs).expect("onglets sérialisables");
+pub(crate) fn store(ws: &mut Workspace, doc: &str, tabs: ViewTabs) {
+    let file = ws
+        .docs
+        .get(doc)
+        .and_then(|d| Some((storage_key(d.path.as_ref()?), d.project.id)));
+    if let Some((key, id)) = file {
+        let mut kept = Stored {
+            project_id: Some(id),
+            tabs: tabs.clone(),
+        };
+        // Les titres viennent du projet : ils n'ont pas à en sortir.
+        kept.tabs.tabs.iter_mut().for_each(|t| t.title.clear());
+        let bytes = serde_json::to_vec(&kept).expect("onglets sérialisables");
         // Hôte sans stockage : les onglets restent ceux de la session.
         let _ = ws.env().data_write(&key, &bytes);
     }

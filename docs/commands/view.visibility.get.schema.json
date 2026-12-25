@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne les métiers montrés et masqués dans une vue plan, avec le nombre d'objets de chacun au niveau affiché.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "view_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "view_id": {
+        "description": "Vue plan visée (`plan`).",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "view_id"
+    ],
+    "title": "GetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Trade": {
+        "description": "Métier montré ou masqué dans un plan ; mêmes identifiants que les métiers du rail\n([`crate::tools::TRADES`]), donc mêmes couleurs.",
+        "oneOf": [
+          {
+            "const": "structure",
+            "description": "Murs, cloisons, doublages, portes et fenêtres, planchers, escaliers, toitures.",
+            "type": "string"
+          },
+          {
+            "const": "rooms",
+            "description": "Pièces, leurs étiquettes et leurs calepinages.",
+            "type": "string"
+          },
+          {
+            "const": "electricity",
+            "description": "Appareils électriques, liaisons et circuits.",
+            "type": "string"
+          },
+          {
+            "const": "water",
+            "description": "Réseaux d'eau, production d'eau chaude.",
+            "type": "string"
+          },
+          {
+            "const": "kitchen_bath",
+            "description": "Aménagement : cuisine, bains et mobilier.",
+            "type": "string"
+          },
+          {
+            "const": "dimensions",
+            "description": "Cotes, textes, repères de coupe et d'élévation.",
+            "type": "string"
+          }
+        ]
+      },
+      "TradeState": {
+        "description": "État d'un métier dans la vue.",
+        "properties": {
+          "count": {
+            "description": "Nombre d'objets de ce métier au niveau affiché.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "$ref": "#/$defs/Trade"
+          },
+          "visible": {
+            "description": "Dessiné dans la vue.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "visible",
+          "count"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "trades": {
+        "description": "Un état par métier, dans l'ordre des boutons.",
+        "items": {
+          "$ref": "#/$defs/TradeState"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "trades"
+    ],
+    "title": "GetOutput",
+    "type": "object"
+  },
+  "title": "view.visibility.get"
+}

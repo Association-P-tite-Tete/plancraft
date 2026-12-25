@@ -48,3 +48,67 @@ test("REQ-14 : ouvrir la 3D, partager, outil Coupe ; mêmes onglets que le burea
   await page.locator(`[data-view-close="${id}"]`).click();
   await expect(page.locator("[data-view-tab]")).toHaveCount(2);
 });
+
+test("S24.21 : bande des métiers entière en fenêtre étroite", async ({ page }) => {
+  await start(page);
+  const band = page.locator("[data-trade-filter]");
+  for (const width of [1600, 800]) {
+    await page.setViewportSize({ width, height: 700 });
+    const out = await band.evaluate((b) => {
+      const area = b.getBoundingClientRect();
+      const boxes = [...b.querySelectorAll("button")].map((x) => x.getBoundingClientRect());
+      return boxes.filter((r) => r.width < 24 || r.left < area.left || r.right > area.right || r.bottom > area.bottom).length;
+    });
+    expect(out, `${width} px`).toBe(0);
+    // Réduit à une icône, chaque bouton garde son nom.
+    await expect(band.getByRole("button", { name: "Électricité" })).toBeVisible();
+  }
+  await expect(band.locator("[data-trade-toggle=water] [data-icon]")).toBeVisible();
+  // Fenêtre du bureau à sa largeur minimale (720 px) : 180 px pour la vue, une seule rangée.
+  await band.evaluate((b) => (b.style.width = "180px"));
+  expect((await band.boundingBox()).height).toBeLessThanOrEqual(34);
+});
+
+test("S24.21 REQ-09 : filtres du plan retrouvés après rechargement de la page", async ({ page }) => {
+  await start(page);
+  const call = (name) => page.evaluate((n) => window.plancraft.backend.call(n, { path: "/Filtres.plancraft" }), name);
+  await call("web_save");
+  await page.locator('[data-trade-toggle="water"]').click();
+  await expect(page.locator('[data-trade-toggle="water"]')).toHaveAttribute("aria-pressed", "false");
+  const saved = await page.evaluate(() => Array.from(window.plancraft.app.takeFile("/Filtres.plancraft")));
+  await page.reload();
+  await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+  await page.evaluate((b) => window.plancraft.app.putFile("/Filtres.plancraft", new Uint8Array(b)), saved);
+  await call("web_open");
+  await expect(page.locator('[data-trade-toggle="water"]')).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator('[data-trade-toggle="rooms"]')).toHaveAttribute("aria-pressed", "true");
+});
+
+test("S24.21 : filtres du plan par métier, un seul métier, « Tout »", async ({ page }) => {
+  await start(page);
+  const button = (id) => page.locator(`[data-trade-toggle="${id}"]`);
+  const pressed = () =>
+    page.locator("[data-trade-toggle][aria-pressed=true]").evaluateAll((l) => l.map((b) => b.dataset.tradeToggle));
+  const all = ["structure", "rooms", "electricity", "water", "kitchen_bath", "dimensions"];
+  await expect(page.locator("[data-trade-toggle]")).toHaveText(["Murs", "Pièces", "Électricité", "Eau", "Aménagement", "Cotes"]);
+
+  // REQ-02 : éteindre un métier ; sa pastille se vide (REQ-11).
+  await button("electricity").click();
+  await expect(button("electricity")).toHaveAttribute("aria-pressed", "false");
+  const dot = (id) => button(id).locator(".dot").evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(await dot("electricity")).toBe("rgba(0, 0, 0, 0)");
+  expect(await dot("rooms")).not.toBe("rgba(0, 0, 0, 0)");
+
+  // REQ-04 : double-clic, ce métier avec les murs et les pièces.
+  await button("water").dblclick();
+  await expect.poll(pressed).toEqual(["structure", "rooms", "water"]);
+
+  // REQ-06 : un outil d'un métier masqué le montre de nouveau.
+  await page.evaluate(() => window.plancraft.backend.call("ui_set_tool", { name: "outlet" }));
+  await expect.poll(pressed).toEqual(["structure", "rooms", "electricity", "water"]);
+
+  // REQ-03 : tout revient.
+  await page.locator("[data-trade-all]").click();
+  await expect.poll(pressed).toEqual(all);
+  await expect(page.locator("[data-trade-all]")).toHaveAttribute("aria-pressed", "true");
+});

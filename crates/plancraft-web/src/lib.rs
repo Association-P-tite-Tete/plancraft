@@ -64,6 +64,9 @@ pub struct App {
     env: Arc<WebEnv>,
 }
 
+/// Entrées du stockage de l'application que la page garde d'une visite à l'autre : projets
+/// récents, onglets de vues et filtres du plan de chaque projet.
+const KEPT_DATA: [&str; 2] = ["preferences/recent", "ui/tabs/"];
 const BAD_ARGUMENT: &str = "web-error-argument";
 
 fn arg<'a>(args: &'a Value, name: &str) -> Result<&'a Value, WebError> {
@@ -312,10 +315,10 @@ impl App {
             }
             "web_recent" => {
                 let b64 = base64::engine::general_purpose::STANDARD;
-                let entries = self.env.data_entries("preferences/recent");
+                // Récents, et onglets avec les filtres du plan de chaque projet (S24.21/REQ-09).
+                let entries = KEPT_DATA.iter().flat_map(|p| self.env.data_entries(p));
                 Value::Object(
                     entries
-                        .into_iter()
                         .map(|(k, v)| (k, Value::String(b64.encode(v))))
                         .collect(),
                 )
@@ -324,7 +327,7 @@ impl App {
                 let b64 = base64::engine::general_purpose::STANDARD;
                 if let Some(map) = arg(args, "entries")?.as_object() {
                     for (k, v) in map {
-                        let ok = k.starts_with("preferences/recent")
+                        let ok = KEPT_DATA.iter().any(|p| k.starts_with(p))
                             && plancraft_commands::project::is_valid_data_key(k);
                         if let (true, Some(bytes)) =
                             (ok, v.as_str().and_then(|s| b64.decode(s).ok()))

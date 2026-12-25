@@ -2,8 +2,9 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { render, fireEvent, waitFor } from "@testing-library/svelte";
 import App from "./App.svelte";
+import TradeFilter from "../../../shared/ui/views/TradeFilter.svelte";
 import { setBackend } from "./lib/api.js";
-import { appState, fakeBackend } from "./fixtures.js";
+import { appState, fakeBackend, viewTabs } from "./fixtures.js";
 
 let backend;
 beforeEach(() => {
@@ -55,5 +56,60 @@ describe("onglets de vues (S24.3)", () => {
     expect(container.querySelector("[data-view-split]").disabled).toBe(true);
     await fireEvent.click(container.querySelector("[data-view-open-3d]"));
     expect(uiCalls("ui.views.open")).toEqual([{ view: { kind: "3d" } }]);
+  });
+});
+
+describe("plan par métier (S24.21)", () => {
+  const toggle = (c, id) => c.querySelector(`[data-trade-toggle=${id}]`);
+  const sets = () => uiCalls("view.visibility.set").map((a) => a.trades);
+  async function band() {
+    const { container } = render(App, { panel: "views" });
+    await waitFor(() => expect(container.querySelector("[data-trade-filter]")).toBeTruthy());
+    return container;
+  }
+
+  it("REQ-01, REQ-11 : « Tout » puis six métiers nommés, état dit sans la couleur", async () => {
+    const c = await band();
+    const names = [...c.querySelectorAll("[data-trade-filter] button")].map((b) => b.textContent.trim());
+    expect(names).toEqual(["Tout", "Murs", "Pièces", "Électricité", "Eau", "Aménagement", "Cotes"]);
+    expect(toggle(c, "water").getAttribute("aria-pressed")).toBe("false");
+    expect(toggle(c, "rooms").getAttribute("aria-pressed")).toBe("true");
+    expect(c.querySelector("[data-trade-all]").getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("REQ-02, REQ-03 : un clic bascule un métier, « Tout » les montre tous", async () => {
+    const c = await band();
+    await fireEvent.click(toggle(c, "electricity"), { detail: 1 });
+    await fireEvent.click(toggle(c, "water"), { detail: 1 });
+    await fireEvent.click(c.querySelector("[data-trade-all]"));
+    expect(sets()).toEqual([
+      ["structure", "rooms", "kitchen_bath", "dimensions"],
+      ["structure", "rooms", "electricity", "water", "kitchen_bath", "dimensions"],
+      ["structure", "rooms", "electricity", "water", "kitchen_bath", "dimensions"],
+    ]);
+  });
+
+  it("bande inactive quand aucune moitié ne montre le plan", async () => {
+    const views = viewTabs();
+    views.active.left = "S1";
+    const { container, rerender } = render(TradeFilter, { views, t: (k) => k, call: () => {} });
+    const states = () => [...container.querySelectorAll("button")].map((b) => b.disabled);
+    expect(states()).toEqual(Array(7).fill(true));
+    expect(toggle(container, "water").title).toBe("views-trades-idle");
+    // Le navigateur dessine toujours le plan.
+    await rerender({ views: { ...views, plan_only: true } });
+    expect(states()).toEqual(Array(7).fill(false));
+  });
+
+  it("REQ-04 : double-clic ou Maj isole le métier avec les murs et les pièces", async () => {
+    const c = await band();
+    // Second clic du double-clic : sans effet propre.
+    await fireEvent.click(toggle(c, "water"), { detail: 2 });
+    await fireEvent.dblClick(toggle(c, "water"));
+    await fireEvent.click(toggle(c, "dimensions"), { shiftKey: true });
+    expect(sets()).toEqual([
+      ["structure", "rooms", "water"],
+      ["structure", "rooms", "dimensions"],
+    ]);
   });
 });

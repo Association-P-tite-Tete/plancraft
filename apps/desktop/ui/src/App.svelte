@@ -5,6 +5,7 @@
   import { translator } from "./lib/i18n.js";
   import Toolbar from "./Toolbar.svelte";
   import ViewTabs from "../../../shared/ui/views/ViewTabs.svelte";
+  import TradeFilter from "../../../shared/ui/views/TradeFilter.svelte";
   import Rail from "../../../shared/ui/rail/Rail.svelte";
   import CommandBar from "../../../shared/ui/commandbar/CommandBar.svelte";
   import ProposalBand from "../../../shared/ui/proposal/ProposalBand.svelte";
@@ -88,6 +89,12 @@
       <Toolbar {state} {t} {run} />
     {:else if panel === "views"}
       <ViewTabs
+        views={state.views}
+        disabled={!state.status.project}
+        {t}
+        call={(command, args) => run(api.call(command, args))}
+      />
+      <TradeFilter
         views={state.views}
         disabled={!state.status.project}
         {t}

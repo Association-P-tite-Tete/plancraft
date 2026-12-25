@@ -4,13 +4,15 @@
 //! le registre complet utilisé par la ligne de commande et le serveur MCP. Le rendu est créé au
 //! premier appel (GPU s'il y en a un, sinon adaptateur logiciel) et gardé pour les suivants.
 
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
 use base64::Engine;
 use plancraft_commands::describe::short_id;
 use plancraft_commands::view::{view, PlanView};
+use plancraft_commands::visibility::Trade;
 use plancraft_commands::{CommandError, CommandInfo, Query, Registry, Workspace};
-use plancraft_model::ProjectId;
+use plancraft_model::{Project, ProjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -58,6 +60,10 @@ pub struct RenderInput {
     /// Superpose l'identifiant court de chaque objet visible (vue plan).
     #[serde(default)]
     pub labels: bool,
+    /// Vue plan : ne dessine que les métiers montrés à l'écran (`view.visibility.set`) ; sans ce
+    /// choix, tous les métiers sont dessinés.
+    #[serde(default)]
+    pub screen_filters: bool,
 }
 
 fn plan() -> String {
@@ -480,6 +486,20 @@ pub(crate) fn plan_drawing_scaled<'w>(
     plan_drawing_framed(ws, input, viewport, scale, true)
 }
 
+/// Retire de la scène les objets des métiers masqués (S24.21/REQ-02). Le contour d'ensemble des
+/// murs n'a pas d'identifiant : sa catégorie le range.
+fn hide_trades(scene: &mut Scene, p: &Project, masked: &BTreeSet<Trade>) {
+    let ids = plancraft_commands::visibility::masked(p, masked);
+    scene.items.retain(|it| {
+        if it.object_id.is_nil() {
+            Trade::of_kind(crate::scene::base_category(&it.category))
+                .is_none_or(|t| !masked.contains(&t))
+        } else {
+            !ids.contains(&it.object_id)
+        }
+    });
+}
+
 /// Comme [`plan_drawing_scaled`] ; `fit` : cadrer la zone demandée (sinon la vue garde son
 /// centre et son zoom).
 fn plan_drawing_framed<'w>(
@@ -526,23 +546,44 @@ fn plan_drawing_framed<'w>(
     if v.style_id == crate::model::ROOF_STYLE {
         scene.items.extend(crate::model::roof_slopes(&shown));
     }
-    // Cotes automatiques (S07.1), à l'échelle de la vue.
-    scene
-        .items
-        .extend(crate::dimension::plan_items(p, v.scale, &v.hidden_layers)?);
-    // Textes, repères et légendes (S07.3), taille en mm papier à l'échelle de la vue.
-    scene
-        .items
-        .extend(crate::annotation::plan_items(p, v.scale, &v.hidden_layers));
+    // Métiers masqués à l'écran (S24.21) : ignorés par une vue enregistrée, un export, un aperçu
+    // de validation et une image qui ne les demande pas.
+    let masked = if input.screen_filters && saved.is_none() {
+        plancraft_commands::visibility::hidden(ws, &input.doc, &input.view)
+    } else {
+        Default::default()
+    };
+    let drawn = |t: Trade| !masked.contains(&t);
+    if !masked.is_empty() {
+        hide_trades(&mut scene, p, &masked);
+    }
+    if drawn(Trade::Dimensions) {
+        // Cotes automatiques (S07.1), à l'échelle de la vue.
+        scene
+            .items
+            .extend(crate::dimension::plan_items(p, v.scale, &v.hidden_layers)?);
+        // Textes, repères et légendes (S07.3), taille en mm papier à l'échelle de la vue.
+        scene
+            .items
+            .extend(crate::annotation::plan_items(p, v.scale, &v.hidden_layers));
+    }
     // Désordres de visite (S21.3).
     scene.items.extend(crate::defect::plan_items(p, v.scale));
     // Repères des objets numérotés par les nomenclatures (S17.3/REQ-06).
-    let marks = crate::schedule::plan_items(&shown, v.scale, &v.hidden_layers, &scene.items);
-    scene.items.extend(marks);
+    let mut marks = Scene {
+        items: crate::schedule::plan_items(&shown, v.scale, &v.hidden_layers, &scene.items),
+        ..Default::default()
+    };
+    if !masked.is_empty() {
+        hide_trades(&mut marks, p, &masked);
+    }
+    scene.items.append(&mut marks.items);
     // Étiquettes des pièces visibles (S05.3), taille en mm papier à l'échelle de la vue, là où
     // elles ne croisent rien de ce qui précède.
-    let labels = crate::room_label::plan_items(&shown, v.scale, &scene.items);
-    scene.items.extend(labels);
+    if drawn(Trade::Rooms) {
+        let labels = crate::room_label::plan_items(&shown, v.scale, &scene.items);
+        scene.items.extend(labels);
+    }
     // Objets à cadrer : ils doivent exister ; leur niveau sert de niveau par défaut.
     let mut target: Option<[f64; 4]> = input.bbox.or(saved.and_then(|s| s.bbox));
     let mut level = input.level_id;
@@ -855,6 +896,7 @@ pub fn previewer() -> plancraft_commands::confirm::Previewer {
             width: Some(PREVIEW_SIZE[0]),
             height: Some(PREVIEW_SIZE[1]),
             labels: false,
+            screen_filters: false,
         };
         render.run(input, ws).ok().map(|o| o.png_base64)
     })

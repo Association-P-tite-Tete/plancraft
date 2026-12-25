@@ -166,6 +166,7 @@ pub mod underlay;
 pub mod variant;
 pub mod view;
 pub mod view3d;
+pub mod visibility;
 pub mod wall;
 pub mod wall_edit;
 pub mod wall_roof;

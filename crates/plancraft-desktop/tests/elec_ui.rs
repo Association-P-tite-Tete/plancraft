@@ -336,3 +336,66 @@ fn verification_circuit_prises() {
     assert_eq!(list["circuits"][0]["devices"].as_array().unwrap().len(), 2);
     assert_eq!(list["circuits"][0]["usage"], "sockets");
 }
+
+/// S24.21/REQ-05, REQ-06 : une prise masquée ne se choisit plus au clic ; choisir un outil
+/// montre de nouveau son métier.
+#[test]
+fn s24_21_metier_masque_au_clic_et_a_l_outil() {
+    let _g = gpu();
+    let dir = Dir::new("visibilite");
+    let (mut d, doc, level, _) = app(&dir);
+    let y = face(&mut d, &doc);
+    let out = d
+        .execute(
+            "elec.place",
+            json!({ "doc": doc, "level_id": level, "kind": "socket", "point": [2000.0, y] }),
+        )
+        .unwrap();
+    let socket = out["device_id"].as_str().unwrap().to_owned();
+    if !draw(&mut d) {
+        return;
+    }
+    let selected = |d: &mut Desktop| {
+        d.execute("selection.get", json!({ "doc": doc })).unwrap()["object_ids"].clone()
+    };
+    let hit = |d: &mut Desktop| {
+        for dy in [40.0, 80.0, 120.0, 160.0] {
+            for s in [1.0, -1.0] {
+                click(d, [2000.0, s * (y + dy)]).unwrap();
+                if selected(d) == json!([socket]) {
+                    return true;
+                }
+            }
+        }
+        false
+    };
+    assert!(hit(&mut d));
+    d.execute(
+        "view.visibility.set",
+        json!({ "doc": doc, "view_id": "plan", "trades": ["structure", "rooms"] }),
+    )
+    .unwrap();
+    draw(&mut d);
+    assert!(!hit(&mut d));
+    let shown = |d: &Desktop| -> Vec<String> {
+        let v = d.views_state();
+        let on = v["trades"].as_array().unwrap().iter();
+        on.filter(|t| t["visible"] == true)
+            .map(|t| t["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(shown(&d), ["structure", "rooms"]);
+    d.set_tool("plumb-network").unwrap();
+    assert_eq!(shown(&d), ["structure", "rooms", "water"]);
+    d.set_tool("outlet").unwrap();
+    assert_eq!(shown(&d), ["structure", "rooms", "electricity", "water"]);
+    d.set_tool("place:sofa-3").unwrap();
+    assert_eq!(
+        shown(&d),
+        ["structure", "rooms", "electricity", "water", "kitchen_bath"]
+    );
+    // Un métier déjà montré, ou l'outil de sélection : rien ne change.
+    d.set_tool("wall").unwrap();
+    d.set_tool("select").unwrap();
+    assert_eq!(shown(&d).len(), 5);
+}

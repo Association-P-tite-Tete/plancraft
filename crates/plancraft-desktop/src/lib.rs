@@ -40,6 +40,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use plancraft_commands::active_tool::{self, ActiveTool};
 use plancraft_commands::selection::SelectionOutput;
+use plancraft_commands::visibility::{self, Trade};
 use plancraft_commands::{i18n, CommandError, Env, Origin, Registry, Workspace};
 #[cfg(not(target_arch = "wasm32"))]
 use plancraft_mcp::bridge::{self, Bridge};
@@ -49,7 +50,7 @@ use plancraft_model::ProjectId;
 use plancraft_render::gpu::Adapter;
 use plancraft_render::grid::AnchorMark;
 use plancraft_render::interactive::{self, PlanFrame};
-use plancraft_render::tools::{wall_snap_targets, ToolEvent, WallTool};
+use plancraft_render::tools::{wall_snap_targets, SnapTarget, ToolEvent, WallTool};
 #[cfg(not(target_arch = "wasm32"))]
 use plancraft_render::Image;
 use plancraft_render::PlanRenderer;
@@ -687,11 +688,37 @@ impl Desktop {
             // Onglets ouverts, fermés ou vues supprimées : la zone de dessin se redécoupe.
             self.relayout();
         }
+        // Outil déjà en main : ses accroches suivent ce qui est montré (S24.21/REQ-05).
+        if name == "view.visibility.set" && result.is_ok() {
+            self.retarget();
+        }
         // Langue à chaud, par sa commande ou par les préférences (S22.2, S25.2/REQ-11).
         if matches!(name, "app.language.set" | "prefs.set" | "prefs.reset") && result.is_ok() {
             self.sync_language();
         }
         result.map_err(|e| self.error(&e))
+    }
+
+    /// Accroches de l'outil en main, relues d'après ce qui est montré (S24.21/REQ-05).
+    pub(crate) fn retarget(&mut self) {
+        if let Some(targets) = self.active_level().map(|l| self.snap_targets(l)) {
+            match &mut self.tool {
+                Tool::Wall(t) => t.snap_targets = targets,
+                Tool::Gesture(t) => t.snap_targets = targets,
+                _ => {}
+            }
+        }
+    }
+
+    /// Exécute la commande de pose de l'outil `tool` ; son métier, masqué entre-temps, est montré
+    /// de nouveau : rien ne se pose sans se voir (S24.21/REQ-06). Un matériau ne crée pas
+    /// d'objet, il ne montre rien.
+    fn pose(&mut self, tool: &str, command: &str, input: Value) -> Result<Value, UiError> {
+        let out = self.execute(command, input)?;
+        if !command.starts_with("material.") {
+            self.reveal_tool(tool)?;
+        }
+        Ok(out)
     }
 
     fn doc_or_err(&self) -> Result<String, UiError> {
@@ -1029,8 +1056,14 @@ impl Desktop {
         &self.tool
     }
 
-    /// Choisit l'outil : `select`, `wall` ou `place:<objet>` (objet de la bibliothèque).
+    /// Choisit l'outil : `select`, `wall` ou `place:<objet>` (objet de la bibliothèque). Un
+    /// métier masqué dans le plan est montré de nouveau (S24.21/REQ-06).
     pub fn set_tool(&mut self, name: &str) -> Result<(), UiError> {
+        self.pick_tool(name)?;
+        self.reveal_tool(name)
+    }
+
+    fn pick_tool(&mut self, name: &str) -> Result<(), UiError> {
         self.opening_preview = None;
         self.demolition = None;
         let key = if name.starts_with("place:") {
@@ -1241,16 +1274,33 @@ impl Desktop {
         Ok(Some(t))
     }
 
+    /// Cibles d'accrochage du niveau `level` ; aucune quand les murs sont masqués à l'écran
+    /// (S24.21/REQ-05).
+    pub(crate) fn snap_targets(&self, level: ProjectId) -> Vec<SnapTarget> {
+        let Some(doc) = &self.doc else {
+            return Vec::new();
+        };
+        let ws = self.ws();
+        if visibility::hidden(&ws, doc, PLAN_VIEW).contains(&Trade::Structure) {
+            return Vec::new();
+        }
+        ws.doc(doc)
+            .map(|d| wall_snap_targets(&d.project, level))
+            .unwrap_or_default()
+    }
+
     /// Accrochages d'un outil conduit par son geste : murs, réglages et repères du niveau actif.
     pub(crate) fn aim(&self, t: &mut gesture::GestureTool) {
         let k = self.view().map(|v| v.px_per_mm()).unwrap_or(1.0);
         t.snap_tolerance = SNAP_PX / k;
         t.close_tolerance = SNAP_PX / k;
+        let targets = self.active_level().map(|l| self.snap_targets(l));
+        let targets = targets.unwrap_or_default();
         if let (Some(level), Ok(d)) = (
             self.active_level(),
             self.ws().doc(&self.doc.clone().unwrap_or_default()),
         ) {
-            t.snap_targets = wall_snap_targets(&d.project, level);
+            t.snap_targets = targets;
             // S24.18 : réglages d'accrochage du projet et repères du niveau.
             t.snap_settings = Some(d.project.snap.clone());
             t.guides = level_guides(&d.project, level);
@@ -1329,9 +1379,11 @@ impl Desktop {
                 _ => return Some(hit(id, None)),
             }
         }
+        let hidden = visibility::hidden(&ws, &doc, PLAN_VIEW);
         let l = p.levels.iter().find(|l| Some(l.id) == level)?;
         l.rooms
             .iter()
+            .filter(|_| !hidden.contains(&Trade::Rooms))
             .find(|r| plancraft_geom::ceiling::contains(&r.polygon, world))
             .map(|r| hit(r.id, Some("floor")))
             .or(slab)
@@ -1457,7 +1509,8 @@ impl Desktop {
         if let Some(e) = &preview.error {
             return Err(self.error(e));
         }
-        self.execute(command, preview.input.clone())?;
+        let tool = self.tool.name();
+        self.pose(tool, command, preview.input.clone())?;
         if let Tool::Gesture(t) = &mut self.tool {
             t.done();
         }
@@ -1571,7 +1624,7 @@ impl Desktop {
         };
         let out = self
             .apply_input(&call, None, hit)
-            .and_then(|input| self.execute(command, input));
+            .and_then(|input| self.pose(id, command, input));
         if let Ok(v) = &out {
             let v = v.clone();
             // S24.14/REQ-05 : la pipette passe au pinceau avec le matériau lu, que le panneau
@@ -1787,7 +1840,7 @@ impl Desktop {
             let found = self.execute(
                 "dimension.anchor_at",
                 json!({ "doc": doc, "view_id": PLAN_VIEW, "point": world,
-                        "tolerance_mm": ANCHOR_PX / k }),
+                        "tolerance_mm": ANCHOR_PX / k, "screen_filters": true }),
             )?;
             let at = serde_json::from_value(found["point"].clone()).unwrap_or(world);
             let id: Option<ProjectId> =
@@ -1906,6 +1959,10 @@ impl Desktop {
         };
         let found = {
             let ws = self.ws();
+            // Cotes et textes masqués : rien à éditer (S24.21/REQ-05).
+            if visibility::hidden(&ws, &doc, &view_id).contains(&Trade::Dimensions) {
+                return Ok(false);
+            }
             let target = plancraft_commands::dimension::target(&ws, &doc, &view_id).ok();
             let key = target.map(|t| t.id()).or_else(|| view_id.parse().ok());
             ws.doc(&doc).ok().zip(key).and_then(|(d, key)| {
@@ -1942,7 +1999,7 @@ impl Desktop {
         let found = self.execute(
             "dimension.anchor_at",
             json!({ "doc": doc, "view_id": PLAN_VIEW, "point": world,
-                    "tolerance_mm": ANCHOR_PX / k }),
+                    "tolerance_mm": ANCHOR_PX / k, "screen_filters": true }),
         )?;
         let point = serde_json::from_value(found["point"].clone()).unwrap_or(world);
         let anchor = found["anchor"].as_object().and_then(|a| {
@@ -1975,7 +2032,8 @@ impl Desktop {
             }
             annotate::Step::Call(mut m) => {
                 m.insert("doc".into(), json!(self.doc_or_err()?));
-                self.execute(command, Value::Object(m)).map(|_| ())
+                let tool = self.tool.name();
+                self.pose(tool, command, Value::Object(m)).map(|_| ())
             }
         }
     }
@@ -2631,7 +2689,7 @@ impl Desktop {
         hit: Option<ProjectId>,
     ) -> Result<(), UiError> {
         let input = self.apply_input(t, at, hit)?;
-        let out = self.execute(t.command, input)?;
+        let out = self.pose(t.id, t.command, input)?;
         if at.is_none() {
             let created = out.as_object().and_then(|o| {
                 o.iter()
@@ -2715,9 +2773,10 @@ impl Desktop {
         let k = self.view().map(|v| v.px_per_mm()).unwrap_or(1.0);
         t.snap_tolerance = SNAP_PX / k;
         t.close_tolerance = SNAP_PX / k;
+        let targets = self.snap_targets(t.level_id);
         let ws = self.ws();
         if let Ok(d) = ws.doc(&t.doc) {
-            t.snap_targets = wall_snap_targets(&d.project, t.level_id);
+            t.snap_targets = targets;
             // S24.18 : réglages d'accrochage du projet et repères du niveau.
             t.snap_settings = Some(d.project.snap.clone());
             t.guides = level_guides(&d.project, t.level_id);
@@ -3010,7 +3069,8 @@ impl Desktop {
             path: None,
         })?;
         if let Some(block_id) = t.block_id {
-            let out = self.execute(
+            let out = self.pose(
+                &format!("block:{block_id}"),
                 "block.place",
                 json!({ "doc": doc, "block_id": block_id, "level_id": level, "point": world,
                         "rotation_deg": t.rotation_deg }),
@@ -3030,7 +3090,7 @@ impl Desktop {
             "rotation_deg": t.rotation_deg,
         });
         self.apply_defaults("library.place", &mut input);
-        let out = self.execute("library.place", input)?;
+        let out = self.pose(&format!("place:{}", t.item_id), "library.place", input)?;
         self.execute(
             "selection.set",
             json!({ "doc": doc, "object_ids": [out["object_id"]], "mode": "replace" }),
@@ -3323,7 +3383,8 @@ impl Desktop {
         let call = t.handle(ev);
         if let Some(mut call) = call {
             self.apply_defaults(call.command, &mut call.input);
-            self.execute(call.command, call.input)?;
+            let tool = self.tool.name();
+            self.pose(tool, call.command, call.input)?;
             // Nouveaux murs : nouvelles cibles d'accrochage.
             if let Tool::Wall(mut t) = std::mem::replace(&mut self.tool, Tool::Select) {
                 self.tune(&mut t);
@@ -3364,6 +3425,10 @@ impl Desktop {
         let (Some(doc), Some(level)) = (self.doc.clone(), self.active_level()) else {
             return hit;
         };
+        // Toitures masquées avec leur métier : le clic les ignore (S24.21/REQ-05).
+        if visibility::hidden(&self.ws(), &doc, PLAN_VIEW).contains(&Trade::Structure) {
+            return hit;
+        }
         let is_room = |ws: &Workspace, id: ProjectId| {
             ws.doc(&doc).is_ok_and(|d| {
                 d.project
