@@ -160,6 +160,7 @@ pub mod thumbnail;
 pub mod titleblock;
 pub mod tools;
 pub mod trace;
+pub mod tree;
 pub mod ui_layout;
 pub mod ui_views;
 pub mod underlay;

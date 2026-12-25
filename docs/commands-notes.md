@@ -164,6 +164,15 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 - Erreurs : `doc_not_found`, `level_not_found`, `invalid_input` (catégorie inconnue, curseur invalide)
 - Story : S02.4
 
+## project.tree
+
+- En bref : lecture ; entrée `{doc, group_by: "category"|"room", level_ids?, query?, view_id?, lang?}` ; sortie `{nodes: [{id, label, trade?, count, object_id?, detail?, visible?, children?}]}` ; les objets sont ceux de `project.describe`, plus les lucarnes et fenêtres de toit sous leur toit (`object_id` est alors le toit)
+- `category` : métier puis sorte ; `room` : branche Toiture, puis niveaux, pièces et objets, le reste sous « Hors pièce » ; une porte ou une fenêtre va dans la pièce où elle s'ouvre, un appareil accroché dans la pièce de sa face
+- `label` : nom traduit (`lang`, sinon la langue du projet) suivi de la pièce ; `detail` : circuit (`C8`), taille ; `count` : objets sous la ligne ; `trade` absent d'une branche qui mêle des métiers
+- `query` : chaque mot doit se trouver dans le nom ou la pièce, sans tenir compte des accents ; `view_id` ajoute `visible`, d'après `view.visibility.get`
+- Erreurs : `doc_not_found`, `level_not_found`, `view_not_found`
+- Story : S24.22
+
 # Domaine history : Historique
 
 Les opérations d'un groupe (`history.begin_group` … `history.end_group`) s'annulent et se
@@ -2435,17 +2444,17 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 ## view.visibility.get
 
-- En bref : entrée `{doc, view_id}` ; sortie `{trades: [{id, visible, count}]}`, un état par métier dans l'ordre des boutons : `structure` (murs, ouvertures, planchers, escaliers, toitures), `rooms` (pièces, étiquettes, calepinages), `electricity`, `water` (réseaux, production d'eau chaude), `kitchen_bath` (aménagement : cuisine, bains, mobilier), `dimensions` (cotes, textes, repères de coupe et d'élévation) ; `count` compte les objets du niveau affiché
+- En bref : entrée `{doc, view_id}` ; sortie `{trades: [{id, visible, count}], hidden}`, un état par métier dans l'ordre des boutons : `structure` (murs, ouvertures, planchers, escaliers, toitures), `rooms` (pièces, étiquettes, calepinages), `electricity`, `water` (réseaux, production d'eau chaude), `kitchen_bath` (aménagement : cuisine, bains, mobilier), `dimensions` (cotes, textes, repères de coupe et d'élévation) ; `count` compte les objets du niveau affiché ; `hidden` : objets masqués un à un
 - Erreurs : `doc_not_found`, `view_not_found`
 - Story : S24.21
 
 ## view.visibility.set
 
-- En bref : entrée `{doc, view_id, trades}` ; `trades` est la liste des métiers dessinés, les autres sont masqués ; sortie `{trades}` ; hors historique et hors fichier, gardé avec les onglets de vues du projet
+- En bref : entrée `{doc, view_id, trades?, hide?, show?}` ; `trades` est la liste des métiers dessinés, les autres sont masqués ; `hide` et `show` masquent ou montrent des objets un à un (un mur emporte ses ouvertures, niches et doublages ; montrer un objet remontre son métier et son mur) ; sortie `{trades, hidden}` ; hors historique et hors fichier, gardé avec les onglets de vues du projet
 - Portée : la vue plan à l'écran ; `view.render` et `view.plan.pick` la suivent sur demande (`screen_filters: true`) ; `view.app`, `view.export`, les feuilles, les vues enregistrées et les aperçus de proposition ou de validation montrent toujours tout ; un appareil sanitaire se voit dès que `water` ou `kitchen_bath` est montré ; un calque masqué le reste même si son métier est montré ; terrain et désordres de visite ne sont jamais masqués
-- Un objet masqué ne se choisit plus au clic et quitte la sélection ; il y revient quand son métier se montre de nouveau, si la sélection n'a pas été changée ni vidée entre-temps ; choisir un outil montre de nouveau son métier
-- Erreurs : `doc_not_found`, `view_not_found`, `invalid_input` (métier inconnu : rien ne change)
-- Story : S24.21
+- Un objet masqué ne se choisit plus au clic et quitte la sélection ; il y revient quand il se montre de nouveau, si la sélection n'a pas été changée ni vidée entre-temps ; choisir un outil montre de nouveau son métier
+- Erreurs : `doc_not_found`, `view_not_found`, `object_not_found`, `invalid_input` (métier inconnu) : rien ne change
+- Story : S24.21, S24.22
 
 ## view.3d.set_camera
 

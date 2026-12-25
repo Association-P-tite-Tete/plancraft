@@ -283,6 +283,7 @@
     "project.save",
     "project.set_info",
     "project.set_locale",
+    "project.tree",
     "proposal.apply",
     "proposal.create",
     "proposal.discard",

@@ -42,19 +42,23 @@ impl Desktop {
             o.insert("plan_only".into(), json!(cfg!(target_arch = "wasm32")));
             // Filtres du plan par métier (S24.21/REQ-01).
             o.remove("hidden_trades");
-            o.insert("trades".into(), self.trades_state());
+            o.remove("hidden_objects");
+            let mut visibility = self.visibility_state();
+            o.insert("trades".into(), visibility["trades"].take());
+            // Objets masqués un à un (S24.22/REQ-09).
+            o.insert("hidden".into(), visibility["hidden"].take());
         }
         v
     }
 
-    /// Métiers du plan, montrés ou masqués (`view.visibility.get`).
-    fn trades_state(&self) -> Value {
+    /// Métiers et objets du plan, montrés ou masqués (`view.visibility.get`).
+    fn visibility_state(&self) -> Value {
         let input = json!({ "doc": self.doc, "view_id": crate::PLAN_VIEW });
         let mut ws = self.ws();
         self.registry
             .execute("view.visibility.get", input, &mut ws)
-            .map(|mut r| r.output["trades"].take())
-            .unwrap_or(Value::Null)
+            .map(|r| r.output)
+            .unwrap_or_else(|_| json!({}))
     }
 
     /// Montre le métier de l'outil `name` s'il est masqué (S24.21/REQ-06) ; un bloc mêle

@@ -95,6 +95,14 @@
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
+      "hidden": {
+        "description": "Objets masqués un à un.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
       "trades": {
         "description": "Un état par métier, dans l'ordre des boutons.",
         "items": {
@@ -104,7 +112,8 @@
       }
     },
     "required": [
-      "trades"
+      "trades",
+      "hidden"
     ],
     "title": "GetOutput",
     "type": "object"

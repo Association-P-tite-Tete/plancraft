@@ -103,7 +103,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Plomberie (`plumb.*`) | [`plumb.bom`](#plumbbom), [`plumb.check`](#plumbcheck), [`plumb.fixture.delete`](#plumbfixturedelete), [`plumb.fixture.list`](#plumbfixturelist), [`plumb.fixture.place`](#plumbfixtureplace), [`plumb.fixture.update`](#plumbfixtureupdate), [`plumb.pipe.create`](#plumbpipecreate), [`plumb.pipe.delete`](#plumbpipedelete), [`plumb.pipe.list`](#plumbpipelist), [`plumb.pipe.restore`](#plumbpiperestore), [`plumb.pipe.update`](#plumbpipeupdate) |
 | Préférences de l'application (`prefs.*`) | [`prefs.get`](#prefsget), [`prefs.reset`](#prefsreset), [`prefs.schema`](#prefsschema), [`prefs.set`](#prefsset) |
 | Pricebook (`pricebook.*`) | [`pricebook.freeze`](#pricebookfreeze), [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
-| Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
+| Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale), [`project.tree`](#projecttree) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
 | Garde-corps (`railing.*`) | [`railing.check`](#railingcheck), [`railing.create`](#railingcreate), [`railing.delete`](#railingdelete), [`railing.list`](#railinglist), [`railing.restore`](#railingrestore), [`railing.update`](#railingupdate) |
 | Projets récents (`recent.*`) | [`recent.forget`](#recentforget), [`recent.list`](#recentlist) |
@@ -9837,6 +9837,7 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 | `project.save` | session | Enregistre le document dans un fichier .plancraft (écriture sûre). |
 | `project.set_info` | write | Renseigne la fiche du projet : client, concepteur (avec logo) et adresse du chantier. |
 | `project.set_locale` | write | Règle le profil pays du projet : juridiction (valeurs par défaut de son pack), langue des documents, locale, unités, papier, monnaie, profil de TVA et conventions graphiques ; un champ fixé est gardé quand la juridiction change. |
+| `project.tree` | read | Range les objets du projet en arbre, par catégorie ou par pièce, avec des noms traduits et une recherche. |
 
 ### `project.close`
 
@@ -10180,6 +10181,76 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `unknown_jurisdiction`, `unknown_language`.
 
 Schéma : [`commands/project.set_locale.schema.json`](commands/project.set_locale.schema.json)
+
+### `project.tree`
+
+**read** : Range les objets du projet en arbre, par catégorie ou par pièce, avec des noms traduits et une recherche.
+
+- En bref : lecture ; entrée `{doc, group_by: "category"|"room", level_ids?, query?, view_id?, lang?}` ; sortie `{nodes: [{id, label, trade?, count, object_id?, detail?, visible?, children?}]}` ; les objets sont ceux de `project.describe`, plus les lucarnes et fenêtres de toit sous leur toit (`object_id` est alors le toit)
+- `category` : métier puis sorte ; `room` : branche Toiture, puis niveaux, pièces et objets, le reste sous « Hors pièce » ; une porte ou une fenêtre va dans la pièce où elle s'ouvre, un appareil accroché dans la pièce de sa face
+- `label` : nom traduit (`lang`, sinon la langue du projet) suivi de la pièce ; `detail` : circuit (`C8`), taille ; `count` : objets sous la ligne ; `trade` absent d'une branche qui mêle des métiers
+- `query` : chaque mot doit se trouver dans le nom ou la pièce, sans tenir compte des accents ; `view_id` ajoute `visible`, d'après `view.visibility.get`
+- Erreurs : `doc_not_found`, `level_not_found`, `view_not_found`
+- Story : S24.22
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `group_by` | `category`, `room` | oui |  |
+| `lang` | texte ou `null` | non | Langue des noms ; par défaut celle du projet. |
+| `level_ids` | tableau de texte ou `null` | non | Niveaux retenus ; par défaut tous. |
+| `query` | texte ou `null` | non | Texte cherché dans le nom et la pièce, sans tenir compte des accents ni des majuscules ; chaque mot doit s'y trouver. |
+| `view_id` | texte ou `null` | non | Vue plan dont on veut savoir ce qu'elle dessine (`visible`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `nodes` | tableau de Node | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `view_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command project.tree '{"group_by":"category"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "nodes": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "count": 0,
+              "id": "d4b407ee-412d-8d43-be62-822fa5c88596",
+              "label": "Plancher",
+              "object_id": "d4b407ee-412d-8d43-be62-822fa5c88596",
+              "trade": "structure"
+            }
+          ],
+          "count": 1,
+          "id": "structure/slabs",
+          "label": "Planchers",
+          "trade": "structure"
+        }
+      ],
+      "count": 1,
+      "id": "structure",
+      "label": "Murs et structure",
+      "trade": "structure"
+    }
+  ]
+}
+```
+
+Schéma : [`commands/project.tree.schema.json`](commands/project.tree.schema.json)
 
 ## Propositions (`proposal.*`)
 
@@ -14853,10 +14924,22 @@ Sortie de la commande :
 {
   "panels": [
     {
+      "component": "outline",
+      "icon": "layers",
+      "id": "outline",
+      "name": "Objets",
+      "refresh": [
+        "project.tree",
+        "view.visibility.get",
+        "selection.get"
+      ],
+      "slot": "right"
+    },
+    {
       "component": "inspector",
       "icon": "sliders",
       "id": "inspector",
-      "name": "Inspecteur",
+      "name": "Propriétés",
       "refresh": [
         "selection.get"
       ],
@@ -14979,17 +15062,6 @@ Sortie de la commande :
       "slot": "right"
     },
     {
-      "component": "outline",
-      "icon": "layers",
-      "id": "outline",
-      "name": "Objets",
-      "refresh": [
-        "project.describe",
-        "selection.get"
-      ],
-      "slot": "right"
-    },
-    {
       "component": "help",
       "icon": "search",
       "id": "help",
@@ -15058,6 +15130,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `active` | Active | oui |  |
+| `hidden_objects` | objet | non | Objets masqués un à un à l'écran, par vue plan (S24.22). |
 | `hidden_trades` | objet | non | Métiers masqués à l'écran, par vue plan (S24.21) ; identifiants de [`crate::visibility::Trade`], un inconnu est ignoré. |
 | `ratio` | nombre | oui |  |
 | `split` | booléen | oui |  |
@@ -16154,7 +16227,7 @@ Entrée :
 | `labels` | booléen | non | Superpose l'identifiant court de chaque objet visible (vue plan). |
 | `level_id` | texte ou `null` | non | Niveau ; par défaut celui de la vue (ou celui des objets cadrés). En 3D : seul ce niveau est montré. |
 | `object_ids` | tableau de texte ou `null` | non | Objets à cadrer. |
-| `screen_filters` | booléen | non | Vue plan : ne dessine que les métiers montrés à l'écran (`view.visibility.set`) ; sans ce choix, tous les métiers sont dessinés. |
+| `screen_filters` | booléen | non | Vue plan : ne dessine que les métiers et les objets montrés à l'écran (`view.visibility.set`) ; sans ce choix, tout est dessiné. |
 | `view` | texte | non | Vue : `plan` (vue plan du document), `3d` (vue 3D du document, S06.2), identifiant d'une élévation (S06.3), d'une vue enregistrée (S06.6), d'une feuille de mise en page (S11.1), d'un plan de masse (S20.3) ou d'une autre vue ouverte. |
 | `width` | entier ou `null` (min 1) | non | Largeur en pixels (1024 par défaut, 4096 au plus ; feuille : proportions du papier, grand côté de 2048 par défaut). |
 
@@ -16291,7 +16364,7 @@ Schéma : [`commands/view.update.schema.json`](commands/view.update.schema.json)
 
 **read** : Donne les métiers montrés et masqués dans une vue plan, avec le nombre d'objets de chacun au niveau affiché.
 
-- En bref : entrée `{doc, view_id}` ; sortie `{trades: [{id, visible, count}]}`, un état par métier dans l'ordre des boutons : `structure` (murs, ouvertures, planchers, escaliers, toitures), `rooms` (pièces, étiquettes, calepinages), `electricity`, `water` (réseaux, production d'eau chaude), `kitchen_bath` (aménagement : cuisine, bains, mobilier), `dimensions` (cotes, textes, repères de coupe et d'élévation) ; `count` compte les objets du niveau affiché
+- En bref : entrée `{doc, view_id}` ; sortie `{trades: [{id, visible, count}], hidden}`, un état par métier dans l'ordre des boutons : `structure` (murs, ouvertures, planchers, escaliers, toitures), `rooms` (pièces, étiquettes, calepinages), `electricity`, `water` (réseaux, production d'eau chaude), `kitchen_bath` (aménagement : cuisine, bains, mobilier), `dimensions` (cotes, textes, repères de coupe et d'élévation) ; `count` compte les objets du niveau affiché ; `hidden` : objets masqués un à un
 - Erreurs : `doc_not_found`, `view_not_found`
 - Story : S24.21
 
@@ -16306,6 +16379,7 @@ Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `hidden` | tableau de texte | oui | Objets masqués un à un. |
 | `trades` | tableau de TradeState | oui | Un état par métier, dans l'ordre des boutons. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
@@ -16320,6 +16394,7 @@ Sortie de la commande :
 
 ```json
 {
+  "hidden": [],
   "trades": [
     {
       "count": 1,
@@ -16361,27 +16436,30 @@ Schéma : [`commands/view.visibility.get.schema.json`](commands/view.visibility.
 
 **session** : Choisit les métiers dessinés dans une vue plan (murs, pièces, électricité, eau, aménagement, cotes), sans changer le projet.
 
-- En bref : entrée `{doc, view_id, trades}` ; `trades` est la liste des métiers dessinés, les autres sont masqués ; sortie `{trades}` ; hors historique et hors fichier, gardé avec les onglets de vues du projet
+- En bref : entrée `{doc, view_id, trades?, hide?, show?}` ; `trades` est la liste des métiers dessinés, les autres sont masqués ; `hide` et `show` masquent ou montrent des objets un à un (un mur emporte ses ouvertures, niches et doublages ; montrer un objet remontre son métier et son mur) ; sortie `{trades, hidden}` ; hors historique et hors fichier, gardé avec les onglets de vues du projet
 - Portée : la vue plan à l'écran ; `view.render` et `view.plan.pick` la suivent sur demande (`screen_filters: true`) ; `view.app`, `view.export`, les feuilles, les vues enregistrées et les aperçus de proposition ou de validation montrent toujours tout ; un appareil sanitaire se voit dès que `water` ou `kitchen_bath` est montré ; un calque masqué le reste même si son métier est montré ; terrain et désordres de visite ne sont jamais masqués
-- Un objet masqué ne se choisit plus au clic et quitte la sélection ; il y revient quand son métier se montre de nouveau, si la sélection n'a pas été changée ni vidée entre-temps ; choisir un outil montre de nouveau son métier
-- Erreurs : `doc_not_found`, `view_not_found`, `invalid_input` (métier inconnu : rien ne change)
-- Story : S24.21
+- Un objet masqué ne se choisit plus au clic et quitte la sélection ; il y revient quand il se montre de nouveau, si la sélection n'a pas été changée ni vidée entre-temps ; choisir un outil montre de nouveau son métier
+- Erreurs : `doc_not_found`, `view_not_found`, `object_not_found`, `invalid_input` (métier inconnu) : rien ne change
+- Story : S24.21, S24.22
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
-| `trades` | tableau de `structure`, `rooms`, `electricity`, `water`, `kitchen_bath`, `dimensions` | oui | Métiers dessinés, les autres sont masqués ; la liste complète montre tout. |
+| `hide` | tableau de texte ou `null` | non | Objets à masquer un à un ; un mur emporte ses ouvertures, ses niches et ses doublages. |
+| `show` | tableau de texte ou `null` | non | Objets à montrer de nouveau, avec leur métier et le mur qui les porte. |
+| `trades` | tableau de `structure`, `rooms`, `electricity`, `water`, `kitchen_bath`, `dimensions` ou `null` | non | Métiers dessinés, les autres sont masqués ; absent : inchangés. |
 | `view_id` | texte | oui | Vue plan visée (`plan`). |
 
 Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `hidden` | tableau de texte | oui | Objets masqués un à un. |
 | `trades` | tableau de `structure`, `rooms`, `electricity`, `water`, `kitchen_bath`, `dimensions` | oui | Métiers dessinés, dans l'ordre des boutons. |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`, `view_not_found`.
 
 Exemple :
 
@@ -16393,6 +16471,7 @@ Sortie de la commande :
 
 ```json
 {
+  "hidden": [],
   "trades": [
     "structure",
     "rooms",

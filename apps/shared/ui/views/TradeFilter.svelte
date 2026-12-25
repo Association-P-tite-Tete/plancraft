@@ -22,6 +22,7 @@
   };
 
   let trades = $derived(views?.trades ?? []);
+  let hidden = $derived(views?.hidden ?? []);
   // Aucune moitié de la vue ne montre le plan : les boutons n'auraient pas d'effet. Le
   // navigateur dessine toujours le plan (`plan_only`).
   let idle = $derived(
@@ -31,10 +32,17 @@
         (id) => views.tabs?.find((x) => x.tab_id === id)?.kind === "plan",
       ),
   );
-  let all = $derived(trades.every((x) => x.visible));
+  let all = $derived(trades.every((x) => x.visible) && !hidden.length);
 
   const show = (ids) => call("view.visibility.set", { view_id: PLAN, trades: ids });
   const name = (id) => t(`views-trade-${id.replaceAll("_", "-")}`);
+
+  /** Tous les métiers, et les objets masqués un à un dans l'arbre (S24.22). */
+  function everything() {
+    const input = { view_id: PLAN, trades: trades.map((x) => x.id) };
+    if (hidden.length) input.show = hidden;
+    call("view.visibility.set", input);
+  }
 
   function only(id) {
     show(trades.map((x) => x.id).filter((x) => x === id || KEPT.includes(x)));
@@ -58,7 +66,7 @@
       title={idle ? t("views-trades-idle") : t("views-trades-all-hint")}
       disabled={disabled || idle || !trades.length}
       data-trade-all
-      onclick={() => show(trades.map((x) => x.id))}
+      onclick={everything}
     >
       <Icon id="eye" size={16} />
       <span class="name">{t("views-trades-all")}</span>

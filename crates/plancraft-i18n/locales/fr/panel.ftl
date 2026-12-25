@@ -26,7 +26,7 @@ panel-library-blocks-save = Enregistrer la sélection
 panel-library-blocks-empty = Aucun bloc enregistré.
 
 # Panneaux déclarés (S24.2)
-panel-inspector-name = Inspecteur
+panel-inspector-name = Propriétés
 panel-library-name = Bibliothèque
 panel-journal-name = Journal
 panel-phases-name = Phases

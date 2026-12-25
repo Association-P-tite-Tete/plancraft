@@ -111,6 +111,17 @@
       "active": {
         "$ref": "#/$defs/Active"
       },
+      "hidden_objects": {
+        "additionalProperties": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "description": "Objets masqués un à un à l'écran, par vue plan (S24.22).",
+        "type": "object"
+      },
       "hidden_trades": {
         "additionalProperties": {
           "items": {

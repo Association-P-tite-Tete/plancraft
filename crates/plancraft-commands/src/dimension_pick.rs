@@ -155,8 +155,7 @@ impl Query<Workspace> for DimensionAnchorAt {
         let place = crate::annotation::place(p, t.id())
             .ok_or_else(|| crate::view::view_not_found(&input.view_id))?;
         let masked = if input.screen_filters {
-            let hidden = crate::visibility::hidden(ws, &input.doc, &input.view_id);
-            crate::visibility::masked(p, &hidden)
+            crate::visibility::hidden(ws, &input.doc, &input.view_id).masked(p)
         } else {
             BTreeSet::new()
         };

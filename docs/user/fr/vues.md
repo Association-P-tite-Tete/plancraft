@@ -26,6 +26,20 @@ Rien n'est supprimé (`view.visibility.set`) : les feuilles et les exports montr
 métiers. Choisir un outil rallume son métier. PlanCraft retrouve ces réglages à la réouverture du
 projet.
 
+## Retrouver un objet
+
+À droite, l'onglet **{{t:panel-outline-name}}** montre tout ce que contient le projet
+(`project.tree`).
+
+1. Choisissez **{{t:outline-group-category}}** (le niveau affiché, par métier) ou
+   **{{t:outline-group-room}}** (toute la maison, niveau par niveau, la toiture en tête).
+2. Dépliez une branche avec sa flèche, ou tapez un mot : un nom d'objet, une pièce.
+3. Cliquez un objet : il est choisi sur le plan, et l'onglet **{{t:panel-inspector-name}}** donne ses
+   réglages. Cliquer un objet du plan le montre dans l'arbre.
+
+L'œil d'une ligne masque l'objet, ou toute la branche, sur le plan seulement.
+**{{t:views-trades-all}}** remet tout.
+
 ## Voir en 3D
 
 1. Au-dessus de la vue, cliquez **+ {{t:views-tab-3d}}**.
