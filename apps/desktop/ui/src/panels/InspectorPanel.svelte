@@ -3,13 +3,22 @@
   // partout » (S14.6), motif des faces (S06.9).
   import Inspector from "../Inspector.svelte";
   import FaceTextures from "../../../../shared/ui/panels/materials/FaceTextures.svelte";
+  import RoofTypes from "../../../../shared/ui/roof/RoofTypes.svelte";
+  import { barValues, drawn } from "../../../../shared/ui/roof/roof.js";
   import { api } from "../lib/api.js";
   import ReplaceAll from "../ReplaceAll.svelte";
   let { state: app, t, run } = $props();
+  let bar = $derived(app.status.command_bar);
 </script>
 
 <section class="inspector" aria-label={t("inspector-title")}>
   <h2>{t("inspector-title")}</h2>
+  {#if drawn(bar)}
+    <!-- Outil Lucarne ou Fenêtre de toit actif (S15.10) : ce que posera le prochain clic. -->
+    {#key bar.command}
+      <RoofTypes command={bar.command} values={barValues(bar)} call={api.call} {t} set={(name, value) => run(api.setToolParam(name, value))} />
+    {/key}
+  {/if}
   <Inspector form={app.inspector} selected={app.selection_count} phases={app.status.phases} {t} {run} />
   {#if app.inspector?.object_id && app.selection_count === 1}
     <FaceTextures call={api.call} {t} objectId={app.inspector.object_id} mode={app.status.mode} stamp={app} />

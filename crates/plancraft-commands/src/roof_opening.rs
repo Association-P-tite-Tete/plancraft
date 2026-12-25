@@ -80,7 +80,7 @@ impl CommandInfo for RoofOpeningTypes {
     const SUMMARY_KEY: &'static str = "roof-opening-types-summary";
     const EXAMPLES: &'static [Example] = &[Example {
         input: "{}",
-        output: r#"{}"#,
+        output: r#"{"dormers":[{"height_mm":1000.0,"icon":"dormer-gable","kind":"gable","name_key":"dormer-kind-gable","width_mm":1200.0},{"height_mm":1000.0,"icon":"dormer-hip","kind":"hip","name_key":"dormer-kind-hip","width_mm":1200.0},{"height_mm":900.0,"icon":"dormer-shed","kind":"shed","name_key":"dormer-kind-shed","width_mm":1800.0},{"height_mm":700.0,"icon":"dormer-reverse","kind":"reverse","name_key":"dormer-kind-reverse","width_mm":1000.0}],"placements":[{"icon":"dormer-on-roof","name_key":"dormer-placement-roof","placement":"roof"},{"icon":"dormer-on-wall","name_key":"dormer-placement-wall","placement":"wall"},{"icon":"dormer-on-hanging","name_key":"dormer-placement-hanging","placement":"hanging"}],"windows":[{"height_mm":980.0,"icon":"roof-window-pivot","name_key":"roof-window-operation-pivot","operation":"pivot","width_mm":780.0},{"height_mm":980.0,"icon":"roof-window-top-hung","name_key":"roof-window-operation-top-hung","operation":"top_hung","width_mm":780.0},{"height_mm":980.0,"icon":"roof-window-fixed","name_key":"roof-window-operation-fixed","operation":"fixed","width_mm":780.0}]}"#,
     }];
 }
 

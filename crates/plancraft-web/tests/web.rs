@@ -106,6 +106,38 @@ fn req03_ouvrir_modifier_enregistrer() {
     assert_eq!(e.code, "file_not_found");
 }
 
+/// S15.10 : l'outil actif se règle dans le navigateur comme au bureau, refus compris.
+#[test]
+fn s15_10_reglage_de_l_outil() {
+    let mut app = App::new("fr");
+    app.call("ui_action", &json!({ "name": "new" })).unwrap();
+    app.call("ui_set_tool", &json!({ "name": "dormer" }))
+        .unwrap();
+    let kind = |app: &mut App| {
+        app.call("ui_state", &json!({})).unwrap()["status"]["command_bar"]["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["name"] == "kind")
+            .unwrap()["value"]
+            .clone()
+    };
+    app.call(
+        "ui_set_tool_param",
+        &json!({ "name": "kind", "value": "hip" }),
+    )
+    .unwrap();
+    assert_eq!(kind(&mut app), "hip");
+    let e = app
+        .call(
+            "ui_set_tool_param",
+            &json!({ "name": "kind", "value": "absent" }),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+    assert_eq!(kind(&mut app), "hip");
+}
+
 /// Souris et clavier : tracer un mur à l'écran comme dans l'application de bureau.
 #[test]
 fn trace_d_un_mur_a_la_souris() {

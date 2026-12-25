@@ -119,6 +119,11 @@ pub const UI_PREFIXES: &[&str] = &[
     "elec-panel-equipment-",
     "room-usage-",
     "opening-kind-",
+    // Types par petits dessins (S15.10).
+    "dormer-kind-",
+    "dormer-placement-",
+    "roof-window-operation-",
+    "roof-type-",
     "plumb-fixture-kind-",
     "lot-kind-",
     "defect-kind-",

@@ -221,6 +221,11 @@ impl App {
                 )?;
                 Value::Null
             }
+            // Réglage de l'outil actif (S14.10, dessins des types S15.10).
+            "ui_set_tool_param" => {
+                d.set_tool_param(text(args, "name")?, arg(args, "value")?.clone())?;
+                Value::Null
+            }
             "ui_set_tool" => {
                 d.set_tool(text(args, "name")?)?;
                 Value::Null

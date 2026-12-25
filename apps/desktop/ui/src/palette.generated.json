@@ -148,6 +148,26 @@
         },
         {
           "available": true,
+          "command": "dormer.create",
+          "help": "Les murs et les cloisons se tracent point par point, puis se coupent, se joignent, se prolongent ou se décalent.",
+          "help_id": "guide.walls",
+          "icon": "dormer",
+          "id": "dormer",
+          "level": "simple",
+          "rank": 72
+        },
+        {
+          "available": true,
+          "command": "roof_window.place",
+          "help": "Les murs et les cloisons se tracent point par point, puis se coupent, se joignent, se prolongent ou se décalent.",
+          "help_id": "guide.walls",
+          "icon": "roof-window",
+          "id": "roof-window",
+          "level": "simple",
+          "rank": 74
+        },
+        {
+          "available": true,
           "command": "phase.demolish",
           "help": "Dessinez d'abord la maison telle qu'elle est, puis ce que vous démolissez et ce que vous construisez : PlanCraft garde les trois états dans le même plan.",
           "help_id": "guide.renovation",
@@ -1221,6 +1241,26 @@
           "id": "roof",
           "level": "simple",
           "rank": 70
+        },
+        {
+          "available": true,
+          "command": "dormer.create",
+          "help": "Les murs et les cloisons se tracent point par point, puis se coupent, se joignent, se prolongent ou se décalent.",
+          "help_id": "guide.walls",
+          "icon": "dormer",
+          "id": "dormer",
+          "level": "simple",
+          "rank": 72
+        },
+        {
+          "available": true,
+          "command": "roof_window.place",
+          "help": "Les murs et les cloisons se tracent point par point, puis se coupent, se joignent, se prolongent ou se décalent.",
+          "help_id": "guide.walls",
+          "icon": "roof-window",
+          "id": "roof-window",
+          "level": "simple",
+          "rank": 74
         },
         {
           "available": true,

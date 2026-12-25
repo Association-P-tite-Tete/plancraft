@@ -1,5 +1,6 @@
 // Opérations pures sur la disposition des panneaux (S24.2) : `{slots, active, sizes}`, telle
 // que `ui.layout.get` la rend et que `ui.layout.set` l'enregistre.
+import { drawn } from "../roof/roof.js";
 
 const copy = (layout) => ({
   slots: Object.fromEntries(Object.entries(layout?.slots ?? {}).map(([s, ids]) => [s, [...ids]])),
@@ -46,6 +47,11 @@ const YIELDS = ["library", "journal"];
  * ajouté à la sélection (Maj+clic) laisse l'onglet en place : on réunit des objets pour un bloc.
  */
 export function showsInspector(before, now, active, shown) {
+  // Outil réglé par petits dessins (S15.10/REQ-02) : ils sont dans l'inspecteur.
+  const command = now?.status?.command_bar?.command;
+  if (drawn(now?.status?.command_bar) && before?.status?.command_bar?.command !== command) {
+    return active !== "inspector" && shown.some((p) => p.id === "inspector");
+  }
   return (
     YIELDS.includes(active) &&
     shown.some((p) => p.id === "inspector") &&
