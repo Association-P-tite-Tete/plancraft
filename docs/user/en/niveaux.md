@@ -22,6 +22,9 @@ The list in the toolbar chooses the level you are drawing. To line up the walls 
 those underneath, choose **{{t:levels-ghost-below}}** in **{{t:levels-ghost}}**: the neighbouring level is
 shown see-through.
 
+**{{t:levels-roof}}**, last in the list and first in the panel, shows all the roofs from above, over the
+walls in grey ([roof](toiture.md)). Choose a level to go back to it.
+
 ## Set the heights
 
 Double-click a value in the table to change it: storey height, ceiling height, floor thickness. Keep

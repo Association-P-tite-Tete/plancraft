@@ -103,7 +103,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Plomberie (`plumb.*`) | [`plumb.bom`](#plumbbom), [`plumb.check`](#plumbcheck), [`plumb.fixture.delete`](#plumbfixturedelete), [`plumb.fixture.list`](#plumbfixturelist), [`plumb.fixture.place`](#plumbfixtureplace), [`plumb.fixture.update`](#plumbfixtureupdate), [`plumb.pipe.create`](#plumbpipecreate), [`plumb.pipe.delete`](#plumbpipedelete), [`plumb.pipe.list`](#plumbpipelist), [`plumb.pipe.restore`](#plumbpiperestore), [`plumb.pipe.update`](#plumbpipeupdate) |
 | Préférences de l'application (`prefs.*`) | [`prefs.get`](#prefsget), [`prefs.reset`](#prefsreset), [`prefs.schema`](#prefsschema), [`prefs.set`](#prefsset) |
 | Pricebook (`pricebook.*`) | [`pricebook.freeze`](#pricebookfreeze), [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
-| Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
+| Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale), [`project.tree`](#projecttree) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
 | Garde-corps (`railing.*`) | [`railing.check`](#railingcheck), [`railing.create`](#railingcreate), [`railing.delete`](#railingdelete), [`railing.list`](#railinglist), [`railing.restore`](#railingrestore), [`railing.update`](#railingupdate) |
 | Projets récents (`recent.*`) | [`recent.forget`](#recentforget), [`recent.list`](#recentlist) |
@@ -140,7 +140,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Panneaux de l'interface (`ui.*`) | [`ui.layout.get`](#uilayoutget), [`ui.layout.set`](#uilayoutset), [`ui.panels.list`](#uipanelslist), [`ui.views.close`](#uiviewsclose), [`ui.views.list`](#uiviewslist), [`ui.views.open`](#uiviewsopen), [`ui.views.split`](#uiviewssplit) |
 | Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.detect_lines`](#underlaydetect_lines), [`underlay.import`](#underlayimport), [`underlay.read_dimensions`](#underlayread_dimensions), [`underlay.update`](#underlayupdate) |
 | Variantes d'aménagement (`variant.*`) | [`variant.compare`](#variantcompare), [`variant.create`](#variantcreate), [`variant.delete`](#variantdelete), [`variant.list`](#variantlist), [`variant.restore`](#variantrestore), [`variant.switch`](#variantswitch) |
-| Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.app`](#viewapp), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.pick`](#viewplanpick), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
+| Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.app`](#viewapp), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.pick`](#viewplanpick), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.visibility.get`](#viewvisibilityget), [`view.visibility.set`](#viewvisibilityset), [`view.zoom`](#viewzoom) |
 | Fenêtres de vue (`viewport.*`) | [`viewport.add`](#viewportadd), [`viewport.delete`](#viewportdelete), [`viewport.update`](#viewportupdate) |
 | Rapport de visite (`visit.*`) | [`visit.report`](#visitreport) |
 | Murs (`wall.*`) | [`wall.attach_to_roof`](#wallattach_to_roof), [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.detach_from_roof`](#walldetach_from_roof), [`wall.edit_restore`](#walledit_restore), [`wall.extend`](#wallextend), [`wall.finish_zone.create`](#wallfinish_zonecreate), [`wall.finish_zone.delete`](#wallfinish_zonedelete), [`wall.finish_zone.list`](#wallfinish_zonelist), [`wall.finish_zone.restore`](#wallfinish_zonerestore), [`wall.finish_zone.update`](#wallfinish_zoneupdate), [`wall.join`](#walljoin), [`wall.list`](#walllist), [`wall.offset`](#walloffset), [`wall.restore`](#wallrestore), [`wall.roof_links.restore`](#wallroof_linksrestore), [`wall.roof_outline`](#wallroof_outline), [`wall.set_type`](#wallset_type), [`wall.split`](#wallsplit), [`wall.update`](#wallupdate) |
@@ -2294,7 +2294,7 @@ ligne de rappel.
 
 **read** : Donne l'accroche d'objet la plus proche du curseur (extrémité, coin ou milieu d'un mur, bord ou milieu d'une ouverture) dans la tolérance, sinon le point libre.
 
-- En bref : entrée `{doc, view_id, point, tolerance_mm}` ; sortie `{anchor?: {object_id, ref}, point}` : accroche d'objet la plus proche du point dans la tolérance (extrémités, coins et milieu des murs ; bords et milieu des ouvertures), au point exact de l'objet ; au-delà, pas d'`anchor` et le point donné revient tel quel (point libre). Élévation : points libres seulement. L'interface convertit sa tolérance de 10 px écran en mm selon le zoom. Lecture seule
+- En bref : entrée `{doc, view_id, point, tolerance_mm, screen_filters?}` ; sortie `{anchor?: {object_id, ref}, point}` : accroche d'objet la plus proche du point dans la tolérance (extrémités, coins et milieu des murs ; bords et milieu des ouvertures), au point exact de l'objet ; au-delà, pas d'`anchor` et le point donné revient tel quel (point libre). `screen_filters: true` ignore les objets masqués à l'écran (S24.21). Élévation : points libres seulement. L'interface convertit sa tolérance de 10 px écran en mm selon le zoom. Lecture seule
 - Outils du métier Cotation (S24.10) : `dimension` (linéaire, Tab change l'orientation), `dimension-angular` (deux murs non parallèles), `dimension-radius` (trois points), `annotation-text` (champ de texte en place), `annotation-leader` (cible puis texte), `level-mark` ; geste `anchors`. Le décalage d'une cote posée à la souris est la distance du troisième clic, ramenée en mm papier à l'échelle de la vue
 - Story : S24.10
 
@@ -2304,6 +2304,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
 | `point` | tableau de nombre | oui | Point sous le curseur, en mm de la vue (`[u, z]` dans une élévation). |
+| `screen_filters` | booléen | non | Ignore les objets masqués à l'écran (`view.visibility.set`) ; sans ce choix, tout objet du niveau peut servir d'accroche. |
 | `tolerance_mm` | nombre (min 0.0) | oui | Distance maximale entre le curseur et le point d'accroche, en mm du projet. |
 | `view_id` | texte | oui | Vue : vue plan (son niveau actif) ou identifiant d'élévation. |
 
@@ -5243,7 +5244,7 @@ Sortie de la commande :
     {
       "excerpt": "…sous-sol et les combles s'ajoutent dans le panneau Niveaux et calques. Ajouter un niveau Ouvrez le panneau Niveaux et calques : bouton + à droite, ou menu Panneaux.…",
       "help_id": "guide.levels",
-      "score": 15,
+      "score": 16,
       "title": "Niveaux"
     }
   ]
@@ -9847,6 +9848,7 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 | `project.save` | session | Enregistre le document dans un fichier .plancraft (écriture sûre). |
 | `project.set_info` | write | Renseigne la fiche du projet : client, concepteur (avec logo) et adresse du chantier. |
 | `project.set_locale` | write | Règle le profil pays du projet : juridiction (valeurs par défaut de son pack), langue des documents, locale, unités, papier, monnaie, profil de TVA et conventions graphiques ; un champ fixé est gardé quand la juridiction change. |
+| `project.tree` | read | Range les objets du projet en arbre, par catégorie ou par pièce, avec des noms traduits et une recherche. |
 
 ### `project.close`
 
@@ -10190,6 +10192,76 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `unknown_jurisdiction`, `unknown_language`.
 
 Schéma : [`commands/project.set_locale.schema.json`](commands/project.set_locale.schema.json)
+
+### `project.tree`
+
+**read** : Range les objets du projet en arbre, par catégorie ou par pièce, avec des noms traduits et une recherche.
+
+- En bref : lecture ; entrée `{doc, group_by: "category"|"room", level_ids?, query?, view_id?, lang?}` ; sortie `{nodes: [{id, label, trade?, count, object_id?, detail?, visible?, children?}]}` ; les objets sont ceux de `project.describe`, plus les lucarnes et fenêtres de toit sous leur toit (`object_id` est alors le toit)
+- `category` : métier puis sorte ; `room` : branche Toiture, puis niveaux, pièces et objets, le reste sous « Hors pièce » ; une porte ou une fenêtre va dans la pièce où elle s'ouvre, un appareil accroché dans la pièce de sa face
+- `label` : nom traduit (`lang`, sinon la langue du projet) suivi de la pièce ; `detail` : circuit (`C8`), taille ; `count` : objets sous la ligne ; `trade` absent d'une branche qui mêle des métiers
+- `query` : chaque mot doit se trouver dans le nom ou la pièce, sans tenir compte des accents ; `view_id` ajoute `visible`, d'après `view.visibility.get`
+- Erreurs : `doc_not_found`, `level_not_found`, `view_not_found`
+- Story : S24.22
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `group_by` | `category`, `room` | oui |  |
+| `lang` | texte ou `null` | non | Langue des noms ; par défaut celle du projet. |
+| `level_ids` | tableau de texte ou `null` | non | Niveaux retenus ; par défaut tous. |
+| `query` | texte ou `null` | non | Texte cherché dans le nom et la pièce, sans tenir compte des accents ni des majuscules ; chaque mot doit s'y trouver. |
+| `view_id` | texte ou `null` | non | Vue plan dont on veut savoir ce qu'elle dessine (`visible`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `nodes` | tableau de Node | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `view_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command project.tree '{"group_by":"category"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "nodes": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "count": 0,
+              "id": "d4b407ee-412d-8d43-be62-822fa5c88596",
+              "label": "Plancher",
+              "object_id": "d4b407ee-412d-8d43-be62-822fa5c88596",
+              "trade": "structure"
+            }
+          ],
+          "count": 1,
+          "id": "structure/slabs",
+          "label": "Planchers",
+          "trade": "structure"
+        }
+      ],
+      "count": 1,
+      "id": "structure",
+      "label": "Murs et structure",
+      "trade": "structure"
+    }
+  ]
+}
+```
+
+Schéma : [`commands/project.tree.schema.json`](commands/project.tree.schema.json)
 
 ## Propositions (`proposal.*`)
 
@@ -10620,7 +10692,7 @@ du menu Fichier > Récents ; l'écran d'accueil montre les 20.
 
 **session** : Retire un chemin des projets récents du poste.
 
-- En bref : entrée `{path}` ; sortie `{removed}` ; retire le chemin et sa vignette ; préférence du poste, offerte à l'interface et à la CLI mais pas aux agents MCP (`command_not_found`)
+- En bref : entrée `{path}` ; sortie `{removed}` ; retire le chemin, sa vignette et les réglages d'affichage gardés pour lui (onglets, filtres du plan) ; préférence du poste, offerte à l'interface et à la CLI mais pas aux agents MCP (`command_not_found`)
 - Erreurs : `invalid_input` (chemin vide), `storage_failed`
 - Story : S25.1
 
@@ -10910,7 +10982,7 @@ immobiles) : faîtages, arêtiers et noues en découlent.
 | `roof.generate` | write | Génère une toiture à deux ou quatre pans sur les murs extérieurs d'un niveau : pente en degrés ou en pourcentage, débords d'égout et de rive, épaisseur du complexe ; les murs pignons montent jusqu'au rampant. |
 | `roof.handles` | read | Renvoie les poignées de la toiture en vue plan : pente de chaque pan, débord de chaque côté et direction du faîtage, avec la commande et le champ que chacune règle. |
 | `roof.list` | read | Liste les toitures avec leurs pans, leur faîtage, leurs pignons et les plans de plafond rampant dérivés de leur sous-face. |
-| `roof.pick` | read | Renvoie la toiture et le pan sous un point du plan d'un niveau. |
+| `roof.pick` | read | Renvoie la toiture et le pan sous un point du plan d'un niveau, ou de tout le projet. |
 | `roof.plane.update` | write | Règle un pan de toiture : pente (plus de 0 à 75°), débord d'égout et débord de rive ; faîtages, arêtiers et noues sont recalculés. |
 | `roof.restore` | write | Rétablit les toitures d'un niveau (annulation). |
 | `roof.update` | write | Modifie une toiture : forme, pente, direction du faîtage, débords, épaisseur, hauteur de base. |
@@ -11060,9 +11132,9 @@ Schéma : [`commands/roof.list.schema.json`](commands/roof.list.schema.json)
 
 ### `roof.pick`
 
-**read** : Renvoie la toiture et le pan sous un point du plan d'un niveau.
+**read** : Renvoie la toiture et le pan sous un point du plan d'un niveau, ou de tout le projet.
 
-- En bref : entrée `{doc, level_id, point: [x, y]}` ; sortie `{roof_id?, plane_index?}` : toiture et pan sous le point vu de dessus, débords compris (la dernière toiture posée l'emporte) ; rien hors des toitures
+- En bref : entrée `{doc, level_id?, point: [x, y]}` ; sortie `{roof_id?, plane_index?}` : toiture et pan sous le point vu de dessus, débords compris (la dernière toiture posée l'emporte) ; sans `level_id`, la toiture la plus haute de tout le projet (S24.23) ; rien hors des toitures
 - L'application de bureau s'en sert pour sélectionner une toiture d'un clic en vue plan, quand le clic ne touche qu'une pièce ou rien (murs et objets gardent la priorité)
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S15.5
@@ -11072,7 +11144,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
-| `level_id` | texte | oui |  |
+| `level_id` | texte ou `null` | non | Niveau dont on cherche la toiture ; absent : la plus haute de tout le projet. |
 | `point` | tableau de nombre | oui | Point du plan `[x, y]`, en mm. |
 
 Sortie :
@@ -14864,10 +14936,22 @@ Sortie de la commande :
 {
   "panels": [
     {
+      "component": "outline",
+      "icon": "layers",
+      "id": "outline",
+      "name": "Objets",
+      "refresh": [
+        "project.tree",
+        "view.visibility.get",
+        "selection.get"
+      ],
+      "slot": "right"
+    },
+    {
       "component": "inspector",
       "icon": "sliders",
       "id": "inspector",
-      "name": "Inspecteur",
+      "name": "Propriétés",
       "refresh": [
         "selection.get"
       ],
@@ -14990,17 +15074,6 @@ Sortie de la commande :
       "slot": "right"
     },
     {
-      "component": "outline",
-      "icon": "layers",
-      "id": "outline",
-      "name": "Objets",
-      "refresh": [
-        "project.describe",
-        "selection.get"
-      ],
-      "slot": "right"
-    },
-    {
       "component": "help",
       "icon": "search",
       "id": "help",
@@ -15069,6 +15142,8 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `active` | Active | oui |  |
+| `hidden_objects` | objet | non | Objets masqués un à un à l'écran, par vue plan (S24.22). |
+| `hidden_trades` | objet | non | Métiers masqués à l'écran, par vue plan (S24.21) ; identifiants de [`crate::visibility::Trade`], un inconnu est ignoré. |
 | `ratio` | nombre | oui |  |
 | `split` | booléen | oui |  |
 | `tabs` | tableau de Tab | oui |  |
@@ -15614,12 +15689,14 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 | `view.list` | read | Liste les vues enregistrées du projet avec leur nom, leur sorte et leurs réglages. |
 | `view.pan` | session | Déplace la vue plan. |
 | `view.plan.pick` | read | Donne l'objet sous un pixel d'une image de la vue plan, pour le sélectionner. |
-| `view.plan.set` | write | Règle la vue plan : niveau affiché, hauteur de coupe, style, échelle, grille. |
+| `view.plan.set` | write | Règle la vue plan : niveau affiché ou plan de toiture, hauteur de coupe, style, échelle, grille. |
 | `view.render` | read | Rend une vue du projet en image PNG, cadrée sur une zone ou des objets, avec repères facultatifs. |
 | `view.restore` | write | Remet les vues enregistrées (annulation des commandes de vues enregistrées). |
 | `view.save` | write | Enregistre une vue nommée (niveau, calques visibles, phase, échelle, style, cadrage), à partir d'une vue ouverte. |
 | `view.set_ghost_level` | write | Affiche en grisé un niveau voisin (inférieur, supérieur ou choisi) sous le niveau actif de la vue plan, ou le retire. |
 | `view.update` | write | Modifie le nom ou les réglages d'une vue enregistrée. |
+| `view.visibility.get` | read | Donne les métiers montrés et masqués dans une vue plan, avec le nombre d'objets de chacun au niveau affiché. |
+| `view.visibility.set` | session | Choisit les métiers dessinés dans une vue plan (murs, pièces, électricité, eau, aménagement, cotes), sans changer le projet. |
 | `view.zoom` | session | Zoome la vue plan autour d'un point qui reste fixe à l'écran. |
 
 ### `view.3d.get`
@@ -15982,7 +16059,7 @@ Schéma : [`commands/view.fit.schema.json`](commands/view.fit.schema.json)
 
 **read** : Décrit la vue plan : niveau, style, échelle, centre, zoom, partie visible, pas de grille.
 
-- En bref : entrée `{doc, view_id}` ; sortie `{view_id, level_id, cut_height, style_id, scale, grid, center, zoom, viewport, visible, grid_step}` ; sans niveau choisi, `level_id` est celui le plus proche de l'altitude 0 ; `visible` = emprise `[xmin, ymin, xmax, ymax]` à l'écran, `grid_step` = pas de grille en mm
+- En bref : entrée `{doc, view_id}` ; sortie `{view_id, level_id, cut_height, style_id, scale, grid, center, zoom, viewport, visible, grid_step, roof_plan}` ; dans le plan de toiture, `level_id` est le niveau que couvre le toit le plus haut ; sans niveau choisi, `level_id` est celui le plus proche de l'altitude 0 ; `visible` = emprise `[xmin, ymin, xmax, ymax]` à l'écran, `grid_step` = pas de grille en mm
 - Story : S06.1
 
 Entrée :
@@ -16005,6 +16082,7 @@ Sortie :
 | `hidden_layers` | tableau de texte | oui | Calques masqués dans la vue (S01.5). |
 | `level_id` | texte ou `null` | non | Niveau affiché (après repli sur le rez-de-chaussée). |
 | `phase` | `existing`, `demolition`, `project`, `overlay` ou `null` | non | Phase montrée (S06.6, E16). |
+| `roof_plan` | booléen | oui | Le plan de toiture est affiché ; `level_id` est alors le niveau que couvre le toit le plus haut. |
 | `scale` | texte | oui | Échelle `1:50`. |
 | `style_id` | texte | oui |  |
 | `view_id` | texte | oui |  |
@@ -16069,7 +16147,7 @@ Schéma : [`commands/view.pan.schema.json`](commands/view.pan.schema.json)
 
 **read** : Donne l'objet sous un pixel d'une image de la vue plan, pour le sélectionner.
 
-- En bref : entrée `{doc, view?: "plan"|view_id, level_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; sortie `{object_id?, category?, point}` : l'objet sous le pixel d'une image de `view.render` rendue avec les mêmes `view`, `level_id` et taille (même cadrage), à 4 pixels près, le plus récent dessiné en cas de recouvrement (un mur passe devant la pièce qu'il borde) ; `category` = catégorie dessinée (`wall`, `opening`, `room`…) ; `point` = point cliqué en mm ; rien hors des objets ; sans GPU ; enregistrée avec le rendu
+- En bref : entrée `{doc, view?: "plan"|view_id, level_id?, pixel: [x, y], viewport?: [largeur, hauteur], screen_filters?}` (1 024 × 768 par défaut, comme `view.render`) ; sortie `{object_id?, category?, point}` : l'objet sous le pixel d'une image de `view.render` rendue avec les mêmes `view`, `level_id`, `screen_filters` et taille (même cadrage), à 4 pixels près, le plus récent dessiné en cas de recouvrement (un mur passe devant la pièce qu'il borde) ; `category` = catégorie dessinée (`wall`, `opening`, `room`…) ; `point` = point cliqué en mm ; rien hors des objets ; sans GPU ; enregistrée avec le rendu
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `image_too_large`
 - Story : S02.8
 
@@ -16080,6 +16158,7 @@ Entrée :
 | `doc` | texte | oui | Document visé. |
 | `level_id` | texte ou `null` | non | Niveau, comme `view.render`. |
 | `pixel` | tableau de nombre | oui | Pixel cliqué `[x, y]`, origine en haut à gauche. |
+| `screen_filters` | booléen | non | Image rendue avec les métiers montrés à l'écran seulement, comme `view.render`. |
 | `view` | texte | non | Vue plan visée (`plan` par défaut), comme `view.render`. |
 | `viewport` | tableau de entier (min 0) ou `null` | non | Taille de l'image en pixels `[largeur, hauteur]` (1 024 × 768 par défaut, comme `view.render`). |
 
@@ -16114,11 +16193,12 @@ Schéma : [`commands/view.plan.pick.schema.json`](commands/view.plan.pick.schema
 
 ### `view.plan.set`
 
-**write** : Règle la vue plan : niveau affiché, hauteur de coupe, style, échelle, grille.
+**write** : Règle la vue plan : niveau affiché ou plan de toiture, hauteur de coupe, style, échelle, grille.
 
-- En bref : entrée `{doc, view_id, level_id?, cut_height?, style_id?, scale?: "1:50", grid?, viewport?: [largeur, hauteur]}` ; sortie `{view_id}` ; inverse : `view.plan.set` aux valeurs précédentes
-- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `style_not_found`, `invalid_scale`
-- Story : S06.1
+- En bref : entrée `{doc, view_id, level_id?, cut_height?, style_id?, scale?: "1:50", grid?, viewport?: [largeur, hauteur], roof_plan?}` ; sortie `{view_id, roof_plan}` ; inverse : `view.plan.set` aux valeurs précédentes
+- `roof_plan: true` (S24.23) remplace le niveau par le plan de toiture : tous les toits vus de dessus, du plus bas au plus haut, avec leurs pentes, sur les murs qu'ils couvrent en gris ; la vue se cadre sur les toits. Donner `level_id` ou `roof_plan: false` revient au niveau et à son cadrage. `level.list` ne change pas : la toiture n'est pas un niveau. `view.render` avec `level_id` ou `object_ids` rend le niveau, même dans ce plan
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `roof_not_found` (projet sans toiture), `style_not_found`, `invalid_scale`
+- Story : S06.1, S24.23
 
 Entrée :
 
@@ -16128,6 +16208,7 @@ Entrée :
 | `doc` | texte | oui | Document visé. |
 | `grid` | booléen ou `null` | non | Grille affichée. |
 | `level_id` | texte ou `null` | non | Niveau affiché. |
+| `roof_plan` | booléen ou `null` | non | Plan de toiture : tous les toits vus de dessus, quel que soit leur niveau. Choisir un niveau en sort. |
 | `scale` | texte ou `null` | non | Échelle `1:50`. |
 | `style_id` | texte ou `null` | non | Style d'affichage : `standard`, `electricite` ou `plomberie`. |
 | `view_id` | texte | oui | Vue visée (`plan` : vue créée avec le document). |
@@ -16137,9 +16218,10 @@ Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `roof_plan` | booléen | oui | Le plan de toiture est affiché. |
 | `view_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_scale`, `level_not_found`, `style_not_found`, `view_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_scale`, `level_not_found`, `roof_not_found`, `style_not_found`, `view_not_found`.
 
 Schéma : [`commands/view.plan.set.schema.json`](commands/view.plan.set.schema.json)
 
@@ -16147,7 +16229,7 @@ Schéma : [`commands/view.plan.set.schema.json`](commands/view.plan.set.schema.j
 
 **read** : Rend une vue du projet en image PNG, cadrée sur une zone ou des objets, avec repères facultatifs.
 
-- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view` peut être l'identifiant d'une élévation (S06.3) ou d'une coupe (S06.4) : dessin cadré en entier, sans grille ; `view` peut aussi être l'identifiant d'une feuille (S11.1) : toute la feuille au 1:1 en mm papier (`scale` `1:1`, `bbox` `[0, 0, largeur, hauteur]`), image aux proportions du papier, grand côté de 2048 pixels par défaut ; `view: "3d"` rend la vue 3D (S06.2) en perspective avec ombres, `scale: "perspective"`, depuis la caméra de la vue ou, avec `object_ids` ou `bbox`, cadrée automatiquement dessus ; `level_id` n'y montre que ce niveau ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU ; dans le navigateur, images 2D dessinées par le rendu logiciel du cœur (mêmes maillages, même échantillonnage), vue `3d` pas encore disponible (`render_unavailable`)
+- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?, screen_filters?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view` peut être l'identifiant d'une élévation (S06.3) ou d'une coupe (S06.4) : dessin cadré en entier, sans grille ; `screen_filters: true` ne dessine que les métiers montrés à l'écran (S24.21), tous sinon ; `view` peut aussi être l'identifiant d'une feuille (S11.1) : toute la feuille au 1:1 en mm papier (`scale` `1:1`, `bbox` `[0, 0, largeur, hauteur]`), image aux proportions du papier, grand côté de 2048 pixels par défaut ; `view: "3d"` rend la vue 3D (S06.2) en perspective avec ombres, `scale: "perspective"`, depuis la caméra de la vue ou, avec `object_ids` ou `bbox`, cadrée automatiquement dessus ; `level_id` n'y montre que ce niveau ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU ; dans le navigateur, images 2D dessinées par le rendu logiciel du cœur (mêmes maillages, même échantillonnage), vue `3d` pas encore disponible (`render_unavailable`)
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_too_large` (navigateur, plus de 8192 pixels de côté), `render_unavailable` (aucun adaptateur graphique, même logiciel)
 - Story : S02.4, S06.2 (vue `3d`), S14.22 (navigateur)
 
@@ -16161,6 +16243,7 @@ Entrée :
 | `labels` | booléen | non | Superpose l'identifiant court de chaque objet visible (vue plan). |
 | `level_id` | texte ou `null` | non | Niveau ; par défaut celui de la vue (ou celui des objets cadrés). En 3D : seul ce niveau est montré. |
 | `object_ids` | tableau de texte ou `null` | non | Objets à cadrer. |
+| `screen_filters` | booléen | non | Vue plan : ne dessine que les métiers et les objets montrés à l'écran (`view.visibility.set`) ; sans ce choix, tout est dessiné. |
 | `view` | texte | non | Vue : `plan` (vue plan du document), `3d` (vue 3D du document, S06.2), identifiant d'une élévation (S06.3), d'une vue enregistrée (S06.6), d'une feuille de mise en page (S11.1), d'un plan de masse (S20.3) ou d'une autre vue ouverte. |
 | `width` | entier ou `null` (min 1) | non | Largeur en pixels (1024 par défaut, 4096 au plus ; feuille : proportions du papier, grand côté de 2048 par défaut). |
 
@@ -16292,6 +16375,128 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_scale`, `layer_not_found`, `level_not_found`, `style_not_found`, `view_name_taken`, `view_not_found`.
 
 Schéma : [`commands/view.update.schema.json`](commands/view.update.schema.json)
+
+### `view.visibility.get`
+
+**read** : Donne les métiers montrés et masqués dans une vue plan, avec le nombre d'objets de chacun au niveau affiché.
+
+- En bref : entrée `{doc, view_id}` ; sortie `{trades: [{id, visible, count}], hidden}`, un état par métier dans l'ordre des boutons : `structure` (murs, ouvertures, planchers, escaliers, toitures), `rooms` (pièces, étiquettes, calepinages), `electricity`, `water` (réseaux, production d'eau chaude), `kitchen_bath` (aménagement : cuisine, bains, mobilier), `dimensions` (cotes, textes, repères de coupe et d'élévation) ; `count` compte les objets du niveau affiché ; `hidden` : objets masqués un à un
+- Erreurs : `doc_not_found`, `view_not_found`
+- Story : S24.21
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `view_id` | texte | oui | Vue plan visée (`plan`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `hidden` | tableau de texte | oui | Objets masqués un à un. |
+| `trades` | tableau de TradeState | oui | Un état par métier, dans l'ordre des boutons. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command view.visibility.get '{"view_id":"plan"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "hidden": [],
+  "trades": [
+    {
+      "count": 1,
+      "id": "structure",
+      "visible": true
+    },
+    {
+      "count": 0,
+      "id": "rooms",
+      "visible": true
+    },
+    {
+      "count": 0,
+      "id": "electricity",
+      "visible": true
+    },
+    {
+      "count": 0,
+      "id": "water",
+      "visible": true
+    },
+    {
+      "count": 0,
+      "id": "kitchen_bath",
+      "visible": true
+    },
+    {
+      "count": 0,
+      "id": "dimensions",
+      "visible": true
+    }
+  ]
+}
+```
+
+Schéma : [`commands/view.visibility.get.schema.json`](commands/view.visibility.get.schema.json)
+
+### `view.visibility.set`
+
+**session** : Choisit les métiers dessinés dans une vue plan (murs, pièces, électricité, eau, aménagement, cotes), sans changer le projet.
+
+- En bref : entrée `{doc, view_id, trades?, hide?, show?}` ; `trades` est la liste des métiers dessinés, les autres sont masqués ; `hide` et `show` masquent ou montrent des objets un à un (un mur emporte ses ouvertures, niches et doublages ; montrer un objet remontre son métier et son mur) ; sortie `{trades, hidden}` ; hors historique et hors fichier, gardé avec les onglets de vues du projet
+- Portée : la vue plan à l'écran ; `view.render` et `view.plan.pick` la suivent sur demande (`screen_filters: true`) ; `view.app`, `view.export`, les feuilles, les vues enregistrées et les aperçus de proposition ou de validation montrent toujours tout ; un appareil sanitaire se voit dès que `water` ou `kitchen_bath` est montré ; un calque masqué le reste même si son métier est montré ; terrain et désordres de visite ne sont jamais masqués
+- Un objet masqué ne se choisit plus au clic et quitte la sélection ; il y revient quand il se montre de nouveau, si la sélection n'a pas été changée ni vidée entre-temps ; choisir un outil montre de nouveau son métier
+- Erreurs : `doc_not_found`, `view_not_found`, `object_not_found`, `invalid_input` (métier inconnu) : rien ne change
+- Story : S24.21, S24.22
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `hide` | tableau de texte ou `null` | non | Objets à masquer un à un ; un mur emporte ses ouvertures, ses niches et ses doublages. |
+| `show` | tableau de texte ou `null` | non | Objets à montrer de nouveau, avec leur métier et le mur qui les porte. |
+| `trades` | tableau de `structure`, `rooms`, `electricity`, `water`, `kitchen_bath`, `dimensions` ou `null` | non | Métiers dessinés, les autres sont masqués ; absent : inchangés. |
+| `view_id` | texte | oui | Vue plan visée (`plan`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `hidden` | tableau de texte | oui | Objets masqués un à un. |
+| `trades` | tableau de `structure`, `rooms`, `electricity`, `water`, `kitchen_bath`, `dimensions` | oui | Métiers dessinés, dans l'ordre des boutons. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`, `view_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command view.visibility.set '{"trades":["structure","rooms","water"],"view_id":"plan"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "hidden": [],
+  "trades": [
+    "structure",
+    "rooms",
+    "water"
+  ]
+}
+```
+
+Schéma : [`commands/view.visibility.set.schema.json`](commands/view.visibility.set.schema.json)
 
 ### `view.zoom`
 

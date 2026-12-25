@@ -48,8 +48,8 @@ ligne de commande ou par un assistant IA.
 - Dans la vue, les flèches déplacent un repère sur la grille (dix fois plus fin avec Maj), Espace
   clique, Entrée termine le tracé. Échap l'abandonne, sauf pour un mur ou une
   cloison : les segments posés sont gardés.
-- Le panneau **{{t:panel-outline-name}}** liste les objets du niveau : flèches pour parcourir,
-  Entrée pour choisir, Maj+Entrée pour ajouter à la sélection.
+- Le panneau **{{t:panel-outline-name}}** range les objets en arborescence : flèches pour
+  parcourir et déplier, Entrée pour choisir, Maj+Entrée pour ajouter à la sélection, M pour masquer.
 
 ## Régler l'application
 

@@ -2,8 +2,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, fireEvent, waitFor } from "@testing-library/svelte";
 import App from "./App.svelte";
-import OutlinePanel from "../../../shared/ui/outline/OutlinePanel.svelte";
-import { categories, move, objectLabel } from "../../../shared/ui/outline/outline.js";
 import { firstFocusable, keptByControl, nextRegion, viewKey } from "../../../shared/ui/a11y/keys.js";
 import { setBackend } from "./lib/api.js";
 import { appState, fakeBackend, strings } from "./fixtures.js";
@@ -13,7 +11,6 @@ const t = translator({
   ...strings,
   "inspector-category-wall": "Mur",
   "inspector-category-room": "Pièce",
-  "a11y-outline-size": "{ $size } mm",
 });
 
 const key = (name, over = {}) => ({ key: name, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...over });
@@ -79,56 +76,5 @@ describe("texte agrandi (REQ-06)", () => {
     Object.defineProperties(band, { scrollWidth: { value: 900 }, clientWidth: { value: 400 } });
     await fireEvent.wheel(band.querySelector("button"), { deltaY: 40 });
     expect(band.scrollLeft).toBe(40);
-  });
-});
-
-describe("liste des objets (REQ-08)", () => {
-  it("libellé, catégories et déplacement", () => {
-    expect(objectLabel(t, { category: "wall", props: { length: 4200.4 } }, "fr").replace(/\s/g, " ")).toBe("Mur · 4 200 mm");
-    expect(objectLabel(t, { category: "room", props: { name: "Cuisine" } }, "fr")).toBe("Pièce · Cuisine");
-    expect(categories({ wall: 4, door: 0 })).toEqual([{ id: "wall", count: 4 }]);
-    expect(move("ArrowDown", 0, 3)).toBe(1);
-    expect(move("ArrowDown", 2, 3)).toBe(2);
-    expect(move("End", 0, 3)).toBe(2);
-    expect(move("a", 0, 3)).toBeNull();
-    expect(move("ArrowDown", 0, 0)).toBeNull();
-  });
-
-  it("charge le niveau actif, pagine, choisit et ajoute au clavier", async () => {
-    const objects = ["A", "B", "C"].map((id) => ({ id, short_id: id, category: "wall", props: {} }));
-    const calls = [];
-    let selected = [];
-    setBackend({
-      ...fakeBackend(appState()),
-      call: async (cmd, { command, args } = {}) => {
-        if (cmd !== "ui_call") return null;
-        calls.push([command, args]);
-        if (command === "selection.get") return { object_ids: selected };
-        if (command === "selection.set") {
-          selected = args.mode === "toggle" ? [...selected, ...args.object_ids] : args.object_ids;
-          return { object_ids: selected };
-        }
-        if (args.cursor) return { objects: [objects[2]], levels: [] };
-        return { objects: objects.slice(0, 2), levels: [{ counts: { wall: 3 } }], next_cursor: "2" };
-      },
-    });
-    const run = vi.fn(async (p) => { await p; });
-    const { container } = render(OutlinePanel, { state: appState(), t, run });
-    await waitFor(() => expect(container.querySelectorAll("[role=option]")).toHaveLength(2));
-    expect(calls.find(([c]) => c === "project.describe")[1].level_ids).toEqual(["L1"]);
-    await fireEvent.click(container.querySelector("[data-outline-more]"));
-    await waitFor(() => expect(container.querySelectorAll("[role=option]")).toHaveLength(3));
-    expect(container.querySelector("[data-outline-more]")).toBeNull();
-
-    const list = container.querySelector("[data-outline-list]");
-    await fireEvent.keyDown(list, { key: "ArrowDown" });
-    expect(list.getAttribute("aria-activedescendant")).toBe("outline-B");
-    await fireEvent.keyDown(list, { key: "Enter" });
-    await waitFor(() => expect(container.querySelectorAll("[aria-selected=true]")).toHaveLength(1));
-    expect(calls).toContainEqual(["selection.set", { object_ids: ["B"], mode: "replace" }]);
-    await fireEvent.keyDown(list, { key: "End" });
-    await fireEvent.keyDown(list, { key: "Enter", shiftKey: true });
-    expect(calls).toContainEqual(["selection.set", { object_ids: ["C"], mode: "toggle" }]);
-    await waitFor(() => expect(container.querySelectorAll("[aria-selected=true]")).toHaveLength(2));
   });
 });

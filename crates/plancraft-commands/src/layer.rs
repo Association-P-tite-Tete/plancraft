@@ -567,6 +567,13 @@ pub fn visible_project<'a>(p: &'a Project, hidden: &[ProjectId]) -> std::borrow:
     let shown =
         |id: ProjectId, kind: &str| layer_of(p, id, kind).is_none_or(|l| !hidden.contains(&l.id));
     let mut v = p.clone();
+    retain_objects(&mut v, shown);
+    std::borrow::Cow::Owned(v)
+}
+
+/// Ne garde que les objets pour lesquels `shown(identifiant, type)` est vrai ; un mur emporte ses
+/// ouvertures, ses niches et ses doublages.
+pub(crate) fn retain_objects(v: &mut Project, shown: impl Fn(ProjectId, &str) -> bool) {
     for level in &mut v.levels {
         level.walls.retain(|w| {
             let kind = match w.category {
@@ -595,6 +602,6 @@ pub fn visible_project<'a>(p: &'a Project, hidden: &[ProjectId]) -> std::borrow:
         level.cabinets.retain(|x| shown(x.id, "cabinet"));
         level.worktops.retain(|x| shown(x.id, "worktop"));
         level.appliances.retain(|x| shown(x.id, "appliance"));
+        level.roofs.retain(|r| shown(r.id, "roof"));
     }
-    std::borrow::Cow::Owned(v)
 }

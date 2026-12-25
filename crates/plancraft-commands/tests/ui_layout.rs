@@ -99,9 +99,10 @@ fn req02_liste_selon_le_mode_et_noms_traduits() {
     let advanced = run(&mut ws, "ui.panels.list", json!({ "mode": "advanced" })).unwrap();
     assert!(!ids(&simple["panels"]).contains(&"phases".to_owned()));
     assert!(ids(&advanced["panels"]).contains(&"phases".to_owned()));
-    let inspector = &simple["panels"][0];
+    assert_eq!(simple["panels"][0]["id"], "outline");
+    let inspector = &simple["panels"][1];
     assert_eq!(inspector["id"], "inspector");
-    assert_eq!(inspector["name"], "Inspecteur");
+    assert_eq!(inspector["name"], "Propriétés");
     assert_eq!(inspector["slot"], "right");
     let en = run(
         &mut ws,
@@ -109,7 +110,7 @@ fn req02_liste_selon_le_mode_et_noms_traduits() {
         json!({ "mode": "simple", "lang": "en" }),
     )
     .unwrap();
-    assert_eq!(en["panels"][0]["name"], "Properties");
+    assert_eq!(en["panels"][1]["name"], "Properties");
     // Sans mode : celui choisi par `mode.set`.
     run(&mut ws, "mode.set", json!({ "mode": "simple" })).unwrap();
     let current = run(&mut ws, "ui.panels.list", json!({})).unwrap();
@@ -123,9 +124,9 @@ fn req09_req10_fermer_un_panneau_et_redemarrer() {
     let initial = run(&mut ws, "ui.layout.get", json!({})).unwrap();
     assert_eq!(
         ids(&initial["slots"]["right"]),
-        ["inspector", "library", "journal"]
+        ["outline", "inspector", "library", "journal"]
     );
-    assert_eq!(initial["active"]["right"], "inspector");
+    assert_eq!(initial["active"]["right"], "outline");
     // Fermeture du Journal et déplacement de la Bibliothèque en bas.
     let set = run(
         &mut ws,
@@ -157,8 +158,17 @@ fn req11_disposition_citant_un_panneau_inconnu() {
     .unwrap();
     let mut ws = dir.ws();
     let got = run(&mut ws, "ui.layout.get", json!({})).unwrap();
-    assert_eq!(ids(&got["slots"]["right"]), ["inspector", "journal"]);
-    assert_eq!(got["active"]["right"], "inspector");
+    // S24.22 : le panneau Objets prend la première place d'une disposition plus ancienne.
+    assert_eq!(
+        ids(&got["slots"]["right"]),
+        ["outline", "inspector", "journal"]
+    );
+    assert_eq!(got["active"]["right"], "outline");
+    // Une fois la disposition enregistrée à nouveau, le fermer dure.
+    let without = json!({ "slots": { "left": [], "right": ["inspector"], "bottom": [] } });
+    run(&mut ws, "ui.layout.set", without).unwrap();
+    let got = run(&mut dir.ws(), "ui.layout.get", json!({})).unwrap();
+    assert_eq!(ids(&got["slots"]["right"]), ["inspector"]);
     // Écrire un panneau inconnu est refusé.
     let err = run(
         &mut ws,

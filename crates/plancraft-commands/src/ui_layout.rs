@@ -18,7 +18,12 @@ use crate::project::Workspace;
 use crate::{CommandError, CommandInfo, Example, Query, Registry, Session};
 
 /// Clé du stockage de l'application où la disposition est gardée.
-pub const LAYOUT_KEY: &str = "ui/layout.json";
+pub const LAYOUT_KEY: &str = "ui/layout-2.json";
+
+/// Disposition enregistrée avant l'arbre des objets (S24.22) : relue une fois, le panneau Objets
+/// y prend la première place à droite.
+const OLD_LAYOUT_KEY: &str = "ui/layout.json";
+const OUTLINE: &str = "outline";
 
 static PANELS: &str = include_str!("../../../data/ui/panels.json");
 
@@ -137,7 +142,7 @@ impl CommandInfo for UiPanelsList {
     const SUMMARY_KEY: &'static str = "ui-panels-list-summary";
     const EXAMPLES: &'static [Example] = &[Example {
         input: r#"{"mode": "simple"}"#,
-        output: r#"{"panels": [{"id": "inspector", "component": "inspector", "name": "Inspecteur", "icon": "sliders", "slot": "right", "refresh": ["selection.get"]}, {"id": "library", "component": "library", "name": "Bibliothèque", "icon": "metier-furniture", "slot": "right", "refresh": ["library.search", "block.list"]}, {"id": "journal", "component": "journal", "name": "Journal", "icon": "history", "slot": "right", "refresh": ["history.list"]}, {"id": "levels", "component": "levels", "name": "Niveaux et calques", "icon": "levels", "slot": "right", "refresh": ["level.list", "layer.list"]}, {"id": "materials", "component": "materials", "name": "Matériaux", "icon": "brush", "slot": "right", "refresh": ["material.list", "material.areas"]}, {"id": "sheets", "component": "sheets", "name": "Feuilles", "icon": "sheet", "slot": "right", "refresh": ["sheet.list", "view.list"]}, {"id": "diagnostics", "component": "diagnostics", "name": "Diagnostics", "icon": "alert", "slot": "right", "refresh": ["diagnostic.list"]}, {"id": "defects", "component": "defects", "name": "Désordres", "icon": "defect", "slot": "right", "refresh": ["defect.list"]}, {"id": "dossier", "component": "dossier", "name": "Dossier acquéreur", "icon": "export", "slot": "right", "refresh": ["lot.report"]}, {"id": "rooms", "component": "rooms", "name": "Pièces", "icon": "metier-rooms", "slot": "right", "refresh": ["surface.report", "lot.report"]}, {"id": "takeoff", "component": "takeoff", "name": "Métrés", "icon": "table", "slot": "bottom", "refresh": ["takeoff.compute", "estimate.build"]}, {"id": "checks", "component": "checks", "name": "Conformité", "icon": "check", "slot": "right", "refresh": ["checks.run"]}, {"id": "outline", "component": "outline", "name": "Objets", "icon": "layers", "slot": "right", "refresh": ["project.describe", "selection.get"]}, {"id": "help", "component": "help", "name": "Aide", "icon": "search", "slot": "right", "refresh": []}, {"id": "site", "component": "site", "name": "Terrain", "icon": "metier-terrain", "slot": "right", "refresh": ["site.get"]}]}"#,
+        output: r#"{"panels": [{"id": "outline", "component": "outline", "name": "Objets", "icon": "layers", "slot": "right", "refresh": ["project.tree", "view.visibility.get", "selection.get"]}, {"id": "inspector", "component": "inspector", "name": "Propriétés", "icon": "sliders", "slot": "right", "refresh": ["selection.get"]}, {"id": "library", "component": "library", "name": "Bibliothèque", "icon": "metier-furniture", "slot": "right", "refresh": ["library.search", "block.list"]}, {"id": "journal", "component": "journal", "name": "Journal", "icon": "history", "slot": "right", "refresh": ["history.list"]}, {"id": "levels", "component": "levels", "name": "Niveaux et calques", "icon": "levels", "slot": "right", "refresh": ["level.list", "layer.list"]}, {"id": "materials", "component": "materials", "name": "Matériaux", "icon": "brush", "slot": "right", "refresh": ["material.list", "material.areas"]}, {"id": "sheets", "component": "sheets", "name": "Feuilles", "icon": "sheet", "slot": "right", "refresh": ["sheet.list", "view.list"]}, {"id": "diagnostics", "component": "diagnostics", "name": "Diagnostics", "icon": "alert", "slot": "right", "refresh": ["diagnostic.list"]}, {"id": "defects", "component": "defects", "name": "Désordres", "icon": "defect", "slot": "right", "refresh": ["defect.list"]}, {"id": "dossier", "component": "dossier", "name": "Dossier acquéreur", "icon": "export", "slot": "right", "refresh": ["lot.report"]}, {"id": "rooms", "component": "rooms", "name": "Pièces", "icon": "metier-rooms", "slot": "right", "refresh": ["surface.report", "lot.report"]}, {"id": "takeoff", "component": "takeoff", "name": "Métrés", "icon": "table", "slot": "bottom", "refresh": ["takeoff.compute", "estimate.build"]}, {"id": "checks", "component": "checks", "name": "Conformité", "icon": "check", "slot": "right", "refresh": ["checks.run"]}, {"id": "help", "component": "help", "name": "Aide", "icon": "search", "slot": "right", "refresh": []}, {"id": "site", "component": "site", "name": "Terrain", "icon": "metier-terrain", "slot": "right", "refresh": ["site.get"]}]}"#,
     }];
 }
 
@@ -203,12 +208,24 @@ pub fn clean(mut layout: Layout) -> Layout {
     layout
 }
 
+/// Met le panneau Objets en tête des onglets de droite, sans changer l'onglet actif.
+fn with_outline(mut layout: Layout) -> Layout {
+    for ids in layout.slots.values_mut() {
+        ids.retain(|id| id != OUTLINE);
+    }
+    let right = layout.slots.entry(Slot::Right).or_default();
+    right.insert(0, OUTLINE.to_owned());
+    layout
+}
+
 /// Disposition enregistrée, nettoyée ; la disposition par défaut si aucune (REQ-10, REQ-11).
 pub fn current(ws: &Workspace) -> Layout {
-    ws.env()
-        .data_read(LAYOUT_KEY)
-        .ok()
-        .and_then(|b| serde_json::from_slice::<Layout>(&b).ok())
+    let read = |key: &str| {
+        let bytes = ws.env().data_read(key).ok()?;
+        serde_json::from_slice::<Layout>(&bytes).ok()
+    };
+    read(LAYOUT_KEY)
+        .or_else(|| read(OLD_LAYOUT_KEY).map(with_outline))
         .map(clean)
         .unwrap_or_else(default_layout)
 }

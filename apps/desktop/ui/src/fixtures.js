@@ -27,6 +27,16 @@ export const strings = {
   "views-split": "Partager la vue",
   "views-close": "Fermer l'onglet",
   "views-tabs": "Vues ouvertes",
+  "views-trades": "Métiers affichés sur le plan",
+  "views-trades-all": "Tout",
+  "views-trades-all-hint": "Afficher tous les métiers",
+  "views-trades-hint": "Clic : afficher ou masquer.",
+  "views-trade-structure": "Murs",
+  "views-trade-rooms": "Pièces",
+  "views-trade-electricity": "Électricité",
+  "views-trade-water": "Eau",
+  "views-trade-kitchen-bath": "Aménagement",
+  "views-trade-dimensions": "Cotes",
   "variant-label": "Variante",
   "variant-compare": "Comparer",
   "variant-compare-title": "Comparer les variantes",
@@ -201,6 +211,11 @@ export function viewTabs() {
     split: true,
     ratio: 0.5,
     active: { left: "plan", right: "3d" },
+    trades: ["structure", "rooms", "electricity", "water", "kitchen_bath", "dimensions"].map((id) => ({
+      id,
+      visible: id !== "water",
+      count: 1,
+    })),
   };
 }
 
