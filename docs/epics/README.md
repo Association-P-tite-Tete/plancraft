@@ -15,7 +15,7 @@
 - [E12 — Import / export](E12.md) (19 stories)
 - [E13 — Pilotage IA de bout en bout](E13.md) (7 stories)
 - [E14 — Modes simple et avancé, interface](E14.md) (22 stories)
-- [E15 — Toiture et charpente (après MVP)](E15.md) (5 stories)
+- [E15 — Toiture et charpente (après MVP)](E15.md) (14 stories)
 - [E16 — Phasage de rénovation (existant, démoli, projeté)](E16.md) (4 stories)
 - [E17 — Métrés, nomenclatures et chiffrage](E17.md) (9 stories)
 - [E18 — Règles françaises vérifiées (Légifrance, AFNOR)](E18.md) (14 stories)
