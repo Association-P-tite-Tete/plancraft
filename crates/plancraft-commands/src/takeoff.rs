@@ -518,19 +518,20 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
             ));
         }
     }
-    // Fenêtres de toit (S15.8/REQ-08), par type et par dimensions.
-    for w in g
-        .windows
-        .iter()
-        .filter_map(|x| r.windows.iter().find(|w| w.id == x.id))
-    {
+    // Fenêtres de toit (S15.8/REQ-08), par type et par dimensions ; chaque fenêtre d'un groupe
+    // compte (S15.9/REQ-06).
+    for w in &r.windows {
+        let count = g.windows.iter().filter(|x| x.id == w.id).count();
+        if count == 0 {
+            continue;
+        }
         let line = roof_line(
             c,
             level,
             "roof_window",
             "",
             snake(&w.operation).unwrap_or_default(),
-            1.0,
+            count as f64,
             "u",
             w.id,
         );

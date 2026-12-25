@@ -23,7 +23,8 @@ use plancraft_geom::roof::{compute, default_edges, RoofError, RoofGeometry};
 use plancraft_geom::roof_skeleton::ArcKind;
 use plancraft_model::{
     CeilingPlane, Dormer, DormerKind, DormerPlacement, Level, Opening, OpeningKind, Project,
-    ProjectId, Roof, RoofEdge, RoofEdgeKind, RoofShape, RoofWindow, RoofWindowOperation, WallSide,
+    ProjectId, Roof, RoofEdge, RoofEdgeKind, RoofShape, RoofWindow, RoofWindowGrid,
+    RoofWindowOperation, WallSide,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -43,6 +44,12 @@ pub const DEFAULT_EAVE: f64 = 400.0;
 pub const DEFAULT_VERGE: f64 = 200.0;
 /// Épaisseur de complexe par défaut, en mm.
 pub const DEFAULT_THICKNESS: f64 = 250.0;
+/// Écart de départ entre les fenêtres de toit d'un groupe, en mm.
+const WINDOW_GAP: f64 = 100.0;
+/// Plus grand écart admis, en mm.
+const MAX_GAP: f64 = 10_000.0;
+/// Fenêtres de toit d'un groupe, au plus, par rang et par colonne.
+const MAX_WINDOWS: u32 = 10;
 /// Plus grand angle d'ouverture dessiné d'une fenêtre de toit, en degrés.
 const MAX_OPEN_DEG: f64 = 45.0;
 /// Pente admise, en degrés.
@@ -125,7 +132,8 @@ fn all_warnings(g: &RoofGeometry, r: &Roof) -> Vec<String> {
     if g.dormers.len() < r.dormers.len() {
         w.push("dormer_out_of_plane".into());
     }
-    if g.windows.len() < r.windows.len() {
+    let shown = |id| g.windows.iter().any(|x| x.id == id);
+    if !r.windows.iter().all(|x| shown(x.id)) {
         w.push("opening_out_of_plane".into());
     }
     w
@@ -563,6 +571,9 @@ pub struct ListedWindow {
     /// Angle d'ouverture dessiné, en degrés ; absent : fermée.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub open_deg: Option<f64>,
+    /// Groupe dont elle fait partie ; absent : fenêtre seule.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub grid: Option<RoofWindowGrid>,
 }
 
 /// Mur pignon prolongé.
@@ -587,7 +598,7 @@ pub struct RoofComputed {
     pub lines: Vec<ListedLine>,
     /// Lucarnes calculées (une lucarne hors de son pan est absente et signalée).
     pub dormers: Vec<ListedOpening>,
-    /// Fenêtres de toit calculées.
+    /// Fenêtres de toit calculées ; celles d'un groupe portent le même identifiant.
     pub windows: Vec<ListedWindow>,
     /// Faîtage `[[x, y, z], [x, y, z]]` sur le dessus des pans.
     pub ridge: [[f64; 3]; 2],
@@ -684,6 +695,7 @@ impl RoofComputed {
                     footprint: w.footprint.clone(),
                     operation: w.operation,
                     open_deg: w.open_deg,
+                    grid: r.windows.iter().find(|x| x.id == w.id).and_then(|x| x.grid),
                 })
                 .collect(),
             ridge: g.ridge,
@@ -1488,6 +1500,18 @@ pub struct WindowPlaceInput {
     /// Angle de l'ouvrant dessiné ouvert, de 0 à 45° ; refusé sur une fenêtre fixe.
     #[schemars(range(min = 0.0, max = 45.0))]
     pub open_deg: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Fenêtres identiques côte à côte le long de l'égout, de 1 (défaut) à 10.
+    #[schemars(range(min = 1, max = 10))]
+    pub columns: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Fenêtres identiques superposées dans la pente, de 1 (défaut) à 10.
+    #[schemars(range(min = 1, max = 10))]
+    pub rows: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Écart entre deux cadres du groupe, dans le plan du pan, en mm ; 100 par défaut.
+    #[schemars(range(min = 0.0))]
+    pub gap_mm: Option<f64>,
     /// Identifiant imposé (rejeu) ; par défaut un nouveau.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub window_id: Option<ProjectId>,
@@ -1513,6 +1537,25 @@ impl CommandInfo for RoofWindowPlace {
     ];
 }
 
+/// Groupe `old` (une seule fenêtre s'il est absent) avec les réglages donnés.
+fn grid(
+    old: Option<RoofWindowGrid>,
+    columns: Option<u32>,
+    rows: Option<u32>,
+    gap_mm: Option<f64>,
+) -> Option<RoofWindowGrid> {
+    let old = old.unwrap_or(RoofWindowGrid {
+        columns: 1,
+        rows: 1,
+        gap: WINDOW_GAP,
+    });
+    Some(RoofWindowGrid {
+        columns: columns.unwrap_or(old.columns),
+        rows: rows.unwrap_or(old.rows),
+        gap: gap_mm.unwrap_or(old.gap),
+    })
+}
+
 /// Pose la fenêtre `w` (nouvelle ou modifiée) sur la toiture `(li, ri)` ; refusée si elle sort de
 /// son pan ou si son angle d'ouverture n'a pas de sens.
 fn put_window(
@@ -1530,6 +1573,18 @@ fn put_window(
             return Err(invalid(command, "/open_deg"));
         }
     }
+    if let Some(g) = w.grid {
+        for (n, field) in [(g.columns, "/columns"), (g.rows, "/rows")] {
+            if !(1..=MAX_WINDOWS).contains(&n) {
+                return Err(invalid(command, field));
+            }
+        }
+        if !(0.0..=MAX_GAP).contains(&g.gap) {
+            return Err(invalid(command, "/gap_mm"));
+        }
+    }
+    // Seule : rien à noter.
+    w.grid = w.grid.filter(|g| (g.columns, g.rows) != (1, 1));
     // Fermée : rien à noter.
     w.open_deg = w.open_deg.filter(|a| *a > 0.0);
     let mut r = p.levels[li].roofs[ri].clone();
@@ -1567,6 +1622,7 @@ impl Mutation<Workspace> for RoofWindowPlace {
             height: input.height_mm,
             operation: input.operation.unwrap_or_default(),
             open_deg: input.open_deg,
+            grid: grid(None, input.columns, input.rows, input.gap_mm),
         };
         let inverse = put_window(Self::NAME, p, input.doc, li, ri, w)?;
         Ok(Done {
@@ -1607,6 +1663,18 @@ pub struct WindowUpdateInput {
     /// Angle de l'ouvrant dessiné ouvert, de 0 à 45° ; refusé sur une fenêtre fixe.
     #[schemars(range(min = 0.0, max = 45.0))]
     pub open_deg: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Fenêtres identiques côte à côte le long de l'égout, de 1 (défaut) à 10.
+    #[schemars(range(min = 1, max = 10))]
+    pub columns: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Fenêtres identiques superposées dans la pente, de 1 (défaut) à 10.
+    #[schemars(range(min = 1, max = 10))]
+    pub rows: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Écart entre deux cadres du groupe, dans le plan du pan, en mm ; 100 par défaut.
+    #[schemars(range(min = 0.0))]
+    pub gap_mm: Option<f64>,
 }
 
 pub struct RoofWindowUpdate;
@@ -1651,6 +1719,7 @@ impl Mutation<Workspace> for RoofWindowUpdate {
             .open_deg
             .filter(|_| w.operation != RoofWindowOperation::Fixed);
         w.open_deg = input.open_deg.or(kept);
+        w.grid = grid(w.grid, input.columns, input.rows, input.gap_mm);
         let inverse = put_window(Self::NAME, p, input.doc, li, ri, w)?;
         Ok(Done {
             output: WindowOutput {

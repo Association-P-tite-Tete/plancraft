@@ -5148,6 +5148,17 @@
       "additionalProperties": false,
       "description": "Fenêtre de toit (S15.1) : châssis dans le plan du pan.",
       "properties": {
+        "grid": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RoofWindowGrid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Fenêtres identiques groupées autour de `position` ; absent : une seule (S15.9)."
+        },
         "height": {
           "description": "Hauteur dans la pente, en mm.",
           "format": "double",
@@ -5201,6 +5212,37 @@
         "position",
         "width",
         "height"
+      ],
+      "type": "object"
+    },
+    "RoofWindowGrid": {
+      "description": "Groupe de fenêtres de toit identiques et alignées (S15.9).",
+      "properties": {
+        "columns": {
+          "description": "Fenêtres côte à côte, le long de l'égout.",
+          "format": "uint32",
+          "maximum": 10,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "gap": {
+          "description": "Écart entre deux cadres, mesuré dans le plan du pan, en mm.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "rows": {
+          "description": "Fenêtres superposées, dans la pente.",
+          "format": "uint32",
+          "maximum": 10,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "columns",
+        "rows",
+        "gap"
       ],
       "type": "object"
     },

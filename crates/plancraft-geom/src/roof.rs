@@ -1115,9 +1115,9 @@ pub fn compute(p: &Project, level: &Level, roof: &Roof) -> Result<RoofGeometry, 
         if let Some(g) = pans
             .iter()
             .find(|x| x.edge == w.plane as usize)
-            .and_then(|pan| window(w, pan, &outline[pan.edge]))
+            .and_then(|pan| window_group(w, pan, &outline[pan.edge]))
         {
-            windows.push(g);
+            windows.extend(g);
         }
     }
     let mut facets = surface.clone();
@@ -2124,13 +2124,36 @@ pub fn dormer(d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> Option
     })
 }
 
-/// Fenêtre de toit calculée sur son pan ; `None` si elle déborde du pan
-/// (`opening_out_of_plane`).
-pub fn window(
+/// Géométries des fenêtres du groupe posé autour de `w.position` (S15.9), rang par rang depuis le
+/// bas ; `None` si l'une d'elles sort du pan. Une fenêtre seule est un groupe d'un élément.
+fn window_group(
     w: &plancraft_model::RoofWindow,
     pan: &Pan,
     e: &OutlineEdge,
-) -> Option<WindowGeometry> {
+) -> Option<Vec<WindowGeometry>> {
+    let Some(grid) = w.grid else {
+        return window(w, pan, e).map(|g| vec![g]);
+    };
+    let (dir, inward) = e.frame();
+    let cos = pan.slope_deg.to_radians().cos();
+    // Rang de l'élément `k` sur `n`, compté depuis le milieu.
+    let from_middle = |k: u32, n: u32| f64::from(k) - f64::from(n - 1) / 2.0;
+    let mut out = Vec::new();
+    for row in 0..grid.rows {
+        let u = from_middle(row, grid.rows) * (w.height + grid.gap) * cos;
+        for column in 0..grid.columns {
+            let s = from_middle(column, grid.columns) * (w.width + grid.gap);
+            let mut one = w.clone();
+            one.position = [0, 1].map(|k| w.position[k] + dir[k] * s + inward[k] * u);
+            out.push(window(&one, pan, e)?);
+        }
+    }
+    Some(out)
+}
+
+/// Fenêtre de toit calculée sur son pan ; `None` si elle déborde du pan
+/// (`opening_out_of_plane`).
+fn window(w: &plancraft_model::RoofWindow, pan: &Pan, e: &OutlineEdge) -> Option<WindowGeometry> {
     let (dir, inward) = e.frame();
     let cos = pan.slope_deg.to_radians().cos();
     let (hw, hd) = (w.width / 2.0, w.height * cos / 2.0);

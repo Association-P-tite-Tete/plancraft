@@ -11226,21 +11226,24 @@ Schéma : [`commands/roof_window.delete.schema.json`](commands/roof_window.delet
 
 **write** : Perce un pan de toiture d'une fenêtre de toit aux dimensions données.
 
-- En bref : entrée `{doc, roof_id, plane_id, position: [x, y], width_mm, height_mm, operation?, open_deg?, window_id?}` ; `operation` = `fixed` (défaut), `pivot` (à rotation, axe à mi-hauteur) ou `top_hung` (à projection, axe en haut) ; `open_deg` = ouvrant dessiné ouvert, de 0 à 45°, refusé sur une fenêtre fixe ; `position` = centre en plan, largeur le long de l'égout, hauteur dans la pente (emprise en plan : hauteur × cos de la pente) ; sortie `{window_id}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, roof_id, plane_id, position: [x, y], width_mm, height_mm, operation?, open_deg?, columns?, rows?, gap_mm?, window_id?}` ; `operation` = `fixed` (défaut), `pivot` (à rotation, axe à mi-hauteur) ou `top_hung` (à projection, axe en haut) ; `open_deg` = ouvrant dessiné ouvert, de 0 à 45°, refusé sur une fenêtre fixe ; `columns` et `rows` (1 à 10) = fenêtres identiques côte à côte et superposées, séparées de `gap_mm` (100 par défaut) et traitées comme un seul objet ; `position` = centre en plan, du groupe entier s'il y en a un, largeur le long de l'égout, hauteur dans la pente (emprise en plan : hauteur × cos de la pente) ; sortie `{window_id}` ; inverse : `roof.restore`
 - Erreurs : `doc_not_found`, `roof_not_found`, `opening_out_of_plane`, `no_exterior_walls`, `invalid_input`
-- Story : S15.1, S15.8
+- Story : S15.1, S15.8, S15.9
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `columns` | entier ou `null` (min 1, max 10) | non | Fenêtres identiques côte à côte le long de l'égout, de 1 (défaut) à 10. |
 | `doc` | texte | oui | Document visé. |
+| `gap_mm` | nombre ou `null` (min 0.0) | non | Écart entre deux cadres du groupe, dans le plan du pan, en mm ; 100 par défaut. |
 | `height_mm` | nombre | oui | Hauteur dans la pente, en mm. |
 | `open_deg` | nombre ou `null` (min 0.0, max 45.0) | non | Angle de l'ouvrant dessiné ouvert, de 0 à 45° ; refusé sur une fenêtre fixe. |
 | `operation` | `fixed`, `pivot`, `top_hung` ou `null` | non | `fixed` (défaut), `pivot` (à rotation) ou `top_hung` (à projection). |
 | `plane_id` | entier (min 0) | oui | Numéro du côté qui porte le pan percé. |
 | `position` | tableau de nombre | oui | Centre de la fenêtre, en plan `[x, y]`. |
 | `roof_id` | texte | oui |  |
+| `rows` | entier ou `null` (min 1, max 10) | non | Fenêtres identiques superposées dans la pente, de 1 (défaut) à 10. |
 | `width_mm` | nombre | oui | Largeur le long de l'égout, en mm. |
 | `window_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
 
@@ -11258,21 +11261,24 @@ Schéma : [`commands/roof_window.place.schema.json`](commands/roof_window.place.
 
 **write** : Modifie une fenêtre de toit : pan, position, dimensions, type et angle d'ouverture.
 
-- En bref : entrée `{doc, window_id, plane_id?, position?, width_mm?, height_mm?, operation?, open_deg?}` (champs de `roof_window.place`, absents : inchangés) ; `open_deg: 0` ou `operation: "fixed"` referme la fenêtre ; sortie `{window_id}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, window_id, plane_id?, position?, width_mm?, height_mm?, operation?, open_deg?, columns?, rows?, gap_mm?}` (champs de `roof_window.place`, absents : inchangés) ; `open_deg: 0` ou `operation: "fixed"` referme la fenêtre ; sortie `{window_id}` ; inverse : `roof.restore`
 - L'angle d'ouverture sert au dessin : ni les surfaces ni les métrés n'en dépendent
 - Erreurs : `doc_not_found`, `window_not_found`, `opening_out_of_plane`, `no_exterior_walls`, `invalid_input`
-- Story : S15.8
+- Story : S15.8, S15.9
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `columns` | entier ou `null` (min 1, max 10) | non | Fenêtres identiques côte à côte le long de l'égout, de 1 (défaut) à 10. |
 | `doc` | texte | oui | Document visé. |
+| `gap_mm` | nombre ou `null` (min 0.0) | non | Écart entre deux cadres du groupe, dans le plan du pan, en mm ; 100 par défaut. |
 | `height_mm` | nombre ou `null` | non | Hauteur dans la pente, en mm. |
 | `open_deg` | nombre ou `null` (min 0.0, max 45.0) | non | Angle de l'ouvrant dessiné ouvert, de 0 à 45° ; refusé sur une fenêtre fixe. |
 | `operation` | `fixed`, `pivot`, `top_hung` ou `null` | non | `fixed` (défaut), `pivot` (à rotation) ou `top_hung` (à projection). |
 | `plane_id` | entier ou `null` (min 0) | non | Numéro du côté qui porte le pan percé. |
 | `position` | tableau de nombre ou `null` | non | Centre de la fenêtre, en plan `[x, y]`. |
+| `rows` | entier ou `null` (min 1, max 10) | non | Fenêtres identiques superposées dans la pente, de 1 (défaut) à 10. |
 | `width_mm` | nombre ou `null` | non | Largeur le long de l'égout, en mm. |
 | `window_id` | texte | oui |  |
 

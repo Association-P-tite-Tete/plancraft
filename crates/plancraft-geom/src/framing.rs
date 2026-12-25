@@ -298,19 +298,18 @@ fn traditional(g: &RoofGeometry, f: &Framing, out: &mut FramingGeometry) {
             }
             holes.push(whole);
         }
-        holes.extend(
-            g.windows
-                .iter()
-                .filter(|x| x.plane == pan.edge)
-                .map(|x| bounds(&x.footprint)),
-        );
+        let windows: Vec<_> = g.windows.iter().filter(|x| x.plane == pan.edge).collect();
         // Chevrons à l'entraxe, interrompus au droit des trémies.
         let half = rafter.width / 2.0;
         let rafters = positions(smin + half, smax - half, f.spacing);
         let z_axis = |q: Point| under(q) - dz / 2.0;
         for &s in &rafters {
             let mut ivs = covered(at(s, 0.0), n, umin - 1.0, umax + 1.0, &pan.pieces);
-            for h in &holes {
+            for h in holes
+                .iter()
+                .copied()
+                .chain(windows.iter().map(|x| bounds(&x.footprint)))
+            {
                 if s + half > h[0] && s - half < h[1] {
                     ivs = cut(&ivs, h[2], h[3]);
                 }
@@ -328,7 +327,28 @@ fn traditional(g: &RoofGeometry, f: &Framing, out: &mut FramingGeometry) {
         // Chevêtres : en bas et en haut de chaque trémie, entre les chevrons entiers voisins. Pas
         // en bas d'une trémie qui atteint l'égout : aucun chevron n'y repose.
         let tr = section(f, MemberKind::Trimmer);
-        for h in &holes {
+        // Fenêtres groupées (S15.9) : celles d'un même rang partagent leurs chevêtres quand aucun
+        // chevron entier ne passe entre elles.
+        let mut trimmed = holes;
+        for w in windows.chunk_by(|a, b| a.id == b.id) {
+            let mut last: Option<[f64; 4]> = None;
+            for h in w.iter().map(|x| bounds(&x.footprint)) {
+                let joined = last.filter(|l| {
+                    (l[2] - h[2]).abs() < 1.0
+                        && !rafters
+                            .iter()
+                            .any(|&s| s - half >= l[1].min(h[1]) && s + half <= l[0].max(h[0]))
+                });
+                if let Some(l) = joined {
+                    trimmed.pop();
+                    trimmed.push([l[0].min(h[0]), l[1].max(h[1]), h[2], h[3]]);
+                } else {
+                    trimmed.push(h);
+                }
+                last = trimmed.last().copied();
+            }
+        }
+        for h in &trimmed {
             let left = rafters
                 .iter()
                 .copied()
