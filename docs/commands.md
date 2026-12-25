@@ -34,7 +34,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
   identifiants les ajoute à l'entrée enregistrée pour que le rejeu les réutilise.
 - Exemples : exécutés en CI sur un espace de travail neuf, avec une horloge et un aléa fixes ;
   une entrée qui vise `doc-1` trouve ouvert un projet neuf « Maison » (`maison.plancraft` dans
-  l'appel CLI). Les identifiants affichés sont donc fixes, ceux d'un vrai appel diffèrent.
+  l'appel CLI), avec l'image, le mur ou la fenêtre de toit que l'exemple vise. Les identifiants affichés sont donc fixes, ceux d'un vrai appel diffèrent.
 
 ## Domaines
 
