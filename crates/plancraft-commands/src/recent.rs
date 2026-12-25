@@ -198,6 +198,7 @@ impl Session<Workspace> for RecentForget {
             save(ws, items)?;
             let _ = ws.env().data_delete(&thumbnail_key(&input.path));
         }
+        crate::ui_views::forget(ws, &input.path);
         Ok(ForgetOutput { removed })
     }
 }

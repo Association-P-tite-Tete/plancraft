@@ -172,6 +172,11 @@ fn req05_la_selection_revient_avec_son_metier() {
     show(&mut ws, &["structure"]);
     select(&mut ws, json!([]));
     assert!(show(&mut ws, &ALL).is_empty());
+    // Vidée exprès alors que tout ce qui était choisi est masqué : elle reste vide.
+    select(&mut ws, json!([room]));
+    assert!(show(&mut ws, &["structure"]).is_empty());
+    select(&mut ws, json!([]));
+    assert!(show(&mut ws, &ALL).is_empty());
 }
 
 /// Un appareil sanitaire se voit avec l'eau comme avec l'aménagement.
@@ -269,6 +274,67 @@ fn req09_retablis_a_la_reouverture() {
         json!({"doc": doc, "view": {"kind": "3d"}}),
     );
     assert_eq!(visible(&mut ws, &doc), ["structure", "rooms", "water"]);
+}
+
+/// Un autre projet enregistré au même endroit part avec tout affiché ; les titres des onglets ne
+/// sortent pas du projet ; oublier le projet efface ses réglages.
+#[test]
+fn req09_reglages_propres_au_projet() {
+    let dir = Dir::new("meme-nom");
+    let path = dir.0.join("Nouveau projet.plancraft");
+    let path = path.to_str().unwrap();
+    let mut ws = dir.ws();
+    let save = |ws: &mut Workspace| {
+        let doc = sample(ws);
+        ok(ws, "project.save", json!({"doc": doc, "path": path}));
+        doc
+    };
+    let reopen = |ws: &mut Workspace| {
+        *ws = dir.ws();
+        let out = ok(ws, "project.open", json!({"path": path}));
+        out["doc"].as_str().unwrap().to_owned()
+    };
+    let hide = |ws: &mut Workspace, doc: &str| {
+        let input = json!({"doc": doc, "view_id": "plan", "trades": ["rooms"]});
+        ok(ws, "view.visibility.set", input);
+    };
+    let doc = save(&mut ws);
+    let level = ws.docs[&doc].project.levels[0].id;
+    let section = ok(
+        &mut ws,
+        "section.create",
+        json!({"doc": doc, "level_id": level, "line": [[0, 0], [3000, 0]], "look": "left", "name": "Chez Dupont"}),
+    );
+    let view = json!({"kind": "section", "id": section["view_id"]});
+    ok(&mut ws, "ui.views.open", json!({"doc": doc, "view": view}));
+    ok(&mut ws, "project.save", json!({"doc": doc}));
+    hide(&mut ws, &doc);
+    let kept = || -> Vec<String> {
+        ws.env()
+            .data_list("ui/tabs")
+            .unwrap()
+            .iter()
+            .map(|(k, _)| String::from_utf8(ws.env().data_read(k).unwrap()).unwrap())
+            .collect()
+    };
+    let files = kept();
+    assert_eq!(files.len(), 1);
+    assert!(!files[0].contains("Dupont"), "{}", files[0]);
+    let doc = reopen(&mut ws);
+    assert_eq!(visible(&mut ws, &doc), ["rooms"]);
+    let tabs = ok(&mut ws, "ui.views.list", json!({"doc": doc}));
+    assert!(tabs.to_string().contains("Chez Dupont"));
+
+    // Autre projet, même fichier.
+    ws = dir.ws();
+    save(&mut ws);
+    let doc = reopen(&mut ws);
+    assert_eq!(visible(&mut ws, &doc), ALL);
+
+    hide(&mut ws, &doc);
+    ok(&mut ws, "recent.forget", json!({"path": path}));
+    let doc = reopen(&mut ws);
+    assert_eq!(visible(&mut ws, &doc), ALL);
 }
 
 #[test]

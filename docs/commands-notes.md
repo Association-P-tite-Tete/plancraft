@@ -2284,7 +2284,7 @@ ligne de rappel.
 
 ## dimension.anchor_at
 
-- En bref : entrée `{doc, view_id, point, tolerance_mm}` ; sortie `{anchor?: {object_id, ref}, point}` : accroche d'objet la plus proche du point dans la tolérance (extrémités, coins et milieu des murs ; bords et milieu des ouvertures), au point exact de l'objet ; au-delà, pas d'`anchor` et le point donné revient tel quel (point libre). Élévation : points libres seulement. L'interface convertit sa tolérance de 10 px écran en mm selon le zoom. Lecture seule
+- En bref : entrée `{doc, view_id, point, tolerance_mm, screen_filters?}` ; sortie `{anchor?: {object_id, ref}, point}` : accroche d'objet la plus proche du point dans la tolérance (extrémités, coins et milieu des murs ; bords et milieu des ouvertures), au point exact de l'objet ; au-delà, pas d'`anchor` et le point donné revient tel quel (point libre). `screen_filters: true` ignore les objets masqués à l'écran (S24.21). Élévation : points libres seulement. L'interface convertit sa tolérance de 10 px écran en mm selon le zoom. Lecture seule
 - Outils du métier Cotation (S24.10) : `dimension` (linéaire, Tab change l'orientation), `dimension-angular` (deux murs non parallèles), `dimension-radius` (trois points), `annotation-text` (champ de texte en place), `annotation-leader` (cible puis texte), `level-mark` ; geste `anchors`. Le décalage d'une cote posée à la souris est la distance du troisième clic, ramenée en mm papier à l'échelle de la vue
 - Story : S24.10
 
@@ -2443,7 +2443,7 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 - En bref : entrée `{doc, view_id, trades}` ; `trades` est la liste des métiers dessinés, les autres sont masqués ; sortie `{trades}` ; hors historique et hors fichier, gardé avec les onglets de vues du projet
 - Portée : la vue plan à l'écran ; `view.render` et `view.plan.pick` la suivent sur demande (`screen_filters: true`) ; `view.app`, `view.export`, les feuilles, les vues enregistrées et les aperçus de proposition ou de validation montrent toujours tout ; un appareil sanitaire se voit dès que `water` ou `kitchen_bath` est montré ; un calque masqué le reste même si son métier est montré ; terrain et désordres de visite ne sont jamais masqués
-- Un objet masqué ne se choisit plus au clic et quitte la sélection ; il y revient quand son métier se montre de nouveau, si rien d'autre n'a été choisi ; choisir un outil montre de nouveau son métier
+- Un objet masqué ne se choisit plus au clic et quitte la sélection ; il y revient quand son métier se montre de nouveau, si la sélection n'a pas été changée ni vidée entre-temps ; choisir un outil montre de nouveau son métier
 - Erreurs : `doc_not_found`, `view_not_found`, `invalid_input` (métier inconnu : rien ne change)
 - Story : S24.21
 
@@ -3628,7 +3628,7 @@ du menu Fichier > Récents ; l'écran d'accueil montre les 20.
 
 ## recent.forget
 
-- En bref : entrée `{path}` ; sortie `{removed}` ; retire le chemin et sa vignette ; préférence du poste, offerte à l'interface et à la CLI mais pas aux agents MCP (`command_not_found`)
+- En bref : entrée `{path}` ; sortie `{removed}` ; retire le chemin, sa vignette et les réglages d'affichage gardés pour lui (onglets, filtres du plan) ; préférence du poste, offerte à l'interface et à la CLI mais pas aux agents MCP (`command_not_found`)
 - Erreurs : `invalid_input` (chemin vide), `storage_failed`
 - Story : S25.1
 

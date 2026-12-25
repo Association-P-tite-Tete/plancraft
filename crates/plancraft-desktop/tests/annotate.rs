@@ -486,6 +486,42 @@ fn req12_double_clic() {
     }
 }
 
+/// S24.21/REQ-05 : une cote ne s'accroche plus à un mur masqué.
+#[test]
+fn s24_21_pas_d_accroche_sur_un_mur_masque() {
+    let _g = gpu();
+    let dir = Dir::new("accroche-masquee");
+    let (mut d, doc, level) = app(&dir);
+    d.execute(
+        "wall.create",
+        json!({ "doc": doc, "level_id": level, "points": [[0.0, 0.0], [4000.0, 0.0]] }),
+    )
+    .unwrap();
+    draw(&mut d);
+    d.set_tool("dimension").unwrap();
+    // Clics à 30 mm des bouts : ramenés aux bouts du mur s'il est montré, laissés là sinon.
+    for (trades, value) in [
+        (json!(["dimensions"]), 3940.0),
+        (json!(["structure"]), 4000.0),
+    ] {
+        d.execute(
+            "view.visibility.set",
+            json!({ "doc": doc, "view_id": "plan", "trades": trades }),
+        )
+        .unwrap();
+        draw(&mut d);
+        for at in [[30.0, 0.0], [3970.0, 0.0], [2000.0, 1500.0]] {
+            click(&mut d, at);
+        }
+        let out = d
+            .execute("dimension.list", json!({ "doc": doc, "view_id": "plan" }))
+            .unwrap();
+        let last = out["manual"]["dimensions"].as_array().unwrap().last();
+        let v = last.unwrap()["value"].as_f64().unwrap();
+        assert!((v - value).abs() < 15.0, "{v} au lieu de {value}");
+    }
+}
+
 /// REQ-13 : outil Texte dans l'onglet d'une coupe : `annotation.text` avec la coupe, au point du
 /// dessin cliqué ; le texte se retrouve au double-clic, pas dans le plan. Cote refusée.
 #[test]

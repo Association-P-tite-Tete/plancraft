@@ -64,6 +64,9 @@ test("S24.21 : bande des métiers entière en fenêtre étroite", async ({ page 
     await expect(band.getByRole("button", { name: "Électricité" })).toBeVisible();
   }
   await expect(band.locator("[data-trade-toggle=water] [data-icon]")).toBeVisible();
+  // Fenêtre du bureau à sa largeur minimale (720 px) : 180 px pour la vue, une seule rangée.
+  await band.evaluate((b) => (b.style.width = "180px"));
+  expect((await band.boundingBox()).height).toBeLessThanOrEqual(34);
 });
 
 test("S24.21 REQ-09 : filtres du plan retrouvés après rechargement de la page", async ({ page }) => {

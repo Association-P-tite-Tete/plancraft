@@ -50,7 +50,7 @@ use plancraft_model::ProjectId;
 use plancraft_render::gpu::Adapter;
 use plancraft_render::grid::AnchorMark;
 use plancraft_render::interactive::{self, PlanFrame};
-use plancraft_render::tools::{wall_snap_targets, ToolEvent, WallTool};
+use plancraft_render::tools::{wall_snap_targets, SnapTarget, ToolEvent, WallTool};
 #[cfg(not(target_arch = "wasm32"))]
 use plancraft_render::Image;
 use plancraft_render::PlanRenderer;
@@ -688,6 +688,16 @@ impl Desktop {
             // Onglets ouverts, fermés ou vues supprimées : la zone de dessin se redécoupe.
             self.relayout();
         }
+        // Outil déjà en main : ses accroches suivent ce qui est montré (S24.21/REQ-05).
+        if name == "view.visibility.set" && result.is_ok() {
+            if let Some(targets) = self.active_level().map(|l| self.snap_targets(l)) {
+                match &mut self.tool {
+                    Tool::Wall(t) => t.snap_targets = targets,
+                    Tool::Gesture(t) => t.snap_targets = targets,
+                    _ => {}
+                }
+            }
+        }
         // Langue à chaud, par sa commande ou par les préférences (S22.2, S25.2/REQ-11).
         if matches!(name, "app.language.set" | "prefs.set" | "prefs.reset") && result.is_ok() {
             self.sync_language();
@@ -1248,16 +1258,33 @@ impl Desktop {
         Ok(Some(t))
     }
 
+    /// Cibles d'accrochage du niveau `level` ; aucune quand les murs sont masqués à l'écran
+    /// (S24.21/REQ-05).
+    pub(crate) fn snap_targets(&self, level: ProjectId) -> Vec<SnapTarget> {
+        let Some(doc) = &self.doc else {
+            return Vec::new();
+        };
+        let ws = self.ws();
+        if visibility::hidden(&ws, doc, PLAN_VIEW).contains(&Trade::Structure) {
+            return Vec::new();
+        }
+        ws.doc(doc)
+            .map(|d| wall_snap_targets(&d.project, level))
+            .unwrap_or_default()
+    }
+
     /// Accrochages d'un outil conduit par son geste : murs, réglages et repères du niveau actif.
     pub(crate) fn aim(&self, t: &mut gesture::GestureTool) {
         let k = self.view().map(|v| v.px_per_mm()).unwrap_or(1.0);
         t.snap_tolerance = SNAP_PX / k;
         t.close_tolerance = SNAP_PX / k;
+        let targets = self.active_level().map(|l| self.snap_targets(l));
+        let targets = targets.unwrap_or_default();
         if let (Some(level), Ok(d)) = (
             self.active_level(),
             self.ws().doc(&self.doc.clone().unwrap_or_default()),
         ) {
-            t.snap_targets = wall_snap_targets(&d.project, level);
+            t.snap_targets = targets;
             // S24.18 : réglages d'accrochage du projet et repères du niveau.
             t.snap_settings = Some(d.project.snap.clone());
             t.guides = level_guides(&d.project, level);
@@ -1336,9 +1363,11 @@ impl Desktop {
                 _ => return Some(hit(id, None)),
             }
         }
+        let hidden = visibility::hidden(&ws, &doc, PLAN_VIEW);
         let l = p.levels.iter().find(|l| Some(l.id) == level)?;
         l.rooms
             .iter()
+            .filter(|_| !hidden.contains(&Trade::Rooms))
             .find(|r| plancraft_geom::ceiling::contains(&r.polygon, world))
             .map(|r| hit(r.id, Some("floor")))
             .or(slab)
@@ -1794,7 +1823,7 @@ impl Desktop {
             let found = self.execute(
                 "dimension.anchor_at",
                 json!({ "doc": doc, "view_id": PLAN_VIEW, "point": world,
-                        "tolerance_mm": ANCHOR_PX / k }),
+                        "tolerance_mm": ANCHOR_PX / k, "screen_filters": true }),
             )?;
             let at = serde_json::from_value(found["point"].clone()).unwrap_or(world);
             let id: Option<ProjectId> =
@@ -1953,7 +1982,7 @@ impl Desktop {
         let found = self.execute(
             "dimension.anchor_at",
             json!({ "doc": doc, "view_id": PLAN_VIEW, "point": world,
-                    "tolerance_mm": ANCHOR_PX / k }),
+                    "tolerance_mm": ANCHOR_PX / k, "screen_filters": true }),
         )?;
         let point = serde_json::from_value(found["point"].clone()).unwrap_or(world);
         let anchor = found["anchor"].as_object().and_then(|a| {
@@ -2726,9 +2755,10 @@ impl Desktop {
         let k = self.view().map(|v| v.px_per_mm()).unwrap_or(1.0);
         t.snap_tolerance = SNAP_PX / k;
         t.close_tolerance = SNAP_PX / k;
+        let targets = self.snap_targets(t.level_id);
         let ws = self.ws();
         if let Ok(d) = ws.doc(&t.doc) {
-            t.snap_targets = wall_snap_targets(&d.project, t.level_id);
+            t.snap_targets = targets;
             // S24.18 : réglages d'accrochage du projet et repères du niveau.
             t.snap_settings = Some(d.project.snap.clone());
             t.guides = level_guides(&d.project, t.level_id);

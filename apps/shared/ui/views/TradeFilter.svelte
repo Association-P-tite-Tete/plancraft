@@ -96,8 +96,8 @@
   .icon { display: none; }
   /* Place réduite : les icônes du rail, le nom reste lu par un lecteur d'écran et au survol. */
   @container (max-width: 680px) {
-    .row { gap: 2px; padding: 2px 4px; }
-    button { position: relative; justify-content: center; width: 30px; height: 28px; padding: 0; border-radius: 8px; }
+    .row { gap: 1px; padding: 2px 1px; }
+    button { position: relative; justify-content: center; flex: 1 1 24px; min-width: 24px; max-width: 30px; height: 28px; padding: 0; border-radius: 8px; }
     .icon { display: inline-flex; }
     .name { display: none; }
     [aria-pressed="false"] > .icon { opacity: 0.5; }
