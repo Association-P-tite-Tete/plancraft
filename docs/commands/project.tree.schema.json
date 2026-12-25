@@ -1,0 +1,205 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Range les objets du projet en arbre, par catégorie ou par pièce, avec des noms traduits et une recherche.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found",
+    "view_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "GroupBy": {
+        "description": "Rangement de l'arbre.",
+        "oneOf": [
+          {
+            "const": "category",
+            "description": "Par métier puis par sorte.",
+            "type": "string"
+          },
+          {
+            "const": "room",
+            "description": "Par niveau puis par pièce, la toiture à part.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "group_by": {
+        "$ref": "#/$defs/GroupBy",
+        "x-plancraft-mode": "simple"
+      },
+      "lang": {
+        "description": "Langue des noms ; par défaut celle du projet.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "level_ids": {
+        "description": "Niveaux retenus ; par défaut tous.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "query": {
+        "description": "Texte cherché dans le nom et la pièce, sans tenir compte des accents ni des majuscules ;\nchaque mot doit s'y trouver.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "view_id": {
+        "description": "Vue plan dont on veut savoir ce qu'elle dessine (`visible`).",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "group_by"
+    ],
+    "title": "TreeInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Node": {
+        "description": "Branche ou objet de l'arbre.",
+        "properties": {
+          "children": {
+            "items": {
+              "$ref": "#/$defs/Node"
+            },
+            "type": "array"
+          },
+          "count": {
+            "description": "Nombre d'objets sous cette ligne, elle-même non comprise.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "detail": {
+            "description": "Complément court : circuit d'un appareil, taille d'une ouverture.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant de la ligne, unique dans l'arbre et stable d'une lecture à l'autre.",
+            "type": "string"
+          },
+          "label": {
+            "description": "Nom traduit, suivi de la pièce pour un objet.",
+            "type": "string"
+          },
+          "object_id": {
+            "description": "Objet que la ligne désigne (`selection.set`) ; le toit pour une lucarne.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trade": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Trade"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Métier qui montre ou masque la branche ; absent si elle en mêle plusieurs."
+          },
+          "visible": {
+            "description": "Avec `view_id` : dessinée dans la vue ; une branche l'est si un de ses objets l'est.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "count"
+        ],
+        "type": "object"
+      },
+      "Trade": {
+        "description": "Métier montré ou masqué dans un plan ; mêmes identifiants que les métiers du rail\n([`crate::tools::TRADES`]), donc mêmes couleurs.",
+        "oneOf": [
+          {
+            "const": "structure",
+            "description": "Murs, cloisons, doublages, portes et fenêtres, planchers, escaliers, toitures.",
+            "type": "string"
+          },
+          {
+            "const": "rooms",
+            "description": "Pièces, leurs étiquettes et leurs calepinages.",
+            "type": "string"
+          },
+          {
+            "const": "electricity",
+            "description": "Appareils électriques, liaisons et circuits.",
+            "type": "string"
+          },
+          {
+            "const": "water",
+            "description": "Réseaux d'eau, production d'eau chaude.",
+            "type": "string"
+          },
+          {
+            "const": "kitchen_bath",
+            "description": "Aménagement : cuisine, bains et mobilier.",
+            "type": "string"
+          },
+          {
+            "const": "dimensions",
+            "description": "Cotes, textes, repères de coupe et d'élévation.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "nodes": {
+        "items": {
+          "$ref": "#/$defs/Node"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "nodes"
+    ],
+    "title": "TreeOutput",
+    "type": "object"
+  },
+  "title": "project.tree"
+}

@@ -368,30 +368,31 @@ test("REQ-07 : mouvement réduit, transitions à zéro", async ({ page }) => {
   expect(d.map(parseFloat)).toEqual([0, 0]);
 });
 
-test("REQ-08 : liste des objets, flèches puis Entrée, choisi dans la vue et l'inspecteur", async ({ page }) => {
+test("REQ-08 : arbre des objets au clavier, choisi dans la vue et l'inspecteur", async ({ page }) => {
   await start(page);
   await room(page);
   await ui(page, "ui.layout.set", { slots: { left: [], right: ["outline", "inspector"], bottom: [] } });
-  const list = page.locator("[data-outline-list]");
-  await expect(list).toBeVisible();
+  await expect(page.locator("[data-outline-tree]")).toBeVisible();
   await regionTo(page, "side");
-  await tabTo(page, "[data-outline-list]");
-  await page.keyboard.press("ArrowDown");
+  await tabTo(page, "[data-outline-tree]");
+  // Murs et structure, Murs, premier mur : une flèche pour déplier, une pour descendre.
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
-  const second = page.locator("[data-outline-list] [role=option]").nth(1);
-  await expect(second).toHaveAttribute("aria-selected", "true");
-  await expect(second).toContainText("Mur");
-  expect((await read(page, "selection.get")).object_ids).toEqual([await second.getAttribute("data-object")]);
+  const chosen = page.locator("[data-outline-tree] [aria-selected=true]");
+  await expect(chosen).toHaveCount(1);
+  await expect(chosen).toContainText("Mur");
+  await expect(chosen).toHaveAttribute("aria-level", "3");
+  expect((await read(page, "selection.get")).object_ids).toEqual([await chosen.getAttribute("data-object")]);
   await page.locator("[data-panel-tab=inspector] .pick").click();
   await expect(page.locator(".inspector [data-field]").first()).toBeVisible();
   await page.locator("[data-panel-tab=outline] .pick").click();
-  await page.locator("[data-outline-list]").focus();
-  // Maj+Entrée ajoute, le filtre réduit la liste.
+  await page.locator("[data-outline-tree]").focus();
+  // Maj+Entrée ajoute, la recherche réduit l'arbre.
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Shift+Enter");
-  await expect(page.locator("[data-outline-list] [aria-selected=true]")).toHaveCount(2);
-  await page.locator("[data-outline-filter]").selectOption("door");
-  await expect(page.locator("[data-outline-list] [role=option]")).toHaveCount(1);
+  await expect(chosen).toHaveCount(2);
+  await page.locator("[data-outline-search]").fill("porte");
+  await expect(page.locator("[data-outline-tree] [data-object]")).toHaveCount(1);
 });
 
 test("S14.9/REQ-04 : la lettre affichée par la palette choisit l'outil, sauf pendant une saisie", async ({ page }) => {

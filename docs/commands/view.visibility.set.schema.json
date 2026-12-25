@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Choisit les métiers dessinés dans une vue plan (murs, pièces, électricité, eau, aménagement, cotes), sans changer le projet.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "object_not_found",
+    "view_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Trade": {
+        "description": "Métier montré ou masqué dans un plan ; mêmes identifiants que les métiers du rail\n([`crate::tools::TRADES`]), donc mêmes couleurs.",
+        "oneOf": [
+          {
+            "const": "structure",
+            "description": "Murs, cloisons, doublages, portes et fenêtres, planchers, escaliers, toitures.",
+            "type": "string"
+          },
+          {
+            "const": "rooms",
+            "description": "Pièces, leurs étiquettes et leurs calepinages.",
+            "type": "string"
+          },
+          {
+            "const": "electricity",
+            "description": "Appareils électriques, liaisons et circuits.",
+            "type": "string"
+          },
+          {
+            "const": "water",
+            "description": "Réseaux d'eau, production d'eau chaude.",
+            "type": "string"
+          },
+          {
+            "const": "kitchen_bath",
+            "description": "Aménagement : cuisine, bains et mobilier.",
+            "type": "string"
+          },
+          {
+            "const": "dimensions",
+            "description": "Cotes, textes, repères de coupe et d'élévation.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "hide": {
+        "description": "Objets à masquer un à un ; un mur emporte ses ouvertures, ses niches et ses doublages.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "show": {
+        "description": "Objets à montrer de nouveau, avec leur métier et le mur qui les porte.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "trades": {
+        "description": "Métiers dessinés, les autres sont masqués ; absent : inchangés.",
+        "items": {
+          "$ref": "#/$defs/Trade"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "view_id": {
+        "description": "Vue plan visée (`plan`).",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "view_id"
+    ],
+    "title": "SetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$defs": {
+      "Trade": {
+        "description": "Métier montré ou masqué dans un plan ; mêmes identifiants que les métiers du rail\n([`crate::tools::TRADES`]), donc mêmes couleurs.",
+        "oneOf": [
+          {
+            "const": "structure",
+            "description": "Murs, cloisons, doublages, portes et fenêtres, planchers, escaliers, toitures.",
+            "type": "string"
+          },
+          {
+            "const": "rooms",
+            "description": "Pièces, leurs étiquettes et leurs calepinages.",
+            "type": "string"
+          },
+          {
+            "const": "electricity",
+            "description": "Appareils électriques, liaisons et circuits.",
+            "type": "string"
+          },
+          {
+            "const": "water",
+            "description": "Réseaux d'eau, production d'eau chaude.",
+            "type": "string"
+          },
+          {
+            "const": "kitchen_bath",
+            "description": "Aménagement : cuisine, bains et mobilier.",
+            "type": "string"
+          },
+          {
+            "const": "dimensions",
+            "description": "Cotes, textes, repères de coupe et d'élévation.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "hidden": {
+        "description": "Objets masqués un à un.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "trades": {
+        "description": "Métiers dessinés, dans l'ordre des boutons.",
+        "items": {
+          "$ref": "#/$defs/Trade"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "trades",
+      "hidden"
+    ],
+    "title": "SetOutput",
+    "type": "object"
+  },
+  "title": "view.visibility.set"
+}

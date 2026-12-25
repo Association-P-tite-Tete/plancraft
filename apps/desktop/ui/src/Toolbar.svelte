@@ -18,7 +18,7 @@
   // Aide du geste, à côté de l'outil actif ; fenêtre étroite : dans son info-bulle.
   const HELP = { wall: "tool-wall-hint", partition: "tool-wall-hint", place: "tool-place-hint" };
   let help = $derived(HELP[state.status.tool] ? t(HELP[state.status.tool]) : null);
-  let levelName = $derived(state.levels?.levels?.find((l) => l.level_id === state.levels.active)?.name);
+  let levelName = $derived(state.levels?.roof?.shown ? t("levels-roof") : state.levels?.levels?.find((l) => l.level_id === state.levels.active)?.name);
   let other = $derived(state.status.mode === "simple" ? "advanced" : "simple");
 </script>
 
@@ -54,12 +54,15 @@
     data-level
     aria-label={t("app-level")}
     disabled={!open || !state.levels}
-    value={state.levels?.active ?? ""}
+    value={state.levels?.roof?.shown ? "roof" : (state.levels?.active ?? "")}
     onchange={(e) => run(api.setLevel(e.currentTarget.value))}
   >
     {#each state.levels?.levels ?? [] as level (level.level_id)}
       <option value={level.level_id}>{level.name}</option>
     {/each}
+    {#if state.levels?.roof?.available}
+      <option value="roof" title={t("levels-roof-title")}>{t("levels-roof")}</option>
+    {/if}
   </select>
 </label>
 {#if (state.variants?.variants?.length ?? 0) > 1}
@@ -116,7 +119,7 @@
 <style>
   .group { display: flex; gap: 2px; }
   .variant { display: inline-flex; align-items: center; gap: 6px; }
-  .level { display: inline-flex; align-items: center; gap: 6px; min-width: 7em; flex-shrink: 1; }
+  .level { display: inline-flex; align-items: center; gap: 6px; min-width: 8.5em; flex-shrink: 1; }
   .level select { min-width: 0; flex: 0 1 auto; }
   /* Place manquante : l'aide se raccourcit d'abord, puis les noms de l'outil et du niveau ; les
      boutons jamais. */

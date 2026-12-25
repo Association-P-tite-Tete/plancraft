@@ -308,9 +308,7 @@ const SCENES = {
     await deselect(page);
     await page.locator("[data-tool=wall]").click();
     await panels(page, ["outline"]);
-    // Fins d'identifiants tirées au hasard à chaque projet : remplacées par leur rang.
-    await expect(page.locator("[data-index] code").first()).toBeVisible();
-    await page.locator("[data-index] code").evaluateAll((els) => els.forEach((el, i) => (el.textContent = String(i + 1).padStart(6, "0"))));
+    await expect(page.locator("[data-outline-row]").first()).toBeVisible();
   },
   async depannage(page) {
     await page.locator("[data-tool=select]").first().click();

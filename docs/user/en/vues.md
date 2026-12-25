@@ -9,6 +9,35 @@ needs the desktop application; the browser shows the plan.
 
 ![Section line on the plan](/guide/captures/en/vues.png)
 
+## Lighten the plan: one trade at a time
+
+Above the plan, one button per trade shows or hides what it holds: **{{t:views-trade-structure}}**,
+**{{t:views-trade-rooms}}**, **{{t:views-trade-electricity}}**, **{{t:views-trade-water}}**,
+**{{t:views-trade-kitchen-bath}}** and **{{t:views-trade-dimensions}}**.
+
+- One click turns a trade off, another turns it back on. A full dot means shown.
+- A double-click (or Shift + click) keeps only this trade, with walls and rooms.
+- **{{t:views-trades-all}}** brings everything back.
+- Washbasins, showers and toilets show with **{{t:views-trade-water}}** as well as with
+  **{{t:views-trade-kitchen-bath}}**.
+- In a narrow window, each trade shows its icon; hover to read its name.
+
+Nothing is deleted (`view.visibility.set`): sheets and exports always show every trade. Choosing a
+tool turns its trade back on. PlanCraft remembers these settings when you reopen the project.
+
+## Find an object
+
+On the right, the **{{t:panel-outline-name}}** tab shows everything in the project (`project.tree`).
+
+1. Choose **{{t:outline-group-category}}** (the displayed level, by trade) or
+   **{{t:outline-group-room}}** (the whole house, level by level, with the roof first).
+2. Expand a branch with its arrow, or type a word: the name of an object, a room.
+3. Click an object: it is selected on the plan, and the **{{t:panel-inspector-name}}** tab shows its
+   settings. Clicking an object on the plan shows it in the tree.
+
+The eye on a row hides the object, or the whole branch, on the plan only.
+**{{t:views-trades-all}}** brings everything back.
+
 ## See in 3D
 
 1. Above the view, click **+ {{t:views-tab-3d}}**.
