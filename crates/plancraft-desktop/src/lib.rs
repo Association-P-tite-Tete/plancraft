@@ -1013,6 +1013,10 @@ impl Desktop {
     /// toiture, ceux du niveau affiché sinon. Un toit masqué, seul ou avec son métier, est ignoré
     /// (S24.21/REQ-05) ; le plan de toiture dessine tous les métiers.
     pub(crate) fn roof_at(&mut self, world: [f64; 2]) -> Option<(ProjectId, u32)> {
+        self.roof_hit(world).map(|h| (h.roof, h.plane))
+    }
+
+    fn roof_hit(&mut self, world: [f64; 2]) -> Option<roof_ui::Hit> {
         let doc = self.doc.clone()?;
         let mut input = json!({ "doc": doc, "point": world });
         let mut hidden = visibility::hidden(&self.ws(), &doc, PLAN_VIEW);
@@ -1026,7 +1030,11 @@ impl Desktop {
         if !hidden.is_empty() && self.project_of_doc(|p| hidden.masked(p).contains(&roof))? {
             return None;
         }
-        Some((roof, hit["plane_index"].as_u64()? as u32))
+        Some(roof_ui::Hit {
+            roof,
+            plane: hit["plane_index"].as_u64()? as u32,
+            opening: serde_json::from_value(hit["opening_id"].clone()).ok(),
+        })
     }
 
     /// Lucarne ou fenêtre de toit (S24.23/REQ-06) : le pan cliqué la porte. Faux hors d'un toit.
@@ -3573,23 +3581,25 @@ impl Desktop {
     }
 
     /// Toiture sous le point (S15.5/REQ-01) quand le clic ne touche qu'une pièce ou rien : la
-    /// toiture couvre les pièces vues de dessus, murs et objets gardent la priorité.
+    /// toiture couvre les pièces vues de dessus, murs et objets gardent la priorité. Une lucarne ou
+    /// une fenêtre de toit sous le point passe avant sa toiture (S15.10/REQ-08).
     fn roof_or(&mut self, world: [f64; 2], hit: Option<ProjectId>) -> Option<ProjectId> {
         let Some(doc) = self.doc.clone() else {
             return hit;
         };
-        let is_room = |ws: &Workspace, id: ProjectId| {
+        let covered = |ws: &Workspace, id: ProjectId| {
             ws.doc(&doc).is_ok_and(|d| {
-                d.project
-                    .levels
-                    .iter()
-                    .any(|l| l.rooms.iter().any(|r| r.id == id))
+                d.project.levels.iter().any(|l| {
+                    l.rooms.iter().any(|r| r.id == id) || l.roofs.iter().any(|r| r.id == id)
+                })
             })
         };
-        if hit.is_some_and(|id| !is_room(&self.ws(), id)) {
+        if hit.is_some_and(|id| !covered(&self.ws(), id)) {
             return hit;
         }
-        self.roof_at(world).map(|(roof, _)| roof).or(hit)
+        self.roof_hit(world)
+            .map(|h| h.opening.unwrap_or(h.roof))
+            .or(hit)
     }
 
     fn pick(&mut self, px: [f64; 2]) -> Option<ProjectId> {
@@ -3960,7 +3970,7 @@ impl Desktop {
             return Vec::new();
         }
         let Some((roof, level)) = self.selected_roof() else {
-            return Vec::new();
+            return self.selected_openings(frame);
         };
         let mut out: Vec<Vec<[f64; 2]>> = {
             let ws = self.ws();
@@ -4111,6 +4121,9 @@ impl Desktop {
         if let Ok(d) = self.ws().doc(&doc) {
             inspector::name_levels(&mut fields, &d.project.levels, &object["level_id"]);
         }
+        fields.retain(|f| {
+            plancraft_commands::roof_opening::applies(command, &f.name, &object["properties"])
+        });
         let (fields, hidden): (Vec<_>, Vec<_>) = fields.into_iter().partition(|f| {
             plancraft_commands::mode::shows(
                 mode,

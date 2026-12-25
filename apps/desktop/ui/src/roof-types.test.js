@@ -98,6 +98,32 @@ describe("types par petits dessins (S15.10)", () => {
     ]);
   });
 
+  it("inspecteur : les dessins changent le type de l'objet choisi, sans répéter le champ (REQ-08)", async () => {
+    const calls = [];
+    setBackend({
+      call: async (cmd, args) => {
+        calls.push([cmd, args]);
+        return args?.command === "roof_opening.types" ? TYPES : {};
+      },
+      listen: async () => () => {},
+    });
+    const field = (name, kind, value) => ({ name, kind, value, choices: [], description: name });
+    const inspector = {
+      object_id: "d1",
+      category: "dormer",
+      command: "dormer.update",
+      fields: [field("kind", "text", "gable"), field("placement", "text", "roof"), field("width_mm", "number", 1200)],
+    };
+    const state = { ...withBar(null), inspector, selection_count: 1 };
+    const { container } = render(InspectorPanel, { state, t: (k) => k, run: (p) => p });
+    await waitFor(() => expect(container.querySelector("[data-type=hip]")).toBeTruthy());
+    expect(container.querySelector("[data-type=gable]").getAttribute("aria-checked")).toBe("true");
+    expect([...container.querySelectorAll("[data-field]")].map((x) => x.dataset.field)).toEqual(["width_mm"]);
+    await fireEvent.click(container.querySelector("[data-type=hip]"));
+    const sent = calls.filter(([c]) => c === "ui_set_property").map(([, a]) => [a.name ?? a.field, a.value]);
+    expect(sent).toEqual([["kind", "hip"]]);
+  });
+
   it("choisir l'outil montre l'inspecteur, une seule fois (REQ-02)", () => {
     const shown = [{ id: "inspector" }, { id: "rooms" }];
     const [off, on] = [withBar(null), withBar(bar)];

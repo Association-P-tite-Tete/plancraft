@@ -1837,6 +1837,9 @@ pub struct PickOutput {
     /// Numéro du côté qui porte le pan sous le point.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub plane_index: Option<u32>,
+    /// Lucarne ou fenêtre de toit sous le point.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opening_id: Option<ProjectId>,
 }
 
 pub struct RoofPick;
@@ -1873,7 +1876,14 @@ impl Query<Workspace> for RoofPick {
                 .max_by(|a, b| a.0.total_cmp(&b.0))
                 .map(|(_, roof, pan)| (roof, pan)),
         };
+        let opening = hit.and_then(|(roof, _)| {
+            let level = (p.levels.iter()).find(|l| l.roofs.iter().any(|r| r.id == roof))?;
+            let roofs = plancraft_geom::roof::level_roofs(p, level);
+            let g = roofs.iter().find(|g| g.roof_id == roof)?;
+            crate::roof_opening::at(g, input.point)
+        });
         Ok(PickOutput {
+            opening_id: opening,
             roof_id: hit.map(|h| h.0),
             plane_index: hit.map(|h| h.1 as u32),
         })

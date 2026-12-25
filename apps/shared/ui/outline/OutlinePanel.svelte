@@ -189,7 +189,7 @@
         const out = await api.call("selection.set", { object_ids: [id], mode: add ? "toggle" : "replace" });
         const item = out?.selection?.find((x) => x.id === id);
         // Le plan de toiture montre les toits de tous les niveaux, et eux seuls.
-        const seen = app.levels?.roof?.shown ? item?.category === "roof" : item?.level_id === level;
+        const seen = app.levels?.roof?.shown ? ["roof", "dormer", "roof_window"].includes(item?.category) : item?.level_id === level;
         if (item?.level_id && !seen) await api.setLevel(item.level_id);
       })(),
     );

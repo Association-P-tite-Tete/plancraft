@@ -4,7 +4,9 @@
 //! La visée, l'entrée de la commande et ses refus viennent de `roof_opening::aim` : rien n'est
 //! décidé ici (INV-1).
 
-use plancraft_commands::roof_opening::{aim, Aim, PLACE_COMMANDS};
+use plancraft_commands::roof_opening::{aim, holds, outlines, Aim, PLACE_COMMANDS};
+use plancraft_model::ProjectId;
+use plancraft_render::interactive::PlanFrame;
 use serde_json::json;
 
 use crate::{Desktop, Strokes, Tool, UiError};
@@ -16,7 +18,37 @@ pub struct Preview {
     pub aim: Aim,
 }
 
+/// Toiture, pan et, s'il y en a un, lucarne ou fenêtre de toit sous un point du plan.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Hit {
+    pub roof: ProjectId,
+    pub plane: u32,
+    pub opening: Option<ProjectId>,
+}
+
 impl Desktop {
+    /// Contours des lucarnes et des fenêtres de toit sélectionnées, en pixels (REQ-08).
+    pub(crate) fn selected_openings(&self, frame: &PlanFrame) -> Vec<Vec<[f64; 2]>> {
+        let ids = self.selected_ids();
+        let (shown, all) = (self.active_level(), self.roof_plan());
+        self.project_of_doc(|p| {
+            // Celles du niveau affiché, ou toutes dans le plan de toiture.
+            let on = |id| {
+                let mut levels = p.levels.iter().filter(|l| all || Some(l.id) == shown);
+                levels.any(|l| l.roofs.iter().any(|r| holds(r, id)))
+            };
+            ids.iter()
+                .filter(|id| on(**id))
+                .flat_map(|id| outlines(p, *id))
+                .map(|o| {
+                    let ring = o.iter().chain(o.first());
+                    ring.map(|q| frame.to_screen(*q)).collect()
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+    }
+
     /// Commande de pose sur un pan de l'outil actif, s'il en est une.
     pub(crate) fn roof_command(&self) -> Option<&'static str> {
         match &self.tool {

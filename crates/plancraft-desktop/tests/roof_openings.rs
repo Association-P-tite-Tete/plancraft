@@ -164,3 +164,67 @@ fn req05_req07_fenetre_et_refus() {
     let e = click(&mut d, [200.0, 2500.0]).unwrap_err();
     assert_eq!(e.code, "dormer_out_of_plane");
 }
+
+/// REQ-08, REQ-09 : un clic sur une lucarne la choisit, pas sa toiture ; son type et ses dimensions
+/// se changent dans l'inspecteur, chacun annulable ; Supprimer la retire.
+#[test]
+fn req08_req09_lucarne_choisie() {
+    let _g = gpu();
+    let dir = Dir::new("choisie");
+    let Some((mut d, doc)) = app(&dir) else {
+        return;
+    };
+    d.set_tool("dormer").unwrap();
+    click(&mut d, [5000.0, 1200.0]).unwrap();
+    d.set_tool("roof-window").unwrap();
+    click(&mut d, [2500.0, 2500.0]).unwrap();
+    d.set_tool("select").unwrap();
+    for roof_plan in [false, true] {
+        if roof_plan {
+            d.show_roof_plan().unwrap();
+        }
+        d.frame().unwrap();
+        click(&mut d, [8000.0, 2500.0]).unwrap();
+        assert_eq!(d.selection().unwrap().selection[0].category, "roof");
+        click(&mut d, [5000.0, 1500.0]).unwrap();
+        assert_eq!(d.selection().unwrap().selection[0].category, "dormer");
+        assert!(d.roof_handles().is_empty(), "pas les poignées du toit");
+    }
+    let form = d.inspector().unwrap().unwrap();
+    assert_eq!(form.command, "dormer.update");
+    let value = |f: &plancraft_desktop::inspector::Form, k: &str| {
+        let x = f.fields.iter().find(|x| x.name == k);
+        x.map(|x| x.value.clone()).unwrap_or(Value::Null)
+    };
+    assert_eq!(value(&form, "kind"), "gable");
+    assert_eq!(value(&form, "slope_deg"), 45.0);
+    assert!(form.fields.iter().all(|f| f.name != "plane_id"));
+    let id = form.object_id.clone();
+    d.set_property("kind", json!("hip")).unwrap();
+    d.set_property("width_mm", json!(1400)).unwrap();
+    d.set_property("slope_deg", json!(40)).unwrap();
+    let list = placed(&mut d, &doc, "dormers");
+    assert_eq!(
+        (&list[0]["id"], &list[0]["kind"], &list[0]["width"]),
+        (&json!(id), &json!("hip"), &json!(1400.0))
+    );
+    assert_eq!(d.selection().unwrap().object_ids.len(), 1, "reste choisie");
+    d.execute("history.undo", json!({ "doc": doc })).unwrap();
+    d.execute("history.undo", json!({ "doc": doc })).unwrap();
+    assert_eq!(placed(&mut d, &doc, "dormers")[0]["width"], 1200.0);
+    d.execute("edit.delete", json!({ "doc": doc, "ids": [id] }))
+        .unwrap();
+    assert!(placed(&mut d, &doc, "dormers").is_empty());
+    assert_eq!(placed(&mut d, &doc, "windows").len(), 1);
+
+    click(&mut d, [2500.0, 2500.0]).unwrap();
+    let form = d.inspector().unwrap().unwrap();
+    assert_eq!(form.command, "roof_window.update");
+    assert_eq!(value(&form, "operation"), "pivot");
+    assert!(form.fields.iter().any(|f| f.name == "open_deg"));
+    d.set_property("operation", json!("fixed")).unwrap();
+    let form = d.inspector().unwrap().unwrap();
+    for hidden in ["open_deg", "gap_mm"] {
+        assert!(form.fields.iter().all(|f| f.name != hidden), "{hidden}");
+    }
+}

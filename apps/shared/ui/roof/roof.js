@@ -21,7 +21,11 @@ export function groups(command, types) {
 /** L'outil actif de la barre `bar` se règle-t-il par dessins ? */
 export const drawn = (bar) => COMMANDS.includes(bar?.command);
 
-/** Valeurs des réglages de la barre de commande. */
+/** Champs que les dessins de `command` règlent déjà : l'inspecteur ne les répète pas. */
+export const pictured = (command) =>
+  !COMMANDS.includes(command) ? [] : command.startsWith("dormer.") ? ["kind", "placement"] : ["operation"];
+
+/** Valeurs des réglages de la barre de commande ou du formulaire de l'objet choisi. */
 export const barValues = (bar) => Object.fromEntries((bar?.fields ?? []).map((f) => [f.name, f.value]));
 
 /**

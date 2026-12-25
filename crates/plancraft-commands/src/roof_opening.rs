@@ -4,11 +4,15 @@
 //! ([`aim`]) : elle ne connaît ni les types, ni les règles de pose (INV-1).
 
 use plancraft_geom::roof::{self, RoofGeometry};
-use plancraft_model::{DormerKind, ProjectId, RoofWindowOperation};
+use plancraft_model::{
+    Dormer, DormerKind, Level, Project, ProjectId, Roof, RoofWindow, RoofWindowOperation,
+};
+
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
+use crate::describe::{bbox_of, props, ObjectRef};
 use crate::roof::PlacementChoice;
 use crate::{CommandError, CommandInfo, Document, Example, Mutation, Query, Registry, Workspace};
 
@@ -127,6 +131,114 @@ impl Query<Workspace> for RoofOpeningTypes {
     }
 }
 
+// --- objet posé ------------------------------------------------------------------------------
+
+/// Lucarne ou fenêtre de toit de `g` sous le point `q` du plan.
+pub fn at(g: &RoofGeometry, q: [f64; 2]) -> Option<ProjectId> {
+    let dormers = g.dormers.iter().map(|d| (d.id, &d.footprint));
+    let windows = g.windows.iter().map(|w| (w.id, &w.footprint));
+    dormers
+        .chain(windows)
+        .find(|(_, f)| plancraft_geom::ceiling::contains(&vec![(*f).clone()], q))
+        .map(|(id, _)| id)
+}
+
+/// Vrai si `id` est une lucarne ou une fenêtre de toit de `r`.
+pub fn holds(r: &Roof, id: ProjectId) -> bool {
+    r.dormers.iter().any(|d| d.id == id) || r.windows.iter().any(|w| w.id == id)
+}
+
+/// Emprises en plan de la lucarne ou de la fenêtre de toit `id` ; une par fenêtre d'un groupe.
+pub fn outlines(p: &Project, id: ProjectId) -> Vec<Vec<[f64; 2]>> {
+    (p.levels.iter())
+        .filter(|l| l.roofs.iter().any(|r| holds(r, id)))
+        .flat_map(|l| roof::level_roofs(p, l))
+        .flat_map(|g| {
+            let dormers = g.dormers.into_iter().map(|d| (d.id, d.footprint));
+            let windows = g.windows.into_iter().map(|w| (w.id, w.footprint));
+            dormers.chain(windows).collect::<Vec<_>>()
+        })
+        .filter(|(x, _)| *x == id)
+        .map(|(_, f)| f)
+        .collect()
+}
+
+/// Description de la lucarne ou de la fenêtre de toit `id` (REQ-08, REQ-09), aux noms des champs
+/// de sa commande `*.update`.
+pub(crate) fn object(p: &Project, id: ProjectId) -> Option<ObjectRef> {
+    let (level, roof, category, full) = p.levels.iter().find_map(|l| {
+        l.roofs.iter().find_map(|r| {
+            let dormer = r.dormers.iter().find(|d| d.id == id);
+            let window = r.windows.iter().find(|w| w.id == id);
+            let found = dormer
+                .map(|d| ("dormer", dormer_properties(p, l, r, d)))
+                .or_else(|| window.map(|w| ("roof_window", window_properties(w))));
+            found.map(|(category, full)| (l, r, category, full))
+        })
+    })?;
+    let mut full = full;
+    full["id"] = json!(id);
+    full["roof_id"] = json!(roof.id);
+    Some(ObjectRef {
+        id,
+        category,
+        level_id: level.id,
+        bbox: bbox_of(outlines(p, id).iter().flatten(), 0.0),
+        summary: props(
+            &full,
+            &["roof_id", "kind", "operation", "width_mm", "height_mm"],
+        ),
+        full,
+    })
+}
+
+fn dormer_properties(p: &Project, level: &Level, r: &Roof, d: &Dormer) -> Value {
+    // Pente d'office quand la lucarne n'en a pas de réglée.
+    let slope = d.slope_deg.or_else(|| {
+        let g = roof::compute(p, level, r).ok()?;
+        let pan = g.pans.iter().find(|x| x.edge == d.plane as usize)?;
+        Some(roof::dormer_slope(d.kind, pan.slope_deg))
+    });
+    json!({
+        "plane_id": d.plane,
+        "kind": d.kind,
+        "position": d.position,
+        "width_mm": d.width,
+        "height_mm": d.height,
+        "slope_deg": slope,
+        "placement": d.placement,
+    })
+}
+
+fn window_properties(w: &RoofWindow) -> Value {
+    let grid = w
+        .grid
+        .map_or((1, 1, None), |g| (g.columns, g.rows, Some(g.gap)));
+    json!({
+        "plane_id": w.plane,
+        "operation": w.operation,
+        "position": w.position,
+        "width_mm": w.width,
+        "height_mm": w.height,
+        "open_deg": w.open_deg.unwrap_or(0.0),
+        "columns": grid.0,
+        "rows": grid.1,
+        "gap_mm": grid.2,
+    })
+}
+
+/// Vrai si le réglage `field` de `command` a un sens pour l'objet de propriétés `object` :
+/// l'inspecteur ne montre pas ceux que la commande refuserait ou ignorerait, ni le pan, que
+/// personne ne choisit par son identifiant.
+pub fn applies(command: &str, field: &str, object: &Value) -> bool {
+    match (command, field) {
+        ("dormer.update" | "roof_window.update", "plane_id") => false,
+        ("roof_window.update", "open_deg") => object["operation"] != "fixed",
+        ("roof_window.update", "gap_mm") => !object["gap_mm"].is_null(),
+        _ => true,
+    }
+}
+
 // --- visée -----------------------------------------------------------------------------------
 
 /// Ce que donnerait un clic sur un pan : l'entrée de la commande, l'emprise et le refus éventuel.
@@ -166,7 +278,7 @@ pub fn aim(
     input.insert("plane_id".into(), json!(plane));
     input.insert("position".into(), json!(position));
     let input = Value::Object(input);
-    let (outlines, error) = match try_place(ws, command, &input, level.id) {
+    let (outlines, error) = match try_place(ws, command, &input) {
         Ok(o) => (o, None),
         Err(e) => (vec![rectangle(g, edge, position, command, params)], Some(e)),
     };
@@ -206,7 +318,6 @@ fn try_place(
     ws: &Workspace,
     command: &str,
     input: &Value,
-    level_id: ProjectId,
 ) -> Result<Vec<Vec<[f64; 2]>>, CommandError> {
     let doc = input["doc"].as_str().unwrap_or_default();
     let project = ws.doc(doc)?.project.clone();
@@ -223,19 +334,7 @@ fn try_place(
             return Err(CommandError::new("command_not_found").param("command", command.to_owned()))
         }
     };
-    let p = &scratch.doc(&copy)?.project;
-    Ok(p.levels
-        .iter()
-        .filter(|l| l.id == level_id)
-        .flat_map(|l| roof::level_roofs(p, l))
-        .flat_map(|g| {
-            let dormers = g.dormers.into_iter().map(|d| (d.id, d.footprint));
-            let windows = g.windows.into_iter().map(|w| (w.id, w.footprint));
-            dormers.chain(windows).collect::<Vec<_>>()
-        })
-        .filter(|(x, _)| *x == id)
-        .map(|(_, f)| f)
-        .collect())
+    Ok(outlines(&scratch.doc(&copy)?.project, id))
 }
 
 fn run_blank<C>(command: C, input: Value, ws: &mut Workspace) -> Result<C::Output, CommandError>

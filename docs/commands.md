@@ -11135,7 +11135,7 @@ Schéma : [`commands/roof.list.schema.json`](commands/roof.list.schema.json)
 
 **read** : Renvoie la toiture et le pan sous un point du plan d'un niveau, ou de tout le projet.
 
-- En bref : entrée `{doc, level_id?, point: [x, y]}` ; sortie `{roof_id?, plane_index?}` : toiture et pan sous le point vu de dessus, débords compris (la dernière toiture posée l'emporte) ; sans `level_id`, la toiture la plus haute de tout le projet (S24.23) ; rien hors des toitures
+- En bref : entrée `{doc, level_id?, point: [x, y]}` ; sortie `{roof_id?, plane_index?, opening_id?}` : toiture, pan, et lucarne ou fenêtre de toit s'il y en a une, sous le point vu de dessus, débords compris (la dernière toiture posée l'emporte) ; sans `level_id`, la toiture la plus haute de tout le projet (S24.23) ; rien hors des toitures
 - L'application de bureau s'en sert pour sélectionner une toiture d'un clic en vue plan, quand le clic ne touche qu'une pièce ou rien (murs et objets gardent la priorité)
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S15.5
@@ -11152,6 +11152,7 @@ Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `opening_id` | texte ou `null` | non | Lucarne ou fenêtre de toit sous le point. |
 | `plane_index` | entier ou `null` (min 0) | non | Numéro du côté qui porte le pan sous le point. |
 | `roof_id` | texte ou `null` | non | Toiture sous le point, absente s'il n'y en a pas. |
 
@@ -12497,7 +12498,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
 | `mode` | `replace`, `add`, `remove`, `toggle` | non | `replace` (par défaut), `add`, `remove` ou `toggle`. |
-| `object_ids` | tableau de texte | oui | Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils) ou repères de désordre. |
+| `object_ids` | tableau de texte | oui | Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils), lucarnes, fenêtres de toit ou repères de désordre. |
 
 Sortie :
 

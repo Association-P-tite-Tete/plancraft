@@ -117,7 +117,7 @@
             "type": "string"
           },
           "object_id": {
-            "description": "Objet que la ligne désigne (`selection.set`) ; le toit pour une lucarne.",
+            "description": "Objet que la ligne désigne (`selection.set`).",
             "format": "uuid",
             "type": [
               "string",

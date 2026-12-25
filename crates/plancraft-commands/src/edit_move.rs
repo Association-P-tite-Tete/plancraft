@@ -51,6 +51,9 @@ enum Kind {
     },
     SlabOpening,
     Pipe,
+    /// Avant la toiture qui les porte.
+    Dormer,
+    RoofWindow,
     Roof,
     Room,
     /// En dernier : `edit.delete` retire les murs après ce qu'ils portent.
@@ -111,6 +114,14 @@ fn find(p: &Project, id: ProjectId) -> Option<Found> {
                 Kind::SlabOpening,
             ),
             (l.pipes.iter().any(|x| x.id == id), Kind::Pipe),
+            (
+                l.roofs.iter().any(|r| r.dormers.iter().any(|x| x.id == id)),
+                Kind::Dormer,
+            ),
+            (
+                l.roofs.iter().any(|r| r.windows.iter().any(|x| x.id == id)),
+                Kind::RoofWindow,
+            ),
             (l.roofs.iter().any(|x| x.id == id), Kind::Roof),
             (l.rooms.iter().any(|x| x.id == id), Kind::Room),
         ]
@@ -146,7 +157,7 @@ fn moves_with(p: &Project, id: ProjectId, f: Found, set: &BTreeSet<ProjectId>) -
                     })
             })
         }
-        Kind::Worktop | Kind::Roof | Kind::Room => false,
+        Kind::Worktop | Kind::Dormer | Kind::RoofWindow | Kind::Roof | Kind::Room => false,
     }
 }
 
@@ -839,6 +850,14 @@ fn delete_one(
         Kind::Pipe => {
             let i = crate::pipe::DeleteInput { doc, pipe_id: id };
             crate::pipe::PlumbPipeDelete.run(i, ws)?.inverse
+        }
+        Kind::Dormer => {
+            let i = crate::roof::DormerDeleteInput { doc, dormer_id: id };
+            crate::roof::DormerDelete.run(i, ws)?.inverse
+        }
+        Kind::RoofWindow => {
+            let i = crate::roof::WindowDeleteInput { doc, window_id: id };
+            crate::roof::RoofWindowDelete.run(i, ws)?.inverse
         }
         Kind::Roof => {
             let i = crate::roof::DeleteInput { doc, roof_id: id };
