@@ -64,6 +64,7 @@ elec-circuit-delete-summary = Supprime un circuit ; son numéro n'est pas redonn
 elec-circuit-assign-summary = Rattache des appareils à un circuit ; un appareil déjà rattaché quitte son circuit.
 elec-circuit-unassign-summary = Détache des appareils de leur circuit.
 elec-bom-summary = Nomenclature électrique : appareils par type, protections du tableau et longueurs de câble par section, pour le chiffrage.
+elec-autoplace-summary = Pose les prises, points lumineux et commandes qui manquent dans les pièces pour atteindre les minimums de la règle, sans toucher aux appareils existants.
 elec-check-summary = Contrôle l'installation électrique dessinée par rapport aux règles du pays à la date du projet : équipement des pièces, circuits spécialisés, points par circuit, protections.
 elec-check-finding-not-drawn = L'installation électrique n'est pas dessinée : elle n'est pas contrôlée.
 elec-check-finding-usage-undefined = Usage de { $name } non défini : seul le minimum commun à toutes les pièces est contrôlé. Choisissez son usage.

@@ -18,6 +18,22 @@ Select a device to change its type or height in **{{t:panel-inspector-name}}**.
 
 ![Electrical plan](/guide/captures/en/electricite.png)
 
+## Complete the electrics
+
+The software suggests the sockets, lights and switches missing in the rooms of the displayed level,
+based on the rules of your country.
+
+1. Give each room its use: bedroom, kitchen, living room…
+2. Open the **{{t:panel-checks-name}}** panel and click **{{t:panel-elec-autoplace}}**. In advanced
+   mode, the button is also in the **{{t:panel-elec-name}}** panel.
+3. The suggested devices appear dashed on the plan. Click **{{t:proposal-banner-apply}}** to place
+   them, or **{{t:proposal-banner-discard}}**.
+
+Your own devices are counted and do not move. A single undo removes everything that was placed. Then
+move whatever does not suit you. The switches placed are not connected to the lights: do it as shown
+below. Also check the bathrooms: distances around the shower or the bath
+are not checked.
+
 ## Connect a switch to its lights
 
 In advanced mode, choose **{{t:tool-elec-link}}** (L key), click the switch, then each point it
@@ -40,6 +56,6 @@ The **{{t:panel-checks-name}}** panel compares the project with the rules of you
 those for electrical installations: see [compliance](conformite.md). It does not replace the opinion
 of an electrician.
 
-Commands for an assistant: `elec.place`, `elec.link`, `elec.circuit.create`, `elec.list`.
+Commands for an assistant: `elec.place`, `elec.link`, `elec.autoplace`, `elec.circuit.create`, `elec.list`.
 
 See also: [plumbing](plomberie.md).

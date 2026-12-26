@@ -60,6 +60,7 @@ journal-done-edit-move = Objets déplacés
 journal-done-edit-paste = Objets collés
 journal-done-edit-restore = Objets rétablis
 journal-done-edit-rotate = Objets tournés
+journal-done-elec-autoplace = Électricité complétée
 journal-done-elec-circuit-assign = Appareils reliés au circuit
 journal-done-elec-circuit-create = Circuit créé
 journal-done-elec-circuit-delete = Circuit supprimé

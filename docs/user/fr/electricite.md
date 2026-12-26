@@ -18,6 +18,22 @@ Sélectionnez un appareil pour changer son type ou sa hauteur dans **{{t:panel-i
 
 ![Plan électrique](/guide/captures/fr/electricite.png)
 
+## Compléter l'électricité
+
+Le logiciel propose les prises, les points lumineux et les interrupteurs qui manquent dans les pièces
+du niveau affiché, d'après les règles de votre pays.
+
+1. Donnez son usage à chaque pièce : chambre, cuisine, séjour…
+2. Ouvrez le panneau **{{t:panel-checks-name}}** et cliquez **{{t:panel-elec-autoplace}}**. En mode
+   avancé, le bouton est aussi dans le panneau **{{t:panel-elec-name}}**.
+3. Les appareils proposés s'affichent en tireté sur le plan. Cliquez
+   **{{t:proposal-banner-apply}}** pour les poser, ou **{{t:proposal-banner-discard}}**.
+
+Vos appareils sont comptés et ne bougent pas. Une seule annulation retire toute la pose. Déplacez
+ensuite ce qui ne vous convient pas. Les interrupteurs posés ne sont pas reliés aux lampes : faites-le
+comme ci-dessous. Vérifiez aussi les salles d'eau : les distances autour de la douche
+ou de la baignoire ne sont pas contrôlées.
+
 ## Relier une commande à ses lampes
 
 En mode avancé, choisissez **{{t:tool-elec-link}}** (touche L), cliquez l'interrupteur, puis chaque
@@ -40,6 +56,6 @@ Le panneau **{{t:panel-checks-name}}** compare le projet aux règles de votre pa
 l'installation électrique : voir [conformité](conformite.md). Il ne remplace pas l'avis d'un
 électricien.
 
-Commandes pour un assistant : `elec.place`, `elec.link`, `elec.circuit.create`, `elec.list`.
+Commandes pour un assistant : `elec.place`, `elec.link`, `elec.autoplace`, `elec.circuit.create`, `elec.list`.
 
 Voir aussi : [plomberie](plomberie.md).

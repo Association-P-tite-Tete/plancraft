@@ -8,6 +8,7 @@
   import { onMount } from "svelte";
   import { api } from "../../../../desktop/ui/src/lib/api.js";
   import { USAGES, tree, selectedDevices, kindKey } from "./elec.js";
+  import Autoplace from "./Autoplace.svelte";
   import Diagram from "./Diagram.svelte";
 
   let { state: app, t, run } = $props();
@@ -107,6 +108,7 @@
   <h2>{t("panel-elec-name")}</h2>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if notice}<p class="notice" role="status">{notice}</p>{/if}
+  <Autoplace {app} {t} />
   {#if loaded && !panels.length}
     <p class="empty">{t("panel-elec-empty")}</p>
     <button type="button" data-elec-place-panel onclick={() => run(api.setTool("panel"))}>

@@ -5,6 +5,7 @@
   import ChecksList from "../../../../shared/ui/checks/ChecksList.svelte";
   import RulesCoverage from "../../../../shared/ui/checks/RulesCoverage.svelte";
   import DecencyTab from "../../../../shared/ui/checks/DecencyTab.svelte";
+  import Autoplace from "../../../../shared/ui/panels/elec/Autoplace.svelte";
   import { PLAN_VIEW, PROFILES, throttle, warningKey } from "../../../../shared/ui/checks/checks.js";
   import { api } from "../lib/api.js";
 
@@ -62,6 +63,10 @@
   });
 
   let shown = $derived((out?.findings ?? []).filter((f) => !source || f.source === source));
+
+  // S08.6 : des appareils manquent dans des pièces, ou rien n'est dessiné.
+  const PLACEABLE = ["not-drawn", "sockets", "worktop-sockets", "lights", "controls"].map((k) => `elec-check-finding-${k}`);
+  let incomplete = $derived(shown.some((f) => PLACEABLE.includes(f.message_key)));
 
   // S18.9 : le profil choisit les règles appliquées ; le contrôle repart avec l'historique.
   const setProfile = (value) => run(api.call("project.regulatory.set", { profile: value || null }));
@@ -141,6 +146,9 @@
     {#each out?.failed_checks ?? [] as f}
       <p class="error" data-checks-failed={f.source}>{t("panel-checks-failed", { source: f.source, code: f.code })}</p>
     {/each}
+    {#if incomplete}
+      <div class="autoplace"><Autoplace {app} {t} /></div>
+    {/if}
     <ChecksList findings={shown} {explained} lang={app.lang} {checked} {t} onPick={pick} onExplain={explain} />
     {#if out?.rules && (!source || source === "rules.check")}
       <RulesCoverage rules={out.rules} {regulatory} {explained} {t} onExplain={explain} />
@@ -156,5 +164,6 @@
   .tabs button[aria-selected="true"] { background: var(--surface-pressed); border-color: var(--accent); }
   .filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 4px 6px; font-size: 0.75rem; }
   .filters label { display: inline-flex; gap: 4px; align-items: center; }
+  .autoplace { padding: 4px 6px; }
   .warning { color: var(--warn); font-weight: 600; font-size: 0.75rem; margin: 6px 10px; }
 </style>
