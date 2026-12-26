@@ -5,7 +5,7 @@ import { render, fireEvent, waitFor } from "@testing-library/svelte";
 import SitePanel from "./panels/SitePanel.svelte";
 import { setBackend } from "./lib/api.js";
 import { appState } from "./fixtures.js";
-import { results, formatArea, northFromKey, northFromPointer, MAX_RESULTS } from "../../../shared/ui/site/site.js";
+import { FIRST_SUN, results, formatArea, northFromKey, northFromPointer, MAX_RESULTS } from "../../../shared/ui/site/site.js";
 import panelsData from "../../../../data/ui/panels.json";
 import { loader } from "../../../shared/ui/panels/registry.js";
 
@@ -185,14 +185,19 @@ describe("panneau Terrain (S24.15)", () => {
     setBackend((backend = engine({ site: { parcel, location: { lat: 47.3, lon: 5, timezone: "Europe/Paris" } } })));
     const { container } = mount();
     await waitFor(() => expect(container.querySelector("[data-site-lat]").value).toBe("47.3"));
-    const time = container.querySelector("[data-site-time]");
+    const [date, time] = ["date", "time"].map((k) => container.querySelector(`[data-site-${k}]`));
+    // Pas encore réglé : rien n'est montré comme un réglage, l'étude attend une date.
+    expect([date.value, time.value]).toEqual(["", ""]);
+    expect(container.querySelector("[data-site-sun-unset]").textContent).toBe("views-3d-sun-unset");
+    await fireEvent.input(container.querySelector("[data-site-dir]"), { target: { value: "/tmp/soleil" } });
+    expect(container.querySelector("[data-site-study]").disabled).toBe(true);
     await fireEvent.input(time, { target: { value: "15:30" } });
     await fireEvent.change(time);
-    await waitFor(() => expect(ui(backend.calls, "sun.set")).toEqual([{ datetime: "2026-06-21T15:30" }]));
-    await fireEvent.input(container.querySelector("[data-site-dir]"), { target: { value: "/tmp/soleil" } });
+    // L'heure seule : le jour est celui que propose la vue 3D.
+    await waitFor(() => expect(ui(backend.calls, "sun.set")).toEqual([{ datetime: `${FIRST_SUN[0]}T15:30` }]));
     await fireEvent.click(container.querySelector("[data-site-study]"));
     await waitFor(() => expect(container.querySelector("[data-site-images]")?.textContent).toBe("site-panel-study-done:2"));
-    expect(ui(backend.calls, "sun.study")[0]).toEqual({ date: "2026-06-21", from: "08:00", to: "20:00", step_min: 60, dir: "/tmp/soleil" });
+    expect(ui(backend.calls, "sun.study")[0]).toEqual({ date: FIRST_SUN[0], from: "08:00", to: "20:00", step_min: 60, dir: "/tmp/soleil" });
   });
 
   it("REQ-01 : adresse sans parcelle, dite sous la recherche", async () => {
@@ -268,7 +273,7 @@ describe("panneau Terrain (S24.15)", () => {
     backend.setSite({ parcel });
     await rerender(onDoc("doc-2"));
     await waitFor(() => expect(container.querySelector("[data-site-lon]").value).toBe(""));
-    expect(container.querySelector("[data-site-date]").value).toBe("2026-06-21");
+    expect(container.querySelector("[data-site-date]").value).toBe("");
     expect(container.querySelector("[data-site-plan-created]")).toBeNull();
     expect(container.querySelector("[data-site-setbacks]").disabled).toBe(true);
     // La latitude seule ne part pas avec la longitude de l'autre projet.
@@ -345,14 +350,24 @@ describe("panneau Terrain (S24.15)", () => {
     expect(ui(backend.calls, "site.set_location")).toHaveLength(0);
   });
 
-  it("REQ-10 : date du soleil annulée, la date par défaut revient", async () => {
+  it("REQ-10 : date du soleil annulée, les champs redeviennent vides", async () => {
     setBackend((backend = engine({ site: { sun: { datetime: "2026-12-21T09:30:00" } } })));
     const { container, rerender } = render(SitePanel, onDoc("doc-1", 5));
     await waitFor(() => expect(container.querySelector("[data-site-date]").value).toBe("2026-12-21"));
     backend.setSite({});
     await rerender(onDoc("doc-1", 4));
-    await waitFor(() => expect(container.querySelector("[data-site-date]").value).toBe("2026-06-21"));
-    expect(container.querySelector("[data-site-time]").value).toBe("12:00");
+    await waitFor(() => expect(container.querySelector("[data-site-date]").value).toBe(""));
+    expect(container.querySelector("[data-site-time]").value).toBe("");
+    // La date seule : l'heure est midi.
+    const date = container.querySelector("[data-site-date]");
+    // Année tapée chiffre à chiffre : une seule écriture, la bonne.
+    for (const value of ["0002-03-01", "0020-03-01", "0202-03-01"]) {
+      await fireEvent.input(date, { target: { value } });
+      await fireEvent.change(date);
+    }
+    await fireEvent.input(date, { target: { value: "2026-03-01" } });
+    await fireEvent.change(date);
+    await waitFor(() => expect(ui(backend.calls, "sun.set")).toEqual([{ datetime: "2026-03-01T12:00" }]));
   });
 
   it("étude de l'ancien projet : son résultat n'apparaît pas dans le nouveau", async () => {

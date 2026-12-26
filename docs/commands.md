@@ -178,7 +178,7 @@ Sortie :
 
 Aucun champ.
 
-Erreurs : `annotation_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`.
+Erreurs : `annotation_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`.
 
 Schéma : [`commands/annotation.delete.schema.json`](commands/annotation.delete.schema.json)
 
@@ -211,7 +211,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `annotation_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`, `view_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `object_not_found`, `view_not_found`.
 
 Schéma : [`commands/annotation.leader.schema.json`](commands/annotation.leader.schema.json)
 
@@ -298,7 +298,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `annotation_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `view_not_found`.
 
 Schéma : [`commands/annotation.text.schema.json`](commands/annotation.text.schema.json)
 
@@ -334,7 +334,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `annotation_id` | texte | oui |  |
 
-Erreurs : `annotation_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`.
+Erreurs : `annotation_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `object_not_found`.
 
 Schéma : [`commands/annotation.update.schema.json`](commands/annotation.update.schema.json)
 
@@ -2426,7 +2426,7 @@ Sortie :
 | `dimension_id` | texte | oui |  |
 | `value` | nombre | oui | Valeur mesurée : mm (linéaire, rayon) ou degrés (angulaire). |
 
-Erreurs : `anchor_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+Erreurs : `anchor_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `view_not_found`.
 
 Schéma : [`commands/dimension.create.schema.json`](commands/dimension.create.schema.json)
 
@@ -2448,7 +2448,7 @@ Sortie :
 
 Aucun champ.
 
-Erreurs : `command_not_found`, `dimension_not_found`, `doc_not_found`, `invalid_input`.
+Erreurs : `command_not_found`, `dimension_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`.
 
 Schéma : [`commands/dimension.delete.schema.json`](commands/dimension.delete.schema.json)
 
@@ -2535,6 +2535,8 @@ Schéma : [`commands/dimension.temporary.schema.json`](commands/dimension.tempor
 **write** : Modifie le décalage, le texte forcé ou l'orientation d'une cote manuelle.
 
 - En bref : entrée `{doc, dimension_id, offset_mm?, override_text?: texte|null, orientation?}` ; sortie `{dimension_id}` ; inverse : `dimension.restore`
+- Une orientation qui mesurerait zéro est refusée (`dimension_empty`) : la cote ne se verrait plus
+- Calque des cotes verrouillé : `dimension.create`, `dimension.update`, `dimension.delete` et `level_mark.create` sont refusés (`layer_locked`) ; une cote part quand même avec le mur qu'elle mesure, et la cotation automatique se règle toujours. De même, calque des textes verrouillé, pour `annotation.text`, `annotation.leader`, `annotation.update`, `annotation.delete` et `legend.create`
 - Story : S07.2
 
 Entrée :
@@ -2553,7 +2555,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `dimension_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `dimension_not_found`, `doc_not_found`, `invalid_input`.
+Erreurs : `command_not_found`, `dimension_empty`, `dimension_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`.
 
 Schéma : [`commands/dimension.update.schema.json`](commands/dimension.update.schema.json)
 
@@ -6868,7 +6870,7 @@ Sortie :
 | `entries` | tableau de LegendEntry | oui | Entrées au moment de la création ; elles suivent ensuite les symboles de la vue. |
 | `legend_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `view_not_found`.
 
 Schéma : [`commands/legend.create.schema.json`](commands/legend.create.schema.json)
 
@@ -7089,7 +7091,7 @@ Sortie :
 | `elevation_mm` | nombre | oui | Altitude par rapport au zéro du projet, en mm. |
 | `mark_id` | texte | oui |  |
 
-Erreurs : `anchor_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+Erreurs : `anchor_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `view_not_found`.
 
 Schéma : [`commands/level_mark.create.schema.json`](commands/level_mark.create.schema.json)
 

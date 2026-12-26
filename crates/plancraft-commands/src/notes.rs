@@ -12,13 +12,14 @@
 use std::collections::BTreeMap;
 
 use plancraft_model::{
-    LeaderAnnotation, LeaderTarget, Legend, Level, PipeNetwork, Project, ProjectId, TextAlign,
-    TextAnnotation, ViewAnnotations,
+    LayerCategory, LeaderAnnotation, LeaderTarget, Legend, Level, PipeNetwork, Project, ProjectId,
+    TextAlign, TextAnnotation, ViewAnnotations,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::file::Nothing;
+use crate::layer::check_unlocked;
 use crate::project::Workspace;
 use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry};
 
@@ -378,7 +379,12 @@ impl CommandInfo for AnnotationText {
     type Output = AnnotationOutput;
     const NAME: &'static str = "annotation.text";
     const SUMMARY_KEY: &'static str = "annotation-text-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found", "invalid_input"];
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "view_not_found",
+        "layer_locked",
+        "invalid_input",
+    ];
 }
 impl Mutation<Workspace> for AnnotationText {
     fn run(
@@ -391,6 +397,7 @@ impl Mutation<Workspace> for AnnotationText {
         let key = view_key(ws, &input.doc, &input.view_id)?;
         let inverse = restore(ws, &input.doc)?;
         let id = input.annotation_id.unwrap_or_else(|| ws.new_id());
+        check_unlocked(ws, &input.doc, LayerCategory::Text, id)?;
         let p = &mut ws.doc_mut(&input.doc)?.project;
         p.annotations
             .entry(key)
@@ -498,6 +505,7 @@ impl CommandInfo for AnnotationLeader {
         "doc_not_found",
         "view_not_found",
         "object_not_found",
+        "layer_locked",
         "invalid_input",
     ];
 }
@@ -518,6 +526,7 @@ impl Mutation<Workspace> for AnnotationLeader {
         )?;
         let inverse = restore(ws, &input.doc)?;
         let id = input.annotation_id.unwrap_or_else(|| ws.new_id());
+        check_unlocked(ws, &input.doc, LayerCategory::Text, id)?;
         let p = &mut ws.doc_mut(&input.doc)?.project;
         p.annotations
             .entry(key)
@@ -587,7 +596,12 @@ impl CommandInfo for LegendCreate {
     type Output = LegendOutput;
     const NAME: &'static str = "legend.create";
     const SUMMARY_KEY: &'static str = "legend-create-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found", "invalid_input"];
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "view_not_found",
+        "layer_locked",
+        "invalid_input",
+    ];
 }
 impl Mutation<Workspace> for LegendCreate {
     fn run(
@@ -600,6 +614,7 @@ impl Mutation<Workspace> for LegendCreate {
         let key = view_key(ws, &input.doc, &input.view_id)?;
         let inverse = restore(ws, &input.doc)?;
         let id = input.legend_id.unwrap_or_else(|| ws.new_id());
+        check_unlocked(ws, &input.doc, LayerCategory::Text, id)?;
         let legend = Legend {
             id,
             point: input.point,
@@ -678,6 +693,7 @@ impl CommandInfo for AnnotationUpdate {
         "doc_not_found",
         "annotation_not_found",
         "object_not_found",
+        "layer_locked",
         "invalid_input",
     ];
 }
@@ -804,6 +820,7 @@ impl Mutation<Workspace> for AnnotationUpdate {
         if !found {
             return Err(annotation_not_found(id));
         }
+        check_unlocked(ws, &input.doc, LayerCategory::Text, id)?;
         Ok(Done {
             output: AnnotationOutput { annotation_id: id },
             inverse,
@@ -828,7 +845,8 @@ impl CommandInfo for AnnotationDelete {
     type Output = Nothing;
     const NAME: &'static str = "annotation.delete";
     const SUMMARY_KEY: &'static str = "annotation-delete-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "annotation_not_found"];
+    const ERRORS: &'static [&'static str] =
+        &["doc_not_found", "annotation_not_found", "layer_locked"];
 }
 impl Mutation<Workspace> for AnnotationDelete {
     fn run(&self, input: DeleteInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
@@ -847,6 +865,7 @@ impl Mutation<Workspace> for AnnotationDelete {
             return Err(annotation_not_found(id));
         }
         p.annotations.retain(|_, va| !va.is_empty());
+        check_unlocked(ws, &input.doc, LayerCategory::Text, id)?;
         Ok(Done {
             output: Nothing {},
             inverse,

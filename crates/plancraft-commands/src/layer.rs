@@ -68,6 +68,25 @@ pub fn is_locked(p: &Project, id: ProjectId, kind: &str) -> bool {
     layer.is_some_and(|l| l.locked)
 }
 
+/// Refuse de créer, modifier ou supprimer une cote ou un texte `id` quand le calque de sa
+/// `category` est verrouillé (S01.5/REQ-06). Appelé par leurs commandes, pas par [`guard`] : une
+/// cote part avec le mur qu'elle mesure, et annuler doit la remettre. Rétablir et rejouer passent :
+/// l'opération a déjà été acceptée.
+pub(crate) fn check_unlocked(
+    ws: &Workspace,
+    doc: &str,
+    category: LayerCategory,
+    id: ProjectId,
+) -> Result<(), CommandError> {
+    if ws.replaying() {
+        return Ok(());
+    }
+    match ws.doc(doc)?.project.default_layer(category) {
+        Some(l) if l.locked => Err(layer_locked(l, id)),
+        _ => Ok(()),
+    }
+}
+
 /// Contrôle du verrou (S01.5/REQ-06), commun à toutes les commandes modifiantes : un objet d'un
 /// calque verrouillé ne peut être ni modifié, ni supprimé, ni créé. Les pièces et planchers
 /// recalculés à la suite d'une commande ne comptent pas (le contrôle passe avant).
