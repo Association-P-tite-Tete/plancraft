@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/svelte";
 import App from "./App.svelte";
 import { setBackend } from "./lib/api.js";
-import { appState, fakeBackend } from "./fixtures.js";
+import { appState, fakeBackend, phasesFixture } from "./fixtures.js";
 
 let backend;
 beforeEach(() => {
@@ -20,14 +20,29 @@ describe("barre d'outils", () => {
     expect(backend.calls).toContainEqual(["ui_set_tool", { name: "wall" }]);
     rail.unmount();
     const { container } = render(App, { panel: "toolbar" });
-    await waitFor(() => expect(container.querySelector("[data-tool=select]")).toBeTruthy());
-    const select = container.querySelector("[data-level]");
-    expect(select.value).toBe("L1");
-    expect([...select.options].map((o) => o.textContent)).toEqual(["Rez-de-chaussée", "Étage"]);
-    await fireEvent.change(select, { target: { value: "L0" } });
+    await waitFor(() => expect(container.querySelector("[data-levels]")).toBeTruthy());
+    const levels = [...container.querySelectorAll("[data-level-pick]")];
+    expect(levels.map((b) => b.textContent.trim())).toEqual(["Rez-de-chaussée", "Étage"]);
+    expect(levels.map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
+    await fireEvent.click(levels[0]);
     expect(backend.calls).toContainEqual(["ui_set_level", { levelId: "L0" }]);
     await fireEvent.click(container.querySelector("[data-action=undo]"));
     expect(backend.calls).toContainEqual(["ui_action", { name: "undo" }]);
+  });
+
+  it("S24.25/REQ-01 : projet, niveaux, phase, mode, annuler, rétablir et Exporter, dans cet ordre", async () => {
+    const s = appState();
+    s.status = { ...s.status, mode: "simple", phases: { ...phasesFixture(), active_phase: "new" } };
+    backend = fakeBackend(s);
+    setBackend(backend);
+    const { container } = render(App, { panel: "toolbar" });
+    await waitFor(() => expect(container.querySelector("[data-action=export]")).toBeTruthy());
+    const parts = ["[data-project-name]", "[data-levels]", "[data-active-phase]", "[data-mode]", "[data-action=undo]", "[data-action=redo]", "[data-action=export]"];
+    const found = [...container.querySelectorAll(parts.join())];
+    expect(found.map((el) => parts.findIndex((p) => el.matches(p)))).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(found[0].textContent).toBe("Maison");
+    await fireEvent.click(found[6]);
+    expect(backend.calls).toContainEqual(["ui_action", { name: "export" }]);
   });
 
   it("affiche l'indicateur « assistant connecté » (REQ-14)", async () => {
@@ -101,7 +116,10 @@ describe("inspecteur", () => {
 describe("journal et barre d'état", () => {
   it("le journal montre commande et origine (REQ-04)", async () => {
     const { container } = render(App, { panel: "side" });
-    await waitFor(() => expect(container.querySelector("code[data-command='wall.create']")).toBeTruthy());
+    await waitFor(() => expect(container.querySelector(".summary[data-command='wall.create']")).toBeTruthy());
+    // S24.25/REQ-08 : le résumé se lit, le nom de la commande est dans l'infobulle.
+    expect(container.querySelector("[data-command='wall.create']").title).toBe("wall.create");
+    expect(container.querySelector(".op").textContent).not.toContain("wall.create");
     expect(container.textContent).toContain("assistant");
   });
 
@@ -166,7 +184,7 @@ describe("bibliothèque (S14.4)", () => {
 
   it("affiche l'aide de l'outil de pose", async () => {
     setBackend(fakeBackend(appState({ status: { ...appState().status, tool: "place" } })));
-    const { container } = render(App, { panel: "toolbar" });
+    const { container } = render(App, { panel: "commandbar" });
     await waitFor(() => expect(container.querySelector("[data-hint=place]")).toBeTruthy());
   });
 });
@@ -179,11 +197,13 @@ describe("modes simple et avancé (S14.3)", () => {
     const b = fakeBackend(s);
     setBackend(b);
     const { container } = render(App, { panel: "toolbar" });
-    await waitFor(() => expect(container.querySelector("[data-tool=select]")).toBeTruthy());
-    expect(container.querySelector("[data-tool=wall]")).toBeNull();
-    const toggle = container.querySelector("[data-mode=simple]");
-    expect(toggle.textContent).toContain("Passer en mode Avancé");
-    await fireEvent.click(toggle);
+    await waitFor(() => expect(container.querySelector("[data-mode=simple]")).toBeTruthy());
+    const modes = [...container.querySelectorAll("[data-set-mode]")];
+    expect(modes.map((m) => [m.textContent.trim(), m.getAttribute("aria-pressed")])).toEqual([["Simple", "true"], ["Avancé", "false"]]);
+    // Le mode en cours ne se redemande pas.
+    await fireEvent.click(modes[0]);
+    expect(b.calls.some(([c]) => c === "ui_set_mode")).toBe(false);
+    await fireEvent.click(modes[1]);
     expect(b.calls).toContainEqual(["ui_set_mode", { mode: "advanced" }]);
   });
 

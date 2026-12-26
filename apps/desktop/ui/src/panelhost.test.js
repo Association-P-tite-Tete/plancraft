@@ -104,8 +104,13 @@ describe("hôte de panneaux (S24.2)", () => {
   });
 
   it("REQ-09 : fermer le Journal enregistre la disposition par ui.layout.set", async () => {
+    const s = appState();
+    s.layout = { ...defaultLayout(), active: { right: "journal" } };
+    setBackend((backend = fakeBackend(s)));
     const { container } = render(App, { panel: "side" });
     await waitFor(() => expect(container.querySelector("[data-panel-close=journal]")).toBeTruthy());
+    // S24.25/REQ-07 : un seul bouton « fermer », sur l'onglet actif.
+    expect(container.querySelectorAll("[data-panel-close]")).toHaveLength(1);
     await fireEvent.click(container.querySelector("[data-panel-close=journal]"));
     const set = backend.calls.find(([c, a]) => c === "ui_call" && a.command === "ui.layout.set");
     expect(set[1].args.slots.right).toEqual(["outline", "inspector", "library"]);

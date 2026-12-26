@@ -821,8 +821,8 @@ fn ui_key(shell: tauri::State<'_, Arc<Shell>>, key: String) -> Result<(), String
 }
 
 /// Zones de la fenêtre dans l'ordre de F6 : rail et palette, vue (son relais clavier est dans la
-/// barre des onglets), barre de commande, panneaux, barre d'outils.
-const REGIONS: [&str; 5] = ["rail", "views", "commandbar", "side", "toolbar"];
+/// barre des onglets), barre de commande, panneaux, barre d'état, barre du haut.
+const REGIONS: [&str; 6] = ["rail", "views", "commandbar", "side", "status", "toolbar"];
 
 /// Zone suivante après `from`, ou la précédente (`back`).
 fn next_region(from: &str, back: bool) -> &'static str {

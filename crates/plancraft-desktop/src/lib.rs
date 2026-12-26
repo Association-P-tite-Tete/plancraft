@@ -4210,8 +4210,13 @@ impl Desktop {
             .unwrap_or_default()
     }
 
-    /// Résumé traduit d'une commande, pour le journal.
+    /// Résumé traduit d'une action faite, pour le journal : « Mur créé » (S24.25/REQ-08), à
+    /// défaut le début du résumé de sa commande.
     fn command_summary(&self, command: &str) -> String {
+        let done = journal::done_key(command);
+        if i18n::has_key(&self.lang, &done) {
+            return i18n::translate(&self.lang, &done, &Default::default());
+        }
         match self.summaries.get(command) {
             Some(key) => {
                 journal::short_summary(&i18n::translate(&self.lang, key, &Default::default()))
@@ -4454,6 +4459,9 @@ pub fn ui_strings(lang: &str) -> BTreeMap<String, String> {
     if let Some(m) = plancraft_i18n::messages(lang) {
         out.extend(m);
     }
-    out.retain(|k, _| UI_PREFIXES.iter().any(|p| k.starts_with(p)));
+    // Les résumés du journal arrivent avec ses lignes.
+    out.retain(|k, _| {
+        UI_PREFIXES.iter().any(|p| k.starts_with(p)) && !k.starts_with(journal::DONE)
+    });
     out
 }

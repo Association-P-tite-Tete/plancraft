@@ -159,11 +159,11 @@
   .wizard { display: grid; gap: var(--space-3, 12px); max-width: 480px; margin: 0 auto; padding: var(--space-4, 16px); }
   h1 { font-size: 1.2rem; margin: 0; }
   .steps { display: flex; gap: 12px; list-style: none; padding: 0; margin: 0; font-size: 0.85rem; color: var(--muted); }
-  .steps .current { color: var(--ink, #111); font-weight: 600; }
-  .steps .done { color: var(--accent, #2563eb); }
+  .steps .current { color: var(--ink); font-weight: 600; }
+  .steps .done { color: var(--accent); }
   label { display: grid; gap: 4px; }
   label.check, fieldset label:has(input[type="radio"]) { grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; }
-  fieldset { display: grid; gap: 8px; border: 1px solid var(--line, #ddd); border-radius: var(--radius-2, 6px); }
+  fieldset { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: var(--radius-medium); }
   .reason { color: var(--warn); margin: 0; font-size: 0.85rem; }
   .actions { display: flex; gap: 8px; justify-content: flex-end; }
   small { color: var(--muted); }

@@ -406,7 +406,7 @@ fn s14_3_mode_simple_dans_l_interface() {
     assert_eq!(st.mode, "simple");
     assert_eq!(st.tools, vec!["select", "wall", "partition", "place"]);
     assert_eq!(st.tool, "wall", "outil visible gardé");
-    assert!(d.strings().contains_key("mode-toggle"));
+    assert!(d.strings().contains_key("mode-advanced"));
 
     // REQ-04 / REQ-09 : l'alignement est masqué, le repère signale sa valeur particulière.
     let form = d.inspector().unwrap().unwrap();
@@ -1111,10 +1111,7 @@ fn s14_11_journal_survol_et_retour_cible() {
     assert!(rows
         .iter()
         .all(|r| r.command == "wall.create" && r.origin == "user"));
-    assert_eq!(
-        rows[0].summary,
-        "Trace des murs droits suivant une ligne de points"
-    );
+    assert_eq!(rows[0].summary, "Mur créé");
     // REQ-06 : survol de la deuxième opération → son mur est surligné.
     let hovered = d.hover_op(Some(&rows[1].op_id));
     assert!(hovered.iter().any(|h| h.to_string() == ids[1]));
@@ -1499,4 +1496,32 @@ fn s03_11_outils_d_edition_des_murs() {
     let w = walls(&mut d);
     let m = w.iter().find(|w| w["wall_id"] == json!(main)).unwrap();
     assert_eq!(m["start"], json!([0.0, 500.0]));
+}
+
+/// S24.25/REQ-08 : chaque commande qui modifie le projet a son résumé d'action faite, dans
+/// chaque langue, et aucun résumé ne vise une commande disparue.
+#[test]
+fn s24_25_req08_un_resume_par_action() {
+    use plancraft_desktop::journal::{done_key, DONE};
+    use std::collections::BTreeSet;
+    let registry = plancraft_render::command::registry();
+    let mut ws = plancraft_commands::Workspace::new(Arc::new(SystemEnv::default()));
+    let expected: BTreeSet<String> = registry
+        .names()
+        .into_iter()
+        .filter(|name| {
+            let input = json!({ "name": name });
+            let d = registry.execute("command.describe", input, &mut ws);
+            d.unwrap().output["kind"] == "write"
+        })
+        .map(done_key)
+        .collect();
+    for lang in plancraft_i18n::languages() {
+        let texts: BTreeSet<String> = plancraft_i18n::keys(lang)
+            .into_iter()
+            .filter(|k| k.starts_with(DONE))
+            .map(str::to_owned)
+            .collect();
+        assert_eq!(texts, expected, "{lang}");
+    }
 }

@@ -66,6 +66,6 @@
   th { text-align: left; color: var(--muted); font-weight: normal; padding: 2px 4px; }
   td { padding: 2px 4px; border-top: 1px solid var(--line); vertical-align: top; }
   .num { text-align: right; white-space: nowrap; }
-  .swatch { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; }
+  .swatch { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: var(--radius-small); }
   .unassigned { color: var(--muted); padding: 0 10px; font-size: 0.75rem; }
 </style>

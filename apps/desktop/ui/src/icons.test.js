@@ -89,7 +89,9 @@ describe("composant Icône", () => {
     expect(container.querySelector("[data-action=undo] [role=img]").getAttribute("aria-label")).toBe(
       "icon-undo-name",
     );
-    expect(container.querySelector("[data-tool=select] [data-icon=select] svg")).toBeTruthy();
-    expect(container.querySelector(".toolbar img, [data-tool] img")).toBeNull();
+    expect(container.querySelector("img")).toBeNull();
+    const bar = render(App, { panel: "commandbar" });
+    await waitFor(() => expect(bar.container.querySelector("[data-tool=select] [data-icon=select] svg")).toBeTruthy());
+    expect(bar.container.querySelector("img")).toBeNull();
   });
 });

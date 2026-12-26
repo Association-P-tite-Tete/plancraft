@@ -407,7 +407,7 @@
       </ul>
     {/if}
   </main>
-  <div class="proposal" data-region="proposal"><App panel="proposal" /></div>
+  <div class="proposal" data-region="commandbar"><App panel="commandbar" inlineField={false} /></div>
   {#if menu}
     <ContextMenu
       entries={menu.entries}
@@ -419,7 +419,7 @@
     />
   {/if}
   <aside class="side" aria-label={t("menu-view-panels")} data-region="side"><App panel="side" /></aside>
-  <footer class="status"><App panel="status" /></footer>
+  <footer class="status" data-region="status"><App panel="status" /></footer>
   {#if prefsOpen}
     <div class="modal" role="dialog" aria-modal="true" aria-label={t("prefs-title")} data-prefs-modal>
       <App panel="prefs" />
@@ -436,8 +436,9 @@
 <style>
   .web {
     display: grid;
-    grid-template-columns: clamp(220px, 17rem, 30vw) minmax(0, 1fr) clamp(320px, 24.6rem, 35vw);
-    grid-template-rows: auto minmax(44px, auto) auto minmax(0, 1fr) auto minmax(26px, auto);
+    /* Mêmes largeurs qu'au bureau (layout.rs) ; `rem` suit le texte agrandi. */
+    grid-template-columns: clamp(220px, 20vw + 22.154rem - 288px, min(22.154rem, 30vw)) minmax(0, 1fr) clamp(320px, 31.25vw + 30.769rem - 400px, min(30.769rem, 35vw));
+    grid-template-rows: auto minmax(56px, auto) auto minmax(0, 1fr) auto minmax(30px, auto);
     grid-template-areas: "files files files" "toolbar toolbar toolbar" "rail viewtabs side" "rail view side" "rail proposal side" "status status status";
     height: 100vh;
   }

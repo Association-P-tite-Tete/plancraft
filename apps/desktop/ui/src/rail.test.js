@@ -79,7 +79,7 @@ describe("rail des métiers (S14.9)", () => {
     expect(rail.container.querySelector("[data-tool=partition]").getAttribute("aria-pressed")).toBe("true");
     rail.unmount();
     setBackend(fakeBackend(appState(s)));
-    const bar = render(App, { panel: "toolbar" });
+    const bar = render(App, { panel: "commandbar" });
     await waitFor(() => expect(bar.container.querySelector("[data-active-tool=partition]")).toBeTruthy());
   });
 

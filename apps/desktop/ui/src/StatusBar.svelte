@@ -1,6 +1,8 @@
 <script>
-  // Barre d'état (S14.1/REQ-02) : projet, état d'enregistrement, échelle, zoom, curseur.
+  // Barre d'état (S14.1/REQ-02) : projet, état d'enregistrement, échelle, zoom, curseur, et
+  // légende des phases (S14.12), qui choisit ce que montre la vue.
   import { api } from "./lib/api.js";
+  import PhaseLegend from "../../../shared/ui/phase/PhaseLegend.svelte";
   import { activate, open } from "../../../shared/ui/panels/layout.js";
   let { state, t, run } = $props();
   // Toitures dessinées autrement que réglées : un clic les montre et ouvre leurs propriétés, où
@@ -35,8 +37,9 @@
 {#if s.phases?.banner}<strong class="banner" data-phase-banner>{t(s.phases.banner)}</strong>{/if}
 {#if s.dropping}<strong data-dropping>{t(s.dropping)}</strong>{/if}
 <span class="spacer"></span>
+<PhaseLegend phases={s.phases} toolState={s.tool_state} {t} onView={(phase) => run(api.setViewPhase(phase))} />
 <span>{t("status-commands", { count: s.log_len })}</span>
 
 <style>
-  .alert { flex: none; min-height: 24px; padding: 0 8px; border: 1px solid var(--warn); border-radius: 999px; background: transparent; color: var(--warn); font: inherit; font-weight: 600; cursor: pointer; }
+  .alert { flex: none; min-height: 24px; padding: 0 8px; border: 1px solid var(--warn); border-radius: var(--radius-round); background: transparent; color: var(--warn); font: inherit; font-weight: 600; cursor: pointer; }
 </style>
