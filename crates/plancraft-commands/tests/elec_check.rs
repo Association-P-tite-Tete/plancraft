@@ -783,6 +783,8 @@ fn circuit_des_prises_de_cuisine_ouverte() {
     t.circuit(&panel, "sockets", json!({}), &[living, worktop.clone()]);
     let c = t.check();
     assert_eq!(gap(&c, "kitchen_circuit"), Some((0.0, 6.0)));
+    let found = find(&c, "kitchen_circuit")[0]["found"].as_f64().unwrap();
+    assert!(found.is_sign_positive(), "affiché « -0 »");
     assert_eq!(find(&c, "kitchen_circuit")[0]["severity"], "warning");
     t.run("elec.circuit.unassign", json!({"device_ids": [worktop]}));
     t.circuit(&panel, "worktop_sockets", json!({}), &[worktop]);

@@ -192,12 +192,22 @@ fn escalier_de_logement_neuf() {
 fn sans_profil_annonce() {
     let mut t = T::townhouse();
     t.run("project.regulatory.set", json!({ "profile": null }));
+    // Avertissements généraux ; ceux repris d'un contrôle ont une `source`.
+    let general = |out: &Value| -> Vec<String> {
+        out["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|w| w["source"].is_null())
+            .map(|w| w["code"].as_str().unwrap().to_owned())
+            .collect()
+    };
     let out = t.run("checks.run", json!({}));
-    assert_eq!(codes(&out), ["profile_missing"]);
+    assert_eq!(general(&out), ["profile_missing"]);
     assert!(!of_rule(&out, STAIR).is_empty());
     t.run("project.regulatory.set", json!({ "profile": "renovation" }));
     let out = t.run("checks.run", json!({}));
-    assert_eq!(codes(&out), Vec::<&str>::new());
+    assert!(general(&out).is_empty(), "{out}");
     assert!(of_rule(&out, STAIR).is_empty());
 }
 

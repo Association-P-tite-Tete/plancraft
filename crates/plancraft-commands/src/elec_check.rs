@@ -603,7 +603,8 @@ fn check_dedicated(
                 continue;
             }
             let sum = |v: &mut dyn Iterator<Item = &ElecDevice>| -> f64 {
-                v.map(|d| socket_count(rooms, d.quantity)).sum()
+                // Pas `sum()` : une somme vide y vaut -0.
+                v.fold(0.0, |n, d| n + socket_count(rooms, d.quantity))
             };
             let all = sum(&mut sockets.iter().copied());
             let required = room_needs(rooms, p, level, room)
