@@ -30,7 +30,7 @@ struct T {
 }
 
 impl T {
-    /// Pièce intérieure `w` × `h` (faces en x = 0, x = w, y = 0, y = h), d'usage `usage`.
+    /// Pièce intérieure `w` × `h` (faces en x = 0, x = w, y = 0, y = h), d'usage `usage` (vide : sans usage).
     fn new(w: f64, h: f64, usage: &str) -> Self {
         let reg = registry();
         let mut ws = Workspace::new(Arc::new(TestEnv(AtomicU64::new(1))));
@@ -66,7 +66,9 @@ impl T {
             .collect();
         t.room = t.run("room.list", json!({}))["rooms"][0]["room_id"].clone();
         let room = t.room.clone();
-        t.run("room.update", json!({"room_id": room, "usage": usage}));
+        if !usage.is_empty() {
+            t.run("room.update", json!({"room_id": room, "usage": usage}));
+        }
         t
     }
     fn exec(&mut self, name: &str, mut input: Value) -> Result<Value, CommandError> {
@@ -419,4 +421,146 @@ fn cloison_et_mur_demoli() {
         .unwrap()
         .iter()
         .all(|f| f["key"] != "sockets" && f["key"] != "controls"));
+}
+
+/// Avertissement `code` : ses paramètres.
+fn noted<'a>(out: &'a Value, code: &str) -> Option<&'a Value> {
+    out["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|w| w["code"] == code)
+        .map(|w| &w["params"])
+}
+
+/// Murs doublés avant ou après la pose : toutes les prises sont proposées, et comptées ensuite.
+#[test]
+fn murs_doubles() {
+    for before in [true, false] {
+        let mut t = T::new(3500.0, 3000.0, "bedroom");
+        t.door();
+        let line = |t: &mut T| {
+            for w in t.walls.clone() {
+                t.run(
+                    "lining.create",
+                    json!({"wall_id": w, "side": "left", "mode": "glued", "insulation": 100, "board": 12.5}),
+                );
+            }
+        };
+        if before {
+            line(&mut t);
+        }
+        let out = t.autoplace(json!({}));
+        assert_eq!(of_type(&out, "socket").len(), 3, "{out}");
+        assert_eq!(of_type(&out, "switch").len(), 1);
+        if !before {
+            line(&mut t);
+        }
+        assert!(t.autoplace(json!({}))["placed"]
+            .as_array()
+            .unwrap()
+            .is_empty());
+        let c = t.run("elec.check", json!({}));
+        assert!(c["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|f| f["key"] != "sockets" && f["key"] != "controls"));
+    }
+}
+
+/// REQ-03 : rien derrière une bibliothèque ni derrière un meuble bas ; un meuble bas ne gêne pas
+/// une commande posée plus haut.
+#[test]
+fn murs_libres_de_meubles() {
+    let mut t = T::new(4000.0, 3000.0, "bedroom");
+    t.door();
+    let l0 = t.l0.clone();
+    // Bibliothèque sur tout le mur du haut, meuble bas sur tout celui de gauche.
+    for (item, point, rot, size) in [
+        ("bookcase", [2000, 2850], 180, [3900, 300, 2000]),
+        ("sideboard", [200, 1500], 270, [2900, 400, 800]),
+    ] {
+        let id = t.run(
+            "library.place",
+            json!({"level_id": l0, "item_id": item, "point": point, "rotation_deg": rot}),
+        )["object_id"]
+            .clone();
+        t.run("object.resize", json!({"object_id": id, "size_mm": size}));
+    }
+    let out = t.autoplace(json!({}));
+    assert_eq!(of_type(&out, "socket").len(), 3, "{out}");
+    for d in t.devices().iter().filter(|d| d["kind"] == "socket") {
+        let w = d["wall"]["wall_id"].as_str().unwrap();
+        assert!(
+            w == t.walls[0] || w == t.walls[1],
+            "derrière un meuble : {d}"
+        );
+    }
+}
+
+/// Une colonne côté poignée : la commande n'est pas posée derrière elle.
+#[test]
+fn commande_pas_derriere_une_colonne() {
+    let mut t = T::new(4000.0, 3000.0, "kitchen");
+    t.door();
+    let l0 = t.l0.clone();
+    t.run(
+        "kitchen.cabinet.place",
+        json!({"level_id": l0, "kind": "tall", "point": [1700, 0], "width_mm": 600}),
+    );
+    let placed = t.ws.docs[&t.doc].project.levels[0].cabinets[0].clone();
+    assert!(placed.wall.is_some(), "colonne adossée au mur de la porte");
+    t.autoplace(json!({"kinds": ["switch"]}));
+    let d = t.devices();
+    assert_eq!(d.len(), 1);
+    let x = d[0]["point"][0].as_f64().unwrap();
+    let on_door_wall = d[0]["wall"]["wall_id"] == json!(t.walls[0]);
+    assert!(
+        !(on_door_wall && (1400.0..=2000.0).contains(&x)),
+        "derrière la colonne : {x}"
+    );
+}
+
+/// Identifiants imposés répétés ou déjà pris : refusés, rien n'est posé.
+#[test]
+fn identifiants_imposes() {
+    let mut t = T::new(3500.0, 3000.0, "bedroom");
+    let id = "01900000-0000-7000-8000-0000000000aa";
+    let e = t
+        .exec("elec.autoplace", json!({"device_ids": [id, id]}))
+        .unwrap_err();
+    assert_eq!(
+        (e.code.as_str(), e.path.as_str()),
+        ("invalid_input", "/device_ids/1")
+    );
+    assert!(t.devices().is_empty());
+    let taken = t.walls[0].clone();
+    let e = t
+        .exec("elec.autoplace", json!({"device_ids": [taken]}))
+        .unwrap_err();
+    assert_eq!(e.path, "/device_ids/0");
+    t.autoplace(json!({"device_ids": [id], "kinds": ["light"]}));
+    assert_eq!(t.devices()[0]["id"], id);
+}
+
+/// Pièce sans usage et salle d'eau : la réserve est dite au moment de proposer.
+#[test]
+fn reserves_dites() {
+    let mut t = T::new(6000.0, 5000.0, "");
+    let out = t.autoplace(json!({}));
+    assert_eq!(of_type(&out, "socket").len(), 1);
+    assert!(noted(&out, "room_usage_undefined").unwrap()["rooms"].is_string());
+    assert!(noted(&out, "bathroom_zones_unchecked").is_none());
+    let again = t.autoplace(json!({}));
+    assert!(again["placed"].as_array().unwrap().is_empty());
+    assert!(noted(&again, "room_usage_undefined").is_some());
+
+    let mut t = T::new(3000.0, 2500.0, "shower_room");
+    let out = t.autoplace(json!({}));
+    assert!(noted(&out, "bathroom_zones_unchecked").is_some());
+    assert!(noted(&out, "room_usage_undefined").is_none());
+    // Rien de plus à poser : rien à vérifier.
+    let again = t.autoplace(json!({}));
+    assert!(noted(&again, "bathroom_zones_unchecked").is_none());
 }
