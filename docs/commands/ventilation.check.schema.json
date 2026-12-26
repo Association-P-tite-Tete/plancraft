@@ -17,7 +17,7 @@
         "x-plancraft-mode": "simple"
       },
       "lot_id": {
-        "description": "Logement contrôlé ; absent : tout le projet.",
+        "description": "Lot contrôlé ; absent : chaque lot de type logement, ou les pièces hors lot s'il n'y en a pas.",
         "format": "uuid",
         "type": [
           "string",
@@ -36,6 +36,28 @@
   "kind": "read",
   "output": {
     "$defs": {
+      "DwellingOutput": {
+        "properties": {
+          "lot_id": {
+            "description": "Lot du logement ; absent pour un projet sans lot de logement.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "main_rooms": {
+            "description": "Nombre de pièces principales.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "main_rooms"
+        ],
+        "type": "object"
+      },
       "Finding": {
         "description": "Écart d'une pièce.",
         "properties": {
@@ -80,37 +102,42 @@
         ],
         "type": "object"
       },
-      "RuleWarning": {
-        "description": "Avertissement attaché à un résultat calculé avec une règle.",
+      "Warning": {
+        "description": "Avertissement non bloquant (ex. `asset_missing`), traduisible comme une erreur.",
         "properties": {
           "code": {
-            "description": "`rule_unverified`, `translation_missing` ou `profile_missing` (S18.9) ;\n`diameter_to_verify` (contrôle des évacuations, dimensionnement sans minimum universel).",
             "type": "string"
           },
-          "rule_id": {
-            "description": "Règle visée ; vide pour un avertissement qui ne vise aucune règle (`profile_missing`).",
+          "message_key": {
             "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
           }
         },
         "required": [
-          "code"
+          "code",
+          "message_key",
+          "params"
         ],
         "type": "object"
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
+      "dwellings": {
+        "description": "Logements contrôlés.",
+        "items": {
+          "$ref": "#/$defs/DwellingOutput"
+        },
+        "type": "array"
+      },
       "findings": {
         "items": {
           "$ref": "#/$defs/Finding"
         },
         "type": "array"
-      },
-      "main_rooms": {
-        "description": "Nombre de pièces principales du logement.",
-        "format": "uint",
-        "minimum": 0,
-        "type": "integer"
       },
       "rule_ids": {
         "description": "Règles appliquées.",
@@ -120,9 +147,9 @@
         "type": "array"
       },
       "warnings": {
-        "description": "`rule_unverified` pour chaque règle non vérifiée appliquée.",
+        "description": "`rule_unverified` (règle appliquée non vérifiée), `rule_missing_for_country` ; ce que le\ncontrôle n'a pas pu lire : `ventilation_usage_undefined` (pièces sans usage),\n`ventilation_no_main_room`, `ventilation_no_kitchen`, `ventilation_open_bedroom` (séjour sans\nchambre : ouvert sur une chambre, il compterait pour deux pièces),\n`ventilation_rooms_without_lot`, `thermal_room_open` et `thermal_room_unclosed` (pièces\nouvertes, comme dans `thermal.report`).",
         "items": {
-          "$ref": "#/$defs/RuleWarning"
+          "$ref": "#/$defs/Warning"
         },
         "type": "array"
       }
@@ -131,7 +158,7 @@
       "rule_ids",
       "findings",
       "warnings",
-      "main_rooms"
+      "dwellings"
     ],
     "title": "CheckOutput",
     "type": "object"

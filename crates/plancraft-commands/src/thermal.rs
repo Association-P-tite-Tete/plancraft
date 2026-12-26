@@ -756,7 +756,7 @@ pub struct ReportRoom {
     pub heated: bool,
 }
 
-fn warning(code: &str, params: &[(&str, String)]) -> Warning {
+pub(crate) fn warning(code: &str, params: &[(&str, String)]) -> Warning {
     Warning {
         code: code.into(),
         message_key: format!("warning-{}", code.replace('_', "-")),
