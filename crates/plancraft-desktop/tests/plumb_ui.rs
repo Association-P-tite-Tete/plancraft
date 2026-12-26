@@ -180,6 +180,7 @@ fn req04_req05_req06_req12_reseau() {
 }
 
 /// REQ-07 : évacuation à 2 %, segment de 2 000 mm : le 2e point est 40 mm plus bas.
+/// La hauteur de départ se tape dans l'unité du projet, en cm par défaut.
 #[test]
 fn req07_pente() {
     let _g = gpu();
@@ -188,7 +189,7 @@ fn req07_pente() {
     d.set_tool("plumb-network").unwrap();
     d.set_tool_param("network", json!("waste")).unwrap();
     d.set_tool_param("slope_pct", json!("2")).unwrap();
-    d.set_tool_param("start_z", json!("300")).unwrap();
+    d.set_tool_param("start_z", json!("30")).unwrap();
     let bar = d.command_bar().unwrap();
     assert!(bar
         .fields

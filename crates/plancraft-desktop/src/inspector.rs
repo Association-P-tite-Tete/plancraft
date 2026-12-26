@@ -265,8 +265,20 @@ pub fn name_levels(fields: &mut [Field], levels: &[Level], own: &Value) {
     }
 }
 
+/// Champs dont `null` efface la valeur. Partout ailleurs `null` veut dire « inchangé » : un
+/// champ vidé part tel quel, la commande l'efface ou dit pourquoi elle le refuse.
+const CLEARED_BY_NULL: &[(&str, &str)] = &[
+    ("defect.update", "wall_id"),
+    ("dimension.update", "override_text"),
+];
+
 /// Entrée de `*.update` pour une nouvelle valeur d'un champ.
 pub fn update_input(doc: &str, form: &Form, field: &str, value: Value) -> Value {
+    let emptied = value.as_str().is_some_and(|s| s.trim().is_empty());
+    let value = match emptied && CLEARED_BY_NULL.contains(&(form.command.as_str(), field)) {
+        true => Value::Null,
+        false => value,
+    };
     let mut input = Map::new();
     input.insert("doc".into(), doc.into());
     input.insert(form.id_field.clone(), form.object_id.clone().into());

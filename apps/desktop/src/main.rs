@@ -1042,6 +1042,7 @@ fn main() {
                 shell
                     .menu_top
                     .store((menu.max(0) as u32) * 100, Ordering::SeqCst);
+                linux::keep_arrows(&window)?;
             }
             let l = shell.layout(&window).expect("taille de la fenêtre");
             for (label, r) in [

@@ -8611,7 +8611,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
-| `object_id` | texte | oui |  |
+| `object_id` | texte | oui | Élément du bâtiment, repère de désordre, cote ou repère d'altitude posés en plan. |
 
 Sortie :
 
@@ -12717,7 +12717,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
 | `mode` | `replace`, `add`, `remove`, `toggle` | non | `replace` (par défaut), `add`, `remove` ou `toggle`. |
-| `object_ids` | tableau de texte | oui | Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils) ou repères de désordre. |
+| `object_ids` | tableau de texte | oui | Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils) ou repères de désordre, cotes et repères d'altitude posés en plan. |
 
 Sortie :
 

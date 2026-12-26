@@ -425,14 +425,59 @@ fn room_area(r: &plancraft_model::Room) -> f64 {
 }
 
 /// Objet d'identifiant `id`, où qu'il soit : élément d'un niveau, ou repère de désordre
-/// (S24.19/REQ-10), qui n'est pas un élément du bâtiment et ne figure pas dans
-/// [`level_objects`].
+/// (S24.19/REQ-10), cote ou repère d'altitude posés en plan, qui ne sont pas des éléments du
+/// bâtiment et ne figurent pas dans [`level_objects`].
 pub fn find_object(p: &Project, id: ProjectId) -> Option<ObjectRef> {
     p.levels
         .iter()
         .flat_map(|l| level_objects(p, l))
         .find(|o| o.id == id)
         .or_else(|| p.defects.iter().find(|d| d.id == id).map(defect_object))
+        .or_else(|| dimension_object(p, id))
+}
+
+/// Cote ou repère d'altitude posé dans le plan d'un niveau. Son emprise est celle des points
+/// mesurés et de la ligne de cote au 1/50.
+fn dimension_object(p: &Project, id: ProjectId) -> Option<ObjectRef> {
+    let (level_id, vd) = p.dimensions.iter().find(|(view, vd)| {
+        let mut ids = vd.manual.iter().map(|d| d.id);
+        p.levels.iter().any(|l| l.id == **view)
+            && (ids.any(|x| x == id) || vd.level_marks.iter().any(|m| m.id == id))
+    })?;
+    let target = crate::dimension::Target::Plan {
+        level: *level_id,
+        scale: 50,
+    };
+    let drawn = crate::annotation::compute(p, target, &Default::default());
+    let (category, full, points, value) = match vd.manual.iter().find(|d| d.id == id) {
+        Some(m) => {
+            let mut full = serde_json::to_value(m).unwrap_or_default();
+            if m.kind == plancraft_model::ManualDimensionKind::Linear {
+                full["orientation"] = json!(m.orientation);
+            }
+            let d = drawn.dimensions.iter().find(|d| d.id == Some(id));
+            let points = d.map(|d| vec![d.a, d.b, d.line[0], d.line[1]]);
+            ("dimension", full, points, d.map(|d| d.value))
+        }
+        None => {
+            let m = vd.level_marks.iter().find(|m| m.id == id)?;
+            let points = drawn.marks.iter().find(|m| m.id == id).map(|m| vec![m.at]);
+            let full = serde_json::to_value(m).unwrap_or_default();
+            ("level_mark", full, points, None)
+        }
+    };
+    let mut summary = props(&full, &["kind", "override_text"]);
+    if let Some(v) = value {
+        summary.insert("value".to_owned(), json!(v));
+    }
+    Some(ObjectRef {
+        id,
+        category,
+        level_id: *level_id,
+        bbox: bbox_of(points.unwrap_or_default().iter(), 0.0),
+        summary,
+        full,
+    })
 }
 
 fn defect_object(d: &plancraft_model::Defect) -> ObjectRef {
@@ -680,6 +725,7 @@ impl Query<Workspace> for ProjectDescribe {
 pub struct GetInput {
     /// Document visé.
     pub doc: String,
+    /// Élément du bâtiment, repère de désordre, cote ou repère d'altitude posés en plan.
     pub object_id: ProjectId,
 }
 

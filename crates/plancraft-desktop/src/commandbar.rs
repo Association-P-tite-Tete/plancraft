@@ -8,10 +8,11 @@
 
 use std::collections::BTreeMap;
 
+use plancraft_commands::i18n;
 use plancraft_commands::mode::{self, Mode, MARK};
 use plancraft_model::LengthUnit;
 use serde::Serialize;
-use serde_json::{Map, Value};
+use serde_json::{json, Map, Value};
 
 use crate::inspector::{self, Field, FieldKind};
 
@@ -234,6 +235,64 @@ fn signed_length(text: &str, unit: LengthUnit) -> Option<f64> {
         Some(_) => None,
         None => eval_length(text, unit),
     }
+}
+
+/// Message d'une saisie refusée : clé et paramètres, avec le nom du réglage et ce qui est attendu
+/// (« Épaisseur : tapez une longueur, comme 20 cm »). `value` : valeur lue ; `length` : le champ
+/// est une longueur de l'unité du projet. `None` : le champ n'est pas un nombre.
+pub fn refusal(
+    f: &Field,
+    value: &Value,
+    length: bool,
+    unit: LengthUnit,
+    lang: &str,
+) -> Option<(&'static str, Value)> {
+    if !matches!(f.kind, FieldKind::Number | FieldKind::Integer) {
+        return None;
+    }
+    let key = format!("inspector-field-{}", f.name.replace('.', "-"));
+    let mut name = if i18n::has_key(lang, &key) {
+        i18n::translate(lang, &key, &Map::new())
+    } else {
+        f.description.clone()
+    };
+    // La valeur montrée porte déjà son unité.
+    if length {
+        if let Some(short) = name.strip_suffix("(mm)") {
+            name = short.trim_end().to_owned();
+        }
+    }
+    let show = |v: f64| match length {
+        // « 20 cm » plutôt que « 20,0 cm » : le message tient dans une barre étroite.
+        true => plancraft_commands::view::format_length(v, unit, lang)
+            .replacen(",0 ", " ", 1)
+            .replacen(".0 ", " ", 1),
+        false if lang == "fr" => v.to_string().replace('.', ","),
+        false => v.to_string(),
+    };
+    let bound = value.as_f64().and_then(|v| {
+        let low = f.minimum.filter(|m| match f.exclusive_minimum {
+            true => v <= *m,
+            false => v < *m,
+        });
+        match (low, f.maximum.filter(|m| v > *m)) {
+            (Some(m), _) if f.exclusive_minimum => Some(("commandbar-refused-above", m)),
+            (Some(m), _) => Some(("commandbar-refused-least", m)),
+            (_, Some(m)) => Some(("commandbar-refused-most", m)),
+            _ => None,
+        }
+    });
+    Some(match bound {
+        Some((key, m)) => (key, json!({ "field": name, "bound": show(m) })),
+        None if length => (
+            "commandbar-refused-length",
+            json!({ "field": name, "example": show(200.0) }),
+        ),
+        None if f.kind == FieldKind::Integer => {
+            ("commandbar-refused-integer", json!({ "field": name }))
+        }
+        None => ("commandbar-refused-number", json!({ "field": name })),
+    })
 }
 
 /// Valeur saisie dans une pastille, convertie d'après son champ : longueur lue dans l'unité du

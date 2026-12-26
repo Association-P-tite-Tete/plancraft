@@ -34,8 +34,12 @@ impl Drop for Dir {
 }
 
 fn app(dir: &Dir) -> Desktop {
+    app_in(dir, "fr")
+}
+
+fn app_in(dir: &Dir, lang: &str) -> Desktop {
     let env = Arc::new(SystemEnv::with_data_dir(dir.0.join("donnees")));
-    let mut d = Desktop::with_adapter(env, "fr", Adapter::Software);
+    let mut d = Desktop::with_adapter(env, lang, Adapter::Software);
     d.resize(800, 600);
     d
 }
@@ -772,6 +776,63 @@ fn barre_unite_des_champs_vides() {
         let bar = d.status().command_bar.unwrap();
         let section = bar.fields.iter().find(|f| f.name == "section_mm2").unwrap();
         assert_eq!(section.value, json!(2.5));
+    }
+}
+
+/// Une saisie refusée dit le réglage et ce qui est attendu, sans nom interne.
+#[test]
+fn barre_saisie_refusee_en_clair() {
+    let _g = gpu();
+    let cases = [
+        (
+            "fr",
+            [
+                "Épaisseur : une longueur, comme 20 cm.",
+                "Épaisseur : plus de 0 cm.",
+                "Section du fil (mm²) : un nombre, comme 10.",
+                "Rangées de modules : un nombre entier, comme 3.",
+                "Pente (%) : un nombre, comme 10.",
+                "Hauteur de départ : une longueur, comme 20 cm.",
+            ],
+        ),
+        (
+            "en",
+            [
+                "Thickness: a length, such as 20 cm.",
+                "Thickness: more than 0 cm.",
+                "Wire size (mm²): a number, such as 10.",
+                "Module rows: a whole number, such as 3.",
+                "Slope (%): a number, such as 10.",
+                "Start height: a length, such as 20 cm.",
+            ],
+        ),
+    ];
+    for (lang, want) in cases {
+        let dir = Dir::new(&format!("barre-refus-{lang}"));
+        let mut d = app_in(&dir, lang);
+        d.create_project(json!({ "name": "Refus", "units": { "length": "centimeter" } }))
+            .unwrap();
+        let mut refuse = |tool: &str, field: &str, text: &str| {
+            d.set_tool(tool).unwrap();
+            let e = d.set_tool_param(field, json!(text)).unwrap_err();
+            assert_eq!(e.code, "invalid_input");
+            e.message
+        };
+        let got = [
+            refuse("wall", "thickness", "abc"),
+            refuse("wall", "thickness", "0"),
+            refuse("circuit", "section_mm2", "gros"),
+            refuse("panel", "rows", "1,5"),
+            refuse("plumb-network", "slope_pct", "abc"),
+            refuse("plumb-network", "start_z", "abc"),
+        ];
+        assert_eq!(got, want);
+        // La hauteur de départ se lit dans l'unité du projet, comme les autres longueurs.
+        d.set_tool_param("start_z", json!("25")).unwrap();
+        let bar = d.command_bar().unwrap();
+        let z = bar.fields.iter().find(|f| f.name == "start_z").unwrap();
+        assert_eq!(z.value, json!(250.0));
+        assert!(bar.lengths.contains(&z.name) && bar.display.contains_key(&z.name));
     }
 }
 

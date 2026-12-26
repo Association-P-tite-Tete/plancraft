@@ -33,6 +33,11 @@ const KINDS = {
   "kitchen.appliance": "kitchen-appliance-kind-",
   "kitchen.cutout": "kitchen-appliance-kind-",
   "kitchen.cabinet": "kitchen-cabinet-kind-",
+  roof: "roof-shape-",
+  dormer: "dormer-kind-",
+  slab_opening: "slab-opening-usage-",
+  "plumb.pipe": "plumb-connection-",
+  "site.feature": "tool-site-",
 };
 const ALL_KINDS = [...new Set(Object.values(KINDS))];
 
