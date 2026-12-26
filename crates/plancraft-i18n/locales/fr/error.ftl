@@ -282,3 +282,6 @@ error-rule-unverified = La règle « { $rule_id } » n'est pas vérifiée sur le
 error-lot-not-concerned = Le lot « { $lot_id } » n'est ni un logement ni un local professionnel : pas de surface privative.
 error-texture-too-large = Image trop grande pour une texture : { $width } × { $height } px, { $size } octets (au plus 4096 px de côté et 16 Mio).
 error-invalid-face = La face « { $face } » n'existe pas sur cet objet.
+
+# Contrôle thermique (S19.4)
+error-climate-zone-unknown = Zone climatique inconnue : renseigne le code postal du chantier (France métropolitaine).

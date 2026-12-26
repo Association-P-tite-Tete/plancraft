@@ -4,6 +4,7 @@ warning-room-not-closed = Room not closed: its boundaries no longer enclose the 
 warning-floor-step = { $height } mm step between two neighbouring rooms.
 warning-rule-unverified = Rule "{ $rule_id }" has not yet been checked against the official text.
 warning-translation-missing = The summary of rule "{ $rule_id }" is not translated: it is shown in the country's language.
+warning-existing-building-only = Rule "{ $rule_id }" covers works on an existing building; the project is declared as new.
 warning-profile-missing = The project has no regulatory profile: all rules were applied.
 warning-elec-outside-room = Electrical device { $device_id } is not inside any room.
 warning-elec-light-without-control = Light point { $device_id } has no control.

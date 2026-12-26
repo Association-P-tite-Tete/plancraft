@@ -420,6 +420,7 @@
     "template.save",
     "theme.get",
     "theme.set",
+    "thermal.check",
     "thermal.report",
     "thermal.restore",
     "titleblock.apply",

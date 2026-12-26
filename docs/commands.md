@@ -136,7 +136,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Takeoff (`takeoff.*`) | [`takeoff.compute`](#takeoffcompute), [`takeoff.export`](#takeoffexport), [`takeoff.rules`](#takeoffrules), [`takeoff.shape.create`](#takeoffshapecreate), [`takeoff.shape.delete`](#takeoffshapedelete), [`takeoff.shape.restore`](#takeoffshaperestore), [`takeoff.shape.update`](#takeoffshapeupdate) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
 | Thème et jetons de design (`theme.*`) | [`theme.get`](#themeget), [`theme.set`](#themeset) |
-| Thermal (`thermal.*`) | [`thermal.report`](#thermalreport), [`thermal.restore`](#thermalrestore) |
+| Thermal (`thermal.*`) | [`thermal.check`](#thermalcheck), [`thermal.report`](#thermalreport), [`thermal.restore`](#thermalrestore) |
 | Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
 | Outil actif (`tool.*`) | [`tool.get`](#toolget), [`tool.set`](#toolset) |
 | Visite guidée (`tour.*`) | [`tour.set`](#tourset), [`tour.status`](#tourstatus) |
@@ -15444,8 +15444,74 @@ Schéma : [`commands/theme.set.schema.json`](commands/theme.set.schema.json)
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `thermal.check` | read | Contrôle les parois et menuiseries neuves ou modifiées de la phase projetée : R des murs et planchers et Uw, Ud, Sw des menuiseries comparés aux exigences de la zone climatique du chantier. |
 | `thermal.report` | read | Liste les parois déperditives, murs, planchers et toitures (entre une pièce chauffée et l'extérieur ou une pièce non chauffée) avec leur surface, leur résistance R, leur coefficient U et leur orientation, et les menuiseries qu'elles portent avec Uw et Sw. |
 | `thermal.restore` | write | Rétablit les données thermiques du projet telles quelles (annulation). |
+
+### `thermal.check`
+
+**read** : Contrôle les parois et menuiseries neuves ou modifiées de la phase projetée : R des murs et planchers et Uw, Ud, Sw des menuiseries comparés aux exigences de la zone climatique du chantier.
+
+- En bref : entrée `{doc, postal_code?}` ; sortie `{zone, column, department, rule_ids, findings: [{rule_id, object_id, key, found, required}], warnings, data_missing, not_checked: [{object_id, reason}]}` ; département tiré du code postal donné, sinon de l'adresse du chantier (`info.site_address` ; 20000-20199 : 2A, 20200 et plus : 2B), zone par `fr.thermal.climate_zone`, colonne d'exigences `h1`, `h2` ou `h3` (H3 au-dessus de l'altitude de la règle, d'après `site.ground_ngf` : `h2`). Seuls les éléments neufs de la phase projetée sont contrôlés : mur neuf ou mur qui reçoit un doublage neuf, plancher neuf, ouverture neuve. R des couches (rapport thermique, sans résistances superficielles) sous le minimum de `fr.thermal.opaque_min_r` : `wall_r` (mur vers l'extérieur ou un local non chauffé), `low_floor_r` (plancher bas), `attic_floor_r` (combles), `flat_roof_r` (toiture-terrasse). Menuiseries (`fr.thermal.glazing`) : `window_uw` (fenêtre de plus de la petite surface, ou porte-fenêtre, au-dessus de `window_uw_max`), `door_ud` (porte au-dessus de `entrance_door_ud_max` ; Ud donné comme `uw` par `opening.set_thermal`), `window_sw` (baie à volet dont Sw, protection déployée, dépasse `mobile_protection_sw_max`). `data_missing` : éléments travaillés sans λ, R ou Uw, et toitures (leurs couches ne sont pas dans le modèle). `not_checked` : éléments laissés à l'examen, `reason` parmi `small_window` (la règle vise Ug), `area_at_threshold`, `altitude_at_threshold`, `ground_floor` (terre-plein ou vide sanitaire), `upper_floor` (local non chauffé autre que des combles), `solar_protection` (volet sans Sw), `roof_window` (la règle fournie ne dit pas si elle vise les fenêtres de toit). `warnings` porte `rule_unverified` par règle appliquée non vérifiée, `existing_building_only` pour un projet au profil neuf, `rule_missing_for_country` quand le pays n'a pas la règle des parois ou des menuiseries, et reprend de `thermal.report` `thermal_room_open`, `thermal_room_unclosed` et `thermal_resistance_thickness` : « aucun écart » ne vaut que sans eux. Lecture seule.
+- Erreurs : `doc_not_found`, `climate_zone_unknown` (pas d'adresse de chantier, code postal hors métropole, ou juridiction sans table des zones)
+- Story : S19.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `postal_code` | texte ou `null` | non | Code postal du chantier ; par défaut, celui de l'adresse du projet. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `column` | texte | oui | Colonne d'exigences appliquée : `h1`, `h2` ou `h3`. |
+| `data_missing` | tableau de texte | oui | Éléments travaillés qu'on n'a pas pu contrôler faute de λ, R ou Uw (S19.3). |
+| `department` | texte | oui |  |
+| `findings` | tableau de Finding | oui |  |
+| `not_checked` | tableau de NotChecked | oui | Éléments travaillés que la règle laisse à l'examen, avec le motif. |
+| `rule_ids` | tableau de texte | oui |  |
+| `warnings` | tableau de Warning | oui | `rule_unverified` pour chaque règle appliquée non vérifiée ; `existing_building_only` pour un projet au profil neuf ; `rule_missing_for_country` (parois ou menuiseries non contrôlées, faute de règle) ; `thermal_room_open` et `thermal_room_unclosed` (pièces ouvertes) et `thermal_resistance_thickness`, comme dans `thermal.report`. |
+| `zone` | texte | oui | Zone climatique du département (`H1a`…`H3`). |
+
+Erreurs : `climate_zone_unknown`, `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command thermal.check '{"postal_code":"21000"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "column": "h1",
+  "data_missing": [],
+  "department": "21",
+  "findings": [],
+  "not_checked": [],
+  "rule_ids": [
+    "fr.thermal.climate_zone",
+    "fr.thermal.opaque_min_r",
+    "fr.thermal.glazing"
+  ],
+  "warnings": [
+    {
+      "code": "rule_unverified",
+      "message_key": "warning-rule-unverified",
+      "params": {
+        "rule_id": "fr.thermal.climate_zone"
+      }
+    }
+  ],
+  "zone": "H1c"
+}
+```
+
+Schéma : [`commands/thermal.check.schema.json`](commands/thermal.check.schema.json)
 
 ### `thermal.report`
 

@@ -282,3 +282,6 @@ error-rule-unverified = Rule "{ $rule_id }" is not verified against the official
 error-lot-not-concerned = Unit "{ $lot_id }" is neither a dwelling nor professional premises: no private floor area.
 error-texture-too-large = Image too large for a texture: { $width } × { $height } px, { $size } bytes (at most 4096 px per side and 16 MiB).
 error-invalid-face = Face “{ $face }” does not exist on this object.
+
+# Thermal check (S19.4)
+error-climate-zone-unknown = Unknown climate zone: enter the site postal code (metropolitan France).
