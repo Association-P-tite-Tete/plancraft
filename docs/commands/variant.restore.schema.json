@@ -9,6 +9,27 @@
   ],
   "input": {
     "$defs": {
+      "Back": {
+        "additionalProperties": false,
+        "description": "Ce qu'il faut remettre en plus d'une bascule pour l'annuler exactement : la bascule range les\ndifférences au plus court et renumérote les listes.",
+        "properties": {
+          "body": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Entry"
+            },
+            "description": "Entrées de la variante d'avant que la bascule seule ne rend pas à l'identique (rang d'un\nélément dans sa liste).",
+            "type": "object"
+          },
+          "variants": {
+            "$ref": "#/$defs/Variants",
+            "description": "Variantes telles qu'elles étaient."
+          }
+        },
+        "required": [
+          "variants"
+        ],
+        "type": "object"
+      },
       "Entry": {
         "description": "Différence d'une entrée avec la principale.",
         "oneOf": [
@@ -55,6 +76,42 @@
           "name"
         ],
         "type": "object"
+      },
+      "Variants": {
+        "additionalProperties": false,
+        "description": "Variantes du projet.",
+        "properties": {
+          "active": {
+            "description": "Variante courante, montrée et éditée ; absente : la principale.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "list": {
+            "description": "Autres variantes, dans l'ordre de création.",
+            "items": {
+              "$ref": "#/$defs/Variant"
+            },
+            "type": "array"
+          },
+          "main_name": {
+            "description": "Nom de la variante principale ; absent : nom par défaut dans la langue de l'interface.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "main_patch": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Entry"
+            },
+            "description": "Version principale des entrées modifiées par la variante courante (vide si la courante\nest la principale).",
+            "type": "object"
+          }
+        },
+        "type": "object"
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -64,6 +121,18 @@
         "default": false,
         "description": "La remettre courante.",
         "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
+      "back": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Back"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "État exact à remettre quand elle était courante.",
         "x-plancraft-mode": "simple"
       },
       "doc": {

@@ -398,6 +398,55 @@ pub fn switch(p: &mut Project, id: ProjectId) -> Result<(), VariantError> {
     Ok(())
 }
 
+/// Ce qu'il faut remettre en plus d'une bascule pour l'annuler exactement : la bascule range les
+/// différences au plus court et renumérote les listes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Back {
+    /// Variantes telles qu'elles étaient.
+    pub variants: Variants,
+    /// Entrées de la variante d'avant que la bascule seule ne rend pas à l'identique (rang d'un
+    /// élément dans sa liste).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub body: BTreeMap<String, Entry>,
+}
+
+/// Prépare le retour à `before` depuis `after`, projet qui a encore toutes ses variantes.
+pub fn back(before: &Project, mut after: Project) -> Result<Back, VariantError> {
+    switch(&mut after, active(before))?;
+    let (old, now) = (flatten(before), flatten(&after));
+    let changed = old
+        .keys()
+        .chain(now.keys())
+        .filter(|k| old.get(*k) != now.get(*k));
+    Ok(Back {
+        variants: before.variants.clone(),
+        body: changed
+            .map(|k| (k.clone(), Entry::of(old.get(k))))
+            .collect(),
+    })
+}
+
+/// Revient à l'état décrit par `back`. Rend `false`, sans rien changer, quand il ne parle pas des
+/// variantes de ce projet.
+pub fn switch_back(p: &mut Project, back: &Back) -> Result<bool, VariantError> {
+    let ids = |v: &Variants| v.list.iter().map(|v| v.id).collect::<Vec<_>>();
+    let to = back.variants.active.unwrap_or(p.id);
+    if ids(&back.variants) != ids(&p.variants) || !exists(p, to) {
+        return Ok(false);
+    }
+    let mut next = p.clone();
+    switch(&mut next, to)?;
+    if !back.body.is_empty() {
+        let mut flat = flatten(&next);
+        apply(&mut flat, &back.body);
+        next = rebuild(&next, &flat)?;
+    }
+    next.variants = back.variants.clone();
+    *p = next;
+    Ok(true)
+}
+
 /// Suivi après une commande : `before` est l'état d'avant, `after` celui d'après. Les entrées
 /// modifiées pour la première fois dans la variante courante y gardent leur version
 /// principale ; une entrée revenue à sa version principale (annulation) n'est plus une

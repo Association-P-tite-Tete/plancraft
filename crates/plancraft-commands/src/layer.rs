@@ -9,7 +9,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use plancraft_model::{DrawingLayer, LayerCategory, Project, ProjectId};
+use plancraft_model::{DrawingLayer, ElecAnchor, LayerCategory, Project, ProjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -129,8 +129,31 @@ fn guard_annotations(old: &Project, new: &Project) -> Result<(), CommandError> {
     Ok(())
 }
 
+/// Vrai si un élément accroché à un mur n'a changé que d'accroche, avec un mur qui a lui-même
+/// changé : coupé, raccordé, prolongé ou retourné, il porte toujours l'élément, qui le suit comme
+/// lors d'un déplacement.
+fn follows_wall(old: &Project, new: &Project, before: &Value, after: &Value) -> bool {
+    let split = |v: &Value| {
+        let mut rest = v.clone();
+        let wall = rest.as_object_mut()?.remove("wall")?;
+        let wall: ElecAnchor = serde_json::from_value(wall).ok()?;
+        Some((wall, rest))
+    };
+    let (Some((a, rest_a)), Some((b, rest_b))) = (split(before), split(after)) else {
+        return false;
+    };
+    let ends = |p: &Project, id: ProjectId| {
+        let mut walls = p.levels.iter().flat_map(|l| &l.walls);
+        walls.find(|w| w.id == id).map(|w| (w.start, w.end))
+    };
+    rest_a == rest_b
+        && ends(new, b.wall_id).is_some()
+        && ends(old, a.wall_id) != ends(new, a.wall_id)
+}
+
 /// Contrôle du verrou (S01.5/REQ-06), commun à toutes les commandes modifiantes : un objet d'un
-/// calque verrouillé ne peut être ni modifié, ni supprimé, ni créé. Les pièces et planchers
+/// calque verrouillé ne peut être ni modifié, ni supprimé, ni créé ; accroché à un mur, il le suit
+/// ([`follows_wall`]). Les pièces et planchers
 /// recalculés à la suite d'une commande ne comptent pas (le contrôle passe avant). Une commande
 /// acceptée s'annule toujours.
 pub fn guard(before: &Workspace, after: &Workspace) -> Result<(), CommandError> {
@@ -152,7 +175,8 @@ pub fn guard(before: &Workspace, after: &Workspace) -> Result<(), CommandError> 
             else {
                 continue;
             };
-            if new_objects.get(id).map(|(_, f)| f) != Some(full) {
+            let now = new_objects.get(id).map(|(_, f)| f);
+            if now != Some(full) && !now.is_some_and(|n| follows_wall(old, new, full, n)) {
                 return Err(layer_locked(layer, *id));
             }
         }

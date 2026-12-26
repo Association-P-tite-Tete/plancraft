@@ -190,7 +190,26 @@ fn commande_acceptee_toujours_annulable() {
                     json!({"wall_id": w, "end": [5000, 1234.5]}),
                 ),
                 ("mur supprimé", "edit.delete", json!({"ids": [w]})),
+                (
+                    "mur coupé avant l'élément",
+                    "wall.split",
+                    json!({"wall_id": w, "at": 1000}),
+                ),
+                (
+                    "mur retourné",
+                    "edit.mirror",
+                    json!({"ids": [w], "axis": [[0, 0], [100, 900]], "copy": false}),
+                ),
+                (
+                    "mur et élément retournés",
+                    "edit.mirror",
+                    json!({"ids": [w, item], "axis": [[0, 0], [100, 900]], "copy": false}),
+                ),
             ] {
+                // Un meuble de cuisine ne se retourne pas lui-même, verrouillé ou non.
+                if kind == "cabinet" && what == "mur et élément retournés" {
+                    continue;
+                }
                 check(what, start().round_trip(name, input));
             }
             // Mur en biais déplacé, puis coupé : les deux s'annulent dans l'ordre.
@@ -246,5 +265,43 @@ fn element_glisse_puis_mur_deplace() {
         t.lock();
         t.round_trip("edit.move", json!({"ids": [w], "vector": [17.7, 91.3]}))
             .unwrap_or_else(|e| panic!("{kind} : {e}"));
+    }
+}
+
+/// Mur prolongé par son départ : l'accroche se décale, l'élément verrouillé reste où il est.
+#[test]
+fn mur_prolonge_par_son_depart() {
+    for kind in KINDS {
+        let mut t = T::new(kind);
+        let l0 = t.project().levels[0].id;
+        let target = t.run(
+            "wall.create",
+            json!({"level_id": l0, "points": [[-800, -2000], [-800, 2000]], "thickness": 100}),
+        )["wall_ids"][0]
+            .clone();
+        t.lock();
+        let w = t.wall.clone();
+        t.round_trip(
+            "wall.extend",
+            json!({"wall_id": w, "to_wall_id": target, "end": "start"}),
+        )
+        .unwrap_or_else(|e| panic!("{kind} : {e}"));
+    }
+}
+
+/// Morceaux d'un mur raccordés : l'élément verrouillé reste où il est, sur le mur réuni.
+#[test]
+fn murs_raccordes() {
+    for kind in KINDS {
+        let mut t = T::new(kind);
+        let w = t.wall.clone();
+        t.run("wall.split", json!({"wall_id": w, "at": 1000}));
+        let halves: Vec<_> = t.project().levels[0].walls.iter().map(|w| w.id).collect();
+        t.lock();
+        for ids in [[halves[0], halves[1]], [halves[1], halves[0]]] {
+            t.round_trip("wall.join", json!({"wall_ids": ids}))
+                .unwrap_or_else(|e| panic!("{kind} : {e}"));
+            t.run("history.undo", json!({}));
+        }
     }
 }

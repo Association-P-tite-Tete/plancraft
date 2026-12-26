@@ -336,3 +336,49 @@ fn enregistrement_avec_une_variante_courante() {
     assert!(t.wall(&partition).is_none());
     assert_eq!(t.project().levels[0].id.to_string(), level);
 }
+
+/// Annuler une bascule ou la suppression de la variante courante remet le projet à l'identique,
+/// suivi des variantes et ordre des éléments compris.
+#[test]
+fn bascule_annulee_a_l_identique() {
+    let mut t = T::new();
+    let (main, part) = (t.main_id(), t.partition.clone());
+    let walls = t.walls.clone();
+    let b = t.create("B");
+    t.switch(&b);
+    // Un mur supprimé puis un autre modifié : les rangs diffèrent de ceux de la principale.
+    t.run("wall.delete", json!({"wall_id": walls[1]}));
+    t.run(
+        "wall.update",
+        json!({"wall_id": walls[3], "thickness": 300}),
+    );
+    t.run("wall.update", json!({"wall_id": part, "height": 2100}));
+    t.switch(&main);
+    // La principale rejoint la variante : la bascule n'y voit plus de différence.
+    t.run(
+        "wall.update",
+        json!({"wall_id": walls[3], "thickness": 300}),
+    );
+    let c = t.create("C");
+    for id in [&b, &c, &main, &b] {
+        let before = t.project().clone();
+        t.switch(id);
+        let after = t.project().clone();
+        t.run("history.undo", json!({}));
+        assert!(*t.project() == before, "bascule vers {id}");
+        t.run("history.redo", json!({}));
+        assert!(*t.project() == after, "bascule rétablie vers {id}");
+    }
+    let before = t.project().clone();
+    t.run("variant.delete", json!({"variant_id": b}));
+    t.run("history.undo", json!({}));
+    assert!(*t.project() == before, "suppression");
+    // L'épaisseur propre à B survit au retour en arrière de la principale.
+    t.switch(&main);
+    t.run("history.undo", json!({}));
+    let wrong = json!({"variant_id": b, "back": {"variants": {}}});
+    assert_eq!(
+        t.exec("variant.switch", wrong).unwrap_err().code,
+        "invalid_input"
+    );
+}
