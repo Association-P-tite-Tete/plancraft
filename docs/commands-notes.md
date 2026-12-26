@@ -3920,7 +3920,7 @@ Fenêtres posées dans la pente d'un pan, qu'elles percent (S15.1).
 
 ## roof_window.place
 
-- En bref : entrée `{doc, roof_id, plane_id, position: [x, y], width_mm, height_mm, operation?, open_deg?, columns?, rows?, gap_mm?, window_id?}` ; `operation` = `fixed` (défaut), `pivot` (à rotation, axe à mi-hauteur) ou `top_hung` (à projection, axe en haut) ; `open_deg` = ouvrant dessiné ouvert, de 0 à 45°, refusé sur une fenêtre fixe ; `columns` et `rows` (1 à 10) = fenêtres identiques côte à côte et superposées, séparées de `gap_mm` (100 par défaut) et traitées comme un seul objet ; `position` = centre en plan, du groupe entier s'il y en a un, largeur le long de l'égout, hauteur dans la pente (emprise en plan : hauteur × cos de la pente) ; sortie `{window_id}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, roof_id, plane_id, position: [x, y], width_mm, height_mm, operation?, open_deg?, columns?, rows?, gap_mm?, window_id?}` ; `operation` = `fixed` (défaut), `pivot` (à rotation, axe à mi-hauteur) ou `top_hung` (à projection, axe en haut) ; `open_deg` = ouvrant dessiné ouvert, de 0 à 45°, refusé sur une fenêtre fixe ; `columns` et `rows` (1 à 10) = fenêtres identiques côte à côte et superposées, séparées de `gap_mm` (100 par défaut, 10 000 au plus, refusé sur une fenêtre seule) et traitées comme un seul objet ; `position` = centre en plan, du groupe entier s'il y en a un, largeur le long de l'égout, hauteur dans la pente (emprise en plan : hauteur × cos de la pente) ; sortie `{window_id}` ; inverse : `roof.restore`
 - Erreurs : `doc_not_found`, `roof_not_found`, `opening_out_of_plane`, `no_exterior_walls`, `invalid_input`
 - Story : S15.1, S15.8, S15.9
 

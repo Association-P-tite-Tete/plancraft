@@ -2826,6 +2826,7 @@
         "type": "object"
       },
       "RoofWindowGrid": {
+        "additionalProperties": false,
         "description": "Groupe de fenêtres de toit identiques et alignées (S15.9).",
         "properties": {
           "columns": {
@@ -2838,6 +2839,7 @@
           "gap": {
             "description": "Écart entre deux cadres, mesuré dans le plan du pan, en mm.",
             "format": "double",
+            "maximum": 10000.0,
             "minimum": 0.0,
             "type": "number"
           },

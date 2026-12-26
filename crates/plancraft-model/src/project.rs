@@ -1491,6 +1491,7 @@ pub struct RoofWindow {
 
 /// Groupe de fenêtres de toit identiques et alignées (S15.9).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct RoofWindowGrid {
     /// Fenêtres côte à côte, le long de l'égout.
     #[schemars(range(min = 1, max = 10))]
@@ -1499,7 +1500,7 @@ pub struct RoofWindowGrid {
     #[schemars(range(min = 1, max = 10))]
     pub rows: u32,
     /// Écart entre deux cadres, mesuré dans le plan du pan, en mm.
-    #[schemars(range(min = 0.0))]
+    #[schemars(range(min = 0.0, max = 10000.0))]
     pub gap: f64,
 }
 
