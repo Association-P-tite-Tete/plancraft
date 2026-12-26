@@ -2623,7 +2623,9 @@ jusqu'au haut de celle-ci. Si la lucarne est en retrait, le pan continue entre l
 mur de façade et y reste si le mur bouge ; le mur monte jusqu'à la lucarne sur la largeur de
 celle-ci, sans que sa hauteur enregistrée change ; il est compté dans les métrés de mur. La baie
 (`bay`) est une vraie ouverture du mur : elle se règle par `opening.update`, suit la lucarne et
-disparaît avec elle.
+disparaît avec elle. Quand le mur bouge, la lucarne suit sa baie. Une façade en plusieurs murs alignés
+monte tout entière jusqu'à la lucarne. Une porte (`kind: "door"`) part du plancher : `sill_mm` y est
+refusé (`invalid_input`).
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
