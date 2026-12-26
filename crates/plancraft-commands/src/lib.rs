@@ -159,6 +159,8 @@ pub mod template;
 pub mod testing;
 pub mod text_document;
 pub mod theme;
+pub mod thermal;
+pub mod thermal_floor;
 pub mod thumbnail;
 pub mod titleblock;
 pub mod tools;

@@ -92,3 +92,6 @@ material-texture-face-ceiling = Ceiling
 material-texture-face-top = Top
 material-texture-face-bottom = Underside
 material-texture-face-covering = Covering
+
+# Thermal properties (S19.3)
+material-set-thermal-summary = Records the thermal conductivity λ of a layer material, or its given R value.

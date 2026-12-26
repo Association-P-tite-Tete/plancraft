@@ -184,6 +184,8 @@ pub(crate) fn instantiate(
         weighting: t.weighting,
         // Diagnostics (S21.1) : propres au bien, jamais repris dans un gabarit.
         diagnostics: Vec::new(),
+        // Données thermiques du gabarit (S19.3) : matériaux, menuiseries, pièces chauffées.
+        thermal: t.thermal,
         electrical_links: t.electrical_links,
         // Tableaux du gabarit (S08.3) : leurs circuits visent ses appareils.
         electrical_panels: t.electrical_panels,
