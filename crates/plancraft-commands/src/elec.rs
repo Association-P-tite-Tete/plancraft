@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 
 use plancraft_geom::WallFrame;
 use plancraft_model::{
-    ElecAnchor, ElecDevice, ElecKind, ElecLink, Level, Project, ProjectId, WallSide, WallType,
+    ElecAnchor, ElecDevice, ElecKind, ElecLink, Level, Project, ProjectId, Wall, WallSide, WallType,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -320,14 +320,29 @@ pub fn ceiling_device_height(level: &Level, flat: f64, p: [f64; 2], suspension: 
     (ceiling_at(level, flat, p) - suspension).max(0.0)
 }
 
+/// Épaisseur du doublage posé sur la face `side` à la position `t` du mur, en mm ; 0 sans
+/// doublage. La pièce commence devant lui, pas à la face du mur.
+pub(crate) fn lining_depth(w: &Wall, side: WallSide, t: f64) -> f64 {
+    w.linings
+        .iter()
+        .filter(|l| {
+            l.side == side && l.from.unwrap_or(0.0) <= t && t <= l.to.unwrap_or(f64::INFINITY)
+        })
+        .map(|l| l.thickness())
+        .fold(0.0, f64::max)
+}
+
 /// Pièce qui contient l'appareil (REQ-08) ; un appareil accroché se cherche juste devant sa
-/// face.
+/// face, doublage compris.
 pub fn room_of(level: &Level, types: &[WallType], d: &ElecDevice) -> Option<ProjectId> {
     let (p, dir) = placement(level, types, d);
-    let probe = if d.wall.is_some() {
-        [p[0] + dir[0] * ROOM_PROBE, p[1] + dir[1] * ROOM_PROBE]
-    } else {
-        p
+    let probe = match &d.wall {
+        Some(a) => {
+            let wall = level.walls.iter().find(|w| w.id == a.wall_id);
+            let depth = ROOM_PROBE + wall.map_or(0.0, |w| lining_depth(w, a.side, a.offset));
+            [p[0] + dir[0] * depth, p[1] + dir[1] * depth]
+        }
+        None => p,
     };
     level
         .rooms

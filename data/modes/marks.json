@@ -87,6 +87,7 @@
     "dropceiling.restore": "advanced",
     "dropceiling.update": "advanced",
     "elec.bom": "advanced",
+    "elec.check": "advanced",
     "elec.circuit.assign": "advanced",
     "elec.circuit.create": "advanced",
     "elec.circuit.delete": "advanced",
