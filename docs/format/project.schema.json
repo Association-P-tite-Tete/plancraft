@@ -1374,6 +1374,18 @@
         "kind": {
           "$ref": "#/$defs/DormerKind"
         },
+        "opening_id": {
+          "description": "Baie du mur créée avec la lucarne pendante (S15.6) : elle la suit et disparaît avec elle.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "placement": {
+          "$ref": "#/$defs/DormerPlacement",
+          "description": "Sur le pan, ou pendante (S15.6)."
+        },
         "plane": {
           "description": "Pan percé : rang du côté de la toiture qui le porte.",
           "format": "uint32",
@@ -1436,6 +1448,21 @@
         {
           "const": "hip",
           "description": "Capucine : toit à trois pans, une croupe au-dessus de la façade (S15.7).",
+          "type": "string"
+        }
+      ]
+    },
+    "DormerPlacement": {
+      "description": "Pose d'une lucarne (S15.6).",
+      "oneOf": [
+        {
+          "const": "roof",
+          "description": "Posée sur le pan, à sa position.",
+          "type": "string"
+        },
+        {
+          "const": "hanging",
+          "description": "Pendante : façade au nu extérieur du mur de façade, qui monte jusqu'à elle.",
           "type": "string"
         }
       ]

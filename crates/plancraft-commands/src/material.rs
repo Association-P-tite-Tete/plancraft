@@ -593,11 +593,13 @@ pub fn finish(p: &Project, h: Holder<'_>, face: &str) -> Option<String> {
 pub fn face_area(p: &Project, f: &FaceRef<'_>) -> f64 {
     let mm2 = match f.holder {
         Holder::Wall(l, w) => {
+            let rises = crate::wall_roof::rises(p, l, w.id);
             let holes: f64 = w
                 .openings
                 .iter()
                 .map(|o| {
-                    let h = (o.head_height().min(w.height) - o.sill.max(0.0)).max(0.0);
+                    let height = crate::wall_roof::height_over(l.elevation, w, &rises, o.span());
+                    let h = (o.head_height().min(height) - o.sill.max(0.0)).max(0.0);
                     o.width * h
                 })
                 .sum();
