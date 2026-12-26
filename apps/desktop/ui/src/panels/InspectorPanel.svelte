@@ -12,12 +12,14 @@
   let bar = $derived(app.status.command_bar);
   let form = $derived(app.inspector);
   let rest = $derived(form && { ...form, fields: form.fields.filter((f) => !pictured(form.command).includes(f.name)) });
-  let notice = $derived(app.levels?.roof?.notices?.find((n) => n.roof_id === app.inspector?.object_id));
+  let notice = $derived(app.levels?.roof?.notices?.find((n) => n.selected));
+  // Un toit n'a pas de formulaire : l'explication remplace « pas de propriété modifiable ».
+  let lines = $derived(noticeLines(notice));
 </script>
 
 <section class="inspector" aria-label={t("inspector-title")}>
   <h2>{t("inspector-title")}</h2>
-  {#each noticeLines(app.selection_count === 1 ? notice : null) as key (key)}
+  {#each lines as key (key)}
     <p class="notice" data-roof-notice={key}>{t(key)}</p>
   {/each}
   {#if drawn(bar)}
@@ -31,7 +33,9 @@
       <RoofTypes command={form.command} values={barValues(form)} call={api.call} {t} set={(name, value) => run(api.setProperty(name, value))} />
     {/key}
   {/if}
-  <Inspector form={rest} selected={app.selection_count} phases={app.status.phases} {t} {run} />
+  {#if app.inspector || !lines.length}
+    <Inspector form={rest} selected={app.selection_count} phases={app.status.phases} {t} {run} />
+  {/if}
   {#if app.inspector?.object_id && app.selection_count === 1}
     <FaceTextures call={api.call} {t} objectId={app.inspector.object_id} mode={app.status.mode} stamp={app} />
   {/if}
