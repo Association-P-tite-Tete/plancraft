@@ -70,6 +70,7 @@ fn anchors(level: &mut Level) -> Vec<&mut ElecAnchor> {
             .filter_map(|d| d.wall.as_mut()),
     );
     v.extend(level.cabinets.iter_mut().filter_map(|c| c.wall.as_mut()));
+    v.extend(level.hvac.iter_mut().filter_map(|e| e.wall.as_mut()));
     v
 }
 
@@ -333,6 +334,10 @@ pub struct RestoreInput {
     /// Zones de revêtement mural du niveau (S03.9).
     #[serde(default)]
     pub wall_finish_zones: Vec<WallFinishZone>,
+    /// Équipements de chauffage et de ventilation du niveau (S19.1) ; absents d'un historique
+    /// plus ancien, ils restent alors tels quels.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hvac: Option<Vec<plancraft_model::HvacEquipment>>,
 }
 
 fn snapshot(doc: &str, p: &Project, li: usize) -> RestoreInput {
@@ -349,6 +354,7 @@ fn snapshot(doc: &str, p: &Project, li: usize) -> RestoreInput {
         phases: p.phases.clone(),
         finishes: p.finishes.clone(),
         wall_finish_zones: l.wall_finish_zones.clone(),
+        hvac: Some(l.hvac.clone()),
     }
 }
 
@@ -388,6 +394,9 @@ impl Mutation<Workspace> for WallEditRestore {
         l.electrical_devices = input.electrical_devices;
         l.cabinets = input.cabinets;
         l.wall_finish_zones = input.wall_finish_zones;
+        if let Some(hvac) = input.hvac {
+            l.hvac = hvac;
+        }
         p.elevations = input.elevations;
         p.object_layers = input.object_layers;
         p.phases = input.phases;

@@ -266,6 +266,8 @@ impl PlanCraftServer {
         input: Value,
         progress: Option<Arc<dyn Progress>>,
     ) -> Result<Value, CommandError> {
+        // Comme les autres commandes : un geste en cours se termine avant la lecture du projet.
+        drop(self.ws_for(ASK));
         plancraft_commands::assistant::ask_shared(
             &self.registry,
             &self.workspace,
