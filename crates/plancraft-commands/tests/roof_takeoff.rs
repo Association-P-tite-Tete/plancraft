@@ -365,6 +365,10 @@ fn capucine_dans_les_metres() {
     assert!((get(&v, "pan", "m2") - 141.42).abs() < 0.011);
     assert!((get(&v, "ridge", "ml") - ridge - 1.0).abs() < 1e-6);
     assert!((get(&v, "hip", "ml") - 1.2 * 3f64.sqrt()).abs() < 0.006);
+    // Seuil plus grand que le percement : le pan reste plein, le toit de la lucarne ne s'ajoute pas.
+    let high = json!([{"category": "roofing", "deduct_openings_over_m2": 3}]);
+    let v = t.totals("roofing", high);
+    assert!((get(&v, "pan", "m2") - 141.42).abs() < 0.011);
     // La jacobine garde ses métrés d'avant : son toit n'est pas compté.
     t.run("dormer.update", json!({"dormer_id": d, "kind": "gable"}));
     let v = t.totals("roofing", rules);

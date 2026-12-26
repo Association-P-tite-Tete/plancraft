@@ -616,3 +616,45 @@ fn toit_impossible_signale() {
     assert!(g.simplified && !g.follows_outline);
     assert!(g.top_at([2500.0, 6500.0]).is_some());
 }
+
+/// S15.7/REQ-04 : à la limite où le faîtage de la capucine est de longueur nulle, l'arrondi ne
+/// laisse pas deux sommets confondus dans l'emprise : le pan est percé d'exactement son aire.
+#[test]
+fn s15_7_capucine_faitage_nul() {
+    let p = project(rect());
+    let steep = 1.8_f64.atan().to_degrees();
+    let half = 1.5_f64.atan().to_degrees();
+    let mut cases = vec![
+        (steep, None, 1500.0, 600.0),
+        (half, None, 1200.0, 300.0),
+        (75.0, Some(60.0), 1000.0, 1000.0),
+    ];
+    // Hauteur qui annule le faîtage, sur une grille de pentes et de largeurs.
+    for pitch in [50.0_f64, 55.0, 60.0, 65.0, 70.0, 75.0] {
+        for slope in [20.0_f64, 30.0, 40.0, 45.0] {
+            for width in [900.0, 1000.0, 1300.0, 1500.0, 1750.0] {
+                let rise = pitch.to_radians().tan() - slope.to_radians().tan();
+                cases.push((pitch, Some(slope), width, width / 2.0 * rise));
+            }
+        }
+    }
+    let plan = |f: &plancraft_geom::roof::RoofFacet| {
+        let ring: Vec<Point> = f.pts.iter().map(|q| [q[0], q[1]]).collect();
+        plancraft_geom::signed_area(&ring).abs()
+    };
+    for (pitch, slope, width, height) in cases {
+        let mut r = roof(RoofShape::Gable);
+        r.pitch_deg = pitch;
+        let mut x = dormer(DormerKind::Hip, 0, [5000.0, 800.0], width, height);
+        x.slope_deg = slope;
+        r.dormers.push(x);
+        let g = compute(&p, &p.levels[0], &r).unwrap();
+        let case = format!("pente {pitch}, lucarne {slope:?}, {width} × {height}");
+        assert_eq!(g.dormers.len(), 1, "{case}");
+        let hole = plancraft_geom::signed_area(&g.dormers[0].footprint).abs();
+        let gone = g.surface.iter().map(plan).sum::<f64>() - g.facets.iter().map(plan).sum::<f64>();
+        assert!((gone - hole).abs() < 1.0, "{case} : {gone} contre {hole}");
+        assert!(!g.covers([5000.0, 810.0]), "{case}");
+        assert!(!g.covers([5000.0, 800.0 + width / 4.0]), "{case}");
+    }
+}
