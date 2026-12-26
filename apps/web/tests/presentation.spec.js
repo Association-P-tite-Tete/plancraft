@@ -146,6 +146,24 @@ test("barre de commande : régler l'outil actif depuis le navigateur", async ({ 
   await expect(select).toHaveAttribute("aria-pressed", "true");
 });
 
+test("barre de commande : « Demander » reste entier en fenêtre moyenne, outil en main ou non", async ({ page }) => {
+  await start(page);
+  await openSample(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const region = page.locator("section.commandbar");
+  const spare = () => region.evaluate((x) => x.scrollWidth - x.clientWidth);
+  await expect.poll(spare).toBeLessThanOrEqual(0);
+  // Pas de vide à droite du dernier bouton.
+  const [end, bar] = await region.evaluate((x) => {
+    const box = (s) => x.querySelector(s).getBoundingClientRect().right;
+    return [box("[data-ask-button]"), box(".bar")];
+  });
+  expect(bar - end).toBeLessThan(12);
+  await page.keyboard.press("m");
+  await expect(page.locator("[data-active-tool]")).toHaveCount(1);
+  await expect.poll(spare).toBeLessThanOrEqual(0);
+});
+
 test("la recherche de commande repart à zéro avec un autre document", async ({ page }) => {
   await start(page);
   const field = page.locator(".commandbar input[type=search]");

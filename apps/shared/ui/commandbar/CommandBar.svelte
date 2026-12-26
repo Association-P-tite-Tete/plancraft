@@ -238,9 +238,10 @@
   .apply { background: var(--surface-panel); color: var(--ink); font-weight: 600; }
   code { font-family: var(--font-mono); font-size: 0.923rem; }
   .found code { color: var(--bar-muted); }
-  input[type="search"] { flex: 0 0 11em; min-height: 34px; padding: var(--space-xs) var(--space-m); border-color: var(--bar-line); border-radius: var(--radius-large); background: transparent; color: var(--bar-text); }
+  /* `width` et non `flex-basis` : la largeur de la barre se calcule sur elle. */
+  input[type="search"] { flex: none; box-sizing: border-box; width: 14em; min-height: 34px; padding: var(--space-xs) var(--space-m); border-color: var(--bar-line); border-radius: var(--radius-large); background: transparent; color: var(--bar-text); }
   /* Outil en main : la recherche laisse la place aux réglages, et la reprend quand on y tape. */
-  .wide input[type="search"]:placeholder-shown:not(:focus) { flex-basis: 6em; text-overflow: ellipsis; }
+  .wide input[type="search"]:placeholder-shown:not(:focus) { width: 6em; text-overflow: ellipsis; }
   .param select { max-width: 9em; }
   input[type="search"]::placeholder { color: var(--bar-muted); opacity: 1; }
   .quit { flex: none; min-width: 30px; min-height: 34px; justify-content: center; border-radius: var(--radius-large); }
