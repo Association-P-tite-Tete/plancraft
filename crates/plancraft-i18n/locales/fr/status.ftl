@@ -8,3 +8,5 @@ status-length = Longueur { $length } mm
 status-modified = Modifié
 status-saved = Enregistré
 status-commands = { $count } commande(s)
+status-roof-notice = Toit à vérifier : { $level }
+status-roof-notice-hint = Le toit n'est pas dessiné comme réglé. Cliquez pour le voir et savoir quoi faire.
