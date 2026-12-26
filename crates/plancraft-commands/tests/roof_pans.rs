@@ -277,6 +277,36 @@ fn req05_lucarne() {
     assert_eq!(t.computed()["dormers"][0]["id"], d);
 }
 
+/// S15.7/REQ-07, REQ-08 : une jacobine devient capucine sans changer de place ni de taille ;
+/// trop haute pour le pan, elle est refusée.
+#[test]
+fn s15_7_capucine() {
+    let mut t = T::new();
+    t.house();
+    let id = t.generate(json!({}))["roof_id"].clone();
+    let d = t.run(
+        "dormer.create",
+        json!({"roof_id": id, "plane_id": 0, "kind": "gable", "position": [5000, 800], "width_mm": 1200, "height_mm": 1000}),
+    )["dormer_id"]
+        .clone();
+    let stored = |t: &T| t.ws.docs[&t.doc].project.levels[0].roofs[0].dormers[0].clone();
+    let before = stored(&t);
+    t.run("dormer.update", json!({"dormer_id": d, "kind": "hip"}));
+    let after = stored(&t);
+    assert_eq!(after.kind, plancraft_model::DormerKind::Hip);
+    assert_eq!(
+        (after.position, after.width, after.height),
+        (before.position, before.width, before.height)
+    );
+    let e = t
+        .exec("dormer.update", json!({"dormer_id": d, "height_mm": 3000}))
+        .unwrap_err();
+    assert_eq!(code(e), "dormer_out_of_plane");
+    assert_eq!(stored(&t), after);
+    t.run("history.undo", json!({}));
+    assert_eq!(stored(&t), before);
+}
+
 /// REQ-06 : fenêtre de toit 780 × 980 sur le pan nord ; hors du pan refusée ; retrait.
 #[test]
 fn req06_fenetre_de_toit() {

@@ -356,6 +356,18 @@ fn ring_area(r: &[[f64; 2]]) -> f64 {
     plancraft_geom::signed_area(r).abs()
 }
 
+/// Aire d'une face plane dans l'espace, en mm².
+fn face_area(f: &[[f64; 3]]) -> f64 {
+    let mut n = [0.0; 3];
+    for k in 0..f.len() {
+        let (a, b) = (f[k], f[(k + 1) % f.len()]);
+        n[0] += a[1] * b[2] - a[2] * b[1];
+        n[1] += a[2] * b[0] - a[0] * b[2];
+        n[2] += a[0] * b[1] - a[1] * b[0];
+    }
+    (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt() / 2.0
+}
+
 fn fmt_mm(v: f64) -> String {
     if (v - v.round()).abs() < 1e-9 {
         format!("{}", v.round() as i64)
@@ -392,25 +404,26 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
     let id = r.id;
     // Couverture : surface rampante nette de chaque pan.
     let threshold = c.rule("roofing").and_then(|x| x.deduct_openings_over_m2);
+    let deducted = |a: f64| threshold.is_none_or(|t| a > t);
     let mut net_total = 0.0;
+    let mut pierced = Vec::new();
     for pan in &g.pans {
         let cos = pan.slope_deg.to_radians().cos();
         let gross: f64 = pan.pieces.iter().map(|x| ring_area(x)).sum::<f64>() / cos / 1e6;
-        let openings: f64 = g
-            .dormers
-            .iter()
-            .filter(|d| d.plane == pan.edge)
-            .map(|d| d.openings().map(|x| pan.covered_area(x)).sum::<f64>())
-            .chain(
-                g.windows
-                    .iter()
-                    .filter(|w| w.plane == pan.edge)
-                    .map(|w| pan.covered_area(&w.footprint)),
-            )
-            .map(|a| a / cos / 1e6)
-            .filter(|a| threshold.is_none_or(|t| *a > t))
-            .sum();
-        let net = gross - openings;
+        let mut net = gross;
+        for d in g.dormers.iter().filter(|d| d.plane == pan.edge) {
+            let a = d.openings().map(|x| pan.covered_area(x)).sum::<f64>() / cos / 1e6;
+            if deducted(a) {
+                net -= a;
+                pierced.push(d.id);
+            }
+        }
+        for w in g.windows.iter().filter(|w| w.plane == pan.edge) {
+            let a = pan.covered_area(&w.footprint) / cos / 1e6;
+            if deducted(a) {
+                net -= a;
+            }
+        }
         net_total += net;
         out.extend(roof_line(
             c,
@@ -419,6 +432,34 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
             &format!("pan{}", pan.edge),
             "pan".into(),
             net,
+            "m2",
+            id,
+        ));
+    }
+    // Toit des lucarnes capucines (S15.7/REQ-06) : surface rampante des trois pans, sauf si
+    // le percement, sous le seuil, reste compté dans le pan.
+    let hips = || {
+        r.dormers
+            .iter()
+            .filter(|d| d.kind == plancraft_model::DormerKind::Hip)
+            .filter_map(|d| g.dormers.iter().find(|x| x.id == d.id))
+    };
+    for d in hips().filter(|d| pierced.contains(&d.id)) {
+        let area: f64 = d
+            .faces
+            .iter()
+            .filter(|(k, _)| *k == plancraft_geom::roof::DormerPart::Roof)
+            .map(|(_, f)| face_area(f))
+            .sum::<f64>()
+            / 1e6;
+        net_total += area;
+        out.extend(roof_line(
+            c,
+            level,
+            "roofing",
+            &format!("dormer{}", d.id),
+            "pan".into(),
+            area,
             "m2",
             id,
         ));
@@ -438,8 +479,8 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
         ));
     }
     // Linéaires, sur la pente.
-    let len3 = |a: &plancraft_geom::roof_skeleton::Arc| {
-        let d = [a.b[0] - a.a[0], a.b[1] - a.a[1], a.b[2] - a.a[2]];
+    let len3 = |a: &[f64; 3], b: &[f64; 3]| {
+        let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
         (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
     };
     use plancraft_geom::roof_skeleton::ArcKind;
@@ -457,7 +498,13 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
             g.lines
                 .iter()
                 .filter(|a| a.kind == kind)
-                .map(len3)
+                .map(|a| len3(&a.a, &a.b))
+                .chain(
+                    hips()
+                        .flat_map(|d| &d.lines)
+                        .filter(|(k, _)| *k == kind)
+                        .map(|(_, [a, b])| len3(a, b)),
+                )
                 .sum::<f64>()
         } / 1000.0;
         if l > 0.0 {

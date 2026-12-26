@@ -370,15 +370,9 @@ pub(crate) fn roof_items(p: &Project, level: &plancraft_model::Level) -> Vec<Ite
             }
             push(closed);
         }
-        // Faîtage des jacobines : du milieu de la façade au sommet de l'emprise.
-        for d in &g.dormers {
-            if d.footprint.len() == 5 {
-                let f = &d.footprint;
-                push(vec![
-                    [(f[0][0] + f[1][0]) / 2.0, (f[0][1] + f[1][1]) / 2.0],
-                    f[3],
-                ]);
-            }
+        // Faîtage et arêtiers des lucarnes.
+        for (_, [a, b]) in g.dormers.iter().flat_map(|d| &d.lines) {
+            push(vec![[a[0], a[1]], [b[0], b[1]]]);
         }
     }
     out
@@ -610,7 +604,7 @@ fn window_extras(
     }
 }
 
-fn fingerprint_str(s: &str) -> u64 {
+pub(crate) fn fingerprint_str(s: &str) -> u64 {
     s.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| {
         (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
     })
