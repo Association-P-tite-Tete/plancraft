@@ -200,6 +200,7 @@ journal-done-roof-restore = Roof restored
 journal-done-roof-update = Roof changed
 journal-done-roof-window-delete = Roof window deleted
 journal-done-roof-window-place = Roof window placed
+journal-done-roof-window-update = Roof window edited
 journal-done-room-detect = Rooms detected
 journal-done-room-restore = Room restored
 journal-done-room-update = Room changed

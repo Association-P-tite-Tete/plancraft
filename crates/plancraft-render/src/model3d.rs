@@ -14,7 +14,7 @@ use lyon::tessellation::{
 };
 use plancraft_commands::material::{lining_depth, Holder, COVERING};
 use plancraft_commands::view3d::View3d;
-use plancraft_geom::roof::DormerPart;
+use plancraft_geom::roof::{DormerPart, WindowPart};
 use plancraft_geom::rooms::Region;
 use plancraft_geom::slabs::{difference, ring_region, union};
 use plancraft_geom::view3d::{self as v3, P3};
@@ -1576,18 +1576,17 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             }
             parts.extend([walls, roof, glass]);
         }
-        // Fenêtres de toit (S15.1/REQ-06) : vitrage un peu sous le dessus du pan.
+        // Fenêtres de toit (S15.8/REQ-04) : cadre, ouvrant et vitrage.
         for w in &g.windows {
+            let mut frame = Part::new(w.id, level.id, "frame", None);
             let mut glass = Part::new(w.id, level.id, "glass", None);
-            let face: Vec<P3> = w
-                .outline
-                .iter()
-                .map(|q| [q[0], q[1], q[2] - 20.0])
-                .collect();
-            polygon(&mut glass, &face);
-            let back: Vec<P3> = face.iter().rev().copied().collect();
-            polygon(&mut glass, &back);
-            parts.push(glass);
+            for (part, face) in &w.faces {
+                match part {
+                    WindowPart::Glass => polygon(&mut glass, face),
+                    WindowPart::Frame | WindowPart::Sash => polygon(&mut frame, face),
+                }
+            }
+            parts.extend([frame, glass]);
         }
         for gable in &g.gables {
             gable_parts(p, level, gable, parts);

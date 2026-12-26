@@ -200,6 +200,7 @@ journal-done-roof-restore = Toit rétabli
 journal-done-roof-update = Toit modifié
 journal-done-roof-window-delete = Fenêtre de toit supprimée
 journal-done-roof-window-place = Fenêtre de toit posée
+journal-done-roof-window-update = Fenêtre de toit modifiée
 journal-done-room-detect = Pièces détectées
 journal-done-room-restore = Pièce rétablie
 journal-done-room-update = Pièce modifiée

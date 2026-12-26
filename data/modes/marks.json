@@ -320,6 +320,7 @@
     "roof.update": "simple",
     "roof_window.delete": "simple",
     "roof_window.place": "simple",
+    "roof_window.update": "simple",
     "room.detect": "simple",
     "room.list": "simple",
     "room.restore": "simple",

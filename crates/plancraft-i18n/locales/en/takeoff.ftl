@@ -34,6 +34,7 @@ takeoff-category-finish-zone = Wall covering
 takeoff-category-partial-demolition = Partial wall demolition
 takeoff-category-infill = Opening infill
 takeoff-category-roofing = Roofing
+takeoff-category-roof-window = Roof window
 takeoff-category-flashing = Flashing and gutters
 takeoff-category-framing = Roof timber
 takeoff-category-free-opening = Free opening

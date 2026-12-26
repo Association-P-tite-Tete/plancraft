@@ -198,6 +198,8 @@ fn req06_chevetres() {
         position: [5000.0, 2000.0],
         width: 780.0,
         height: 980.0,
+        operation: Default::default(),
+        open_deg: None,
     });
     let m = members(&r, &framing(FramingSystem::Traditional));
     assert_eq!(count(&m, MemberKind::Trimmer), 2);

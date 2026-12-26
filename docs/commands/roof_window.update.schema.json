@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie une fenêtre de toit : pan, position, dimensions, type et angle d'ouverture.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "no_exterior_walls",
+    "opening_out_of_plane",
+    "window_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "RoofWindowOperation": {
+        "description": "Ouverture d'une fenêtre de toit (S15.8).",
+        "oneOf": [
+          {
+            "const": "fixed",
+            "description": "Fixe : ne s'ouvre pas.",
+            "type": "string"
+          },
+          {
+            "const": "pivot",
+            "description": "À rotation : l'ouvrant tourne autour de son axe à mi-hauteur.",
+            "type": "string"
+          },
+          {
+            "const": "top_hung",
+            "description": "À projection : l'ouvrant tourne autour de son bord haut.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "height_mm": {
+        "description": "Hauteur dans la pente, en mm.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "open_deg": {
+        "description": "Angle de l'ouvrant dessiné ouvert, de 0 à 45° ; refusé sur une fenêtre fixe.",
+        "format": "double",
+        "maximum": 45.0,
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "operation": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/RoofWindowOperation"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "`fixed` (défaut), `pivot` (à rotation) ou `top_hung` (à projection).",
+        "x-plancraft-mode": "simple"
+      },
+      "plane_id": {
+        "description": "Numéro du côté qui porte le pan percé.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "position": {
+        "description": "Centre de la fenêtre, en plan `[x, y]`.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "width_mm": {
+        "description": "Largeur le long de l'égout, en mm.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "window_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "window_id"
+    ],
+    "title": "WindowUpdateInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "window_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "window_id"
+    ],
+    "title": "WindowOutput",
+    "type": "object"
+  },
+  "title": "roof_window.update"
+}

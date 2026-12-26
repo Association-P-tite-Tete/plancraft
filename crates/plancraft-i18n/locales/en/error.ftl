@@ -13,6 +13,7 @@ error-material-not-found = Material "{ $material_id }" does not exist.
 error-wall-face-not-found = No wall face matches: wall "{ $wall_id }" does not exist.
 error-lining-not-found = Lining "{ $lining_id }" does not exist.
 error-opening-not-found = Opening "{ $opening_id }" does not exist.
+error-window-not-found = Roof window "{ $window_id }" does not exist.
 error-opening-out-of-wall = The opening extends past the wall ({ $length } mm long).
 error-opening-overlap = The opening overlaps opening "{ $opening_id }" of the same wall.
 error-wall-too-thin = Wall too thin ({ $thickness } mm): a pocket door needs at least { $minimum } mm.
