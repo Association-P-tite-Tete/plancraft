@@ -372,6 +372,8 @@ pub struct DormerGeometry {
     pub faces: Vec<(DormerPart, Vec<P3>)>,
     /// Arêtes vraies des faces, sans les joints entre morceaux d'une façade percée.
     pub edges: Vec<[P3; 2]>,
+    /// Faîtage et arêtiers du toit de la lucarne.
+    pub lines: Vec<(sk::ArcKind, [P3; 2])>,
     /// Emprise en plan (convexe, trigonométrique).
     pub footprint: Vec<Point>,
     /// Percements du pan en plus de l'emprise, de l'égout au mur : une baie du mur traverse le pan
@@ -1386,7 +1388,7 @@ fn clip_above(poly: &[Point], bound: f64) -> Vec<Point> {
 /// Pente par défaut du toit d'une lucarne, en degrés.
 pub fn dormer_slope(kind: DormerKind, pan_slope: f64) -> f64 {
     match kind {
-        DormerKind::Gable => 45.0,
+        DormerKind::Gable | DormerKind::Hip => 45.0,
         DormerKind::Shed => (pan_slope / 3.0).max(5.0),
         DormerKind::Reverse => 15.0,
     }
@@ -1420,6 +1422,18 @@ fn dormer_shape(
             let de = height / ta;
             let dr = (height + r) / ta;
             vec![[-w, 0.0], [w, 0.0], [w, de], [0.0, dr], [-w, de]]
+        }
+        DormerKind::Hip => {
+            let de = height / ta;
+            let dr = (height + w * tb) / ta;
+            if dr >= w {
+                vec![[-w, 0.0], [w, 0.0], [w, de], [0.0, dr], [-w, de]]
+            } else {
+                // Lucarne trop basse pour avoir un faîtage : la croupe rejoint le pan avant.
+                let df = height / (ta - tb);
+                let s = w - df;
+                vec![[-w, 0.0], [w, 0.0], [w, de], [s, df], [-s, df], [-w, de]]
+            }
         }
     })
 }
@@ -1760,6 +1774,7 @@ pub fn dormer(d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> Option
         [q[0], q[1], z]
     };
     let mut faces: Vec<(DormerPart, Vec<P3>)> = Vec::new();
+    let mut lines: Vec<(sk::ArcKind, [P3; 2])> = Vec::new();
     let top = zf + h;
     match d.kind {
         DormerKind::Shed | DormerKind::Reverse => {
@@ -1818,6 +1833,47 @@ pub fn dormer(d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> Option
                     ],
                 ));
             }
+            lines.push((
+                sk::ArcKind::Ridge,
+                [p3(0.0, 0.0, top + r), p3(0.0, dr, top + r)],
+            ));
+        }
+        DormerKind::Hip => {
+            let de = local[2][1];
+            faces.push((
+                DormerPart::Wall,
+                vec![
+                    p3(-w, 0.0, zf),
+                    p3(w, 0.0, zf),
+                    p3(w, 0.0, top),
+                    p3(-w, 0.0, top),
+                ],
+            ));
+            // Haut des arêtiers : au faîtage, ou sur le pan si la lucarne n'en a pas.
+            let far = local[3];
+            let ridge = local.len() == 5;
+            let run = if ridge { w } else { far[1] };
+            let peak = |s: f64| p3(s.signum() * (w - run), run, top + run * tb);
+            for s in [-w, w] {
+                faces.push((
+                    DormerPart::Wall,
+                    vec![p3(s, 0.0, zf), p3(s, 0.0, top), p3(s, de, top)],
+                ));
+                let mut side = vec![p3(s, 0.0, top), peak(s)];
+                if ridge && far[1] - w > 1e-6 {
+                    side.push(p3(0.0, far[1], top + w * tb));
+                }
+                side.push(p3(s, de, top));
+                faces.push((DormerPart::Roof, side));
+                lines.push((sk::ArcKind::Hip, [p3(s, 0.0, top), peak(s)]));
+            }
+            let mut front = vec![p3(-w, 0.0, top), p3(w, 0.0, top), peak(w)];
+            if !ridge {
+                front.push(peak(-w));
+            } else if far[1] - w > 1e-6 {
+                lines.push((sk::ArcKind::Ridge, [peak(w), p3(0.0, far[1], top + w * tb)]));
+            }
+            faces.push((DormerPart::Roof, front));
         }
     }
     // Vitrage de la façade, 2 mm devant.
@@ -1869,6 +1925,7 @@ pub fn dormer(d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> Option
         plane: d.plane as usize,
         edges: faces.iter().flat_map(|(_, f)| ring_edges(f)).collect(),
         faces,
+        lines,
         footprint,
         notches: Vec::new(),
         crossings: Vec::new(),
