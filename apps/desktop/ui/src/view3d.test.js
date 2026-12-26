@@ -149,51 +149,49 @@ describe("soleil de la vue 3D (S24.24)", () => {
     return { call, ...render(SunBar, { view: view3dFixture(view), t, call, ...props }) };
   };
 
-  const sets = (call) => call.mock.calls.filter(([c]) => c === "sun.set").map(([, a]) => a.datetime);
-  const cleared = (call) =>
-    waitFor(() => expect(call.mock.calls.at(-1)).toEqual(["view.3d.mode", { view_id: "3d", sun_preview: null }]));
+  // Instants montrés, et `null` pour une fin de geste : le cœur écrit alors le dernier montré.
+  const sent = (call) => call.mock.calls.map(([, a]) => a.sun_preview);
+  const ends = (call) => sent(call).filter((s) => s === null).length;
+  const ended = (call, instant) => waitFor(() => expect(sent(call).slice(-2)).toEqual([instant, null]));
   const drag = async (slider, ...values) => {
     await fireEvent.pointerDown(slider);
     for (const m of values) await fireEvent.input(slider, { target: { value: String(m) } });
   };
 
-  it("REQ-06, REQ-07 : glisser montre sans écrire, relâcher écrit une fois", async () => {
-    const { container, call } = bar({ sun: "2026-06-21T08:00:00" });
+  it("REQ-06, REQ-07 : glisser montre sans finir, relâcher finit une fois", async () => {
+    const { container, call } = bar({ sun: "2026-06-21T08:00:00" }, { doc: "d1" });
     const slider = container.querySelector("[data-sun-time]");
     expect(slider.value).toBe("480");
     await drag(slider, 600, 900, 1155);
     expect(container.querySelector("[data-sun-clock]").textContent).toBe("19:15");
-    expect(sets(call)).toEqual([]);
+    expect(ends(call)).toBe(0);
     await fireEvent.pointerUp(window);
-    await cleared(call);
-    expect(sets(call)).toEqual(["2026-06-21T19:15"]);
-    const previews = call.mock.calls.filter(([, a]) => a.sun_preview).map(([, a]) => a.sun_preview);
-    expect(previews.at(-1)).toBe("2026-06-21T19:15");
+    await ended(call, "2026-06-21T19:15");
+    expect(call.mock.calls.at(-1)).toEqual(["view.3d.mode", { doc: "d1", view_id: "3d", sun_preview: null }]);
+    expect(call.mock.calls.some(([c]) => c === "sun.set")).toBe(false);
   });
 
-  it("curseur ramené à son départ : l'aperçu s'en va, rien n'est écrit", async () => {
-    const { container, call } = bar({ sun: "2026-06-21T08:00:00" });
-    await drag(container.querySelector("[data-sun-time]"), 600, 480);
+  it("relâcher pendant une demande : le dernier pas part avant la fin", async () => {
+    const free = [];
+    const call = vi.fn(() => new Promise((done) => free.push(done)));
+    const { container } = bar({ sun: "2026-06-21T08:00:00" }, { call });
+    await drag(container.querySelector("[data-sun-time]"), 600, 900);
     await fireEvent.pointerUp(window);
-    await cleared(call);
-    expect(sets(call)).toEqual([]);
+    for (let i = 0; i < 3; i += 1) {
+      await waitFor(() => expect(free.length).toBe(i + 1));
+      free[i]();
+    }
+    expect(sent(call)).toEqual(["2026-06-21T10:00", "2026-06-21T15:00", null]);
   });
 
-  it("onglet 3D fermé pendant le geste : l'heure est gardée, l'aperçu s'en va", async () => {
+  it("onglet 3D fermé pendant le geste : il se finit", async () => {
     const { container, call, rerender } = bar({ sun: "2026-06-21T08:00:00" });
     await drag(container.querySelector("[data-sun-time]"), 600);
     await rerender({ view: null });
-    await cleared(call);
-    expect(sets(call)).toEqual(["2026-06-21T10:00"]);
-    // Ramené à son départ avant la fermeture : rien à écrire.
-    const same = bar({ sun: "2026-06-21T08:00:00" });
-    await drag(same.container.querySelector("[data-sun-time]"), 600, 480);
-    await same.rerender({ view: null });
-    await cleared(same.call);
-    expect(sets(same.call)).toEqual([]);
+    await ended(call, "2026-06-21T10:00");
   });
 
-  it("au clavier : six flèches font une seule écriture, au bout d'un silence ou en sortant", async () => {
+  it("au clavier : six flèches font un seul geste, fini au bout d'un silence ou en sortant", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const { container, call } = bar({ sun: "2026-06-21T08:00:00" });
@@ -205,29 +203,29 @@ describe("soleil de la vue 3D (S24.24)", () => {
         }
       };
       await six(480);
-      expect(sets(call)).toEqual([]);
+      expect(ends(call)).toBe(0);
       await vi.advanceTimersByTimeAsync(900);
-      expect(sets(call)).toEqual(["2026-06-21T08:30"]);
+      await ended(call, "2026-06-21T08:30");
       await six(510);
       await fireEvent.blur(slider);
-      await waitFor(() => expect(sets(call)).toEqual(["2026-06-21T08:30", "2026-06-21T09:00"]));
+      await ended(call, "2026-06-21T09:00");
       await vi.advanceTimersByTimeAsync(2000);
-      expect(sets(call).length).toBe(2);
+      expect(ends(call)).toBe(2);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("date tapée chiffre à chiffre : une écriture, jamais l'an 0002", async () => {
+  it("date tapée chiffre à chiffre : un geste, jamais l'an 0002", async () => {
     const { container, call } = bar({ sun: "2026-06-21T08:00:00" });
     const input = container.querySelector("[data-sun-date]");
     for (const day of ["2026-06-02", "2026-06-24", "2026-01-24", "2026-12-24", "0002-12-24", "0020-12-24", "0202-12-24", "2027-12-24"]) {
       await fireEvent.input(input, { target: { value: day } });
     }
     await fireEvent.blur(input);
-    await cleared(call);
-    expect(sets(call)).toEqual(["2027-12-24T08:00"]);
-    expect(call.mock.calls.some(([, a]) => a.sun_preview?.startsWith("0"))).toBe(false);
+    await ended(call, "2027-12-24T08:00");
+    expect(ends(call)).toBe(1);
+    expect(sent(call).some((s) => s?.startsWith("0"))).toBe(false);
   });
 
   it("REQ-08 : lieu inconnu, un bouton mène au panneau Terrain", async () => {

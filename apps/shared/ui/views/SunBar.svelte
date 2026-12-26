@@ -1,12 +1,13 @@
 <script>
   // Soleil de la vue 3D (S24.24/REQ-06 à REQ-08), sous la vue : date, heure au curseur, ombres.
   // Régler montre l'instant sans l'écrire (`view.3d.mode`, `sun_preview`) ; finir le geste
-  // l'enregistre une fois (`sun.set`, annulable) : curseur relâché, champ quitté, Entrée, ou un
-  // court silence au clavier. Sans lieu connu, un bouton mène au panneau Terrain.
+  // (`sun_preview: null`) le fait écrire une fois par le cœur (`sun.rs`, annulable) : curseur
+  // relâché, champ quitté, Entrée, ou un court silence au clavier. Annuler, enregistrer ou ouvrir
+  // un autre projet l'écrit aussi, sans attendre. Sans lieu connu, un bouton mène au Terrain.
   import { onDestroy } from "svelte";
   import { latest } from "./latest.js";
 
-  let { view = null, idle = false, t, call, locate = () => {} } = $props();
+  let { doc = undefined, view = null, idle = false, t, call, locate = () => {} } = $props();
 
   /** Instant montré avant tout réglage : midi au solstice d'été. */
   const DEFAULT = `${new Date().getFullYear()}-06-21T12:00`;
@@ -28,24 +29,21 @@
   const at = (day, m) => `${day}T${two(Math.floor(m / 60))}:${two(m % 60)}`;
 
   const preview = latest((input) => call("view.3d.mode", input));
-  /** Vue réglée et instant enregistré : gardés, l'onglet 3D peut se fermer avant la fin. */
-  let viewId = null;
-  let before = null;
+  /** Projet et vue du geste : gardés, l'onglet 3D peut se fermer avant la fin. */
+  let target = null;
   let held = false;
   let timer = null;
   let finishing = null;
 
   function change(instant) {
-    viewId = view.view_id;
-    before = saved;
+    target = { doc, view_id: view.view_id };
     moving = instant;
-    preview({ view_id: viewId, sun_preview: instant });
+    preview({ ...target, sun_preview: instant });
     clearTimeout(timer);
     if (!held) timer = setTimeout(finish, QUIET_MS);
   }
 
-  /** Fin du geste : enregistre s'il a changé l'instant, puis quitte l'aperçu, qui montre la même
-   *  heure. */
+  /** Fin du geste : quitter l'aperçu fait écrire l'instant par le cœur. */
   async function finish() {
     clearTimeout(timer);
     held = false;
@@ -53,15 +51,13 @@
     if (instant === null || finishing === instant) return;
     finishing = instant;
     try {
+      // Le dernier pas d'abord : fondu avec la fin, il ne serait pas écrit.
       await preview({});
-      if (instant !== before) await call("sun.set", { datetime: instant });
+      if (moving === instant) await preview({ ...target, sun_preview: null });
     } finally {
       finishing = null;
       // Un autre geste a commencé entre-temps : son aperçu reste.
-      if (moving === instant) {
-        moving = null;
-        await preview({ view_id: viewId, sun_preview: null });
-      }
+      if (moving === instant) moving = null;
     }
   }
 
@@ -74,7 +70,7 @@
   $effect(() => {
     if (!view) finish();
   });
-  // Autre document : l'instant réglé n'est pas le sien.
+  // Autre document : le cœur a déjà écrit l'instant dans le sien.
   onDestroy(() => clearTimeout(timer));
 </script>
 

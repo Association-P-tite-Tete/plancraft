@@ -2495,7 +2495,7 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 ## view.3d.pick
 
-- En bref : entrée `{doc, view_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; lance un rayon depuis la caméra de la vue ; sortie `{object_id?, part?, point?, face?: {object_id, face?}}` : l'objet visible le plus proche (le même identifiant que dans la vue plan), la partie touchée (`wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`) et le point en mm ; `face` : la face à passer à `material.pick` ou `material.apply` (le sol de la pièce au-dessus d'un plancher, le mur porteur d'un doublage) ; rien sur le ciel ou le sol ; un plafond ne se touche que par en dessous. Sans GPU ; enregistrée avec le rendu (`plancraft_render::command::registry`).
+- En bref : entrée `{doc, view_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; lance un rayon depuis la caméra de la vue ; sortie `{object_id?, part?, point?, face?: {object_id, face?}}` : l'objet visible le plus proche (le même identifiant que dans la vue plan ; sur une zone de revêtement mural, partie `finish_zone`, celui de son mur), la partie touchée (`wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`) et le point en mm ; `face` : la face à passer à `material.pick` ou `material.apply` (le sol de la pièce au-dessus d'un plancher, le mur porteur d'un doublage) ; rien sur le ciel ou le sol ; un plafond ne se touche que par en dessous. Sans GPU ; enregistrée avec le rendu (`plancraft_render::command::registry`).
 - Erreurs : `doc_not_found`, `view_not_found`
 - Story : S06.2
 

@@ -300,7 +300,8 @@ impl PlanRenderer {
     }
 }
 
-/// Objet de `scene` sous le pixel `px` de la vue `view` vue par `cam`, sous sa coupe.
+/// Objet de `scene` sous le pixel `px` de la vue `view` vue par `cam`, sous sa coupe. Une zone
+/// de finition n'est pas un objet qu'on sélectionne : son mur est rendu.
 pub fn pick(
     scene: &Scene3d,
     view: &View3d,
@@ -316,5 +317,9 @@ pub fn pick(
         return None;
     }
     let part = &scene.parts[i];
-    Some((part.object_id, part.category, at))
+    let id = match (part.category, &part.motif) {
+        ("finish_zone", Some(m)) => m.wall.unwrap_or(part.object_id),
+        _ => part.object_id,
+    };
+    Some((id, part.category, at))
 }

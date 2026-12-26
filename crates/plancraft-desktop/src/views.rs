@@ -7,6 +7,7 @@ use base64::Engine;
 use plancraft_commands::ui_views::{self, Pane, Tab, ViewKind, ViewTabs};
 use plancraft_commands::visibility::{self, Trade};
 #[cfg(not(target_arch = "wasm32"))]
+use plancraft_model::ProjectId;
 use plancraft_render::Image;
 use serde_json::{json, Value};
 
@@ -313,10 +314,18 @@ impl Desktop {
             if self.face_click_3d(&hit)? {
                 return Ok(true);
             }
-            let ids: Vec<Value> = hit["object_id"]
-                .as_str()
-                .map(|s| vec![s.into()])
-                .unwrap_or_default();
+            // Lucarne, fenêtre de toit, calepinage : touchés, mais sans fiche ; comme en plan, le
+            // clic ne choisit alors rien.
+            let ids: Vec<ProjectId> = {
+                let ws = self.ws();
+                let p = &ws.doc(&doc).map_err(|e| self.error(&e))?.project;
+                hit["object_id"]
+                    .as_str()
+                    .and_then(|s| s.parse().ok())
+                    .filter(|id| plancraft_commands::describe::find_object(p, *id).is_some())
+                    .into_iter()
+                    .collect()
+            };
             self.execute("selection.set", json!({ "doc": doc, "object_ids": ids }))?;
         }
         Ok(true)

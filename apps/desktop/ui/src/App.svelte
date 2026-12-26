@@ -156,6 +156,7 @@
     {:else if panel === "commandbar" || panel === "proposal"}
       {#key state.status.doc}
         <SunBar
+          doc={state.status.doc}
           view={view3d}
           idle={state.views?.plan_only}
           {t}

@@ -632,6 +632,7 @@ impl Desktop {
             return Err(self.ui_error("export_running", "export-dialog-running", json!({})));
         }
         let (format, input) = self.export_input(req)?;
+        let _ = self.settle_sun();
         let job = &self.export;
         job.cancel.store(false, Ordering::SeqCst);
         job.detached.store(detached, Ordering::SeqCst);

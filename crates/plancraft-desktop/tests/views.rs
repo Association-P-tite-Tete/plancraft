@@ -319,3 +319,141 @@ fn s24_24_outils_de_la_vue_3d() {
     assert_eq!(value("width_px"), 3840);
     assert!(value("level_id").is_null());
 }
+
+/// Projet avec un lieu, un mur et le soleil à 8 h ; le premier pas de la bande du soleil est fait.
+fn sun_step(dir: &Dir) -> (Desktop, String, String) {
+    let (mut d, doc, _, wall) = app(dir);
+    d.ui_call("site.set_location", json!({ "lat": 47.32, "lon": 5.0 }))
+        .unwrap();
+    d.ui_call("sun.set", json!({ "datetime": "2026-06-21T08:00" }))
+        .unwrap();
+    step(&mut d, &doc, "2026-06-21T08:05");
+    (d, doc, wall)
+}
+
+fn step(d: &mut Desktop, doc: &str, instant: impl Into<Value>) {
+    let input = json!({ "doc": doc, "view_id": "3d", "sun_preview": instant.into() });
+    d.ui_call("view.3d.mode", input).unwrap();
+}
+
+fn sun(d: &mut Desktop, doc: &str) -> Value {
+    d.execute("site.get", json!({ "doc": doc })).unwrap()["sun"].clone()
+}
+
+fn preview(d: &mut Desktop, doc: &str) -> Value {
+    d.execute("view.3d.get", json!({ "doc": doc })).unwrap()["sun_preview"].clone()
+}
+
+fn walls(d: &mut Desktop) -> usize {
+    let doc = d.doc().unwrap().to_owned();
+    let out = d.execute("wall.list", json!({ "doc": doc })).unwrap();
+    out["walls"].as_array().unwrap().len()
+}
+
+/// S24.24/REQ-07 : plusieurs pas, une écriture à la fin du geste ; ramené à son départ, rien.
+#[test]
+fn s24_24_soleil_ecrit_une_fois() {
+    let dir = Dir::new("soleil-une-fois");
+    let (mut d, doc, _) = sun_step(&dir);
+    let before = d.history_len();
+    step(&mut d, &doc, "2026-06-21T08:10");
+    assert!(sun(&mut d, &doc).to_string().contains("T08:00"));
+    assert_eq!(d.history_len(), before);
+    step(&mut d, &doc, Value::Null);
+    assert!(sun(&mut d, &doc).to_string().contains("T08:10"));
+    assert_eq!(d.history_len(), before + 1);
+    assert!(preview(&mut d, &doc).is_null());
+    // Fin répétée, ou curseur ramené à son départ.
+    step(&mut d, &doc, Value::Null);
+    step(&mut d, &doc, "2026-06-21T08:15");
+    step(&mut d, &doc, "2026-06-21T08:10");
+    step(&mut d, &doc, Value::Null);
+    assert_eq!(d.history_len(), before + 1);
+}
+
+/// Flèche puis Annuler aussitôt : le soleil revient, le mur reste ; Rétablir le remet, et la fin
+/// du geste arrivée après coup n'écrit rien.
+#[test]
+fn s24_24_soleil_puis_annuler() {
+    let dir = Dir::new("soleil-annuler");
+    let (mut d, doc, _) = sun_step(&dir);
+    d.undo().unwrap();
+    assert!(sun(&mut d, &doc).to_string().contains("T08:00"));
+    assert!(preview(&mut d, &doc).is_null());
+    assert_eq!(walls(&mut d), 1);
+    let len = d.history_len();
+    step(&mut d, &doc, Value::Null);
+    assert_eq!(d.history_len(), len);
+    d.redo().unwrap();
+    assert!(sun(&mut d, &doc).to_string().contains("T08:05"));
+    // Un mur dessiné juste après un pas vient après le soleil dans l'historique.
+    step(&mut d, &doc, "2026-06-21T09:00");
+    let level = d.levels().unwrap()["active"].clone();
+    d.execute(
+        "wall.create",
+        json!({ "doc": doc, "level_id": level, "points": [[0.0, 3000.0], [4000.0, 3000.0]] }),
+    )
+    .unwrap();
+    d.undo().unwrap();
+    assert_eq!(walls(&mut d), 1);
+    assert!(sun(&mut d, &doc).to_string().contains("T09:00"));
+}
+
+/// Flèche puis Enregistrer : le fichier contient l'heure. Flèche puis autre projet : l'heure
+/// reste dans le sien, et la fin du geste arrivée après coup est sans effet.
+#[test]
+fn s24_24_soleil_puis_enregistrer_ou_autre_projet() {
+    let dir = Dir::new("soleil-fichier");
+    let (mut d, doc, _) = sun_step(&dir);
+    let path = dir.0.join("soleil.plancraft");
+    let path = path.to_str().unwrap();
+    d.save(Some(path)).unwrap();
+    assert!(!d.modified());
+    step(&mut d, &doc, "2026-06-21T08:30");
+    assert!(d.modified(), "le soleil en attente est une modification");
+    d.save(None).unwrap();
+    step(&mut d, &doc, "2026-06-21T10:00");
+    let other = d.new_project("Autre").unwrap();
+    d.ui_call("site.set_location", json!({ "lat": 47.32, "lon": 5.0 }))
+        .unwrap();
+    let len = d.history_len();
+    step(&mut d, &doc, "2026-06-21T10:05");
+    step(&mut d, &doc, Value::Null);
+    assert_eq!(d.history_len(), len);
+    assert!(sun(&mut d, &other).is_null());
+    d.open(path).unwrap();
+    let doc = d.doc().unwrap().to_owned();
+    assert!(sun(&mut d, &doc).to_string().contains("T08:30"));
+}
+
+/// Cliquer partout dans la 3D de la maison d'exemple ne donne jamais d'erreur : en visite, un mur
+/// peint choisit le mur ; une lucarne, sans fiche, ne choisit rien.
+#[test]
+fn s24_24_cliquer_dans_la_3d() {
+    let dir = Dir::new("clic-3d");
+    let (mut d, _, _, _) = app(&dir);
+    d.open(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/samples/maison-de-ville.plancraft"
+    ))
+    .unwrap();
+    let doc = d.doc().unwrap().to_owned();
+    d.execute(
+        "ui.views.open",
+        json!({ "doc": doc, "view": { "kind": "3d" } }),
+    )
+    .unwrap();
+    for mode in ["orbit", "walk"] {
+        d.execute("view.3d.mode", json!({ "doc": doc, "mode": mode }))
+            .unwrap();
+        let mut walls = 0;
+        for x in (50..800).step_by(100) {
+            for y in [150.0, 250.0, 300.0, 400.0] {
+                d.pointer(Pointer::Click([f64::from(x), y])).unwrap();
+                let s = d.execute("selection.get", json!({ "doc": doc })).unwrap();
+                walls += usize::from(s.to_string().contains("\"wall\""));
+            }
+        }
+        assert!(walls > 0, "{mode} : aucun mur choisi");
+    }
+}

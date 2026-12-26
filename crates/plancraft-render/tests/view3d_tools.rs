@@ -282,3 +282,31 @@ fn req05_visite_part_dans_la_grande_piece() {
     let step = h.run("view.3d.walk", json!({ "forward": 2000 })).unwrap();
     assert_eq!(step["blocked"], false);
 }
+
+/// En visite, un mur peint rend le mur, pas l'identifiant de sa zone de revêtement.
+#[test]
+fn un_mur_peint_rend_son_mur() {
+    let mut h = House::new();
+    let v = h.mode(json!({ "mode": "walk" }));
+    let p = h.project();
+    let scene = plancraft_render::model3d::scene_3d(&p, &v);
+    let start = v.camera(&p);
+    let [x, y, z] = start.position;
+    let mut painted = 0;
+    // Tourner sur place.
+    for a in (0..4).map(|k| f64::from(k * 90).to_radians()) {
+        let cam = Camera3 {
+            target: [x + 1000.0 * a.cos(), y + 1000.0 * a.sin(), z],
+            ..start
+        };
+        for px in (40..VP[0]).step_by(80).map(|px| [f64::from(px), 160.0]) {
+            let hit = plancraft_render::view3d::pick(&scene, &v, &cam, VP, px);
+            if let Some((id, "finish_zone", _)) = hit {
+                painted += 1;
+                let mut walls = p.levels.iter().flat_map(|l| &l.walls);
+                assert!(walls.any(|w| w.id == id));
+            }
+        }
+    }
+    assert!(painted > 0, "aucun mur peint touché");
+}
