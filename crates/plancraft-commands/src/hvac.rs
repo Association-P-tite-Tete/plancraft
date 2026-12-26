@@ -535,7 +535,7 @@ fn build(
     let zone = if spec.kind == HvacKind::UnderfloorHeating {
         let zone = spec.zone.unwrap_or_default();
         if zone.len() < 3
-            || !zone.iter().all(|q| in_range(q))
+            || !zone.iter().all(in_range)
             || area(&zone) < 1.0
             || !plancraft_geom::slabs::is_simple(&zone)
         {
@@ -599,23 +599,22 @@ fn build(
         return Err(invalid(command, "/rotation_deg"));
     }
     match mount {
-        HvacMount::Wall if spec.at.is_some() => {
-            let at = spec.at.expect("place gardée");
-            (e.point, e.rotation_deg, e.wall) = (at.point, at.rotation_deg, at.wall);
-            e.elevation = spec.elevation.unwrap_or(e_type.wall_elevation);
-        }
         HvacMount::Wall => {
-            let (_, a, q) =
-                crate::elec::nearest_face(level, &p.wall_types, point, spec.host.wall_id)
-                    .ok_or_else(|| invalid_host(spec.kind, mount))?;
-            e.point = q;
-            let w = level
-                .walls
-                .iter()
-                .find(|w| w.id == a.wall_id)
-                .expect("mur de la face");
-            e.rotation_deg = rotation_of(facing(&WallFrame::of(w, &p.wall_types), a.side));
-            e.wall = Some(a);
+            if let Some(at) = spec.at {
+                (e.point, e.rotation_deg, e.wall) = (at.point, at.rotation_deg, at.wall);
+            } else {
+                let (_, a, q) =
+                    crate::elec::nearest_face(level, &p.wall_types, point, spec.host.wall_id)
+                        .ok_or_else(|| invalid_host(spec.kind, mount))?;
+                e.point = q;
+                let w = level
+                    .walls
+                    .iter()
+                    .find(|w| w.id == a.wall_id)
+                    .expect("mur de la face");
+                e.rotation_deg = rotation_of(facing(&WallFrame::of(w, &p.wall_types), a.side));
+                e.wall = Some(a);
+            }
             e.elevation = spec.elevation.unwrap_or(e_type.wall_elevation);
         }
         HvacMount::Floor => e.elevation = spec.elevation.unwrap_or(0.0),
