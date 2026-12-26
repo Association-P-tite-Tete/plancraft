@@ -6,6 +6,9 @@
   import Toolbar from "./Toolbar.svelte";
   import ViewTabs from "../../../shared/ui/views/ViewTabs.svelte";
   import TradeFilter from "../../../shared/ui/views/TradeFilter.svelte";
+  import View3dTools from "../../../shared/ui/views/View3dTools.svelte";
+  import SunBar from "../../../shared/ui/views/SunBar.svelte";
+  import { open as openPanel } from "../../../shared/ui/panels/layout.js";
   import Rail from "../../../shared/ui/rail/Rail.svelte";
   import CommandBar from "../../../shared/ui/commandbar/CommandBar.svelte";
   import ProposalBand from "../../../shared/ui/proposal/ProposalBand.svelte";
@@ -73,6 +76,17 @@
     }
     await refresh();
   }
+  /** Ouvre le panneau `id` à droite (outils de la vue 3D, S24.24). */
+  const showPanel = (id) => run(api.call("ui.layout.set", openPanel(state.layout, id, "right")));
+  // Vue 3D affichée, seule ou à côté du plan (S24.24).
+  let view3d = $derived(state?.views?.view3d ?? null);
+  let planShown = $derived(
+    !view3d ||
+      [state.views.active?.left, state.views.split ? state.views.active?.right : null].some(
+        (id) => state.views.tabs.find((x) => x.tab_id === id)?.kind === "plan",
+      ),
+  );
+
   // Bandes (barres d'outils, de commande, d'état, onglets) : la molette les fait défiler en
   // largeur quand leur contenu dépasse (S14.14/REQ-06).
   const BAND = ".panel.toolbar, .panel.status, .commandbar .flow, .commandbar, .views";
@@ -97,14 +111,30 @@
         call={(command, args) => run(api.call(command, args))}
         fit={() => run(api.action("fit"))}
       />
-      {#if !state.levels?.roof?.shown}
-        <TradeFilter
-          views={state.views}
-          disabled={!state.status.project}
-          {t}
-          call={(command, args) => run(api.call(command, args))}
-        />
-      {/if}
+      <div class="viewtools" class:both={view3d && planShown}>
+        {#if planShown && !state.levels?.roof?.shown}
+          <TradeFilter
+            views={state.views}
+            disabled={!state.status.project}
+            {t}
+            call={(command, args) => run(api.call(command, args))}
+          />
+        {/if}
+        {#if view3d}
+          <!-- Autre document : réglage ouvert et curseurs repartent à zéro. -->
+          {#key state.status.doc}
+            <View3dTools
+              view={view3d}
+              levels={state.levels?.levels ?? []}
+              idle={state.views.plan_only}
+              {t}
+              call={(command, args) => run(api.call(command, args))}
+              materials={() => showPanel("materials")}
+              image={() => run(api.action("export_3d"))}
+            />
+          {/key}
+        {/if}
+      </div>
       {#if viewKeys && state.status.project}
         <ViewKeys {t} onkey={(key) => run(api.key(key))} />
       {/if}
@@ -118,6 +148,15 @@
         pick={(id) => run(api.setTool(id))}
       />
     {:else if panel === "commandbar" || panel === "proposal"}
+      {#key state.status.doc}
+        <SunBar
+          view={view3d}
+          idle={state.views?.plan_only}
+          {t}
+          call={(command, args) => run(api.call(command, args))}
+          locate={() => showPanel("site")}
+        />
+      {/key}
       <ProposalBand
         band={state.proposal}
         {dictating}

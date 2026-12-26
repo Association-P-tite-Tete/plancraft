@@ -60,6 +60,27 @@ pub struct View3d {
     pub eye_height: f64,
     /// Niveaux affichés ; absent : tous (REQ-08).
     pub visible_levels: Option<Vec<ProjectId>>,
+    /// Toitures, lucarnes et fenêtres de toit dessinées (S24.24/REQ-02).
+    #[serde(default = "yes")]
+    pub show_roof: bool,
+    /// Altitude au-dessus de laquelle rien n'est dessiné, en mm ; absente : pas de coupe
+    /// (S24.24/REQ-04).
+    #[serde(default)]
+    pub cut_height_mm: Option<f64>,
+    /// Ombres portées dessinées.
+    #[serde(default = "yes")]
+    pub shadows: bool,
+    /// Instant du soleil montré à la place de celui du projet, pendant que le curseur glisse
+    /// (S24.24/REQ-06) : rien n'est écrit dans le projet.
+    #[serde(default)]
+    pub sun_preview: Option<String>,
+    /// Caméra d'avant la visite, reprise en la quittant ; `None` hors visite.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before_walk: Option<Option<CameraPose>>,
+}
+
+fn yes() -> bool {
+    true
 }
 
 impl Default for View3d {
@@ -70,6 +91,11 @@ impl Default for View3d {
             fov_deg: DEFAULT_FOV_DEG,
             eye_height: DEFAULT_EYE_HEIGHT,
             visible_levels: None,
+            show_roof: true,
+            cut_height_mm: None,
+            shadows: true,
+            sun_preview: None,
+            before_walk: None,
         }
     }
 }
@@ -82,7 +108,8 @@ impl View3d {
             .is_none_or(|v| v.contains(&level))
     }
 
-    /// Caméra effective : la caméra posée, sinon le cadrage automatique.
+    /// Caméra effective : la caméra posée, sinon le cadrage automatique de tout le projet. Elle
+    /// ne bouge pas quand on masque des niveaux (S24.24).
     pub fn camera(&self, p: &Project) -> Camera3 {
         match self.camera {
             Some(c) => Camera3 {
@@ -90,7 +117,7 @@ impl View3d {
                 target: c.target,
                 fov_deg: self.fov_deg,
             },
-            None => auto_camera(p, self, None),
+            None => auto_camera(p, self, extent(p, &Self::default())),
         }
     }
 }
@@ -309,6 +336,29 @@ pub struct ModeInput {
     )]
     #[schemars(with = "Option<Vec<ProjectId>>")]
     pub visible_levels: Option<Option<Vec<ProjectId>>>,
+    /// Dessiner les toitures, lucarnes et fenêtres de toit.
+    #[serde(default)]
+    pub show_roof: Option<bool>,
+    /// Altitude de coupe, en mm : ce qui la dépasse n'est pas dessiné ; `null` : pas de coupe.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::template::present"
+    )]
+    #[schemars(with = "Option<f64>")]
+    pub cut_height_mm: Option<Option<f64>>,
+    /// Dessiner les ombres portées.
+    #[serde(default)]
+    pub shadows: Option<bool>,
+    /// Aperçu du soleil à cet instant (heure locale `AAAA-MM-JJTHH:MM`), sans l'enregistrer ;
+    /// `null` : soleil du projet (`sun.set`).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::template::present"
+    )]
+    #[schemars(with = "Option<String>")]
+    pub sun_preview: Option<Option<String>>,
 }
 
 pub struct View3dMode;
@@ -317,7 +367,17 @@ impl CommandInfo for View3dMode {
     type Output = ViewOutput;
     const NAME: &'static str = "view.3d.mode";
     const SUMMARY_KEY: &'static str = "view-3d-mode-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found", "level_not_found"];
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "view_not_found",
+        "level_not_found",
+        "invalid_input",
+        "location_missing",
+    ];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "show_roof": false, "cut_height_mm": 4000}"#,
+        output: r#"{"view_id": "3d"}"#,
+    }];
 }
 impl Session<Workspace> for View3dMode {
     fn run(&self, input: ModeInput, ws: &mut Workspace) -> Result<ViewOutput, CommandError> {
@@ -331,9 +391,31 @@ impl Session<Workspace> for View3dMode {
                 }
             }
         }
+        // Instant refusé avant tout changement, comme par `sun.set`.
+        let sun_preview = match input.sun_preview {
+            Some(Some(t)) => Some(Some(crate::sun::local_instant(
+                &p.site,
+                &t,
+                Self::NAME,
+                "/sun_preview",
+            )?)),
+            other => other,
+        };
         let v = view3d_mut(ws, &input.doc, &input.view_id)?;
         if let Some(levels) = input.visible_levels {
             v.visible_levels = levels;
+        }
+        if let Some(show) = input.show_roof {
+            v.show_roof = show;
+        }
+        if let Some(cut) = input.cut_height_mm {
+            v.cut_height_mm = cut;
+        }
+        if let Some(shadows) = input.shadows {
+            v.shadows = shadows;
+        }
+        if let Some(t) = sun_preview {
+            v.sun_preview = t;
         }
         if let Some(h) = input.eye_height {
             v.eye_height = h.clamp(300.0, 3000.0);
@@ -341,6 +423,13 @@ impl Session<Workspace> for View3dMode {
         let was = v.mode;
         if let Some(m) = input.mode {
             v.mode = m;
+            if m == Mode3d::Walk && was != m {
+                v.before_walk = Some(v.camera);
+            } else if m == Mode3d::Orbit {
+                if let Some(camera) = v.before_walk.take() {
+                    v.camera = camera;
+                }
+            }
         }
         if v.mode == Mode3d::Walk {
             let cam = v.camera(&p);
@@ -539,6 +628,17 @@ pub struct GetOutput {
     /// Niveaux affichés ; absent : tous.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub visible_levels: Option<Vec<ProjectId>>,
+    /// Toitures dessinées.
+    pub show_roof: bool,
+    /// Altitude de coupe, en mm ; absente : pas de coupe.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cut_height_mm: Option<f64>,
+    /// Altitudes du projet entier, en mm : bornes utiles de la coupe.
+    pub height_range: [f64; 2],
+    pub shadows: bool,
+    /// Instant du soleil en aperçu ; absent : soleil du projet.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sun_preview: Option<String>,
 }
 
 pub struct View3dGet;
@@ -563,6 +663,12 @@ impl Query<Workspace> for View3dGet {
             auto: v.camera.is_none(),
             eye_height: v.eye_height,
             visible_levels: v.visible_levels.clone(),
+            show_roof: v.show_roof,
+            cut_height_mm: v.cut_height_mm,
+            height_range: extent(p, &View3d::default())
+                .map_or([0.0, 2700.0], |[lo, hi]| [lo[2], hi[2]]),
+            shadows: v.shadows,
+            sun_preview: v.sun_preview.clone(),
         })
     }
 }

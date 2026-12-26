@@ -167,6 +167,8 @@ const QUIET: &[&str] = &[
     "view.pan",
     "view.zoom",
     "view.fit",
+    "view.3d.mode",
+    "view.3d.walk",
     "view.show_level",
     "ui.layout.set",
 ];
@@ -3431,7 +3433,7 @@ impl Desktop {
             }
             return Ok(());
         }
-        if self.sheet_key(key) {
+        if self.sheet_key(key) || self.walk_key(key)? {
             return Ok(());
         }
         if self.keyboard_key(key)? {

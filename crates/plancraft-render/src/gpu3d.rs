@@ -26,7 +26,8 @@ pub struct Vertex3 {
     /// Normale de la face.
     pub n: [f32; 3],
     pub color: [f32; 4],
-    /// 1 : face visible du seul côté de sa normale.
+    /// 1 : face visible du seul côté de sa normale ; 2 : morceau plein, dont l'intérieur se
+    /// remplit là où la coupe l'ouvre.
     pub one_sided: f32,
     /// Coordonnées de texture, en nombre de motifs (S06.9).
     pub uv: [f32; 2],
@@ -45,6 +46,9 @@ pub struct Frame3d {
     pub light_dir: [f32; 4],
     /// Ombres actives, taille d'un texel d'ombre, part diffuse, décalage de profondeur.
     pub params: [f32; 4],
+    /// Coupe horizontale (S24.24/REQ-04) : altitude relative à l'origine de la scène, puis 1
+    /// quand elle est active.
+    pub cut: [f32; 4],
 }
 
 /// Pipelines de la vue 3D.
@@ -201,7 +205,10 @@ impl Pipelines3d {
         });
         let shadow_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("ombre"),
-            entries: &[uniform_entry(0, wgpu::ShaderStages::VERTEX)],
+            entries: &[uniform_entry(
+                0,
+                wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
+            )],
         });
         let shader = device.create_shader_module(wgpu::include_wgsl!("view3d.wgsl"));
         let attributes = wgpu::vertex_attr_array![
@@ -271,7 +278,13 @@ impl Pipelines3d {
                 })],
                 compilation_options: Default::default(),
             },
-            fragment: None,
+            // Aucune couleur : la coupe retire ce qui ne porte plus d'ombre.
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs_shadow"),
+                targets: &[],
+                compilation_options: Default::default(),
+            }),
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: DEPTH,

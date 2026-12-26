@@ -223,3 +223,61 @@ fn raccourcis_des_onglets() {
     let l = d.execute("ui.views.list", json!({ "doc": doc })).unwrap();
     assert_eq!(l["tabs"].as_array().unwrap().len(), 1, "{l}");
 }
+
+/// S24.24 : outils de la vue 3D. Bande du soleil sous la vue, visite aux flèches, image HD.
+#[test]
+fn s24_24_outils_de_la_vue_3d() {
+    let dir = Dir::new("outils-3d");
+    let (mut d, doc, ..) = app(&dir);
+    let plan_only = d.band_height();
+    assert!(d.views_state()["view3d"].is_null());
+    // Une flèche hors de la 3D ne fait pas marcher.
+    d.key("ArrowUp").unwrap();
+    d.execute(
+        "ui.views.open",
+        json!({ "doc": doc, "view": { "kind": "3d" } }),
+    )
+    .unwrap();
+    let state = d.views_state()["view3d"].clone();
+    assert_eq!(state["mode"], "orbit");
+    assert_eq!(state["show_roof"], true);
+    assert_eq!(state["located"], false);
+    assert!(d.band_height() > plan_only);
+
+    // REQ-05 : Visiter puis flèche haut, la caméra avance à hauteur d'œil.
+    let outside = d.execute("view.3d.get", json!({ "doc": doc })).unwrap();
+    let ops = d.status().history_len;
+    d.execute("view.3d.mode", json!({ "doc": doc, "mode": "walk" }))
+        .unwrap();
+    let at = |d: &mut Desktop| d.execute("view.3d.get", json!({ "doc": doc })).unwrap();
+    let (start, z) = (at(&mut d), 2);
+    d.key("ArrowDown").unwrap();
+    let back = at(&mut d);
+    assert_ne!(back["position"], start["position"]);
+    assert_eq!(back["position"][z], start["position"][z]);
+    d.key("ArrowLeft").unwrap();
+    let turned = at(&mut d);
+    assert_eq!(turned["position"], back["position"]);
+    assert_ne!(turned["target"], back["target"]);
+    // Sortir de la visite : la vue d'avant, sans rien dans l'historique.
+    d.execute("view.3d.mode", json!({ "doc": doc, "mode": "orbit" }))
+        .unwrap();
+    assert_eq!(at(&mut d), outside);
+    assert_eq!(d.status().history_len, ops);
+
+    // REQ-09 : le dialogue Exporter s'ouvre sur une image de la vue 3D.
+    d.prepare_hd_image().unwrap();
+    let dialog = d.export_dialog().unwrap();
+    assert_eq!(dialog.format.as_deref(), Some("png_view"));
+    let png = dialog.formats.iter().find(|f| f.id == "png_view").unwrap();
+    let value = |name: &str| {
+        png.options
+            .iter()
+            .find(|o| o.name == name)
+            .unwrap()
+            .value
+            .clone()
+    };
+    assert_eq!(value("view"), "3d");
+    assert_eq!(value("width_px"), 3840);
+}

@@ -313,8 +313,10 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         floors(p, level, &mut parts);
         objects(level, &mut parts);
         cabinets(level, &mut parts);
-        roofs(p, level, &mut parts);
-        roof_walls(p, level, &mut parts);
+        if view.show_roof {
+            roofs(p, level, &mut parts);
+            roof_walls(p, level, &mut parts);
+        }
         worktops(p, level, &mut parts);
         appliances(p, level, &mut parts);
         drop_ceilings(p, level, &mut parts);

@@ -238,8 +238,8 @@ fn req08_niveaux_visibles() {
     t.ok("view.3d.mode", json!({"visible_levels": [t.rdc.clone()]}));
     let g = t.get();
     assert_eq!(g["visible_levels"], json!([t.rdc.clone()]));
-    // Le cadrage automatique ne suit que les niveaux affichés.
-    assert!(v3(&g["target"])[2] < all[2]);
+    // La caméra reste où elle est, même automatique (S24.24).
+    assert_eq!(v3(&g["target"]), all);
     t.ok("view.3d.mode", json!({"visible_levels": null}));
     assert!(t.get().get("visible_levels").is_none());
     let e = t

@@ -95,7 +95,8 @@ de droite, gris très clair autour de la vue.
 | Barre du haut, 56 px | projet, niveaux, Existant ou Projet, Simple ou Avancé, annuler, rétablir, Exporter |
 | Rail, 92 px environ | une pastille et un nom entier par métier, sans barre de défilement ; le métier ouvert sur fond teinté |
 | Palette | titre du métier, puis icône, nom et raccourci de chaque outil ; l'outil actif sur fond blanc cerné |
-| Au-dessus de la vue | onglets de vues, partage, Tout voir ; filtres par métier |
+| Au-dessus de la vue | onglets de vues, partage, Tout voir ; filtres par métier sur le plan, outils de la vue 3D sur la 3D (S24.24), chacun sur sa moitié quand la vue est partagée |
+| Sous une vue 3D, 44 px | soleil : date, heure au curseur, ombres (S24.24) |
 | Panneau de droite, 400 px | onglets soulignés sur une ligne ; l'onglet ouvert porte le bouton « fermer » |
 | Barre d'état, 30 px | projet, enregistrement, échelle, zoom, curseur, légende des phases |
 
