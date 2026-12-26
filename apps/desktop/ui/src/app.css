@@ -43,4 +43,7 @@ code, .mono { font-family: var(--font-mono); }
   *, *::before, *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
 }
 
+/* Au-dessus de la vue : filtres du plan et outils de la 3D, chacun sur sa moitié (S24.24). */
+.viewtools { display: grid; grid-template-columns: minmax(0, 1fr); }
+.viewtools.both { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }

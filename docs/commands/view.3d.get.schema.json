@@ -55,6 +55,14 @@
         "description": "La caméra est le cadrage automatique (aucune caméra posée).",
         "type": "boolean"
       },
+      "cut_height_mm": {
+        "description": "Altitude de coupe, en mm ; absente : pas de coupe.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
       "eye_height": {
         "format": "double",
         "type": "number"
@@ -62,6 +70,16 @@
       "fov_deg": {
         "format": "double",
         "type": "number"
+      },
+      "height_range": {
+        "description": "Altitudes du projet entier, en mm : bornes utiles de la coupe.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
       },
       "mode": {
         "$ref": "#/$defs/Mode3d"
@@ -75,6 +93,20 @@
         "maxItems": 3,
         "minItems": 3,
         "type": "array"
+      },
+      "shadows": {
+        "type": "boolean"
+      },
+      "show_roof": {
+        "description": "Toitures dessinées.",
+        "type": "boolean"
+      },
+      "sun_preview": {
+        "description": "Instant du soleil en aperçu ; absent : soleil du projet.",
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "target": {
         "items": {
@@ -107,7 +139,10 @@
       "target",
       "fov_deg",
       "auto",
-      "eye_height"
+      "eye_height",
+      "show_roof",
+      "height_range",
+      "shadows"
     ],
     "title": "GetOutput",
     "type": "object"

@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use plancraft_commands::SystemEnv;
+use plancraft_commands::{ui_views::ViewKind, SystemEnv};
 use plancraft_desktop::{Desktop, Pointer};
 use plancraft_render::gpu::Adapter;
 use serde_json::{json, Value};
@@ -222,4 +222,238 @@ fn raccourcis_des_onglets() {
     d.view_shortcut("close").unwrap();
     let l = d.execute("ui.views.list", json!({ "doc": doc })).unwrap();
     assert_eq!(l["tabs"].as_array().unwrap().len(), 1, "{l}");
+}
+
+/// S24.24 : outils de la vue 3D. Bande du soleil sous la vue, visite aux flèches, image HD.
+#[test]
+fn s24_24_outils_de_la_vue_3d() {
+    let dir = Dir::new("outils-3d");
+    let (mut d, doc, ..) = app(&dir);
+    let plan_only = d.band_height();
+    assert!(d.views_state()["view3d"].is_null());
+    // Une flèche hors de la 3D ne fait pas marcher.
+    d.key("ArrowUp").unwrap();
+    d.execute(
+        "ui.views.open",
+        json!({ "doc": doc, "view": { "kind": "3d" } }),
+    )
+    .unwrap();
+    let state = d.views_state()["view3d"].clone();
+    assert_eq!(state["mode"], "orbit");
+    assert_eq!(state["show_roof"], true);
+    assert_eq!(state["located"], false);
+    assert!(d.band_height() > plan_only);
+
+    // REQ-05 : Visiter puis flèche haut, la caméra avance à hauteur d'œil.
+    let outside = d.execute("view.3d.get", json!({ "doc": doc })).unwrap();
+    let ops = d.status().history_len;
+    d.execute("view.3d.mode", json!({ "doc": doc, "mode": "walk" }))
+        .unwrap();
+    let at = |d: &mut Desktop| d.execute("view.3d.get", json!({ "doc": doc })).unwrap();
+    let (start, z) = (at(&mut d), 2);
+    d.key("ArrowDown").unwrap();
+    let back = at(&mut d);
+    assert_ne!(back["position"], start["position"]);
+    assert_eq!(back["position"][z], start["position"][z]);
+    d.key("ArrowLeft").unwrap();
+    let turned = at(&mut d);
+    assert_eq!(turned["position"], back["position"]);
+    assert_ne!(turned["target"], back["target"]);
+    // Sortir de la visite : la vue d'avant, sans rien dans l'historique.
+    d.execute("view.3d.mode", json!({ "doc": doc, "mode": "orbit" }))
+        .unwrap();
+    assert_eq!(at(&mut d), outside);
+    assert_eq!(d.status().history_len, ops);
+
+    // Vue partagée, pointeur passé en dernier sur le plan : Visiter donne les flèches à la 3D.
+    d.execute(
+        "ui.views.open",
+        json!({ "doc": doc, "view": { "kind": "plan" } }),
+    )
+    .unwrap();
+    d.execute("ui.views.split", json!({ "doc": doc, "split": true }))
+        .unwrap();
+    let rect = |d: &Desktop, kind| {
+        let p = d.panes().into_iter().find(|p| p.tab.kind == kind).unwrap();
+        [p.x as f64 + p.width as f64 / 2.0, 100.0]
+    };
+    let (plan, view) = (rect(&d, ViewKind::Plan), rect(&d, ViewKind::View3d));
+    d.pointer(Pointer::Move(plan)).unwrap();
+    assert!(!d.walking_at(view));
+    d.execute("view.3d.mode", json!({ "doc": doc, "mode": "walk" }))
+        .unwrap();
+    assert!(d.walking_at(view) && !d.walking_at(plan));
+    let before = at(&mut d);
+    d.key("ArrowDown").unwrap();
+    assert_ne!(at(&mut d)["position"], before["position"]);
+    d.execute("view.3d.mode", json!({ "doc": doc, "mode": "orbit" }))
+        .unwrap();
+
+    // REQ-09 : le dialogue Exporter s'ouvre sur une image de la vue 3D, tous niveaux compris,
+    // même si le dernier export 3D n'en montrait qu'un.
+    d.prepare_hd_image().unwrap();
+    let folder = dir.0.join("donnees/export");
+    let kept = std::fs::read_dir(folder)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let mut memory: Value = serde_json::from_slice(&std::fs::read(&kept).unwrap()).unwrap();
+    let levels = d.execute("level.list", json!({ "doc": doc })).unwrap();
+    memory["options"]["png_view"]["level_id"] = levels["levels"][0]["level_id"].clone();
+    std::fs::write(&kept, memory.to_string()).unwrap();
+    d.prepare_hd_image().unwrap();
+    let dialog = d.export_dialog().unwrap();
+    assert_eq!(dialog.format.as_deref(), Some("png_view"));
+    let png = dialog.formats.iter().find(|f| f.id == "png_view").unwrap();
+    let value = |name: &str| {
+        png.options
+            .iter()
+            .find(|o| o.name == name)
+            .unwrap()
+            .value
+            .clone()
+    };
+    assert_eq!(value("view"), "3d");
+    assert_eq!(value("width_px"), 3840);
+    assert!(value("level_id").is_null());
+}
+
+/// Projet avec un lieu, un mur et le soleil à 8 h ; le premier pas de la bande du soleil est fait.
+fn sun_step(dir: &Dir) -> (Desktop, String, String) {
+    let (mut d, doc, _, wall) = app(dir);
+    d.ui_call("site.set_location", json!({ "lat": 47.32, "lon": 5.0 }))
+        .unwrap();
+    d.ui_call("sun.set", json!({ "datetime": "2026-06-21T08:00" }))
+        .unwrap();
+    step(&mut d, &doc, "2026-06-21T08:05");
+    (d, doc, wall)
+}
+
+fn step(d: &mut Desktop, doc: &str, instant: impl Into<Value>) {
+    let input = json!({ "doc": doc, "view_id": "3d", "sun_preview": instant.into() });
+    d.ui_call("view.3d.mode", input).unwrap();
+}
+
+fn sun(d: &mut Desktop, doc: &str) -> Value {
+    d.execute("site.get", json!({ "doc": doc })).unwrap()["sun"].clone()
+}
+
+fn preview(d: &mut Desktop, doc: &str) -> Value {
+    d.execute("view.3d.get", json!({ "doc": doc })).unwrap()["sun_preview"].clone()
+}
+
+fn walls(d: &mut Desktop) -> usize {
+    let doc = d.doc().unwrap().to_owned();
+    let out = d.execute("wall.list", json!({ "doc": doc })).unwrap();
+    out["walls"].as_array().unwrap().len()
+}
+
+/// S24.24/REQ-07 : plusieurs pas, une écriture à la fin du geste ; ramené à son départ, rien.
+#[test]
+fn s24_24_soleil_ecrit_une_fois() {
+    let dir = Dir::new("soleil-une-fois");
+    let (mut d, doc, _) = sun_step(&dir);
+    let before = d.history_len();
+    step(&mut d, &doc, "2026-06-21T08:10");
+    assert!(sun(&mut d, &doc).to_string().contains("T08:00"));
+    assert_eq!(d.history_len(), before);
+    step(&mut d, &doc, Value::Null);
+    assert!(sun(&mut d, &doc).to_string().contains("T08:10"));
+    assert_eq!(d.history_len(), before + 1);
+    assert!(preview(&mut d, &doc).is_null());
+    // Fin répétée, ou curseur ramené à son départ.
+    step(&mut d, &doc, Value::Null);
+    step(&mut d, &doc, "2026-06-21T08:15");
+    step(&mut d, &doc, "2026-06-21T08:10");
+    step(&mut d, &doc, Value::Null);
+    assert_eq!(d.history_len(), before + 1);
+}
+
+/// Flèche puis Annuler aussitôt : le soleil revient, le mur reste ; Rétablir le remet, et la fin
+/// du geste arrivée après coup n'écrit rien.
+#[test]
+fn s24_24_soleil_puis_annuler() {
+    let dir = Dir::new("soleil-annuler");
+    let (mut d, doc, _) = sun_step(&dir);
+    d.undo().unwrap();
+    assert!(sun(&mut d, &doc).to_string().contains("T08:00"));
+    assert!(preview(&mut d, &doc).is_null());
+    assert_eq!(walls(&mut d), 1);
+    let len = d.history_len();
+    step(&mut d, &doc, Value::Null);
+    assert_eq!(d.history_len(), len);
+    d.redo().unwrap();
+    assert!(sun(&mut d, &doc).to_string().contains("T08:05"));
+    // Un mur dessiné juste après un pas vient après le soleil dans l'historique.
+    step(&mut d, &doc, "2026-06-21T09:00");
+    let level = d.levels().unwrap()["active"].clone();
+    d.execute(
+        "wall.create",
+        json!({ "doc": doc, "level_id": level, "points": [[0.0, 3000.0], [4000.0, 3000.0]] }),
+    )
+    .unwrap();
+    d.undo().unwrap();
+    assert_eq!(walls(&mut d), 1);
+    assert!(sun(&mut d, &doc).to_string().contains("T09:00"));
+}
+
+/// Flèche puis Enregistrer : le fichier contient l'heure. Flèche puis autre projet : l'heure
+/// reste dans le sien, et la fin du geste arrivée après coup est sans effet.
+#[test]
+fn s24_24_soleil_puis_enregistrer_ou_autre_projet() {
+    let dir = Dir::new("soleil-fichier");
+    let (mut d, doc, _) = sun_step(&dir);
+    let path = dir.0.join("soleil.plancraft");
+    let path = path.to_str().unwrap();
+    d.save(Some(path)).unwrap();
+    assert!(!d.modified());
+    step(&mut d, &doc, "2026-06-21T08:30");
+    assert!(d.modified(), "le soleil en attente est une modification");
+    d.save(None).unwrap();
+    step(&mut d, &doc, "2026-06-21T10:00");
+    let other = d.new_project("Autre").unwrap();
+    d.ui_call("site.set_location", json!({ "lat": 47.32, "lon": 5.0 }))
+        .unwrap();
+    let len = d.history_len();
+    step(&mut d, &doc, "2026-06-21T10:05");
+    step(&mut d, &doc, Value::Null);
+    assert_eq!(d.history_len(), len);
+    assert!(sun(&mut d, &other).is_null());
+    d.open(path).unwrap();
+    let doc = d.doc().unwrap().to_owned();
+    assert!(sun(&mut d, &doc).to_string().contains("T08:30"));
+}
+
+/// Cliquer partout dans la 3D de la maison d'exemple ne donne jamais d'erreur : en visite, un mur
+/// peint choisit le mur ; une lucarne, sans fiche, ne choisit rien.
+#[test]
+fn s24_24_cliquer_dans_la_3d() {
+    let dir = Dir::new("clic-3d");
+    let (mut d, _, _, _) = app(&dir);
+    d.open(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/samples/maison-de-ville.plancraft"
+    ))
+    .unwrap();
+    let doc = d.doc().unwrap().to_owned();
+    d.execute(
+        "ui.views.open",
+        json!({ "doc": doc, "view": { "kind": "3d" } }),
+    )
+    .unwrap();
+    for mode in ["orbit", "walk"] {
+        d.execute("view.3d.mode", json!({ "doc": doc, "mode": mode }))
+            .unwrap();
+        let mut walls = 0;
+        for x in (50..800).step_by(100) {
+            for y in [150.0, 250.0, 300.0, 400.0] {
+                d.pointer(Pointer::Click([f64::from(x), y])).unwrap();
+                let s = d.execute("selection.get", json!({ "doc": doc })).unwrap();
+                walls += usize::from(s.to_string().contains("\"wall\""));
+            }
+        }
+        assert!(walls > 0, "{mode} : aucun mur choisi");
+    }
 }

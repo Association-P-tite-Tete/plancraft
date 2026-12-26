@@ -49,6 +49,7 @@ fn key(p: &Project, view: &View3d) -> u64 {
     .unwrap_or_default()
     .hash(&mut h);
     view.visible_levels.hash(&mut h);
+    view.show_roof.hash(&mut h);
     h.finish()
 }
 
@@ -89,7 +90,11 @@ pub fn vertices(scene: &Scene3d, layers: &[Layer]) -> Vec<Vertex3> {
     let mut out = Vec::new();
     for part in &scene.parts {
         let c = color(part);
-        let one = if part.one_sided { 1.0 } else { 0.0 };
+        let one = match part.category {
+            _ if part.one_sided => 1.0,
+            "wall" | "lining" | "slab" => 2.0,
+            _ => 0.0,
+        };
         let layer = part
             .texture
             .as_ref()
@@ -132,6 +137,32 @@ pub fn vertices(scene: &Scene3d, layers: &[Layer]) -> Vec<Vertex3> {
 /// Uniformes d'une image : caméra, lumière fixe et carte d'ombre cadrée sur le bâtiment.
 pub fn frame(scene: &Scene3d, cam: &Camera3, viewport: [u32; 2], shadows: bool) -> Frame3d {
     crate::sunlight::frame_lit(scene, cam, viewport, shadows, &Default::default())
+}
+
+/// Uniformes de la vue : son soleil, ses ombres et sa coupe (S24.24).
+fn frame_of(
+    scene: &Scene3d,
+    p: &Project,
+    view: &View3d,
+    cam: &Camera3,
+    viewport: [u32; 2],
+    shadows: bool,
+) -> Frame3d {
+    let light = crate::sunlight::Light::shown(p, view);
+    let mut f = crate::sunlight::frame_lit(scene, cam, viewport, shadows && view.shadows, &light);
+    if let Some(z) = view.cut_height_mm {
+        f.cut = [(z - scene.center[2]) as f32, 1.0, 0.0, 0.0];
+    }
+    f
+}
+
+/// Départ du rayon `o + t·d` sous la coupe de la vue : ce qu'elle retire ne se touche pas.
+/// `None` : le rayon ne passe jamais dessous.
+pub fn below_cut(view: &View3d, o: P3, d: P3) -> Option<P3> {
+    match view.cut_height_mm {
+        Some(z) if o[2] > z => (d[2] < 0.0).then(|| v3::add(o, v3::scale(d, (z - o[2]) / d[2]))),
+        _ => Some(o),
+    }
 }
 
 impl PlanRenderer {
@@ -205,8 +236,7 @@ impl PlanRenderer {
         viewport: [u32; 2],
         shadows: bool,
     ) -> crate::Image {
-        let light = crate::sunlight::Light::of(p);
-        let f = crate::sunlight::frame_lit(self.scene_3d(p, view), cam, viewport, shadows, &light);
+        let f = frame_of(self.scene_3d(p, view), p, view, cam, viewport, shadows);
         let cached = self.cache3d.as_ref().expect("scène 3D");
         self.drawn_indices = u64::from(cached.mesh.vertices());
         self.gpu().render_3d(
@@ -231,8 +261,7 @@ impl PlanRenderer {
         tile: [u32; 4],
         shadows: bool,
     ) -> crate::Image {
-        let light = crate::sunlight::Light::of(p);
-        let mut f = crate::sunlight::frame_lit(self.scene_3d(p, view), cam, full, shadows, &light);
+        let mut f = frame_of(self.scene_3d(p, view), p, view, cam, full, shadows);
         let (w, h) = (full[0].max(1) as f32, full[1].max(1) as f32);
         let x0 = 2.0 * tile[0] as f32 / w - 1.0;
         let x1 = 2.0 * (tile[0] + tile[2]) as f32 / w - 1.0;
@@ -267,19 +296,30 @@ impl PlanRenderer {
         viewport: [u32; 2],
         px: [f64; 2],
     ) -> Option<(ProjectId, &'static str, P3)> {
-        pick(self.scene_3d(p, view), cam, viewport, px)
+        pick(self.scene_3d(p, view), view, cam, viewport, px)
     }
 }
 
-/// Objet de `scene` sous le pixel `px` vu par `cam`.
+/// Objet de `scene` sous le pixel `px` de la vue `view` vue par `cam`, sous sa coupe. Une zone
+/// de finition n'est pas un objet qu'on sélectionne : son mur est rendu.
 pub fn pick(
     scene: &Scene3d,
+    view: &View3d,
     cam: &Camera3,
     viewport: [u32; 2],
     px: [f64; 2],
 ) -> Option<(ProjectId, &'static str, P3)> {
     let (o, d) = cam.ray(viewport, px);
+    let o = below_cut(view, o, d)?;
     let (i, t) = scene.pick(o, d)?;
+    let at = v3::add(o, v3::scale(d, t));
+    if view.cut_height_mm.is_some_and(|z| at[2] > z) {
+        return None;
+    }
     let part = &scene.parts[i];
-    Some((part.object_id, part.category, v3::add(o, v3::scale(d, t))))
+    let id = match (part.category, &part.motif) {
+        ("finish_zone", Some(m)) => m.wall.unwrap_or(part.object_id),
+        _ => part.object_id,
+    };
+    Some((id, part.category, at))
 }

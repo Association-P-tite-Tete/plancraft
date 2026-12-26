@@ -219,6 +219,20 @@ export function viewTabs() {
   };
 }
 
+/** Vue 3D affichée (S24.24) : maison entière, lieu connu. */
+export function view3dFixture(over = {}) {
+  return {
+    view_id: "3d",
+    mode: "orbit",
+    show_roof: true,
+    height_range: [-2500, 6000],
+    shadows: true,
+    located: true,
+    sun: null,
+    ...over,
+  };
+}
+
 /** Légende des phases : une cloison démolie et une neuve, code français. */
 export function phasesFixture(over = {}) {
   return {

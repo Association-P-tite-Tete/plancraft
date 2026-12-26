@@ -31,6 +31,7 @@ pub mod replace;
 pub mod selection;
 pub mod sheet_editor;
 pub mod structure;
+mod sun;
 pub mod task;
 pub mod views;
 
@@ -167,6 +168,8 @@ const QUIET: &[&str] = &[
     "view.pan",
     "view.zoom",
     "view.fit",
+    "view.3d.mode",
+    "view.3d.walk",
     "view.show_level",
     "ui.layout.set",
 ];
@@ -366,6 +369,8 @@ pub struct Desktop {
     env: Arc<dyn Env>,
     /// Nature de chaque commande (`read`, `write`, `session`…), lue une fois au démarrage.
     kinds: BTreeMap<String, String>,
+    /// Soleil réglé dans la bande et pas encore écrit (S24.24/REQ-07).
+    sun: Option<sun::Gesture>,
     /// Outil actif partagé tel que l'application l'a vu en dernier (S14.10) : un autre état
     /// dans l'espace de travail vient de `tool.set` d'un assistant ou de la CLI.
     shared_seen: Option<ActiveTool>,
@@ -536,6 +541,7 @@ impl Desktop {
             workspace: Arc::new(Mutex::new(workspace)),
             env,
             kinds,
+            sun: None,
             summaries,
             hover: Vec::new(),
             created: None,
@@ -675,6 +681,11 @@ impl Desktop {
 
     /// Exécute une commande du registre avec l'origine `ui` et la note au journal.
     pub fn execute(&mut self, name: &str, input: Value) -> Result<Value, UiError> {
+        if self.sun.is_some() && self.settles_sun(name) {
+            // Un refus (projet fermé, lieu retiré) n'empêche pas la commande demandée.
+            let _ = self.settle_sun();
+        }
+        let walk = input["mode"] == "walk";
         let result = {
             let mut ws = self.ws();
             self.registry
@@ -699,6 +710,10 @@ impl Desktop {
         // Outil déjà en main : ses accroches suivent ce qui est montré (S24.21/REQ-05).
         if name == "view.visibility.set" && result.is_ok() {
             self.retarget();
+        }
+        // Entrée en visite : les flèches vont à la 3D, même en vue partagée (S24.24/REQ-05).
+        if name == "view.3d.mode" && walk && result.is_ok() {
+            self.last_pane = Some(plancraft_commands::ui_views::ViewKind::View3d);
         }
         // Langue à chaud, par sa commande ou par les préférences (S22.2, S25.2/REQ-11).
         if matches!(name, "app.language.set" | "prefs.set" | "prefs.reset") && result.is_ok() {
@@ -856,6 +871,7 @@ impl Desktop {
             .doc(doc)
             .map(|d| d.save_state.modified())
             .unwrap_or(false)
+            || self.sun_unwritten()
     }
 
     /// Le projet a-t-il un fichier (sinon « Enregistrer » demande un chemin).
@@ -876,6 +892,7 @@ impl Desktop {
 
     pub fn undo(&mut self) -> Result<Value, UiError> {
         let doc = self.doc_or_err()?;
+        let _ = self.settle_sun();
         if self.undo_creation_first(&doc)? {
             return Ok(json!({ "undone": [], "closed": true }));
         }
@@ -3431,7 +3448,7 @@ impl Desktop {
             }
             return Ok(());
         }
-        if self.sheet_key(key) {
+        if self.sheet_key(key) || self.walk_key(key)? {
             return Ok(());
         }
         if self.keyboard_key(key)? {

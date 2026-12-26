@@ -2472,9 +2472,11 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 ## view.3d.mode
 
-- En bref : entrée `{doc, view_id?, mode?: "orbit"|"walk", eye_height?: mm, visible_levels?: [id] | null}` ; sortie `{view_id}` ; passer en `walk` pose l'œil au point visé, à `eye_height` (1 600 par défaut) au-dessus du plancher du niveau affiché le plus proche de l'altitude 0, regard gardé ; en visite, changer `eye_height` garde le plancher ; `visible_levels: null` remontre tous les niveaux
-- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`
-- Story : S06.2
+- En bref : entrée `{doc, view_id?, mode?: "orbit"|"walk", eye_height?: mm, visible_levels?: [id] | null, show_roof?, cut_height_mm?: mm | null, shadows?, sun_preview?: "AAAA-MM-JJTHH:MM" | null}` ; sortie `{view_id}` ; passer en `walk` pose l'œil à `eye_height` (1 600 par défaut) au-dessus du plancher du niveau affiché le plus proche de l'altitude 0, dans sa plus grande pièce : au point visé s'il y est, sinon au milieu ; le regard est horizontal, gardé s'il est dégagé, sinon tourné du côté le plus ouvert de la pièce ; sans pièce, au point visé ; en visite, changer `eye_height` garde le plancher ; `visible_levels: null` remontre tous les niveaux ; revenir à `orbit` reprend la caméra d'avant la visite
+- `show_roof: false` ne dessine plus toitures, lucarnes, fenêtres de toit ni pointes de pignon ; `cut_height_mm` (altitude) retire ce qui la dépasse, murs et planchers coupés remplis, sans recalculer la maison ; `shadows: false` éteint les ombres ; `sun_preview` montre le soleil d'un instant sans rien écrire (`sun.set` l'enregistre). La caméra ne bouge pas, même automatique
+- Affichage de la vue, hors historique : `view.render`, `view.export`, `render.image` et `view.3d.pick` le suivent ; `sun.study` garde ses propres heures et ses ombres
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `location_missing` (aperçu du soleil sans lieu), `invalid_input` : rien ne change
+- Story : S06.2, S24.24
 
 ## view.3d.orbit
 
@@ -2488,12 +2490,12 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 ## view.3d.get
 
-- En bref : entrée `{doc, view_id?}` ; sortie `{view_id, mode, position, target, fov_deg, auto, eye_height, visible_levels?}` ; `auto` : caméra du cadrage automatique (aucune posée)
-- Story : S06.2
+- En bref : entrée `{doc, view_id?}` ; sortie `{view_id, mode, position, target, fov_deg, auto, eye_height, visible_levels?, show_roof, cut_height_mm?, height_range, shadows, sun_preview?}` ; `auto` : caméra du cadrage automatique (aucune posée), sur tout le projet même quand des niveaux sont masqués ; `height_range` : altitudes basse et haute du projet, faîtages compris
+- Story : S06.2, S24.24
 
 ## view.3d.pick
 
-- En bref : entrée `{doc, view_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; lance un rayon depuis la caméra de la vue ; sortie `{object_id?, part?, point?, face?: {object_id, face?}}` : l'objet visible le plus proche (le même identifiant que dans la vue plan), la partie touchée (`wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`) et le point en mm ; `face` : la face à passer à `material.pick` ou `material.apply` (le sol de la pièce au-dessus d'un plancher, le mur porteur d'un doublage) ; rien sur le ciel ou le sol ; un plafond ne se touche que par en dessous. Sans GPU ; enregistrée avec le rendu (`plancraft_render::command::registry`).
+- En bref : entrée `{doc, view_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; lance un rayon depuis la caméra de la vue ; sortie `{object_id?, part?, point?, face?: {object_id, face?}}` : l'objet visible le plus proche (le même identifiant que dans la vue plan ; sur une zone de revêtement mural, partie `finish_zone`, celui de son mur), la partie touchée (`wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`) et le point en mm ; `face` : la face à passer à `material.pick` ou `material.apply` (le sol de la pièce au-dessus d'un plancher, le mur porteur d'un doublage) ; rien sur le ciel ou le sol ; un plafond ne se touche que par en dessous. Sans GPU ; enregistrée avec le rendu (`plancraft_render::command::registry`).
 - Erreurs : `doc_not_found`, `view_not_found`
 - Story : S06.2
 

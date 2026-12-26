@@ -5,8 +5,9 @@
 //! nord du projet compris, et la carte d'ombre s'élargit quand le soleil est bas pour garder
 //! les ombres longues. Soleil sous l'horizon : éclairage de nuit, ambiant seul et sans ombres.
 
-use plancraft_commands::sun::site_sun;
-use plancraft_geom::sun::direction;
+use plancraft_commands::sun::{position_at, site_sun};
+use plancraft_commands::view3d::View3d;
+use plancraft_geom::sun::{direction, SunPosition};
 use plancraft_geom::view3d::{self as v3, Camera3, P3};
 use plancraft_model::Project;
 
@@ -46,7 +47,20 @@ impl Default for Light {
 impl Light {
     /// Lumière du projet : soleil réglé par `sun.set`, sinon lumière fixe.
     pub fn of(p: &Project) -> Self {
-        let Some(pos) = site_sun(&p.site) else {
+        Self::at(p, site_sun(&p.site))
+    }
+
+    /// Lumière de la vue : instant en aperçu (S24.24/REQ-06), sinon soleil du projet.
+    pub fn shown(p: &Project, view: &View3d) -> Self {
+        let preview = view.sun_preview.as_deref().zip(p.site.location.as_ref());
+        match preview.and_then(|(t, l)| position_at(l, t)) {
+            Some(pos) => Self::at(p, Some(pos)),
+            None => Self::of(p),
+        }
+    }
+
+    fn at(p: &Project, pos: Option<SunPosition>) -> Self {
+        let Some(pos) = pos else {
             return Self::default();
         };
         let d = direction(pos, p.site.north_deg.unwrap_or(0.0));
@@ -109,5 +123,6 @@ pub fn frame_lit(
             light.diffuse,
             0.0005,
         ],
+        cut: [0.0; 4],
     }
 }

@@ -212,6 +212,10 @@ impl ViewRender {
         }
         let cam = match target {
             Some(b) => plancraft_commands::view3d::auto_camera(p, &v, Some(b)),
+            // Un seul niveau demandé : cadré sur lui.
+            None if input.level_id.is_some() && v.camera.is_none() => {
+                plancraft_commands::view3d::auto_camera(p, &v, None)
+            }
             None => v.camera(p),
         };
         let bbox = plancraft_commands::view3d::extent(p, &v)
@@ -806,8 +810,9 @@ impl Query<Workspace> for View3dPick {
         let viewport = input.viewport.unwrap_or(DEFAULT_SIZE);
         let scene = crate::model3d::scene_3d(p, v);
         let camera = v.camera(p);
-        let hit = crate::view3d::pick(&scene, &camera, viewport, input.pixel);
+        let hit = crate::view3d::pick(&scene, v, &camera, viewport, input.pixel);
         let (o, d) = camera.ray(viewport, input.pixel);
+        let o = crate::view3d::below_cut(v, o, d).unwrap_or(o);
         Ok(match hit {
             Some((id, part, point)) => PickOutput {
                 object_id: Some(id),
