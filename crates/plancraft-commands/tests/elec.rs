@@ -645,3 +645,65 @@ fn niveau_et_description() {
     t.run("history.undo", json!({}));
     assert_eq!(t.devices(json!({})).len(), 1);
 }
+
+/// Mur doublé : l'appareil, l'objet et le meuble se posent sur la face finie, devant le doublage.
+/// Ils suivent l'ajout et le retrait du doublage, et la vue d'avant travaux montre le mur nu.
+#[test]
+fn mur_double() {
+    let mut t = T::new();
+    let (l0, bottom) = (t.l0.clone(), t.bottom.clone());
+    let before = t.place("socket", [1000.0, 50.0])["device_id"].clone();
+    t.run(
+        "library.place",
+        json!({"level_id": l0, "item_id": "washbasin", "point": [2000, 250]}),
+    );
+    t.run(
+        "kitchen.cabinet.place",
+        json!({"level_id": l0, "kind": "base", "width_mm": 600, "point": [4000, 300]}),
+    );
+    let backs = |t: &T, p: &plancraft_model::Project| {
+        let l = &p.levels[0];
+        let (o, c) = (&l.objects[0], &l.cabinets[0]);
+        assert!(o.wall.is_some() && c.wall.is_some(), "{}", t.doc);
+        [o.point[1] - o.size[1] / 2.0, c.point[1] - c.depth / 2.0]
+    };
+    let project = |t: &T| t.ws.docs[&t.doc].project.clone();
+    let near = |a: [f64; 2], y: f64| a.iter().all(|v| (v - y).abs() < 1e-6);
+    assert!(near(backs(&t, &project(&t)), 0.0));
+
+    // Pas de doublage au-delà de 4500 mm du début du mur.
+    let lining = t.run(
+        "lining.create",
+        json!({"wall_id": bottom, "side": "left", "mode": "glued", "insulation": 100, "board": 12.5, "from": 0, "to": 4500}),
+    )["lining_id"]
+        .clone();
+    assert!(close(&t.device(&before)["point"], 1000.0, 112.5));
+    assert!(near(backs(&t, &project(&t)), 112.5));
+    let after = t.place("socket", [1500.0, 300.0]);
+    assert!(close(&after["point"], 1500.0, 112.5), "{after}");
+    assert_eq!(after["room_id"], json!(t.living));
+    let bare = t.place("socket", [4700.0, 50.0]);
+    assert!(close(&bare["point"], 4700.0, 0.0), "{bare}");
+
+    // Vue existante : le doublage est neuf, la prise revient sur le mur nu.
+    t.run(
+        "phase.set",
+        json!({"object_ids": [bottom], "created": "existing"}),
+    );
+    t.run(
+        "phase.set",
+        json!({"object_ids": [lining], "created": "new"}),
+    );
+    let p = project(&t);
+    let v =
+        plancraft_commands::phase::visible_project(&p, Some(plancraft_model::ViewPhase::Existing));
+    assert!(v.levels[0].walls.iter().all(|w| w.linings.is_empty()));
+    assert!(near(backs(&t, &v), 0.0));
+    assert_eq!(v.levels[0].electrical_devices[0].point, [1000.0, 0.0]);
+
+    t.run("lining.delete", json!({"lining_id": lining}));
+    assert!(close(&t.device(&before)["point"], 1000.0, 0.0));
+    assert!(near(backs(&t, &project(&t)), 0.0));
+    t.run("history.undo", json!({}));
+    assert!(close(&t.device(&before)["point"], 1000.0, 112.5));
+}

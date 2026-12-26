@@ -4035,7 +4035,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `device_id` | texte | oui |  |
 | `height` | nombre | oui | Hauteur de pose en mm (au plafond : plafond au point, moins la suspension). |
-| `point` | tableau de nombre | oui | Point posé (sur la face du mur pour un appareil accroché). |
+| `point` | tableau de nombre | oui | Point posé (sur la face finie du mur, doublage compris, pour un appareil accroché). |
 | `room_id` | texte ou `null` | non | Pièce qui contient l'appareil. |
 | `snap` | `attached`, `suggested`, `free` | oui | Accrochage : `attached` (collé à la face, mur dans `wall_id`), `suggested` (libre, face proposée entre 200 et 500 mm) ou `free`. |
 | `suggested_point` | tableau de nombre ou `null` | non | Pied de la ligne d'attache sur la face proposée (`snap: suggested`). |

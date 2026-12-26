@@ -71,7 +71,7 @@ pub(crate) fn on_face(
 ) -> Option<([f64; 2], f64)> {
     let w = level.walls.iter().find(|w| w.id == a.wall_id)?;
     let f = WallFrame::of(w, types);
-    let q = f.at(a.offset.clamp(0.0, w.length()), f.face(a.side));
+    let q = crate::elec::finished_point(w, &f, a.side, a.offset.clamp(0.0, w.length()));
     let dir = facing(&f, a.side);
     Some((
         [q[0] + dir[0] * depth / 2.0, q[1] + dir[1] * depth / 2.0],

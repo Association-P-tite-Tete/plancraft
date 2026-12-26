@@ -237,9 +237,8 @@ fn outward(f: &WallFrame, side: WallSide) -> [f64; 2] {
 
 /// Point juste devant la position `t` de la face `side`, doublage compris.
 fn in_front(w: &Wall, f: &WallFrame, side: WallSide, t: f64) -> [f64; 2] {
-    let (q, o) = (f.at(t, f.face(side)), outward(f, side));
-    let depth = PROBE + crate::elec::lining_depth(w, side, t);
-    [q[0] + o[0] * depth, q[1] + o[1] * depth]
+    let (q, o) = (crate::elec::finished_point(w, f, side, t), outward(f, side));
+    [q[0] + o[0] * PROBE, q[1] + o[1] * PROBE]
 }
 
 fn dist(a: [f64; 2], b: [f64; 2]) -> f64 {
@@ -321,7 +320,7 @@ impl<'a> Site<'a> {
             t > a.min(o.offset) - OPENING_CLEARANCE
                 && t < b.max(o.offset + o.width) + OPENING_CLEARANCE
         };
-        let q = f.at(t, f.face(side));
+        let q = crate::elec::finished_point(w, f, side, t);
         if w.openings.iter().any(blocked) || self.swings.iter().any(|s| s.covers(q)) {
             return None;
         }
