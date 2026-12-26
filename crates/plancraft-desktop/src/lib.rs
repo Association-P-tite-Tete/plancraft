@@ -2611,11 +2611,12 @@ impl Desktop {
     /// Saisie refusée d'un réglage : son nom et ce qui est attendu, en une phrase courte.
     pub(crate) fn refused(
         &self,
+        command: &str,
         f: &inspector::Field,
         value: &Value,
         length: bool,
     ) -> Option<UiError> {
-        commandbar::refusal(f, value, length, self.length_unit(), &self.lang)
+        commandbar::refusal(command, f, value, length, self.length_unit(), &self.lang)
             .map(|(key, params)| self.ui_error("invalid_input", key, params))
     }
 
@@ -2657,12 +2658,13 @@ impl Desktop {
                 params.remove(name);
             }
         }
+        let command = palette::tool(&self.registry, &at.tool).map_or("", |(name, _)| name);
         let out = self
             .execute("tool.set", json!({ "tool": at.tool, "params": params }))
             .map_err(|e| match (&field, &typed) {
-                (Some(f), Some(v)) if e.code == "invalid_input" => {
-                    self.refused(f, v, commandbar::is_length(f)).unwrap_or(e)
-                }
+                (Some(f), Some(v)) if e.code == "invalid_input" => self
+                    .refused(command, f, v, commandbar::is_length(f))
+                    .unwrap_or(e),
                 _ => e,
             })?;
         let params = out["params"].as_object().cloned().unwrap_or_default();

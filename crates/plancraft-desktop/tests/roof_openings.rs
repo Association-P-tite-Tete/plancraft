@@ -257,3 +257,17 @@ fn fenetre_sortie_de_son_pan() {
     assert_eq!(d.levels().unwrap()["roof"]["undrawn"], Value::Null);
     d.set_property("operation", json!("fixed")).unwrap();
 }
+
+/// Le nombre de rangs a son nom à lui, aussi dans le message d'une saisie refusée : « Rangées de
+/// modules » est celui du tableau électrique.
+#[test]
+fn rangs_du_groupe_nommes() {
+    let _g = gpu();
+    let dir = Dir::new("rangs");
+    let Some((mut d, _)) = app(&dir) else {
+        return;
+    };
+    d.set_tool("roof-window").unwrap();
+    let e = d.set_tool_param("rows", json!("deux")).unwrap_err();
+    assert_eq!(e.message, "Superposées : un nombre entier, comme 3.");
+}
