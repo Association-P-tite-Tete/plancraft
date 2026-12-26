@@ -172,6 +172,7 @@ test("barre de commande à 1 280 px : épaisseur et hauteur en vue, la suite et 
   const thickness = bar.locator("[data-field=thickness] input");
   await expect(thickness).toBeInViewport({ ratio: 1 });
   await expect(bar.locator("[data-field=height] input")).toBeInViewport({ ratio: 1 });
+  await expect(thickness).toHaveAttribute("placeholder", /^\d+([,.]\d+)? (mm|cm|m)$/);
   // Une flèche signale la suite, puis le début.
   const more = bar.locator("[data-more=right]");
   await expect(bar.locator("[data-more=left]")).toHaveCount(0);

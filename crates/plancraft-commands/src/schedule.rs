@@ -167,7 +167,7 @@ fn enum_label<T: Serialize>(lang: &str, prefix: &str, v: &T) -> String {
 }
 
 /// Unité courte des longueurs du projet (`mm`, `cm`, `m`, `ft`).
-fn unit_suffix(u: LengthUnit) -> &'static str {
+pub fn unit_suffix(u: LengthUnit) -> &'static str {
     match u {
         LengthUnit::Millimeter => "mm",
         LengthUnit::Centimeter => "cm",

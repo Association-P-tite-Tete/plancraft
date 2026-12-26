@@ -9,6 +9,7 @@
 use std::collections::BTreeMap;
 
 use plancraft_commands::mode::{self, Mode, MARK};
+use plancraft_commands::schedule::unit_suffix;
 use plancraft_model::LengthUnit;
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -34,6 +35,11 @@ pub struct CommandBar {
     pub lengths: Vec<String>,
     /// Valeurs affichées des longueurs, dans l'unité du projet.
     pub display: BTreeMap<String, String>,
+    /// Texte des champs vides : valeur par défaut avec son unité si elle est connue, sinon l'unité
+    /// dans laquelle le nombre tapé sera lu.
+    pub placeholders: BTreeMap<String, String>,
+    /// Infobulles des longueurs, dans l'unité du projet (les descriptions comptent en mm).
+    pub help: BTreeMap<String, String>,
     /// Paramètres masqués par le mode simple.
     pub hidden: usize,
     /// Tracé en cours : une longueur tapée s'applique au segment (REQ-05).
@@ -56,9 +62,74 @@ pub struct CommandBar {
 }
 
 /// Le champ est une longueur en mm : nombre dont la description du schéma le dit. Un diamètre
-/// se tape toujours en mm (« 40 » = Ø 40 mm), quelle que soit l'unité du projet (S24.9).
+/// se tape toujours en mm (« 40 » = Ø 40 mm), quelle que soit l'unité du projet (S24.9) ; de même
+/// une taille sur le papier (« mm papier ») et une section en mm².
 pub fn is_length(f: &Field) -> bool {
-    f.kind == FieldKind::Number && f.description.contains("mm") && !f.name.starts_with("diameter")
+    f.kind == FieldKind::Number
+        && f.description.contains("mm")
+        && !f.description.contains("mm²")
+        && !f.description.contains("mm papier")
+        && !f.name.starts_with("diameter")
+}
+
+/// Valeur par défaut écrite dans la description (« défaut 50 », « 200 par défaut ») et sa place.
+fn written_default(text: &str) -> Option<(std::ops::Range<usize>, f64)> {
+    let digit = |c: char| c.is_ascii_digit() || c == ',';
+    let after = text.match_indices("défaut").find_map(|(i, m)| {
+        let start = i + m.len() + usize::from(text[i + m.len()..].starts_with(' '));
+        let end = text[start..]
+            .find(|c| !digit(c))
+            .map_or(text.len(), |n| start + n);
+        (end > start).then_some(start..end)
+    });
+    let range = after.or_else(|| {
+        let end = text.find(" par défaut")?;
+        let start = text[..end].rfind(|c| !digit(c)).map_or(0, |i| {
+            i + text[i..].chars().next().map_or(1, char::len_utf8)
+        });
+        (end > start).then_some(start..end)
+    })?;
+    let value = text[range.clone()].replace(',', ".").parse().ok()?;
+    Some((range, value))
+}
+
+/// Texte du champ `f` tant qu'il est vide : `default` (mm) ou la valeur par défaut que donne sa
+/// description, dans l'unité du projet ; sinon l'unité seule. `None` : champ sans unité connue.
+pub fn placeholder(
+    f: &Field,
+    default: Option<f64>,
+    unit: LengthUnit,
+    lang: &str,
+) -> Option<String> {
+    if f.kind != FieldKind::Number {
+        return None;
+    }
+    if is_length(f) {
+        let mm = default.or_else(|| written_default(&f.description).map(|(_, v)| v));
+        return Some(mm.map_or_else(
+            || unit_suffix(unit).to_owned(),
+            |mm| plancraft_commands::view::format_length(mm, unit, lang),
+        ));
+    }
+    let fixed = ["mm²", "mm"];
+    let found = fixed.into_iter().find(|u| f.description.contains(u))?;
+    Some(found.to_owned())
+}
+
+/// Description d'une longueur pour l'infobulle : le schéma compte en mm, la barre dans l'unité du
+/// projet. L'unité du schéma est retirée et la valeur par défaut convertie.
+pub fn length_help(description: &str, unit: LengthUnit, lang: &str) -> String {
+    let mut out = description.to_owned();
+    if let Some((range, mm)) = written_default(description) {
+        out.replace_range(
+            range,
+            &plancraft_commands::view::format_length(mm, unit, lang),
+        );
+    }
+    for mark in [", en mm", " en mm", " (mm)"] {
+        out = out.replace(mark, "");
+    }
+    out
 }
 
 /// Le champ est réglable d'avance par la barre : ni document, ni identifiant, ni géométrie.

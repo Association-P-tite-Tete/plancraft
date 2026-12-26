@@ -87,6 +87,38 @@ describe("barre de commande (S14.10)", () => {
     expect(container.querySelector("[role=alert]")).toBeNull();
   });
 
+  it("montre l'unité dans le champ vide, jamais « (mm) » dans le nom d'une longueur", async () => {
+    const { container } = mount();
+    await waitFor(() => expect(container.querySelector("[data-field=height] input")).toBeTruthy());
+    const height = container.querySelector("[data-field=height]");
+    expect(height.querySelector("input").placeholder).toBe("270,0 cm");
+    expect(height.textContent).not.toContain("mm");
+    for (const name of ["height", "snap"]) {
+      expect(container.querySelector(`[data-field=${name}]`).title).not.toContain("en mm");
+    }
+  });
+
+  it("au clavier : fermer l'erreur rend le champ refusé, Échap referme la recherche vide", async () => {
+    const refuse = { ui_set_tool_param: async () => Promise.reject(new Error("Entrée invalide.")) };
+    const { container } = mount("fr", generated.fr.bar, refuse);
+    await waitFor(() => expect(container.querySelector("[data-field=height] input")).toBeTruthy());
+    const input = container.querySelector("[data-field=height] input");
+    input.value = "abc";
+    await fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(container.querySelector("[data-error-close]")).toBeTruthy());
+    container.querySelector("[data-error-close]").focus();
+    await fireEvent.click(container.querySelector("[data-error-close]"));
+    expect(document.activeElement).toBe(input);
+    const search = container.querySelector("input[type=search]");
+    search.focus();
+    await fireEvent.input(search, { target: { value: "mu" } });
+    await fireEvent.keyDown(search, { key: "Escape" });
+    expect(search.value).toBe("");
+    expect(document.activeElement).toBe(search);
+    await fireEvent.keyDown(search, { key: "Escape" });
+    expect(document.activeElement).not.toBe(search);
+  });
+
   it("montre d'abord la longueur du tracé, puis l'épaisseur et la hauteur", async () => {
     const fields = ["alignment", "closed", "height", "snap", "thickness"].map((n) => field(n, "number", 1));
     const { container } = mount("fr", { ...generated.fr.bar, fields, lengths: ["height", "snap", "thickness"], drawing: true });

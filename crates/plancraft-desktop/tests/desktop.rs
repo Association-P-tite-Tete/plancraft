@@ -733,6 +733,48 @@ fn s14_10_barre_de_commande() {
     );
 }
 
+/// Champ vide : valeur par défaut dans l'unité du projet, celle où le nombre tapé est lu ; ni nom ni
+/// infobulle ne parlent de mm dans un projet en cm.
+#[test]
+fn barre_unite_des_champs_vides() {
+    let _g = gpu();
+    let cases = [
+        ("mm", "millimeter", ["200 mm", "50 mm"], 20.0),
+        ("cm", "centimeter", ["20,0 cm", "5,0 cm"], 200.0),
+    ];
+    for (unit, name, [thickness, snap], typed_mm) in cases {
+        let dir = Dir::new(&format!("barre-unite-{unit}"));
+        let mut d = app(&dir);
+        d.create_project(json!({ "name": "Unités", "units": { "length": name } }))
+            .unwrap();
+        d.set_tool("wall").unwrap();
+        let bar = d.status().command_bar.unwrap();
+        assert_eq!(bar.placeholders["thickness"], thickness);
+        assert!(bar.placeholders["height"].ends_with(unit), "{unit}");
+        d.set_tool_param("thickness", json!("20")).unwrap();
+        let bar = d.status().command_bar.unwrap();
+        let field = bar.fields.iter().find(|f| f.name == "thickness").unwrap();
+        assert_eq!(field.value, json!(typed_mm), "20 {unit}");
+        assert!(!bar.placeholders.contains_key("thickness"));
+        d.set_tool_param("thickness", Value::Null).unwrap();
+
+        d.set_tool("partition").unwrap();
+        let bar = d.status().command_bar.unwrap();
+        assert_eq!(bar.placeholders["snap"], snap);
+        assert!(bar.help.values().all(|h| !h.contains("en mm")), "{unit}");
+        assert!(bar.help["snap"].contains(snap), "{}", bar.help["snap"]);
+
+        // Une section et une taille sur le papier gardent leur unité.
+        d.set_tool("circuit").unwrap();
+        let bar = d.status().command_bar.unwrap();
+        assert_eq!(bar.placeholders["section_mm2"], "mm²");
+        d.set_tool_param("section_mm2", json!("2,5")).unwrap();
+        let bar = d.status().command_bar.unwrap();
+        let section = bar.fields.iter().find(|f| f.name == "section_mm2").unwrap();
+        assert_eq!(section.value, json!(2.5));
+    }
+}
+
 /// Barre de commande de l'outil Cloison en français et en anglais, pour les tests de l'interface
 /// (S14.10/REQ-01, REQ-09) : `apps/desktop/ui/src/commandbar.generated.json`.
 #[test]

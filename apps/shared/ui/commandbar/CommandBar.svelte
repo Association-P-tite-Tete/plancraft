@@ -18,6 +18,8 @@
   let active = $derived(tool === "select" ? null : t("tool-active", { tool: t(`tool-${tool}`) }));
   let help = $derived(HELP[tool] ? t(HELP[tool]) : null);
   let error = $state(null);
+  /** Champ dont la saisie vient d'être refusée. */
+  let refused = null;
   let length = $state("");
   // L'erreur d'un réglage n'a plus de sens avec un autre outil.
   let lastTool;
@@ -51,11 +53,15 @@
       children.disconnect();
     };
   });
-  const slide = (way) => flow?.scrollBy({ left: way * flow.clientWidth * 0.8, behavior: "smooth" });
+  function slide(way) {
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    flow?.scrollBy({ left: way * flow.clientWidth * 0.8, behavior: still ? "auto" : "smooth" });
+  }
 
   // La valeur d'une longueur porte déjà son unité : « (mm) » serait faux dans un projet en cm.
+  const tip = (f) => bar.help?.[f.name] ?? f.description;
   const fieldName = (f) => {
-    const name = label(t, `inspector-field-${f.name.replace(".", "-")}`, f.description || f.name);
+    const name = label(t, `inspector-field-${f.name.replace(".", "-")}`, tip(f) || f.name);
     return bar.lengths.includes(f.name) ? name.replace(/\s*\(mm\)$/, "") : name;
   };
 
@@ -66,8 +72,15 @@
       await promise;
     } catch (e) {
       error = e?.message ?? String(e);
+      refused = input;
       if (input) input.value = input.dataset.previous ?? "";
     }
+  }
+
+  // Le bouton disparaît avec le message : le foyer revient au champ refusé.
+  function closeError() {
+    error = null;
+    refused?.focus();
   }
 
   function commit(field, input) {
@@ -109,7 +122,8 @@
       e.preventDefault();
       choose(found[0].tool);
     } else if (e.key === "Escape") {
-      query = "";
+      if (query) query = "";
+      else e.currentTarget.blur();
     }
   }
 
@@ -184,7 +198,7 @@
             </label>
           {/if}
           {#each ordered(bar) as field (field.name)}
-            <label class="chip param" data-field={field.name} title={field.description}>
+            <label class="chip param" data-field={field.name} title={tip(field)}>
               <span class="key">{fieldName(field)}</span>
               {#if field.kind === "boolean"}
                 <input type="checkbox" checked={Boolean(field.value)} {disabled} onchange={(e) => commit(field, e.currentTarget)} />
@@ -200,6 +214,7 @@
                   type="text"
                   inputmode={bar.lengths.includes(field.name) ? "decimal" : "numeric"}
                   size="7"
+                  placeholder={bar.placeholders?.[field.name]}
                   value={shownValue(bar, field)}
                   data-previous={shownValue(bar, field)}
                   {disabled}
@@ -247,7 +262,7 @@
     {#if error}
       <!-- Hors de la bande qui défile : toujours lisible (S14.10/REQ-04). -->
       <p class="error" role="alert" title={error}>{error}</p>
-      <button type="button" class="quit" data-error-close title={t("commandbar-error-close")} aria-label={t("commandbar-error-close")} onclick={() => (error = null)}><Icon id="close" size={14} /></button>
+      <button type="button" class="quit" data-error-close title={t("commandbar-error-close")} aria-label={t("commandbar-error-close")} onclick={closeError}><Icon id="close" size={14} /></button>
     {:else}
     {#if active}
       <button type="button" class="quit leave" title={t("commandbar-quit")} aria-label={t("commandbar-quit")} onclick={() => apply(pick("select"))}><Icon id="close" size={14} /></button>
@@ -292,7 +307,7 @@
   .tool, button.tool:hover { border-color: transparent; background: var(--surface-panel); color: var(--ink); font-weight: 600; }
   .params { display: flex; flex: none; gap: var(--space-s); }
   .key, .hidden, .hint, .command { flex: none; color: var(--bar-muted); }
-  .param input[type="text"] { width: 5em; }
+  .param input[type="text"] { width: 5.5em; }
   .length input[type="text"] { width: 7em; }
   .note { flex: none; font-variant-numeric: tabular-nums; }
   .note.warning { font-weight: 600; }

@@ -91,3 +91,11 @@ crates/plancraft-io/src/ids/mod.rs | IFCRELVOIDSELEMENT IFCRELFILLSELEMENT
 crates/plancraft-commands/src/help.rs | Guide utilisateur
 # S24.16 : commande PowerShell de l'impression Windows, pas un texte affiché
 crates/plancraft-desktop/src/export.rs | Start-Process -FilePath '{}' -Verb Print
+
+# Barre de commande : repères cherchés dans les descriptions du schéma (en français, langue du
+# projet) pour convertir l'unité et la valeur par défaut ; jamais affichés.
+crates/plancraft-desktop/src/commandbar.rs | mm papier
+crates/plancraft-desktop/src/commandbar.rs | défaut
+crates/plancraft-desktop/src/commandbar.rs |  par défaut
+crates/plancraft-desktop/src/commandbar.rs | , en mm
+crates/plancraft-desktop/src/commandbar.rs |  en mm
