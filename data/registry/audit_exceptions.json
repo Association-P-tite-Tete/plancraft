@@ -296,12 +296,6 @@
       "story": "S03.4"
     },
     {
-      "name": "dormer.create",
-      "check": "example",
-      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
-      "story": "S15.1"
-    },
-    {
       "name": "dormer.delete",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",

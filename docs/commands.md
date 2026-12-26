@@ -2667,6 +2667,21 @@ Sortie :
 
 Erreurs : `bay_out_of_dormer`, `command_not_found`, `doc_not_found`, `dormer_out_of_plane`, `facade_wall_not_found`, `invalid_input`, `invalid_slope`, `no_exterior_walls`, `opening_out_of_wall`, `opening_overlap`, `roof_not_found`.
 
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command dormer.create '{"bay":{"height_mm":1300,"kind":"window","width_mm":1000},"height_mm":1200,"kind":"gable","placement":"hanging","plane_id":0,"position":[4000,0],"roof_id":"01a24f84-4c00-7000-8000-000000000008","width_mm":1400}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "dormer_id": "01a24f84-4c00-7000-8000-00000000000a",
+  "opening_id": "01a24f84-4c00-7000-8000-00000000000b"
+}
+```
+
 Schéma : [`commands/dormer.create.schema.json`](commands/dormer.create.schema.json)
 
 ### `dormer.delete`

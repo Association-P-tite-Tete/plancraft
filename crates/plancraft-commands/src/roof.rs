@@ -1240,6 +1240,11 @@ impl CommandInfo for DormerCreate {
         "no_exterior_walls",
         "invalid_input",
     ];
+    /// Lucarne pendante et sa fenêtre, à l'aplomb du mur.
+    const EXAMPLES: &'static [crate::Example] = &[crate::Example {
+        input: r#"{"doc": "doc-1", "roof_id": "01a24f84-4c00-7000-8000-000000000008", "plane_id": 0, "kind": "gable", "position": [4000, 0], "width_mm": 1400, "height_mm": 1200, "placement": "hanging", "bay": {"kind": "window", "width_mm": 1000, "height_mm": 1300}}"#,
+        output: r#"{"dormer_id": "01a24f84-4c00-7000-8000-00000000000a", "opening_id": "01a24f84-4c00-7000-8000-00000000000b"}"#,
+    }];
 }
 
 /// Pose la lucarne `d` (nouvelle ou modifiée) sur la toiture `(li, ri)` ; refusée si elle sort de

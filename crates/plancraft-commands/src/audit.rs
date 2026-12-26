@@ -98,8 +98,8 @@ impl Conversation for ExampleAssistant {
 }
 
 /// Espace de travail neuf des exemples ; une entrée qui vise le document `doc-1` le trouve
-/// ouvert : projet « Maison » créé par `project.new`, avec une image, un mur ou une fenêtre de
-/// toit si l'exemple en vise un.
+/// ouvert : projet « Maison » créé par `project.new`, avec une image, un mur, une toiture
+/// ou une fenêtre de toit si l'exemple en vise un.
 pub fn example_workspace(
     reg: &Registry<Workspace>,
     input: &Value,
@@ -132,9 +132,10 @@ pub fn example_workspace(
                 Origin::Cli,
             )?;
         }
-        // Une fenêtre de toit visée : elle est posée, sous cet identifiant, sur une toiture à
-        // deux pans.
-        if let Some(window_id) = input.get("window_id") {
+        // Une toiture visée, ou une fenêtre de toit, posée alors sous cet identifiant : une maison
+        // sous un toit à deux pans.
+        let window_id = input.get("window_id");
+        if window_id.is_some() || input.get("roof_id").is_some() {
             let level_id = ws.docs[EXAMPLE_DOC].project.levels[0].id;
             reg.execute_from(
                 "wall.create",
@@ -148,12 +149,14 @@ pub fn example_workspace(
                 &mut ws,
                 Origin::Cli,
             )?;
-            reg.execute_from(
-                "roof_window.place",
-                json!({ "doc": EXAMPLE_DOC, "roof_id": roof.output["roof_id"], "plane_id": 0, "position": [4000, 1500], "width_mm": 780, "height_mm": 980, "window_id": window_id }),
-                &mut ws,
-                Origin::Cli,
-            )?;
+            if let Some(window_id) = window_id {
+                reg.execute_from(
+                    "roof_window.place",
+                    json!({ "doc": EXAMPLE_DOC, "roof_id": roof.output["roof_id"], "plane_id": 0, "position": [4000, 1500], "width_mm": 780, "height_mm": 980, "window_id": window_id }),
+                    &mut ws,
+                    Origin::Cli,
+                )?;
+            }
         }
     }
     Ok(ws)
