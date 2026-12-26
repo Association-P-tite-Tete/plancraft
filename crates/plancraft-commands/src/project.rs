@@ -507,6 +507,9 @@ pub struct Workspace {
     /// Opérations de l'historique en cours de rétablissement ou de rejeu : déjà acceptées, elles
     /// ne repassent pas un contrôle ajouté depuis.
     replaying: bool,
+    /// Annulation en cours : chaque étape remet une part d'un état déjà accepté, l'état n'est
+    /// complet qu'à la dernière.
+    undoing: bool,
     /// Presse-papiers de session (S01.9) : dernier extrait copié par `edit.copy`, jamais
     /// enregistré.
     pub clipboard: Option<crate::edit::Extract>,
@@ -538,6 +541,7 @@ impl Workspace {
             rules: None,
             confirmation: crate::confirm::Confirmation::default(),
             replaying: false,
+            undoing: false,
             clipboard: None,
             previewer: None,
             assistant: None,
@@ -577,6 +581,19 @@ impl Workspace {
     /// La commande en cours vient de l'historique (rétablir, rejouer).
     pub fn replaying(&self) -> bool {
         self.replaying
+    }
+
+    /// La commande en cours annule une opération.
+    pub fn undoing(&self) -> bool {
+        self.undoing
+    }
+
+    /// Exécute `f` comme une annulation.
+    pub(crate) fn as_undo<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+        let before = std::mem::replace(&mut self.undoing, true);
+        let out = f(self);
+        self.undoing = before;
+        out
     }
 
     /// Exécute `f` comme un rétablissement ou un rejeu.

@@ -568,3 +568,116 @@ fn mur_plus_haut_que_la_lucarne() {
     assert!(t.geometry().rises.is_empty());
     assert_eq!(walls_m2(&mut t), area);
 }
+
+/// Façade déplacée par `wall.update`, plus épaisse ou plus haute : la lucarne reste au nu, et
+/// l'annulation remet tout, même si la baie dépasse le mur.
+#[test]
+fn mur_modifie_puis_annule() {
+    for shape in ["gable", "hip"] {
+        for input in [
+            json!({"start": [100, 900], "end": [9900, 900]}),
+            json!({"start": [100, -600], "end": [9900, -600]}),
+            json!({"end": [9900, 1100]}),
+            json!({"end": [10500, 100]}),
+            json!({"start": [-500, 100]}),
+            json!({"start": [4400, 100]}),
+            json!({"start": [600, 100]}),
+            json!({"thickness": 400}),
+            json!({"height": 5000}),
+        ] {
+            let mut t = T::new();
+            let roof = t.roof.clone();
+            t.run("roof.update", json!({"roof_id": roof, "shape": shape}));
+            t.create(T::bay()).unwrap();
+            let before = t.level().clone();
+            let mut change = input.clone();
+            change["wall_id"] = json!(t.wall().id);
+            t.run("wall.update", change);
+            if input.get("thickness").is_some() {
+                assert_eq!(t.level().roofs[0].dormers[0].position, [5000.0, -100.0]);
+                assert_eq!(t.geometry().rises.len(), 1);
+            }
+            let after = t.level().clone();
+            for _ in 0..2 {
+                t.run("history.undo", json!({}));
+                assert_eq!(t.level(), &before, "{shape} {input}");
+                t.run("history.redo", json!({}));
+                assert_eq!(t.level(), &after, "{shape} {input}");
+            }
+        }
+    }
+}
+
+/// Mur changé puis baie déplacée dans une variante : chaque variante retrouve sa lucarne.
+#[test]
+fn variantes_gardent_leur_lucarne() {
+    let mut t = T::new();
+    t.create(T::bay()).unwrap();
+    let main = t.project().id;
+    let v2 = t.run("variant.create", json!({"name": "V2"}))["variant_id"].clone();
+    t.run("variant.switch", json!({"variant_id": v2}));
+    let wall = t.wall().id;
+    let o = t.wall().openings[0].id;
+    let offset = t.wall().openings[0].offset;
+    let first = t.level().clone();
+    t.run("wall.update", json!({"wall_id": wall, "end": [9600, 100]}));
+    t.run(
+        "opening.update",
+        json!({"opening_id": o, "offset": offset + 100.0}),
+    );
+    let second = t.level().clone();
+    for _ in 0..2 {
+        t.run("variant.switch", json!({"variant_id": main}));
+        assert_eq!(t.level().roofs, first.roofs);
+        assert_eq!(t.level().walls, first.walls);
+        t.run("variant.switch", json!({"variant_id": v2}));
+        assert_eq!(t.level().roofs, second.roofs);
+    }
+    t.run("history.undo", json!({}));
+    assert_eq!(t.level().roofs, first.roofs);
+}
+
+/// Baie qui tient dans un mur plus haut que la lucarne : acceptée, à la création comme au
+/// réglage ; hors de la largeur de la lucarne ou du mur, refusée avec le bon code.
+#[test]
+fn baie_dans_un_mur_haut() {
+    let mut t = T::new();
+    let (wall, roof) = (t.wall().id, t.roof.clone());
+    t.run("roof.update", json!({"roof_id": roof, "base_height": 2500}));
+    // Au-dessus de la lucarne, puis entre son égout et son faîtage.
+    for height in [5000, 3700] {
+        t.run("wall.update", json!({"wall_id": wall, "height": height}));
+        let bay = json!({"kind": "window", "width_mm": 900, "height_mm": 1200, "sill_mm": 900});
+        let d = t.create(json!({"bay": bay})).unwrap()["dormer_id"].clone();
+        t.run("dormer.update", json!({"dormer_id": d, "height_mm": 950}));
+        assert_eq!(t.wall().openings.len(), 1);
+        t.run("dormer.delete", json!({"dormer_id": d}));
+        let wide = json!({"kind": "window", "width_mm": 1300, "height_mm": 1200, "sill_mm": 900});
+        let e = t.create(json!({"bay": wide})).unwrap_err();
+        assert_eq!(e.code, "bay_out_of_dormer");
+    }
+    // Baie à cheval sur deux murs.
+    t.run("wall.split", json!({"wall_id": wall, "at": 4700}));
+    let e = t.create(T::bay()).unwrap_err();
+    assert_eq!(e.code, "opening_out_of_wall");
+}
+
+/// Relevé : deux murs de façade décalés de 8 mm montent tous les deux.
+#[test]
+fn facade_relevee_a_8_mm_pres() {
+    let mut t = T::new();
+    let wall = t.wall().id;
+    t.run("wall.split", json!({"wall_id": wall, "at": 4900}));
+    let right = t
+        .level()
+        .walls
+        .iter()
+        .position(|w| w.end == [9900.0, 100.0]);
+    let id = t.level().walls[right.unwrap()].id;
+    t.run(
+        "wall.update",
+        json!({"wall_id": id, "start": [5000, 108], "end": [9900, 108]}),
+    );
+    t.create(json!({})).unwrap();
+    assert_eq!(t.geometry().rises.len(), 2);
+}
