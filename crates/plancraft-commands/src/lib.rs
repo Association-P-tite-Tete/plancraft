@@ -171,6 +171,7 @@ pub mod ui_layout;
 pub mod ui_views;
 pub mod underlay;
 pub mod variant;
+pub mod ventilation;
 pub mod view;
 pub mod view3d;
 pub mod visibility;

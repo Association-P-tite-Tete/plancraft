@@ -153,6 +153,25 @@ pub fn example_workspace(
                 Origin::Cli,
             )?;
         }
+        // Porte à détalonner : un mur et sa porte, dont l'exemple vise l'identifiant.
+        if input.get("undercut_mm").is_some() {
+            let level_id = ws.docs[EXAMPLE_DOC].project.levels[0].id;
+            let walls = reg
+                .execute_from(
+                    "wall.create",
+                    json!({ "doc": EXAMPLE_DOC, "level_id": level_id, "points": [[0, 0], [4000, 0]] }),
+                    &mut ws,
+                    Origin::Cli,
+                )?
+                .output;
+            reg.execute_from(
+                "door.place",
+                json!({ "doc": EXAMPLE_DOC, "wall_id": walls["wall_ids"][0], "offset": 1000,
+                    "width": 800, "height": 2040, "kind": "swing" }),
+                &mut ws,
+                Origin::Cli,
+            )?;
+        }
         // Un équipement de chauffage visé : un radiateur au sol, sous l'identifiant demandé.
         if let Some(id) = input.get("equipment_id") {
             let level_id = ws.docs[EXAMPLE_DOC].project.levels[0].id;
