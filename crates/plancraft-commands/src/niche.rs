@@ -385,6 +385,7 @@ impl CommandInfo for NicheRestore {
 
 impl Mutation<Workspace> for NicheRestore {
     fn run(&self, input: RestoreInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
+        let undoing = ws.undoing();
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let (li, wi) = locate(p, input.wall_id).ok_or_else(|| wall_not_found(input.wall_id))?;
         let id = input.niche.id;
@@ -392,12 +393,15 @@ impl Mutation<Workspace> for NicheRestore {
         if existing.is_some_and(|(l, w, _)| (l, w) != (li, wi)) {
             return Err(invalid(Self::NAME, "/niche/id"));
         }
-        check(
-            Self::NAME,
-            &p.levels[li].walls[wi],
-            &p.wall_types,
-            &input.niche,
-        )?;
+        // État d'avant, déjà accepté : le type du mur a pu changer depuis.
+        if !undoing {
+            check(
+                Self::NAME,
+                &p.levels[li].walls[wi],
+                &p.wall_types,
+                &input.niche,
+            )?;
+        }
         let w = &mut p.levels[li].walls[wi];
         let inverse = match existing.map(|e| e.2) {
             Some(k) => {
