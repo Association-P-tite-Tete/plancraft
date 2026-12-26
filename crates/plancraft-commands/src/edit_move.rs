@@ -184,15 +184,17 @@ pub fn rotatable(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
 }
 
 /// Éléments de `ids` que `edit.copy`, `edit.duplicate`, `edit.mirror` et `edit.array` acceptent
-/// ensemble : murs et leurs parties, objets, appareils.
+/// ensemble : murs et leurs parties, objets, appareils, équipements de chauffage.
 pub fn copyable(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
     let set: BTreeSet<ProjectId> = ids.iter().copied().collect();
     movable(p, ids)
         .into_iter()
         .filter(|id| {
             find(p, *id).is_some_and(|f| {
-                matches!(f.kind, Kind::Wall | Kind::Object | Kind::Device)
-                    || f.host.is_some_and(|w| set.contains(&w))
+                matches!(
+                    f.kind,
+                    Kind::Wall | Kind::Object | Kind::Device | Kind::Hvac
+                ) || f.host.is_some_and(|w| set.contains(&w))
             })
         })
         .collect()
@@ -493,8 +495,8 @@ pub struct MoveInput {
     pub ids: Vec<ProjectId>,
     /// Déplacement en plan, en mm. Une baie choisie sans son mur glisse le long du mur.
     pub vector: [f64; 2],
-    /// Niveau d'arrivée, si les éléments changent de niveau : murs, objets et appareils
-    /// seulement.
+    /// Niveau d'arrivée, si les éléments changent de niveau : murs, objets, appareils et
+    /// équipements de chauffage et de ventilation seulement.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level_id: Option<ProjectId>,
 }
@@ -578,8 +580,10 @@ impl Mutation<Workspace> for EditMove {
             detached = apply(p, li, &items, &motion, Self::NAME)?;
         } else {
             let portable = |f: &Found| {
-                matches!(f.kind, Kind::Wall | Kind::Object | Kind::Device)
-                    || f.host.is_some_and(|w| set.contains(&w))
+                matches!(
+                    f.kind,
+                    Kind::Wall | Kind::Object | Kind::Device | Kind::Hvac
+                ) || f.host.is_some_and(|w| set.contains(&w))
             };
             if !items.iter().all(|(_, f)| portable(f)) {
                 return Err(invalid(Self::NAME, "/level_id"));
@@ -601,7 +605,8 @@ impl Mutation<Workspace> for EditMove {
                 .objects
                 .iter_mut()
                 .map(|o| (o.id, &mut o.wall))
-                .chain(l.electrical_devices.iter_mut().map(|d| (d.id, &mut d.wall)));
+                .chain(l.electrical_devices.iter_mut().map(|d| (d.id, &mut d.wall)))
+                .chain(l.hvac.iter_mut().map(|e| (e.id, &mut e.wall)));
             for (id, wall) in anchors.filter(|(id, _)| set.contains(id)) {
                 if wall.as_ref().is_some_and(|a| !set.contains(&a.wall_id)) {
                     *wall = None;

@@ -116,11 +116,12 @@
           }
         ]
       },
-      "Props": {
+      "PropsPatch": {
         "additionalProperties": false,
-        "description": "Caractéristiques d'un équipement (REQ-03), selon son type.",
+        "description": "Caractéristiques à changer (`hvac.update`) : une valeur absente reste, `null` l'efface.",
         "properties": {
           "airflow_m3h": {
+            "description": "Débit d'air en m³/h ; `null` l'efface.",
             "format": "double",
             "minimum": 0.0,
             "type": [
@@ -129,6 +130,7 @@
             ]
           },
           "power_w": {
+            "description": "Puissance en W ; `null` l'efface.",
             "format": "double",
             "minimum": 0.0,
             "type": [
@@ -137,6 +139,7 @@
             ]
           },
           "volume_l": {
+            "description": "Volume en litres ; `null` l'efface.",
             "format": "double",
             "minimum": 0.0,
             "type": [
@@ -198,7 +201,7 @@
       "props": {
         "anyOf": [
           {
-            "$ref": "#/$defs/Props"
+            "$ref": "#/$defs/PropsPatch"
           },
           {
             "type": "null"

@@ -24,6 +24,10 @@ use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry}
 
 /// Recul depuis la face du mur pour chercher la pièce d'un équipement accroché, en mm.
 const ROOM_PROBE: f64 = 10.0;
+/// Plus grande dimension admise d'un équipement, en mm.
+pub const MAX_SIZE: f64 = 20_000.0;
+/// Plus grande coordonnée admise, en mm (10 km).
+pub const MAX_COORDINATE: f64 = 1e7;
 
 // --- Catalogue -------------------------------------------------------------------------------
 
@@ -189,12 +193,21 @@ pub fn area(poly: &[[f64; 2]]) -> f64 {
         / 2.0
 }
 
-/// Pièce qui contient l'équipement (REQ-05) : juste devant sa face pour un équipement mural, au
-/// centre de sa zone pour un plancher chauffant, à son point sinon.
+/// Pièce qui contient l'équipement (REQ-05) : juste devant sa face pour un équipement mural, celle
+/// que sa zone recouvre le plus pour un plancher chauffant, à son point sinon.
 pub fn room_of(level: &Level, types: &[WallType], e: &HvacEquipment) -> Option<ProjectId> {
-    let probe = if !e.zone.is_empty() {
-        centroid(&e.zone)
-    } else if e.wall.is_some() {
+    if !e.zone.is_empty() {
+        let zone = plancraft_geom::slabs::ring_region(&e.zone);
+        let mut best: Option<(f64, ProjectId)> = None;
+        for r in &level.rooms {
+            let shared = plancraft_geom::rooms::overlap_area(&r.polygon, &zone);
+            if shared > best.map_or(1.0, |b| b.0) {
+                best = Some((shared, r.id));
+            }
+        }
+        return best.map(|b| b.1);
+    }
+    let probe = if e.wall.is_some() {
         let (p, up) = frame(level, types, e);
         [p[0] + up[0] * ROOM_PROBE, p[1] + up[1] * ROOM_PROBE]
     } else {
@@ -250,8 +263,14 @@ fn zone_size(zone: &[[f64; 2]]) -> [f64; 3] {
     [span(0), span(1), 0.0]
 }
 
+/// Hauteur du dessous d'un équipement fixé au plafond, en mm au-dessus du sol fini.
+fn ceiling_elevation(level: &Level, flat: f64, point: [f64; 2], height: f64) -> f64 {
+    (crate::elec::ceiling_at(level, flat, point) - height).max(0.0)
+}
+
 /// Suite de toute commande modifiante : les équipements accrochés aux murs qui ont bougé suivent
-/// leur face ; ceux dont le mur a disparu restent en place, sans accroche. Rend, par document,
+/// leur face ; ceux dont le mur a disparu restent en place, sans accroche ; ceux du plafond
+/// suivent sa hauteur. Rend, par document,
 /// l'étape d'annulation qui remet les équipements d'avant.
 pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, Inverse)> {
     let mut steps = Vec::new();
@@ -260,15 +279,29 @@ pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, I
         let old = before.docs.get(name).map(|d| &d.project);
         let types = p.wall_types.clone();
         let types_changed = old.is_none_or(|o| o.wall_types != p.wall_types);
-        for level in p.levels.iter_mut() {
-            if !level.hvac.iter().any(|e| e.wall.is_some()) {
+        let flats: Vec<f64> = p
+            .levels
+            .iter()
+            .map(|l| plancraft_model::clear_height(l, &p.levels))
+            .collect();
+        for (level, flat) in p.levels.iter_mut().zip(flats) {
+            if level.hvac.is_empty() {
                 continue;
             }
             let prev = old.and_then(|o| o.levels.iter().find(|l| l.id == level.id));
-            if prev.is_some_and(|pl| !types_changed && pl.walls == level.walls) {
-                continue;
+            let mut changed = false;
+            for i in 0..level.hvac.len() {
+                let e = &level.hvac[i];
+                if e.mount == HvacMount::Ceiling {
+                    let z = ceiling_elevation(level, flat, e.point, e.size[2]);
+                    changed |= z != e.elevation;
+                    level.hvac[i].elevation = z;
+                }
             }
-            if !settle(level, &types) {
+            if !prev.is_some_and(|pl| !types_changed && pl.walls == level.walls) {
+                changed |= settle(level, &types);
+            }
+            if !changed {
                 continue;
             }
             if let Some(prev) = prev {
@@ -353,6 +386,48 @@ pub struct Props {
     pub volume_l: Option<f64>,
 }
 
+/// Caractéristiques à changer (`hvac.update`) : une valeur absente reste, `null` l'efface.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PropsPatch {
+    /// Puissance en W ; `null` l'efface.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::template::present"
+    )]
+    #[schemars(with = "Option<f64>", range(min = 0.0))]
+    pub power_w: Option<Option<f64>>,
+    /// Débit d'air en m³/h ; `null` l'efface.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::template::present"
+    )]
+    #[schemars(with = "Option<f64>", range(min = 0.0))]
+    pub airflow_m3h: Option<Option<f64>>,
+    /// Volume en litres ; `null` l'efface.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::template::present"
+    )]
+    #[schemars(with = "Option<f64>", range(min = 0.0))]
+    pub volume_l: Option<Option<f64>>,
+}
+
+/// Place gardée d'un équipement mural.
+struct At {
+    point: [f64; 2],
+    rotation_deg: f64,
+    wall: Option<plancraft_model::ElecAnchor>,
+}
+
+/// Coordonnées finies et à portée de dessin.
+fn in_range(q: &[f64; 2]) -> bool {
+    q.iter().all(|v| v.abs() <= MAX_COORDINATE)
+}
+
 impl Props {
     fn of(e: &HvacEquipment) -> Self {
         Self {
@@ -394,6 +469,8 @@ impl Props {
 
 /// Ce que décrit l'appelant d'un équipement, avant pose.
 struct Spec {
+    /// Équipement mural laissé où il est : point, orientation et accroche, sans chercher de mur.
+    at: Option<At>,
     kind: HvacKind,
     host: Host,
     position: Option<[f64; 2]>,
@@ -457,8 +534,19 @@ fn build(
     // Zone d'un plancher chauffant.
     let zone = if spec.kind == HvacKind::UnderfloorHeating {
         let zone = spec.zone.unwrap_or_default();
-        if zone.len() < 3 || zone.iter().flatten().any(|v| !v.is_finite()) || area(&zone) < 1.0 {
+        if zone.len() < 3
+            || !zone.iter().all(|q| in_range(q))
+            || area(&zone) < 1.0
+            || !plancraft_geom::slabs::is_simple(&zone)
+        {
             return Err(invalid(command, "/zone"));
+        }
+        // La zone dit tout : une position ou une taille à côté serait ignorée.
+        if spec.position.is_some() {
+            return Err(invalid(command, "/position"));
+        }
+        if spec.size.is_some() {
+            return Err(invalid(command, "/size"));
         }
         zone
     } else {
@@ -469,7 +557,7 @@ fn build(
     };
     let point = if zone.is_empty() {
         let p = spec.position.ok_or_else(|| invalid(command, "/position"))?;
-        if p.iter().any(|v| !v.is_finite()) {
+        if !in_range(&p) {
             return Err(invalid(command, "/position"));
         }
         p
@@ -478,7 +566,9 @@ fn build(
     };
     let size = if zone.is_empty() {
         let s = spec.size.unwrap_or(e_type.size);
-        if s.iter().any(|v| !v.is_finite() || *v <= 0.0) {
+        if s.iter()
+            .any(|v| !v.is_finite() || *v <= 0.0 || *v > MAX_SIZE)
+        {
             return Err(invalid(command, "/size"));
         }
         s
@@ -487,7 +577,7 @@ fn build(
     };
     if spec
         .elevation
-        .is_some_and(|z| !z.is_finite() || z < 0.0 || mount == HvacMount::Ceiling)
+        .is_some_and(|z| !(0.0..=MAX_COORDINATE).contains(&z) || mount == HvacMount::Ceiling)
     {
         return Err(invalid(command, "/elevation"));
     }
@@ -509,6 +599,11 @@ fn build(
         return Err(invalid(command, "/rotation_deg"));
     }
     match mount {
+        HvacMount::Wall if spec.at.is_some() => {
+            let at = spec.at.expect("place gardée");
+            (e.point, e.rotation_deg, e.wall) = (at.point, at.rotation_deg, at.wall);
+            e.elevation = spec.elevation.unwrap_or(e_type.wall_elevation);
+        }
         HvacMount::Wall => {
             let (_, a, q) =
                 crate::elec::nearest_face(level, &p.wall_types, point, spec.host.wall_id)
@@ -526,8 +621,7 @@ fn build(
         HvacMount::Floor => e.elevation = spec.elevation.unwrap_or(0.0),
         HvacMount::Ceiling => {
             let flat = plancraft_model::clear_height(level, &p.levels);
-            let ceiling = crate::elec::ceiling_at(level, flat, point);
-            e.elevation = (ceiling - size[2]).max(0.0);
+            e.elevation = ceiling_elevation(level, flat, point, size[2]);
         }
     }
     Ok((li, e))
@@ -657,6 +751,7 @@ impl Mutation<Workspace> for HvacPlace {
             p,
             id,
             Spec {
+                at: None,
                 kind: input.kind,
                 host: input.host,
                 position: input.position,
@@ -712,7 +807,7 @@ pub struct UpdateInput {
     pub zone: Option<Vec<[f64; 2]>>,
     /// Caractéristiques à changer ; les autres restent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub props: Option<Props>,
+    pub props: Option<PropsPatch>,
 }
 
 pub struct HvacUpdate;
@@ -752,6 +847,7 @@ impl Mutation<Workspace> for HvacUpdate {
                 wall_id: Some(a.wall_id),
                 ..Host::default()
             },
+            // Décroché de son mur (`edit.move`) : libre, il ne se raccroche qu'à un hôte donné.
             None => Host {
                 wall_id: None,
                 level_id: Some(p.levels[li0].id),
@@ -760,26 +856,44 @@ impl Mutation<Workspace> for HvacUpdate {
         });
         let mut props = Props::of(&cur).kept_for(kind);
         if let Some(new) = &input.props {
-            new.check(Self::NAME, kind)?;
-            props.power_w = new.power_w.or(props.power_w);
-            props.airflow_m3h = new.airflow_m3h.or(props.airflow_m3h);
-            props.volume_l = new.volume_l.or(props.volume_l);
+            let given = Props {
+                power_w: new.power_w.flatten(),
+                airflow_m3h: new.airflow_m3h.flatten(),
+                volume_l: new.volume_l.flatten(),
+            };
+            given.check(Self::NAME, kind)?;
+            props.power_w = new.power_w.unwrap_or(props.power_w);
+            props.airflow_m3h = new.airflow_m3h.unwrap_or(props.airflow_m3h);
+            props.volume_l = new.volume_l.unwrap_or(props.volume_l);
         }
+        let zoned = kind == HvacKind::UnderfloorHeating;
+        // Sans hôte donné, un équipement mural garde sa place ; accroché, il ne glisse que vers la
+        // position donnée ; décroché, il y va librement.
+        let at = (input.host.is_none()
+            && cur.mount == HvacMount::Wall
+            && (cur.wall.is_none() || input.position.is_none()))
+        .then(|| At {
+            point: input.position.unwrap_or(cur.point),
+            rotation_deg: match cur.wall {
+                Some(_) => cur.rotation_deg,
+                None => input.rotation_deg.unwrap_or(cur.rotation_deg),
+            },
+            wall: cur.wall.clone(),
+        });
         let keep_height = same_kind && input.host.is_none() && cur.mount != HvacMount::Ceiling;
         let (li, mut e) = build(
             Self::NAME,
             p,
             cur.id,
             Spec {
+                at,
                 kind,
                 host,
-                position: input.position.or(Some(cur.point)),
+                position: input.position.or((!zoned).then_some(cur.point)),
                 elevation: input.elevation.or(keep_height.then_some(cur.elevation)),
                 rotation_deg: input.rotation_deg.or(Some(cur.rotation_deg)),
-                size: input.size.or(same_kind.then_some(cur.size)),
-                zone: input
-                    .zone
-                    .or((kind == HvacKind::UnderfloorHeating).then(|| cur.zone.clone())),
+                size: input.size.or((same_kind && !zoned).then_some(cur.size)),
+                zone: input.zone.or(zoned.then(|| cur.zone.clone())),
                 props,
             },
         )?;

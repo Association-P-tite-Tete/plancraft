@@ -193,6 +193,7 @@ fn req02_types() {
         let mount = x["mounts"][0].clone();
         let mut input = json!({"type": kind, "host": {"level_id": l0, "surface": mount}, "position": [1000, 1000]});
         if kind == "underfloor_heating" {
+            input.as_object_mut().unwrap().remove("position");
             input["zone"] = json!([[0, 0], [2000, 0], [2000, 2000], [0, 2000]]);
         }
         t.run("hvac.place", input);
@@ -466,6 +467,65 @@ fn editions_et_equipements() {
     assert_eq!(t.equipment(), start);
 }
 
+/// Copié seul, un équipement mural se pose libre ; copié avec son mur, il suit la copie du
+/// mur ; la zone d'un plancher chauffant se copie. Chaque copie s'annule.
+#[test]
+fn copie_d_equipements() {
+    let mut t = T::new();
+    let (bottom, l0) = (t.bottom.clone(), t.l0.clone());
+    let rad = t.run(
+        "hvac.place",
+        json!({"type": "radiator", "host": {"wall_id": bottom}, "position": [4000, 0]}),
+    )["equipment_id"]
+        .clone();
+    let zone = t.run(
+        "hvac.place",
+        json!({"type": "underfloor_heating", "host": {"level_id": l0}, "zone": [[100, 100], [1100, 100], [1100, 2100], [100, 2100]]}),
+    )["equipment_id"]
+        .clone();
+    let start = t.equipment();
+    t.run(
+        "edit.duplicate",
+        json!({"ids": [rad, zone], "offset": [0, 1000]}),
+    );
+    let all = t.equipment();
+    assert_eq!(all.len(), 4);
+    let copy = |all: &[Value], kind: &str| {
+        all.iter()
+            .find(|e| e["type"] == kind && !start.contains(e))
+            .cloned()
+            .unwrap()
+    };
+    let r = copy(&all, "radiator");
+    assert!(r.get("wall_id").is_none(), "{r}");
+    assert!(close(&r["point"], 4000.0, 1000.0), "{r}");
+    let z = copy(&all, "underfloor_heating");
+    assert!(close(&z["zone"][0], 100.0, 1100.0), "{z}");
+    t.run("history.undo", json!({}));
+    assert_eq!(t.equipment(), start);
+
+    t.run(
+        "edit.duplicate",
+        json!({"ids": [bottom, rad], "offset": [0, -6000]}),
+    );
+    let r = copy(&t.equipment(), "radiator");
+    assert!(
+        r["wall_id"].is_string() && r["wall_id"] != json!(bottom),
+        "{r}"
+    );
+    assert!(close(&r["point"], 4000.0, -6000.0), "{r}");
+    t.run("history.undo", json!({}));
+    assert_eq!(t.equipment(), start);
+
+    // Collé sur un niveau sans équipement : l'annulation le vide de nouveau.
+    t.run("edit.copy", json!({"ids": [rad, zone]}));
+    t.run("edit.delete", json!({"ids": [rad, zone]}));
+    t.run("edit.paste", json!({"offset": [0, 0]}));
+    assert_eq!(t.equipment().len(), 2);
+    t.run("history.undo", json!({}));
+    assert!(t.equipment().is_empty());
+}
+
 /// Décrit, rangé dans l'arborescence et nommé dans le descriptif de la pièce.
 #[test]
 fn decrit_et_range() {
@@ -487,7 +547,232 @@ fn decrit_et_range() {
         .iter()
         .find(|n| n["id"] == "hvac")
         .expect("branche Chauffage et ventilation");
-    assert!(branch.get("trade").is_none());
+    assert_eq!(branch["trade"], "water");
     assert_eq!(branch["children"][0]["label"], "Chauffage");
     assert_eq!(branch["children"][0]["children"][0]["object_id"], id);
+}
+
+/// Relecture : un équipement décroché garde sa place quand on change ses caractéristiques ; il ne
+/// se raccroche qu'à un hôte donné ; `null` efface une valeur.
+#[test]
+fn mise_a_jour_d_un_equipement_decroche() {
+    let mut t = T::new();
+    let (bottom, l0) = (t.bottom.clone(), t.l0.clone());
+    let id = t.run(
+        "hvac.place",
+        json!({"type": "radiator", "host": {"wall_id": bottom}, "position": [1500, 0]}),
+    )["equipment_id"]
+        .clone();
+    t.run("edit.move", json!({"ids": [id], "vector": [0, 1500]}));
+    let free = t.item(&id);
+    t.run(
+        "hvac.update",
+        json!({"equipment_id": id, "props": {"power_w": 999}}),
+    );
+    let r = t.item(&id);
+    assert_eq!(r["power_w"], 999.0);
+    for k in ["point", "rotation_deg", "elevation", "mount"] {
+        assert_eq!(r[k], free[k], "{k}");
+    }
+    assert!(r.get("wall_id").is_none());
+    // Position donnée : il y va, toujours libre, même sur un niveau sans mur.
+    let l1 = t.run(
+        "level.create",
+        json!({"name": "Étage", "kind": "storey", "storey_height": 2700, "floor_thickness": 200}),
+    )["level_id"]
+        .clone();
+    t.run(
+        "edit.move",
+        json!({"ids": [id], "vector": [0, 0], "level_id": l1}),
+    );
+    t.run(
+        "hvac.update",
+        json!({"equipment_id": id, "position": [2000, 2000], "props": {"power_w": null}}),
+    );
+    let r = t.item(&id);
+    assert!(close(&r["point"], 2000.0, 2000.0), "{r}");
+    assert_eq!(r["level_id"], l1);
+    assert!(r.get("power_w").is_none() && r.get("wall_id").is_none());
+    // Hôte donné : accroché.
+    t.run(
+        "hvac.update",
+        json!({"equipment_id": id, "host": {"wall_id": bottom, "level_id": l0}}),
+    );
+    assert_eq!(t.item(&id)["wall_id"], json!(bottom));
+}
+
+/// REQ-05 : un plancher chauffant en L appartient à la pièce qu'il couvre, pas à celle de l'angle
+/// où tombe son centre de gravité.
+#[test]
+fn req05_plancher_chauffant_en_l() {
+    let mut t = T::new();
+    let l0 = t.l0.clone();
+    t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": [[-100, 1000], [2200, 1000], [2200, 4100]], "thickness": 100}),
+    );
+    let rooms = t.run("room.list", json!({}))["rooms"]
+        .as_array()
+        .unwrap()
+        .len();
+    assert_eq!(rooms, 3);
+    let zone = json!([
+        [100, 100],
+        [2900, 100],
+        [2900, 3900],
+        [2300, 3900],
+        [2300, 900],
+        [100, 900]
+    ]);
+    let out = t.run(
+        "hvac.place",
+        json!({"type": "underfloor_heating", "host": {"level_id": l0}, "zone": zone}),
+    );
+    let at = |t: &mut T, p: [f64; 2]| {
+        t.run(
+            "hvac.place",
+            json!({"type": "boiler", "host": {"level_id": l0}, "position": p}),
+        )["room_id"]
+            .clone()
+    };
+    assert_eq!(out["room_id"], at(&mut t, [1000.0, 500.0]));
+    assert_ne!(out["room_id"], at(&mut t, [1000.0, 2000.0]));
+}
+
+/// Changement de niveau : seul, un équipement mural se décroche ; avec son mur, il reste accroché.
+/// La symétrie déplace ou copie ; tout s'annule.
+#[test]
+fn autre_niveau_et_symetrie() {
+    let mut t = T::new();
+    let bottom = t.bottom.clone();
+    let id = t.run(
+        "hvac.place",
+        json!({"type": "radiator", "host": {"wall_id": bottom}, "position": [1000, 0]}),
+    )["equipment_id"]
+        .clone();
+    let l1 = t.run(
+        "level.create",
+        json!({"name": "Étage", "kind": "storey", "storey_height": 2700, "floor_thickness": 200}),
+    )["level_id"]
+        .clone();
+    let start = t.equipment();
+    let out = t.run(
+        "edit.move",
+        json!({"ids": [id], "vector": [0, 0], "level_id": l1}),
+    );
+    assert_eq!(out["detached"], json!([id]));
+    let r = t.item(&id);
+    assert_eq!(r["level_id"], l1);
+    assert!(r.get("wall_id").is_none());
+    t.run("history.undo", json!({}));
+    assert_eq!(t.equipment(), start);
+
+    let out = t.run(
+        "edit.move",
+        json!({"ids": [bottom, id], "vector": [0, 0], "level_id": l1}),
+    );
+    assert_eq!(out["detached"], json!([]));
+    let r = t.item(&id);
+    assert_eq!((&r["level_id"], &r["wall_id"]), (&l1, &json!(bottom)));
+    t.run("history.undo", json!({}));
+    assert_eq!(t.equipment(), start);
+
+    let axis = json!([[2000, 0], [2000, 1000]]);
+    t.run(
+        "edit.mirror",
+        json!({"ids": [id], "axis": axis, "copy": false}),
+    );
+    assert!(close(&t.item(&id)["point"], 3000.0, 0.0));
+    t.run("history.undo", json!({}));
+    t.run(
+        "edit.mirror",
+        json!({"ids": [id], "axis": axis, "copy": true}),
+    );
+    assert_eq!(t.equipment().len(), 2);
+    t.run("history.undo", json!({}));
+    assert_eq!(t.equipment(), start);
+}
+
+/// Calque : celui de la plomberie et du chauffage, changeable et verrouillable ; métier Eau dans
+/// les filtres du plan.
+#[test]
+fn calque_et_metier() {
+    use plancraft_commands::visibility::{masked, Trade};
+    let mut t = T::new();
+    let l0 = t.l0.clone();
+    let id = t.run(
+        "hvac.place",
+        json!({"type": "boiler", "host": {"level_id": l0}, "position": [1000, 1000]}),
+    )["equipment_id"]
+        .clone();
+    let pid: plancraft_model::ProjectId = serde_json::from_value(id.clone()).unwrap();
+    let p = &t.ws.docs[&t.doc].project;
+    assert!(masked(p, &[Trade::Water].into()).contains(&pid));
+    assert!(!masked(p, &[Trade::Electricity].into()).contains(&pid));
+    assert_eq!(Trade::of_rail("hvac"), Some(Trade::Water));
+    let layer = t.run("layer.create", json!({"name": "Chauffage"}))["layer_id"].clone();
+    t.run(
+        "object.set_layer",
+        json!({"object_ids": [id], "layer_id": layer}),
+    );
+    t.run("layer.update", json!({"layer_id": layer, "locked": true}));
+    let e = t
+        .exec("hvac.delete", json!({"equipment_id": id}))
+        .unwrap_err();
+    assert_eq!(e.code, "layer_locked");
+}
+
+/// Un équipement au plafond suit la hauteur du plafond ; l'annulation le remonte.
+#[test]
+fn plafond_abaisse() {
+    let mut t = T::new();
+    let l0 = t.l0.clone();
+    let id = t.run(
+        "hvac.place",
+        json!({"type": "extract_vent", "host": {"level_id": l0}, "position": [4000, 2000]}),
+    )["equipment_id"]
+        .clone();
+    let z = t.item(&id)["elevation"].as_f64().unwrap();
+    t.run(
+        "level.update",
+        json!({"level_id": l0, "storey_height": 2500}),
+    );
+    assert_eq!(t.item(&id)["elevation"], z - 200.0);
+    t.run("history.undo", json!({}));
+    assert_eq!(t.item(&id)["elevation"], z);
+}
+
+/// Saisies refusées plutôt qu'ignorées : dimensions démesurées, zone qui se recoupe, position ou
+/// taille d'un plancher chauffant.
+#[test]
+fn saisies_refusees() {
+    let mut t = T::new();
+    let l0 = t.l0.clone();
+    let host = json!({"level_id": l0});
+    let zone = json!([[0, 0], [1000, 0], [1000, 1000], [0, 1000]]);
+    for (input, path) in [
+        (json!({"type": "boiler", "position": [1e9, 0]}), "/position"),
+        (
+            json!({"type": "boiler", "position": [0, 0], "size": [1e6, 100, 100]}),
+            "/size",
+        ),
+        (
+            json!({"type": "underfloor_heating", "zone": [[0, 0], [1000, 1000], [1000, 0], [0, 1500]]}),
+            "/zone",
+        ),
+        (
+            json!({"type": "underfloor_heating", "zone": zone, "position": [0, 0]}),
+            "/position",
+        ),
+        (
+            json!({"type": "underfloor_heating", "zone": zone, "size": [1, 1, 1]}),
+            "/size",
+        ),
+    ] {
+        let mut input = input;
+        input["host"] = host.clone();
+        let e = t.exec("hvac.place", input).unwrap_err();
+        assert_eq!((e.code.as_str(), e.path.as_str()), ("invalid_input", path));
+    }
+    assert!(t.equipment().is_empty());
 }

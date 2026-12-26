@@ -81,16 +81,14 @@ impl Branch {
         }
     }
 
-    /// `None` : aucun bouton de métier ne montre ni ne masque la branche.
-    fn trade(self) -> Option<Trade> {
-        Some(match self {
+    fn trade(self) -> Trade {
+        match self {
             Self::Walls | Self::Openings | Self::Roof => Trade::Structure,
             Self::Rooms => Trade::Rooms,
             Self::Electricity => Trade::Electricity,
-            Self::Water => Trade::Water,
+            Self::Water | Self::Hvac => Trade::Water,
             Self::KitchenBath | Self::Furniture => Trade::KitchenBath,
-            Self::Hvac => return None,
-        })
+        }
     }
 }
 
@@ -498,7 +496,7 @@ impl Builder<'_, '_> {
         Some(Node {
             id: e.id.to_string(),
             label,
-            trade,
+            trade: Some(trade),
             count: children.len(),
             object_id: Some(e.id),
             detail: e.detail,

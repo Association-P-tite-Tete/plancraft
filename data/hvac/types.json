@@ -1,5 +1,5 @@
 {
-  "comment": "Types d'équipements de chauffage et de ventilation (S19.1). Supports admis (le premier est celui par défaut quand l'hôte est un niveau), taille par défaut [largeur, profondeur, hauteur] en mm, hauteur de pose par défaut au mur en mm et caractéristiques admises. Valeurs usuelles de dessin, sans portée réglementaire.",
+  "comment": "Types d'équipements de chauffage et de ventilation (S19.1). Supports admis (quand l'hôte est un niveau, le premier qui n'est pas un mur sert par défaut), taille par défaut [largeur, profondeur, hauteur] en mm, hauteur de pose par défaut au mur en mm et caractéristiques admises. Valeurs usuelles de dessin, sans portée réglementaire.",
   "types": [
     {"kind": "radiator", "mounts": ["wall", "floor"], "size": [800, 100, 600], "wall_elevation": 150, "props": ["power_w"], "label": "R"},
     {"kind": "underfloor_heating", "mounts": ["floor"], "size": [0, 0, 0], "wall_elevation": 0, "props": ["power_w"], "label": "PC"},

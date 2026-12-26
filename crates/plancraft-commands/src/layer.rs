@@ -29,7 +29,8 @@ pub fn category_of(kind: &str) -> Option<LayerCategory> {
         "stair" => LayerCategory::Stair,
         "electrical" => LayerCategory::Electrical,
         "furniture" | "cabinet" | "worktop" | "appliance" => LayerCategory::Furniture,
-        "plumbing" | "pipe" => LayerCategory::Plumbing,
+        // Chauffage et ventilation (S19.1) : le calque du lot plomberie et chauffage.
+        "plumbing" | "pipe" | "hvac" => LayerCategory::Plumbing,
         _ => return None,
     })
 }
