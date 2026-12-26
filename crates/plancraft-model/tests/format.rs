@@ -2818,3 +2818,29 @@ fn s15_6_lucarne_pendante_v74() {
     let v73 = json!({"levels": []});
     assert_eq!(plancraft_model::v73_to_v74(v73.clone()).unwrap(), v73);
 }
+
+/// S15.8 : ouverture d'une fenêtre de toit (format v76), relue à l'identique ; un fichier v75 n'a
+/// rien à réécrire, et une fenêtre fixe et fermée n'écrit rien de plus.
+#[test]
+fn s15_8_ouverture_v76() {
+    use plancraft_model::{RoofWindow, RoofWindowOperation};
+    let old = json!({
+        "id": "01a24f84-4c00-7000-8000-000000000001", "plane": 0,
+        "position": [1000.0, 1000.0], "width": 780.0, "height": 980.0,
+    });
+    let w: RoofWindow = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(
+        (w.operation, w.open_deg),
+        (RoofWindowOperation::Fixed, None)
+    );
+    assert_eq!(serde_json::to_value(&w).unwrap(), old);
+    for operation in ["pivot", "top_hung"] {
+        let mut new = old.clone();
+        new["operation"] = json!(operation);
+        new["open_deg"] = json!(30.0);
+        let w: RoofWindow = serde_json::from_value(new.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&w).unwrap(), new);
+    }
+    let v75 = json!({"levels": []});
+    assert_eq!(plancraft_model::v75_to_v76(v75.clone()).unwrap(), v75);
+}
