@@ -32,7 +32,8 @@
     "title": "CheckInput",
     "type": "object",
     "x-plancraft-check": {
-      "output": "findings"
+      "output": "findings",
+      "warnings_if": "checked"
     },
     "x-plancraft-mode": "advanced"
   },
@@ -61,7 +62,7 @@
             "type": "number"
           },
           "key": {
-            "description": "`sockets`, `worktop_sockets`, `lights`, `controls`, `dedicated_circuit`,\n`cooking_circuits`, `appliance_circuits`, `kitchen_circuit`, `points_per_circuit`,\n`section`, `breaker`, `rcd_count`, `circuits_per_rcd`, `rcd_type`, `lighting_circuits`,\n`not_drawn`.",
+            "description": "`sockets`, `worktop_sockets`, `lights`, `controls`, `dedicated_circuit`,\n`cooking_circuits`, `appliance_circuits`, `kitchen_circuit`, `points_per_circuit`,\n`section`, `breaker`, `rcd_count`, `circuits_per_rcd`, `rcd_type`, `lighting_circuits`,\n`not_drawn`, `usage_undefined`, `panel_not_drawn`, `unassigned_points`.",
             "type": "string"
           },
           "level_id": {
@@ -169,6 +170,10 @@
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
+      "checked": {
+        "description": "Vrai si un appareil ou un tableau est dessiné : il y a une installation à contrôler.",
+        "type": "boolean"
+      },
       "date": {
         "description": "Date de référence du projet.",
         "type": "string"
@@ -199,6 +204,7 @@
       }
     },
     "required": [
+      "checked",
       "edition",
       "date",
       "rule_ids",

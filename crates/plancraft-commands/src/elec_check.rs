@@ -127,7 +127,7 @@ impl CommandInfo for ElecCheck {
     const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found"];
     const EXAMPLES: &'static [Example] = &[Example {
         input: r#"{"doc": "doc-1"}"#,
-        output: r#"{"checked": true, "edition": "série 2024 (à confirmer)", "date": "2026-12-07", "rule_ids": ["fr.electrical.rooms", "fr.electrical.dedicated", "fr.electrical.circuits", "fr.electrical.installation"], "findings": [], "warnings": [{"code": "rule_unverified", "rule_id": "fr.electrical.rooms"}, {"code": "edition_to_determine", "rule_id": "fr.electrical.rooms"}, {"code": "rule_unverified", "rule_id": "fr.electrical.dedicated"}, {"code": "rule_unverified", "rule_id": "fr.electrical.circuits"}, {"code": "rule_unverified", "rule_id": "fr.electrical.installation"}]}"#,
+        output: r#"{"checked": false, "edition": "série 2024 (à confirmer)", "date": "2026-12-07", "rule_ids": ["fr.electrical.rooms", "fr.electrical.dedicated", "fr.electrical.circuits", "fr.electrical.installation"], "findings": [], "warnings": [{"code": "rule_unverified", "rule_id": "fr.electrical.rooms"}, {"code": "edition_to_determine", "rule_id": "fr.electrical.rooms"}, {"code": "rule_unverified", "rule_id": "fr.electrical.dedicated"}, {"code": "rule_unverified", "rule_id": "fr.electrical.circuits"}, {"code": "rule_unverified", "rule_id": "fr.electrical.installation"}]}"#,
     }];
 }
 
