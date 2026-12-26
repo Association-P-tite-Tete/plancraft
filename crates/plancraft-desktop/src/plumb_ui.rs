@@ -99,8 +99,8 @@ pub fn fixture_wall(
     if !spec.against_wall {
         return None;
     }
-    let depth = plancraft_commands::library::item(&spec.item)?.size[1];
-    plancraft_commands::object::attach(level, &p.wall_types, point, depth, None)
+    let [width, depth, _] = plancraft_commands::library::item(&spec.item)?.size;
+    plancraft_commands::object::attach(level, &p.wall_types, point, [width, depth], None)
         .map(|(a, _, _)| a.wall_id)
 }
 

@@ -31,31 +31,31 @@ fn off(point: [f64; 2], want: [f64; 2], up: [f64; 2]) -> bool {
 
 /// Éléments du niveau adossés à un mur mais pas sur sa face finie.
 pub fn misplaced(level: &Level, types: &[WallType]) -> BTreeSet<ProjectId> {
-    let backed = |a: &ElecAnchor, point: [f64; 2], depth: f64| {
-        crate::object::on_face(level, types, a, depth)
+    let backed = |a: &ElecAnchor, point: [f64; 2], size: [f64; 2]| {
+        crate::object::on_face(level, types, a, size)
             .is_some_and(|(want, r)| off(point, want, crate::object::front(r)))
     };
     let anchored =
-        |a: &Option<ElecAnchor>, point, depth| a.as_ref().is_some_and(|a| backed(a, point, depth));
+        |a: &Option<ElecAnchor>, point, size| a.as_ref().is_some_and(|a| backed(a, point, size));
     let devices = level
         .electrical_devices
         .iter()
-        .filter(|d| anchored(&d.wall, d.point, 0.0))
+        .filter(|d| anchored(&d.wall, d.point, [0.0, 0.0]))
         .map(|d| d.id);
     let objects = level
         .objects
         .iter()
-        .filter(|o| anchored(&o.wall, o.point, o.size[1]))
+        .filter(|o| anchored(&o.wall, o.point, [o.size[0], o.size[1]]))
         .map(|o| o.id);
     let hvac = level
         .hvac
         .iter()
-        .filter(|e| anchored(&e.wall, e.point, 0.0))
+        .filter(|e| anchored(&e.wall, e.point, [e.size[0], 0.0]))
         .map(|e| e.id);
     let cabinets = level
         .cabinets
         .iter()
-        .filter(|c| anchored(&c.wall, c.point, c.depth))
+        .filter(|c| anchored(&c.wall, c.point, [c.width, c.depth]))
         .map(|c| c.id);
     devices.chain(objects).chain(hvac).chain(cabinets).collect()
 }
@@ -80,8 +80,8 @@ pub(crate) fn settle(level: &mut Level, types: &[WallType], keep: impl Fn(Projec
     level.electrical_devices = devices;
     let mut objects = std::mem::take(&mut level.objects);
     for o in &mut objects {
-        if let Some((c, _)) =
-            on(&o.wall, o.id).and_then(|a| crate::object::on_face(level, types, &a, o.size[1]))
+        if let Some((c, _)) = on(&o.wall, o.id)
+            .and_then(|a| crate::object::on_face(level, types, &a, [o.size[0], o.size[1]]))
         {
             o.point = c;
         }
@@ -112,10 +112,16 @@ pub(crate) fn settle_cabinets(
     keep: impl Fn(ProjectId) -> bool,
 ) {
     let before = level.cabinets.clone();
-    let mut cabinets = before.clone();
+    place_cabinets(level, types, keep);
+    carry(level, &before);
+}
+
+/// Repose les meubles seuls.
+fn place_cabinets(level: &mut Level, types: &[WallType], keep: impl Fn(ProjectId) -> bool) {
+    let mut cabinets = level.cabinets.clone();
     for c in cabinets.iter_mut().filter(|c| keep(c.id)) {
         let Some(a) = &c.wall else { continue };
-        match crate::object::on_face(level, types, a, c.depth) {
+        match crate::object::on_face(level, types, a, [c.width, c.depth]) {
             Some((center, rotation)) => {
                 c.point = center;
                 c.rotation_deg = rotation;
@@ -124,7 +130,6 @@ pub(crate) fn settle_cabinets(
         }
     }
     level.cabinets = cabinets;
-    carry(level, &before);
 }
 
 /// Déplacement d'un meuble : avant, après.
@@ -207,6 +212,62 @@ pub fn count(p: &Project) -> usize {
         .iter()
         .map(|l| misplaced(l, &p.wall_types).len())
         .sum()
+}
+
+/// Meubles porteurs des appareils, puis des découpes de chaque plan de travail, dans l'ordre du
+/// niveau.
+struct Carriers {
+    appliances: Vec<Option<ProjectId>>,
+    cutouts: Vec<Vec<Option<ProjectId>>>,
+}
+
+fn carriers(level: &Level) -> Carriers {
+    let cabinets = &level.cabinets;
+    let id = |c: Option<&Cabinet>| c.map(|c| c.id);
+    let under = |w: &Worktop| {
+        let at = |x: &plancraft_model::Cutout| id(carrier(cabinets, &w.cabinet_ids, x.center));
+        w.cutouts.iter().map(at).collect()
+    };
+    Carriers {
+        appliances: level
+            .appliances
+            .iter()
+            .map(|a| id(host(a, cabinets, &level.worktops)))
+            .collect(),
+        cutouts: level.worktops.iter().map(under).collect(),
+    }
+}
+
+/// Après un miroir des murs `walls` : repose leurs meubles, et place les découpes et appareils de
+/// l'autre côté du meuble qui les portait avant. Un évier à cheval sur deux meubles garde ainsi le
+/// même porteur, et les murs n'ont plus rien à entraîner après la commande.
+pub(crate) fn mirror_cabinets(level: &mut Level, types: &[WallType], walls: &BTreeSet<ProjectId>) {
+    let riders = carriers(level);
+    let before = level.cabinets.clone();
+    let on = |c: &Cabinet| c.wall.as_ref().is_some_and(|a| walls.contains(&a.wall_id));
+    let kept: BTreeSet<ProjectId> = before.iter().filter(|c| on(c)).map(|c| c.id).collect();
+    place_cabinets(level, types, |id| kept.contains(&id));
+    let after = level.cabinets.clone();
+    let flip = |id: Option<ProjectId>, point: &mut [f64; 2], rotation_deg: &mut f64| {
+        let Some(id) = id.filter(|id| kept.contains(id)) else {
+            return;
+        };
+        let find = |all: &[Cabinet]| all.iter().find(|c| c.id == id).cloned();
+        let (Some(old), Some(new)) = (find(&before), find(&after)) else {
+            return;
+        };
+        let q = crate::worktop::local(&old, *point);
+        *point = crate::kitchen::to_level(&new, [-q[0], q[1]]);
+        *rotation_deg = (new.rotation_deg + old.rotation_deg - *rotation_deg).rem_euclid(360.0);
+    };
+    for (a, id) in level.appliances.iter_mut().zip(riders.appliances) {
+        flip(id, &mut a.point, &mut a.rotation_deg);
+    }
+    for (w, ids) in level.worktops.iter_mut().zip(riders.cutouts) {
+        for (x, id) in w.cutouts.iter_mut().zip(ids) {
+            flip(id, &mut x.center, &mut x.rotation_deg);
+        }
+    }
 }
 
 /// Avertissement à l'ouverture d'un projet dont des éléments ne sont pas sur la face finie.

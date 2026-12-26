@@ -1449,6 +1449,19 @@ pub struct Dormer {
     pub opening_id: Option<ProjectId>,
 }
 
+/// Ouverture d'une fenêtre de toit (S15.8).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RoofWindowOperation {
+    /// Fixe : ne s'ouvre pas.
+    #[default]
+    Fixed,
+    /// À rotation : l'ouvrant tourne autour de son axe à mi-hauteur.
+    Pivot,
+    /// À projection : l'ouvrant tourne autour de son bord haut.
+    TopHung,
+}
+
 /// Fenêtre de toit (S15.1) : châssis dans le plan du pan.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -1464,6 +1477,13 @@ pub struct RoofWindow {
     /// Hauteur dans la pente, en mm.
     #[schemars(range(min = 1.0))]
     pub height: f64,
+    /// Façon de s'ouvrir (S15.8).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub operation: RoofWindowOperation,
+    /// Angle de l'ouvrant dessiné ouvert, en degrés ; absent : fermé (S15.8).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 45.0))]
+    pub open_deg: Option<f64>,
 }
 
 /// Système de charpente (S15.2).

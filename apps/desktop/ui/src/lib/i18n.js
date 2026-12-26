@@ -35,6 +35,7 @@ const KINDS = {
   "kitchen.cabinet": "kitchen-cabinet-kind-",
   roof: "roof-shape-",
   dormer: ["dormer-kind-", "dormer-placement-"],
+  roof_window: "roof-window-operation-",
   slab_opening: "slab-opening-usage-",
   "plumb.pipe": "plumb-connection-",
   "site.feature": "tool-site-",
