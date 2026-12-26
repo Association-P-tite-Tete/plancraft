@@ -212,6 +212,15 @@ epics:
       - {id: S15.3, titre: "Métrés de toiture et charpente (bois, couverture)", priorite: v2, mode: avance, ca: ["Quantités de bois, couverture et zinguerie versées au moteur de métrés (E17)"]}
       - {id: S15.4, titre: "Toiture simple générée (2 ou 4 pans, débords)", priorite: mvp, mode: tous, ca: ["Toit généré depuis les murs extérieurs", "Visible en façades, coupes et 3D", "Lucarnes et toits complexes restent dans S15.1"]}
       - {id: S15.5, titre: "Toiture en vue plan : contour, faîtage et poignées", priorite: v1, mode: tous, ca: ["Contour, faîtages, arêtiers et noues dessinés en plan", "Poignées de pente, de débord et de direction du faîtage", "Toiture sélectionnable dans la vue plan"]}
+      - {id: S15.6, titre: "Lucarne pendante posée en une fois, mur raccordé", priorite: v1, mode: tous, ca: ["Lucarne et fenêtre créées en une action annulable", "Mur prolongé automatiquement jusqu'à la lucarne", "Visible en 3D, façade, coupe et métrés"]}
+      - {id: S15.7, titre: "Lucarne capucine (trois pans, croupe devant)", priorite: v1, mode: tous, ca: ["Lucarne à deux versants et croupe avant", "Pente réglable, 45° par défaut", "Visible en plan, façade, coupe, 3D et métrés"]}
+      - {id: S15.8, titre: "Fenêtres de toit : ouverture par rotation ou par projection", priorite: v1, mode: tous, ca: ["Fixe, à rotation ou à projection", "Cadre et ouvrant dessinés, symbole en plan", "Fenêtre de toit modifiable après la pose"]}
+      - {id: S15.9, titre: "Fenêtres de toit groupées, côte à côte ou superposées", priorite: v1, mode: tous, ca: ["Colonnes, rangs et écart", "Groupe posé, déplacé et supprimé comme un seul objet"]}
+      - {id: S15.10, titre: "Outils Lucarne et Fenêtre de toit, type choisi par petits dessins", priorite: v1, mode: tous, ca: ["Un dessin et un nom par type", "Pose au clic sur le toit", "Type modifiable dans l'inspecteur"]}
+      - {id: S15.11, titre: "Lucarnes normande, trapèze et à fronton", priorite: v2, mode: tous, ca: ["Trois formes à faces planes de plus", "Choix par dessin"]}
+      - {id: S15.12, titre: "Lucarnes bombée, œil-de-bœuf et outeau", priorite: v2, mode: tous, ca: ["Toit bombé, baie ronde ou ovale, aération triangulaire", "Arc fidèle à 5 mm près"]}
+      - {id: S15.13, titre: "Lucarne rentrante avec terrasse creusée dans le toit", priorite: v2, mode: tous, ca: ["Pan ouvert, façade en retrait, sol et joues", "Garde-corps facultatif", "Métrés ajustés"]}
+      - {id: S15.14, titre: "Verrière de toit et fenêtre balcon", priorite: v2, mode: tous, ca: ["Verrière continue à travées", "Fenêtre balcon fermée ou ouverte"]}
   - id: E16
     titre: Phasage de rénovation (existant, démoli, projeté)
     but: Produire les plans d'état des lieux, de démolition et de projet depuis un seul modèle, et compter séparément ce qui est démoli et construit.
