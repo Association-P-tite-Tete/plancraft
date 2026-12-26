@@ -95,6 +95,7 @@ epics:
       - {id: S06.8, titre: "Nord, géolocalisation et ensoleillement", priorite: v1, mode: tous, ca: ["Flèche nord et position géographique", "Ombres à une date et une heure données"]}
       - {id: S06.9, titre: "Textures des matériaux en 3D et dans les rendus", priorite: v1, mode: tous, ca: ["Textures CC0 fournies pour les matériaux de la bibliothèque", "Échelle et rotation de la texture par finition", "Même aspect en vue 3D temps réel et en rendu HD"]}
       - {id: S06.10, titre: "Coupes et élévations complètes : doublages, toiture, meubles, escaliers", priorite: v1, mode: avance, ca: ["Doublages, faux plafonds, toitures, escaliers et meubles coupés ou vus", "Hachures selon le matériau", "Mêmes dessins en PDF, SVG et DXF"]}
+      - {id: S06.11, titre: "Rendu réaliste d'une vue par lancer de rayons", priorite: v1, mode: tous, ca: ["Lumière du soleil, du ciel et des lampes calculée par lancer de rayons", "Calcul sans logiciel à installer, avec progression et annulation", "Coupe horizontale pour les plans meublés et les étages ouverts"]}
   - id: E07
     titre: Cotation et annotations
     but: Plans cotés à la française.
@@ -143,6 +144,7 @@ epics:
       - {id: S11.7, titre: "Variantes de finitions présentées à l'acquéreur (palettes de style)", priorite: v1, mode: simple, ca: ["Palette appliquée à une pièce ou au projet en un geste", "Variantes comparées côte à côte dans le dossier"]}
       - {id: S11.8, titre: "Indices de révision et table des révisions", priorite: v1, mode: avance, ca: ["Indice dans le cartouche", "Table des révisions générée sur la planche"]}
       - {id: S11.9, titre: "Export anonymisé (sans nom ni adresse du client)", priorite: v1, mode: tous, ca: ["Option d'export qui retire les données personnelles du client (RGPD)"]}
+      - {id: S11.10, titre: "Brochure de visite remise à un acheteur ou un client, courte ou complète", priorite: v1, mode: simple, ca: ["Brochure de 4 pages ou complète, rubriques au choix", "Images réalistes, plans meublés et textes tirés du projet", "Notice descriptive par élément : conservé, créé ou à préciser", "DPE officiel rattaché au projet, sinon objectif saisi marqué non officiel", "Aperçu des pages avant l'écriture du PDF"]}
   - id: E12
     titre: Import / export
     but: Interopérabilité.
@@ -203,6 +205,7 @@ epics:
       - {id: S14.20, titre: "Télémètre laser connecté pour le relevé", priorite: v2, mode: tous, ca: ["Mesure reçue d'un télémètre Bluetooth au protocole publié ou documenté", "Saisie manuelle toujours possible"]}
       - {id: S14.21, titre: "Vignettes en volume de la bibliothèque d'objets", priorite: v1, mode: tous, ca: ["Chaque objet de la bibliothèque a une vignette de style volume", "Vignette générée depuis le modèle 3D de l'objet quand il existe"]}
       - {id: S14.22, titre: "Exports et rendus dans le navigateur", priorite: v1, mode: tous, ca: ["PDF, DXF, SVG et PNG exportés depuis le navigateur", "Aperçus de proposition et comparaison de variantes dans le navigateur", "Liste des commandes réservées au bureau vide"]}
+      - {id: S14.23, titre: "Modèles réalistes des objets courants de la bibliothèque", priorite: v1, mode: tous, ca: ["Modèle maillé texturé sous CC0 pour les objets courants", "Modèle simple conservé en plan et en vue temps réel", "Licence et poids contrôlés en CI"]}
   - id: E15
     titre: Toiture et charpente (après MVP)
     but: Toitures, charpente bois et leurs quantitatifs (les métrés généraux sont dans E17).
