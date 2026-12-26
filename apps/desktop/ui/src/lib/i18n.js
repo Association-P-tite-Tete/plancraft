@@ -34,12 +34,12 @@ const KINDS = {
   "kitchen.cutout": "kitchen-appliance-kind-",
   "kitchen.cabinet": "kitchen-cabinet-kind-",
   roof: "roof-shape-",
-  dormer: "dormer-kind-",
+  dormer: ["dormer-kind-", "dormer-placement-"],
   slab_opening: "slab-opening-usage-",
   "plumb.pipe": "plumb-connection-",
   "site.feature": "tool-site-",
 };
-const ALL_KINDS = [...new Set(Object.values(KINDS))];
+const ALL_KINDS = [...new Set(Object.values(KINDS).flat())];
 
 /**
  * Libellé d'une valeur de liste fermée d'un champ de `command` : nom du type dans son domaine
@@ -51,7 +51,7 @@ export function valueLabel(t, command, value, fallback) {
   const [domain, object] = String(command).split(".");
   const kind = KINDS[`${domain}.${object}`] ?? KINDS[domain];
   const named = (prefix) => [prefix + v.replaceAll("_", "-"), prefix + v];
-  const keys = [...(kind ? named(kind) : []), `inspector-value-${v}`, ...(kind ? [] : ALL_KINDS.flatMap(named))];
+  const keys = [...(kind ? [kind].flat().flatMap(named) : []), `inspector-value-${v}`, ...(kind ? [] : ALL_KINDS.flatMap(named))];
   const key = keys.find((k) => t(k) !== k);
   return key ? t(key) : fallback;
 }
