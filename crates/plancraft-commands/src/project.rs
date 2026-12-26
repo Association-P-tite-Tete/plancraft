@@ -859,6 +859,7 @@ fn add_levels(ws: &Workspace, p: &mut Project, want: &NewLevels) {
         l.sketch_blocks.clear();
         l.worktops.clear();
         l.appliances.clear();
+        l.hvac.clear();
         l
     };
     let lang = plancraft_model::primary_language(&p.language).to_owned();
@@ -973,6 +974,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::elec_link::register(reg)?;
     crate::elec_route::register(reg)?;
     crate::elec_circuit::register(reg)?;
+    crate::hvac::register(reg)?;
     crate::library::register(reg)?;
     crate::object::register(reg)?;
     crate::replace::register(reg)?;

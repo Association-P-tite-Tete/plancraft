@@ -79,6 +79,7 @@ pub mod help;
 pub mod history;
 #[cfg(not(target_arch = "wasm32"))]
 mod http;
+pub mod hvac;
 pub mod i18n;
 pub mod i18n_catalog;
 pub mod icon;

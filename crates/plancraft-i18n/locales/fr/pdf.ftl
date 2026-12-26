@@ -8,6 +8,7 @@ pdf-layer-dimension = Cotes
 pdf-layer-text = Textes et étiquettes
 pdf-layer-sheet-frame = Cadre et cartouche
 pdf-layer-electrical = Électricité
+pdf-layer-hvac = Chauffage et ventilation
 pdf-layer-furniture = Mobilier
 pdf-layer-stair = Escaliers
 pdf-layer-guardrail = Garde-corps

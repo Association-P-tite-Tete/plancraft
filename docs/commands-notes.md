@@ -1553,6 +1553,36 @@ projet en a plusieurs (`2.C3`).
 - Erreurs : `doc_not_found`
 - Story : S08.1, S08.2, S08.3, S23.5
 
+## hvac.place
+
+- En bref : entrée `{doc, type, host: {wall_id?, level_id?, surface?: wall|floor|ceiling}, position?: [x, y], elevation?, rotation_deg?, size?: [l, p, h], zone?: [[x, y]…], props?: {power_w?, airflow_m3h?, volume_l?}, equipment_id?}` ; 9 types : `radiator`, `underfloor_heating` (zone au sol : `zone`, sans `position`), `heat_pump_indoor`, `heat_pump_outdoor`, `boiler`, `water_tank`, `ventilation_unit`, `extract_vent`, `air_inlet` ; avec `wall_id`, l'équipement s'accroche à la face du mur la plus proche de `position`, regarde vers la pièce et suit le mur quand il bouge ; avec `level_id`, il se pose au sol ou au plafond (premier support du type qui n'est pas un mur, ou `surface`), ou au mur le plus proche avec `surface: wall` ; `elevation` = dessous au-dessus du sol fini, par défaut celle du type au mur, 0 au sol, calculée sous le plafond ; taille par défaut celle du catalogue `data/hvac/types.json` ; un plancher chauffant refuse `position` et `size` ; sa zone ne se croise pas et son dernier point ne répète pas le premier ; taille limitée à 20 m, coordonnées données à 20 000 km ; sortie `{equipment_id, room_id?, level_id, mount, wall_id?, point, elevation}` ; inverse : `hvac.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `wall_not_found`, `invalid_host` (support que le type n'admet pas : entrée d'air au sol ou au plafond, plancher chauffant au mur ; ou aucun mur sur le niveau), `invalid_input` (type inconnu, hôte vide, `position` absente, zone de moins de 3 points ou d'aire nulle, taille nulle, `elevation` au plafond, caractéristique que le type n'admet pas)
+- Story : S19.1
+
+## hvac.update
+
+- En bref : entrée `{doc, equipment_id, type?, host?, position?, elevation?, rotation_deg?, size?, zone?, props?}` ; repose l'équipement avec les mêmes règles que `hvac.place`, en gardant ce qui n'est pas donné (même mur ou même support, hauteur, taille si le type ne change pas) ; un nouveau type laisse tomber les caractéristiques qu'il n'admet pas ; `props` ne change que les caractéristiques données, `null` en efface une ; sans `host` ni `position`, un équipement mural garde sa place, et décroché de son mur il reste libre jusqu'à ce qu'un `host` soit donné ; un hôte sur un autre niveau y déplace l'équipement ; sortie comme `hvac.place` ; inverse : `hvac.restore`
+- Erreurs : `doc_not_found`, `equipment_not_found`, `level_not_found`, `wall_not_found`, `invalid_host`, `invalid_input`
+- Story : S19.1
+
+## hvac.delete
+
+- En bref : entrée `{doc, equipment_id}` ; sortie `{}` ; inverse : `hvac.restore`
+- Erreurs : `doc_not_found`, `equipment_not_found`
+- Story : S19.1
+
+## hvac.restore
+
+- En bref : entrée `{doc, levels: [{level_id, equipment}]}` ; remet les équipements de chauffage et de ventilation des niveaux tels quels ; annulation commune des commandes `hvac.*` et du suivi des murs
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S19.1
+
+## hvac.list
+
+- En bref : entrée `{doc, level_id?, room_id?, type?}` ; sortie `{equipment: [{equipment_id, level_id, type, mount, room_id?, wall_id?, point, rotation_deg, elevation, size, zone?, area_m2?, power_w?, airflow_m3h?, volume_l?}], types: [{type, mounts, size, wall_elevation, props, label}]}` ; équipements par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `room_id` = pièce qui contient l'équipement (devant sa face au mur, centre de la zone d'un plancher chauffant) ; `types` = catalogue des types proposés, avec leurs supports admis (le premier sert par défaut) et leurs caractéristiques
+- Erreurs : `doc_not_found`
+- Story : S19.1
+
 ## elec.link
 
 - En bref : entrée `{doc, control_id, target_ids, link_ids?}` ; relie la commande à chaque point ; une paire déjà reliée reprend sa liaison ; sortie `{link_ids, assembly}` ; `assembly` = montage des points (`simple`, `two_way` ou `impulse`, le plus complet s'ils diffèrent) ; tout ou rien : une cible refusée n'en relie aucune ; inverse : `elec.link_restore`
@@ -3865,7 +3895,7 @@ nouveaux identifiants sont enregistrés dans l'historique).
 
 ## edit.copy
 
-- En bref : entrée `{doc, ids}` ; remplit le presse-papiers de session ; sortie `{count, kinds}`
+- En bref : entrée `{doc, ids}` ; remplit le presse-papiers de session ; sortie `{count, kinds}` ; murs et leurs parties, objets, appareils électriques, équipements de chauffage et de ventilation (S19.1)
 - Erreurs : `doc_not_found`, `element_not_found`, `invalid_input` (niveaux différents, baie sans son mur)
 - Story : S01.9
 
@@ -3899,7 +3929,7 @@ nouveaux identifiants sont enregistrés dans l'historique).
 
 ## edit.move
 
-- En bref : entrée `{doc, ids, vector: [dx, dy], level_id?}` (mm) ; déplace un ensemble en une seule opération ; sortie `{moved, detached}` ; un mur emporte ses baies, ses niches et ses doublages, et ce qui lui est accroché ; une baie ou une niche seule glisse le long de son mur ; un élément accroché garde son accroche s'il glisse le long du mur, sinon il est détaché (`detached`) ; `level_id` change de niveau les murs, objets et appareils
+- En bref : entrée `{doc, ids, vector: [dx, dy], level_id?}` (mm) ; déplace un ensemble en une seule opération ; sortie `{moved, detached}` ; un mur emporte ses baies, ses niches et ses doublages, et ce qui lui est accroché ; une baie ou une niche seule glisse le long de son mur ; un élément accroché garde son accroche s'il glisse le long du mur, sinon il est détaché (`detached`) ; `level_id` change de niveau les murs, objets, appareils et équipements de chauffage et de ventilation
 - Erreurs : `object_not_found`, `layer_locked`, `opening_out_of_wall` (baie sortie de son mur), `invalid_input` (pièce, toiture, plan de travail ou dalle du niveau, qui ne se déplacent pas seuls)
 - Story : S24.17
 

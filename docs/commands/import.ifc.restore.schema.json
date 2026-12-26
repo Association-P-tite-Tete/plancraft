@@ -1336,6 +1336,183 @@
           }
         ]
       },
+      "HvacEquipment": {
+        "additionalProperties": false,
+        "description": "Équipement de chauffage ou de ventilation (S19.1) : position, taille, support et\ncaractéristiques. La pièce se déduit de la position à chaque lecture.",
+        "properties": {
+          "airflow_m3h": {
+            "description": "Débit d'air en m³/h (ventilation).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "elevation": {
+            "description": "Hauteur du dessous de l'équipement au-dessus du sol fini, en mm (au plafond : calculée\ndepuis la hauteur sous plafond).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/HvacKind"
+          },
+          "mount": {
+            "$ref": "#/$defs/HvacMount"
+          },
+          "point": {
+            "description": "Centre de l'emprise en plan, en mm dans le repère du niveau (au mur : sur la face, au\nmilieu du dos de l'équipement).",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "power_w": {
+            "description": "Puissance en W (émetteurs, générateurs).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "rotation_deg": {
+            "description": "Orientation en degrés, sens trigonométrique : à 0°, le devant regarde vers +y ; un\néquipement accroché suit la face de son mur.",
+            "format": "double",
+            "type": "number"
+          },
+          "size": {
+            "description": "Largeur, profondeur et hauteur, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "volume_l": {
+            "description": "Volume en litres (ballon).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "wall": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ElecAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Accroche à une face de mur (support `wall`)."
+          },
+          "zone": {
+            "description": "Contour d'une zone de plancher chauffant, en mm.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "mount",
+          "point",
+          "size"
+        ],
+        "type": "object"
+      },
+      "HvacKind": {
+        "description": "Type d'équipement de chauffage ou de ventilation (S19.1/REQ-02).",
+        "oneOf": [
+          {
+            "const": "radiator",
+            "description": "Radiateur (électrique ou à eau), sèche-serviettes.",
+            "type": "string"
+          },
+          {
+            "const": "underfloor_heating",
+            "description": "Plancher chauffant : zone au sol.",
+            "type": "string"
+          },
+          {
+            "const": "heat_pump_indoor",
+            "description": "Unité intérieure de pompe à chaleur (murale, console ou module hydraulique).",
+            "type": "string"
+          },
+          {
+            "const": "heat_pump_outdoor",
+            "description": "Unité extérieure de pompe à chaleur.",
+            "type": "string"
+          },
+          {
+            "const": "boiler",
+            "description": "Chaudière.",
+            "type": "string"
+          },
+          {
+            "const": "water_tank",
+            "description": "Ballon d'eau chaude (chauffe-eau, ballon thermodynamique).",
+            "type": "string"
+          },
+          {
+            "const": "ventilation_unit",
+            "description": "Caisson de ventilation mécanique contrôlée.",
+            "type": "string"
+          },
+          {
+            "const": "extract_vent",
+            "description": "Bouche d'extraction d'air.",
+            "type": "string"
+          },
+          {
+            "const": "air_inlet",
+            "description": "Entrée d'air (en menuiserie ou en mur).",
+            "type": "string"
+          }
+        ]
+      },
+      "HvacMount": {
+        "description": "Support d'un équipement (S19.1/REQ-01).",
+        "oneOf": [
+          {
+            "const": "wall",
+            "description": "Accroché à une face de mur (`wall`).",
+            "type": "string"
+          },
+          {
+            "const": "floor",
+            "description": "Posé au sol.",
+            "type": "string"
+          },
+          {
+            "const": "ceiling",
+            "description": "Fixé au plafond.",
+            "type": "string"
+          }
+        ]
+      },
       "ImportedItem": {
         "additionalProperties": false,
         "description": "Objet 3D importé dans la bibliothèque du projet (S12.5) : modèle glTF ou OBJ normalisé\n(origine au centre de son emprise, au sol ; mètres, axe vertical +y dans la ressource), sa\ntaille naturelle, son contour vu de dessus et sa licence (INV-4).",
@@ -1567,6 +1744,13 @@
             "description": "Repères de construction (S24.18) : droites d'aide au dessin, jamais imprimées.",
             "items": {
               "$ref": "#/$defs/Guide"
+            },
+            "type": "array"
+          },
+          "hvac": {
+            "description": "Équipements de chauffage et de ventilation du niveau (S19.1).",
+            "items": {
+              "$ref": "#/$defs/HvacEquipment"
             },
             "type": "array"
           },

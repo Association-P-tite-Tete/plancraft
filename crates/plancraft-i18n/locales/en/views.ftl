@@ -18,6 +18,7 @@ views-trade-structure = Walls
 views-trade-rooms = Rooms
 views-trade-electricity = Electricity
 views-trade-water = Water
+views-trade-water-hint = Water, heating and ventilation
 views-trade-kitchen-bath = Furnishing
 views-trade-dimensions = Dimensions
 

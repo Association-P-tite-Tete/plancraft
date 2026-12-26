@@ -53,7 +53,7 @@
           },
           {
             "const": "water",
-            "description": "Réseaux d'eau, production d'eau chaude.",
+            "description": "Réseaux d'eau, production d'eau chaude, chauffage et ventilation (S19.1).",
             "type": "string"
           },
           {

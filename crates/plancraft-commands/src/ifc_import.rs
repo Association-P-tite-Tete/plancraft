@@ -703,6 +703,7 @@ impl Mutation<Workspace> for ImportIfc {
                 boxings: Vec::new(),
                 roof_attachments: Vec::new(),
                 drop_ceilings: Vec::new(),
+                hvac: Vec::new(),
                 railings: Vec::new(),
                 floor_layouts: Vec::new(),
                 wall_finish_zones: Vec::new(),

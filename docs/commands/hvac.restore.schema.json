@@ -1,0 +1,277 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Rétablit les équipements de chauffage et de ventilation de niveaux tels quels (annulation).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "ElecAnchor": {
+        "additionalProperties": false,
+        "description": "Accroche d'un appareil mural (S08.1/REQ-04) ou d'un objet de bibliothèque mural (S14.4) à une\nface de mur : il suit le mur quand il bouge (REQ-09).",
+        "properties": {
+          "offset": {
+            "description": "Distance le long du tracé du mur depuis son extrémité de départ, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "side": {
+            "$ref": "#/$defs/WallSide",
+            "description": "Face du mur portant l'appareil (gauche ou droite du tracé) ; l'appareil regarde du côté\nde cette face."
+          },
+          "wall_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wall_id",
+          "offset",
+          "side"
+        ],
+        "type": "object"
+      },
+      "HvacEquipment": {
+        "additionalProperties": false,
+        "description": "Équipement de chauffage ou de ventilation (S19.1) : position, taille, support et\ncaractéristiques. La pièce se déduit de la position à chaque lecture.",
+        "properties": {
+          "airflow_m3h": {
+            "description": "Débit d'air en m³/h (ventilation).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "elevation": {
+            "description": "Hauteur du dessous de l'équipement au-dessus du sol fini, en mm (au plafond : calculée\ndepuis la hauteur sous plafond).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/HvacKind"
+          },
+          "mount": {
+            "$ref": "#/$defs/HvacMount"
+          },
+          "point": {
+            "description": "Centre de l'emprise en plan, en mm dans le repère du niveau (au mur : sur la face, au\nmilieu du dos de l'équipement).",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "power_w": {
+            "description": "Puissance en W (émetteurs, générateurs).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "rotation_deg": {
+            "description": "Orientation en degrés, sens trigonométrique : à 0°, le devant regarde vers +y ; un\néquipement accroché suit la face de son mur.",
+            "format": "double",
+            "type": "number"
+          },
+          "size": {
+            "description": "Largeur, profondeur et hauteur, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "volume_l": {
+            "description": "Volume en litres (ballon).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "wall": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ElecAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Accroche à une face de mur (support `wall`)."
+          },
+          "zone": {
+            "description": "Contour d'une zone de plancher chauffant, en mm.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "mount",
+          "point",
+          "size"
+        ],
+        "type": "object"
+      },
+      "HvacKind": {
+        "description": "Type d'équipement de chauffage ou de ventilation (S19.1/REQ-02).",
+        "oneOf": [
+          {
+            "const": "radiator",
+            "description": "Radiateur (électrique ou à eau), sèche-serviettes.",
+            "type": "string"
+          },
+          {
+            "const": "underfloor_heating",
+            "description": "Plancher chauffant : zone au sol.",
+            "type": "string"
+          },
+          {
+            "const": "heat_pump_indoor",
+            "description": "Unité intérieure de pompe à chaleur (murale, console ou module hydraulique).",
+            "type": "string"
+          },
+          {
+            "const": "heat_pump_outdoor",
+            "description": "Unité extérieure de pompe à chaleur.",
+            "type": "string"
+          },
+          {
+            "const": "boiler",
+            "description": "Chaudière.",
+            "type": "string"
+          },
+          {
+            "const": "water_tank",
+            "description": "Ballon d'eau chaude (chauffe-eau, ballon thermodynamique).",
+            "type": "string"
+          },
+          {
+            "const": "ventilation_unit",
+            "description": "Caisson de ventilation mécanique contrôlée.",
+            "type": "string"
+          },
+          {
+            "const": "extract_vent",
+            "description": "Bouche d'extraction d'air.",
+            "type": "string"
+          },
+          {
+            "const": "air_inlet",
+            "description": "Entrée d'air (en menuiserie ou en mur).",
+            "type": "string"
+          }
+        ]
+      },
+      "HvacMount": {
+        "description": "Support d'un équipement (S19.1/REQ-01).",
+        "oneOf": [
+          {
+            "const": "wall",
+            "description": "Accroché à une face de mur (`wall`).",
+            "type": "string"
+          },
+          {
+            "const": "floor",
+            "description": "Posé au sol.",
+            "type": "string"
+          },
+          {
+            "const": "ceiling",
+            "description": "Fixé au plafond.",
+            "type": "string"
+          }
+        ]
+      },
+      "LevelHvac": {
+        "additionalProperties": false,
+        "description": "Équipements d'un niveau, tels quels.",
+        "properties": {
+          "equipment": {
+            "items": {
+              "$ref": "#/$defs/HvacEquipment"
+            },
+            "type": "array"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level_id",
+          "equipment"
+        ],
+        "type": "object"
+      },
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "levels": {
+        "description": "Niveaux à remettre.",
+        "items": {
+          "$ref": "#/$defs/LevelHvac"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "levels"
+    ],
+    "title": "RestoreInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "hvac.restore"
+}

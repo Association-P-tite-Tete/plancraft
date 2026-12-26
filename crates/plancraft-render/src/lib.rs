@@ -26,6 +26,7 @@ pub mod grid;
 pub mod hatch;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod hd;
+pub mod hvac;
 pub mod index;
 pub mod interactive;
 pub mod iptc;

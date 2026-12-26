@@ -158,6 +158,9 @@ pub struct CreateInput {
     /// Coffrages (S04.6), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub boxings: Option<Vec<plancraft_model::Boxing>>,
+    /// Équipements de chauffage et de ventilation (S19.1), pour rétablir un niveau supprimé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hvac: Option<Vec<plancraft_model::HvacEquipment>>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -235,6 +238,7 @@ impl Mutation<Workspace> for LevelCreate {
             wall_finish_zones: input.wall_finish_zones.unwrap_or_default(),
             drop_ceilings: input.drop_ceilings.unwrap_or_default(),
             boxings: input.boxings.unwrap_or_default(),
+            hvac: input.hvac.unwrap_or_default(),
         };
         check_overlap(p, &level)?;
         p.levels.push(level);
@@ -434,7 +438,8 @@ impl Mutation<Workspace> for LevelDelete {
             + p.levels[i].worktops.len()
             + p.levels[i].appliances.len()
             + p.levels[i].drop_ceilings.len()
-            + p.levels[i].boxings.len();
+            + p.levels[i].boxings.len()
+            + p.levels[i].hvac.len();
         if objects > 0 && !input.force.unwrap_or(false) {
             return Err(CommandError::new("level_not_empty")
                 .param("name", p.levels[i].name.clone())
@@ -488,6 +493,7 @@ impl Mutation<Workspace> for LevelDelete {
                         .then_some(level.wall_finish_zones),
                     drop_ceilings: (!level.drop_ceilings.is_empty()).then_some(level.drop_ceilings),
                     boxings: (!level.boxings.is_empty()).then_some(level.boxings),
+                    hvac: (!level.hvac.is_empty()).then_some(level.hvac),
                 },
             ),
         })

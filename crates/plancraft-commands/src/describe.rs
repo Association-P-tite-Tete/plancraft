@@ -41,6 +41,7 @@ pub const CATEGORIES: &[&str] = &[
     "cabinet",
     "worktop",
     "appliance",
+    "hvac",
 ];
 
 /// Identifiant court : 6 derniers chiffres hexadécimaux (repères des rendus, REQ-08).
@@ -358,6 +359,25 @@ pub fn level_objects(p: &Project, level: &Level) -> Vec<ObjectRef> {
             category: "appliance",
             level_id: level.id,
             bbox: bbox_of(&crate::appliance::footprint(a), 0.0),
+            summary,
+            full,
+        });
+    }
+    // Équipements de chauffage et de ventilation (S19.1).
+    for e in &level.hvac {
+        let full = serde_json::to_value(e).unwrap_or_default();
+        let mut summary = props(
+            &full,
+            &["kind", "mount", "power_w", "airflow_m3h", "volume_l"],
+        );
+        if let Some(r) = crate::hvac::room_of(level, &p.wall_types, e) {
+            summary.insert("room_id".into(), json!(r));
+        }
+        out.push(ObjectRef {
+            id: e.id,
+            category: "hvac",
+            level_id: level.id,
+            bbox: bbox_of(&crate::hvac::footprint(level, &p.wall_types, e), 0.0),
             summary,
             full,
         });

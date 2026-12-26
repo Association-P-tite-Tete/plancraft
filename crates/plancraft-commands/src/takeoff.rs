@@ -1052,6 +1052,33 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
                 &mut out,
             );
         }
+        // Équipements de chauffage et de ventilation (S19.1/REQ-06) : un par type dans la
+        // catégorie `hvac`, la zone d'un plancher chauffant en m².
+        for e in &level.hvac {
+            let k = key(&|h| {
+                lvl(h);
+                hash_of(e, h);
+                hash_of(&level.walls, h);
+                rooms.hash(h);
+                hash_of(&p.lots, h);
+            });
+            cached(
+                e.id,
+                k,
+                &|| {
+                    let room = crate::hvac::room_of(level, &p.wall_types, e);
+                    let (category, qty) = if e.zone.is_empty() {
+                        ("hvac", 1.0)
+                    } else {
+                        ("underfloor_heating", crate::hvac::area(&e.zone) / 1e6)
+                    };
+                    c.line(level, category, "", snake(&e.kind), None, qty, room, e.id)
+                        .into_iter()
+                        .collect()
+                },
+                &mut out,
+            );
+        }
         for sh in &level.takeoff_shapes {
             let k = key(&|h| {
                 lvl(h);
