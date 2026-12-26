@@ -48,6 +48,20 @@ L'œil d'une ligne masque l'objet, ou toute la branche, sur le plan seulement.
 
 Un clic gauche sélectionne l'objet montré : ses propriétés s'ouvrent à droite, comme sur le plan.
 
+Au-dessus de la vue 3D, les outils changent ce que vous voyez, jamais le projet (`view.3d.mode`) :
+
+- **{{t:views-3d-roof}}** retire les toits : on voit les pièces du dernier étage.
+- **{{t:views-3d-levels}}** choisit les étages montrés.
+- **{{t:views-3d-cut}}** coupe la maison à la hauteur du curseur.
+- **{{t:views-3d-walk}}** vous met à hauteur d'œil dans la plus grande pièce : avancez et tournez
+  avec les flèches. Un second clic vous ramène dehors.
+- **{{t:views-3d-image}}** ouvre l'export réglé sur la vue affichée.
+- **{{t:views-3d-all}}** remet la maison entière.
+
+Sous la vue, faites glisser le curseur **{{t:views-3d-sun}}** : les ombres suivent l'heure. L'heure
+choisie est gardée dans le projet quand vous relâchez, ou quand vous cessez de taper (`sun.set`). Il faut d'abord indiquer où se
+trouve la maison, dans le panneau Terrain.
+
 ## Couper la maison
 
 1. En mode avancé, dans **{{t:trade-dimensions}}**, choisissez **{{t:tool-section}}**.

@@ -161,9 +161,12 @@ for (const [lang, locale] of [["fr", "fr-FR"], ["en", "en-US"]]) {
       const tools = PALETTE.flatMap((trade) => trade.tools.map((x) => x.id));
       await execute(page, "level.update", { level_id: levels.active, name: "Rez-de-chaussée" });
       const fits = async (width) => {
-        const over = await page.locator("[data-region=toolbar] .panel").evaluate((bar) => bar.scrollWidth - bar.clientWidth);
-        const box = await page.locator("[data-region=toolbar] [data-mode]").boundingBox();
-        return over <= 0 && box.x + box.width <= width;
+        for (const [region, last] of [["toolbar", "[data-action=export]"], ["status", "[data-tool-state]"]]) {
+          const over = await page.locator(`[data-region=${region}] .panel`).evaluate((bar) => bar.scrollWidth - bar.clientWidth);
+          const box = await page.locator(`[data-region=${region}] ${last}`).boundingBox();
+          if (over > 0 || !box || box.x + box.width > width) return false;
+        }
+        return true;
       };
       const cut = [];
       let tried = 0;
@@ -187,7 +190,7 @@ for (const [lang, locale] of [["fr", "fr-FR"], ["en", "en-US"]]) {
         await expect(page.locator(selector)).toHaveAttribute("aria-label", text);
         await expect(page.locator(selector)).toHaveAttribute("title", /./);
       }
-      await expect(page.locator("[data-level]")).toHaveValue(levels.active);
+      await expect(page.locator(`[data-level-pick="${levels.active}"]`)).toHaveAttribute("aria-pressed", "true");
       for (const name of tools) {
         // Un outil peut agir tout de suite (détecter les pièces) ou attendre un objet choisi : la
         // barre ne montre alors pas son nom.

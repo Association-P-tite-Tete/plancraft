@@ -71,7 +71,7 @@ test("REQ-01, REQ-05 : chargée sans installation, vue dessinée par WebGPU ou W
   await page.mouse.move(box.x + box.width * 0.75, box.y + box.height / 2);
   await view.click({ position: { x: box.width * 0.75, y: box.height / 2 } });
   await page.keyboard.press("Enter");
-  await expect(page.locator(".log")).toContainText("wall.create");
+  await expect(page.locator(".log")).toContainText("Mur créé");
   expect(await walls(page)).toBe(1);
 });
 

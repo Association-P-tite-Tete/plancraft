@@ -113,6 +113,19 @@ pub fn position_at(location: &Location, datetime: &str) -> Option<SunPosition> {
     Some(geom::position(t, location.lat, location.lon))
 }
 
+/// Heure locale normalisée de la saisie `datetime` au lieu du projet, avec les refus de
+/// `sun.set` ; `path` : champ de la commande `command` mis en cause.
+pub fn local_instant(
+    site: &Site,
+    datetime: &str,
+    command: &str,
+    path: &str,
+) -> Result<String, CommandError> {
+    let location = site.location.as_ref().ok_or_else(location_missing)?;
+    local_text(datetime.trim(), &zone(location))
+        .ok_or_else(|| invalid(command, path, "expected_local_datetime"))
+}
+
 /// Position du soleil réglée sur le terrain (`site.location` et `site.sun`), sinon `None`.
 pub fn site_sun(site: &Site) -> Option<SunPosition> {
     position_at(site.location.as_ref()?, &site.sun.as_ref()?.datetime)
@@ -246,10 +259,8 @@ impl Mutation<Workspace> for SunSet {
         ws: &mut Workspace,
     ) -> Result<Done<SunSetOutput>, CommandError> {
         let p = &mut ws.doc_mut(&input.doc)?.project;
+        let datetime = local_instant(&p.site, &input.datetime, Self::NAME, "/datetime")?;
         let location = p.site.location.clone().ok_or_else(location_missing)?;
-        let tz = zone(&location);
-        let datetime = local_text(input.datetime.trim(), &tz)
-            .ok_or_else(|| invalid(Self::NAME, "/datetime", "expected_local_datetime"))?;
         let pos = position_at(&location, &datetime).expect("heure normalisée");
         let before = p.site.clone();
         p.site.sun = Some(SunSetting {

@@ -10,8 +10,8 @@ The most common difficulties, and what to do. In every case, Ctrl+Z undoes the l
 
 ## I cannot see my plan any more
 
-Click **{{t:menu-view-fit}}** in the top bar: the view frames the whole level. If it stays empty, check
-the level shown in the list of the same bar.
+Click **{{t:menu-view-fit}}**, above the view on the right: the view frames the whole level. If it stays
+empty, check the level chosen in the top bar.
 
 ## The area of the room does not appear
 
@@ -26,8 +26,8 @@ A room is recognised only when all its walls touch. Look for the open corner, th
 
 ## I cannot find a tool
 
-Simple mode hides the advanced tools. The button at the top right changes the mode. The F1 key opens
-the help, with a search field.
+Simple mode hides the advanced tools. Choose **{{t:mode-advanced}}** in the top bar to get
+them back. The F1 key opens the help, with a search field.
 
 ## 3D or a section does not show
 

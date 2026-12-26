@@ -31,7 +31,7 @@ describe("panneau Journal", () => {
     // La plus récente en tête.
     expect(rows.map((r) => r.dataset.op)).toEqual(["op-4", "op-3", "op-2", "op-1"]);
     const last = rows[3];
-    expect(last.querySelector("code").textContent).toBe("partition.create");
+    expect(last.querySelector(".summary").title).toBe("partition.create");
     expect(last.querySelector(".summary").textContent).toBe("Cloison 2,57 m");
     expect(last.querySelector("[data-origin]").textContent).toBe("vous");
     expect(rows[0].querySelector("[data-origin]").textContent).toBe("assistant");

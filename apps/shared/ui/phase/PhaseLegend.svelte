@@ -49,7 +49,7 @@
 
 <style>
   .legend { display: inline-flex; align-items: center; gap: 2px; }
-  .legend button { font-size: 0.923rem; }
+  .legend button { padding: 0 var(--space-s); color: var(--ink); }
   .tool-state { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; font-size: 0.923rem; padding: 2px 6px; border: 1px solid var(--line); border-radius: var(--radius-medium); }
   /* Fenêtre étroite : le motif seul, sa phrase dans l'info-bulle et le nom accessible. */
   @media (max-width: 1520px) {

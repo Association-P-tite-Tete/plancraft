@@ -6,6 +6,9 @@
   import Toolbar from "./Toolbar.svelte";
   import ViewTabs from "../../../shared/ui/views/ViewTabs.svelte";
   import TradeFilter from "../../../shared/ui/views/TradeFilter.svelte";
+  import View3dTools from "../../../shared/ui/views/View3dTools.svelte";
+  import SunBar from "../../../shared/ui/views/SunBar.svelte";
+  import { open as openPanel } from "../../../shared/ui/panels/layout.js";
   import Rail from "../../../shared/ui/rail/Rail.svelte";
   import CommandBar from "../../../shared/ui/commandbar/CommandBar.svelte";
   import ProposalBand from "../../../shared/ui/proposal/ProposalBand.svelte";
@@ -18,10 +21,13 @@
   import Home from "../../../shared/ui/home/Home.svelte";
   import "./app.css";
 
-  /** `viewKeys` : la vue de dessin est hors de la page (bureau), un relais prend son focus. */
-  let { panel = "side", viewKeys = false } = $props();
+  /** `viewKeys` : la vue de dessin est hors de la page (bureau), un relais prend son focus.
+   *  `inlineField` : le champ de texte en place s'ouvre dans la barre de commande ; le navigateur
+   *  le pose sur la vue. */
+  let { panel = "side", viewKeys = false, inlineField = true } = $props();
   let state = $state(null);
   let error = $state(null);
+  let root = $state(null);
   let t = $derived(translator(state?.strings));
 
   // Thème (S14.7/REQ-06) : appliqué à la racine sans recharger, variables de design/tokens.json.
@@ -71,9 +77,20 @@
     }
     await refresh();
   }
+  /** Ouvre le panneau `id` à droite (outils de la vue 3D, S24.24). */
+  const showPanel = (id) => run(api.call("ui.layout.set", openPanel(state.layout, id, "right")));
+  // Vue 3D affichée, seule ou à côté du plan (S24.24).
+  let view3d = $derived(state?.views?.view3d ?? null);
+  let planShown = $derived(
+    !view3d ||
+      [state.views.active?.left, state.views.split ? state.views.active?.right : null].some(
+        (id) => state.views.tabs.find((x) => x.tab_id === id)?.kind === "plan",
+      ),
+  );
+
   // Bandes (barres d'outils, de commande, d'état, onglets) : la molette les fait défiler en
   // largeur quand leur contenu dépasse (S14.14/REQ-06).
-  const BAND = ".panel.toolbar, .panel.status, .commandbar, .views";
+  const BAND = ".panel.toolbar, .panel.status, .commandbar .flow, .commandbar, .views";
   function wheel(e) {
     const band = e.target.closest?.(BAND);
     if (!band || e.deltaX || e.ctrlKey || band.scrollWidth <= band.clientWidth) return;
@@ -82,7 +99,7 @@
 </script>
 
 {#if state}
-  <div class="panel {panel}" onwheel={wheel} data-panel={panel} lang={state.lang}>
+  <div class="panel {panel}" onwheel={wheel} bind:this={root} data-panel={panel} lang={state.lang}>
     {#if panel === "export" || panel === "print"}
       <ExportDialog {exporter} {t} mode={panel} />
     {:else if panel === "toolbar"}
@@ -93,17 +110,39 @@
         disabled={!state.status.project}
         {t}
         call={(command, args) => run(api.call(command, args))}
+        fit={() => run(api.action("fit"))}
       />
-      {#if !state.levels?.roof?.shown}
-        <TradeFilter
-          views={state.views}
-          disabled={!state.status.project}
-          {t}
-          call={(command, args) => run(api.call(command, args))}
-        />
-      {/if}
+      <div class="viewtools" class:both={view3d && planShown}>
+        {#if planShown && !state.levels?.roof?.shown}
+          <TradeFilter
+            views={state.views}
+            disabled={!state.status.project}
+            {t}
+            call={(command, args) => run(api.call(command, args))}
+          />
+        {/if}
+        {#if view3d}
+          <!-- Autre document : réglage ouvert et curseurs repartent à zéro. -->
+          {#key state.status.doc}
+            <View3dTools
+              view={view3d}
+              levels={state.levels?.levels ?? []}
+              idle={state.views.plan_only}
+              {t}
+              call={(command, args) => run(api.call(command, args))}
+              materials={() => showPanel("materials")}
+              image={() => run(api.action("export_3d"))}
+              walked={() => root?.querySelector("[data-view-keys]")?.focus()}
+            />
+          {/key}
+        {/if}
+      </div>
       {#if viewKeys && state.status.project}
-        <ViewKeys {t} onkey={(key) => run(api.key(key))} />
+        <ViewKeys
+          {t}
+          onkey={(key) => run(api.key(key))}
+          hint={view3d?.mode === "walk" ? t("views-3d-walk-hint") : null}
+        />
       {/if}
     {:else if panel === "rail"}
       <Rail
@@ -115,6 +154,16 @@
         pick={(id) => run(api.setTool(id))}
       />
     {:else if panel === "commandbar" || panel === "proposal"}
+      {#key state.status.doc}
+        <SunBar
+          doc={state.status.doc}
+          view={view3d}
+          idle={state.views?.plan_only}
+          {t}
+          call={(command, args) => run(api.call(command, args))}
+          locate={() => showPanel("site")}
+        />
+      {/key}
       <ProposalBand
         band={state.proposal}
         {dictating}
@@ -127,8 +176,12 @@
         configure={then((input) => api.call("assistant.configure", input))}
       />
       {#if panel === "commandbar"}
+      <!-- Autre document : recherche et saisie repartent à zéro. -->
+      {#key state.status.doc}
       <CommandBar
         bar={state.status.command_bar}
+        tool={state.status.tool}
+        selectable={!state.status.tools || state.status.tools.includes("select")}
         trades={state.status.palette ?? []}
         disabled={!state.status.project}
         {t}
@@ -141,7 +194,7 @@
           await api.applyTool();
           await refresh();
         }}
-        inlineText={state.status.inline_text}
+        inlineText={inlineField ? state.status.inline_text : null}
         submitText={async (text) => {
           try {
             await api.annotationText(text);
@@ -162,6 +215,7 @@
           return run(api.openAsk(true));
         }}
       />
+      {/key}
       {/if}
     {:else if panel === "compare"}
       <VariantCompare

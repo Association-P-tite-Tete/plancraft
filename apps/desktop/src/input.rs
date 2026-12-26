@@ -210,7 +210,14 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                         if let Some(v) = layout.pointer_in_view(p) {
                             st.left_down = true;
                             drop(st);
-                            focus_view(&self.app);
+                            // Visite de la 3D : le relais clavier garde les flèches (S24.24/REQ-05).
+                            // La fenêtre, elle, ne les reçoit pas toujours : GTK y déplace le
+                            // focus d'un panneau à l'autre.
+                            if self.shell.desktop().walking_at(v) {
+                                crate::focus_on(&self.app, "views");
+                            } else {
+                                focus_view(&self.app);
+                            }
                             let r = self.shell.desktop().press(v);
                             self.report(r);
                             self.shell.refresh();
