@@ -5,6 +5,7 @@
     "command_not_found",
     "doc_not_found",
     "invalid_input",
+    "layer_locked",
     "view_not_found"
   ],
   "input": {

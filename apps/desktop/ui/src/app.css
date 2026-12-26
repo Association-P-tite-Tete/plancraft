@@ -47,3 +47,8 @@ code, .mono { font-family: var(--font-mono); }
 .viewtools { display: grid; grid-template-columns: minmax(0, 1fr); }
 .viewtools.both { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
+/* WebKit remplit un champ de date ou d'heure vide avec l'instant courant, en gris : on le cache
+   jusqu'à la saisie. La condition ne vaut que pour WebKit ; Chromium montre « jj/mm/aaaa ». */
+@supports (hanging-punctuation: first) {
+  input.blank:not(:focus-within)::-webkit-datetime-edit { opacity: 0; }
+}
