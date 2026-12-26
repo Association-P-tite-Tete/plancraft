@@ -7269,7 +7269,8 @@ protégé. La visibilité d'un calque se règle par vue ; le verrou vaut pour to
 commande qui modifierait, supprimerait ou créerait un objet d'un calque verrouillé est refusée
 avec `layer_locked` (contrôle commun du registre, après la commande et avant le recalcul des
 pièces). Quand un mur est déplacé, coupé, raccordé, prolongé ou retourné, ce qui y est accroché le
-suit même sous un calque verrouillé ; choisi seul, il reste protégé. Une commande acceptée s'annule
+suit même sous un calque verrouillé ; choisi seul, il reste protégé, et raccourcir le mur au-delà de
+lui est refusé, car il glisserait avec le bout du mur. Une commande acceptée s'annule
 toujours. Toutes les commandes de calques s'annulent par `layer.restore`.
 
 | Commande | Nature | Résumé |
