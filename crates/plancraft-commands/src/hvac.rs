@@ -247,7 +247,7 @@ pub(crate) fn settle(
             Some(w) => {
                 let f = WallFrame::of(w, types);
                 let t = a.offset.clamp(0.0, w.length());
-                e.point = crate::elec::finished_point(w, &f, a.side, t);
+                e.point = crate::elec::finished_under(w, &f, a.side, t, e.size[0]);
                 e.rotation_deg = rotation_of(facing(&f, a.side));
             }
             None => e.wall = None,
@@ -646,16 +646,17 @@ fn build(
             if let Some(at) = spec.at {
                 (e.point, e.rotation_deg, e.wall) = (at.point, at.rotation_deg, at.wall);
             } else {
-                let (_, a, q) =
+                let (_, a, _) =
                     crate::elec::nearest_face(level, &p.wall_types, point, spec.host.wall_id)
                         .ok_or_else(|| invalid_host(spec.kind, mount))?;
-                e.point = q;
                 let w = level
                     .walls
                     .iter()
                     .find(|w| w.id == a.wall_id)
                     .expect("mur de la face");
-                e.rotation_deg = rotation_of(facing(&WallFrame::of(w, &p.wall_types), a.side));
+                let f = WallFrame::of(w, &p.wall_types);
+                e.point = crate::elec::finished_under(w, &f, a.side, a.offset, e.size[0]);
+                e.rotation_deg = rotation_of(facing(&f, a.side));
                 e.wall = Some(a);
             }
             e.elevation = spec.elevation.unwrap_or(e_type.wall_elevation);
@@ -943,6 +944,14 @@ impl Mutation<Workspace> for HvacUpdate {
             },
         )?;
         e.id = cur.id;
+        // Plus large ou plus étroit, il peut couvrir la fin d'un doublage ou s'en dégager.
+        if let Some(a) = e.wall.as_ref().filter(|_| e.size[0] != cur.size[0]) {
+            if let Some(w) = p.levels[li].walls.iter().find(|w| w.id == a.wall_id) {
+                let f = WallFrame::of(w, &p.wall_types);
+                let t = a.offset.clamp(0.0, w.length());
+                e.point = crate::elec::finished_under(w, &f, a.side, t, e.size[0]);
+            }
+        }
         let inverse = restore_inverse(input.doc, p, &[li0, li]);
         let out = output(&p.levels[li], &p.wall_types, &e);
         if li == li0 {
