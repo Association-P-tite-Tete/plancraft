@@ -32,9 +32,13 @@ at the project date (`elec.check`):
 - a circuit reserved for each large appliance and for the kitchen sockets;
 - outlets, cable and breaker of each circuit, residual current devices of the panel.
 
+What could not be checked appears as advice: room without a use, no panel, sockets and lamps on no
+circuit. In a living room open to a kitchen, the limit between the two is not drawn: its findings are
+warnings, to be verified.
+
 A switch placed in the hallway counts for the room it lights if it is [linked](electricite.md) to its
 lamp. Shower room zones and communication outlets are not checked. These rules come from public guides, not
-from the text of the standard: have the installation approved by an electrician.
+from the text of the standard, and the panel says so at the top: have the installation approved by an electrician.
 
 ## Decent housing
 

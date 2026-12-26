@@ -47,6 +47,15 @@ export function sourceKey(source) {
 }
 
 /**
+ * Clé d'un avertissement de `checks.run` : général (`checks-profile-missing`), ou repris d'un
+ * contrôle (`rule_unverified` d'`elec.check` → `checks-elec-rule-unverified`).
+ */
+export function warningKey(w) {
+  const domain = w.source ? `${w.source.split(".")[0]}-` : "";
+  return `checks-${domain}${w.code.replaceAll("_", "-")}`;
+}
+
+/**
  * Limite le rythme d'un appel (REQ-12) : au plus un appel par `ms` ; une demande faite pendant
  * l'attente est regroupée en un seul appel à la fin de l'intervalle.
  */

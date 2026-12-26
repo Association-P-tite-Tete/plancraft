@@ -6,7 +6,7 @@
   import RulesCoverage from "../../../../shared/ui/checks/RulesCoverage.svelte";
   import DecencyTab from "../../../../shared/ui/checks/DecencyTab.svelte";
   import Autoplace from "../../../../shared/ui/panels/elec/Autoplace.svelte";
-  import { PLAN_VIEW, PROFILES, throttle } from "../../../../shared/ui/checks/checks.js";
+  import { PLAN_VIEW, PROFILES, throttle, warningKey } from "../../../../shared/ui/checks/checks.js";
   import { api } from "../lib/api.js";
 
   let { state: app, t, run } = $props();
@@ -107,8 +107,8 @@
 </script>
 
 <section class="checks-panel" aria-label={t("panel-checks-name")}>
-  {#each out?.warnings ?? [] as w (w.code)}
-    <p class="warning" role="status" data-checks-warning={w.code}>{t(`checks-${w.code.replaceAll("_", "-")}`, { jurisdiction: w.jurisdiction ?? "" })}</p>
+  {#each out?.warnings ?? [] as w ((w.source ?? "") + w.code)}
+    <p class="warning" role="status" data-checks-warning={w.code}>{t(warningKey(w), { jurisdiction: w.jurisdiction ?? "", edition: w.edition ?? "" })}</p>
   {/each}
   {#if advanced}
     <div class="tabs" role="tablist">

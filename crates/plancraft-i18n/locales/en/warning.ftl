@@ -36,5 +36,7 @@ warning-recovery-available = A recovery save newer than the file exists ({ $at }
 warning-height-assumed = Room without a defined ceiling: level height assumed.
 warning-rule-missing-for-country = No habitable area rule for this country: floor areas only.
 warning-roof-sides-ignored = The roof cannot follow the wall outline: its settings by side do not apply.
+warning-room-usage-undefined = Use not set: { $rooms }. Only the minimum shared by all rooms is proposed there. Choose their use, then try again.
+warning-bathroom-zones-unchecked = { $rooms }: distances around the shower and the bath are not checked. Verify where the proposed devices are.
 warning-insufficient-wall-space = Not enough free wall in "{ $room }": only the devices that fit were placed.
 warning-elec-rule-missing = No rule “{ $rule_id }” for the project country.

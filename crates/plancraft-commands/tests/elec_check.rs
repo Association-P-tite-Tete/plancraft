@@ -28,12 +28,15 @@ struct T {
 
 impl T {
     fn new() -> Self {
+        Self::country("FR")
+    }
+    fn country(country: &str) -> Self {
         let reg = registry();
         let mut ws = Workspace::new(Arc::new(TestEnv(AtomicU64::new(1))));
         let doc = reg
             .execute(
                 "project.new",
-                json!({"name": "Maison", "country": "FR"}),
+                json!({"name": "Maison", "country": country}),
                 &mut ws,
             )
             .unwrap()
@@ -57,7 +60,8 @@ impl T {
     fn date(&mut self, d: &str) {
         self.run("project.regulatory.set", json!({"reference_date": d}));
     }
-    /// Pièce intérieure `w` × `h` mm à partir de (`x0`, 0), d'usage `usage` ; rend son id.
+    /// Pièce intérieure `w` × `h` mm à partir de (`x0`, 0), d'usage `usage` (vide : sans usage) ;
+    /// rend son id.
     fn room(&mut self, x0: f64, w: f64, h: f64, usage: &str) -> Value {
         let l0 = self.l0.clone();
         self.run(
@@ -66,7 +70,9 @@ impl T {
         );
         let rooms = self.run("room.list", json!({}))["rooms"].clone();
         let id = rooms[0]["room_id"].clone();
-        self.run("room.update", json!({"room_id": id, "usage": usage}));
+        if !usage.is_empty() {
+            self.run("room.update", json!({"room_id": id, "usage": usage}));
+        }
         id
     }
     fn place(&mut self, kind: &str, point: [f64; 2]) -> Value {
@@ -512,6 +518,9 @@ fn req05_edition_selon_la_date() {
 fn req07_messages_traduits() {
     for key in [
         "not_drawn",
+        "usage_undefined",
+        "panel_not_drawn",
+        "unassigned_points",
         "sockets",
         "worktop_sockets",
         "lights",
@@ -558,6 +567,17 @@ fn req08_regle_non_verifiee() {
     };
     assert_eq!(json!(codes(&c, "rule_unverified")), ids);
     assert_eq!(c["rule_ids"], ids);
+
+    // Pays sans règle électrique : chaque règle absente est nommée, aucun écart inventé.
+    let mut t = T::country("DE");
+    t.room(0.0, 3000.0, 3000.0, "bedroom");
+    t.place("socket", [1000.0, 1500.0]);
+    let c = t.check();
+    assert_eq!(codes(&c, "rule_missing_for_country").len(), 4, "{c}");
+    assert!(codes(&c, "rule_unverified").is_empty());
+    assert_eq!(c["rule_ids"], json!([]));
+    assert_eq!(c["findings"], json!([]));
+    assert_eq!(c["edition"], "");
 }
 
 /// REQ-09 : séjour avec 2 blocs doubles et 1 bloc triple → dès A5 : 7 prises ; avant : 4 prises.
@@ -651,5 +671,200 @@ fn espace_sans_hauteur() {
         "level.update",
         json!({"level_id": l0, "storey_height": 500}),
     );
-    assert_eq!(t.check()["findings"], json!([]));
+    let c = t.check();
+    let on_room = |f: &&Value| f["room_id"].is_string();
+    let left = c["findings"].as_array().unwrap().iter().filter(on_room);
+    assert_eq!(left.count(), 0, "{c}");
+}
+
+impl T {
+    /// Double les quatre murs de la pièce, côté pièce.
+    fn line_walls(&mut self) {
+        let walls: Vec<Value> = self.ws.docs[&self.doc].project.levels[0]
+            .walls
+            .iter()
+            .map(|w| json!(w.id))
+            .collect();
+        for w in walls {
+            self.run(
+                "lining.create",
+                json!({"wall_id": w, "side": "left", "mode": "glued", "insulation": 100, "board": 12.5}),
+            );
+        }
+    }
+}
+
+/// Mur doublé : la pièce commence devant le doublage. Une prise posée avant ou après lui compte.
+#[test]
+fn murs_doubles() {
+    for after in [false, true] {
+        let mut t = T::new();
+        t.room(0.0, 3500.0, 3000.0, "bedroom");
+        if after {
+            t.line_walls();
+        }
+        let depth = if after { 112.5 } else { 0.0 };
+        let id = t.place("socket", [1000.0, depth]);
+        t.place("socket", [2000.0, 3000.0 - depth]);
+        t.place("socket", [depth, 1500.0]);
+        if !after {
+            t.line_walls();
+        }
+        let p = &t.ws.docs[&t.doc].project;
+        let area = plancraft_geom::slabs::area(&p.levels[0].rooms[0].polygon) / 1e6;
+        assert!(area < 9.2, "doublage hors de la pièce : {area}");
+        let d = p.levels[0]
+            .electrical_devices
+            .iter()
+            .find(|d| json!(d.id) == id);
+        assert!(d.unwrap().wall.is_some(), "prise accrochée");
+        let c = t.check();
+        assert!(find(&c, "sockets").is_empty(), "posée après : {after}, {c}");
+    }
+}
+
+/// Pièce sans usage : un conseil le dit, le minimum commun reste contrôlé.
+#[test]
+fn piece_sans_usage() {
+    let mut t = T::new();
+    let room = t.room(0.0, 6000.0, 5000.0, "");
+    t.place("socket", [1000.0, 1500.0]);
+    let c = t.check();
+    let f = find(&c, "usage_undefined");
+    assert_eq!(f.len(), 1, "{c}");
+    assert_eq!(f[0]["severity"], "advice");
+    assert_eq!(f[0]["object_ids"], json!([room]));
+    assert!(find(&c, "sockets").is_empty());
+    t.run("room.update", json!({"room_id": room, "usage": "living"}));
+    let c = t.check();
+    assert!(find(&c, "usage_undefined").is_empty());
+    assert_eq!(gap(&c, "sockets"), Some((1.0, 7.0)));
+}
+
+/// Sans tableau, puis avec des points sur aucun circuit : un conseil dit ce qui n'est pas contrôlé.
+#[test]
+fn tableau_ou_circuits_absents() {
+    let mut t = T::new();
+    t.room(0.0, 3000.0, 3000.0, "bedroom");
+    let a = t.place("socket", [1000.0, 1500.0]);
+    let b = t.place("socket", [2000.0, 1500.0]);
+    t.place("switch", [1500.0, 1000.0]);
+    let c = t.check();
+    assert_eq!(find(&c, "panel_not_drawn").len(), 1, "{c}");
+    assert_eq!(find(&c, "panel_not_drawn")[0]["name"], "Maison");
+    assert_eq!(find(&c, "panel_not_drawn")[0]["severity"], "advice");
+    assert!(find(&c, "unassigned_points").is_empty());
+    let panel = t.panel();
+    let circuit = t.circuit(&panel, "sockets", json!({}), std::slice::from_ref(&a));
+    let c = t.check();
+    assert!(find(&c, "panel_not_drawn").is_empty());
+    assert_eq!(gap(&c, "unassigned_points"), Some((1.0, 2.0)));
+    assert_eq!(find(&c, "unassigned_points")[0]["object_ids"], json!([b]));
+    t.run(
+        "elec.circuit.assign",
+        json!({"circuit_id": circuit, "device_ids": [b]}),
+    );
+    assert!(find(&t.check(), "unassigned_points").is_empty());
+}
+
+/// Cuisine ouverte : ses prises aussi vont sur un circuit réservé, à vérifier.
+#[test]
+fn circuit_des_prises_de_cuisine_ouverte() {
+    let mut t = T::new();
+    t.room(0.0, 8000.0, 4000.0, "living");
+    let l0 = t.l0.clone();
+    t.run(
+        "kitchen.cabinet.place",
+        json!({"level_id": l0, "kind": "base", "point": [7000, 2000], "width_mm": 600}),
+    );
+    let living = t.place_n("socket", [1000.0, 1500.0], 6, None);
+    let worktop = t.place_n("socket", [6500.0, 1500.0], 6, Some(1100.0));
+    let panel = t.panel();
+    t.circuit(&panel, "sockets", json!({}), &[living, worktop.clone()]);
+    let c = t.check();
+    assert_eq!(gap(&c, "kitchen_circuit"), Some((0.0, 6.0)));
+    assert_eq!(find(&c, "kitchen_circuit")[0]["severity"], "warning");
+    t.run("elec.circuit.unassign", json!({"device_ids": [worktop]}));
+    t.circuit(&panel, "worktop_sockets", json!({}), &[worktop]);
+    assert!(find(&t.check(), "kitchen_circuit").is_empty());
+}
+
+/// Prises en 0,75 mm² : sous la plus petite section admise.
+#[test]
+fn prises_en_section_trop_petite() {
+    let mut t = T::new();
+    t.room(0.0, 3000.0, 3000.0, "bedroom");
+    let panel = t.panel();
+    let extra = |s: f64| json!({"section_mm2": s, "breaker_a": 16});
+    t.circuit(&panel, "sockets", extra(1.5), &[]);
+    assert!(find(&t.check(), "section").is_empty());
+    t.circuit(&panel, "sockets", extra(0.75), &[]);
+    assert_eq!(gap(&t.check(), "section"), Some((0.75, 1.5)));
+}
+
+/// Prise 32 A : point de cuisson dans une cuisine, rien d'exigé ailleurs.
+#[test]
+fn prise_32_a() {
+    for (usage, expected) in [("kitchen", 1), ("garage", 0)] {
+        let mut t = T::new();
+        t.room(0.0, 3000.0, 3000.0, usage);
+        let id = t.place("socket32a", [1500.0, 1500.0]);
+        assert_eq!(
+            find(&t.check(), "dedicated_circuit").len(),
+            expected,
+            "{usage}"
+        );
+        let panel = t.panel();
+        t.circuit(&panel, "cooking", json!({}), &[id]);
+        assert!(find(&t.check(), "dedicated_circuit").is_empty());
+    }
+}
+
+/// Salle à manger séparée : la formule du séjour y est à vérifier.
+#[test]
+fn salle_a_manger() {
+    let mut t = T::new();
+    t.room(0.0, 3000.0, 2000.0, "dining");
+    t.place("ceiling_light", [1000.0, 1000.0]);
+    let c = t.check();
+    assert_eq!(gap(&c, "sockets"), Some((0.0, 5.0)));
+    assert_eq!(find(&c, "sockets")[0]["severity"], "warning");
+}
+
+/// `checks.run` dit que les règles ne sont pas vérifiées et que l'édition est supposée, même sans
+/// écart ; rien de dessiné : rien à dire.
+#[test]
+fn reserves_reprises_par_checks_run() {
+    let mut t = T::new();
+    t.room(0.0, 3000.0, 3000.0, "bedroom");
+    let mine = |t: &mut T| -> Vec<Value> {
+        t.run("checks.run", json!({}))["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|w| w["source"] == "elec.check")
+            .cloned()
+            .collect()
+    };
+    assert!(mine(&mut t).is_empty());
+    t.place("socket", [1000.0, 1500.0]);
+    let w = mine(&mut t);
+    let codes: Vec<&str> = w.iter().map(|w| w["code"].as_str().unwrap()).collect();
+    assert_eq!(codes, ["rule_unverified", "edition_to_determine"]);
+    assert_eq!(w[0]["rule_ids"].as_array().unwrap().len(), 4);
+    assert!(w[1]["edition"].as_str().unwrap().contains("2024"));
+    for code in [
+        "rule-unverified",
+        "edition-to-determine",
+        "rule-missing-for-country",
+    ] {
+        for lang in ["fr", "en"] {
+            assert!(plancraft_i18n::has_key(
+                lang,
+                &format!("checks-elec-{code}")
+            ));
+        }
+    }
+    t.date("2026-01-01");
+    assert_eq!(mine(&mut t).len(), 1);
 }

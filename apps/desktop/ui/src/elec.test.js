@@ -175,6 +175,8 @@ describe("S08.6 : Compléter l'électricité", () => {
     "panel-elec-autoplace-none": "Rien à ajouter",
     "panel-elec-autoplace-no-room": "Aucune pièce",
     "warning-insufficient-wall-space": "Pas assez de mur dans { $room }",
+    "warning-room-usage-undefined": "Usage non défini : { $rooms }",
+    "checks-elec-rule-unverified": "Règles non relues",
   });
 
   function setup({ rooms = [{ room_id: "r1" }, { room_id: "r2" }], placed = [], warnings = [] } = {}) {
@@ -202,7 +204,7 @@ describe("S08.6 : Compléter l'électricité", () => {
     const unverified = { code: "rule_unverified", message_key: "warning-rule-unverified", params: {} };
     const { calls, click, status } = setup({ placed: [{}, {}, {}], warnings: [unverified, wall] });
     await click();
-    await waitFor(() => expect(status()).toEqual(["Appareils proposés : 3", "Pas assez de mur dans WC"]));
+    await waitFor(() => expect(status()).toEqual(["Appareils proposés : 3", "Règles non relues", "Pas assez de mur dans WC"]));
     expect(calls).toEqual([
       ["room.list", { level_id: "L1", phase: "project" }],
       [
@@ -217,10 +219,18 @@ describe("S08.6 : Compléter l'électricité", () => {
   });
 
   it("rien à ajouter : la proposition vide est retirée", async () => {
-    const { calls, click, status } = setup();
+    const undefinedUse = { code: "room_usage_undefined", message_key: "warning-room-usage-undefined", params: { rooms: "Pièce 1" } };
+    const { calls, click, status } = setup({ warnings: [undefinedUse] });
     await click();
-    await waitFor(() => expect(status()).toEqual(["Rien à ajouter"]));
+    await waitFor(() => expect(status()).toEqual(["Rien à ajouter", "Usage non défini : Pièce 1"]));
     expect(calls.at(-1)).toEqual(["proposal.discard", { proposal_id: "p1" }]);
+  });
+
+  it("aucune place : pas de « rien à ajouter »", async () => {
+    const wall = { code: "insufficient_wall_space", message_key: "warning-insufficient-wall-space", params: { room: "WC" } };
+    const { click, status } = setup({ warnings: [wall] });
+    await click();
+    await waitFor(() => expect(status()).toEqual(["Pas assez de mur dans WC"]));
   });
 
   it("niveau sans pièce : le dit, sans proposition", async () => {

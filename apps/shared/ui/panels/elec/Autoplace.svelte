@@ -13,7 +13,10 @@
   // Proposition faite ici : une nouvelle demande la remplace.
   let proposed = null;
 
-  const NOTICED = ["insufficient_wall_space", "rule_missing_for_country"];
+  // Sans règle ou sans place, « rien à proposer » serait faux.
+  const BLOCKING = ["insufficient_wall_space", "rule_missing_for_country"];
+  // Même réserve que le panneau Conformité pour des règles non relues.
+  const text = (w) => (w.code === "rule_unverified" ? t("checks-elec-rule-unverified") : t(w.message_key, w.params));
 
   async function discard(id) {
     try {
@@ -48,10 +51,9 @@
         notices = [t("panel-elec-autoplace-proposed", { count: placed.length })];
       } else {
         await discard(out.proposal_id);
+        if (!warnings.some((w) => BLOCKING.includes(w.code))) notices = [t("panel-elec-autoplace-none")];
       }
-      const noticed = warnings.filter((w) => NOTICED.includes(w.code));
-      notices = [...notices, ...noticed.map((w) => t(w.message_key, w.params))];
-      if (!notices.length) notices = [t("panel-elec-autoplace-none")];
+      notices = [...notices, ...warnings.map(text)];
     } catch (e) {
       error = e?.message ?? String(e);
     } finally {

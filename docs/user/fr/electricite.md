@@ -30,7 +30,8 @@ du niveau affiché, d'après les règles de votre pays.
    **{{t:proposal-banner-apply}}** pour les poser, ou **{{t:proposal-banner-discard}}**.
 
 Vos appareils sont comptés et ne bougent pas. Une seule annulation retire toute la pose. Déplacez
-ensuite ce qui ne vous convient pas, et vérifiez les salles d'eau : les distances autour de la douche
+ensuite ce qui ne vous convient pas. Les interrupteurs posés ne sont pas reliés aux lampes : faites-le
+comme ci-dessous. Vérifiez aussi les salles d'eau : les distances autour de la douche
 ou de la baignoire ne sont pas contrôlées.
 
 ## Relier une commande à ses lampes

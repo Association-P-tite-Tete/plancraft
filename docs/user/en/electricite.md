@@ -30,7 +30,8 @@ based on the rules of your country.
    them, or **{{t:proposal-banner-discard}}**.
 
 Your own devices are counted and do not move. A single undo removes everything that was placed. Then
-move whatever does not suit you, and check the bathrooms: distances around the shower or the bath
+move whatever does not suit you. The switches placed are not connected to the lights: do it as shown
+below. Also check the bathrooms: distances around the shower or the bath
 are not checked.
 
 ## Connect a switch to its lights
