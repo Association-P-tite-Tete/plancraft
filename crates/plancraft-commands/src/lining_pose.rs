@@ -9,7 +9,9 @@
 
 use std::collections::BTreeSet;
 
-use plancraft_model::{Appliance, Cabinet, ElecAnchor, Level, Project, ProjectId, WallType};
+use plancraft_model::{
+    Appliance, Cabinet, ElecAnchor, Level, Project, ProjectId, WallType, Worktop,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -150,8 +152,27 @@ fn carrier<'a>(before: &'a [Cabinet], ids: &[ProjectId], p: [f64; 2]) -> Option<
         .or_else(|| covered().min_by(|a, b| gap(a).total_cmp(&gap(b))))
 }
 
+/// Meuble de `cabinets` qui porte l'appareil : celui où il est encastré, sinon celui du plan de
+/// travail sous sa découpe ou sous lui.
+pub(crate) fn host<'a>(
+    a: &Appliance,
+    cabinets: &'a [Cabinet],
+    worktops: &[Worktop],
+) -> Option<&'a Cabinet> {
+    if let Some(h) = a.host_cabinet_id {
+        return cabinets.iter().find(|c| c.id == h);
+    }
+    let w = worktops.iter().find(|w| Some(w.id) == a.worktop_id)?;
+    let cutout = w.cutouts.iter().find(|c| Some(c.id) == a.cutout_id);
+    carrier(
+        cabinets,
+        &w.cabinet_ids,
+        cutout.map_or(a.point, |c| c.center),
+    )
+}
+
 /// Découpes et appareils qui suivent les meubles déplacés depuis `before`.
-fn carry(level: &mut Level, before: &[Cabinet]) {
+pub(crate) fn carry(level: &mut Level, before: &[Cabinet]) {
     let after = level.cabinets.clone();
     let moved = |old: &Cabinet| {
         after.iter().find(|c| {
@@ -163,16 +184,10 @@ fn carry(level: &mut Level, before: &[Cabinet]) {
     }
     // Porteur de chaque appareil, lu avant de déplacer les découpes.
     let worktops = level.worktops.clone();
-    let host = |a: &Appliance| {
-        if let Some(h) = a.host_cabinet_id {
-            return before.iter().find(|c| c.id == h);
-        }
-        let w = worktops.iter().find(|w| Some(w.id) == a.worktop_id)?;
-        let cutout = w.cutouts.iter().find(|c| Some(c.id) == a.cutout_id);
-        carrier(before, &w.cabinet_ids, cutout.map_or(a.point, |c| c.center))
-    };
     for a in &mut level.appliances {
-        if let Some((old, new)) = host(a).and_then(|old| Some((old, moved(old)?))) {
+        if let Some((old, new)) =
+            host(a, before, &worktops).and_then(|old| Some((old, moved(old)?)))
+        {
             ride((old, new), &mut a.point, &mut a.rotation_deg);
         }
     }
@@ -186,13 +201,17 @@ fn carry(level: &mut Level, before: &[Cabinet]) {
     }
 }
 
-/// Avertissement à l'ouverture d'un projet dont des éléments ne sont pas sur la face finie.
-pub(crate) fn warning(p: &Project) -> Option<Warning> {
-    let count: usize = p
-        .levels
+/// Nombre d'éléments à reposer dans tout le projet.
+pub fn count(p: &Project) -> usize {
+    p.levels
         .iter()
         .map(|l| misplaced(l, &p.wall_types).len())
-        .sum();
+        .sum()
+}
+
+/// Avertissement à l'ouverture d'un projet dont des éléments ne sont pas sur la face finie.
+pub(crate) fn warning(p: &Project) -> Option<Warning> {
+    let count = count(p);
     (count > 0).then(|| {
         let mut params = serde_json::Map::new();
         params.insert("count".into(), count.into());

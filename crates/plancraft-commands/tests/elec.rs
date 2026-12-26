@@ -813,6 +813,97 @@ fn evier_suit_son_meuble() {
     assert_eq!(t.misplaced(), 0);
 }
 
+/// Toute la cuisine déplacée ou tournée avec ses murs : l'évier et sa découpe bougent une fois.
+/// Sans les murs, la découpe suit aussi son meuble.
+#[test]
+fn evier_deplace_une_fois() {
+    for lined in [false, true] {
+        let mut t = T::new();
+        t.bottom_wall();
+        if lined {
+            t.line_bottom();
+        }
+        let start = t.project();
+        let l = start.levels[0].clone();
+        let kitchen = |l: &plancraft_model::Level| {
+            let ids = l.cabinets.iter().map(|c| c.id);
+            json!(ids
+                .chain(l.appliances.iter().map(|a| a.id))
+                .collect::<Vec<_>>())
+        };
+        let mut every = kitchen(&l).as_array().unwrap().clone();
+        every.extend(l.walls.iter().map(|w| json!(w.id)));
+        let walls: Vec<Value> = l.walls.iter().map(|w| json!(w.id)).collect();
+        let kit = kitchen(&l);
+        // Meuble, évier et découpe : même transformation pour les trois.
+        let check = |t: &T, f: &dyn Fn([f64; 2]) -> [f64; 2], turn: f64, tag: &str| {
+            let n = &t.project().levels[0];
+            let near = |a: [f64; 2], b: [f64; 2]| {
+                assert!(
+                    (a[0] - b[0]).hypot(a[1] - b[1]) < 1e-3,
+                    "{tag}, doublé {lined} : {a:?} au lieu de {b:?}"
+                );
+            };
+            near(n.cabinets[0].point, f(l.cabinets[0].point));
+            near(n.appliances[0].point, f(l.appliances[0].point));
+            near(
+                n.worktops[0].cutouts[0].center,
+                f(l.worktops[0].cutouts[0].center),
+            );
+            let want = (l.appliances[0].rotation_deg + turn).rem_euclid(360.0);
+            assert!((n.appliances[0].rotation_deg - want).abs() < 1e-6, "{tag}");
+        };
+        let shift = |q: [f64; 2]| [q[0] + 1000.0, q[1] + 500.0];
+        let slide = |q: [f64; 2]| [q[0] + 100.0, q[1]];
+        let quarter = |q: [f64; 2]| [-q[1], q[0]];
+        type Step<'a> = (&'a str, Value, &'a dyn Fn([f64; 2]) -> [f64; 2], f64);
+        let cases: [Step<'_>; 5] = [
+            (
+                "edit.move",
+                json!({"ids": every, "vector": [1000, 500]}),
+                &shift,
+                0.0,
+            ),
+            (
+                "edit.move",
+                json!({"ids": walls, "vector": [1000, 500]}),
+                &shift,
+                0.0,
+            ),
+            (
+                "edit.move",
+                json!({"ids": kit, "vector": [100, 0]}),
+                &slide,
+                0.0,
+            ),
+            (
+                "edit.rotate",
+                json!({"ids": every, "center": [0, 0], "angle_deg": 90}),
+                &quarter,
+                90.0,
+            ),
+            (
+                "edit.rotate",
+                json!({"ids": walls, "center": [0, 0], "angle_deg": 90}),
+                &quarter,
+                90.0,
+            ),
+        ];
+        for (name, input, f, turn) in cases {
+            let tag = format!("{name} {input}");
+            t.run(name, input);
+            check(&t, f, turn, &tag);
+            assert_eq!(t.misplaced(), 0, "{tag}");
+            let done = t.project().levels;
+            t.run("history.undo", json!({}));
+            assert_eq!(t.project().levels, start.levels, "{tag}");
+            t.run("history.redo", json!({}));
+            assert_eq!(t.project().levels, done, "{tag}");
+            t.run("history.undo", json!({}));
+        }
+    }
+}
+
 /// Projet enregistré quand la pose ignorait les doublages : rien ne change à l'ouverture, un
 /// avertissement et `lining.check` le disent, `lining.refit` repose tout et s'annule.
 #[test]
