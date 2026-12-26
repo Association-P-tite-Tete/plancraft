@@ -11,8 +11,8 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use plancraft_bench::{
-    gzip_size, house, measure_frames, measure_open, tower, write_reference, Report, FRAME_RUNS,
-    OPEN_RUNS,
+    gzip_size, house, measure_frames, measure_open, measure_sun_step, tower, write_reference,
+    Frames, Report, FRAME_RUNS, OPEN_RUNS, SUN_STEP_RUNS,
 };
 
 fn main() -> ExitCode {
@@ -48,7 +48,10 @@ fn main() -> ExitCode {
         open_house: measure_open(&house_path, OPEN_RUNS),
         open_tower: measure_open(&tower_path, OPEN_RUNS),
         frames: if frames {
-            measure_frames(builder.project(), FRAME_RUNS)
+            measure_frames(builder.project(), FRAME_RUNS).map(|f| Frames {
+                sun_step: measure_sun_step(&tower_path, SUN_STEP_RUNS),
+                ..f
+            })
         } else {
             None
         },

@@ -120,6 +120,44 @@ macro_rules! renderer {
     };
 }
 
+/// Un meuble bas rehaussé passe en tireté sans bouger en plan : l'écran suit, au lieu de garder
+/// le trait déjà pavé.
+#[test]
+fn meuble_rehausse_redessine() {
+    let reg = plancraft_render::command::registry();
+    let mut ws = Workspace::new(Arc::new(TestEnv(AtomicU64::new(1))));
+    let run = |name: &str, input: Value, ws: &mut Workspace| {
+        reg.execute(name, input, ws)
+            .unwrap_or_else(|e| panic!("{name} : {e:?}"))
+            .output
+    };
+    let doc = run("project.new", json!({"name": "Cuisine"}), &mut ws)["doc"].clone();
+    let id = doc.as_str().unwrap().to_owned();
+    let level = ws.docs[&id].project.levels[0].id;
+    let cabinet = run(
+        "kitchen.cabinet.place",
+        json!({"doc": doc, "level_id": level, "kind": "base", "width_mm": 600, "point": [4000, 4000]}),
+        &mut ws,
+    )["cabinet_id"]
+        .clone();
+    let frame = |r: &mut plancraft_render::PlanRenderer, ws: &Workspace| {
+        plancraft_render::interactive::plan_frame(r, ws, &id, "plan", [400, 400])
+            .unwrap()
+            .image
+    };
+    let mut r = renderer!();
+    let low = frame(&mut r, &ws);
+    run(
+        "kitchen.cabinet.update",
+        json!({"doc": doc, "cabinet_id": cabinet, "elevation": 1400}),
+        &mut ws,
+    );
+    let high = frame(&mut r, &ws);
+    assert!(low != high, "le trait n'a pas changé");
+    r.invalidate();
+    assert!(high == frame(&mut r, &ws));
+}
+
 fn reference(img: &Image, name: &str) {
     let path = format!("{}/tests/references/{name}.png", env!("CARGO_MANIFEST_DIR"));
     if std::env::var_os("PLANCRAFT_UPDATE_REFERENCES").is_some() {

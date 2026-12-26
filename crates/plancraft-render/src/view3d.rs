@@ -237,8 +237,36 @@ impl PlanRenderer {
         viewport: [u32; 2],
         shadows: bool,
     ) -> crate::Image {
-        let f = frame_of(self.scene_3d(p, view), p, view, cam, viewport, shadows);
+        self.scene_3d(p, view);
+        self.draw_3d(p, view, cam, viewport, shadows)
+    }
+
+    /// Image de la vue 3D avec les ressources du document : la scène n'est comparée au modèle
+    /// qu'une fois.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn render_3d_assets(
+        &mut self,
+        p: &Project,
+        view: &View3d,
+        assets: &plancraft_commands::template::Assets,
+        viewport: [u32; 2],
+    ) -> crate::Image {
+        self.scene_3d_with(p, view, assets);
+        self.draw_3d(p, view, &view.camera(p), viewport, true)
+    }
+
+    /// Image de la scène en cache, déjà à jour pour `p` et `view`.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn draw_3d(
+        &mut self,
+        p: &Project,
+        view: &View3d,
+        cam: &Camera3,
+        viewport: [u32; 2],
+        shadows: bool,
+    ) -> crate::Image {
         let cached = self.cache3d.as_ref().expect("scène 3D");
+        let f = frame_of(&cached.scene, p, view, cam, viewport, shadows);
         self.drawn_indices = u64::from(cached.mesh.vertices());
         self.gpu().render_3d(
             &[&cached.mesh],

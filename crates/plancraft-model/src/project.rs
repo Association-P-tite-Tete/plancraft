@@ -1400,6 +1400,8 @@ pub enum DormerKind {
     Shed,
     /// Chien-assis : toit à un pan en pente inverse de celle du toit.
     Reverse,
+    /// Capucine : toit à trois pans, une croupe au-dessus de la façade (S15.7).
+    Hip,
 }
 
 /// Lucarne (S15.1) : façade verticale parallèle à l'égout du pan, posée sur le pan.
@@ -1418,8 +1420,8 @@ pub struct Dormer {
     /// Hauteur de la façade au-dessus du pan, en mm.
     #[schemars(range(min = 1.0))]
     pub height: f64,
-    /// Pente du toit de la lucarne, en degrés ; absente : 45° (jacobine), un tiers de celle du
-    /// pan (rampante), 15° (chien-assis).
+    /// Pente du toit de la lucarne, en degrés ; absente : 45° (jacobine, capucine), un tiers de
+    /// celle du pan (rampante), 15° (chien-assis).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slope_deg: Option<f64>,
 }
