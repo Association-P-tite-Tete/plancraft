@@ -729,7 +729,7 @@ projet. Usages : `living`, `dining`, `kitchen`, `bedroom`, `office`, `bathroom`,
 
 ## room.detect
 
-- En bref : entrée `{doc, level_id}` ; recalcule les pièces du niveau en gardant identifiants, noms et usages ; sortie `{created, updated, unclosed}` ; inverse : `room.restore`
+- En bref : entrée `{doc, level_id}` ; recalcule les pièces du niveau en gardant identifiants, noms et usages ; un petit local fermé dessiné dans une pièce ouverte est une nouvelle pièce, retirée du contour de la grande ; sortie `{created, updated, unclosed}` ; inverse : `room.restore`
 - Story : S05.1
 
 ## room.update

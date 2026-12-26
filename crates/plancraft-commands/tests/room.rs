@@ -214,6 +214,78 @@ fn req05_piece_non_fermee() {
     assert_eq!(t.rooms()[0]["state"], json!("closed"));
 }
 
+/// WC fermé dessiné dans une pièce dont le tracé a un jeu : il devient une pièce à part, et la
+/// grande garde son nom, son usage et le reste de son contour. Le jeu refermé, tout se ferme.
+#[test]
+fn req05_local_ferme_dans_une_piece_ouverte() {
+    let mut t = T::new();
+    let w = t.rect();
+    let id = t.rooms()[0]["room_id"].clone();
+    t.run(
+        "room.update",
+        json!({"room_id": id, "name": "Séjour", "usage": "living"}),
+    );
+    let l0 = t.l0.clone();
+    t.run("wall.delete", json!({"wall_id": w[1]}));
+    t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": [[5100, 500], [5100, 4100]], "thickness": 200}),
+    );
+    assert_eq!(t.rooms()[0]["state"], json!("not_closed"));
+    // WC de 1000 × 1000 dans l'angle haut gauche, cloison de 100.
+    let wc = T::ids(&t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": [[1050, 4100], [1050, 2950], [-100, 2950]], "thickness": 100}),
+    ));
+    let rooms = t.rooms();
+    assert_eq!(rooms.len(), 2);
+    assert_eq!(rooms[0]["room_id"], id);
+    assert_eq!(rooms[0]["name"], json!("Séjour"));
+    assert_eq!(rooms[0]["usage"], json!("living"));
+    assert_eq!(rooms[0]["state"], json!("not_closed"));
+    assert!(close(region_area(&rooms[0]["polygon"]), 19_000_000.0));
+    assert_eq!(rooms[1]["state"], json!("closed"));
+    assert!(close(region_area(&rooms[1]["polygon"]), 1_000_000.0));
+    // Le jeu refermé, les deux pièces sont fermées, sans l'emprise des cloisons.
+    t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": [[5100, -100], [5100, 500]], "thickness": 200}),
+    );
+    let rooms = t.rooms();
+    assert_eq!(rooms.len(), 2);
+    assert_eq!(rooms[0]["room_id"], id);
+    assert_eq!(rooms[0]["state"], json!("closed"));
+    assert!(close(region_area(&rooms[0]["polygon"]), 18_790_000.0));
+    // WC effacé : une seule pièce, d'origine.
+    t.run("edit.delete", json!({"ids": wc}));
+    let rooms = t.rooms();
+    assert_eq!(rooms.len(), 1);
+    assert_eq!(rooms[0]["room_id"], id);
+    assert!(close(region_area(&rooms[0]["polygon"]), 20_000_000.0));
+}
+
+/// Extension effacée puis redessinée plus petite : elle reprend la pièce restée ouverte.
+#[test]
+fn req05_extension_redessinee_plus_petite() {
+    let mut t = T::new();
+    t.rect();
+    let l0 = t.l0.clone();
+    let ext = |t: &mut T, x: i32, y: i32| {
+        T::ids(&t.run(
+            "wall.create",
+            json!({"level_id": l0, "points": [[5100, -100], [x, -100], [x, y], [5100, y]], "thickness": 200}),
+        ))
+    };
+    let first = ext(&mut t, 9000, 4100);
+    let id = t.rooms()[1]["room_id"].clone();
+    t.run("edit.delete", json!({"ids": first}));
+    ext(&mut t, 6500, 2000);
+    let rooms = t.rooms();
+    assert_eq!(rooms.len(), 2);
+    assert_eq!(rooms[1]["room_id"], id);
+    assert_eq!(rooms[1]["state"], json!("closed"));
+}
+
 #[test]
 fn req06_req07_nom_usage_couleur() {
     let mut t = T::new();
