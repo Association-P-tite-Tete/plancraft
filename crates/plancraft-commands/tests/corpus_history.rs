@@ -10,9 +10,9 @@ use plancraft_commands::{registry, Env, IoError, Workspace};
 use plancraft_model::Project;
 use serde_json::{json, Value};
 
-/// Premier format dont l'historique garde l'identifiant de chaque calque créé : avant lui,
-/// rétablir s'arrête à la première commande qui cite un de ces calques.
-const LAYER_IDS: u32 = 65;
+/// Formats dont l'historique crée des calques sans noter leur identifiant : rétablir s'arrête à
+/// la première commande qui cite un de ces calques.
+const LAYERS_WITHOUT_ID: std::ops::RangeInclusive<u32> = 13..=64;
 
 /// Écarts connus après avoir tout annulé, laissés par l'historique tel qu'il a été écrit.
 fn forgive_undone(version: u32, base: &mut Project, empty: &mut Project) {
@@ -32,7 +32,17 @@ fn forgive_redone(version: u32, file: &mut Project, redone: &mut Project) {
     // Identifiants et dates des signalements, date de copie des prix : pas notés jusque-là.
     if version <= 76 {
         assert_eq!(file.issues.len(), redone.issues.len(), "v{version}");
-        redone.issues = file.issues.clone();
+        for (a, b) in file.issues.iter().zip(&mut redone.issues) {
+            b.id = a.id;
+            b.created_at = a.created_at.clone();
+            for (a, b) in a.comments.iter().zip(&mut b.comments) {
+                (b.id, b.viewpoint_id) = (a.id, a.viewpoint_id);
+                b.date = a.date.clone();
+            }
+            for (a, b) in a.viewpoints.iter().zip(&mut b.viewpoints) {
+                b.id = a.id;
+            }
+        }
         for (a, b) in file.prices.iter().zip(&mut redone.prices) {
             b.copied_on = a.copied_on.clone();
         }
@@ -105,11 +115,23 @@ fn tout_annuler_puis_retablir() {
         let mut empty = all("history.undo", "nothing_to_undo");
         forgive_undone(version, &mut base, &mut empty);
         check(&mut wrong, format!("v{version} annulé"), &base, &empty);
-        if version >= LAYER_IDS {
-            let mut redone = all("history.redo", "nothing_to_redo");
+        if LAYERS_WITHOUT_ID.contains(&version) {
+            continue;
+        }
+        let mut redone = all("history.redo", "nothing_to_redo");
+        // Les premiers formats n'ont pas tout ce que les commandes d'aujourd'hui ajoutent.
+        if version > *LAYERS_WITHOUT_ID.end() {
             forgive_redone(version, &mut file, &mut redone);
             check(&mut wrong, format!("v{version} rétabli"), &file, &redone);
         }
+        let mut empty = all("history.undo", "nothing_to_undo");
+        forgive_undone(version, &mut base, &mut empty);
+        check(
+            &mut wrong,
+            format!("v{version} annulé de nouveau"),
+            &base,
+            &empty,
+        );
     }
     failed.extend(wrong);
     assert!(seen > 0 && failed.is_empty(), "{seen} témoins, {failed:#?}");
