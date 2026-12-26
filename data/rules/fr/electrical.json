@@ -447,7 +447,7 @@
             }
           },
           "source": {
-            "text": "NF C 15-100-10 (série 2024), valeurs reprises des guides publics de fabricants et d'organismes (docs/research/electricite-logement-sources-publiques.md, relevé Cédric)",
+            "text": "NF C 15-100-10 (série 2024), valeurs reprises des guides publics de fabricants et d'organismes (docs/research/electricite-logement-sources-publiques.md, relevé interne)",
             "article": "circuits terminaux du logement",
             "version": "série 2024 (à confirmer)",
             "consulted_on": "2026-12-19"
@@ -591,7 +591,7 @@
             }
           },
           "source": {
-            "text": "NF C 15-100 (édition 2002, amendement A3), valeurs reprises des guides publics et du relevé de Cédric (docs/research/electricite-logement-sources-publiques.md)",
+            "text": "NF C 15-100 (édition 2002, amendement A3), valeurs reprises des guides publics et d'un relevé interne (docs/research/electricite-logement-sources-publiques.md)",
             "article": "équipement minimal des pièces du logement",
             "version": "édition applicable avant l'amendement A5",
             "url": "https://www.legrand.fr/sites/default/files/legrand-norme-nfc-15-100.pdf",
@@ -848,7 +848,7 @@
             }
           },
           "source": {
-            "text": "NF C 15-100-10 (série 2024), valeurs reprises des guides publics de fabricants et d'organismes (docs/research/electricite-logement-sources-publiques.md, relevé Cédric)",
+            "text": "NF C 15-100-10 (série 2024), valeurs reprises des guides publics de fabricants et d'organismes (docs/research/electricite-logement-sources-publiques.md, relevé interne)",
             "article": "équipement minimal des pièces du logement",
             "version": "série 2024 (à confirmer)",
             "url": "https://download.schneider-electric.com/doc/ZZ8078/ZZ8078_Sous-main_NFC15-100_FR_2024.pdf",
@@ -1010,7 +1010,7 @@
             }
           },
           "source": {
-            "text": "NF C 15-100 (édition 2002, amendement A3), valeurs reprises des guides publics et du relevé de Cédric (docs/research/electricite-logement-sources-publiques.md)",
+            "text": "NF C 15-100 (édition 2002, amendement A3), valeurs reprises des guides publics et d'un relevé interne (docs/research/electricite-logement-sources-publiques.md)",
             "article": "circuits spécialisés du logement",
             "version": "édition applicable avant l'amendement A5",
             "url": "https://www.legrand.fr/sites/default/files/legrand-norme-nfc-15-100.pdf",
@@ -1167,7 +1167,7 @@
             }
           },
           "source": {
-            "text": "NF C 15-100-10 (série 2024), valeurs reprises des guides publics de fabricants et d'organismes (docs/research/electricite-logement-sources-publiques.md, relevé Cédric)",
+            "text": "NF C 15-100-10 (série 2024), valeurs reprises des guides publics de fabricants et d'organismes (docs/research/electricite-logement-sources-publiques.md, relevé interne)",
             "article": "circuits spécialisés du logement",
             "version": "série 2024 (à confirmer)",
             "url": "https://download.schneider-electric.com/doc/ZZ8078/ZZ8078_Sous-main_NFC15-100_FR_2024.pdf",
@@ -1289,7 +1289,7 @@
             }
           },
           "source": {
-            "text": "NF C 15-100 (édition 2002, amendement A3), valeurs reprises des guides publics et du relevé de Cédric (docs/research/electricite-logement-sources-publiques.md)",
+            "text": "NF C 15-100 (édition 2002, amendement A3), valeurs reprises des guides publics et d'un relevé interne (docs/research/electricite-logement-sources-publiques.md)",
             "article": "protection différentielle et circuits d'éclairage",
             "version": "édition applicable avant l'amendement A5",
             "url": "https://www.legrand.fr/sites/default/files/legrand-norme-nfc-15-100.pdf",
@@ -1389,7 +1389,7 @@
             }
           },
           "source": {
-            "text": "NF C 15-100-10 (série 2024), valeurs reprises des guides publics de fabricants et d'organismes (docs/research/electricite-logement-sources-publiques.md, relevé Cédric)",
+            "text": "NF C 15-100-10 (série 2024), valeurs reprises des guides publics de fabricants et d'organismes (docs/research/electricite-logement-sources-publiques.md, relevé interne)",
             "article": "protection différentielle et circuits d'éclairage",
             "version": "série 2024 (à confirmer)",
             "url": "https://download.schneider-electric.com/doc/ZZ8078/ZZ8078_Sous-main_NFC15-100_FR_2024.pdf",
