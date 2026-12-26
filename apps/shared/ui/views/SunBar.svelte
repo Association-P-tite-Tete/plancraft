@@ -5,7 +5,7 @@
   // relâché, champ quitté, Entrée, ou un court silence au clavier. Annuler, enregistrer ou ouvrir
   // un autre projet l'écrit aussi, sans attendre. Sans lieu connu, un bouton mène au Terrain.
   import { onDestroy } from "svelte";
-  import { FIRST_SUN } from "../site/site.js";
+  import { FIRST_DAY, FIRST_SUN, LAST_DAY, isDay } from "../site/site.js";
   import { latest } from "./latest.js";
 
   let { doc = undefined, view = null, idle = false, t, call, locate = () => {} } = $props();
@@ -13,9 +13,6 @@
   const STEP_MIN = 5;
   /** Silence au clavier qui vaut fin du geste, en ms. */
   const QUIET_MS = 800;
-  /** Une année se tape chiffre à chiffre : 0002 n'est pas encore une date, 20260 n'en est plus. */
-  const FIRST_DAY = "1900-01-01";
-  const LAST_DAY = "2199-12-31";
 
   /** Instant réglé et pas encore enregistré ; `null` : aucun geste en cours. */
   let moving = $state(null);
@@ -65,7 +62,7 @@
 
   function pickDay(e) {
     const day = e.currentTarget.value;
-    if (day.length === FIRST_DAY.length && day >= FIRST_DAY && day <= LAST_DAY && (unset || day !== date)) change(at(day, minutes));
+    if (isDay(day) && (unset || day !== date)) change(at(day, minutes));
   }
 
   // Onglet 3D fermé pendant un geste.

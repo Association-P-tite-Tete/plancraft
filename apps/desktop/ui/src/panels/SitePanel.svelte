@@ -5,7 +5,7 @@
   // La recherche du cadastre ne part qu'au clic (S14.2/REQ-04).
   import { onMount, untrack } from "svelte";
   import { api } from "../lib/api.js";
-  import { FIRST_SUN, formatArea, round2, results, northFromKey, northFromPointer } from "../../../../shared/ui/site/site.js";
+  import { FIRST_DAY, FIRST_SUN, LAST_DAY, formatArea, isDay, round2, results, northFromKey, northFromPointer } from "../../../../shared/ui/site/site.js";
 
   let { state: app, t, run } = $props();
 
@@ -237,6 +237,8 @@
 
   // REQ-10 : l'écriture prévient la vue 3D, qui se redessine.
   async function setSun() {
+    // Année en cours de frappe : rien à enregistrer encore.
+    if (date && !isDay(date)) return;
     // Premier réglage : le champ laissé vide prend l'instant proposé par la vue 3D.
     if (!site?.sun && (date || time)) [date, time] = [date || FIRST_SUN[0], time || FIRST_SUN[1]];
     if (!date || !time) return;
@@ -417,7 +419,7 @@
       <label>{t("site-panel-lon")} <input type="number" step="0.0001" data-site-lon bind:value={lon} onchange={setLocation} /></label>
     </div>
     <div class="row">
-      <label>{t("site-panel-date")} <input type="date" class:blank={!date} data-site-date bind:value={date} onchange={setSun} /></label>
+      <label>{t("site-panel-date")} <input type="date" min={FIRST_DAY} max={LAST_DAY} class:blank={!date} data-site-date bind:value={date} onchange={setSun} /></label>
       <label>{t("site-panel-time")} <input type="time" class:blank={!time} data-site-time bind:value={time} onchange={setSun} /></label>
     </div>
     {#if !site?.sun}
@@ -433,7 +435,7 @@
       </div>
       <p class="empty">{t("site-panel-study-hint")}</p>
       <label>{t("site-panel-dir")} <input type="text" data-site-dir bind:value={dir} /></label>
-      <button type="button" data-site-study disabled={!!task || !dir.trim() || !date} title={date ? undefined : t("views-3d-sun-unset")} onclick={study}>
+      <button type="button" data-site-study disabled={!!task || !dir.trim() || !isDay(date)} title={date ? undefined : t("views-3d-sun-unset")} onclick={study}>
         {t("site-panel-study-run")}
       </button>
       {@render busy("sun.")}

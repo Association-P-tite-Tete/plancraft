@@ -6,6 +6,11 @@ export const MAX_RESULTS = 10;
 /** Instant proposé tant que le soleil n'est pas réglé : midi au solstice d'été. */
 export const FIRST_SUN = [`${new Date().getFullYear()}-06-21`, "12:00"];
 
+/** Une année se tape chiffre à chiffre : 0002 n'est pas encore une date, 20260 n'en est plus. */
+export const FIRST_DAY = "1900-01-01";
+export const LAST_DAY = "2199-12-31";
+export const isDay = (day) => day?.length === FIRST_DAY.length && day >= FIRST_DAY && day <= LAST_DAY;
+
 /** Parcelles candidates de `cadastre.search`, au plus `MAX_RESULTS`. */
 export function results(out) {
   return (out?.parcels ?? []).slice(0, MAX_RESULTS);
