@@ -1,8 +1,8 @@
 //! Réglage du soleil dans la bande de la vue 3D (S24.24/REQ-06, REQ-07) : tant que le geste dure,
 //! la vue montre l'instant sans l'écrire (`view.3d.mode`, `sun_preview`) ; `sun_preview: null` le
 //! termine et l'écrit une fois (`sun.set`, annulable). Toute action qui dépend du projet
-//! (annuler, enregistrer, exporter, ouvrir, dessiner), d'ici ou d'un assistant, l'écrit d'abord, dans son projet : l'ordre
-//! de l'historique est celui des gestes.
+//! (annuler, enregistrer, exporter, ouvrir, dessiner), d'ici ou d'un assistant, l'écrit d'abord,
+//! dans son projet : l'ordre de l'historique est celui des gestes.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -80,11 +80,16 @@ impl Pending {
 }
 
 /// La commande `name` lit ou change le projet entier : le soleil en attente s'écrit avant.
-/// Regarder la vue, la tourner ou relire l'état ne termine pas le geste.
+/// Regarder la vue, la tourner ou relire l'état ne termine pas le geste ; un nom inconnu non plus.
 fn settles(kinds: &BTreeMap<String, String>, name: &str) -> bool {
     let starts = |prefixes: &[&str]| prefixes.iter().any(|p| name.starts_with(p));
-    if kinds.get(name).is_some_and(|k| k == "read") {
-        return starts(&["export.", "render.", "dossier.", "view.export"]);
+    let Some(kind) = kinds.get(name) else {
+        return false;
+    };
+    if kind == "read" {
+        // Aperçu : rien n'est exporté.
+        return name != "export.anonymize_preview"
+            && starts(&["export.", "render.", "dossier.", "view.export"]);
     }
     !starts(&["view.", "ui."])
 }
@@ -178,6 +183,13 @@ mod tests {
         server
             .execute("project.describe", json!({ "doc": doc }))
             .unwrap();
+        assert_eq!(sun(&d), "08:00");
+        // Ni un aperçu d'export, ni une commande inconnue n'écrivent le soleil.
+        let doc_only = json!({ "doc": doc });
+        server
+            .execute("export.anonymize_preview", doc_only.clone())
+            .unwrap();
+        assert!(server.execute("projet.inconnu", doc_only).is_err());
         assert_eq!(sun(&d), "08:00");
         server
             .execute("history.undo", json!({ "doc": doc }))

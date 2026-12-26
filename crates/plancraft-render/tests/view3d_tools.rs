@@ -328,11 +328,11 @@ fn interieur_eclaire_en_visite() {
     let mut h = House::new();
     let p = h.project();
     let outside = h.view();
-    assert!(!indoors(&p, &outside, &outside.camera(&p)));
+    assert_eq!(indoors(&p, &outside, &outside.camera(&p)), 0.0);
     save("dehors", &r.render_3d(&p, &outside, VP));
     let v = h.mode(json!({ "mode": "walk" }));
     let cam = v.camera(&p);
-    assert!(indoors(&p, &v, &cam));
+    assert_eq!(indoors(&p, &v, &cam), 1.0);
     let inside = r.render_3d(&p, &v, VP);
     save("visite", &inside);
     assert!(mean(&inside) > 135.0, "{}", mean(&inside));
@@ -341,10 +341,72 @@ fn interieur_eclaire_en_visite() {
         visible_levels: Some(Vec::new()),
         ..v.clone()
     };
-    assert!(!indoors(&p, &hidden, &cam));
+    assert_eq!(indoors(&p, &hidden, &cam), 0.0);
     let mut above = cam;
     above.position[2] += 50_000.0;
-    assert!(!indoors(&p, &v, &above));
+    assert_eq!(indoors(&p, &v, &above), 0.0);
+    // Au soleil sous une coupe : l'appoint ne brûle pas les sols et les plans de travail.
+    let z = cam.position[2] + 300.0;
+    let v = h.mode(json!({ "cut_height_mm": z }));
+    let cut = r.render_3d(&p, &v, VP);
+    save("visite-coupe", &cut);
+    let white = |c: &&[u8]| c[..3] == [255, 255, 255];
+    let burnt = cut.rgba.chunks_exact(4).filter(white).count() as f64;
+    let share = burnt / f64::from(VP[0] * VP[1]);
+    assert!(share < 0.02, "blanc pur : {share}");
+}
+
+/// L'éclairage tient sur le seuil des portes et baisse sans saut en sortant.
+#[test]
+fn eclairage_tenu_au_seuil_des_portes() {
+    use plancraft_render::sunlight::indoors;
+    let h = House::new();
+    let (p, v) = (h.project(), h.view());
+    let mut doors = 0;
+    for l in p.levels.iter().filter(|l| !l.rooms.is_empty()) {
+        let all = l
+            .walls
+            .iter()
+            .flat_map(|w| w.openings.iter().map(move |o| (w, o)));
+        for (w, o) in all {
+            let d = [w.end[0] - w.start[0], w.end[1] - w.start[1]];
+            let len = d[0].hypot(d[1]);
+            let u = [d[0] / len, d[1] / len];
+            let s = o.offset + o.width / 2.0;
+            let point = |side: f64| {
+                [
+                    w.start[0] + u[0] * s - u[1] * side,
+                    w.start[1] + u[1] * s + u[0] * side,
+                ]
+            };
+            let lit = |side: f64| {
+                let [x, y] = point(side);
+                let at = [x, y, l.elevation + 1600.0];
+                let cam = Camera3 {
+                    position: at,
+                    target: [at[0] + 1000.0, at[1], at[2]],
+                    fov_deg: 60.0,
+                };
+                indoors(&p, &v, &cam)
+            };
+            // Baie qui donne sur une pièce, d'un côté au moins.
+            let near = w.thickness + 100.0;
+            let room = |side| {
+                let mut rooms = l.rooms.iter();
+                rooms.any(|r| plancraft_geom::ceiling::contains(&r.polygon, point(side)))
+            };
+            if !room(near) && !room(-near) {
+                continue;
+            }
+            doors += 1;
+            assert_eq!(lit(0.0), 1.0, "{}", l.name);
+            for i in -400..400 {
+                let (a, b) = (lit(f64::from(i) * 10.0), lit(f64::from(i + 1) * 10.0));
+                assert!((a - b).abs() < 0.02, "saut à {i} : {a} {b}");
+            }
+        }
+    }
+    assert!(doors > 10, "{doors}");
 }
 
 /// Une cave montrée seule n'est pas cachée par le terrain ; avec le rez-de-chaussée, il reste.
@@ -362,6 +424,16 @@ fn cave_seule_sans_terrain() {
     assert!(!soil(vec![cellar]));
     assert!(soil(vec![cellar, ground]));
     assert!(soil(vec![ground]));
+    // Un toit bas dont le niveau est sous zéro reste posé sur le terrain.
+    let low: Vec<_> = p
+        .levels
+        .iter()
+        .filter(|l| l.elevation < 0.0 && !l.roofs.is_empty())
+        .collect();
+    assert_eq!(low.len(), 2, "véranda et buanderie");
+    for l in low {
+        assert!(soil(vec![l.id]), "{}", l.name);
+    }
     if let Some(mut r) = gpu::open(plancraft_render::Adapter::Auto) {
         let v = h.mode(json!({ "visible_levels": [cellar] }));
         save("cave", &r.render_3d(&p, &v, VP));

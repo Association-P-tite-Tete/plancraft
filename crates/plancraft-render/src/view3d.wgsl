@@ -116,12 +116,12 @@ fn fs(i: Out) -> @location(0) vec4<f32> {
     }
     // Lumière d'appoint venue du ciel : les faces tournées vers le haut un peu plus claires.
     let sky = 0.08 * (n.z * 0.5 + 0.5);
+    let direct = u.light_dir.w + sky + u.params.z * lambert * shadow;
     // Dans une pièce : éclairage d'appoint, plus fort sur les faces vues de face, pour que murs,
-    // plafond et sol se distinguent sans source de lumière. Il faiblit au soleil, qui sinon
-    // brûlerait le sol et les plans de travail.
-    let sunlit = lambert * shadow;
-    let room = u.cut.z * (0.5 + 0.5 * dot(n, normalize(to_cam))) * (1.0 - 0.6 * sunlit);
-    let k = u.light_dir.w + sky + room + u.params.z * sunlit;
+    // plafond et sol se distinguent sans source de lumière. Il comble une part de ce qui manque à
+    // la pleine lumière : une face au soleil n'en reçoit presque pas et ne brûle pas.
+    let fill = u.cut.z * (0.5 + 0.5 * dot(n, normalize(to_cam)));
+    let k = direct + fill * max(0.96 - direct, 0.0);
     let base = select(i.color.rgb, t.rgb, i.layer > -0.5);
     return vec4<f32>(min(base * k, vec3<f32>(1.0)), 1.0);
 }

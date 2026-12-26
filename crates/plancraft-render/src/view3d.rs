@@ -153,9 +153,7 @@ fn frame_of(
     if let Some(z) = view.cut_height_mm {
         f.cut = [(z - scene.center[2]) as f32, 1.0, 0.0, 0.0];
     }
-    if crate::sunlight::indoors(p, view, cam) {
-        f.cut[2] = crate::sunlight::INTERIOR;
-    }
+    f.cut[2] = crate::sunlight::INTERIOR * crate::sunlight::indoors(p, view, cam) as f32;
     f
 }
 
