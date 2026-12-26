@@ -50,6 +50,23 @@ pub struct Field {
     pub editable: bool,
 }
 
+/// Réglages d'un objet portés par une autre commande que son `*.update` (S24.20) : données
+/// thermiques, passage d'air.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Section {
+    /// Identifiant dans le formulaire : `<commande>`, suivi de `#<matériau>` pour une couche.
+    pub id: String,
+    pub command: String,
+    /// Clé de traduction du titre.
+    pub title: &'static str,
+    /// Nom montré après le titre (matériau d'une couche).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Entrée de la commande, sans le document ni la valeur modifiée.
+    pub input: Map<String, Value>,
+    pub fields: Vec<Field>,
+}
+
 /// Formulaire d'un objet.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Form {
@@ -60,6 +77,8 @@ pub struct Form {
     /// Propriété de l'entrée qui désigne l'objet (`wall_id`…).
     pub id_field: String,
     pub fields: Vec<Field>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub sections: Vec<Section>,
     /// Une propriété avancée, masquée en mode simple, a une valeur particulière (S14.3/REQ-09).
     pub advanced_hint: bool,
     /// État de phase de l'objet (`kept`, `demolished`, `new`) ; absent pour un objet sans
@@ -299,4 +318,36 @@ pub fn update_input(doc: &str, form: &Form, field: &str, value: Value) -> Value 
     input.insert(form.id_field.clone(), form.object_id.clone().into());
     input.insert(field.to_owned(), value);
     Value::Object(input)
+}
+
+/// Champ modifié : de l'objet, ou d'une section (`<section>/<champ>`).
+pub fn field_of<'a>(form: &'a Form, field: &str) -> Option<&'a Field> {
+    let (fields, name) = field
+        .rsplit_once('/')
+        .and_then(|(id, name)| {
+            let s = form.sections.iter().find(|s| s.id == id)?;
+            Some((&s.fields, name))
+        })
+        .unwrap_or((&form.fields, field));
+    fields.iter().find(|f| f.name == name)
+}
+
+/// Commande et entrée pour une nouvelle valeur de `field` : une propriété de `*.update`, un
+/// sous-champ `objet.propriété`, ou `<section>/<champ>` d'une section.
+pub fn property_input(doc: &str, form: &Form, field: &str, value: Value) -> (String, Value) {
+    if let Some((id, name)) = field.rsplit_once('/') {
+        if let Some(s) = form.sections.iter().find(|s| s.id == id) {
+            let mut input = s.input.clone();
+            input.insert("doc".into(), doc.into());
+            input.insert(name.to_owned(), value);
+            return (s.command.clone(), Value::Object(input));
+        }
+    }
+    if let Some((object, name)) = field.split_once('.') {
+        let mut inner = Map::new();
+        inner.insert(name.to_owned(), value);
+        let input = update_input(doc, form, object, Value::Object(inner));
+        return (form.command.clone(), input);
+    }
+    (form.command.clone(), update_input(doc, form, field, value))
 }

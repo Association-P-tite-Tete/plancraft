@@ -1,7 +1,7 @@
 ---
 title: Exporting
 help_id: guide.export
-order: 17
+order: 18
 ---
 
 An export makes a file that other people can open without PlanCraft. Your project does not change.

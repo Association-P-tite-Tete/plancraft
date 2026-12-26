@@ -39,6 +39,7 @@ au registre).
 | Pièces et surfaces | `#3F7D20` |
 | Électricité | `#C2410C` |
 | Eau | `#0B6BCB` |
+| Chauffage et ventilation | `#B23428` |
 | Cuisine et bains | `#0F766E` |
 | Toiture | `#7A4B2A` |
 | Cotation et vues | `#6D3FC4` |

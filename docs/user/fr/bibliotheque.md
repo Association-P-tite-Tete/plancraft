@@ -1,7 +1,7 @@
 ---
 title: Meubles et objets
 help_id: guide.library
-order: 14
+order: 15
 ---
 
 La bibliothèque contient plus de 200 meubles, luminaires et objets d'extérieur, tous libres de

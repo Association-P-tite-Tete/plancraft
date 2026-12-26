@@ -1,7 +1,7 @@
 ---
 title: Keyboard and mouse shortcuts
 help_id: guide.shortcuts
-order: 25
+order: 26
 ---
 
 The gestures and keys to know to draw faster. On a Mac, Cmd replaces Ctrl.

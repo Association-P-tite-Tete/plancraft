@@ -162,6 +162,16 @@
       "help_id": "guide.electrical"
     },
     {
+      "id": "energy",
+      "component": "energy",
+      "icon": "metier-hvac",
+      "slot": "bottom",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["thermal.report", "ventilation.check"],
+      "help_id": "guide.hvac"
+    },
+    {
       "id": "site",
       "component": "site",
       "icon": "metier-terrain",

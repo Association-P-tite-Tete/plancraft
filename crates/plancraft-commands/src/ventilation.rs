@@ -66,7 +66,7 @@ fn is_bath(u: Option<RoomUsage>) -> bool {
 }
 
 /// Une porte à vantail : ni fenêtre, ni ouverture libre (S03.6), que l'air traverse toujours.
-fn is_door(kind: OpeningKind) -> bool {
+pub fn is_door(kind: OpeningKind) -> bool {
     !kind.is_window() && !kind.is_free()
 }
 
@@ -118,11 +118,29 @@ pub struct Finding {
     pub opening_id: Option<ProjectId>,
 }
 
+/// Bilan d'une pièce principale ou de service (S24.20/REQ-10).
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct RoomAirflow {
+    pub room_id: ProjectId,
+    /// Débit à extraire en m³/h ; absent quand aucune règle n'en exige.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub required_m3h: Option<f64>,
+    /// Somme des débits des bouches posées, en m³/h ; absente quand une bouche n'a pas de débit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub provided_m3h: Option<f64>,
+    /// Aucun écart relevé dans la pièce.
+    pub ok: bool,
+    /// Règle du premier écart, sinon celle du débit, sinon celle du principe.
+    pub rule_id: String,
+}
+
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct CheckOutput {
     /// Règles appliquées.
     pub rule_ids: Vec<String>,
     pub findings: Vec<Finding>,
+    /// Pièces principales et de service, avec leur débit exigé et posé.
+    pub rooms: Vec<RoomAirflow>,
     /// `rule_unverified` (règle appliquée non vérifiée), `rule_missing_for_country` ; ce que le
     /// contrôle n'a pas pu lire : `ventilation_usage_undefined` (pièces sans usage),
     /// `ventilation_no_main_room`, `ventilation_no_kitchen`, `ventilation_open_bedroom` (séjour sans
@@ -152,7 +170,7 @@ impl CommandInfo for VentilationCheck {
     const SUMMARY_KEY: &'static str = "ventilation-check-summary";
     const EXAMPLES: &'static [crate::Example] = &[crate::Example {
         input: r#"{"doc": "doc-1"}"#,
-        output: r#"{"rule_ids": [], "findings": [], "warnings": [], "dwellings": []}"#,
+        output: r#"{"rule_ids": [], "findings": [], "rooms": [], "warnings": [], "dwellings": []}"#,
     }];
     const ERRORS: &'static [&'static str] = &["doc_not_found", "lot_not_found"];
 }
@@ -386,6 +404,7 @@ pub fn check(p: &Project, refs: &Referential, lot: Option<ProjectId>) -> CheckOu
     let mut out = CheckOutput {
         rule_ids: Vec::new(),
         findings: Vec::new(),
+        rooms: Vec::new(),
         warnings: Vec::new(),
         dwellings: Vec::new(),
     };
@@ -425,12 +444,32 @@ pub fn check(p: &Project, refs: &Referential, lot: Option<ProjectId>) -> CheckOu
             outlets(r, &d.rooms, &vents, &shared, &mut out.findings);
             transfers(p, r, &d.rooms, &mut out.findings);
         }
+        let mut required = BTreeMap::new();
         if let Some(r) = &rates {
             let from = principles
                 .as_ref()
                 .and_then(|x| x.number("multiple_wc_from"));
             let multiple = toilets(p, &d.rooms) as f64 >= from.unwrap_or(2.0);
-            airflows(r, &d.rooms, &vents, main_rooms, multiple, &mut out.findings);
+            required = airflows(r, &d.rooms, &vents, main_rooms, multiple, &mut out.findings);
+        }
+        for room in &d.rooms {
+            if !is_wet(room.usage) && !is_main(room.usage) {
+                continue;
+            }
+            let gap = out.findings.iter().find(|f| f.room_id == room.id);
+            let rate = required.get(&room.id).copied();
+            let of_rate = rates.as_ref().filter(|_| rate.is_some());
+            let rule = of_rate.or(principles.as_ref()).or(rates.as_ref());
+            let rule_id = gap
+                .map(|f| f.rule_id.clone())
+                .or(rule.map(|r| r.rule.id.clone()));
+            out.rooms.push(RoomAirflow {
+                room_id: room.id,
+                required_m3h: rate,
+                provided_m3h: vents.get(&room.id).unwrap_or(&NO_VENTS).rate,
+                ok: gap.is_none(),
+                rule_id: rule_id.unwrap_or_default(),
+            });
         }
     }
     // Des lots de logement existent : une pièce à vivre ou humide restée hors lot n'est pas lue.
@@ -506,7 +545,7 @@ fn outlets(
     }
 }
 
-/// Débits extraits comparés à ceux du logement (REQ-04).
+/// Débits extraits comparés à ceux du logement (REQ-04) ; rend le débit exigé de chaque pièce.
 fn airflows(
     r: &Resolved<'_>,
     rooms: &[&Room],
@@ -514,7 +553,8 @@ fn airflows(
     main_rooms: usize,
     multiple_wc: bool,
     out: &mut Vec<Finding>,
-) {
+) -> BTreeMap<ProjectId, f64> {
+    let mut all = BTreeMap::new();
     let s = suffix(main_rooms);
     // Le débit de salle de bains va à une salle de bains avant une salle d'eau, puis à celle qui
     // extrait le plus : l'ordre des pièces ne change rien.
@@ -542,6 +582,7 @@ fn airflows(
         let Some(required) = r.number(&format!("{name}_{s}")) else {
             continue;
         };
+        all.insert(room.id, required);
         let v = vents.get(&room.id).unwrap_or(&NO_VENTS);
         if v.extracts == 0 {
             continue;
@@ -554,6 +595,7 @@ fn airflows(
             _ => {}
         }
     }
+    all
 }
 
 /// Portes intérieures sans passage de transit d'air (REQ-05).

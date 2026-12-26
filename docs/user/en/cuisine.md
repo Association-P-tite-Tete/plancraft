@@ -1,7 +1,7 @@
 ---
 title: Kitchen
 help_id: guide.kitchen
-order: 13
+order: 14
 ---
 
 Line up the base units against a wall, cover them with a worktop, then place the sink and the appliances.
