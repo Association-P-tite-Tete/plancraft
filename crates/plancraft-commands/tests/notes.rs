@@ -426,6 +426,7 @@ fn annotations_d_un_calque_verrouille() {
             json!({"annotation_id": id, "text": "Autre"}),
         ),
         ("annotation.delete", json!({"annotation_id": id})),
+        ("annotation.restore", json!({"annotations": {}})),
     ] {
         assert_eq!(
             t.run(name, input).unwrap_err().code,

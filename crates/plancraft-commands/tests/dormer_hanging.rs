@@ -727,3 +727,26 @@ fn annulation_sans_nouveau_controle() {
         ]
     });
 }
+
+/// Toiture sur un calque verrouillé : la lucarne suit quand même son mur, et annuler remet
+/// exactement le projet d'avant.
+#[test]
+fn toiture_verrouillee_annulable() {
+    let mut t = T::new();
+    t.create(T::bay()).unwrap();
+    let w = t.wall().id;
+    let layers = t.run("layer.list", json!({}));
+    let layers = layers["layers"].as_array().unwrap();
+    for l in layers.iter().filter(|l| l["name"] != "Murs") {
+        t.run(
+            "layer.update",
+            json!({"layer_id": l["layer_id"], "locked": true}),
+        );
+    }
+    let before = t.project().clone();
+    let run = t.exec("edit.move", json!({"ids": [w], "vector": [0, -500]}));
+    run.unwrap();
+    assert_ne!(t.level().roofs, before.levels[0].roofs, "lucarne en place");
+    t.run("history.undo", json!({}));
+    assert!(*t.project() == before, "annulation inexacte");
+}

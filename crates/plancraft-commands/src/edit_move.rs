@@ -464,8 +464,9 @@ fn apply(
             (e.wall, e.rotation_deg) = (Some(a.clone()), *r);
         }
     }
-    // Les équipements non choisis suivent leur mur après la commande (`hvac::follow_walls`).
-    crate::hvac::settle(l, &types, Some(&set));
+    // Ce qui est accroché à un mur déplacé le suit après la commande (`follow_walls`).
+    let slid: BTreeSet<ProjectId> = kept.keys().copied().collect();
+    crate::hvac::settle(l, &types, Some(&slid));
     detached.retain(|id| !kept.contains_key(id));
     Ok(detached)
 }
