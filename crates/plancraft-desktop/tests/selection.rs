@@ -221,6 +221,33 @@ fn req04_calque_verrouille_ignore() {
     assert!(selected(&mut d).is_empty());
 }
 
+/// Suppr sur une cote dont le calque est verrouillé : le refus dit pourquoi, comme pour un mur.
+#[test]
+fn supprimer_une_cote_verrouillee() {
+    let _g = gpu();
+    let dir = Dir::new("cote-verrou");
+    let Some((mut d, doc)) = app(&dir, &WALLS) else {
+        return;
+    };
+    let cote = json!({ "doc": doc, "view_id": "plan", "kind": "linear",
+                       "anchors": [{ "point": [0, 0] }, { "point": [1500, 0] }] });
+    let id = d.execute("dimension.create", cote).unwrap()["dimension_id"].clone();
+    let layers = d.execute("layer.list", json!({ "doc": doc })).unwrap();
+    let layers = layers["layers"].as_array().unwrap();
+    let layer = &layers.iter().find(|l| l["name"] == "Cotes").unwrap()["layer_id"];
+    d.execute(
+        "layer.update",
+        json!({ "doc": doc, "layer_id": layer, "locked": true }),
+    )
+    .unwrap();
+    d.execute("selection.set", json!({ "doc": doc, "object_ids": [id] }))
+        .unwrap();
+    assert_eq!(d.key("Delete").unwrap_err().code, "layer_locked");
+    let found = json!({ "doc": doc, "view_id": "plan" });
+    let list = d.execute("dimension.list", found).unwrap();
+    assert_eq!(list["manual"]["dimensions"][0]["id"], id);
+}
+
 #[test]
 fn req05_req09_req12_deplacer_par_la_poignee() {
     let _g = gpu();

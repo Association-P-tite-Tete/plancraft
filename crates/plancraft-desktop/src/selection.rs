@@ -120,8 +120,7 @@ fn defects(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
     found.filter(|id| ids.contains(id)).collect()
 }
 
-/// Cotes et repères d'altitude posés parmi `ids`, supprimés par `dimension.delete` ; aucun quand
-/// leur calque est verrouillé.
+/// Cotes et repères d'altitude posés parmi `ids`, supprimés par `dimension.delete`.
 fn dimensions(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
     p.dimensions
         .values()
@@ -130,7 +129,6 @@ fn dimensions(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
             vd.manual.iter().map(|d| d.id).chain(marks)
         })
         .filter(|id| ids.contains(id))
-        .filter(|id| !plancraft_commands::layer::is_locked(p, *id, "dimension"))
         .collect()
 }
 

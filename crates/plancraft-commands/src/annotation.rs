@@ -11,8 +11,8 @@
 use plancraft_geom::annotation::{self, Place};
 use plancraft_geom::dimension::Dimensions;
 use plancraft_model::{
-    Anchor, AnchorRef, DimensionOrientation, LayerCategory, LevelMark, ManualDimension,
-    ManualDimensionKind, Project, ProjectId,
+    Anchor, AnchorRef, DimensionOrientation, LevelMark, ManualDimension, ManualDimensionKind,
+    Project, ProjectId,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -20,7 +20,6 @@ use serde_json::Value;
 
 use crate::dimension::{self as auto, Target};
 use crate::file::Nothing;
-use crate::layer::check_unlocked;
 use crate::project::Workspace;
 use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Registry};
 
@@ -247,6 +246,7 @@ impl CommandInfo for DimensionCreate {
         "doc_not_found",
         "view_not_found",
         "anchor_not_found",
+        "dimension_empty",
         "layer_locked",
         "invalid_input",
     ];
@@ -292,7 +292,6 @@ impl Mutation<Workspace> for DimensionCreate {
             Some(id) => id,
             None => ws.new_id(),
         };
-        check_unlocked(ws, &input.doc, LayerCategory::Dimension, id)?;
         let inverse = restore(ws, &input.doc)?;
         let p = &mut ws.doc_mut(&input.doc)?.project;
         p.dimensions
@@ -314,6 +313,13 @@ impl Mutation<Workspace> for DimensionCreate {
             .find(|d| d.id == Some(id))
             .map(|d| d.value)
             .ok_or_else(|| {
+                // Même refus que `dimension.update`.
+                if matches!(
+                    input.orientation,
+                    Some(DimensionOrientation::Horizontal | DimensionOrientation::Vertical)
+                ) {
+                    return CommandError::new("dimension_empty").at("/orientation");
+                }
                 invalid(
                     name,
                     "/anchors",
@@ -424,7 +430,6 @@ impl Mutation<Workspace> for DimensionUpdate {
         if turned && !replaying && !drawn(p, view, id) {
             return Err(CommandError::new("dimension_empty").at("/orientation"));
         }
-        check_unlocked(ws, &input.doc, LayerCategory::Dimension, id)?;
         Ok(Done {
             output: DimensionOutput { dimension_id: id },
             inverse,
@@ -468,7 +473,6 @@ impl Mutation<Workspace> for DimensionDelete {
         if !found {
             return Err(dimension_not_found(id));
         }
-        check_unlocked(ws, &input.doc, LayerCategory::Dimension, id)?;
         Ok(Done {
             output: Nothing {},
             inverse,
@@ -554,7 +558,6 @@ impl Mutation<Workspace> for LevelMarkCreate {
             Some(id) => id,
             None => ws.new_id(),
         };
-        check_unlocked(ws, &input.doc, LayerCategory::Dimension, id)?;
         let inverse = restore(ws, &input.doc)?;
         let p = &mut ws.doc_mut(&input.doc)?.project;
         p.dimensions

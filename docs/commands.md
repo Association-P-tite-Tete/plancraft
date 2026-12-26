@@ -262,7 +262,7 @@ Sortie :
 
 Aucun champ.
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`.
 
 Schéma : [`commands/annotation.restore.schema.json`](commands/annotation.restore.schema.json)
 
@@ -2363,7 +2363,7 @@ Sortie :
 | `created` | entier (min 0) | oui | Cotes et notes automatiques de la vue après la commande. |
 | `removed` | entier (min 0) | oui | Cotes et notes automatiques remplacées. |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`, `wall_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `view_not_found`, `wall_not_found`.
 
 Schéma : [`commands/dimension.auto.schema.json`](commands/dimension.auto.schema.json)
 
@@ -2394,7 +2394,7 @@ Sortie :
 | `style` | DimensionStyle | oui | Style appliqué. |
 | `view_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `view_not_found`.
 
 Schéma : [`commands/dimension.auto_style.schema.json`](commands/dimension.auto_style.schema.json)
 
@@ -2427,7 +2427,7 @@ Sortie :
 | `dimension_id` | texte | oui |  |
 | `value` | nombre | oui | Valeur mesurée : mm (linéaire, rayon) ou degrés (angulaire). |
 
-Erreurs : `anchor_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `view_not_found`.
+Erreurs : `anchor_not_found`, `command_not_found`, `dimension_empty`, `doc_not_found`, `invalid_input`, `layer_locked`, `view_not_found`.
 
 Schéma : [`commands/dimension.create.schema.json`](commands/dimension.create.schema.json)
 
@@ -2500,7 +2500,7 @@ Sortie :
 
 Aucun champ.
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`.
 
 Schéma : [`commands/dimension.restore.schema.json`](commands/dimension.restore.schema.json)
 
@@ -2537,7 +2537,7 @@ Schéma : [`commands/dimension.temporary.schema.json`](commands/dimension.tempor
 
 - En bref : entrée `{doc, dimension_id, offset_mm?, override_text?: texte|null, orientation?}` ; sortie `{dimension_id}` ; inverse : `dimension.restore`
 - Une orientation qui mesurerait zéro est refusée (`dimension_empty`) : la cote ne se verrait plus
-- Calque des cotes verrouillé : `dimension.create`, `dimension.update`, `dimension.delete` et `level_mark.create` sont refusés (`layer_locked`) ; une cote part quand même avec le mur qu'elle mesure, et la cotation automatique se règle toujours. De même, calque des textes verrouillé, pour `annotation.text`, `annotation.leader`, `annotation.update`, `annotation.delete` et `legend.create`
+- Calque des cotes verrouillé : poser, modifier, supprimer une cote ou un repère et régler la cotation automatique sont refusés (`layer_locked`) ; une cote part quand même avec le mur qu'elle mesure. De même, calque des textes verrouillé, pour les textes, repères fléchés et légendes
 - Story : S07.2
 
 Entrée :
@@ -7237,7 +7237,8 @@ celui où il a été rangé, sinon le calque par défaut de sa catégorie, cré�
 protégé. La visibilité d'un calque se règle par vue ; le verrou vaut pour tout le projet : toute
 commande qui modifierait, supprimerait ou créerait un objet d'un calque verrouillé est refusée
 avec `layer_locked` (contrôle commun du registre, après la commande et avant le recalcul des
-pièces). Toutes les commandes de calques s'annulent par `layer.restore`.
+pièces). Ce qui est accroché à un mur le suit même sous un calque verrouillé, et une commande
+acceptée s'annule toujours. Toutes les commandes de calques s'annulent par `layer.restore`.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |

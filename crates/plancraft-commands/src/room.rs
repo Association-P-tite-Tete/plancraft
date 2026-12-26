@@ -204,30 +204,33 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
             }
         }
     }
-    // Appareils électriques accrochés aux murs qui ont bougé (S08.1/REQ-09).
-    for (doc, step) in crate::elec::follow_walls(before, after) {
-        steps.push(step);
-        target_doc = Some(doc);
-    }
-    // Équipements de chauffage et de ventilation accrochés aux murs (S19.1).
-    for (doc, step) in crate::hvac::follow_walls(before, after) {
-        steps.push(step);
-        target_doc = Some(doc);
-    }
-    // Objets de bibliothèque adossés aux murs qui ont bougé (S14.4/REQ-08).
-    for (doc, step) in crate::object::follow_walls(before, after) {
-        steps.push(step);
-        target_doc = Some(doc);
-    }
-    // Meubles de cuisine adossés aux murs qui ont bougé (S10.1/REQ-08).
-    for (doc, step) in crate::kitchen::follow_walls(before, after) {
-        steps.push(step);
-        target_doc = Some(doc);
-    }
-    // Désordres rattachés aux murs qui ont bougé (S24.19).
-    for (doc, step) in crate::defect::follow_walls(before, after) {
-        steps.push(step);
-        target_doc = Some(doc);
+    // Annuler remet chaque élément tel qu'il était : rien ne suit un mur en plus.
+    if !after.undoing() {
+        // Appareils électriques accrochés aux murs qui ont bougé (S08.1/REQ-09).
+        for (doc, step) in crate::elec::follow_walls(before, after) {
+            steps.push(step);
+            target_doc = Some(doc);
+        }
+        // Équipements de chauffage et de ventilation accrochés aux murs (S19.1).
+        for (doc, step) in crate::hvac::follow_walls(before, after) {
+            steps.push(step);
+            target_doc = Some(doc);
+        }
+        // Objets de bibliothèque adossés aux murs qui ont bougé (S14.4/REQ-08).
+        for (doc, step) in crate::object::follow_walls(before, after) {
+            steps.push(step);
+            target_doc = Some(doc);
+        }
+        // Meubles de cuisine adossés aux murs qui ont bougé (S10.1/REQ-08).
+        for (doc, step) in crate::kitchen::follow_walls(before, after) {
+            steps.push(step);
+            target_doc = Some(doc);
+        }
+        // Désordres rattachés aux murs qui ont bougé (S24.19).
+        for (doc, step) in crate::defect::follow_walls(before, after) {
+            steps.push(step);
+            target_doc = Some(doc);
+        }
     }
     // Plans de travail qui suivent leurs meubles (S10.2/REQ-04).
     for (doc, step) in crate::worktop::sync(before, after) {
