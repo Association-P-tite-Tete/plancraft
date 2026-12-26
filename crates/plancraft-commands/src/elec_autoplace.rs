@@ -405,7 +405,7 @@ impl<'a> Site<'a> {
         };
         let height = default_height(ElecKind::Switch);
         let free = |s: &Spot| taken.iter().all(|q| q.leaves(s, TIGHT_SPACING));
-        let handle = f.at(positions[0], f.face(side));
+        let handle = crate::elec::finished_point(w, &f, side, positions[0]);
         positions
             .iter()
             .filter_map(|t| self.spot((w, &f, side), *t, 0.0, height))
@@ -621,7 +621,8 @@ impl Planner<'_> {
         let mut spots = Vec::new();
         for d in doors {
             let f = site.frame(d.0);
-            let middle = f.at(d.1.offset + d.1.width / 2.0, f.face(d.2));
+            let middle = d.1.offset + d.1.width / 2.0;
+            let middle = crate::elec::finished_point(d.0, &f, d.2, middle);
             let served = |q: &[f64; 2]| dist(*q, middle) < reach + d.1.width / 2.0;
             if wanted == 0 || controls.iter().any(served) {
                 continue;

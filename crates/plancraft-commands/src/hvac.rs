@@ -315,7 +315,17 @@ pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, I
                 }
             }
             if !prev.is_some_and(|pl| !types_changed && pl.walls == level.walls) {
-                changed |= settle(level, &types, None);
+                let moved: BTreeSet<ProjectId> = level
+                    .hvac
+                    .iter()
+                    .filter(|e| {
+                        e.wall.as_ref().is_some_and(|a| {
+                            crate::elec::wall_changed(prev, level, types_changed, a)
+                        })
+                    })
+                    .map(|e| e.id)
+                    .collect();
+                changed |= settle(level, &types, Some(&moved));
             }
             if !changed {
                 continue;
@@ -659,7 +669,7 @@ fn build(
     Ok((li, e))
 }
 
-fn restore_inverse(doc: String, p: &Project, levels: &[usize]) -> Inverse {
+pub(crate) fn restore_inverse(doc: String, p: &Project, levels: &[usize]) -> Inverse {
     let mut seen = Vec::new();
     for &li in levels {
         if !seen.contains(&li) {

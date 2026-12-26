@@ -597,7 +597,7 @@ pub fn visible_project(p: &Project, phase: Option<ViewPhase>) -> std::borrow::Co
                 .iter()
                 .any(|o| o.id == w.id && o.linings.len() != w.linings.len())
         }) {
-            crate::object::follow_faces(level, &types, |_| true);
+            crate::lining_pose::settle(level, &types, |_| true);
         }
     }
     std::borrow::Cow::Owned(v)

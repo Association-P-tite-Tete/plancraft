@@ -326,5 +326,6 @@ impl Query<Workspace> for LiningList {
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(LiningCreate)?;
     reg.register_mutation(LiningDelete)?;
-    reg.register_query(LiningList)
+    reg.register_query(LiningList)?;
+    crate::lining_pose::register(reg)
 }

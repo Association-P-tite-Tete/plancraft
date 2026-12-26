@@ -348,7 +348,11 @@ pub(crate) fn lining_depth(w: &Wall, side: WallSide, t: f64) -> f64 {
 pub fn room_of(level: &Level, types: &[WallType], d: &ElecDevice) -> Option<ProjectId> {
     let (p, dir) = placement(level, types, d);
     let probe = match &d.wall {
-        Some(_) => [p[0] + dir[0] * ROOM_PROBE, p[1] + dir[1] * ROOM_PROBE],
+        Some(a) => {
+            // Depuis la face actuelle : un appareil resté dans l'isolant garde sa pièce.
+            let q = anchored_point(level, types, a).unwrap_or(p);
+            [q[0] + dir[0] * ROOM_PROBE, q[1] + dir[1] * ROOM_PROBE]
+        }
         None => p,
     };
     level
@@ -375,6 +379,19 @@ pub(crate) fn anchored_point(
     ))
 }
 
+/// Le mur de l'accroche a-t-il changé ou disparu depuis `prev` ? Un élément dont le mur n'a pas
+/// bougé garde sa place, même si un autre mur du niveau change.
+pub(crate) fn wall_changed(
+    prev: Option<&Level>,
+    level: &Level,
+    types_changed: bool,
+    a: &ElecAnchor,
+) -> bool {
+    let of = |l: &'_ Level| l.walls.iter().find(|w| w.id == a.wall_id).cloned();
+    let now = of(level);
+    types_changed || now.is_none() || prev.is_none_or(|pl| of(pl) != now)
+}
+
 /// Suite de toute commande modifiante (REQ-09) : les appareils accrochés aux murs qui ont bougé
 /// suivent leur face ; ceux dont le mur a disparu restent en place, sans accroche. Les appareils
 /// au plafond reprennent la hauteur du plafond à leur point (plafond rampant, hauteur du niveau
@@ -396,7 +413,6 @@ pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, I
                 continue;
             }
             let prev = old.and_then(|o| o.levels.iter().find(|l| l.id == level.id));
-            let walls_moved = prev.is_none_or(|pl| types_changed || pl.walls != level.walls);
             let mut devices = level.electrical_devices.clone();
             for d in devices.iter_mut() {
                 if entry(d.kind).mounting == Mounting::Ceiling {
@@ -407,7 +423,7 @@ pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, I
                     continue;
                 }
                 let Some(a) = &d.wall else { continue };
-                if !walls_moved {
+                if !wall_changed(prev, level, types_changed, a) {
                     continue;
                 }
                 match anchored_point(level, &types, a) {

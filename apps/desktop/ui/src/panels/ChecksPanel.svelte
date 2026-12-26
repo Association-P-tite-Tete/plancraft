@@ -68,6 +68,9 @@
   const PLACEABLE = ["not-drawn", "sockets", "worktop-sockets", "lights", "controls"].map((k) => `elec-check-finding-${k}`);
   let incomplete = $derived(shown.some((f) => PLACEABLE.includes(f.message_key)));
 
+  // Éléments restés dans un doublage : la même commande que l'avertissement propose, annulable.
+  let offFace = $derived(shown.some((f) => f.message_key === "checks-lining-off-face"));
+
   // S18.9 : le profil choisit les règles appliquées ; le contrôle repart avec l'historique.
   const setProfile = (value) => run(api.call("project.regulatory.set", { profile: value || null }));
 
@@ -148,6 +151,11 @@
     {/each}
     {#if incomplete}
       <div class="autoplace"><Autoplace {app} {t} /></div>
+    {/if}
+    {#if offFace}
+      <div class="autoplace">
+        <button type="button" data-lining-refit onclick={() => run(api.call("lining.refit", {}))}>{t("panel-checks-lining-refit")}</button>
+      </div>
     {/if}
     <ChecksList findings={shown} {explained} lang={app.lang} {checked} {t} onPick={pick} onExplain={explain} />
     {#if out?.rules && (!source || source === "rules.check")}

@@ -153,7 +153,7 @@ pub(crate) fn local(c: &Cabinet, p: Point) -> Point {
 }
 
 /// `p` est dans l'emprise de `c`, à `tol` près.
-fn inside(c: &Cabinet, p: Point, tol: f64) -> bool {
+pub(crate) fn inside(c: &Cabinet, p: Point, tol: f64) -> bool {
     let q = local(c, p);
     q[0].abs() <= c.width / 2.0 + tol && q[1].abs() <= c.depth / 2.0 + tol
 }
@@ -728,7 +728,7 @@ pub struct RestoreInput {
     pub worktops: Vec<Worktop>,
 }
 
-fn restore(doc: String, level_id: ProjectId, worktops: Vec<Worktop>) -> Inverse {
+pub(crate) fn restore(doc: String, level_id: ProjectId, worktops: Vec<Worktop>) -> Inverse {
     Inverse::new(
         WorktopRestore::NAME,
         RestoreInput {

@@ -710,7 +710,7 @@ fn mur_double() {
     let v =
         plancraft_commands::phase::visible_project(&p, Some(plancraft_model::ViewPhase::Existing));
     assert!(v.levels[0].walls.iter().all(|w| w.linings.is_empty()));
-    assert!(near([backs(&t, &v)[0], 0.0], 0.0));
+    assert!(near(backs(&t, &v), 0.0));
     assert_eq!(v.levels[0].electrical_devices[0].point, [1000.0, 0.0]);
     assert_eq!(v.levels[0].hvac[0].point, [1500.0, 0.0]);
 
@@ -721,19 +721,113 @@ fn mur_double() {
     assert!(close(&t.device(&before)["point"], 1000.0, 112.5));
 }
 
-/// Projet enregistré quand la pose ignorait les doublages : la prise dans l'isolant revient devant
-/// la plaque à l'ouverture, et sa pièce est trouvée.
+/// Positions en y de ce qui s'adosse au mur du bas : prise, lavabo, meuble, découpe, appareil posé.
+fn depths(p: &plancraft_model::Project) -> [f64; 5] {
+    let l = &p.levels[0];
+    [
+        l.electrical_devices[0].point[1],
+        l.objects[0].point[1],
+        l.cabinets[0].point[1],
+        l.worktops[0].cutouts[0].center[1],
+        l.appliances[0].point[1],
+    ]
+}
+
+impl T {
+    /// Prise, lavabo et meuble d'évier contre le mur du bas.
+    fn bottom_wall(&mut self) {
+        let l0 = self.l0.clone();
+        self.place("socket", [1000.0, 50.0]);
+        self.run(
+            "library.place",
+            json!({"level_id": l0, "item_id": "washbasin", "point": [2000, 250]}),
+        );
+        let cabinet = self.run(
+            "kitchen.cabinet.place",
+            json!({"level_id": l0, "kind": "base", "width_mm": 800, "point": [4000, 300]}),
+        )["cabinet_id"]
+            .clone();
+        let top = self.run("kitchen.worktop.create", json!({"cabinet_ids": [cabinet]}))
+            ["worktop_id"]
+            .clone();
+        self.run(
+            "kitchen.appliance.place",
+            json!({"kind": "sink", "worktop_id": top}),
+        );
+    }
+    fn line_bottom(&mut self) -> Value {
+        let bottom = self.bottom.clone();
+        self.run(
+            "lining.create",
+            json!({"wall_id": bottom, "side": "left", "mode": "glued", "insulation": 100, "board": 12.5}),
+        )["lining_id"]
+            .clone()
+    }
+    fn project(&self) -> plancraft_model::Project {
+        self.ws.docs[&self.doc].project.clone()
+    }
+    fn misplaced(&mut self) -> u64 {
+        self.run("lining.check", json!({}))["issues"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["value"].as_u64().unwrap())
+            .sum()
+    }
+}
+
+fn shifted(a: [f64; 5], by: f64) -> [f64; 5] {
+    a.map(|v| v + by)
+}
+
+fn same(a: [f64; 5], b: [f64; 5]) -> bool {
+    a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-6)
+}
+
+/// La découpe et l'évier suivent leur meuble : doublage ajouté, retiré, mur déplacé, annulation.
+#[test]
+fn evier_suit_son_meuble() {
+    let mut t = T::new();
+    t.bottom_wall();
+    let bare = depths(&t.project());
+    let levels = t.project().levels;
+    let lining = t.line_bottom();
+    assert!(same(depths(&t.project()), shifted(bare, 112.5)));
+    // L'annulation remet le niveau à l'identique, éléments portés compris.
+    t.run("history.undo", json!({}));
+    assert_eq!(t.project().levels, levels);
+    t.run("history.redo", json!({}));
+    assert!(same(depths(&t.project()), shifted(bare, 112.5)));
+    let lined = t.project().levels;
+    t.run("lining.delete", json!({"lining_id": lining}));
+    assert!(same(depths(&t.project()), bare));
+    t.run("history.undo", json!({}));
+    assert_eq!(t.project().levels, lined);
+    t.run("history.redo", json!({}));
+    assert!(same(depths(&t.project()), bare));
+    let bottom = t.bottom.clone();
+    t.run("edit.move", json!({"ids": [bottom], "vector": [0, -200]}));
+    assert!(same(depths(&t.project()), shifted(bare, -200.0)));
+    t.run("history.undo", json!({}));
+    assert!(same(depths(&t.project()), bare));
+    assert_eq!(t.misplaced(), 0);
+}
+
+/// Projet enregistré quand la pose ignorait les doublages : rien ne change à l'ouverture, un
+/// avertissement et `lining.check` le disent, `lining.refit` repose tout et s'annule.
 #[test]
 fn mur_double_ancien_fichier() {
     let mut t = T::new();
-    let bottom = t.bottom.clone();
-    t.place("socket", [1000.0, 50.0]);
-    t.run(
-        "lining.create",
-        json!({"wall_id": bottom, "side": "left", "mode": "glued", "insulation": 100, "board": 12.5}),
-    );
-    let mut p = t.ws.docs[&t.doc].project.clone();
-    p.levels[0].electrical_devices[0].point = [1000.0, 0.0];
+    t.bottom_wall();
+    let bare = depths(&t.project());
+    t.line_bottom();
+    let mut p = t.project();
+    let l = &mut p.levels[0];
+    l.electrical_devices[0].point[1] = bare[0];
+    l.objects[0].point[1] = bare[1];
+    l.cabinets[0].point[1] = bare[2];
+    l.worktops[0].cutouts[0].center[1] = bare[3];
+    l.appliances[0].point[1] = bare[4];
     let bytes = plancraft_model::write_archive(
         &p,
         &Default::default(),
@@ -747,8 +841,95 @@ fn mur_double_ancien_fichier() {
         .reg
         .execute("project.open", json!({"path": path}), &mut t.ws);
     std::fs::remove_file(&path).unwrap();
-    t.doc = out.unwrap().output["doc"].as_str().unwrap().to_owned();
-    let d = t.devices(json!({})).remove(0);
-    assert!(close(&d["point"], 1000.0, 112.5), "{d}");
-    assert_eq!(d["room_id"], json!(t.living));
+    let out = out.unwrap().output;
+    assert_eq!(out["warnings"][0]["code"], "poses_off_face", "{out}");
+    assert_eq!(out["warnings"][0]["params"]["count"], 3);
+    t.doc = out["doc"].as_str().unwrap().to_owned();
+    assert_eq!(depths(&t.project()), bare);
+    // La pièce de la prise est trouvée quand même.
+    assert_eq!(t.devices(json!({}))[0]["room_id"], json!(t.living));
+    assert_eq!(t.misplaced(), 3);
+    // Un autre mur qui change ne les fait pas sauter.
+    let partition = t.partition.clone();
+    t.run(
+        "wall.update",
+        json!({"wall_id": partition, "thickness": 120}),
+    );
+    assert_eq!(depths(&t.project()), bare);
+    let found = t.run("checks.run", json!({"sources": ["lining.check"]}))["findings"].clone();
+    assert_eq!(found[0]["message_key"], "checks-lining-off-face");
+    assert_eq!(found[0]["object_ids"].as_array().unwrap().len(), 3);
+
+    let out = t.run("lining.refit", json!({}));
+    assert_eq!(out["moved"].as_array().unwrap().len(), 3);
+    assert!(same(depths(&t.project()), shifted(bare, 112.5)));
+    assert_eq!(t.misplaced(), 0);
+    t.run("history.undo", json!({}));
+    assert_eq!(depths(&t.project()), bare);
+    t.run("history.redo", json!({}));
+    assert_eq!(t.run("lining.refit", json!({}))["moved"], json!([]));
+}
+
+/// Variantes : un élément propre à une variante, alors que le doublage change dans la principale,
+/// est signalé et se repose, dans les deux sens ; l'autre variante ne bouge pas.
+#[test]
+fn mur_double_variantes() {
+    for lined_first in [false, true] {
+        let mut t = T::new();
+        t.bottom_wall();
+        let bare = depths(&t.project());
+        let main = t.project().id;
+        let lining = lined_first.then(|| t.line_bottom());
+        let c = t.run("variant.create", json!({"name": "C"}))["variant_id"].clone();
+        t.run("variant.switch", json!({"variant_id": c}));
+        let id = t.devices(json!({}))[0]["device_id"].clone();
+        t.run(
+            "elec.update",
+            json!({"device_id": id, "point": [1200, 120]}),
+        );
+        t.run("variant.switch", json!({"variant_id": main}));
+        match lining {
+            Some(l) => {
+                t.run("lining.delete", json!({"lining_id": l}));
+            }
+            None => {
+                t.line_bottom();
+            }
+        }
+        let shown = depths(&t.project());
+        assert_eq!(t.misplaced(), 0);
+        t.run("variant.switch", json!({"variant_id": c}));
+        assert_eq!(t.misplaced(), 1, "doublé d'abord : {lined_first}");
+        t.run("lining.refit", json!({}));
+        assert_eq!(t.misplaced(), 0);
+        let y = if lined_first { 0.0 } else { 112.5 };
+        assert_eq!(t.devices(json!({}))[0]["point"], json!([1200.0, y]));
+        t.run("variant.switch", json!({"variant_id": main}));
+        assert_eq!(depths(&t.project()), shown);
+        assert!(same(shown, shifted(bare, y)));
+    }
+}
+
+/// Le projet d'exemple n'a rien à reposer, et le contrôle comme la correction refusent un niveau
+/// inconnu.
+#[test]
+fn exemple_bien_pose() {
+    let mut t = T::new();
+    let out = t
+        .reg
+        .execute("sample.open", json!({"sample": "townhouse"}), &mut t.ws)
+        .unwrap()
+        .output;
+    assert!(
+        !out.to_string().contains("poses_off_face"),
+        "{}",
+        out["warnings"]
+    );
+    t.doc = out["doc"].as_str().unwrap().to_owned();
+    assert_eq!(t.run("lining.check", json!({}))["issues"], json!([]));
+    for name in ["lining.check", "lining.refit"] {
+        let input = json!({"doc": t.doc, "level_id": t.living});
+        let e = t.reg.execute(name, input, &mut t.ws).unwrap_err();
+        assert_eq!(e.code, "level_not_found");
+    }
 }

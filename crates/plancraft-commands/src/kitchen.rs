@@ -548,7 +548,7 @@ pub struct RestoreInput {
     pub cabinets: Vec<Cabinet>,
 }
 
-fn restore(doc: String, level_id: ProjectId, cabinets: Vec<Cabinet>) -> Inverse {
+pub(crate) fn restore(doc: String, level_id: ProjectId, cabinets: Vec<Cabinet>) -> Inverse {
     Inverse::new(
         KitchenRestore::NAME,
         RestoreInput {
@@ -576,25 +576,41 @@ pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, I
             if prev.is_some_and(|pl| !types_changed && pl.walls == level.walls) {
                 continue;
             }
-            let mut cabinets = level.cabinets.clone();
-            for c in cabinets.iter_mut() {
-                let Some(a) = &c.wall else { continue };
-                match on_face(level, &types, a, c.depth) {
-                    Some((center, rotation)) => {
-                        c.point = center;
-                        c.rotation_deg = rotation;
-                    }
-                    None => c.wall = None,
-                }
+            let moved: Vec<ProjectId> = level
+                .cabinets
+                .iter()
+                .filter(|c| {
+                    c.wall
+                        .as_ref()
+                        .is_some_and(|a| crate::elec::wall_changed(prev, level, types_changed, a))
+                })
+                .map(|c| c.id)
+                .collect();
+            let old = (
+                level.cabinets.clone(),
+                level.worktops.clone(),
+                level.appliances.clone(),
+            );
+            crate::lining_pose::settle_cabinets(level, &types, |id| moved.contains(&id));
+            let Some(prev) = prev else { continue };
+            let mut push = |step| steps.push((name.clone(), step));
+            if level.cabinets != old.0 {
+                push(restore(name.clone(), prev.id, prev.cabinets.clone()));
             }
-            if cabinets == level.cabinets {
-                continue;
-            }
-            level.cabinets = cabinets;
-            if let Some(prev) = prev {
-                steps.push((
+            // Découpes et appareils posés qui ont suivi leur meuble.
+            if level.worktops != old.1 {
+                push(crate::worktop::restore(
                     name.clone(),
-                    restore(name.clone(), prev.id, prev.cabinets.clone()),
+                    prev.id,
+                    prev.worktops.clone(),
+                ));
+            }
+            if level.appliances != old.2 {
+                push(crate::appliance::restore(
+                    name.clone(),
+                    prev.id,
+                    prev.appliances.clone(),
+                    None,
                 ));
             }
         }
