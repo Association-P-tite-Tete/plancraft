@@ -2,16 +2,80 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Crée une lucarne (jacobine, capucine, rampante ou chien-assis) qui perce un pan de toiture.",
   "errors": [
+    "bay_out_of_dormer",
     "command_not_found",
     "doc_not_found",
     "dormer_out_of_plane",
+    "facade_wall_not_found",
     "invalid_input",
     "invalid_slope",
     "no_exterior_walls",
+    "opening_out_of_wall",
+    "opening_overlap",
     "roof_not_found"
   ],
   "input": {
     "$defs": {
+      "BayInput": {
+        "additionalProperties": false,
+        "description": "Baie d'une lucarne pendante (S15.6/REQ-02) ; ses autres réglages se changent ensuite par\n`opening.update`.",
+        "properties": {
+          "height_mm": {
+            "description": "Hauteur de baie, en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "kind": {
+            "$ref": "#/$defs/BayKind",
+            "description": "`window` ou `door` (porte-fenêtre)."
+          },
+          "opening_id": {
+            "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sill_mm": {
+            "description": "Allège d'une fenêtre depuis le plancher fini, en mm (950 par défaut).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "width_mm": {
+            "description": "Largeur de tableau, en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "width_mm",
+          "height_mm"
+        ],
+        "type": "object"
+      },
+      "BayKind": {
+        "description": "Nature de la baie d'une lucarne pendante.",
+        "oneOf": [
+          {
+            "const": "window",
+            "description": "Fenêtre : un vantail, deux à partir de 1 m de large.",
+            "type": "string"
+          },
+          {
+            "const": "door",
+            "description": "Porte-fenêtre, sans allège.",
+            "type": "string"
+          }
+        ]
+      },
       "DormerKind": {
         "description": "Forme d'une lucarne (S15.1).",
         "oneOf": [
@@ -36,11 +100,38 @@
             "type": "string"
           }
         ]
+      },
+      "DormerPlacement": {
+        "description": "Pose d'une lucarne (S15.6).",
+        "oneOf": [
+          {
+            "const": "roof",
+            "description": "Posée sur le pan, à sa position.",
+            "type": "string"
+          },
+          {
+            "const": "hanging",
+            "description": "Pendante : façade au nu extérieur du mur de façade, qui monte jusqu'à elle.",
+            "type": "string"
+          }
+        ]
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
+      "bay": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/BayInput"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Baie d'une lucarne pendante, créée dans le mur, au milieu de la lucarne.",
+        "x-plancraft-mode": "simple"
+      },
       "doc": {
         "description": "Document visé.",
         "type": "string",
@@ -64,6 +155,18 @@
       "kind": {
         "$ref": "#/$defs/DormerKind",
         "description": "`gable` (jacobine), `shed` (rampante), `reverse` (chien-assis) ou `hip` (capucine).",
+        "x-plancraft-mode": "simple"
+      },
+      "placement": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/DormerPlacement"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "`roof` (défaut) : façade posée sur le pan, à `position`. `hanging` : lucarne pendante, sa\nfaçade se met au nu extérieur du mur de façade, qui monte jusqu'à elle.",
         "x-plancraft-mode": "simple"
       },
       "plane_id": {
@@ -125,6 +228,14 @@
       "dormer_id": {
         "format": "uuid",
         "type": "string"
+      },
+      "opening_id": {
+        "description": "Baie créée dans le mur avec une lucarne pendante.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
       }
     },
     "required": [

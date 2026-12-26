@@ -596,28 +596,34 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
     out
 }
 
-/// Surface d'une ouverture dans la hauteur du mur, en m².
-fn opening_area(w: &Wall, o: &plancraft_model::Opening) -> f64 {
+/// Surface d'une ouverture dans la hauteur `height` du mur à son droit, en m².
+fn opening_area(o: &plancraft_model::Opening, height: f64) -> f64 {
     if o.arch.is_some() {
         // Haut cintré (S03.6) : rectangle sous les naissances plus le segment de l'arc.
         return o.face_area() / 1e6;
     }
-    let h = (o.head_height().min(w.height) - o.sill.max(0.0)).max(0.0);
+    let h = (o.head_height().min(height) - o.sill.max(0.0)).max(0.0);
     o.width * h / 1e6
 }
 
-/// Surface des vides à déduire sur `[t1, t2]` le long du mur (vides au-delà du seuil).
-fn deducted(w: &Wall, span: [f64; 2], threshold: Option<f64>) -> f64 {
+/// Surface des vides à déduire sur `[t1, t2]` le long du mur (vides au-delà du seuil), `height`
+/// donnant la hauteur du mur au droit d'une baie.
+fn deducted(
+    w: &Wall,
+    span: [f64; 2],
+    threshold: Option<f64>,
+    height: &dyn Fn(&plancraft_model::Opening) -> f64,
+) -> f64 {
     let Some(min) = threshold else {
         return 0.0;
     };
     w.openings
         .iter()
-        .filter(|o| opening_area(w, o) > min + 1e-9)
+        .filter(|o| opening_area(o, height(o)) > min + 1e-9)
         .map(|o| {
             let [s, e] = o.span();
             let overlap = (e.min(span[1]) - s.max(span[0])).max(0.0);
-            opening_area(w, o) * overlap / o.width.max(f64::MIN_POSITIVE)
+            opening_area(o, height(o)) * overlap / o.width.max(f64::MIN_POSITIVE)
         })
         .sum()
 }
@@ -634,7 +640,12 @@ fn wall_lines(c: &Ctx<'_>, level: &Level, w: &Wall) -> Vec<Line> {
     let threshold = c.rule(category).and_then(|r| r.deduct_openings_over_m2);
     // Contour découpé ou élevé par la toiture pour un mur attaché (S03.10/REQ-05).
     let gross = crate::wall_roof::face_area(p, level, w) / 1e6;
-    let face = (gross - deducted(w, [0.0, len], threshold)).max(0.0);
+    // Une baie qui monte dans une lucarne pendante perce aussi le mur prolongé (S15.6/REQ-05).
+    let rises = crate::wall_roof::rises(p, level, w.id);
+    let raised = |o: &plancraft_model::Opening| {
+        crate::wall_roof::height_over(level.elevation, w, &rises, o.span())
+    };
+    let face = (gross - deducted(w, [0.0, len], threshold, &raised)).max(0.0);
     for (i, b) in w.bands(&p.wall_types).iter().enumerate() {
         out.extend(c.line(
             level,
@@ -651,8 +662,9 @@ fn wall_lines(c: &Ctx<'_>, level: &Level, w: &Wall) -> Vec<Line> {
     let lthreshold = c.rule("lining").and_then(|r| r.deduct_openings_over_m2);
     for l in &w.linings {
         let span = [l.from.unwrap_or(0.0).max(0.0), l.to.unwrap_or(len).min(len)];
-        let area = ((span[1] - span[0]).max(0.0) * w.height / 1e6 - deducted(w, span, lthreshold))
-            .max(0.0);
+        let area = ((span[1] - span[0]).max(0.0) * w.height / 1e6
+            - deducted(w, span, lthreshold, &|_| w.height))
+        .max(0.0);
         let room = material::room_facing(p, level, w, l.side);
         for (k, (m, _)) in l.layers().iter().enumerate() {
             if *m == "air" {
@@ -896,6 +908,30 @@ fn rooms_hash(level: &Level) -> u64 {
     h.finish()
 }
 
+/// Toitures dont dépendent des murs du niveau, avec les murs qui les portent : celles que suivent
+/// des murs attachés (S03.10), où qu'elles soient, et celles qui ont une lucarne pendante (S15.6).
+/// `None` si aucun mur n'en dépend.
+fn wall_roofs_hash(p: &Project, level: &Level) -> Option<u64> {
+    let mut h = DefaultHasher::new();
+    let mut any = false;
+    for l in &p.levels {
+        let used = |r: &&plancraft_model::Roof| {
+            level.roof_attachments.iter().any(|a| a.roof_id == r.id)
+                || (l.id == level.id
+                    && r.dormers
+                        .iter()
+                        .any(|d| d.placement == plancraft_model::DormerPlacement::Hanging))
+        };
+        let roofs: Vec<_> = l.roofs.iter().filter(used).collect();
+        if !roofs.is_empty() {
+            any = true;
+            hash_of(&(l.elevation, roofs, &l.walls), &mut h);
+        }
+    }
+    hash_of(&level.roof_attachments, &mut h);
+    any.then(|| h.finish())
+}
+
 /// Toutes les lignes du projet, par le cache.
 pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
     let c = Ctx { p, rules };
@@ -932,12 +968,14 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
     for level in &p.levels {
         let rooms = rooms_hash(level);
         let plan = walls_plan_hash(level);
+        let wall_roofs = wall_roofs_hash(p, level);
         let lvl = |h: &mut DefaultHasher| hash_of(&(level.id, level.elevation), h);
         for w in &level.walls {
             let k = key(&|h| {
                 lvl(h);
                 hash_of(w, h);
                 rooms.hash(h);
+                wall_roofs.hash(h);
                 hash_of(&p.lots, h);
             });
             cached(w.id, k, &|| wall_lines(&c, level, w), &mut out);

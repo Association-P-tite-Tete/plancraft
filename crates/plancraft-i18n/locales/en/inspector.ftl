@@ -180,3 +180,4 @@ inspector-value-interior = Interior wall
 inspector-value-custom = Custom
 inspector-value-portrait = Portrait
 inspector-value-landscape = Landscape
+inspector-field-placement = Placement

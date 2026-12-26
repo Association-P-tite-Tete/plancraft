@@ -507,7 +507,8 @@ pub struct Workspace {
     /// Opérations de l'historique en cours de rétablissement ou de rejeu : déjà acceptées, elles
     /// ne repassent pas un contrôle ajouté depuis.
     replaying: bool,
-    /// Une annulation est en cours.
+    /// Annulation en cours : chaque étape remet une part d'un état déjà accepté, l'état n'est
+    /// complet qu'à la dernière.
     undoing: bool,
     /// Presse-papiers de session (S01.9) : dernier extrait copié par `edit.copy`, jamais
     /// enregistré.
@@ -582,17 +583,8 @@ impl Workspace {
         self.replaying
     }
 
-    /// Exécute `f` comme un rétablissement ou un rejeu.
-    pub(crate) fn as_replay<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
-        let before = std::mem::replace(&mut self.replaying, true);
-        let out = f(self);
-        self.replaying = before;
-        out
-    }
-
-    /// Une opération est en train d'être annulée : le projet revient exactement à son état d'avant,
-    /// sans contrôle du verrou ni recalcul de ce qui suit un mur (les étapes le remettent).
-    pub(crate) fn undoing(&self) -> bool {
+    /// La commande en cours annule une opération.
+    pub fn undoing(&self) -> bool {
         self.undoing
     }
 
@@ -601,6 +593,14 @@ impl Workspace {
         let before = std::mem::replace(&mut self.undoing, true);
         let out = f(self);
         self.undoing = before;
+        out
+    }
+
+    /// Exécute `f` comme un rétablissement ou un rejeu.
+    pub(crate) fn as_replay<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+        let before = std::mem::replace(&mut self.replaying, true);
+        let out = f(self);
+        self.replaying = before;
         out
     }
 
