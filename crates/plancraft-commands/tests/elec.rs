@@ -856,6 +856,12 @@ fn mur_double_ancien_fichier() {
         json!({"wall_id": partition, "thickness": 120}),
     );
     assert_eq!(depths(&t.project()), bare);
+    // Déplacer leur mur les repose ; l'annuler remet chacun où il était, l'avertissement compris.
+    let bottom = t.bottom.clone();
+    t.run("edit.move", json!({"ids": [bottom], "vector": [0, -200]}));
+    assert_eq!(t.misplaced(), 0);
+    t.run("history.undo", json!({}));
+    assert_eq!(depths(&t.project()), bare);
     let found = t.run("checks.run", json!({"sources": ["lining.check"]}))["findings"].clone();
     assert_eq!(found[0]["message_key"], "checks-lining-off-face");
     assert_eq!(found[0]["object_ids"].as_array().unwrap().len(), 3);

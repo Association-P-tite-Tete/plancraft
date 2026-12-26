@@ -708,7 +708,7 @@ Son contour s'arrête sur les murs voisins et les doublages plus anciens (angle 
 
 - En bref : entrée `{doc, level_id?}` ; repose sur la face finie les éléments que `lining.check` signale, le long du mur au même endroit ; les découpes de plan de travail et les appareils portés par un meuble le suivent ; sortie `{moved}` ; une seule annulation remet tout
 - Seule la variante courante change
-- Erreurs : `doc_not_found`, `level_not_found`
+- Erreurs : `doc_not_found`, `level_not_found`, `layer_locked` si un des éléments est sur un calque verrouillé
 
 # Domaine room : Pièces
 

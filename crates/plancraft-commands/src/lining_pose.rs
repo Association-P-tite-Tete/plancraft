@@ -310,7 +310,7 @@ impl CommandInfo for LiningRefit {
     type Output = RefitOutput;
     const NAME: &'static str = "lining.refit";
     const SUMMARY_KEY: &'static str = "lining-refit-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found"];
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found", "layer_locked"];
     const EXAMPLES: &'static [Example] = &[Example {
         input: r#"{"doc": "doc-1"}"#,
         output: r#"{"moved": []}"#,
