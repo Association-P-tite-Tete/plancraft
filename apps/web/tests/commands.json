@@ -452,6 +452,7 @@
     "view.restore",
     "view.save",
     "view.set_ghost_level",
+    "view.show_level",
     "view.update",
     "view.visibility.get",
     "view.visibility.set",

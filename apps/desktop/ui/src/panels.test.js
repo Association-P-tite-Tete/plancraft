@@ -68,6 +68,29 @@ describe("inspecteur", () => {
     expect(backend.calls).toContainEqual(["ui_set_property", { field: "start", value: [0, 150] }]);
   });
 
+  it("signale un toit dessiné autrement que réglé et dit quoi faire (S15.1)", async () => {
+    // Un toit choisi n'a pas de formulaire dans l'inspecteur.
+    const s = appState({ inspector: null });
+    const roof_id = "11111111-2222-4333-8444-555555555555";
+    s.levels.roof = {
+      available: true,
+      shown: false,
+      notices: [{ roof_id, level_name: "Étage", selected: true, warnings: ["roof_simplified", "roof_sides_ignored"] }],
+    };
+    const b = fakeBackend(s);
+    setBackend(b);
+    const side = render(App, { panel: "side" });
+    await waitFor(() => expect(side.container.querySelectorAll("[data-roof-notice]")).toHaveLength(1));
+    expect(side.container.querySelector("[data-roof-notice]").dataset.roofNotice).toBe("levels-notice-roof-sides-ignored");
+    expect(side.container.querySelector(".inspector").textContent).not.toContain("Cet objet n'a pas de propriété");
+    const bar = render(App, { panel: "status" });
+    await waitFor(() => expect(bar.container.querySelector("[data-roof-alert]")).toBeTruthy());
+    await fireEvent.click(bar.container.querySelector("[data-roof-alert]"));
+    const input = { object_ids: [roof_id], mode: "replace" };
+    await waitFor(() => expect(b.calls).toContainEqual(["ui_call", { command: "selection.set", args: input }]));
+    await waitFor(() => expect(b.calls.some(([, x]) => x?.command === "ui.layout.set")).toBe(true));
+  });
+
   it("sans sélection, l'inspecteur le dit (REQ-07)", async () => {
     setBackend(fakeBackend(appState({ inspector: null, selection_count: 0 })));
     render(App, { panel: "side" });

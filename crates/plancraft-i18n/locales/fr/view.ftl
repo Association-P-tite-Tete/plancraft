@@ -1,6 +1,7 @@
 # Catalogue français (langue source), domaine « view ». Format Fluent : clé = texte, variables { $nom }.
 
 view-plan-set-summary = Règle la vue plan : niveau affiché ou plan de toiture, hauteur de coupe, style, échelle, grille.
+view-show-level-summary = Montre un autre niveau ou le plan de toiture, sans modifier le projet.
 view-get-summary = Décrit la vue plan : niveau, style, échelle, centre, zoom, partie visible, pas de grille.
 view-save-summary = Enregistre une vue nommée (niveau, calques visibles, phase, échelle, style, cadrage), à partir d'une vue ouverte.
 view-update-summary = Modifie le nom ou les réglages d'une vue enregistrée.

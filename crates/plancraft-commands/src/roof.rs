@@ -113,20 +113,17 @@ pub(crate) fn geometry(p: &Project, level: &Level, r: &Roof) -> Result<RoofGeome
     })
 }
 
-/// Avertissements d'une toiture calculée : `roof_simplified` si le contour n'est pas un
-/// rectangle (REQ-08).
-fn warnings(g: &RoofGeometry) -> Vec<String> {
+/// Avertissements d'une toiture calculée : `roof_simplified` si elle est posée sur le rectangle
+/// englobant (S15.4/REQ-08), avec `roof_sides_ignored` si elle avait des réglages par côté ;
+/// lucarnes et fenêtres écartées (hors de leur pan après un changement des murs ou des pans).
+fn warnings(g: &RoofGeometry, r: &Roof) -> Vec<String> {
+    let mut w: Vec<String> = Vec::new();
     if g.simplified {
-        vec!["roof_simplified".into()]
-    } else {
-        Vec::new()
+        w.push("roof_simplified".into());
+        if !r.edges.is_empty() {
+            w.push("roof_sides_ignored".into());
+        }
     }
-}
-
-/// Avertissements d'une toiture calculée, avec les lucarnes et fenêtres écartées (hors de leur
-/// pan après un changement des murs ou des pans).
-fn all_warnings(g: &RoofGeometry, r: &Roof) -> Vec<String> {
-    let mut w = warnings(g);
     if g.dormers.len() < r.dormers.len() {
         w.push("dormer_out_of_plane".into());
     }
@@ -134,6 +131,33 @@ fn all_warnings(g: &RoofGeometry, r: &Roof) -> Vec<String> {
         w.push("opening_out_of_plane".into());
     }
     w
+}
+
+/// Toiture dont le dessin s'écarte des réglages, à signaler dans l'interface.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct RoofNotice {
+    pub roof_id: ProjectId,
+    pub level_name: String,
+    /// Mêmes codes que `computed.warnings` de `roof.list`, jamais vide.
+    pub warnings: Vec<String>,
+}
+
+/// Toitures du projet qui ont un avertissement, du premier niveau au dernier.
+pub fn notices(p: &Project) -> Vec<RoofNotice> {
+    let roofs = p
+        .levels
+        .iter()
+        .flat_map(|l| l.roofs.iter().map(move |r| (l, r)));
+    roofs
+        .filter_map(|(l, r)| {
+            let warnings = warnings(&compute(p, l, r).ok()?, r);
+            (!warnings.is_empty()).then(|| RoofNotice {
+                roof_id: r.id,
+                level_name: l.name.clone(),
+                warnings,
+            })
+        })
+        .collect()
 }
 
 pub(crate) fn restore_inverse(doc: String, level: &Level) -> Inverse {
@@ -152,7 +176,9 @@ pub(crate) fn restore_inverse(doc: String, level: &Level) -> Inverse {
 pub struct RoofOutput {
     pub roof_id: ProjectId,
     /// `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant
-    /// orienté.
+    /// orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ;
+    /// `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas
+    /// dessinée.
     pub warnings: Vec<String>,
 }
 
@@ -243,13 +269,14 @@ impl Mutation<Workspace> for RoofGenerate {
         };
         check(Self::NAME, &roof)?;
         let g = geometry(p, &p.levels[li], &roof)?;
+        let warnings = warnings(&g, &roof);
         let level = &mut p.levels[li];
         let inverse = restore_inverse(input.doc, level);
         level.roofs.push(roof);
         Ok(Done {
             output: RoofOutput {
                 roof_id: id,
-                warnings: warnings(&g),
+                warnings,
             },
             inverse,
         })
@@ -341,13 +368,14 @@ impl Mutation<Workspace> for RoofUpdate {
         r.base_height = input.base_height.or(r.base_height);
         check(Self::NAME, &r)?;
         let g = geometry(p, &p.levels[li], &r)?;
+        let warnings = warnings(&g, &r);
         let level = &mut p.levels[li];
         let inverse = restore_inverse(input.doc, level);
         level.roofs[ri] = r;
         Ok(Done {
             output: RoofOutput {
                 roof_id: input.roof_id,
-                warnings: warnings(&g),
+                warnings,
             },
             inverse,
         })
@@ -527,7 +555,7 @@ pub struct RoofComputed {
     /// Charpente calculée (S15.2), si la toiture en a une.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub framing: Option<ListedFraming>,
-    /// `roof_simplified`, `dormer_out_of_plane`, `opening_out_of_plane`.
+    /// `roof_simplified`, `roof_sides_ignored`, `dormer_out_of_plane`, `opening_out_of_plane`.
     pub warnings: Vec<String>,
 }
 
@@ -643,7 +671,7 @@ impl RoofComputed {
                     warnings,
                 }
             }),
-            warnings: all_warnings(g, r),
+            warnings: warnings(g, r),
         }
     }
 }
@@ -861,7 +889,7 @@ impl Mutation<Workspace> for RoofEdgeSet {
         Ok(Done {
             output: RoofOutput {
                 roof_id: input.roof_id,
-                warnings: all_warnings(&g, r),
+                warnings: warnings(&g, r),
             },
             inverse,
         })
@@ -936,7 +964,7 @@ impl Mutation<Workspace> for RoofPlaneUpdate {
         Ok(Done {
             output: RoofOutput {
                 roof_id: input.roof_id,
-                warnings: all_warnings(&g, r),
+                warnings: warnings(&g, r),
             },
             inverse,
         })
