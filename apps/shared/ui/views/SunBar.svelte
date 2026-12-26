@@ -140,6 +140,8 @@
   .sunband { container-type: inline-size; }
   .sun { display: flex; align-items: center; gap: var(--space-m); height: 44px; box-sizing: border-box; padding: 0 var(--space-l); overflow-x: auto; white-space: nowrap; background: var(--surface-panel); border-bottom: 1px solid var(--line); }
   .title { font-weight: 600; }
+  /* Vide, le champ garde sa place : WebKit le réduirait sinon de moitié. */
+  [data-sun-date] { flex: none; min-width: 8.5em; }
   .hours { flex: 1 1 200px; min-width: 100px; }
   .clock { min-width: 3.2em; font-variant-numeric: tabular-nums; }
   .missing, .unset { color: var(--muted); }
@@ -154,7 +156,7 @@
   @container (max-width: 480px) {
     .sun { flex-wrap: wrap; align-content: center; gap: 0 var(--space-s); padding: 0 var(--space-m); overflow: hidden; font-size: 12px; }
     .title, .missing { display: none; }
-    [data-sun-date] { width: 7em; height: 20px; padding: 0 2px; }
+    [data-sun-date] { width: 7em; min-width: 0; height: 20px; padding: 0 2px; }
     [data-sun-date]::-webkit-calendar-picker-indicator { display: none; }
     .hours { order: 1; flex: 1 0 100%; height: 20px; margin: 0; }
     button { min-height: 20px; padding: 0 2px; }
