@@ -121,6 +121,8 @@ pub struct PlanCraftServer {
     codec: Arc<rmcp::model::RequestStateCodec>,
     /// Prévenu après chaque appel d'outil (application de bureau, S14.1/REQ-14).
     observer: Option<Observer>,
+    /// Appelé avant chaque commande, espace de travail déjà verrouillé.
+    before: Option<Before>,
 }
 
 /// Issue d'un appel d'outil, pour un observateur (journal des commandes de l'application).
@@ -138,6 +140,9 @@ pub enum CallOutcome {
 
 /// Observateur des appels d'outils : nom de l'outil et issue.
 pub type Observer = Arc<dyn Fn(&str, CallOutcome) + Send + Sync>;
+
+/// Préparation d'une commande : son nom et l'espace de travail où elle va s'exécuter.
+pub type Before = Arc<dyn Fn(&str, &mut Workspace) + Send + Sync>;
 
 impl PlanCraftServer {
     /// Serveur sur le registre complet et un espace de travail neuf.
@@ -171,12 +176,19 @@ impl PlanCraftServer {
             task_ttl_ms,
             codec,
             observer: None,
+            before: None,
         }
     }
 
     /// Prévient `observer` après chaque appel d'outil.
     pub fn with_observer(mut self, observer: Observer) -> Self {
         self.observer = Some(observer);
+        self
+    }
+
+    /// Appelle `before` avant chaque commande : l'application y termine un geste en cours.
+    pub fn with_before(mut self, before: Before) -> Self {
+        self.before = Some(before);
         self
     }
 
@@ -205,13 +217,22 @@ impl PlanCraftServer {
         self.workspace.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    /// Espace de travail prêt pour la commande `name`.
+    fn ws_for(&self, name: &str) -> MutexGuard<'_, Workspace> {
+        let mut ws = self.ws();
+        if let Some(before) = &self.before {
+            before(name, &mut ws);
+        }
+        ws
+    }
+
     /// Exécute une commande du registre avec l'origine `mcp`.
     pub fn execute(&self, name: &str, input: Value) -> Result<Value, CommandError> {
         interface_only(name)?;
         if name == ASK {
             return self.ask_assistant(input, None);
         }
-        let mut ws = self.ws();
+        let mut ws = self.ws_for(name);
         self.registry
             .execute_from(name, input, &mut ws, Origin::Mcp)
             .map(|o| o.output)
@@ -228,7 +249,7 @@ impl PlanCraftServer {
         if name == ASK {
             return self.ask_assistant(input, Some(progress));
         }
-        let mut ws = self.ws();
+        let mut ws = self.ws_for(name);
         ws.set_progress(Some(progress));
         let result = self
             .registry
@@ -401,7 +422,7 @@ impl PlanCraftServer {
                 return self.error_result(name, &e).map(Into::into);
             }
         };
-        let mut ws = self.ws();
+        let mut ws = self.ws_for(name);
         let mut answers = Default::default();
         let mut notice = None;
         if let Some(sealed) = request_state {

@@ -3,6 +3,7 @@
   // matières, image HD, et « Tout » pour revenir à la maison entière. L'état vient de
   // `view.3d.get`, chaque geste passe par `view.3d.mode`. Niveaux et coupe ouvrent leurs réglages
   // dans la même bande : au bureau, rien ne peut dépasser sur la vue.
+  import { tick } from "svelte";
   import Icon from "../Icon.svelte";
   import { latest } from "./latest.js";
 
@@ -25,6 +26,7 @@
   /** Hauteur en cours de glisser ; `null` : celle de la vue. */
   let moving = $state(null);
 
+  let row = $state();
   let off = $derived(disabled || idle || !view);
   let shown = $derived(view?.visible_levels ?? null);
   let cut = $derived(view?.cut_height_mm ?? null);
@@ -36,6 +38,16 @@
   const set = (input) => send({ view_id: view.view_id, ...input });
   const isShown = (id) => !shown || shown.includes(id);
 
+  /** Ouvre (`levels`, `cut`) ou ferme (`null`) un réglage : le bouton pressé disparaît, le foyer
+   *  du clavier passe au premier réglage, ou revient au bouton d'origine. */
+  async function show(next) {
+    const from = open;
+    open = next;
+    await tick();
+    const to = next ? "[data-view3d-level], [data-view3d-cut]" : `[data-view3d-tool="${from}"]`;
+    row?.querySelector(to)?.focus();
+  }
+
   function toggleLevel(id) {
     const all = levels.map((l) => l.level_id);
     const next = all.filter((x) => (x === id ? !isShown(x) : isShown(x)));
@@ -44,12 +56,12 @@
 
   function toggleCut() {
     if (cut !== null) {
-      open = null;
       moving = null;
       set({ cut_height_mm: null });
+      show(null);
       return;
     }
-    open = "cut";
+    show("cut");
     // Départ utile : 1,20 m au-dessus du plus haut niveau montré, hauteur de coupe habituelle.
     const seen = levels.filter((l) => isShown(l.level_id));
     const top = Math.max(range[0], ...seen.map((l) => l.elevation ?? 0));
@@ -100,9 +112,9 @@
 {/snippet}
 
 <div class="tools3d" role="group" aria-label={t("views-3d-tools")} data-view3d-tools>
-  <div class="row">
+  <div class="row" bind:this={row}>
     {#if open && !off}
-      <button type="button" class="back" data-view3d-back title={t("views-3d-back")} aria-label={t("views-3d-back")} onclick={() => (open = null)}>
+      <button type="button" class="back" data-view3d-back title={t("views-3d-back")} aria-label={`${t(`views-3d-${open}`)}, ${t("views-3d-back")}`} onclick={() => show(null)}>
         <span class="chev" aria-hidden="true"><Icon id="chev" size={14} /></span>
         <span class="name">{t(`views-3d-${open}`)}</span>
       </button>
@@ -131,8 +143,8 @@
     {:else}
       {@render tool("all", "cube", whole, everything)}
       {@render tool("roof", "roof", view?.show_roof ?? true, () => set({ show_roof: !view.show_roof }))}
-      {@render tool("levels", "levels", !!shown, () => (open = "levels"), shown ? `${shown.length}/${levels.length}` : undefined)}
-      {@render tool("cut", "section", cut !== null, () => (cut === null ? toggleCut() : (open = "cut")))}
+      {@render tool("levels", "levels", !!shown, () => show("levels"), shown ? `${shown.length}/${levels.length}` : undefined)}
+      {@render tool("cut", "section", cut !== null, () => (cut === null ? toggleCut() : show("cut")))}
       {@render tool("walk", "eye", walking, toggleWalk)}
       {@render tool("materials", "brush", undefined, materials)}
       {@render tool("image", "camera", undefined, image)}

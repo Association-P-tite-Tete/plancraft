@@ -17,6 +17,8 @@ use crate::view3d::{sun, AMBIENT, DIFFUSE};
 
 /// Lumière ambiante de nuit (REQ-06).
 pub const NIGHT_AMBIENT: f32 = 0.22;
+/// Éclairage d'appoint d'une vue prise dans une pièce, où le soleil n'entre que par les baies.
+pub const INTERIOR: f32 = 0.42;
 /// Élargissement maximal de la carte d'ombre pour un soleil bas.
 const MAX_REACH: f64 = 4.0;
 
@@ -86,6 +88,16 @@ impl Light {
     pub fn is_night(&self) -> bool {
         self.diffuse == 0.0
     }
+}
+
+/// La caméra est dans une pièce d'un niveau montré, entre son sol et le niveau du dessus.
+pub fn indoors(p: &Project, view: &View3d, cam: &Camera3) -> bool {
+    let [x, y, z] = cam.position;
+    p.levels
+        .iter()
+        .filter(|l| view.shows(l.id) && z > l.elevation && z < l.elevation + l.storey_height)
+        .flat_map(|l| &l.rooms)
+        .any(|r| plancraft_geom::ceiling::contains(&r.polygon, [x, y]))
 }
 
 /// Uniformes d'une image : caméra, lumière `light` et carte d'ombre cadrée sur le bâtiment.

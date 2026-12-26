@@ -341,6 +341,11 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         .min_by(|a, b| a.elevation.abs().total_cmp(&b.elevation.abs()))
         .map_or(0.0, |l| l.elevation)
         - 2.0;
+    // Caves montrées seules : le terrain passerait au-dessus d'elles et les cacherait.
+    let buried = {
+        let mut shown = p.levels.iter().filter(|l| view.shows(l.id)).peekable();
+        shown.peek().is_some() && shown.all(|l| l.elevation + l.storey_height / 2.0 < ground_z)
+    };
     let m = GROUND_MARGIN.max(2.0 * radius);
     let mut ground = Part::new(ProjectId::nil(), ProjectId::nil(), "ground", None);
     ground.surface(
@@ -353,7 +358,9 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         |_| ground_z,
         false,
     );
-    parts.push(ground);
+    if !buried {
+        parts.push(ground);
+    }
     Scene3d {
         parts,
         center,

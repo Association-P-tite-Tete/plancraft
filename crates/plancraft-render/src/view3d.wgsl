@@ -12,7 +12,7 @@ struct Uniforms {
     // x : ombres actives, y : taille d'un texel de la carte d'ombre, z : part diffuse,
     // w : décalage de profondeur.
     params: vec4<f32>,
-    // Coupe horizontale : altitude (x), active (y).
+    // Coupe horizontale : altitude (x), active (y). Éclairage d'intérieur (z), 0 dehors.
     cut: vec4<f32>,
 };
 
@@ -116,7 +116,12 @@ fn fs(i: Out) -> @location(0) vec4<f32> {
     }
     // Lumière d'appoint venue du ciel : les faces tournées vers le haut un peu plus claires.
     let sky = 0.08 * (n.z * 0.5 + 0.5);
-    let k = u.light_dir.w + sky + u.params.z * lambert * shadow;
+    // Dans une pièce : éclairage d'appoint, plus fort sur les faces vues de face, pour que murs,
+    // plafond et sol se distinguent sans source de lumière. Il faiblit au soleil, qui sinon
+    // brûlerait le sol et les plans de travail.
+    let sunlit = lambert * shadow;
+    let room = u.cut.z * (0.5 + 0.5 * dot(n, normalize(to_cam))) * (1.0 - 0.6 * sunlit);
+    let k = u.light_dir.w + sky + room + u.params.z * sunlit;
     let base = select(i.color.rgb, t.rgb, i.layer > -0.5);
     return vec4<f32>(min(base * k, vec3<f32>(1.0)), 1.0);
 }

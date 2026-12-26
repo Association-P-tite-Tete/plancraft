@@ -14,13 +14,16 @@
   const STEP_MIN = 5;
   /** Silence au clavier qui vaut fin du geste, en ms. */
   const QUIET_MS = 800;
-  /** Une année se tape chiffre à chiffre : 0002 n'est pas encore une date. */
+  /** Une année se tape chiffre à chiffre : 0002 n'est pas encore une date, 20260 n'en est plus. */
   const FIRST_DAY = "1900-01-01";
+  const LAST_DAY = "2199-12-31";
 
   /** Instant réglé et pas encore enregistré ; `null` : aucun geste en cours. */
   let moving = $state(null);
   let saved = $derived((view?.sun ?? DEFAULT).slice(0, 16));
   let shown = $derived(moving ?? (view?.sun_preview ?? saved).slice(0, 16));
+  /** Ni réglé ni en cours de réglage : la vue garde sa lumière par défaut. */
+  let unset = $derived(!view?.sun && !view?.sun_preview && moving === null);
   let date = $derived(shown.slice(0, 10));
   let clock = $derived(shown.slice(11));
   let minutes = $derived(Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3)));
@@ -63,7 +66,7 @@
 
   function pickDay(e) {
     const day = e.currentTarget.value;
-    if (day >= FIRST_DAY && day !== date) change(at(day, minutes));
+    if (day.length === FIRST_DAY.length && day >= FIRST_DAY && day <= LAST_DAY && (unset || day !== date)) change(at(day, minutes));
   }
 
   // Onglet 3D fermé pendant un geste.
@@ -84,7 +87,9 @@
     {#if view.located}
       <input
         type="date"
-        value={date}
+        value={unset ? "" : date}
+        min={FIRST_DAY}
+        max={LAST_DAY}
         disabled={idle}
         aria-label={t("views-3d-sun-date")}
         data-sun-date
@@ -101,14 +106,14 @@
         value={minutes}
         disabled={idle}
         aria-label={t("views-3d-sun-time")}
-        aria-valuetext={clock}
+        aria-valuetext={unset ? t("views-3d-sun-unset") : clock}
         data-sun-time
         onpointerdown={() => (held = true)}
         oninput={(e) => change(at(date, Number(e.currentTarget.value)))}
         onblur={finish}
         onkeydown={(e) => e.key === "Enter" && finish()}
       />
-      <span class="clock" data-sun-clock>{clock}</span>
+      <span class="clock" class:unset title={unset ? t("views-3d-sun-unset") : undefined} data-sun-clock>{unset ? "--:--" : clock}</span>
     {:else}
       <span class="missing">{t("views-3d-sun-missing")}</span>
       <button type="button" class="locate" data-sun-locate onclick={locate}>{t("views-3d-sun-locate")}</button>
@@ -137,7 +142,7 @@
   .title { font-weight: 600; }
   .hours { flex: 1 1 200px; min-width: 100px; }
   .clock { min-width: 3.2em; font-variant-numeric: tabular-nums; }
-  .missing { color: var(--muted); }
+  .missing, .unset { color: var(--muted); }
   button { display: inline-flex; align-items: center; gap: var(--space-s); flex: none; min-height: 28px; white-space: nowrap; }
   .locate { border: 1px solid var(--line); background: var(--surface-field); }
   .shadows { margin-left: auto; border: 0; background: transparent; }

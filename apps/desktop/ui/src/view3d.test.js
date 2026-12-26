@@ -137,6 +137,20 @@ describe("outils de la vue 3D (S24.24)", () => {
     ]);
   });
 
+  it("le foyer suit le réglage ouvert et revient à son bouton ; le retour se nomme comme il s'affiche", async () => {
+    const { container, press } = tools();
+    await press("cut");
+    await waitFor(() => expect(document.activeElement).toBe(container.querySelector("[data-view3d-cut]")));
+    const back = () => container.querySelector("[data-view3d-back]");
+    expect(back().getAttribute("aria-label")).toContain(back().textContent.trim());
+    await fireEvent.click(back());
+    await waitFor(() => expect(document.activeElement.dataset.view3dTool).toBe("cut"));
+    await press("levels");
+    await waitFor(() => expect(document.activeElement.dataset.view3dLevel).toBe("L0"));
+    await fireEvent.click(back());
+    await waitFor(() => expect(document.activeElement.dataset.view3dTool).toBe("levels"));
+  });
+
   it("navigateur : outils visibles, sans effet possible", () => {
     const a = tools({}, { idle: true });
     expect([...a.container.querySelectorAll("button")].every((b) => b.disabled)).toBe(true);
@@ -226,6 +240,26 @@ describe("soleil de la vue 3D (S24.24)", () => {
     await ended(call, "2027-12-24T08:00");
     expect(ends(call)).toBe(1);
     expect(sent(call).some((s) => s?.startsWith("0"))).toBe(false);
+  });
+
+  it("soleil jamais réglé : la bande le dit, sans heure inventée ; un geste le règle", async () => {
+    const { container, call } = bar({ sun: null });
+    const [date, slider] = ["[data-sun-date]", "[data-sun-time]"].map((s) => container.querySelector(s));
+    expect(date.value).toBe("");
+    expect(container.querySelector("[data-sun-clock]").textContent).toBe("--:--");
+    expect(slider.getAttribute("aria-valuetext")).toBe("views-3d-sun-unset");
+    await fireEvent.input(date, { target: { value: "2026-06-21" } });
+    expect(container.querySelector("[data-sun-clock]").textContent).toBe("12:00");
+    await fireEvent.blur(date);
+    await ended(call, "2026-06-21T12:00");
+  });
+
+  it("année à plus de quatre chiffres : ignorée", async () => {
+    const { container, call } = bar({ sun: "2026-06-21T08:00:00" });
+    const date = container.querySelector("[data-sun-date]");
+    expect(date.max).toBe("2199-12-31");
+    await fireEvent.input(date, { target: { value: "20260-06-21" } });
+    expect(call).not.toHaveBeenCalled();
   });
 
   it("REQ-08 : lieu inconnu, un bouton mène au panneau Terrain", async () => {

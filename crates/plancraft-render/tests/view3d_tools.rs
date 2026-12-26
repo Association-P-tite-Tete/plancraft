@@ -310,3 +310,60 @@ fn un_mur_peint_rend_son_mur() {
     }
     assert!(painted > 0, "aucun mur peint touché");
 }
+
+fn mean(img: &Image) -> f64 {
+    let sum: u64 = img
+        .rgba
+        .chunks_exact(4)
+        .map(|c| u64::from(c[0]) + u64::from(c[1]) + u64::from(c[2]))
+        .sum();
+    sum as f64 / f64::from(img.width * img.height * 3)
+}
+
+/// En visite, la pièce est éclairée ; une vue prise de dehors ne change pas.
+#[test]
+fn interieur_eclaire_en_visite() {
+    use plancraft_render::sunlight::indoors;
+    let mut r = renderer!();
+    let mut h = House::new();
+    let p = h.project();
+    let outside = h.view();
+    assert!(!indoors(&p, &outside, &outside.camera(&p)));
+    save("dehors", &r.render_3d(&p, &outside, VP));
+    let v = h.mode(json!({ "mode": "walk" }));
+    let cam = v.camera(&p);
+    assert!(indoors(&p, &v, &cam));
+    let inside = r.render_3d(&p, &v, VP);
+    save("visite", &inside);
+    assert!(mean(&inside) > 135.0, "{}", mean(&inside));
+    // Niveau masqué, ou caméra au-dessus du plafond : dehors.
+    let hidden = View3d {
+        visible_levels: Some(Vec::new()),
+        ..v.clone()
+    };
+    assert!(!indoors(&p, &hidden, &cam));
+    let mut above = cam;
+    above.position[2] += 50_000.0;
+    assert!(!indoors(&p, &v, &above));
+}
+
+/// Une cave montrée seule n'est pas cachée par le terrain ; avec le rez-de-chaussée, il reste.
+#[test]
+fn cave_seule_sans_terrain() {
+    let mut h = House::new();
+    let p = h.project();
+    let by = |z: &dyn Fn(f64) -> bool| p.levels.iter().find(|l| z(l.elevation)).unwrap().id;
+    let (cellar, ground) = (by(&|z| z < -1000.0), by(&|z| z.abs() < 1.0));
+    let mut soil = |ids: Vec<plancraft_model::ProjectId>| {
+        let v = h.mode(json!({ "visible_levels": ids }));
+        let s = plancraft_render::model3d::scene_3d(&p, &v);
+        s.parts.iter().any(|q| q.category == "ground")
+    };
+    assert!(!soil(vec![cellar]));
+    assert!(soil(vec![cellar, ground]));
+    assert!(soil(vec![ground]));
+    if let Some(mut r) = gpu::open(plancraft_render::Adapter::Auto) {
+        let v = h.mode(json!({ "visible_levels": [cellar] }));
+        save("cave", &r.render_3d(&p, &v, VP));
+    }
+}
