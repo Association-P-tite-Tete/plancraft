@@ -1127,17 +1127,6 @@ impl PlacementChoice {
     }
 }
 
-/// Ramène la façade de `d` sur la face extérieure du mur qui porte son pan.
-fn on_wall(p: &Project, li: usize, ri: usize, d: &mut Dormer) -> Result<(), CommandError> {
-    let g = geometry(p, &p.levels[li], &p.levels[li].roofs[ri])?;
-    if let Some(e) = g.outline.get(d.plane as usize) {
-        let (dir, _) = e.frame();
-        let s = (d.position[0] - e.a[0]) * dir[0] + (d.position[1] - e.a[1]) * dir[1];
-        d.position = [e.a[0] + dir[0] * s, e.a[1] + dir[1] * s];
-    }
-    Ok(())
-}
-
 /// Nature de la baie d'une lucarne pendante.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -1235,7 +1224,8 @@ struct Facade {
     at: f64,
 }
 
-/// Ramène la lucarne pendante `d` au nu de son mur de façade (S15.6/REQ-01, REQ-09).
+/// Ramène la lucarne `d`, pendante ou à l'aplomb du mur, au nu de son mur de façade (S15.6/REQ-01,
+/// REQ-09 ; S15.10/REQ-04).
 fn hang(p: &Project, li: usize, ri: usize, d: &mut Dormer) -> Result<Facade, CommandError> {
     let level = &p.levels[li];
     let g = geometry(p, level, &level.roofs[ri])?;
@@ -1377,7 +1367,7 @@ impl Mutation<Workspace> for DormerCreate {
             opening_id: fresh_bay,
         };
         if choice == PlacementChoice::Wall {
-            on_wall(p, li, ri, &mut d)?;
+            hang(p, li, ri, &mut d)?;
         }
         let facade = match placement {
             DormerPlacement::Hanging => Some(hang(p, li, ri, &mut d)?),
@@ -1473,7 +1463,7 @@ impl Mutation<Workspace> for DormerUpdate {
         check_size(Self::NAME, d.width, d.height)?;
         d.placement = input.placement.map_or(d.placement, PlacementChoice::stored);
         if input.placement == Some(PlacementChoice::Wall) {
-            on_wall(p, li, ri, &mut d)?;
+            hang(p, li, ri, &mut d)?;
         }
         let bay = d.opening_id.and_then(|id| crate::opening::find(p, id));
         let bay = bay.filter(|(bl, _, _)| *bl == li);

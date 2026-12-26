@@ -343,3 +343,59 @@ fn baie_reglable() {
     );
     assert_eq!(glass(&t), 0);
 }
+
+/// S15.10/REQ-04 : à l'aplomb du mur, sans mur de façade sous la lucarne, la pose est refusée et
+/// rien ne change.
+#[test]
+fn aplomb_sans_mur() {
+    let mut t = T::new();
+    let wall = t.wall().id;
+    t.run("wall.update", json!({"wall_id": wall, "end": [7000, 100]}));
+    let before = t.level().clone();
+    let e = t
+        .create(json!({"placement": "wall", "position": [8000, 300]}))
+        .unwrap_err();
+    assert_eq!(e.code, "facade_wall_not_found");
+    assert_eq!(t.level(), &before);
+}
+
+/// S15.10/REQ-04 : une lucarne pendante remise à l'aplomb du mur perd la baie créée avec elle,
+/// et l'égout redevient entier ; l'annulation rend les deux.
+#[test]
+fn pendante_remise_a_l_aplomb() {
+    let mut t = T::new();
+    let whole = t.geometry().eave_runs();
+    let d = t.create(T::bay()).unwrap()["dormer_id"].clone();
+    let before = t.level().clone();
+    assert_ne!(t.geometry().eave_runs(), whole);
+    t.run(
+        "dormer.update",
+        json!({"dormer_id": d, "placement": "wall"}),
+    );
+    let x = &t.level().roofs[0].dormers[0];
+    assert_eq!((x.placement, x.opening_id), (DormerPlacement::Roof, None));
+    assert_eq!(x.position, [5000.0, 0.0]);
+    assert!(t.wall().openings.is_empty());
+    assert_eq!(t.geometry().eave_runs(), whole);
+    t.run("history.undo", json!({}));
+    assert_eq!(t.level(), &before);
+}
+
+/// S15.10/REQ-04 : à l'aplomb du mur, l'égout reste entier ; une baie du mur qui monte dans la
+/// lucarne l'emporte et le coupe (#619).
+#[test]
+fn aplomb_et_baie_qui_monte() {
+    let mut t = T::new();
+    t.create(json!({"placement": "wall"})).unwrap();
+    let whole = t.geometry().eave_runs();
+    let (wall, roof) = (t.wall().id, t.roof.clone());
+    t.run("roof.update", json!({"roof_id": roof, "base_height": 2500}));
+    t.run("wall.update", json!({"wall_id": wall, "height": 3400}));
+    assert_eq!(t.geometry().eave_runs(), whole);
+    t.run(
+        "window.place",
+        json!({"wall_id": wall, "offset": 4450, "width": 900, "height": 2900, "sill": 300, "kind": "single"}),
+    );
+    let cut = t.geometry().eave_runs();
+    assert_eq!((whole[0].len(), cut[0].len()), (1, 2));
+}
