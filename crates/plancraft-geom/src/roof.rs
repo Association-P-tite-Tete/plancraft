@@ -1426,7 +1426,8 @@ fn dormer_shape(
         DormerKind::Hip => {
             let de = height / ta;
             let dr = (height + w * tb) / ta;
-            if dr >= w {
+            // Marge d'arrondi : deux sommets confondus fausseraient le percement du pan.
+            if dr >= w - 1e-6 {
                 vec![[-w, 0.0], [w, 0.0], [w, de], [0.0, dr], [-w, de]]
             } else {
                 // Lucarne trop basse pour avoir un faîtage : la croupe rejoint le pan avant.
