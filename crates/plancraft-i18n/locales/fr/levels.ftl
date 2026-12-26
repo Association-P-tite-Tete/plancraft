@@ -29,3 +29,5 @@ levels-notice-roof-simplified = Les murs ne forment pas un rectangle : ce toit s
 levels-notice-roof-sides-ignored = Ce toit ne peut pas suivre les murs : il couvre le rectangle qui les entoure, et ses réglages par côté ne s'appliquent pas. Redressez le mur qui dépasse ou qui fait un léger angle, ou gardez au moins deux côtés en pente. Vos réglages reviennent dès que c'est possible.
 levels-notice-dormer-out-of-plane = Une lucarne ne tient plus dans son pan : elle n'est pas dessinée. Agrandissez le pan, ou retirez-la et posez-en une plus petite ou plus bas.
 levels-notice-opening-out-of-plane = Une fenêtre de toit ne tient plus dans son pan : elle n'est pas dessinée. Agrandissez le pan, ou retirez-la et posez-la ailleurs.
+levels-undrawn-dormer = Cette lucarne ne tient plus dans son pan : elle n'est pas dessinée, et ses autres réglages sont refusés. Réduisez-la, changez sa position, ou supprimez-la et posez-la sur un autre pan.
+levels-undrawn-window = Cette fenêtre de toit ne tient plus dans son pan : elle n'est pas dessinée, et ses autres réglages sont refusés. Réduisez-la, changez sa position, ou supprimez-la et posez-la sur un autre pan.

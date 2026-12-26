@@ -22,6 +22,10 @@
   {#each lines as key (key)}
     <p class="notice" data-roof-notice={key}>{t(key)}</p>
   {/each}
+  {#if app.levels?.roof?.undrawn}
+    <!-- Ouverture sortie de son pan : pourquoi ses réglages sont refusés, et comment la ramener. -->
+    <p class="notice" data-undrawn={app.levels.roof.undrawn}>{t(`levels-undrawn-${app.levels.roof.undrawn}`)}</p>
+  {/if}
   {#if drawn(bar)}
     <!-- Outil Lucarne ou Fenêtre de toit actif (S15.10) : ce que posera le prochain clic. -->
     {#key bar.command}

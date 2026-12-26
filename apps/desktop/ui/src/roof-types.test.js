@@ -124,6 +124,17 @@ describe("types par petits dessins (S15.10)", () => {
     expect(sent).toEqual([["kind", "hip"]]);
   });
 
+  it("dit pourquoi une ouverture sortie de son pan refuse ses réglages (ticket 719)", () => {
+    const state = withBar(null);
+    const show = (undrawn) => {
+      state.levels = { ...state.levels, roof: { notices: [], undrawn } };
+      return render(InspectorPanel, { state: { ...state }, t: (k) => k, run: (p) => p }).container.querySelector("[data-undrawn]");
+    };
+    expect(show("window").textContent).toBe("levels-undrawn-window");
+    expect(show("dormer").textContent).toBe("levels-undrawn-dormer");
+    expect(show(null)).toBeNull();
+  });
+
   it("choisir l'outil montre l'inspecteur, une seule fois (REQ-02)", () => {
     const shown = [{ id: "inspector" }, { id: "rooms" }];
     const [off, on] = [withBar(null), withBar(bar)];

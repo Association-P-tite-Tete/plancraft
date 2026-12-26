@@ -239,6 +239,22 @@ pub fn applies(command: &str, field: &str, object: &Value) -> bool {
     }
 }
 
+/// Nature (`dormer` ou `window`) de l'ouverture `id` si elle ne tient plus dans son pan : elle n'est
+/// pas dessinée, et sa commande de modification refuse tout réglage qui ne l'y ramène pas.
+pub fn undrawn(p: &Project, id: ProjectId) -> Option<&'static str> {
+    let level = p
+        .levels
+        .iter()
+        .find(|l| l.roofs.iter().any(|r| holds(r, id)))?;
+    let r = level.roofs.iter().find(|r| holds(r, id))?;
+    let roofs = roof::level_roofs(p, level);
+    let g = roofs.iter().find(|g| g.roof_id == r.id)?;
+    if r.dormers.iter().any(|d| d.id == id) {
+        return (!g.dormers.iter().any(|d| d.id == id)).then_some("dormer");
+    }
+    (!g.windows.iter().any(|w| w.id == id)).then_some("window")
+}
+
 // --- visée -----------------------------------------------------------------------------------
 
 /// Ce que donnerait un clic sur un pan : l'entrée de la commande, l'emprise et le refus éventuel.

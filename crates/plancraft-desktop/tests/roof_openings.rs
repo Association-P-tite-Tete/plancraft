@@ -228,3 +228,32 @@ fn req08_req09_lucarne_choisie() {
         assert!(form.fields.iter().all(|f| f.name != hidden), "{hidden}");
     }
 }
+
+/// Une fenêtre sortie de son pan se choisit encore : ses réglages sont refusés et l'inspecteur le
+/// dit, tant qu'elle ne tient pas dans un pan (ticket 719).
+#[test]
+fn fenetre_sortie_de_son_pan() {
+    let _g = gpu();
+    let dir = Dir::new("sortie");
+    let Some((mut d, doc)) = app(&dir) else {
+        return;
+    };
+    d.set_tool("roof-window").unwrap();
+    click(&mut d, [5000.0, 2500.0]).unwrap();
+    d.set_tool("select").unwrap();
+    let id = placed(&mut d, &doc, "windows")[0]["id"].clone();
+    let select = json!({ "doc": doc, "object_ids": [id], "mode": "replace" });
+    d.execute("selection.set", select).unwrap();
+    assert_eq!(d.levels().unwrap()["roof"]["undrawn"], Value::Null);
+    // Le toit perd ce pan : il est remplacé par des pignons au sud et au nord.
+    let roof =
+        d.execute("roof.list", json!({ "doc": doc })).unwrap()["roofs"][0]["roof"]["id"].clone();
+    let turn = json!({ "doc": doc, "roof_id": roof, "ridge_direction_deg": 90 });
+    d.execute("roof.update", turn).unwrap();
+    assert_eq!(d.levels().unwrap()["roof"]["undrawn"], "window");
+    let e = d.set_property("operation", json!("fixed")).unwrap_err();
+    assert_eq!(e.code, "opening_out_of_plane");
+    d.execute("history.undo", json!({ "doc": doc })).unwrap();
+    assert_eq!(d.levels().unwrap()["roof"]["undrawn"], Value::Null);
+    d.set_property("operation", json!("fixed")).unwrap();
+}

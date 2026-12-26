@@ -934,11 +934,19 @@ impl Desktop {
         for n in notices.as_array_mut().into_iter().flatten() {
             n["selected"] = json!(json!([n["roof_id"]]) == json!(selected));
         }
+        let undrawn = match selected.as_slice() {
+            [id] => self
+                .project_of_doc(|p| plancraft_commands::roof_opening::undrawn(p, *id))
+                .flatten(),
+            _ => None,
+        };
         // Plan de toiture (S24.23) : proposé si le projet a un toit, affiché ou non.
         list["roof"] = json!({
             "available": self.project_of_doc(|p| plancraft_commands::view::covered_level(p).is_some()),
             "shown": self.roof_plan(),
             "notices": notices,
+            // Lucarne ou fenêtre de toit choisie qui ne tient plus dans son pan.
+            "undrawn": undrawn,
         });
         // Éléments restés dans un doublage : la barre d'état mène au contrôle qui les repose.
         list["off_face"] = json!(self
