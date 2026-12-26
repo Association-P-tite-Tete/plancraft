@@ -108,7 +108,7 @@ describe("barre de commande (S14.10)", () => {
     await waitFor(() => expect(container.querySelector("[data-error-close]")).toBeTruthy());
     container.querySelector("[data-error-close]").focus();
     await fireEvent.click(container.querySelector("[data-error-close]"));
-    expect(document.activeElement).toBe(input);
+    await waitFor(() => expect(document.activeElement).toBe(input));
     const search = container.querySelector("input[type=search]");
     search.focus();
     await fireEvent.input(search, { target: { value: "mu" } });

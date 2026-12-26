@@ -4,6 +4,7 @@
   // la commande tel qu'au registre (REQ-09), saisie de longueur pendant un tracé (REQ-05),
   // recherche de commande (REQ-06). Aucune règle ici : l'application valide chaque valeur contre
   // le schéma et rend l'erreur traduite (REQ-03, REQ-04).
+  import { tick } from "svelte";
   import Icon from "../Icon.svelte";
   import InlineText from "../annotate/InlineText.svelte";
   import { label, valueLabel } from "../../../desktop/ui/src/lib/i18n.js";
@@ -80,8 +81,10 @@
   }
 
   // Le bouton disparaît avec le message : le foyer revient au champ refusé.
-  function closeError() {
+  async function closeError() {
     error = null;
+    // Vue étroite : le champ est caché tant que le message est là.
+    await tick();
     refused?.focus();
   }
 

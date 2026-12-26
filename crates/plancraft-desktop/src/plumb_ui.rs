@@ -365,7 +365,6 @@ impl crate::Desktop {
             exclusive_minimum: false,
             choices: Vec::new(),
             editable: true,
-            nullable: true,
         };
         vec![
             field(SLOPE, "plumb-tool-slope"),

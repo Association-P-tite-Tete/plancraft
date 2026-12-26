@@ -4232,14 +4232,6 @@ impl Desktop {
             message: i18n::translate(&self.lang, "inspector-empty", &Default::default()),
             path: None,
         })?;
-        // Texte vidé : le réglage s'efface, là où la commande le permet.
-        let nullable = |f: &inspector::Field| f.name == field && f.nullable;
-        let value = match value {
-            Value::String(s) if s.trim().is_empty() && form.fields.iter().any(nullable) => {
-                Value::Null
-            }
-            v => v,
-        };
         let input = inspector::update_input(&doc, &form, field, value);
         self.execute(&form.command, input)
     }
