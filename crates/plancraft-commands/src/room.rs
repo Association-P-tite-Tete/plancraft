@@ -157,6 +157,7 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
         let types = p.wall_types.clone();
         let language = p.language.clone();
         let types_changed = old.is_none_or(|o| o.wall_types != p.wall_types);
+        let mut created = Vec::new();
         for level in p.levels.iter_mut() {
             let prev = old.and_then(|o| o.levels.iter().find(|l| l.id == level.id));
             let level_slab_empty = level
@@ -172,7 +173,7 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
             }
             let rooms_before = (level.rooms.clone(), level.room_counter);
             let slabs_before = level.slabs.clone();
-            detect_level(level, &types, &language);
+            created.extend(detect_level(level, &types, &language).created);
             // Planchers liés au niveau ou aux pièces (S04.1/REQ-01, REQ-10).
             crate::slab::sync_level(level, &types);
             let Some(prev) = prev else {
@@ -202,6 +203,11 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
                 ));
                 target_doc = Some(name.clone());
             }
+        }
+        // Pièce coupée en deux : la nouvelle part garde l'état chauffé ou non (S19.3/REQ-05).
+        if let Some(step) = old.and_then(|o| crate::thermal::inherit(name, o, p, &created)) {
+            steps.push(step);
+            target_doc = Some(name.clone());
         }
     }
     // Annuler remet chaque élément tel qu'il était : rien ne suit un mur ou un meuble en plus.

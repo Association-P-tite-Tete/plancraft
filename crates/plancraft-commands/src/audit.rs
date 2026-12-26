@@ -132,6 +132,27 @@ pub fn example_workspace(
                 Origin::Cli,
             )?;
         }
+        // Menuiserie ou pièce à renseigner : une pièce fermée et sa fenêtre, dont l'exemple vise
+        // l'identifiant.
+        if input.get("uw").is_some() || input.get("heated").is_some() {
+            let level_id = ws.docs[EXAMPLE_DOC].project.levels[0].id;
+            let walls = reg
+                .execute_from(
+                    "wall.create",
+                    json!({ "doc": EXAMPLE_DOC, "level_id": level_id, "closed": true,
+                        "points": [[0, 0], [4000, 0], [4000, 3000], [0, 3000]] }),
+                    &mut ws,
+                    Origin::Cli,
+                )?
+                .output;
+            reg.execute_from(
+                "window.place",
+                json!({ "doc": EXAMPLE_DOC, "wall_id": walls["wall_ids"][0], "offset": 1000,
+                    "width": 1200, "height": 1250, "sill": 950, "kind": "double" }),
+                &mut ws,
+                Origin::Cli,
+            )?;
+        }
         // Un équipement de chauffage visé : un radiateur au sol, sous l'identifiant demandé.
         if let Some(id) = input.get("equipment_id") {
             let level_id = ws.docs[EXAMPLE_DOC].project.levels[0].id;
