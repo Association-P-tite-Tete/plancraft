@@ -47,7 +47,8 @@ pub struct Frame3d {
     /// Ombres actives, taille d'un texel d'ombre, part diffuse, décalage de profondeur.
     pub params: [f32; 4],
     /// Coupe horizontale (S24.24/REQ-04) : altitude relative à l'origine de la scène, puis 1
-    /// quand elle est active.
+    /// quand elle est active. Puis l'éclairage d'intérieur, 0 dehors
+    /// ([`crate::sunlight::INTERIOR`]).
     pub cut: [f32; 4],
 }
 

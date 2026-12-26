@@ -44,6 +44,7 @@ views-3d-back = Revenir aux outils
 views-3d-sun = Soleil
 views-3d-sun-date = Date du soleil
 views-3d-sun-time = Heure du soleil
+views-3d-sun-unset = Soleil pas encore réglé
 views-3d-shadows = Ombres
 views-3d-sun-missing = Indiquez où se trouve la maison pour régler le soleil.
 views-3d-sun-locate = Indiquer le lieu

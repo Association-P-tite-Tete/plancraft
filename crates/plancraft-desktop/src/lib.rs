@@ -370,7 +370,7 @@ pub struct Desktop {
     /// Nature de chaque commande (`read`, `write`, `session`…), lue une fois au démarrage.
     kinds: BTreeMap<String, String>,
     /// Soleil réglé dans la bande et pas encore écrit (S24.24/REQ-07).
-    sun: Option<sun::Gesture>,
+    sun: sun::Pending,
     /// Outil actif partagé tel que l'application l'a vu en dernier (S14.10) : un autre état
     /// dans l'espace de travail vient de `tool.set` d'un assistant ou de la CLI.
     shared_seen: Option<ActiveTool>,
@@ -541,7 +541,7 @@ impl Desktop {
             workspace: Arc::new(Mutex::new(workspace)),
             env,
             kinds,
-            sun: None,
+            sun: Default::default(),
             summaries,
             hover: Vec::new(),
             created: None,
@@ -681,7 +681,7 @@ impl Desktop {
 
     /// Exécute une commande du registre avec l'origine `ui` et la note au journal.
     pub fn execute(&mut self, name: &str, input: Value) -> Result<Value, UiError> {
-        if self.sun.is_some() && self.settles_sun(name) {
+        if self.settles_sun(name) {
             // Un refus (projet fermé, lieu retiré) n'empêche pas la commande demandée.
             let _ = self.settle_sun();
         }
@@ -4471,7 +4471,8 @@ impl Desktop {
             generation.fetch_add(1, Ordering::SeqCst);
         });
         let server = PlanCraftServer::with_shared(self.workspace.clone(), &self.lang)
-            .with_observer(observer);
+            .with_observer(observer)
+            .with_before(self.settle_before());
         let assistants = self.assistants.clone();
         let generation = self.generation.clone();
         let on_change = Arc::new(move |n: usize| {

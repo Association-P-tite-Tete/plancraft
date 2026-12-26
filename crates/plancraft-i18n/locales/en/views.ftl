@@ -44,6 +44,7 @@ views-3d-back = Back to the tools
 views-3d-sun = Sun
 views-3d-sun-date = Sun date
 views-3d-sun-time = Sun time
+views-3d-sun-unset = Sun not set yet
 views-3d-shadows = Shadows
 views-3d-sun-missing = Say where the house is to set the sun.
 views-3d-sun-locate = Set the location

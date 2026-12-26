@@ -21,7 +21,8 @@ test("REQ-01, REQ-08 : outils nommés sur l'onglet 3D, soleil sans lieu", async 
   await page.locator("[data-sun-locate]").click();
   await expect(page.locator('[data-panel-tab="site"] .pick')).toHaveAttribute("aria-selected", "true");
   await page.evaluate(() => window.plancraft.backend.call("ui_call", { command: "site.set_location", args: { lat: 47.32, lon: 5.04 } }));
-  await expect(page.locator("[data-sun-time]")).toHaveAttribute("aria-valuetext", "12:00");
+  await expect(page.locator("[data-sun-time]")).toHaveAttribute("aria-valuetext", "Soleil pas encore réglé");
+  await expect(page.locator("[data-sun-clock]")).toHaveText("--:--");
   await expect(page.locator("[data-sun-bar]")).toContainText("Ombres");
 });
 

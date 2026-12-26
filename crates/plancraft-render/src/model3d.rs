@@ -341,6 +341,12 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         .min_by(|a, b| a.elevation.abs().total_cmp(&b.elevation.abs()))
         .map_or(0.0, |l| l.elevation)
         - 2.0;
+    // Caves montrées seules : le terrain passerait au-dessus d'elles et les cacherait. Le haut de
+    // ce qui est dessiné en décide, pas l'altitude du niveau : celui d'un toit bas peut être sous
+    // zéro. Un escalier ou un mur de cave arrive à l'épaisseur du plancher près. Une cave descend
+    // aussi nettement : une dalle seule reste posée sur le terrain.
+    let buried =
+        !boxes.is_empty() && hi[2] < ground_z + CELLAR_TOP && lo[2] < ground_z - CELLAR_DEPTH;
     let m = GROUND_MARGIN.max(2.0 * radius);
     let mut ground = Part::new(ProjectId::nil(), ProjectId::nil(), "ground", None);
     ground.surface(
@@ -353,13 +359,21 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         |_| ground_z,
         false,
     );
-    parts.push(ground);
+    if !buried {
+        parts.push(ground);
+    }
     Scene3d {
         parts,
         center,
         radius,
     }
 }
+
+/// Dépassement permis à une cave au-dessus du terrain, en mm.
+const CELLAR_TOP: f64 = 300.0;
+
+/// Profondeur à partir de laquelle ce qui est dessiné est une cave, en mm.
+const CELLAR_DEPTH: f64 = 1000.0;
 
 /// Murs (couches à leur matériau), percés de leurs baies à leur hauteur ; doublages ;
 /// menuiseries.
