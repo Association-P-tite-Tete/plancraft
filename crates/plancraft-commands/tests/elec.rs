@@ -904,6 +904,149 @@ fn evier_deplace_une_fois() {
     }
 }
 
+/// Un élément à cheval sur la fin d'un doublage partiel se pose devant la plaque, dès la pose et
+/// quand le doublage arrive ; bord à bord, il reste sur le mur nu.
+#[test]
+fn fin_de_doublage() {
+    let mut t = T::new();
+    let (l0, bottom) = (t.l0.clone(), t.bottom.clone());
+    let start = t.project().levels[0]
+        .walls
+        .iter()
+        .find(|w| json!(w.id) == bottom)
+        .unwrap()
+        .start[0];
+    let put = |t: &mut T, x: f64| {
+        t.run(
+            "library.place",
+            json!({"level_id": l0, "item_id": "washbasin", "point": [x, 250]}),
+        );
+        t.run(
+            "hvac.place",
+            json!({"type": "radiator", "host": {"wall_id": bottom}, "position": [x, 100]}),
+        );
+        let l = &t.project().levels[0];
+        let (o, e) = (l.objects.last().unwrap(), l.hvac.last().unwrap());
+        (o.size[0], e.size[0])
+    };
+    let backs = |t: &T| {
+        let l = &t.project().levels[0];
+        let o = l.objects.iter().map(|o| o.point[1] - o.size[1] / 2.0);
+        (
+            o.collect::<Vec<_>>(),
+            l.hvac.iter().map(|e| e.point[1]).collect::<Vec<_>>(),
+        )
+    };
+    let near = |a: &[f64], b: &[f64]| {
+        assert!(
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-6),
+            "{a:?} au lieu de {b:?}"
+        )
+    };
+    let (o, e) = put(&mut t, 2000.0);
+    // Fin du doublage entre le bord et le milieu de l'élément le plus étroit.
+    let end = 2000.0 - o.min(e) / 4.0;
+    let lining = t.run(
+        "lining.create",
+        json!({"wall_id": bottom, "side": "left", "mode": "glued", "insulation": 100, "board": 12.5, "from": 0, "to": end - start}),
+    )["lining_id"]
+        .clone();
+    near(&backs(&t).0, &[112.5]);
+    near(&backs(&t).1, &[112.5]);
+    t.run("history.undo", json!({}));
+    near(&backs(&t).0, &[0.0]);
+    t.run("history.redo", json!({}));
+    put(&mut t, end + o.max(e) / 4.0);
+    near(&backs(&t).0, &[112.5; 2]);
+    near(&backs(&t).1, &[112.5; 2]);
+    assert_eq!(t.misplaced(), 0);
+    t.run("lining.delete", json!({"lining_id": lining}));
+    near(&backs(&t).0, &[0.0; 2]);
+    near(&backs(&t).1, &[0.0; 2]);
+    // Un meuble dont le bord touche la fin du doublage n'est pas devant lui.
+    t.run(
+        "kitchen.cabinet.place",
+        json!({"level_id": l0, "kind": "base", "width_mm": 600, "point": [3800, 300], "wall_id": bottom}),
+    );
+    for (to, y) in [(3500.0, 300.0), (3520.0, 412.5)] {
+        let id = t.run(
+            "lining.create",
+            json!({"wall_id": bottom, "side": "left", "mode": "glued", "insulation": 100, "board": 12.5, "from": 3000.0 - start, "to": to - start}),
+        )["lining_id"]
+            .clone();
+        let c = t.project().levels[0].cabinets[0].clone();
+        assert!(
+            (c.point[1] - y - (c.depth - 600.0) / 2.0).abs() < 1e-6,
+            "{to} : {c:?}"
+        );
+        t.run("lining.delete", json!({"lining_id": id}));
+    }
+}
+
+/// Une plaque décentrée garde sa place dans son meuble quand on déplace celui-ci par `kitchen.cabinet.update`,
+/// et change de côté avec lui dans un miroir des murs.
+#[test]
+fn plaque_suit_modification_et_miroir() {
+    let mut t = T::new();
+    t.bottom_wall();
+    let cabinet = json!(t.project().levels[0].cabinets[0].id);
+    // Plaque décentrée de 100 mm vers la droite de la pièce.
+    let sink = json!(t.project().levels[0].appliances[0].id);
+    let center = t.project().levels[0].cabinets[0].point[0];
+    t.run("kitchen.appliance.delete", json!({"appliance_id": sink}));
+    let top = json!(t.project().levels[0].worktops[0].id);
+    t.run(
+        "kitchen.appliance.place",
+        json!({"kind": "hob", "worktop_id": top, "point": [center + 100.0, 310]}),
+    );
+    let start = t.project().levels;
+    let at = |t: &T| {
+        let l = &t.project().levels[0];
+        let (c, a, x) = (&l.cabinets[0], &l.appliances[0], &l.worktops[0].cutouts[0]);
+        let gap = |q: [f64; 2]| (q[0] - c.point[0], q[1] - c.point[1]);
+        (c.point, gap(a.point), gap(x.center), a.rotation_deg)
+    };
+    let close = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1) < 1e-3;
+    let (from, sink, cut, _) = at(&t);
+    assert!(sink.0.abs() > 50.0, "{sink:?}");
+    let input = json!({"cabinet_id": cabinet, "point": [center - 500.0, 300]});
+    t.run("kitchen.cabinet.update", input);
+    let (to, s, c, _) = at(&t);
+    assert!((to[0] - from[0] + 500.0).abs() < 1e-6, "{to:?}");
+    assert!(close(s, sink) && close(c, cut), "{s:?} {c:?}");
+    let done = t.project().levels;
+    t.run("history.undo", json!({}));
+    assert_eq!(t.project().levels, start);
+    t.run("history.redo", json!({}));
+    assert_eq!(t.project().levels, done);
+    t.run("history.undo", json!({}));
+
+    let walls: Vec<Value> = start[0].walls.iter().map(|w| json!(w.id)).collect();
+    // Miroir gauche-droite, puis haut-bas (le meuble se retourne).
+    for (axis, sign) in [
+        (json!([[0, 0], [0, 100]]), [-1.0, 1.0]),
+        (json!([[0, 0], [100, 0]]), [1.0, -1.0]),
+    ] {
+        t.run(
+            "edit.mirror",
+            json!({"ids": walls, "axis": axis, "copy": false}),
+        );
+        let (to, s, c, _) = at(&t);
+        assert!(
+            (to[0] - from[0] * sign[0]).hypot(to[1] - from[1] * sign[1]) < 1e-3,
+            "{to:?}"
+        );
+        assert!(close(s, (sink.0 * sign[0], sink.1 * sign[1])), "{s:?}");
+        assert!(close(c, (cut.0 * sign[0], cut.1 * sign[1])), "{c:?}");
+        let done = t.project().levels;
+        t.run("history.undo", json!({}));
+        assert_eq!(t.project().levels, start);
+        t.run("history.redo", json!({}));
+        assert_eq!(t.project().levels, done);
+        t.run("history.undo", json!({}));
+    }
+}
+
 /// Projet enregistré quand la pose ignorait les doublages : rien ne change à l'ouverture, un
 /// avertissement et `lining.check` le disent, `lining.refit` repose tout et s'annule.
 #[test]

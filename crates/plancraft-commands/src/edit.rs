@@ -658,12 +658,12 @@ pub(crate) fn snapshot(doc: &str, p: &Project, li: usize) -> RestoreInput {
 
 /// Annulation d'une pose de `ex` : des équipements posés sur un niveau qui n'en avait pas doivent
 /// en repartir.
-fn before_place(doc: &str, p: &Project, li: usize, ex: &Extract) -> Inverse {
+fn before_place(doc: &str, p: &Project, li: usize, ex: &Extract) -> RestoreInput {
     let mut back = snapshot(doc, p, li);
     if !ex.hvac.is_empty() {
         back.hvac = Some(p.levels[li].hvac.clone());
     }
-    Inverse::new(EditRestore::NAME, back)
+    back
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -871,7 +871,7 @@ fn paste_into(
         return Err(invalid(cmd, "/level_id"));
     }
     let li = target_level(p, level_id, ex.level_id)?;
-    let inverse = before_place(doc, p, li, ex);
+    let inverse = Inverse::new(EditRestore::NAME, before_place(doc, p, li, ex));
     let mut out = Placed::default();
     let mut it = ids.clone().into_iter();
     let t = Transform::translation(offset);
@@ -1222,7 +1222,7 @@ impl Mutation<Workspace> for EditMirror {
             .iter()
             .position(|l| l.id == ex.level_id)
             .expect("niveau de l'extrait");
-        let inverse = before_place(&input.doc, p, li, &ex);
+        let mut back = before_place(&input.doc, p, li, &ex);
         let output = if input.copy {
             let mut out = Placed::default();
             let mut it = ids.clone().into_iter();
@@ -1236,6 +1236,12 @@ impl Mutation<Workspace> for EditMirror {
             }
         } else {
             let set: BTreeSet<ProjectId> = input.ids.iter().copied().collect();
+            let l = &mut p.levels[li];
+            if !l.appliances.is_empty() || !l.worktops.is_empty() {
+                back.appliances = Some(l.appliances.clone());
+                back.worktops = Some(l.worktops.clone());
+                crate::lining_pose::flip(l, &set);
+            }
             let (changed, detached) = transform_in_place(p, li, &set, &t);
             MirrorOutput {
                 created: Vec::new(),
@@ -1244,7 +1250,10 @@ impl Mutation<Workspace> for EditMirror {
                 new_ids: Vec::new(),
             }
         };
-        Ok(Done { output, inverse })
+        Ok(Done {
+            output,
+            inverse: Inverse::new(EditRestore::NAME, back),
+        })
     }
 
     fn recorded_input(&self, input: &Value, output: &MirrorOutput) -> Value {
@@ -1359,7 +1368,7 @@ impl Mutation<Workspace> for EditArray {
             .iter()
             .position(|l| l.id == ex.level_id)
             .expect("niveau de l'extrait");
-        let inverse = before_place(&input.doc, p, li, &ex);
+        let inverse = Inverse::new(EditRestore::NAME, before_place(&input.doc, p, li, &ex));
         let mut out = Placed::default();
         let mut it = ids.clone().into_iter();
         let mut transforms = Vec::new();

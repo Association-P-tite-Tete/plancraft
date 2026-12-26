@@ -691,7 +691,7 @@ Son contour s'arrête sur les murs voisins et les doublages plus anciens (angle 
 
 ## lining.create
 
-- En bref : entrée `{doc, wall_id, side: "left" | "right", from?, to?, mode: "glued" | "framed", insulation, air_gap?, board, lining_id?, index?}` ; sortie `{lining_id, thickness}` (somme lame d'air + isolant + plaque) ; inverse : `lining.delete`
+- En bref : entrée `{doc, wall_id, side: "left" | "right", from?, to?, mode: "glued" | "framed", insulation, air_gap?, board, lining_id?, index?}` ; sortie `{lining_id, thickness}` (somme lame d'air + isolant + plaque) ; ce qui est adossé au mur se pose devant la plaque, même s'il ne couvre qu'une partie du doublage ; inverse : `lining.delete`
 - Erreurs : `doc_not_found`, `wall_face_not_found` (aucun mur `wall_id`, par exemple supprimé), `invalid_input` (`air_gap` en mode collé, portion hors du mur ou vide, épaisseurs négatives)
 - Story : S03.3
 
@@ -1992,7 +1992,7 @@ façades générés.
 
 ## kitchen.cabinet.update
 
-- En bref : entrée `{doc, cabinet_id, kind?, width_mm?, height?, depth?, elevation?, fronts?, wall_id?, side?, offset?, point?, rotation_deg?}` ; un nouveau type sans `fronts` prend les façades du type ; une nouvelle position se pose comme avec `kitchen.cabinet.place` ; sortie comme `kitchen.cabinet.place` ; inverse : `kitchen.restore`
+- En bref : entrée `{doc, cabinet_id, kind?, width_mm?, height?, depth?, elevation?, fronts?, wall_id?, side?, offset?, point?, rotation_deg?}` ; un nouveau type sans `fronts` prend les façades du type ; une nouvelle position se pose comme avec `kitchen.cabinet.place` ; découpes et appareils suivent leur meuble ; sortie comme `kitchen.cabinet.place` ; inverse : `kitchen.restore`
 - Erreurs : `doc_not_found`, `cabinet_not_found`, `wall_not_found`, `invalid_input`
 - Story : S10.1
 
@@ -3968,7 +3968,7 @@ nouveaux identifiants sont enregistrés dans l'historique).
 
 ## edit.mirror
 
-- En bref : entrée `{doc, ids, axis: [[x, y], [x, y]], copy?}` ; sur place (défaut) ou en copie ; les murs gardent leur côté extérieur, les portes changent de côté de charnière ; sortie `{created, changed, detached}`
+- En bref : entrée `{doc, ids, axis: [[x, y], [x, y]], copy?}` ; sur place (défaut) ou en copie ; les murs gardent leur côté extérieur, les portes changent de côté de charnière ; sur place, les découpes et appareils de cuisine passent de l'autre côté de leur meuble ; sortie `{created, changed, detached}`
 - Erreurs : `degenerate_axis` (deux points confondus)
 - Story : S01.9
 
