@@ -376,9 +376,79 @@ fn bascule_annulee_a_l_identique() {
     // L'épaisseur propre à B survit au retour en arrière de la principale.
     t.switch(&main);
     t.run("history.undo", json!({}));
-    let wrong = json!({"variant_id": b, "back": {"variants": {}}});
+    let wrong = json!({"variant_id": main, "back": {"main_patch": {"/name": "removed"}}});
     assert_eq!(
         t.exec("variant.switch", wrong).unwrap_err().code,
         "invalid_input"
     );
+}
+
+/// Suites au hasard de modifications et de bascules : chaque bascule s'annule et se rétablit à
+/// l'identique.
+#[test]
+fn bascules_au_hasard() {
+    for seed in 1..=12u64 {
+        let mut t = T::new();
+        let walls = t.walls.clone();
+        let mut ids = vec![t.main_id(), t.create("B"), t.create("C")];
+        let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let mut next = |n: usize| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x % n as u64) as usize
+        };
+        for step in 0..40 {
+            let wall = &walls[next(walls.len())];
+            // Refus permis (mur déjà supprimé dans cette variante).
+            let _ = match next(6) {
+                0 => t.exec("wall.delete", json!({"wall_id": wall})),
+                1 | 2 => t.exec(
+                    "wall.update",
+                    json!({"wall_id": wall, "thickness": 100 + 50 * next(4)}),
+                ),
+                3 => t.exec("history.undo", json!({})),
+                _ => {
+                    let known = |id: &String| {
+                        *id == t.main_id()
+                            || t.project()
+                                .variants
+                                .list
+                                .iter()
+                                .any(|v| v.id.to_string() == *id)
+                    };
+                    ids.retain(known);
+                    let id = ids[next(ids.len())].clone();
+                    let before = t.project().clone();
+                    t.switch(&id);
+                    let after = t.project().clone();
+                    t.run("history.undo", json!({}));
+                    assert!(*t.project() == before, "graine {seed}, pas {step}");
+                    t.run("history.redo", json!({}));
+                    assert!(*t.project() == after, "graine {seed}, pas {step}");
+                    continue;
+                }
+            };
+        }
+    }
+}
+
+/// Une bascule n'enregistre rien des variantes qu'elle ne touche pas.
+#[test]
+fn bascule_sans_les_autres_variantes() {
+    let mut t = T::new();
+    let (main, walls) = (t.main_id(), t.walls.clone());
+    let (b, c) = (t.create("B"), t.create("C"));
+    for (id, thickness) in [(&b, 311), (&c, 322)] {
+        t.switch(id);
+        t.run(
+            "wall.update",
+            json!({"wall_id": walls[0], "thickness": thickness}),
+        );
+    }
+    t.switch(&main);
+    t.switch(&b);
+    let ops = t.ws.docs[&t.doc].history.ops(t.ws.env()).unwrap();
+    let inverse = serde_json::to_string(&ops.last().unwrap().inverse).unwrap();
+    assert!(inverse.contains("311") && !inverse.contains("322"));
 }

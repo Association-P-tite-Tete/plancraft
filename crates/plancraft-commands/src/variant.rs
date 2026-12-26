@@ -267,7 +267,7 @@ pub struct SwitchInput {
     pub doc: String,
     /// Variante à montrer et éditer (identifiant du projet : la principale).
     pub variant_id: ProjectId,
-    /// État exact à remettre (annulation d'une bascule).
+    /// Ce qu'il faut remettre pour revenir exactement à l'état d'avant (annulation d'une bascule).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub back: Option<Box<model::Back>>,
 }
@@ -286,10 +286,9 @@ impl CommandInfo for VariantSwitch {
     ];
 }
 
-/// Remet l'état `back`, dont la variante courante doit être `id`.
+/// Bascule sur `id` et y remet `back`.
 fn go_back(p: &mut Project, id: ProjectId, back: &model::Back) -> Result<(), CommandError> {
-    let known = back.variants.active.unwrap_or(p.id) == id;
-    if known && model::switch_back(p, back).map_err(broken)? {
+    if model::switch_back(p, id, back).map_err(broken)? {
         return Ok(());
     }
     Err(CommandError::new("invalid_input")
@@ -411,7 +410,7 @@ pub struct RestoreInput {
     /// La remettre courante.
     #[serde(default)]
     pub activate: bool,
-    /// État exact à remettre quand elle était courante.
+    /// Ce qu'il faut remettre pour revenir exactement à l'état d'avant, quand elle était courante.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub back: Option<Box<model::Back>>,
 }

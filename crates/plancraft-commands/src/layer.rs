@@ -9,7 +9,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use plancraft_model::{DrawingLayer, ElecAnchor, LayerCategory, Project, ProjectId};
+use plancraft_model::{DrawingLayer, ElecAnchor, LayerCategory, Project, ProjectId, Wall};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -129,10 +129,26 @@ fn guard_annotations(old: &Project, new: &Project) -> Result<(), CommandError> {
     Ok(())
 }
 
+/// Commandes qui coupent, réunissent, prolongent, décalent ou retournent un mur : ce qu'il porte
+/// le suit. Un état remis à la main (`edit.restore`, `wall.edit_restore`…) n'en fait pas partie.
+fn reshapes_walls(command: &str) -> bool {
+    [
+        crate::wall_edit::WallSplit::NAME,
+        crate::wall_edit::WallJoin::NAME,
+        crate::wall_edit::WallExtend::NAME,
+        crate::wall_edit::WallOffset::NAME,
+        crate::edit::EditMirror::NAME,
+    ]
+    .contains(&command)
+}
+
 /// Vrai si un élément accroché à un mur n'a changé que d'accroche, avec un mur qui a lui-même
 /// changé : coupé, raccordé, prolongé ou retourné, il porte toujours l'élément, qui le suit comme
-/// lors d'un déplacement.
+/// lors d'un déplacement. Un mur raccourci au-delà de l'élément, qui le ramènerait à son bout,
+/// ne passe pas : l'élément y resterait, même une fois le mur rallongé.
 fn follows_wall(old: &Project, new: &Project, before: &Value, after: &Value) -> bool {
+    /// Écart admis par les arrondis, en mm.
+    const NEAR: f64 = 0.05;
     let split = |v: &Value| {
         let mut rest = v.clone();
         let wall = rest.as_object_mut()?.remove("wall")?;
@@ -142,21 +158,33 @@ fn follows_wall(old: &Project, new: &Project, before: &Value, after: &Value) -> 
     let (Some((a, rest_a)), Some((b, rest_b))) = (split(before), split(after)) else {
         return false;
     };
-    let ends = |p: &Project, id: ProjectId| {
+    fn wall(p: &Project, id: ProjectId) -> Option<&Wall> {
         let mut walls = p.levels.iter().flat_map(|l| &l.walls);
-        walls.find(|w| w.id == id).map(|w| (w.start, w.end))
+        walls.find(|w| w.id == id)
+    }
+    let ends = |w: Option<&Wall>| w.map(|w| (w.start, w.end));
+    let (Some(was), Some(now)) = (wall(old, a.wall_id), wall(new, b.wall_id)) else {
+        return false;
     };
+    let at = |w: &Wall, offset: f64| {
+        let t = offset / w.length();
+        [0, 1].map(|i| w.start[i] + (w.end[i] - w.start[i]) * t)
+    };
+    let (p, q) = (at(was, a.offset), at(now, b.offset));
+    let moved = (p[0] - q[0]).hypot(p[1] - q[1]) > NEAR;
+    let resized = (was.length() - now.length()).abs() > NEAR;
+    let at_end = b.offset <= NEAR || b.offset >= now.length() - NEAR;
     rest_a == rest_b
-        && ends(new, b.wall_id).is_some()
-        && ends(old, a.wall_id) != ends(new, a.wall_id)
+        && ends(Some(was)) != ends(wall(new, a.wall_id))
+        && !(moved && resized && at_end)
 }
 
 /// Contrôle du verrou (S01.5/REQ-06), commun à toutes les commandes modifiantes : un objet d'un
 /// calque verrouillé ne peut être ni modifié, ni supprimé, ni créé ; accroché à un mur, il le suit
-/// ([`follows_wall`]). Les pièces et planchers
-/// recalculés à la suite d'une commande ne comptent pas (le contrôle passe avant). Une commande
-/// acceptée s'annule toujours.
-pub fn guard(before: &Workspace, after: &Workspace) -> Result<(), CommandError> {
+/// ([`follows_wall`]) quand la commande change le mur ([`reshapes_walls`]). Les pièces et
+/// planchers recalculés à la suite d'une commande ne comptent pas (le contrôle passe avant). Une
+/// commande acceptée s'annule toujours.
+pub fn guard(command: &str, before: &Workspace, after: &Workspace) -> Result<(), CommandError> {
     if after.undoing() {
         return Ok(());
     }
@@ -176,7 +204,8 @@ pub fn guard(before: &Workspace, after: &Workspace) -> Result<(), CommandError> 
                 continue;
             };
             let now = new_objects.get(id).map(|(_, f)| f);
-            if now != Some(full) && !now.is_some_and(|n| follows_wall(old, new, full, n)) {
+            let follows = |n: &Value| reshapes_walls(command) && follows_wall(old, new, full, n);
+            if now != Some(full) && !now.is_some_and(follows) {
                 return Err(layer_locked(layer, *id));
             }
         }

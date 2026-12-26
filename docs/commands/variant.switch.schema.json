@@ -12,7 +12,7 @@
     "$defs": {
       "Back": {
         "additionalProperties": false,
-        "description": "Ce qu'il faut remettre en plus d'une bascule pour l'annuler exactement : la bascule range les\ndifférences au plus court et renumérote les listes.",
+        "description": "Ce qu'il faut remettre en plus d'une bascule pour l'annuler exactement : la bascule range les\ndifférences au plus court et renumérote les listes. Les variantes qu'elle ne touche pas n'y\nsont pas.",
         "properties": {
           "body": {
             "additionalProperties": {
@@ -21,14 +21,21 @@
             "description": "Entrées de la variante d'avant que la bascule seule ne rend pas à l'identique (rang d'un\nélément dans sa liste).",
             "type": "object"
           },
-          "variants": {
-            "$ref": "#/$defs/Variants",
-            "description": "Variantes telles qu'elles étaient."
+          "main_patch": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Entry"
+            },
+            "description": "Version principale des entrées modifiées par la variante d'avant (vide : la principale).",
+            "type": "object"
+          },
+          "overrides": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Entry"
+            },
+            "description": "Différences rangées de la variante montrée par la bascule (vide : la principale).",
+            "type": "object"
           }
         },
-        "required": [
-          "variants"
-        ],
         "type": "object"
       },
       "Entry": {
@@ -51,68 +58,6 @@
             "type": "string"
           }
         ]
-      },
-      "Variant": {
-        "additionalProperties": false,
-        "description": "Variante autre que la principale.",
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "name": {
-            "description": "Nom affiché (« B — cuisine ouverte »).",
-            "type": "string"
-          },
-          "overrides": {
-            "additionalProperties": {
-              "$ref": "#/$defs/Entry"
-            },
-            "description": "Différences avec la principale, par chemin d'entrée ; vide tant que la variante est\ncourante (ses différences sont alors dans le corps du projet).",
-            "type": "object"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ],
-        "type": "object"
-      },
-      "Variants": {
-        "additionalProperties": false,
-        "description": "Variantes du projet.",
-        "properties": {
-          "active": {
-            "description": "Variante courante, montrée et éditée ; absente : la principale.",
-            "format": "uuid",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "list": {
-            "description": "Autres variantes, dans l'ordre de création.",
-            "items": {
-              "$ref": "#/$defs/Variant"
-            },
-            "type": "array"
-          },
-          "main_name": {
-            "description": "Nom de la variante principale ; absent : nom par défaut dans la langue de l'interface.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "main_patch": {
-            "additionalProperties": {
-              "$ref": "#/$defs/Entry"
-            },
-            "description": "Version principale des entrées modifiées par la variante courante (vide si la courante\nest la principale).",
-            "type": "object"
-          }
-        },
-        "type": "object"
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -127,7 +72,7 @@
             "type": "null"
           }
         ],
-        "description": "État exact à remettre (annulation d'une bascule).",
+        "description": "Ce qu'il faut remettre pour revenir exactement à l'état d'avant (annulation d'une bascule).",
         "x-plancraft-mode": "simple"
       },
       "doc": {

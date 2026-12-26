@@ -16468,7 +16468,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `activate` | booléen | non | La remettre courante. |
-| `back` | Back ou `null` | non | État exact à remettre quand elle était courante. |
+| `back` | Back ou `null` | non | Ce qu'il faut remettre pour revenir exactement à l'état d'avant, quand elle était courante. |
 | `doc` | texte | oui | Document visé. |
 | `index` | entier (min 0) | oui | Rang dans la liste des variantes. |
 | `variant` | Variant | oui | Variante supprimée, avec ses différences. |
@@ -16487,7 +16487,7 @@ Schéma : [`commands/variant.restore.schema.json`](commands/variant.restore.sche
 
 **write** : Bascule sur une variante : elle devient celle qui est montrée et éditée.
 
-- En bref : entrée `{doc, variant_id, back?}` ; sortie `{variant_id}` ; inverse : `variant.switch` vers la variante d'avant, avec `back` : suivi des variantes et ordre des éléments remis à l'identique
+- En bref : entrée `{doc, variant_id, back?}` ; sortie `{variant_id}` ; inverse : `variant.switch` vers la variante d'avant, avec `back` : suivi des variantes et ordre des éléments remis à l'identique (rien n'y est gardé des variantes que la bascule ne touche pas)
 - La variante devient celle qui est montrée et éditée ; les pièces et planchers sont recalculés si ses murs diffèrent
 - Story : S13.3
 
@@ -16495,7 +16495,7 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `back` | Back ou `null` | non | État exact à remettre (annulation d'une bascule). |
+| `back` | Back ou `null` | non | Ce qu'il faut remettre pour revenir exactement à l'état d'avant (annulation d'une bascule). |
 | `doc` | texte | oui | Document visé. |
 | `variant_id` | texte | oui | Variante à montrer et éditer (identifiant du projet : la principale). |
 

@@ -3383,7 +3383,7 @@ identifiant du projet sont communs. 10 variantes au plus, principale comprise.
 
 ## variant.switch
 
-- En bref : entrée `{doc, variant_id, back?}` ; sortie `{variant_id}` ; inverse : `variant.switch` vers la variante d'avant, avec `back` : suivi des variantes et ordre des éléments remis à l'identique
+- En bref : entrée `{doc, variant_id, back?}` ; sortie `{variant_id}` ; inverse : `variant.switch` vers la variante d'avant, avec `back` : suivi des variantes et ordre des éléments remis à l'identique (rien n'y est gardé des variantes que la bascule ne touche pas)
 - La variante devient celle qui est montrée et éditée ; les pièces et planchers sont recalculés si ses murs diffèrent
 - Story : S13.3
 

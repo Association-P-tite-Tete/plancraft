@@ -399,40 +399,47 @@ pub fn switch(p: &mut Project, id: ProjectId) -> Result<(), VariantError> {
 }
 
 /// Ce qu'il faut remettre en plus d'une bascule pour l'annuler exactement : la bascule range les
-/// différences au plus court et renumérote les listes.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+/// différences au plus court et renumérote les listes. Les variantes qu'elle ne touche pas n'y
+/// sont pas.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Back {
-    /// Variantes telles qu'elles étaient.
-    pub variants: Variants,
     /// Entrées de la variante d'avant que la bascule seule ne rend pas à l'identique (rang d'un
     /// élément dans sa liste).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub body: BTreeMap<String, Entry>,
+    /// Version principale des entrées modifiées par la variante d'avant (vide : la principale).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub main_patch: BTreeMap<String, Entry>,
+    /// Différences rangées de la variante montrée par la bascule (vide : la principale).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub overrides: BTreeMap<String, Entry>,
 }
 
 /// Prépare le retour à `before` depuis `after`, projet qui a encore toutes ses variantes.
 pub fn back(before: &Project, mut after: Project) -> Result<Back, VariantError> {
+    let shown = active(&after);
     switch(&mut after, active(before))?;
     let (old, now) = (flatten(before), flatten(&after));
     let changed = old
         .keys()
         .chain(now.keys())
         .filter(|k| old.get(*k) != now.get(*k));
+    let shown = before.variants.get(shown);
     Ok(Back {
-        variants: before.variants.clone(),
         body: changed
             .map(|k| (k.clone(), Entry::of(old.get(k))))
             .collect(),
+        main_patch: before.variants.main_patch.clone(),
+        overrides: shown.map(|v| v.overrides.clone()).unwrap_or_default(),
     })
 }
 
-/// Revient à l'état décrit par `back`. Rend `false`, sans rien changer, quand il ne parle pas des
-/// variantes de ce projet.
-pub fn switch_back(p: &mut Project, back: &Back) -> Result<bool, VariantError> {
-    let ids = |v: &Variants| v.list.iter().map(|v| v.id).collect::<Vec<_>>();
-    let to = back.variants.active.unwrap_or(p.id);
-    if ids(&back.variants) != ids(&p.variants) || !exists(p, to) {
+/// Bascule sur `to` et y remet `back`. Rend `false`, sans rien changer, quand il ne va pas avec
+/// ces deux variantes : la principale n'a pas de différences.
+pub fn switch_back(p: &mut Project, to: ProjectId, back: &Back) -> Result<bool, VariantError> {
+    let from = active(p);
+    if (from == p.id && !back.overrides.is_empty()) || (to == p.id && !back.main_patch.is_empty()) {
         return Ok(false);
     }
     let mut next = p.clone();
@@ -442,7 +449,12 @@ pub fn switch_back(p: &mut Project, back: &Back) -> Result<bool, VariantError> {
         apply(&mut flat, &back.body);
         next = rebuild(&next, &flat)?;
     }
-    next.variants = back.variants.clone();
+    next.variants.main_patch = back.main_patch.clone();
+    if from != to {
+        if let Some(v) = next.variants.list.iter_mut().find(|v| v.id == from) {
+            v.overrides = back.overrides.clone();
+        }
+    }
     *p = next;
     Ok(true)
 }
