@@ -164,6 +164,43 @@ test("barre de commande : « Demander » reste entier en fenêtre moyenne, outil
   await expect.poll(spare).toBeLessThanOrEqual(0);
 });
 
+test("barre de commande à 1 280 px : épaisseur et hauteur en vue, la suite et l'erreur aussi", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await start(page);
+  await page.locator("[data-tool=wall]").first().click();
+  const bar = page.locator("section.commandbar");
+  const thickness = bar.locator("[data-field=thickness] input");
+  await expect(thickness).toBeInViewport({ ratio: 1 });
+  await expect(bar.locator("[data-field=height] input")).toBeInViewport({ ratio: 1 });
+  // Une flèche signale la suite, puis le début.
+  const more = bar.locator("[data-more=right]");
+  await expect(bar.locator("[data-more=left]")).toHaveCount(0);
+  await more.click();
+  await expect(bar.locator("[data-more=left]")).toBeVisible();
+  await bar.locator("[data-more=left]").click();
+  await expect(bar.locator("[data-more=left]")).toHaveCount(0);
+  // Saisie refusée : le message se lit sans faire défiler, et part avec un autre outil.
+  await thickness.fill("abc");
+  await thickness.press("Enter");
+  await expect(bar.locator("[role=alert]")).toBeInViewport({ ratio: 1 });
+  expect(await over(page, "section.commandbar")).toBeLessThanOrEqual(0);
+  await page.locator("[data-tool=slab]").first().click();
+  await expect(bar.locator("[role=alert]")).toHaveCount(0);
+});
+
+test("barre de commande à 800 px : chercher, dicter et demander restent en vue", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 700 });
+  await start(page);
+  const bar = page.locator("section.commandbar");
+  for (const tool of [null, "wall"]) {
+    if (tool) await page.locator(`[data-tool=${tool}]`).first().click();
+    for (const item of ["input[type=search]", "[data-dictate-button]", "[data-ask-button]"]) {
+      await expect(bar.locator(item)).toBeInViewport({ ratio: 1 });
+    }
+    expect(await over(page, "section.commandbar")).toBeLessThanOrEqual(0);
+  }
+});
+
 test("la recherche de commande repart à zéro avec un autre document", async ({ page }) => {
   await start(page);
   const field = page.locator(".commandbar input[type=search]");

@@ -29,7 +29,7 @@ for the text.
 ## Dimension the whole plan at once
 
 The `dimension.auto` command computes the outer and inner dimension chains. Ask an
-[assistant](assistant.md) for it, or type it in the command bar of the desktop application.
+[assistant](assistant.md) for it.
 
 Commands for an assistant: `dimension.create`, `dimension.auto_style`.
 

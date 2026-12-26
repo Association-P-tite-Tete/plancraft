@@ -7,7 +7,7 @@
   import Icon from "../Icon.svelte";
   import InlineText from "../annotate/InlineText.svelte";
   import { label, valueLabel } from "../../../desktop/ui/src/lib/i18n.js";
-  import { search, shownValue } from "./commandbar.js";
+  import { ordered, search, shownValue } from "./commandbar.js";
 
   // Aide des outils sans geste déclaré au registre.
   const HELP = { wall: "tool-wall-hint", partition: "tool-wall-hint", place: "tool-place-hint" };
@@ -19,8 +19,45 @@
   let help = $derived(HELP[tool] ? t(HELP[tool]) : null);
   let error = $state(null);
   let length = $state("");
+  // L'erreur d'un réglage n'a plus de sens avec un autre outil.
+  let lastTool;
+  $effect(() => {
+    if (tool !== lastTool) error = null;
+    lastTool = tool;
+  });
 
-  const fieldName = (f) => label(t, `inspector-field-${f.name.replace(".", "-")}`, f.description || f.name);
+  // Bande des réglages : ce qui dépasse d'un côté ou de l'autre se signale par une flèche.
+  let flow = $state();
+  let hiddenLeft = $state(false);
+  let hiddenRight = $state(false);
+  function measure() {
+    if (!flow) return;
+    hiddenLeft = flow.scrollLeft > 1;
+    hiddenRight = flow.scrollWidth - flow.clientWidth - flow.scrollLeft > 1;
+  }
+  $effect(() => {
+    if (!flow || typeof ResizeObserver === "undefined") return;
+    const sizes = new ResizeObserver(measure);
+    const watch = () => {
+      sizes.disconnect();
+      for (const x of [flow, ...flow.children]) sizes.observe(x);
+      measure();
+    };
+    const children = new MutationObserver(watch);
+    children.observe(flow, { childList: true });
+    watch();
+    return () => {
+      sizes.disconnect();
+      children.disconnect();
+    };
+  });
+  const slide = (way) => flow?.scrollBy({ left: way * flow.clientWidth * 0.8, behavior: "smooth" });
+
+  // La valeur d'une longueur porte déjà son unité : « (mm) » serait faux dans un projet en cm.
+  const fieldName = (f) => {
+    const name = label(t, `inspector-field-${f.name.replace(".", "-")}`, f.description || f.name);
+    return bar.lengths.includes(f.name) ? name.replace(/\s*\(mm\)$/, "") : name;
+  };
 
   // Une valeur refusée garde l'ancienne (l'état n'a pas changé) et affiche l'erreur (REQ-04).
   async function apply(promise, input) {
@@ -85,11 +122,11 @@
 </script>
 
 <section class="commandbar" aria-label={t("commandbar-label")} data-tool={bar?.tool}>
-  <div class="bar" class:wide={active || query.trim() || inlineText || error}>
+  <div class="bar" class:wide={active || query.trim() || inlineText || error} class:active class:searching={query.trim()}>
     {#if selectable}
       <button
         type="button"
-        class="chip"
+        class="chip square"
         class:tool={!active}
         data-tool="select"
         aria-pressed={!active}
@@ -104,7 +141,7 @@
     {/if}
     {#if active}
       <span
-        class="chip tool"
+        class="chip tool current"
         data-chip="tool"
         data-active-tool={tool}
         role="note"
@@ -116,7 +153,8 @@
       </span>
     {/if}
     <!-- Ce qui dépend de l'outil défile ici : chercher, dicter et demander restent en vue. -->
-    <div class="flow">
+    <div class="band">
+    <div class="flow" bind:this={flow} onscroll={measure}>
       {#if query.trim()}
         <ul class="found">
           {#each found as f (f.tool)}
@@ -133,7 +171,19 @@
         </ul>
       {:else if bar?.command}
         <div class="params">
-          {#each bar.fields as field (field.name)}
+          {#if bar.drawing}
+            <label class="chip param length" data-length>
+              <span class="key">{t("commandbar-length")}</span>
+              <input
+                type="text"
+                size="9"
+                placeholder={t("commandbar-length-placeholder")}
+                bind:value={length}
+                onkeydown={lengthKeys}
+              />
+            </label>
+          {/if}
+          {#each ordered(bar) as field (field.name)}
             <label class="chip param" data-field={field.name} title={field.description}>
               <span class="key">{fieldName(field)}</span>
               {#if field.kind === "boolean"}
@@ -162,18 +212,6 @@
           {#if bar.hidden}
             <span class="hidden" data-hidden>{t("commandbar-hidden", { count: bar.hidden })}</span>
           {/if}
-          {#if bar.drawing}
-            <label class="chip param length" data-length>
-              <span class="key">{t("commandbar-length")}</span>
-              <input
-                type="text"
-                size="9"
-                placeholder={t("commandbar-length-placeholder")}
-                bind:value={length}
-                onkeydown={lengthKeys}
-              />
-            </label>
-          {/if}
         </div>
         {#if bar.note}
           <span class="note" class:warning={bar.warning} data-note>{bar.note}</span>
@@ -198,40 +236,64 @@
           <InlineText value={inlineText.text} {t} submit={(text) => apply(submitText(text))} cancel={() => apply(cancelText())} />
         {/key}
       {/if}
-      {#if error}<p class="error" role="alert">{error}</p>{/if}
     </div>
-    {#if active}
-      <button type="button" class="quit" title={t("commandbar-quit")} aria-label={t("commandbar-quit")} onclick={() => apply(pick("select"))}><Icon id="close" size={14} /></button>
+    {#if hiddenLeft}
+      <button type="button" class="more left" tabindex="-1" data-more="left" title={t("commandbar-more-left")} aria-label={t("commandbar-more-left")} onclick={() => slide(-1)}><Icon id="chev" size={16} /></button>
     {/if}
-    <input
-      type="search"
-      aria-label={t("commandbar-search")}
-      placeholder={t("commandbar-search-placeholder")}
-      bind:value={query}
-      {disabled}
-      onkeydown={searchKeys}
-    />
+    {#if hiddenRight}
+      <button type="button" class="more right" tabindex="-1" data-more="right" title={t("commandbar-more-right")} aria-label={t("commandbar-more-right")} onclick={() => slide(1)}><Icon id="chev" size={16} /></button>
+    {/if}
+    </div>
+    {#if error}
+      <!-- Hors de la bande qui défile : toujours lisible (S14.10/REQ-04). -->
+      <p class="error" role="alert" title={error}>{error}</p>
+      <button type="button" class="quit" data-error-close title={t("commandbar-error-close")} aria-label={t("commandbar-error-close")} onclick={() => (error = null)}><Icon id="close" size={14} /></button>
+    {:else}
+    {#if active}
+      <button type="button" class="quit leave" title={t("commandbar-quit")} aria-label={t("commandbar-quit")} onclick={() => apply(pick("select"))}><Icon id="close" size={14} /></button>
+    {/if}
+    <label class="search" title={t("commandbar-search")}>
+      <Icon id="search" size={18} />
+      <input
+        type="search"
+        aria-label={t("commandbar-search")}
+        placeholder={t("commandbar-search-placeholder")}
+        bind:value={query}
+        {disabled}
+        onkeydown={searchKeys}
+      />
+    </label>
     <!-- Demande à l'assistant (S14.13) : le champ s'ouvre au-dessus de la barre. -->
-    <button type="button" class="quit" data-dictate-button aria-label={t("commandbar-dictate")} title={t("commandbar-dictate")} {disabled} onclick={() => apply(openAsk(true))}><Icon id="mic" size={18} /></button>
-    <button type="button" class="chip tool" data-ask-button {disabled} onclick={() => apply(openAsk(false))}><Icon id="ask" size={18} />{t("commandbar-ask")}</button>
+    <button type="button" class="quit square aside" data-dictate-button aria-label={t("commandbar-dictate")} title={t("commandbar-dictate")} {disabled} onclick={() => apply(openAsk(true))}><Icon id="mic" size={18} /></button>
+    <button type="button" class="chip tool square ask aside" data-ask-button title={t("commandbar-ask")} aria-label={t("commandbar-ask")} {disabled} onclick={() => apply(openAsk(false))}><Icon id="ask" size={18} /><span class="name">{t("commandbar-ask")}</span></button>
+    {/if}
   </div>
 </section>
 
 <style>
-  .commandbar { flex: 0 0 auto; padding: var(--space-s) var(--space-m); overflow-x: auto; background: var(--paper); }
+  .commandbar { container-type: inline-size; flex: 0 0 auto; padding: var(--space-s) var(--space-m); overflow-x: auto; background: var(--paper); }
   .bar { display: flex; align-items: center; gap: var(--space-m); width: fit-content; min-width: min-content; min-height: 46px; margin: 0 auto; padding: var(--space-s); border-radius: var(--radius-card); background: var(--bar-surface); color: var(--bar-text); white-space: nowrap; }
-  .wide { width: 100%; }
+  .wide { gap: var(--space-s); width: 100%; }
   /* `contain` : la bande défile au lieu d'élargir la barre. */
-  .flow { contain: inline-size; display: flex; flex: 1 1 0; align-items: center; gap: var(--space-m); min-width: 9rem; overflow-x: auto; scrollbar-width: none; }
-  .bar:not(.wide) .flow { display: none; }
+  .band { contain: inline-size; position: relative; flex: 1 1 0; min-width: 6rem; }
+  .bar:not(.wide) .band { display: none; }
+  .flow { display: flex; align-items: center; gap: var(--space-m); overflow-x: auto; scroll-padding: 0 28px; scrollbar-width: none; }
   .flow::-webkit-scrollbar { display: none; }
+  /* Suite des réglages : fondu et flèche au bord de la bande. */
+  .more { position: absolute; top: 0; bottom: 0; width: 28px; justify-content: center; padding: 0; border: 0; border-radius: 0; color: var(--bar-text); }
+  .more:hover { background: var(--bar-surface); }
+  .more.right { right: 0; background: linear-gradient(to right, transparent, var(--bar-surface) 45%); }
+  .more.left { left: 0; background: linear-gradient(to left, transparent, var(--bar-surface) 45%); }
+  .more :global(.icon) { color: inherit; }
+  .more.left :global(.icon) { transform: rotate(180deg); }
   .chip { display: inline-flex; flex: none; align-items: center; gap: var(--space-s); min-height: 34px; padding: var(--space-xs) var(--space-m); border: 1px solid var(--bar-line); border-radius: var(--radius-large); background: transparent; color: var(--bar-text); }
   .chip :global(.icon), .quit :global(.icon) { color: inherit; }
   button.chip:hover, .quit:hover { background: var(--bar-line); }
   .tool, button.tool:hover { border-color: transparent; background: var(--surface-panel); color: var(--ink); font-weight: 600; }
   .params { display: flex; flex: none; gap: var(--space-s); }
   .key, .hidden, .hint, .command { flex: none; color: var(--bar-muted); }
-  .param input[type="text"] { width: 6em; }
+  .param input[type="text"] { width: 5em; }
+  .length input[type="text"] { width: 7em; }
   .note { flex: none; font-variant-numeric: tabular-nums; }
   .note.warning { font-weight: 600; }
   .note.warning::before { content: "⚠ " / ""; }
@@ -239,14 +301,36 @@
   code { font-family: var(--font-mono); font-size: 0.923rem; }
   .found code { color: var(--bar-muted); }
   /* `width` et non `flex-basis` : la largeur de la barre se calcule sur elle. */
-  input[type="search"] { flex: none; box-sizing: border-box; width: 14em; min-height: 34px; padding: var(--space-xs) var(--space-m); border-color: var(--bar-line); border-radius: var(--radius-large); background: transparent; color: var(--bar-text); }
-  /* Outil en main : la recherche laisse la place aux réglages, et la reprend quand on y tape. */
-  .wide input[type="search"]:placeholder-shown:not(:focus) { width: 6em; text-overflow: ellipsis; }
+  .search { position: relative; display: inline-flex; flex: none; width: 14em; }
+  .search :global(.icon) { position: absolute; left: 7px; top: 50%; color: var(--bar-muted); pointer-events: none; transform: translateY(-50%); }
+  .search input { width: 100%; min-height: 34px; padding: var(--space-xs) var(--space-m) var(--space-xs) 30px; border-color: var(--bar-line); border-radius: var(--radius-large); background: transparent; color: var(--bar-text); text-overflow: ellipsis; }
+  .search input::placeholder { color: var(--bar-muted); opacity: 1; }
+  /* Outil en main : la recherche se replie sur son icône et s'ouvre quand on y tape. */
+  .active .search:not(:focus-within):has(input:placeholder-shown) { width: 34px; }
+  .active .search:not(:focus-within) input:placeholder-shown { padding-right: 0; cursor: pointer; }
+  .active .search:not(:focus-within) input::placeholder { color: transparent; }
   .param select { max-width: 9em; }
-  input[type="search"]::placeholder { color: var(--bar-muted); opacity: 1; }
   .quit { flex: none; min-width: 30px; min-height: 34px; justify-content: center; border-radius: var(--radius-large); }
   .found { display: flex; gap: var(--space-s); margin: 0; padding: 0; list-style: none; }
-  .error { flex: none; margin: 0; color: var(--bar-text); }
+  .error { flex: 0 1 auto; max-width: 55%; max-height: 34px; margin: 0; overflow-y: auto; color: var(--bar-text); line-height: 17px; white-space: normal; }
+  /* Vue moyenne : « Demander » se réduit à son icône pendant qu'un outil est en main. */
+  @container (max-width: 62rem) {
+    .active .ask .name { display: none; }
+    .searching .aside, .searching .leave, .searching .current { display: none; }
+  }
+  @container (max-width: 40rem) {
+    .search { width: 9em; }
+  }
+  /* Vue étroite : icônes seules, tout reste en vue ; la palette dit déjà l'outil en main. */
+  @container (max-width: 30rem) {
+    .bar { gap: var(--space-s); width: 100%; min-width: 0; }
+    .square { min-width: 30px; padding: var(--space-xs); justify-content: center; }
+    .square .name, .current, .leave { display: none; }
+    .band { min-width: 0; }
+    .more { width: 16px; }
+    .bar:not(.active) .search { flex: 1 1 0; width: 0; }
+    .active .search:focus-within { width: 8em; }
+  }
   /* Contour de focus lisible sur le fond sombre (S14.14/REQ-02). */
   .bar :global(:focus-visible) { outline-color: var(--bar-text); outline-offset: -2px; }
   .tool:focus-visible, .apply:focus-visible, .param :is(input, select):focus-visible { outline-color: var(--accent); }

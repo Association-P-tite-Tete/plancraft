@@ -18,11 +18,12 @@ A project starts with a ground floor. Upper floors, a basement and an attic are 
 
 ## Switch level
 
-The list in the toolbar chooses the level you are drawing. To line up the walls of a floor with
+The buttons in the top bar choose the level you are drawing; when there are too many for the bar, a
+list replaces them. To line up the walls of a floor with
 those underneath, choose **{{t:levels-ghost-below}}** in **{{t:levels-ghost}}**: the neighbouring level is
 shown see-through.
 
-**{{t:levels-roof}}**, last in the list and first in the panel, shows all the roofs from above, over the
+**{{t:levels-roof}}**, last in the bar and first in the panel, shows all the roofs from above, over the
 walls in grey ([roof](toiture.md)). Choose a level to go back to it.
 
 ## Set the heights
