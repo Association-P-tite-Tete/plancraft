@@ -72,7 +72,13 @@ fn req01_req09_req10_parcours() {
         .collect();
     assert_eq!(
         ran,
-        ["kitchen.check", "plumb.check", "rules.check", "stair.check"]
+        [
+            "elec.check",
+            "kitchen.check",
+            "plumb.check",
+            "rules.check",
+            "stair.check"
+        ]
     );
     let f = out["findings"]
         .as_array()
@@ -94,6 +100,29 @@ fn req01_req09_req10_parcours() {
         .unwrap();
     assert!(explained["summary"].as_str().is_some_and(|s| !s.is_empty()));
     assert!(explained["source"]["version"].is_string());
+}
+
+/// S08.4 : les messages du contrôle électrique arrivent traduits dans l'interface.
+#[test]
+fn messages_du_controle_electrique() {
+    let dir = Dir::new("elec");
+    let mut d = dir.app();
+    d.new_project("Électricité").unwrap();
+    let sample = d
+        .ui_call("sample.open", json!({"sample": "townhouse"}))
+        .unwrap();
+    let out = d
+        .ui_call("elec.check", json!({"doc": sample["doc"]}))
+        .unwrap();
+    let findings = out["findings"].as_array().unwrap();
+    assert!(!findings.is_empty());
+    for lang in ["fr", "en"] {
+        let strings = plancraft_desktop::ui_strings(lang);
+        for f in findings {
+            let key = f["message_key"].as_str().unwrap();
+            assert!(strings.contains_key(key), "{lang} : {key}");
+        }
+    }
 }
 
 /// #611 : l'inspecteur d'un escalier propose les niveaux par leur nom.

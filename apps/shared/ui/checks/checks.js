@@ -33,6 +33,10 @@ export function message(t, f, lang = "fr") {
       const n = new Intl.NumberFormat(lang, { maximumFractionDigits: p.unit === "mm" ? 1 : 2 }).format(p[k]);
       p[k] = p.unit ? `${n} ${UNITS[p.unit] ?? p.unit}` : n;
     }
+  } else if (f.message_key?.startsWith("elec-check-")) {
+    // Unités écrites dans les messages : seuls les nombres suivent la langue (« 1,5 mm² »).
+    const n = new Intl.NumberFormat(lang, { maximumFractionDigits: 2 });
+    for (const k of ["value", "limit"]) if (typeof p[k] === "number") p[k] = n.format(p[k]);
   }
   return t(f.message_key, p);
 }
@@ -40,6 +44,15 @@ export function message(t, f, lang = "fr") {
 /** Clé de traduction d'une source (`stair.check` → `checks-source-stair`). */
 export function sourceKey(source) {
   return `checks-source-${source.split(".")[0]}`;
+}
+
+/**
+ * Clé d'un avertissement de `checks.run` : général (`checks-profile-missing`), ou repris d'un
+ * contrôle (`rule_unverified` d'`elec.check` → `checks-elec-rule-unverified`).
+ */
+export function warningKey(w) {
+  const domain = w.source ? `${w.source.split(".")[0]}-` : "";
+  return `checks-${domain}${w.code.replaceAll("_", "-")}`;
 }
 
 /**

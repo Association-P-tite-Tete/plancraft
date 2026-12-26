@@ -63,6 +63,7 @@ pub mod edit;
 pub mod edit_move;
 pub mod elec;
 pub mod elec_bom;
+pub mod elec_check;
 pub mod elec_circuit;
 pub mod elec_link;
 pub mod elec_route;

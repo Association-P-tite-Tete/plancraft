@@ -87,6 +87,7 @@
     "edit.restore",
     "edit.rotate",
     "elec.bom",
+    "elec.check",
     "elec.circuit.assign",
     "elec.circuit.create",
     "elec.circuit.delete",

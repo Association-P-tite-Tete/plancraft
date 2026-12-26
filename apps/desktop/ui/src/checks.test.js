@@ -23,6 +23,8 @@ const texts = {
   "panel-decency-lot": "Lot { $number }",
   "panel-decency-min": "min. { $value }",
   "panel-decency-no-rule": "Aucune règle de décence",
+  "checks-elec-rule-unverified": "Électricité : règles non relues",
+  "checks-elec-edition-to-determine": "Électricité : édition supposée ({ $edition })",
   "checks-nothing-evaluated": "Aucune règle du pays n'a pu être comparée",
   "finding-below-min": "{ $property } vaut { $value }, sous le minimum de { $limit }.",
   "finding-property-riser-height": "Hauteur de marche",
@@ -185,6 +187,15 @@ describe("panneau Conformité", () => {
     expect(container.querySelector("[data-checks-empty]")).toBeNull();
   });
 
+  it("réserves reprises d'un contrôle, même sans écart (S08.4/REQ-08)", async () => {
+    const warnings = [{ code: "rule_unverified", source: "elec.check", rule_ids: ["fr.electrical.rooms"], edition: "série 2024" },
+      { code: "edition_to_determine", source: "elec.check", rule_ids: ["fr.electrical.rooms"], edition: "série 2024" }];
+    const { container } = mount(backend(report({ findings: [], warnings })));
+    await waitFor(() => expect(container.querySelector("[data-checks-warning=rule_unverified]")).toBeTruthy());
+    expect(container.querySelector("[data-checks-warning=rule_unverified]").textContent).toBe("Électricité : règles non relues");
+    expect(container.querySelector("[data-checks-warning=edition_to_determine]").textContent).toContain("série 2024");
+  });
+
   it("règles comparées et non évaluées, rien d'évalué annoncé (#570)", async () => {
     const rules = {
       evaluated: [{ rule_id: "fr.a.b", status: "verified", objects: 2 }, { rule_id: "fr.a.c", status: "verified", objects: 0 }],
@@ -238,6 +249,11 @@ describe("panneau Conformité", () => {
   it("résultat de rules.check : propriété, valeurs et unité lisibles (#570)", () => {
     const text = message(t, { message_key: "finding-below-min", params: { property: "riser_height", value: 214.2857, limit: 180, unit: "mm" } }, "fr");
     expect(text).toBe("Hauteur de marche vaut 214,3 mm, sous le minimum de 180 mm.");
+  });
+
+  it("écart électrique : nombres dans la langue, pièce ou circuit nommé (S08.4)", () => {
+    const f = { message_key: "elec-check-finding-section", params: { name: "C2", value: 1.5, limit: 2.5 } };
+    expect(message((key, p) => `${key} ${p.name} ${p.value} ${p.limit}`, f, "fr")).toBe("elec-check-finding-section C2 1,5 2,5");
   });
 
   it("filtre par source et contrôles en échec", async () => {

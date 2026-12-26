@@ -10,6 +10,7 @@
         "en": "Dwelling circuits: conductor cross-section, breaker rating and maximum number of outlets (1 socket = 1 outlet) by circuit use. Sockets wired in 1.5 mm² have their own maximum (sockets_small)."
       },
       "nature": "regulation",
+      "checked_by": "elec.check",
       "versions": [
         {
           "valid_from": "1900-01-01",
@@ -446,7 +447,7 @@
             }
           },
           "source": {
-            "text": "NF C 15-100-10 (série 2024), valeurs reprises des guides publics de fabricants et d'organismes (docs/research/electricite-logement-sources-publiques.md, relevé Cédric)",
+            "text": "NF C 15-100-10 (série 2024), valeurs reprises des guides publics de fabricants et d'organismes (docs/research/electricite-logement-sources-publiques.md, relevé interne)",
             "article": "circuits terminaux du logement",
             "version": "série 2024 (à confirmer)",
             "consulted_on": "2026-12-19"
@@ -493,6 +494,7 @@
         "en": "Minimum equipment of dwelling rooms. Living room (A5 and 2024 series): area reduced by 8 m² with an open kitchen; up to 28 m² inclusive, the larger of 5 and S/4 rounded up (20 m²: 5; 21 and 24 m²: 6; 28 m²: 7); above, a number agreed with the client, at least 7, with no cap. Before A5, calculation by bands without an automatic step. Bedroom: 3 sockets. Kitchen: up to 4 m² inclusive, 3 sockets; above, 6 including 4 above the worktop. Other rooms over 4 m² except WC: at least one socket, subject to the room's own rules. Shower room: socket subject to placement conditions, outside zones 0, 1 and 2; laundry with no minimum of its own, washing machine circuit counted separately. One light point and one switch per room concerned, after checking room type, access and accepted renovation solutions. Socket blocks: from A5, each outlet counts (2, 3, 4); before, 1, 2 and 2."
       },
       "nature": "regulation",
+      "checked_by": "elec.check",
       "versions": [
         {
           "valid_from": "1900-01-01",
@@ -589,7 +591,7 @@
             }
           },
           "source": {
-            "text": "NF C 15-100 (édition 2002, amendement A3), valeurs reprises des guides publics et du relevé de Cédric (docs/research/electricite-logement-sources-publiques.md)",
+            "text": "NF C 15-100 (édition 2002, amendement A3), valeurs reprises des guides publics et d'un relevé interne (docs/research/electricite-logement-sources-publiques.md)",
             "article": "équipement minimal des pièces du logement",
             "version": "édition applicable avant l'amendement A5",
             "url": "https://www.legrand.fr/sites/default/files/legrand-norme-nfc-15-100.pdf",
@@ -846,7 +848,7 @@
             }
           },
           "source": {
-            "text": "NF C 15-100-10 (série 2024), valeurs reprises des guides publics de fabricants et d'organismes (docs/research/electricite-logement-sources-publiques.md, relevé Cédric)",
+            "text": "NF C 15-100-10 (série 2024), valeurs reprises des guides publics de fabricants et d'organismes (docs/research/electricite-logement-sources-publiques.md, relevé interne)",
             "article": "équipement minimal des pièces du logement",
             "version": "série 2024 (à confirmer)",
             "url": "https://download.schneider-electric.com/doc/ZZ8078/ZZ8078_Sous-main_NFC15-100_FR_2024.pdf",
@@ -942,6 +944,7 @@
         "en": "Dedicated circuits of a dwelling: usual minimum of four, one for cooking and three for large appliances, with the adaptations for small dwellings to be checked. One circuit per appliance concerned, plus one if there is an electric water heater; freezer on a dedicated circuit when its location is set. From A5, the six kitchen sockets have their own circuit, apart from the appliance circuits. Vehicle charging point: dedicated supply and protections only if planned; having no charger is not a defect. Mandatory character reserved to the applicable clause."
       },
       "nature": "regulation",
+      "checked_by": "elec.check",
       "versions": [
         {
           "valid_from": "1900-01-01",
@@ -1007,7 +1010,7 @@
             }
           },
           "source": {
-            "text": "NF C 15-100 (édition 2002, amendement A3), valeurs reprises des guides publics et du relevé de Cédric (docs/research/electricite-logement-sources-publiques.md)",
+            "text": "NF C 15-100 (édition 2002, amendement A3), valeurs reprises des guides publics et d'un relevé interne (docs/research/electricite-logement-sources-publiques.md)",
             "article": "circuits spécialisés du logement",
             "version": "édition applicable avant l'amendement A5",
             "url": "https://www.legrand.fr/sites/default/files/legrand-norme-nfc-15-100.pdf",
@@ -1164,7 +1167,7 @@
             }
           },
           "source": {
-            "text": "NF C 15-100-10 (série 2024), valeurs reprises des guides publics de fabricants et d'organismes (docs/research/electricite-logement-sources-publiques.md, relevé Cédric)",
+            "text": "NF C 15-100-10 (série 2024), valeurs reprises des guides publics de fabricants et d'organismes (docs/research/electricite-logement-sources-publiques.md, relevé interne)",
             "article": "circuits spécialisés du logement",
             "version": "série 2024 (à confirmer)",
             "url": "https://download.schneider-electric.com/doc/ZZ8078/ZZ8078_Sous-main_NFC15-100_FR_2024.pdf",
@@ -1226,6 +1229,7 @@
         "en": "Dwelling panel layout. 30 mA RCDs: from A5, at least two and at most eight circuits per device, with no area scale; before A5, historical scale of 2 up to 35 m², 3 up to 100 m², 4 above, bounds to be confirmed, without the eight-circuit limit. Type assigned per circuit: electric cooking and washing machine on type A or an accepted solution for the appliance; types F and B and vehicle charging checked separately. Lighting (2024 series): a single circuit allowed for a single main room, at least two from two main rooms (a 32 m² two-room flat does not qualify); A5-period criterion to be checked."
       },
       "nature": "regulation",
+      "checked_by": "elec.check",
       "versions": [
         {
           "valid_from": "1900-01-01",
@@ -1285,7 +1289,7 @@
             }
           },
           "source": {
-            "text": "NF C 15-100 (édition 2002, amendement A3), valeurs reprises des guides publics et du relevé de Cédric (docs/research/electricite-logement-sources-publiques.md)",
+            "text": "NF C 15-100 (édition 2002, amendement A3), valeurs reprises des guides publics et d'un relevé interne (docs/research/electricite-logement-sources-publiques.md)",
             "article": "protection différentielle et circuits d'éclairage",
             "version": "édition applicable avant l'amendement A5",
             "url": "https://www.legrand.fr/sites/default/files/legrand-norme-nfc-15-100.pdf",
@@ -1385,7 +1389,7 @@
             }
           },
           "source": {
-            "text": "NF C 15-100-10 (série 2024), valeurs reprises des guides publics de fabricants et d'organismes (docs/research/electricite-logement-sources-publiques.md, relevé Cédric)",
+            "text": "NF C 15-100-10 (série 2024), valeurs reprises des guides publics de fabricants et d'organismes (docs/research/electricite-logement-sources-publiques.md, relevé interne)",
             "article": "protection différentielle et circuits d'éclairage",
             "version": "série 2024 (à confirmer)",
             "url": "https://download.schneider-electric.com/doc/ZZ8078/ZZ8078_Sous-main_NFC15-100_FR_2024.pdf",

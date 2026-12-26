@@ -3,9 +3,12 @@
 //!
 //! Une commande de contrôle se déclare par la marque [`MARK`] posée sur le schéma de son entrée
 //! (`#[schemars(extend("x-plancraft-check" = {...}))]`) : `output` nomme la forme de sa sortie
-//! (`findings` de `rules.check`, `issues` de `plumb.check` et `kitchen.check`, `checks` de
+//! (`findings` de `rules.check` et `elec.check`, `issues` de `plumb.check` et `kitchen.check`, `checks` de
 //! `stair.check`), `each` le champ d'identifiant à itérer sur les objets d'une catégorie
 //! (`stair_id`), `severity` la gravité d'un contrôle en échec quand la sortie n'en donne pas.
+//! `warnings_if` nomme le champ booléen de la sortie qui dit que le contrôle a eu quelque chose à
+//! contrôler : ses avertissements sont alors repris, regroupés par code. Un rapport sans écart
+//! montre ainsi que ses règles ne sont pas vérifiées.
 //! `checks.run` n'a aucune liste de contrôles (REQ-03) ni aucun seuil (INV-7) : il relaie les
 //! valeurs et limites des contrôles, et le statut des règles du référentiel.
 
@@ -111,11 +114,34 @@ pub struct RulesCoverage {
 /// Avertissement général : `no_regulatory_check` quand le projet est sans pays (conseils
 /// seulement) ou que le référentiel n'a aucune règle pour sa juridiction (REQ-13), `nothing_evaluated` quand aucun objet du projet n'a été comparé
 /// à une règle, sinon `profile_missing` quand toutes les règles ont servi faute de profil.
+/// Avec `source` : avertissement repris d'un contrôle (`rule_unverified`, `edition_to_determine`,
+/// `rule_missing_for_country`).
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct RunWarning {
     pub code: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub jurisdiction: Option<String>,
+    /// Contrôle qui a donné l'avertissement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    /// Règles concernées.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rule_ids: Vec<String>,
+    /// Édition des règles appliquée par le contrôle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edition: Option<String>,
+}
+
+impl RunWarning {
+    fn general(code: &str, jurisdiction: Option<String>) -> Self {
+        Self {
+            code: code.into(),
+            jurisdiction,
+            source: None,
+            rule_ids: Vec::new(),
+            edition: None,
+        }
+    }
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -228,11 +254,16 @@ fn adapt(source: &str, mark: &Value, out: &Value, level: Option<ProjectId>) -> V
             .flatten()
             .map(|f| {
                 let values = &f["values"];
-                let (value, limit) = (num(values.get("value")), num(values.get("limit")));
+                // `elec.check` donne la valeur trouvée et la valeur exigée sans les nommer autrement.
+                let value = num(values.get("value")).or(num(f.get("found")));
+                let limit = num(values.get("limit")).or(num(f.get("required")));
                 let unit = values.get("unit").and_then(Value::as_str);
                 let mut p = params(value, limit, unit);
                 if let Some(prop) = values.get("property") {
                     p.insert("property".into(), prop.clone());
+                }
+                if let Some(name) = f.get("name") {
+                    p.insert("name".into(), name.clone());
                 }
                 Finding {
                     source: source.into(),
@@ -322,6 +353,36 @@ fn coverage(out: &Value) -> Option<RulesCoverage> {
     })
 }
 
+/// Avertissements d'un contrôle à reprendre (`warnings_if` de sa marque), un par code.
+fn relayed(source: &str, mark: &Value, out: &Value) -> Vec<RunWarning> {
+    let mut list: Vec<RunWarning> = Vec::new();
+    if !mark["warnings_if"]
+        .as_str()
+        .is_some_and(|field| out[field] == true)
+    {
+        return list;
+    }
+    for w in out["warnings"].as_array().into_iter().flatten() {
+        let Some(code) = w["code"].as_str() else {
+            continue;
+        };
+        let rule = w["rule_id"].as_str().map(str::to_owned);
+        match list.iter_mut().find(|x| x.code == code) {
+            Some(x) => x.rule_ids.extend(rule),
+            None => list.push(RunWarning {
+                source: Some(source.to_owned()),
+                rule_ids: rule.into_iter().collect(),
+                edition: out["edition"]
+                    .as_str()
+                    .filter(|e| !e.is_empty())
+                    .map(str::to_owned),
+                ..RunWarning::general(code, None)
+            }),
+        }
+    }
+    list
+}
+
 /// Objets d'une catégorie à itérer (`each`) : identifiant et niveau.
 fn each_of(
     ws: &Workspace,
@@ -350,6 +411,7 @@ fn run(reg: &Registry<Workspace>, input: Value, ws: &mut Workspace) -> Result<Va
     let mut findings = Vec::new();
     let mut failed = Vec::new();
     let mut ran = Vec::new();
+    let mut from_checks = Vec::new();
     let mut rules = None;
     let mut nothing = false;
     let mut no_profile = false;
@@ -386,6 +448,7 @@ fn run(reg: &Registry<Workspace>, input: Value, ws: &mut Workspace) -> Result<Va
             match reg.execute_unrecorded(name, call, ws) {
                 Ok(out) => {
                     findings.extend(adapt(name, &mark, &out.output, level));
+                    from_checks.extend(relayed(name, &mark, &out.output));
                     if let Some(c) = coverage(&out.output) {
                         nothing = c.evaluated.iter().all(|e| e.objects == 0);
                         no_profile = out.output["warnings"]
@@ -427,22 +490,14 @@ fn run(reg: &Registry<Workspace>, input: Value, ws: &mut Workspace) -> Result<Va
         || (!jurisdictions.contains(&jurisdiction.to_uppercase())
             && !jurisdictions.contains(&country))
     {
-        warnings.push(RunWarning {
-            code: NO_REGULATORY_CHECK.into(),
-            jurisdiction: Some(jurisdiction),
-        });
+        warnings.push(RunWarning::general(NO_REGULATORY_CHECK, Some(jurisdiction)));
     } else if nothing {
-        warnings.push(RunWarning {
-            code: NOTHING_EVALUATED.into(),
-            jurisdiction: None,
-        });
+        warnings.push(RunWarning::general(NOTHING_EVALUATED, None));
     } else if no_profile {
         // Toutes les règles ont servi, même celles d'un autre profil (S18.9/REQ-05).
-        warnings.push(RunWarning {
-            code: PROFILE_MISSING.into(),
-            jurisdiction: None,
-        });
+        warnings.push(RunWarning::general(PROFILE_MISSING, None));
     }
+    warnings.extend(from_checks);
     findings.retain(|f| {
         input.severity_min.is_none_or(|m| f.severity >= m)
             && input
