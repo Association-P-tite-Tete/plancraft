@@ -206,6 +206,15 @@ mod tests {
             .unwrap();
         assert_eq!(sun(&d), "10:00");
         assert!(!d.modified());
+        // Une question à l'assistant aussi, même quand aucun fournisseur n'est réglé.
+        step(&mut d, json!("2026-06-21T11:00"));
+        let ask = json!({ "doc": doc, "text": "porte" });
+        let e = server.execute("assistant.ask", ask).unwrap_err();
+        assert_eq!(e.code, "assistant_not_configured");
+        assert_eq!(sun(&d), "11:00");
+        step(&mut d, json!("2026-06-21T12:00"));
+        d.ask("porte").unwrap();
+        assert_eq!(sun(&d), "12:00");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -2307,6 +2307,8 @@ ligne de rappel.
 ## dimension.update
 
 - En bref : entrée `{doc, dimension_id, offset_mm?, override_text?: texte|null, orientation?}` ; sortie `{dimension_id}` ; inverse : `dimension.restore`
+- Une orientation qui mesurerait zéro est refusée (`dimension_empty`) : la cote ne se verrait plus
+- Calque des cotes verrouillé : créer, modifier et supprimer sont refusés (`layer_locked`) ; une cote part quand même avec le mur qu'elle mesure. Même règle pour les textes, repères et légendes
 - Story : S07.2
 
 ## dimension.delete

@@ -5,7 +5,7 @@
   // La recherche du cadastre ne part qu'au clic (S14.2/REQ-04).
   import { onMount, untrack } from "svelte";
   import { api } from "../lib/api.js";
-  import { formatArea, round2, results, northFromKey, northFromPointer } from "../../../../shared/ui/site/site.js";
+  import { FIRST_SUN, formatArea, round2, results, northFromKey, northFromPointer } from "../../../../shared/ui/site/site.js";
 
   let { state: app, t, run } = $props();
 
@@ -21,9 +21,9 @@
   let setbacks = $state(null);
   let lat = $state("");
   let lon = $state("");
-  const DEFAULT_SUN = ["2026-06-21", "12:00"];
-  let date = $state(DEFAULT_SUN[0]);
-  let time = $state(DEFAULT_SUN[1]);
+  // Vides tant que le soleil n'est pas réglé, comme la bande de la vue 3D.
+  let date = $state("");
+  let time = $state("");
   let from = $state("08:00");
   let to = $state("20:00");
   let step = $state(60);
@@ -47,7 +47,7 @@
 
   function reset() {
     saved = {};
-    [date, time] = DEFAULT_SUN;
+    date = time = "";
     plan = setbacks = images = found = error = null;
     offline = cancelled = false;
   }
@@ -78,7 +78,7 @@
       if (changed("north")) north = now.north;
       if (changed("ground")) ground = now.ground;
       if (changed("lat") || changed("lon")) [lat, lon] = [now.lat, now.lon];
-      if (changed("sun")) [date, time] = now.sun ? now.sun.slice(0, 16).split("T") : DEFAULT_SUN;
+      if (changed("sun")) [date, time] = now.sun ? now.sun.slice(0, 16).split("T") : ["", ""];
       saved = now;
       // Plan annulé ou supprimé : ni « créé », ni retraits à coter dessus.
       if (plan && !site?.plans?.some((p) => p.id === plan)) plan = setbacks = null;
@@ -237,6 +237,8 @@
 
   // REQ-10 : l'écriture prévient la vue 3D, qui se redessine.
   async function setSun() {
+    // Premier réglage : le champ laissé vide prend l'instant proposé par la vue 3D.
+    if (!site?.sun && (date || time)) [date, time] = [date || FIRST_SUN[0], time || FIRST_SUN[1]];
     if (!date || !time) return;
     await call("sun.set", { datetime: `${date}T${time}` }).catch(() => {});
   }
@@ -415,9 +417,12 @@
       <label>{t("site-panel-lon")} <input type="number" step="0.0001" data-site-lon bind:value={lon} onchange={setLocation} /></label>
     </div>
     <div class="row">
-      <label>{t("site-panel-date")} <input type="date" data-site-date bind:value={date} onchange={setSun} /></label>
-      <label>{t("site-panel-time")} <input type="time" data-site-time bind:value={time} onchange={setSun} /></label>
+      <label>{t("site-panel-date")} <input type="date" class:blank={!date} data-site-date bind:value={date} onchange={setSun} /></label>
+      <label>{t("site-panel-time")} <input type="time" class:blank={!time} data-site-time bind:value={time} onchange={setSun} /></label>
     </div>
+    {#if !site?.sun}
+      <p class="empty" data-site-sun-unset>{t("views-3d-sun-unset")}</p>
+    {/if}
     {#if !app.views?.plan_only}
     <details class="study">
       <summary>{t("site-panel-study")}</summary>
@@ -428,7 +433,7 @@
       </div>
       <p class="empty">{t("site-panel-study-hint")}</p>
       <label>{t("site-panel-dir")} <input type="text" data-site-dir bind:value={dir} /></label>
-      <button type="button" data-site-study disabled={!!task || !dir.trim()} onclick={study}>
+      <button type="button" data-site-study disabled={!!task || !dir.trim() || !date} title={date ? undefined : t("views-3d-sun-unset")} onclick={study}>
         {t("site-panel-study-run")}
       </button>
       {@render busy("sun.")}

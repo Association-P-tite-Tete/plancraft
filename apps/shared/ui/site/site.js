@@ -3,6 +3,9 @@
 /** Nombre maximal de résultats de recherche montrés (REQ-01). */
 export const MAX_RESULTS = 10;
 
+/** Instant proposé tant que le soleil n'est pas réglé : midi au solstice d'été. */
+export const FIRST_SUN = [`${new Date().getFullYear()}-06-21`, "12:00"];
+
 /** Parcelles candidates de `cadastre.search`, au plus `MAX_RESULTS`. */
 export function results(out) {
   return (out?.parcels ?? []).slice(0, MAX_RESULTS);

@@ -366,6 +366,8 @@ impl Desktop {
             };
             request
         };
+        // Soleil au curseur : écrit avant que l'assistant ne lise le projet.
+        let _ = self.settle_sun();
         let input = json!({ "doc": doc, "text": request, "language": self.lang });
         let (reg, ws) = (self.registry.clone(), self.workspace.clone());
         let (ask, log, generation) = (self.ask.clone(), self.log.clone(), self.generation.clone());

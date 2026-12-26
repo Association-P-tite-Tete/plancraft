@@ -3,9 +3,11 @@
   "description": "Modifie le décalage, le texte forcé ou l'orientation d'une cote manuelle.",
   "errors": [
     "command_not_found",
+    "dimension_empty",
     "dimension_not_found",
     "doc_not_found",
-    "invalid_input"
+    "invalid_input",
+    "layer_locked"
   ],
   "input": {
     "$defs": {

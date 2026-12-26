@@ -227,6 +227,7 @@ error-unknown-method = Method "{ $method }" does not exist in the project's pack
 
 error-anchor-not-found = Dimension anchor “{ $field }” points to no object of the view.
 error-dimension-not-found = Dimension “{ $dimension_id }” does not exist.
+error-dimension-empty = Nothing to measure in this direction: the dimension would be zero.
 error-unsupported-view = View “{ $view }” cannot be exported as { $format }.
 
 # S25.10

@@ -399,3 +399,39 @@ fn annotations_d_une_elevation() {
         .len();
     assert_eq!(all, 1);
 }
+
+/// S01.5/REQ-06 : textes, repères et légendes d'un calque verrouillé.
+#[test]
+fn annotations_d_un_calque_verrouille() {
+    let mut t = T::new();
+    let text = json!({"view_id": "plan", "point": [0, 0], "text": "Note"});
+    let id = t.ok("annotation.text", text.clone())["annotation_id"].clone();
+    let layers = t.ok("layer.list", json!({}))["layers"].clone();
+    let layer = layers
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|l| l["name"] == "Textes")
+        .unwrap()["layer_id"]
+        .clone();
+    t.ok("layer.update", json!({"layer_id": layer, "locked": true}));
+    let leader = json!({"view_id": "plan", "target": {"point": [0, 0]},
+                        "text_point": [500, 500], "text": "Ici"});
+    for (name, input) in [
+        ("annotation.text", text),
+        ("annotation.leader", leader),
+        ("legend.create", json!({"view_id": "plan", "point": [0, 0]})),
+        (
+            "annotation.update",
+            json!({"annotation_id": id, "text": "Autre"}),
+        ),
+        ("annotation.delete", json!({"annotation_id": id})),
+    ] {
+        assert_eq!(
+            t.run(name, input).unwrap_err().code,
+            "layer_locked",
+            "{name}"
+        );
+    }
+    assert_eq!(t.get(&id)["text"], "Note");
+}

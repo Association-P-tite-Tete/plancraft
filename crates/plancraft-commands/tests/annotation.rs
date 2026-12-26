@@ -361,3 +361,88 @@ fn erreurs_suppression_et_cotation_automatique() {
     t.ok("history.undo", json!({}));
     assert_eq!(t.texts(), ["400"]);
 }
+
+impl T {
+    /// Identifiant du calque `name`.
+    fn layer(&mut self, name: &str) -> Value {
+        self.ok("layer.list", json!({}))["layers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|l| l["name"] == name)
+            .unwrap()["layer_id"]
+            .clone()
+    }
+
+    fn refused(&mut self, name: &str, input: Value) -> CommandError {
+        let before = self.ws.docs[&self.doc].project.clone();
+        let e = self.run(name, input).unwrap_err();
+        assert_eq!(self.ws.docs[&self.doc].project, before, "{name}");
+        e
+    }
+}
+
+/// S01.5/REQ-06 : une cote d'un calque verrouillé se protège comme les autres objets.
+#[test]
+fn cotes_d_un_calque_verrouille() {
+    let mut t = T::new();
+    let w = t.rect();
+    let wall = linear(
+        json!({"object_id": w[0], "ref": "start"}),
+        json!({"object_id": w[0], "ref": "end"}),
+    );
+    let id = t.ok("dimension.create", wall.clone())["dimension_id"].clone();
+    let mark = json!({"view_id": "plan", "point": [500, 500]});
+    let mark_id = t.ok("level_mark.create", mark.clone())["mark_id"].clone();
+    let layer = t.layer("Cotes");
+    t.ok("layer.update", json!({"layer_id": layer, "locked": true}));
+    for (name, input) in [
+        ("dimension.delete", json!({"dimension_id": id})),
+        ("dimension.delete", json!({"dimension_id": mark_id})),
+        (
+            "dimension.update",
+            json!({"dimension_id": id, "offset_mm": 12}),
+        ),
+        ("dimension.create", wall),
+        ("level_mark.create", mark),
+    ] {
+        let e = t.refused(name, input);
+        assert_eq!(e.code, "layer_locked", "{name}");
+        assert_eq!(e.params["layer"], "Cotes");
+    }
+    // Le mur mesuré se supprime toujours ; annuler remet le mur et sa cote.
+    t.ok("wall.delete", json!({"wall_id": w[0]}));
+    assert!(t.texts().is_empty());
+    t.ok("history.undo", json!({}));
+    assert_eq!(t.texts(), ["400"]);
+    t.ok("layer.update", json!({"layer_id": layer, "locked": false}));
+    t.ok("dimension.delete", json!({"dimension_id": id}));
+    assert!(t.texts().is_empty());
+}
+
+/// Une cote qui mesurerait zéro disparaîtrait du plan : le réglage est refusé.
+#[test]
+fn orientation_qui_ne_mesure_rien() {
+    let mut t = T::new();
+    let flat = linear(json!({"point": [0, 0]}), json!({"point": [3000, 0]}));
+    let id = t.ok("dimension.create", flat)["dimension_id"].clone();
+    let e = t.refused(
+        "dimension.update",
+        json!({"dimension_id": id, "orientation": "vertical"}),
+    );
+    assert_eq!(e.code, "dimension_empty");
+    assert_eq!(e.path, "/orientation");
+    assert_eq!(t.texts(), ["300"]);
+    t.ok(
+        "dimension.update",
+        json!({"dimension_id": id, "orientation": "horizontal"}),
+    );
+    // Deux points de biais se mesurent dans les deux sens.
+    let slanted = linear(json!({"point": [0, 0]}), json!({"point": [3000, 2000]}));
+    let id = t.ok("dimension.create", slanted)["dimension_id"].clone();
+    t.ok(
+        "dimension.update",
+        json!({"dimension_id": id, "orientation": "vertical"}),
+    );
+    assert_eq!(t.texts()[1], "200");
+}

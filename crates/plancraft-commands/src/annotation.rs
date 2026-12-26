@@ -11,8 +11,8 @@
 use plancraft_geom::annotation::{self, Place};
 use plancraft_geom::dimension::Dimensions;
 use plancraft_model::{
-    Anchor, AnchorRef, DimensionOrientation, LevelMark, ManualDimension, ManualDimensionKind,
-    Project, ProjectId,
+    Anchor, AnchorRef, DimensionOrientation, LayerCategory, LevelMark, ManualDimension,
+    ManualDimensionKind, Project, ProjectId,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -20,6 +20,7 @@ use serde_json::Value;
 
 use crate::dimension::{self as auto, Target};
 use crate::file::Nothing;
+use crate::layer::check_unlocked;
 use crate::project::Workspace;
 use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Registry};
 
@@ -85,6 +86,21 @@ pub fn compute(p: &Project, t: Target, fixed: &Dimensions) -> Dimensions {
         &p.language,
         fixed,
     )
+}
+
+/// Vrai si la cote `id` de la vue `view` a quelque chose à mesurer.
+fn drawn(p: &Project, view: ProjectId, id: ProjectId) -> bool {
+    let target = match place(p, view) {
+        Some(Place::Plan(_)) => Target::Plan {
+            level: view,
+            scale: 50,
+        },
+        _ => Target::Elevation(view),
+    };
+    compute(p, target, &Dimensions::default())
+        .dimensions
+        .iter()
+        .any(|d| d.id == Some(id))
 }
 
 /// Après chaque commande modifiante : retire les cotes et repères dont un objet accroché a
@@ -231,6 +247,7 @@ impl CommandInfo for DimensionCreate {
         "doc_not_found",
         "view_not_found",
         "anchor_not_found",
+        "layer_locked",
         "invalid_input",
     ];
 }
@@ -275,6 +292,7 @@ impl Mutation<Workspace> for DimensionCreate {
             Some(id) => id,
             None => ws.new_id(),
         };
+        check_unlocked(ws, &input.doc, LayerCategory::Dimension, id)?;
         let inverse = restore(ws, &input.doc)?;
         let p = &mut ws.doc_mut(&input.doc)?.project;
         p.dimensions
@@ -353,8 +371,13 @@ impl CommandInfo for DimensionUpdate {
     type Output = DimensionOutput;
     const NAME: &'static str = "dimension.update";
     const SUMMARY_KEY: &'static str = "dimension-update-summary";
-    const ERRORS: &'static [&'static str] =
-        &["doc_not_found", "dimension_not_found", "invalid_input"];
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "dimension_not_found",
+        "dimension_empty",
+        "layer_locked",
+        "invalid_input",
+    ];
 }
 
 impl Mutation<Workspace> for DimensionUpdate {
@@ -375,13 +398,16 @@ impl Mutation<Workspace> for DimensionUpdate {
             }
         }
         let inverse = restore(ws, &input.doc)?;
+        let replaying = ws.replaying();
+        let id = input.dimension_id;
         let p = &mut ws.doc_mut(&input.doc)?.project;
-        let d = p
+        let (view, d) = p
             .dimensions
-            .values_mut()
-            .flat_map(|vd| vd.manual.iter_mut())
-            .find(|d| d.id == input.dimension_id)
-            .ok_or_else(|| dimension_not_found(input.dimension_id))?;
+            .iter_mut()
+            .flat_map(|(view, vd)| vd.manual.iter_mut().map(|d| (*view, d)))
+            .find(|(_, d)| d.id == id)
+            .ok_or_else(|| dimension_not_found(id))?;
+        let turned = input.orientation.is_some_and(|o| o != d.orientation);
         if let Some(o) = input.orientation {
             if d.kind != ManualDimensionKind::Linear {
                 return Err(invalid(name, "/orientation", "cote linéaire seulement"));
@@ -394,10 +420,13 @@ impl Mutation<Workspace> for DimensionUpdate {
         if let Some(t) = input.override_text {
             d.override_text = t;
         }
+        // Une cote qui mesure zéro ne se dessine plus et ne se sélectionne plus.
+        if turned && !replaying && !drawn(p, view, id) {
+            return Err(CommandError::new("dimension_empty").at("/orientation"));
+        }
+        check_unlocked(ws, &input.doc, LayerCategory::Dimension, id)?;
         Ok(Done {
-            output: DimensionOutput {
-                dimension_id: input.dimension_id,
-            },
+            output: DimensionOutput { dimension_id: id },
             inverse,
         })
     }
@@ -420,7 +449,8 @@ impl CommandInfo for DimensionDelete {
     type Output = Nothing;
     const NAME: &'static str = "dimension.delete";
     const SUMMARY_KEY: &'static str = "dimension-delete-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "dimension_not_found"];
+    const ERRORS: &'static [&'static str] =
+        &["doc_not_found", "dimension_not_found", "layer_locked"];
 }
 
 impl Mutation<Workspace> for DimensionDelete {
@@ -438,6 +468,7 @@ impl Mutation<Workspace> for DimensionDelete {
         if !found {
             return Err(dimension_not_found(id));
         }
+        check_unlocked(ws, &input.doc, LayerCategory::Dimension, id)?;
         Ok(Done {
             output: Nothing {},
             inverse,
@@ -492,6 +523,7 @@ impl CommandInfo for LevelMarkCreate {
         "doc_not_found",
         "view_not_found",
         "anchor_not_found",
+        "layer_locked",
         "invalid_input",
     ];
 }
@@ -522,6 +554,7 @@ impl Mutation<Workspace> for LevelMarkCreate {
             Some(id) => id,
             None => ws.new_id(),
         };
+        check_unlocked(ws, &input.doc, LayerCategory::Dimension, id)?;
         let inverse = restore(ws, &input.doc)?;
         let p = &mut ws.doc_mut(&input.doc)?.project;
         p.dimensions
