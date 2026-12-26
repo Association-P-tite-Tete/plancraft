@@ -16,6 +16,9 @@ impl Desktop {
     /// l'interface (REQ-06). Les commandes `test.*` sont refusées hors des essais.
     pub fn ui_call(&mut self, command: &str, args: Value) -> Result<Value, UiError> {
         let input = self.ui_input(command, args)?;
+        if command == "view.3d.mode" && input.get("sun_preview").is_some() {
+            return self.sun_gesture(input);
+        }
         self.execute(command, input)
     }
 

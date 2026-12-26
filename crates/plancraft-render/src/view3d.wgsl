@@ -12,7 +12,14 @@ struct Uniforms {
     // x : ombres actives, y : taille d'un texel de la carte d'ombre, z : part diffuse,
     // w : décalage de profondeur.
     params: vec4<f32>,
+    // Coupe horizontale : altitude (x), active (y). Éclairage d'intérieur (z), 0 dehors.
+    cut: vec4<f32>,
 };
+
+// Au-dessus de la coupe : non dessiné.
+fn is_cut(z: f32) -> bool {
+    return u.cut.y > 0.5 && z > u.cut.x;
+}
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
 @group(0) @binding(1) var shadow_map: texture_depth_2d;
@@ -51,6 +58,9 @@ fn vs(
     return o;
 }
 
+// Teinte des murs et planchers coupés, proche de celle du plan.
+const CUT_FILL: vec3<f32> = vec3<f32>(0.24, 0.27, 0.32);
+
 // Part éclairée par la lumière directionnelle (1 : pleine lumière, 0 : ombre).
 fn lit(world: vec3<f32>) -> f32 {
     let lp = u.light_view_proj * vec4<f32>(world, 1.0);
@@ -80,12 +90,19 @@ fn fs(i: Out) -> @location(0) vec4<f32> {
         vec2<f32>(i.uv.x, -i.uv.y),
         max(i32(round(i.layer)), 0),
     );
+    if (is_cut(i.world.z)) {
+        discard;
+    }
     var n = normalize(i.normal);
     let to_cam = u.camera_pos.xyz - i.world;
     let facing = dot(n, to_cam);
     // Face à un seul côté (plafond) : invisible de l'autre côté.
-    if (i.one_sided > 0.5 && facing < 0.0) {
+    if (abs(i.one_sided - 1.0) < 0.5 && facing < 0.0) {
         discard;
+    }
+    // Intérieur d'un mur ou d'un plancher ouvert par la coupe : rempli d'une teinte unie.
+    if (u.cut.y > 0.5 && i.one_sided > 1.5 && facing < 0.0) {
+        return vec4<f32>(CUT_FILL, 1.0);
     }
     // Éclairage des deux côtés : la normale se tourne vers la caméra.
     if (facing < 0.0) {
@@ -99,12 +116,32 @@ fn fs(i: Out) -> @location(0) vec4<f32> {
     }
     // Lumière d'appoint venue du ciel : les faces tournées vers le haut un peu plus claires.
     let sky = 0.08 * (n.z * 0.5 + 0.5);
-    let k = u.light_dir.w + sky + u.params.z * lambert * shadow;
+    let direct = u.light_dir.w + sky + u.params.z * lambert * shadow;
+    // Dans une pièce : éclairage d'appoint, plus fort sur les faces vues de face, pour que murs,
+    // plafond et sol se distinguent sans source de lumière. Il comble une part de ce qui manque à
+    // la pleine lumière : une face au soleil n'en reçoit presque pas et ne brûle pas.
+    let fill = u.cut.z * (0.5 + 0.5 * dot(n, normalize(to_cam)));
+    let k = direct + fill * max(0.96 - direct, 0.0);
     let base = select(i.color.rgb, t.rgb, i.layer > -0.5);
     return vec4<f32>(min(base * k, vec3<f32>(1.0)), 1.0);
 }
 
+struct ShadowOut {
+    @builtin(position) position: vec4<f32>,
+    @location(0) z: f32,
+};
+
 @vertex
-fn vs_shadow(@location(0) p: vec3<f32>) -> @builtin(position) vec4<f32> {
-    return u.light_view_proj * vec4<f32>(p, 1.0);
+fn vs_shadow(@location(0) p: vec3<f32>) -> ShadowOut {
+    var o: ShadowOut;
+    o.position = u.light_view_proj * vec4<f32>(p, 1.0);
+    o.z = p.z;
+    return o;
+}
+
+@fragment
+fn fs_shadow(i: ShadowOut) {
+    if (is_cut(i.z)) {
+        discard;
+    }
 }

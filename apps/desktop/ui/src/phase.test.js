@@ -15,7 +15,7 @@ function withPhases(phases, over = {}) {
 describe("légende des phases", () => {
   it("visible si le projet a un objet démoli ou neuf, repliée sinon (REQ-01)", async () => {
     setBackend(fakeBackend(withPhases(phasesFixture())));
-    const { container, unmount } = render(App, { panel: "toolbar" });
+    const { container, unmount } = render(App, { panel: "status" });
     await waitFor(() => expect(container.querySelector("[data-phase-legend=open]")).toBeTruthy());
     const states = [...container.querySelectorAll("[data-phase-state]")].map((b) => b.dataset.phaseState);
     expect(states).toEqual(["kept", "demolished", "new", "overlay"]);
@@ -24,7 +24,7 @@ describe("légende des phases", () => {
 
     const allKept = phasesFixture({ shown: false });
     setBackend(fakeBackend(withPhases(allKept)));
-    const r = render(App, { panel: "toolbar" });
+    const r = render(App, { panel: "status" });
     await waitFor(() => expect(r.container.querySelector("[data-phase-legend=folded]")).toBeTruthy());
     expect(r.container.querySelector("[data-phase-state]")).toBeNull();
     await fireEvent.click(r.container.querySelector("[data-phase-show]"));
@@ -35,7 +35,7 @@ describe("légende des phases", () => {
     const phases = phasesFixture();
     phases.states[2] = { ...phases.states[2], color: "#0000AA" };
     setBackend(fakeBackend(withPhases(phases)));
-    const { container } = render(App, { panel: "toolbar" });
+    const { container } = render(App, { panel: "status" });
     await waitFor(() => expect(container.querySelector("[data-swatch=new]")).toBeTruthy());
     const rect = (s) => container.querySelector(`[data-swatch=${s}] rect`);
     expect(rect("new").getAttribute("stroke")).toBe("#0000AA");
@@ -49,7 +49,7 @@ describe("légende des phases", () => {
   it("un clic sur « À démolir » appelle phase.view avec demolition (REQ-04)", async () => {
     const backend = fakeBackend(withPhases(phasesFixture()));
     setBackend(backend);
-    const { container } = render(App, { panel: "toolbar" });
+    const { container } = render(App, { panel: "status" });
     await waitFor(() => expect(container.querySelector("[data-phase-state=demolished]")).toBeTruthy());
     await fireEvent.click(container.querySelector("[data-phase-state=demolished]"));
     expect(backend.calls).toContainEqual(["ui_set_view_phase", { phase: "demolition" }]);
@@ -60,7 +60,7 @@ describe("légende des phases", () => {
   it("montre l'état que portera l'objet créé par l'outil actif (REQ-05)", async () => {
     const s = withPhases(phasesFixture(), { status: { tool: "wall", tool_state: "new" } });
     setBackend(fakeBackend(s));
-    const { container } = render(App, { panel: "toolbar" });
+    const { container } = render(App, { panel: "status" });
     await waitFor(() => expect(container.querySelector("[data-tool-state=new]")).toBeTruthy());
     expect(container.querySelector("[data-tool-state=new]").textContent).toContain("Objet créé : Neuf");
   });

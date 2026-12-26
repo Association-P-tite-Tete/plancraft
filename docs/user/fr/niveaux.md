@@ -18,11 +18,11 @@ le panneau **{{t:panel-levels-name}}**.
 
 ## Changer de niveau
 
-La liste de la barre d'outils choisit le niveau que vous dessinez. Pour caler les murs d'un étage sur
-ceux du dessous, choisissez **{{t:levels-ghost-below}}** dans **{{t:levels-ghost}}** : le niveau
+Les boutons de la barre du haut choisissent le niveau que vous dessinez ; quand il y en a trop pour la
+barre, une liste les remplace. Pour caler les murs d'un étage sur ceux du dessous, choisissez **{{t:levels-ghost-below}}** dans **{{t:levels-ghost}}** : le niveau
 voisin s'affiche en transparence.
 
-**{{t:levels-roof}}**, en dernier dans la liste et en tête du panneau, montre tous les toits vus de
+**{{t:levels-roof}}**, en dernier dans la barre et en tête du panneau, montre tous les toits vus de
 dessus, sur les murs en gris ([toiture](toiture.md)). Choisissez un niveau pour y revenir.
 
 ## Régler les hauteurs

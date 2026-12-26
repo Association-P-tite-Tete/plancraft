@@ -298,7 +298,39 @@ fn remember(env: &dyn Env, project_id: &str, req: &ExportRequest) {
     }
 }
 
+/// Largeur proposée d'une image HD de la vue 3D, en pixels (S24.24/REQ-09).
+const HD_WIDTH: u32 = 3840;
+/// Format d'une image de vue.
+const VIEW_IMAGE: &str = "png_view";
+
 impl Desktop {
+    /// Prépare le dialogue Exporter pour une image de la vue 3D affichée, avec sa caméra
+    /// (S24.24/REQ-09) ; la taille choisie la dernière fois est gardée.
+    pub fn prepare_hd_image(&mut self) -> Result<(), UiError> {
+        self.doc_or_err()?;
+        let Some(id) = self.project_id() else {
+            return Ok(());
+        };
+        let kept = remembered(self.env.as_ref(), &id)
+            .options
+            .remove(VIEW_IMAGE);
+        let mut options = kept
+            .and_then(|v| v.as_object().cloned())
+            .unwrap_or_default();
+        if options.get("view") != Some(&json!("3d")) {
+            options = Map::from_iter([("width_px".to_owned(), json!(HD_WIDTH))]);
+        }
+        // La vue affichée, avec ses niveaux : pas ceux du dernier export (S24.24/REQ-09).
+        options.remove("level_id");
+        options.remove(VIEW_ID);
+        options.insert("view".into(), json!("3d"));
+        let request = json!({ "format": VIEW_IMAGE, "options": options, "path": "" });
+        if let Ok(req) = serde_json::from_value(request) {
+            remember(self.env.as_ref(), &id, &req);
+        }
+        Ok(())
+    }
+
     /// Identifiant du projet affiché (clé des options retenues).
     fn project_id(&self) -> Option<String> {
         let doc = self.doc.as_ref()?;
@@ -600,6 +632,7 @@ impl Desktop {
             return Err(self.ui_error("export_running", "export-dialog-running", json!({})));
         }
         let (format, input) = self.export_input(req)?;
+        let _ = self.settle_sun();
         let job = &self.export;
         job.cancel.store(false, Ordering::SeqCst);
         job.detached.store(detached, Ordering::SeqCst);

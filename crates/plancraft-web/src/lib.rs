@@ -228,6 +228,19 @@ impl App {
                 d.set_tool(text(args, "name")?)?;
                 Value::Null
             }
+            // Barre de commande (S14.10) : réglage, longueur tapée, outil qui agit sur la sélection.
+            "ui_set_tool_param" => {
+                d.set_tool_param(text(args, "name")?, arg(args, "value")?.clone())?;
+                Value::Null
+            }
+            "ui_type_length" => {
+                d.type_length(text(args, "text")?)?;
+                Value::Null
+            }
+            "ui_apply_tool" => {
+                d.apply_tool()?;
+                Value::Null
+            }
             // Proposition en attente et demande à l'assistant (S14.13).
             "ui_open_ask" => {
                 d.open_ask(arg(args, "open")?.as_bool().unwrap_or(false));

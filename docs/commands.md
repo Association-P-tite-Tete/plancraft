@@ -15692,8 +15692,8 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 **read** : Décrit la vue 3D : mode, caméra, angle de champ, hauteur d'œil, niveaux affichés.
 
-- En bref : entrée `{doc, view_id?}` ; sortie `{view_id, mode, position, target, fov_deg, auto, eye_height, visible_levels?}` ; `auto` : caméra du cadrage automatique (aucune posée)
-- Story : S06.2
+- En bref : entrée `{doc, view_id?}` ; sortie `{view_id, mode, position, target, fov_deg, auto, eye_height, visible_levels?, show_roof, cut_height_mm?, height_range, shadows, sun_preview?}` ; `auto` : caméra du cadrage automatique (aucune posée), sur tout le projet même quand des niveaux sont masqués ; `height_range` : altitudes basse et haute du projet, faîtages compris
+- Story : S06.2, S24.24
 
 Entrée :
 
@@ -15707,10 +15707,15 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `auto` | booléen | oui | La caméra est le cadrage automatique (aucune caméra posée). |
+| `cut_height_mm` | nombre ou `null` | non | Altitude de coupe, en mm ; absente : pas de coupe. |
 | `eye_height` | nombre | oui |  |
 | `fov_deg` | nombre | oui |  |
+| `height_range` | tableau de nombre | oui | Altitudes du projet entier, en mm : bornes utiles de la coupe. |
 | `mode` | `orbit`, `walk` | oui |  |
 | `position` | tableau de nombre | oui | Caméra effective (posée ou automatique). |
+| `shadows` | booléen | oui |  |
+| `show_roof` | booléen | oui | Toitures dessinées. |
+| `sun_preview` | texte ou `null` | non | Instant du soleil en aperçu ; absent : soleil du projet. |
 | `target` | tableau de nombre | oui |  |
 | `view_id` | texte | oui |  |
 | `visible_levels` | tableau de texte ou `null` | non | Niveaux affichés ; absent : tous. |
@@ -15723,17 +15728,23 @@ Schéma : [`commands/view.3d.get.schema.json`](commands/view.3d.get.schema.json)
 
 **session** : Règle la vue 3D : orbite ou visite, hauteur d'œil, niveaux affichés.
 
-- En bref : entrée `{doc, view_id?, mode?: "orbit"|"walk", eye_height?: mm, visible_levels?: [id] | null}` ; sortie `{view_id}` ; passer en `walk` pose l'œil au point visé, à `eye_height` (1 600 par défaut) au-dessus du plancher du niveau affiché le plus proche de l'altitude 0, regard gardé ; en visite, changer `eye_height` garde le plancher ; `visible_levels: null` remontre tous les niveaux
-- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`
-- Story : S06.2
+- En bref : entrée `{doc, view_id?, mode?: "orbit"|"walk", eye_height?: mm, visible_levels?: [id] | null, show_roof?, cut_height_mm?: mm | null, shadows?, sun_preview?: "AAAA-MM-JJTHH:MM" | null}` ; sortie `{view_id}` ; passer en `walk` pose l'œil à `eye_height` (1 600 par défaut) au-dessus du plancher du niveau affiché le plus proche de l'altitude 0, dans sa plus grande pièce : au point visé s'il y est, sinon au milieu ; le regard est horizontal, gardé s'il est dégagé, sinon tourné du côté le plus ouvert de la pièce ; sans pièce, au point visé ; en visite, changer `eye_height` garde le plancher ; `visible_levels: null` remontre tous les niveaux ; revenir à `orbit` reprend la caméra d'avant la visite
+- `show_roof: false` ne dessine plus toitures, lucarnes, fenêtres de toit ni pointes de pignon ; `cut_height_mm` (altitude) retire ce qui la dépasse, murs et planchers coupés remplis, sans recalculer la maison ; `shadows: false` éteint les ombres ; `sun_preview` montre le soleil d'un instant sans rien écrire (`sun.set` l'enregistre). La caméra ne bouge pas, même automatique
+- Affichage de la vue, hors historique : `view.render`, `view.export`, `render.image` et `view.3d.pick` le suivent ; `sun.study` garde ses propres heures et ses ombres
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `location_missing` (aperçu du soleil sans lieu), `invalid_input` : rien ne change
+- Story : S06.2, S24.24
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `cut_height_mm` | nombre ou `null` | non | Altitude de coupe, en mm : ce qui la dépasse n'est pas dessiné ; `null` : pas de coupe. |
 | `doc` | texte | oui | Document visé. |
 | `eye_height` | nombre ou `null` (min 300.0, max 3000.0) | non | Hauteur d'œil de la visite, en mm au-dessus du plancher. |
 | `mode` | `orbit`, `walk` ou `null` | non | `orbit` (rotation autour du point visé) ou `walk` (visite à hauteur d'œil). |
+| `shadows` | booléen ou `null` | non | Dessiner les ombres portées. |
+| `show_roof` | booléen ou `null` | non | Dessiner les toitures, lucarnes et fenêtres de toit. |
+| `sun_preview` | texte ou `null` | non | Aperçu du soleil à cet instant (heure locale `AAAA-MM-JJTHH:MM`), sans l'enregistrer ; `null` : soleil du projet (`sun.set`). |
 | `view_id` | texte | non | Vue 3D visée. |
 | `visible_levels` | tableau de texte ou `null` | non | Niveaux affichés ; `null` : tous. |
 
@@ -15743,7 +15754,21 @@ Sortie :
 | --- | --- | --- | --- |
 | `view_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `view_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `location_missing`, `view_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command view.3d.mode '{"cut_height_mm":4000,"show_roof":false}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "view_id": "3d"
+}
+```
 
 Schéma : [`commands/view.3d.mode.schema.json`](commands/view.3d.mode.schema.json)
 
@@ -15780,7 +15805,7 @@ Schéma : [`commands/view.3d.orbit.schema.json`](commands/view.3d.orbit.schema.j
 
 **read** : Donne l'objet visible sous un pixel de la vue 3D, le même que la sélection en plan.
 
-- En bref : entrée `{doc, view_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; lance un rayon depuis la caméra de la vue ; sortie `{object_id?, part?, point?, face?: {object_id, face?}}` : l'objet visible le plus proche (le même identifiant que dans la vue plan), la partie touchée (`wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`) et le point en mm ; `face` : la face à passer à `material.pick` ou `material.apply` (le sol de la pièce au-dessus d'un plancher, le mur porteur d'un doublage) ; rien sur le ciel ou le sol ; un plafond ne se touche que par en dessous. Sans GPU ; enregistrée avec le rendu (`plancraft_render::command::registry`).
+- En bref : entrée `{doc, view_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; lance un rayon depuis la caméra de la vue ; sortie `{object_id?, part?, point?, face?: {object_id, face?}}` : l'objet visible le plus proche (le même identifiant que dans la vue plan ; sur une zone de revêtement mural, partie `finish_zone`, celui de son mur), la partie touchée (`wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`) et le point en mm ; `face` : la face à passer à `material.pick` ou `material.apply` (le sol de la pièce au-dessus d'un plancher, le mur porteur d'un doublage) ; rien sur le ciel ou le sol ; un plafond ne se touche que par en dessous. Sans GPU ; enregistrée avec le rendu (`plancraft_render::command::registry`).
 - Erreurs : `doc_not_found`, `view_not_found`
 - Story : S06.2
 
