@@ -510,7 +510,7 @@ fn dedicated_usage(k: ElecKind) -> Option<(CircuitUsage, &'static str)> {
 }
 
 /// Pièce où l'on cuisine : cuisine, ou séjour ouvert sur une cuisine.
-fn cooks(level: &Level, room: &Room) -> bool {
+pub(crate) fn cooks(level: &Level, room: &Room) -> bool {
     room.usage == Some(RoomUsage::Kitchen) || open_kitchen(level, room)
 }
 

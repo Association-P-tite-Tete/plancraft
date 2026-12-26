@@ -64,6 +64,7 @@ elec-circuit-delete-summary = Deletes a circuit; its number is not given again.
 elec-circuit-assign-summary = Assigns devices to a circuit; a device already assigned leaves its circuit.
 elec-circuit-unassign-summary = Detaches devices from their circuit.
 elec-bom-summary = Electrical bill of materials: devices by type, panel protections and cable lengths by cross-section, for pricing.
+elec-autoplace-summary = Places the sockets, lighting points and controls missing in rooms to reach the rule minimums, without touching existing devices.
 elec-check-summary = Checks the drawn electrical installation against the country's rules at the project date: room equipment, dedicated circuits, outlets per circuit, protections.
 elec-check-finding-not-drawn = The electrical installation is not drawn: it is not checked.
 elec-check-finding-usage-undefined = Use of { $name } not set: only the minimum shared by all rooms is checked. Choose its use.

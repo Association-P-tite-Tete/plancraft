@@ -86,6 +86,7 @@
     "dropceiling.list": "advanced",
     "dropceiling.restore": "advanced",
     "dropceiling.update": "advanced",
+    "elec.autoplace": "simple",
     "elec.bom": "advanced",
     "elec.check": "advanced",
     "elec.circuit.assign": "advanced",

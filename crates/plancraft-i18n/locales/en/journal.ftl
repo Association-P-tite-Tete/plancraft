@@ -60,6 +60,7 @@ journal-done-edit-move = Objects moved
 journal-done-edit-paste = Objects pasted
 journal-done-edit-restore = Objects restored
 journal-done-edit-rotate = Objects rotated
+journal-done-elec-autoplace = Electrics completed
 journal-done-elec-circuit-assign = Devices assigned to the circuit
 journal-done-elec-circuit-create = Circuit created
 journal-done-elec-circuit-delete = Circuit deleted

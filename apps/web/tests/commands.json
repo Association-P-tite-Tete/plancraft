@@ -86,6 +86,7 @@
     "edit.paste",
     "edit.restore",
     "edit.rotate",
+    "elec.autoplace",
     "elec.bom",
     "elec.check",
     "elec.circuit.assign",
