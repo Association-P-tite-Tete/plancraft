@@ -598,7 +598,12 @@ fn plan_drawing_framed<'w>(
         // Étiquettes des pièces visibles (S05.3), taille en mm papier à l'échelle de la vue, là où
         // elles ne croisent rien de ce qui précède.
         if drawn(Trade::Rooms) {
-            let labels = crate::room_label::plan_items(&shown, v.scale, &scene.items);
+            // Objets demandés : leur niveau n'est pas encore connu, tous sont étiquetés.
+            let only = match input.object_ids {
+                Some(_) => None,
+                None => input.level_id.or_else(|| v.active_level(p)),
+            };
+            let labels = crate::room_label::plan_items_on(&shown, v.scale, &scene.items, only);
             scene.items.extend(labels);
         }
     }

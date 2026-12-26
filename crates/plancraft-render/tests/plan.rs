@@ -287,6 +287,46 @@ fn cache_du_pavage_garde_au_zoom() {
     assert_eq!(r.tessellations, 3);
 }
 
+/// #674 : à l'écran, la même vue du même plan reprend l'image déjà dessinée, identique ; tout
+/// changement visible la refait.
+#[test]
+fn image_a_l_ecran_reprise() {
+    let (rdc, etage) = (id(100), id(200));
+    let mut scene = house(rdc, etage);
+    let mut r = renderer!();
+    let mut v = house_view();
+    let first = r.render_still(&scene, &v, Some(rdc), None, &[]);
+    assert_eq!(first, r.render_full(&scene, &v, Some(rdc), None, &[]));
+    assert_eq!(first, r.render_still(&scene, &v, Some(rdc), None, &[]));
+    assert_eq!(r.stills, 1);
+    // Un objet d'un autre niveau ne se voit pas.
+    let other = scene
+        .items
+        .iter()
+        .position(|i| i.level_id == etage)
+        .unwrap();
+    scene.items[other].version += 1;
+    r.render_still(&scene, &v, Some(rdc), None, &[]);
+    assert_eq!(r.stills, 1);
+    // Niveau fantôme, objet, vue, niveau affiché, langue.
+    r.render_still(&scene, &v, Some(rdc), Some(etage), &[]);
+    assert_eq!(r.stills, 2);
+    scene.items[other].version += 1;
+    r.render_still(&scene, &v, Some(rdc), Some(etage), &[]);
+    assert_eq!(r.stills, 3);
+    v.center[0] += 300.0;
+    let moved = r.render_still(&scene, &v, Some(rdc), None, &[]);
+    assert_ne!(first, moved);
+    let shown = scene.items.iter().position(|i| i.level_id == rdc).unwrap();
+    scene.items[shown].version += 1;
+    r.render_still(&scene, &v, Some(rdc), None, &[]);
+    r.render_still(&scene, &v, Some(etage), None, &[]);
+    assert_eq!(r.stills, 6);
+    r.invalidate();
+    r.render_still(&scene, &v, Some(etage), None, &[]);
+    assert_eq!(r.stills, 7);
+}
+
 #[test]
 fn req14_index_spatial() {
     // 100 000 murs courts en grille : survol en moins d'une milliseconde.

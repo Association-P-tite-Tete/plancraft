@@ -89,6 +89,16 @@ fn touches(a: Point, b: Point, c: Point, h: Point) -> bool {
     t0 <= t1
 }
 
+/// Nombre de `segments` qui touchent le rectangle, compté jusqu'à `limit` : au-delà, la place est
+/// déjà moins bonne que celle qu'on garde.
+fn crossings(segments: &[[Point; 2]], c: Point, half: Point, limit: usize) -> usize {
+    segments
+        .iter()
+        .filter(|[a, b]| touches(*a, *b, c, half))
+        .take(limit)
+        .count()
+}
+
 /// Segments des éléments `drawn` du niveau `level` qui approchent la zone `area` ; les catégories
 /// que `skip` retient ne comptent pas.
 fn segments(
@@ -145,13 +155,11 @@ pub(crate) fn clear_within(
     let lines = segments(drawn, level, area, |c| {
         background(c) && crate::scene::plain_category(c) != "wall"
     });
-    let crossed = |c: Point| {
-        lines
-            .iter()
-            .filter(|[a, b]| touches(*a, *b, c, half))
-            .count()
+    let first = if allowed(at) {
+        crossings(&lines, at, half, usize::MAX)
+    } else {
+        usize::MAX
     };
-    let first = if allowed(at) { crossed(at) } else { usize::MAX };
     let mut best = (first, 0.0, at);
     let n = (reach / step) as i32;
     for i in -n..=n {
@@ -165,7 +173,7 @@ pub(crate) fn clear_within(
             if !allowed(c) {
                 continue;
             }
-            let k = crossed(c);
+            let k = crossings(&lines, c, half, best.0.saturating_add(1));
             if k < best.0 || k == best.0 && far < best.1 {
                 best = (k, far, c);
             }
@@ -199,14 +207,8 @@ fn clear_point(
     let half = half_size(label, style, scale);
     let area = crate::scene::bbox(room.iter().flatten());
     let segments = segments(drawn, label.level_id, area, background);
-    let crossed = |c: Point| {
-        segments
-            .iter()
-            .filter(|[a, b]| touches(*a, *b, c, half))
-            .count()
-    };
     let start = label.point;
-    let mut best = (crossed(start), 0.0, start);
+    let mut best = (crossings(&segments, start, half, usize::MAX), 0.0, start);
     if best.0 == 0 {
         return start;
     }
@@ -230,11 +232,13 @@ fn clear_point(
                 area[1] + (area[3] - area[1]) * f64::from(j) / f64::from(ny.max(1)),
             ];
             let far = (c[0] - start[0]).hypot(c[1] - start[1]);
-            if !fits(c) {
+            // Une place libre plus proche est déjà trouvée.
+            if best.0 == 0 && far >= best.1 {
                 continue;
             }
-            let n = crossed(c);
-            if n < best.0 || (n == best.0 && n == 0 && far < best.1) {
+            // Le compte d'abord : il s'arrête tôt, tenir dans la pièce coûte plus cher.
+            let n = crossings(&segments, c, half, best.0.max(1));
+            if (n < best.0 || n == 0) && fits(c) {
                 best = (n, far, c);
             }
         }
@@ -289,9 +293,20 @@ pub fn label_items(label: &RoomLabel, style: &RoomLabelStyle, scale: u32) -> Vec
 /// phase de la vue), à l'échelle `1:scale`. Une étiquette que l'utilisateur n'a pas déplacée se
 /// pose là où elle croise le moins les éléments `drawn` déjà dessinés.
 pub fn plan_items(p: &Project, scale: u32, drawn: &[Item]) -> Vec<Item> {
+    plan_items_on(p, scale, drawn, None)
+}
+
+/// Comme [`plan_items`], pour le seul niveau `only` s'il est donné : placer les étiquettes d'un
+/// niveau qui n'est pas montré ne sert à rien, et c'est ce qui coûte le plus dans un plan (#674).
+pub(crate) fn plan_items_on(
+    p: &Project,
+    scale: u32,
+    drawn: &[Item],
+    only: Option<ProjectId>,
+) -> Vec<Item> {
     let mut out = Vec::new();
     for level in &p.levels {
-        if level.rooms.is_empty() {
+        if level.rooms.is_empty() || only.is_some_and(|id| id != level.id) {
             continue;
         }
         let st = style(p, level.id);

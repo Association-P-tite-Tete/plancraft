@@ -267,6 +267,17 @@ fn fingerprint(scene: &Scene, level: Option<ProjectId>) -> (usize, u64, u64) {
     (n, sum, mix)
 }
 
+/// Ce dont dépend l'image d'un plan : même clé, même image.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(PartialEq)]
+struct ImageKey {
+    view: PlanView,
+    level: (Option<ProjectId>, (usize, u64, u64)),
+    ghost: Option<(ProjectId, (usize, u64, u64))>,
+    looks: std::collections::BTreeMap<String, scene::PhaseLook>,
+    underlays: Vec<plancraft_model::Underlay>,
+}
+
 /// Côté maximal d'une texture de calque de fond, en pixels (mémoire bornée).
 pub const MAX_UNDERLAY_TEXTURE: u32 = 8192;
 
@@ -287,6 +298,12 @@ pub struct PlanRenderer {
     pub underlay_textures: Vec<[u32; 2]>,
     /// Scène 3D en cache (S06.2).
     cache3d: Option<view3d::Cached3d>,
+    /// Dernière image du plan à l'écran (#674).
+    #[cfg(not(target_arch = "wasm32"))]
+    still: Option<(ImageKey, Image)>,
+    /// Nombre d'images du plan à l'écran dessinées, hors reprises (tests du cache).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub stills: usize,
     /// Nombre de scènes 3D construites (tests du cache, S06.2/REQ-02).
     pub scenes_3d: usize,
 }
@@ -299,6 +316,10 @@ impl PlanRenderer {
         self.cache = None;
         self.ghost_cache = None;
         self.cache3d = None;
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.still = None;
+        }
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -312,6 +333,8 @@ impl PlanRenderer {
             textures: std::collections::HashMap::new(),
             underlay_textures: Vec::new(),
             cache3d: None,
+            still: None,
+            stills: 0,
             scenes_3d: 0,
         })
     }
@@ -528,6 +551,34 @@ impl PlanRenderer {
             underlays,
             |gpu, quads, meshes, camera, [w, h]| gpu.render_layers(quads, meshes, camera, w, h),
         )
+    }
+
+    /// Comme [`Self::render_full`], en reprenant la dernière image quand rien de ce qu'elle montre
+    /// n'a changé : à l'écran, le plan est redemandé à chaque pas du soleil et à chaque survol
+    /// (#674).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn render_still(
+        &mut self,
+        scene: &Scene,
+        view: &PlanView,
+        level: Option<ProjectId>,
+        ghost: Option<ProjectId>,
+        underlays: &[UnderlayLayer<'_>],
+    ) -> Image {
+        let key = ImageKey {
+            view: view.clone(),
+            level: (level, fingerprint(scene, level)),
+            ghost: ghost.map(|g| (g, fingerprint(scene, Some(g)))),
+            looks: scene.phase_looks.clone(),
+            underlays: underlays.iter().map(|u| u.underlay.clone()).collect(),
+        };
+        if let Some((_, image)) = self.still.as_ref().filter(|(k, _)| *k == key) {
+            return image.clone();
+        }
+        let image = self.render_full(scene, view, level, ghost, underlays);
+        self.stills += 1;
+        self.still = Some((key, image.clone()));
+        image
     }
 
     /// Ouvre le rendu pour un canevas du navigateur (S14.2) : WebGPU, sinon WebGL2.

@@ -225,13 +225,28 @@ pub fn plan_frame(
     let input = plan_input(doc, view_id, viewport);
     let viewport = [viewport[0].max(1), viewport[1].max(1)];
     let d = plan_drawing_as_set(ws, &input, viewport)?;
-    let image = renderer.render_full(&d.scene, &d.view, d.level, d.ghost, &d.underlays);
+    let image = renderer.render_still(&d.scene, &d.view, d.level, d.ghost, &d.underlays);
     Ok(PlanFrame {
         image,
         view: d.view,
         level: d.level,
         scene: d.scene,
     })
+}
+
+/// Image de la vue 3D `view_id` du document, la même que `view.render`, sans passer par un PNG :
+/// l'écran la redessine à chaque pas du curseur du soleil (#674).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn view3d_image(
+    renderer: &mut PlanRenderer,
+    ws: &Workspace,
+    doc: &str,
+    view_id: &str,
+    viewport: [u32; 2],
+) -> Result<Image, CommandError> {
+    let d = ws.doc(doc)?;
+    let view = plancraft_commands::view3d::view3d(ws, doc, view_id)?;
+    Ok(renderer.render_3d_assets(&d.project, view, &d.assets, viewport))
 }
 
 /// Dessine la vue plan `view_id` du document dans le canevas du navigateur (S14.2/REQ-05) ;

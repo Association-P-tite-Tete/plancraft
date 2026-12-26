@@ -8,7 +8,7 @@ use plancraft_commands::ui_views::{self, Pane, Tab, ViewKind, ViewTabs};
 use plancraft_commands::visibility::{self, Trade};
 use plancraft_model::ProjectId;
 #[cfg(not(target_arch = "wasm32"))]
-use plancraft_render::Image;
+use plancraft_render::{command::MAX_SIDE, interactive, Image};
 use serde_json::{json, Value};
 
 use crate::{Desktop, UiError};
@@ -368,13 +368,23 @@ impl Desktop {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    /// Image d'une vue autre que le plan, à la taille `[w, h]`, par `view.render`.
+    /// Image d'une vue autre que le plan, à la taille `[w, h]` : la 3D directement, les autres par
+    /// `view.render`.
     pub(crate) fn render_tab(&mut self, tab: &Tab, w: u32, h: u32) -> Result<Image, UiError> {
         let doc = self.doc_or_err()?;
         let view = tab.id.clone().unwrap_or_else(|| "3d".into());
+        let [w, h] = [w.clamp(1, MAX_SIDE), h.clamp(1, MAX_SIDE)];
+        let ws = self.workspace.clone();
+        let ws = ws.lock().unwrap_or_else(|e| e.into_inner());
+        if ws.doc(&doc).is_ok_and(|d| d.views_3d.contains_key(&view)) {
+            let renderer = self.renderer()?;
+            return interactive::view3d_image(renderer, &ws, &doc, &view, [w, h])
+                .map_err(|e| self.error(&e));
+        }
+        drop(ws);
         let out = self.execute(
             "view.render",
-            json!({ "doc": doc, "view": view, "width": w.clamp(1, 4096), "height": h.clamp(1, 4096) }),
+            json!({ "doc": doc, "view": view, "width": w, "height": h }),
         )?;
         let bytes = base64::engine::general_purpose::STANDARD
             .decode(out["png_base64"].as_str().unwrap_or_default())

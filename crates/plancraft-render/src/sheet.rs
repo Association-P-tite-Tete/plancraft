@@ -93,7 +93,7 @@ fn view_scene(
             }
             // Étiquettes des pièces visibles (S05.3), en mm papier à l'échelle de la fenêtre, là où
             // elles ne croisent rien de ce qui précède.
-            let labels = crate::room_label::plan_items(&shown, scale, &scene.items);
+            let labels = crate::room_label::plan_items_on(&shown, scale, &scene.items, level);
             scene.items.extend(labels);
             Ok((scene, level))
         }
