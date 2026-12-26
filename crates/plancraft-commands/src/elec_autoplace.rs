@@ -140,6 +140,34 @@ struct Spot {
     side: WallSide,
     t: f64,
     point: [f64; 2],
+    /// Direction de la pièce, depuis la face.
+    out: [f64; 2],
+}
+
+/// Point mural pris par un appareil, et la direction où il regarde.
+#[derive(Debug, Clone, Copy)]
+struct Taken {
+    point: [f64; 2],
+    out: [f64; 2],
+}
+
+impl Taken {
+    /// L'emplacement est-il à `gap` mm au moins ? Un appareil posé dos à dos, sur l'autre face du
+    /// mur, ne gêne pas.
+    fn leaves(&self, s: &Spot, gap: f64) -> bool {
+        let v = [s.point[0] - self.point[0], s.point[1] - self.point[1]];
+        let dot = |a: [f64; 2]| a[0] * self.out[0] + a[1] * self.out[1];
+        (dot(s.out) < -0.5 && dot(v) < -1.0) || dist(s.point, self.point) >= gap
+    }
+}
+
+impl From<&Spot> for Taken {
+    fn from(s: &Spot) -> Self {
+        Self {
+            point: s.point,
+            out: s.out,
+        }
+    }
 }
 
 /// Secteur balayé par un vantail : paumelles, longueur, sens d'ouverture.
@@ -308,6 +336,7 @@ impl<'a> Site<'a> {
             side,
             t,
             point: q,
+            out: outward(f, side),
         })
     }
 
@@ -366,7 +395,7 @@ impl<'a> Site<'a> {
         &self,
         (w, o, side): Door<'_>,
         candidates: &[Spot],
-        taken: &[[f64; 2]],
+        taken: &[Taken],
     ) -> Option<Spot> {
         let f = self.frame(w);
         let after = o.offset + o.width + SWITCH_FROM_DOOR;
@@ -376,7 +405,7 @@ impl<'a> Site<'a> {
             HingeSide::End => [before, after],
         };
         let height = default_height(ElecKind::Switch);
-        let free = |s: &Spot| taken.iter().all(|q| dist(*q, s.point) >= TIGHT_SPACING);
+        let free = |s: &Spot| taken.iter().all(|q| q.leaves(s, TIGHT_SPACING));
         let handle = f.at(positions[0], f.face(side));
         positions
             .iter()
@@ -416,22 +445,19 @@ fn obstacles(level: &Level) -> Vec<Obstacle> {
 
 /// Premier des emplacements `order` à [`MIN_SPACING`] des points `taken`, sinon à
 /// [`TIGHT_SPACING`].
-fn pick<'s>(
-    order: impl Iterator<Item = &'s Spot> + Clone,
-    taken: &mut Vec<[f64; 2]>,
-) -> Option<Spot> {
+fn pick<'s>(order: impl Iterator<Item = &'s Spot> + Clone, taken: &mut Vec<Taken>) -> Option<Spot> {
     let s = [MIN_SPACING, TIGHT_SPACING].iter().find_map(|gap| {
         order
             .clone()
-            .find(|s| taken.iter().all(|q| dist(*q, s.point) >= *gap))
+            .find(|s| taken.iter().all(|q| q.leaves(s, *gap)))
     })?;
-    taken.push(s.point);
+    taken.push(s.into());
     Some(*s)
 }
 
 /// Choisit `n` emplacements répartis le long de `spots`, loin des points `taken` ; rend ceux qui
 /// tiennent.
-fn spread(spots: &[Spot], n: usize, taken: &mut Vec<[f64; 2]>) -> Vec<Spot> {
+fn spread(spots: &[Spot], n: usize, taken: &mut Vec<Taken>) -> Vec<Spot> {
     (0..n)
         .map_while(|k| {
             // Le plus proche de la cible dans l'ordre des candidats.
@@ -444,7 +470,7 @@ fn spread(spots: &[Spot], n: usize, taken: &mut Vec<[f64; 2]>) -> Vec<Spot> {
 }
 
 /// Choisit `n` emplacements en commençant par les plus éloignés des points `away`.
-fn farthest(spots: &[Spot], n: usize, away: &[[f64; 2]], taken: &mut Vec<[f64; 2]>) -> Vec<Spot> {
+fn farthest(spots: &[Spot], n: usize, away: &[[f64; 2]], taken: &mut Vec<Taken>) -> Vec<Spot> {
     let clearance = |s: &Spot| {
         away.iter()
             .map(|q| dist(*q, s.point))
@@ -477,7 +503,7 @@ fn wall_device(id: ProjectId, kind: ElecKind, s: &Spot, height: f64) -> ElecDevi
 
 /// Pose en cours : points muraux pris, identifiants à donner.
 struct Planner<'i> {
-    taken: Vec<[f64; 2]>,
+    taken: Vec<Taken>,
     next_id: &'i mut dyn FnMut() -> ProjectId,
 }
 
@@ -608,7 +634,7 @@ impl Planner<'_> {
                 &[]
             };
             if let Some(s) = site.switch_spot(d, fallback, &self.taken) {
-                self.taken.push(s.point);
+                self.taken.push((&s).into());
                 controls.push(s.point);
                 spots.push(s);
                 wanted -= 1;
@@ -701,7 +727,10 @@ impl Mutation<Workspace> for ElecAutoplace {
                     .electrical_devices
                     .iter()
                     .filter(|d| entry(d.kind).mounting == Mounting::Wall)
-                    .map(|d| d.point)
+                    .map(|d| {
+                        let (point, out) = crate::elec::placement(level, &p.wall_types, d);
+                        Taken { point, out }
+                    })
                     .collect(),
                 next_id: &mut next_id,
             };

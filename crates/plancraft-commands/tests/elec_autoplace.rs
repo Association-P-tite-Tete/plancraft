@@ -608,3 +608,56 @@ fn meubles_de_la_piece_voisine() {
         assert_eq!(on(&mut t, face(1.0)), 0, "derrière la bibliothèque");
     }
 }
+
+/// REQ-04 : porte dans une cloison entre deux chambres. Les commandes sont dos à dos, chacune à
+/// moins de 300 mm de la porte, posées ensemble ou l'une après l'autre.
+#[test]
+fn commandes_dos_a_dos() {
+    for thickness in [72.0, 100.0] {
+        for together in [true, false] {
+            let mut t = T::new(7000.0, 3000.0, "bedroom");
+            let l0 = t.l0.clone();
+            let wall = t.run(
+                "wall.create",
+                json!({"level_id": l0, "points": [[3500, 0], [3500, 3000]], "thickness": thickness}),
+            )["wall_ids"][0]
+                .clone();
+            t.run(
+                "door.place",
+                json!({"wall_id": wall, "offset": 500, "width": 830, "height": 2040, "kind": "swing", "hinge_side": "start", "opens_to": "left"}),
+            );
+            let rooms = t.run("room.list", json!({}))["rooms"].clone();
+            let ids: Vec<Value> = rooms
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|r| r["room_id"].clone())
+                .collect();
+            for id in &ids {
+                t.run("room.update", json!({"room_id": id, "usage": "bedroom"}));
+            }
+            if together {
+                t.autoplace(json!({"kinds": ["switch"]}));
+            } else {
+                for id in &ids {
+                    t.autoplace(json!({"kinds": ["switch"], "room_ids": [id]}));
+                }
+            }
+            let sides: Vec<(Value, f64)> = t
+                .devices()
+                .iter()
+                .map(|d| {
+                    assert_eq!(d["wall"]["wall_id"], wall);
+                    let off = d["wall"]["offset"].as_f64().unwrap();
+                    (d["wall"]["side"].clone(), off - 1330.0)
+                })
+                .collect();
+            assert_eq!(sides.len(), 2, "{thickness}");
+            assert_ne!(sides[0].0, sides[1].0);
+            assert!(
+                sides.iter().all(|s| s.1 > 0.0 && s.1 < 300.0),
+                "{thickness} {together} : {sides:?}"
+            );
+        }
+    }
+}
