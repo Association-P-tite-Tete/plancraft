@@ -12,7 +12,7 @@ use std::time::Instant;
 use common::{house, id, wall};
 use plancraft_commands::view::{style, PlanView, PX_PER_MM};
 use plancraft_render::hatch;
-use plancraft_render::{Adapter, Image, PlanRenderer, Scene, SpatialIndex};
+use plancraft_render::{Adapter, Image, PlanRenderer, Scene, SpatialIndex, UnderlayLayer};
 
 /// Seuil d'écart par canal et part maximale de pixels différents entre deux GPU (REQ-11).
 const THRESHOLD: u8 = 64;
@@ -325,6 +325,51 @@ fn image_a_l_ecran_reprise() {
     r.invalidate();
     r.render_still(&scene, &v, Some(etage), None, &[]);
     assert_eq!(r.stills, 7);
+    // Taille, style, catégorie, phase et calque de fond : l'image est celle d'un dessin neuf.
+    let mut check = |scene: &Scene, v: &PlanView, layers: &[UnderlayLayer<'_>], what: &str| {
+        let before = r.stills;
+        let still = r.render_still(scene, v, Some(etage), None, layers);
+        assert_eq!(r.stills, before + 1, "{what}");
+        let full = r.render_full(scene, v, Some(etage), None, layers);
+        assert_eq!(still, full, "{what}");
+        r.render_still(scene, v, Some(etage), None, layers);
+        assert_eq!(r.stills, before + 1, "{what}, reprise");
+    };
+    v.viewport = [500, 360];
+    check(&scene, &v, &[], "taille");
+    v.style_id = "electricite".into();
+    check(&scene, &v, &[], "style");
+    scene.items[other].category = "cabinet_wall".into();
+    check(&scene, &v, &[], "catégorie");
+    scene.items[other].stroke = !scene.items[other].stroke;
+    check(&scene, &v, &[], "contour");
+    let look = plancraft_render::scene::PhaseLook {
+        color: [200, 0, 0, 255],
+        dash: plancraft_commands::view::Dash::Solid,
+        hatch: plancraft_model::PhaseHatch::Solid,
+    };
+    scene.phase_looks.insert("demolished".into(), look);
+    check(&scene, &v, &[], "phase");
+    let raster = plancraft_io::underlay::Raster {
+        width: 10,
+        height: 10,
+        rgba: [255, 0, 0, 255].repeat(100),
+    };
+    let bytes = plancraft_io::underlay::encode_image(&raster, plancraft_io::underlay::Kind::Png);
+    let mut underlay: plancraft_model::Underlay = serde_json::from_value(serde_json::json!({
+        "id": id(900), "asset_id": "fond", "width_px": 10, "height_px": 10,
+        "mm_per_px": 100.0, "offset": [500.0, 2000.0], "opacity": 1.0,
+    }))
+    .unwrap();
+    for opacity in [1.0, 0.5] {
+        underlay.opacity = opacity;
+        let layer = UnderlayLayer {
+            underlay: &underlay,
+            bytes: &bytes,
+        };
+        check(&scene, &v, &[layer], "calque de fond");
+    }
+    check(&scene, &v, &[], "calque de fond retiré");
 }
 
 #[test]

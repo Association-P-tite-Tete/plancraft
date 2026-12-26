@@ -249,25 +249,28 @@ struct CacheKey {
     level: Option<ProjectId>,
     scale: u32,
     style: String,
-    /// Empreinte des éléments du niveau : nombre et versions.
+    /// Empreinte des éléments du niveau : nombre, versions et apparence.
     fingerprint: (usize, u64, u64),
 }
 
+/// La version d'un élément ne suit souvent que ses points : sa catégorie et son contour, qui
+/// choisissent le trait, comptent aussi (un meuble rehaussé passe en tireté sans bouger).
 fn fingerprint(scene: &Scene, level: Option<ProjectId>) -> (usize, u64, u64) {
     let mut n = 0;
     let (mut sum, mut mix) = (0u64, 0u64);
     for (i, item) in scene.items.iter().enumerate() {
         if Some(item.level_id) == level {
             n += 1;
-            sum = sum.wrapping_add(item.version);
-            mix =
-                mix.rotate_left(7) ^ (item.version.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ i as u64);
+            let look = model::fingerprint_str(&item.category).rotate_left(u32::from(item.stroke));
+            let version = item.version ^ look;
+            sum = sum.wrapping_add(version);
+            mix = mix.rotate_left(7) ^ (version.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ i as u64);
         }
     }
     (n, sum, mix)
 }
 
-/// Ce dont dépend l'image d'un plan : même clé, même image.
+/// Ce dont dépend l'image d'un plan, avec ses calques de fond : même clé, mêmes fonds, même image.
 #[cfg(not(target_arch = "wasm32"))]
 #[derive(PartialEq)]
 struct ImageKey {
@@ -275,7 +278,14 @@ struct ImageKey {
     level: (Option<ProjectId>, (usize, u64, u64)),
     ghost: Option<(ProjectId, (usize, u64, u64))>,
     looks: std::collections::BTreeMap<String, scene::PhaseLook>,
+}
+
+/// Dernière image d'un plan, avec ce qu'elle montre.
+#[cfg(not(target_arch = "wasm32"))]
+struct Still {
+    key: ImageKey,
     underlays: Vec<plancraft_model::Underlay>,
+    image: Image,
 }
 
 /// Côté maximal d'une texture de calque de fond, en pixels (mémoire bornée).
@@ -300,7 +310,7 @@ pub struct PlanRenderer {
     cache3d: Option<view3d::Cached3d>,
     /// Dernière image du plan à l'écran (#674).
     #[cfg(not(target_arch = "wasm32"))]
-    still: Option<(ImageKey, Image)>,
+    still: Option<Still>,
     /// Nombre d'images du plan à l'écran dessinées, hors reprises (tests du cache).
     #[cfg(not(target_arch = "wasm32"))]
     pub stills: usize,
@@ -570,14 +580,23 @@ impl PlanRenderer {
             level: (level, fingerprint(scene, level)),
             ghost: ghost.map(|g| (g, fingerprint(scene, Some(g)))),
             looks: scene.phase_looks.clone(),
-            underlays: underlays.iter().map(|u| u.underlay.clone()).collect(),
         };
-        if let Some((_, image)) = self.still.as_ref().filter(|(k, _)| *k == key) {
-            return image.clone();
+        // Les fonds se comparent sans copie : leurs traits se comptent en dizaines de milliers.
+        let same = |old: &[plancraft_model::Underlay]| {
+            old.len() == underlays.len() && old.iter().zip(underlays).all(|(a, b)| a == b.underlay)
+        };
+        if let Some(s) = &self.still {
+            if s.key == key && same(&s.underlays) {
+                return s.image.clone();
+            }
         }
         let image = self.render_full(scene, view, level, ghost, underlays);
         self.stills += 1;
-        self.still = Some((key, image.clone()));
+        self.still = Some(Still {
+            key,
+            underlays: underlays.iter().map(|u| u.underlay.clone()).collect(),
+            image: image.clone(),
+        });
         image
     }
 

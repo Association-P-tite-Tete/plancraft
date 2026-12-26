@@ -665,8 +665,15 @@ pub fn measure_sun_step(path: &Path, runs: usize) -> Option<Stats> {
         "ui.views.split",
         json!({ "doc": doc, "split": true }),
     );
-    // Image d'échauffement, hors mesure.
-    d.frame().ok()?;
+    // Image d'échauffement, hors mesure. Seule l'absence d'adaptateur se passe de mesure.
+    match d.frame() {
+        Ok(_) => {}
+        Err(e) if e.code == "render_unavailable" => {
+            eprintln!("banc : {}, pas du soleil non mesuré", e.message);
+            return None;
+        }
+        Err(e) => panic!("image de la zone de dessin : {e:?}"),
+    }
     let steps: Vec<Duration> = (0..runs)
         .map(|i| {
             let minutes = 6 * 60 + 15 * 60 * i / runs;

@@ -504,6 +504,15 @@ fn hide_trades(scene: &mut Scene, p: &Project, masked: &BTreeSet<Trade>) {
     });
 }
 
+/// Niveau fantôme de la vue `v` quand elle montre `level` (S01.8/REQ-08).
+fn ghost_of(v: &PlanView, p: &Project, level: Option<ProjectId>) -> Option<ProjectId> {
+    let shown = PlanView {
+        level_id: level,
+        ..v.clone()
+    };
+    shown.ghost_level(p)
+}
+
 /// Comme [`plan_drawing_scaled`] ; `fit` : cadrer la zone demandée (sinon la vue garde son
 /// centre et son zoom).
 fn plan_drawing_framed<'w>(
@@ -599,10 +608,11 @@ fn plan_drawing_framed<'w>(
         // elles ne croisent rien de ce qui précède.
         if drawn(Trade::Rooms) {
             // Objets demandés : leur niveau n'est pas encore connu, tous sont étiquetés.
-            let only = match input.object_ids {
-                Some(_) => None,
-                None => input.level_id.or_else(|| v.active_level(p)),
-            };
+            let only: Option<Vec<ProjectId>> = input.object_ids.is_none().then(|| {
+                let level = input.level_id.or_else(|| v.active_level(p));
+                level.into_iter().chain(ghost_of(&v, p, level)).collect()
+            });
+            let only = only.as_deref();
             let labels = crate::room_label::plan_items_on(&shown, v.scale, &scene.items, only);
             scene.items.extend(labels);
         }
@@ -734,11 +744,7 @@ fn plan_drawing_framed<'w>(
         }
     }
     // Niveau fantôme de la vue, relatif au niveau rendu (S01.8/REQ-08).
-    let ghost = {
-        let mut g = v.clone();
-        g.level_id = level;
-        g.ghost_level(p)
-    };
+    let ghost = ghost_of(&v, p, level);
     Ok(PlanDrawing {
         scene,
         view: v,

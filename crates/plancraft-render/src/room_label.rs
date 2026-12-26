@@ -296,17 +296,17 @@ pub fn plan_items(p: &Project, scale: u32, drawn: &[Item]) -> Vec<Item> {
     plan_items_on(p, scale, drawn, None)
 }
 
-/// Comme [`plan_items`], pour le seul niveau `only` s'il est donné : placer les étiquettes d'un
+/// Comme [`plan_items`], pour les seuls niveaux `only` s'ils sont donnés : placer les étiquettes d'un
 /// niveau qui n'est pas montré ne sert à rien, et c'est ce qui coûte le plus dans un plan (#674).
 pub(crate) fn plan_items_on(
     p: &Project,
     scale: u32,
     drawn: &[Item],
-    only: Option<ProjectId>,
+    only: Option<&[ProjectId]>,
 ) -> Vec<Item> {
     let mut out = Vec::new();
     for level in &p.levels {
-        if level.rooms.is_empty() || only.is_some_and(|id| id != level.id) {
+        if level.rooms.is_empty() || only.is_some_and(|ids| !ids.contains(&level.id)) {
             continue;
         }
         let st = style(p, level.id);

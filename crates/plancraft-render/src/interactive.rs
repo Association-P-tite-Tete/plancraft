@@ -473,6 +473,57 @@ pub fn draw_disc(img: &mut Image, c: [f64; 2], r: f64, rgba: [u8; 4]) {
 mod tests {
     use super::*;
 
+    /// #674 : seules les étiquettes montrées sont placées, celles du niveau fantôme comprises.
+    #[test]
+    fn etiquettes_du_niveau_et_de_son_fantome() {
+        let reg = crate::command::registry();
+        let env = std::sync::Arc::new(plancraft_commands::SystemEnv::default());
+        let mut ws = plancraft_commands::Workspace::new(env);
+        let mut run = |name: &str, input: serde_json::Value| {
+            reg.execute(name, input, &mut ws)
+                .unwrap_or_else(|e| panic!("{name} : {e:?}"))
+                .output
+        };
+        let doc = run("sample.open", serde_json::json!({"sample": "townhouse"}))["doc"].clone();
+        run(
+            "view.set_ghost_level",
+            serde_json::json!({"doc": doc, "view_id": "plan", "ghost_level_id": "below"}),
+        );
+        let doc = doc.as_str().unwrap().to_owned();
+        let p = ws.docs[&doc].project.clone();
+        let named = |name: &str| p.levels.iter().find(|l| l.name == name).unwrap();
+        let (etage, rdc) = (named("Étage"), named("Rez-de-chaussée"));
+        let input = serde_json::json!({"doc": doc, "view_id": "plan", "level_id": etage.id});
+        reg.execute("view.show_level", input, &mut ws).unwrap();
+        let f =
+            plan_drawing_as_set(&ws, &plan_input(&doc, "plan", [900, 700]), [900, 700]).unwrap();
+        assert_eq!(f.level, Some(etage.id));
+        // Les cotes d'une pièce portent aussi son identifiant : sa surface est dans l'étiquette.
+        let labelled = |level: ProjectId, room: &plancraft_model::Room| {
+            f.scene.items.iter().any(|i| {
+                let area = i.text.as_deref().is_some_and(|t| t.ends_with(" m²"));
+                area && i.level_id == level && i.object_id == room.id
+            })
+        };
+        for l in [etage, rdc] {
+            assert!(!l.rooms.is_empty());
+            for room in &l.rooms {
+                assert!(labelled(l.id, room), "{} : {}", l.name, room.name);
+            }
+        }
+        for l in p
+            .levels
+            .iter()
+            .filter(|l| ![etage.id, rdc.id].contains(&l.id))
+        {
+            assert!(
+                l.rooms.iter().all(|room| !labelled(l.id, room)),
+                "{}",
+                l.name
+            );
+        }
+    }
+
     #[test]
     fn tirete_continu_d_un_segment_a_l_autre() {
         let d = dashes(&[[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]], [6.0, 2.0]);
