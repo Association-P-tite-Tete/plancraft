@@ -334,8 +334,8 @@ impl Mutation<Workspace> for WallUpdate {
         input: UpdateInput,
         ws: &mut Workspace,
     ) -> Result<Done<WallOutput>, CommandError> {
-        // À l'annulation, la lucarne qui porte la baie n'est remise qu'après le mur (S15.6) : la
-        // hauteur, déjà acceptée, ne se remesure pas.
+        // L'annulation remet un état déjà accepté, et la lucarne qui porte une baie n'est remise
+        // qu'après le mur (S15.6) : baies et niches ne se remesurent pas.
         let undoing = ws.undoing();
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let (li, wi) =
@@ -364,7 +364,7 @@ impl Mutation<Workspace> for WallUpdate {
         // Les ouvertures gardent leur distance au départ : elles doivent tenir dans le mur
         // modifié (S03.4/REQ-11), et un galandage dans son épaisseur.
         let len = (end[0] - start[0]).hypot(end[1] - start[1]);
-        for o in &w.openings {
+        for o in w.openings.iter().filter(|_| !undoing) {
             crate::opening::out_of_wall(o, len).map_err(|e| {
                 e.at(if input.end.is_some() {
                     "/end"
@@ -378,10 +378,8 @@ impl Mutation<Workspace> for WallUpdate {
                 h if h > w.height => own.max(h),
                 _ => own,
             };
-            if !undoing {
-                crate::opening::too_high(o, height).map_err(|e| e.at("/height"))?;
-                crate::opening::above_wall(o, w, height).map_err(|e| e.at("/height"))?;
-            }
+            crate::opening::too_high(o, height).map_err(|e| e.at("/height"))?;
+            crate::opening::above_wall(o, w, height).map_err(|e| e.at("/height"))?;
             if o.kind == plancraft_model::OpeningKind::Pocket
                 && input.thickness.unwrap_or(w.thickness) < plancraft_model::MIN_POCKET_WALL
             {
@@ -398,7 +396,7 @@ impl Mutation<Workspace> for WallUpdate {
             after.end = end;
             after.thickness = input.thickness.unwrap_or(w.thickness);
             after.height = input.height.unwrap_or(w.height);
-            for n in &w.niches {
+            for n in w.niches.iter().filter(|_| !undoing) {
                 crate::niche::fits(&after, &types, n).map_err(|e| {
                     e.at(if input.thickness.is_some() {
                         "/thickness"
