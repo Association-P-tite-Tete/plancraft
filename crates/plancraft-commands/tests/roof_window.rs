@@ -389,3 +389,63 @@ fn s15_9_req07_req08_refus() {
     }
     assert_eq!(t.project(), &before);
 }
+
+/// Pose, réglages, murs déplacés, puis suppression : chaque état se remet à l'identique, une
+/// opération après l'autre ou en groupe.
+#[test]
+fn annulation_a_l_identique() {
+    for grouped in [false, true] {
+        let mut t = T::new();
+        let id = "01a24f84-4c00-7000-8000-0000000000f1";
+        let wall = t.level().walls[0].id;
+        let all: Vec<_> = t.level().walls.iter().map(|w| w.id).collect();
+        let roof = t.roof.clone();
+        let ops = [
+            (
+                "roof_window.place",
+                json!({"roof_id": roof, "plane_id": 0, "position": [5000, 2500], "width_mm": 780, "height_mm": 980, "operation": "pivot", "open_deg": 30, "window_id": id}),
+            ),
+            (
+                "roof_window.update",
+                json!({"window_id": id, "operation": "top_hung", "width_mm": 1140}),
+            ),
+            (
+                "wall.update",
+                json!({"wall_id": wall, "start": [100, 500], "end": [9900, 500]}),
+            ),
+            ("edit.move", json!({"ids": all, "vector": [300, 200]})),
+            (
+                "roof_window.update",
+                json!({"window_id": id, "open_deg": 45, "position": [4000, 3000]}),
+            ),
+            (
+                "roof_window.update",
+                json!({"window_id": id, "operation": "fixed"}),
+            ),
+            ("roof_window.delete", json!({"window_id": id})),
+        ];
+        let mut states = vec![t.level().clone()];
+        if grouped {
+            t.run("history.begin_group", json!({"label": "essai"}));
+        }
+        for (name, input) in ops {
+            t.run(name, input);
+            states.push(t.level().clone());
+        }
+        if grouped {
+            t.run("history.end_group", json!({}));
+            states = vec![states.remove(0), states.pop().unwrap()];
+        }
+        let last = states.pop().unwrap();
+        for _ in 0..2 {
+            for s in states.iter().rev() {
+                t.run("history.undo", json!({}));
+                assert_eq!(t.level(), s);
+            }
+            for _ in &states {
+                t.run("history.redo", json!({}));
+            }
+            assert_eq!(t.level(), &last);
+        }
+    }
+}
