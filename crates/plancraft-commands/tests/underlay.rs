@@ -421,6 +421,53 @@ fn s12_1_suppression_et_annulation() {
     assert_eq!(l.underlays, [saved]);
 }
 
+/// Fond importé depuis une ressource déjà là, ou qui sert aussi de texture : rien ne se perd, et
+/// tout l'historique s'annule (#712).
+#[test]
+fn ressource_partagee() {
+    let mut t = T::new("shared");
+    let path = t.file("origine.png", &encode_image(&raster(8, 8), Kind::Png));
+    let level = t.level.clone();
+    let asset = t.ok(
+        "asset.add",
+        json!({"path": path, "media_type": "image/png", "name": "origine.png"}),
+    )["asset_id"]
+        .clone();
+    let key = asset.as_str().unwrap().to_owned();
+    let added = t.ws.docs[&t.doc].project.clone();
+    t.ok(
+        "underlay.import",
+        json!({"level_id": level, "asset_id": asset}),
+    );
+    let imported = t.ws.docs[&t.doc].project.clone();
+    // Un fond de plan se sert de la ressource.
+    let e = t.err("asset.remove", json!({"asset_id": asset}));
+    assert_eq!(e.code, "asset_in_use");
+    // Annuler l'import garde la ressource d'avant.
+    t.ok("history.undo", json!({}));
+    assert_eq!(t.ws.docs[&t.doc].project.assets, added.assets);
+    t.ok("history.redo", json!({}));
+    // Le fond supprimé emporte la ressource ; annuler la rend avec son nom d'origine.
+    let id = t.underlays()[0].id.to_string();
+    t.ok("underlay.delete", json!({"underlay_id": id}));
+    assert!(t.ws.docs[&t.doc].project.assets.is_empty());
+    t.ok("history.undo", json!({}));
+    assert_eq!(t.ws.docs[&t.doc].project.assets, imported.assets);
+    assert_eq!(t.underlays(), imported.levels[0].underlays);
+    // Même image en texture d'un matériau : supprimer le fond la laisse.
+    t.ok(
+        "material.create",
+        json!({"name": "Dalle", "family": "tile", "color": "#808080", "texture_asset": asset,
+            "license": {"spdx": "CC0-1.0", "author": "Essai"}}),
+    );
+    t.ok("underlay.delete", json!({"underlay_id": id}));
+    assert!(t.ws.docs[&t.doc].project.assets.contains_key(&key));
+    while !t.ws.docs[&t.doc].project.assets.is_empty() {
+        t.ok("history.undo", json!({}));
+    }
+    assert!(t.underlays().is_empty());
+}
+
 /// Vérification de la story : plan scanné au 1:100, calé sur une cote connue de 5 m ; un mur
 /// tracé sur une autre cote connue a la bonne longueur à 2 cm près.
 #[test]

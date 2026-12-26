@@ -439,6 +439,7 @@ impl Mutation<Workspace> for ImportDxf {
             return Err(invalid(Self::NAME, "/underlay_id", "id_taken"));
         }
         d.assets.entry(asset_id.clone()).or_insert(bytes.clone());
+        let keep_asset = d.project.assets.contains_key(&asset_id);
         d.project
             .assets
             .entry(asset_id.clone())
@@ -495,6 +496,7 @@ impl Mutation<Workspace> for ImportDxf {
                 DeleteInput {
                     doc: input.doc,
                     underlay_id: id,
+                    keep_asset,
                 },
             ),
         })

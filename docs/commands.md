@@ -534,6 +534,7 @@ Schéma : [`commands/asset.add.schema.json`](commands/asset.add.schema.json)
 **write** : Retire une ressource du projet.
 
 - En bref : entrée `{doc, asset_id}` ; sortie `{}` ; inverse : `asset.add` avec `blob`
+- Refus `asset_in_use` si un élément du projet s'en sert : texture, photo, fond de plan, capture d'un signalement, dans toutes les variantes
 - Story : S01.2
 
 Entrée :
@@ -6442,6 +6443,7 @@ Schéma : [`commands/io.formats.list.schema.json`](commands/io.formats.list.sche
 
 - En bref : entrée `{doc, title, description?, object_ids?, comment?, author?, snapshot_asset_id?}` ; sortie `{issue_id, ifc_guids}` ; inverse : `issue.restore`
 - Remarque de type `Issue`, statut `Open`, un point de vue : caméra de la vue 3D du document, objets `object_ids` (la sélection du document par défaut) désignés par leur GlobalId IFC (celui de `export.ifc`), capture facultative (ressource PNG ou JPEG déjà chargée)
+- `issue` : signalement complet tel qu'il a été créé, noté dans l'historique ; rétablir le rend à l'identique, date et identifiants compris
 - Story : S12.11
 
 Entrée :
@@ -6452,6 +6454,7 @@ Entrée :
 | `comment` | texte ou `null` | non | Premier commentaire. |
 | `description` | texte ou `null` | non |  |
 | `doc` | texte | oui |  |
+| `issue` | Issue ou `null` | non | Signalement tel qu'il a été créé (rejeu) : identifiants, date et caméra compris. |
 | `object_ids` | tableau de texte ou `null` | non | Objets concernés ; absent : la sélection du document. |
 | `snapshot_asset_id` | texte ou `null` | non | Capture : ressource du projet déjà chargée (`asset.add`), PNG ou JPEG. |
 | `title` | texte | oui |  |
@@ -16282,7 +16285,8 @@ Schéma : [`commands/underlay.calibrate.schema.json`](commands/underlay.calibrat
 **write** : Supprime un calque de fond.
 
 - En bref : entrée `{doc, underlay_id}` ; sortie `{}` ; inverse : `underlay.import` avec la ressource et le placement d'avant (fond vectoriel : `import.dxf`, calques masqués compris)
-- La ressource sort du projet si plus aucun calque ne s'en sert
+- La ressource sort du projet si plus rien ne s'en sert (autre fond, texture, photo) ; `keep_asset` la garde dans tous les cas (annulation d'un import fait depuis une ressource déjà là)
+- Annuler rend d'abord la ressource, avec son nom d'origine (`command.sequence`)
 - Story : S12.1
 
 Entrée :
@@ -16290,6 +16294,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
+| `keep_asset` | booléen | non | Garde la ressource dans le projet même si plus rien ne s'en sert (annulation d'un import fait depuis une ressource déjà là). |
 | `underlay_id` | texte | oui |  |
 
 Sortie :

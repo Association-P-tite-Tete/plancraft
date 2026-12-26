@@ -14,6 +14,7 @@ use plancraft_model::{
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::file::Nothing;
 use crate::project::Workspace;
@@ -109,6 +110,9 @@ pub struct CreateInput {
     /// Capture : ressource du projet déjà chargée (`asset.add`), PNG ou JPEG.
     #[serde(default)]
     pub snapshot_asset_id: Option<String>,
+    /// Signalement tel qu'il a été créé (rejeu) : identifiants, date et caméra compris.
+    #[serde(default)]
+    pub issue: Option<Box<Issue>>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -116,6 +120,10 @@ pub struct CreateOutput {
     pub issue_id: ProjectId,
     /// GlobalId IFC des objets liés.
     pub ifc_guids: Vec<String>,
+    /// Signalement créé, gardé pour le rejeu.
+    #[serde(skip)]
+    #[schemars(skip)]
+    recorded: Box<Issue>,
 }
 
 pub struct IssueCreate;
@@ -187,7 +195,7 @@ impl Mutation<Workspace> for IssueCreate {
             .filter(|a| !a.trim().is_empty())
             .unwrap_or_else(|| "PlanCraft".to_owned());
         let guids: Vec<String> = ids.iter().map(|id| ifc_guid(*id)).collect();
-        let issue = Issue {
+        let made = Issue {
             id: issue_id,
             title: input.title.trim().to_owned(),
             topic_type: DEFAULT_TYPE.into(),
@@ -219,16 +227,31 @@ impl Mutation<Workspace> for IssueCreate {
                 snapshot_asset_id: input.snapshot_asset_id,
             }],
         };
+        let issue = input.issue.unwrap_or_else(|| Box::new(made));
         let p = &mut ws.doc_mut(&input.doc)?.project;
+        if p.issues.iter().any(|i| i.id == issue.id) {
+            return Err(CommandError::new(codes::INVALID_INPUT)
+                .param("command", Self::NAME)
+                .param("field", "/issue/id")
+                .at("/issue/id"));
+        }
         let before = p.issues.clone();
-        p.issues.push(issue);
+        p.issues.push((*issue).clone());
         Ok(Done {
             output: CreateOutput {
-                issue_id,
+                issue_id: issue.id,
                 ifc_guids: guids,
+                recorded: issue,
             },
             inverse: restore(&input.doc, before),
         })
+    }
+
+    /// Rejeu à l'identique : la date, les identifiants et la caméra ne se recalculent pas.
+    fn recorded_input(&self, input: &Value, output: &CreateOutput) -> Value {
+        let mut v = input.clone();
+        v["issue"] = serde_json::to_value(&output.recorded).expect("signalement sérialisable");
+        v
     }
 }
 
