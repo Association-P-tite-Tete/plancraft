@@ -431,9 +431,25 @@ fn cave_seule_sans_terrain() {
         .filter(|l| l.elevation < 0.0 && !l.roofs.is_empty())
         .collect();
     assert_eq!(low.len(), 2, "véranda et buanderie");
-    for l in low {
+    for l in &low {
         assert!(soil(vec![l.id]), "{}", l.name);
     }
+    // De même son toit éteint, ou une dalle seule au rez-de-chaussée d'un projet neuf.
+    let drawn = |p: &Project, v: &View3d| {
+        let s = plancraft_render::model3d::scene_3d(p, v);
+        let ground = s.parts.iter().any(|q| q.category == "ground");
+        (s.parts.len(), ground)
+    };
+    for l in &low {
+        let v = h.mode(json!({ "visible_levels": [l.id], "show_roof": false }));
+        assert!(drawn(&p, &v).1, "{} sans toit", l.name);
+    }
+    let now = p.created_at.clone();
+    let mut new = Project::new(p.id, ground, "Neuf", "FR", None, now);
+    let house = p.levels.iter().find(|l| l.id == ground).unwrap();
+    new.levels[0].slabs = house.slabs.clone();
+    let (parts, terrain) = drawn(&new, &View3d::default());
+    assert!(parts > 1 && terrain, "dalle seule : {parts} morceaux");
     if let Some(mut r) = gpu::open(plancraft_render::Adapter::Auto) {
         let v = h.mode(json!({ "visible_levels": [cellar] }));
         save("cave", &r.render_3d(&p, &v, VP));
