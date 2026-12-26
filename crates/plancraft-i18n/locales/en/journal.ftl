@@ -135,6 +135,7 @@ journal-done-library-imported-delete = Imported object deleted
 journal-done-library-place = Object placed
 journal-done-lining-create = Lining created
 journal-done-lining-delete = Lining deleted
+journal-done-lining-refit = Elements set back against their wall
 journal-done-lot-assign-rooms = Rooms assigned to the unit
 journal-done-lot-create = Unit created
 journal-done-lot-delete = Unit deleted

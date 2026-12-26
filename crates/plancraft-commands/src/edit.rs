@@ -21,7 +21,7 @@ use plancraft_geom::transform::{round, Transform};
 use plancraft_model::{
     Appliance, Cabinet, DrawingLayer, ElecDevice, ElecLink, Finishes, HvacEquipment, Pipe,
     PlacedObject, Project, ProjectId, ProjectMaterial, Room, RoomState, Slab, SlabOpening, Stair,
-    Wall, WallType,
+    Wall, WallType, Worktop,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -614,6 +614,9 @@ pub struct RestoreInput {
     /// Présents seulement pour l'annulation de `edit.move` et `edit.rotate` (S24.17).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub appliances: Option<Vec<Appliance>>,
+    /// Plans de travail : leurs découpes suivent un meuble déplacé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worktops: Option<Vec<Worktop>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stairs: Option<Vec<Stair>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -644,6 +647,7 @@ pub(crate) fn snapshot(doc: &str, p: &Project, li: usize) -> RestoreInput {
         materials: p.materials.clone(),
         layers: p.layers.clone(),
         appliances: None,
+        worktops: None,
         stairs: None,
         slabs: None,
         slab_openings: None,
@@ -693,6 +697,7 @@ impl Mutation<Workspace> for EditRestore {
             back.map(|b| std::mem::replace(now, b))
         }
         back.appliances = swap(&mut l.appliances, input.appliances);
+        back.worktops = swap(&mut l.worktops, input.worktops);
         back.stairs = swap(&mut l.stairs, input.stairs);
         back.slabs = swap(&mut l.slabs, input.slabs);
         back.slab_openings = swap(&mut l.slab_openings, input.slab_openings);

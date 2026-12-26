@@ -89,7 +89,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
 | Repères d'altitude (`level_mark.*`) | [`level_mark.create`](#level_markcreate) |
 | Bibliothèque d'objets (`library.*`) | [`library.imported.delete`](#libraryimporteddelete), [`library.list`](#librarylist), [`library.place`](#libraryplace), [`library.search`](#librarysearch), [`library.thumbnail`](#librarythumbnail) |
-| Doublages (`lining.*`) | [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist) |
+| Doublages (`lining.*`) | [`lining.check`](#liningcheck), [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist), [`lining.refit`](#liningrefit) |
 | Formats régionaux (`locale.*`) | [`locale.format`](#localeformat), [`locale.parse`](#localeparse) |
 | Lots (`lot.*`) | [`lot.assign_rooms`](#lotassign_rooms), [`lot.create`](#lotcreate), [`lot.delete`](#lotdelete), [`lot.report`](#lotreport), [`lot.restore`](#lotrestore), [`lot.update`](#lotupdate) |
 | Material (`material.*`) | [`material.apply`](#materialapply), [`material.areas`](#materialareas), [`material.create`](#materialcreate), [`material.list`](#materiallist), [`material.pick`](#materialpick), [`material.restore`](#materialrestore), [`material.texture.set`](#materialtextureset) |
@@ -3133,7 +3133,7 @@ Schéma : [`commands/edit.mirror.schema.json`](commands/edit.mirror.schema.json)
 
 **write** : Déplace un ensemble d'éléments d'un niveau en une seule opération, sur place ou vers un autre niveau.
 
-- En bref : entrée `{doc, ids, vector: [dx, dy], level_id?}` (mm) ; déplace un ensemble en une seule opération ; sortie `{moved, detached}` ; un mur emporte ses baies, ses niches et ses doublages, et ce qui lui est accroché ; une baie ou une niche seule glisse le long de son mur ; un élément accroché garde son accroche s'il glisse le long du mur, sinon il est détaché (`detached`) ; `level_id` change de niveau les murs, objets, appareils et équipements de chauffage et de ventilation
+- En bref : entrée `{doc, ids, vector: [dx, dy], level_id?}` (mm) ; déplace un ensemble en une seule opération ; sortie `{moved, detached}` ; un mur emporte ses baies, ses niches et ses doublages, et ce qui lui est accroché ; une baie ou une niche seule glisse le long de son mur ; un élément accroché garde son accroche s'il glisse le long du mur, sinon il est détaché (`detached`) ; un meuble de cuisine emporte ses appareils et leurs découpes ; si l'un de ces appareils est sur un calque verrouillé, le déplacement est refusé (`layer_locked`) ; `level_id` change de niveau les murs, objets, appareils et équipements de chauffage et de ventilation
 - Erreurs : `object_not_found`, `layer_locked`, `opening_out_of_wall` (baie sortie de son mur), `invalid_input` (pièce, toiture, plan de travail ou dalle du niveau, qui ne se déplacent pas seuls)
 - Story : S24.17
 
@@ -3217,6 +3217,7 @@ Entrée :
 | `stairs` | tableau de Stair ou `null` | non |  |
 | `wall_types` | tableau de WallType | oui |  |
 | `walls` | tableau de Wall | oui |  |
+| `worktops` | tableau de Worktop ou `null` | non | Plans de travail : leurs découpes suivent un meuble déplacé. |
 
 Sortie :
 
@@ -4052,7 +4053,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `device_id` | texte | oui |  |
 | `height` | nombre | oui | Hauteur de pose en mm (au plafond : plafond au point, moins la suspension). |
-| `point` | tableau de nombre | oui | Point posé (sur la face du mur pour un appareil accroché). |
+| `point` | tableau de nombre | oui | Point posé (sur la face finie du mur, doublage compris, pour un appareil accroché). |
 | `room_id` | texte ou `null` | non | Pièce qui contient l'appareil. |
 | `snap` | `attached`, `suggested`, `free` | oui | Accrochage : `attached` (collé à la face, mur dans `wall_id`), `suggested` (libre, face proposée entre 200 et 500 mm) ou `free`. |
 | `suggested_point` | tableau de nombre ou `null` | non | Pied de la ligne d'attache sur la face proposée (`snap: suggested`). |
@@ -7840,9 +7841,50 @@ Son contour s'arrête sur les murs voisins et les doublages plus anciens (angle 
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `lining.check` | read | Liste les éléments adossés à un mur qui ne sont pas sur sa face finie : prises, objets, radiateurs ou meubles restés dans un doublage, ou devant un mur dont le doublage a été retiré. |
 | `lining.create` | write | Pose un doublage (collé ou sur ossature) contre une face de mur, sur tout ou partie de sa longueur. |
 | `lining.delete` | write | Supprime un doublage. |
 | `lining.list` | read | Liste les doublages avec leur mur hôte, leur épaisseur et leur contour calculé. |
+| `lining.refit` | write | Repose sur la face finie de leur mur les éléments signalés par lining.check, découpes et appareils de cuisine compris. |
+
+### `lining.check`
+
+**read** : Liste les éléments adossés à un mur qui ne sont pas sur sa face finie : prises, objets, radiateurs ou meubles restés dans un doublage, ou devant un mur dont le doublage a été retiré.
+
+- En bref : entrée `{doc, level_id?}` ; appareils électriques, objets, équipements de chauffage et meubles de cuisine accrochés à un mur mais à plus de 1 mm de sa face finie, doublage compris ; sortie `{issues: [{kind: "off_face", value, object_ids, level_id}]}`, un résultat par niveau ; repris par `checks.run`
+- Deux causes : un projet enregistré quand la pose ignorait les doublages (`project.open` rend alors `poses_off_face`), ou un élément propre à une variante alors que le doublage a changé dans une autre. Seule la variante courante est lue
+- Erreurs : `doc_not_found`, `level_not_found`
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Seulement ce niveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `issues` | tableau de Issue | oui | Un résultat par niveau concerné. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command lining.check '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "issues": []
+}
+```
+
+Schéma : [`commands/lining.check.schema.json`](commands/lining.check.schema.json)
 
 ### `lining.create`
 
@@ -7926,6 +7968,45 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
 
 Schéma : [`commands/lining.list.schema.json`](commands/lining.list.schema.json)
+
+### `lining.refit`
+
+**write** : Repose sur la face finie de leur mur les éléments signalés par lining.check, découpes et appareils de cuisine compris.
+
+- En bref : entrée `{doc, level_id?}` ; repose sur la face finie les éléments que `lining.check` signale, le long du mur au même endroit ; les découpes de plan de travail et les appareils portés par un meuble le suivent ; sortie `{moved}` ; une seule annulation remet tout
+- Seule la variante courante change
+- Erreurs : `doc_not_found`, `level_not_found`, `layer_locked` si un des éléments est sur un calque verrouillé
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Seulement ce niveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `moved` | tableau de texte | oui | Éléments reposés sur la face finie de leur mur ; les découpes et appareils qu'ils portent ont suivi. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `level_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command lining.refit '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "moved": []
+}
+```
+
+Schéma : [`commands/lining.refit.schema.json`](commands/lining.refit.schema.json)
 
 ## Formats régionaux (`locale.*`)
 
@@ -10567,7 +10648,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Identifiant du document ouvert, à redonner à chaque commande sur ce projet. |
-| `warnings` | tableau de Warning | oui | Avertissements : une entrée `asset_missing` par ressource absente (S01.2/REQ-08). |
+| `warnings` | tableau de Warning | oui | Avertissements : une entrée `asset_missing` par ressource absente (S01.2/REQ-08), `poses_off_face` si des éléments adossés à un mur ne sont pas sur sa face finie (`lining.check`). |
 
 Erreurs : `command_not_found`, `file_corrupted`, `file_not_found`, `invalid_input`, `invalid_project`, `io_error`, `schema_too_new`.
 

@@ -284,6 +284,7 @@ fn full_snapshot(doc: &str, p: &Project, li: usize) -> RestoreInput {
     let l = &p.levels[li];
     RestoreInput {
         appliances: Some(l.appliances.clone()),
+        worktops: Some(l.worktops.clone()),
         stairs: Some(l.stairs.clone()),
         slabs: Some(l.slabs.clone()),
         slab_openings: Some(l.slab_openings.clone()),
@@ -409,6 +410,20 @@ fn apply(
     };
     let types = p.wall_types.clone();
     let l = &mut p.levels[li];
+    let cabinets = l.cabinets.clone();
+    // Un appareil porté par un meuble qui bouge le suit, comme sa découpe, avec ce meuble : ici
+    // (`carry`) ou après la commande si le meuble suit son mur. Les autres bougent seuls.
+    let own: BTreeSet<ProjectId> = l
+        .appliances
+        .iter()
+        .filter(|a| set.contains(&a.id))
+        .filter(|a| {
+            crate::lining_pose::host(a, &cabinets, &l.worktops).is_none_or(|c| {
+                !set.contains(&c.id) && c.wall.as_ref().is_none_or(|w| !set.contains(&w.wall_id))
+            })
+        })
+        .map(|a| a.id)
+        .collect();
     for c in l.cabinets.iter_mut().filter(|c| set.contains(&c.id)) {
         if c.wall.as_ref().is_some_and(|a| set.contains(&a.wall_id)) {
             continue; // suit son mur
@@ -419,7 +434,7 @@ fn apply(
         c.point = t.point(c.point);
         c.rotation_deg = turn(c.rotation_deg);
     }
-    for a in l.appliances.iter_mut().filter(|a| set.contains(&a.id)) {
+    for a in l.appliances.iter_mut().filter(|a| own.contains(&a.id)) {
         a.point = t.point(a.point);
         a.rotation_deg = turn(a.rotation_deg);
     }
@@ -459,6 +474,7 @@ fn apply(
             (c.wall, c.rotation_deg) = (Some(a.clone()), *r);
         }
     }
+    crate::lining_pose::carry(l, &cabinets);
     for e in l.hvac.iter_mut() {
         if let Some((a, r)) = kept.get(&e.id) {
             (e.wall, e.rotation_deg) = (Some(a.clone()), *r);

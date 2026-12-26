@@ -127,6 +127,7 @@ fn req01_req03_decouverte() {
         [
             "elec.check",
             "kitchen.check",
+            "lining.check",
             "plumb.check",
             "rules.check",
             "stair.check"

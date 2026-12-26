@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les éléments adossés à un mur qui ne sont pas sur sa face finie : prises, objets, radiateurs ou meubles restés dans un doublage, ou devant un mur dont le doublage a été retiré.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "default": null,
+        "description": "Seulement ce niveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "CheckInput",
+    "type": "object",
+    "x-plancraft-check": {
+      "output": "issues",
+      "severity": "warning"
+    },
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Issue": {
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/IssueKind"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "object_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "value": {
+            "description": "Nombre d'éléments à reposer.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "value",
+          "object_ids",
+          "level_id"
+        ],
+        "type": "object"
+      },
+      "IssueKind": {
+        "oneOf": [
+          {
+            "const": "off_face",
+            "description": "Éléments adossés à un mur mais pas sur sa face finie.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "issues": {
+        "description": "Un résultat par niveau concerné.",
+        "items": {
+          "$ref": "#/$defs/Issue"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "issues"
+    ],
+    "title": "CheckOutput",
+    "type": "object"
+  },
+  "title": "lining.check"
+}
