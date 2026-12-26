@@ -43,6 +43,8 @@ enum Kind {
     Object,
     Device,
     Appliance,
+    /// Équipement de chauffage ou de ventilation (S19.1).
+    Hvac,
     Worktop,
     Cabinet,
     Stair,
@@ -103,6 +105,7 @@ fn find(p: &Project, id: ProjectId) -> Option<Found> {
                 Kind::Device,
             ),
             (l.appliances.iter().any(|x| x.id == id), Kind::Appliance),
+            (l.hvac.iter().any(|x| x.id == id), Kind::Hvac),
             (l.worktops.iter().any(|x| x.id == id), Kind::Worktop),
             (l.cabinets.iter().any(|x| x.id == id), Kind::Cabinet),
             (l.stairs.iter().any(|x| x.id == id), Kind::Stair),
@@ -127,6 +130,7 @@ fn moves_with(p: &Project, id: ProjectId, f: Found, set: &BTreeSet<ProjectId>) -
         | Kind::Niche
         | Kind::Object
         | Kind::Device
+        | Kind::Hvac
         | Kind::Cabinet
         | Kind::Stair
         | Kind::SlabOpening
@@ -180,15 +184,17 @@ pub fn rotatable(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
 }
 
 /// Éléments de `ids` que `edit.copy`, `edit.duplicate`, `edit.mirror` et `edit.array` acceptent
-/// ensemble : murs et leurs parties, objets, appareils.
+/// ensemble : murs et leurs parties, objets, appareils, équipements de chauffage.
 pub fn copyable(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
     let set: BTreeSet<ProjectId> = ids.iter().copied().collect();
     movable(p, ids)
         .into_iter()
         .filter(|id| {
             find(p, *id).is_some_and(|f| {
-                matches!(f.kind, Kind::Wall | Kind::Object | Kind::Device)
-                    || f.host.is_some_and(|w| set.contains(&w))
+                matches!(
+                    f.kind,
+                    Kind::Wall | Kind::Object | Kind::Device | Kind::Hvac
+                ) || f.host.is_some_and(|w| set.contains(&w))
             })
         })
         .collect()
@@ -282,6 +288,7 @@ fn full_snapshot(doc: &str, p: &Project, li: usize) -> RestoreInput {
         slabs: Some(l.slabs.clone()),
         slab_openings: Some(l.slab_openings.clone()),
         pipes: Some(l.pipes.clone()),
+        hvac: Some(l.hvac.clone()),
         ..snapshot(doc, p, li)
     }
 }
@@ -374,7 +381,8 @@ fn apply(
                     .iter()
                     .map(|d| (d.id, &d.wall, d.rotation_deg)),
             )
-            .chain(l.cabinets.iter().map(|c| (c.id, &c.wall, c.rotation_deg)));
+            .chain(l.cabinets.iter().map(|c| (c.id, &c.wall, c.rotation_deg)))
+            .chain(l.hvac.iter().map(|e| (e.id, &e.wall, e.rotation_deg)));
         for (id, wall, rotation) in anchored.filter(|(id, ..)| set.contains(id)) {
             let Some(a) = wall.as_ref().filter(|a| !set.contains(&a.wall_id)) else {
                 continue;
@@ -396,6 +404,7 @@ fn apply(
             ((deg + angle_deg) * 1000.0).round().rem_euclid(360_000.0) / 1000.0
         }
     };
+    let types = p.wall_types.clone();
     let l = &mut p.levels[li];
     for c in l.cabinets.iter_mut().filter(|c| set.contains(&c.id)) {
         if c.wall.as_ref().is_some_and(|a| set.contains(&a.wall_id)) {
@@ -447,6 +456,13 @@ fn apply(
             (c.wall, c.rotation_deg) = (Some(a.clone()), *r);
         }
     }
+    for e in l.hvac.iter_mut() {
+        if let Some((a, r)) = kept.get(&e.id) {
+            (e.wall, e.rotation_deg) = (Some(a.clone()), *r);
+        }
+    }
+    // Les équipements non choisis suivent leur mur après la commande (`hvac::follow_walls`).
+    crate::hvac::settle(l, &types, Some(&set));
     detached.retain(|id| !kept.contains_key(id));
     Ok(detached)
 }
@@ -480,8 +496,8 @@ pub struct MoveInput {
     pub ids: Vec<ProjectId>,
     /// Déplacement en plan, en mm. Une baie choisie sans son mur glisse le long du mur.
     pub vector: [f64; 2],
-    /// Niveau d'arrivée, si les éléments changent de niveau : murs, objets et appareils
-    /// seulement.
+    /// Niveau d'arrivée, si les éléments changent de niveau : murs, objets, appareils et
+    /// équipements de chauffage et de ventilation seulement.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level_id: Option<ProjectId>,
 }
@@ -525,10 +541,12 @@ fn change_level(p: &mut Project, from: usize, to: usize, set: &BTreeSet<ProjectI
     let walls = take(&mut l.walls, |w| set.contains(&w.id));
     let objects = take(&mut l.objects, |o| follows(&o.id, &o.wall));
     let devices = take(&mut l.electrical_devices, |d| follows(&d.id, &d.wall));
+    let hvac = take(&mut l.hvac, |e| follows(&e.id, &e.wall));
     let l = &mut p.levels[to];
     l.walls.extend(walls);
     l.objects.extend(objects);
     l.electrical_devices.extend(devices);
+    l.hvac.extend(hvac);
     let id = l.id;
     for d in p.defects.iter_mut() {
         if d.wall.as_ref().is_some_and(|a| set.contains(&a.wall_id)) {
@@ -563,8 +581,10 @@ impl Mutation<Workspace> for EditMove {
             detached = apply(p, li, &items, &motion, Self::NAME)?;
         } else {
             let portable = |f: &Found| {
-                matches!(f.kind, Kind::Wall | Kind::Object | Kind::Device)
-                    || f.host.is_some_and(|w| set.contains(&w))
+                matches!(
+                    f.kind,
+                    Kind::Wall | Kind::Object | Kind::Device | Kind::Hvac
+                ) || f.host.is_some_and(|w| set.contains(&w))
             };
             if !items.iter().all(|(_, f)| portable(f)) {
                 return Err(invalid(Self::NAME, "/level_id"));
@@ -586,7 +606,8 @@ impl Mutation<Workspace> for EditMove {
                 .objects
                 .iter_mut()
                 .map(|o| (o.id, &mut o.wall))
-                .chain(l.electrical_devices.iter_mut().map(|d| (d.id, &mut d.wall)));
+                .chain(l.electrical_devices.iter_mut().map(|d| (d.id, &mut d.wall)))
+                .chain(l.hvac.iter_mut().map(|e| (e.id, &mut e.wall)));
             for (id, wall) in anchors.filter(|(id, _)| set.contains(id)) {
                 if wall.as_ref().is_some_and(|a| !set.contains(&a.wall_id)) {
                     *wall = None;
@@ -803,6 +824,13 @@ fn delete_one(
                 appliance_id: id,
             };
             crate::appliance::ApplianceDelete.run(i, ws)?.inverse
+        }
+        Kind::Hvac => {
+            let i = crate::hvac::DeleteInput {
+                doc,
+                equipment_id: id,
+            };
+            crate::hvac::HvacDelete.run(i, ws)?.inverse
         }
         Kind::Worktop => {
             let i = crate::worktop::DeleteInput {
