@@ -1,6 +1,6 @@
 //! Symboles de chauffage et de ventilation en plan (S19.1/REQ-04) : l'emprise de l'équipement
 //! (la zone d'un plancher chauffant), son repère de type au centre (jeu français du catalogue),
-//! un cercle pour une bouche d'extraction, une croix pour une zone de plancher chauffant.
+//! un cercle pour une bouche d'extraction, une diagonale pour une zone de plancher chauffant.
 
 use plancraft_commands::hvac::{centroid, entry, footprint};
 use plancraft_model::{HvacEquipment, HvacKind, Level, Project};
