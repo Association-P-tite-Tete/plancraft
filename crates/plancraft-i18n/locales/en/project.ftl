@@ -12,3 +12,4 @@ project-describe-schema-summary = Returns the schema of project.json and its ver
 project-new-summary = Creates a project with one ground-floor level ("RDC") and opens it in the workspace.
 project-open-summary = Opens a .plancraft file and returns the document identifier.
 project-save-summary = Saves the document to a .plancraft file (safe write).
+project-tree-summary = Arranges the project objects in a tree, by category or by room, with translated names and a search.

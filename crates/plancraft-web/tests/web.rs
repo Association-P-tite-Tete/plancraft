@@ -231,8 +231,8 @@ fn s24_2_req05_meme_appel_generique() {
         false
     );
     let state = app.call("ui_state", &json!({})).unwrap();
-    assert_eq!(state["panels"][0]["id"], "inspector");
-    assert_eq!(state["layout"]["active"]["right"], "inspector");
+    assert_eq!(state["panels"][0]["id"], "outline");
+    assert_eq!(state["layout"]["active"]["right"], "outline");
 }
 
 /// S25.9/REQ-10 : le dépôt de fichiers du navigateur suit le parcours `file.open_any`.

@@ -128,6 +128,31 @@ fn req04_hors_de_toute_face() {
     assert_eq!(history(&mut d), n);
 }
 
+/// S24.21/REQ-05 : le Pinceau déjà en main n'atteint plus une pièce ni un mur masqués.
+#[test]
+fn s24_21_pinceau_sans_effet_sur_un_objet_masque() {
+    let _g = gpu();
+    let dir = Dir::new("masque");
+    let (mut d, _, _) = app(&dir);
+    d.ui_call(
+        "tool.set",
+        json!({ "tool": "brush", "params": { "material_id": "tile" } }),
+    )
+    .unwrap();
+    d.sync_tool();
+    d.ui_call(
+        "view.visibility.set",
+        json!({ "view_id": "plan", "trades": ["dimensions"] }),
+    )
+    .unwrap();
+    let n = history(&mut d);
+    for at in [[2000.0, 1500.0], [2000.0, 0.0]] {
+        let e = try_click(&mut d, at).unwrap_err();
+        assert_eq!(e.code, "material_brush_no_face");
+    }
+    assert_eq!(history(&mut d), n);
+}
+
 /// REQ-05, REQ-07 : côté du mur selon le clic ; la Pipette reprend le matériau et repasse au
 /// Pinceau ; « Retirer » (matériau nul) enlève l'affectation.
 #[test]

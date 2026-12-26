@@ -12,3 +12,4 @@ project-regulatory-get-summary = Renvoie le profil réglementaire du projet et s
 project-set-locale-summary = Règle le profil pays du projet : juridiction (valeurs par défaut de son pack), langue des documents, locale, unités, papier, monnaie, profil de TVA et conventions graphiques ; un champ fixé est gardé quand la juridiction change.
 project-get-locale-summary = Renvoie le profil pays du projet, avec les champs fixés et, pour la France, le profil réglementaire.
 project-restore-locale-summary = Remet le profil pays, le pays et la langue du projet tels qu'ils étaient (annulation de project.set_locale).
+project-tree-summary = Range les objets du projet en arbre, par catégorie ou par pièce, avec des noms traduits et une recherche.

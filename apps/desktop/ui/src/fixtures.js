@@ -2,6 +2,7 @@
 import panelsData from "../../../../data/ui/panels.json";
 import palettes from "./palette.generated.json";
 export const strings = {
+  "app-export": "Exporter",
   "panel-sheets-name": "Feuilles",
   "panel-diagnostics-name": "Diagnostics",
   "panel-diagnostics-alerts": "{ $count } diagnostic(s) expiré(s) ou bientôt expiré(s).",
@@ -27,6 +28,16 @@ export const strings = {
   "views-split": "Partager la vue",
   "views-close": "Fermer l'onglet",
   "views-tabs": "Vues ouvertes",
+  "views-trades": "Métiers affichés sur le plan",
+  "views-trades-all": "Tout",
+  "views-trades-all-hint": "Afficher tous les métiers",
+  "views-trades-hint": "Clic : afficher ou masquer.",
+  "views-trade-structure": "Murs",
+  "views-trade-rooms": "Pièces",
+  "views-trade-electricity": "Électricité",
+  "views-trade-water": "Eau",
+  "views-trade-kitchen-bath": "Aménagement",
+  "views-trade-dimensions": "Cotes",
   "variant-label": "Variante",
   "variant-compare": "Comparer",
   "variant-compare-title": "Comparer les variantes",
@@ -109,7 +120,6 @@ export const strings = {
   "mode-label": "Mode",
   "mode-simple": "Simple",
   "mode-advanced": "Avancé",
-  "mode-toggle": "Passer en mode { $mode }",
   "inspector-advanced-hint": "Paramètres avancés modifiés : visibles en mode avancé.",
 };
 
@@ -201,6 +211,25 @@ export function viewTabs() {
     split: true,
     ratio: 0.5,
     active: { left: "plan", right: "3d" },
+    trades: ["structure", "rooms", "electricity", "water", "kitchen_bath", "dimensions"].map((id) => ({
+      id,
+      visible: id !== "water",
+      count: 1,
+    })),
+  };
+}
+
+/** Vue 3D affichée (S24.24) : maison entière, lieu connu. */
+export function view3dFixture(over = {}) {
+  return {
+    view_id: "3d",
+    mode: "orbit",
+    show_roof: true,
+    height_range: [-2500, 6000],
+    shadows: true,
+    located: true,
+    sun: null,
+    ...over,
   };
 }
 

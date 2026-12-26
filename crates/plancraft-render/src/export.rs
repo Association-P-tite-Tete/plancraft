@@ -274,6 +274,7 @@ impl ViewExport {
                     width: None,
                     height: None,
                     labels: false,
+                    screen_filters: false,
                 };
                 // Échelle imposée : annotations (cotes, étiquettes) refaites à cette échelle.
                 let d = plan_drawing_scaled(ws, &ri, [1000, 1000], scale)?;
@@ -448,9 +449,15 @@ impl ViewExport {
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
-            let cam = v.camera(p);
+            // Un seul niveau demandé : cadré sur lui.
+            let cam = if input.level_id.is_some() && v.camera.is_none() {
+                plancraft_commands::view3d::auto_camera(p, &v, None)
+            } else {
+                v.camera(p)
+            };
             let mut guard = self.render.renderer()?;
             let r = guard.as_mut().expect("rendu créé");
+            r.scene_3d_with(p, &v, &ws.doc(&input.doc)?.assets);
             let img = with_background(r, input.background, |r| {
                 let tile = r.tile_side().min(TILE);
                 tiled(size, tile, |t, done, total| {

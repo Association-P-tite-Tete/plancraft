@@ -44,6 +44,7 @@ pub mod phase;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod print3d;
 pub mod proposal;
+pub mod roof_plan;
 pub mod room_label;
 pub mod scene;
 pub mod schedule;
@@ -60,6 +61,7 @@ pub mod sunlight;
 pub mod svg;
 pub mod takeoff;
 pub mod text;
+pub mod textures;
 pub mod titleblock;
 pub mod tools;
 pub mod underlay;

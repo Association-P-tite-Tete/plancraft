@@ -20,10 +20,12 @@ or an AI assistant.
 
 ## Find your way
 
-- The toolbar at the top holds the drawing tools; **{{t:tool-select}}** goes back to selection.
+- The left column sorts the tools by trade: click a trade, then a tool in the list beside it.
+  **{{t:tool-select}}**, in the dark bar below the view, goes back to selection.
 - A tool with a shortcut shows its letter in the palette: type it in the view to pick the tool.
   A letter typed while drawing or entering a value does not change the tool.
-- The view in the middle shows the current level; **{{t:menu-view-fit}}** frames the whole plan.
+- The view in the middle shows the current level; **{{t:menu-view-fit}}**, above it on the right,
+  frames the whole plan.
 - The right panel shows the properties of the selected object and the log.
 - Every action can be undone with **{{t:menu-edit-undo}}** (Ctrl+Z), including the assistant's
   (`history.undo`).
@@ -45,8 +47,8 @@ or an AI assistant.
 - In the view, the arrow keys move a marker on the grid (ten times finer with Shift), Space
   clicks, Enter finishes the drawing. Escape drops it, except for a wall or a
   partition: the segments already placed are kept.
-- The **{{t:panel-outline-name}}** panel lists the objects on the level: arrow keys to browse,
-  Enter to select, Shift+Enter to add to the selection.
+- The **{{t:panel-outline-name}}** panel arranges the objects in a tree: arrow keys to browse
+  and expand, Enter to select, Shift+Enter to add to the selection, M to hide.
 
 ## Set up the application
 

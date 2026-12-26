@@ -64,6 +64,9 @@ pub struct App {
     env: Arc<WebEnv>,
 }
 
+/// Entrées du stockage de l'application que la page garde d'une visite à l'autre : projets
+/// récents, onglets de vues et filtres du plan de chaque projet.
+const KEPT_DATA: [&str; 2] = ["preferences/recent", "ui/tabs/"];
 const BAD_ARGUMENT: &str = "web-error-argument";
 
 fn arg<'a>(args: &'a Value, name: &str) -> Result<&'a Value, WebError> {
@@ -225,6 +228,19 @@ impl App {
                 d.set_tool(text(args, "name")?)?;
                 Value::Null
             }
+            // Barre de commande (S14.10) : réglage, longueur tapée, outil qui agit sur la sélection.
+            "ui_set_tool_param" => {
+                d.set_tool_param(text(args, "name")?, arg(args, "value")?.clone())?;
+                Value::Null
+            }
+            "ui_type_length" => {
+                d.type_length(text(args, "text")?)?;
+                Value::Null
+            }
+            "ui_apply_tool" => {
+                d.apply_tool()?;
+                Value::Null
+            }
             // Proposition en attente et demande à l'assistant (S14.13).
             "ui_open_ask" => {
                 d.open_ask(arg(args, "open")?.as_bool().unwrap_or(false));
@@ -250,10 +266,7 @@ impl App {
                 Value::Null
             }
             "ui_set_level" => {
-                let id = text(args, "levelId")?
-                    .parse()
-                    .map_err(|_| invalid(BAD_ARGUMENT, "levelId"))?;
-                d.set_level(id)?;
+                d.choose_level(text(args, "levelId")?)?;
                 Value::Null
             }
             "ui_set_property" => {
@@ -312,10 +325,10 @@ impl App {
             }
             "web_recent" => {
                 let b64 = base64::engine::general_purpose::STANDARD;
-                let entries = self.env.data_entries("preferences/recent");
+                // Récents, et onglets avec les filtres du plan de chaque projet (S24.21/REQ-09).
+                let entries = KEPT_DATA.iter().flat_map(|p| self.env.data_entries(p));
                 Value::Object(
                     entries
-                        .into_iter()
                         .map(|(k, v)| (k, Value::String(b64.encode(v))))
                         .collect(),
                 )
@@ -324,7 +337,7 @@ impl App {
                 let b64 = base64::engine::general_purpose::STANDARD;
                 if let Some(map) = arg(args, "entries")?.as_object() {
                     for (k, v) in map {
-                        let ok = k.starts_with("preferences/recent")
+                        let ok = KEPT_DATA.iter().any(|p| k.starts_with(p))
                             && plancraft_commands::project::is_valid_data_key(k);
                         if let (true, Some(bytes)) =
                             (ok, v.as_str().and_then(|s| b64.decode(s).ok()))

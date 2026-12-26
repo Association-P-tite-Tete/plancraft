@@ -7,6 +7,7 @@
   `assets/icons/README.md`.
 - REQ-04 : chaque paire texte / fond déclarée dans `contrast` tient son contraste minimal (WCAG
   2.x), en thème clair et en thème sombre ; un échec nomme le jeton.
+- S24.25/REQ-09 : les styles de l'interface tirent couleurs et arrondis des variables générées.
 - REQ-05 : chaque police est embarquée avec sa licence ; aucune adresse réseau dans les styles.
 
 Sortie : une ligne `::error` par défaut (annotation GitHub), code 1 s'il y en a.
@@ -27,6 +28,7 @@ README_NAMES = {
     "Électricité": "trade.electricity",
     "Eau": "trade.water",
     "Cuisine et bains": "trade.kitchen_bath",
+    "Toiture": "trade.roof",
     "Cotation et vues": "trade.dimensions",
     "Mise en page": "trade.layout",
     "Terrain": "trade.site",
@@ -164,6 +166,29 @@ def check_fonts(root, tokens):
     return errors
 
 
+# S24.25/REQ-09 : styles de l'interface, sans couleur ni arrondi écrits en dur.
+UI_DIRS = ("apps/shared/ui", "apps/desktop/ui/src", "apps/web/src")
+HARD_STYLE = re.compile(r"#[0-9a-fA-F]{3,8}\b|border-radius:[^;}]*\d+(?:px|r?em)")
+STYLE_BLOCK = re.compile(r"<style[^>]*>(.*?)</style>", re.S)
+
+
+def check_hard_styles(root):
+    errors = []
+    for folder in UI_DIRS:
+        for p in sorted((root / folder).rglob("*")):
+            rel = p.relative_to(root)
+            if set(rel.parts) & SKIP_DIRS or p.suffix not in (".svelte", ".css"):
+                continue
+            text = p.read_text(encoding="utf-8")
+            blocks = [(0, text)] if p.suffix == ".css" else [(m.start(1), m.group(1)) for m in STYLE_BLOCK.finditer(text)]
+            for start, css in blocks:
+                css = re.sub(r"/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m.group()), css, flags=re.S)
+                for m in HARD_STYLE.finditer(css):
+                    line = text.count("\n", 0, start + m.start()) + 1
+                    errors.append(f"{rel.as_posix()}:{line} : « {m.group()} » écrit en dur : utiliser un jeton")
+    return errors
+
+
 def run(root=ROOT):
     tokens = load(root)
     return (
@@ -171,6 +196,7 @@ def run(root=ROOT):
         + check_readme(root, tokens)
         + check_contrast(tokens)
         + check_fonts(root, tokens)
+        + check_hard_styles(root)
     )
 
 

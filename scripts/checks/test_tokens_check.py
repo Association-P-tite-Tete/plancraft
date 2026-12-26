@@ -76,6 +76,17 @@ class TokensCheck(unittest.TestCase):
             self.assertTrue(any("trade.water" in e and "x.svelte:1" in e for e in errors), errors)
             self.assertTrue(any("second fichier de jetons" in e for e in errors), errors)
 
+    def test_s24_25_req09_style_en_dur(self):
+        with Repo() as r:
+            f = r.root / "apps/desktop/ui/src/y.svelte"
+            f.write_text(
+                "{#if a}{/if}\n<style>\n/* #fff */\n.a { border-radius: 7px; }\n.b { color: #abc; }\n"
+                ".c { border-radius: var(--radius-small); }\n.d { border-radius: 50%; }\n</style>\n",
+                encoding="utf-8",
+            )
+            errors = [e for e in tokens_check.run(r.root) if "écrit en dur" in e]
+            self.assertEqual([e.split(" ")[0] for e in errors], ["apps/desktop/ui/src/y.svelte:4", "apps/desktop/ui/src/y.svelte:5"])
+
     def test_req05_police_absente_et_chargement_reseau(self):
         with Repo() as r:
             t = r.tokens()

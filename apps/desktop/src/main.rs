@@ -234,6 +234,8 @@ impl Shell {
                 let mut d = shell.desktop();
                 let log: Vec<String> = d.log_rows(0, 1000).into_iter().map(|e| e.command).collect();
                 let scenario = std::env::var_os("PLANCRAFT_SMOKE_SCENARIO").is_some();
+                let doc = d.status().doc;
+                let view3d = d.execute("view.3d.get", json!({ "doc": doc })).ok();
                 json!({
                     "scenario": scenario,
                     "inspector": d.inspector().ok().flatten(),
@@ -241,6 +243,7 @@ impl Shell {
                     "frame": frame,
                     "status": d.status(),
                     "levels": d.levels().ok(),
+                    "view3d": view3d,
                     "log": log,
                     "lang": d.lang(),
                     "panels": PANELS,
@@ -579,10 +582,7 @@ fn ui_set_mode(shell: tauri::State<'_, Arc<Shell>>, mode: String) -> Result<(), 
 
 #[tauri::command]
 fn ui_set_level(shell: tauri::State<'_, Arc<Shell>>, level_id: String) -> Result<(), String> {
-    let id = level_id
-        .parse()
-        .map_err(|e: uuid_error::Error| e.to_string())?;
-    shell.desktop().set_level(id).map_err(err)?;
+    shell.desktop().choose_level(&level_id).map_err(err)?;
     shell.refresh();
     Ok(())
 }
@@ -603,11 +603,6 @@ fn ui_set_view_phase(
 #[tauri::command]
 fn ui_open_dropped(app: tauri::AppHandle, paths: Vec<std::path::PathBuf>) {
     input::open_dropped(&app, &paths);
-}
-
-/// Type d'erreur d'analyse d'un identifiant de niveau.
-mod uuid_error {
-    pub type Error = <plancraft_model::ProjectId as std::str::FromStr>::Err;
 }
 
 #[tauri::command]
@@ -829,8 +824,8 @@ fn ui_key(shell: tauri::State<'_, Arc<Shell>>, key: String) -> Result<(), String
 }
 
 /// Zones de la fenêtre dans l'ordre de F6 : rail et palette, vue (son relais clavier est dans la
-/// barre des onglets), barre de commande, panneaux, barre d'outils.
-const REGIONS: [&str; 5] = ["rail", "views", "commandbar", "side", "toolbar"];
+/// barre des onglets), barre de commande, panneaux, barre d'état, barre du haut.
+const REGIONS: [&str; 6] = ["rail", "views", "commandbar", "side", "status", "toolbar"];
 
 /// Zone suivante après `from`, ou la précédente (`back`).
 fn next_region(from: &str, back: bool) -> &'static str {
@@ -844,7 +839,11 @@ fn next_region(from: &str, back: bool) -> &'static str {
 
 /// Donne le focus du clavier à la zone suivante de la fenêtre (F6, S14.14/REQ-01).
 pub fn focus_region(app: &tauri::AppHandle, from: &str, back: bool) {
-    let to = next_region(from, back);
+    focus_on(app, next_region(from, back));
+}
+
+/// Donne le focus du clavier à la zone `to` ; pour `views`, à la vue de dessin par son relais.
+pub fn focus_on(app: &tauri::AppHandle, to: &str) {
     let Some(w) = app
         .get_window(MAIN)
         .and_then(|window| window.get_webview(to))

@@ -27,6 +27,12 @@
         "type": "array",
         "x-plancraft-mode": "simple"
       },
+      "screen_filters": {
+        "default": false,
+        "description": "Ignore les objets masqués à l'écran (`view.visibility.set`) ; sans ce choix, tout objet du\nniveau peut servir d'accroche.",
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
       "tolerance_mm": {
         "description": "Distance maximale entre le curseur et le point d'accroche, en mm du projet.",
         "format": "double",

@@ -23,6 +23,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::material::shift_motif;
 use crate::project::Workspace;
 use crate::wall::{invalid, level_not_found, locate, wall_not_found};
 use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Registry};
@@ -400,7 +401,7 @@ impl Mutation<Workspace> for WallEditRestore {
 
 /// La zone `z` parcourt-elle le mur `w` de son départ vers sa fin ? D'après le mur voisin dans la
 /// zone (avant ou après) ; vrai s'il n'y en a pas.
-fn runs_forward(level: &Level, z: &WallFinishZone, w: &Wall) -> bool {
+pub(crate) fn runs_forward(level: &Level, z: &WallFinishZone, w: &Wall) -> bool {
     let Some(i) = z.segments.iter().position(|s| s.wall_id == w.id) else {
         return true;
     };
@@ -612,7 +613,12 @@ impl Mutation<Workspace> for WallSplit {
             if let Some(m) = p.finishes.objects.get(&from).cloned() {
                 p.finishes.objects.insert(to, m);
             }
+            if let Some(t) = p.finishes.textures.get(&from).cloned() {
+                p.finishes.textures.insert(to, t);
+            }
         }
+        // Le motif reste en place, réglé ou non : il se repère depuis le départ de chaque mur.
+        shift_motif(p, b_id, -cut);
         Ok(Done {
             output: SplitOutput {
                 wall_ids: [w.id, b_id],
@@ -850,6 +856,8 @@ impl Mutation<Workspace> for WallJoin {
         p.phases.remove(&idb);
         p.finishes.faces.remove(&idb);
         p.finishes.objects.remove(&idb);
+        p.finishes.textures.remove(&idb);
+        shift_motif(p, ida, shift_a);
         let w = p.levels[li]
             .walls
             .iter()

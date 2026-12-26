@@ -10,7 +10,7 @@ use plancraft_commands::edit_move::{copyable, deletable, movable, rotatable, sel
 use plancraft_geom::transform::Transform;
 use plancraft_model::{Project, ProjectId};
 use plancraft_render::selection_box::SelectionBox;
-use plancraft_render::tools::{snap, wall_snap_targets};
+use plancraft_render::tools::snap;
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 
@@ -284,9 +284,7 @@ impl Desktop {
         let (true, false, Some(level)) = (stretch, self.snap_suspended, self.active_level()) else {
             return world;
         };
-        let targets = self
-            .project_of_doc(|p| wall_snap_targets(p, level))
-            .unwrap_or_default();
+        let targets = self.snap_targets(level);
         snap(world, &targets, crate::SNAP_PX / self.px_per_mm())
     }
 
@@ -602,6 +600,9 @@ impl Desktop {
     pub fn edit_action(&mut self, action: &str) -> Result<(), UiError> {
         let doc = self.doc_or_err()?;
         let ids = self.selected_ids();
+        if !matches!(action, "paste" | "copy" | "properties") {
+            self.show_edited(&ids)?;
+        }
         let copied = || {
             self.project_of_doc(|p| copyable(p, &ids))
                 .unwrap_or_default()
@@ -733,7 +734,29 @@ impl Desktop {
             input["level_id"] = json!(level);
         }
         let out = self.execute("edit.paste", input)?;
+        let created: Vec<ProjectId> =
+            serde_json::from_value(out["created"].clone()).unwrap_or_default();
+        self.show_edited(&created)?;
         self.select_created(doc, &out)
+    }
+
+    /// Le plan de toiture ne dessine pas certains des objets `ids` : montre leur niveau avant de
+    /// les modifier (S24.23).
+    fn show_edited(&mut self, ids: &[ProjectId]) -> Result<(), UiError> {
+        if !self.roof_plan() {
+            return Ok(());
+        }
+        let level = self.project_of_doc(|p| {
+            let roof = |id| p.levels.iter().any(|l| l.roofs.iter().any(|r| r.id == id));
+            plancraft_commands::visibility::objects(p)
+                .iter()
+                .find(|(id, level, _)| level.is_some() && ids.contains(id) && !roof(*id))
+                .and_then(|(_, level, _)| *level)
+        });
+        match level.flatten() {
+            Some(level) => self.set_level(level),
+            None => Ok(()),
+        }
     }
 
     /// Sélectionne les éléments créés par une copie.

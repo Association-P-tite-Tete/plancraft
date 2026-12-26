@@ -23,7 +23,8 @@ export function save(json) {
 }
 
 // Projets récents du navigateur (S25.1/REQ-13) : liste et vignettes du stockage de
-// l'application (`preferences/recent*`), gardées dans le stockage local de l'origine.
+// l'application (`preferences/recent*`), gardées dans le stockage local de l'origine, avec les
+// onglets de vues et les filtres du plan de chaque projet (`ui/tabs/*`, S24.21/REQ-09).
 const RECENT = "plancraft.recent";
 
 /** Récents gardés (`{clé: base64}`), ou `null`. */

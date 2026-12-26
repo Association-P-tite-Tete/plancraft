@@ -164,6 +164,15 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 - Erreurs : `doc_not_found`, `level_not_found`, `invalid_input` (catégorie inconnue, curseur invalide)
 - Story : S02.4
 
+## project.tree
+
+- En bref : lecture ; entrée `{doc, group_by: "category"|"room", level_ids?, query?, view_id?, lang?}` ; sortie `{nodes: [{id, label, trade?, count, object_id?, detail?, visible?, children?}]}` ; les objets sont ceux de `project.describe`, plus les lucarnes et fenêtres de toit sous leur toit (`object_id` est alors le toit)
+- `category` : métier puis sorte ; `room` : branche Toiture, puis niveaux, pièces et objets, le reste sous « Hors pièce » ; une porte ou une fenêtre va dans la pièce où elle s'ouvre, un appareil accroché dans la pièce de sa face
+- `label` : nom traduit (`lang`, sinon la langue du projet) suivi de la pièce ; `detail` : circuit (`C8`), taille ; `count` : objets sous la ligne ; `trade` absent d'une branche qui mêle des métiers
+- `query` : chaque mot doit se trouver dans le nom ou la pièce, sans tenir compte des accents ; `view_id` ajoute `visible`, d'après `view.visibility.get`
+- Erreurs : `doc_not_found`, `level_not_found`, `view_not_found`
+- Story : S24.22
+
 # Domaine history : Historique
 
 Les opérations d'un groupe (`history.begin_group` … `history.end_group`) s'annulent et se
@@ -492,7 +501,7 @@ la face gauche (corps à droite dans le sens du tracé) ; `right`, l'inverse.
 
 ## wall.finish_zone.restore
 
-- En bref : entrée `{doc, level_id, index?, zone}` ; remplace la zone de même identifiant ou la remet au rang donné ; sert d'annulation ; sortie `{}`
+- En bref : entrée `{doc, level_id, index?, zone, textures?}` ; remplace la zone de même identifiant ou la remet au rang donné, avec le placement de son motif s'il est fourni ; sert d'annulation ; sortie `{}`
 - Story : S03.9
 
 ## wall.finish_zone.list
@@ -2284,7 +2293,7 @@ ligne de rappel.
 
 ## dimension.anchor_at
 
-- En bref : entrée `{doc, view_id, point, tolerance_mm}` ; sortie `{anchor?: {object_id, ref}, point}` : accroche d'objet la plus proche du point dans la tolérance (extrémités, coins et milieu des murs ; bords et milieu des ouvertures), au point exact de l'objet ; au-delà, pas d'`anchor` et le point donné revient tel quel (point libre). Élévation : points libres seulement. L'interface convertit sa tolérance de 10 px écran en mm selon le zoom. Lecture seule
+- En bref : entrée `{doc, view_id, point, tolerance_mm, screen_filters?}` ; sortie `{anchor?: {object_id, ref}, point}` : accroche d'objet la plus proche du point dans la tolérance (extrémités, coins et milieu des murs ; bords et milieu des ouvertures), au point exact de l'objet ; au-delà, pas d'`anchor` et le point donné revient tel quel (point libre). `screen_filters: true` ignore les objets masqués à l'écran (S24.21). Élévation : points libres seulement. L'interface convertit sa tolérance de 10 px écran en mm selon le zoom. Lecture seule
 - Outils du métier Cotation (S24.10) : `dimension` (linéaire, Tab change l'orientation), `dimension-angular` (deux murs non parallèles), `dimension-radius` (trois points), `annotation-text` (champ de texte en place), `annotation-leader` (cible puis texte), `level-mark` ; geste `anchors`. Le décalage d'une cote posée à la souris est la distance du troisième clic, ramenée en mm papier à l'échelle de la vue
 - Story : S24.10
 
@@ -2339,13 +2348,21 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 ## view.plan.set
 
-- En bref : entrée `{doc, view_id, level_id?, cut_height?, style_id?, scale?: "1:50", grid?, viewport?: [largeur, hauteur]}` ; sortie `{view_id}` ; inverse : `view.plan.set` aux valeurs précédentes
-- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `style_not_found`, `invalid_scale`
-- Story : S06.1
+- En bref : entrée `{doc, view_id, level_id?, cut_height?, style_id?, scale?: "1:50", grid?, viewport?: [largeur, hauteur], roof_plan?}` ; sortie `{view_id, roof_plan}` ; inverse : `view.plan.set` aux valeurs précédentes
+- `roof_plan: true` (S24.23) remplace le niveau par le plan de toiture : tous les toits vus de dessus, du plus bas au plus haut, avec leurs pentes, sur les murs qu'ils couvrent en gris ; la vue se cadre sur les toits. Donner `level_id` ou `roof_plan: false` revient au niveau et à son cadrage. `level.list` ne change pas : la toiture n'est pas un niveau. `view.render` avec `level_id` ou `object_ids` rend le niveau, même dans ce plan
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `roof_not_found` (projet sans toiture), `style_not_found`, `invalid_scale`
+- Story : S06.1, S24.23
+
+## view.show_level
+
+- En bref : entrée `{doc, view_id, level_id?}` ; montre le niveau `level_id`, ou le plan de toiture (S24.23) sans `level_id` ; sortie `{view_id, roof_plan}` ; sans annulation : ni le projet, ni son historique, ni les opérations à rétablir ne changent
+- C'est la commande du choix de niveau de l'application ; `view.plan.set` règle le même niveau comme une opération annulable, avec le style, l'échelle et la hauteur de coupe
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `roof_not_found` (projet sans toiture)
+- Story : S24.6, S24.23
 
 ## view.get
 
-- En bref : entrée `{doc, view_id}` ; sortie `{view_id, level_id, cut_height, style_id, scale, grid, center, zoom, viewport, visible, grid_step}` ; sans niveau choisi, `level_id` est celui le plus proche de l'altitude 0 ; `visible` = emprise `[xmin, ymin, xmax, ymax]` à l'écran, `grid_step` = pas de grille en mm
+- En bref : entrée `{doc, view_id}` ; sortie `{view_id, level_id, cut_height, style_id, scale, grid, center, zoom, viewport, visible, grid_step, roof_plan}` ; dans le plan de toiture, `level_id` est le niveau que couvre le toit le plus haut ; sans niveau choisi, `level_id` est celui le plus proche de l'altitude 0 ; `visible` = emprise `[xmin, ymin, xmax, ymax]` à l'écran, `grid_step` = pas de grille en mm
 - Story : S06.1
 
 ## view.zoom
@@ -2366,7 +2383,7 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 ## view.render
 
-- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view` peut être l'identifiant d'une élévation (S06.3) ou d'une coupe (S06.4) : dessin cadré en entier, sans grille ; `view` peut aussi être l'identifiant d'une feuille (S11.1) : toute la feuille au 1:1 en mm papier (`scale` `1:1`, `bbox` `[0, 0, largeur, hauteur]`), image aux proportions du papier, grand côté de 2048 pixels par défaut ; `view: "3d"` rend la vue 3D (S06.2) en perspective avec ombres, `scale: "perspective"`, depuis la caméra de la vue ou, avec `object_ids` ou `bbox`, cadrée automatiquement dessus ; `level_id` n'y montre que ce niveau ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU ; dans le navigateur, images 2D dessinées par le rendu logiciel du cœur (mêmes maillages, même échantillonnage), vue `3d` pas encore disponible (`render_unavailable`)
+- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?, screen_filters?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view` peut être l'identifiant d'une élévation (S06.3) ou d'une coupe (S06.4) : dessin cadré en entier, sans grille ; `screen_filters: true` ne dessine que les métiers montrés à l'écran (S24.21), tous sinon ; `view` peut aussi être l'identifiant d'une feuille (S11.1) : toute la feuille au 1:1 en mm papier (`scale` `1:1`, `bbox` `[0, 0, largeur, hauteur]`), image aux proportions du papier, grand côté de 2048 pixels par défaut ; `view: "3d"` rend la vue 3D (S06.2) en perspective avec ombres, `scale: "perspective"`, depuis la caméra de la vue ou, avec `object_ids` ou `bbox`, cadrée automatiquement dessus ; `level_id` n'y montre que ce niveau ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU ; dans le navigateur, images 2D dessinées par le rendu logiciel du cœur (mêmes maillages, même échantillonnage), vue `3d` pas encore disponible (`render_unavailable`)
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_too_large` (navigateur, plus de 8192 pixels de côté), `render_unavailable` (aucun adaptateur graphique, même logiciel)
 - Story : S02.4, S06.2 (vue `3d`), S14.22 (navigateur)
 
@@ -2378,7 +2395,7 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 ## view.plan.pick
 
-- En bref : entrée `{doc, view?: "plan"|view_id, level_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; sortie `{object_id?, category?, point}` : l'objet sous le pixel d'une image de `view.render` rendue avec les mêmes `view`, `level_id` et taille (même cadrage), à 4 pixels près, le plus récent dessiné en cas de recouvrement (un mur passe devant la pièce qu'il borde) ; `category` = catégorie dessinée (`wall`, `opening`, `room`…) ; `point` = point cliqué en mm ; rien hors des objets ; sans GPU ; enregistrée avec le rendu
+- En bref : entrée `{doc, view?: "plan"|view_id, level_id?, pixel: [x, y], viewport?: [largeur, hauteur], screen_filters?}` (1 024 × 768 par défaut, comme `view.render`) ; sortie `{object_id?, category?, point}` : l'objet sous le pixel d'une image de `view.render` rendue avec les mêmes `view`, `level_id`, `screen_filters` et taille (même cadrage), à 4 pixels près, le plus récent dessiné en cas de recouvrement (un mur passe devant la pièce qu'il borde) ; `category` = catégorie dessinée (`wall`, `opening`, `room`…) ; `point` = point cliqué en mm ; rien hors des objets ; sans GPU ; enregistrée avec le rendu
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `image_too_large`
 - Story : S02.8
 
@@ -2433,6 +2450,20 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`
 - Story : S01.8
 
+## view.visibility.get
+
+- En bref : entrée `{doc, view_id}` ; sortie `{trades: [{id, visible, count}], hidden}`, un état par métier dans l'ordre des boutons : `structure` (murs, ouvertures, planchers, escaliers, toitures), `rooms` (pièces, étiquettes, calepinages), `electricity`, `water` (réseaux, production d'eau chaude), `kitchen_bath` (aménagement : cuisine, bains, mobilier), `dimensions` (cotes, textes, repères de coupe et d'élévation) ; `count` compte les objets du niveau affiché ; `hidden` : objets masqués un à un
+- Erreurs : `doc_not_found`, `view_not_found`
+- Story : S24.21
+
+## view.visibility.set
+
+- En bref : entrée `{doc, view_id, trades?, hide?, show?}` ; `trades` est la liste des métiers dessinés, les autres sont masqués ; `hide` et `show` masquent ou montrent des objets un à un (un mur emporte ses ouvertures, niches et doublages ; montrer un objet remontre son métier et son mur) ; sortie `{trades, hidden}` ; hors historique et hors fichier, gardé avec les onglets de vues du projet
+- Portée : la vue plan à l'écran ; `view.render` et `view.plan.pick` la suivent sur demande (`screen_filters: true`) ; `view.app`, `view.export`, les feuilles, les vues enregistrées et les aperçus de proposition ou de validation montrent toujours tout ; un appareil sanitaire se voit dès que `water` ou `kitchen_bath` est montré ; un calque masqué le reste même si son métier est montré ; terrain et désordres de visite ne sont jamais masqués
+- Un objet masqué ne se choisit plus au clic et quitte la sélection ; il y revient quand il se montre de nouveau, si la sélection n'a pas été changée ni vidée entre-temps ; choisir un outil montre de nouveau son métier
+- Erreurs : `doc_not_found`, `view_not_found`, `object_not_found`, `invalid_input` (métier inconnu) : rien ne change
+- Story : S24.21, S24.22
+
 ## view.3d.set_camera
 
 - En bref : vue 3D (S06.2), état d'affichage hors historique ; entrée `{doc, view_id?: "3d", position: [x, y, z], target: [x, y, z], fov_deg?}` en mm, z altitude absolue, angle de champ vertical de 10 à 120° (50 par défaut) ; sortie `{view_id}`. Chaque document ouvert a une vue 3D `3d` ; sans caméra posée, elle cadre tout le projet visible depuis le sud-ouest, en surplomb.
@@ -2441,9 +2472,11 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 ## view.3d.mode
 
-- En bref : entrée `{doc, view_id?, mode?: "orbit"|"walk", eye_height?: mm, visible_levels?: [id] | null}` ; sortie `{view_id}` ; passer en `walk` pose l'œil au point visé, à `eye_height` (1 600 par défaut) au-dessus du plancher du niveau affiché le plus proche de l'altitude 0, regard gardé ; en visite, changer `eye_height` garde le plancher ; `visible_levels: null` remontre tous les niveaux
-- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`
-- Story : S06.2
+- En bref : entrée `{doc, view_id?, mode?: "orbit"|"walk", eye_height?: mm, visible_levels?: [id] | null, show_roof?, cut_height_mm?: mm | null, shadows?, sun_preview?: "AAAA-MM-JJTHH:MM" | null}` ; sortie `{view_id}` ; passer en `walk` pose l'œil à `eye_height` (1 600 par défaut) au-dessus du plancher du niveau affiché le plus proche de l'altitude 0, dans sa plus grande pièce : au point visé s'il y est, sinon au milieu ; le regard est horizontal, gardé s'il est dégagé, sinon tourné du côté le plus ouvert de la pièce ; sans pièce, au point visé ; en visite, changer `eye_height` garde le plancher ; `visible_levels: null` remontre tous les niveaux ; revenir à `orbit` reprend la caméra d'avant la visite
+- `show_roof: false` ne dessine plus toitures, lucarnes, fenêtres de toit ni pointes de pignon ; `cut_height_mm` (altitude) retire ce qui la dépasse, murs et planchers coupés remplis, sans recalculer la maison ; `shadows: false` éteint les ombres ; `sun_preview` montre le soleil d'un instant sans rien écrire (`sun.set` l'enregistre). La caméra ne bouge pas, même automatique
+- Affichage de la vue, hors historique : `view.render`, `view.export`, `render.image` et `view.3d.pick` le suivent ; `sun.study` garde ses propres heures et ses ombres
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `location_missing` (aperçu du soleil sans lieu), `invalid_input` : rien ne change
+- Story : S06.2, S24.24
 
 ## view.3d.orbit
 
@@ -2457,12 +2490,12 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 ## view.3d.get
 
-- En bref : entrée `{doc, view_id?}` ; sortie `{view_id, mode, position, target, fov_deg, auto, eye_height, visible_levels?}` ; `auto` : caméra du cadrage automatique (aucune posée)
-- Story : S06.2
+- En bref : entrée `{doc, view_id?}` ; sortie `{view_id, mode, position, target, fov_deg, auto, eye_height, visible_levels?, show_roof, cut_height_mm?, height_range, shadows, sun_preview?}` ; `auto` : caméra du cadrage automatique (aucune posée), sur tout le projet même quand des niveaux sont masqués ; `height_range` : altitudes basse et haute du projet, faîtages compris
+- Story : S06.2, S24.24
 
 ## view.3d.pick
 
-- En bref : entrée `{doc, view_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; lance un rayon depuis la caméra de la vue ; sortie `{object_id?, part?, point?, face?: {object_id, face?}}` : l'objet visible le plus proche (le même identifiant que dans la vue plan), la partie touchée (`wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`) et le point en mm ; `face` : la face à passer à `material.pick` ou `material.apply` (le sol de la pièce au-dessus d'un plancher, le mur porteur d'un doublage) ; rien sur le ciel ou le sol ; un plafond ne se touche que par en dessous. Sans GPU ; enregistrée avec le rendu (`plancraft_render::command::registry`).
+- En bref : entrée `{doc, view_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; lance un rayon depuis la caméra de la vue ; sortie `{object_id?, part?, point?, face?: {object_id, face?}}` : l'objet visible le plus proche (le même identifiant que dans la vue plan ; sur une zone de revêtement mural, partie `finish_zone`, celui de son mur), la partie touchée (`wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`) et le point en mm ; `face` : la face à passer à `material.pick` ou `material.apply` (le sol de la pièce au-dessus d'un plancher, le mur porteur d'un doublage) ; rien sur le ciel ou le sol ; un plafond ne se touche que par en dessous. Sans GPU ; enregistrée avec le rendu (`plancraft_render::command::registry`).
 - Erreurs : `doc_not_found`, `view_not_found`
 - Story : S06.2
 
@@ -2984,19 +3017,22 @@ de PDF y est rasterisée à la finesse du zoom.
 ## material.list
 
 - En bref : entrée `{doc, family?}` ; sortie `{materials, families}` ; requête
-- Bibliothèque fournie (`data/materials.json`, créée par le projet, CC0-1.0, couleurs unies) puis matériaux du projet ; chacun avec nom traduit (`name_key` pour la bibliothèque), famille, couleur, texture, échelle de texture, rugosité, hachure, licence et origine (`builtin` ou `project`)
+- Bibliothèque fournie (`data/materials.json`, créée par le projet, CC0-1.0) puis matériaux du projet ; chacun avec nom traduit (`name_key` pour la bibliothèque), famille, couleur, texture, rugosité, hachure, licence et origine (`builtin` ou `project`)
+- `texture` (S06.9) : `{texture_id, source, side_mm, family?, license}` ; `source` = `builtin` (image de `assets/textures`, 27 textures CC0 dessinées par le projet : carrelage, parquet, brique, pierre, enduit, béton, bois, moquette, tuiles et ardoise de couverture) ou `asset` (ressource du projet) ; `side_mm` = côté du motif ; absente : couleur unie
 - `families` : familles présentes, nommées dans la langue du projet
-- Story : S06.7
+- Story : S06.7, S06.9
 
 ## material.create
 
-- En bref : entrée `{doc, name, family, color, texture_asset?, texture_scale_mm?, roughness?, hatch?, license?, material_id?}` ; sortie `{material_id}` ; inverse : `material.restore` (supprime)
+- En bref : entrée `{doc, name, family, color, texture_asset?, texture_path?, texture_scale_mm?, roughness?, hatch?, license?, material_id?}` ; sortie `{material_id, texture_asset?}` ; inverse : `material.restore` (supprime), plus le retrait de la ressource créée
+- Texture : ressource du projet déjà ajoutée par `asset.add` (`texture_asset`), ou image PNG ou JPEG lue sur l'hôte (`texture_path`, S06.9) enregistrée comme ressource du projet (`texture_asset` en sortie) ; une seule des deux ; la ressource ne peut plus être retirée tant qu'un matériau l'utilise (`asset_in_use`)
+- Image : au plus 4096 px de côté et 16 Mio, sinon `texture_too_large` (`width`, `height`, `size`) ; autre format : `unsupported_image`
+- `texture_scale_mm` : côté du motif (1000 mm par défaut)
 - Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
-- Texture : ressource du projet ajoutée par `asset.add` ; elle ne peut plus être retirée tant qu'un matériau l'utilise (`asset_in_use`)
 - Licence obligatoire avec une texture : identifiant SPDX CC0-1.0 ou CC-BY-* (sans NC ni ND) et auteur ; sinon `license_required`
-- Identifiant `prj-…` par défaut
-- Erreurs : `license_required`, `asset_not_found`, `invalid_input` (couleur `#rrggbb`, rugosité de 0 à 1, hachure inconnue)
-- Story : S06.7
+- Identifiant `prj-…` par défaut ; le rejeu reprend l'image depuis l'historique (`blob`)
+- Erreurs : `license_required`, `asset_not_found`, `texture_too_large`, `unsupported_image`, `file_not_found`, `io_error`, `invalid_input` (couleur `#rrggbb`, rugosité de 0 à 1, hachure inconnue, deux sources de texture)
+- Story : S06.7, S06.9
 
 ## material.apply
 
@@ -3011,10 +3047,11 @@ de PDF y est rasterisée à la finesse du zoom.
 
 ## material.pick
 
-- En bref : entrée `{doc, object_id, face?}` ; sortie `{material_id, source}` ; requête
+- En bref : entrée `{doc, object_id, face?}` ; sortie `{material_id, source, textures?: [{face, material_id, side_mm, scale_mm?, rotation_deg, offset_mm}]}` ; requête
 - Pipette : matériau effectif de la face (ou de l'objet sans face) et cible dont il vient (`face`, `object`, `room`, `level`, `project`) ; sans finition, `construction` et le matériau de la couche extérieure (plaque de plâtre d'un doublage, couche du plancher) s'il est connu
+- `textures` (S06.9) : faces de l'objet dont la finition a un motif, avec son placement ; la face `covering` désigne la couverture d'une toiture
 - Erreurs : `object_not_found`, `invalid_input` (face inconnue pour l'objet)
-- Story : S06.7
+- Story : S06.7, S06.9
 
 ## material.areas
 
@@ -3023,10 +3060,20 @@ de PDF y est rasterisée à la finesse du zoom.
 - Erreurs : `level_not_found`
 - Story : S06.7
 
+## material.texture.set
+
+- En bref : entrée `{doc, object_id, face, scale_mm?, rotation_deg?, offset_mm?: [u, v], reset?}` ; sortie `{object_id, face, texture: {scale_mm?, rotation_deg, offset_mm}}` ; inverse : `material.restore` (réglage précédent)
+- Placement du motif de la texture sur une face nommée (comme `material.apply` : `left`/`right` d'un mur, `floor`/`ceiling` d'une pièce, `top`/`bottom` d'un plancher ; `covering` : toute la couverture d'une toiture, lucarnes comprises, ou une zone de revêtement mural) ; enregistré dans `project.json` (`finishes.textures`), même sans finition posée
+- `scale_mm` : le motif se répète tous les `scale_mm` mm (`null` : côté du motif du matériau) ; `rotation_deg` ramené entre 0 et 360 ; `offset_mm` : origine du motif sur la face ; champs absents gardés ; `reset` repart du placement par défaut
+- Coordonnées sur la face, en mm : le long du mur depuis son départ (d'une zone de revêtement : depuis son bord, sans rupture d'un mur au suivant) et en hauteur depuis le niveau (couper ou joindre un mur garde le motif en place ; la façade d'une lucarne continue celui du mur) ; en plan (x, y) pour un sol, un plafond ou un plancher ; pour une toiture, dans le plan de chaque pan, le long de l'égout puis en montant la pente
+- Vue 3D : texture filtrée avec mipmaps ; image non carrée : la largeur du motif est celle réglée, la hauteur suit ses proportions ; sans texture utilisable (image illisible, GPU sans tableau de textures assez grand), couleur de base du matériau
+- Erreurs : `object_not_found`, `invalid_face`, `invalid_input` (échelle ≤ 0, nombres non finis)
+- Story : S06.9
+
 ## material.restore
 
 - En bref : entrée `{doc, materials, finishes}` ; sortie `{}` ; inverse d'elle-même
-- Inverse des commandes `material.create` et `material.apply`
+- Inverse des commandes `material.create`, `material.apply` et `material.texture.set`
 - Story : S06.7
 
 ## takeoff.compute
@@ -3600,7 +3647,7 @@ du menu Fichier > Récents ; l'écran d'accueil montre les 20.
 
 ## recent.forget
 
-- En bref : entrée `{path}` ; sortie `{removed}` ; retire le chemin et sa vignette ; préférence du poste, offerte à l'interface et à la CLI mais pas aux agents MCP (`command_not_found`)
+- En bref : entrée `{path}` ; sortie `{removed}` ; retire le chemin, sa vignette et les réglages d'affichage gardés pour lui (onglets, filtres du plan) ; préférence du poste, offerte à l'interface et à la CLI mais pas aux agents MCP (`command_not_found`)
 - Erreurs : `invalid_input` (chemin vide), `storage_failed`
 - Story : S25.1
 
@@ -3639,7 +3686,7 @@ immobiles) : faîtages, arêtiers et noues en découlent.
 
 ## roof.generate
 
-- En bref : entrée `{doc, level_id, shape: "gable"|"hip", pitch_deg? | pitch_pct?, ridge_direction_deg?, eave_overhang?, verge_overhang?, thickness?, base_height?, roof_id?}` (défauts : 35°, égout 400, rive 200, complexe 250 mm, base = haut du plus haut mur extérieur) ; contour non rectangulaire : toiture sur le rectangle englobant orienté et avertissement `roof_simplified` ; deux pans : faîtage parallèle au plus grand côté sauf direction donnée, murs pignons prolongés jusqu'à la sous-face ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, level_id, shape: "gable"|"hip", pitch_deg? | pitch_pct?, ridge_direction_deg?, eave_overhang?, verge_overhang?, thickness?, base_height?, roof_id?}` (défauts : 35°, égout 400, rive 200, complexe 250 mm, base = haut du plus haut mur extérieur) ; contour non rectangulaire : toiture sur le rectangle englobant orienté et avertissement `roof_simplified`, avec `roof_sides_ignored` si des réglages par côté ne s'appliquent pas ; deux pans : faîtage parallèle au plus grand côté sauf direction donnée, murs pignons prolongés jusqu'à la sous-face ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
 - La pente se donne en degrés ou en pourcentage, jamais les deux ; l'épaisseur se mesure perpendiculairement au pan ; la sous-face passe par la face extérieure des murs à la hauteur de base
 - Erreurs : `doc_not_found`, `level_not_found`, `no_exterior_walls`, `invalid_input` (pente hors de 1 à 80°, deux pentes, débord négatif, épaisseur sous 1 mm, hauteur de base non positive)
 - Bureau : outil « Toiture » de la palette Structure, sur le niveau actif (forme, pente et débords dans la barre de commande)
@@ -3773,7 +3820,7 @@ Fenêtres posées dans la pente d'un pan, qu'elles percent (S15.1).
 
 ## roof.pick
 
-- En bref : entrée `{doc, level_id, point: [x, y]}` ; sortie `{roof_id?, plane_index?}` : toiture et pan sous le point vu de dessus, débords compris (la dernière toiture posée l'emporte) ; rien hors des toitures
+- En bref : entrée `{doc, level_id?, point: [x, y]}` ; sortie `{roof_id?, plane_index?}` : toiture et pan sous le point vu de dessus, débords compris (la dernière toiture posée l'emporte) ; sans `level_id`, la toiture la plus haute de tout le projet (S24.23) ; rien hors des toitures
 - L'application de bureau s'en sert pour sélectionner une toiture d'un clic en vue plan, quand le clic ne touche qu'une pièce ou rien (murs et objets gardent la priorité)
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S15.5

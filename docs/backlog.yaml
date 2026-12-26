@@ -341,6 +341,11 @@ epics:
       - {id: S24.18, titre: "Accrochages, grille et repères réglables", priorite: mvp, mode: tous, ca: ["Accrochages extrémité, milieu, perpendiculaire, intersection, grille", "Angles contraints au pas réglable", "Repères de construction posés et effacés"]}
       - {id: S24.19, titre: "Rénovation à la souris : démolir, phase active, désordres", priorite: v1, mode: tous, ca: ["Démolir un élément d'un clic", "Phase active choisie dans la barre", "Désordres et photos posés sur le plan"]}
       - {id: S24.20, titre: "Chauffage, ventilation et thermique dans l'interface", priorite: v1, mode: tous, ca: ["Pose des équipements CVC par outil", "Caractéristiques thermiques saisies dans l'inspecteur", "Rapports thermique et ventilation dans un panneau"]}
+      - {id: S24.21, titre: "Afficher le plan par métier", priorite: mvp, mode: tous, ca: ["Un bouton par métier au-dessus du plan", "Masquer un métier ne modifie pas le projet", "Feuilles et exports non touchés"]}
+      - {id: S24.22, titre: "Objets en arborescence, par catégorie ou par pièce", priorite: mvp, mode: tous, ca: ["Arbre par catégorie ou par pièce", "Recherche et œil par ligne", "Clic sur une ligne : objet choisi sur le plan"]}
+      - {id: S24.23, titre: "La toiture dans le choix des niveaux", priorite: mvp, mode: tous, ca: ["Entrée Toiture dans le choix des niveaux", "Tous les toits vus de dessus", "Niveaux du projet inchangés"]}
+      - {id: S24.24, titre: "Outils de la vue 3D à portée de main", priorite: mvp, mode: tous, ca: ["Toit, niveaux, coupe et visite en un clic", "Soleil réglé par un curseur", "Image HD depuis la vue affichée"]}
+      - {id: S24.25, titre: "Nouvelle présentation de l'application", priorite: mvp, mode: tous, ca: ["Barre du haut sur une ligne à 1 280 px", "Outils et métiers toujours nommés", "Mêmes commandes et raccourcis qu'avant"]}
   - id: E25
     titre: Démarrage, préférences, aide et distribution
     but: Installer, démarrer, régler, apprendre et mettre à jour PlanCraft sans aide extérieure.

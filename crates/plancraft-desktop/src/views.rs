@@ -5,6 +5,8 @@
 #[cfg(not(target_arch = "wasm32"))]
 use base64::Engine;
 use plancraft_commands::ui_views::{self, Pane, Tab, ViewKind, ViewTabs};
+use plancraft_commands::visibility::{self, Trade};
+use plancraft_model::ProjectId;
 #[cfg(not(target_arch = "wasm32"))]
 use plancraft_render::Image;
 use serde_json::{json, Value};
@@ -22,6 +24,9 @@ pub struct PaneRect {
 
 /// Degrés de rotation de la caméra 3D par pixel glissé (REQ-06).
 const ORBIT_DEG_PER_PX: f64 = 0.3;
+/// Pas d'une visite au clavier : avance en mm, rotation en degrés (S24.24/REQ-05).
+const WALK_STEP_MM: f64 = 300.0;
+const WALK_TURN_DEG: f64 = 10.0;
 
 impl Desktop {
     /// Onglets du document ouvert.
@@ -39,8 +44,117 @@ impl Desktop {
             .unwrap_or(Value::Null);
         if let Some(o) = v.as_object_mut() {
             o.insert("plan_only".into(), json!(cfg!(target_arch = "wasm32")));
+            // Filtres du plan par métier (S24.21/REQ-01).
+            o.remove("hidden_trades");
+            o.remove("hidden_objects");
+            let mut visibility = self.visibility_state();
+            o.insert("trades".into(), visibility["trades"].take());
+            // Objets masqués un à un (S24.22/REQ-09).
+            o.insert("hidden".into(), visibility["hidden"].take());
+            o.insert("view3d".into(), self.view3d_state());
         }
         v
+    }
+
+    /// Vue 3D affichée dans une moitié de la vue, s'il y en a une.
+    pub(crate) fn shown_3d(&self) -> Option<String> {
+        let t = self.view_tabs()?;
+        let shown = [Some(&t.active.left), t.active.right.as_ref()];
+        let tab = t.tabs.iter().find(|x| {
+            x.kind == ViewKind::View3d && shown.iter().flatten().any(|id| **id == x.tab_id)
+        })?;
+        Some(tab.id.clone().unwrap_or_else(|| "3d".into()))
+    }
+
+    /// Outils de la vue 3D (S24.24) : `view.3d.get`, soleil du projet et lieu connu ; `null`
+    /// quand aucune vue 3D n'est affichée.
+    fn view3d_state(&self) -> Value {
+        let Some(view_id) = self.shown_3d() else {
+            return Value::Null;
+        };
+        let doc = self.doc.clone().unwrap_or_default();
+        let mut ws = self.ws();
+        let input = json!({ "doc": doc, "view_id": view_id });
+        let Ok(mut out) = self
+            .registry
+            .execute("view.3d.get", input, &mut ws)
+            .map(|r| r.output)
+        else {
+            return Value::Null;
+        };
+        if let Ok(d) = ws.doc(&doc) {
+            let site = &d.project.site;
+            out["located"] = json!(site.location.is_some());
+            out["sun"] = json!(site.sun.as_ref().map(|s| &s.datetime));
+        }
+        out
+    }
+
+    /// Le pixel `px` est sur une vue 3D en visite : ses flèches passent par le relais clavier.
+    pub fn walking_at(&self, px: [f64; 2]) -> bool {
+        let Some(tab) = self.pane_at(px).map(|p| p.tab) else {
+            return false;
+        };
+        tab.kind == ViewKind::View3d && self.view3d_state()["mode"] == "walk"
+    }
+
+    /// Flèches pendant une visite : avancer, reculer, tourner. `true` si la touche est prise.
+    pub(crate) fn walk_key(&mut self, key: &str) -> Result<bool, UiError> {
+        let step = match key {
+            "ArrowUp" => json!({ "forward": WALK_STEP_MM }),
+            "ArrowDown" => json!({ "forward": -WALK_STEP_MM }),
+            "ArrowLeft" => json!({ "turn_deg": WALK_TURN_DEG }),
+            "ArrowRight" => json!({ "turn_deg": -WALK_TURN_DEG }),
+            _ => return Ok(false),
+        };
+        // Vue partagée : les flèches suivent la moitié où le pointeur est passé en dernier.
+        let split = self.view_tabs().is_some_and(|t| t.active.right.is_some());
+        if cfg!(target_arch = "wasm32") || split && self.last_pane != Some(ViewKind::View3d) {
+            return Ok(false);
+        }
+        let state = self.view3d_state();
+        if state["mode"] != "walk" {
+            return Ok(false);
+        }
+        let mut input = step;
+        input["doc"] = json!(self.doc_or_err()?);
+        input["view_id"] = state["view_id"].clone();
+        self.execute("view.3d.walk", input)?;
+        Ok(true)
+    }
+
+    /// Métiers et objets du plan, montrés ou masqués (`view.visibility.get`).
+    fn visibility_state(&self) -> Value {
+        let input = json!({ "doc": self.doc, "view_id": crate::PLAN_VIEW });
+        let mut ws = self.ws();
+        self.registry
+            .execute("view.visibility.get", input, &mut ws)
+            .map(|r| r.output)
+            .unwrap_or_else(|_| json!({}))
+    }
+
+    /// Montre le métier de l'outil `name` s'il est masqué (S24.21/REQ-06) ; un bloc mêle
+    /// plusieurs métiers, tous sont montrés. Affichage seul ; l'outil déjà prêt s'accroche
+    /// aussitôt à ce qui reparaît.
+    pub(crate) fn reveal_tool(&mut self, name: &str) -> Result<(), UiError> {
+        let Some(doc) = self.doc.clone() else {
+            return Ok(());
+        };
+        let trades = if name.starts_with("block:") {
+            Trade::ALL.to_vec()
+        } else if let Some(id) = name.strip_prefix("place:") {
+            let item = plancraft_commands::library::item(id);
+            item.map(Trade::of_item).into_iter().collect()
+        } else {
+            crate::palette::tool(&self.registry, name)
+                .map(|(command, t)| visibility::of_tool(&t.trade, command))
+                .unwrap_or_default()
+        };
+        let done = visibility::reveal(&mut self.ws(), &doc, crate::PLAN_VIEW, &trades);
+        if done.map_err(|e| self.error(&e))? {
+            self.retarget();
+        }
+        Ok(())
     }
 
     /// Moitiés affichées, de gauche à droite.
@@ -200,10 +314,18 @@ impl Desktop {
             if self.face_click_3d(&hit)? {
                 return Ok(true);
             }
-            let ids: Vec<Value> = hit["object_id"]
-                .as_str()
-                .map(|s| vec![s.into()])
-                .unwrap_or_default();
+            // Lucarne, fenêtre de toit, calepinage : touchés, mais sans fiche ; comme en plan, le
+            // clic ne choisit alors rien.
+            let ids: Vec<ProjectId> = {
+                let ws = self.ws();
+                let p = &ws.doc(&doc).map_err(|e| self.error(&e))?.project;
+                hit["object_id"]
+                    .as_str()
+                    .and_then(|s| s.parse().ok())
+                    .filter(|id| plancraft_commands::describe::find_object(p, *id).is_some())
+                    .into_iter()
+                    .collect()
+            };
             self.execute("selection.set", json!({ "doc": doc, "object_ids": ids }))?;
         }
         Ok(true)

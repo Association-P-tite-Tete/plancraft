@@ -902,7 +902,7 @@
             "type": "number"
           },
           "warnings": {
-            "description": "`roof_simplified`, `dormer_out_of_plane`, `opening_out_of_plane`.",
+            "description": "`roof_simplified`, `roof_sides_ignored`, `dormer_out_of_plane`, `opening_out_of_plane`.",
             "items": {
               "type": "string"
             },

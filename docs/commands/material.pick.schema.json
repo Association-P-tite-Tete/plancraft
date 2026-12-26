@@ -41,6 +41,52 @@
   "kind": "read",
   "output": {
     "$defs": {
+      "FaceTexture": {
+        "description": "Motif d'une face : matériau texturé et placement (S06.9).",
+        "properties": {
+          "face": {
+            "description": "Face à passer à `material.texture.set`.",
+            "type": "string"
+          },
+          "material_id": {
+            "type": "string"
+          },
+          "offset_mm": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "rotation_deg": {
+            "format": "double",
+            "type": "number"
+          },
+          "scale_mm": {
+            "description": "Côté réglé sur la face, en mm ; absent : celui du matériau.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "side_mm": {
+            "description": "Côté du motif du matériau, en mm.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "face",
+          "material_id",
+          "side_mm",
+          "rotation_deg",
+          "offset_mm"
+        ],
+        "type": "object"
+      },
       "Source": {
         "description": "Cible d'où vient un matériau effectif.",
         "oneOf": [
@@ -73,6 +119,13 @@
       },
       "source": {
         "$ref": "#/$defs/Source"
+      },
+      "textures": {
+        "description": "Motifs des faces texturées de l'objet, avec leur placement (`material.texture.set`).",
+        "items": {
+          "$ref": "#/$defs/FaceTexture"
+        },
+        "type": "array"
       }
     },
     "required": [

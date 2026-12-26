@@ -4180,7 +4180,7 @@ pub struct ProjectMaterial {
 
 /// Affectations de finitions (S06.7/REQ-03, REQ-04), du moins au plus précis. Les matériaux
 /// sont désignés par leur identifiant (bibliothèque ou projet).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Finishes {
     /// Matériau de tout le projet.
@@ -4199,6 +4199,9 @@ pub struct Finishes {
     /// d'une pièce, `top`/`bottom` d'un plancher).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub faces: BTreeMap<ProjectId, BTreeMap<String, String>>,
+    /// Réglage du motif de texture par face d'objet (S06.9) : échelle, rotation, décalage.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub textures: BTreeMap<ProjectId, BTreeMap<String, TextureTransform>>,
 }
 
 impl Finishes {
@@ -4208,5 +4211,28 @@ impl Finishes {
             && self.rooms.is_empty()
             && self.objects.is_empty()
             && self.faces.is_empty()
+            && self.textures.is_empty()
     }
+}
+
+/// Placement du motif de texture sur une face (S06.9/REQ-04, REQ-05). Les coordonnées de
+/// texture sont en mm monde sur le plan de la face ; le motif est tourné de `rotation_deg`,
+/// décalé de `offset_mm`, puis répété tous les `scale_mm` (absent : côté du motif du matériau).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TextureTransform {
+    /// Côté du motif, en mm ; absent : celui du matériau.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub scale_mm: Option<f64>,
+    /// Rotation du motif, en degrés (sens trigonométrique sur la face).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub rotation_deg: f64,
+    /// Décalage du motif `[u, v]`, en mm.
+    #[serde(default, skip_serializing_if = "is_origin")]
+    pub offset_mm: [f64; 2],
+}
+
+fn is_origin(v: &[f64; 2]) -> bool {
+    v[0] == 0.0 && v[1] == 0.0
 }

@@ -1,11 +1,12 @@
 <script>
   // Panneau Matériaux (S24.14) : matériaux du projet puis de la bibliothèque, par famille, avec
-  // pastille, recherche et surface posée. Choisir un matériau active le Pinceau avec lui
+  // pastille (texture ou couleur), recherche et surface posée. Choisir un matériau active le Pinceau avec lui
   // (`tool.set`) ; la Pipette lit le matériau d'une face et repasse au Pinceau ; « Retirer »
   // active le Pinceau sans matériau (`material.apply` avec `material_id` nul). Toutes les
   // actions sont des commandes du registre par `call` (INV-1) ; même composant dans le bureau et
   // le navigateur (INV-2).
   import { groups, areas, m2, current } from "./materials.js";
+  import { swatch } from "./textures.js";
 
   let { call, t, lang = "fr", stamp = null } = $props();
 
@@ -76,7 +77,7 @@
       {#each g.materials as m (m.material_id)}
         <li data-material={m.material_id} class:current={chosen === m.material_id} aria-current={chosen === m.material_id ? "true" : undefined}>
           <button type="button" onclick={() => brush(m.material_id)} title={t("tool-brush")}>
-            <span class="swatch" style:background={m.color}></span>
+            <span class="swatch" style:background={swatch(m)}></span>
             <span class="name">{m.name}</span>
             {#if surface[m.material_id] !== undefined}
               <span class="area" data-area>{t("material-panel-area", { area: m2(surface[m.material_id], lang) })}</span>
@@ -124,8 +125,8 @@
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
   li button { display: grid; grid-template-columns: 24px 1fr auto; gap: 6px; align-items: center; width: 100%; border: 1px solid transparent; background: none; text-align: left; padding: 2px; }
   li.current button { border-color: var(--accent); }
-  .swatch { width: 24px; height: 24px; border-radius: 4px; border: 1px solid var(--line); }
+  .swatch { width: 24px; height: 24px; border-radius: var(--radius-small); border: 1px solid var(--line); }
   .area { color: var(--muted); }
   .empty { color: var(--muted); }
-  .error { color: var(--danger, #c00); }
+  .error { color: var(--warn); }
 </style>

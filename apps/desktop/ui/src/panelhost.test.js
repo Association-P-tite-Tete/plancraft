@@ -19,8 +19,8 @@ describe("hôte de panneaux (S24.2)", () => {
     const { container } = render(App, { panel: "side" });
     await waitFor(() => expect(container.querySelector("[data-slot=right]")).toBeTruthy());
     const tabs = [...container.querySelectorAll("[data-panel-tab]")].map((e) => e.dataset.panelTab);
-    expect(tabs).toEqual(["inspector", "library", "journal"]);
-    expect(container.querySelector("[data-panel-tab=inspector] .pick").getAttribute("aria-selected")).toBe("true");
+    expect(tabs).toEqual(["outline", "inspector", "library", "journal"]);
+    expect(container.querySelector("[data-panel-tab=outline] .pick").getAttribute("aria-selected")).toBe("true");
     await waitFor(() => expect(container.querySelector("[data-panel-id=library] [aria-label]")).toBeTruthy());
   });
 
@@ -36,7 +36,7 @@ describe("hôte de panneaux (S24.2)", () => {
     setBackend(backend);
     const { container } = render(App, { panel: "side" });
     const visible = () => [...container.querySelectorAll("[data-panel-id]:not([hidden])")].map((e) => e.dataset.panelId);
-    await waitFor(() => expect(visible()).toEqual(["inspector"]));
+    await waitFor(() => expect(visible()).toEqual(["outline"]));
     for (const id of ["library", "journal", "inspector"]) {
       await fireEvent.click(container.querySelector(`[data-panel-tab=${id}] .pick`));
       await waitFor(() => expect(visible()).toEqual([id]));
@@ -55,7 +55,7 @@ describe("hôte de panneaux (S24.2)", () => {
     const { container } = render(App, { panel: "side" });
     const tab = (id) => container.querySelector(`[data-panel-tab=${id}] [role=tab]`);
     await waitFor(() => expect(tab("inspector")).toBeTruthy());
-    for (const [key, id] of [["ArrowRight", "library"], ["End", "journal"], ["ArrowRight", "inspector"], ["ArrowLeft", "journal"], ["Home", "inspector"]]) {
+    for (const [key, id] of [["ArrowRight", "inspector"], ["End", "journal"], ["ArrowRight", "outline"], ["ArrowLeft", "journal"], ["Home", "outline"]]) {
       await fireEvent.keyDown(container.querySelector("[role=tab][aria-selected=true]"), { key });
       await waitFor(() => expect(tab(id).getAttribute("aria-selected")).toBe("true"));
       expect(document.activeElement).toBe(tab(id));
@@ -67,13 +67,13 @@ describe("hôte de panneaux (S24.2)", () => {
     const { container } = render(App, { panel: "side" });
     const tab = (id) => container.querySelector(`[data-panel-tab=${id}] [role=tab]`);
     await waitFor(() => expect(tab("inspector")).toBeTruthy());
-    tab("inspector").focus();
+    tab("outline").focus();
     // Le moteur factice ne rend pas la nouvelle disposition : l'onglet actif ne change pas.
     await fireEvent.keyDown(document.activeElement, { key: "ArrowRight" });
     await fireEvent.keyDown(document.activeElement, { key: "ArrowRight" });
-    expect(document.activeElement).toBe(tab("journal"));
+    expect(document.activeElement).toBe(tab("library"));
     const sets = backend.calls.filter(([c, a]) => c === "ui_call" && a.command === "ui.layout.set");
-    expect(sets.map(([, a]) => a.args.active.right)).toEqual(["library", "journal"]);
+    expect(sets.map(([, a]) => a.args.active.right)).toEqual(["inspector", "library"]);
   });
 
   it("choisir un objet ramène l'inspecteur depuis Bibliothèque ou Journal, pas après une création", () => {
@@ -100,15 +100,20 @@ describe("hôte de panneaux (S24.2)", () => {
     s.layout = { ...defaultLayout(), active: { right: "elec" } };
     setBackend((backend = fakeBackend(s)));
     const { container } = render(App, { panel: "side" });
-    await waitFor(() => expect(container.querySelector("[data-panel-id=inspector]:not([hidden])")).toBeTruthy());
+    await waitFor(() => expect(container.querySelector("[data-panel-id=outline]:not([hidden])")).toBeTruthy());
   });
 
   it("REQ-09 : fermer le Journal enregistre la disposition par ui.layout.set", async () => {
+    const s = appState();
+    s.layout = { ...defaultLayout(), active: { right: "journal" } };
+    setBackend((backend = fakeBackend(s)));
     const { container } = render(App, { panel: "side" });
     await waitFor(() => expect(container.querySelector("[data-panel-close=journal]")).toBeTruthy());
+    // S24.25/REQ-07 : un seul bouton « fermer », sur l'onglet actif.
+    expect(container.querySelectorAll("[data-panel-close]")).toHaveLength(1);
     await fireEvent.click(container.querySelector("[data-panel-close=journal]"));
     const set = backend.calls.find(([c, a]) => c === "ui_call" && a.command === "ui.layout.set");
-    expect(set[1].args.slots.right).toEqual(["inspector", "library"]);
+    expect(set[1].args.slots.right).toEqual(["outline", "inspector", "library"]);
   });
 
   it("rouvre un panneau fermé par le menu Panneaux", async () => {
@@ -120,7 +125,7 @@ describe("hôte de panneaux (S24.2)", () => {
     await fireEvent.click(container.querySelector("[data-panels-menu]"));
     await fireEvent.click(container.querySelector("[data-panel-open=library]"));
     const set = backend.calls.find(([c, a]) => c === "ui_call" && a.command === "ui.layout.set");
-    expect(set[1].args.slots.right).toEqual(["inspector", "journal", "library"]);
+    expect(set[1].args.slots.right).toEqual(["outline", "inspector", "journal", "library"]);
     expect(set[1].args.active.right).toBe("library");
   });
 
@@ -137,7 +142,7 @@ describe("hôte de panneaux (S24.2)", () => {
 
   it("déplace un panneau vers un autre emplacement", () => {
     const l = open(defaultLayout(), "journal", "bottom");
-    expect(l.slots.right).toEqual(["inspector", "library"]);
+    expect(l.slots.right).toEqual(["outline", "inspector", "library"]);
     expect(l.slots.bottom).toEqual(["journal"]);
     expect(l.active.bottom).toBe("journal");
   });

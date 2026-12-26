@@ -153,9 +153,12 @@ impl Query<Workspace> for SunStudy {
             return Err(invalid("/step_min", "too_many_images"));
         }
         let id = input.camera.as_deref().unwrap_or(DEFAULT_VIEW_3D);
-        let view = view3d(ws, &input.doc, id)
+        let mut view = view3d(ws, &input.doc, id)
             .map_err(|e| e.at("/camera"))?
             .clone();
+        // L'étude règle elle-même l'instant et montre les ombres.
+        view.sun_preview = None;
+        view.shadows = true;
         let size = [
             input.width_px.unwrap_or(DEFAULT_SIZE[0]).clamp(16, 4096),
             input.height_px.unwrap_or(DEFAULT_SIZE[1]).clamp(16, 4096),
@@ -179,6 +182,7 @@ impl Query<Workspace> for SunStudy {
             p.site.sun = Some(SunSetting {
                 datetime: datetime.clone(),
             });
+            r.scene_3d_with(&p, &view, &ws.doc(&input.doc)?.assets);
             let img = r.render_3d_with(&p, &view, &cam, size, true);
             let path = format!(
                 "{dir}/sun-{}-{}.png",

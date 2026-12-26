@@ -31,6 +31,7 @@ pub mod replace;
 pub mod selection;
 pub mod sheet_editor;
 pub mod structure;
+mod sun;
 pub mod task;
 pub mod views;
 
@@ -40,6 +41,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use plancraft_commands::active_tool::{self, ActiveTool};
 use plancraft_commands::selection::SelectionOutput;
+use plancraft_commands::visibility::{self, Trade};
 use plancraft_commands::{i18n, CommandError, Env, Origin, Registry, Workspace};
 #[cfg(not(target_arch = "wasm32"))]
 use plancraft_mcp::bridge::{self, Bridge};
@@ -49,7 +51,7 @@ use plancraft_model::ProjectId;
 use plancraft_render::gpu::Adapter;
 use plancraft_render::grid::AnchorMark;
 use plancraft_render::interactive::{self, PlanFrame};
-use plancraft_render::tools::{wall_snap_targets, ToolEvent, WallTool};
+use plancraft_render::tools::{wall_snap_targets, SnapTarget, ToolEvent, WallTool};
 #[cfg(not(target_arch = "wasm32"))]
 use plancraft_render::Image;
 use plancraft_render::PlanRenderer;
@@ -80,6 +82,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "panel-",
     "material-panel-",
     "material-brush-",
+    "material-texture-",
     "levels-",
     "layers-",
     "views-",
@@ -130,6 +133,8 @@ pub const UI_PREFIXES: &[&str] = &[
     "assistant-",
     "proposal-banner-",
     "a11y-",
+    // Panneau Objets (S24.22).
+    "outline-",
     "export-dialog-",
     "export-format-",
     "export-option-",
@@ -159,7 +164,15 @@ fn level_guides(
 }
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
-const QUIET: &[&str] = &["view.pan", "view.zoom", "view.fit", "ui.layout.set"];
+const QUIET: &[&str] = &[
+    "view.pan",
+    "view.zoom",
+    "view.fit",
+    "view.3d.mode",
+    "view.3d.walk",
+    "view.show_level",
+    "ui.layout.set",
+];
 
 /// Distance d'accrochage et de fermeture de l'outil Mur, en pixels d'écran.
 const SNAP_PX: f64 = 8.0;
@@ -356,6 +369,8 @@ pub struct Desktop {
     env: Arc<dyn Env>,
     /// Nature de chaque commande (`read`, `write`, `session`…), lue une fois au démarrage.
     kinds: BTreeMap<String, String>,
+    /// Soleil réglé dans la bande et pas encore écrit (S24.24/REQ-07).
+    sun: sun::Pending,
     /// Outil actif partagé tel que l'application l'a vu en dernier (S14.10) : un autre état
     /// dans l'espace de travail vient de `tool.set` d'un assistant ou de la CLI.
     shared_seen: Option<ActiveTool>,
@@ -526,6 +541,7 @@ impl Desktop {
             workspace: Arc::new(Mutex::new(workspace)),
             env,
             kinds,
+            sun: Default::default(),
             summaries,
             hover: Vec::new(),
             created: None,
@@ -665,6 +681,11 @@ impl Desktop {
 
     /// Exécute une commande du registre avec l'origine `ui` et la note au journal.
     pub fn execute(&mut self, name: &str, input: Value) -> Result<Value, UiError> {
+        if self.settles_sun(name) {
+            // Un refus (projet fermé, lieu retiré) n'empêche pas la commande demandée.
+            let _ = self.settle_sun();
+        }
+        let walk = input["mode"] == "walk";
         let result = {
             let mut ws = self.ws();
             self.registry
@@ -686,11 +707,41 @@ impl Desktop {
             // Onglets ouverts, fermés ou vues supprimées : la zone de dessin se redécoupe.
             self.relayout();
         }
+        // Outil déjà en main : ses accroches suivent ce qui est montré (S24.21/REQ-05).
+        if name == "view.visibility.set" && result.is_ok() {
+            self.retarget();
+        }
+        // Entrée en visite : les flèches vont à la 3D, même en vue partagée (S24.24/REQ-05).
+        if name == "view.3d.mode" && walk && result.is_ok() {
+            self.last_pane = Some(plancraft_commands::ui_views::ViewKind::View3d);
+        }
         // Langue à chaud, par sa commande ou par les préférences (S22.2, S25.2/REQ-11).
         if matches!(name, "app.language.set" | "prefs.set" | "prefs.reset") && result.is_ok() {
             self.sync_language();
         }
         result.map_err(|e| self.error(&e))
+    }
+
+    /// Accroches de l'outil en main, relues d'après ce qui est montré (S24.21/REQ-05).
+    pub(crate) fn retarget(&mut self) {
+        if let Some(targets) = self.active_level().map(|l| self.snap_targets(l)) {
+            match &mut self.tool {
+                Tool::Wall(t) => t.snap_targets = targets,
+                Tool::Gesture(t) => t.snap_targets = targets,
+                _ => {}
+            }
+        }
+    }
+
+    /// Exécute la commande de pose de l'outil `tool` ; son métier, masqué entre-temps, est montré
+    /// de nouveau : rien ne se pose sans se voir (S24.21/REQ-06). Un matériau ne crée pas
+    /// d'objet, il ne montre rien.
+    fn pose(&mut self, tool: &str, command: &str, input: Value) -> Result<Value, UiError> {
+        let out = self.execute(command, input)?;
+        if !command.starts_with("material.") {
+            self.reveal_tool(tool)?;
+        }
+        Ok(out)
     }
 
     fn doc_or_err(&self) -> Result<String, UiError> {
@@ -820,6 +871,7 @@ impl Desktop {
             .doc(doc)
             .map(|d| d.save_state.modified())
             .unwrap_or(false)
+            || self.sun_unwritten()
     }
 
     /// Le projet a-t-il un fichier (sinon « Enregistrer » demande un chemin).
@@ -840,6 +892,7 @@ impl Desktop {
 
     pub fn undo(&mut self) -> Result<Value, UiError> {
         let doc = self.doc_or_err()?;
+        let _ = self.settle_sun();
         if self.undo_creation_first(&doc)? {
             return Ok(json!({ "undone": [], "closed": true }));
         }
@@ -858,6 +911,20 @@ impl Desktop {
         let doc = self.doc_or_err()?;
         let mut list = self.execute("level.list", json!({ "doc": doc }))?;
         list["active"] = json!(self.active_level());
+        // L'inspecteur explique le toit choisi, qui n'a pas de formulaire.
+        let selected = self.selected_ids();
+        let mut notices = json!(self
+            .project_of_doc(plancraft_commands::roof::notices)
+            .unwrap_or_default());
+        for n in notices.as_array_mut().into_iter().flatten() {
+            n["selected"] = json!(json!([n["roof_id"]]) == json!(selected));
+        }
+        // Plan de toiture (S24.23) : proposé si le projet a un toit, affiché ou non.
+        list["roof"] = json!({
+            "available": self.project_of_doc(|p| plancraft_commands::view::covered_level(p).is_some()),
+            "shown": self.roof_plan(),
+            "notices": notices,
+        });
         Ok(list)
     }
 
@@ -914,11 +981,98 @@ impl Desktop {
             .active_level(p)
     }
 
+    /// Le plan de toiture est affiché (S24.23).
+    pub(crate) fn roof_plan(&self) -> bool {
+        let Some(doc) = &self.doc else {
+            return false;
+        };
+        let ws = self.ws();
+        let Ok(d) = ws.doc(doc) else {
+            return false;
+        };
+        plancraft_commands::view::view(&ws, doc, PLAN_VIEW).is_ok_and(|v| v.shows_roofs(&d.project))
+    }
+
+    /// Montre tous les toits vus de dessus (S24.23), jusqu'au choix d'un niveau.
+    pub fn show_roof_plan(&mut self) -> Result<(), UiError> {
+        let doc = self.doc_or_err()?;
+        self.execute(
+            "view.show_level",
+            json!({ "doc": doc, "view_id": PLAN_VIEW }),
+        )?;
+        self.sync_tool();
+        Ok(())
+    }
+
+    /// L'outil `name` pose autre chose qu'un toit : le plan de toiture ne montrerait pas l'objet
+    /// posé (S24.23/REQ-06). Un outil sans métier (sélection, symétrie, réseau) y reste.
+    fn off_roof(&self, name: &str) -> bool {
+        name == "place"
+            || name.starts_with("place:")
+            || name.starts_with("block:")
+            || palette::tool(&self.registry, name).is_some_and(|(_, t)| t.trade != "roof")
+    }
+
+    /// Revient du plan de toiture au niveau qu'il couvre.
+    fn leave_roof_plan(&mut self) -> Result<(), UiError> {
+        match self.active_level() {
+            Some(level) if self.roof_plan() => self.set_level(level),
+            _ => Ok(()),
+        }
+    }
+
+    /// Choix du sélecteur de niveau : un identifiant de niveau, ou `roof` pour la toiture.
+    pub fn choose_level(&mut self, choice: &str) -> Result<(), UiError> {
+        if choice == "roof" {
+            return self.show_roof_plan();
+        }
+        let id = choice
+            .parse()
+            .map_err(|_| self.ui_error("level_not_found", "app-no-level", json!({})))?;
+        self.set_level(id)
+    }
+
+    /// Toit et pan sous un point du plan, par `roof.pick` : tous les toits dans le plan de
+    /// toiture, ceux du niveau affiché sinon. Un toit masqué, seul ou avec son métier, est ignoré
+    /// (S24.21/REQ-05) ; le plan de toiture dessine tous les métiers.
+    fn roof_at(&mut self, world: [f64; 2]) -> Option<(ProjectId, u32)> {
+        let doc = self.doc.clone()?;
+        let mut input = json!({ "doc": doc, "point": world });
+        let mut hidden = visibility::hidden(&self.ws(), &doc, PLAN_VIEW);
+        if self.roof_plan() {
+            hidden.trades.clear();
+        } else {
+            input["level_id"] = json!(self.active_level()?);
+        }
+        let hit = self.execute("roof.pick", input).ok()?;
+        let roof: ProjectId = serde_json::from_value(hit["roof_id"].clone()).ok()?;
+        if !hidden.is_empty() && self.project_of_doc(|p| hidden.masked(p).contains(&roof))? {
+            return None;
+        }
+        Some((roof, hit["plane_index"].as_u64()? as u32))
+    }
+
+    /// Lucarne ou fenêtre de toit (S24.23/REQ-06) : le pan cliqué la porte. Faux hors d'un toit.
+    fn on_roof(&mut self, command: &str, params: &mut serde_json::Map<String, Value>) -> bool {
+        if !matches!(command, "dormer.create" | "roof_window.place") {
+            return true;
+        }
+        let at = params
+            .get("position")
+            .and_then(|p| serde_json::from_value(p.clone()).ok());
+        let Some((roof, plane)) = at.and_then(|p| self.roof_at(p)) else {
+            return false;
+        };
+        params.insert("roof_id".into(), json!(roof));
+        params.insert("plane_id".into(), json!(plane));
+        true
+    }
+
     /// Change le niveau affiché.
     pub fn set_level(&mut self, level_id: ProjectId) -> Result<(), UiError> {
         let doc = self.doc_or_err()?;
         self.execute(
-            "view.plan.set",
+            "view.show_level",
             json!({ "doc": doc, "view_id": PLAN_VIEW, "level_id": level_id }),
         )?;
         self.restart_tool();
@@ -1028,8 +1182,17 @@ impl Desktop {
         &self.tool
     }
 
-    /// Choisit l'outil : `select`, `wall` ou `place:<objet>` (objet de la bibliothèque).
+    /// Choisit l'outil : `select`, `wall` ou `place:<objet>` (objet de la bibliothèque). Un
+    /// métier masqué dans le plan est montré de nouveau (S24.21/REQ-06).
     pub fn set_tool(&mut self, name: &str) -> Result<(), UiError> {
+        self.pick_tool(name)?;
+        if self.off_roof(name) {
+            self.leave_roof_plan()?;
+        }
+        self.reveal_tool(name)
+    }
+
+    fn pick_tool(&mut self, name: &str) -> Result<(), UiError> {
         self.opening_preview = None;
         self.demolition = None;
         let key = if name.starts_with("place:") {
@@ -1240,16 +1403,34 @@ impl Desktop {
         Ok(Some(t))
     }
 
+    /// Cibles d'accrochage du niveau `level` ; aucune quand les murs sont masqués à l'écran
+    /// (S24.21/REQ-05).
+    pub(crate) fn snap_targets(&self, level: ProjectId) -> Vec<SnapTarget> {
+        let Some(doc) = &self.doc else {
+            return Vec::new();
+        };
+        let ws = self.ws();
+        let hidden = visibility::hidden(&ws, doc, PLAN_VIEW);
+        if hidden.trades.contains(&Trade::Structure) {
+            return Vec::new();
+        }
+        ws.doc(doc)
+            .map(|d| wall_snap_targets(&hidden.visible_project(&d.project), level))
+            .unwrap_or_default()
+    }
+
     /// Accrochages d'un outil conduit par son geste : murs, réglages et repères du niveau actif.
     pub(crate) fn aim(&self, t: &mut gesture::GestureTool) {
         let k = self.view().map(|v| v.px_per_mm()).unwrap_or(1.0);
         t.snap_tolerance = SNAP_PX / k;
         t.close_tolerance = SNAP_PX / k;
+        let targets = self.active_level().map(|l| self.snap_targets(l));
+        let targets = targets.unwrap_or_default();
         if let (Some(level), Ok(d)) = (
             self.active_level(),
             self.ws().doc(&self.doc.clone().unwrap_or_default()),
         ) {
-            t.snap_targets = wall_snap_targets(&d.project, level);
+            t.snap_targets = targets;
             // S24.18 : réglages d'accrochage du projet et repères du niveau.
             t.snap_settings = Some(d.project.snap.clone());
             t.guides = level_guides(&d.project, level);
@@ -1328,9 +1509,11 @@ impl Desktop {
                 _ => return Some(hit(id, None)),
             }
         }
+        let hidden = visibility::hidden(&ws, &doc, PLAN_VIEW);
         let l = p.levels.iter().find(|l| Some(l.id) == level)?;
         l.rooms
             .iter()
+            .filter(|r| !hidden.trades.contains(&Trade::Rooms) && !hidden.objects.contains(&r.id))
             .find(|r| plancraft_geom::ceiling::contains(&r.polygon, world))
             .map(|r| hit(r.id, Some("floor")))
             .or(slab)
@@ -1456,7 +1639,8 @@ impl Desktop {
         if let Some(e) = &preview.error {
             return Err(self.error(e));
         }
-        self.execute(command, preview.input.clone())?;
+        let tool = self.tool.name();
+        self.pose(tool, command, preview.input.clone())?;
         if let Tool::Gesture(t) = &mut self.tool {
             t.done();
         }
@@ -1542,6 +1726,10 @@ impl Desktop {
                         params.insert("wall_id".into(), json!(wall));
                     }
                 }
+                if !self.on_roof(command, &mut params) {
+                    self.publish_gesture();
+                    return Err(self.ui_error("no_roof_here", "roof-tool-no-roof", json!({})));
+                }
                 match (command == "material.apply")
                     .then(|| self.brush_refusal(&params))
                     .flatten()
@@ -1570,7 +1758,7 @@ impl Desktop {
         };
         let out = self
             .apply_input(&call, None, hit)
-            .and_then(|input| self.execute(command, input));
+            .and_then(|input| self.pose(id, command, input));
         if let Ok(v) = &out {
             let v = v.clone();
             // S24.14/REQ-05 : la pipette passe au pinceau avec le matériau lu, que le panneau
@@ -1786,7 +1974,7 @@ impl Desktop {
             let found = self.execute(
                 "dimension.anchor_at",
                 json!({ "doc": doc, "view_id": PLAN_VIEW, "point": world,
-                        "tolerance_mm": ANCHOR_PX / k }),
+                        "tolerance_mm": ANCHOR_PX / k, "screen_filters": true }),
             )?;
             let at = serde_json::from_value(found["point"].clone()).unwrap_or(world);
             let id: Option<ProjectId> =
@@ -1905,10 +2093,16 @@ impl Desktop {
         };
         let found = {
             let ws = self.ws();
+            // Cotes et textes masqués : rien à éditer (S24.21/REQ-05).
+            let hidden = visibility::hidden(&ws, &doc, &view_id);
+            if hidden.trades.contains(&Trade::Dimensions) {
+                return Ok(false);
+            }
             let target = plancraft_commands::dimension::target(&ws, &doc, &view_id).ok();
             let key = target.map(|t| t.id()).or_else(|| view_id.parse().ok());
             ws.doc(&doc).ok().zip(key).and_then(|(d, key)| {
-                annotate::editable_at(&d.project, key, target, scale, at, EDIT_PX / k)
+                let shown = hidden.visible_project(&d.project);
+                annotate::editable_at(&shown, key, target, scale, at, EDIT_PX / k)
             })
         };
         self.editing = found.map(|(target, text)| annotate::Editing { target, text, px });
@@ -1941,7 +2135,7 @@ impl Desktop {
         let found = self.execute(
             "dimension.anchor_at",
             json!({ "doc": doc, "view_id": PLAN_VIEW, "point": world,
-                    "tolerance_mm": ANCHOR_PX / k }),
+                    "tolerance_mm": ANCHOR_PX / k, "screen_filters": true }),
         )?;
         let point = serde_json::from_value(found["point"].clone()).unwrap_or(world);
         let anchor = found["anchor"].as_object().and_then(|a| {
@@ -1974,7 +2168,8 @@ impl Desktop {
             }
             annotate::Step::Call(mut m) => {
                 m.insert("doc".into(), json!(self.doc_or_err()?));
-                self.execute(command, Value::Object(m)).map(|_| ())
+                let tool = self.tool.name();
+                self.pose(tool, command, Value::Object(m)).map(|_| ())
             }
         }
     }
@@ -2183,6 +2378,10 @@ impl Desktop {
     pub fn sync_tool(&mut self) {
         let shared = self.ws().active_tool.clone();
         if shared == self.shared_seen {
+            // Outil déjà en main quand le plan de toiture s'affiche : lâché (S24.23/REQ-06).
+            if self.off_roof(self.tool.name()) && self.roof_plan() {
+                let _ = self.set_tool(active_tool::SELECT);
+            }
             return;
         }
         self.shared_seen = shared.clone();
@@ -2194,8 +2393,12 @@ impl Desktop {
         if let Some(m) = known {
             fill_brush(&mut at, m);
         }
-        if at.tool != self.tool.name() && self.set_tool(&at.tool).is_err() {
-            self.tool = Tool::Select;
+        if at.tool != self.tool.name() {
+            if self.set_tool(&at.tool).is_err() {
+                self.tool = Tool::Select;
+            }
+        } else if self.off_roof(&at.tool) {
+            let _ = self.leave_roof_plan();
         }
         match &mut self.tool {
             Tool::Wall(t) => t.params = at.params.clone(),
@@ -2310,6 +2513,24 @@ impl Desktop {
         };
         let mut fields = fields;
         fields.extend(self.plumb_fields());
+        let defaults = self.wall_defaults(at.command.as_deref());
+        let placeholders = fields
+            .iter()
+            .filter(|f| f.value.is_null())
+            .filter_map(|f| {
+                let default = defaults.iter().find(|(n, _)| *n == f.name).map(|(_, v)| *v);
+                let text = commandbar::placeholder(f, default, unit, &self.lang)?;
+                Some((f.name.clone(), text))
+            })
+            .collect();
+        let help = fields
+            .iter()
+            .filter(|f| lengths.contains(&f.name))
+            .map(|f| {
+                let text = commandbar::length_help(&f.description, unit, &self.lang);
+                (f.name.clone(), text)
+            })
+            .collect();
         let note = self.stair_summary();
         let warning = self.stair_check.as_ref().is_some_and(structure::warns);
         Some(commandbar::CommandBar {
@@ -2320,6 +2541,8 @@ impl Desktop {
             fields,
             lengths,
             display,
+            placeholders,
+            help,
             hidden,
             drawing,
             typed,
@@ -2328,6 +2551,23 @@ impl Desktop {
             note,
             warning,
         })
+    }
+
+    /// Épaisseur et hauteur (mm) qu'un mur ou une cloison prend si le champ reste vide : préférence
+    /// du projet et hauteur d'étage du niveau affiché, comme `wall.create`.
+    fn wall_defaults(&self, command: Option<&str>) -> Vec<(&'static str, f64)> {
+        if !matches!(command, Some("wall.create" | "partition.create")) {
+            return Vec::new();
+        }
+        let active = self.active_level();
+        self.project_of_doc(|p| {
+            let level = p.levels.iter().find(|l| Some(l.id) == active);
+            let height = level.map(|l| ("height", l.storey_height));
+            std::iter::once(("thickness", p.preferences.wall_thickness))
+                .chain(height)
+                .collect()
+        })
+        .unwrap_or_default()
     }
 
     /// Change un paramètre de l'outil actif depuis sa pastille (S14.10/REQ-03, REQ-04) : la
@@ -2630,7 +2870,7 @@ impl Desktop {
         hit: Option<ProjectId>,
     ) -> Result<(), UiError> {
         let input = self.apply_input(t, at, hit)?;
-        let out = self.execute(t.command, input)?;
+        let out = self.pose(t.id, t.command, input)?;
         if at.is_none() {
             let created = out.as_object().and_then(|o| {
                 o.iter()
@@ -2714,9 +2954,10 @@ impl Desktop {
         let k = self.view().map(|v| v.px_per_mm()).unwrap_or(1.0);
         t.snap_tolerance = SNAP_PX / k;
         t.close_tolerance = SNAP_PX / k;
+        let targets = self.snap_targets(t.level_id);
         let ws = self.ws();
         if let Ok(d) = ws.doc(&t.doc) {
-            t.snap_targets = wall_snap_targets(&d.project, t.level_id);
+            t.snap_targets = targets;
             // S24.18 : réglages d'accrochage du projet et repères du niveau.
             t.snap_settings = Some(d.project.snap.clone());
             t.guides = level_guides(&d.project, t.level_id);
@@ -2747,8 +2988,12 @@ impl Desktop {
     }
 
     /// Poignées de la sélection : celles de l'ouverture choisie seule (S24.4/REQ-08), sinon
-    /// celles de l'ensemble (S24.17 : déplacer, tourner, étirer un mur).
+    /// celles de l'ensemble (S24.17 : déplacer, tourner, étirer un mur). Aucune si un des objets
+    /// est à un autre niveau que celui du plan : elles déplaceraient ce qui ne se voit pas.
     pub fn selection_handles(&self) -> Vec<handles::Handle> {
+        if self.selected_elsewhere() {
+            return Vec::new();
+        }
         let group = self.edit_handles();
         if !group.is_empty() {
             return group;
@@ -2766,6 +3011,25 @@ impl Desktop {
                 serde_json::from_value::<Vec<handles::Handle>>(o.output["handles"].clone()).ok()
             })
             .unwrap_or_default()
+    }
+
+    /// Un objet choisi est à un autre niveau que celui du plan (S24.22, arbre par pièce). Le plan
+    /// de toiture montre les toits de tous les niveaux (S24.23).
+    fn selected_elsewhere(&self) -> bool {
+        let (ids, shown) = (self.selected_ids(), self.active_level());
+        let roofs = self.roof_plan();
+        !ids.is_empty()
+            && self
+                .project_of_doc(|p| {
+                    let roof = |id| p.levels.iter().any(|l| l.roofs.iter().any(|r| r.id == id));
+                    visibility::objects(p).iter().any(|(id, level, _)| {
+                        ids.contains(id)
+                            && level.is_some()
+                            && *level != shown
+                            && !(roofs && roof(*id))
+                    })
+                })
+                .unwrap_or(false)
     }
 
     /// Bascule la grille (`grid`) ou l'accrochage d'angle, par `snap.set` (annulable).
@@ -3009,7 +3273,8 @@ impl Desktop {
             path: None,
         })?;
         if let Some(block_id) = t.block_id {
-            let out = self.execute(
+            let out = self.pose(
+                &format!("block:{block_id}"),
                 "block.place",
                 json!({ "doc": doc, "block_id": block_id, "level_id": level, "point": world,
                         "rotation_deg": t.rotation_deg }),
@@ -3029,7 +3294,7 @@ impl Desktop {
             "rotation_deg": t.rotation_deg,
         });
         self.apply_defaults("library.place", &mut input);
-        let out = self.execute("library.place", input)?;
+        let out = self.pose(&format!("place:{}", t.item_id), "library.place", input)?;
         self.execute(
             "selection.set",
             json!({ "doc": doc, "object_ids": [out["object_id"]], "mode": "replace" }),
@@ -3183,7 +3448,7 @@ impl Desktop {
             }
             return Ok(());
         }
-        if self.sheet_key(key) {
+        if self.sheet_key(key) || self.walk_key(key)? {
             return Ok(());
         }
         if self.keyboard_key(key)? {
@@ -3322,7 +3587,8 @@ impl Desktop {
         let call = t.handle(ev);
         if let Some(mut call) = call {
             self.apply_defaults(call.command, &mut call.input);
-            self.execute(call.command, call.input)?;
+            let tool = self.tool.name();
+            self.pose(tool, call.command, call.input)?;
             // Nouveaux murs : nouvelles cibles d'accrochage.
             if let Tool::Wall(mut t) = std::mem::replace(&mut self.tool, Tool::Select) {
                 self.tune(&mut t);
@@ -3360,7 +3626,7 @@ impl Desktop {
     /// Toiture sous le point (S15.5/REQ-01) quand le clic ne touche qu'une pièce ou rien : la
     /// toiture couvre les pièces vues de dessus, murs et objets gardent la priorité.
     fn roof_or(&mut self, world: [f64; 2], hit: Option<ProjectId>) -> Option<ProjectId> {
-        let (Some(doc), Some(level)) = (self.doc.clone(), self.active_level()) else {
+        let Some(doc) = self.doc.clone() else {
             return hit;
         };
         let is_room = |ws: &Workspace, id: ProjectId| {
@@ -3374,14 +3640,7 @@ impl Desktop {
         if hit.is_some_and(|id| !is_room(&self.ws(), id)) {
             return hit;
         }
-        let roof = self
-            .execute(
-                "roof.pick",
-                json!({ "doc": doc, "level_id": level, "point": world }),
-            )
-            .ok()
-            .and_then(|o| serde_json::from_value::<ProjectId>(o["roof_id"].clone()).ok());
-        roof.or(hit)
+        self.roof_at(world).map(|(roof, _)| roof).or(hit)
     }
 
     fn pick(&mut self, px: [f64; 2]) -> Option<ProjectId> {
@@ -3728,6 +3987,9 @@ impl Desktop {
     /// Poignées de la toiture sélectionnée (S15.5/REQ-05), au contrat du moteur de poignées :
     /// à passer à [`Desktop::begin_handle`].
     pub fn roof_handles(&mut self) -> Vec<handles::Handle> {
+        if self.selected_elsewhere() {
+            return Vec::new();
+        }
         let (Some((roof, _)), Some(doc)) = (self.selected_roof(), self.doc.clone()) else {
             return Vec::new();
         };
@@ -3741,6 +4003,9 @@ impl Desktop {
     /// (S15.5/REQ-03, REQ-04), puis les poignées : losange pour la pente, carré pour un débord,
     /// cercle pour le faîtage.
     fn roof_overlay_lines(&mut self, frame: &PlanFrame) -> Vec<Vec<[f64; 2]>> {
+        if self.selected_elsewhere() {
+            return Vec::new();
+        }
         let Some((roof, level)) = self.selected_roof() else {
             return Vec::new();
         };
@@ -3999,8 +4264,13 @@ impl Desktop {
             .unwrap_or_default()
     }
 
-    /// Résumé traduit d'une commande, pour le journal.
+    /// Résumé traduit d'une action faite, pour le journal : « Mur créé » (S24.25/REQ-08), à
+    /// défaut le début du résumé de sa commande.
     fn command_summary(&self, command: &str) -> String {
+        let done = journal::done_key(command);
+        if i18n::has_key(&self.lang, &done) {
+            return i18n::translate(&self.lang, &done, &Default::default());
+        }
         match self.summaries.get(command) {
             Some(key) => {
                 journal::short_summary(&i18n::translate(&self.lang, key, &Default::default()))
@@ -4201,7 +4471,8 @@ impl Desktop {
             generation.fetch_add(1, Ordering::SeqCst);
         });
         let server = PlanCraftServer::with_shared(self.workspace.clone(), &self.lang)
-            .with_observer(observer);
+            .with_observer(observer)
+            .with_before(self.settle_before());
         let assistants = self.assistants.clone();
         let generation = self.generation.clone();
         let on_change = Arc::new(move |n: usize| {
@@ -4243,6 +4514,9 @@ pub fn ui_strings(lang: &str) -> BTreeMap<String, String> {
     if let Some(m) = plancraft_i18n::messages(lang) {
         out.extend(m);
     }
-    out.retain(|k, _| UI_PREFIXES.iter().any(|p| k.starts_with(p)));
+    // Les résumés du journal arrivent avec ses lignes.
+    out.retain(|k, _| {
+        UI_PREFIXES.iter().any(|p| k.starts_with(p)) && !k.starts_with(journal::DONE)
+    });
     out
 }

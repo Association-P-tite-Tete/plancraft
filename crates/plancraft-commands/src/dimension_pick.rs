@@ -6,6 +6,8 @@
 //! `plancraft_geom::annotation` sait résoudre : une cote accrochée suit donc l'objet. La
 //! tolérance arrive en mm : l'interface convertit ses pixels écran selon le zoom.
 
+use std::collections::BTreeSet;
+
 use plancraft_geom::annotation::{self, Place};
 use plancraft_model::{Anchor, AnchorRef, Project, ProjectId};
 use schemars::JsonSchema;
@@ -26,6 +28,10 @@ pub struct AnchorAtInput {
     /// Distance maximale entre le curseur et le point d'accroche, en mm du projet.
     #[schemars(range(min = 0.0))]
     pub tolerance_mm: f64,
+    /// Ignore les objets masqués à l'écran (`view.visibility.set`) ; sans ce choix, tout objet du
+    /// niveau peut servir d'accroche.
+    #[serde(default)]
+    pub screen_filters: bool,
 }
 
 /// Accroche d'objet trouvée : objet et point de l'objet.
@@ -103,10 +109,17 @@ fn candidates(p: &Project, place: Place) -> Vec<(PickedAnchor, [f64; 2])> {
 }
 
 /// Accroche la plus proche de `point` dans la tolérance `tol` (mm) ; à distance égale, la
-/// première déclarée (extrémité avant coin, coin avant milieu).
-pub fn anchor_at(p: &Project, place: Place, point: [f64; 2], tol: f64) -> AnchorAtOutput {
+/// première déclarée (extrémité avant coin, coin avant milieu). Les objets `masked` sont ignorés.
+pub fn anchor_at(
+    p: &Project,
+    place: Place,
+    point: [f64; 2],
+    tol: f64,
+    masked: &BTreeSet<ProjectId>,
+) -> AnchorAtOutput {
     let best = candidates(p, place)
         .into_iter()
+        .filter(|(a, _)| !masked.contains(&a.object_id))
         .map(|(a, q)| (a, q, (q[0] - point[0]).hypot(q[1] - point[1])))
         .filter(|(_, _, d)| *d <= tol)
         .fold(None::<(PickedAnchor, [f64; 2], f64)>, |acc, c| match acc {
@@ -141,7 +154,18 @@ impl Query<Workspace> for DimensionAnchorAt {
         let p = &ws.doc(&input.doc)?.project;
         let place = crate::annotation::place(p, t.id())
             .ok_or_else(|| crate::view::view_not_found(&input.view_id))?;
-        Ok(anchor_at(p, place, input.point, input.tolerance_mm))
+        let masked = if input.screen_filters {
+            crate::visibility::hidden(ws, &input.doc, &input.view_id).masked(p)
+        } else {
+            BTreeSet::new()
+        };
+        Ok(anchor_at(
+            p,
+            place,
+            input.point,
+            input.tolerance_mm,
+            &masked,
+        ))
     }
 }
 

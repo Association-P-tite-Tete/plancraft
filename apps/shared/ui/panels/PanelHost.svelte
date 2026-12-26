@@ -1,7 +1,7 @@
 <script>
   // Hôte de panneaux (S24.2/REQ-08) : monte dans un emplacement (gauche, droite, bas) les
-  // panneaux déclarés que la disposition y place. Chaque panneau a son onglet (icône du
-  // manifeste, nom traduit, bouton fermer) ; le menu « Panneaux » rouvre un panneau fermé dans
+  // panneaux déclarés que la disposition y place. Chaque panneau a son onglet (nom traduit ;
+  // l'onglet actif porte le bouton fermer, S24.25) ; le menu « Panneaux » rouvre un panneau fermé dans
   // cet emplacement. Ouvrir, fermer ou déplacer enregistre la disposition (`onLayout`, qui
   // appelle `ui.layout.set`, REQ-09). Seul le panneau de l'onglet actif est visible, sur toute la
   // hauteur ; les autres restent montés et gardent leur état (recherche, défilement).
@@ -71,10 +71,9 @@
     {#each shown as p (p.id)}
       <span class="tab" class:shown={p.id === active} data-panel-tab={p.id}>
         <button type="button" class="pick" role="tab" id={tabId(p.id)} aria-selected={p.id === active} aria-controls={bodyId(p.id)} tabindex={p.id === active ? 0 : -1} onclick={() => pick(p.id)} onkeydown={(e) => tabKeys(e, p.id)} title={p.name}>
-          <Icon id={p.icon} size={16} />
           <span>{p.name}</span>
         </button>
-        <button
+        {#if p.id === active}<button
           type="button"
           class="close"
           data-panel-close={p.id}
@@ -82,7 +81,7 @@
           onclick={() => onLayout(close(layout, p.id))}
         >
           <Icon id="close" size={12} />
-        </button>
+        </button>{/if}
       </span>
     {/each}
     {#if closed.length}
@@ -129,19 +128,22 @@
 <style>
   .host { display: flex; flex-direction: column; height: 100%; min-height: 0; }
   /* Le menu des panneaux se cale sur la barre, pas sur son bouton : il reste dans le panneau. */
-  .tabs { position: relative; display: flex; flex-wrap: wrap; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--line); }
-  .tab { display: inline-flex; align-items: center; border-bottom: 2px solid transparent; }
-  .tab.shown { border-color: var(--accent); }
-  .tab button { border: none; background: none; padding: 2px 4px; display: inline-flex; gap: 4px; align-items: center; font-size: 0.923rem; color: var(--muted); }
+  .tabs { position: relative; display: flex; flex-wrap: wrap; align-items: stretch; padding: 0 28px 0 var(--space-xs); border-bottom: 1px solid var(--line); }
+  .tab { display: inline-flex; align-items: center; margin-bottom: -1px; border-bottom: 2px solid transparent; }
+  .tab.shown { border-color: var(--ink); }
+  .tab button { border: none; background: none; min-height: 42px; padding: var(--space-xs) 5px; display: inline-flex; align-items: center; color: var(--muted); font-weight: 500; }
+  .tab .close { padding: 0; }
   .tab.shown .pick { color: var(--ink); font-weight: 600; }
   /* Cibles d'au moins 24 px (WCAG 2.2, 2.5.8). */
-  .tab button, .more > button { min-width: 24px; min-height: 24px; justify-content: center; }
+  .tab button, .more > button { min-width: 24px; justify-content: center; }
+  /* Toujours en haut à droite, même quand les onglets passent sur deux lignes. */
+  .more { position: absolute; top: 0; right: 2px; height: 42px; display: inline-flex; align-items: center; }
   .more > button { border: none; background: none; padding: 2px 4px; }
-  .menu { position: absolute; z-index: 2; right: 0; top: 100%; display: flex; flex-direction: column; background: var(--paper, #fff); border: 1px solid var(--line); }
+  .menu { position: absolute; z-index: 2; right: 0; top: 100%; display: flex; flex-direction: column; overflow: hidden; background: var(--surface-panel); border: 1px solid var(--line); border-radius: var(--radius-badge); }
   .menu button { border: none; background: none; text-align: left; padding: 4px 8px; display: inline-flex; gap: 6px; white-space: nowrap; }
   .body { flex: 1 1 auto; overflow: auto; min-height: 0; }
   .body[hidden] { display: none; }
-  .body.journal { display: flex; flex-direction: column; }
-  .body.journal[hidden] { display: none; }
+  .body.journal, .body.outline { display: flex; flex-direction: column; }
+  .body.journal[hidden], .body.outline[hidden] { display: none; }
   .empty { color: var(--muted); padding: 10px; }
 </style>

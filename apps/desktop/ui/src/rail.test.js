@@ -6,7 +6,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import App from "./App.svelte";
 import { setBackend } from "./lib/api.js";
-import { appState, fakeBackend, palettes } from "./fixtures.js";
+import { appState, declaredPanels, fakeBackend, palettes } from "./fixtures.js";
+import before from "./before-s2425.json";
 import { currentTrade, tradeKey } from "../../../shared/ui/rail/rail.js";
 
 const root = resolve(process.cwd(), "../../..");
@@ -27,7 +28,7 @@ describe("rail des métiers (S14.9)", () => {
     const { container } = mount();
     await waitFor(() => expect(container.querySelector("[data-trade]")).toBeTruthy());
     expect(ids(container.querySelectorAll("[data-trade]"), "data-trade")).toEqual([
-      "structure", "openings", "rooms", "electricity", "water", "kitchen_bath", "dimensions", "layout", "site",
+      "structure", "openings", "rooms", "electricity", "water", "kitchen_bath", "roof", "dimensions", "layout", "site",
     ]);
     expect(container.querySelector("[data-trade=structure] [data-icon=metier-structure] svg")).toBeTruthy();
   });
@@ -44,6 +45,27 @@ describe("rail des métiers (S14.9)", () => {
     expect(container.querySelector("[data-tool=outlet] [data-icon=outlet] svg")).toBeTruthy();
     await fireEvent.click(container.querySelector("[data-trade=structure]"));
     expect(container.querySelector("[data-tool=wall] kbd").textContent).toBe("M");
+  });
+
+  it("garde tous les outils et les panneaux d'avant la nouvelle présentation (S24.25/REQ-11)", async () => {
+    for (const mode of ["advanced", "simple"]) {
+      const { container, unmount } = mount({ status: { ...appState().status, mode, palette: palettes[mode] } });
+      await waitFor(() => expect(container.querySelector("[data-trade]")).toBeTruthy());
+      for (const [trade, tools] of Object.entries(before.tools[mode])) {
+        await fireEvent.click(container.querySelector(`[data-trade=${trade}]`));
+        const shown = ids(container.querySelectorAll("[data-palette] [data-tool]"), "data-tool");
+        expect(tools.filter((id) => !shown.includes(id)), `${mode}, ${trade}`).toEqual([]);
+      }
+      unmount();
+    }
+    const panels = declaredPanels().map((p) => p.id);
+    expect(before.panels.filter((id) => !panels.includes(id))).toEqual([]);
+  });
+
+  it("ouvre la palette Toiture quand le plan de toiture est choisi (S24.23/REQ-06)", async () => {
+    const { container } = mount({ levels: { levels: [], active: null, roof: { available: true, shown: true } } });
+    await waitFor(() => expect(container.querySelector("[data-palette]")?.dataset.palette).toBe("roof"));
+    expect(ids(container.querySelectorAll("[data-palette] [data-tool]"), "data-tool")).toEqual(["roof", "roof-window", "dormer"]);
   });
 
   it("masque les outils avancés en mode simple sans déplacer les autres (REQ-05)", async () => {
@@ -73,7 +95,7 @@ describe("rail des métiers (S14.9)", () => {
     expect(rail.container.querySelector("[data-tool=partition]").getAttribute("aria-pressed")).toBe("true");
     rail.unmount();
     setBackend(fakeBackend(appState(s)));
-    const bar = render(App, { panel: "toolbar" });
+    const bar = render(App, { panel: "commandbar" });
     await waitFor(() => expect(bar.container.querySelector("[data-active-tool=partition]")).toBeTruthy());
   });
 

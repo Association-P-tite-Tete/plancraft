@@ -140,10 +140,20 @@ impl Mesh {
     }
 }
 
-/// Découpe une ligne brisée en tirets `on` / `off` (mm du projet).
+/// Nombre de motifs (tirets, hachures) d'un tracé au-delà duquel il n'est plus détaillé : une
+/// ligne démesurée épuiserait la mémoire. À l'échelle 1:50, plus d'un kilomètre.
+pub(crate) const MAX_PATTERNS: f64 = 20_000.0;
+
+/// Découpe une ligne brisée en tirets `on` / `off` (mm du projet). Trait plein pour une ligne
+/// démesurée ([`MAX_PATTERNS`]).
 pub fn dashes(points: &[Point], on: f64, off: f64) -> Vec<Vec<Point>> {
     let mut out = Vec::new();
-    if on <= 0.0 || points.len() < 2 {
+    let length: f64 = points
+        .windows(2)
+        .map(|w| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]))
+        .sum();
+    let patterns = length / (on + off.max(0.0));
+    if on <= 0.0 || points.len() < 2 || !patterns.is_finite() || patterns > MAX_PATTERNS {
         return vec![points.to_vec()];
     }
     let mut drawing = true;

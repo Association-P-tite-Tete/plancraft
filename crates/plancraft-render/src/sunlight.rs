@@ -5,8 +5,9 @@
 //! nord du projet compris, et la carte d'ombre s'élargit quand le soleil est bas pour garder
 //! les ombres longues. Soleil sous l'horizon : éclairage de nuit, ambiant seul et sans ombres.
 
-use plancraft_commands::sun::site_sun;
-use plancraft_geom::sun::direction;
+use plancraft_commands::sun::{position_at, site_sun};
+use plancraft_commands::view3d::View3d;
+use plancraft_geom::sun::{direction, SunPosition};
 use plancraft_geom::view3d::{self as v3, Camera3, P3};
 use plancraft_model::Project;
 
@@ -16,6 +17,11 @@ use crate::view3d::{sun, AMBIENT, DIFFUSE};
 
 /// Lumière ambiante de nuit (REQ-06).
 pub const NIGHT_AMBIENT: f32 = 0.22;
+/// Éclairage d'appoint d'une vue prise dans une pièce, où le soleil n'entre que par les baies :
+/// part de ce qui manque à une face pour être en pleine lumière.
+pub const INTERIOR: f32 = 0.75;
+/// Distance sur laquelle cet éclairage baisse au-delà des murs, en mm.
+pub const FADE: f64 = 1000.0;
 /// Élargissement maximal de la carte d'ombre pour un soleil bas.
 const MAX_REACH: f64 = 4.0;
 
@@ -46,7 +52,20 @@ impl Default for Light {
 impl Light {
     /// Lumière du projet : soleil réglé par `sun.set`, sinon lumière fixe.
     pub fn of(p: &Project) -> Self {
-        let Some(pos) = site_sun(&p.site) else {
+        Self::at(p, site_sun(&p.site))
+    }
+
+    /// Lumière de la vue : instant en aperçu (S24.24/REQ-06), sinon soleil du projet.
+    pub fn shown(p: &Project, view: &View3d) -> Self {
+        let preview = view.sun_preview.as_deref().zip(p.site.location.as_ref());
+        match preview.and_then(|(t, l)| position_at(l, t)) {
+            Some(pos) => Self::at(p, Some(pos)),
+            None => Self::of(p),
+        }
+    }
+
+    fn at(p: &Project, pos: Option<SunPosition>) -> Self {
+        let Some(pos) = pos else {
             return Self::default();
         };
         let d = direction(pos, p.site.north_deg.unwrap_or(0.0));
@@ -72,6 +91,37 @@ impl Light {
     pub fn is_night(&self) -> bool {
         self.diffuse == 0.0
     }
+}
+
+/// Part de l'éclairage d'appoint pour cette caméra : 1 dans une pièce d'un niveau montré, entre
+/// son sol et le niveau du dessus, et dans l'épaisseur de ses murs (seuil d'une porte) ; puis il
+/// baisse jusqu'à 0 sur [`FADE`], sans saut d'image quand on sort en marchant.
+pub fn indoors(p: &Project, view: &View3d, cam: &Camera3) -> f64 {
+    let [x, y, z] = cam.position;
+    let at = [x, y];
+    p.levels
+        .iter()
+        .filter(|l| view.shows(l.id) && z > l.elevation && z < l.elevation + l.storey_height)
+        .map(|l| {
+            let away = |room: &plancraft_model::Room| {
+                if plancraft_geom::ceiling::contains(&room.polygon, at) {
+                    return 0.0;
+                }
+                let sides = |ring: &Vec<[f64; 2]>| {
+                    let next = ring.iter().cycle().skip(1).copied();
+                    ring.iter().copied().zip(next).collect::<Vec<_>>()
+                };
+                let sides = room.polygon.iter().flat_map(sides);
+                sides
+                    .map(|(a, b)| plancraft_geom::wall_edit::segment_distance(at, a, b))
+                    .fold(f64::INFINITY, f64::min)
+            };
+            let away = l.rooms.iter().map(away);
+            let away = away.fold(f64::INFINITY, f64::min);
+            let wall = l.walls.iter().map(|w| w.thickness).fold(0.0, f64::max);
+            (1.0 - (away - wall) / FADE).clamp(0.0, 1.0)
+        })
+        .fold(0.0, f64::max)
 }
 
 /// Uniformes d'une image : caméra, lumière `light` et carte d'ombre cadrée sur le bâtiment.
@@ -109,5 +159,6 @@ pub fn frame_lit(
             light.diffuse,
             0.0005,
         ],
+        cut: [0.0; 4],
     }
 }

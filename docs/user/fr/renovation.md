@@ -29,7 +29,7 @@ Un élément neuf ne se démolit pas : supprimez-le avec Suppr.
 
 ## Montrer un état ou l'autre
 
-Les boutons de la légende, en haut, choisissent ce que montre la vue :
+Les boutons de la légende, dans la barre du bas, choisissent ce que montre la vue :
 **{{t:legend-phase-kept}}**, **{{t:legend-phase-demolished}}**, **{{t:legend-phase-new}}** ou
 **{{t:legend-phase-overlay}}**, qui affiche tout.
 

@@ -130,7 +130,10 @@ error-block-name-taken = A block named "{ $name }" already exists in the library
 error-block-not-found = Block not found: { $block_id }.
 error-blocks-overlap = Some blocks overlap: { $block_ids }.
 error-invalid-block = Invalid block file ({ $detail }).
-error-roof-not-found = Roof "{ $roof_id }" does not exist.
+error-roof-not-found = { $roof_id ->
+    [none] This project has no roof.
+   *[other] Roof "{ $roof_id }" does not exist.
+}
 error-no-exterior-walls = Level "{ $level_id }" has no exterior wall to carry a roof.
 error-invalid-slope = A roof plane slope must be above 0° and at most 75°.
 error-edge-not-found = The roof has no side number { $edge_index }.
@@ -256,3 +259,5 @@ error-invalid-ifc = The IFC file cannot be read at line { $line } ({ $detail }).
 error-structure-no-room = No closed room contains this point.
 error-rule-unverified = Rule "{ $rule_id }" is not verified against the official text: the certificate cannot be issued.
 error-lot-not-concerned = Unit "{ $lot_id }" is neither a dwelling nor professional premises: no private floor area.
+error-texture-too-large = Image too large for a texture: { $width } × { $height } px, { $size } bytes (at most 4096 px per side and 16 MiB).
+error-invalid-face = Face “{ $face }” does not exist on this object.

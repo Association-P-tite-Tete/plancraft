@@ -2,6 +2,16 @@
   "$schema": "./panels.schema.json",
   "panels": [
     {
+      "id": "outline",
+      "component": "outline",
+      "icon": "layers",
+      "slot": "right",
+      "mode": "simple",
+      "open": true,
+      "refresh": ["project.tree", "view.visibility.get", "selection.get"],
+      "help_id": "guide.start"
+    },
+    {
       "id": "inspector",
       "component": "inspector",
       "icon": "sliders",
@@ -130,16 +140,6 @@
       "open": false,
       "refresh": ["checks.run"],
       "help_id": "guide.checks"
-    },
-    {
-      "id": "outline",
-      "component": "outline",
-      "icon": "layers",
-      "slot": "right",
-      "mode": "simple",
-      "open": false,
-      "refresh": ["project.describe", "selection.get"],
-      "help_id": "guide.start"
     },
     {
       "id": "help",

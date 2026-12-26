@@ -406,7 +406,7 @@ fn s14_3_mode_simple_dans_l_interface() {
     assert_eq!(st.mode, "simple");
     assert_eq!(st.tools, vec!["select", "wall", "partition", "place"]);
     assert_eq!(st.tool, "wall", "outil visible gardé");
-    assert!(d.strings().contains_key("mode-toggle"));
+    assert!(d.strings().contains_key("mode-advanced"));
 
     // REQ-04 / REQ-09 : l'alignement est masqué, le repère signale sa valeur particulière.
     let form = d.inspector().unwrap().unwrap();
@@ -519,6 +519,7 @@ fn s14_9_rail_et_palette() {
             "electricity",
             "water",
             "kitchen_bath",
+            "roof",
             "dimensions",
             "layout",
             "site"
@@ -730,6 +731,48 @@ fn s14_10_barre_de_commande() {
         d.execute("tool.get", json!({})).unwrap()["tool"],
         json!("select")
     );
+}
+
+/// Champ vide : valeur par défaut dans l'unité du projet, celle où le nombre tapé est lu ; ni nom ni
+/// infobulle ne parlent de mm dans un projet en cm.
+#[test]
+fn barre_unite_des_champs_vides() {
+    let _g = gpu();
+    let cases = [
+        ("mm", "millimeter", ["200 mm", "50 mm"], 20.0),
+        ("cm", "centimeter", ["20,0 cm", "5,0 cm"], 200.0),
+    ];
+    for (unit, name, [thickness, snap], typed_mm) in cases {
+        let dir = Dir::new(&format!("barre-unite-{unit}"));
+        let mut d = app(&dir);
+        d.create_project(json!({ "name": "Unités", "units": { "length": name } }))
+            .unwrap();
+        d.set_tool("wall").unwrap();
+        let bar = d.status().command_bar.unwrap();
+        assert_eq!(bar.placeholders["thickness"], thickness);
+        assert!(bar.placeholders["height"].ends_with(unit), "{unit}");
+        d.set_tool_param("thickness", json!("20")).unwrap();
+        let bar = d.status().command_bar.unwrap();
+        let field = bar.fields.iter().find(|f| f.name == "thickness").unwrap();
+        assert_eq!(field.value, json!(typed_mm), "20 {unit}");
+        assert!(!bar.placeholders.contains_key("thickness"));
+        d.set_tool_param("thickness", Value::Null).unwrap();
+
+        d.set_tool("partition").unwrap();
+        let bar = d.status().command_bar.unwrap();
+        assert_eq!(bar.placeholders["snap"], snap);
+        assert!(bar.help.values().all(|h| !h.contains("en mm")), "{unit}");
+        assert!(bar.help["snap"].contains(snap), "{}", bar.help["snap"]);
+
+        // Une section et une taille sur le papier gardent leur unité.
+        d.set_tool("circuit").unwrap();
+        let bar = d.status().command_bar.unwrap();
+        assert_eq!(bar.placeholders["section_mm2"], "mm²");
+        d.set_tool_param("section_mm2", json!("2,5")).unwrap();
+        let bar = d.status().command_bar.unwrap();
+        let section = bar.fields.iter().find(|f| f.name == "section_mm2").unwrap();
+        assert_eq!(section.value, json!(2.5));
+    }
 }
 
 /// Barre de commande de l'outil Cloison en français et en anglais, pour les tests de l'interface
@@ -1110,10 +1153,7 @@ fn s14_11_journal_survol_et_retour_cible() {
     assert!(rows
         .iter()
         .all(|r| r.command == "wall.create" && r.origin == "user"));
-    assert_eq!(
-        rows[0].summary,
-        "Trace des murs droits suivant une ligne de points"
-    );
+    assert_eq!(rows[0].summary, "Mur créé");
     // REQ-06 : survol de la deuxième opération → son mur est surligné.
     let hovered = d.hover_op(Some(&rows[1].op_id));
     assert!(hovered.iter().any(|h| h.to_string() == ids[1]));
@@ -1498,4 +1538,32 @@ fn s03_11_outils_d_edition_des_murs() {
     let w = walls(&mut d);
     let m = w.iter().find(|w| w["wall_id"] == json!(main)).unwrap();
     assert_eq!(m["start"], json!([0.0, 500.0]));
+}
+
+/// S24.25/REQ-08 : chaque commande qui modifie le projet a son résumé d'action faite, dans
+/// chaque langue, et aucun résumé ne vise une commande disparue.
+#[test]
+fn s24_25_req08_un_resume_par_action() {
+    use plancraft_desktop::journal::{done_key, DONE};
+    use std::collections::BTreeSet;
+    let registry = plancraft_render::command::registry();
+    let mut ws = plancraft_commands::Workspace::new(Arc::new(SystemEnv::default()));
+    let expected: BTreeSet<String> = registry
+        .names()
+        .into_iter()
+        .filter(|name| {
+            let input = json!({ "name": name });
+            let d = registry.execute("command.describe", input, &mut ws);
+            d.unwrap().output["kind"] == "write"
+        })
+        .map(done_key)
+        .collect();
+    for lang in plancraft_i18n::languages() {
+        let texts: BTreeSet<String> = plancraft_i18n::keys(lang)
+            .into_iter()
+            .filter(|k| k.starts_with(DONE))
+            .map(str::to_owned)
+            .collect();
+        assert_eq!(texts, expected, "{lang}");
+    }
 }

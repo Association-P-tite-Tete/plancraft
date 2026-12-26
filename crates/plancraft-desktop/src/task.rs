@@ -124,6 +124,7 @@ impl Desktop {
             ));
         }
         let input = self.ui_input(command, args)?;
+        let _ = self.settle_sun();
         self.task = Arc::new(TaskJob {
             status: Mutex::new(TaskStatus {
                 state: TaskState::Running,
