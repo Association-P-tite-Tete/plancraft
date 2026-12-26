@@ -163,6 +163,7 @@ panel-checks-severity-warning = Warnings
 panel-checks-severity-advice = Advice
 panel-checks-pick-hint = Select the object and frame it
 panel-checks-source = Source
+panel-checks-lining-refit = Set back against walls
 panel-checks-all = All checks
 panel-checks-version = version { $version }
 panel-checks-verified-on = verified on { $date }

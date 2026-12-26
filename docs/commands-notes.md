@@ -342,7 +342,10 @@ celui où il a été rangé, sinon le calque par défaut de sa catégorie, cré�
 protégé. La visibilité d'un calque se règle par vue ; le verrou vaut pour tout le projet : toute
 commande qui modifierait, supprimerait ou créerait un objet d'un calque verrouillé est refusée
 avec `layer_locked` (contrôle commun du registre, après la commande et avant le recalcul des
-pièces). Toutes les commandes de calques s'annulent par `layer.restore`.
+pièces). Quand un mur est déplacé, ce qui y est accroché le suit même sous un calque verrouillé ;
+le couper ou en faire le symétrique (`wall.split`, `edit.mirror`) reste refusé si un équipement de
+chauffage ou de ventilation verrouillé doit changer de place. Une commande acceptée s'annule
+toujours. Toutes les commandes de calques s'annulent par `layer.restore`.
 
 ## layer.create
 
@@ -680,6 +683,12 @@ rangé dans son mur hôte : il le suit quand le mur bouge et disparaît avec lui
 face du mur : lame d'air (`framed` seulement), isolant (`mineral_wool`), plaque (`plasterboard`).
 Son contour s'arrête sur les murs voisins et les doublages plus anciens (angle intérieur raccordé).
 
+## lining.check
+
+- En bref : entrée `{doc, level_id?}` ; appareils électriques, objets, équipements de chauffage et meubles de cuisine accrochés à un mur mais à plus de 1 mm de sa face finie, doublage compris ; sortie `{issues: [{kind: "off_face", value, object_ids, level_id}]}`, un résultat par niveau ; repris par `checks.run`
+- Deux causes : un projet enregistré quand la pose ignorait les doublages (`project.open` rend alors `poses_off_face`), ou un élément propre à une variante alors que le doublage a changé dans une autre. Seule la variante courante est lue
+- Erreurs : `doc_not_found`, `level_not_found`
+
 ## lining.create
 
 - En bref : entrée `{doc, wall_id, side: "left" | "right", from?, to?, mode: "glued" | "framed", insulation, air_gap?, board, lining_id?, index?}` ; sortie `{lining_id, thickness}` (somme lame d'air + isolant + plaque) ; inverse : `lining.delete`
@@ -696,6 +705,12 @@ Son contour s'arrête sur les murs voisins et les doublages plus anciens (angle 
 
 - En bref : entrée `{doc, level_id?, wall_id?}` ; sortie `{linings: [{lining_id, host_wall_id, level_id, side, from, to, mode, insulation, air_gap?, board, thickness, outline, layers}]}` ; `outline` = morceaux calculés
 - Story : S03.3
+
+## lining.refit
+
+- En bref : entrée `{doc, level_id?}` ; repose sur la face finie les éléments que `lining.check` signale, le long du mur au même endroit ; les découpes de plan de travail et les appareils portés par un meuble le suivent ; sortie `{moved}` ; une seule annulation remet tout
+- Seule la variante courante change
+- Erreurs : `doc_not_found`, `level_not_found`, `layer_locked` si un des éléments est sur un calque verrouillé
 
 # Domaine room : Pièces
 
@@ -2394,7 +2409,7 @@ ligne de rappel.
 
 - En bref : entrée `{doc, dimension_id, offset_mm?, override_text?: texte|null, orientation?}` ; sortie `{dimension_id}` ; inverse : `dimension.restore`
 - Une orientation qui mesurerait zéro est refusée (`dimension_empty`) : la cote ne se verrait plus
-- Calque des cotes verrouillé : `dimension.create`, `dimension.update`, `dimension.delete` et `level_mark.create` sont refusés (`layer_locked`) ; une cote part quand même avec le mur qu'elle mesure, et la cotation automatique se règle toujours. De même, calque des textes verrouillé, pour `annotation.text`, `annotation.leader`, `annotation.update`, `annotation.delete` et `legend.create`
+- Calque des cotes verrouillé : poser, modifier, supprimer une cote ou un repère et régler la cotation automatique sont refusés (`layer_locked`) ; une cote part quand même avec le mur qu'elle mesure. De même, calque des textes verrouillé, pour les textes, repères fléchés et légendes
 - Story : S07.2
 
 ## dimension.delete
@@ -3995,7 +4010,7 @@ nouveaux identifiants sont enregistrés dans l'historique).
 
 ## edit.move
 
-- En bref : entrée `{doc, ids, vector: [dx, dy], level_id?}` (mm) ; déplace un ensemble en une seule opération ; sortie `{moved, detached}` ; un mur emporte ses baies, ses niches et ses doublages, et ce qui lui est accroché ; une baie ou une niche seule glisse le long de son mur ; un élément accroché garde son accroche s'il glisse le long du mur, sinon il est détaché (`detached`) ; `level_id` change de niveau les murs, objets, appareils et équipements de chauffage et de ventilation
+- En bref : entrée `{doc, ids, vector: [dx, dy], level_id?}` (mm) ; déplace un ensemble en une seule opération ; sortie `{moved, detached}` ; un mur emporte ses baies, ses niches et ses doublages, et ce qui lui est accroché ; une baie ou une niche seule glisse le long de son mur ; un élément accroché garde son accroche s'il glisse le long du mur, sinon il est détaché (`detached`) ; un meuble de cuisine emporte ses appareils et leurs découpes ; si l'un de ces appareils est sur un calque verrouillé, le déplacement est refusé (`layer_locked`) ; `level_id` change de niveau les murs, objets, appareils et équipements de chauffage et de ventilation
 - Erreurs : `object_not_found`, `layer_locked`, `opening_out_of_wall` (baie sortie de son mur), `invalid_input` (pièce, toiture, plan de travail ou dalle du niveau, qui ne se déplacent pas seuls)
 - Story : S24.17
 

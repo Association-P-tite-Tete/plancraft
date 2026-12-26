@@ -344,7 +344,7 @@
         "type": "number"
       },
       "point": {
-        "description": "Point posé (sur la face du mur pour un appareil accroché).",
+        "description": "Point posé (sur la face finie du mur, doublage compris, pour un appareil accroché).",
         "items": {
           "format": "double",
           "type": "number"

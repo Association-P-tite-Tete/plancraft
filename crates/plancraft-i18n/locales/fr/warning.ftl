@@ -1,6 +1,7 @@
 # Catalogue français (langue source), domaine « warning ». Format Fluent : clé = texte, variables { $nom }.
 
 warning-asset-missing = Une ressource du projet est absente du fichier : { $asset_id }.
+warning-poses-off-face = Éléments à reposer contre leur mur : { $count }. Voyez le panneau Conformité, ou lancez lining.refit.
 warning-recovery-available = Une sauvegarde de récupération plus récente que le fichier existe ({ $at }).
 warning-autosave-failed = La sauvegarde de récupération n'a pas pu être écrite : { $detail }.
 warning-archive-failed = La version précédente n'a pas pu être archivée : { $detail }.

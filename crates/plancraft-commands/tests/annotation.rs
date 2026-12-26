@@ -405,6 +405,12 @@ fn cotes_d_un_calque_verrouille() {
         ),
         ("dimension.create", wall),
         ("level_mark.create", mark),
+        ("dimension.auto", json!({"view_id": "plan"})),
+        (
+            "dimension.auto_style",
+            json!({"view_id": "plan", "unit": "m"}),
+        ),
+        ("dimension.restore", json!({"dimensions": {}})),
     ] {
         let e = t.refused(name, input);
         assert_eq!(e.code, "layer_locked", "{name}");
@@ -437,6 +443,11 @@ fn orientation_qui_ne_mesure_rien() {
         "dimension.update",
         json!({"dimension_id": id, "orientation": "horizontal"}),
     );
+    // Même refus à la pose.
+    let mut flat = linear(json!({"point": [0, 0]}), json!({"point": [3000, 0]}));
+    flat["orientation"] = "vertical".into();
+    let e = t.refused("dimension.create", flat);
+    assert_eq!(e.code, "dimension_empty");
     // Deux points de biais se mesurent dans les deux sens.
     let slanted = linear(json!({"point": [0, 0]}), json!({"point": [3000, 2000]}));
     let id = t.ok("dimension.create", slanted)["dimension_id"].clone();

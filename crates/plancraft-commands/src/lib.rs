@@ -99,6 +99,7 @@ pub mod layer;
 pub mod level;
 pub mod library;
 pub mod lining;
+pub mod lining_pose;
 pub mod locale;
 pub mod lot;
 pub mod material;

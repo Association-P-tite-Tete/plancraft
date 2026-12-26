@@ -10,3 +10,5 @@ status-saved = Saved
 status-commands = { $count } command(s)
 status-roof-notice = Check the roof: { $level }
 status-roof-notice-hint = The roof is not drawn as set. Click to see it and learn what to do.
+status-off-face = To set back against walls: { $count }
+status-off-face-hint = Some elements do not touch the finished face of their wall. Click to see them and set them back.

@@ -145,6 +145,18 @@ fn req01_plan_continu() {
     assert_eq!(t.worktops().len(), 1);
 }
 
+/// Supprimer le voisin d'un meuble couvert puis annuler : le plan de travail ne s'étend pas à lui.
+#[test]
+fn annuler_ne_change_pas_le_plan() {
+    let mut t = T::new();
+    let ids = t.four();
+    t.worktop(&ids[..1], json!({}));
+    let before = t.ws.docs[&t.doc].project.clone();
+    t.run("edit.delete", json!({"ids": [ids[1]]}));
+    t.run("history.undo", json!({}));
+    assert!(t.ws.docs[&t.doc].project == before, "annulation inexacte");
+}
+
 /// REQ-02 : débord avant de 20 devant les façades ; débords latéraux aux bouts libres, coupés par
 /// le mur de gauche.
 #[test]

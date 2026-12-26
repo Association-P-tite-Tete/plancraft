@@ -135,6 +135,7 @@ journal-done-library-imported-delete = Objet importé supprimé
 journal-done-library-place = Objet posé
 journal-done-lining-create = Doublage créé
 journal-done-lining-delete = Doublage supprimé
+journal-done-lining-refit = Éléments reposés contre leur mur
 journal-done-lot-assign-rooms = Pièces attribuées au lot
 journal-done-lot-create = Lot créé
 journal-done-lot-delete = Lot supprimé
