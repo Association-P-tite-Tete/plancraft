@@ -54,6 +54,14 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           echo "::notice title=Outils Apple::macOS $(sw_vers -productVersion), image ${ImageOS:-?} ${ImageVersion:-?}, $(xcodebuild -version | tr '\n' ' '), SDK $(xcrun --show-sdk-version), présents : $(ls -d /Applications/Xcode*.app | xargs -n1 basename | tr '\n' ' ')"
+      # Le workspace compilé remplit le disque libre du runner : les tests passaient, puis
+      # l'enregistrement du cache échouait (« No space left »). Le SDK Android ne sert pas ici.
+      - name: Libérer le disque
+        if: runner.os == 'Linux'
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android
+          df -h /
       # Cache des dépendances et de target/ entre exécutions (REQ-08).
       - uses: Swatinem/rust-cache@v2
       # Rendu logiciel Vulkan (lavapipe) pour les tests de rendu sans GPU (S06.1/REQ-12) : sous
