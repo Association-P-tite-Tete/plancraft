@@ -273,6 +273,9 @@
   ],
   "v77": [
    "ventilation"
+  ],
+  "v78": [
+   "levels[].roofs[].windows[].grid"
   ]
  },
  "exempt": {
