@@ -362,7 +362,7 @@ test("Toit qui ne suit plus les murs : signalé en bas, expliqué dans les propr
       [name, input],
     );
   const alert = page.locator("[data-roof-alert]");
-  await expect(treeRow(page, "roof")).toBeVisible({ timeout: 20_000 });
+  await expect(treeRow(page, "structure")).toBeVisible({ timeout: 20_000 });
   await expect(alert).toHaveCount(0);
   const { roofs } = await execute("roof.list", {});
   const { roof_id, computed } = roofs[0];
@@ -370,8 +370,9 @@ test("Toit qui ne suit plus les murs : signalé en bas, expliqué dans les propr
   await expect(alert).toHaveText(/Toit à vérifier/);
   await alert.click();
   await expect(page.locator('[data-roof-notice="levels-notice-roof-sides-ignored"]')).toBeVisible();
-  // Un côté en pente suffit à fermer ce toit : l'avertissement part.
-  await execute("roof.edge.set", { roof_id, edge_index: 0, kind: "eave" });
+  await expect(page.getByText("Cet objet n'a pas de propriété")).toHaveCount(0);
+  // Côtés remis comme avant : l'avertissement part.
+  for (const [k, e] of computed.edges.entries()) await execute("roof.edge.set", { roof_id, edge_index: k, kind: e.kind });
   await expect(alert).toHaveCount(0);
 });
 

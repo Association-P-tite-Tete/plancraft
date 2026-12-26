@@ -491,6 +491,14 @@ fn toit_qui_ne_suit_plus_les_murs_signale() {
     }
     let notices = d.levels().unwrap()["roof"]["notices"].clone();
     assert_eq!(notices[0]["roof_id"], json!(id));
+    // L'inspecteur explique le toit choisi, et lui seul.
+    let mut selected = |ids: Value| {
+        d.execute("selection.set", json!({ "doc": doc, "object_ids": ids }))
+            .unwrap();
+        d.levels().unwrap()["roof"]["notices"][0]["selected"].clone()
+    };
+    assert_eq!(selected(json!([])), json!(false));
+    assert_eq!(selected(json!([id])), json!(true));
     assert_eq!(
         notices[0]["warnings"],
         json!(["roof_simplified", "roof_sides_ignored"])

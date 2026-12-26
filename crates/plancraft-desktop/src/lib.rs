@@ -894,11 +894,19 @@ impl Desktop {
         let doc = self.doc_or_err()?;
         let mut list = self.execute("level.list", json!({ "doc": doc }))?;
         list["active"] = json!(self.active_level());
+        // L'inspecteur explique le toit choisi, qui n'a pas de formulaire.
+        let selected = self.selected_ids();
+        let mut notices = json!(self
+            .project_of_doc(plancraft_commands::roof::notices)
+            .unwrap_or_default());
+        for n in notices.as_array_mut().into_iter().flatten() {
+            n["selected"] = json!(json!([n["roof_id"]]) == json!(selected));
+        }
         // Plan de toiture (S24.23) : proposé si le projet a un toit, affiché ou non.
         list["roof"] = json!({
             "available": self.project_of_doc(|p| plancraft_commands::view::covered_level(p).is_some()),
             "shown": self.roof_plan(),
-            "notices": self.project_of_doc(plancraft_commands::roof::notices).unwrap_or_default(),
+            "notices": notices,
         });
         Ok(list)
     }
