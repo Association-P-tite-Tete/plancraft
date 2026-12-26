@@ -258,8 +258,7 @@
   ],
   "v72": [],
   "v73": [
-   "levels[].roofs[].dormers[].opening_id",
-   "levels[].roofs[].dormers[].placement"
+   "levels[].hvac"
   ]
  },
  "exempt": {

@@ -2,6 +2,7 @@
   // Inspecteur (S14.1/REQ-05, REQ-06) : formulaire construit d'après les champs que donne
   // l'application (schéma de la commande `*.update` du type de l'objet). Chaque modification
   // appelle cette commande ; aucune règle n'est vérifiée ici.
+  import { tick } from "svelte";
   import { api } from "./lib/api.js";
   import { label, valueLabel } from "./lib/i18n.js";
   import PhaseSwatch from "../../../shared/ui/phase/PhaseSwatch.svelte";
@@ -11,7 +12,17 @@
   let { form, selected = 0, phases = null, t, run } = $props();
   let look = $derived(form?.phase ? phases?.states?.find((s) => s.state === form.phase) : null);
 
-  function commit(field, raw) {
+  /** Enregistre `value`, puis remet dans la saisie `el` la valeur du projet : après un refus, celle
+   *  d'avant. Une nouvelle saisie commencée entre-temps reste. */
+  async function save(el, field, value, reset) {
+    const sent = el.value;
+    await run(api.setProperty(field.name, value));
+    await tick();
+    const now = form?.fields.find((f) => f.name === field.name);
+    if (now && el.value === sent) reset(now);
+  }
+
+  function commit(el, field, raw, reset) {
     let value = raw;
     if (field.kind === "number") value = raw === "" ? null : Number(String(raw).replace(",", "."));
     else if (field.kind === "integer") value = raw === "" ? null : parseInt(raw, 10);
@@ -20,15 +31,15 @@
     if (field.kind === "number" || field.kind === "integer") {
       if (value !== null && Number.isNaN(value)) return;
     }
-    run(api.setProperty(field.name, value));
+    save(el, field, value, reset);
   }
 
-  function commitPoint(field, i, raw) {
-    const n = Number(String(raw).replace(",", "."));
+  function commitPoint(el, field, i) {
+    const n = Number(String(el.value).replace(",", "."));
     if (Number.isNaN(n)) return;
     const p = [...(field.value ?? [0, 0])];
     p[i] = n;
-    run(api.setProperty(field.name, p));
+    save(el, field, p, (f) => (el.value = shown(f.value?.[i])));
   }
 
   // Affichage au centième de millimètre près ; la valeur enregistrée n'est pas arrondie.
@@ -64,14 +75,14 @@
             min={field.minimum ?? undefined}
             max={field.maximum ?? undefined}
             value={shown(field.value)}
-            onchange={(e) => commit(field, e.currentTarget.value)}
+            onchange={({ currentTarget: el }) => commit(el, field, el.value, (f) => (el.value = shown(f.value)))}
           />
         {:else if field.kind === "text"}
-          <input type="text" value={field.value ?? ""} onchange={(e) => commit(field, e.currentTarget.value)} />
+          <input type="text" value={field.value ?? ""} onchange={({ currentTarget: el }) => commit(el, field, el.value, (f) => (el.value = f.value ?? ""))} />
         {:else if field.kind === "boolean"}
-          <input type="checkbox" checked={Boolean(field.value)} onchange={(e) => commit(field, e.currentTarget.checked)} />
+          <input type="checkbox" checked={Boolean(field.value)} onchange={({ currentTarget: el }) => commit(el, field, el.checked, (f) => (el.checked = Boolean(f.value)))} />
         {:else if field.kind === "choice"}
-          <select value={String(choiceIndex(field))} onchange={(e) => commit(field, e.currentTarget.value)}>
+          <select value={String(choiceIndex(field))} onchange={({ currentTarget: el }) => commit(el, field, el.value, (f) => (el.value = String(choiceIndex(f))))}>
             {#if choiceIndex(field) < 0}<option value="-1"></option>{/if}
             {#each field.choices as c, i (i)}
               <option value={String(i)}>{valueLabel(t, form.command, c.value, c.description || String(c.value))}</option>
@@ -80,7 +91,7 @@
         {:else if field.kind === "point"}
           <span class="point">
             {#each [0, 1] as i (i)}
-              <input type="number" step="any" value={shown(field.value?.[i])} onchange={(e) => commitPoint(field, i, e.currentTarget.value)} />
+              <input type="number" step="any" value={shown(field.value?.[i])} onchange={(e) => commitPoint(e.currentTarget, field, i)} />
             {/each}
           </span>
         {:else}

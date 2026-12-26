@@ -29,7 +29,7 @@
         "x-plancraft-mode": "simple"
       },
       "level_id": {
-        "description": "Niveau d'arrivée, si les éléments changent de niveau : murs, objets et appareils\nseulement.",
+        "description": "Niveau d'arrivée, si les éléments changent de niveau : murs, objets, appareils et\néquipements de chauffage et de ventilation seulement.",
         "format": "uuid",
         "type": [
           "string",

@@ -1,0 +1,14 @@
+{
+  "comment": "Types d'équipements de chauffage et de ventilation (S19.1). Supports admis (quand l'hôte est un niveau, le premier qui n'est pas un mur sert par défaut), taille par défaut [largeur, profondeur, hauteur] en mm, hauteur de pose par défaut au mur en mm et caractéristiques admises. Valeurs usuelles de dessin, sans portée réglementaire.",
+  "types": [
+    {"kind": "radiator", "mounts": ["wall", "floor"], "size": [800, 100, 600], "wall_elevation": 150, "props": ["power_w"], "label": "R"},
+    {"kind": "underfloor_heating", "mounts": ["floor"], "size": [0, 0, 0], "wall_elevation": 0, "props": ["power_w"], "label": "PC"},
+    {"kind": "heat_pump_indoor", "mounts": ["wall", "floor"], "size": [900, 250, 300], "wall_elevation": 2000, "props": ["power_w", "airflow_m3h"], "label": "PAC"},
+    {"kind": "heat_pump_outdoor", "mounts": ["floor", "wall"], "size": [900, 350, 700], "wall_elevation": 300, "props": ["power_w"], "label": "PAC"},
+    {"kind": "boiler", "mounts": ["wall", "floor"], "size": [450, 350, 750], "wall_elevation": 1200, "props": ["power_w"], "label": "CH"},
+    {"kind": "water_tank", "mounts": ["floor", "wall"], "size": [560, 560, 1600], "wall_elevation": 800, "props": ["volume_l", "power_w"], "label": "ECS"},
+    {"kind": "ventilation_unit", "mounts": ["ceiling", "wall", "floor"], "size": [500, 400, 200], "wall_elevation": 2000, "props": ["airflow_m3h", "power_w"], "label": "VMC"},
+    {"kind": "extract_vent", "mounts": ["ceiling", "wall"], "size": [125, 125, 50], "wall_elevation": 2100, "props": ["airflow_m3h"], "label": "B"},
+    {"kind": "air_inlet", "mounts": ["wall"], "size": [350, 40, 60], "wall_elevation": 2050, "props": ["airflow_m3h"], "label": "EA"}
+  ]
+}

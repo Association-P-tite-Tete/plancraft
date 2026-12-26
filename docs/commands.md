@@ -65,7 +65,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Dossier acquéreur (`dossier.*`) | [`dossier.generate`](#dossiergenerate) |
 | Faux plafonds (`dropceiling.*`) | [`dropceiling.create`](#dropceilingcreate), [`dropceiling.delete`](#dropceilingdelete), [`dropceiling.list`](#dropceilinglist), [`dropceiling.restore`](#dropceilingrestore), [`dropceiling.update`](#dropceilingupdate) |
 | Copier, coller, symétrie, réseau (`edit.*`) | [`edit.array`](#editarray), [`edit.clipboard`](#editclipboard), [`edit.copy`](#editcopy), [`edit.delete`](#editdelete), [`edit.duplicate`](#editduplicate), [`edit.mirror`](#editmirror), [`edit.move`](#editmove), [`edit.paste`](#editpaste), [`edit.restore`](#editrestore), [`edit.rotate`](#editrotate) |
-| Électricité (`elec.*`) | [`elec.bom`](#elecbom), [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.route.list`](#elecroutelist), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
+| Électricité (`elec.*`) | [`elec.autoplace`](#elecautoplace), [`elec.bom`](#elecbom), [`elec.check`](#eleccheck), [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.route.list`](#elecroutelist), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild), [`estimate.export`](#estimateexport) |
 | Exports (`export.*`) | [`export.anonymize_preview`](#exportanonymize_preview), [`export.dxf`](#exportdxf), [`export.gltf`](#exportgltf), [`export.ifc`](#exportifc), [`export.obj`](#exportobj), [`export.pdf`](#exportpdf), [`export.print3d`](#exportprint3d), [`export.usdz`](#exportusdz) |
@@ -76,6 +76,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Repères de construction (`guide.*`) | [`guide.create`](#guidecreate), [`guide.delete`](#guidedelete), [`guide.list`](#guidelist), [`guide.restore`](#guiderestore) |
 | Aide (`help.*`) | [`help.context`](#helpcontext), [`help.search`](#helpsearch), [`help.topic`](#helptopic) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
+| Hvac (`hvac.*`) | [`hvac.delete`](#hvacdelete), [`hvac.list`](#hvaclist), [`hvac.place`](#hvacplace), [`hvac.restore`](#hvacrestore), [`hvac.update`](#hvacupdate) |
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
 | Jeu d'icônes (`icon.*`) | [`icon.list`](#iconlist) |
 | Ifc (`ifc.*`) | [`ifc.validate`](#ifcvalidate) |
@@ -178,7 +179,7 @@ Sortie :
 
 Aucun champ.
 
-Erreurs : `annotation_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`.
+Erreurs : `annotation_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`.
 
 Schéma : [`commands/annotation.delete.schema.json`](commands/annotation.delete.schema.json)
 
@@ -211,7 +212,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `annotation_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`, `view_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `object_not_found`, `view_not_found`.
 
 Schéma : [`commands/annotation.leader.schema.json`](commands/annotation.leader.schema.json)
 
@@ -298,7 +299,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `annotation_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `view_not_found`.
 
 Schéma : [`commands/annotation.text.schema.json`](commands/annotation.text.schema.json)
 
@@ -334,7 +335,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `annotation_id` | texte | oui |  |
 
-Erreurs : `annotation_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`.
+Erreurs : `annotation_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `object_not_found`.
 
 Schéma : [`commands/annotation.update.schema.json`](commands/annotation.update.schema.json)
 
@@ -1397,13 +1398,13 @@ qu'à poser la marque.
 
 **read** : Exécute tous les contrôles du projet (règles, escaliers, réseaux, ergonomie) et rend leurs résultats dans une liste commune : source, gravité, message, objets, règle, valeur et limite.
 
-- En bref : entrée `{doc, sources?: [commande], severity_min?: "advice"|"warning"|"error", level_id?}` ; sortie `{findings: [{source, severity, message_key, params, object_ids, level_id?, rule_id?, rule_status?, value?, limit?, unit?}], failed_checks: [{source, code}], ran: [commande], warnings: [{code, jurisdiction?}], rules?: {evaluated, not_evaluated, out_of_profile}}` ; requête
+- En bref : entrée `{doc, sources?: [commande], severity_min?: "advice"|"warning"|"error", level_id?}` ; sortie `{findings: [{source, severity, message_key, params, object_ids, level_id?, rule_id?, rule_status?, value?, limit?, unit?}], failed_checks: [{source, code}], ran: [commande], warnings: [{code, jurisdiction?, source?, rule_ids?, edition?}], rules?: {evaluated, not_evaluated, out_of_profile}}` ; requête
 - Gravités : `error`, `warning`, sinon conseil (`info` des règles, `recommendation` de la cuisine) ; résultats triés des erreurs aux conseils
 - Messages : clé du contrôle (`finding-below-min`…) ou `checks-<domaine>-<code>` (`checks-stair-riser-too-high`, `checks-plumb-counter-slope`…) ; valeurs et limites relayées, aucun seuil dans la commande
 - `rule_status` : statut de la règle citée au référentiel (`verified`, `unverified`)
 - Un contrôle en erreur va dans `failed_checks` ; les autres résultats restent
 - `level_id` : passé aux contrôles qui le prennent, escaliers de ce niveau seulement, résultats d'autres niveaux écartés
-- `warnings` : `no_regulatory_check` quand le projet est sans pays (ses conseils ne sont pas un contrôle réglementaire) ou que le référentiel n'a aucune règle pour sa juridiction ; `nothing_evaluated` quand aucun objet n'a été comparé à une règle, sinon `profile_missing` quand toutes les règles ont servi faute de profil réglementaire
+- `warnings` : `no_regulatory_check` quand le projet est sans pays (ses conseils ne sont pas un contrôle réglementaire) ou que le référentiel n'a aucune règle pour sa juridiction ; `nothing_evaluated` quand aucun objet n'a été comparé à une règle, sinon `profile_missing` quand toutes les règles ont servi faute de profil réglementaire ; avec `source`, avertissements repris d'un contrôle qui a quelque chose à contrôler (`elec.check` : `rule_unverified`, `edition_to_determine`, `rule_missing_for_country`), un par code
 - `rules` : règles évaluées, non évaluées et hors profil de `rules.check`, quand il a été exécuté
 - Erreurs : `doc_not_found`, `invalid_input`
 - Story : S24.13
@@ -2426,7 +2427,7 @@ Sortie :
 | `dimension_id` | texte | oui |  |
 | `value` | nombre | oui | Valeur mesurée : mm (linéaire, rayon) ou degrés (angulaire). |
 
-Erreurs : `anchor_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+Erreurs : `anchor_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `view_not_found`.
 
 Schéma : [`commands/dimension.create.schema.json`](commands/dimension.create.schema.json)
 
@@ -2448,7 +2449,7 @@ Sortie :
 
 Aucun champ.
 
-Erreurs : `command_not_found`, `dimension_not_found`, `doc_not_found`, `invalid_input`.
+Erreurs : `command_not_found`, `dimension_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`.
 
 Schéma : [`commands/dimension.delete.schema.json`](commands/dimension.delete.schema.json)
 
@@ -2535,6 +2536,8 @@ Schéma : [`commands/dimension.temporary.schema.json`](commands/dimension.tempor
 **write** : Modifie le décalage, le texte forcé ou l'orientation d'une cote manuelle.
 
 - En bref : entrée `{doc, dimension_id, offset_mm?, override_text?: texte|null, orientation?}` ; sortie `{dimension_id}` ; inverse : `dimension.restore`
+- Une orientation qui mesurerait zéro est refusée (`dimension_empty`) : la cote ne se verrait plus
+- Calque des cotes verrouillé : `dimension.create`, `dimension.update`, `dimension.delete` et `level_mark.create` sont refusés (`layer_locked`) ; une cote part quand même avec le mur qu'elle mesure, et la cotation automatique se règle toujours. De même, calque des textes verrouillé, pour `annotation.text`, `annotation.leader`, `annotation.update`, `annotation.delete` et `legend.create`
 - Story : S07.2
 
 Entrée :
@@ -2553,7 +2556,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `dimension_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `dimension_not_found`, `doc_not_found`, `invalid_input`.
+Erreurs : `command_not_found`, `dimension_empty`, `dimension_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`.
 
 Schéma : [`commands/dimension.update.schema.json`](commands/dimension.update.schema.json)
 
@@ -3020,7 +3023,7 @@ Schéma : [`commands/edit.clipboard.schema.json`](commands/edit.clipboard.schema
 
 **session** : Copie des murs, objets et appareils d'un niveau dans le presse-papiers de session.
 
-- En bref : entrée `{doc, ids}` ; remplit le presse-papiers de session ; sortie `{count, kinds}`
+- En bref : entrée `{doc, ids}` ; remplit le presse-papiers de session ; sortie `{count, kinds}` ; murs et leurs parties, objets, appareils électriques, équipements de chauffage et de ventilation (S19.1)
 - Erreurs : `doc_not_found`, `element_not_found`, `invalid_input` (niveaux différents, baie sans son mur)
 - Story : S01.9
 
@@ -3130,7 +3133,7 @@ Schéma : [`commands/edit.mirror.schema.json`](commands/edit.mirror.schema.json)
 
 **write** : Déplace un ensemble d'éléments d'un niveau en une seule opération, sur place ou vers un autre niveau.
 
-- En bref : entrée `{doc, ids, vector: [dx, dy], level_id?}` (mm) ; déplace un ensemble en une seule opération ; sortie `{moved, detached}` ; un mur emporte ses baies, ses niches et ses doublages, et ce qui lui est accroché ; une baie ou une niche seule glisse le long de son mur ; un élément accroché garde son accroche s'il glisse le long du mur, sinon il est détaché (`detached`) ; `level_id` change de niveau les murs, objets et appareils
+- En bref : entrée `{doc, ids, vector: [dx, dy], level_id?}` (mm) ; déplace un ensemble en une seule opération ; sortie `{moved, detached}` ; un mur emporte ses baies, ses niches et ses doublages, et ce qui lui est accroché ; une baie ou une niche seule glisse le long de son mur ; un élément accroché garde son accroche s'il glisse le long du mur, sinon il est détaché (`detached`) ; `level_id` change de niveau les murs, objets, appareils et équipements de chauffage et de ventilation
 - Erreurs : `object_not_found`, `layer_locked`, `opening_out_of_wall` (baie sortie de son mur), `invalid_input` (pièce, toiture, plan de travail ou dalle du niveau, qui ne se déplacent pas seuls)
 - Story : S24.17
 
@@ -3140,7 +3143,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `doc` | texte | oui |  |
 | `ids` | tableau de texte | oui | Éléments d'un même niveau : murs, baies et niches, objets, appareils, meubles, escaliers, planchers libres, trémies, tronçons. |
-| `level_id` | texte ou `null` | non | Niveau d'arrivée, si les éléments changent de niveau : murs, objets et appareils seulement. |
+| `level_id` | texte ou `null` | non | Niveau d'arrivée, si les éléments changent de niveau : murs, objets, appareils et équipements de chauffage et de ventilation seulement. |
 | `vector` | tableau de nombre | oui | Déplacement en plan, en mm. Une baie choisie sans son mur glisse le long du mur. |
 
 Sortie :
@@ -3200,6 +3203,7 @@ Entrée :
 | `electrical_devices` | tableau de ElecDevice | oui |  |
 | `electrical_links` | tableau de ElecLink | oui |  |
 | `finishes` | Finishes | oui |  |
+| `hvac` | tableau de HvacEquipment ou `null` | non |  |
 | `layers` | tableau de DrawingLayer | oui |  |
 | `level_id` | texte | oui |  |
 | `materials` | tableau de ProjectMaterial | oui |  |
@@ -3316,7 +3320,9 @@ projet en a plusieurs (`2.C3`).
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `elec.autoplace` | write | Pose les prises, points lumineux et commandes qui manquent dans les pièces pour atteindre les minimums de la règle, sans toucher aux appareils existants. |
 | `elec.bom` | read | Nomenclature électrique : appareils par type, protections du tableau et longueurs de câble par section, pour le chiffrage. |
+| `elec.check` | read | Contrôle l'installation électrique dessinée par rapport aux règles du pays à la date du projet : équipement des pièces, circuits spécialisés, points par circuit, protections. |
 | `elec.circuit.assign` | write | Rattache des appareils à un circuit ; un appareil déjà rattaché quitte son circuit. |
 | `elec.circuit.create` | write | Crée un circuit dans un tableau ; sans section ni calibre, ceux du référentiel pour l'usage du circuit. |
 | `elec.circuit.delete` | write | Supprime un circuit ; son numéro n'est pas redonné. |
@@ -3340,6 +3346,64 @@ projet en a plusieurs (`2.C3`).
 | `elec.route.list` | read | Donne le cheminement électrique de principe : de l'arrivée au tableau, puis du tableau à chaque appareil de circuit, avec les longueurs. |
 | `elec.unlink` | write | Retire une liaison de commande. |
 | `elec.update` | write | Modifie le type, la position, la hauteur, la suspension ou la quantité d'un appareil électrique. |
+
+### `elec.autoplace`
+
+**write** : Pose les prises, points lumineux et commandes qui manquent dans les pièces pour atteindre les minimums de la règle, sans toucher aux appareils existants.
+
+- En bref : entrée `{doc, room_ids?, kinds?: ["socket"|"light"|"switch"]}` (défaut : toutes les pièces, toutes les sortes) ; pose ce qui manque pour atteindre les minimums que contrôle `elec.check` ; sortie `{placed: [{device_id, room_id, type}], warnings}`
+- Les appareils existants sont comptés, jamais déplacés ; le projet est lu dans son état projeté (rien sur un mur démoli)
+- Prises : réparties le long des murs de la pièce, à 200 mm au moins d'un angle, hors baies, hors débattement des portes et hors des meubles, objets et appareils posés contre le mur à la hauteur de la prise, 500 mm entre appareils (200 mm si la place manque) ; en cuisine, celles du plan de travail d'abord, à 1 100 mm du sol, au-dessus des meubles bas (les autres aussi quand les meubles prennent le bas des murs) ; en salle d'eau, le plus loin possible des objets posés (les volumes ne sont pas contrôlés)
+- Point lumineux : au plafond, au milieu de la pièce
+- Commandes : à 150 mm de chaque porte, côté poignée ; dans une circulation, une commande sert les portes à moins de 2 m ; deux commandes : va-et-vient, au-delà : permutateurs. Elles ne sont pas reliées aux lampes : `elec.link`
+- Avertissements : `insufficient_wall_space` (`room_id`, `room`), `room_usage_undefined` (`rooms`, pièces limitées au minimum commun), `bathroom_zones_unchecked` (`rooms`, salles d'eau qui reçoivent un appareil), `rule_unverified`, `rule_missing_for_country`
+- `device_ids` : identifiants imposés à l'enregistrement, pour un rejeu exact ; refusés s'ils sont répétés ou déjà pris ; annulation en une étape
+- Pour montrer la pose avant de la faire : `proposal.create` avec `elec.autoplace` pour étape ; c'est ce que fait le bouton « Compléter l'électricité »
+- Erreurs : `doc_not_found`, `room_not_found` (`/room_ids/i`), `invalid_input` (`/device_ids/i`)
+- Story : S08.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `device_ids` | tableau de texte ou `null` | non | Identifiants imposés, dans l'ordre de pose (rejeu) ; par défaut des nouveaux. |
+| `doc` | texte | oui | Document visé. |
+| `kinds` | tableau de `socket`, `light`, `switch` ou `null` | non | Sortes posées ; absentes : prises, points lumineux et commandes. |
+| `room_ids` | tableau de texte ou `null` | non | Pièces visées ; absentes : toutes les pièces du projet. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `placed` | tableau de Placed | oui |  |
+| `warnings` | tableau de Warning | oui | `insufficient_wall_space` par pièce trop petite (`room_id`, `room`) ; `rule_unverified` si la règle n'est pas vérifiée ; `rule_missing_for_country` sans règle ; `room_usage_undefined` (`rooms`) : pièces sans usage, limitées au minimum commun ; `bathroom_zones_unchecked` (`rooms`) : salles d'eau qui reçoivent un appareil, distances non contrôlées. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `room_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command elec.autoplace '{"kinds":["socket","light"]}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "placed": [],
+  "warnings": [
+    {
+      "code": "rule_unverified",
+      "message_key": "warning-rule-unverified",
+      "params": {
+        "rule_id": "fr.electrical.rooms"
+      }
+    }
+  ]
+}
+```
+
+Schéma : [`commands/elec.autoplace.schema.json`](commands/elec.autoplace.schema.json)
 
 ### `elec.bom`
 
@@ -3388,6 +3452,88 @@ Sortie de la commande :
 ```
 
 Schéma : [`commands/elec.bom.schema.json`](commands/elec.bom.schema.json)
+
+### `elec.check`
+
+**read** : Contrôle l'installation électrique dessinée par rapport aux règles du pays à la date du projet : équipement des pièces, circuits spécialisés, points par circuit, protections.
+
+- En bref : entrée `{doc, level_id?}` ; lecture seule, projet dans son état projeté ; sortie `{checked, edition, date, rule_ids, findings: [{rule_id, key, severity, found, required, name, message_key, level_id?, room_id?, circuit_id?, device_id?, panel_id?, lot_id?, object_ids}], warnings}` ; règles `<pays>.electrical.rooms`, `.dedicated`, `.circuits`, `.installation` dans la version en vigueur à la date de référence du projet ; `checked` = un appareil ou un tableau est dessiné ; `edition` = version de la source des règles par pièce ; `name` = pièce, circuit, tableau ou logement visé
+- Clés par pièce : `sockets`, `worktop_sockets` (prises de cuisine dont l'axe est entre 1 000 et 1 800 mm), `lights`, `controls` (une commande posée ailleurs compte si elle est liée à un point lumineux de la pièce) ; par appareil : `dedicated_circuit` (une prise 32 A dans une cuisine compte comme point de cuisson) ; par cuisine : `kitchen_circuit` (prises sur un circuit « Prises plan de travail » réservé à la cuisine, contrôlé dès qu'une prise est rattachée ; dans un séjour ouvert, prises au-dessus du plan de travail et prises au-delà du minimum du séjour, en `warning`) ; par circuit : `points_per_circuit`, `section`, `breaker`, `rcd_type` ; par différentiel de 30 mA au plus : `circuits_per_rcd` ; par logement qui a un tableau (lot d'habitation, ou projet entier sans lots) : `cooking_circuits`, `appliance_circuits`, `rcd_count`, `lighting_circuits`
+- Séjour où des meubles de cuisine sont posés : surface diminuée de celle que la règle déduit, et prises de la cuisine ajoutées. Salle à manger comparée à la formule du séjour, en `warning`. Pièce d'un appareil mural cherchée devant le doublage de son mur. Blocs de prises comptés selon l'édition
+- `severity` : `warning` quand la règle demande une vérification sur place ou de la clause, `error` sinon ; rien de dessiné (ni appareil ni tableau) : un seul `not_drawn`, `advice`
+- Conseils (`advice`) sur ce qui échappe au contrôle : `usage_undefined` (pièce sans usage, seul le minimum commun est exigé), `panel_not_drawn` (logement équipé sans tableau), `unassigned_points` (points d'utilisation sur aucun circuit, `found` rattachés sur `required`)
+- `warnings` : `rule_unverified` par règle non vérifiée, `rule_missing_for_country` par règle absente, `edition_to_determine` quand le projet n'a pas de date de référence (l'édition suit sa date de création)
+- Limites : volumes de la salle d'eau, prise de la hotte et prises de communication non contrôlés ; ne remplace pas l'avis d'un électricien
+- Reprise par `checks.run` et le panneau Conformité
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S08.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Niveau contrôlé ; absent : tout le projet. Avec un niveau, seules ses pièces, ses appareils et ses tableaux sont contrôlés. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `checked` | booléen | oui | Vrai si un appareil ou un tableau est dessiné : il y a une installation à contrôler. |
+| `date` | texte | oui | Date de référence du projet. |
+| `edition` | texte | oui | Version des règles par pièce appliquée (texte de la source), ou vide sans règle. |
+| `findings` | tableau de Finding | oui |  |
+| `rule_ids` | tableau de texte | oui | Règles lues. |
+| `warnings` | tableau de RuleWarning | oui | `rule_unverified` par règle non vérifiée, `rule_missing_for_country` par règle absente, `edition_to_determine` quand le projet n'a pas de date de référence (l'édition suit alors sa date de création). |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command elec.check '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "checked": false,
+  "date": "2026-12-07",
+  "edition": "série 2024 (à confirmer)",
+  "findings": [],
+  "rule_ids": [
+    "fr.electrical.rooms",
+    "fr.electrical.dedicated",
+    "fr.electrical.circuits",
+    "fr.electrical.installation"
+  ],
+  "warnings": [
+    {
+      "code": "rule_unverified",
+      "rule_id": "fr.electrical.rooms"
+    },
+    {
+      "code": "edition_to_determine",
+      "rule_id": "fr.electrical.rooms"
+    },
+    {
+      "code": "rule_unverified",
+      "rule_id": "fr.electrical.dedicated"
+    },
+    {
+      "code": "rule_unverified",
+      "rule_id": "fr.electrical.circuits"
+    },
+    {
+      "code": "rule_unverified",
+      "rule_id": "fr.electrical.installation"
+    }
+  ]
+}
+```
+
+Schéma : [`commands/elec.check.schema.json`](commands/elec.check.schema.json)
 
 ### `elec.circuit.assign`
 
@@ -5462,6 +5608,405 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `no
 
 Schéma : [`commands/history.undo.schema.json`](commands/history.undo.schema.json)
 
+## Hvac (`hvac.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `hvac.delete` | write | Supprime un équipement de chauffage ou de ventilation. |
+| `hvac.list` | read | Liste les équipements de chauffage et de ventilation par niveau et par pièce, et les types proposés. |
+| `hvac.place` | write | Pose un équipement de chauffage ou de ventilation (radiateur, plancher chauffant, pompe à chaleur, chaudière, ballon, VMC, bouche, entrée d'air) sur un mur, au sol ou au plafond. |
+| `hvac.restore` | write | Rétablit les équipements de chauffage et de ventilation de niveaux tels quels (annulation). |
+| `hvac.update` | write | Modifie un équipement de chauffage ou de ventilation : type, hôte, position, taille, caractéristiques. |
+
+### `hvac.delete`
+
+**write** : Supprime un équipement de chauffage ou de ventilation.
+
+- En bref : entrée `{doc, equipment_id}` ; sortie `{}` ; inverse : `hvac.restore`
+- Erreurs : `doc_not_found`, `equipment_not_found`
+- Story : S19.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `equipment_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `equipment_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command hvac.delete '{"equipment_id":"01a24f84-4c00-7000-8000-000000000010"}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
+
+Schéma : [`commands/hvac.delete.schema.json`](commands/hvac.delete.schema.json)
+
+### `hvac.list`
+
+**read** : Liste les équipements de chauffage et de ventilation par niveau et par pièce, et les types proposés.
+
+- En bref : entrée `{doc, level_id?, room_id?, type?}` ; sortie `{equipment: [{equipment_id, level_id, type, mount, room_id?, wall_id?, point, rotation_deg, elevation, size, zone?, area_m2?, power_w?, airflow_m3h?, volume_l?}], types: [{type, mounts, size, wall_elevation, props, label}]}` ; équipements par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `room_id` = pièce qui contient l'équipement (devant sa face au mur, centre de la zone d'un plancher chauffant) ; `types` = catalogue des types proposés, avec leurs supports admis (le premier sert par défaut) et leurs caractéristiques
+- Erreurs : `doc_not_found`
+- Story : S19.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non |  |
+| `room_id` | texte ou `null` | non |  |
+| `type` | `radiator`, `underfloor_heating`, `heat_pump_indoor`, `heat_pump_outdoor`, `boiler`, `water_tank`, `ventilation_unit`, `extract_vent`, `air_inlet` ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `equipment` | tableau de ListedEquipment | oui | Équipements par niveau, puis par pièce (dans l'ordre des pièces, hors pièce à la fin). |
+| `types` | tableau de TypeEntry | oui | Types proposés (REQ-02), avec leurs supports et caractéristiques. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command hvac.list '{"type":"air_inlet"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "equipment": [],
+  "types": [
+    {
+      "label": "R",
+      "mounts": [
+        "wall",
+        "floor"
+      ],
+      "props": [
+        "power_w"
+      ],
+      "size": [
+        800.0,
+        100.0,
+        600.0
+      ],
+      "type": "radiator",
+      "wall_elevation": 150.0
+    },
+    {
+      "label": "PC",
+      "mounts": [
+        "floor"
+      ],
+      "props": [
+        "power_w"
+      ],
+      "size": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "type": "underfloor_heating",
+      "wall_elevation": 0.0
+    },
+    {
+      "label": "PAC",
+      "mounts": [
+        "wall",
+        "floor"
+      ],
+      "props": [
+        "power_w",
+        "airflow_m3h"
+      ],
+      "size": [
+        900.0,
+        250.0,
+        300.0
+      ],
+      "type": "heat_pump_indoor",
+      "wall_elevation": 2000.0
+    },
+    {
+      "label": "PAC",
+      "mounts": [
+        "floor",
+        "wall"
+      ],
+      "props": [
+        "power_w"
+      ],
+      "size": [
+        900.0,
+        350.0,
+        700.0
+      ],
+      "type": "heat_pump_outdoor",
+      "wall_elevation": 300.0
+    },
+    {
+      "label": "CH",
+      "mounts": [
+        "wall",
+        "floor"
+      ],
+      "props": [
+        "power_w"
+      ],
+      "size": [
+        450.0,
+        350.0,
+        750.0
+      ],
+      "type": "boiler",
+      "wall_elevation": 1200.0
+    },
+    {
+      "label": "ECS",
+      "mounts": [
+        "floor",
+        "wall"
+      ],
+      "props": [
+        "volume_l",
+        "power_w"
+      ],
+      "size": [
+        560.0,
+        560.0,
+        1600.0
+      ],
+      "type": "water_tank",
+      "wall_elevation": 800.0
+    },
+    {
+      "label": "VMC",
+      "mounts": [
+        "ceiling",
+        "wall",
+        "floor"
+      ],
+      "props": [
+        "airflow_m3h",
+        "power_w"
+      ],
+      "size": [
+        500.0,
+        400.0,
+        200.0
+      ],
+      "type": "ventilation_unit",
+      "wall_elevation": 2000.0
+    },
+    {
+      "label": "B",
+      "mounts": [
+        "ceiling",
+        "wall"
+      ],
+      "props": [
+        "airflow_m3h"
+      ],
+      "size": [
+        125.0,
+        125.0,
+        50.0
+      ],
+      "type": "extract_vent",
+      "wall_elevation": 2100.0
+    },
+    {
+      "label": "EA",
+      "mounts": [
+        "wall"
+      ],
+      "props": [
+        "airflow_m3h"
+      ],
+      "size": [
+        350.0,
+        40.0,
+        60.0
+      ],
+      "type": "air_inlet",
+      "wall_elevation": 2050.0
+    }
+  ]
+}
+```
+
+Schéma : [`commands/hvac.list.schema.json`](commands/hvac.list.schema.json)
+
+### `hvac.place`
+
+**write** : Pose un équipement de chauffage ou de ventilation (radiateur, plancher chauffant, pompe à chaleur, chaudière, ballon, VMC, bouche, entrée d'air) sur un mur, au sol ou au plafond.
+
+- En bref : entrée `{doc, type, host: {wall_id?, level_id?, surface?: wall|floor|ceiling}, position?: [x, y], elevation?, rotation_deg?, size?: [l, p, h], zone?: [[x, y]…], props?: {power_w?, airflow_m3h?, volume_l?}, equipment_id?}` ; 9 types : `radiator`, `underfloor_heating` (zone au sol : `zone`, sans `position`), `heat_pump_indoor`, `heat_pump_outdoor`, `boiler`, `water_tank`, `ventilation_unit`, `extract_vent`, `air_inlet` ; avec `wall_id`, l'équipement s'accroche à la face du mur la plus proche de `position`, regarde vers la pièce et suit le mur quand il bouge ; avec `level_id`, il se pose au sol ou au plafond (premier support du type qui n'est pas un mur, ou `surface`), ou au mur le plus proche avec `surface: wall` ; `elevation` = dessous au-dessus du sol fini, par défaut celle du type au mur, 0 au sol, calculée sous le plafond ; taille par défaut celle du catalogue `data/hvac/types.json` ; un plancher chauffant refuse `position` et `size` ; sa zone ne se croise pas et son dernier point ne répète pas le premier ; taille limitée à 20 m, coordonnées données à 20 000 km ; sortie `{equipment_id, room_id?, level_id, mount, wall_id?, point, elevation}` ; inverse : `hvac.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `wall_not_found`, `invalid_host` (support que le type n'admet pas : entrée d'air au sol ou au plafond, plancher chauffant au mur ; ou aucun mur sur le niveau), `invalid_input` (type inconnu, hôte vide, `position` absente, zone de moins de 3 points ou d'aire nulle, taille nulle, `elevation` au plafond, caractéristique que le type n'admet pas)
+- Story : S19.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `elevation` | nombre ou `null` (min 0.0) | non | Hauteur du dessous au-dessus du sol fini, en mm ; par défaut celle du type au mur, 0 au sol ; refusée au plafond (l'équipement se colle sous le plafond). |
+| `equipment_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `host` | Host | oui | Mur, sol ou plafond (REQ-01). |
+| `position` | tableau de nombre ou `null` | non | Point visé `[x, y]` en mm : centre au sol ou au plafond ; au mur, l'équipement s'accroche à la face la plus proche. Inutile pour un plancher chauffant (`zone`). |
+| `props` | Props ou `null` | non | Puissance, débit ou volume selon le type (REQ-03). |
+| `rotation_deg` | nombre ou `null` | non | Orientation d'un équipement au sol ou au plafond, en degrés (au mur : celle de la face). |
+| `size` | tableau de nombre ou `null` | non | Largeur, profondeur et hauteur en mm ; par défaut celles du type. |
+| `type` | `radiator`, `underfloor_heating`, `heat_pump_indoor`, `heat_pump_outdoor`, `boiler`, `water_tank`, `ventilation_unit`, `extract_vent`, `air_inlet` | oui | Type d'équipement. |
+| `zone` | tableau de tableau de nombre ou `null` | non | Contour de la zone d'un plancher chauffant, en mm (au moins 3 points, sans répéter le premier à la fin). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `elevation` | nombre | oui |  |
+| `equipment_id` | texte | oui |  |
+| `level_id` | texte | oui |  |
+| `mount` | `wall`, `floor`, `ceiling` | oui |  |
+| `point` | tableau de nombre | oui | Point posé (sur la face du mur pour un équipement accroché). |
+| `room_id` | texte ou `null` | non | Pièce qui contient l'équipement (REQ-05). |
+| `wall_id` | texte ou `null` | non | Mur d'accroche. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_host`, `invalid_input`, `level_not_found`, `wall_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command hvac.place '{"host":{"level_id":"01a24f84-4c00-7000-8000-000000000002"},"position":[2000,1000],"props":{"power_w":1500},"type":"radiator"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "elevation": 0.0,
+  "equipment_id": "01a24f84-4c00-7000-8000-000000000003",
+  "level_id": "01a24f84-4c00-7000-8000-000000000002",
+  "mount": "floor",
+  "point": [
+    2000.0,
+    1000.0
+  ]
+}
+```
+
+Schéma : [`commands/hvac.place.schema.json`](commands/hvac.place.schema.json)
+
+### `hvac.restore`
+
+**write** : Rétablit les équipements de chauffage et de ventilation de niveaux tels quels (annulation).
+
+- En bref : entrée `{doc, levels: [{level_id, equipment}]}` ; remet les équipements de chauffage et de ventilation des niveaux tels quels ; annulation commune des commandes `hvac.*` et du suivi des murs
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S19.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `levels` | tableau de LevelHvac | oui | Niveaux à remettre. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command hvac.restore '{"levels":[{"equipment":[],"level_id":"01a24f84-4c00-7000-8000-000000000002"}]}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
+
+Schéma : [`commands/hvac.restore.schema.json`](commands/hvac.restore.schema.json)
+
+### `hvac.update`
+
+**write** : Modifie un équipement de chauffage ou de ventilation : type, hôte, position, taille, caractéristiques.
+
+- En bref : entrée `{doc, equipment_id, type?, host?, position?, elevation?, rotation_deg?, size?, zone?, props?}` ; repose l'équipement avec les mêmes règles que `hvac.place`, en gardant ce qui n'est pas donné (même mur ou même support, hauteur, taille si le type ne change pas) ; un nouveau type laisse tomber les caractéristiques qu'il n'admet pas ; `props` ne change que les caractéristiques données, `null` en efface une ; sans `host` ni `position`, un équipement mural garde sa place, et décroché de son mur il reste libre jusqu'à ce qu'un `host` soit donné ; un hôte sur un autre niveau y déplace l'équipement ; sortie comme `hvac.place` ; inverse : `hvac.restore`
+- Erreurs : `doc_not_found`, `equipment_not_found`, `level_not_found`, `wall_not_found`, `invalid_host`, `invalid_input`
+- Story : S19.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `elevation` | nombre ou `null` (min 0.0) | non |  |
+| `equipment_id` | texte | oui |  |
+| `host` | Host ou `null` | non | Nouvel hôte ; par défaut le même (même mur, ou même support du même niveau). |
+| `position` | tableau de nombre ou `null` | non |  |
+| `props` | PropsPatch ou `null` | non | Caractéristiques à changer ; les autres restent. |
+| `rotation_deg` | nombre ou `null` | non |  |
+| `size` | tableau de nombre ou `null` | non |  |
+| `type` | `radiator`, `underfloor_heating`, `heat_pump_indoor`, `heat_pump_outdoor`, `boiler`, `water_tank`, `ventilation_unit`, `extract_vent`, `air_inlet` ou `null` | non | Nouveau type ; sa taille par défaut remplace l'ancienne sans `size`, et les caractéristiques qu'il n'admet pas tombent. |
+| `zone` | tableau de tableau de nombre ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `elevation` | nombre | oui |  |
+| `equipment_id` | texte | oui |  |
+| `level_id` | texte | oui |  |
+| `mount` | `wall`, `floor`, `ceiling` | oui |  |
+| `point` | tableau de nombre | oui | Point posé (sur la face du mur pour un équipement accroché). |
+| `room_id` | texte ou `null` | non | Pièce qui contient l'équipement (REQ-05). |
+| `wall_id` | texte ou `null` | non | Mur d'accroche. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `equipment_not_found`, `invalid_host`, `invalid_input`, `level_not_found`, `wall_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command hvac.update '{"equipment_id":"01a24f84-4c00-7000-8000-000000000010","props":{"power_w":2000}}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "elevation": 0.0,
+  "equipment_id": "01a24f84-4c00-7000-8000-000000000010",
+  "level_id": "01a24f84-4c00-7000-8000-000000000002",
+  "mount": "floor",
+  "point": [
+    2000.0,
+    1000.0
+  ]
+}
+```
+
+Schéma : [`commands/hvac.update.schema.json`](commands/hvac.update.schema.json)
+
 ## Textes traduits (`i18n.*`)
 
 | Commande | Nature | Résumé |
@@ -6881,7 +7426,7 @@ Sortie :
 | `entries` | tableau de LegendEntry | oui | Entrées au moment de la création ; elles suivent ensuite les symboles de la vue. |
 | `legend_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `view_not_found`.
 
 Schéma : [`commands/legend.create.schema.json`](commands/legend.create.schema.json)
 
@@ -6919,6 +7464,7 @@ Entrée :
 | `floor_layouts` | tableau de FloorLayout ou `null` | non | Calepinages des sols (S04.5), pour rétablir un niveau supprimé. |
 | `floor_thickness` | nombre (min 0.0) | oui | Épaisseur du plancher en mm. |
 | `guides` | tableau de Guide ou `null` | non | Repères de construction (S24.18), pour rétablir un niveau supprimé. |
+| `hvac` | tableau de HvacEquipment ou `null` | non | Équipements de chauffage et de ventilation (S19.1), pour rétablir un niveau supprimé. |
 | `kind` | `cellar`, `basement`, `ground_floor`, `storey`, `attic` | oui | Type : `cellar` (cave), `basement` (sous-sol), `ground_floor` (rez-de-chaussée), `storey` (étage), `attic` (combles). |
 | `level_id` | texte ou `null` | non | Identifiant imposé (annulation d'une suppression, rejeu) ; par défaut un nouveau. |
 | `name` | texte | oui | Nom, unique dans le projet (`R+1`). |
@@ -7102,7 +7648,7 @@ Sortie :
 | `elevation_mm` | nombre | oui | Altitude par rapport au zéro du projet, en mm. |
 | `mark_id` | texte | oui |  |
 
-Erreurs : `anchor_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+Erreurs : `anchor_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `view_not_found`.
 
 Schéma : [`commands/level_mark.create.schema.json`](commands/level_mark.create.schema.json)
 
@@ -16924,6 +17470,7 @@ Entrée :
 | `electrical_devices` | tableau de ElecDevice | oui |  |
 | `elevations` | tableau de Elevation | oui |  |
 | `finishes` | Finishes | oui |  |
+| `hvac` | tableau de HvacEquipment ou `null` | non | Équipements de chauffage et de ventilation du niveau (S19.1) ; absents d'un historique plus ancien, ils restent alors tels quels. |
 | `level_id` | texte | oui |  |
 | `object_layers` | objet | oui |  |
 | `objects` | tableau de PlacedObject | oui |  |

@@ -1653,26 +1653,51 @@
   },
   {
    "since": 73,
-   "id": "hang",
-   "command": "dormer.create",
+   "id": "hv",
+   "command": "hvac.place",
    "input": {
     "doc": "$ref:p.doc",
-    "roof_id": "$ref:roof.roof_id",
-    "plane_id": 2,
-    "kind": "gable",
+    "type": "radiator",
+    "host": {
+     "wall_id": "$ref:w.wall_ids.0"
+    },
     "position": [
-     4000,
-     5900
+     1500,
+     0
     ],
-    "width_mm": 1200,
-    "height_mm": 900,
-    "placement": "hanging",
-    "bay": {
-     "kind": "window",
-     "width_mm": 800,
-     "height_mm": 1500,
-     "sill_mm": 900
+    "props": {
+     "power_w": 1500
     }
+   }
+  },
+  {
+   "since": 73,
+   "id": "hz",
+   "command": "hvac.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "type": "underfloor_heating",
+    "host": {
+     "level_id": "$ref:l0.level_id"
+    },
+    "zone": [
+     [
+      300,
+      300
+     ],
+     [
+      1500,
+      300
+     ],
+     [
+      1500,
+      1500
+     ],
+     [
+      300,
+      1500
+     ]
+    ]
    }
   }
  ]

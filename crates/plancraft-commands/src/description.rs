@@ -23,13 +23,14 @@ use crate::project::Workspace;
 use crate::{CommandError, CommandInfo, Done, Mutation, Query, Registry};
 
 /// Catégories d'objets décrites comme équipements, dans l'ordre du texte.
-const EQUIPMENT: [&str; 6] = [
+const EQUIPMENT: [&str; 7] = [
     "plumbing",
     "furniture",
     "cabinet",
     "worktop",
     "appliance",
     "electrical",
+    "hvac",
 ];
 
 fn tr(lang: &str, key: &str, args: Value) -> String {

@@ -5,22 +5,18 @@
   // relâché, champ quitté, Entrée, ou un court silence au clavier. Annuler, enregistrer ou ouvrir
   // un autre projet l'écrit aussi, sans attendre. Sans lieu connu, un bouton mène au Terrain.
   import { onDestroy } from "svelte";
+  import { FIRST_DAY, FIRST_SUN, LAST_DAY, isDay } from "../site/site.js";
   import { latest } from "./latest.js";
 
   let { doc = undefined, view = null, idle = false, t, call, locate = () => {} } = $props();
 
-  /** Instant montré avant tout réglage : midi au solstice d'été. */
-  const DEFAULT = `${new Date().getFullYear()}-06-21T12:00`;
   const STEP_MIN = 5;
   /** Silence au clavier qui vaut fin du geste, en ms. */
   const QUIET_MS = 800;
-  /** Une année se tape chiffre à chiffre : 0002 n'est pas encore une date, 20260 n'en est plus. */
-  const FIRST_DAY = "1900-01-01";
-  const LAST_DAY = "2199-12-31";
 
   /** Instant réglé et pas encore enregistré ; `null` : aucun geste en cours. */
   let moving = $state(null);
-  let saved = $derived((view?.sun ?? DEFAULT).slice(0, 16));
+  let saved = $derived((view?.sun ?? FIRST_SUN.join("T")).slice(0, 16));
   let shown = $derived(moving ?? (view?.sun_preview ?? saved).slice(0, 16));
   /** Ni réglé ni en cours de réglage : la vue garde sa lumière par défaut. */
   let unset = $derived(!view?.sun && !view?.sun_preview && moving === null);
@@ -66,7 +62,7 @@
 
   function pickDay(e) {
     const day = e.currentTarget.value;
-    if (day.length === FIRST_DAY.length && day >= FIRST_DAY && day <= LAST_DAY && (unset || day !== date)) change(at(day, minutes));
+    if (isDay(day) && (unset || day !== date)) change(at(day, minutes));
   }
 
   // Onglet 3D fermé pendant un geste.
@@ -87,6 +83,7 @@
     {#if view.located}
       <input
         type="date"
+        class:blank={unset}
         value={unset ? "" : date}
         min={FIRST_DAY}
         max={LAST_DAY}

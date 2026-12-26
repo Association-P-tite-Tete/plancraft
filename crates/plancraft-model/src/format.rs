@@ -8,8 +8,8 @@ use crate::Project;
 /// migration testée dans [`MIGRATIONS`] (INV-9).
 pub const SCHEMA_VERSION: u32 = 73;
 
-/// Version 72 → 73 (S15.6) : pose (`placement`) et baie (`opening_id`) d'une lucarne, champs
-/// facultatifs ; un fichier v72 n'a rien à réécrire.
+/// Version 72 → 73 (S19.1) : équipements de chauffage et de ventilation (`levels[].hvac`),
+/// champ facultatif ; un fichier v72 n'a rien à réécrire.
 pub fn v72_to_v73(value: Value) -> Result<Value, FormatError> {
     Ok(value)
 }
