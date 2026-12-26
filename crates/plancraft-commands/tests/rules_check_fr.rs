@@ -192,12 +192,22 @@ fn escalier_de_logement_neuf() {
 fn sans_profil_annonce() {
     let mut t = T::townhouse();
     t.run("project.regulatory.set", json!({ "profile": null }));
+    // Avertissements généraux ; ceux repris d'un contrôle ont une `source`.
+    let general = |out: &Value| -> Vec<String> {
+        out["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|w| w["source"].is_null())
+            .map(|w| w["code"].as_str().unwrap().to_owned())
+            .collect()
+    };
     let out = t.run("checks.run", json!({}));
-    assert_eq!(codes(&out), ["profile_missing"]);
+    assert_eq!(general(&out), ["profile_missing"]);
     assert!(!of_rule(&out, STAIR).is_empty());
     t.run("project.regulatory.set", json!({ "profile": "renovation" }));
     let out = t.run("checks.run", json!({}));
-    assert_eq!(codes(&out), Vec::<&str>::new());
+    assert!(general(&out).is_empty(), "{out}");
     assert!(of_rule(&out, STAIR).is_empty());
 }
 
@@ -418,7 +428,7 @@ fn rien_d_evalue_est_annonce() {
     assert!(rest.contains(
         &json!({"rule_id": "fr.stairs.blondel", "status": "verified", "checked_by": "stair.check"})
     ));
-    assert!(rest.contains(&json!({"rule_id": "fr.electrical.rooms", "status": "unverified"})));
+    assert!(rest.contains(&json!({"rule_id": "fr.electrical.rooms", "status": "unverified", "checked_by": "elec.check"})));
     let run = t.run("checks.run", json!({}));
     assert_eq!(codes(&run), ["nothing_evaluated"]);
     assert_eq!(run["rules"]["not_evaluated"], out["not_evaluated"]);

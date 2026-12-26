@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Crée une lucarne (jacobine, rampante ou chien-assis) qui perce un pan de toiture.",
+  "description": "Crée une lucarne (jacobine, capucine, rampante ou chien-assis) qui perce un pan de toiture.",
   "errors": [
     "command_not_found",
     "doc_not_found",
@@ -28,6 +28,11 @@
           {
             "const": "reverse",
             "description": "Chien-assis : toit à un pan en pente inverse de celle du toit.",
+            "type": "string"
+          },
+          {
+            "const": "hip",
+            "description": "Capucine : toit à trois pans, une croupe au-dessus de la façade (S15.7).",
             "type": "string"
           }
         ]
@@ -58,7 +63,7 @@
       },
       "kind": {
         "$ref": "#/$defs/DormerKind",
-        "description": "`gable` (jacobine), `shed` (rampante) ou `reverse` (chien-assis).",
+        "description": "`gable` (jacobine), `shed` (rampante), `reverse` (chien-assis) ou `hip` (capucine).",
         "x-plancraft-mode": "simple"
       },
       "plane_id": {
@@ -85,7 +90,7 @@
         "x-plancraft-mode": "simple"
       },
       "slope_deg": {
-        "description": "Pente du toit de la lucarne, en degrés ; par défaut 45 (jacobine), un tiers du pan\n(rampante, 5 au moins) ou 15 (chien-assis).",
+        "description": "Pente du toit de la lucarne, en degrés ; par défaut 45 (jacobine, capucine), un tiers\ndu pan (rampante, 5 au moins) ou 15 (chien-assis).",
         "format": "double",
         "type": [
           "number",

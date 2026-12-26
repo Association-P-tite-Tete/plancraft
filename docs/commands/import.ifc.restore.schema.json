@@ -576,7 +576,7 @@
             "type": "array"
           },
           "slope_deg": {
-            "description": "Pente du toit de la lucarne, en degrés ; absente : 45° (jacobine), un tiers de celle du\npan (rampante), 15° (chien-assis).",
+            "description": "Pente du toit de la lucarne, en degrés ; absente : 45° (jacobine, capucine), un tiers de\ncelle du pan (rampante), 15° (chien-assis).",
             "format": "double",
             "type": [
               "number",
@@ -616,6 +616,11 @@
           {
             "const": "reverse",
             "description": "Chien-assis : toit à un pan en pente inverse de celle du toit.",
+            "type": "string"
+          },
+          {
+            "const": "hip",
+            "description": "Capucine : toit à trois pans, une croupe au-dessus de la façade (S15.7).",
             "type": "string"
           }
         ]

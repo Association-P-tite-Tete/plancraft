@@ -232,7 +232,12 @@ fn dormer(kind: DormerKind, plane: u32, at: Point, w: f64, h: f64) -> Dormer {
 #[test]
 fn req05_lucarnes() {
     let p = project(rect());
-    for kind in [DormerKind::Gable, DormerKind::Shed, DormerKind::Reverse] {
+    for kind in [
+        DormerKind::Gable,
+        DormerKind::Shed,
+        DormerKind::Reverse,
+        DormerKind::Hip,
+    ] {
         let mut r = roof(RoofShape::Gable);
         r.dormers
             .push(dormer(kind, 0, [5000.0, 800.0], 1200.0, 1400.0));
@@ -273,6 +278,73 @@ fn req05_lucarnes() {
     r.dormers
         .push(dormer(DormerKind::Shed, 0, [5000.0, 800.0], 1200.0, 3000.0));
     assert!(compute(&p, &p.levels[0], &r).unwrap().dormers.is_empty());
+}
+
+/// S15.7 : capucine 1200 × 1000 à trois pans : croupe au-dessus d'une façade rectangulaire, même
+/// pente partout, corps fermé au-dessus du pan, avec ou sans faîtage.
+#[test]
+fn s15_7_capucine() {
+    use plancraft_geom::roof::DormerPart;
+    use plancraft_geom::roof_skeleton::ArcKind;
+    let p = project(rect());
+    for (height, slope, expected, ridges) in [
+        (1000.0, None, 45.0_f64, 1),
+        (1000.0, Some(35.0), 35.0, 1),
+        // Trop basse et trop plate pour un faîtage : la croupe rejoint le pan avant.
+        (150.0, Some(10.0), 10.0, 0),
+    ] {
+        let mut r = roof(RoofShape::Gable);
+        let mut x = dormer(DormerKind::Hip, 0, [5000.0, 800.0], 1200.0, height);
+        x.slope_deg = slope;
+        r.dormers.push(x);
+        let g = compute(&p, &p.levels[0], &r).unwrap();
+        let d = &g.dormers[0];
+        let of = |k: DormerPart| d.faces.iter().filter(move |(q, _)| *q == k).map(|(_, f)| f);
+        let count = |k: ArcKind| d.lines.iter().filter(|(q, _)| *q == k).count();
+        assert_eq!((count(ArcKind::Hip), count(ArcKind::Ridge)), (2, ridges));
+        // Façade : la seule face verticale au nu, à quatre sommets.
+        let front: Vec<_> = of(DormerPart::Wall)
+            .filter(|f| f.iter().all(|q| (q[1] - 800.0).abs() < 1e-6))
+            .collect();
+        assert_eq!(front.len(), 1);
+        assert_eq!(front[0].len(), 4);
+        // Trois pans, tous à la pente demandée et tournés vers le haut.
+        let normal = |f: &[[f64; 3]]| {
+            let mut n = [0.0; 3];
+            for k in 0..f.len() {
+                let (a, b) = (f[k], f[(k + 1) % f.len()]);
+                n[0] += a[1] * b[2] - a[2] * b[1];
+                n[1] += a[2] * b[0] - a[0] * b[2];
+                n[2] += a[0] * b[1] - a[1] * b[0];
+            }
+            n
+        };
+        assert_eq!(of(DormerPart::Roof).count(), 3);
+        let mut plan = 0.0;
+        for f in of(DormerPart::Roof) {
+            let n = normal(f);
+            let got = n[0].hypot(n[1]).atan2(n[2]).to_degrees();
+            assert!((got - expected).abs() < 1e-6, "pente {got}");
+            plan += n[2] / 2.0;
+        }
+        // Vus de dessus, les trois pans couvrent juste le percement : ni trou, ni saillie.
+        let hole = plancraft_geom::signed_area(&d.footprint);
+        assert!((plan - hole).abs() < 1.0, "{plan} contre {hole}");
+        // Chaque arête est partagée par deux faces, ou posée sur le pan.
+        let key = |q: &[f64; 3]| q.map(|v| (v * 100.0).round() as i64);
+        let mut seen = std::collections::HashMap::new();
+        for f in of(DormerPart::Roof).chain(of(DormerPart::Wall)) {
+            for k in 0..f.len() {
+                let (a, b) = (f[k], f[(k + 1) % f.len()]);
+                let pair = (key(&a).min(key(&b)), key(&a).max(key(&b)));
+                seen.entry(pair).or_insert((0, a, b)).0 += 1;
+            }
+        }
+        for (n, a, b) in seen.values() {
+            let on = |q: &[f64; 3]| (g.top_at([q[0], q[1]]).unwrap() - q[2]).abs() < 1e-6;
+            assert!(*n == 2 || (*n == 1 && on(a) && on(b)), "{n} {a:?} {b:?}");
+        }
+    }
 }
 
 /// REQ-06 : fenêtre de toit 780 × 980 sur le pan nord : pan percé de 780 × 980 · cos α en plan.
@@ -543,4 +615,46 @@ fn toit_impossible_signale() {
     let g = compute(&p, &p.levels[0], &r).unwrap();
     assert!(g.simplified && !g.follows_outline);
     assert!(g.top_at([2500.0, 6500.0]).is_some());
+}
+
+/// S15.7/REQ-04 : à la limite où le faîtage de la capucine est de longueur nulle, l'arrondi ne
+/// laisse pas deux sommets confondus dans l'emprise : le pan est percé d'exactement son aire.
+#[test]
+fn s15_7_capucine_faitage_nul() {
+    let p = project(rect());
+    let steep = 1.8_f64.atan().to_degrees();
+    let half = 1.5_f64.atan().to_degrees();
+    let mut cases = vec![
+        (steep, None, 1500.0, 600.0),
+        (half, None, 1200.0, 300.0),
+        (75.0, Some(60.0), 1000.0, 1000.0),
+    ];
+    // Hauteur qui annule le faîtage, sur une grille de pentes et de largeurs.
+    for pitch in [50.0_f64, 55.0, 60.0, 65.0, 70.0, 75.0] {
+        for slope in [20.0_f64, 30.0, 40.0, 45.0] {
+            for width in [900.0, 1000.0, 1300.0, 1500.0, 1750.0] {
+                let rise = pitch.to_radians().tan() - slope.to_radians().tan();
+                cases.push((pitch, Some(slope), width, width / 2.0 * rise));
+            }
+        }
+    }
+    let plan = |f: &plancraft_geom::roof::RoofFacet| {
+        let ring: Vec<Point> = f.pts.iter().map(|q| [q[0], q[1]]).collect();
+        plancraft_geom::signed_area(&ring).abs()
+    };
+    for (pitch, slope, width, height) in cases {
+        let mut r = roof(RoofShape::Gable);
+        r.pitch_deg = pitch;
+        let mut x = dormer(DormerKind::Hip, 0, [5000.0, 800.0], width, height);
+        x.slope_deg = slope;
+        r.dormers.push(x);
+        let g = compute(&p, &p.levels[0], &r).unwrap();
+        let case = format!("pente {pitch}, lucarne {slope:?}, {width} × {height}");
+        assert_eq!(g.dormers.len(), 1, "{case}");
+        let hole = plancraft_geom::signed_area(&g.dormers[0].footprint).abs();
+        let gone = g.surface.iter().map(plan).sum::<f64>() - g.facets.iter().map(plan).sum::<f64>();
+        assert!((gone - hole).abs() < 1.0, "{case} : {gone} contre {hole}");
+        assert!(!g.covers([5000.0, 810.0]), "{case}");
+        assert!(!g.covers([5000.0, 800.0 + width / 4.0]), "{case}");
+    }
 }

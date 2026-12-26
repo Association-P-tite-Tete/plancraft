@@ -3,6 +3,7 @@
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use base64::Engine;
 use plancraft_commands::{ui_views::ViewKind, SystemEnv};
 use plancraft_desktop::{Desktop, Pointer};
 use plancraft_render::gpu::Adapter;
@@ -106,6 +107,35 @@ fn req02_req07_moities() {
         assert_eq!(both.len(), 800 * 600 * 4);
         assert_ne!(plan, both, "la 3D s'affiche à droite");
     }
+}
+
+/// La 3D à l'écran, dessinée sans passer par un PNG (#674), est celle de `view.render`, soleil en
+/// cours de réglage compris.
+#[test]
+fn image_3d_a_l_ecran_comme_view_render() {
+    let _g = gpu();
+    let dir = Dir::new("image-3d");
+    let (mut d, doc, _, _) = app(&dir);
+    let lieu = json!({ "lat": 47.0, "lon": 3.0 });
+    d.ui_call("site.set_location", lieu).unwrap();
+    let tab = json!({ "doc": doc, "view": { "kind": "3d" } });
+    d.execute("ui.views.open", tab).unwrap();
+    let mut seen = Vec::new();
+    for hour in ["08", "18"] {
+        let instant = format!("2026-06-21T{hour}:00");
+        let step = json!({ "doc": doc, "view_id": "3d", "sun_preview": instant });
+        d.ui_call("view.3d.mode", step).unwrap();
+        let Some(screen) = frame(&mut d) else { return };
+        let render = json!({ "doc": doc, "view": "3d", "width": 800, "height": 600 });
+        let out = d.execute("view.render", render).unwrap();
+        let png = base64::engine::general_purpose::STANDARD
+            .decode(out["png_base64"].as_str().unwrap())
+            .unwrap();
+        let image = plancraft_render::Image::from_png(&png).unwrap();
+        assert!(screen == image.rgba, "{hour} h");
+        seen.push(screen);
+    }
+    assert!(seen[0] != seen[1], "le soleil a tourné");
 }
 
 /// REQ-06 : glisser dans l'onglet 3D fait tourner la caméra, sans historique.

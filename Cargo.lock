@@ -3254,6 +3254,7 @@ dependencies = [
  "criterion",
  "flate2",
  "plancraft-commands",
+ "plancraft-desktop",
  "plancraft-geom",
  "plancraft-model",
  "plancraft-render",

@@ -209,6 +209,20 @@ fn s15_1_maison_en_l_en_3d() {
 fn s15_1_rendus() {
     let mut t = T::new("hip");
     t.dress();
+    views(&mut t, "s15-1");
+}
+
+/// S15.7/REQ-05 : la jacobine de la maison en L devenue capucine, dans les quatre vues.
+#[test]
+fn s15_7_rendus() {
+    let mut t = T::new("hip");
+    let (d1, _, _) = t.dress();
+    t.ok("dormer.update", json!({"dormer_id": d1, "kind": "hip"}));
+    views(&mut t, "s15-7");
+}
+
+/// 3D, plan de toiture, façade sud et coupe par la première lucarne, comparés aux références.
+fn views(t: &mut T, name: &str) {
     let cam = Camera3 {
         position: [16_000.0, -9_000.0, 10_000.0],
         target: [5000.0, 4000.0, 2500.0],
@@ -219,7 +233,7 @@ fn s15_1_rendus() {
             return;
         };
         let img = r.render_3d_with(t.project(), &View3d::default(), &cam, [640, 480], false);
-        reference(&img, "s15-1-3d");
+        reference(&img, &format!("{name}-3d"));
     }
     t.ok(
         "view.plan.set",
@@ -229,7 +243,7 @@ fn s15_1_rendus() {
         .render(json!({"view": "plan", "width": 600, "height": 500, "bbox": [-1000, -1000, 11000, 9000]}))
         .unwrap()
     {
-        reference(&img, "s15-1-plan-toiture");
+        reference(&img, &format!("{name}-plan-toiture"));
     }
     let south = t.ok(
         "elevation.create",
@@ -240,7 +254,7 @@ fn s15_1_rendus() {
         .render(json!({"view": south, "width": 600, "height": 400}))
         .unwrap()
     {
-        reference(&img, "s15-1-facade-sud");
+        reference(&img, &format!("{name}-facade-sud"));
     }
     let level = t.level.clone();
     let section = t.ok(
@@ -252,7 +266,7 @@ fn s15_1_rendus() {
         .render(json!({"view": section, "width": 600, "height": 400}))
         .unwrap()
     {
-        reference(&img, "s15-1-coupe");
+        reference(&img, &format!("{name}-coupe"));
     }
 }
 

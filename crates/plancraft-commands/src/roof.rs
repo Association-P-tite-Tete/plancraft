@@ -981,7 +981,7 @@ pub struct DormerCreateInput {
     pub roof_id: ProjectId,
     /// Numéro du côté qui porte le pan percé.
     pub plane_id: u32,
-    /// `gable` (jacobine), `shed` (rampante) ou `reverse` (chien-assis).
+    /// `gable` (jacobine), `shed` (rampante), `reverse` (chien-assis) ou `hip` (capucine).
     pub kind: DormerKind,
     /// Milieu du pied de la façade, en plan `[x, y]`.
     pub position: [f64; 2],
@@ -989,8 +989,8 @@ pub struct DormerCreateInput {
     pub width_mm: f64,
     /// Hauteur de la façade au-dessus du pan, en mm.
     pub height_mm: f64,
-    /// Pente du toit de la lucarne, en degrés ; par défaut 45 (jacobine), un tiers du pan
-    /// (rampante, 5 au moins) ou 15 (chien-assis).
+    /// Pente du toit de la lucarne, en degrés ; par défaut 45 (jacobine, capucine), un tiers
+    /// du pan (rampante, 5 au moins) ou 15 (chien-assis).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slope_deg: Option<f64>,
     /// Identifiant imposé (rejeu) ; par défaut un nouveau.

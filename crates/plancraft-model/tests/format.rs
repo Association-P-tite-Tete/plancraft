@@ -2034,12 +2034,12 @@ fn s24_19_desordre_rattache_v70() {
     );
 }
 
-/// S19.1 : équipements de chauffage et de ventilation, champ facultatif ; un fichier v71 n'a
+/// S19.1 : équipements de chauffage et de ventilation, champ facultatif ; un fichier v72 n'a
 /// rien à réécrire.
 #[test]
-fn s19_1_cvc_v72() {
-    let v71 = json!({"levels": [{"walls": []}]});
-    assert_eq!(plancraft_model::v71_to_v72(v71.clone()).unwrap(), v71);
+fn s19_1_cvc_v73() {
+    let v72 = json!({"levels": [{"walls": []}]});
+    assert_eq!(plancraft_model::v72_to_v73(v72.clone()).unwrap(), v72);
     let mut p = sample();
     assert!(
         serde_json::to_value(&p).unwrap()["levels"][0]
@@ -2741,4 +2741,19 @@ fn s06_9_textures_v71() {
     assert!(t.get("offset_mm").is_none(), "décalage nul omis");
     let v70 = json!({"levels": []});
     assert_eq!(plancraft_model::v70_to_v71(v70.clone()).unwrap(), v70);
+}
+
+/// S15.7 : lucarne capucine (format v72), relue à l'identique ; un fichier v71 n'a rien à
+/// réécrire.
+#[test]
+fn s15_7_capucine_v72() {
+    use plancraft_model::DormerKind;
+    let kind = serde_json::to_value(DormerKind::Hip).unwrap();
+    assert_eq!(kind, "hip");
+    assert_eq!(
+        serde_json::from_value::<DormerKind>(kind).unwrap(),
+        DormerKind::Hip
+    );
+    let v71 = json!({"levels": []});
+    assert_eq!(plancraft_model::v71_to_v72(v71.clone()).unwrap(), v71);
 }

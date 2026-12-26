@@ -7,7 +7,7 @@ order: 20
 ## Lire les résultats
 
 Dans **{{t:menu-view-panels}}**, le panneau **{{t:panel-checks-name}}** réunit tous les contrôles du
-projet : règles du pays, escaliers, évacuations et cuisine (`checks.run`). Les points sont groupés en
+projet : règles du pays, escaliers, évacuations, électricité et cuisine (`checks.run`). Les points sont groupés en
 erreurs, avertissements et conseils. La liste se met à jour quand vous modifiez le plan ; le choix
 **{{t:panel-checks-source}}** n'affiche qu'un seul contrôle.
 
@@ -22,6 +22,24 @@ Un clic sur un point sélectionne l'objet concerné, ouvre son niveau et le cadr
 Dépliez un point issu d'une règle pour lire son texte, sa source, sa version et sa date de
 vérification (`rules.explain`). La mention **{{t:checks-rule-unverified}}** signale une règle pas
 encore relue sur le texte officiel : vérifiez-la avant de vous y fier.
+
+## Installation électrique
+
+Dès qu'un appareil ou un tableau est dessiné, le panneau compare l'installation aux règles du
+logement en vigueur à la date du projet (`elec.check`) :
+
+- prises, points lumineux et commandes de chaque pièce, selon son usage et sa surface ;
+- circuit réservé à chaque gros appareil et aux prises de la cuisine ;
+- points, câble et disjoncteur de chaque circuit, différentiels du tableau.
+
+Ce qui n'a pas pu être contrôlé apparaît en conseil : pièce sans usage, tableau absent, prises et lampes
+sans circuit. Dans un séjour ouvert sur une cuisine, la limite entre les deux n'est pas dessinée : ses écarts sont des
+avertissements, à vérifier.
+
+Un interrupteur posé dans le couloir compte pour la pièce qu'il éclaire s'il est
+[relié](electricite.md) à sa lampe. Les volumes de la salle d'eau et les prises de communication ne sont pas contrôlés. Ces
+règles viennent de guides publics, pas du texte de la norme, et le panneau le rappelle en tête : faites valider l'installation par un
+électricien.
 
 ## Décence du logement
 
