@@ -164,8 +164,13 @@ struct Obstacle {
 }
 
 impl Obstacle {
-    /// Cache-t-il un appareil mural posé en `q` à `height` mm du sol ?
-    fn hides(&self, q: [f64; 2], height: f64) -> bool {
+    /// Cache-t-il un appareil mural posé en `q` à `height` mm du sol, sur une face tournée vers
+    /// `out` ? Un meuble tout entier de l'autre côté de la face est dans la pièce voisine.
+    fn hides(&self, q: [f64; 2], out: [f64; 2], height: f64) -> bool {
+        let ahead = |c: &[f64; 2]| (c[0] - q[0]) * out[0] + (c[1] - q[1]) * out[1] > 0.0;
+        if !self.corners.iter().any(ahead) {
+            return false;
+        }
         let [a, b, _, d] = self.corners;
         // Position de `q` le long d'un côté, marge comprise.
         let within = |e: [f64; 2]| {
@@ -294,7 +299,10 @@ impl<'a> Site<'a> {
         }
         let front = in_front(w, f, side, t);
         let ceiling = crate::elec::ceiling_at(self.level, self.flat, front);
-        let hidden = self.obstacles.iter().any(|o| o.hides(front, height));
+        let hidden = self
+            .obstacles
+            .iter()
+            .any(|o| o.hides(front, outward(f, side), height));
         (height <= ceiling.min(w.height) - HEADROOM && !hidden).then_some(Spot {
             wall_id: w.id,
             side,

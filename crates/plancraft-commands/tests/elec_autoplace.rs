@@ -564,3 +564,47 @@ fn reserves_dites() {
     let again = t.autoplace(json!({}));
     assert!(noted(&again, "bathroom_zones_unchecked").is_none());
 }
+
+/// Cloison mince : les bibliothèques de la chambre voisine ne prennent pas l'autre face.
+#[test]
+fn meubles_de_la_piece_voisine() {
+    for thickness in [50.0, 72.0] {
+        let mut t = T::new(7000.0, 3000.0, "bedroom");
+        t.door();
+        let l0 = t.l0.clone();
+        t.run(
+            "wall.create",
+            json!({"level_id": l0, "points": [[3500, 0], [3500, 3000]], "thickness": thickness}),
+        );
+        for r in t.run("room.list", json!({}))["rooms"].as_array().unwrap() {
+            t.run(
+                "room.update",
+                json!({"room_id": r["room_id"], "usage": "bedroom"}),
+            );
+        }
+        // Dans la chambre de droite, une bibliothèque sur toute la longueur de la cloison.
+        let x = 3500.0 + thickness / 2.0 + 150.0;
+        let id = t.run(
+            "library.place",
+            json!({"level_id": l0, "item_id": "bookcase", "point": [x, 1500], "rotation_deg": 270}),
+        )["object_id"]
+            .clone();
+        t.run(
+            "object.resize",
+            json!({"object_id": id, "size_mm": [2900, 300, 2000]}),
+        );
+        let out = t.autoplace(json!({"kinds": ["socket"]}));
+        assert_eq!(of_type(&out, "socket").len(), 6, "{thickness} : {out}");
+        assert!(noted(&out, "insufficient_wall_space").is_none());
+        // La cloison : libre à gauche, derrière la bibliothèque à droite.
+        let face = |side: f64| 3500.0 + side * thickness / 2.0;
+        let on = |t: &mut T, x: f64| {
+            t.devices()
+                .iter()
+                .filter(|d| (d["point"][0].as_f64().unwrap() - x).abs() < 1e-6)
+                .count()
+        };
+        assert!(on(&mut t, face(-1.0)) > 0, "face libre inutilisée");
+        assert_eq!(on(&mut t, face(1.0)), 0, "derrière la bibliothèque");
+    }
+}
