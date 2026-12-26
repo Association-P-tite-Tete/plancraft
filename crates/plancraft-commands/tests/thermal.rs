@@ -933,6 +933,18 @@ fn req04_fenetre_de_toit() {
     let got = floor_kinds(&r, &living)[1].1;
     assert!((got - (11.8 - plan)).abs() < 0.011, "{got}");
 
+    // À rotation ou à projection, fermée ou ouverte, elle compte comme une fixe (S15.8).
+    let fixed = t.report();
+    for operation in ["pivot", "top_hung"] {
+        for open_deg in [0, 45] {
+            t.run(
+                "roof_window.update",
+                json!({"window_id": window, "operation": operation, "open_deg": open_deg}),
+            );
+            assert_eq!(t.report(), fixed, "{operation} {open_deg}");
+        }
+    }
+
     // Un niveau de combles non chauffé s'intercale : la fenêtre n'éclaire plus le séjour.
     t.run(
         "room.set_heated",

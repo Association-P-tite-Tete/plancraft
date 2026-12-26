@@ -1769,6 +1769,24 @@
     ],
     "heated": false
    }
+  },
+  {
+   "since": 76,
+   "id": "rwp",
+   "command": "roof_window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "plane_id": 2,
+    "position": [
+     2200,
+     4800
+    ],
+    "width_mm": 780,
+    "height_mm": 980,
+    "operation": "pivot",
+    "open_deg": 30
+   }
   }
  ]
 }

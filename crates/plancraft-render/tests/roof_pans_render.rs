@@ -622,3 +622,72 @@ fn lucarne_en_retrait_au_dessus_d_une_baie_basse() {
         assert_eq!(seen(&t, 5600.0, 2900.0).1, "glass", "fenêtre du mur, {y}");
     }
 }
+
+/// S15.8/REQ-04, REQ-07 : une fenêtre fixe, une à projection et une à rotation, fermées puis
+/// ouvertes ; cadre distinct du vitrage en 3D, un symbole par type en plan.
+#[test]
+fn s15_8_ouvertures() {
+    let mut t = T::new("gable");
+    let roof = t.roof.clone();
+    let mut ids = Vec::new();
+    for (x, op) in [(2000, "fixed"), (4000, "top_hung"), (6000, "pivot")] {
+        let w = t.ok(
+            "roof_window.place",
+            json!({"roof_id": roof, "plane_id": 0, "position": [x, 1300], "width_mm": 1140, "height_mm": 1180, "operation": op}),
+        );
+        ids.push(w["window_id"].as_str().unwrap().to_owned());
+    }
+    let s3 = scene_3d(t.project(), &View3d::default());
+    for id in &ids {
+        for c in ["frame", "glass"] {
+            assert!(
+                s3.parts
+                    .iter()
+                    .any(|p| &p.object_id.to_string() == id && p.category == c),
+                "{id} {c}"
+            );
+        }
+    }
+    let shot = |t: &T, name: &str| {
+        let cam = Camera3 {
+            position: [7500.0, -5_000.0, 5_500.0],
+            target: [4000.0, 1300.0, 3200.0],
+            fov_deg: 45.0,
+        };
+        if let Some(mut r) = gpu::open(Adapter::Auto) {
+            let img = r.render_3d_with(t.project(), &View3d::default(), &cam, [640, 480], false);
+            reference(&img, name);
+        }
+    };
+    shot(&t, "s15-8-3d-fermees");
+    for id in &ids[1..] {
+        t.ok(
+            "roof_window.update",
+            json!({"window_id": id, "open_deg": 30}),
+        );
+    }
+    shot(&t, "s15-8-3d-ouvertes");
+    t.ok(
+        "view.plan.set",
+        json!({"view_id": "plan", "style_id": "toiture"}),
+    );
+    if let Some(img) = t
+        .render(
+            json!({"view": "plan", "width": 600, "height": 300, "bbox": [500, -500, 7500, 3000]}),
+        )
+        .unwrap()
+    {
+        reference(&img, "s15-8-plan-toiture");
+    }
+    let south = t.ok(
+        "elevation.create",
+        json!({"kind": "facade", "direction": "south", "scale": 50}),
+    )["view_ids"][0]
+        .clone();
+    if let Some(img) = t
+        .render(json!({"view": south, "width": 800, "height": 500}))
+        .unwrap()
+    {
+        reference(&img, "s15-8-facade-sud");
+    }
+}

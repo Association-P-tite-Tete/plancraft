@@ -360,6 +360,8 @@ fn req06_fenetre_de_toit() {
         position: [5000.0, 6000.0],
         width: 780.0,
         height: 980.0,
+        operation: Default::default(),
+        open_deg: None,
     });
     let g = compute(&p, &p.levels[0], &r).unwrap();
     assert_eq!(g.windows.len(), 1);

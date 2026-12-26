@@ -322,6 +322,7 @@
     "roof.update",
     "roof_window.delete",
     "roof_window.place",
+    "roof_window.update",
     "room.detect",
     "room.list",
     "room.restore",
