@@ -1336,6 +1336,42 @@ fn extension_effacee_dans_un_angle() {
     assert_eq!(warned(&r, "thermal_room_open").len(), 1);
 }
 
+/// Garage effacé entre trois murs de la maison : sa pièce, non chauffée, reste comptée, et le rapport
+/// le dit.
+#[test]
+fn garage_efface_dans_le_creux_d_un_u() {
+    let mut t = T::new();
+    let level = t.run(
+        "level.create",
+        json!({"name": "Annexe", "kind": "storey", "elevation": 2700, "storey_height": 2700, "floor_thickness": 200}),
+    )["level_id"]
+        .clone();
+    t.run(
+        "wall.create",
+        json!({"level_id": level, "closed": true, "thickness": 200, "points": [
+            [-100, -100], [11300, -100], [11300, 6000], [7200, 6000],
+            [7200, 2000], [4000, 2000], [4000, 6000], [-100, 6000]]}),
+    );
+    let front = t.run(
+        "wall.create",
+        json!({"level_id": level, "points": [[4000, 6000], [7200, 6000]], "thickness": 200}),
+    )["wall_ids"]
+        .clone();
+    let garage = t.run("room.list", json!({}))["rooms"]
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap()["room_id"]
+        .clone();
+    t.run("room.update", json!({"room_id": garage, "usage": "garage"}));
+    assert!(warned(&t.report(), "thermal_room_unclosed").is_empty());
+    t.run("edit.delete", json!({"ids": front}));
+    let r = t.report();
+    let w = warned(&r, "thermal_room_unclosed");
+    assert_eq!(w.len(), 1, "{}", r["warnings"]);
+    assert_eq!(w[0]["params"]["room_id"], garage);
+}
+
 /// Jeu dans le tracé (un mur raccourci) : la pièce reste comptée. Niveau sans aucun mur (pièces
 /// importées seules) : la pièce compte pour ses planchers.
 #[test]

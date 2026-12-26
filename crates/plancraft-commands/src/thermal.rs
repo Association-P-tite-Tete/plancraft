@@ -744,7 +744,7 @@ pub struct ReportOutput {
     /// les résistances superficielles fournies ne sont pas vérifiées ; `thermal_data_missing` (paroi
     /// ou menuiserie sans donnée), `thermal_resistance_thickness` (une résistance donnée sans
     /// épaisseur sert à plusieurs épaisseurs du même matériau), `thermal_room_open` (pièce que des
-    /// démolitions ouvrent, ou dont presque tous les murs ont disparu : comptée comme l'extérieur), `thermal_room_unclosed` (pièce chauffée
+    /// démolitions ouvrent, ou dont presque tous les murs ont disparu : comptée comme l'extérieur), `thermal_room_unclosed` (pièce
     /// déjà ouverte dans le dessin : comptée avec son dernier contour).
     pub warnings: Vec<Warning>,
 }
@@ -868,8 +868,7 @@ pub fn report(p: &Project, level_id: Option<ProjectId>) -> ReportOutput {
             let kept = kept(r);
             let code = match kept {
                 false => "thermal_room_open",
-                true if is_heated(p, before, r) => "thermal_room_unclosed",
-                true => return true,
+                true => "thermal_room_unclosed",
             };
             let params = [("room_id", r.id.to_string()), ("name", r.name.clone())];
             open.push((level.id, warning(code, &params)));
