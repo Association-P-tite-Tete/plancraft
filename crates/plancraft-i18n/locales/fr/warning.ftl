@@ -64,3 +64,5 @@ warning-ventilation-open-bedroom = { $lot ->
        *[other] Lot { $lot } : aucune chambre
     } : { $rooms } compte pour une pièce principale. Un séjour ouvert sur une chambre compte pour deux, avec des débits plus élevés.
 warning-ventilation-rooms-without-lot = Pièces hors lot, non contrôlées : { $rooms }. Rattachez-les à leur logement.
+warning-ventilation-no-dwelling = Aucun logement à contrôler : toutes les pièces sont dans des lots d'un autre type.
+warning-ventilation-room-open = La pièce « { $name } » n'a plus tous ses murs : sa ventilation n'est pas contrôlée. Si elle est conservée, dessinez les murs qui la ferment.

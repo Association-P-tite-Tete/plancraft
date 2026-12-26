@@ -488,7 +488,7 @@ fn chambre_d_une_extension_effacee() {
     for k in ["findings", "dwellings"] {
         assert_eq!(after[k], before[k]);
     }
-    assert_eq!(warned(&after, "thermal_room_open").len(), 1);
+    assert_eq!(warned(&after, "ventilation_room_open").len(), 1);
 }
 
 fn warned<'a>(out: &'a Value, code: &str) -> Vec<&'a Value> {
@@ -584,7 +584,11 @@ fn rien_de_controle_en_silence() {
     t.run("phase.demolish", json!({"object_ids": [front]}));
     let out = t.check();
     assert_eq!(out["dwellings"][0]["main_rooms"], 1);
-    assert_eq!(warned(&out, "thermal_room_open").len(), 3, "{out}");
+    assert_eq!(warned(&out, "ventilation_room_open").len(), 3, "{out}");
+    // Un autre lot demandé n'a que faire de ces pièces.
+    let lot = t.run("lot.create", json!({"number": "1", "kind": "dwelling"}))["lot_id"].clone();
+    let out = t.run("ventilation.check", json!({"lot_id": lot}));
+    assert!(warned(&out, "ventilation_room_open").is_empty());
 }
 
 /// Deux salles d'eau en T3 : la salle de bains prend 30, l'autre 15, quel que soit leur ordre ; entre
@@ -647,6 +651,47 @@ fn chaque_logement_a_part() {
     t.room_mut("wc").lot_id = None;
     let out = t.check();
     assert_eq!(warned(&out, "ventilation_rooms_without_lot").len(), 1);
+}
+
+/// Un lot de logement encore vide n'éteint pas le contrôle ; un projet sans logement le dit ; deux
+/// pièces du même nom se distinguent par leur niveau.
+#[test]
+fn lot_vide_et_projet_sans_logement() {
+    let mut t = T::new();
+    t.remove("vent_wc");
+    let before = t.check();
+    assert_eq!(before["findings"][0]["key"], "extract_missing");
+    let kind = |t: &mut T, n: &str, kind: &str| {
+        t.run("lot.create", json!({"number": n, "kind": kind}))["lot_id"].clone()
+    };
+    let empty = kind(&mut t, "1", "dwelling");
+    assert_eq!(t.check(), before);
+
+    // Demandé, le lot vide répond pour lui seul, sans les pièces ouvertes d'ailleurs.
+    let one = t.run("ventilation.check", json!({"lot_id": empty}));
+    assert_eq!(
+        one["dwellings"],
+        json!([{"lot_id": empty, "main_rooms": 0}])
+    );
+
+    let shop = kind(&mut t, "2", "professional");
+    let all: Vec<String> = t.rooms.values().cloned().collect();
+    t.run("lot.assign_rooms", json!({"lot_id": shop, "room_ids": all}));
+    let out = t.check();
+    assert_eq!(out["dwellings"], json!([]));
+    assert_eq!(warned(&out, "ventilation_no_dwelling").len(), 1);
+
+    let mut t = T::new();
+    for r in ["bed1", "bed2"] {
+        t.usage(r, Value::Null);
+        t.room_mut(r).name = "Chambre".into();
+    }
+    let level = t.ws.docs[&t.doc].project.levels[0].name.clone();
+    let out = t.check();
+    assert_eq!(
+        warned(&out, "ventilation_usage_undefined")[0]["params"]["rooms"],
+        format!("Chambre ({level}), Chambre ({level})")
+    );
 }
 
 /// Logement d'une pièce : la salle de bains sans bouche passe si le WC contigu porte la sortie

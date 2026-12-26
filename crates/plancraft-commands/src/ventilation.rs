@@ -127,8 +127,9 @@ pub struct CheckOutput {
     /// contrôle n'a pas pu lire : `ventilation_usage_undefined` (pièces sans usage),
     /// `ventilation_no_main_room`, `ventilation_no_kitchen`, `ventilation_open_bedroom` (séjour sans
     /// chambre : ouvert sur une chambre, il compterait pour deux pièces),
-    /// `ventilation_rooms_without_lot`, `thermal_room_open` et `thermal_room_unclosed` (pièces
-    /// ouvertes, comme dans `thermal.report`).
+    /// `ventilation_rooms_without_lot`, `ventilation_no_dwelling` (toutes les pièces sont dans des
+    /// lots d'un autre type), `ventilation_room_open` (pièce ouverte, non contrôlée) et
+    /// `thermal_room_unclosed` (contrôlée avec son dernier contour).
     pub warnings: Vec<Warning>,
     /// Logements contrôlés.
     pub dwellings: Vec<DwellingOutput>,
@@ -236,6 +237,7 @@ fn dwellings(p: &Project, lot: Option<ProjectId>) -> Vec<Dwelling<'_>> {
         Some(id) => l.id == id,
         None => l.kind == LotKind::Dwelling,
     };
+    // Un lot créé mais encore vide ne remplace pas les pièces hors lot.
     let mut out: Vec<Dwelling> = p
         .lots
         .iter()
@@ -244,33 +246,66 @@ fn dwellings(p: &Project, lot: Option<ProjectId>) -> Vec<Dwelling<'_>> {
             lot: Some(l),
             rooms: of(Some(l.id)),
         })
+        .filter(|d| !d.rooms.is_empty() || lot.is_some())
         .collect();
-    if out.is_empty() {
+    let rest = of(None);
+    if out.is_empty() && !rest.is_empty() {
         out.push(Dwelling {
             lot: None,
-            rooms: of(None),
+            rooms: rest,
         });
     }
-    out.retain(|d| !d.rooms.is_empty() || lot.is_some());
     out
 }
 
-fn names<'a>(rooms: impl Iterator<Item = &'a &'a Room>) -> String {
-    rooms
-        .map(|r| r.name.as_str())
-        .collect::<Vec<_>>()
-        .join(", ")
+/// Nom d'une pièce, avec son niveau quand une autre porte le même.
+fn label(p: &Project, room: &Room) -> String {
+    let same = |l: &&Level| l.rooms.iter().any(|r| r.id == room.id);
+    let all = p.levels.iter().flat_map(|l| &l.rooms);
+    match p.levels.iter().find(same) {
+        Some(l) if all.filter(|r| r.name == room.name).count() > 1 => {
+            format!("{} ({})", room.name, l.name)
+        }
+        _ => room.name.clone(),
+    }
+}
+
+fn names<'a>(p: &Project, rooms: impl Iterator<Item = &'a &'a Room>) -> String {
+    rooms.map(|r| label(p, r)).collect::<Vec<_>>().join(", ")
+}
+
+/// Pièces ouvertes du lot demandé (de tout le projet sans lot) : celle qui n'existe plus dans l'état
+/// projeté n'est pas contrôlée, celle qui était déjà ouverte l'est avec son dernier contour.
+fn open_rooms(p: &Project, lot: Option<ProjectId>, open: Vec<Warning>) -> Vec<Warning> {
+    let mut out = Vec::new();
+    for w in open {
+        let id = w.params.get("room_id").and_then(|v| v.as_str());
+        let mut rooms = p.levels.iter().flat_map(|l| &l.rooms);
+        let Some(room) = rooms.find(|r| Some(r.id.to_string().as_str()) == id) else {
+            continue;
+        };
+        if lot.is_some() && room.lot_id != lot {
+            continue;
+        }
+        let code = match w.code.as_str() {
+            "thermal_room_open" => "ventilation_room_open",
+            other => other,
+        };
+        let params = [("room_id", room.id.to_string()), ("name", label(p, room))];
+        out.push(warning(code, &params));
+    }
+    out
 }
 
 /// Ce que le contrôle ne peut pas savoir du logement : usages absents, cuisine introuvable, aucune
 /// pièce principale, séjour qui sert peut-être aussi de chambre.
-fn doubts(d: &Dwelling<'_>, main_rooms: usize, warnings: &mut Vec<Warning>) {
+fn doubts(p: &Project, d: &Dwelling<'_>, main_rooms: usize, warnings: &mut Vec<Warning>) {
     let lot = d.lot.map_or("none".to_owned(), |l| l.number.clone());
     let mut warn = |code: &str, rooms: String| {
         warnings.push(warning(code, &[("lot", lot.clone()), ("rooms", rooms)]));
     };
     let has = |u: RoomUsage| d.rooms.iter().any(|r| r.usage == Some(u));
-    let unset = names(d.rooms.iter().filter(|r| r.usage.is_none()));
+    let unset = names(p, d.rooms.iter().filter(|r| r.usage.is_none()));
     if !unset.is_empty() {
         warn("ventilation_usage_undefined", unset);
     }
@@ -285,7 +320,7 @@ fn doubts(d: &Dwelling<'_>, main_rooms: usize, warnings: &mut Vec<Warning>) {
             .rooms
             .iter()
             .filter(|r| r.usage == Some(RoomUsage::Living));
-        warn("ventilation_open_bedroom", names(living));
+        warn("ventilation_open_bedroom", names(p, living));
     }
 }
 
@@ -338,6 +373,7 @@ fn beside<'a>(level: &'a Level, w: &Wall, f: &WallFrame, t: f64) -> [Option<&'a 
 /// projeté : une porte démolie ne compte pas (E16), ni la pièce d'une extension démolie ou effacée.
 pub fn check(p: &Project, refs: &Referential, lot: Option<ProjectId>) -> CheckOutput {
     let (project, open) = crate::thermal::projected(p);
+    let open = open_rooms(p, lot, open.into_iter().map(|x| x.1).collect());
     let p = &project;
     let mut out = CheckOutput {
         rule_ids: Vec::new(),
@@ -348,7 +384,11 @@ pub fn check(p: &Project, refs: &Referential, lot: Option<ProjectId>) -> CheckOu
     let principles = rule(p, refs, "principles");
     let rates = rule(p, refs, "extract_rates");
     let all = dwellings(p, lot);
-    if all.is_empty() && open.is_empty() {
+    if all.is_empty() {
+        out.warnings.extend(open);
+        if p.levels.iter().any(|l| !l.rooms.is_empty()) {
+            out.warnings.push(warning("ventilation_no_dwelling", &[]));
+        }
         return out;
     }
     for (r, name) in [(&principles, "principles"), (&rates, "extract_rates")] {
@@ -368,7 +408,7 @@ pub fn check(p: &Project, refs: &Referential, lot: Option<ProjectId>) -> CheckOu
     if principles.is_none() && rates.is_none() {
         return out;
     }
-    out.warnings.extend(open.into_iter().map(|x| x.1));
+    out.warnings.extend(open);
     let vents = vents(p);
     for d in &all {
         let main_rooms = d.rooms.iter().filter(|r| is_main(r.usage)).count();
@@ -376,7 +416,7 @@ pub fn check(p: &Project, refs: &Referential, lot: Option<ProjectId>) -> CheckOu
             lot_id: d.lot.map(|l| l.id),
             main_rooms,
         });
-        doubts(d, main_rooms, &mut out.warnings);
+        doubts(p, d, main_rooms, &mut out.warnings);
         let shared = match (&principles, main_rooms) {
             (Some(r), 1) => shared_outlets(p, r, &d.rooms, &vents),
             _ => BTreeSet::new(),
@@ -396,9 +436,12 @@ pub fn check(p: &Project, refs: &Referential, lot: Option<ProjectId>) -> CheckOu
     // Des lots de logement existent : une pièce à vivre ou humide restée hors lot n'est pas lue.
     if lot.is_none() && all.iter().any(|d| d.lot.is_some()) {
         let rooms: Vec<&Room> = p.levels.iter().flat_map(|l| &l.rooms).collect();
-        let left = names(rooms.iter().filter(|r| {
-            r.lot_id.is_none() && (r.usage.is_none() || is_main(r.usage) || is_wet(r.usage))
-        }));
+        let left = names(
+            p,
+            rooms.iter().filter(|r| {
+                r.lot_id.is_none() && (r.usage.is_none() || is_main(r.usage) || is_wet(r.usage))
+            }),
+        );
         if !left.is_empty() {
             let params = [("rooms", left)];
             out.warnings

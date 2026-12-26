@@ -64,3 +64,5 @@ warning-ventilation-open-bedroom = { $lot ->
        *[other] Unit { $lot }: no bedroom
     }: { $rooms } counts as one main room. A living room open onto a bedroom counts as two, with higher airflows.
 warning-ventilation-rooms-without-lot = Rooms outside any unit, not checked: { $rooms }. Assign them to their dwelling.
+warning-ventilation-no-dwelling = No dwelling to check: every room belongs to a unit of another type.
+warning-ventilation-room-open = Room “{ $name }” no longer has all its walls: its ventilation is not checked. If it is kept, draw the walls that close it.
