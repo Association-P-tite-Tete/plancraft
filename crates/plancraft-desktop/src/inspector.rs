@@ -48,6 +48,9 @@ pub struct Field {
     pub choices: Vec<Choice>,
     /// `false` : valeur composée, montrée seulement.
     pub editable: bool,
+    /// La commande accepte `null` : le réglage peut s'effacer.
+    #[serde(skip)]
+    pub nullable: bool,
 }
 
 /// Formulaire d'un objet.
@@ -154,6 +157,9 @@ fn field(name: &str, prop: &Value, defs: &Value, value: Option<&Value>) -> Field
         maximum: num("maximum"),
         exclusive_minimum: exclusive.is_some(),
         choices,
+        nullable: prop["type"]
+            .as_array()
+            .is_some_and(|t| t.iter().any(|t| t == "null")),
     }
 }
 

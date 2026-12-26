@@ -263,7 +263,10 @@ pub fn refusal(
         }
     }
     let show = |v: f64| match length {
-        true => plancraft_commands::view::format_length(v, unit, lang),
+        // « 20 cm » plutôt que « 20,0 cm » : le message tient dans une barre étroite.
+        true => plancraft_commands::view::format_length(v, unit, lang)
+            .replacen(",0 ", " ", 1)
+            .replacen(".0 ", " ", 1),
         false if lang == "fr" => v.to_string().replace('.', ","),
         false => v.to_string(),
     };

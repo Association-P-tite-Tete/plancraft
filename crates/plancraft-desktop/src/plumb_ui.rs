@@ -11,6 +11,8 @@ use plancraft_model::{PipeNetwork, PlacedObject, Project, ProjectId};
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 
+use crate::commandbar;
+
 /// Commande des outils de sanitaires.
 pub const FIXTURE: &str = "plumb.fixture.place";
 /// Commande de l'outil Réseau.
@@ -319,25 +321,25 @@ impl crate::Desktop {
         if ![SLOPE, START_Z].contains(&name) || self.gesture_of(PIPE).is_none() {
             return Ok(false);
         }
-        let v = match value {
-            Value::Null => None,
-            Value::String(s) if s.trim().is_empty() => None,
-            Value::String(s) => match s.trim().replace(',', ".").parse::<f64>() {
-                Ok(v) => Some(v),
-                Err(_) => {
-                    // Nombre seul : la pente en %, la hauteur en mm.
-                    let field = self.plumb_fields().into_iter().find(|f| f.name == name);
-                    let refused = field.and_then(|f| self.refused(&f, value, false));
+        let Some(field) = self.plumb_fields().into_iter().find(|f| f.name == name) else {
+            return Ok(false);
+        };
+        // La pente en %, la hauteur dans l'unité du projet, comme les autres longueurs.
+        let v = match commandbar::convert(Some(&field), value.clone(), self.length_unit()) {
+            None => None,
+            Some(v) => match v.as_f64() {
+                Some(v) => Some(v),
+                None => {
+                    let refused = self.refused(&field, &v, commandbar::is_length(&field));
                     return Err(refused.unwrap_or_else(|| {
                         self.ui_error(
                             "invalid_input",
                             "commandbar-invalid-length",
-                            json!({ "text": s }),
+                            json!({ "text": value }),
                         )
                     }));
                 }
             },
-            v => v.as_f64(),
         };
         if let crate::Tool::Gesture(t) = &mut self.tool {
             match v {
@@ -363,6 +365,7 @@ impl crate::Desktop {
             exclusive_minimum: false,
             choices: Vec::new(),
             editable: true,
+            nullable: true,
         };
         vec![
             field(SLOPE, "plumb-tool-slope"),

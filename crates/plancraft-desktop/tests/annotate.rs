@@ -351,6 +351,21 @@ fn appli_cote_posee_se_choisit() {
     let o = d.execute("object.get", o).unwrap();
     assert_eq!(o["object"]["computed"]["value"], 4000.0, "{o}");
     d.set_property("override_text", json!("4 m env.")).unwrap();
+    // Champ vidé : la valeur mesurée revient.
+    d.set_property("override_text", json!("")).unwrap();
+    let get = json!({ "doc": doc, "object_id": cote });
+    let o = d.execute("object.get", get).unwrap();
+    assert!(o["object"]["properties"]["override_text"].is_null(), "{o}");
+    d.set_property("override_text", json!("4 m env.")).unwrap();
+
+    // Autour de la cote, rien n'est tracé : le mur garde ses clics, le vide reste vide.
+    draw(&mut d);
+    let diagonal = [2000.0, line[0][1] / 2.0];
+    for (at, want) in [([2000.0, 0.0], json!([w])), (diagonal, json!([]))] {
+        click(&mut d, at);
+        let s = d.execute("selection.get", json!({ "doc": doc })).unwrap();
+        assert_eq!(s["object_ids"], want, "{at:?}");
+    }
 
     // Un outil qui touche la cote vise le mur qu'elle mesure.
     draw(&mut d);

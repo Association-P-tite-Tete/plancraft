@@ -120,6 +120,11 @@ pub const UI_PREFIXES: &[&str] = &[
     "elec-panel-equipment-",
     "room-usage-",
     "opening-kind-",
+    // Listes de la barre de commande : toit, lucarne, trémie, raccord.
+    "roof-shape-",
+    "dormer-kind-",
+    "slab-opening-usage-",
+    "plumb-connection-",
     "plumb-fixture-kind-",
     "lot-kind-",
     "defect-kind-",
@@ -2454,6 +2459,8 @@ impl Desktop {
             },
             None => (Vec::new(), 0),
         };
+        let mut fields = fields;
+        fields.extend(self.plumb_fields());
         let lengths: Vec<String> = fields
             .iter()
             .filter(|f| commandbar::is_length(f))
@@ -2511,8 +2518,6 @@ impl Desktop {
             Tool::Annotate(t) => Some(t.hint().to_owned()),
             _ => None,
         };
-        let mut fields = fields;
-        fields.extend(self.plumb_fields());
         let defaults = self.wall_defaults(at.command.as_deref());
         let placeholders = fields
             .iter()
@@ -4227,6 +4232,14 @@ impl Desktop {
             message: i18n::translate(&self.lang, "inspector-empty", &Default::default()),
             path: None,
         })?;
+        // Texte vidé : le réglage s'efface, là où la commande le permet.
+        let nullable = |f: &inspector::Field| f.name == field && f.nullable;
+        let value = match value {
+            Value::String(s) if s.trim().is_empty() && form.fields.iter().any(nullable) => {
+                Value::Null
+            }
+            v => v,
+        };
         let input = inspector::update_input(&doc, &form, field, value);
         self.execute(&form.command, input)
     }

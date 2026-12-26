@@ -61,7 +61,9 @@
   // La valeur d'une longueur porte déjà son unité : « (mm) » serait faux dans un projet en cm.
   const tip = (f) => bar.help?.[f.name] ?? f.description;
   const fieldName = (f) => {
-    const name = label(t, `inspector-field-${f.name.replace(".", "-")}`, tip(f) || f.name);
+    const common = label(t, `inspector-field-${f.name.replace(".", "-")}`, tip(f) || f.name);
+    // Nom propre à la commande, là où le nom commun dirait autre chose.
+    const name = label(t, `inspector-field-${String(bar.command).replaceAll(".", "-")}-${f.name}`, common);
     return bar.lengths.includes(f.name) ? name.replace(/\s*\(mm\)$/, "") : name;
   };
 
@@ -327,7 +329,7 @@
   .param select { max-width: 9em; }
   .quit { flex: none; min-width: 30px; min-height: 34px; justify-content: center; border-radius: var(--radius-large); }
   .found { display: flex; gap: var(--space-s); margin: 0; padding: 0; list-style: none; }
-  .error { flex: 0 1 auto; max-width: 55%; max-height: 34px; margin: 0; overflow-y: auto; color: var(--bar-text); line-height: 17px; white-space: normal; }
+  .error { flex: 0 1 auto; max-width: 55%; max-height: 51px; margin: 0; overflow-y: auto; color: var(--bar-text); line-height: 17px; white-space: normal; }
   /* Vue moyenne : « Demander » se réduit à son icône pendant qu'un outil est en main. */
   @container (max-width: 62rem) {
     .active .ask .name { display: none; }
@@ -342,6 +344,9 @@
     .square { min-width: 30px; padding: var(--space-xs); justify-content: center; }
     .square .name, .current, .leave { display: none; }
     .band { min-width: 0; }
+    /* Le message prend la place des réglages, qui reviennent quand on le ferme. */
+    .bar:has(.error) .band { display: none; }
+    .error { flex: 1 1 0; max-width: none; }
     .more { width: 16px; }
     .bar:not(.active) .search { flex: 1 1 0; width: 0; }
     .active .search:focus-within { width: 8em; }

@@ -7,11 +7,13 @@ import { translator, valueLabel } from "./lib/i18n.js";
 
 const root = resolve(process.cwd(), "../../..");
 const read = (path) => readFileSync(resolve(root, path), "utf8");
+/** Seules ces clés arrivent dans l'interface : un texte hors de cette liste y resterait inconnu. */
+const PREFIXES = [...read("crates/plancraft-desktop/src/lib.rs").match(/pub const UI_PREFIXES[^=]*= &\[([\s\S]*?)\n\];/)[1].matchAll(/^\s*"([^"]+)",/gm)].map((m) => m[1]);
 const catalogue = (lang) =>
   Object.fromEntries(
     ["inspector", "opening", "elec", "plumb", "room", "kitchen", "lot", "defect", "roof", "dormer", "slab", "tool"].flatMap((domain) =>
       [...read(`crates/plancraft-i18n/locales/${lang}/${domain}.ftl`).matchAll(/^([a-z][\w-]*) = (.*)$/gm)].map((m) => [m[1], m[2]]),
-    ),
+    ).filter(([key]) => PREFIXES.some((p) => key.startsWith(p))),
   );
 /** Valeurs des listes fermées d'un champ `p` du schéma `input`. */
 function choices(input, p) {

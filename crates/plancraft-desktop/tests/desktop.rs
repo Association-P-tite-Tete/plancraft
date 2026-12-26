@@ -787,21 +787,23 @@ fn barre_saisie_refusee_en_clair() {
         (
             "fr",
             [
-                "Épaisseur : tapez une longueur, comme 20,0 cm.",
-                "Épaisseur : plus de 0,0 cm.",
-                "Section du fil (mm²) : tapez un nombre, comme 10.",
-                "Rangées de modules : tapez un nombre entier, comme 3.",
-                "Pente (%) : tapez un nombre, comme 10.",
+                "Épaisseur : une longueur, comme 20 cm.",
+                "Épaisseur : plus de 0 cm.",
+                "Section du fil (mm²) : un nombre, comme 10.",
+                "Rangées de modules : un nombre entier, comme 3.",
+                "Pente (%) : un nombre, comme 10.",
+                "Hauteur de départ : une longueur, comme 20 cm.",
             ],
         ),
         (
             "en",
             [
-                "Thickness: type a length, such as 20.0 cm.",
-                "Thickness: more than 0.0 cm.",
-                "Wire size (mm²): type a number, such as 10.",
-                "Module rows: type a whole number, such as 3.",
-                "Slope (%): type a number, such as 10.",
+                "Thickness: a length, such as 20 cm.",
+                "Thickness: more than 0 cm.",
+                "Wire size (mm²): a number, such as 10.",
+                "Module rows: a whole number, such as 3.",
+                "Slope (%): a number, such as 10.",
+                "Start height: a length, such as 20 cm.",
             ],
         ),
     ];
@@ -822,8 +824,15 @@ fn barre_saisie_refusee_en_clair() {
             refuse("circuit", "section_mm2", "gros"),
             refuse("panel", "rows", "1,5"),
             refuse("plumb-network", "slope_pct", "abc"),
+            refuse("plumb-network", "start_z", "abc"),
         ];
         assert_eq!(got, want);
+        // La hauteur de départ se lit dans l'unité du projet, comme les autres longueurs.
+        d.set_tool_param("start_z", json!("25")).unwrap();
+        let bar = d.command_bar().unwrap();
+        let z = bar.fields.iter().find(|f| f.name == "start_z").unwrap();
+        assert_eq!(z.value, json!(250.0));
+        assert!(bar.lengths.contains(&z.name) && bar.display.contains_key(&z.name));
     }
 }
 

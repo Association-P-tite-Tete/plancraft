@@ -168,11 +168,20 @@ fn scene_outlines(scene: &Scene, level: Option<ProjectId>, ids: &[ProjectId]) ->
         .filter(|it| !label(it))
         .map(|it| it.object_id)
         .collect();
+    // Surligné, le texte d'une cote serait illisible : ses traits suffisent à la montrer.
+    let lines: BTreeSet<ProjectId> = scene
+        .items
+        .iter()
+        .filter(shown)
+        .filter(|it| it.category == "dimension")
+        .map(|it| it.object_id)
+        .collect();
     scene
         .items
         .iter()
         .filter(shown)
         .filter(|it| !(label(it) && own.contains(&it.object_id)))
+        .filter(|it| !(it.category == "text" && lines.contains(&it.object_id)))
         .filter(|it| {
             it.text.is_none() && ![DIMENSION_START, DIMENSION_END].contains(&it.category.as_str())
         })
