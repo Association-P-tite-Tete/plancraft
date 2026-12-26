@@ -9,6 +9,8 @@
 //! ([`follow_walls`]). Un plancher chauffant est une zone au sol. La pièce se déduit de la
 //! position à chaque lecture ([`room_of`]).
 
+use std::collections::BTreeSet;
+
 use plancraft_geom::WallFrame;
 use plancraft_model::{
     HvacEquipment, HvacKind, HvacMount, Level, Project, ProjectId, WallSide, WallType,
@@ -26,8 +28,11 @@ use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry}
 const ROOM_PROBE: f64 = 10.0;
 /// Plus grande dimension admise d'un équipement, en mm.
 pub const MAX_SIZE: f64 = 20_000.0;
-/// Plus grande coordonnée admise, en mm (10 km).
-pub const MAX_COORDINATE: f64 = 1e7;
+/// Plus grande coordonnée saisie, en mm : 20 000 km, au-delà des projections nationales, pour les
+/// plans importés en coordonnées brutes.
+pub const MAX_COORDINATE: f64 = 2e10;
+/// Plus grande hauteur de pose, en mm.
+pub const MAX_ELEVATION: f64 = 1e6;
 
 // --- Catalogue -------------------------------------------------------------------------------
 
@@ -220,13 +225,23 @@ pub fn room_of(level: &Level, types: &[WallType], e: &HvacEquipment) -> Option<P
         .map(|r| r.id)
 }
 
-/// Remet chaque équipement accroché sur la face de son mur ; un équipement dont le mur a disparu
+/// Remet chaque équipement accroché de `only` (tous sans elle) sur la face de son mur ; un équipement dont le mur a disparu
 /// reste en place, sans accroche. Rend vrai si l'un d'eux a changé.
-pub(crate) fn settle(level: &mut Level, types: &[WallType]) -> bool {
+pub(crate) fn settle(
+    level: &mut Level,
+    types: &[WallType],
+    only: Option<&BTreeSet<ProjectId>>,
+) -> bool {
     let mut items = std::mem::take(&mut level.hvac);
     let mut changed = false;
     for e in items.iter_mut() {
-        let Some(a) = e.wall.clone() else { continue };
+        let Some(a) = e
+            .wall
+            .clone()
+            .filter(|_| only.is_none_or(|s| s.contains(&e.id)))
+        else {
+            continue;
+        };
         let before = e.clone();
         match level.walls.iter().find(|w| w.id == a.wall_id) {
             Some(w) => {
@@ -299,7 +314,7 @@ pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, I
                 }
             }
             if !prev.is_some_and(|pl| !types_changed && pl.walls == level.walls) {
-                changed |= settle(level, &types);
+                changed |= settle(level, &types, None);
             }
             if !changed {
                 continue;
@@ -423,9 +438,26 @@ struct At {
     wall: Option<plancraft_model::ElecAnchor>,
 }
 
-/// Coordonnées finies et à portée de dessin.
-fn in_range(q: &[f64; 2]) -> bool {
-    q.iter().all(|v| v.abs() <= MAX_COORDINATE)
+/// Coordonnées finies.
+fn finite(q: &[f64; 2]) -> bool {
+    q.iter().all(|v| v.is_finite())
+}
+
+/// Coordonnées données par l'appelant, à portée de dessin. Celles déjà au projet ne se contrôlent
+/// pas : un équipement déplacé au loin doit rester modifiable.
+fn check_given(
+    command: &str,
+    position: Option<[f64; 2]>,
+    zone: Option<&[[f64; 2]]>,
+) -> Result<(), CommandError> {
+    let near = |q: &[f64; 2]| q.iter().all(|v| v.abs() <= MAX_COORDINATE);
+    if !position.iter().all(near) {
+        return Err(invalid(command, "/position"));
+    }
+    if !zone.unwrap_or_default().iter().all(near) {
+        return Err(invalid(command, "/zone"));
+    }
+    Ok(())
 }
 
 impl Props {
@@ -535,7 +567,7 @@ fn build(
     let zone = if spec.kind == HvacKind::UnderfloorHeating {
         let zone = spec.zone.unwrap_or_default();
         if zone.len() < 3
-            || !zone.iter().all(in_range)
+            || !zone.iter().all(finite)
             || area(&zone) < 1.0
             || !plancraft_geom::slabs::is_simple(&zone)
         {
@@ -557,7 +589,7 @@ fn build(
     };
     let point = if zone.is_empty() {
         let p = spec.position.ok_or_else(|| invalid(command, "/position"))?;
-        if !in_range(&p) {
+        if !finite(&p) {
             return Err(invalid(command, "/position"));
         }
         p
@@ -577,7 +609,7 @@ fn build(
     };
     if spec
         .elevation
-        .is_some_and(|z| !(0.0..=MAX_COORDINATE).contains(&z) || mount == HvacMount::Ceiling)
+        .is_some_and(|z| !(0.0..=MAX_ELEVATION).contains(&z) || mount == HvacMount::Ceiling)
     {
         return Err(invalid(command, "/elevation"));
     }
@@ -675,7 +707,8 @@ pub struct PlaceInput {
     /// Largeur, profondeur et hauteur en mm ; par défaut celles du type.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<[f64; 3]>,
-    /// Contour de la zone d'un plancher chauffant, en mm (au moins 3 points).
+    /// Contour de la zone d'un plancher chauffant, en mm (au moins 3 points, sans répéter le
+    /// premier à la fin).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub zone: Option<Vec<[f64; 2]>>,
     /// Puissance, débit ou volume selon le type (REQ-03).
@@ -739,6 +772,7 @@ impl Mutation<Workspace> for HvacPlace {
         input: PlaceInput,
         ws: &mut Workspace,
     ) -> Result<Done<PlaceOutput>, CommandError> {
+        check_given(Self::NAME, input.position, input.zone.as_deref())?;
         let fresh = ws.new_id();
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let id = input.equipment_id.unwrap_or(fresh);
@@ -836,6 +870,7 @@ impl Mutation<Workspace> for HvacUpdate {
         ws: &mut Workspace,
     ) -> Result<Done<PlaceOutput>, CommandError> {
         let p = &mut ws.doc_mut(&input.doc)?.project;
+        check_given(Self::NAME, input.position, input.zone.as_deref())?;
         let (li0, ei) =
             find(p, input.equipment_id).ok_or_else(|| equipment_not_found(input.equipment_id))?;
         let cur = p.levels[li0].hvac[ei].clone();

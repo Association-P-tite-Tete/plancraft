@@ -36,6 +36,8 @@
 
   const show = (ids) => call("view.visibility.set", { view_id: PLAN, trades: ids });
   const name = (id) => t(`views-trade-${id.replaceAll("_", "-")}`);
+  // Le filtre Eau montre aussi le chauffage et la ventilation (S19.1) : son infobulle le dit.
+  const about = (id) => (id === "water" ? t("views-trade-water-hint") : name(id));
 
   /** Tous les métiers, et les objets masqués un à un dans l'arbre (S24.22). */
   function everything() {
@@ -77,7 +79,7 @@
         class="one"
         aria-pressed={trade.visible}
         aria-label={name(trade.id)}
-        title={idle ? t("views-trades-idle") : `${name(trade.id)}. ${t("views-trades-hint")}`}
+        title={idle ? t("views-trades-idle") : `${about(trade.id)}. ${t("views-trades-hint")}`}
         style:--trade={tradeColor(trade.id)}
         disabled={disabled || idle}
         data-trade-toggle={trade.id}

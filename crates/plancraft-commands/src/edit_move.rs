@@ -461,7 +461,8 @@ fn apply(
             (e.wall, e.rotation_deg) = (Some(a.clone()), *r);
         }
     }
-    crate::hvac::settle(l, &types);
+    // Les équipements non choisis suivent leur mur après la commande (`hvac::follow_walls`).
+    crate::hvac::settle(l, &types, Some(&set));
     detached.retain(|id| !kept.contains_key(id));
     Ok(detached)
 }

@@ -751,7 +751,10 @@ fn saisies_refusees() {
     let host = json!({"level_id": l0});
     let zone = json!([[0, 0], [1000, 0], [1000, 1000], [0, 1000]]);
     for (input, path) in [
-        (json!({"type": "boiler", "position": [1e9, 0]}), "/position"),
+        (
+            json!({"type": "boiler", "position": [1e11, 0]}),
+            "/position",
+        ),
         (
             json!({"type": "boiler", "position": [0, 0], "size": [1e6, 100, 100]}),
             "/size",
@@ -775,4 +778,71 @@ fn saisies_refusees() {
         assert_eq!((e.code.as_str(), e.path.as_str()), ("invalid_input", path));
     }
     assert!(t.equipment().is_empty());
+}
+
+/// Calques de la plomberie et de l'électricité verrouillés : un mur qui porte un radiateur et une
+/// prise se déplace quand même, ils le suivent, et l'annulation passe ; choisi lui-même, le radiateur est refusé.
+#[test]
+fn mur_deplace_calque_verrouille() {
+    let mut t = T::new();
+    let (bottom, l0) = (t.bottom.clone(), t.l0.clone());
+    t.run(
+        "elec.place",
+        json!({"level_id": l0, "kind": "socket", "wall_id": bottom, "point": [2000, 0]}),
+    );
+    let id = t.run(
+        "hvac.place",
+        json!({"type": "radiator", "host": {"wall_id": bottom}, "position": [1000, 0]}),
+    )["equipment_id"]
+        .clone();
+    let start = t.equipment();
+    let layers = t.run("layer.list", json!({}));
+    for l in layers["layers"].as_array().unwrap() {
+        if l["default_for"] == "plumbing" || l["default_for"] == "electrical" {
+            t.run(
+                "layer.update",
+                json!({"layer_id": l["layer_id"], "locked": true}),
+            );
+        }
+    }
+    t.run("edit.move", json!({"ids": [bottom], "vector": [0, -500]}));
+    let r = t.item(&id);
+    assert!(close(&r["point"], 1000.0, -500.0), "{r}");
+    assert_eq!(r["wall_id"], json!(bottom));
+    t.run("history.undo", json!({}));
+    assert_eq!(t.equipment(), start);
+    let e = t
+        .exec("edit.move", json!({"ids": [id], "vector": [100, 0]}))
+        .unwrap_err();
+    assert_eq!(e.code, "layer_locked");
+}
+
+/// Plan importé en coordonnées brutes (Lambert, en mm) : pose sur un mur lointain ; un équipement
+/// amené au loin reste modifiable.
+#[test]
+fn coordonnees_lointaines() {
+    let mut t = T::new();
+    let l0 = t.l0.clone();
+    let (x, y) = (854_222_670.0, 6_693_204_220.0);
+    let wall = t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": [[x, y], [x + 4000.0, y]], "thickness": 200}),
+    )["wall_ids"][0]
+        .clone();
+    let r = t.run(
+        "hvac.place",
+        json!({"type": "radiator", "host": {"wall_id": wall}, "position": [x + 1000.0, y + 100.0]}),
+    );
+    assert_eq!(r["wall_id"], wall);
+    let far = t.run(
+        "hvac.place",
+        json!({"type": "extract_vent", "host": {"level_id": l0}, "position": [0, 0]}),
+    )["equipment_id"]
+        .clone();
+    t.run("edit.move", json!({"ids": [far], "vector": [3e10, 0]}));
+    t.run(
+        "hvac.update",
+        json!({"equipment_id": far, "props": {"airflow_m3h": 75}}),
+    );
+    assert_eq!(t.item(&far)["airflow_m3h"], 75.0);
 }

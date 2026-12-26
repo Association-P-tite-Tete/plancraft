@@ -234,7 +234,7 @@
         "x-plancraft-mode": "simple"
       },
       "zone": {
-        "description": "Contour de la zone d'un plancher chauffant, en mm (au moins 3 points).",
+        "description": "Contour de la zone d'un plancher chauffant, en mm (au moins 3 points, sans répéter le\npremier à la fin).",
         "items": {
           "items": {
             "format": "double",
