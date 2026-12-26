@@ -908,6 +908,30 @@ fn rooms_hash(level: &Level) -> u64 {
     h.finish()
 }
 
+/// Toitures dont dépendent des murs du niveau, avec les murs qui les portent : celles que suivent
+/// des murs attachés (S03.10), où qu'elles soient, et celles qui ont une lucarne pendante (S15.6).
+/// `None` si aucun mur n'en dépend.
+fn wall_roofs_hash(p: &Project, level: &Level) -> Option<u64> {
+    let mut h = DefaultHasher::new();
+    let mut any = false;
+    for l in &p.levels {
+        let used = |r: &&plancraft_model::Roof| {
+            level.roof_attachments.iter().any(|a| a.roof_id == r.id)
+                || (l.id == level.id
+                    && r.dormers
+                        .iter()
+                        .any(|d| d.placement == plancraft_model::DormerPlacement::Hanging))
+        };
+        let roofs: Vec<_> = l.roofs.iter().filter(used).collect();
+        if !roofs.is_empty() {
+            any = true;
+            hash_of(&(l.elevation, roofs, &l.walls), &mut h);
+        }
+    }
+    hash_of(&level.roof_attachments, &mut h);
+    any.then(|| h.finish())
+}
+
 /// Toutes les lignes du projet, par le cache.
 pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
     let c = Ctx { p, rules };
@@ -944,12 +968,14 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
     for level in &p.levels {
         let rooms = rooms_hash(level);
         let plan = walls_plan_hash(level);
+        let wall_roofs = wall_roofs_hash(p, level);
         let lvl = |h: &mut DefaultHasher| hash_of(&(level.id, level.elevation), h);
         for w in &level.walls {
             let k = key(&|h| {
                 lvl(h);
                 hash_of(w, h);
                 rooms.hash(h);
+                wall_roofs.hash(h);
                 hash_of(&p.lots, h);
             });
             cached(w.id, k, &|| wall_lines(&c, level, w), &mut out);

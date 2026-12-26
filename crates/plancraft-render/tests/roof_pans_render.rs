@@ -326,6 +326,18 @@ fn s15_6_pendante_en_une_commande() {
             reference(&img, name);
         }
     }
+    // Façade coupée en deux murs sous la lucarne : même image, sans trait ni bout de débord.
+    let wall = t.walls[0].clone();
+    t.ok("wall.split", json!({"wall_id": wall, "at": 2350}));
+    for (x, z) in [(2400.0, 2800.0), (2500.0, 2800.0), (2400.0, 2450.0)] {
+        assert_eq!(seen(&t, x, z).1, "wall", "{x} {z}");
+    }
+    if let Some(img) = t
+        .render(json!({"view": south, "width": 600, "height": 400}))
+        .unwrap()
+    {
+        reference(&img, "s15-6-facade-sud");
+    }
 }
 
 /// Finitions de la toiture en 3D (S06.7, S15.1) : la couverture affectée au toit colore les pans
