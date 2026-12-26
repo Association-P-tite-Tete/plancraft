@@ -343,9 +343,9 @@ celui où il a été rangé, sinon le calque par défaut de sa catégorie, cré�
 protégé. La visibilité d'un calque se règle par vue ; le verrou vaut pour tout le projet : toute
 commande qui modifierait, supprimerait ou créerait un objet d'un calque verrouillé est refusée
 avec `layer_locked` (contrôle commun du registre, après la commande et avant le recalcul des
-pièces). Quand un mur est déplacé, ce qui y est accroché le suit même sous un calque verrouillé ;
-le couper ou en faire le symétrique (`wall.split`, `edit.mirror`) reste refusé si un équipement de
-chauffage ou de ventilation verrouillé doit changer de place. Une commande acceptée s'annule
+pièces). Quand un mur est déplacé, coupé, raccordé, prolongé ou retourné, ce qui y est accroché le
+suit même sous un calque verrouillé ; choisi seul, il reste protégé, et raccourcir le mur au-delà de
+lui est refusé, car il glisserait avec le bout du mur. Une commande acceptée s'annule
 toujours. Toutes les commandes de calques s'annulent par `layer.restore`.
 
 ## layer.create
@@ -3403,7 +3403,7 @@ identifiant du projet sont communs. 10 variantes au plus, principale comprise.
 
 ## variant.switch
 
-- En bref : entrée `{doc, variant_id}` ; sortie `{variant_id}` ; inverse : `variant.switch` vers la variante d'avant
+- En bref : entrée `{doc, variant_id, back?}` ; sortie `{variant_id}` ; inverse : `variant.switch` vers la variante d'avant, avec `back` : suivi des variantes et ordre des éléments remis à l'identique (rien n'y est gardé des variantes que la bascule ne touche pas)
 - La variante devient celle qui est montrée et éditée ; les pièces et planchers sont recalculés si ses murs diffèrent
 - Story : S13.3
 
@@ -3415,7 +3415,7 @@ identifiant du projet sont communs. 10 variantes au plus, principale comprise.
 
 ## variant.restore
 
-- En bref : entrée `{doc, variant, index, activate}` ; sortie `{variant_id}` ; inverse : `variant.delete`
+- En bref : entrée `{doc, variant, index, activate, back?}` ; sortie `{variant_id}` ; inverse : `variant.delete`
 - Annulation de `variant.delete` : remet la variante avec ses différences, à son rang, et la remet courante si elle l'était
 - Story : S13.3
 

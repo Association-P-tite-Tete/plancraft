@@ -85,7 +85,7 @@ pub struct Registry<C> {
 /// Contrôle commun à toutes les commandes modifiantes, avant leur suite : reçoit le contexte
 /// d'avant et celui d'après ; une erreur annule la commande (par exemple un objet d'un calque
 /// verrouillé modifié, S01.5/REQ-06).
-pub type Guard<C> = fn(&C, &C) -> Result<(), CommandError>;
+pub type Guard<C> = fn(&str, &C, &C) -> Result<(), CommandError>;
 
 /// Suite d'une commande modifiante réussie, dans la même opération d'historique : reçoit le
 /// contexte d'avant et celui d'après (modifiable) et l'inverse de la commande ; rend l'inverse
@@ -291,7 +291,7 @@ impl<C: Clone + 'static> Registry<C> {
                 let mut work = ctx.clone();
                 let (output, mut inverse, recorded) = run(input, &mut work)?;
                 if let Some(guard) = self.guard {
-                    guard(ctx, &work)?;
+                    guard(entry.name, ctx, &work)?;
                 }
                 if let Some(after) = self.after_mutation {
                     inverse = after(ctx, &mut work, inverse);

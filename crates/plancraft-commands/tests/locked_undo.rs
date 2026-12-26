@@ -190,7 +190,26 @@ fn commande_acceptee_toujours_annulable() {
                     json!({"wall_id": w, "end": [5000, 1234.5]}),
                 ),
                 ("mur supprimé", "edit.delete", json!({"ids": [w]})),
+                (
+                    "mur coupé avant l'élément",
+                    "wall.split",
+                    json!({"wall_id": w, "at": 1000}),
+                ),
+                (
+                    "mur retourné",
+                    "edit.mirror",
+                    json!({"ids": [w], "axis": [[0, 0], [100, 900]], "copy": false}),
+                ),
+                (
+                    "mur et élément retournés",
+                    "edit.mirror",
+                    json!({"ids": [w, item], "axis": [[0, 0], [100, 900]], "copy": false}),
+                ),
             ] {
+                // Un meuble de cuisine ne se retourne pas lui-même, verrouillé ou non.
+                if kind == "cabinet" && what == "mur et élément retournés" {
+                    continue;
+                }
                 check(what, start().round_trip(name, input));
             }
             // Mur en biais déplacé, puis coupé : les deux s'annulent dans l'ordre.
@@ -246,5 +265,140 @@ fn element_glisse_puis_mur_deplace() {
         t.lock();
         t.round_trip("edit.move", json!({"ids": [w], "vector": [17.7, 91.3]}))
             .unwrap_or_else(|e| panic!("{kind} : {e}"));
+    }
+}
+
+/// Mur prolongé par son départ : l'accroche se décale, l'élément verrouillé reste où il est.
+#[test]
+fn mur_prolonge_par_son_depart() {
+    for kind in KINDS {
+        let mut t = T::new(kind);
+        let l0 = t.project().levels[0].id;
+        let target = t.run(
+            "wall.create",
+            json!({"level_id": l0, "points": [[-800, -2000], [-800, 2000]], "thickness": 100}),
+        )["wall_ids"][0]
+            .clone();
+        t.lock();
+        let w = t.wall.clone();
+        t.round_trip(
+            "wall.extend",
+            json!({"wall_id": w, "to_wall_id": target, "end": "start"}),
+        )
+        .unwrap_or_else(|e| panic!("{kind} : {e}"));
+    }
+}
+
+/// Morceaux d'un mur raccordés : l'élément verrouillé reste où il est, sur le mur réuni.
+#[test]
+fn murs_raccordes() {
+    for kind in KINDS {
+        let mut t = T::new(kind);
+        let w = t.wall.clone();
+        t.run("wall.split", json!({"wall_id": w, "at": 1000}));
+        let halves: Vec<_> = t.project().levels[0].walls.iter().map(|w| w.id).collect();
+        t.lock();
+        for ids in [[halves[0], halves[1]], [halves[1], halves[0]]] {
+            t.round_trip("wall.join", json!({"wall_ids": ids}))
+                .unwrap_or_else(|e| panic!("{kind} : {e}"));
+            t.run("history.undo", json!({}));
+        }
+    }
+}
+
+/// Mur raccourci au-delà de l'élément verrouillé, par un bout ou par l'autre : refusé, l'élément
+/// ne glisse pas. Raccourci sans l'atteindre, ou élément libre : accepté.
+#[test]
+fn mur_raccourci_au_dela_de_l_element() {
+    for kind in KINDS {
+        for (end, across, locked, ok) in [
+            ("end", 700.0, true, false),
+            ("end", 700.0, false, true),
+            ("end", 3500.0, true, true),
+            ("start", 3500.0, true, false),
+            ("start", 3500.0, false, true),
+            ("start", 700.0, true, true),
+        ] {
+            let mut t = T::new(kind);
+            let l0 = t.project().levels[0].id;
+            let target = t.run(
+                "wall.create",
+                json!({"level_id": l0, "points": [[across, -3000], [across, 6000]], "thickness": 100}),
+            )["wall_ids"][0]
+                .clone();
+            if locked {
+                t.lock();
+            }
+            let input = json!({"wall_id": t.wall, "to_wall_id": target, "end": end});
+            let what = format!("{kind}, {end}, {across}, verrouillé {locked}");
+            if ok {
+                t.round_trip("wall.extend", input)
+                    .unwrap_or_else(|e| panic!("{what} : {e}"));
+            } else {
+                let before = t.project();
+                let e = t.exec("wall.extend", input).expect_err(&what);
+                assert_eq!(e.code, "layer_locked", "{what}");
+                assert!(t.project() == before, "{what}");
+            }
+        }
+    }
+}
+
+/// Élément posé au bout de son mur : un mur raccourci ne l'emmène pas non plus.
+#[test]
+fn element_au_bout_du_mur() {
+    let mut t = T::new("electrical");
+    let (w, l0) = (t.wall.clone(), t.project().levels[0].id);
+    let shorten = |t: &mut T, x: i32| {
+        let target = t.run(
+            "wall.create",
+            json!({"level_id": l0, "points": [[x, -3000], [x, 6000]], "thickness": 100}),
+        )["wall_ids"][0]
+            .clone();
+        t.exec(
+            "wall.extend",
+            json!({"wall_id": w, "to_wall_id": target, "end": "end"}),
+        )
+    };
+    // Sans verrou, l'appareil recule avec le bout du mur.
+    shorten(&mut t, 900).unwrap();
+    let l = &t.project().levels[0];
+    let anchor = l.electrical_devices[0].wall.as_ref().unwrap();
+    assert!((anchor.offset - l.walls[0].length()).abs() < 0.05);
+    t.lock();
+    assert_eq!(shorten(&mut t, 600).unwrap_err().code, "layer_locked");
+}
+
+/// `edit.restore` appelé directement avec un état fabriqué ne contourne pas le verrou, même quand
+/// le mur bouge aussi.
+#[test]
+fn etat_fabrique_refuse() {
+    for (kind, list) in KINDS
+        .iter()
+        .zip(["electrical_devices", "hvac", "objects", "cabinets"])
+    {
+        let mut t = T::new(kind);
+        let mut p = serde_json::to_value(t.project()).unwrap();
+        let mut l = p["levels"][0].take();
+        l["walls"][0]["end"][0] = json!(4101.3);
+        l[list][0]["wall"]["offset"] = json!(300.0);
+        let or = |v: &Value, empty: Value| if v.is_null() { empty } else { v.clone() };
+        let mut state = json!({"level_id": l["id"], "walls": l["walls"],
+            "room_counter": or(&l["room_counter"], json!(0)), "layers": p["layers"],
+            "object_layers": or(&p["object_layers"], json!({})),
+            "finishes": or(&p["finishes"], json!({})), "hvac": or(&l["hvac"], json!([]))});
+        for k in ["rooms", "objects", "electrical_devices", "cabinets"] {
+            state[k] = or(&l[k], json!([]));
+        }
+        for k in ["electrical_links", "wall_types", "materials"] {
+            state[k] = or(&p[k], json!([]));
+        }
+        // Le même état passe sans verrou : seul le verrou l'arrête ensuite.
+        t.run("edit.restore", state.clone());
+        t.run("history.undo", json!({}));
+        t.lock();
+        state["layers"] = serde_json::to_value(t.project().layers).unwrap();
+        let e = t.exec("edit.restore", state).expect_err(kind);
+        assert_eq!(e.code, "layer_locked", "{kind}");
     }
 }
