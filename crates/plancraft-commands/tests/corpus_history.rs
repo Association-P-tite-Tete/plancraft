@@ -1,19 +1,59 @@
-//! Historique des projets témoins du format (`tests/corpus/format`) : tout annuler aboutit
-//! toujours, tout rétablir aussi, et recommencer rend le même projet. Le projet rétabli n'est pas
-//! comparé au fichier : une commande enregistrée par une version ancienne se rejoue avec les
-//! suites automatiques d'aujourd'hui (découpe d'évier qui suit le mur, par exemple).
+//! Historique des projets témoins du format (`tests/corpus/format`) : tout annuler rend le projet
+//! de départ de l'historique, tout rétablir rend le projet du fichier. Les seuls écarts admis
+//! sont nommés ici, et ne valent que pour d'anciens formats.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use plancraft_commands::{registry, Env, IoError, Workspace};
-use serde_json::json;
+use plancraft_model::Project;
+use serde_json::{json, Value};
 
-/// Premier format dont l'historique garde l'identifiant de chaque calque créé.
+/// Premier format dont l'historique garde l'identifiant de chaque calque créé : avant lui,
+/// rétablir s'arrête à la première commande qui cite un de ces calques.
 const LAYER_IDS: u32 = 65;
-/// Premier format dont l'historique garde les remarques telles que créées.
-const ISSUES: u32 = 76;
+
+/// Écarts connus après avoir tout annulé, laissés par l'historique tel qu'il a été écrit.
+fn forgive_undone(version: u32, base: &mut Project, empty: &mut Project) {
+    // Vues prédéfinies réglées par la migration, sans opération dans l'historique.
+    if (18..=32).contains(&version) {
+        base.views = empty.views.clone();
+    }
+    // L'annulation de `import.model` n'enlevait pas la ressource du modèle.
+    if (42..=76).contains(&version) {
+        assert!(empty.assets.len() <= 1, "v{version}");
+        empty.assets = base.assets.clone();
+    }
+}
+
+/// Écarts connus après avoir tout rétabli.
+fn forgive_redone(version: u32, file: &mut Project, redone: &mut Project) {
+    // Identifiants et dates des signalements, date de copie des prix : pas notés jusque-là.
+    if version <= 76 {
+        assert_eq!(file.issues.len(), redone.issues.len(), "v{version}");
+        redone.issues = file.issues.clone();
+        for (a, b) in file.prices.iter().zip(&mut redone.prices) {
+            b.copied_on = a.copied_on.clone();
+        }
+    }
+    for (a, b) in file.levels.iter().zip(&mut redone.levels) {
+        // Depuis le format 76, la découpe d'un évier suit le doublage du mur.
+        if version <= 75 {
+            for (a, b) in a.worktops.iter().zip(&mut b.worktops) {
+                for (a, b) in a.cutouts.iter().zip(&mut b.cutouts) {
+                    b.center = a.center;
+                }
+            }
+        }
+        // Contour des pièces arrondi autrement.
+        if version == 65 {
+            for (a, b) in a.rooms.iter().zip(&mut b.rooms) {
+                b.polygon = a.polygon.clone();
+            }
+        }
+    }
+}
 
 struct TestEnv(AtomicU64);
 impl Env for TestEnv {
@@ -34,7 +74,7 @@ impl Env for TestEnv {
 fn tout_annuler_puis_retablir() {
     let reg = registry();
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/corpus/format");
-    let mut failed = Vec::new();
+    let (mut failed, mut wrong) = (Vec::new(), Vec::new());
     let mut seen = 0;
     for version in 1..=plancraft_model::SCHEMA_VERSION {
         let path = dir.join(format!("v{version:02}.plancraft"));
@@ -49,6 +89,8 @@ fn tout_annuler_puis_retablir() {
             .output["doc"]
             .clone();
         let name = doc.as_str().unwrap().to_owned();
+        let mut file = ws.docs[&name].project.clone();
+        let mut base = ws.docs[&name].history.base().clone();
         // Répète la commande jusqu'à ce qu'il n'y ait plus rien à faire.
         let mut all = |command: &str, end: &str| loop {
             match reg.execute(command, json!({ "doc": doc }), &mut ws) {
@@ -60,29 +102,30 @@ fn tout_annuler_puis_retablir() {
                 }
             }
         };
-        let empty = all("history.undo", "nothing_to_undo");
-        assert!(
-            empty.levels.iter().all(|l| l.walls.is_empty()),
-            "v{version}"
-        );
-        if version < LAYER_IDS {
-            continue;
-        }
-        let mut first = all("history.redo", "nothing_to_redo");
-        let again = all("history.undo", "nothing_to_undo");
-        let mut second = all("history.redo", "nothing_to_redo");
-        if version < ISSUES {
-            first.issues.clear();
-            second.issues.clear();
-        }
-        // La date de modification seule bouge à chaque passage.
-        second.modified_at = first.modified_at.clone();
-        if first != second {
-            failed.push(format!("v{version} : rétabli deux fois, deux projets"));
-        }
-        if again.levels != empty.levels {
-            failed.push(format!("v{version} : annulé deux fois, deux projets"));
+        let mut empty = all("history.undo", "nothing_to_undo");
+        forgive_undone(version, &mut base, &mut empty);
+        check(&mut wrong, format!("v{version} annulé"), &base, &empty);
+        if version >= LAYER_IDS {
+            let mut redone = all("history.redo", "nothing_to_redo");
+            forgive_redone(version, &mut file, &mut redone);
+            check(&mut wrong, format!("v{version} rétabli"), &file, &redone);
         }
     }
+    failed.extend(wrong);
     assert!(seen > 0 && failed.is_empty(), "{seen} témoins, {failed:#?}");
+}
+
+/// Compare deux projets champ par champ, la date de modification mise à part.
+fn check(wrong: &mut Vec<String>, what: String, want: &Project, got: &Project) {
+    let fields = |p: &Project| match serde_json::to_value(p).unwrap() {
+        Value::Object(m) => m,
+        _ => unreachable!(),
+    };
+    let (want, got) = (fields(want), fields(got));
+    let keys: std::collections::BTreeSet<_> = want.keys().chain(got.keys()).collect();
+    for k in keys {
+        if k != "modified_at" && want.get(k) != got.get(k) {
+            wrong.push(format!("{what} : {k}"));
+        }
+    }
 }

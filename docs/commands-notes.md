@@ -3318,6 +3318,7 @@ de PDF y est rasterisée à la finesse du zoom.
 ## pricebook.set
 
 - En bref : entrée `{doc?, scope: "user"|"project", code, label?, unit?, unit_price_cents?, vat_rate?, category?, material_id?, kind?}` ; sortie `{code, price}` ; annulation : bordereau précédent (`pricebook.restore`)
+- `copied_on` : date de copie imposée (`AAAA-MM-JJ`), notée dans l'historique pour que rétablir garde celle d'origine
 - Deux bordereaux : la bibliothèque de l'utilisateur (`scope: "user"`, stockage de l'application `pricebook/prices.json`, hors du fichier projet, commune à tous les projets) et les prix copiés dans le projet (`scope: "project"`, `doc` requis, champ `prices` du format, avec la date de copie `copied_on`)
 - Un nouveau prix demande `label`, `unit` (`m2`, `ml`, `m3`, `u`), `unit_price_cents` (centimes HT) et `vat_rate` (pour cent, au centième) ; en portée `project`, un code seul copie le prix de la bibliothèque, daté du jour, et les champs donnés le modifient
 - `category` lie le prix aux lignes de métré de cette catégorie, `material_id` et `kind` le restreignent ; l'unité doit être celle de la règle de métré de la catégorie (`unit_mismatch`)
@@ -3339,7 +3340,7 @@ de PDF y est rasterisée à la finesse du zoom.
 - En bref : entrée `{doc?, scope, path?, content?}` (fichier de l'hôte ou texte, l'un des deux) ; sortie `{created, updated, rejected: [{line, code}]}` ; annulation : bordereau précédent
 - CSV avec en-tête, séparateur `;`, `,` ou tabulation (celui de l'en-tête), guillemets doubles ; colonnes `code`, `label`, `unit`, `unit_price`, `vat_rate`, et facultatives `category`, `material_id`, `kind` (noms français admis : libellé, unité, prix_ht, tva, catégorie…)
 - Prix en euros, virgule ou point décimal, deux décimales au plus, `€` et espaces ignorés ; unités `m²`/`m³` admises
-- Crée ou met à jour les prix par code ; en portée `project`, chaque prix importé est daté du jour
+- Crée ou met à jour les prix par code ; en portée `project`, chaque prix importé est daté du jour, ou de `copied_on` (rejeu)
 - Lignes refusées, numérotées dans le fichier (en-tête = 1) : `invalid_row`, `invalid_code`, `duplicate_code`, `invalid_label`, `invalid_unit`, `invalid_price`, `invalid_vat_rate`, `unit_mismatch`
 - Erreurs : `invalid_csv` (fichier vide, colonne requise absente, non UTF-8), `io_error`, `invalid_input`
 - Story : S17.4
@@ -3469,7 +3470,7 @@ Contrôles qui portent sur le modèle entier.
 
 ## import.model
 
-- En bref : entrée `{doc, name, category, license: {spdx, author, source_url?}}` et une source : `path` ou `asset_id` ; sortie `{library_item_id, size_mm: [x, y, z], triangles, asset_id}` ; inverse : `library.imported.delete` ; tâche longue par MCP
+- En bref : entrée `{doc, name, category, license: {spdx, author, source_url?}}` et une source : `path` ou `asset_id` ; sortie `{library_item_id, size_mm: [x, y, z], triangles, asset_id}` ; inverse : `library.imported.delete`, puis `asset.remove` si l'import a ajouté la ressource ; tâche longue par MCP
 - Formats : glTF 2.0 (`.glb`, ou `.gltf` avec tampons et images embarqués ou voisins) et OBJ (`.mtl` et textures voisins), reconnus par leur contenu. Les noms de fichiers voisins sont relatifs au fichier, sans remontée (`..`) ni chemin absolu
 - Unités : mètres, axe vertical +y (convention glTF, supposée pour l'OBJ). Transformations des nœuds appliquées, primitives non triangulaires ignorées
 - Normalisation : origine au centre de l'emprise en plan, au sol ; le maillage normalisé est gardé en ressource `.glb` du projet (`model/gltf-binary`), matériaux PBR et textures de couleur compris

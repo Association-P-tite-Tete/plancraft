@@ -158,10 +158,14 @@ impl Mutation<Workspace> for IssueCreate {
         let now = ws.now().0;
         let (issue_id, vp_id, c_id) = (ws.new_id(), ws.new_id(), ws.new_id());
         let d = ws.doc(&input.doc)?;
-        let ids = input
-            .object_ids
-            .clone()
-            .unwrap_or_else(|| d.selection.clone());
+        // Rejeu : ni la sélection du moment, ni des objets supprimés depuis ne comptent.
+        let ids = match &input.issue {
+            Some(_) => Vec::new(),
+            None => input
+                .object_ids
+                .clone()
+                .unwrap_or_else(|| d.selection.clone()),
+        };
         for (k, id) in ids.iter().enumerate() {
             if crate::describe::find_object(&d.project, *id).is_none() {
                 return Err(CommandError::new("object_not_found")
@@ -223,7 +227,7 @@ impl Mutation<Workspace> for IssueCreate {
             viewpoints: vec![IssueViewpoint {
                 id: vp_id,
                 camera,
-                ifc_guids: guids.clone(),
+                ifc_guids: guids,
                 snapshot_asset_id: input.snapshot_asset_id,
             }],
         };
@@ -240,7 +244,11 @@ impl Mutation<Workspace> for IssueCreate {
         Ok(Done {
             output: CreateOutput {
                 issue_id: issue.id,
-                ifc_guids: guids,
+                ifc_guids: issue
+                    .viewpoints
+                    .iter()
+                    .flat_map(|v| v.ifc_guids.clone())
+                    .collect(),
                 recorded: issue,
             },
             inverse: restore(&input.doc, before),
