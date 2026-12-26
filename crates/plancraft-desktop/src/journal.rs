@@ -13,7 +13,7 @@ use serde_json::Value;
 pub struct JournalRow {
     pub op_id: String,
     pub command: String,
-    /// Résumé traduit : libellé du groupe, sinon début du résumé de la commande.
+    /// Résumé traduit : libellé du groupe, sinon action faite (« Mur créé »).
     pub summary: String,
     /// `user` (interface, ligne de commande) ou `agent` (assistant par MCP) (REQ-02).
     pub origin: &'static str,
@@ -27,6 +27,15 @@ pub fn origin(o: Origin) -> &'static str {
         Origin::Mcp => "agent",
         Origin::Ui | Origin::Cli => "user",
     }
+}
+
+/// Préfixe des résumés d'une action faite (S24.25/REQ-08).
+pub const DONE: &str = "journal-done-";
+
+/// Clé du résumé d'une action faite : `wall.finish_zone.create` →
+/// `journal-done-wall-finish-zone-create`.
+pub fn done_key(command: &str) -> String {
+    format!("{DONE}{}", command.replace(['.', '_'], "-"))
 }
 
 /// Début d'un résumé de commande, jusqu'à la première précision (« Trace des murs droits

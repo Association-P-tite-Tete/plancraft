@@ -82,10 +82,10 @@
 <style>
   section { padding: 4px 10px 10px; display: grid; gap: 6px; }
   h3 { margin: 0; font-size: inherit; }
-  fieldset { display: grid; gap: 6px; margin: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
+  fieldset { display: grid; gap: 6px; margin: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius-medium); min-width: 0; }
   legend, span { color: var(--muted); }
   label { display: grid; grid-template-columns: 1fr 1.2fr; align-items: center; gap: 8px; }
   input { min-width: 0; }
   button { justify-self: end; }
-  .error { margin: 0; color: var(--danger, #c00); }
+  .error { margin: 0; color: var(--warn); }
 </style>

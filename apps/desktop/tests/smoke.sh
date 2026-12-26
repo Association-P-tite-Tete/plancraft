@@ -64,11 +64,11 @@ if [ -n "$scenario" ]; then
   # Fenêtre en 0,0 (Xvfb sans gestionnaire de fenêtres) ; coordonnées de la disposition par
   # défaut 1280 × 800 : barre de menus, barre d'outils, rail des métiers (220 px) à gauche, vue
   # plan entre le rail et le panneau latéral.
-  xdotool mousemove 140 94 click 1; sleep 0.5           # outil Mur, premier de la palette Structure
+  xdotool mousemove 145 138 click 1; sleep 0.5           # outil Mur, premier de la palette Structure
   xdotool mousemove 400 420 click 1; sleep 0.3         # premier point
   xdotool mousemove 800 420 click 1; sleep 0.3         # second point
   xdotool key Return; sleep 0.5                         # fin du tracé : wall.create
-  xdotool mousemove 55 47 click 1; sleep 0.5           # outil Sélection
+  xdotool mousemove 287 744 click 1; sleep 0.5           # outil Sélection
   xdotool mousemove 600 420 click 1; sleep 1           # clic sur le nouveau mur
   # Fenêtre Préférences (S25.2) : ce qu'on y tape reste chez elle. Le mur reste choisi : ni la
   # lettre d'un outil ni Suppr ne doivent atteindre le plan.

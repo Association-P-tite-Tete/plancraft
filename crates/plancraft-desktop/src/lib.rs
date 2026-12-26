@@ -2496,6 +2496,24 @@ impl Desktop {
         };
         let mut fields = fields;
         fields.extend(self.plumb_fields());
+        let defaults = self.wall_defaults(at.command.as_deref());
+        let placeholders = fields
+            .iter()
+            .filter(|f| f.value.is_null())
+            .filter_map(|f| {
+                let default = defaults.iter().find(|(n, _)| *n == f.name).map(|(_, v)| *v);
+                let text = commandbar::placeholder(f, default, unit, &self.lang)?;
+                Some((f.name.clone(), text))
+            })
+            .collect();
+        let help = fields
+            .iter()
+            .filter(|f| lengths.contains(&f.name))
+            .map(|f| {
+                let text = commandbar::length_help(&f.description, unit, &self.lang);
+                (f.name.clone(), text)
+            })
+            .collect();
         let note = self.stair_summary();
         let warning = self.stair_check.as_ref().is_some_and(structure::warns);
         Some(commandbar::CommandBar {
@@ -2506,6 +2524,8 @@ impl Desktop {
             fields,
             lengths,
             display,
+            placeholders,
+            help,
             hidden,
             drawing,
             typed,
@@ -2514,6 +2534,23 @@ impl Desktop {
             note,
             warning,
         })
+    }
+
+    /// Épaisseur et hauteur (mm) qu'un mur ou une cloison prend si le champ reste vide : préférence
+    /// du projet et hauteur d'étage du niveau affiché, comme `wall.create`.
+    fn wall_defaults(&self, command: Option<&str>) -> Vec<(&'static str, f64)> {
+        if !matches!(command, Some("wall.create" | "partition.create")) {
+            return Vec::new();
+        }
+        let active = self.active_level();
+        self.project_of_doc(|p| {
+            let level = p.levels.iter().find(|l| Some(l.id) == active);
+            let height = level.map(|l| ("height", l.storey_height));
+            std::iter::once(("thickness", p.preferences.wall_thickness))
+                .chain(height)
+                .collect()
+        })
+        .unwrap_or_default()
     }
 
     /// Change un paramètre de l'outil actif depuis sa pastille (S14.10/REQ-03, REQ-04) : la
@@ -4210,8 +4247,13 @@ impl Desktop {
             .unwrap_or_default()
     }
 
-    /// Résumé traduit d'une commande, pour le journal.
+    /// Résumé traduit d'une action faite, pour le journal : « Mur créé » (S24.25/REQ-08), à
+    /// défaut le début du résumé de sa commande.
     fn command_summary(&self, command: &str) -> String {
+        let done = journal::done_key(command);
+        if i18n::has_key(&self.lang, &done) {
+            return i18n::translate(&self.lang, &done, &Default::default());
+        }
         match self.summaries.get(command) {
             Some(key) => {
                 journal::short_summary(&i18n::translate(&self.lang, key, &Default::default()))
@@ -4454,6 +4496,9 @@ pub fn ui_strings(lang: &str) -> BTreeMap<String, String> {
     if let Some(m) = plancraft_i18n::messages(lang) {
         out.extend(m);
     }
-    out.retain(|k, _| UI_PREFIXES.iter().any(|p| k.starts_with(p)));
+    // Les résumés du journal arrivent avec ses lignes.
+    out.retain(|k, _| {
+        UI_PREFIXES.iter().any(|p| k.starts_with(p)) && !k.starts_with(journal::DONE)
+    });
     out
 }

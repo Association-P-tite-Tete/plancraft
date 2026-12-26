@@ -31,7 +31,7 @@ describe("sélecteur de variante (S13.3/REQ-05)", () => {
   it("reste caché sans autre variante que la principale", async () => {
     const one = { variants: [variantsFixture.variants[0]] };
     const { container } = mount("toolbar", { variants: one });
-    await waitFor(() => expect(container.querySelector("[data-level]")).toBeTruthy());
+    await waitFor(() => expect(container.querySelector("[data-levels]")).toBeTruthy());
     expect(container.querySelector("[data-variant]")).toBeNull();
   });
 });

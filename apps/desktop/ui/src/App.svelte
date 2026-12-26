@@ -18,8 +18,10 @@
   import Home from "../../../shared/ui/home/Home.svelte";
   import "./app.css";
 
-  /** `viewKeys` : la vue de dessin est hors de la page (bureau), un relais prend son focus. */
-  let { panel = "side", viewKeys = false } = $props();
+  /** `viewKeys` : la vue de dessin est hors de la page (bureau), un relais prend son focus.
+   *  `inlineField` : le champ de texte en place s'ouvre dans la barre de commande ; le navigateur
+   *  le pose sur la vue. */
+  let { panel = "side", viewKeys = false, inlineField = true } = $props();
   let state = $state(null);
   let error = $state(null);
   let t = $derived(translator(state?.strings));
@@ -73,7 +75,7 @@
   }
   // Bandes (barres d'outils, de commande, d'état, onglets) : la molette les fait défiler en
   // largeur quand leur contenu dépasse (S14.14/REQ-06).
-  const BAND = ".panel.toolbar, .panel.status, .commandbar, .views";
+  const BAND = ".panel.toolbar, .panel.status, .commandbar .flow, .commandbar, .views";
   function wheel(e) {
     const band = e.target.closest?.(BAND);
     if (!band || e.deltaX || e.ctrlKey || band.scrollWidth <= band.clientWidth) return;
@@ -93,6 +95,7 @@
         disabled={!state.status.project}
         {t}
         call={(command, args) => run(api.call(command, args))}
+        fit={() => run(api.action("fit"))}
       />
       {#if !state.levels?.roof?.shown}
         <TradeFilter
@@ -127,8 +130,12 @@
         configure={then((input) => api.call("assistant.configure", input))}
       />
       {#if panel === "commandbar"}
+      <!-- Autre document : recherche et saisie repartent à zéro. -->
+      {#key state.status.doc}
       <CommandBar
         bar={state.status.command_bar}
+        tool={state.status.tool}
+        selectable={!state.status.tools || state.status.tools.includes("select")}
         trades={state.status.palette ?? []}
         disabled={!state.status.project}
         {t}
@@ -141,7 +148,7 @@
           await api.applyTool();
           await refresh();
         }}
-        inlineText={state.status.inline_text}
+        inlineText={inlineField ? state.status.inline_text : null}
         submitText={async (text) => {
           try {
             await api.annotationText(text);
@@ -162,6 +169,7 @@
           return run(api.openAsk(true));
         }}
       />
+      {/key}
       {/if}
     {:else if panel === "compare"}
       <VariantCompare

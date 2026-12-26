@@ -2,6 +2,7 @@
 import panelsData from "../../../../data/ui/panels.json";
 import palettes from "./palette.generated.json";
 export const strings = {
+  "app-export": "Exporter",
   "panel-sheets-name": "Feuilles",
   "panel-diagnostics-name": "Diagnostics",
   "panel-diagnostics-alerts": "{ $count } diagnostic(s) expiré(s) ou bientôt expiré(s).",
@@ -119,7 +120,6 @@ export const strings = {
   "mode-label": "Mode",
   "mode-simple": "Simple",
   "mode-advanced": "Avancé",
-  "mode-toggle": "Passer en mode { $mode }",
   "inspector-advanced-hint": "Paramètres avancés modifiés : visibles en mode avancé.",
 };
 

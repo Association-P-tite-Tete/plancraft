@@ -95,9 +95,9 @@
   .diagnostics { display: flex; flex-direction: column; gap: 4px; padding: 0 8px 8px; overflow: auto; }
   .list { list-style: none; margin: 0; padding: 0; }
   .list li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .badge { font-size: 0.846rem; padding: 0 6px; border-radius: 8px; background: var(--surface-pressed); }
-  .badge[data-status="expired"] { background: var(--warn); color: #fff; }
-  .badge[data-status="expiring_soon"] { background: var(--warn, #e6a100); color: #000; }
+  .badge { font-size: 0.846rem; padding: 0 6px; border-radius: var(--radius-badge); background: var(--surface-pressed); }
+  .badge[data-status="expired"] { background: var(--warn); color: var(--surface-panel); }
+  .badge[data-status="expiring_soon"] { background: var(--warn); color: var(--surface-panel); }
   .meta { color: var(--muted); font-size: 0.923rem; flex-basis: 100%; }
   .alert { color: var(--warn); margin: 2px 0; }
   .empty { color: var(--muted); margin: 2px 0; }

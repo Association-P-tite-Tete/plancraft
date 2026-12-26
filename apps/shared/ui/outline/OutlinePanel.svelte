@@ -7,6 +7,7 @@
   import { SvelteSet } from "svelte/reactivity";
   import { api } from "../../../desktop/ui/src/lib/api.js";
   import Icon from "../Icon.svelte";
+  import Segmented from "../Segmented.svelte";
   import { ICONS, isObject, objectIds, pathTo, press, rows } from "./outline.js";
 
   let { state: app, t, run } = $props();
@@ -252,12 +253,14 @@
       data-outline-search
       bind:value={query}
     />
-    <div class="groups" role="group" aria-label={t("outline-group")}>
-      {#each ["category", "room"] as g (g)}
-        <button type="button" aria-pressed={group === g} data-outline-group={g} onclick={() => groupBy(g)}>
-          {t(`outline-group-${g}`)}
-        </button>
-      {/each}
+    <div class="groups">
+      <Segmented
+        fill
+        label={t("outline-group")}
+        value={group}
+        items={["category", "room"].map((g) => ({ id: g, label: t(`outline-group-${g}`), attrs: { "data-outline-group": g } }))}
+        pick={groupBy}
+      />
     </div>
   {/if}
   {#if list.length}
@@ -344,22 +347,20 @@
 </section>
 
 <style>
-  .outline-panel { display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 0; padding: 8px 6px; box-sizing: border-box; }
+  .outline-panel { display: flex; flex-direction: column; gap: var(--space-m); height: 100%; min-height: 0; padding: var(--space-l) var(--space-m); box-sizing: border-box; }
   input, .groups, .hint { flex: none; }
-  input { margin: 0 4px; min-height: 28px; padding: 2px 8px; border: 1px solid var(--line); border-radius: var(--radius-small); background: var(--paper); color: var(--ink); }
-  .groups { display: flex; margin: 0 4px; border: 1px solid var(--line); border-radius: var(--radius-small); overflow: hidden; }
-  .groups button { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 28px; border: 0; background: transparent; color: var(--ink); cursor: pointer; }
-  .groups button[aria-pressed="true"] { background: var(--ink); color: var(--paper); font-weight: 600; }
+  input { margin: 0 4px; min-height: 34px; padding: var(--space-xs) var(--space-l); border: 1px solid var(--line); border-radius: var(--radius-large); background: var(--surface-field); color: var(--ink); }
+  .groups { margin: 0 4px; }
   .hint { margin: 0 6px; color: var(--muted); font-size: 0.923rem; }
   .tree { flex: 1 1 auto; min-height: 120px; overflow: auto; }
   .space { position: relative; min-width: 100%; }
-  .row { position: absolute; left: 0; right: 0; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding-right: 4px; border: 1px dashed transparent; border-radius: var(--radius-small); cursor: pointer; white-space: nowrap; }
+  .row { position: absolute; left: 0; right: 0; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding-right: 4px; border: 1px dashed transparent; border-radius: var(--radius-badge); cursor: pointer; white-space: nowrap; }
   .row:hover { background: var(--surface-hover); }
   .row.branch { font-weight: 600; }
   .row.off > :not(.eye) { color: var(--muted); }
   .row.off .badge { filter: grayscale(1); }
   .tree:focus-visible .row.current { border-color: var(--ink); }
-  .row[aria-selected="true"] { background: var(--surface-pressed); border-style: solid; border-color: var(--accent); }
+  .row[aria-selected="true"] { background: color-mix(in srgb, var(--selection) 10%, var(--surface-panel)); border-style: solid; border-color: var(--selection); }
   .row[aria-selected="true"] > :is(.count, .detail) { color: var(--ink); }
   .twist { flex: none; width: 16px; text-align: center; }
   .badge { display: inline-flex; flex: none; color: var(--trade); }

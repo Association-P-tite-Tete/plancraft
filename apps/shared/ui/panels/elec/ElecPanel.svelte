@@ -204,14 +204,14 @@
   .rcd-name { font-size: 0.846rem; color: var(--muted); }
   ul { list-style: none; margin: 2px 0; padding: 0; }
   li[data-elec-circuit] { border-left: 3px solid var(--trade-electricity, var(--accent)); margin: 2px 0; padding-left: 4px; }
-  li.overloaded { border-left-color: var(--danger, #b00020); }
+  li.overloaded { border-left-color: var(--warn); }
   .row { display: flex; gap: 6px; width: 100%; border: none; background: none; text-align: left; font-size: 0.923rem; }
   .num { font-weight: 600; }
   .spec, .count { color: var(--muted); }
   .assign { font-size: 0.846rem; }
   .devices li { display: flex; justify-content: space-between; font-size: 0.846rem; }
   .devices button { min-width: 24px; min-height: 24px; }
-  .error { color: var(--danger, #b00020); }
+  .error { color: var(--warn); }
   .notice, .empty { color: var(--muted); }
   .new { display: flex; gap: 6px; font-size: 0.923rem; align-items: center; }
 </style>

@@ -93,22 +93,26 @@
 </div>
 
 <style>
-  .tradefilter { container-type: inline-size; border-bottom: 1px solid var(--line); }
-  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 32px; padding: 2px 6px; }
-  button { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 26px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); white-space: nowrap; cursor: pointer; }
-  button[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
-  .one[aria-pressed="true"] { border-color: var(--trade); }
-  .all { padding: 0 8px; }
-  .dot { width: 10px; height: 10px; box-sizing: border-box; border: 2px solid var(--trade); border-radius: 50%; }
+  .tradefilter { container-type: inline-size; }
+  .row { display: flex; margin: var(--space-s) var(--space-m); flex-wrap: wrap; align-items: center; gap: var(--space-xs); width: fit-content; max-width: 100%; padding: var(--space-xs); border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface-panel); }
+  button { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 28px; padding: 0 var(--space-m); border: 0; border-radius: var(--radius-badge); background: transparent; color: var(--muted); font-weight: 500; white-space: nowrap; cursor: pointer; }
+  button:hover { background: var(--surface-hover); }
+  button[aria-pressed="true"] { color: var(--ink); }
+  .one[aria-pressed="true"] { background: color-mix(in srgb, var(--trade) 13%, var(--surface-panel)); }
+  .dot { width: 11px; height: 11px; box-sizing: border-box; border: 2px solid var(--trade); border-radius: var(--radius-small); }
   [aria-pressed="true"] > .dot { background: var(--trade); }
   .icon { display: none; }
   /* Place réduite : les icônes du rail, le nom reste lu par un lecteur d'écran et au survol. */
-  @container (max-width: 680px) {
-    .row { gap: 1px; padding: 2px 1px; }
-    button { position: relative; justify-content: center; flex: 1 1 24px; min-width: 24px; max-width: 30px; height: 28px; padding: 0; border-radius: 8px; }
+  @container (max-width: 620px) {
+    .row { flex-wrap: nowrap; }
+    button { position: relative; justify-content: center; flex: 1 1 24px; min-width: 24px; max-width: 34px; height: 30px; padding: 0; }
     .icon { display: inline-flex; }
     .name { display: none; }
     [aria-pressed="false"] > .icon { opacity: 0.5; }
-    .dot { position: absolute; top: 1px; right: 1px; width: 8px; height: 8px; background: var(--paper); }
+    .dot { position: absolute; top: 1px; right: 1px; width: 8px; height: 8px; background: var(--surface-panel); }
+  }
+  /* Fenêtre du bureau à sa largeur minimale : 180 px pour la bande. */
+  @container (max-width: 240px) {
+    .row { gap: 0; margin: 0; padding: 0; border-width: 1px 0; border-radius: 0; max-width: none; width: auto; }
   }
 </style>
