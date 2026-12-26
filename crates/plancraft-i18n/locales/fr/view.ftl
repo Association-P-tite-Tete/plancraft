@@ -1,6 +1,7 @@
 # Catalogue français (langue source), domaine « view ». Format Fluent : clé = texte, variables { $nom }.
 
-view-plan-set-summary = Règle la vue plan : niveau affiché, hauteur de coupe, style, échelle, grille.
+view-plan-set-summary = Règle la vue plan : niveau affiché ou plan de toiture, hauteur de coupe, style, échelle, grille.
+view-show-level-summary = Montre un autre niveau ou le plan de toiture, sans modifier le projet.
 view-get-summary = Décrit la vue plan : niveau, style, échelle, centre, zoom, partie visible, pas de grille.
 view-save-summary = Enregistre une vue nommée (niveau, calques visibles, phase, échelle, style, cadrage), à partir d'une vue ouverte.
 view-update-summary = Modifie le nom ou les réglages d'une vue enregistrée.
@@ -20,3 +21,7 @@ view-3d-pick-summary = Donne l'objet visible sous un pixel de la vue 3D, le mêm
 view-export-summary = Exporte une vue en SVG à l'échelle (calques nommés, textes éditables) ou en PNG haute définition, fond blanc ou transparent.
 view-render-summary = Rend une vue du projet en image PNG, cadrée sur une zone ou des objets, avec repères facultatifs.
 view-set-ghost-level-summary = Affiche en grisé un niveau voisin (inférieur, supérieur ou choisi) sous le niveau actif de la vue plan, ou le retire.
+view-app-summary = Ouvre la vue plan ou 3D interactive du projet dans le client IA (MCP Apps), ou en donne l'image PNG et un résumé.
+view-plan-pick-summary = Donne l'objet sous un pixel d'une image de la vue plan, pour le sélectionner.
+view-visibility-get-summary = Donne les métiers montrés et masqués dans une vue plan, avec le nombre d'objets de chacun au niveau affiché.
+view-visibility-set-summary = Choisit les métiers dessinés dans une vue plan (murs, pièces, électricité, eau, aménagement, cotes), sans changer le projet.

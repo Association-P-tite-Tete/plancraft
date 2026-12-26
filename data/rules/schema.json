@@ -35,7 +35,22 @@
           "description": "regulation (texte réglementaire, par défaut) ou practice (règle de l'art, non obligatoire).",
           "enum": ["regulation", "practice"]
         },
-        "check": {"$ref": "#/$defs/check"},
+        "check": {
+          "description": "Contrôle évalué par rules.check, ou liste de contrôles de propriétés différentes.",
+          "oneOf": [
+            {"$ref": "#/$defs/check"},
+            {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/check"}}
+          ]
+        },
+        "checked_by": {
+          "description": "Commande qui contrôle la règle quand une comparaison simple ne suffit pas (stair.check…).",
+          "type": "string", "pattern": "^[a-z_]+(\\.[a-z_]+)+$"
+        },
+        "profile_notes": {
+          "description": "Par profil que la règle ne vise pas : clé du catalogue qui dit ce que ce profil laisse sans contrôle.",
+          "type": "object", "minProperties": 1, "additionalProperties": false,
+          "patternProperties": {"^(new_sale|new_own|renovation|rental)$": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"}}
+        },
         "profiles": {
           "description": "Profils réglementaires de projet auxquels la règle s'applique (S18.9) ; absent : tous.",
           "type": "array", "minItems": 1, "uniqueItems": true,
@@ -57,6 +72,7 @@
         "name": {"type": "string", "minLength": 1},
         "date": {"$ref": "#/$defs/date"},
         "parameters": {"description": "Valeurs attendues des paramètres.", "type": "object", "minProperties": 1},
+        "property": {"description": "Propriété mesurée, quand la règle a plusieurs contrôles.", "type": "string"},
         "measure": {"description": "Valeur mesurée de la propriété contrôlée (règle à contrôle).", "type": "number"},
         "finding": {"description": "Écart attendu pour cette mesure.", "type": "boolean"}
       },
@@ -70,10 +86,18 @@
       "required": ["evaluator", "object", "property", "parameter", "severity"],
       "properties": {
         "evaluator": {"enum": ["min", "max"]},
-        "object": {"enum": ["door", "window", "wall"]},
-        "property": {"enum": ["width", "clear_width", "height", "sill", "thickness"]},
+        "object": {"enum": ["door", "window", "wall", "stair", "railing"]},
+        "property": {"enum": ["width", "clear_width", "height", "sill", "thickness", "riser_height", "going"]},
+        "scope": {
+          "description": "upper_floors : objets au-dessus du rez-de-chaussée ; une fenêtre doit donner sur le vide.",
+          "enum": ["upper_floors"]
+        },
         "parameter": {"type": "string"},
-        "severity": {"enum": ["error", "warning", "info"]}
+        "message_key": {
+          "description": "Message du catalogue quand « sous le minimum » ne dit pas quoi faire.",
+          "type": "string", "pattern": "^finding-[a-z-]+$"
+        },
+        "severity": {"enum": ["error", "warning", "info", "advice"]}
       }
     },
     "version": {
@@ -90,7 +114,7 @@
             "additionalProperties": false,
             "required": ["value"],
             "properties": {
-              "value": {"description": "Nombre, texte, booléen ou liste de codes (déductions, exclusions).", "type": ["number", "string", "boolean", "array"], "items": {"type": "string", "minLength": 1}},
+              "value": {"description": "Nombre, texte, booléen, liste de codes (déductions, exclusions), liste de nombres (bornes) ou tableau de nombres (une ligne par liste, S18.7).", "type": ["number", "string", "boolean", "array"], "items": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "number"}, {"type": "array", "minItems": 1, "items": {"type": "number"}}]}},
               "unit": {"description": "mm, mm2, m2, deg… ; absente : sans unité.", "type": "string"}
             }
           }
@@ -105,7 +129,8 @@
             "version": {"description": "Version du texte (date de la version en vigueur, texte modificatif).", "type": "string", "minLength": 1},
             "url": {"description": "Lien public vers le texte ; obligatoire pour une règle vérifiée.", "type": "string", "pattern": "^https://"},
             "consulted_on": {"description": "Date de consultation du texte.", "$ref": "#/$defs/date"},
-            "consulted_via": {"description": "Comment le texte a été lu (texte officiel, copie, fiche officielle) quand ce n'est pas le texte officiel lui-même.", "type": "string", "minLength": 1}
+            "consulted_via": {"description": "Comment le texte a été lu (texte officiel, copie, fiche officielle) quand ce n'est pas le texte officiel lui-même.", "type": "string", "minLength": 1},
+            "project_recommendation": {"description": "Recommandation propre au projet PlanCraft, sans texte public qui l'impose (pack sans pays, S23.3).", "type": "boolean"}
           }
         },
         "status": {"enum": ["verified", "unverified"]},

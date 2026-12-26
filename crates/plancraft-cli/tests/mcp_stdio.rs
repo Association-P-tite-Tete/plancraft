@@ -125,15 +125,32 @@ fn replay(name: &str) -> HashMap<i64, Value> {
     responses
 }
 
+/// Commandes du registre qui ont un outil MCP : toutes sauf celles réservées à l'interface
+/// (S25.10).
+fn published(commands: &Value) -> Vec<Value> {
+    commands
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| {
+            let name = c["name"].as_str().unwrap_or_default();
+            !plancraft_commands::recovery::INTERFACE_ONLY.contains(&name)
+                && !plancraft_commands::prefs::INTERFACE_ONLY.contains(&name)
+                && !plancraft_commands::assistant::INTERFACE_ONLY.contains(&name)
+        })
+        .cloned()
+        .collect()
+}
+
 #[test]
 fn req01_un_outil_par_commande_avec_ses_schemas() {
     let mut c = Client::start("req01");
     let tools = c.call("tools/list", json!({}))["result"]["tools"].clone();
     let tools = tools.as_array().expect("liste d'outils");
     let commands = c.ok("command.list", json!({}))["commands"].clone();
-    let commands = commands.as_array().unwrap();
+    let commands = published(&commands);
     assert_eq!(tools.len(), commands.len());
-    for (tool, command) in tools.iter().zip(commands) {
+    for (tool, command) in tools.iter().zip(&commands) {
         assert_eq!(tool["name"], command["name"]);
         let d = c.ok("command.describe", json!({ "name": command["name"] }));
         // Une commande à validation (S02.7) ajoute l'argument `confirm`, retiré avant le registre.
@@ -294,7 +311,10 @@ fn ressources_catalogue_et_schema() {
         [
             "plancraft://commands",
             "plancraft://schema/project",
-            "plancraft://guides/trace-from-plan"
+            "plancraft://instructions",
+            "plancraft://guides/trace-from-plan",
+            // Vue du projet, extension MCP Apps (S02.8).
+            "ui://plancraft/view"
         ]
     );
 
@@ -374,7 +394,7 @@ fn s23_1_packs_de_regles() {
         .expect("pack FR listé")
         .clone();
     assert!(fr["version"].as_str().is_some_and(|v| !v.is_empty()));
-    assert_eq!(fr["rules"], 17);
+    assert_eq!(fr["rules"], 54);
     assert!(fr["verified"].as_u64().unwrap() >= 1);
     let xx = concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -478,7 +498,7 @@ fn s14_3_req08_toutes_les_commandes_en_mode_simple() {
     let tools = c.call("tools/list", json!({}))["result"]["tools"].clone();
     let tools = tools.as_array().unwrap();
     let commands = c.ok("command.list", json!({}))["commands"].clone();
-    assert_eq!(tools.len(), commands.as_array().unwrap().len());
+    assert_eq!(tools.len(), published(&commands).len());
     let section = tools
         .iter()
         .find(|t| t["name"] == "section.create")
@@ -489,4 +509,25 @@ fn s14_3_req08_toutes_les_commandes_en_mode_simple() {
         wall["inputSchema"]["properties"]["alignment"]["x-plancraft-mode"],
         "advanced"
     );
+}
+
+/// S05.4/REQ-06 : `decency.check` par l'outil MCP, rapport par logement et par pièce.
+#[test]
+fn s05_4_req06_controle_de_decence() {
+    let mut c = Client::start("s05_4");
+    let doc = c.ok("project.new", json!({ "name": "Studio", "country": "FR" }))["doc"].clone();
+    let level = c.ok("level.list", json!({ "doc": doc }))["levels"][0]["level_id"].clone();
+    c.ok(
+        "wall.create",
+        json!({ "doc": doc, "level_id": level, "closed": true, "thickness": 200,
+                "points": [[-100, -100], [3100, -100], [3100, 3300], [-100, 3300]] }),
+    );
+    let out = c.ok("decency.check", json!({ "doc": doc }));
+    assert_eq!(out["rule_ids"][0], "fr.decence.main_room");
+    let d = &out["dwellings"][0];
+    assert_eq!(d["ok"], true);
+    let crit = &d["rooms"][0]["criteria"];
+    assert_eq!(crit[0]["key"], "area");
+    assert!((crit[0]["measured"].as_f64().unwrap() - 9.6).abs() < 1e-6);
+    assert_eq!(crit[0]["threshold"], 9.0);
 }

@@ -1,27 +1,28 @@
 <script>
-  // Panneau latéral : inspecteur en haut, bibliothèque d'objets (S14.4), journal des commandes
-  // en bas.
-  import Inspector from "./Inspector.svelte";
-  import Library from "./Library.svelte";
-  import Log from "./Log.svelte";
-  let { state, t, run } = $props();
+  // Panneau latéral : hôte des panneaux déclarés de l'emplacement droit (S24.2) : Inspecteur,
+  // Bibliothèque, Journal, Phases… selon data/ui/panels.json et la disposition enregistrée.
+  import PanelHost from "../../../shared/ui/panels/PanelHost.svelte";
+  import { api } from "./lib/api.js";
+  import { onMount } from "svelte";
+  import { routeDrop } from "../../../shared/ui/panels/defects/defects.js";
+  let { state: app, t, run } = $props();
+
+  // Bureau : le système donne le dépôt à l'application, pas à la page. Un désordre visé prend la
+  // photo (S24.19/REQ-08), sinon les fichiers s'ouvrent comme ailleurs (S25.9/REQ-07).
+  onMount(() => {
+    const off = api.onSideDrop(({ payload }) => {
+      if (!routeDrop(document, payload)) run(api.openDropped(payload.paths));
+    });
+    return () => off.then?.((f) => f?.());
+  });
 </script>
 
-<section class="inspector" aria-label={t("inspector-title")}>
-  <h2>{t("inspector-title")}</h2>
-  <Inspector form={state.inspector} selected={state.selection_count} {t} {run} />
-</section>
-<section class="library" aria-label={t("panel-library-title")}>
-  <h2>{t("panel-library-title")}</h2>
-  <Library open={Boolean(state.status.project)} selected={state.selection_count} {t} {run} />
-</section>
-<section class="log" aria-label={t("log-title")}>
-  <h2>{t("log-title")}</h2>
-  <Log total={state.status.log_len} {t} />
-</section>
-
-<style>
-  .inspector { flex: 1 1 35%; overflow: auto; border-bottom: 1px solid var(--line); }
-  .library { flex: 1 1 40%; overflow: auto; border-bottom: 1px solid var(--line); }
-  .log { flex: 1 1 25%; display: flex; flex-direction: column; min-height: 0; }
-</style>
+<PanelHost
+  place="right"
+  panels={app.panels}
+  layout={app.layout}
+  state={app}
+  {t}
+  {run}
+  onLayout={(layout) => run(api.call("ui.layout.set", layout))}
+/>

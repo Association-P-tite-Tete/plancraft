@@ -132,6 +132,13 @@ fn polygon(poly: &[[f64; 2]]) -> Region {
     }
 }
 
+/// Emprise au sol du projet : union, sur les niveaux, des murs et des pièces fermées
+/// (projection verticale) ; partagée avec le plan de masse (S20.3).
+pub fn footprint(p: &Project) -> Region {
+    let all: Vec<Region> = p.levels.iter().map(|l| level_regions(p, l).0).collect();
+    union(&all)
+}
+
 /// Contours d'un niveau : emprise (murs et pièces fermées) et surface au nu intérieur des
 /// façades (emprise moins les murs qui touchent son bord).
 fn level_regions(p: &Project, level: &Level) -> (Region, Region) {
@@ -141,6 +148,7 @@ fn level_regions(p: &Project, level: &Level) -> (Region, Region) {
         .iter()
         .map(|w| Wall {
             openings: Vec::new(),
+            niches: Vec::new(),
             ..w.clone()
         })
         .collect();
@@ -230,7 +238,9 @@ fn level_floor(
                 .rooms
                 .iter()
                 .filter(|r| r.state == RoomState::Closed)
-                .map(|r| plancraft_geom::ceiling::below(&r.polygon, r.ceiling.as_ref(), flat, t))
+                .map(|r| {
+                    crate::ceiling::below_with_drops(level, &r.polygon, r.ceiling.as_ref(), flat, t)
+                })
                 .collect();
             // Niveau entier trop bas : murs intérieurs compris.
             if flat < t {

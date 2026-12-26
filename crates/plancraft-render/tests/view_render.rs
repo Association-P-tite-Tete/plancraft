@@ -563,11 +563,13 @@ fn s06_6_vue_enregistree_rendue() {
         return;
     };
     assert_eq!(out["scale"], "1:50");
-    // Murs grisés : aucun pixel sombre dans le style Électricité.
+    // Murs grisés : aucun pixel noir dans le style Électricité (les noms des pièces y restent en
+    // gris soutenu, lisibles).
+    let black = |p: [u8; 4]| p[0] < 90 && p[1] < 90 && p[2] < 90;
     let dark_px = |img: &Image| {
         (0..img.height)
             .flat_map(|y| (0..img.width).map(move |x| (x, y)))
-            .filter(|&(x, y)| dark(img.pixel(x, y)))
+            .filter(|&(x, y)| black(img.pixel(x, y)))
             .count()
     };
     assert_eq!(dark_px(&saved), 0);
@@ -712,6 +714,11 @@ fn s06_2_req10_pick_par_commande() {
     assert_eq!(out["object_id"], json!(t.walls[0]));
     assert_eq!(out["part"], "wall");
     assert!((out["point"][1].as_f64().unwrap() + 100.0).abs() < 1.0);
+    // Face visée, celle que prend `material.apply` (S24.14) : dehors, à droite du tracé.
+    assert_eq!(
+        out["face"],
+        json!({"object_id": t.walls[0], "face": "right"})
+    );
     // Ciel : rien.
     let out = t
         .reg
@@ -722,5 +729,5 @@ fn s06_2_req10_pick_par_commande() {
         )
         .unwrap()
         .output;
-    assert!(out.get("object_id").is_none());
+    assert!(out.get("object_id").is_none() && out.get("face").is_none());
 }

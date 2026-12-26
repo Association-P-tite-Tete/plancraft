@@ -11,11 +11,25 @@ base64 = "0.23.1"
 gltf = { version = "1.4.1", default-features = false, features = ["utils", "names"] }
 hayro = "0.10.0"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "tiff"] }
-plancraft-geom = { version = "0.0.1", path = "../plancraft-geom" }
-plancraft-model = { version = "0.0.1", path = "../plancraft-model" }
+plancraft-geom = { version = "0.0.2", path = "../plancraft-geom" }
+plancraft-model = { version = "0.0.2", path = "../plancraft-model" }
+quick-xml = { version = "0.42.0", default-features = false }
+regex = "1.13.2"
 schemars = "1.2.3"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
 sha2 = "0.11.3"
 tobj = { version = "4.0.5", default-features = false }
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
+# Booléens 3D (S12.17, ADR 0001 et spike S00.8) : natif seulement ; la voie wasm de la liaison
+# est provisoire et demande LLVM 21.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+manifold3d = { version = "=0.4.2", default-features = false }
+
+
+[dev-dependencies]
+# Tests d'aller-retour et du corpus (S12.9) : les écrivains vivent dans les commandes et le rendu.
+# Dépendance de développement en retour : liée seulement aux tests d'intégration, jamais au produit.
+plancraft-commands = { version = "0.0.2", path = "../plancraft-commands" }
+plancraft-render = { version = "0.0.2", path = "../plancraft-render" }

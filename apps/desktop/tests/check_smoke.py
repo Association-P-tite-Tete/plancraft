@@ -9,10 +9,11 @@ import sys
 
 def problems(r):
     out = []
-    if r.get("panels") != ["toolbar", "side", "status"]:
+    if r.get("panels") != ["toolbar", "views", "rail", "side", "commandbar", "status"]:
         out.append(f"panneaux : {r.get('panels')}")
-    if "project.open" not in r.get("log", []):
-        out.append(f"project.open absent du journal : {r.get('log')}")
+    log = r.get("log", [])
+    if "project.open" not in log and "file.open_any" not in log:
+        out.append(f"project.open absent du journal : {log}")
     status = r.get("status") or {}
     if status.get("project") != "Maison d'essai":
         out.append(f"projet ouvert : {status.get('project')}")
@@ -21,6 +22,12 @@ def problems(r):
     frame = r.get("frame")
     if not frame or frame[0] < 100 or frame[1] < 100:
         out.append(f"image de la vue : {frame}")
+    # macOS : contenu étendu sous la barre de titre, donc haut de la fenêtre couvert.
+    if r.get("os") == "macos":
+        bars = r.get("title_bars") or {}
+        for window in ("main", "preferences", "compare", "export"):
+            if not (bars.get(window) or 0) > 0:
+                out.append(f"fenêtre {window} : contenu sous la barre de titre ({bars.get(window)})")
     if not (r.get("levels") or {}).get("levels"):
         out.append("sélecteur de niveau vide")
     if r.get("scenario"):
@@ -28,6 +35,19 @@ def problems(r):
         for command in ("wall.create", "selection.set"):
             if command not in log:
                 out.append(f"{command} absent du journal après le scénario : {log}")
+        # Deux pas de 300 mm depuis le milieu de la pièce de 8 × 6 m : une flèche après le bouton
+        # Visiter, une après un clic dans la 3D (S24.24/REQ-05).
+        walk = r.get("view3d") or {}
+        x, y = (walk.get("position") or [0, 0])[:2]
+        steps = ((x - 4000) ** 2 + (y - 3000) ** 2) ** 0.5
+        if walk.get("mode") != "walk" or abs(steps - 600) > 5:
+            out.append(f"visite de la 3D : 600 mm attendus, {steps:.0f} parcourus ({walk.get('mode')})")
+        # Suppr et une lettre d'outil ont été tapés dans la fenêtre Préférences.
+        if "edit.delete" in log:
+            out.append("Suppr tapé dans les Préférences a supprimé la sélection du plan")
+        tool = (r.get("status") or {}).get("tool")
+        if tool != "select":
+            out.append(f"outil après une lettre tapée dans les Préférences : {tool}")
         form = r.get("inspector") or {}
         if form.get("command") != "wall.update":
             out.append(f"inspecteur du mur attendu : {form.get('command')}")

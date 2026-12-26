@@ -10,8 +10,8 @@
 //! point `m` du modèle va en `centre du cadre + (m − centre de la vue) / échelle` (REQ-06).
 
 use plancraft_model::{
-    Elevation, Orientation, PaperFormat, Project, ProjectId, SavedView, Section, Sheet, Viewport,
-    DEFAULT_SHEET_MARGIN,
+    Elevation, Orientation, PaperFormat, Project, ProjectId, SavedView, Section, Sheet,
+    ViewNetwork, Viewport, DEFAULT_SHEET_MARGIN,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -89,6 +89,8 @@ pub enum PlacedView<'a> {
     Section(&'a Section),
     /// Schéma unifilaire d'un tableau électrique (S08.3), dessiné à l'échelle 1:1.
     Diagram(&'a plancraft_model::ElecPanel),
+    /// Plan de masse (S20.3).
+    SitePlan(&'a plancraft_model::SitePlan),
 }
 
 impl PlacedView<'_> {
@@ -99,6 +101,7 @@ impl PlacedView<'_> {
             Self::Elevation(e) => e.scale,
             Self::Section(s) => s.scale,
             Self::Diagram(_) => 1,
+            Self::SitePlan(s) => s.scale,
         }
     }
 
@@ -108,6 +111,7 @@ impl PlacedView<'_> {
             Self::Elevation(e) => &e.name,
             Self::Section(s) => &s.name,
             Self::Diagram(d) => &d.name,
+            Self::SitePlan(s) => &s.name,
         }
     }
 
@@ -117,6 +121,7 @@ impl PlacedView<'_> {
             Self::Elevation(_) => PlacedKind::Elevation,
             Self::Section(_) => PlacedKind::Section,
             Self::Diagram(_) => PlacedKind::Diagram,
+            Self::SitePlan(_) => PlacedKind::SitePlan,
         }
     }
 }
@@ -130,6 +135,8 @@ pub enum PlacedKind {
     Section,
     /// Schéma unifilaire d'un tableau électrique (S08.3).
     Diagram,
+    /// Plan de masse (S20.3).
+    SitePlan,
     /// La vue posée n'existe plus (élévation ou coupe supprimée) : cadre vide.
     Missing,
 }
@@ -144,6 +151,9 @@ pub fn placed_view(p: &Project, id: ProjectId) -> Option<PlacedView<'_>> {
     }
     if let Some(s) = p.sections.iter().find(|s| s.id == id) {
         return Some(PlacedView::Section(s));
+    }
+    if let Some(s) = p.site.plans.iter().find(|s| s.id == id) {
+        return Some(PlacedView::SitePlan(s));
     }
     p.electrical_panels
         .iter()
@@ -175,10 +185,10 @@ fn union(a: Option<[f64; 4]>, b: [f64; 4]) -> Option<[f64; 4]> {
     }))
 }
 
-/// Étendue du dessin d'une vue, en mm du modèle (ou du repère du dessin pour une élévation ou
-/// une coupe) : emprise des objets du niveau d'une vue enregistrée, limitée à son cadrage s'il
-/// y en a un ; dessin entier d'une élévation ou d'une coupe. Aucune si la vue est vide.
-pub fn view_extent(p: &Project, v: PlacedView<'_>) -> Option<[f64; 4]> {
+/// Étendue du dessin d'une vue, en mm du modèle (ou du repère du dessin pour une élévation ou une
+/// coupe) : objets du niveau, limités au cadrage de la vue s'il y en a un, ou dessin entier.
+/// Aucune si la vue est vide. `width` : largeur de la fenêtre où elle est posée, en mm du dessin.
+pub fn view_extent(p: &Project, v: PlacedView<'_>, width: f64) -> Option<[f64; 4]> {
     match v {
         PlacedView::Plan(s) => {
             let level = plan_level(p, s)?;
@@ -205,7 +215,18 @@ pub fn view_extent(p: &Project, v: PlacedView<'_>) -> Option<[f64; 4]> {
         PlacedView::Section(s) => crate::section::drawing(p, s)
             .ok()
             .and_then(|d| union(None, d.bbox)),
-        PlacedView::Diagram(x) => union(None, crate::elec_circuit::diagram(p, x).bbox),
+        PlacedView::Diagram(x) => {
+            union(None, crate::elec_circuit::diagram_within(p, x, width).bbox)
+        }
+        // Parcelle, et à sa droite la place de la flèche nord (environ 25 mm sur le papier).
+        PlacedView::SitePlan(sp) => {
+            let parcel = p.site.parcel.as_ref()?;
+            let b = parcel
+                .polygon
+                .iter()
+                .fold(None, |acc, q| union(acc, [q[0], q[1], q[0], q[1]]))?;
+            Some([b[0], b[1], b[2] + 25.0 * f64::from(sp.scale), b[3]])
+        }
     }
 }
 
@@ -267,13 +288,23 @@ pub fn placement<'a>(
     vp: &Viewport,
 ) -> Option<(Placement, PlacedView<'a>, Option<[f64; 4]>)> {
     let v = placed_view(p, vp.view_id)?;
-    let extent = view_extent(p, v);
+    let scale = vp.scale.unwrap_or_else(|| v.scale());
+    let extent = view_extent(p, v, vp.rect_mm[2] * f64::from(scale));
     let center = vp.center.unwrap_or_else(|| {
-        extent.map_or([0.0, 0.0], |e| [(e[0] + e[2]) / 2.0, (e[1] + e[3]) / 2.0])
+        let Some(e) = extent else {
+            return [0.0, 0.0];
+        };
+        // Schéma plus haut que la fenêtre : l'arrivée et les premières rangées restent visibles.
+        let half = vp.rect_mm[3] / 2.0 * f64::from(scale);
+        let y = match v {
+            PlacedView::Diagram(_) if e[3] - e[1] > 2.0 * half => e[3] - half,
+            _ => (e[1] + e[3]) / 2.0,
+        };
+        [(e[0] + e[2]) / 2.0, y]
     });
     Some((
         Placement {
-            scale: vp.scale.unwrap_or_else(|| v.scale()),
+            scale,
             center,
             rect: vp.rect_mm,
         },
@@ -298,12 +329,53 @@ fn clipped_warning(vp: &Viewport) -> Warning {
     }
 }
 
-fn warnings(p: &Project, vp: &Viewport) -> Vec<Warning> {
-    if clipped(p, vp) {
-        vec![clipped_warning(vp)]
-    } else {
-        Vec::new()
+/// Styles des plans de métier : posés sur une feuille, ils laissent de côté les repères de coupe
+/// et d'élévation.
+pub const TRADE_STYLES: [&str; 3] = ["electricite", "plomberie", "toiture"];
+
+/// Noms des repères de coupe et d'élévation trop grands pour la fenêtre `vp` : ils n'y sont pas
+/// dessinés.
+pub fn hidden_names(p: &Project, vp: &Viewport) -> Vec<(ProjectId, String)> {
+    let Some((pl, PlacedView::Plan(v), _)) = placement(p, vp) else {
+        return Vec::new();
+    };
+    if TRADE_STYLES.contains(&v.style_id.as_str()) {
+        return Vec::new();
     }
+    let hidden: Vec<ProjectId> = match &v.layers {
+        None => Vec::new(),
+        Some(visible) => p
+            .layers
+            .iter()
+            .map(|l| l.id)
+            .filter(|id| !visible.contains(id))
+            .collect(),
+    };
+    let phased = crate::phase::visible_project(p, v.phase);
+    let shown = crate::layer::visible_project(&phased, &hidden);
+    let level = plan_level(p, v).and_then(|id| shown.levels.iter().find(|l| l.id == id));
+    level.map_or_else(Vec::new, |l| {
+        plancraft_geom::marker::names_without_room(&shown, l, f64::from(pl.scale), pl.window())
+    })
+}
+
+fn warnings(p: &Project, vp: &Viewport) -> Vec<Warning> {
+    let mut out = Vec::new();
+    if clipped(p, vp) {
+        out.push(clipped_warning(vp));
+    }
+    for (id, name) in hidden_names(p, vp) {
+        let mut params = serde_json::Map::new();
+        params.insert("viewport_id".into(), vp.id.to_string().into());
+        params.insert("object_id".into(), id.to_string().into());
+        params.insert("name".into(), name.into());
+        out.push(Warning {
+            code: "marker_name_hidden".into(),
+            message_key: "warning-marker-name-hidden".into(),
+            params,
+        });
+    }
+    out
 }
 
 // --- Entrées communes ------------------------------------------------------------------------
@@ -530,6 +602,8 @@ impl Mutation<Workspace> for SheetCreate {
             viewports: Vec::new(),
             titleblock: None,
             revisions: Vec::new(),
+            revision_scheme: Default::default(),
+            revision_tables: Vec::new(),
             tables: Vec::new(),
         };
         check_sheet(Self::NAME, &sheet)?;
@@ -722,6 +796,13 @@ pub struct ListedViewport {
     pub window: Option<[f64; 4]>,
     /// Le dessin déborde du cadre et y est rogné (REQ-09).
     pub clipped: bool,
+    /// Noms de repères de coupe et d'élévation trop grands pour le cadre : ils n'y sont pas
+    /// dessinés.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hidden_names: Vec<String>,
+    /// Réseaux dessinés par-dessus la vue (S08.7).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub networks: Vec<ViewNetwork>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -776,6 +857,8 @@ pub fn describe_viewport(p: &Project, vp: &Viewport) -> ListedViewport {
         center_fixed: vp.center.is_some(),
         window: pl.map(|pl| pl.window()),
         clipped,
+        hidden_names: hidden_names(p, vp).into_iter().map(|(_, n)| n).collect(),
+        networks: vp.networks.clone(),
     }
 }
 
@@ -837,6 +920,10 @@ pub struct AddInput {
     /// Point du dessin au centre du cadre, en mm ; par défaut le centre du dessin.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub center: Option<[f64; 2]>,
+    /// Réseaux dessinés par-dessus la vue, le reste en gris : `electrical` (cheminement de
+    /// principe depuis l'arrivée et le tableau), `plumbing` (conduites) ; par défaut aucun.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub networks: Vec<ViewNetwork>,
     /// Identifiant imposé (rejeu) ; par défaut un nouveau.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub viewport_id: Option<ProjectId>,
@@ -845,7 +932,9 @@ pub struct AddInput {
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct ViewportOutput {
     pub viewport_id: ProjectId,
-    /// `viewport_clipped` si le dessin déborde du cadre (il y est rogné).
+    /// `viewport_clipped` si le dessin déborde du cadre (il y est rogné) ; `marker_name_hidden`
+    /// si le nom d'un repère de coupe ou d'élévation est trop grand pour le cadre (il n'est pas
+    /// dessiné).
     pub warnings: Vec<Warning>,
 }
 
@@ -888,6 +977,7 @@ impl Mutation<Workspace> for ViewportAdd {
             rect_mm: input.rect_mm,
             scale,
             center: input.center,
+            networks: normalized(input.networks),
         };
         check_viewport(Self::NAME, sheet, &vp)?;
         let warnings = warnings(p, &vp);
@@ -942,6 +1032,16 @@ pub struct ViewportUpdateInput {
     )]
     #[schemars(with = "Option<[f64; 2]>")]
     pub center: Option<Option<[f64; 2]>>,
+    /// Réseaux dessinés par-dessus la vue ; liste vide : aucun.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub networks: Option<Vec<ViewNetwork>>,
+}
+
+/// Réseaux sans doublon, dans un ordre fixe.
+fn normalized(mut networks: Vec<ViewNetwork>) -> Vec<ViewNetwork> {
+    networks.sort();
+    networks.dedup();
+    networks
 }
 
 pub struct ViewportUpdate;
@@ -979,6 +1079,9 @@ impl Mutation<Workspace> for ViewportUpdate {
         }
         if let Some(c) = input.center {
             vp.center = c;
+        }
+        if let Some(n) = input.networks {
+            vp.networks = normalized(n);
         }
         check_viewport(Self::NAME, &p.sheets[i], &vp)?;
         let warnings = warnings(p, &vp);
@@ -1030,7 +1133,75 @@ impl Mutation<Workspace> for ViewportDelete {
     }
 }
 
+// --- sheet.table.move --------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TableMoveInput {
+    /// Document visé.
+    pub doc: String,
+    /// Tableau posé sur une feuille (`schedule.place`).
+    pub table_id: ProjectId,
+    /// Nouveau coin haut gauche du tableau, en mm sur la feuille ; arrondi au 0,1 mm.
+    pub position: [f64; 2],
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct TableMoveOutput {
+    pub table_id: ProjectId,
+    pub position: [f64; 2],
+}
+
+/// `sheet.table.move` (S24.11/REQ-10, REQ-16) : déplace un tableau posé sur sa feuille.
+pub struct SheetTableMove;
+impl CommandInfo for SheetTableMove {
+    type Input = TableMoveInput;
+    type Output = TableMoveOutput;
+    const NAME: &'static str = "sheet.table.move";
+    const SUMMARY_KEY: &'static str = "sheet-table-move-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "table_not_found", "invalid_input"];
+}
+impl Mutation<Workspace> for SheetTableMove {
+    fn run(
+        &self,
+        input: TableMoveInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<TableMoveOutput>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let found = p.sheets.iter().enumerate().find_map(|(i, s)| {
+            s.tables
+                .iter()
+                .position(|t| t.id == input.table_id)
+                .map(|j| (i, j))
+        });
+        let Some((i, j)) = found else {
+            return Err(CommandError::new("table_not_found")
+                .param("table_id", input.table_id.to_string())
+                .at("/table_id"));
+        };
+        let round = |v: f64| (v * 10.0).round() / 10.0;
+        let position = [round(input.position[0]), round(input.position[1])];
+        let [w, h] = p.sheets[i].size();
+        let inside = position.iter().all(|v| v.is_finite())
+            && (0.0..=w).contains(&position[0])
+            && (0.0..=h).contains(&position[1]);
+        if !inside {
+            return Err(invalid(Self::NAME, "/position", "outside_sheet"));
+        }
+        let before = p.sheets.clone();
+        p.sheets[i].tables[j].position_mm = position;
+        Ok(Done {
+            output: TableMoveOutput {
+                table_id: input.table_id,
+                position,
+            },
+            inverse: restore(&input.doc, before),
+        })
+    }
+}
+
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
+    reg.register_mutation(SheetTableMove)?;
     reg.register_mutation(SheetCreate)?;
     reg.register_mutation(SheetUpdate)?;
     reg.register_mutation(SheetDelete)?;

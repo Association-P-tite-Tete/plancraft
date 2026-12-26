@@ -6,7 +6,8 @@
 # Sous Linux avec xdotool, un scénario pilote ensuite la souris et le clavier comme
 # l'utilisateur (REQ-04 à REQ-07) : outil Mur dans la barre d'outils, deux clics dans la vue,
 # Entrée, puis outil Sélection et clic sur le mur ; le rapport doit montrer `wall.create` et
-# `selection.set` dans le journal, et l'inspecteur du mur.
+# `selection.set` dans le journal, et l'inspecteur du mur. Avant cela, deux pas de visite dans la 3D. Suppr et une lettre d'outil tapés ensuite
+# dans la fenêtre Préférences ne doivent rien changer au plan.
 #
 # Usage : PLANCRAFT_CLI=<plancraft-cli> PLANCRAFT_APP=<plancraft> smoke.sh [dossier de sortie]
 set -euo pipefail
@@ -42,6 +43,7 @@ if [ "$(uname)" = "Linux" ]; then
   sleep 1
 fi
 scenario=""
+prefs_missing=""
 if [ -n "$xvfb" ] && command -v xdotool >/dev/null; then
   scenario=1
   # Délai laissé aux panneaux après la première image avant le scénario.
@@ -56,15 +58,49 @@ if [ -n "$scenario" ]; then
     [ -e "$report.ready" ] && break
     sleep 0.5
   done
-  sleep 4
+  # Au tout premier lancement, les panneaux s'affichent plusieurs secondes après la vue : un clic
+  # trop tôt dans la palette est perdu et le scénario sélectionne au lieu de dessiner.
+  sleep 8
   # Fenêtre en 0,0 (Xvfb sans gestionnaire de fenêtres) ; coordonnées de la disposition par
-  # défaut 1280 × 800 : barre de menus, barre d'outils, vue plan à gauche.
-  xdotool mousemove 137 47 click 1; sleep 0.5          # outil Mur
-  xdotool mousemove 200 420 click 1; sleep 0.3         # premier point
-  xdotool mousemove 600 420 click 1; sleep 0.3         # second point
+  # défaut 1280 × 800 : barre de menus, barre d'outils, rail des métiers (220 px) à gauche, vue
+  # plan entre le rail et le panneau latéral.
+  # Visite de la 3D (S24.24/REQ-05) : un pas aussitôt après le bouton Visiter, un autre après un
+  # clic dans la vue, puis retour au plan.
+  xdotool mousemove 355 105 click 1; sleep 6             # onglet 3D
+  xdotool mousemove 616 146 click 1; sleep 3             # Visiter
+  xdotool key Up; sleep 1
+  xdotool mousemove 560 420 click 1; sleep 1
+  xdotool key Up; sleep 1
+  import -window root "$out/visite.png" 2>/dev/null || true
+  xdotool mousemove 292 105 click 1; sleep 1             # onglet Plan
+  xdotool mousemove 145 138 click 1; sleep 0.5           # outil Mur, premier de la palette Structure
+  xdotool mousemove 400 420 click 1; sleep 0.3         # premier point
+  xdotool mousemove 800 420 click 1; sleep 0.3         # second point
   xdotool key Return; sleep 0.5                         # fin du tracé : wall.create
-  xdotool mousemove 55 47 click 1; sleep 0.5           # outil Sélection
-  xdotool mousemove 400 420 click 1; sleep 1           # clic sur le nouveau mur
+  xdotool mousemove 287 744 click 1; sleep 0.5           # outil Sélection
+  xdotool mousemove 600 420 click 1; sleep 1           # clic sur le nouveau mur
+  # Fenêtre Préférences (S25.2) : ce qu'on y tape reste chez elle. Le mur reste choisi : ni la
+  # lettre d'un outil ni Suppr ne doivent atteindre le plan.
+  xdotool key ctrl+comma
+  # Affichée, et pas seulement créée : X refuse le focus à une fenêtre encore cachée.
+  prefs=""
+  for _ in $(seq 1 60); do
+    prefs="$(xdotool search --onlyvisible --name '^Préférences$|^Preferences$' 2>/dev/null | tail -1 || true)"
+    [ -n "$prefs" ] && xdotool windowfocus "$prefs" 2>/dev/null && break
+    prefs=""
+    sleep 0.5
+  done
+  if [ -z "$prefs" ]; then
+    echo "::error::fenêtre Préférences introuvable après Ctrl+virgule"
+    prefs_missing=1
+  else
+    # Le temps que la page de la fenêtre se charge, puis de nouveau le focus.
+    sleep 4
+    xdotool windowmove "$prefs" 700 40 windowraise "$prefs" windowfocus "$prefs"; sleep 1
+    xdotool key Delete; sleep 0.5
+    xdotool key m; sleep 1
+  fi
+  import -window root "$out/preferences.png" 2>/dev/null || true
   touch "$report.go"
 fi
 for _ in $(seq 1 240); do
@@ -73,6 +109,9 @@ for _ in $(seq 1 240); do
 done
 if [ -s "$report" ] && [ -n "$xvfb" ] && command -v import >/dev/null; then
   import -window root "$out/smoke.png" || true
+fi
+if [ -s "$report" ] && [ "$(uname)" = "Darwin" ]; then
+  screencapture -x "$out/smoke.png" || true
 fi
 if ! [ -s "$report" ]; then
   kill "$pid" 2>/dev/null || true
@@ -83,3 +122,4 @@ fi
 wait "$pid" || true
 [ -n "$xvfb" ] && kill "$xvfb" 2>/dev/null || true
 python3 "$here/check_smoke.py" "$report"
+[ -z "$prefs_missing" ]

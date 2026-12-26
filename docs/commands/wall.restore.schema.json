@@ -9,6 +9,22 @@
   ],
   "input": {
     "$defs": {
+      "Arch": {
+        "additionalProperties": false,
+        "description": "Haut cintré d'une ouverture (S03.6) : arc de cercle passant par les deux bords du tableau à la\nhauteur `height - rise` et par le sommet à `height`.",
+        "properties": {
+          "rise": {
+            "description": "Flèche en mm : hauteur de l'arc au-dessus des naissances (au plus la demi-largeur).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "rise"
+        ],
+        "type": "object"
+      },
       "CoreReference": {
         "description": "Ligne de référence d'un mur typé : face ou milieu de sa partie porteuse.",
         "oneOf": [
@@ -121,10 +137,98 @@
           }
         ]
       },
+      "Lintel": {
+        "additionalProperties": false,
+        "description": "Linteau au-dessus d'une ouverture (S03.6/REQ-04), sur toute l'épaisseur du mur.",
+        "properties": {
+          "bearing": {
+            "description": "Appui en mm de chaque côté du tableau.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "height": {
+            "description": "Hauteur du linteau en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "height",
+          "bearing"
+        ],
+        "type": "object"
+      },
+      "Niche": {
+        "additionalProperties": false,
+        "description": "Niche creusée dans une face de mur (S03.6/REQ-03), sur une profondeur inférieure à\nl'épaisseur du mur.",
+        "properties": {
+          "depth": {
+            "description": "Profondeur en mm depuis la face du mur.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "height": {
+            "description": "Hauteur en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "offset": {
+            "description": "Distance en mm entre le départ de la ligne tracée du mur et le bord de la niche.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "side": {
+            "$ref": "#/$defs/WallSide",
+            "description": "Face creusée, dans le sens du tracé."
+          },
+          "sill": {
+            "description": "Hauteur du fond de niche en mm depuis le plancher fini du niveau.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "width": {
+            "description": "Largeur en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "side",
+          "offset",
+          "width",
+          "height",
+          "depth"
+        ],
+        "type": "object"
+      },
       "Opening": {
         "additionalProperties": false,
         "description": "Ouverture percée dans un mur (S03.4).",
         "properties": {
+          "arch": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Arch"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Haut cintré (S03.6/REQ-02) ; absent : rectangulaire."
+          },
           "frame": {
             "description": "Épaisseur d'huisserie en mm, de chaque côté du tableau (0 : sans huisserie).",
             "format": "double",
@@ -148,6 +252,17 @@
           },
           "kind": {
             "$ref": "#/$defs/OpeningKind"
+          },
+          "lintel": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Lintel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Linteau dessiné en coupe et en élévation (S03.6/REQ-04)."
           },
           "offset": {
             "description": "Distance en mm entre le départ de la ligne tracée du mur et le bord du tableau.",
@@ -255,6 +370,11 @@
           {
             "const": "french_door",
             "description": "Porte-fenêtre à deux vantaux, allège nulle.",
+            "type": "string"
+          },
+          {
+            "const": "free",
+            "description": "Ouverture libre, sans menuiserie (S03.6) : passage, baie de mur porteur, trémie murale.",
             "type": "string"
           }
         ]
@@ -373,6 +493,13 @@
             },
             "type": "array"
           },
+          "niches": {
+            "description": "Niches creusées dans une face du mur (S03.6), repérées comme les ouvertures.",
+            "items": {
+              "$ref": "#/$defs/Niche"
+            },
+            "type": "array"
+          },
           "openings": {
             "description": "Ouvertures percées dans le mur (S03.4), repérées depuis son extrémité de départ : elles\nsuivent le mur et disparaissent avec lui.",
             "items": {
@@ -390,6 +517,17 @@
               }
             ],
             "description": "Ligne de référence sur la partie porteuse du type (S03.2/REQ-08) ; prime sur `alignment`."
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/WallShape"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Forme d'un mur ancien (S03.7) : épaisseur variable, faux aplombs ; absente : mur droit\nd'épaisseur constante."
           },
           "start": {
             "description": "Début de la ligne tracée `[x, y]`, en millimètres dans le repère du niveau.",
@@ -461,6 +599,32 @@
             "type": "string"
           }
         ]
+      },
+      "WallShape": {
+        "additionalProperties": false,
+        "description": "Forme irrégulière d'un mur existant (S03.7).",
+        "properties": {
+          "batter_left": {
+            "description": "Fruit de la face gauche : retrait horizontal de la face en tête de mur, en mm (positif :\nla face penche vers l'intérieur du mur).",
+            "format": "double",
+            "type": "number"
+          },
+          "batter_right": {
+            "description": "Fruit de la face droite.",
+            "format": "double",
+            "type": "number"
+          },
+          "thickness_end": {
+            "description": "Épaisseur à l'extrémité de fin, en mm (mur simple) : l'épaisseur varie linéairement\ndepuis `thickness` au départ ; absente : constante.",
+            "format": "double",
+            "minimum": 0.001,
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
       },
       "WallSide": {
         "description": "Face d'un mur, dans le sens du tracé.",

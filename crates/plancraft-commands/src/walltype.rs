@@ -32,6 +32,16 @@ pub struct Material {
     /// Rugosité, de 0 (brillant) à 1 (mat).
     #[serde(default = "default_roughness")]
     pub roughness: f64,
+    /// Texture de `assets/textures` (S06.9) et côté de son motif.
+    #[serde(default)]
+    pub texture: Option<BuiltinTexture>,
+}
+
+/// Texture d'un matériau fourni (S06.9).
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
+pub struct BuiltinTexture {
+    pub id: String,
+    pub side_mm: f64,
 }
 
 fn default_roughness() -> f64 {

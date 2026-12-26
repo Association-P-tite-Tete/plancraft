@@ -95,7 +95,7 @@ impl Mutation<Workspace> for SiteRestore {
     }
 }
 
-fn restore(doc: &str, site: Site) -> Inverse {
+pub(crate) fn restore(doc: &str, site: Site) -> Inverse {
     Inverse::new(
         SiteRestore::NAME,
         RestoreInput {
@@ -223,7 +223,11 @@ impl Mutation<Workspace> for ParcelSet {
         };
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let before = p.site.clone();
-        p.site.parcel = Some(Parcel { id, polygon: ring });
+        p.site.parcel = Some(Parcel {
+            id,
+            polygon: ring,
+            source: None,
+        });
         Ok(Done {
             output,
             inverse: restore(&input.doc, before),
@@ -478,6 +482,10 @@ pub struct ParcelOutput {
     pub area_m2: f64,
     /// Périmètre en m, à 0,01 près (affichage).
     pub perimeter_m: f64,
+    /// Provenance d'une parcelle importée (référence cadastrale, millésime, contenance),
+    /// absente pour un contour saisi à la main (S24.15/REQ-04).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<plancraft_model::ParcelSource>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -490,6 +498,17 @@ pub struct GetOutput {
     pub ground_ngf_m: Option<f64>,
     /// Altitude NGF du niveau 0, en mètres, ou `null`.
     pub level0_ngf_m: Option<f64>,
+    /// Éléments du terrain (S20.3).
+    pub features: Vec<plancraft_model::SiteFeature>,
+    /// Vues de plan de masse (S20.3).
+    pub plans: Vec<plancraft_model::SitePlan>,
+    /// Position géographique (S06.8).
+    pub location: Option<plancraft_model::Location>,
+    /// Fuseau horaire choisi à la main : il diffère de celui déduit du lieu. À redonner à
+    /// `site.set_location` pour le garder.
+    pub timezone_manual: bool,
+    /// Instant d'ensoleillement montré en 3D (S06.8).
+    pub sun: Option<plancraft_model::SunSetting>,
 }
 
 /// Terrain du projet, mesures de la parcelle comprises (REQ-04).
@@ -506,11 +525,21 @@ pub fn describe(p: &Project) -> GetOutput {
                 perimeter_mm: tenth(perimeter),
                 area_m2: hundredth(area / 1e6),
                 perimeter_m: hundredth(perimeter / 1e3),
+                source: parcel.source.clone(),
             }
         }),
         north_deg: p.site.north_deg,
         ground_ngf_m: alt.ground_ngf_m,
         level0_ngf_m: alt.level0_ngf_m,
+        features: p.site.features.clone(),
+        plans: p.site.plans.clone(),
+        location: p.site.location.clone(),
+        timezone_manual: p
+            .site
+            .location
+            .as_ref()
+            .is_some_and(|l| l.timezone != crate::sun::default_timezone(l.lat, l.lon)),
+        sun: p.site.sun.clone(),
     }
 }
 

@@ -25,9 +25,13 @@ Dessin original (clean-room) : les pictogrammes viennent des conventions de dess
 
 ## 2. Métiers
 
-Huit métiers forment le rail principal, dans cet ordre : Structure, Ouvertures, Pièces et surfaces,
-Électricité, Eau, Cuisine et bains, Cotation et vues, Mise en page. Toiture, Terrain et Mobilier
-s'ajoutent quand leurs épiques arrivent. Couleurs : voir `assets/icons/README.md`.
+Dix métiers forment le rail principal, dans cet ordre : Structure, Ouvertures, Pièces et surfaces,
+Électricité, Eau, Cuisine et bains, Toiture, Cotation et vues, Mise en page, Terrain. Mobilier
+s'ajoute quand son épique arrive. Couleurs : voir `assets/icons/README.md`.
+
+Au-dessus du plan, six filtres montrent ou masquent les métiers à l'écran (S24.21) : Murs, Pièces,
+Électricité, Eau, Aménagement, Cotes, dans les couleurs du rail. Les feuilles et les exports les
+ignorent.
 
 Le rail et les palettes sont générés depuis le registre de commandes : une commande déclare son
 métier, son icône et son niveau (simple ou avancé). Aucun outil n'existe seulement dans l'interface.
@@ -54,6 +58,10 @@ gauche à droite :
 4. dicter ;
 5. demander à l'assistant, qui propose des commandes que l'on valide avant exécution.
 
+Bande sombre à coins arrondis sous la vue (jetons `bar.*`). Ce qui dépend de l'outil défile au
+milieu ; la sélection et l'outil actif à gauche, la recherche, dicter et demander à droite restent
+en vue.
+
 ## 5. Typographie
 
 Trois polices libres (SIL OFL) : Space Grotesk pour les titres, Inter pour les libellés et les
@@ -76,3 +84,25 @@ disposition et les entrées changent.
 
 Contraste d'au moins 4,5:1 pour le texte et 3:1 pour les éléments graphiques, tout au clavier au
 bureau, noms accessibles sur chaque bouton à icône, états jamais portés par la seule couleur.
+
+## 8. Présentation de la fenêtre
+
+Validée sur image le 2026-12-24 (S24.25). Fonds blancs pour la barre du haut, le rail et le panneau
+de droite, gris très clair autour de la vue.
+
+| Bande | Contenu |
+| --- | --- |
+| Barre du haut, 56 px | projet, niveaux, Existant ou Projet, Simple ou Avancé, annuler, rétablir, Exporter |
+| Rail, 92 px environ | une pastille et un nom entier par métier, sans barre de défilement ; le métier ouvert sur fond teinté |
+| Palette | titre du métier, puis icône, nom et raccourci de chaque outil ; l'outil actif sur fond blanc cerné |
+| Au-dessus de la vue | onglets de vues, partage, Tout voir ; filtres par métier sur le plan, outils de la vue 3D sur la 3D (S24.24), chacun sur sa moitié quand la vue est partagée |
+| Sous une vue 3D, 44 px | soleil : date, heure au curseur, ombres (S24.24) |
+| Panneau de droite, 400 px | onglets soulignés sur une ligne ; l'onglet ouvert porte le bouton « fermer » |
+| Barre d'état, 30 px | projet, enregistrement, échelle, zoom, curseur, légende des phases |
+
+- Un choix parmi quelques valeurs s'écrit en boutons groupés (`Segmented.svelte`), la valeur en
+  cours pleine. Des niveaux trop nombreux pour la barre passent dans un menu.
+- Une fenêtre de moins de 1 440 px réduit la palette, puis, sous 1 280 px, le panneau de droite :
+  la vue garde sa place (`apps/desktop/src/layout.rs` et la grille de `apps/web/src/Shell.svelte`).
+- Couleurs, arrondis et espacements viennent de `design/tokens.json` ; `tokens_check.py` refuse une
+  couleur ou un arrondi écrits en dur dans les styles.

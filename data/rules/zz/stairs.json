@@ -1,0 +1,129 @@
+{
+  "comment": "Pack sans pays, domaine escaliers (S23.3) : mêmes noms que les autres packs pour que le calcul des escaliers fonctionne ; valeurs de confort, sans valeur réglementaire.",
+  "rules": [
+    {
+      "id": "zz.stairs.blondel",
+      "country": "ZZ",
+      "domain": "stairs",
+      "summary": {
+        "fr": "Conseil (formule de Blondel) : pour un pas confortable, deux hauteurs de marche plus un giron restent dans la plage indiquée.",
+        "en": "Advice (Blondel's formula): for a comfortable stride, twice the riser height plus the going stays within the given range."
+      },
+      "nature": "practice",
+      "checked_by": "stair.check",
+      "versions": [
+        {
+          "valid_from": "1900-01-01",
+          "parameters": {
+            "min_pace": {
+              "value": 600,
+              "unit": "mm"
+            },
+            "max_pace": {
+              "value": 640,
+              "unit": "mm"
+            }
+          },
+          "source": {
+            "text": "Recommandation du projet PlanCraft, d'après la formule de François Blondel (Cours d'architecture, 1675)",
+            "article": "2 h + g",
+            "version": "2026-12-18",
+            "project_recommendation": true
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "pas de Blondel",
+          "date": "2026-12-18",
+          "parameters": {
+            "min_pace": 600,
+            "max_pace": 640
+          }
+        }
+      ]
+    },
+    {
+      "id": "zz.stairs.riser_height",
+      "country": "ZZ",
+      "domain": "stairs",
+      "summary": {
+        "fr": "Conseil : hauteur de marche visée pour un escalier de maison, et hauteur à ne pas dépasser pour rester confortable.",
+        "en": "Advice: target riser height for a house staircase, and the height not to exceed to stay comfortable."
+      },
+      "nature": "practice",
+      "checked_by": "stair.check",
+      "versions": [
+        {
+          "valid_from": "1900-01-01",
+          "parameters": {
+            "target_height": {
+              "value": 175,
+              "unit": "mm"
+            },
+            "max_height": {
+              "value": 200,
+              "unit": "mm"
+            }
+          },
+          "source": {
+            "text": "Recommandation du projet PlanCraft (confort des escaliers)",
+            "article": "hauteur de marche",
+            "version": "2026-12-18",
+            "project_recommendation": true
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "hauteur de marche",
+          "date": "2026-12-18",
+          "parameters": {
+            "target_height": 175,
+            "max_height": 200
+          }
+        }
+      ]
+    },
+    {
+      "id": "zz.stairs.headroom",
+      "country": "ZZ",
+      "domain": "stairs",
+      "summary": {
+        "fr": "Conseil : échappée, hauteur libre entre le nez de chaque marche et l'obstacle au-dessus, mesurée verticalement.",
+        "en": "Advice: headroom, clear height between each step nosing and the obstruction above, measured vertically."
+      },
+      "nature": "practice",
+      "checked_by": "stair.check",
+      "versions": [
+        {
+          "valid_from": "1900-01-01",
+          "parameters": {
+            "min_headroom": {
+              "value": 1900,
+              "unit": "mm"
+            }
+          },
+          "source": {
+            "text": "Recommandation du projet PlanCraft (confort des escaliers)",
+            "article": "échappée",
+            "version": "2026-12-18",
+            "project_recommendation": true
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "échappée",
+          "date": "2026-12-18",
+          "parameters": {
+            "min_headroom": 1900
+          }
+        }
+      ]
+    }
+  ]
+}

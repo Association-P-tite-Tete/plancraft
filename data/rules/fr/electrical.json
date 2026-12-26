@@ -1,5 +1,5 @@
 {
-  "comment": "Pack France, domaine électricité (S08.3, S18.5). Sections, calibres et nombre maximal de points par circuit, selon l'usage du circuit, pour le logement. Valeurs tirées des guides techniques publics de fabricants et d'organismes rassemblés dans docs/research/electricite-logement-sources-publiques.md (série 2024 relevée par Cédric, édition 2002/A3) ; norme NF C 15-100 non consultée (payante), aucun extrait recopié. Non vérifiées : contrôle sur le texte par S18.5. L'amendement A5 (2015 à 2025) n'est pas saisi : un projet de cette période reçoit les valeurs de l'A3.",
+  "comment": "Pack France, domaine électricité (S08.3, S18.5). Logement : circuits, équipement des pièces, circuits spécialisés et protection différentielle, en trois périodes : édition applicable avant l'amendement A5, période A5 (dossiers postérieurs au 27 novembre 2015) et série 2024 (date de référence postérieure au 31 août 2025). Valeurs tirées des guides techniques publics (docs/research/electricite-logement-sources-publiques.md), norme NF C 15-100 non consultée, aucun extrait recopié. Corrigé après relecture du 19 décembre 2026 ; clauses normatives sans texte intégral : toutes les règles restent non vérifiées.",
   "rules": [
     {
       "id": "fr.electrical.circuits",
@@ -10,10 +10,11 @@
         "en": "Dwelling circuits: conductor cross-section, breaker rating and maximum number of outlets (1 socket = 1 outlet) by circuit use. Sockets wired in 1.5 mm² have their own maximum (sockets_small)."
       },
       "nature": "regulation",
+      "checked_by": "elec.check",
       "versions": [
         {
           "valid_from": "1900-01-01",
-          "valid_until": "2025-09-01",
+          "valid_until": "2015-11-28",
           "parameters": {
             "lighting_section": {
               "value": 1.5,
@@ -135,12 +136,175 @@
             "sockets_small_breaker": {
               "value": 16,
               "unit": "A"
+            },
+            "reference_date_order": {
+              "value": [
+                "permit_filing",
+                "prior_declaration",
+                "contract_or_order"
+              ]
+            },
+            "reference_date_unknown": {
+              "value": "edition_to_determine"
+            },
+            "switch_day_conflict": {
+              "value": "manual_review"
             }
           },
           "source": {
             "text": "NF C 15-100 (édition 2002, amendement A3), valeurs reprises des guides publics (docs/research/electricite-logement-sources-publiques.md)",
             "article": "circuits terminaux du logement",
-            "version": "2002/A3 (à confirmer)"
+            "version": "édition applicable avant l'amendement A5",
+            "consulted_on": "2026-12-19"
+          },
+          "status": "unverified"
+        },
+        {
+          "valid_from": "2015-11-28",
+          "valid_until": "2025-09-01",
+          "parameters": {
+            "lighting_section": {
+              "value": 1.5,
+              "unit": "mm2"
+            },
+            "lighting_breaker": {
+              "value": 16,
+              "unit": "A"
+            },
+            "lighting_max_points": {
+              "value": 8
+            },
+            "sockets_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "sockets_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "sockets_max_points": {
+              "value": 8
+            },
+            "worktop_sockets_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "worktop_sockets_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "worktop_sockets_max_points": {
+              "value": 6
+            },
+            "cooking_section": {
+              "value": 6,
+              "unit": "mm2"
+            },
+            "cooking_breaker": {
+              "value": 32,
+              "unit": "A"
+            },
+            "cooking_max_points": {
+              "value": 1
+            },
+            "oven_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "oven_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "oven_max_points": {
+              "value": 1
+            },
+            "washing_machine_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "washing_machine_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "washing_machine_max_points": {
+              "value": 1
+            },
+            "dishwasher_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "dishwasher_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "dishwasher_max_points": {
+              "value": 1
+            },
+            "dryer_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "dryer_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "dryer_max_points": {
+              "value": 1
+            },
+            "freezer_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "freezer_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "freezer_max_points": {
+              "value": 1
+            },
+            "water_heater_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "water_heater_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "water_heater_max_points": {
+              "value": 1
+            },
+            "sockets_small_max_points": {
+              "value": 5
+            },
+            "sockets_small_section": {
+              "value": 1.5,
+              "unit": "mm2"
+            },
+            "sockets_small_breaker": {
+              "value": 16,
+              "unit": "A"
+            },
+            "reference_date_order": {
+              "value": [
+                "permit_filing",
+                "prior_declaration",
+                "contract_or_order"
+              ]
+            },
+            "reference_date_unknown": {
+              "value": "edition_to_determine"
+            },
+            "switch_day_conflict": {
+              "value": "manual_review"
+            }
+          },
+          "source": {
+            "text": "NF C 15-100 (édition 2002, amendement A5), valeurs reprises des guides publics",
+            "article": "circuits terminaux du logement",
+            "version": "2002/A5 (dossiers postérieurs au 27 novembre 2015)",
+            "url": "https://www.legrand.fr/sites/default/files/pro_normes_guide_norme_nfc15100.pdf#page=4",
+            "consulted_via": "guide Legrand de la norme (période A5) ; norme non consultée",
+            "consulted_on": "2026-12-19"
           },
           "status": "unverified"
         },
@@ -267,12 +431,26 @@
             "sockets_small_breaker": {
               "value": 16,
               "unit": "A"
+            },
+            "reference_date_order": {
+              "value": [
+                "permit_filing",
+                "prior_declaration",
+                "contract_or_order"
+              ]
+            },
+            "reference_date_unknown": {
+              "value": "edition_to_determine"
+            },
+            "switch_day_conflict": {
+              "value": "manual_review"
             }
           },
           "source": {
             "text": "NF C 15-100-10 (série 2024), valeurs reprises des guides publics de fabricants et d'organismes (docs/research/electricite-logement-sources-publiques.md, relevé Cédric)",
             "article": "circuits terminaux du logement",
-            "version": "série 2024 (à confirmer)"
+            "version": "série 2024 (à confirmer)",
+            "consulted_on": "2026-12-19"
           },
           "status": "unverified"
         }
@@ -296,6 +474,14 @@
             "sockets_max_points": 8,
             "sockets_small_max_points": 5
           }
+        },
+        {
+          "name": "seuil exact : période A5 à compter du 28 novembre 2015",
+          "date": "2015-11-28",
+          "parameters": {
+            "worktop_sockets_max_points": 6,
+            "reference_date_unknown": "edition_to_determine"
+          }
         }
       ]
     },
@@ -304,14 +490,15 @@
       "country": "FR",
       "domain": "electrical",
       "summary": {
-        "fr": "Équipement minimal de chaque pièce du logement : nombre de prises 16 A selon l'usage et la surface (séjour : une prise par tranche de 4 m² avec un minimum ; chambre ; cuisine dont prises au-dessus du plan de travail ; autres pièces de plus de 4 m²), au moins un point lumineux et une commande par pièce, et manière de compter les socles d'un bloc de prises.",
-        "en": "Minimum equipment of each dwelling room: number of 16 A sockets by use and area (living room: one socket per 4 m² step with a minimum; bedroom; kitchen including sockets above the worktop; other rooms over 4 m²), at least one lighting point and one control per room, and how the outlets of a socket block are counted."
+        "fr": "Équipement minimal des pièces du logement. Séjour (A5 et série 2024) : surface diminuée de 8 m² en cas de cuisine ouverte ; jusqu'à 28 m² inclus, le plus grand de 5 et de l'arrondi supérieur de S/4 (20 m² : 5 ; 21 et 24 m² : 6 ; 28 m² : 7) ; au-delà, nombre fixé avec le maître d'ouvrage, au moins 7, sans plafond. Avant A5, calcul par tranches sans palier automatique. Chambre : 3 prises. Cuisine : jusqu'à 4 m² inclus, 3 prises ; au-delà, 6 dont 4 au-dessus du plan de travail. Autres pièces de plus de 4 m² hors WC : au moins une prise, sous réserve des règles du local. Salle d'eau : prise sous réserve des conditions d'implantation, hors volumes 0, 1 et 2 ; buanderie sans minimum propre, circuit du lave-linge compté à part. Un point d'éclairage et une commande par local concerné, après contrôle du type de local, des accès et des solutions admises en rénovation. Blocs de prises : dès A5, chaque socle compte (2, 3, 4) ; avant, 1, 2 et 2.",
+        "en": "Minimum equipment of dwelling rooms. Living room (A5 and 2024 series): area reduced by 8 m² with an open kitchen; up to 28 m² inclusive, the larger of 5 and S/4 rounded up (20 m²: 5; 21 and 24 m²: 6; 28 m²: 7); above, a number agreed with the client, at least 7, with no cap. Before A5, calculation by bands without an automatic step. Bedroom: 3 sockets. Kitchen: up to 4 m² inclusive, 3 sockets; above, 6 including 4 above the worktop. Other rooms over 4 m² except WC: at least one socket, subject to the room's own rules. Shower room: socket subject to placement conditions, outside zones 0, 1 and 2; laundry with no minimum of its own, washing machine circuit counted separately. One light point and one switch per room concerned, after checking room type, access and accepted renovation solutions. Socket blocks: from A5, each outlet counts (2, 3, 4); before, 1, 2 and 2."
       },
       "nature": "regulation",
+      "checked_by": "elec.check",
       "versions": [
         {
           "valid_from": "1900-01-01",
-          "valid_until": "2025-09-01",
+          "valid_until": "2015-11-28",
           "parameters": {
             "living_sockets_min": {
               "value": 5
@@ -326,9 +513,6 @@
             "living_sockets_large_area_m2": {
               "value": 40,
               "unit": "m2"
-            },
-            "living_sockets_large_min": {
-              "value": 10
             },
             "bedroom_sockets_min": {
               "value": 3
@@ -364,15 +548,186 @@
             },
             "socket_quad_counts": {
               "value": 2
+            },
+            "reference_date_order": {
+              "value": [
+                "permit_filing",
+                "prior_declaration",
+                "contract_or_order"
+              ]
+            },
+            "reference_date_unknown": {
+              "value": "edition_to_determine"
+            },
+            "switch_day_conflict": {
+              "value": "manual_review"
+            },
+            "kitchen_small_max_m2": {
+              "value": 4,
+              "unit": "m2"
+            },
+            "kitchen_small_inclusive": {
+              "value": true
+            },
+            "kitchen_small_sockets_min": {
+              "value": 3
+            },
+            "other_room_excludes": {
+              "value": [
+                "wc"
+              ]
+            },
+            "other_room_subject_to_local_rules": {
+              "value": true
+            },
+            "lights_check": {
+              "value": "room_type_access_renovation"
+            },
+            "laundry_washing_machine_circuit_separate": {
+              "value": true
+            },
+            "living_sockets_historical_review": {
+              "value": true
             }
           },
           "source": {
             "text": "NF C 15-100 (édition 2002, amendement A3), valeurs reprises des guides publics et du relevé de Cédric (docs/research/electricite-logement-sources-publiques.md)",
             "article": "équipement minimal des pièces du logement",
-            "version": "2002/A3 (à confirmer)",
+            "version": "édition applicable avant l'amendement A5",
             "url": "https://www.legrand.fr/sites/default/files/legrand-norme-nfc-15-100.pdf",
-            "consulted_on": "2026-12-05",
+            "consulted_on": "2026-12-19",
             "consulted_via": "guides publics de fabricants lus par résumé de moteur de recherche ; norme non consultée par l'IA"
+          },
+          "status": "unverified"
+        },
+        {
+          "valid_from": "2015-11-28",
+          "valid_until": "2025-09-01",
+          "parameters": {
+            "living_sockets_min": {
+              "value": 5
+            },
+            "living_sockets_step_m2": {
+              "value": 4,
+              "unit": "m2"
+            },
+            "living_sockets_rounding": {
+              "value": "ceil"
+            },
+            "living_sockets_large_area_m2": {
+              "value": 40,
+              "unit": "m2"
+            },
+            "bedroom_sockets_min": {
+              "value": 3
+            },
+            "kitchen_area_m2": {
+              "value": 4,
+              "unit": "m2"
+            },
+            "kitchen_sockets_min": {
+              "value": 6
+            },
+            "kitchen_worktop_sockets_min": {
+              "value": 4
+            },
+            "other_room_area_m2": {
+              "value": 4,
+              "unit": "m2"
+            },
+            "other_room_sockets_min": {
+              "value": 1
+            },
+            "lights_min": {
+              "value": 1
+            },
+            "controls_min": {
+              "value": 1
+            },
+            "socket_double_counts": {
+              "value": 2
+            },
+            "socket_triple_counts": {
+              "value": 3
+            },
+            "socket_quad_counts": {
+              "value": 4
+            },
+            "reference_date_order": {
+              "value": [
+                "permit_filing",
+                "prior_declaration",
+                "contract_or_order"
+              ]
+            },
+            "reference_date_unknown": {
+              "value": "edition_to_determine"
+            },
+            "switch_day_conflict": {
+              "value": "manual_review"
+            },
+            "kitchen_small_max_m2": {
+              "value": 4,
+              "unit": "m2"
+            },
+            "kitchen_small_inclusive": {
+              "value": true
+            },
+            "kitchen_small_sockets_min": {
+              "value": 3
+            },
+            "other_room_excludes": {
+              "value": [
+                "wc"
+              ]
+            },
+            "other_room_subject_to_local_rules": {
+              "value": true
+            },
+            "lights_check": {
+              "value": "room_type_access_renovation"
+            },
+            "laundry_washing_machine_circuit_separate": {
+              "value": true
+            },
+            "bathroom_sockets_min": {
+              "value": 1
+            },
+            "bathroom_sockets_condition": {
+              "value": "placement_check"
+            },
+            "bathroom_excluded_volumes": {
+              "value": [
+                "0",
+                "1",
+                "2"
+              ]
+            },
+            "living_open_kitchen_deduct_m2": {
+              "value": 8,
+              "unit": "m2"
+            },
+            "living_sockets_formula_max_m2": {
+              "value": 28,
+              "unit": "m2"
+            },
+            "living_sockets_formula_max_inclusive": {
+              "value": true
+            },
+            "living_sockets_large_min": {
+              "value": 7
+            },
+            "living_sockets_large_rule": {
+              "value": "agree_with_owner"
+            }
+          },
+          "source": {
+            "text": "NF C 15-100 (édition 2002, amendement A5), valeurs reprises des guides publics",
+            "article": "équipement minimal des pièces du logement",
+            "version": "2002/A5 (dossiers postérieurs au 27 novembre 2015)",
+            "url": "https://www.legrand.fr/sites/default/files/pro_normes_guide_norme_nfc15100.pdf#page=4",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "guide Legrand de la norme (période A5) ; norme non consultée"
           },
           "status": "unverified"
         },
@@ -387,10 +742,7 @@
               "unit": "m2"
             },
             "living_sockets_rounding": {
-              "value": "floor_plus_one"
-            },
-            "living_sockets_max_required": {
-              "value": 7
+              "value": "ceil"
             },
             "living_open_kitchen_deduct_m2": {
               "value": 8,
@@ -415,9 +767,6 @@
             "bathroom_sockets_min": {
               "value": 1
             },
-            "laundry_sockets_min": {
-              "value": 1
-            },
             "other_room_area_m2": {
               "value": 4,
               "unit": "m2"
@@ -439,6 +788,63 @@
             },
             "socket_quad_counts": {
               "value": 4
+            },
+            "reference_date_order": {
+              "value": [
+                "permit_filing",
+                "prior_declaration",
+                "contract_or_order"
+              ]
+            },
+            "reference_date_unknown": {
+              "value": "edition_to_determine"
+            },
+            "switch_day_conflict": {
+              "value": "manual_review"
+            },
+            "kitchen_small_max_m2": {
+              "value": 4,
+              "unit": "m2"
+            },
+            "kitchen_small_inclusive": {
+              "value": true
+            },
+            "other_room_excludes": {
+              "value": [
+                "wc"
+              ]
+            },
+            "other_room_subject_to_local_rules": {
+              "value": true
+            },
+            "lights_check": {
+              "value": "room_type_access_renovation"
+            },
+            "laundry_washing_machine_circuit_separate": {
+              "value": true
+            },
+            "bathroom_sockets_condition": {
+              "value": "placement_check"
+            },
+            "bathroom_excluded_volumes": {
+              "value": [
+                "0",
+                "1",
+                "2"
+              ]
+            },
+            "living_sockets_formula_max_m2": {
+              "value": 28,
+              "unit": "m2"
+            },
+            "living_sockets_formula_max_inclusive": {
+              "value": true
+            },
+            "living_sockets_large_min": {
+              "value": 7
+            },
+            "living_sockets_large_rule": {
+              "value": "agree_with_owner"
             }
           },
           "source": {
@@ -446,7 +852,7 @@
             "article": "équipement minimal des pièces du logement",
             "version": "série 2024 (à confirmer)",
             "url": "https://download.schneider-electric.com/doc/ZZ8078/ZZ8078_Sous-main_NFC15-100_FR_2024.pdf",
-            "consulted_on": "2026-12-05",
+            "consulted_on": "2026-12-19",
             "consulted_via": "guides publics de fabricants lus par résumé de moteur de recherche ; norme non consultée par l'IA"
           },
           "status": "unverified"
@@ -459,14 +865,13 @@
           "parameters": {
             "living_sockets_min": 5,
             "living_sockets_rounding": "ceil",
-            "living_sockets_large_min": 10,
             "socket_double_counts": 1,
             "socket_quad_counts": 2
           }
         },
         {
-          "name": "dernier jour de l'édition 2002/A3 (seuil)",
-          "date": "2025-08-31",
+          "name": "veille de la période A5 (seuil, édition antérieure)",
+          "date": "2015-11-27",
           "parameters": {
             "socket_triple_counts": 2,
             "bedroom_sockets_min": 3,
@@ -477,8 +882,7 @@
           "name": "premier jour de la série 2024 (seuil)",
           "date": "2025-09-01",
           "parameters": {
-            "living_sockets_rounding": "floor_plus_one",
-            "living_sockets_max_required": 7,
+            "living_sockets_rounding": "ceil",
             "socket_triple_counts": 3,
             "kitchen_small_sockets_min": 3
           }
@@ -492,6 +896,42 @@
             "controls_min": 1,
             "living_open_kitchen_deduct_m2": 8
           }
+        },
+        {
+          "name": "séjour série 2024 : 20 m² → 5, 21 et 24 m² → 6, 28 m² → 7 (arrondi supérieur de S/4, minimum 5)",
+          "date": "2026-12-19",
+          "parameters": {
+            "living_sockets_rounding": "ceil",
+            "living_sockets_min": 5,
+            "living_sockets_step_m2": 4,
+            "living_sockets_formula_max_m2": 28
+          }
+        },
+        {
+          "name": "séjour au-delà de 28 m² : au moins 7, sans plafond",
+          "date": "2026-12-19",
+          "parameters": {
+            "living_sockets_large_min": 7,
+            "living_sockets_large_rule": "agree_with_owner"
+          }
+        },
+        {
+          "name": "seuil exact : cuisine de 4 m², 3 prises",
+          "date": "2026-12-19",
+          "parameters": {
+            "kitchen_small_max_m2": 4,
+            "kitchen_small_inclusive": true,
+            "kitchen_small_sockets_min": 3
+          }
+        },
+        {
+          "name": "période A5 : socles comptés un par un",
+          "date": "2020-01-01",
+          "parameters": {
+            "socket_double_counts": 2,
+            "socket_triple_counts": 3,
+            "socket_quad_counts": 4
+          }
         }
       ]
     },
@@ -500,13 +940,87 @@
       "country": "FR",
       "domain": "electrical",
       "summary": {
-        "fr": "Circuits spécialisés du logement : chaque appareil de cuisson, four, lave-linge, lave-vaisselle, sèche-linge, congélateur, chauffe-eau (et, depuis la série 2024, chaque point de recharge de véhicule et les prises du plan de travail) a son propre circuit de l'usage correspondant ; un logement compte au moins un nombre minimal de circuits spécialisés, cuisson comprise.",
-        "en": "Dedicated circuits of a dwelling: each cooking appliance, oven, washing machine, dishwasher, dryer, freezer, water heater (and, since the 2024 series, each vehicle charging point and the worktop sockets) has its own circuit of the matching use; a dwelling has at least a minimum number of dedicated circuits, cooking included."
+        "fr": "Circuits spécialisés du logement : minimum courant de quatre, un pour la cuisson et trois pour les gros appareils, avec les adaptations des petits logements à vérifier. Un circuit propre par appareil concerné, plus un circuit si chauffe-eau électrique ; congélateur sur circuit spécialisé quand son emplacement est défini. Dès A5, les six prises de cuisine ont un circuit dédié, hors circuits spécialisés des appareils. Point de recharge de véhicule : alimentation dédiée et protections seulement s'il est prévu ; l'absence de borne n'est pas un défaut. Caractère impératif réservé à la clause applicable.",
+        "en": "Dedicated circuits of a dwelling: usual minimum of four, one for cooking and three for large appliances, with the adaptations for small dwellings to be checked. One circuit per appliance concerned, plus one if there is an electric water heater; freezer on a dedicated circuit when its location is set. From A5, the six kitchen sockets have their own circuit, apart from the appliance circuits. Vehicle charging point: dedicated supply and protections only if planned; having no charger is not a defect. Mandatory character reserved to the applicable clause."
       },
       "nature": "regulation",
+      "checked_by": "elec.check",
       "versions": [
         {
           "valid_from": "1900-01-01",
+          "valid_until": "2015-11-28",
+          "parameters": {
+            "dedicated_min": {
+              "value": 4
+            },
+            "cooking_dedicated": {
+              "value": true
+            },
+            "oven_dedicated": {
+              "value": true
+            },
+            "washing_machine_dedicated": {
+              "value": true
+            },
+            "dishwasher_dedicated": {
+              "value": true
+            },
+            "dryer_dedicated": {
+              "value": true
+            },
+            "freezer_dedicated": {
+              "value": true
+            },
+            "water_heater_dedicated": {
+              "value": true
+            },
+            "reference_date_order": {
+              "value": [
+                "permit_filing",
+                "prior_declaration",
+                "contract_or_order"
+              ]
+            },
+            "reference_date_unknown": {
+              "value": "edition_to_determine"
+            },
+            "switch_day_conflict": {
+              "value": "manual_review"
+            },
+            "dedicated_cooking": {
+              "value": 1
+            },
+            "dedicated_large_appliances": {
+              "value": 3
+            },
+            "per_appliance_when_present": {
+              "value": true
+            },
+            "water_heater_if_electric": {
+              "value": true
+            },
+            "freezer_if_location_defined": {
+              "value": true
+            },
+            "small_dwelling_adaptation": {
+              "value": "check"
+            },
+            "mandatory_character": {
+              "value": "clause_review"
+            }
+          },
+          "source": {
+            "text": "NF C 15-100 (édition 2002, amendement A3), valeurs reprises des guides publics et du relevé de Cédric (docs/research/electricite-logement-sources-publiques.md)",
+            "article": "circuits spécialisés du logement",
+            "version": "édition applicable avant l'amendement A5",
+            "url": "https://www.legrand.fr/sites/default/files/legrand-norme-nfc-15-100.pdf",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "guides publics de fabricants lus par résumé de moteur de recherche ; norme non consultée par l'IA"
+          },
+          "status": "unverified"
+        },
+        {
+          "valid_from": "2015-11-28",
           "valid_until": "2025-09-01",
           "parameters": {
             "dedicated_min": {
@@ -532,15 +1046,52 @@
             },
             "water_heater_dedicated": {
               "value": true
+            },
+            "reference_date_order": {
+              "value": [
+                "permit_filing",
+                "prior_declaration",
+                "contract_or_order"
+              ]
+            },
+            "reference_date_unknown": {
+              "value": "edition_to_determine"
+            },
+            "switch_day_conflict": {
+              "value": "manual_review"
+            },
+            "dedicated_cooking": {
+              "value": 1
+            },
+            "dedicated_large_appliances": {
+              "value": 3
+            },
+            "per_appliance_when_present": {
+              "value": true
+            },
+            "water_heater_if_electric": {
+              "value": true
+            },
+            "freezer_if_location_defined": {
+              "value": true
+            },
+            "small_dwelling_adaptation": {
+              "value": "check"
+            },
+            "mandatory_character": {
+              "value": "clause_review"
+            },
+            "kitchen_sockets_dedicated": {
+              "value": true
             }
           },
           "source": {
-            "text": "NF C 15-100 (édition 2002, amendement A3), valeurs reprises des guides publics et du relevé de Cédric (docs/research/electricite-logement-sources-publiques.md)",
+            "text": "NF C 15-100 (édition 2002, amendement A5), valeurs reprises des guides publics",
             "article": "circuits spécialisés du logement",
-            "version": "2002/A3 (à confirmer)",
-            "url": "https://www.legrand.fr/sites/default/files/legrand-norme-nfc-15-100.pdf",
-            "consulted_on": "2026-12-05",
-            "consulted_via": "guides publics de fabricants lus par résumé de moteur de recherche ; norme non consultée par l'IA"
+            "version": "2002/A5 (dossiers postérieurs au 27 novembre 2015)",
+            "url": "https://www.legrand.fr/sites/default/files/pro_normes_guide_norme_nfc15100.pdf#page=4",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "guide Legrand de la norme (période A5) ; norme non consultée"
           },
           "status": "unverified"
         },
@@ -572,10 +1123,47 @@
               "value": true
             },
             "ev_charging_dedicated": {
+              "value": "if_charging_point_planned"
+            },
+            "reference_date_order": {
+              "value": [
+                "permit_filing",
+                "prior_declaration",
+                "contract_or_order"
+              ]
+            },
+            "reference_date_unknown": {
+              "value": "edition_to_determine"
+            },
+            "switch_day_conflict": {
+              "value": "manual_review"
+            },
+            "dedicated_cooking": {
+              "value": 1
+            },
+            "dedicated_large_appliances": {
+              "value": 3
+            },
+            "per_appliance_when_present": {
               "value": true
             },
-            "worktop_sockets_dedicated": {
+            "water_heater_if_electric": {
               "value": true
+            },
+            "freezer_if_location_defined": {
+              "value": true
+            },
+            "small_dwelling_adaptation": {
+              "value": "check"
+            },
+            "mandatory_character": {
+              "value": "clause_review"
+            },
+            "kitchen_sockets_dedicated": {
+              "value": true
+            },
+            "ev_charging_required": {
+              "value": false
             }
           },
           "source": {
@@ -583,7 +1171,7 @@
             "article": "circuits spécialisés du logement",
             "version": "série 2024 (à confirmer)",
             "url": "https://download.schneider-electric.com/doc/ZZ8078/ZZ8078_Sous-main_NFC15-100_FR_2024.pdf",
-            "consulted_on": "2026-12-05",
+            "consulted_on": "2026-12-19",
             "consulted_via": "guides publics de fabricants lus par résumé de moteur de recherche ; norme non consultée par l'IA"
           },
           "status": "unverified"
@@ -610,8 +1198,8 @@
           "name": "premier jour de la série 2024 (seuil)",
           "date": "2025-09-01",
           "parameters": {
-            "ev_charging_dedicated": true,
-            "worktop_sockets_dedicated": true
+            "ev_charging_dedicated": "if_charging_point_planned",
+            "kitchen_sockets_dedicated": true
           }
         },
         {
@@ -621,6 +1209,14 @@
             "dedicated_min": 4,
             "washing_machine_dedicated": true
           }
+        },
+        {
+          "name": "pas de borne : pas de défaut de circuit",
+          "date": "2026-12-19",
+          "parameters": {
+            "ev_charging_required": false,
+            "dedicated_large_appliances": 3
+          }
         }
       ]
     },
@@ -629,14 +1225,15 @@
       "country": "FR",
       "domain": "electrical",
       "summary": {
-        "fr": "Organisation du tableau du logement : nombre minimal d'interrupteurs différentiels 30 mA (selon la surface dans l'édition 2002), nombre maximal de circuits par différentiel, type A ou F exigé pour la cuisson, le lave-linge, le sèche-linge et la recharge de véhicule (série 2024), et nombre minimal de circuits d'éclairage (un seul pour un petit logement).",
-        "en": "Organisation of the dwelling panel: minimum number of 30 mA residual current devices (by area in the 2002 edition), maximum number of circuits per device, type A or F required for cooking, washing machine, dryer and vehicle charging (2024 series), and minimum number of lighting circuits (only one for a small dwelling)."
+        "fr": "Organisation du tableau du logement. Différentiels 30 mA : dès A5, au moins deux et huit circuits au plus par dispositif, sans barème de surface ; avant A5, barème historique de 2 jusqu'à 35 m², 3 jusqu'à 100 m², 4 au-delà, bornes à confirmer, sans la limite de huit circuits. Type affecté selon le circuit : cuisson électrique et lave-linge en type A ou solution admise pour l'équipement ; types F et B et recharge de véhicule vérifiés à part. Éclairage (série 2024) : un seul circuit admis pour une seule pièce principale, au moins deux dès deux pièces principales (un T2 de 32 m² n'y échappe pas) ; critère de la période A5 à contrôler.",
+        "en": "Dwelling panel layout. 30 mA RCDs: from A5, at least two and at most eight circuits per device, with no area scale; before A5, historical scale of 2 up to 35 m², 3 up to 100 m², 4 above, bounds to be confirmed, without the eight-circuit limit. Type assigned per circuit: electric cooking and washing machine on type A or an accepted solution for the appliance; types F and B and vehicle charging checked separately. Lighting (2024 series): a single circuit allowed for a single main room, at least two from two main rooms (a 32 m² two-room flat does not qualify); A5-period criterion to be checked."
       },
       "nature": "regulation",
+      "checked_by": "elec.check",
       "versions": [
         {
           "valid_from": "1900-01-01",
-          "valid_until": "2025-09-01",
+          "valid_until": "2015-11-28",
           "parameters": {
             "rcd_min": {
               "value": 2
@@ -655,9 +1252,6 @@
             "rcd_min_large": {
               "value": 4
             },
-            "rcd_max_circuits": {
-              "value": 8
-            },
             "lighting_circuits_min": {
               "value": 2
             },
@@ -667,15 +1261,89 @@
             },
             "lighting_circuits_min_small": {
               "value": 1
+            },
+            "reference_date_order": {
+              "value": [
+                "permit_filing",
+                "prior_declaration",
+                "contract_or_order"
+              ]
+            },
+            "reference_date_unknown": {
+              "value": "edition_to_determine"
+            },
+            "switch_day_conflict": {
+              "value": "manual_review"
+            },
+            "rcd_type_cooking": {
+              "value": "A_or_accepted"
+            },
+            "rcd_type_washing_machine": {
+              "value": "A_or_accepted"
+            },
+            "rcd_type_f_b_ev": {
+              "value": "check_separately"
+            },
+            "rcd_scale_review": {
+              "value": "historical_clause_review"
             }
           },
           "source": {
             "text": "NF C 15-100 (édition 2002, amendement A3), valeurs reprises des guides publics et du relevé de Cédric (docs/research/electricite-logement-sources-publiques.md)",
             "article": "protection différentielle et circuits d'éclairage",
-            "version": "2002/A3 (à confirmer)",
+            "version": "édition applicable avant l'amendement A5",
             "url": "https://www.legrand.fr/sites/default/files/legrand-norme-nfc-15-100.pdf",
-            "consulted_on": "2026-12-05",
+            "consulted_on": "2026-12-19",
             "consulted_via": "guides publics de fabricants lus par résumé de moteur de recherche ; norme non consultée par l'IA"
+          },
+          "status": "unverified"
+        },
+        {
+          "valid_from": "2015-11-28",
+          "valid_until": "2025-09-01",
+          "parameters": {
+            "rcd_min": {
+              "value": 2
+            },
+            "rcd_max_circuits": {
+              "value": 8
+            },
+            "lighting_circuits_min": {
+              "value": 2
+            },
+            "reference_date_order": {
+              "value": [
+                "permit_filing",
+                "prior_declaration",
+                "contract_or_order"
+              ]
+            },
+            "reference_date_unknown": {
+              "value": "edition_to_determine"
+            },
+            "switch_day_conflict": {
+              "value": "manual_review"
+            },
+            "rcd_type_cooking": {
+              "value": "A_or_accepted"
+            },
+            "rcd_type_washing_machine": {
+              "value": "A_or_accepted"
+            },
+            "rcd_type_f_b_ev": {
+              "value": "check_separately"
+            },
+            "lighting_circuits_criterion": {
+              "value": "edition_check"
+            }
+          },
+          "source": {
+            "text": "NF C 15-100 (édition 2002, amendement A5), valeurs reprises des guides publics",
+            "article": "protection différentielle et circuits d'éclairage",
+            "version": "2002/A5 (dossiers postérieurs au 27 novembre 2015)",
+            "url": "https://www.legrand.fr/sites/default/files/pro_normes_guide_norme_nfc15100.pdf#page=4",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "guide Legrand de la norme (période A5) ; norme non consultée"
           },
           "status": "unverified"
         },
@@ -688,16 +1356,35 @@
             "rcd_max_circuits": {
               "value": 8
             },
-            "rcd_type_a_or_f_required": {
-              "value": true
-            },
             "lighting_circuits_min": {
               "value": 2
             },
-            "lighting_circuits_rooms_main": {
-              "value": 2
-            },
             "lighting_circuits_min_small": {
+              "value": 1
+            },
+            "reference_date_order": {
+              "value": [
+                "permit_filing",
+                "prior_declaration",
+                "contract_or_order"
+              ]
+            },
+            "reference_date_unknown": {
+              "value": "edition_to_determine"
+            },
+            "switch_day_conflict": {
+              "value": "manual_review"
+            },
+            "rcd_type_cooking": {
+              "value": "A_or_accepted"
+            },
+            "rcd_type_washing_machine": {
+              "value": "A_or_accepted"
+            },
+            "rcd_type_f_b_ev": {
+              "value": "check_separately"
+            },
+            "lighting_single_circuit_max_main_rooms": {
               "value": 1
             }
           },
@@ -706,7 +1393,7 @@
             "article": "protection différentielle et circuits d'éclairage",
             "version": "série 2024 (à confirmer)",
             "url": "https://download.schneider-electric.com/doc/ZZ8078/ZZ8078_Sous-main_NFC15-100_FR_2024.pdf",
-            "consulted_on": "2026-12-05",
+            "consulted_on": "2026-12-19",
             "consulted_via": "guides publics de fabricants lus par résumé de moteur de recherche ; norme non consultée par l'IA"
           },
           "status": "unverified"
@@ -724,27 +1411,39 @@
           }
         },
         {
-          "name": "dernier jour de l'édition 2002/A3 (seuil)",
-          "date": "2025-08-31",
+          "name": "veille de la période A5 (seuil, édition antérieure)",
+          "date": "2015-11-27",
           "parameters": {
-            "lighting_circuits_area_m2": 35,
-            "rcd_max_circuits": 8
+            "lighting_circuits_area_m2": 35
           }
         },
         {
           "name": "premier jour de la série 2024 (seuil)",
           "date": "2025-09-01",
           "parameters": {
-            "rcd_min": 2,
-            "rcd_type_a_or_f_required": true,
-            "lighting_circuits_rooms_main": 2
+            "rcd_min": 2
           }
         },
         {
           "name": "série 2024",
           "date": "2026-12-19",
           "parameters": {
-            "rcd_max_circuits": 8,
+            "lighting_circuits_min": 2
+          }
+        },
+        {
+          "name": "période A5 : deux différentiels, huit circuits au plus, sans barème",
+          "date": "2020-01-01",
+          "parameters": {
+            "rcd_min": 2,
+            "rcd_max_circuits": 8
+          }
+        },
+        {
+          "name": "série 2024 : un circuit d'éclairage pour une seule pièce principale",
+          "date": "2026-12-19",
+          "parameters": {
+            "lighting_single_circuit_max_main_rooms": 1,
             "lighting_circuits_min": 2
           }
         }

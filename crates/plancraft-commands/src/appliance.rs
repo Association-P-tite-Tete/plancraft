@@ -121,12 +121,25 @@ pub struct Ergonomics {
     pub triangle: [f64; 2],
 }
 
+/// Réglages des points de service (S10.4).
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Services {
+    /// Distance en plan entre un appareil et le point qui couvre son besoin, au plus.
+    pub match_distance: f64,
+    /// Hauteur de pose des prises de plan de travail au-dessus du sol fini.
+    pub worktop_outlet_height: f64,
+    /// Marge en hauteur autour du plan de travail où un point dans une découpe est signalé.
+    pub cutout_band: f64,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Catalog {
     #[serde(default)]
     pub comment: String,
     pub ergonomics: Ergonomics,
+    pub services: Services,
     pub appliances: Vec<Entry>,
 }
 
@@ -675,6 +688,7 @@ impl Mutation<Workspace> for ApplianceDelete {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(extend("x-plancraft-check" = {"output": "issues", "severity": "advice"}))]
 pub struct CheckInput {
     pub doc: String,
     #[serde(default)]

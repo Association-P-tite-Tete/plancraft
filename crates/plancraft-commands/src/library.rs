@@ -607,7 +607,8 @@ pub fn check_catalog() -> Vec<String> {
             problems.push(format!("{} : vignette absente", i.id));
         }
         for lang in LANGUAGES {
-            for key in [name_key(&i.id), keywords_key(&i.id)] {
+            // S22.9/REQ-01, REQ-05 : nom, mots-clés et description dans chaque langue livrée.
+            for key in [name_key(&i.id), keywords_key(&i.id), description_key(&i.id)] {
                 if !plancraft_i18n::has_key(lang, &key) {
                     problems.push(format!("{} : « {key} » absent en {lang}", i.id));
                 }
@@ -653,6 +654,21 @@ pub fn keywords_key(id: &str) -> String {
     format!("library-item-{id}-keywords")
 }
 
+/// Description de l'objet `id` dans `lang` ; vide sans description (objet importé).
+fn description(lang: &str, id: &str) -> String {
+    let key = description_key(id);
+    if plancraft_i18n::has_key(plancraft_i18n::DEFAULT_LANG, &key) {
+        plancraft_i18n::translate(lang, &key, &Map::new())
+    } else {
+        String::new()
+    }
+}
+
+/// Clé de la description d'un objet (S22.9/REQ-01).
+pub fn description_key(id: &str) -> String {
+    format!("library-item-{id}-description")
+}
+
 /// Nom de l'objet `id` dans `lang` (français à défaut).
 pub fn name(lang: &str, id: &str) -> String {
     if let Some(e) = crate::imported::entry(id) {
@@ -687,6 +703,10 @@ pub fn fold(s: &str) -> String {
 
 /// Vrai si le nom ou les mots-clés de l'objet dans `lang` contiennent tous les mots de `query`.
 pub fn matches(lang: &str, id: &str, query: &str) -> bool {
+    matches_folded(lang, id, &fold(query))
+}
+
+fn matches_folded(lang: &str, id: &str, query: &str) -> bool {
     let has = |key: &str| plancraft_i18n::has_key(lang, key);
     let mut text = String::new();
     for key in [name_key(id), keywords_key(id)] {
@@ -695,8 +715,8 @@ pub fn matches(lang: &str, id: &str, query: &str) -> bool {
             text.push(' ');
         }
     }
-    let words: Vec<String> = fold(query).split_whitespace().map(str::to_owned).collect();
-    !words.is_empty() && words.iter().all(|w| text.contains(w.as_str()))
+    let words: Vec<&str> = query.split_whitespace().collect();
+    !words.is_empty() && words.iter().all(|w| text.contains(w))
 }
 
 // --- library.list ----------------------------------------------------------------------------
@@ -709,6 +729,8 @@ pub struct ListedItem {
     pub name_key: String,
     /// Nom dans la langue demandée.
     pub name: String,
+    /// Description dans la langue demandée (S22.9) ; vide pour un objet importé.
+    pub description: String,
     pub category: String,
     pub subcategory: String,
     pub layer: ObjectLayer,
@@ -727,6 +749,7 @@ fn listed(i: &Item, lang: &str) -> ListedItem {
         item_id: i.id.clone(),
         name_key: name_key(&i.id),
         name: name(lang, &i.id),
+        description: description(lang, &i.id),
         category: i.category.clone(),
         subcategory: i.subcategory.clone(),
         layer: i.layer,
@@ -739,7 +762,8 @@ fn listed(i: &Item, lang: &str) -> ListedItem {
             || {
                 crate::imported::entry(&i.id)
                     .map(|e| crate::imported::thumbnail_svg(&e.outline, i.size))
-                    .unwrap_or_default()
+                    .filter(|svg| !svg.is_empty())
+                    .unwrap_or_else(|| crate::thumbnail::generic_svg(i))
             },
             str::to_owned,
         ),
@@ -847,17 +871,33 @@ impl Query<Workspace> for LibraryList {
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SearchInput {
-    /// Texte cherché dans les noms et mots-clés traduits (sans tenir compte des majuscules ni
-    /// des accents) ; tous les mots doivent y être.
+    /// Texte cherché dans les noms et mots-clés de toutes les langues livrées (sans tenir compte
+    /// des majuscules ni des accents) ; tous les mots doivent y être (S22.9/REQ-03, REQ-04).
     pub query: String,
-    /// Langue où chercher ; absente : toutes les langues du catalogue (noms rendus en français).
+    /// Langue des noms rendus (celle de l'interface) ; absente : le français. Ne restreint pas
+    /// la recherche (S22.9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lang: Option<String>,
+    /// Ancien nom de `lang` (S14.4), gardé pour les appelants existants.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
+    /// Catégorie à laquelle limiter la recherche.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+}
+
+/// Objet trouvé.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct FoundItem {
+    #[serde(flatten)]
+    pub item: ListedItem,
+    /// Langue dont le nom ou les mots-clés correspondent (la langue demandée d'abord).
+    pub matched_lang: String,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct SearchOutput {
-    pub items: Vec<ListedItem>,
+    pub items: Vec<FoundItem>,
 }
 
 pub struct LibrarySearch;
@@ -870,15 +910,21 @@ impl CommandInfo for LibrarySearch {
 
 impl Query<Workspace> for LibrarySearch {
     fn run(&self, input: SearchInput, _: &Workspace) -> Result<SearchOutput, CommandError> {
-        let lang = language(input.language.as_deref());
-        let langs: Vec<String> = match &input.language {
-            Some(_) => vec![lang.clone()],
-            None => LANGUAGES.iter().map(|l| (*l).to_owned()).collect(),
-        };
+        let lang = language(input.lang.as_deref().or(input.language.as_deref()));
+        // Langue de l'interface d'abord, puis les autres langues livrées.
+        let mut langs: Vec<&str> = LANGUAGES.iter().copied().filter(|l| *l == lang).collect();
+        langs.extend(LANGUAGES.iter().copied().filter(|l| *l != lang));
+        let query = fold(&input.query);
         let items = catalog()
             .iter()
-            .filter(|i| langs.iter().any(|l| matches(l, &i.id, &input.query)))
-            .map(|i| listed(i, &lang))
+            .filter(|i| input.category.as_ref().is_none_or(|c| *c == i.category))
+            .filter_map(|i| {
+                let matched = langs.iter().find(|l| matches_folded(l, &i.id, &query))?;
+                Some(FoundItem {
+                    item: listed(i, &lang),
+                    matched_lang: (*matched).to_owned(),
+                })
+            })
             .collect();
         Ok(SearchOutput { items })
     }
@@ -887,5 +933,6 @@ impl Query<Workspace> for LibrarySearch {
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_query(LibraryList)?;
     reg.register_query(LibrarySearch)?;
+    reg.register_query(crate::thumbnail::LibraryThumbnail)?;
     Ok(())
 }

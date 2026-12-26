@@ -8,6 +8,7 @@
     "invalid_input",
     "level_not_found",
     "object_not_found",
+    "render_too_large",
     "render_unavailable",
     "view_not_found"
   ],
@@ -71,9 +72,15 @@
         ],
         "x-plancraft-mode": "simple"
       },
+      "screen_filters": {
+        "default": false,
+        "description": "Vue plan : ne dessine que les métiers et les objets montrés à l'écran\n(`view.visibility.set`) ; sans ce choix, tout est dessiné.",
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
       "view": {
         "default": "plan",
-        "description": "Vue : `plan` (vue plan du document), `3d` (vue 3D du document, S06.2), identifiant d'une\nélévation (S06.3), d'une vue enregistrée (S06.6), d'une feuille de mise en page (S11.1) ou\nd'une autre vue ouverte.",
+        "description": "Vue : `plan` (vue plan du document), `3d` (vue 3D du document, S06.2), identifiant d'une\nélévation (S06.3), d'une vue enregistrée (S06.6), d'une feuille de mise en page (S11.1),\nd'un plan de masse (S20.3) ou d'une autre vue ouverte.",
         "type": "string",
         "x-plancraft-mode": "simple"
       },

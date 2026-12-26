@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "steps": [
+    {"id": "p", "command": "project.new", "input": {"name": "S01.9 salle de bain"}},
+    {"id": "r1", "command": "level.create", "input": {"doc": "$ref:p.doc", "name": "R+1", "kind": "storey", "storey_height": 2700, "floor_thickness": 200}},
+    {"id": "sdb", "command": "wall.create", "input": {"doc": "$ref:p.doc", "level_id": "$ref:r1.level_id", "points": [[0, 0], [2400, 0], [2400, 2000], [0, 2000]], "closed": true, "thickness": 200, "height": 2500}},
+    {"id": "pieces", "command": "room.list", "input": {"doc": "$ref:p.doc", "level_id": "$ref:r1.level_id"}},
+    {"id": "nom", "command": "room.update", "input": {"doc": "$ref:p.doc", "room_id": "$ref:pieces.rooms.0.room_id", "name": "Salle de bain", "usage": "bathroom"}},
+    {"id": "voisin", "command": "edit.duplicate", "input": {"doc": "$ref:p.doc", "ids": "$ref:sdb.wall_ids", "offset": [2600, 0]}},
+    {"id": "retourne", "command": "edit.mirror", "input": {"doc": "$ref:p.doc", "ids": "$ref:voisin.created", "axis": [[3800, 0], [3800, 1000]]}},
+    {"id": "deux", "command": "room.list", "input": {"doc": "$ref:p.doc", "level_id": "$ref:r1.level_id"}},
+    {"id": "annule_symetrie", "command": "history.undo", "input": {"doc": "$ref:p.doc"}},
+    {"id": "annule_copie", "command": "history.undo", "input": {"doc": "$ref:p.doc"}},
+    {"id": "une", "command": "room.list", "input": {"doc": "$ref:p.doc", "level_id": "$ref:r1.level_id"}}
+  ]
+}

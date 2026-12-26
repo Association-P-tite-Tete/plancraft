@@ -8,3 +8,15 @@ roof-restore-summary = Rétablit les toitures d'un niveau (annulation).
 roof-list-summary = Liste les toitures avec leurs pans, leur faîtage, leurs pignons et les plans de plafond rampant dérivés de leur sous-face.
 roof-shape-gable = Deux pans
 roof-shape-hip = Quatre pans
+
+# Toitures par pans (S15.1)
+roof-edge-set-summary = Fait d'un côté de la toiture un égout, un pignon ou une croupe ; la toiture suit alors le vrai contour des murs.
+roof-plane-update-summary = Règle un pan de toiture : pente (plus de 0 à 75°), débord d'égout et débord de rive ; faîtages, arêtiers et noues sont recalculés.
+roof-window-place-summary = Perce un pan de toiture d'une fenêtre de toit aux dimensions données.
+roof-window-delete-summary = Retire une fenêtre de toit ; le pan n'est plus percé.
+roof-edge-eave = Égout
+roof-edge-gable = Pignon
+roof-edge-hip = Croupe
+roof-tool-no-roof = Clique sur un pan de toit.
+roof-pick-summary = Renvoie la toiture et le pan sous un point du plan d'un niveau, ou de tout le projet.
+roof-handles-summary = Renvoie les poignées de la toiture en vue plan : pente de chaque pan, débord de chaque côté et direction du faîtage, avec la commande et le champ que chacune règle.

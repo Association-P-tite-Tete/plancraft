@@ -32,11 +32,37 @@
     ],
     "title": "CheckInput",
     "type": "object",
+    "x-plancraft-check": {
+      "output": "findings"
+    },
     "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {
     "$defs": {
+      "EvaluatedRule": {
+        "description": "Règle comparée au projet.",
+        "properties": {
+          "objects": {
+            "description": "Objets comparés ; 0 : le projet n'a rien à comparer à cette règle.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/$defs/Status"
+          }
+        },
+        "required": [
+          "rule_id",
+          "status",
+          "objects"
+        ],
+        "type": "object"
+      },
       "Finding": {
         "description": "Écart relevé par un contrôle (REQ-07).",
         "properties": {
@@ -45,7 +71,7 @@
             "type": "string"
           },
           "message_key": {
-            "description": "`finding-below-min` ou `finding-above-max`.",
+            "description": "`finding-below-min`, `finding-above-max` ou le message propre au contrôle.",
             "type": "string"
           },
           "object_ids": {
@@ -75,11 +101,90 @@
         ],
         "type": "object"
       },
+      "NotEvaluatedRule": {
+        "description": "Règle en vigueur, du profil du projet, que `rules.check` n'évalue pas.",
+        "properties": {
+          "checked_by": {
+            "description": "Commande qui la contrôle à part ; absente : aucun contrôle automatique.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/$defs/Status"
+          }
+        },
+        "required": [
+          "rule_id",
+          "status"
+        ],
+        "type": "object"
+      },
+      "OutOfProfileRule": {
+        "description": "Règle en vigueur que le profil réglementaire du projet écarte.",
+        "properties": {
+          "note_key": {
+            "description": "Clé du texte qui dit ce que ce profil laisse sans contrôle (S18.9).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profiles": {
+            "description": "Profils auxquels la règle s'applique.",
+            "items": {
+              "$ref": "#/$defs/RegulatoryProfile"
+            },
+            "type": "array"
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/$defs/Status"
+          }
+        },
+        "required": [
+          "rule_id",
+          "status",
+          "profiles"
+        ],
+        "type": "object"
+      },
+      "RegulatoryProfile": {
+        "description": "Profil réglementaire d'un projet (S18.9/REQ-01) : choisit les règles qui s'appliquent.",
+        "oneOf": [
+          {
+            "const": "new_sale",
+            "description": "Neuf destiné à la vente.",
+            "type": "string"
+          },
+          {
+            "const": "new_own",
+            "description": "Neuf pour soi.",
+            "type": "string"
+          },
+          {
+            "const": "renovation",
+            "description": "Rénovation.",
+            "type": "string"
+          },
+          {
+            "const": "rental",
+            "description": "Location.",
+            "type": "string"
+          }
+        ]
+      },
       "RuleWarning": {
         "description": "Avertissement attaché à un résultat calculé avec une règle.",
         "properties": {
           "code": {
-            "description": "`rule_unverified`, `translation_missing` ou `profile_missing` (S18.9).",
+            "description": "`rule_unverified`, `translation_missing` ou `profile_missing` (S18.9) ;\n`diameter_to_verify` (contrôle des évacuations, dimensionnement sans minimum universel).",
             "type": "string"
           },
           "rule_id": {
@@ -94,25 +199,70 @@
       },
       "Severity": {
         "description": "Gravité d'un écart.",
-        "enum": [
-          "error",
-          "warning",
-          "info"
-        ],
-        "type": "string"
+        "oneOf": [
+          {
+            "enum": [
+              "error",
+              "warning",
+              "info"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "advice",
+            "description": "Conseil sans valeur réglementaire : seule sévérité du pack « sans pays » (S23.3/REQ-02).",
+            "type": "string"
+          }
+        ]
+      },
+      "Status": {
+        "description": "Statut de vérification d'une version de règle.",
+        "oneOf": [
+          {
+            "const": "verified",
+            "description": "Vérifiée sur le texte officiel par une personne nommée.",
+            "type": "string"
+          },
+          {
+            "const": "unverified",
+            "description": "Saisie mais pas encore vérifiée : tout résultat qui l'utilise porte `rule_unverified`.",
+            "type": "string"
+          }
+        ]
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "description": "Résultat des contrôles d'un projet.",
+    "description": "Résultat de `rules.check` : écarts, et ce qui a été évalué ou non. Une liste d'écarts vide ne\nvaut donc jamais « tout est conforme » à elle seule.",
     "properties": {
+      "evaluated": {
+        "description": "Règles comparées au projet, triées par identifiant.",
+        "items": {
+          "$ref": "#/$defs/EvaluatedRule"
+        },
+        "type": "array"
+      },
       "findings": {
         "items": {
           "$ref": "#/$defs/Finding"
         },
         "type": "array"
       },
+      "not_evaluated": {
+        "description": "Règles en vigueur sans contrôle ici, triées par identifiant.",
+        "items": {
+          "$ref": "#/$defs/NotEvaluatedRule"
+        },
+        "type": "array"
+      },
+      "out_of_profile": {
+        "description": "Règles en vigueur écartées par le profil du projet, triées par identifiant.",
+        "items": {
+          "$ref": "#/$defs/OutOfProfileRule"
+        },
+        "type": "array"
+      },
       "warnings": {
-        "description": "`rule_unverified` pour chaque règle non vérifiée utilisée (REQ-05).",
+        "description": "`profile_missing`, `rule_unverified` pour chaque règle non vérifiée utilisée (REQ-05),\n`nothing_evaluated` si aucun objet n'a été comparé à une règle, `no_regulatory_check`.",
         "items": {
           "$ref": "#/$defs/RuleWarning"
         },
@@ -121,9 +271,12 @@
     },
     "required": [
       "findings",
-      "warnings"
+      "warnings",
+      "evaluated",
+      "not_evaluated",
+      "out_of_profile"
     ],
-    "title": "CheckReport",
+    "title": "RulesReport",
     "type": "object"
   },
   "title": "rules.check"

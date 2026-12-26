@@ -110,6 +110,11 @@ impl History {
         self.len() == 0
     }
 
+    /// Nombre d'opérations appliquées (non annulées), blocs hors mémoire compris.
+    pub fn applied(&self) -> usize {
+        self.spilled.iter().map(|c| c.len).sum::<usize>() + self.cursor
+    }
+
     /// Nombre d'opérations gardées en mémoire.
     pub fn in_memory(&self) -> usize {
         self.ops.len()
@@ -302,10 +307,27 @@ fn parse_jsonl(bytes: &[u8]) -> Result<Vec<Op>, String> {
         .enumerate()
         .filter(|(_, line)| !line.iter().all(u8::is_ascii_whitespace))
         .map(|(i, line)| {
-            serde_json::from_slice(line)
-                .map_err(|e| format!("{HISTORY_FILE}, ligne {} : {e}", i + 1))
+            let mut op: Op = serde_json::from_slice(line)
+                .map_err(|e| format!("{HISTORY_FILE}, ligne {} : {e}", i + 1))?;
+            upgrade_input(&op.command, &mut op.input);
+            Ok(op)
         })
         .collect()
+}
+
+/// Entrée enregistrée sous la forme d'une version passée de la commande, remise à la forme
+/// courante (S26.4/REQ-09). À compléter quand une commande renomme ou retire un champ d'entrée :
+/// le rejeu et le rétablissement des anciens projets en dépendent.
+fn upgrade_input(command: &str, input: &mut Value) {
+    let Some(o) = input.as_object_mut() else {
+        return;
+    };
+    // Avant S11.8, un indice de révision visait une seule feuille : `sheet_id`.
+    if command == "sheet.revision.add" && !o.contains_key("sheet_ids") {
+        if let Some(id) = o.remove("sheet_id") {
+            o.insert("sheet_ids".into(), json!([id]));
+        }
+    }
 }
 
 fn read_chunk(env: &dyn Env, chunk: &Chunk) -> Result<Vec<Op>, CommandError> {
@@ -374,19 +396,35 @@ fn parse<T: serde::de::DeserializeOwned>(input: Value) -> Result<T, CommandError
         .map_err(|e| CommandError::new(crate::codes::INVALID_INPUT).param("detail", e.to_string()))
 }
 
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct UndoInput {
+    /// Document visé.
+    pub doc: String,
+    /// Retour ciblé (S14.11) : annule toutes les opérations plus récentes que celle-ci, qui reste
+    /// appliquée. Sans `to`, annule la dernière opération (ou tout son groupe).
+    #[serde(default)]
+    pub to: Option<String>,
+}
+
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct UndoOutput {
-    /// Opération annulée (la plus récente du groupe).
-    pub undone: String,
+    /// Opérations annulées, de la plus récente à la plus ancienne.
+    pub undone: Vec<String>,
 }
 
 pub struct HistoryUndo;
 impl CommandInfo for HistoryUndo {
-    type Input = DocInput;
+    type Input = UndoInput;
     type Output = UndoOutput;
     const NAME: &'static str = "history.undo";
     const SUMMARY_KEY: &'static str = "history-undo-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "nothing_to_undo", "io_error"];
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "nothing_to_undo",
+        "op_not_found",
+        "io_error",
+    ];
 }
 
 fn undo(
@@ -396,7 +434,7 @@ fn undo(
 ) -> Result<Value, CommandError> {
     // Annuler, rétablir et rejouer ne redemandent rien (S02.7) : choix déjà faits.
     ws.set_confirmation(crate::confirm::Confirmation::default());
-    let DocInput { doc } = parse(input)?;
+    let UndoInput { doc, to } = parse(input)?;
     let undo_one = |ws: &mut Workspace| -> Result<Option<Op>, CommandError> {
         let (h, env) = ws.history_mut(&doc)?;
         let Some(op) = h.undo_step(env)? else {
@@ -405,18 +443,51 @@ fn undo(
         reg.execute_unrecorded(&op.inverse.command, retarget(&op.inverse.input, &doc), ws)?;
         Ok(Some(op))
     };
-    let first = undo_one(ws)?.ok_or_else(|| CommandError::new("nothing_to_undo").at("/doc"))?;
+    let nothing = || CommandError::new("nothing_to_undo").at("/doc");
+    let mut undone = Vec::new();
+    if let Some(to) = to {
+        // REQ-05 : opération absente → rien n'est annulé.
+        let keep = {
+            let d = ws.doc(&doc)?;
+            let index = d
+                .history
+                .ops(ws.env())?
+                .iter()
+                .position(|o| o.op_id == to)
+                .ok_or_else(|| {
+                    CommandError::new("op_not_found")
+                        .param("op_id", to.clone())
+                        .at("/to")
+                })?;
+            index + 1
+        };
+        if ws.doc(&doc)?.history.applied() <= keep {
+            return Err(nothing());
+        }
+        while ws.doc(&doc)?.history.applied() > keep {
+            match undo_one(ws)? {
+                Some(op) => undone.push(op.op_id),
+                None => break,
+            }
+        }
+        ws.touch(&doc);
+        return Ok(json!({ "undone": undone }));
+    }
+    let first = undo_one(ws)?.ok_or_else(nothing)?;
     ws.touch(&doc);
+    undone.push(first.op_id.clone());
     if let Some(g) = first.group.as_ref().map(|g| g.id) {
         loop {
             let (h, env) = ws.history_mut(&doc)?;
             if h.next_undo_group(env)? != Some(g) {
                 break;
             }
-            undo_one(ws)?;
+            if let Some(op) = undo_one(ws)? {
+                undone.push(op.op_id);
+            }
         }
     }
-    Ok(json!({ "undone": first.op_id }))
+    Ok(json!({ "undone": undone }))
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -573,6 +644,8 @@ fn replay(
         })?;
         ops.truncate(i + 1);
     }
+    let current = serde_json::to_value(&src.project).unwrap_or(Value::Null);
+    recover_generated_ids(&mut ops, &current);
     let base = src.history.base().clone();
     let assets = src.assets.clone();
     let mut copy = Document::new(base);
@@ -598,6 +671,60 @@ fn replay(
         );
     }
     Ok(json!({ "doc": new_doc }))
+}
+
+/// Commandes qui, avant S26.4, n'enregistraient pas l'identifiant qu'elles créent : commande,
+/// champ de l'identifiant, liste du projet qui porte l'objet, champ qui le reconnaît.
+const UNRECORDED_IDS: &[(&str, &str, &str, &str)] = &[
+    ("layer.create", "layer_id", "layers", "name"),
+    ("material.create", "material_id", "materials", "name"),
+    ("view.save", "view_id", "views", "name"),
+    ("annotation.text", "annotation_id", "texts", "text"),
+    ("annotation.leader", "annotation_id", "leaders", "text"),
+];
+
+/// Cherche, sous `value`, un tableau `list` dont un élément a `key == wanted` ; rend son `id`.
+fn find_id(value: &Value, list: &str, key: &str, wanted: &Value) -> Option<Value> {
+    match value {
+        Value::Object(o) => {
+            if let Some(Value::Array(items)) = o.get(list) {
+                if let Some(id) = items
+                    .iter()
+                    .find(|i| i.get(key) == Some(wanted))
+                    .and_then(|i| i.get("id"))
+                {
+                    return Some(id.clone());
+                }
+            }
+            o.values().find_map(|v| find_id(v, list, key, wanted))
+        }
+        Value::Array(a) => a.iter().find_map(|v| find_id(v, list, key, wanted)),
+        _ => None,
+    }
+}
+
+/// Historiques enregistrés avant S26.4 : retrouve l'identifiant que la commande a créé, dans les
+/// états notés par les opérations suivantes (leurs inverses) ou dans le projet courant, pour que
+/// le rejeu le réutilise et que les opérations qui y renvoient le retrouvent.
+fn recover_generated_ids(ops: &mut [Op], current: &Value) {
+    for i in 0..ops.len() {
+        let Some(&(_, field, list, key)) = UNRECORDED_IDS
+            .iter()
+            .find(|(c, f, _, _)| ops[i].command == *c && ops[i].input.get(*f).is_none())
+        else {
+            continue;
+        };
+        let Some(wanted) = ops[i].input.get(key).cloned() else {
+            continue;
+        };
+        let found = ops[i + 1..]
+            .iter()
+            .find_map(|o| find_id(&o.inverse.input, list, key, &wanted))
+            .or_else(|| find_id(current, list, key, &wanted));
+        if let (Some(id), Value::Object(input)) = (found, &mut ops[i].input) {
+            input.insert(field.to_owned(), id);
+        }
+    }
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -644,8 +771,12 @@ impl Session<Workspace> for HistoryEndGroup {
 
 pub(crate) fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_meta::<HistoryUndo>(Kind::Session, undo)?;
-    reg.register_meta::<HistoryRedo>(Kind::Session, redo)?;
-    reg.register_meta::<HistoryReplay>(Kind::Session, replay)?;
+    reg.register_meta::<HistoryRedo>(Kind::Session, |reg, input, ws| {
+        ws.as_replay(|ws| redo(reg, input, ws))
+    })?;
+    reg.register_meta::<HistoryReplay>(Kind::Session, |reg, input, ws| {
+        ws.as_replay(|ws| replay(reg, input, ws))
+    })?;
     reg.register_query(HistoryList)?;
     reg.register_session(HistoryBeginGroup)?;
     reg.register_session(HistoryEndGroup)?;

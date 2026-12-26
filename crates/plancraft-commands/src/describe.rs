@@ -29,11 +29,18 @@ pub const CATEGORIES: &[&str] = &[
     "lining",
     "door",
     "window",
+    "opening",
+    "niche",
     "room",
     "slab",
     "slab_opening",
     "stair",
     "electrical",
+    "pipe",
+    "roof",
+    "cabinet",
+    "worktop",
+    "appliance",
 ];
 
 /// Identifiant court : 6 derniers chiffres hexadécimaux (repères des rendus, REQ-08).
@@ -162,9 +169,34 @@ pub fn level_objects(p: &Project, level: &Level) -> Vec<ObjectRef> {
             full["wall_id"] = json!(w.id);
             nested.push(ObjectRef {
                 id: o.id,
-                category: if o.kind.is_window() { "window" } else { "door" },
+                category: if o.kind.is_window() {
+                    "window"
+                } else if o.kind.is_free() {
+                    "opening"
+                } else {
+                    "door"
+                },
                 level_id: level.id,
                 bbox: bbox_of([&at(o.offset), &at(o.offset + o.width)], w.thickness / 2.0),
+                summary,
+                full,
+            });
+        }
+        // Niches (S03.6).
+        for n in &w.niches {
+            let full = serde_json::to_value(n).unwrap_or_default();
+            let mut summary = props(
+                &full,
+                &["side", "offset", "width", "height", "sill", "depth"],
+            );
+            summary.insert("wall_id".into(), json!(w.id));
+            let mut full = full;
+            full["wall_id"] = json!(w.id);
+            nested.push(ObjectRef {
+                id: n.id,
+                category: "niche",
+                level_id: level.id,
+                bbox: bbox_of([&at(n.offset), &at(n.offset + n.width)], w.thickness / 2.0),
                 summary,
                 full,
             });
@@ -266,7 +298,7 @@ pub fn level_objects(p: &Project, level: &Level) -> Vec<ObjectRef> {
             full,
         });
     }
-    // Toitures (S15.4) : forme, pente, débords ; emprise des pans (pans, faîtage et pignons :
+    // Toitures (S15.4, S15.1) : forme, pente, débords ; emprise des pans (pans, faîtage et pignons :
     // `roof.list`).
     for r in &level.roofs {
         let full = serde_json::to_value(r).unwrap_or_default();
@@ -275,7 +307,7 @@ pub fn level_objects(p: &Project, level: &Level) -> Vec<ObjectRef> {
             &["shape", "pitch_deg", "eave_overhang", "verge_overhang"],
         );
         let outline: Vec<[f64; 2]> = plancraft_geom::roof::compute(p, level, r)
-            .map(|g| g.pans.iter().flat_map(|x| x.outline.clone()).collect())
+            .map(|g| g.surface.iter().flat_map(|f| f.plan()).collect())
             .unwrap_or_default();
         out.push(ObjectRef {
             id: r.id,
@@ -372,12 +404,75 @@ fn room_area(r: &plancraft_model::Room) -> f64 {
     }
 }
 
-/// Objet d'identifiant `id`, où qu'il soit.
+/// Objet d'identifiant `id`, où qu'il soit : élément d'un niveau, ou repère de désordre
+/// (S24.19/REQ-10), cote ou repère d'altitude posés en plan, qui ne sont pas des éléments du
+/// bâtiment et ne figurent pas dans [`level_objects`].
 pub fn find_object(p: &Project, id: ProjectId) -> Option<ObjectRef> {
     p.levels
         .iter()
         .flat_map(|l| level_objects(p, l))
         .find(|o| o.id == id)
+        .or_else(|| p.defects.iter().find(|d| d.id == id).map(defect_object))
+        .or_else(|| dimension_object(p, id))
+}
+
+/// Cote ou repère d'altitude posé dans le plan d'un niveau. Son emprise est celle des points
+/// mesurés et de la ligne de cote au 1/50.
+fn dimension_object(p: &Project, id: ProjectId) -> Option<ObjectRef> {
+    let (level_id, vd) = p.dimensions.iter().find(|(view, vd)| {
+        let mut ids = vd.manual.iter().map(|d| d.id);
+        p.levels.iter().any(|l| l.id == **view)
+            && (ids.any(|x| x == id) || vd.level_marks.iter().any(|m| m.id == id))
+    })?;
+    let target = crate::dimension::Target::Plan {
+        level: *level_id,
+        scale: 50,
+    };
+    let drawn = crate::annotation::compute(p, target, &Default::default());
+    let (category, full, points, value) = match vd.manual.iter().find(|d| d.id == id) {
+        Some(m) => {
+            let mut full = serde_json::to_value(m).unwrap_or_default();
+            if m.kind == plancraft_model::ManualDimensionKind::Linear {
+                full["orientation"] = json!(m.orientation);
+            }
+            let d = drawn.dimensions.iter().find(|d| d.id == Some(id));
+            let points = d.map(|d| vec![d.a, d.b, d.line[0], d.line[1]]);
+            ("dimension", full, points, d.map(|d| d.value))
+        }
+        None => {
+            let m = vd.level_marks.iter().find(|m| m.id == id)?;
+            let points = drawn.marks.iter().find(|m| m.id == id).map(|m| vec![m.at]);
+            let full = serde_json::to_value(m).unwrap_or_default();
+            ("level_mark", full, points, None)
+        }
+    };
+    let mut summary = props(&full, &["kind", "override_text"]);
+    if let Some(v) = value {
+        summary.insert("value".to_owned(), json!(v));
+    }
+    Some(ObjectRef {
+        id,
+        category,
+        level_id: *level_id,
+        bbox: bbox_of(points.unwrap_or_default().iter(), 0.0),
+        summary,
+        full,
+    })
+}
+
+fn defect_object(d: &plancraft_model::Defect) -> ObjectRef {
+    let mut full = serde_json::to_value(d).unwrap_or_default();
+    if let Some(a) = &d.wall {
+        full["wall_id"] = json!(a.wall_id);
+    }
+    ObjectRef {
+        id: d.id,
+        category: "defect",
+        level_id: d.level_id,
+        bbox: bbox_of([&d.position], 0.0),
+        summary: props(&full, &["number", "kind", "severity", "comment", "wall_id"]),
+        full,
+    }
 }
 
 fn intersects(a: &BBox, b: &BBox) -> bool {
@@ -610,6 +705,7 @@ impl Query<Workspace> for ProjectDescribe {
 pub struct GetInput {
     /// Document visé.
     pub doc: String,
+    /// Élément du bâtiment, repère de désordre, cote ou repère d'altitude posés en plan.
     pub object_id: ProjectId,
 }
 

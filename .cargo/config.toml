@@ -1,0 +1,7 @@
+# Bibliothèque C++ des booléens 3D (manifold3d, compilée par CMake) : son script de construction ne
+# transmet pas l'architecture cible à CMake, qui prend celle de la machine. Sur un Mac Apple Silicon,
+# la moitié x86_64 des paquets universels ne se lie donc pas. CMake lit cette variable
+# d'environnement comme valeur par défaut et l'ignore hors plateformes Apple. Une valeur déjà
+# définie dans l'environnement reste prioritaire.
+[env]
+CMAKE_OSX_ARCHITECTURES = "arm64;x86_64"

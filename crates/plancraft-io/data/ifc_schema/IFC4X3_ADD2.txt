@@ -1,0 +1,1251 @@
+T IFCABSORBEDDOSEMEASURE r
+T IFCACCELERATIONMEASURE r
+E IFCACTIONREQUEST IFCCONTROL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s? PredefinedType:e? Status:s? LongDescription:s?
+N IFCACTIONREQUESTTYPEENUM EMAIL,FAX,PHONE,POST,VERBAL,USERDEFINED,NOTDEFINED
+N IFCACTIONSOURCETYPEENUM BRAKES,BUOYANCY,COMPLETION_G1,CREEP,CURRENT,DEAD_LOAD_G,EARTHQUAKE_E,ERECTION,FIRE,ICE,IMPACT,IMPULSE,LACK_OF_FIT,LIVE_LOAD_Q,PRESTRESSING_P,PROPPING,RAIN,SETTLEMENT_U,SHRINKAGE,SNOW_S,SYSTEM_IMPERFECTION,TEMPERATURE_T,TRANSPORT,WAVE,WIND_W,USERDEFINED,NOTDEFINED
+N IFCACTIONTYPEENUM EXTRAORDINARY_A,PERMANENT_G,VARIABLE_Q,USERDEFINED,NOTDEFINED
+E IFCACTOR IFCOBJECT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? TheActor:n
+E IFCACTORROLE - 0 Role:e UserDefinedRole:s? Description:s?
+E IFCACTUATOR IFCDISTRIBUTIONCONTROLELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCACTUATORTYPE IFCDISTRIBUTIONCONTROLELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCACTUATORTYPEENUM ELECTRICACTUATOR,HANDOPERATEDACTUATOR,HYDRAULICACTUATOR,PNEUMATICACTUATOR,THERMOSTATICACTUATOR,USERDEFINED,NOTDEFINED
+E IFCADDRESS - 1 Purpose:e? Description:s? UserDefinedPurpose:s?
+N IFCADDRESSTYPEENUM DISTRIBUTIONPOINT,HOME,OFFICE,SITE,USERDEFINED
+E IFCADVANCEDBREP IFCMANIFOLDSOLIDBREP 0 Outer:n
+E IFCADVANCEDBREPWITHVOIDS IFCADVANCEDBREP 0 Outer:n Voids:a
+E IFCADVANCEDFACE IFCFACESURFACE 0 Bounds:a FaceSurface:n SameSense:b
+E IFCAIRTERMINAL IFCFLOWTERMINAL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCAIRTERMINALBOX IFCFLOWCONTROLLER 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCAIRTERMINALBOXTYPE IFCFLOWCONTROLLERTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCAIRTERMINALBOXTYPEENUM CONSTANTFLOW,VARIABLEFLOWPRESSUREDEPENDANT,VARIABLEFLOWPRESSUREINDEPENDANT,USERDEFINED,NOTDEFINED
+E IFCAIRTERMINALTYPE IFCFLOWTERMINALTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCAIRTERMINALTYPEENUM DIFFUSER,GRILLE,LOUVRE,REGISTER,USERDEFINED,NOTDEFINED
+E IFCAIRTOAIRHEATRECOVERY IFCENERGYCONVERSIONDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCAIRTOAIRHEATRECOVERYTYPE IFCENERGYCONVERSIONDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCAIRTOAIRHEATRECOVERYTYPEENUM FIXEDPLATECOUNTERFLOWEXCHANGER,FIXEDPLATECROSSFLOWEXCHANGER,FIXEDPLATEPARALLELFLOWEXCHANGER,HEATPIPE,ROTARYWHEEL,RUNAROUNDCOILLOOP,THERMOSIPHONCOILTYPEHEATEXCHANGERS,THERMOSIPHONSEALEDTUBEHEATEXCHANGERS,TWINTOWERENTHALPYRECOVERYLOOPS,USERDEFINED,NOTDEFINED
+E IFCALARM IFCDISTRIBUTIONCONTROLELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCALARMTYPE IFCDISTRIBUTIONCONTROLELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCALARMTYPEENUM BELL,BREAKGLASSBUTTON,LIGHT,MANUALPULLBOX,RAILWAYCROCODILE,RAILWAYDETONATOR,SIREN,WHISTLE,USERDEFINED,NOTDEFINED
+E IFCALIGNMENT IFCLINEARPOSITIONINGELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? PredefinedType:e?
+E IFCALIGNMENTCANT IFCLINEARELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? RailHeadDistance:r
+E IFCALIGNMENTCANTSEGMENT IFCALIGNMENTPARAMETERSEGMENT 0 StartTag:s? EndTag:s? StartDistAlong:r HorizontalLength:r StartCantLeft:r EndCantLeft:r? StartCantRight:r EndCantRight:r? PredefinedType:e
+N IFCALIGNMENTCANTSEGMENTTYPEENUM BLOSSCURVE,CONSTANTCANT,COSINECURVE,HELMERTCURVE,LINEARTRANSITION,SINECURVE,VIENNESEBEND
+E IFCALIGNMENTHORIZONTAL IFCLINEARELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n?
+E IFCALIGNMENTHORIZONTALSEGMENT IFCALIGNMENTPARAMETERSEGMENT 0 StartTag:s? EndTag:s? StartPoint:n StartDirection:r StartRadiusOfCurvature:r EndRadiusOfCurvature:r SegmentLength:r GravityCenterLineHeight:r? PredefinedType:e
+N IFCALIGNMENTHORIZONTALSEGMENTTYPEENUM BLOSSCURVE,CIRCULARARC,CLOTHOID,COSINECURVE,CUBIC,HELMERTCURVE,LINE,SINECURVE,VIENNESEBEND
+E IFCALIGNMENTPARAMETERSEGMENT - 1 StartTag:s? EndTag:s?
+E IFCALIGNMENTSEGMENT IFCLINEARELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? DesignParameters:n
+N IFCALIGNMENTTYPEENUM USERDEFINED,NOTDEFINED
+E IFCALIGNMENTVERTICAL IFCLINEARELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n?
+E IFCALIGNMENTVERTICALSEGMENT IFCALIGNMENTPARAMETERSEGMENT 0 StartTag:s? EndTag:s? StartDistAlong:r HorizontalLength:r StartHeight:r StartGradient:r EndGradient:r RadiusOfCurvature:r? PredefinedType:e
+N IFCALIGNMENTVERTICALSEGMENTTYPEENUM CIRCULARARC,CLOTHOID,CONSTANTGRADIENT,PARABOLICARC
+T IFCAMOUNTOFSUBSTANCEMEASURE r
+N IFCANALYSISMODELTYPEENUM IN_PLANE_LOADING_2D,LOADING_3D,OUT_PLANE_LOADING_2D,USERDEFINED,NOTDEFINED
+N IFCANALYSISTHEORYTYPEENUM FIRST_ORDER_THEORY,FULL_NONLINEAR_THEORY,SECOND_ORDER_THEORY,THIRD_ORDER_THEORY,USERDEFINED,NOTDEFINED
+T IFCANGULARVELOCITYMEASURE r
+E IFCANNOTATION IFCPRODUCT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? PredefinedType:e?
+E IFCANNOTATIONFILLAREA IFCGEOMETRICREPRESENTATIONITEM 0 OuterBoundary:n InnerBoundaries:a?
+N IFCANNOTATIONTYPEENUM CONTOURLINE,DIMENSION,ISOBAR,ISOLUX,ISOTHERM,LEADER,SURVEY,SYMBOL,TEXT,USERDEFINED,NOTDEFINED
+E IFCAPPLICATION - 0 ApplicationDeveloper:n Version:s ApplicationFullName:s ApplicationIdentifier:s
+E IFCAPPLIEDVALUE - 0 Name:s? Description:s? AppliedValue:n? UnitBasis:n? ApplicableDate:s? FixedUntilDate:s? Category:s? Condition:s? ArithmeticOperator:e? Components:a?
+E IFCAPPROVAL - 0 Identifier:s? Name:s? Description:s? TimeOfApproval:s? Status:s? Level:s? Qualifier:s? RequestingApproval:n? GivingApproval:n?
+E IFCAPPROVALRELATIONSHIP IFCRESOURCELEVELRELATIONSHIP 0 Name:s? Description:s? RelatingApproval:n RelatedApprovals:a
+E IFCARBITRARYCLOSEDPROFILEDEF IFCPROFILEDEF 0 ProfileType:e ProfileName:s? OuterCurve:n
+E IFCARBITRARYOPENPROFILEDEF IFCPROFILEDEF 0 ProfileType:e ProfileName:s? Curve:n
+E IFCARBITRARYPROFILEDEFWITHVOIDS IFCARBITRARYCLOSEDPROFILEDEF 0 ProfileType:e ProfileName:s? OuterCurve:n InnerCurves:a
+T IFCARCINDEX a
+T IFCAREADENSITYMEASURE r
+T IFCAREAMEASURE r
+N IFCARITHMETICOPERATORENUM ADD,DIVIDE,MODULO,MULTIPLY,SUBTRACT
+N IFCASSEMBLYPLACEENUM FACTORY,SITE,NOTDEFINED
+E IFCASSET IFCGROUP 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s? OriginalValue:n? CurrentValue:n? TotalReplacementCost:n? Owner:n? User:n? ResponsiblePerson:n? IncorporationDate:s? DepreciatedValue:n?
+E IFCASYMMETRICISHAPEPROFILEDEF IFCPARAMETERIZEDPROFILEDEF 0 ProfileType:e ProfileName:s? Position:n? BottomFlangeWidth:r OverallDepth:r WebThickness:r BottomFlangeThickness:r BottomFlangeFilletRadius:r? TopFlangeWidth:r TopFlangeThickness:r? TopFlangeFilletRadius:r? BottomFlangeEdgeRadius:r? BottomFlangeSlope:r? TopFlangeEdgeRadius:r? TopFlangeSlope:r?
+E IFCAUDIOVISUALAPPLIANCE IFCFLOWTERMINAL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCAUDIOVISUALAPPLIANCETYPE IFCFLOWTERMINALTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCAUDIOVISUALAPPLIANCETYPEENUM AMPLIFIER,CAMERA,COMMUNICATIONTERMINAL,DISPLAY,MICROPHONE,PLAYER,PROJECTOR,RECEIVER,RECORDINGEQUIPMENT,SPEAKER,SWITCHER,TELEPHONE,TUNER,USERDEFINED,NOTDEFINED
+E IFCAXIS1PLACEMENT IFCPLACEMENT 0 Location:n Axis:n?
+E IFCAXIS2PLACEMENT2D IFCPLACEMENT 0 Location:n RefDirection:n?
+E IFCAXIS2PLACEMENT3D IFCPLACEMENT 0 Location:n Axis:n? RefDirection:n?
+E IFCAXIS2PLACEMENTLINEAR IFCPLACEMENT 0 Location:n Axis:n? RefDirection:n?
+E IFCBSPLINECURVE IFCBOUNDEDCURVE 1 Degree:i ControlPointsList:a CurveForm:e ClosedCurve:l SelfIntersect:l
+N IFCBSPLINECURVEFORM CIRCULAR_ARC,ELLIPTIC_ARC,HYPERBOLIC_ARC,PARABOLIC_ARC,POLYLINE_FORM,UNSPECIFIED
+E IFCBSPLINECURVEWITHKNOTS IFCBSPLINECURVE 0 Degree:i ControlPointsList:a CurveForm:e ClosedCurve:l SelfIntersect:l KnotMultiplicities:a Knots:a KnotSpec:e
+E IFCBSPLINESURFACE IFCBOUNDEDSURFACE 1 UDegree:i VDegree:i ControlPointsList:a SurfaceForm:e UClosed:l VClosed:l SelfIntersect:l
+N IFCBSPLINESURFACEFORM CONICAL_SURF,CYLINDRICAL_SURF,GENERALISED_CONE,PLANE_SURF,QUADRIC_SURF,RULED_SURF,SPHERICAL_SURF,SURF_OF_LINEAR_EXTRUSION,SURF_OF_REVOLUTION,TOROIDAL_SURF,UNSPECIFIED
+E IFCBSPLINESURFACEWITHKNOTS IFCBSPLINESURFACE 0 UDegree:i VDegree:i ControlPointsList:a SurfaceForm:e UClosed:l VClosed:l SelfIntersect:l UMultiplicities:a VMultiplicities:a UKnots:a VKnots:a KnotSpec:e
+E IFCBEAM IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCBEAMTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCBEAMTYPEENUM BEAM,CORNICE,DIAPHRAGM,EDGEBEAM,GIRDER_SEGMENT,HATSTONE,HOLLOWCORE,JOIST,LINTEL,PIERCAP,SPANDREL,T_BEAM,USERDEFINED,NOTDEFINED
+E IFCBEARING IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCBEARINGTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCBEARINGTYPEENUM CYLINDRICAL,DISK,ELASTOMERIC,GUIDE,POT,ROCKER,ROLLER,SPHERICAL,USERDEFINED,NOTDEFINED
+N IFCBENCHMARKENUM EQUALTO,GREATERTHAN,GREATERTHANOREQUALTO,INCLUDEDIN,INCLUDES,LESSTHAN,LESSTHANOREQUALTO,NOTEQUALTO,NOTINCLUDEDIN,NOTINCLUDES
+T IFCBINARY s
+E IFCBLOBTEXTURE IFCSURFACETEXTURE 0 RepeatS:b RepeatT:b Mode:s? TextureTransform:n? Parameter:a? RasterFormat:s RasterCode:s
+E IFCBLOCK IFCCSGPRIMITIVE3D 0 Position:n XLength:r YLength:r ZLength:r
+E IFCBOILER IFCENERGYCONVERSIONDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCBOILERTYPE IFCENERGYCONVERSIONDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCBOILERTYPEENUM STEAM,WATER,USERDEFINED,NOTDEFINED
+T IFCBOOLEAN b
+E IFCBOOLEANCLIPPINGRESULT IFCBOOLEANRESULT 0 Operator:e FirstOperand:n SecondOperand:n
+N IFCBOOLEANOPERATOR DIFFERENCE,INTERSECTION,UNION
+E IFCBOOLEANRESULT IFCGEOMETRICREPRESENTATIONITEM 0 Operator:e FirstOperand:n SecondOperand:n
+E IFCBOREHOLE IFCGEOTECHNICALASSEMBLY 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCBOUNDARYCONDITION - 1 Name:s?
+E IFCBOUNDARYCURVE IFCCOMPOSITECURVEONSURFACE 0 Segments:a SelfIntersect:l
+E IFCBOUNDARYEDGECONDITION IFCBOUNDARYCONDITION 0 Name:s? TranslationalStiffnessByLengthX:n? TranslationalStiffnessByLengthY:n? TranslationalStiffnessByLengthZ:n? RotationalStiffnessByLengthX:n? RotationalStiffnessByLengthY:n? RotationalStiffnessByLengthZ:n?
+E IFCBOUNDARYFACECONDITION IFCBOUNDARYCONDITION 0 Name:s? TranslationalStiffnessByAreaX:n? TranslationalStiffnessByAreaY:n? TranslationalStiffnessByAreaZ:n?
+E IFCBOUNDARYNODECONDITION IFCBOUNDARYCONDITION 0 Name:s? TranslationalStiffnessX:n? TranslationalStiffnessY:n? TranslationalStiffnessZ:n? RotationalStiffnessX:n? RotationalStiffnessY:n? RotationalStiffnessZ:n?
+E IFCBOUNDARYNODECONDITIONWARPING IFCBOUNDARYNODECONDITION 0 Name:s? TranslationalStiffnessX:n? TranslationalStiffnessY:n? TranslationalStiffnessZ:n? RotationalStiffnessX:n? RotationalStiffnessY:n? RotationalStiffnessZ:n? WarpingStiffness:n?
+E IFCBOUNDEDCURVE IFCCURVE 1
+E IFCBOUNDEDSURFACE IFCSURFACE 1
+E IFCBOUNDINGBOX IFCGEOMETRICREPRESENTATIONITEM 0 Corner:n XDim:r YDim:r ZDim:r
+T IFCBOXALIGNMENT s
+E IFCBOXEDHALFSPACE IFCHALFSPACESOLID 0 BaseSurface:n AgreementFlag:b Enclosure:n
+E IFCBRIDGE IFCFACILITY 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? LongName:s? CompositionType:e? PredefinedType:e?
+E IFCBRIDGEPART IFCFACILITYPART 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? LongName:s? CompositionType:e? UsageType:e PredefinedType:e?
+N IFCBRIDGEPARTTYPEENUM ABUTMENT,DECK,DECK_SEGMENT,FOUNDATION,PIER,PIER_SEGMENT,PYLON,SUBSTRUCTURE,SUPERSTRUCTURE,SURFACESTRUCTURE,USERDEFINED,NOTDEFINED
+N IFCBRIDGETYPEENUM ARCHED,CABLE_STAYED,CANTILEVER,CULVERT,FRAMEWORK,GIRDER,SUSPENSION,TRUSS,USERDEFINED,NOTDEFINED
+E IFCBUILDING IFCFACILITY 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? LongName:s? CompositionType:e? ElevationOfRefHeight:r? ElevationOfTerrain:r? BuildingAddress:n?
+E IFCBUILDINGELEMENTPART IFCELEMENTCOMPONENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCBUILDINGELEMENTPARTTYPE IFCELEMENTCOMPONENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCBUILDINGELEMENTPARTTYPEENUM APRON,ARMOURUNIT,INSULATION,PRECASTPANEL,SAFETYCAGE,USERDEFINED,NOTDEFINED
+E IFCBUILDINGELEMENTPROXY IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCBUILDINGELEMENTPROXYTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCBUILDINGELEMENTPROXYTYPEENUM COMPLEX,ELEMENT,PARTIAL,PROVISIONFORSPACE,PROVISIONFORVOID,USERDEFINED,NOTDEFINED
+E IFCBUILDINGSTOREY IFCSPATIALSTRUCTUREELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? LongName:s? CompositionType:e? Elevation:r?
+E IFCBUILDINGSYSTEM IFCSYSTEM 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? PredefinedType:e? LongName:s?
+N IFCBUILDINGSYSTEMTYPEENUM FENESTRATION,FOUNDATION,LOADBEARING,OUTERSHELL,SHADING,TRANSPORT,USERDEFINED,NOTDEFINED
+E IFCBUILTELEMENT IFCELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCBUILTELEMENTTYPE IFCELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s?
+E IFCBUILTSYSTEM IFCSYSTEM 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? PredefinedType:e? LongName:s?
+N IFCBUILTSYSTEMTYPEENUM EROSIONPREVENTION,FENESTRATION,FOUNDATION,LOADBEARING,MOORING,OUTERSHELL,PRESTRESSING,RAILWAYLINE,RAILWAYTRACK,REINFORCING,SHADING,TRACKCIRCUIT,TRANSPORT,USERDEFINED,NOTDEFINED
+E IFCBURNER IFCENERGYCONVERSIONDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCBURNERTYPE IFCENERGYCONVERSIONDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCBURNERTYPEENUM USERDEFINED,NOTDEFINED
+E IFCCSHAPEPROFILEDEF IFCPARAMETERIZEDPROFILEDEF 0 ProfileType:e ProfileName:s? Position:n? Depth:r Width:r WallThickness:r Girth:r InternalFilletRadius:r?
+E IFCCABLECARRIERFITTING IFCFLOWFITTING 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCCABLECARRIERFITTINGTYPE IFCFLOWFITTINGTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCCABLECARRIERFITTINGTYPEENUM BEND,CONNECTOR,CROSS,JUNCTION,REDUCER,TEE,TRANSITION,USERDEFINED,NOTDEFINED
+E IFCCABLECARRIERSEGMENT IFCFLOWSEGMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCCABLECARRIERSEGMENTTYPE IFCFLOWSEGMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCCABLECARRIERSEGMENTTYPEENUM CABLEBRACKET,CABLELADDERSEGMENT,CABLETRAYSEGMENT,CABLETRUNKINGSEGMENT,CATENARYWIRE,CONDUITSEGMENT,DROPPER,USERDEFINED,NOTDEFINED
+E IFCCABLEFITTING IFCFLOWFITTING 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCCABLEFITTINGTYPE IFCFLOWFITTINGTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCCABLEFITTINGTYPEENUM CONNECTOR,ENTRY,EXIT,FANOUT,JUNCTION,TRANSITION,USERDEFINED,NOTDEFINED
+E IFCCABLESEGMENT IFCFLOWSEGMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCCABLESEGMENTTYPE IFCFLOWSEGMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCCABLESEGMENTTYPEENUM BUSBARSEGMENT,CABLESEGMENT,CONDUCTORSEGMENT,CONTACTWIRESEGMENT,CORESEGMENT,FIBERSEGMENT,FIBERTUBE,OPTICALCABLESEGMENT,STITCHWIRE,WIREPAIRSEGMENT,USERDEFINED,NOTDEFINED
+E IFCCAISSONFOUNDATION IFCDEEPFOUNDATION 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCCAISSONFOUNDATIONTYPE IFCDEEPFOUNDATIONTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCCAISSONFOUNDATIONTYPEENUM CAISSON,WELL,USERDEFINED,NOTDEFINED
+T IFCCARDINALPOINTREFERENCE i
+E IFCCARTESIANPOINT IFCPOINT 0 Coordinates:a
+E IFCCARTESIANPOINTLIST IFCGEOMETRICREPRESENTATIONITEM 1
+E IFCCARTESIANPOINTLIST2D IFCCARTESIANPOINTLIST 0 CoordList:a TagList:a?
+E IFCCARTESIANPOINTLIST3D IFCCARTESIANPOINTLIST 0 CoordList:a TagList:a?
+E IFCCARTESIANTRANSFORMATIONOPERATOR IFCGEOMETRICREPRESENTATIONITEM 1 Axis1:n? Axis2:n? LocalOrigin:n Scale:r?
+E IFCCARTESIANTRANSFORMATIONOPERATOR2D IFCCARTESIANTRANSFORMATIONOPERATOR 0 Axis1:n? Axis2:n? LocalOrigin:n Scale:r?
+E IFCCARTESIANTRANSFORMATIONOPERATOR2DNONUNIFORM IFCCARTESIANTRANSFORMATIONOPERATOR2D 0 Axis1:n? Axis2:n? LocalOrigin:n Scale:r? Scale2:r?
+E IFCCARTESIANTRANSFORMATIONOPERATOR3D IFCCARTESIANTRANSFORMATIONOPERATOR 0 Axis1:n? Axis2:n? LocalOrigin:n Scale:r? Axis3:n?
+E IFCCARTESIANTRANSFORMATIONOPERATOR3DNONUNIFORM IFCCARTESIANTRANSFORMATIONOPERATOR3D 0 Axis1:n? Axis2:n? LocalOrigin:n Scale:r? Axis3:n? Scale2:r? Scale3:r?
+E IFCCENTERLINEPROFILEDEF IFCARBITRARYOPENPROFILEDEF 0 ProfileType:e ProfileName:s? Curve:n Thickness:r
+N IFCCHANGEACTIONENUM ADDED,DELETED,MODIFIED,NOCHANGE,NOTDEFINED
+E IFCCHILLER IFCENERGYCONVERSIONDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCCHILLERTYPE IFCENERGYCONVERSIONDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCCHILLERTYPEENUM AIRCOOLED,HEATRECOVERY,WATERCOOLED,USERDEFINED,NOTDEFINED
+E IFCCHIMNEY IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCCHIMNEYTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCCHIMNEYTYPEENUM USERDEFINED,NOTDEFINED
+E IFCCIRCLE IFCCONIC 0 Position:n Radius:r
+E IFCCIRCLEHOLLOWPROFILEDEF IFCCIRCLEPROFILEDEF 0 ProfileType:e ProfileName:s? Position:n? Radius:r WallThickness:r
+E IFCCIRCLEPROFILEDEF IFCPARAMETERIZEDPROFILEDEF 0 ProfileType:e ProfileName:s? Position:n? Radius:r
+E IFCCIVILELEMENT IFCELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCCIVILELEMENTTYPE IFCELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s?
+E IFCCLASSIFICATION IFCEXTERNALINFORMATION 0 Source:s? Edition:s? EditionDate:s? Name:s Description:s? Specification:s? ReferenceTokens:a?
+E IFCCLASSIFICATIONREFERENCE IFCEXTERNALREFERENCE 0 Location:s? Identification:s? Name:s? ReferencedSource:n? Description:s? Sort:s?
+E IFCCLOSEDSHELL IFCCONNECTEDFACESET 0 CfsFaces:a
+E IFCCLOTHOID IFCSPIRAL 0 Position:n ClothoidConstant:r
+E IFCCOIL IFCENERGYCONVERSIONDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCCOILTYPE IFCENERGYCONVERSIONDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCCOILTYPEENUM DXCOOLINGCOIL,ELECTRICHEATINGCOIL,GASHEATINGCOIL,HYDRONICCOIL,STEAMHEATINGCOIL,WATERCOOLINGCOIL,WATERHEATINGCOIL,USERDEFINED,NOTDEFINED
+E IFCCOLOURRGB IFCCOLOURSPECIFICATION 0 Name:s? Red:r Green:r Blue:r
+E IFCCOLOURRGBLIST IFCPRESENTATIONITEM 0 ColourList:a
+E IFCCOLOURSPECIFICATION IFCPRESENTATIONITEM 1 Name:s?
+E IFCCOLUMN IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCCOLUMNTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCCOLUMNTYPEENUM COLUMN,PIERSTEM,PIERSTEM_SEGMENT,PILASTER,STANDCOLUMN,USERDEFINED,NOTDEFINED
+E IFCCOMMUNICATIONSAPPLIANCE IFCFLOWTERMINAL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCCOMMUNICATIONSAPPLIANCETYPE IFCFLOWTERMINALTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCCOMMUNICATIONSAPPLIANCETYPEENUM ANTENNA,AUTOMATON,COMPUTER,FAX,GATEWAY,INTELLIGENTPERIPHERAL,IPNETWORKEQUIPMENT,LINESIDEELECTRONICUNIT,MODEM,NETWORKAPPLIANCE,NETWORKBRIDGE,NETWORKHUB,OPTICALLINETERMINAL,OPTICALNETWORKUNIT,PRINTER,RADIOBLOCKCENTER,REPEATER,ROUTER,SCANNER,TELECOMMAND,TELEPHONYEXCHANGE,TRANSITIONCOMPONENT,TRANSPONDER,TRANSPORTEQUIPMENT,USERDEFINED,NOTDEFINED
+T IFCCOMPLEXNUMBER a
+E IFCCOMPLEXPROPERTY IFCPROPERTY 0 Name:s Specification:s? UsageName:s HasProperties:a
+E IFCCOMPLEXPROPERTYTEMPLATE IFCPROPERTYTEMPLATE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? UsageName:s? TemplateType:e? HasPropertyTemplates:a?
+N IFCCOMPLEXPROPERTYTEMPLATETYPEENUM P_COMPLEX,Q_COMPLEX
+E IFCCOMPOSITECURVE IFCBOUNDEDCURVE 0 Segments:a SelfIntersect:l
+E IFCCOMPOSITECURVEONSURFACE IFCCOMPOSITECURVE 0 Segments:a SelfIntersect:l
+E IFCCOMPOSITECURVESEGMENT IFCSEGMENT 0 Transition:e SameSense:b ParentCurve:n
+E IFCCOMPOSITEPROFILEDEF IFCPROFILEDEF 0 ProfileType:e ProfileName:s? Profiles:a Label:s?
+T IFCCOMPOUNDPLANEANGLEMEASURE a
+E IFCCOMPRESSOR IFCFLOWMOVINGDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCCOMPRESSORTYPE IFCFLOWMOVINGDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCCOMPRESSORTYPEENUM BOOSTER,DYNAMIC,HERMETIC,OPENTYPE,RECIPROCATING,ROLLINGPISTON,ROTARY,ROTARYVANE,SCROLL,SEMIHERMETIC,SINGLESCREW,SINGLESTAGE,TROCHOIDAL,TWINSCREW,WELDEDSHELLHERMETIC,USERDEFINED,NOTDEFINED
+E IFCCONDENSER IFCENERGYCONVERSIONDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCCONDENSERTYPE IFCENERGYCONVERSIONDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCCONDENSERTYPEENUM AIRCOOLED,EVAPORATIVECOOLED,WATERCOOLED,WATERCOOLEDBRAZEDPLATE,WATERCOOLEDSHELLCOIL,WATERCOOLEDSHELLTUBE,WATERCOOLEDTUBEINTUBE,USERDEFINED,NOTDEFINED
+E IFCCONIC IFCCURVE 1 Position:n
+E IFCCONNECTEDFACESET IFCTOPOLOGICALREPRESENTATIONITEM 0 CfsFaces:a
+E IFCCONNECTIONCURVEGEOMETRY IFCCONNECTIONGEOMETRY 0 CurveOnRelatingElement:n CurveOnRelatedElement:n?
+E IFCCONNECTIONGEOMETRY - 1
+E IFCCONNECTIONPOINTECCENTRICITY IFCCONNECTIONPOINTGEOMETRY 0 PointOnRelatingElement:n PointOnRelatedElement:n? EccentricityInX:r? EccentricityInY:r? EccentricityInZ:r?
+E IFCCONNECTIONPOINTGEOMETRY IFCCONNECTIONGEOMETRY 0 PointOnRelatingElement:n PointOnRelatedElement:n?
+E IFCCONNECTIONSURFACEGEOMETRY IFCCONNECTIONGEOMETRY 0 SurfaceOnRelatingElement:n SurfaceOnRelatedElement:n?
+N IFCCONNECTIONTYPEENUM ATEND,ATPATH,ATSTART,NOTDEFINED
+E IFCCONNECTIONVOLUMEGEOMETRY IFCCONNECTIONGEOMETRY 0 VolumeOnRelatingElement:n VolumeOnRelatedElement:n?
+E IFCCONSTRAINT - 1 Name:s Description:s? ConstraintGrade:e ConstraintSource:s? CreatingActor:n? CreationTime:s? UserDefinedGrade:s?
+N IFCCONSTRAINTENUM ADVISORY,HARD,SOFT,USERDEFINED,NOTDEFINED
+E IFCCONSTRUCTIONEQUIPMENTRESOURCE IFCCONSTRUCTIONRESOURCE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s? LongDescription:s? Usage:n? BaseCosts:a? BaseQuantity:n? PredefinedType:e?
+E IFCCONSTRUCTIONEQUIPMENTRESOURCETYPE IFCCONSTRUCTIONRESOURCETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? Identification:s? LongDescription:s? ResourceType:s? BaseCosts:a? BaseQuantity:n? PredefinedType:e
+N IFCCONSTRUCTIONEQUIPMENTRESOURCETYPEENUM DEMOLISHING,EARTHMOVING,ERECTING,HEATING,LIGHTING,PAVING,PUMPING,TRANSPORTING,USERDEFINED,NOTDEFINED
+E IFCCONSTRUCTIONMATERIALRESOURCE IFCCONSTRUCTIONRESOURCE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s? LongDescription:s? Usage:n? BaseCosts:a? BaseQuantity:n? PredefinedType:e?
+E IFCCONSTRUCTIONMATERIALRESOURCETYPE IFCCONSTRUCTIONRESOURCETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? Identification:s? LongDescription:s? ResourceType:s? BaseCosts:a? BaseQuantity:n? PredefinedType:e
+N IFCCONSTRUCTIONMATERIALRESOURCETYPEENUM AGGREGATES,CONCRETE,DRYWALL,FUEL,GYPSUM,MASONRY,METAL,PLASTIC,WOOD,USERDEFINED,NOTDEFINED
+E IFCCONSTRUCTIONPRODUCTRESOURCE IFCCONSTRUCTIONRESOURCE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s? LongDescription:s? Usage:n? BaseCosts:a? BaseQuantity:n? PredefinedType:e?
+E IFCCONSTRUCTIONPRODUCTRESOURCETYPE IFCCONSTRUCTIONRESOURCETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? Identification:s? LongDescription:s? ResourceType:s? BaseCosts:a? BaseQuantity:n? PredefinedType:e
+N IFCCONSTRUCTIONPRODUCTRESOURCETYPEENUM ASSEMBLY,FORMWORK,USERDEFINED,NOTDEFINED
+E IFCCONSTRUCTIONRESOURCE IFCRESOURCE 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s? LongDescription:s? Usage:n? BaseCosts:a? BaseQuantity:n?
+E IFCCONSTRUCTIONRESOURCETYPE IFCTYPERESOURCE 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? Identification:s? LongDescription:s? ResourceType:s? BaseCosts:a? BaseQuantity:n?
+E IFCCONTEXT IFCOBJECTDEFINITION 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? LongName:s? Phase:s? RepresentationContexts:a? UnitsInContext:n?
+T IFCCONTEXTDEPENDENTMEASURE r
+E IFCCONTEXTDEPENDENTUNIT IFCNAMEDUNIT 0 Dimensions:n UnitType:e Name:s
+E IFCCONTROL IFCOBJECT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s?
+E IFCCONTROLLER IFCDISTRIBUTIONCONTROLELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCCONTROLLERTYPE IFCDISTRIBUTIONCONTROLELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCCONTROLLERTYPEENUM FLOATING,MULTIPOSITION,PROGRAMMABLE,PROPORTIONAL,TWOPOSITION,USERDEFINED,NOTDEFINED
+E IFCCONVERSIONBASEDUNIT IFCNAMEDUNIT 0 Dimensions:n UnitType:e Name:s ConversionFactor:n
+E IFCCONVERSIONBASEDUNITWITHOFFSET IFCCONVERSIONBASEDUNIT 0 Dimensions:n UnitType:e Name:s ConversionFactor:n ConversionOffset:r
+E IFCCONVEYORSEGMENT IFCFLOWSEGMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCCONVEYORSEGMENTTYPE IFCFLOWSEGMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCCONVEYORSEGMENTTYPEENUM BELTCONVEYOR,BUCKETCONVEYOR,CHUTECONVEYOR,SCREWCONVEYOR,USERDEFINED,NOTDEFINED
+E IFCCOOLEDBEAM IFCENERGYCONVERSIONDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCCOOLEDBEAMTYPE IFCENERGYCONVERSIONDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCCOOLEDBEAMTYPEENUM ACTIVE,PASSIVE,USERDEFINED,NOTDEFINED
+E IFCCOOLINGTOWER IFCENERGYCONVERSIONDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCCOOLINGTOWERTYPE IFCENERGYCONVERSIONDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCCOOLINGTOWERTYPEENUM MECHANICALFORCEDDRAFT,MECHANICALINDUCEDDRAFT,NATURALDRAFT,USERDEFINED,NOTDEFINED
+E IFCCOORDINATEOPERATION - 1 SourceCRS:n TargetCRS:n
+E IFCCOORDINATEREFERENCESYSTEM - 1 Name:s? Description:s? GeodeticDatum:s?
+E IFCCOSINESPIRAL IFCSPIRAL 0 Position:n CosineTerm:r ConstantTerm:r?
+E IFCCOSTITEM IFCCONTROL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s? PredefinedType:e? CostValues:a? CostQuantities:a?
+N IFCCOSTITEMTYPEENUM USERDEFINED,NOTDEFINED
+E IFCCOSTSCHEDULE IFCCONTROL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s? PredefinedType:e? Status:s? SubmittedOn:s? UpdateDate:s?
+N IFCCOSTSCHEDULETYPEENUM BUDGET,COSTPLAN,ESTIMATE,PRICEDBILLOFQUANTITIES,SCHEDULEOFRATES,TENDER,UNPRICEDBILLOFQUANTITIES,USERDEFINED,NOTDEFINED
+E IFCCOSTVALUE IFCAPPLIEDVALUE 0 Name:s? Description:s? AppliedValue:n? UnitBasis:n? ApplicableDate:s? FixedUntilDate:s? Category:s? Condition:s? ArithmeticOperator:e? Components:a?
+T IFCCOUNTMEASURE i
+E IFCCOURSE IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCCOURSETYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCCOURSETYPEENUM ARMOUR,BALLASTBED,CORE,FILTER,PAVEMENT,PROTECTION,USERDEFINED,NOTDEFINED
+E IFCCOVERING IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCCOVERINGTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCCOVERINGTYPEENUM CEILING,CLADDING,COPING,FLOORING,INSULATION,MEMBRANE,MOLDING,ROOFING,SKIRTINGBOARD,SLEEVING,TOPPING,WRAPPING,USERDEFINED,NOTDEFINED
+E IFCCREWRESOURCE IFCCONSTRUCTIONRESOURCE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s? LongDescription:s? Usage:n? BaseCosts:a? BaseQuantity:n? PredefinedType:e?
+E IFCCREWRESOURCETYPE IFCCONSTRUCTIONRESOURCETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? Identification:s? LongDescription:s? ResourceType:s? BaseCosts:a? BaseQuantity:n? PredefinedType:e
+N IFCCREWRESOURCETYPEENUM OFFICE,SITE,USERDEFINED,NOTDEFINED
+E IFCCSGPRIMITIVE3D IFCGEOMETRICREPRESENTATIONITEM 1 Position:n
+E IFCCSGSOLID IFCSOLIDMODEL 0 TreeRootExpression:n
+E IFCCURRENCYRELATIONSHIP IFCRESOURCELEVELRELATIONSHIP 0 Name:s? Description:s? RelatingMonetaryUnit:n RelatedMonetaryUnit:n ExchangeRate:r RateDateTime:s? RateSource:n?
+E IFCCURTAINWALL IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCCURTAINWALLTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCCURTAINWALLTYPEENUM USERDEFINED,NOTDEFINED
+T IFCCURVATUREMEASURE r
+E IFCCURVE IFCGEOMETRICREPRESENTATIONITEM 1
+E IFCCURVEBOUNDEDPLANE IFCBOUNDEDSURFACE 0 BasisSurface:n OuterBoundary:n InnerBoundaries:a
+E IFCCURVEBOUNDEDSURFACE IFCBOUNDEDSURFACE 0 BasisSurface:n Boundaries:a ImplicitOuter:b
+N IFCCURVEINTERPOLATIONENUM LINEAR,LOG_LINEAR,LOG_LOG,NOTDEFINED
+E IFCCURVESEGMENT IFCSEGMENT 0 Transition:e Placement:n SegmentStart:n SegmentLength:n ParentCurve:n
+E IFCCURVESTYLE IFCPRESENTATIONSTYLE 0 Name:s? CurveFont:n? CurveWidth:n? CurveColour:n? ModelOrDraughting:b?
+E IFCCURVESTYLEFONT IFCPRESENTATIONITEM 0 Name:s? PatternList:a
+E IFCCURVESTYLEFONTANDSCALING IFCPRESENTATIONITEM 0 Name:s? CurveStyleFont:n CurveFontScaling:r
+E IFCCURVESTYLEFONTPATTERN IFCPRESENTATIONITEM 0 VisibleSegmentLength:r InvisibleSegmentLength:r
+E IFCCYLINDRICALSURFACE IFCELEMENTARYSURFACE 0 Position:n Radius:r
+E IFCDAMPER IFCFLOWCONTROLLER 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCDAMPERTYPE IFCFLOWCONTROLLERTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCDAMPERTYPEENUM BACKDRAFTDAMPER,BALANCINGDAMPER,BLASTDAMPER,CONTROLDAMPER,FIREDAMPER,FIRESMOKEDAMPER,FUMEHOODEXHAUST,GRAVITYDAMPER,GRAVITYRELIEFDAMPER,RELIEFDAMPER,SMOKEDAMPER,USERDEFINED,NOTDEFINED
+N IFCDATAORIGINENUM MEASURED,PREDICTED,SIMULATED,USERDEFINED,NOTDEFINED
+T IFCDATE s
+T IFCDATETIME s
+T IFCDAYINMONTHNUMBER i
+T IFCDAYINWEEKNUMBER i
+E IFCDEEPFOUNDATION IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCDEEPFOUNDATIONTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s?
+E IFCDERIVEDPROFILEDEF IFCPROFILEDEF 0 ProfileType:e ProfileName:s? ParentProfile:n Operator:n Label:s?
+E IFCDERIVEDUNIT - 0 Elements:a UnitType:e UserDefinedType:s? Name:s?
+E IFCDERIVEDUNITELEMENT - 0 Unit:n Exponent:i
+N IFCDERIVEDUNITENUM ACCELERATIONUNIT,ANGULARVELOCITYUNIT,AREADENSITYUNIT,COMPOUNDPLANEANGLEUNIT,CURVATUREUNIT,DYNAMICVISCOSITYUNIT,HEATFLUXDENSITYUNIT,HEATINGVALUEUNIT,INTEGERCOUNTRATEUNIT,IONCONCENTRATIONUNIT,ISOTHERMALMOISTURECAPACITYUNIT,KINEMATICVISCOSITYUNIT,LINEARFORCEUNIT,LINEARMOMENTUNIT,LINEARSTIFFNESSUNIT,LINEARVELOCITYUNIT,LUMINOUSINTENSITYDISTRIBUTIONUNIT,MASSDENSITYUNIT,MASSFLOWRATEUNIT,MASSPERLENGTHUNIT,MODULUSOFELASTICITYUNIT,MODULUSOFLINEARSUBGRADEREACTIONUNIT,MODULUSOFROTATIONALSUBGRADEREACTIONUNIT,MODULUSOFSUBGRADEREACTIONUNIT,MOISTUREDIFFUSIVITYUNIT,MOLECULARWEIGHTUNIT,MOMENTOFINERTIAUNIT,PHUNIT,PLANARFORCEUNIT,ROTATIONALFREQUENCYUNIT,ROTATIONALMASSUNIT,ROTATIONALSTIFFNESSUNIT,SECTIONAREAINTEGRALUNIT,SECTIONMODULUSUNIT,SHEARMODULUSUNIT,SOUNDPOWERLEVELUNIT,SOUNDPOWERUNIT,SOUNDPRESSURELEVELUNIT,SOUNDPRESSUREUNIT,SPECIFICHEATCAPACITYUNIT,TEMPERATUREGRADIENTUNIT,TEMPERATURERATEOFCHANGEUNIT,THERMALADMITTANCEUNIT,THERMALCONDUCTANCEUNIT,THERMALEXPANSIONCOEFFICIENTUNIT,THERMALRESISTANCEUNIT,THERMALTRANSMITTANCEUNIT,TORQUEUNIT,VAPORPERMEABILITYUNIT,VOLUMETRICFLOWRATEUNIT,WARPINGCONSTANTUNIT,WARPINGMOMENTUNIT,USERDEFINED
+T IFCDESCRIPTIVEMEASURE s
+T IFCDIMENSIONCOUNT i
+E IFCDIMENSIONALEXPONENTS - 0 LengthExponent:i MassExponent:i TimeExponent:i ElectricCurrentExponent:i ThermodynamicTemperatureExponent:i AmountOfSubstanceExponent:i LuminousIntensityExponent:i
+E IFCDIRECTION IFCGEOMETRICREPRESENTATIONITEM 0 DirectionRatios:a
+N IFCDIRECTIONSENSEENUM NEGATIVE,POSITIVE
+E IFCDIRECTRIXCURVESWEPTAREASOLID IFCSWEPTAREASOLID 1 SweptArea:n Position:n? Directrix:n StartParam:n? EndParam:n?
+E IFCDIRECTRIXDERIVEDREFERENCESWEPTAREASOLID IFCFIXEDREFERENCESWEPTAREASOLID 0 SweptArea:n Position:n? Directrix:n StartParam:n? EndParam:n? FixedReference:n
+E IFCDISCRETEACCESSORY IFCELEMENTCOMPONENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCDISCRETEACCESSORYTYPE IFCELEMENTCOMPONENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCDISCRETEACCESSORYTYPEENUM ANCHORPLATE,BIRDPROTECTION,BRACKET,CABLEARRANGER,ELASTIC_CUSHION,EXPANSION_JOINT_DEVICE,FILLER,FLASHING,INSULATOR,LOCK,PANEL_STRENGTHENING,POINTMACHINEMOUNTINGDEVICE,POINT_MACHINE_LOCKING_DEVICE,RAILBRACE,RAILPAD,RAIL_LUBRICATION,RAIL_MECHANICAL_EQUIPMENT,SHOE,SLIDINGCHAIR,SOUNDABSORPTION,TENSIONINGEQUIPMENT,USERDEFINED,NOTDEFINED
+E IFCDISTRIBUTIONBOARD IFCFLOWCONTROLLER 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCDISTRIBUTIONBOARDTYPE IFCFLOWCONTROLLERTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCDISTRIBUTIONBOARDTYPEENUM CONSUMERUNIT,DISPATCHINGBOARD,DISTRIBUTIONBOARD,DISTRIBUTIONFRAME,MOTORCONTROLCENTRE,SWITCHBOARD,USERDEFINED,NOTDEFINED
+E IFCDISTRIBUTIONCHAMBERELEMENT IFCDISTRIBUTIONFLOWELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCDISTRIBUTIONCHAMBERELEMENTTYPE IFCDISTRIBUTIONFLOWELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCDISTRIBUTIONCHAMBERELEMENTTYPEENUM FORMEDDUCT,INSPECTIONCHAMBER,INSPECTIONPIT,MANHOLE,METERCHAMBER,SUMP,TRENCH,VALVECHAMBER,USERDEFINED,NOTDEFINED
+E IFCDISTRIBUTIONCIRCUIT IFCDISTRIBUTIONSYSTEM 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? LongName:s? PredefinedType:e?
+E IFCDISTRIBUTIONCONTROLELEMENT IFCDISTRIBUTIONELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCDISTRIBUTIONCONTROLELEMENTTYPE IFCDISTRIBUTIONELEMENTTYPE 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s?
+E IFCDISTRIBUTIONELEMENT IFCELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCDISTRIBUTIONELEMENTTYPE IFCELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s?
+E IFCDISTRIBUTIONFLOWELEMENT IFCDISTRIBUTIONELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCDISTRIBUTIONFLOWELEMENTTYPE IFCDISTRIBUTIONELEMENTTYPE 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s?
+E IFCDISTRIBUTIONPORT IFCPORT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? FlowDirection:e? PredefinedType:e? SystemType:e?
+N IFCDISTRIBUTIONPORTTYPEENUM CABLE,CABLECARRIER,DUCT,PIPE,WIRELESS,USERDEFINED,NOTDEFINED
+E IFCDISTRIBUTIONSYSTEM IFCSYSTEM 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? LongName:s? PredefinedType:e?
+N IFCDISTRIBUTIONSYSTEMENUM AIRCONDITIONING,AUDIOVISUAL,CATENARY_SYSTEM,CHEMICAL,CHILLEDWATER,COMMUNICATION,COMPRESSEDAIR,CONDENSERWATER,CONTROL,CONVEYING,DATA,DISPOSAL,DOMESTICCOLDWATER,DOMESTICHOTWATER,DRAINAGE,EARTHING,ELECTRICAL,ELECTROACOUSTIC,EXHAUST,FIREPROTECTION,FIXEDTRANSMISSIONNETWORK,FUEL,GAS,HAZARDOUS,HEATING,LIGHTING,LIGHTNINGPROTECTION,MOBILENETWORK,MONITORINGSYSTEM,MUNICIPALSOLIDWASTE,OIL,OPERATIONAL,OPERATIONALTELEPHONYSYSTEM,OVERHEAD_CONTACTLINE_SYSTEM,POWERGENERATION,RAINWATER,REFRIGERATION,RETURN_CIRCUIT,SECURITY,SEWAGE,SIGNAL,STORMWATER,TELEPHONE,TV,VACUUM,VENT,VENTILATION,WASTEWATER,WATERSUPPLY,USERDEFINED,NOTDEFINED
+N IFCDOCUMENTCONFIDENTIALITYENUM CONFIDENTIAL,PERSONAL,PUBLIC,RESTRICTED,USERDEFINED,NOTDEFINED
+E IFCDOCUMENTINFORMATION IFCEXTERNALINFORMATION 0 Identification:s Name:s Description:s? Location:s? Purpose:s? IntendedUse:s? Scope:s? Revision:s? DocumentOwner:n? Editors:a? CreationTime:s? LastRevisionTime:s? ElectronicFormat:s? ValidFrom:s? ValidUntil:s? Confidentiality:e? Status:e?
+E IFCDOCUMENTINFORMATIONRELATIONSHIP IFCRESOURCELEVELRELATIONSHIP 0 Name:s? Description:s? RelatingDocument:n RelatedDocuments:a RelationshipType:s?
+E IFCDOCUMENTREFERENCE IFCEXTERNALREFERENCE 0 Location:s? Identification:s? Name:s? Description:s? ReferencedDocument:n?
+N IFCDOCUMENTSTATUSENUM DRAFT,FINAL,FINALDRAFT,REVISION,NOTDEFINED
+E IFCDOOR IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? OverallHeight:r? OverallWidth:r? PredefinedType:e? OperationType:e? UserDefinedOperationType:s?
+E IFCDOORLININGPROPERTIES IFCPREDEFINEDPROPERTYSET 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? LiningDepth:r? LiningThickness:r? ThresholdDepth:r? ThresholdThickness:r? TransomThickness:r? TransomOffset:r? LiningOffset:r? ThresholdOffset:r? CasingThickness:r? CasingDepth:r? ShapeAspectStyle:n? LiningToPanelOffsetX:r? LiningToPanelOffsetY:r?
+N IFCDOORPANELOPERATIONENUM DOUBLE_ACTING,FIXEDPANEL,FOLDING,REVOLVING,ROLLINGUP,SLIDING,SWINGING,USERDEFINED,NOTDEFINED
+N IFCDOORPANELPOSITIONENUM LEFT,MIDDLE,RIGHT,NOTDEFINED
+E IFCDOORPANELPROPERTIES IFCPREDEFINEDPROPERTYSET 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? PanelDepth:r? PanelOperation:e PanelWidth:r? PanelPosition:e ShapeAspectStyle:n?
+E IFCDOORTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e OperationType:e ParameterTakesPrecedence:b? UserDefinedOperationType:s?
+N IFCDOORTYPEENUM BOOM_BARRIER,DOOR,GATE,TRAPDOOR,TURNSTILE,USERDEFINED,NOTDEFINED
+N IFCDOORTYPEOPERATIONENUM DOUBLE_DOOR_DOUBLE_SWING,DOUBLE_DOOR_FOLDING,DOUBLE_DOOR_LIFTING_VERTICAL,DOUBLE_DOOR_SINGLE_SWING,DOUBLE_DOOR_SINGLE_SWING_OPPOSITE_LEFT,DOUBLE_DOOR_SINGLE_SWING_OPPOSITE_RIGHT,DOUBLE_DOOR_SLIDING,DOUBLE_SWING_LEFT,DOUBLE_SWING_RIGHT,FOLDING_TO_LEFT,FOLDING_TO_RIGHT,LIFTING_HORIZONTAL,LIFTING_VERTICAL_LEFT,LIFTING_VERTICAL_RIGHT,REVOLVING,REVOLVING_VERTICAL,ROLLINGUP,SINGLE_SWING_LEFT,SINGLE_SWING_RIGHT,SLIDING_TO_LEFT,SLIDING_TO_RIGHT,SWING_FIXED_LEFT,SWING_FIXED_RIGHT,USERDEFINED,NOTDEFINED
+T IFCDOSEEQUIVALENTMEASURE r
+E IFCDRAUGHTINGPREDEFINEDCOLOUR IFCPREDEFINEDCOLOUR 0 Name:s
+E IFCDRAUGHTINGPREDEFINEDCURVEFONT IFCPREDEFINEDCURVEFONT 0 Name:s
+E IFCDUCTFITTING IFCFLOWFITTING 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCDUCTFITTINGTYPE IFCFLOWFITTINGTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCDUCTFITTINGTYPEENUM BEND,CONNECTOR,ENTRY,EXIT,JUNCTION,OBSTRUCTION,TRANSITION,USERDEFINED,NOTDEFINED
+E IFCDUCTSEGMENT IFCFLOWSEGMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCDUCTSEGMENTTYPE IFCFLOWSEGMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCDUCTSEGMENTTYPEENUM FLEXIBLESEGMENT,RIGIDSEGMENT,USERDEFINED,NOTDEFINED
+E IFCDUCTSILENCER IFCFLOWTREATMENTDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCDUCTSILENCERTYPE IFCFLOWTREATMENTDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCDUCTSILENCERTYPEENUM FLATOVAL,RECTANGULAR,ROUND,USERDEFINED,NOTDEFINED
+T IFCDURATION s
+T IFCDYNAMICVISCOSITYMEASURE r
+E IFCEARTHWORKSCUT IFCFEATUREELEMENTSUBTRACTION 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+N IFCEARTHWORKSCUTTYPEENUM BASE_EXCAVATION,CUT,DREDGING,EXCAVATION,OVEREXCAVATION,PAVEMENTMILLING,STEPEXCAVATION,TOPSOILREMOVAL,TRENCH,USERDEFINED,NOTDEFINED
+E IFCEARTHWORKSELEMENT IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCEARTHWORKSFILL IFCEARTHWORKSELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+N IFCEARTHWORKSFILLTYPEENUM BACKFILL,COUNTERWEIGHT,EMBANKMENT,SLOPEFILL,SUBGRADE,SUBGRADEBED,TRANSITIONSECTION,USERDEFINED,NOTDEFINED
+E IFCEDGE IFCTOPOLOGICALREPRESENTATIONITEM 0 EdgeStart:n EdgeEnd:n
+E IFCEDGECURVE IFCEDGE 0 EdgeStart:n EdgeEnd:n EdgeGeometry:n SameSense:b
+E IFCEDGELOOP IFCLOOP 0 EdgeList:a
+E IFCELECTRICAPPLIANCE IFCFLOWTERMINAL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCELECTRICAPPLIANCETYPE IFCFLOWTERMINALTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCELECTRICAPPLIANCETYPEENUM DISHWASHER,ELECTRICCOOKER,FREESTANDINGELECTRICHEATER,FREESTANDINGFAN,FREESTANDINGWATERCOOLER,FREESTANDINGWATERHEATER,FREEZER,FRIDGE_FREEZER,HANDDRYER,KITCHENMACHINE,MICROWAVE,PHOTOCOPIER,REFRIGERATOR,TUMBLEDRYER,VENDINGMACHINE,WASHINGMACHINE,USERDEFINED,NOTDEFINED
+T IFCELECTRICCAPACITANCEMEASURE r
+T IFCELECTRICCHARGEMEASURE r
+T IFCELECTRICCONDUCTANCEMEASURE r
+T IFCELECTRICCURRENTMEASURE r
+E IFCELECTRICDISTRIBUTIONBOARD IFCFLOWCONTROLLER 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCELECTRICDISTRIBUTIONBOARDTYPE IFCFLOWCONTROLLERTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCELECTRICDISTRIBUTIONBOARDTYPEENUM CONSUMERUNIT,DISTRIBUTIONBOARD,MOTORCONTROLCENTRE,SWITCHBOARD,USERDEFINED,NOTDEFINED
+E IFCELECTRICFLOWSTORAGEDEVICE IFCFLOWSTORAGEDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCELECTRICFLOWSTORAGEDEVICETYPE IFCFLOWSTORAGEDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCELECTRICFLOWSTORAGEDEVICETYPEENUM BATTERY,CAPACITOR,CAPACITORBANK,COMPENSATOR,HARMONICFILTER,INDUCTOR,INDUCTORBANK,RECHARGER,UPS,USERDEFINED,NOTDEFINED
+E IFCELECTRICFLOWTREATMENTDEVICE IFCFLOWTREATMENTDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCELECTRICFLOWTREATMENTDEVICETYPE IFCFLOWTREATMENTDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCELECTRICFLOWTREATMENTDEVICETYPEENUM ELECTRONICFILTER,USERDEFINED,NOTDEFINED
+E IFCELECTRICGENERATOR IFCENERGYCONVERSIONDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCELECTRICGENERATORTYPE IFCENERGYCONVERSIONDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCELECTRICGENERATORTYPEENUM CHP,ENGINEGENERATOR,STANDALONE,USERDEFINED,NOTDEFINED
+E IFCELECTRICMOTOR IFCENERGYCONVERSIONDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCELECTRICMOTORTYPE IFCENERGYCONVERSIONDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCELECTRICMOTORTYPEENUM DC,INDUCTION,POLYPHASE,RELUCTANCESYNCHRONOUS,SYNCHRONOUS,USERDEFINED,NOTDEFINED
+T IFCELECTRICRESISTANCEMEASURE r
+E IFCELECTRICTIMECONTROL IFCFLOWCONTROLLER 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCELECTRICTIMECONTROLTYPE IFCFLOWCONTROLLERTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCELECTRICTIMECONTROLTYPEENUM RELAY,TIMECLOCK,TIMEDELAY,USERDEFINED,NOTDEFINED
+T IFCELECTRICVOLTAGEMEASURE r
+E IFCELEMENT IFCPRODUCT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCELEMENTASSEMBLY IFCELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? AssemblyPlace:e? PredefinedType:e?
+E IFCELEMENTASSEMBLYTYPE IFCELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCELEMENTASSEMBLYTYPEENUM ABUTMENT,ACCESSORY_ASSEMBLY,ARCH,BEAM_GRID,BRACED_FRAME,CROSS_BRACING,DECK,DILATATIONPANEL,ENTRANCEWORKS,GIRDER,GRID,MAST,PIER,PYLON,RAIL_MECHANICAL_EQUIPMENT_ASSEMBLY,REINFORCEMENT_UNIT,RIGID_FRAME,SHELTER,SIGNALASSEMBLY,SLAB_FIELD,SUMPBUSTER,SUPPORTINGASSEMBLY,SUSPENSIONASSEMBLY,TRACKPANEL,TRACTION_SWITCHING_ASSEMBLY,TRAFFIC_CALMING_DEVICE,TRUSS,TURNOUTPANEL,USERDEFINED,NOTDEFINED
+E IFCELEMENTCOMPONENT IFCELEMENT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCELEMENTCOMPONENTTYPE IFCELEMENTTYPE 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s?
+N IFCELEMENTCOMPOSITIONENUM COMPLEX,ELEMENT,PARTIAL
+E IFCELEMENTQUANTITY IFCQUANTITYSET 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? MethodOfMeasurement:s? Quantities:a
+E IFCELEMENTTYPE IFCTYPEPRODUCT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s?
+E IFCELEMENTARYSURFACE IFCSURFACE 1 Position:n
+E IFCELLIPSE IFCCONIC 0 Position:n SemiAxis1:r SemiAxis2:r
+E IFCELLIPSEPROFILEDEF IFCPARAMETERIZEDPROFILEDEF 0 ProfileType:e ProfileName:s? Position:n? SemiAxis1:r SemiAxis2:r
+E IFCENERGYCONVERSIONDEVICE IFCDISTRIBUTIONFLOWELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCENERGYCONVERSIONDEVICETYPE IFCDISTRIBUTIONFLOWELEMENTTYPE 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s?
+T IFCENERGYMEASURE r
+E IFCENGINE IFCENERGYCONVERSIONDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCENGINETYPE IFCENERGYCONVERSIONDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCENGINETYPEENUM EXTERNALCOMBUSTION,INTERNALCOMBUSTION,USERDEFINED,NOTDEFINED
+E IFCEVAPORATIVECOOLER IFCENERGYCONVERSIONDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCEVAPORATIVECOOLERTYPE IFCENERGYCONVERSIONDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCEVAPORATIVECOOLERTYPEENUM DIRECTEVAPORATIVEAIRWASHER,DIRECTEVAPORATIVEPACKAGEDROTARYAIRCOOLER,DIRECTEVAPORATIVERANDOMMEDIAAIRCOOLER,DIRECTEVAPORATIVERIGIDMEDIAAIRCOOLER,DIRECTEVAPORATIVESLINGERSPACKAGEDAIRCOOLER,INDIRECTDIRECTCOMBINATION,INDIRECTEVAPORATIVECOOLINGTOWERORCOILCOOLER,INDIRECTEVAPORATIVEPACKAGEAIRCOOLER,INDIRECTEVAPORATIVEWETCOIL,USERDEFINED,NOTDEFINED
+E IFCEVAPORATOR IFCENERGYCONVERSIONDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCEVAPORATORTYPE IFCENERGYCONVERSIONDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCEVAPORATORTYPEENUM DIRECTEXPANSION,DIRECTEXPANSIONBRAZEDPLATE,DIRECTEXPANSIONSHELLANDTUBE,DIRECTEXPANSIONTUBEINTUBE,FLOODEDSHELLANDTUBE,SHELLANDCOIL,USERDEFINED,NOTDEFINED
+E IFCEVENT IFCPROCESS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s? LongDescription:s? PredefinedType:e? EventTriggerType:e? UserDefinedEventTriggerType:s? EventOccurenceTime:n?
+E IFCEVENTTIME IFCSCHEDULINGTIME 0 Name:s? DataOrigin:e? UserDefinedDataOrigin:s? ActualDate:s? EarlyDate:s? LateDate:s? ScheduleDate:s?
+N IFCEVENTTRIGGERTYPEENUM EVENTCOMPLEX,EVENTMESSAGE,EVENTRULE,EVENTTIME,USERDEFINED,NOTDEFINED
+E IFCEVENTTYPE IFCTYPEPROCESS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? Identification:s? LongDescription:s? ProcessType:s? PredefinedType:e EventTriggerType:e UserDefinedEventTriggerType:s?
+N IFCEVENTTYPEENUM ENDEVENT,INTERMEDIATEEVENT,STARTEVENT,USERDEFINED,NOTDEFINED
+E IFCEXTENDEDPROPERTIES IFCPROPERTYABSTRACTION 1 Name:s? Description:s? Properties:a
+E IFCEXTERNALINFORMATION - 1
+E IFCEXTERNALREFERENCE - 1 Location:s? Identification:s? Name:s?
+E IFCEXTERNALREFERENCERELATIONSHIP IFCRESOURCELEVELRELATIONSHIP 0 Name:s? Description:s? RelatingReference:n RelatedResourceObjects:a
+E IFCEXTERNALSPATIALELEMENT IFCEXTERNALSPATIALSTRUCTUREELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? LongName:s? PredefinedType:e?
+N IFCEXTERNALSPATIALELEMENTTYPEENUM EXTERNAL,EXTERNAL_EARTH,EXTERNAL_FIRE,EXTERNAL_WATER,USERDEFINED,NOTDEFINED
+E IFCEXTERNALSPATIALSTRUCTUREELEMENT IFCSPATIALELEMENT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? LongName:s?
+E IFCEXTERNALLYDEFINEDHATCHSTYLE IFCEXTERNALREFERENCE 0 Location:s? Identification:s? Name:s?
+E IFCEXTERNALLYDEFINEDSURFACESTYLE IFCEXTERNALREFERENCE 0 Location:s? Identification:s? Name:s?
+E IFCEXTERNALLYDEFINEDTEXTFONT IFCEXTERNALREFERENCE 0 Location:s? Identification:s? Name:s?
+E IFCEXTRUDEDAREASOLID IFCSWEPTAREASOLID 0 SweptArea:n Position:n? ExtrudedDirection:n Depth:r
+E IFCEXTRUDEDAREASOLIDTAPERED IFCEXTRUDEDAREASOLID 0 SweptArea:n Position:n? ExtrudedDirection:n Depth:r EndSweptArea:n
+E IFCFACE IFCTOPOLOGICALREPRESENTATIONITEM 0 Bounds:a
+E IFCFACEBASEDSURFACEMODEL IFCGEOMETRICREPRESENTATIONITEM 0 FbsmFaces:a
+E IFCFACEBOUND IFCTOPOLOGICALREPRESENTATIONITEM 0 Bound:n Orientation:b
+E IFCFACEOUTERBOUND IFCFACEBOUND 0 Bound:n Orientation:b
+E IFCFACESURFACE IFCFACE 0 Bounds:a FaceSurface:n SameSense:b
+E IFCFACETEDBREP IFCMANIFOLDSOLIDBREP 0 Outer:n
+E IFCFACETEDBREPWITHVOIDS IFCFACETEDBREP 0 Outer:n Voids:a
+E IFCFACILITY IFCSPATIALSTRUCTUREELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? LongName:s? CompositionType:e?
+E IFCFACILITYPART IFCSPATIALSTRUCTUREELEMENT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? LongName:s? CompositionType:e? UsageType:e
+E IFCFACILITYPARTCOMMON IFCFACILITYPART 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? LongName:s? CompositionType:e? UsageType:e PredefinedType:e?
+N IFCFACILITYPARTCOMMONTYPEENUM ABOVEGROUND,BELOWGROUND,JUNCTION,LEVELCROSSING,SEGMENT,SUBSTRUCTURE,SUPERSTRUCTURE,TERMINAL,USERDEFINED,NOTDEFINED
+N IFCFACILITYUSAGEENUM LATERAL,LONGITUDINAL,REGION,VERTICAL,USERDEFINED,NOTDEFINED
+E IFCFAILURECONNECTIONCONDITION IFCSTRUCTURALCONNECTIONCONDITION 0 Name:s? TensionFailureX:r? TensionFailureY:r? TensionFailureZ:r? CompressionFailureX:r? CompressionFailureY:r? CompressionFailureZ:r?
+E IFCFAN IFCFLOWMOVINGDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCFANTYPE IFCFLOWMOVINGDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCFANTYPEENUM CENTRIFUGALAIRFOIL,CENTRIFUGALBACKWARDINCLINEDCURVED,CENTRIFUGALFORWARDCURVED,CENTRIFUGALRADIAL,PROPELLORAXIAL,TUBEAXIAL,VANEAXIAL,USERDEFINED,NOTDEFINED
+E IFCFASTENER IFCELEMENTCOMPONENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCFASTENERTYPE IFCELEMENTCOMPONENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCFASTENERTYPEENUM GLUE,MORTAR,WELD,USERDEFINED,NOTDEFINED
+E IFCFEATUREELEMENT IFCELEMENT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCFEATUREELEMENTADDITION IFCFEATUREELEMENT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCFEATUREELEMENTSUBTRACTION IFCFEATUREELEMENT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCFILLAREASTYLE IFCPRESENTATIONSTYLE 0 Name:s? FillStyles:a ModelOrDraughting:b?
+E IFCFILLAREASTYLEHATCHING IFCGEOMETRICREPRESENTATIONITEM 0 HatchLineAppearance:n StartOfNextHatchLine:n PointOfReferenceHatchLine:n? PatternStart:n? HatchLineAngle:r
+E IFCFILLAREASTYLETILES IFCGEOMETRICREPRESENTATIONITEM 0 TilingPattern:a Tiles:a TilingScale:r
+E IFCFILTER IFCFLOWTREATMENTDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCFILTERTYPE IFCFLOWTREATMENTDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCFILTERTYPEENUM AIRPARTICLEFILTER,COMPRESSEDAIRFILTER,ODORFILTER,OILFILTER,STRAINER,WATERFILTER,USERDEFINED,NOTDEFINED
+E IFCFIRESUPPRESSIONTERMINAL IFCFLOWTERMINAL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCFIRESUPPRESSIONTERMINALTYPE IFCFLOWTERMINALTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCFIRESUPPRESSIONTERMINALTYPEENUM BREECHINGINLET,FIREHYDRANT,FIREMONITOR,HOSEREEL,SPRINKLER,SPRINKLERDEFLECTOR,USERDEFINED,NOTDEFINED
+E IFCFIXEDREFERENCESWEPTAREASOLID IFCDIRECTRIXCURVESWEPTAREASOLID 0 SweptArea:n Position:n? Directrix:n StartParam:n? EndParam:n? FixedReference:n
+E IFCFLOWCONTROLLER IFCDISTRIBUTIONFLOWELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCFLOWCONTROLLERTYPE IFCDISTRIBUTIONFLOWELEMENTTYPE 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s?
+N IFCFLOWDIRECTIONENUM SINK,SOURCE,SOURCEANDSINK,NOTDEFINED
+E IFCFLOWFITTING IFCDISTRIBUTIONFLOWELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCFLOWFITTINGTYPE IFCDISTRIBUTIONFLOWELEMENTTYPE 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s?
+E IFCFLOWINSTRUMENT IFCDISTRIBUTIONCONTROLELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCFLOWINSTRUMENTTYPE IFCDISTRIBUTIONCONTROLELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCFLOWINSTRUMENTTYPEENUM AMMETER,COMBINED,FREQUENCYMETER,PHASEANGLEMETER,POWERFACTORMETER,PRESSUREGAUGE,THERMOMETER,VOLTMETER,VOLTMETER_PEAK,VOLTMETER_RMS,USERDEFINED,NOTDEFINED
+E IFCFLOWMETER IFCFLOWCONTROLLER 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCFLOWMETERTYPE IFCFLOWCONTROLLERTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCFLOWMETERTYPEENUM ENERGYMETER,GASMETER,OILMETER,WATERMETER,USERDEFINED,NOTDEFINED
+E IFCFLOWMOVINGDEVICE IFCDISTRIBUTIONFLOWELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCFLOWMOVINGDEVICETYPE IFCDISTRIBUTIONFLOWELEMENTTYPE 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s?
+E IFCFLOWSEGMENT IFCDISTRIBUTIONFLOWELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCFLOWSEGMENTTYPE IFCDISTRIBUTIONFLOWELEMENTTYPE 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s?
+E IFCFLOWSTORAGEDEVICE IFCDISTRIBUTIONFLOWELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCFLOWSTORAGEDEVICETYPE IFCDISTRIBUTIONFLOWELEMENTTYPE 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s?
+E IFCFLOWTERMINAL IFCDISTRIBUTIONFLOWELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCFLOWTERMINALTYPE IFCDISTRIBUTIONFLOWELEMENTTYPE 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s?
+E IFCFLOWTREATMENTDEVICE IFCDISTRIBUTIONFLOWELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCFLOWTREATMENTDEVICETYPE IFCDISTRIBUTIONFLOWELEMENTTYPE 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s?
+T IFCFONTSTYLE s
+T IFCFONTVARIANT s
+T IFCFONTWEIGHT s
+E IFCFOOTING IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCFOOTINGTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCFOOTINGTYPEENUM CAISSON_FOUNDATION,FOOTING_BEAM,PAD_FOOTING,PILE_CAP,STRIP_FOOTING,USERDEFINED,NOTDEFINED
+T IFCFORCEMEASURE r
+T IFCFREQUENCYMEASURE r
+E IFCFURNISHINGELEMENT IFCELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCFURNISHINGELEMENTTYPE IFCELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s?
+E IFCFURNITURE IFCFURNISHINGELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCFURNITURETYPE IFCFURNISHINGELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? AssemblyPlace:e PredefinedType:e?
+N IFCFURNITURETYPEENUM BED,CHAIR,DESK,FILECABINET,SHELF,SOFA,TABLE,TECHNICALCABINET,USERDEFINED,NOTDEFINED
+E IFCGEOGRAPHICCRS IFCCOORDINATEREFERENCESYSTEM 0 Name:s? Description:s? GeodeticDatum:s? PrimeMeridian:s? AngleUnit:n? HeightUnit:n?
+E IFCGEOGRAPHICELEMENT IFCELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCGEOGRAPHICELEMENTTYPE IFCELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCGEOGRAPHICELEMENTTYPEENUM SOIL_BORING_POINT,TERRAIN,VEGETATION,USERDEFINED,NOTDEFINED
+E IFCGEOMETRICCURVESET IFCGEOMETRICSET 0 Elements:a
+N IFCGEOMETRICPROJECTIONENUM ELEVATION_VIEW,GRAPH_VIEW,MODEL_VIEW,PLAN_VIEW,REFLECTED_PLAN_VIEW,SECTION_VIEW,SKETCH_VIEW,USERDEFINED,NOTDEFINED
+E IFCGEOMETRICREPRESENTATIONCONTEXT IFCREPRESENTATIONCONTEXT 0 ContextIdentifier:s? ContextType:s? CoordinateSpaceDimension:i Precision:r? WorldCoordinateSystem:n TrueNorth:n?
+E IFCGEOMETRICREPRESENTATIONITEM IFCREPRESENTATIONITEM 1
+E IFCGEOMETRICREPRESENTATIONSUBCONTEXT IFCGEOMETRICREPRESENTATIONCONTEXT 0 ContextIdentifier:s? ContextType:s? CoordinateSpaceDimension:i Precision:r? WorldCoordinateSystem:n TrueNorth:n? ParentContext:n TargetScale:r? TargetView:e UserDefinedTargetView:s?
+E IFCGEOMETRICSET IFCGEOMETRICREPRESENTATIONITEM 0 Elements:a
+E IFCGEOMODEL IFCGEOTECHNICALASSEMBLY 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCGEOSLICE IFCGEOTECHNICALASSEMBLY 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCGEOTECHNICALASSEMBLY IFCGEOTECHNICALELEMENT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCGEOTECHNICALELEMENT IFCELEMENT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCGEOTECHNICALSTRATUM IFCGEOTECHNICALELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+N IFCGEOTECHNICALSTRATUMTYPEENUM SOLID,VOID,WATER,USERDEFINED,NOTDEFINED
+N IFCGLOBALORLOCALENUM GLOBAL_COORDS,LOCAL_COORDS
+T IFCGLOBALLYUNIQUEID s
+E IFCGRADIENTCURVE IFCCOMPOSITECURVE 0 Segments:a SelfIntersect:l BaseCurve:n EndPoint:n?
+E IFCGRID IFCPOSITIONINGELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? UAxes:a VAxes:a WAxes:a? PredefinedType:e?
+E IFCGRIDAXIS - 0 AxisTag:s? AxisCurve:n SameSense:b
+E IFCGRIDPLACEMENT IFCOBJECTPLACEMENT 0 PlacementRelTo:n? PlacementLocation:n PlacementRefDirection:n?
+N IFCGRIDTYPEENUM IRREGULAR,RADIAL,RECTANGULAR,TRIANGULAR,USERDEFINED,NOTDEFINED
+E IFCGROUP IFCOBJECT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s?
+E IFCHALFSPACESOLID IFCGEOMETRICREPRESENTATIONITEM 0 BaseSurface:n AgreementFlag:b
+E IFCHEATEXCHANGER IFCENERGYCONVERSIONDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCHEATEXCHANGERTYPE IFCENERGYCONVERSIONDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCHEATEXCHANGERTYPEENUM PLATE,SHELLANDTUBE,TURNOUTHEATING,USERDEFINED,NOTDEFINED
+T IFCHEATFLUXDENSITYMEASURE r
+T IFCHEATINGVALUEMEASURE r
+E IFCHUMIDIFIER IFCENERGYCONVERSIONDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCHUMIDIFIERTYPE IFCENERGYCONVERSIONDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCHUMIDIFIERTYPEENUM ADIABATICAIRWASHER,ADIABATICATOMIZING,ADIABATICCOMPRESSEDAIRNOZZLE,ADIABATICPAN,ADIABATICRIGIDMEDIA,ADIABATICULTRASONIC,ADIABATICWETTEDELEMENT,ASSISTEDBUTANE,ASSISTEDELECTRIC,ASSISTEDNATURALGAS,ASSISTEDPROPANE,ASSISTEDSTEAM,STEAMINJECTION,USERDEFINED,NOTDEFINED
+E IFCISHAPEPROFILEDEF IFCPARAMETERIZEDPROFILEDEF 0 ProfileType:e ProfileName:s? Position:n? OverallWidth:r OverallDepth:r WebThickness:r FlangeThickness:r FilletRadius:r? FlangeEdgeRadius:r? FlangeSlope:r?
+T IFCIDENTIFIER s
+T IFCILLUMINANCEMEASURE r
+E IFCIMAGETEXTURE IFCSURFACETEXTURE 0 RepeatS:b RepeatT:b Mode:s? TextureTransform:n? Parameter:a? URLReference:s
+E IFCIMPACTPROTECTIONDEVICE IFCELEMENTCOMPONENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCIMPACTPROTECTIONDEVICETYPE IFCELEMENTCOMPONENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCIMPACTPROTECTIONDEVICETYPEENUM BUMPER,CRASHCUSHION,DAMPINGSYSTEM,FENDER,USERDEFINED,NOTDEFINED
+E IFCINDEXEDCOLOURMAP IFCPRESENTATIONITEM 0 MappedTo:n Opacity:r? Colours:n ColourIndex:a
+E IFCINDEXEDPOLYCURVE IFCBOUNDEDCURVE 0 Points:n Segments:a? SelfIntersect:b?
+E IFCINDEXEDPOLYGONALFACE IFCTESSELLATEDITEM 0 CoordIndex:a
+E IFCINDEXEDPOLYGONALFACEWITHVOIDS IFCINDEXEDPOLYGONALFACE 0 CoordIndex:a InnerCoordIndices:a
+E IFCINDEXEDPOLYGONALTEXTUREMAP IFCINDEXEDTEXTUREMAP 0 Maps:a MappedTo:n TexCoords:n TexCoordIndices:a
+E IFCINDEXEDTEXTUREMAP IFCTEXTURECOORDINATE 1 Maps:a MappedTo:n TexCoords:n
+E IFCINDEXEDTRIANGLETEXTUREMAP IFCINDEXEDTEXTUREMAP 0 Maps:a MappedTo:n TexCoords:n TexCoordIndex:a?
+T IFCINDUCTANCEMEASURE r
+T IFCINTEGER i
+T IFCINTEGERCOUNTRATEMEASURE i
+E IFCINTERCEPTOR IFCFLOWTREATMENTDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCINTERCEPTORTYPE IFCFLOWTREATMENTDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCINTERCEPTORTYPEENUM CYCLONIC,GREASE,OIL,PETROL,USERDEFINED,NOTDEFINED
+N IFCINTERNALOREXTERNALENUM EXTERNAL,EXTERNAL_EARTH,EXTERNAL_FIRE,EXTERNAL_WATER,INTERNAL,NOTDEFINED
+E IFCINTERSECTIONCURVE IFCSURFACECURVE 0 Curve3D:n AssociatedGeometry:a MasterRepresentation:e
+E IFCINVENTORY IFCGROUP 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? PredefinedType:e? Jurisdiction:n? ResponsiblePersons:a? LastUpdateDate:s? CurrentValue:n? OriginalValue:n?
+N IFCINVENTORYTYPEENUM ASSETINVENTORY,FURNITUREINVENTORY,SPACEINVENTORY,USERDEFINED,NOTDEFINED
+T IFCIONCONCENTRATIONMEASURE r
+E IFCIRREGULARTIMESERIES IFCTIMESERIES 0 Name:s Description:s? StartTime:s EndTime:s TimeSeriesDataType:e DataOrigin:e UserDefinedDataOrigin:s? Unit:n? Values:a
+E IFCIRREGULARTIMESERIESVALUE - 0 TimeStamp:s ListValues:a
+T IFCISOTHERMALMOISTURECAPACITYMEASURE r
+E IFCJUNCTIONBOX IFCFLOWFITTING 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCJUNCTIONBOXTYPE IFCFLOWFITTINGTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCJUNCTIONBOXTYPEENUM DATA,POWER,USERDEFINED,NOTDEFINED
+E IFCKERB IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCKERBTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCKERBTYPEENUM USERDEFINED,NOTDEFINED
+T IFCKINEMATICVISCOSITYMEASURE r
+N IFCKNOTTYPE PIECEWISE_BEZIER_KNOTS,QUASI_UNIFORM_KNOTS,UNIFORM_KNOTS,UNSPECIFIED
+E IFCLSHAPEPROFILEDEF IFCPARAMETERIZEDPROFILEDEF 0 ProfileType:e ProfileName:s? Position:n? Depth:r Width:r? Thickness:r FilletRadius:r? EdgeRadius:r? LegSlope:r?
+T IFCLABEL s
+E IFCLABORRESOURCE IFCCONSTRUCTIONRESOURCE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s? LongDescription:s? Usage:n? BaseCosts:a? BaseQuantity:n? PredefinedType:e?
+E IFCLABORRESOURCETYPE IFCCONSTRUCTIONRESOURCETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? Identification:s? LongDescription:s? ResourceType:s? BaseCosts:a? BaseQuantity:n? PredefinedType:e
+N IFCLABORRESOURCETYPEENUM ADMINISTRATION,CARPENTRY,CLEANING,CONCRETE,DRYWALL,ELECTRIC,FINISHING,FLOORING,GENERAL,HVAC,LANDSCAPING,MASONRY,PAINTING,PAVING,PLUMBING,ROOFING,SITEGRADING,STEELWORK,SURVEYING,USERDEFINED,NOTDEFINED
+E IFCLAGTIME IFCSCHEDULINGTIME 0 Name:s? DataOrigin:e? UserDefinedDataOrigin:s? LagValue:n DurationType:e
+E IFCLAMP IFCFLOWTERMINAL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCLAMPTYPE IFCFLOWTERMINALTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCLAMPTYPEENUM COMPACTFLUORESCENT,FLUORESCENT,HALOGEN,HIGHPRESSUREMERCURY,HIGHPRESSURESODIUM,LED,METALHALIDE,OLED,TUNGSTENFILAMENT,USERDEFINED,NOTDEFINED
+T IFCLANGUAGEID s
+N IFCLAYERSETDIRECTIONENUM AXIS1,AXIS2,AXIS3
+T IFCLENGTHMEASURE r
+E IFCLIBRARYINFORMATION IFCEXTERNALINFORMATION 0 Name:s Version:s? Publisher:n? VersionDate:s? Location:s? Description:s?
+E IFCLIBRARYREFERENCE IFCEXTERNALREFERENCE 0 Location:s? Identification:s? Name:s? Description:s? Language:s? ReferencedLibrary:n?
+N IFCLIGHTDISTRIBUTIONCURVEENUM TYPE_A,TYPE_B,TYPE_C,NOTDEFINED
+E IFCLIGHTDISTRIBUTIONDATA - 0 MainPlaneAngle:r SecondaryPlaneAngle:a LuminousIntensity:a
+N IFCLIGHTEMISSIONSOURCEENUM COMPACTFLUORESCENT,FLUORESCENT,HIGHPRESSUREMERCURY,HIGHPRESSURESODIUM,LIGHTEMITTINGDIODE,LOWPRESSURESODIUM,LOWVOLTAGEHALOGEN,MAINVOLTAGEHALOGEN,METALHALIDE,TUNGSTENFILAMENT,NOTDEFINED
+E IFCLIGHTFIXTURE IFCFLOWTERMINAL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCLIGHTFIXTURETYPE IFCFLOWTERMINALTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCLIGHTFIXTURETYPEENUM DIRECTIONSOURCE,POINTSOURCE,SECURITYLIGHTING,USERDEFINED,NOTDEFINED
+E IFCLIGHTINTENSITYDISTRIBUTION - 0 LightDistributionCurve:e DistributionData:a
+E IFCLIGHTSOURCE IFCGEOMETRICREPRESENTATIONITEM 1 Name:s? LightColour:n AmbientIntensity:r? Intensity:r?
+E IFCLIGHTSOURCEAMBIENT IFCLIGHTSOURCE 0 Name:s? LightColour:n AmbientIntensity:r? Intensity:r?
+E IFCLIGHTSOURCEDIRECTIONAL IFCLIGHTSOURCE 0 Name:s? LightColour:n AmbientIntensity:r? Intensity:r? Orientation:n
+E IFCLIGHTSOURCEGONIOMETRIC IFCLIGHTSOURCE 0 Name:s? LightColour:n AmbientIntensity:r? Intensity:r? Position:n ColourAppearance:n? ColourTemperature:r LuminousFlux:r LightEmissionSource:e LightDistributionDataSource:n
+E IFCLIGHTSOURCEPOSITIONAL IFCLIGHTSOURCE 0 Name:s? LightColour:n AmbientIntensity:r? Intensity:r? Position:n Radius:r ConstantAttenuation:r DistanceAttenuation:r QuadricAttenuation:r
+E IFCLIGHTSOURCESPOT IFCLIGHTSOURCEPOSITIONAL 0 Name:s? LightColour:n AmbientIntensity:r? Intensity:r? Position:n Radius:r ConstantAttenuation:r DistanceAttenuation:r QuadricAttenuation:r Orientation:n ConcentrationExponent:r? SpreadAngle:r BeamWidthAngle:r
+E IFCLINE IFCCURVE 0 Pnt:n Dir:n
+T IFCLINEINDEX a
+E IFCLINEARELEMENT IFCPRODUCT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n?
+T IFCLINEARFORCEMEASURE r
+T IFCLINEARMOMENTMEASURE r
+E IFCLINEARPLACEMENT IFCOBJECTPLACEMENT 0 PlacementRelTo:n? RelativePlacement:n CartesianPosition:n?
+E IFCLINEARPOSITIONINGELEMENT IFCPOSITIONINGELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n?
+T IFCLINEARSTIFFNESSMEASURE r
+T IFCLINEARVELOCITYMEASURE r
+E IFCLIQUIDTERMINAL IFCFLOWTERMINAL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCLIQUIDTERMINALTYPE IFCFLOWTERMINALTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCLIQUIDTERMINALTYPEENUM HOSEREEL,LOADINGARM,USERDEFINED,NOTDEFINED
+N IFCLOADGROUPTYPEENUM LOAD_CASE,LOAD_COMBINATION,LOAD_GROUP,USERDEFINED,NOTDEFINED
+E IFCLOCALPLACEMENT IFCOBJECTPLACEMENT 0 PlacementRelTo:n? RelativePlacement:n
+T IFCLOGICAL l
+N IFCLOGICALOPERATORENUM LOGICALAND,LOGICALNOTAND,LOGICALNOTOR,LOGICALOR,LOGICALXOR
+E IFCLOOP IFCTOPOLOGICALREPRESENTATIONITEM 0
+T IFCLUMINOUSFLUXMEASURE r
+T IFCLUMINOUSINTENSITYDISTRIBUTIONMEASURE r
+T IFCLUMINOUSINTENSITYMEASURE r
+T IFCMAGNETICFLUXDENSITYMEASURE r
+T IFCMAGNETICFLUXMEASURE r
+E IFCMANIFOLDSOLIDBREP IFCSOLIDMODEL 1 Outer:n
+E IFCMAPCONVERSION IFCCOORDINATEOPERATION 0 SourceCRS:n TargetCRS:n Eastings:r Northings:r OrthogonalHeight:r XAxisAbscissa:r? XAxisOrdinate:r? Scale:r?
+E IFCMAPCONVERSIONSCALED IFCMAPCONVERSION 0 SourceCRS:n TargetCRS:n Eastings:r Northings:r OrthogonalHeight:r XAxisAbscissa:r? XAxisOrdinate:r? Scale:r? FactorX:r FactorY:r FactorZ:r
+E IFCMAPPEDITEM IFCREPRESENTATIONITEM 0 MappingSource:n MappingTarget:n
+E IFCMARINEFACILITY IFCFACILITY 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? LongName:s? CompositionType:e? PredefinedType:e?
+N IFCMARINEFACILITYTYPEENUM BARRIERBEACH,BREAKWATER,CANAL,DRYDOCK,FLOATINGDOCK,HYDROLIFT,JETTY,LAUNCHRECOVERY,MARINEDEFENCE,NAVIGATIONALCHANNEL,PORT,QUAY,REVETMENT,SHIPLIFT,SHIPLOCK,SHIPYARD,SLIPWAY,WATERWAY,WATERWAYSHIPLIFT,USERDEFINED,NOTDEFINED
+E IFCMARINEPART IFCFACILITYPART 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? LongName:s? CompositionType:e? UsageType:e PredefinedType:e?
+N IFCMARINEPARTTYPEENUM ABOVEWATERLINE,ANCHORAGE,APPROACHCHANNEL,BELOWWATERLINE,BERTHINGSTRUCTURE,CHAMBER,CILL_LEVEL,COPELEVEL,CORE,CREST,GATEHEAD,GUDINGSTRUCTURE,HIGHWATERLINE,LANDFIELD,LEEWARDSIDE,LOWWATERLINE,MANUFACTURING,NAVIGATIONALAREA,PROTECTION,SHIPTRANSFER,STORAGEAREA,VEHICLESERVICING,WATERFIELD,WEATHERSIDE,USERDEFINED,NOTDEFINED
+T IFCMASSDENSITYMEASURE r
+T IFCMASSFLOWRATEMEASURE r
+T IFCMASSMEASURE r
+T IFCMASSPERLENGTHMEASURE r
+E IFCMATERIAL IFCMATERIALDEFINITION 0 Name:s Description:s? Category:s?
+E IFCMATERIALCLASSIFICATIONRELATIONSHIP - 0 MaterialClassifications:a ClassifiedMaterial:n
+E IFCMATERIALCONSTITUENT IFCMATERIALDEFINITION 0 Name:s? Description:s? Material:n Fraction:r? Category:s?
+E IFCMATERIALCONSTITUENTSET IFCMATERIALDEFINITION 0 Name:s? Description:s? MaterialConstituents:a?
+E IFCMATERIALDEFINITION - 1
+E IFCMATERIALDEFINITIONREPRESENTATION IFCPRODUCTREPRESENTATION 0 Name:s? Description:s? Representations:a RepresentedMaterial:n
+E IFCMATERIALLAYER IFCMATERIALDEFINITION 0 Material:n? LayerThickness:r IsVentilated:l? Name:s? Description:s? Category:s? Priority:i?
+E IFCMATERIALLAYERSET IFCMATERIALDEFINITION 0 MaterialLayers:a LayerSetName:s? Description:s?
+E IFCMATERIALLAYERSETUSAGE IFCMATERIALUSAGEDEFINITION 0 ForLayerSet:n LayerSetDirection:e DirectionSense:e OffsetFromReferenceLine:r ReferenceExtent:r?
+E IFCMATERIALLAYERWITHOFFSETS IFCMATERIALLAYER 0 Material:n? LayerThickness:r IsVentilated:l? Name:s? Description:s? Category:s? Priority:i? OffsetDirection:e OffsetValues:a
+E IFCMATERIALLIST - 0 Materials:a
+E IFCMATERIALPROFILE IFCMATERIALDEFINITION 0 Name:s? Description:s? Material:n? Profile:n Priority:i? Category:s?
+E IFCMATERIALPROFILESET IFCMATERIALDEFINITION 0 Name:s? Description:s? MaterialProfiles:a CompositeProfile:n?
+E IFCMATERIALPROFILESETUSAGE IFCMATERIALUSAGEDEFINITION 0 ForProfileSet:n CardinalPoint:i? ReferenceExtent:r?
+E IFCMATERIALPROFILESETUSAGETAPERING IFCMATERIALPROFILESETUSAGE 0 ForProfileSet:n CardinalPoint:i? ReferenceExtent:r? ForProfileEndSet:n CardinalEndPoint:i?
+E IFCMATERIALPROFILEWITHOFFSETS IFCMATERIALPROFILE 0 Name:s? Description:s? Material:n? Profile:n Priority:i? Category:s? OffsetValues:a
+E IFCMATERIALPROPERTIES IFCEXTENDEDPROPERTIES 0 Name:s? Description:s? Properties:a Material:n
+E IFCMATERIALRELATIONSHIP IFCRESOURCELEVELRELATIONSHIP 0 Name:s? Description:s? RelatingMaterial:n RelatedMaterials:a MaterialExpression:s?
+E IFCMATERIALUSAGEDEFINITION - 1
+E IFCMEASUREWITHUNIT - 0 ValueComponent:n UnitComponent:n
+E IFCMECHANICALFASTENER IFCELEMENTCOMPONENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? NominalDiameter:r? NominalLength:r? PredefinedType:e?
+E IFCMECHANICALFASTENERTYPE IFCELEMENTCOMPONENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e NominalDiameter:r? NominalLength:r?
+N IFCMECHANICALFASTENERTYPEENUM ANCHORBOLT,BOLT,CHAIN,COUPLER,DOWEL,NAIL,NAILPLATE,RAILFASTENING,RAILJOINT,RIVET,ROPE,SCREW,SHEARCONNECTOR,STAPLE,STUDSHEARCONNECTOR,USERDEFINED,NOTDEFINED
+E IFCMEDICALDEVICE IFCFLOWTERMINAL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCMEDICALDEVICETYPE IFCFLOWTERMINALTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCMEDICALDEVICETYPEENUM AIRSTATION,FEEDAIRUNIT,OXYGENGENERATOR,OXYGENPLANT,VACUUMSTATION,USERDEFINED,NOTDEFINED
+E IFCMEMBER IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCMEMBERTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCMEMBERTYPEENUM ARCH_SEGMENT,BRACE,CHORD,COLLAR,MEMBER,MULLION,PLATE,POST,PURLIN,RAFTER,STAY_CABLE,STIFFENING_RIB,STRINGER,STRUCTURALCABLE,STRUT,STUD,SUSPENDER,SUSPENSION_CABLE,TIEBAR,USERDEFINED,NOTDEFINED
+E IFCMETRIC IFCCONSTRAINT 0 Name:s Description:s? ConstraintGrade:e ConstraintSource:s? CreatingActor:n? CreationTime:s? UserDefinedGrade:s? Benchmark:e ValueSource:s? DataValue:n? ReferencePath:n?
+E IFCMIRROREDPROFILEDEF IFCDERIVEDPROFILEDEF 0 ProfileType:e ProfileName:s? ParentProfile:n Operator:n Label:s?
+E IFCMOBILETELECOMMUNICATIONSAPPLIANCE IFCFLOWTERMINAL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCMOBILETELECOMMUNICATIONSAPPLIANCETYPE IFCFLOWTERMINALTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCMOBILETELECOMMUNICATIONSAPPLIANCETYPEENUM ACCESSPOINT,BASEBANDUNIT,BASETRANSCEIVERSTATION,E_UTRAN_NODE_B,GATEWAY_GPRS_SUPPORT_NODE,MASTERUNIT,MOBILESWITCHINGCENTER,MSCSERVER,PACKETCONTROLUNIT,REMOTERADIOUNIT,REMOTEUNIT,SERVICE_GPRS_SUPPORT_NODE,SUBSCRIBERSERVER,USERDEFINED,NOTDEFINED
+T IFCMODULUSOFELASTICITYMEASURE r
+T IFCMODULUSOFLINEARSUBGRADEREACTIONMEASURE r
+T IFCMODULUSOFROTATIONALSUBGRADEREACTIONMEASURE r
+T IFCMODULUSOFSUBGRADEREACTIONMEASURE r
+T IFCMOISTUREDIFFUSIVITYMEASURE r
+T IFCMOLECULARWEIGHTMEASURE r
+T IFCMOMENTOFINERTIAMEASURE r
+T IFCMONETARYMEASURE r
+E IFCMONETARYUNIT - 0 Currency:s
+T IFCMONTHINYEARNUMBER i
+E IFCMOORINGDEVICE IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCMOORINGDEVICETYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCMOORINGDEVICETYPEENUM BOLLARD,LINETENSIONER,MAGNETICDEVICE,MOORINGHOOKS,VACUUMDEVICE,USERDEFINED,NOTDEFINED
+E IFCMOTORCONNECTION IFCENERGYCONVERSIONDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCMOTORCONNECTIONTYPE IFCENERGYCONVERSIONDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCMOTORCONNECTIONTYPEENUM BELTDRIVE,COUPLING,DIRECTDRIVE,USERDEFINED,NOTDEFINED
+E IFCNAMEDUNIT - 1 Dimensions:n UnitType:e
+E IFCNAVIGATIONELEMENT IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCNAVIGATIONELEMENTTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCNAVIGATIONELEMENTTYPEENUM BEACON,BUOY,USERDEFINED,NOTDEFINED
+T IFCNONNEGATIVELENGTHMEASURE r
+T IFCNORMALISEDRATIOMEASURE r
+T IFCNUMERICMEASURE r
+E IFCOBJECT IFCOBJECTDEFINITION 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s?
+E IFCOBJECTDEFINITION IFCROOT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s?
+E IFCOBJECTPLACEMENT - 1 PlacementRelTo:n?
+E IFCOBJECTIVE IFCCONSTRAINT 0 Name:s Description:s? ConstraintGrade:e ConstraintSource:s? CreatingActor:n? CreationTime:s? UserDefinedGrade:s? BenchmarkValues:a? LogicalAggregator:e? ObjectiveQualifier:e UserDefinedQualifier:s?
+N IFCOBJECTIVEENUM CODECOMPLIANCE,CODEWAIVER,DESIGNINTENT,EXTERNAL,HEALTHANDSAFETY,MERGECONFLICT,MODELVIEW,PARAMETER,REQUIREMENT,SPECIFICATION,TRIGGERCONDITION,USERDEFINED,NOTDEFINED
+E IFCOCCUPANT IFCACTOR 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? TheActor:n PredefinedType:e?
+N IFCOCCUPANTTYPEENUM ASSIGNEE,ASSIGNOR,LESSEE,LESSOR,LETTINGAGENT,OWNER,TENANT,USERDEFINED,NOTDEFINED
+E IFCOFFSETCURVE IFCCURVE 1 BasisCurve:n
+E IFCOFFSETCURVE2D IFCOFFSETCURVE 0 BasisCurve:n Distance:r SelfIntersect:l
+E IFCOFFSETCURVE3D IFCOFFSETCURVE 0 BasisCurve:n Distance:r SelfIntersect:l RefDirection:n
+E IFCOFFSETCURVEBYDISTANCES IFCOFFSETCURVE 0 BasisCurve:n OffsetValues:a Tag:s?
+E IFCOPENCROSSPROFILEDEF IFCPROFILEDEF 0 ProfileType:e ProfileName:s? HorizontalWidths:b Widths:a Slopes:a Tags:a? OffsetPoint:n?
+E IFCOPENSHELL IFCCONNECTEDFACESET 0 CfsFaces:a
+E IFCOPENINGELEMENT IFCFEATUREELEMENTSUBTRACTION 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+N IFCOPENINGELEMENTTYPEENUM OPENING,RECESS,USERDEFINED,NOTDEFINED
+E IFCORGANIZATION - 0 Identification:s? Name:s Description:s? Roles:a? Addresses:a?
+E IFCORGANIZATIONRELATIONSHIP IFCRESOURCELEVELRELATIONSHIP 0 Name:s? Description:s? RelatingOrganization:n RelatedOrganizations:a
+E IFCORIENTEDEDGE IFCEDGE 0 EdgeStart:n EdgeEnd:n EdgeElement:n Orientation:b
+E IFCOUTERBOUNDARYCURVE IFCBOUNDARYCURVE 0 Segments:a SelfIntersect:l
+E IFCOUTLET IFCFLOWTERMINAL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCOUTLETTYPE IFCFLOWTERMINALTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCOUTLETTYPEENUM AUDIOVISUALOUTLET,COMMUNICATIONSOUTLET,DATAOUTLET,POWEROUTLET,TELEPHONEOUTLET,USERDEFINED,NOTDEFINED
+E IFCOWNERHISTORY - 0 OwningUser:n OwningApplication:n State:e? ChangeAction:e? LastModifiedDate:i? LastModifyingUser:n? LastModifyingApplication:n? CreationDate:i
+T IFCPHMEASURE r
+T IFCPARAMETERVALUE r
+E IFCPARAMETERIZEDPROFILEDEF IFCPROFILEDEF 1 ProfileType:e ProfileName:s? Position:n?
+E IFCPATH IFCTOPOLOGICALREPRESENTATIONITEM 0 EdgeList:a
+E IFCPAVEMENT IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCPAVEMENTTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCPAVEMENTTYPEENUM FLEXIBLE,RIGID,USERDEFINED,NOTDEFINED
+E IFCPCURVE IFCCURVE 0 BasisSurface:n ReferenceCurve:n
+E IFCPERFORMANCEHISTORY IFCCONTROL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s? LifeCyclePhase:s PredefinedType:e?
+N IFCPERFORMANCEHISTORYTYPEENUM USERDEFINED,NOTDEFINED
+N IFCPERMEABLECOVERINGOPERATIONENUM GRILL,LOUVER,SCREEN,USERDEFINED,NOTDEFINED
+E IFCPERMEABLECOVERINGPROPERTIES IFCPREDEFINEDPROPERTYSET 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? OperationType:e PanelPosition:e FrameDepth:r? FrameThickness:r? ShapeAspectStyle:n?
+E IFCPERMIT IFCCONTROL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s? PredefinedType:e? Status:s? LongDescription:s?
+N IFCPERMITTYPEENUM ACCESS,BUILDING,WORK,USERDEFINED,NOTDEFINED
+E IFCPERSON - 0 Identification:s? FamilyName:s? GivenName:s? MiddleNames:a? PrefixTitles:a? SuffixTitles:a? Roles:a? Addresses:a?
+E IFCPERSONANDORGANIZATION - 0 ThePerson:n TheOrganization:n Roles:a?
+E IFCPHYSICALCOMPLEXQUANTITY IFCPHYSICALQUANTITY 0 Name:s Description:s? HasQuantities:a Discrimination:s Quality:s? Usage:s?
+N IFCPHYSICALORVIRTUALENUM PHYSICAL,VIRTUAL,NOTDEFINED
+E IFCPHYSICALQUANTITY - 1 Name:s Description:s?
+E IFCPHYSICALSIMPLEQUANTITY IFCPHYSICALQUANTITY 1 Name:s Description:s? Unit:n?
+E IFCPILE IFCDEEPFOUNDATION 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e? ConstructionType:e?
+N IFCPILECONSTRUCTIONENUM CAST_IN_PLACE,COMPOSITE,PRECAST_CONCRETE,PREFAB_STEEL,USERDEFINED,NOTDEFINED
+E IFCPILETYPE IFCDEEPFOUNDATIONTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCPILETYPEENUM BORED,COHESION,DRIVEN,FRICTION,JETGROUTING,SUPPORT,USERDEFINED,NOTDEFINED
+E IFCPIPEFITTING IFCFLOWFITTING 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCPIPEFITTINGTYPE IFCFLOWFITTINGTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCPIPEFITTINGTYPEENUM BEND,CONNECTOR,ENTRY,EXIT,JUNCTION,OBSTRUCTION,TRANSITION,USERDEFINED,NOTDEFINED
+E IFCPIPESEGMENT IFCFLOWSEGMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCPIPESEGMENTTYPE IFCFLOWSEGMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCPIPESEGMENTTYPEENUM CULVERT,FLEXIBLESEGMENT,GUTTER,RIGIDSEGMENT,SPOOL,USERDEFINED,NOTDEFINED
+E IFCPIXELTEXTURE IFCSURFACETEXTURE 0 RepeatS:b RepeatT:b Mode:s? TextureTransform:n? Parameter:a? Width:i Height:i ColourComponents:i Pixel:a
+E IFCPLACEMENT IFCGEOMETRICREPRESENTATIONITEM 1 Location:n
+E IFCPLANARBOX IFCPLANAREXTENT 0 SizeInX:r SizeInY:r Placement:n
+E IFCPLANAREXTENT IFCGEOMETRICREPRESENTATIONITEM 0 SizeInX:r SizeInY:r
+T IFCPLANARFORCEMEASURE r
+E IFCPLANE IFCELEMENTARYSURFACE 0 Position:n
+T IFCPLANEANGLEMEASURE r
+E IFCPLATE IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCPLATETYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCPLATETYPEENUM BASE_PLATE,COVER_PLATE,CURTAIN_PANEL,FLANGE_PLATE,GUSSET_PLATE,SHEET,SPLICE_PLATE,STIFFENER_PLATE,WEB_PLATE,USERDEFINED,NOTDEFINED
+E IFCPOINT IFCGEOMETRICREPRESENTATIONITEM 1
+E IFCPOINTBYDISTANCEEXPRESSION IFCPOINT 0 DistanceAlong:n OffsetLateral:r? OffsetVertical:r? OffsetLongitudinal:r? BasisCurve:n
+E IFCPOINTONCURVE IFCPOINT 0 BasisCurve:n PointParameter:r
+E IFCPOINTONSURFACE IFCPOINT 0 BasisSurface:n PointParameterU:r PointParameterV:r
+E IFCPOLYLOOP IFCLOOP 0 Polygon:a
+E IFCPOLYGONALBOUNDEDHALFSPACE IFCHALFSPACESOLID 0 BaseSurface:n AgreementFlag:b Position:n PolygonalBoundary:n
+E IFCPOLYGONALFACESET IFCTESSELLATEDFACESET 0 Coordinates:n Closed:b? Faces:a PnIndex:a?
+E IFCPOLYLINE IFCBOUNDEDCURVE 0 Points:a
+E IFCPOLYNOMIALCURVE IFCCURVE 0 Position:n CoefficientsX:a? CoefficientsY:a? CoefficientsZ:a?
+E IFCPORT IFCPRODUCT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n?
+E IFCPOSITIONINGELEMENT IFCPRODUCT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n?
+T IFCPOSITIVEINTEGER i
+T IFCPOSITIVELENGTHMEASURE r
+T IFCPOSITIVEPLANEANGLEMEASURE r
+T IFCPOSITIVERATIOMEASURE r
+E IFCPOSTALADDRESS IFCADDRESS 0 Purpose:e? Description:s? UserDefinedPurpose:s? InternalLocation:s? AddressLines:a? PostalBox:s? Town:s? Region:s? PostalCode:s? Country:s?
+T IFCPOWERMEASURE r
+E IFCPREDEFINEDCOLOUR IFCPREDEFINEDITEM 1 Name:s
+E IFCPREDEFINEDCURVEFONT IFCPREDEFINEDITEM 1 Name:s
+E IFCPREDEFINEDITEM IFCPRESENTATIONITEM 1 Name:s
+E IFCPREDEFINEDPROPERTIES IFCPROPERTYABSTRACTION 1
+E IFCPREDEFINEDPROPERTYSET IFCPROPERTYSETDEFINITION 1 GlobalId:s OwnerHistory:n? Name:s? Description:s?
+E IFCPREDEFINEDTEXTFONT IFCPREDEFINEDITEM 1 Name:s
+N IFCPREFERREDSURFACECURVEREPRESENTATION CURVE3D,PCURVE_S1,PCURVE_S2
+T IFCPRESENTABLETEXT s
+E IFCPRESENTATIONITEM - 1
+E IFCPRESENTATIONLAYERASSIGNMENT - 0 Name:s Description:s? AssignedItems:a Identifier:s?
+E IFCPRESENTATIONLAYERWITHSTYLE IFCPRESENTATIONLAYERASSIGNMENT 0 Name:s Description:s? AssignedItems:a Identifier:s? LayerOn:l LayerFrozen:l LayerBlocked:l LayerStyles:a
+E IFCPRESENTATIONSTYLE - 1 Name:s?
+T IFCPRESSUREMEASURE r
+E IFCPROCEDURE IFCPROCESS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s? LongDescription:s? PredefinedType:e?
+E IFCPROCEDURETYPE IFCTYPEPROCESS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? Identification:s? LongDescription:s? ProcessType:s? PredefinedType:e
+N IFCPROCEDURETYPEENUM ADVICE_CAUTION,ADVICE_NOTE,ADVICE_WARNING,CALIBRATION,DIAGNOSTIC,SHUTDOWN,STARTUP,USERDEFINED,NOTDEFINED
+E IFCPROCESS IFCOBJECT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s? LongDescription:s?
+E IFCPRODUCT IFCOBJECT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n?
+E IFCPRODUCTDEFINITIONSHAPE IFCPRODUCTREPRESENTATION 0 Name:s? Description:s? Representations:a
+E IFCPRODUCTREPRESENTATION - 1 Name:s? Description:s? Representations:a
+E IFCPROFILEDEF - 0 ProfileType:e ProfileName:s?
+E IFCPROFILEPROPERTIES IFCEXTENDEDPROPERTIES 0 Name:s? Description:s? Properties:a ProfileDefinition:n
+N IFCPROFILETYPEENUM AREA,CURVE
+E IFCPROJECT IFCCONTEXT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? LongName:s? Phase:s? RepresentationContexts:a? UnitsInContext:n?
+E IFCPROJECTLIBRARY IFCCONTEXT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? LongName:s? Phase:s? RepresentationContexts:a? UnitsInContext:n?
+E IFCPROJECTORDER IFCCONTROL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s? PredefinedType:e? Status:s? LongDescription:s?
+N IFCPROJECTORDERTYPEENUM CHANGEORDER,MAINTENANCEWORKORDER,MOVEORDER,PURCHASEORDER,WORKORDER,USERDEFINED,NOTDEFINED
+E IFCPROJECTEDCRS IFCCOORDINATEREFERENCESYSTEM 0 Name:s? Description:s? GeodeticDatum:s? VerticalDatum:s? MapProjection:s? MapZone:s? MapUnit:n?
+N IFCPROJECTEDORTRUELENGTHENUM PROJECTED_LENGTH,TRUE_LENGTH
+E IFCPROJECTIONELEMENT IFCFEATUREELEMENTADDITION 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+N IFCPROJECTIONELEMENTTYPEENUM BLISTER,DEVIATOR,USERDEFINED,NOTDEFINED
+E IFCPROPERTY IFCPROPERTYABSTRACTION 1 Name:s Specification:s?
+E IFCPROPERTYABSTRACTION - 1
+E IFCPROPERTYBOUNDEDVALUE IFCSIMPLEPROPERTY 0 Name:s Specification:s? UpperBoundValue:n? LowerBoundValue:n? Unit:n? SetPointValue:n?
+E IFCPROPERTYDEFINITION IFCROOT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s?
+E IFCPROPERTYDEPENDENCYRELATIONSHIP IFCRESOURCELEVELRELATIONSHIP 0 Name:s? Description:s? DependingProperty:n DependantProperty:n Expression:s?
+E IFCPROPERTYENUMERATEDVALUE IFCSIMPLEPROPERTY 0 Name:s Specification:s? EnumerationValues:a? EnumerationReference:n?
+E IFCPROPERTYENUMERATION IFCPROPERTYABSTRACTION 0 Name:s EnumerationValues:a Unit:n?
+E IFCPROPERTYLISTVALUE IFCSIMPLEPROPERTY 0 Name:s Specification:s? ListValues:a? Unit:n?
+E IFCPROPERTYREFERENCEVALUE IFCSIMPLEPROPERTY 0 Name:s Specification:s? UsageName:s? PropertyReference:n?
+E IFCPROPERTYSET IFCPROPERTYSETDEFINITION 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? HasProperties:a
+E IFCPROPERTYSETDEFINITION IFCPROPERTYDEFINITION 1 GlobalId:s OwnerHistory:n? Name:s? Description:s?
+T IFCPROPERTYSETDEFINITIONSET a
+E IFCPROPERTYSETTEMPLATE IFCPROPERTYTEMPLATEDEFINITION 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? TemplateType:e? ApplicableEntity:s? HasPropertyTemplates:a
+N IFCPROPERTYSETTEMPLATETYPEENUM PSET_MATERIALDRIVEN,PSET_OCCURRENCEDRIVEN,PSET_PERFORMANCEDRIVEN,PSET_PROFILEDRIVEN,PSET_TYPEDRIVENONLY,PSET_TYPEDRIVENOVERRIDE,QTO_OCCURRENCEDRIVEN,QTO_TYPEDRIVENONLY,QTO_TYPEDRIVENOVERRIDE,NOTDEFINED
+E IFCPROPERTYSINGLEVALUE IFCSIMPLEPROPERTY 0 Name:s Specification:s? NominalValue:n? Unit:n?
+E IFCPROPERTYTABLEVALUE IFCSIMPLEPROPERTY 0 Name:s Specification:s? DefiningValues:a? DefinedValues:a? Expression:s? DefiningUnit:n? DefinedUnit:n? CurveInterpolation:e?
+E IFCPROPERTYTEMPLATE IFCPROPERTYTEMPLATEDEFINITION 1 GlobalId:s OwnerHistory:n? Name:s? Description:s?
+E IFCPROPERTYTEMPLATEDEFINITION IFCPROPERTYDEFINITION 1 GlobalId:s OwnerHistory:n? Name:s? Description:s?
+E IFCPROTECTIVEDEVICE IFCFLOWCONTROLLER 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCPROTECTIVEDEVICETRIPPINGUNIT IFCDISTRIBUTIONCONTROLELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCPROTECTIVEDEVICETRIPPINGUNITTYPE IFCDISTRIBUTIONCONTROLELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCPROTECTIVEDEVICETRIPPINGUNITTYPEENUM ELECTROMAGNETIC,ELECTRONIC,RESIDUALCURRENT,THERMAL,USERDEFINED,NOTDEFINED
+E IFCPROTECTIVEDEVICETYPE IFCFLOWCONTROLLERTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCPROTECTIVEDEVICETYPEENUM ANTI_ARCING_DEVICE,CIRCUITBREAKER,EARTHINGSWITCH,EARTHLEAKAGECIRCUITBREAKER,FUSEDISCONNECTOR,RESIDUALCURRENTCIRCUITBREAKER,RESIDUALCURRENTSWITCH,SPARKGAP,VARISTOR,VOLTAGELIMITER,USERDEFINED,NOTDEFINED
+E IFCPUMP IFCFLOWMOVINGDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCPUMPTYPE IFCFLOWMOVINGDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCPUMPTYPEENUM CIRCULATOR,ENDSUCTION,SPLITCASE,SUBMERSIBLEPUMP,SUMPPUMP,VERTICALINLINE,VERTICALTURBINE,USERDEFINED,NOTDEFINED
+E IFCQUANTITYAREA IFCPHYSICALSIMPLEQUANTITY 0 Name:s Description:s? Unit:n? AreaValue:r Formula:s?
+E IFCQUANTITYCOUNT IFCPHYSICALSIMPLEQUANTITY 0 Name:s Description:s? Unit:n? CountValue:i Formula:s?
+E IFCQUANTITYLENGTH IFCPHYSICALSIMPLEQUANTITY 0 Name:s Description:s? Unit:n? LengthValue:r Formula:s?
+E IFCQUANTITYNUMBER IFCPHYSICALSIMPLEQUANTITY 0 Name:s Description:s? Unit:n? NumberValue:r Formula:s?
+E IFCQUANTITYSET IFCPROPERTYSETDEFINITION 1 GlobalId:s OwnerHistory:n? Name:s? Description:s?
+E IFCQUANTITYTIME IFCPHYSICALSIMPLEQUANTITY 0 Name:s Description:s? Unit:n? TimeValue:r Formula:s?
+E IFCQUANTITYVOLUME IFCPHYSICALSIMPLEQUANTITY 0 Name:s Description:s? Unit:n? VolumeValue:r Formula:s?
+E IFCQUANTITYWEIGHT IFCPHYSICALSIMPLEQUANTITY 0 Name:s Description:s? Unit:n? WeightValue:r Formula:s?
+T IFCRADIOACTIVITYMEASURE r
+E IFCRAIL IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCRAILTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCRAILTYPEENUM BLADE,CHECKRAIL,GUARDRAIL,RACKRAIL,RAIL,STOCKRAIL,USERDEFINED,NOTDEFINED
+E IFCRAILING IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCRAILINGTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCRAILINGTYPEENUM BALUSTRADE,FENCE,GUARDRAIL,HANDRAIL,USERDEFINED,NOTDEFINED
+E IFCRAILWAY IFCFACILITY 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? LongName:s? CompositionType:e? PredefinedType:e?
+E IFCRAILWAYPART IFCFACILITYPART 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? LongName:s? CompositionType:e? UsageType:e PredefinedType:e?
+N IFCRAILWAYPARTTYPEENUM ABOVETRACK,DILATIONTRACK,LINESIDE,LINESIDEPART,PLAINTRACK,SUBSTRUCTURE,TRACK,TRACKPART,TURNOUTTRACK,USERDEFINED,NOTDEFINED
+N IFCRAILWAYTYPEENUM USERDEFINED,NOTDEFINED
+E IFCRAMP IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCRAMPFLIGHT IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCRAMPFLIGHTTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCRAMPFLIGHTTYPEENUM SPIRAL,STRAIGHT,USERDEFINED,NOTDEFINED
+E IFCRAMPTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCRAMPTYPEENUM HALF_TURN_RAMP,QUARTER_TURN_RAMP,SPIRAL_RAMP,STRAIGHT_RUN_RAMP,TWO_QUARTER_TURN_RAMP,TWO_STRAIGHT_RUN_RAMP,USERDEFINED,NOTDEFINED
+T IFCRATIOMEASURE r
+E IFCRATIONALBSPLINECURVEWITHKNOTS IFCBSPLINECURVEWITHKNOTS 0 Degree:i ControlPointsList:a CurveForm:e ClosedCurve:l SelfIntersect:l KnotMultiplicities:a Knots:a KnotSpec:e WeightsData:a
+E IFCRATIONALBSPLINESURFACEWITHKNOTS IFCBSPLINESURFACEWITHKNOTS 0 UDegree:i VDegree:i ControlPointsList:a SurfaceForm:e UClosed:l VClosed:l SelfIntersect:l UMultiplicities:a VMultiplicities:a UKnots:a VKnots:a KnotSpec:e WeightsData:a
+T IFCREAL r
+E IFCRECTANGLEHOLLOWPROFILEDEF IFCRECTANGLEPROFILEDEF 0 ProfileType:e ProfileName:s? Position:n? XDim:r YDim:r WallThickness:r InnerFilletRadius:r? OuterFilletRadius:r?
+E IFCRECTANGLEPROFILEDEF IFCPARAMETERIZEDPROFILEDEF 0 ProfileType:e ProfileName:s? Position:n? XDim:r YDim:r
+E IFCRECTANGULARPYRAMID IFCCSGPRIMITIVE3D 0 Position:n XLength:r YLength:r Height:r
+E IFCRECTANGULARTRIMMEDSURFACE IFCBOUNDEDSURFACE 0 BasisSurface:n U1:r V1:r U2:r V2:r Usense:b Vsense:b
+E IFCRECURRENCEPATTERN - 0 RecurrenceType:e DayComponent:a? WeekdayComponent:a? MonthComponent:a? Position:i? Interval:i? Occurrences:i? TimePeriods:a?
+N IFCRECURRENCETYPEENUM BY_DAY_COUNT,BY_WEEKDAY_COUNT,DAILY,MONTHLY_BY_DAY_OF_MONTH,MONTHLY_BY_POSITION,WEEKLY,YEARLY_BY_DAY_OF_MONTH,YEARLY_BY_POSITION
+E IFCREFERENCE - 0 TypeIdentifier:s? AttributeIdentifier:s? InstanceName:s? ListPositions:a? InnerReference:n?
+E IFCREFERENT IFCPOSITIONINGELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? PredefinedType:e?
+N IFCREFERENTTYPEENUM BOUNDARY,INTERSECTION,KILOPOINT,LANDMARK,MILEPOINT,POSITION,REFERENCEMARKER,STATION,SUPERELEVATIONEVENT,WIDTHEVENT,USERDEFINED,NOTDEFINED
+N IFCREFLECTANCEMETHODENUM BLINN,FLAT,GLASS,MATT,METAL,MIRROR,PHONG,PHYSICAL,PLASTIC,STRAUSS,NOTDEFINED
+E IFCREGULARTIMESERIES IFCTIMESERIES 0 Name:s Description:s? StartTime:s EndTime:s TimeSeriesDataType:e DataOrigin:e UserDefinedDataOrigin:s? Unit:n? TimeStep:r Values:a
+E IFCREINFORCEDSOIL IFCEARTHWORKSELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+N IFCREINFORCEDSOILTYPEENUM DYNAMICALLYCOMPACTED,GROUTED,REPLACED,ROLLERCOMPACTED,SURCHARGEPRELOADED,VERTICALLYDRAINED,USERDEFINED,NOTDEFINED
+E IFCREINFORCEMENTBARPROPERTIES IFCPREDEFINEDPROPERTIES 0 TotalCrossSectionArea:r SteelGrade:s BarSurface:e? EffectiveDepth:r? NominalBarDiameter:r? BarCount:i?
+E IFCREINFORCEMENTDEFINITIONPROPERTIES IFCPREDEFINEDPROPERTYSET 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? DefinitionType:s? ReinforcementSectionDefinitions:a
+E IFCREINFORCINGBAR IFCREINFORCINGELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? SteelGrade:s? NominalDiameter:r? CrossSectionArea:r? BarLength:r? PredefinedType:e? BarSurface:e?
+N IFCREINFORCINGBARROLEENUM ANCHORING,EDGE,LIGATURE,MAIN,PUNCHING,RING,SHEAR,STUD,USERDEFINED,NOTDEFINED
+N IFCREINFORCINGBARSURFACEENUM PLAIN,TEXTURED
+E IFCREINFORCINGBARTYPE IFCREINFORCINGELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e NominalDiameter:r? CrossSectionArea:r? BarLength:r? BarSurface:e? BendingShapeCode:s? BendingParameters:a?
+N IFCREINFORCINGBARTYPEENUM ANCHORING,EDGE,LIGATURE,MAIN,PUNCHING,RING,SHEAR,SPACEBAR,STUD,USERDEFINED,NOTDEFINED
+E IFCREINFORCINGELEMENT IFCELEMENTCOMPONENT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? SteelGrade:s?
+E IFCREINFORCINGELEMENTTYPE IFCELEMENTCOMPONENTTYPE 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s?
+E IFCREINFORCINGMESH IFCREINFORCINGELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? SteelGrade:s? MeshLength:r? MeshWidth:r? LongitudinalBarNominalDiameter:r? TransverseBarNominalDiameter:r? LongitudinalBarCrossSectionArea:r? TransverseBarCrossSectionArea:r? LongitudinalBarSpacing:r? TransverseBarSpacing:r? PredefinedType:e?
+E IFCREINFORCINGMESHTYPE IFCREINFORCINGELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e MeshLength:r? MeshWidth:r? LongitudinalBarNominalDiameter:r? TransverseBarNominalDiameter:r? LongitudinalBarCrossSectionArea:r? TransverseBarCrossSectionArea:r? LongitudinalBarSpacing:r? TransverseBarSpacing:r? BendingShapeCode:s? BendingParameters:a?
+N IFCREINFORCINGMESHTYPEENUM USERDEFINED,NOTDEFINED
+E IFCRELADHERESTOELEMENT IFCRELDECOMPOSES 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatingElement:n RelatedSurfaceFeatures:a
+E IFCRELAGGREGATES IFCRELDECOMPOSES 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatingObject:n RelatedObjects:a
+E IFCRELASSIGNS IFCRELATIONSHIP 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatedObjects:a RelatedObjectsType:b?
+E IFCRELASSIGNSTOACTOR IFCRELASSIGNS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatedObjects:a RelatedObjectsType:b? RelatingActor:n ActingRole:n?
+E IFCRELASSIGNSTOCONTROL IFCRELASSIGNS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatedObjects:a RelatedObjectsType:b? RelatingControl:n
+E IFCRELASSIGNSTOGROUP IFCRELASSIGNS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatedObjects:a RelatedObjectsType:b? RelatingGroup:n
+E IFCRELASSIGNSTOGROUPBYFACTOR IFCRELASSIGNSTOGROUP 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatedObjects:a RelatedObjectsType:b? RelatingGroup:n Factor:r
+E IFCRELASSIGNSTOPROCESS IFCRELASSIGNS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatedObjects:a RelatedObjectsType:b? RelatingProcess:n QuantityInProcess:n?
+E IFCRELASSIGNSTOPRODUCT IFCRELASSIGNS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatedObjects:a RelatedObjectsType:b? RelatingProduct:n
+E IFCRELASSIGNSTORESOURCE IFCRELASSIGNS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatedObjects:a RelatedObjectsType:b? RelatingResource:n
+E IFCRELASSOCIATES IFCRELATIONSHIP 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatedObjects:a
+E IFCRELASSOCIATESAPPROVAL IFCRELASSOCIATES 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatedObjects:a RelatingApproval:n
+E IFCRELASSOCIATESCLASSIFICATION IFCRELASSOCIATES 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatedObjects:a RelatingClassification:n
+E IFCRELASSOCIATESCONSTRAINT IFCRELASSOCIATES 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatedObjects:a Intent:s? RelatingConstraint:n
+E IFCRELASSOCIATESDOCUMENT IFCRELASSOCIATES 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatedObjects:a RelatingDocument:n
+E IFCRELASSOCIATESLIBRARY IFCRELASSOCIATES 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatedObjects:a RelatingLibrary:n
+E IFCRELASSOCIATESMATERIAL IFCRELASSOCIATES 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatedObjects:a RelatingMaterial:n
+E IFCRELASSOCIATESPROFILEDEF IFCRELASSOCIATES 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatedObjects:a RelatingProfileDef:n
+E IFCRELCONNECTS IFCRELATIONSHIP 1 GlobalId:s OwnerHistory:n? Name:s? Description:s?
+E IFCRELCONNECTSELEMENTS IFCRELCONNECTS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ConnectionGeometry:n? RelatingElement:n RelatedElement:n
+E IFCRELCONNECTSPATHELEMENTS IFCRELCONNECTSELEMENTS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ConnectionGeometry:n? RelatingElement:n RelatedElement:n RelatingPriorities:a RelatedPriorities:a RelatedConnectionType:e RelatingConnectionType:e
+E IFCRELCONNECTSPORTTOELEMENT IFCRELCONNECTS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatingPort:n RelatedElement:n
+E IFCRELCONNECTSPORTS IFCRELCONNECTS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatingPort:n RelatedPort:n RealizingElement:n?
+E IFCRELCONNECTSSTRUCTURALACTIVITY IFCRELCONNECTS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatingElement:n RelatedStructuralActivity:n
+E IFCRELCONNECTSSTRUCTURALMEMBER IFCRELCONNECTS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatingStructuralMember:n RelatedStructuralConnection:n AppliedCondition:n? AdditionalConditions:n? SupportedLength:r? ConditionCoordinateSystem:n?
+E IFCRELCONNECTSWITHECCENTRICITY IFCRELCONNECTSSTRUCTURALMEMBER 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatingStructuralMember:n RelatedStructuralConnection:n AppliedCondition:n? AdditionalConditions:n? SupportedLength:r? ConditionCoordinateSystem:n? ConnectionConstraint:n
+E IFCRELCONNECTSWITHREALIZINGELEMENTS IFCRELCONNECTSELEMENTS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ConnectionGeometry:n? RelatingElement:n RelatedElement:n RealizingElements:a ConnectionType:s?
+E IFCRELCONTAINEDINSPATIALSTRUCTURE IFCRELCONNECTS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatedElements:a RelatingStructure:n
+E IFCRELCOVERSBLDGELEMENTS IFCRELCONNECTS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatingBuildingElement:n RelatedCoverings:a
+E IFCRELCOVERSSPACES IFCRELCONNECTS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatingSpace:n RelatedCoverings:a
+E IFCRELDECLARES IFCRELATIONSHIP 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatingContext:n RelatedDefinitions:a
+E IFCRELDECOMPOSES IFCRELATIONSHIP 1 GlobalId:s OwnerHistory:n? Name:s? Description:s?
+E IFCRELDEFINES IFCRELATIONSHIP 1 GlobalId:s OwnerHistory:n? Name:s? Description:s?
+E IFCRELDEFINESBYOBJECT IFCRELDEFINES 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatedObjects:a RelatingObject:n
+E IFCRELDEFINESBYPROPERTIES IFCRELDEFINES 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatedObjects:a RelatingPropertyDefinition:n
+E IFCRELDEFINESBYTEMPLATE IFCRELDEFINES 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatedPropertySets:a RelatingTemplate:n
+E IFCRELDEFINESBYTYPE IFCRELDEFINES 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatedObjects:a RelatingType:n
+E IFCRELFILLSELEMENT IFCRELCONNECTS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatingOpeningElement:n RelatedBuildingElement:n
+E IFCRELFLOWCONTROLELEMENTS IFCRELCONNECTS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatedControlElements:a RelatingFlowElement:n
+E IFCRELINTERFERESELEMENTS IFCRELCONNECTS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatingElement:n RelatedElement:n InterferenceGeometry:n? InterferenceType:s? ImpliedOrder:l InterferenceSpace:n?
+E IFCRELNESTS IFCRELDECOMPOSES 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatingObject:n RelatedObjects:a
+E IFCRELPOSITIONS IFCRELCONNECTS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatingPositioningElement:n RelatedProducts:a
+E IFCRELPROJECTSELEMENT IFCRELDECOMPOSES 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatingElement:n RelatedFeatureElement:n
+E IFCRELREFERENCEDINSPATIALSTRUCTURE IFCRELCONNECTS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatedElements:a RelatingStructure:n
+E IFCRELSEQUENCE IFCRELCONNECTS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatingProcess:n RelatedProcess:n TimeLag:n? SequenceType:e? UserDefinedSequenceType:s?
+E IFCRELSERVICESBUILDINGS IFCRELCONNECTS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatingSystem:n RelatedBuildings:a
+E IFCRELSPACEBOUNDARY IFCRELCONNECTS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatingSpace:n RelatedBuildingElement:n ConnectionGeometry:n? PhysicalOrVirtualBoundary:e InternalOrExternalBoundary:e
+E IFCRELSPACEBOUNDARY1STLEVEL IFCRELSPACEBOUNDARY 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatingSpace:n RelatedBuildingElement:n ConnectionGeometry:n? PhysicalOrVirtualBoundary:e InternalOrExternalBoundary:e ParentBoundary:n?
+E IFCRELSPACEBOUNDARY2NDLEVEL IFCRELSPACEBOUNDARY1STLEVEL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatingSpace:n RelatedBuildingElement:n ConnectionGeometry:n? PhysicalOrVirtualBoundary:e InternalOrExternalBoundary:e ParentBoundary:n? CorrespondingBoundary:n?
+E IFCRELVOIDSELEMENT IFCRELDECOMPOSES 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? RelatingBuildingElement:n RelatedOpeningElement:n
+E IFCRELATIONSHIP IFCROOT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s?
+E IFCREPARAMETRISEDCOMPOSITECURVESEGMENT IFCCOMPOSITECURVESEGMENT 0 Transition:e SameSense:b ParentCurve:n ParamLength:r
+E IFCREPRESENTATION - 1 ContextOfItems:n RepresentationIdentifier:s? RepresentationType:s? Items:a
+E IFCREPRESENTATIONCONTEXT - 1 ContextIdentifier:s? ContextType:s?
+E IFCREPRESENTATIONITEM - 1
+E IFCREPRESENTATIONMAP - 0 MappingOrigin:n MappedRepresentation:n
+E IFCRESOURCE IFCOBJECT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s? LongDescription:s?
+E IFCRESOURCEAPPROVALRELATIONSHIP IFCRESOURCELEVELRELATIONSHIP 0 Name:s? Description:s? RelatedResourceObjects:a RelatingApproval:n
+E IFCRESOURCECONSTRAINTRELATIONSHIP IFCRESOURCELEVELRELATIONSHIP 0 Name:s? Description:s? RelatingConstraint:n RelatedResourceObjects:a
+E IFCRESOURCELEVELRELATIONSHIP - 1 Name:s? Description:s?
+E IFCRESOURCETIME IFCSCHEDULINGTIME 0 Name:s? DataOrigin:e? UserDefinedDataOrigin:s? ScheduleWork:s? ScheduleUsage:r? ScheduleStart:s? ScheduleFinish:s? ScheduleContour:s? LevelingDelay:s? IsOverAllocated:b? StatusTime:s? ActualWork:s? ActualUsage:r? ActualStart:s? ActualFinish:s? RemainingWork:s? RemainingUsage:r? Completion:r?
+E IFCREVOLVEDAREASOLID IFCSWEPTAREASOLID 0 SweptArea:n Position:n? Axis:n Angle:r
+E IFCREVOLVEDAREASOLIDTAPERED IFCREVOLVEDAREASOLID 0 SweptArea:n Position:n? Axis:n Angle:r EndSweptArea:n
+E IFCRIGHTCIRCULARCONE IFCCSGPRIMITIVE3D 0 Position:n Height:r BottomRadius:r
+E IFCRIGHTCIRCULARCYLINDER IFCCSGPRIMITIVE3D 0 Position:n Height:r Radius:r
+E IFCRIGIDOPERATION IFCCOORDINATEOPERATION 0 SourceCRS:n TargetCRS:n FirstCoordinate:n SecondCoordinate:n Height:r?
+E IFCROAD IFCFACILITY 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? LongName:s? CompositionType:e? PredefinedType:e?
+E IFCROADPART IFCFACILITYPART 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? LongName:s? CompositionType:e? UsageType:e PredefinedType:e?
+N IFCROADPARTTYPEENUM BICYCLECROSSING,BUS_STOP,CARRIAGEWAY,CENTRALISLAND,CENTRALRESERVE,HARDSHOULDER,INTERSECTION,LAYBY,PARKINGBAY,PASSINGBAY,PEDESTRIAN_CROSSING,RAILWAYCROSSING,REFUGEISLAND,ROADSEGMENT,ROADSIDE,ROADSIDEPART,ROADWAYPLATEAU,ROUNDABOUT,SHOULDER,SIDEWALK,SOFTSHOULDER,TOLLPLAZA,TRAFFICISLAND,TRAFFICLANE,USERDEFINED,NOTDEFINED
+N IFCROADTYPEENUM USERDEFINED,NOTDEFINED
+N IFCROLEENUM ARCHITECT,BUILDINGOPERATOR,BUILDINGOWNER,CIVILENGINEER,CLIENT,COMMISSIONINGENGINEER,CONSTRUCTIONMANAGER,CONSULTANT,CONTRACTOR,COSTENGINEER,ELECTRICALENGINEER,ENGINEER,FACILITIESMANAGER,FIELDCONSTRUCTIONMANAGER,MANUFACTURER,MECHANICALENGINEER,OWNER,PROJECTMANAGER,RESELLER,STRUCTURALENGINEER,SUBCONTRACTOR,SUPPLIER,USERDEFINED
+E IFCROOF IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCROOFTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCROOFTYPEENUM BARREL_ROOF,BUTTERFLY_ROOF,DOME_ROOF,FLAT_ROOF,FREEFORM,GABLE_ROOF,GAMBREL_ROOF,HIPPED_GABLE_ROOF,HIP_ROOF,MANSARD_ROOF,PAVILION_ROOF,RAINBOW_ROOF,SHED_ROOF,USERDEFINED,NOTDEFINED
+E IFCROOT - 1 GlobalId:s OwnerHistory:n? Name:s? Description:s?
+T IFCROTATIONALFREQUENCYMEASURE r
+T IFCROTATIONALMASSMEASURE r
+T IFCROTATIONALSTIFFNESSMEASURE r
+E IFCROUNDEDRECTANGLEPROFILEDEF IFCRECTANGLEPROFILEDEF 0 ProfileType:e ProfileName:s? Position:n? XDim:r YDim:r RoundingRadius:r
+N IFCSIPREFIX ATTO,CENTI,DECA,DECI,EXA,FEMTO,GIGA,HECTO,KILO,MEGA,MICRO,MILLI,NANO,PETA,PICO,TERA
+E IFCSIUNIT IFCNAMEDUNIT 0 Dimensions:n UnitType:e Prefix:e? Name:e
+N IFCSIUNITNAME AMPERE,BECQUEREL,CANDELA,COULOMB,CUBIC_METRE,DEGREE_CELSIUS,FARAD,GRAM,GRAY,HENRY,HERTZ,JOULE,KELVIN,LUMEN,LUX,METRE,MOLE,NEWTON,OHM,PASCAL,RADIAN,SECOND,SIEMENS,SIEVERT,SQUARE_METRE,STERADIAN,TESLA,VOLT,WATT,WEBER
+E IFCSANITARYTERMINAL IFCFLOWTERMINAL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCSANITARYTERMINALTYPE IFCFLOWTERMINALTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCSANITARYTERMINALTYPEENUM BATH,BIDET,CISTERN,SANITARYFOUNTAIN,SHOWER,SINK,TOILETPAN,URINAL,WASHHANDBASIN,WCSEAT,USERDEFINED,NOTDEFINED
+E IFCSCHEDULINGTIME - 1 Name:s? DataOrigin:e? UserDefinedDataOrigin:s?
+E IFCSEAMCURVE IFCSURFACECURVE 0 Curve3D:n AssociatedGeometry:a MasterRepresentation:e
+E IFCSECONDORDERPOLYNOMIALSPIRAL IFCSPIRAL 0 Position:n QuadraticTerm:r LinearTerm:r? ConstantTerm:r?
+T IFCSECTIONMODULUSMEASURE r
+E IFCSECTIONPROPERTIES IFCPREDEFINEDPROPERTIES 0 SectionType:e StartProfile:n EndProfile:n?
+E IFCSECTIONREINFORCEMENTPROPERTIES IFCPREDEFINEDPROPERTIES 0 LongitudinalStartPosition:r LongitudinalEndPosition:r TransversePosition:r? ReinforcementRole:e SectionDefinition:n CrossSectionReinforcementDefinitions:a
+N IFCSECTIONTYPEENUM TAPERED,UNIFORM
+T IFCSECTIONALAREAINTEGRALMEASURE r
+E IFCSECTIONEDSOLID IFCSOLIDMODEL 1 Directrix:n CrossSections:a
+E IFCSECTIONEDSOLIDHORIZONTAL IFCSECTIONEDSOLID 0 Directrix:n CrossSections:a CrossSectionPositions:a
+E IFCSECTIONEDSPINE IFCGEOMETRICREPRESENTATIONITEM 0 SpineCurve:n CrossSections:a CrossSectionPositions:a
+E IFCSECTIONEDSURFACE IFCSURFACE 0 Directrix:n CrossSectionPositions:a CrossSections:a
+E IFCSEGMENT IFCGEOMETRICREPRESENTATIONITEM 1 Transition:e
+E IFCSEGMENTEDREFERENCECURVE IFCCOMPOSITECURVE 0 Segments:a SelfIntersect:l BaseCurve:n EndPoint:n?
+E IFCSENSOR IFCDISTRIBUTIONCONTROLELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCSENSORTYPE IFCDISTRIBUTIONCONTROLELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCSENSORTYPEENUM CO2SENSOR,CONDUCTANCESENSOR,CONTACTSENSOR,COSENSOR,EARTHQUAKESENSOR,FIRESENSOR,FLOWSENSOR,FOREIGNOBJECTDETECTIONSENSOR,FROSTSENSOR,GASSENSOR,HEATSENSOR,HUMIDITYSENSOR,IDENTIFIERSENSOR,IONCONCENTRATIONSENSOR,LEVELSENSOR,LIGHTSENSOR,MOISTURESENSOR,MOVEMENTSENSOR,OBSTACLESENSOR,PHSENSOR,PRESSURESENSOR,RADIATIONSENSOR,RADIOACTIVITYSENSOR,RAINSENSOR,SMOKESENSOR,SNOWDEPTHSENSOR,SOUNDSENSOR,TEMPERATURESENSOR,TRAINSENSOR,TURNOUTCLOSURESENSOR,WHEELSENSOR,WINDSENSOR,USERDEFINED,NOTDEFINED
+N IFCSEQUENCEENUM FINISH_FINISH,FINISH_START,START_FINISH,START_START,USERDEFINED,NOTDEFINED
+E IFCSEVENTHORDERPOLYNOMIALSPIRAL IFCSPIRAL 0 Position:n SepticTerm:r SexticTerm:r? QuinticTerm:r? QuarticTerm:r? CubicTerm:r? QuadraticTerm:r? LinearTerm:r? ConstantTerm:r?
+E IFCSHADINGDEVICE IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCSHADINGDEVICETYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCSHADINGDEVICETYPEENUM AWNING,JALOUSIE,SHUTTER,USERDEFINED,NOTDEFINED
+E IFCSHAPEASPECT - 0 ShapeRepresentations:a Name:s? Description:s? ProductDefinitional:l PartOfProductDefinitionShape:n?
+E IFCSHAPEMODEL IFCREPRESENTATION 1 ContextOfItems:n RepresentationIdentifier:s? RepresentationType:s? Items:a
+E IFCSHAPEREPRESENTATION IFCSHAPEMODEL 0 ContextOfItems:n RepresentationIdentifier:s? RepresentationType:s? Items:a
+T IFCSHEARMODULUSMEASURE r
+E IFCSHELLBASEDSURFACEMODEL IFCGEOMETRICREPRESENTATIONITEM 0 SbsmBoundary:a
+E IFCSIGN IFCELEMENTCOMPONENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCSIGNTYPE IFCELEMENTCOMPONENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCSIGNTYPEENUM MARKER,MIRROR,PICTORAL,USERDEFINED,NOTDEFINED
+E IFCSIGNAL IFCFLOWTERMINAL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCSIGNALTYPE IFCFLOWTERMINALTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCSIGNALTYPEENUM AUDIO,MIXED,VISUAL,USERDEFINED,NOTDEFINED
+E IFCSIMPLEPROPERTY IFCPROPERTY 1 Name:s Specification:s?
+E IFCSIMPLEPROPERTYTEMPLATE IFCPROPERTYTEMPLATE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? TemplateType:e? PrimaryMeasureType:s? SecondaryMeasureType:s? Enumerators:n? PrimaryUnit:n? SecondaryUnit:n? Expression:s? AccessState:e?
+N IFCSIMPLEPROPERTYTEMPLATETYPEENUM P_BOUNDEDVALUE,P_ENUMERATEDVALUE,P_LISTVALUE,P_REFERENCEVALUE,P_SINGLEVALUE,P_TABLEVALUE,Q_AREA,Q_COUNT,Q_LENGTH,Q_NUMBER,Q_TIME,Q_VOLUME,Q_WEIGHT
+E IFCSINESPIRAL IFCSPIRAL 0 Position:n SineTerm:r LinearTerm:r? ConstantTerm:r?
+E IFCSITE IFCSPATIALSTRUCTUREELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? LongName:s? CompositionType:e? RefLatitude:a? RefLongitude:a? RefElevation:r? LandTitleNumber:s? SiteAddress:n?
+E IFCSLAB IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCSLABTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCSLABTYPEENUM APPROACH_SLAB,BASESLAB,FLOOR,LANDING,PAVING,ROOF,SIDEWALK,TRACKSLAB,WEARING,USERDEFINED,NOTDEFINED
+E IFCSLIPPAGECONNECTIONCONDITION IFCSTRUCTURALCONNECTIONCONDITION 0 Name:s? SlippageX:r? SlippageY:r? SlippageZ:r?
+E IFCSOLARDEVICE IFCENERGYCONVERSIONDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCSOLARDEVICETYPE IFCENERGYCONVERSIONDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCSOLARDEVICETYPEENUM SOLARCOLLECTOR,SOLARPANEL,USERDEFINED,NOTDEFINED
+T IFCSOLIDANGLEMEASURE r
+E IFCSOLIDMODEL IFCGEOMETRICREPRESENTATIONITEM 1
+T IFCSOUNDPOWERLEVELMEASURE r
+T IFCSOUNDPOWERMEASURE r
+T IFCSOUNDPRESSURELEVELMEASURE r
+T IFCSOUNDPRESSUREMEASURE r
+E IFCSPACE IFCSPATIALSTRUCTUREELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? LongName:s? CompositionType:e? PredefinedType:e? ElevationWithFlooring:r?
+E IFCSPACEHEATER IFCFLOWTERMINAL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCSPACEHEATERTYPE IFCFLOWTERMINALTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCSPACEHEATERTYPEENUM CONVECTOR,RADIATOR,USERDEFINED,NOTDEFINED
+E IFCSPACETYPE IFCSPATIALSTRUCTUREELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e LongName:s?
+N IFCSPACETYPEENUM BERTH,EXTERNAL,GFA,INTERNAL,PARKING,SPACE,USERDEFINED,NOTDEFINED
+E IFCSPATIALELEMENT IFCPRODUCT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? LongName:s?
+E IFCSPATIALELEMENTTYPE IFCTYPEPRODUCT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s?
+E IFCSPATIALSTRUCTUREELEMENT IFCSPATIALELEMENT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? LongName:s? CompositionType:e?
+E IFCSPATIALSTRUCTUREELEMENTTYPE IFCSPATIALELEMENTTYPE 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s?
+E IFCSPATIALZONE IFCSPATIALELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? LongName:s? PredefinedType:e?
+E IFCSPATIALZONETYPE IFCSPATIALELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e LongName:s?
+N IFCSPATIALZONETYPEENUM CONSTRUCTION,FIRESAFETY,INTERFERENCE,LIGHTING,OCCUPANCY,RESERVATION,SECURITY,THERMAL,TRANSPORT,VENTILATION,USERDEFINED,NOTDEFINED
+T IFCSPECIFICHEATCAPACITYMEASURE r
+T IFCSPECULAREXPONENT r
+T IFCSPECULARROUGHNESS r
+E IFCSPHERE IFCCSGPRIMITIVE3D 0 Position:n Radius:r
+E IFCSPHERICALSURFACE IFCELEMENTARYSURFACE 0 Position:n Radius:r
+E IFCSPIRAL IFCCURVE 1 Position:n
+E IFCSTACKTERMINAL IFCFLOWTERMINAL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCSTACKTERMINALTYPE IFCFLOWTERMINALTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCSTACKTERMINALTYPEENUM BIRDCAGE,COWL,RAINWATERHOPPER,USERDEFINED,NOTDEFINED
+E IFCSTAIR IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCSTAIRFLIGHT IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? NumberOfRisers:i? NumberOfTreads:i? RiserHeight:r? TreadLength:r? PredefinedType:e?
+E IFCSTAIRFLIGHTTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCSTAIRFLIGHTTYPEENUM CURVED,FREEFORM,SPIRAL,STRAIGHT,WINDER,USERDEFINED,NOTDEFINED
+E IFCSTAIRTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCSTAIRTYPEENUM CURVED_RUN_STAIR,DOUBLE_RETURN_STAIR,HALF_TURN_STAIR,HALF_WINDING_STAIR,LADDER,QUARTER_TURN_STAIR,QUARTER_WINDING_STAIR,SPIRAL_STAIR,STRAIGHT_RUN_STAIR,THREE_QUARTER_TURN_STAIR,THREE_QUARTER_WINDING_STAIR,TWO_CURVED_RUN_STAIR,TWO_QUARTER_TURN_STAIR,TWO_QUARTER_WINDING_STAIR,TWO_STRAIGHT_RUN_STAIR,USERDEFINED,NOTDEFINED
+N IFCSTATEENUM LOCKED,READONLY,READONLYLOCKED,READWRITE,READWRITELOCKED
+T IFCSTRIPPEDOPTIONAL b
+E IFCSTRUCTURALACTION IFCSTRUCTURALACTIVITY 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? AppliedLoad:n GlobalOrLocal:e DestabilizingLoad:b?
+E IFCSTRUCTURALACTIVITY IFCPRODUCT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? AppliedLoad:n GlobalOrLocal:e
+E IFCSTRUCTURALANALYSISMODEL IFCSYSTEM 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? PredefinedType:e OrientationOf2DPlane:n? LoadedBy:a? HasResults:a? SharedPlacement:n?
+E IFCSTRUCTURALCONNECTION IFCSTRUCTURALITEM 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? AppliedCondition:n?
+E IFCSTRUCTURALCONNECTIONCONDITION - 1 Name:s?
+E IFCSTRUCTURALCURVEACTION IFCSTRUCTURALACTION 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? AppliedLoad:n GlobalOrLocal:e DestabilizingLoad:b? ProjectedOrTrue:e? PredefinedType:e
+N IFCSTRUCTURALCURVEACTIVITYTYPEENUM CONST,DISCRETE,EQUIDISTANT,LINEAR,PARABOLA,POLYGONAL,SINUS,USERDEFINED,NOTDEFINED
+E IFCSTRUCTURALCURVECONNECTION IFCSTRUCTURALCONNECTION 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? AppliedCondition:n? AxisDirection:n
+E IFCSTRUCTURALCURVEMEMBER IFCSTRUCTURALMEMBER 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? PredefinedType:e Axis:n
+N IFCSTRUCTURALCURVEMEMBERTYPEENUM CABLE,COMPRESSION_MEMBER,PIN_JOINED_MEMBER,RIGID_JOINED_MEMBER,TENSION_MEMBER,USERDEFINED,NOTDEFINED
+E IFCSTRUCTURALCURVEMEMBERVARYING IFCSTRUCTURALCURVEMEMBER 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? PredefinedType:e Axis:n
+E IFCSTRUCTURALCURVEREACTION IFCSTRUCTURALREACTION 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? AppliedLoad:n GlobalOrLocal:e PredefinedType:e
+E IFCSTRUCTURALITEM IFCPRODUCT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n?
+E IFCSTRUCTURALLINEARACTION IFCSTRUCTURALCURVEACTION 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? AppliedLoad:n GlobalOrLocal:e DestabilizingLoad:b? ProjectedOrTrue:e? PredefinedType:e
+E IFCSTRUCTURALLOAD - 1 Name:s?
+E IFCSTRUCTURALLOADCASE IFCSTRUCTURALLOADGROUP 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? PredefinedType:e ActionType:e ActionSource:e Coefficient:r? Purpose:s? SelfWeightCoefficients:a?
+E IFCSTRUCTURALLOADCONFIGURATION IFCSTRUCTURALLOAD 0 Name:s? Values:a Locations:a?
+E IFCSTRUCTURALLOADGROUP IFCGROUP 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? PredefinedType:e ActionType:e ActionSource:e Coefficient:r? Purpose:s?
+E IFCSTRUCTURALLOADLINEARFORCE IFCSTRUCTURALLOADSTATIC 0 Name:s? LinearForceX:r? LinearForceY:r? LinearForceZ:r? LinearMomentX:r? LinearMomentY:r? LinearMomentZ:r?
+E IFCSTRUCTURALLOADORRESULT IFCSTRUCTURALLOAD 1 Name:s?
+E IFCSTRUCTURALLOADPLANARFORCE IFCSTRUCTURALLOADSTATIC 0 Name:s? PlanarForceX:r? PlanarForceY:r? PlanarForceZ:r?
+E IFCSTRUCTURALLOADSINGLEDISPLACEMENT IFCSTRUCTURALLOADSTATIC 0 Name:s? DisplacementX:r? DisplacementY:r? DisplacementZ:r? RotationalDisplacementRX:r? RotationalDisplacementRY:r? RotationalDisplacementRZ:r?
+E IFCSTRUCTURALLOADSINGLEDISPLACEMENTDISTORTION IFCSTRUCTURALLOADSINGLEDISPLACEMENT 0 Name:s? DisplacementX:r? DisplacementY:r? DisplacementZ:r? RotationalDisplacementRX:r? RotationalDisplacementRY:r? RotationalDisplacementRZ:r? Distortion:r?
+E IFCSTRUCTURALLOADSINGLEFORCE IFCSTRUCTURALLOADSTATIC 0 Name:s? ForceX:r? ForceY:r? ForceZ:r? MomentX:r? MomentY:r? MomentZ:r?
+E IFCSTRUCTURALLOADSINGLEFORCEWARPING IFCSTRUCTURALLOADSINGLEFORCE 0 Name:s? ForceX:r? ForceY:r? ForceZ:r? MomentX:r? MomentY:r? MomentZ:r? WarpingMoment:r?
+E IFCSTRUCTURALLOADSTATIC IFCSTRUCTURALLOADORRESULT 1 Name:s?
+E IFCSTRUCTURALLOADTEMPERATURE IFCSTRUCTURALLOADSTATIC 0 Name:s? DeltaTConstant:r? DeltaTY:r? DeltaTZ:r?
+E IFCSTRUCTURALMEMBER IFCSTRUCTURALITEM 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n?
+E IFCSTRUCTURALPLANARACTION IFCSTRUCTURALSURFACEACTION 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? AppliedLoad:n GlobalOrLocal:e DestabilizingLoad:b? ProjectedOrTrue:e? PredefinedType:e
+E IFCSTRUCTURALPOINTACTION IFCSTRUCTURALACTION 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? AppliedLoad:n GlobalOrLocal:e DestabilizingLoad:b?
+E IFCSTRUCTURALPOINTCONNECTION IFCSTRUCTURALCONNECTION 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? AppliedCondition:n? ConditionCoordinateSystem:n?
+E IFCSTRUCTURALPOINTREACTION IFCSTRUCTURALREACTION 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? AppliedLoad:n GlobalOrLocal:e
+E IFCSTRUCTURALREACTION IFCSTRUCTURALACTIVITY 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? AppliedLoad:n GlobalOrLocal:e
+E IFCSTRUCTURALRESULTGROUP IFCGROUP 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? TheoryType:e ResultForLoadGroup:n? IsLinear:b
+E IFCSTRUCTURALSURFACEACTION IFCSTRUCTURALACTION 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? AppliedLoad:n GlobalOrLocal:e DestabilizingLoad:b? ProjectedOrTrue:e? PredefinedType:e
+N IFCSTRUCTURALSURFACEACTIVITYTYPEENUM BILINEAR,CONST,DISCRETE,ISOCONTOUR,USERDEFINED,NOTDEFINED
+E IFCSTRUCTURALSURFACECONNECTION IFCSTRUCTURALCONNECTION 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? AppliedCondition:n?
+E IFCSTRUCTURALSURFACEMEMBER IFCSTRUCTURALMEMBER 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? PredefinedType:e Thickness:r?
+N IFCSTRUCTURALSURFACEMEMBERTYPEENUM BENDING_ELEMENT,MEMBRANE_ELEMENT,SHELL,USERDEFINED,NOTDEFINED
+E IFCSTRUCTURALSURFACEMEMBERVARYING IFCSTRUCTURALSURFACEMEMBER 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? PredefinedType:e Thickness:r?
+E IFCSTRUCTURALSURFACEREACTION IFCSTRUCTURALREACTION 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? AppliedLoad:n GlobalOrLocal:e PredefinedType:e
+E IFCSTYLEMODEL IFCREPRESENTATION 1 ContextOfItems:n RepresentationIdentifier:s? RepresentationType:s? Items:a
+E IFCSTYLEDITEM IFCREPRESENTATIONITEM 0 Item:n? Styles:a Name:s?
+E IFCSTYLEDREPRESENTATION IFCSTYLEMODEL 0 ContextOfItems:n RepresentationIdentifier:s? RepresentationType:s? Items:a
+E IFCSUBCONTRACTRESOURCE IFCCONSTRUCTIONRESOURCE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s? LongDescription:s? Usage:n? BaseCosts:a? BaseQuantity:n? PredefinedType:e?
+E IFCSUBCONTRACTRESOURCETYPE IFCCONSTRUCTIONRESOURCETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? Identification:s? LongDescription:s? ResourceType:s? BaseCosts:a? BaseQuantity:n? PredefinedType:e
+N IFCSUBCONTRACTRESOURCETYPEENUM PURCHASE,WORK,USERDEFINED,NOTDEFINED
+E IFCSUBEDGE IFCEDGE 0 EdgeStart:n EdgeEnd:n ParentEdge:n
+E IFCSURFACE IFCGEOMETRICREPRESENTATIONITEM 1
+E IFCSURFACECURVE IFCCURVE 0 Curve3D:n AssociatedGeometry:a MasterRepresentation:e
+E IFCSURFACECURVESWEPTAREASOLID IFCDIRECTRIXCURVESWEPTAREASOLID 0 SweptArea:n Position:n? Directrix:n StartParam:n? EndParam:n? ReferenceSurface:n
+E IFCSURFACEFEATURE IFCFEATUREELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+N IFCSURFACEFEATURETYPEENUM DEFECT,HATCHMARKING,LINEMARKING,MARK,NONSKIDSURFACING,PAVEMENTSURFACEMARKING,RUMBLESTRIP,SYMBOLMARKING,TAG,TRANSVERSERUMBLESTRIP,TREATMENT,USERDEFINED,NOTDEFINED
+E IFCSURFACEOFLINEAREXTRUSION IFCSWEPTSURFACE 0 SweptCurve:n Position:n? ExtrudedDirection:n Depth:r
+E IFCSURFACEOFREVOLUTION IFCSWEPTSURFACE 0 SweptCurve:n Position:n? AxisPosition:n
+E IFCSURFACEREINFORCEMENTAREA IFCSTRUCTURALLOADORRESULT 0 Name:s? SurfaceReinforcement1:a? SurfaceReinforcement2:a? ShearReinforcement:r?
+N IFCSURFACESIDE BOTH,NEGATIVE,POSITIVE
+E IFCSURFACESTYLE IFCPRESENTATIONSTYLE 0 Name:s? Side:e Styles:a
+E IFCSURFACESTYLELIGHTING IFCPRESENTATIONITEM 0 DiffuseTransmissionColour:n DiffuseReflectionColour:n TransmissionColour:n ReflectanceColour:n
+E IFCSURFACESTYLEREFRACTION IFCPRESENTATIONITEM 0 RefractionIndex:r? DispersionFactor:r?
+E IFCSURFACESTYLERENDERING IFCSURFACESTYLESHADING 0 SurfaceColour:n Transparency:r? DiffuseColour:n? TransmissionColour:n? DiffuseTransmissionColour:n? ReflectionColour:n? SpecularColour:n? SpecularHighlight:n? ReflectanceMethod:e
+E IFCSURFACESTYLESHADING IFCPRESENTATIONITEM 0 SurfaceColour:n Transparency:r?
+E IFCSURFACESTYLEWITHTEXTURES IFCPRESENTATIONITEM 0 Textures:a
+E IFCSURFACETEXTURE IFCPRESENTATIONITEM 1 RepeatS:b RepeatT:b Mode:s? TextureTransform:n? Parameter:a?
+E IFCSWEPTAREASOLID IFCSOLIDMODEL 1 SweptArea:n Position:n?
+E IFCSWEPTDISKSOLID IFCSOLIDMODEL 0 Directrix:n Radius:r InnerRadius:r? StartParam:r? EndParam:r?
+E IFCSWEPTDISKSOLIDPOLYGONAL IFCSWEPTDISKSOLID 0 Directrix:n Radius:r InnerRadius:r? StartParam:r? EndParam:r? FilletRadius:r?
+E IFCSWEPTSURFACE IFCSURFACE 1 SweptCurve:n Position:n?
+E IFCSWITCHINGDEVICE IFCFLOWCONTROLLER 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCSWITCHINGDEVICETYPE IFCFLOWCONTROLLERTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCSWITCHINGDEVICETYPEENUM CONTACTOR,DIMMERSWITCH,EMERGENCYSTOP,KEYPAD,MOMENTARYSWITCH,RELAY,SELECTORSWITCH,STARTER,START_AND_STOP_EQUIPMENT,SWITCHDISCONNECTOR,TOGGLESWITCH,USERDEFINED,NOTDEFINED
+E IFCSYSTEM IFCGROUP 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s?
+E IFCSYSTEMFURNITUREELEMENT IFCFURNISHINGELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCSYSTEMFURNITUREELEMENTTYPE IFCFURNISHINGELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e?
+N IFCSYSTEMFURNITUREELEMENTTYPEENUM PANEL,SUBRACK,WORKSURFACE,USERDEFINED,NOTDEFINED
+E IFCTSHAPEPROFILEDEF IFCPARAMETERIZEDPROFILEDEF 0 ProfileType:e ProfileName:s? Position:n? Depth:r FlangeWidth:r WebThickness:r FlangeThickness:r FilletRadius:r? FlangeEdgeRadius:r? WebEdgeRadius:r? WebSlope:r? FlangeSlope:r?
+E IFCTABLE - 0 Name:s? Rows:a? Columns:a?
+E IFCTABLECOLUMN - 0 Identifier:s? Name:s? Description:s? Unit:n? ReferencePath:n?
+E IFCTABLEROW - 0 RowCells:a? IsHeading:b?
+E IFCTANK IFCFLOWSTORAGEDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCTANKTYPE IFCFLOWSTORAGEDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCTANKTYPEENUM BASIN,BREAKPRESSURE,EXPANSION,FEEDANDEXPANSION,OILRETENTIONTRAY,PRESSUREVESSEL,STORAGE,VESSEL,USERDEFINED,NOTDEFINED
+E IFCTASK IFCPROCESS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s? LongDescription:s? Status:s? WorkMethod:s? IsMilestone:b Priority:i? TaskTime:n? PredefinedType:e?
+N IFCTASKDURATIONENUM ELAPSEDTIME,WORKTIME,NOTDEFINED
+E IFCTASKTIME IFCSCHEDULINGTIME 0 Name:s? DataOrigin:e? UserDefinedDataOrigin:s? DurationType:e? ScheduleDuration:s? ScheduleStart:s? ScheduleFinish:s? EarlyStart:s? EarlyFinish:s? LateStart:s? LateFinish:s? FreeFloat:s? TotalFloat:s? IsCritical:b? StatusTime:s? ActualDuration:s? ActualStart:s? ActualFinish:s? RemainingTime:s? Completion:r?
+E IFCTASKTIMERECURRING IFCTASKTIME 0 Name:s? DataOrigin:e? UserDefinedDataOrigin:s? DurationType:e? ScheduleDuration:s? ScheduleStart:s? ScheduleFinish:s? EarlyStart:s? EarlyFinish:s? LateStart:s? LateFinish:s? FreeFloat:s? TotalFloat:s? IsCritical:b? StatusTime:s? ActualDuration:s? ActualStart:s? ActualFinish:s? RemainingTime:s? Completion:r? Recurrence:n
+E IFCTASKTYPE IFCTYPEPROCESS 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? Identification:s? LongDescription:s? ProcessType:s? PredefinedType:e WorkMethod:s?
+N IFCTASKTYPEENUM ADJUSTMENT,ATTENDANCE,CALIBRATION,CONSTRUCTION,DEMOLITION,DISMANTLE,DISPOSAL,EMERGENCY,INSPECTION,INSTALLATION,LOGISTIC,MAINTENANCE,MOVE,OPERATION,REMOVAL,RENOVATION,SAFETY,SHUTDOWN,STARTUP,TESTING,TROUBLESHOOTING,USERDEFINED,NOTDEFINED
+E IFCTELECOMADDRESS IFCADDRESS 0 Purpose:e? Description:s? UserDefinedPurpose:s? TelephoneNumbers:a? FacsimileNumbers:a? PagerNumber:s? ElectronicMailAddresses:a? WWWHomePageURL:s? MessagingIDs:a?
+T IFCTEMPERATUREGRADIENTMEASURE r
+T IFCTEMPERATURERATEOFCHANGEMEASURE r
+E IFCTENDON IFCREINFORCINGELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? SteelGrade:s? PredefinedType:e? NominalDiameter:r? CrossSectionArea:r? TensionForce:r? PreStress:r? FrictionCoefficient:r? AnchorageSlip:r? MinCurvatureRadius:r?
+E IFCTENDONANCHOR IFCREINFORCINGELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? SteelGrade:s? PredefinedType:e?
+E IFCTENDONANCHORTYPE IFCREINFORCINGELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCTENDONANCHORTYPEENUM COUPLER,FIXED_END,TENSIONING_END,USERDEFINED,NOTDEFINED
+E IFCTENDONCONDUIT IFCREINFORCINGELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? SteelGrade:s? PredefinedType:e?
+E IFCTENDONCONDUITTYPE IFCREINFORCINGELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCTENDONCONDUITTYPEENUM COUPLER,DIABOLO,DUCT,GROUTING_DUCT,TRUMPET,USERDEFINED,NOTDEFINED
+E IFCTENDONTYPE IFCREINFORCINGELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e NominalDiameter:r? CrossSectionArea:r? SheathDiameter:r?
+N IFCTENDONTYPEENUM BAR,COATED,STRAND,WIRE,USERDEFINED,NOTDEFINED
+E IFCTESSELLATEDFACESET IFCTESSELLATEDITEM 1 Coordinates:n
+E IFCTESSELLATEDITEM IFCGEOMETRICREPRESENTATIONITEM 1
+T IFCTEXT s
+T IFCTEXTALIGNMENT s
+T IFCTEXTDECORATION s
+T IFCTEXTFONTNAME s
+E IFCTEXTLITERAL IFCGEOMETRICREPRESENTATIONITEM 0 Literal:s Placement:n Path:e
+E IFCTEXTLITERALWITHEXTENT IFCTEXTLITERAL 0 Literal:s Placement:n Path:e Extent:n BoxAlignment:s
+N IFCTEXTPATH DOWN,LEFT,RIGHT,UP
+E IFCTEXTSTYLE IFCPRESENTATIONSTYLE 0 Name:s? TextCharacterAppearance:n? TextStyle:n? TextFontStyle:n ModelOrDraughting:b?
+E IFCTEXTSTYLEFONTMODEL IFCPREDEFINEDTEXTFONT 0 Name:s FontFamily:a FontStyle:s? FontVariant:s? FontWeight:s? FontSize:n
+E IFCTEXTSTYLEFORDEFINEDFONT IFCPRESENTATIONITEM 0 Colour:n BackgroundColour:n?
+E IFCTEXTSTYLETEXTMODEL IFCPRESENTATIONITEM 0 TextIndent:n? TextAlign:s? TextDecoration:s? LetterSpacing:n? WordSpacing:n? TextTransform:s? LineHeight:n?
+T IFCTEXTTRANSFORMATION s
+E IFCTEXTURECOORDINATE IFCPRESENTATIONITEM 1 Maps:a
+E IFCTEXTURECOORDINATEGENERATOR IFCTEXTURECOORDINATE 0 Maps:a Mode:s Parameter:a?
+E IFCTEXTURECOORDINATEINDICES - 0 TexCoordIndex:a TexCoordsOf:n
+E IFCTEXTURECOORDINATEINDICESWITHVOIDS IFCTEXTURECOORDINATEINDICES 0 TexCoordIndex:a TexCoordsOf:n InnerTexCoordIndices:a
+E IFCTEXTUREMAP IFCTEXTURECOORDINATE 0 Maps:a Vertices:a MappedTo:n
+E IFCTEXTUREVERTEX IFCPRESENTATIONITEM 0 Coordinates:a
+E IFCTEXTUREVERTEXLIST IFCPRESENTATIONITEM 0 TexCoordsList:a
+T IFCTHERMALADMITTANCEMEASURE r
+T IFCTHERMALCONDUCTIVITYMEASURE r
+T IFCTHERMALEXPANSIONCOEFFICIENTMEASURE r
+T IFCTHERMALRESISTANCEMEASURE r
+T IFCTHERMALTRANSMITTANCEMEASURE r
+T IFCTHERMODYNAMICTEMPERATUREMEASURE r
+E IFCTHIRDORDERPOLYNOMIALSPIRAL IFCSPIRAL 0 Position:n CubicTerm:r QuadraticTerm:r? LinearTerm:r? ConstantTerm:r?
+T IFCTIME s
+T IFCTIMEMEASURE r
+E IFCTIMEPERIOD - 0 StartTime:s EndTime:s
+E IFCTIMESERIES - 1 Name:s Description:s? StartTime:s EndTime:s TimeSeriesDataType:e DataOrigin:e UserDefinedDataOrigin:s? Unit:n?
+N IFCTIMESERIESDATATYPEENUM CONTINUOUS,DISCRETE,DISCRETEBINARY,PIECEWISEBINARY,PIECEWISECONSTANT,PIECEWISECONTINUOUS,NOTDEFINED
+E IFCTIMESERIESVALUE - 0 ListValues:a
+T IFCTIMESTAMP i
+E IFCTOPOLOGICALREPRESENTATIONITEM IFCREPRESENTATIONITEM 1
+E IFCTOPOLOGYREPRESENTATION IFCSHAPEMODEL 0 ContextOfItems:n RepresentationIdentifier:s? RepresentationType:s? Items:a
+E IFCTOROIDALSURFACE IFCELEMENTARYSURFACE 0 Position:n MajorRadius:r MinorRadius:r
+T IFCTORQUEMEASURE r
+E IFCTRACKELEMENT IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCTRACKELEMENTTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCTRACKELEMENTTYPEENUM BLOCKINGDEVICE,DERAILER,FROG,HALF_SET_OF_BLADES,SLEEPER,SPEEDREGULATOR,TRACKENDOFALIGNMENT,VEHICLESTOP,USERDEFINED,NOTDEFINED
+E IFCTRANSFORMER IFCENERGYCONVERSIONDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCTRANSFORMERTYPE IFCENERGYCONVERSIONDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCTRANSFORMERTYPEENUM CHOPPER,COMBINED,CURRENT,FREQUENCY,INVERTER,RECTIFIER,VOLTAGE,USERDEFINED,NOTDEFINED
+N IFCTRANSITIONCODE CONTINUOUS,CONTSAMEGRADIENT,CONTSAMEGRADIENTSAMECURVATURE,DISCONTINUOUS
+E IFCTRANSPORTELEMENT IFCTRANSPORTATIONDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCTRANSPORTELEMENTTYPE IFCTRANSPORTATIONDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCTRANSPORTELEMENTTYPEENUM CRANEWAY,ELEVATOR,ESCALATOR,HAULINGGEAR,LIFTINGGEAR,MOVINGWALKWAY,USERDEFINED,NOTDEFINED
+E IFCTRANSPORTATIONDEVICE IFCELEMENT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s?
+E IFCTRANSPORTATIONDEVICETYPE IFCELEMENTTYPE 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s?
+E IFCTRAPEZIUMPROFILEDEF IFCPARAMETERIZEDPROFILEDEF 0 ProfileType:e ProfileName:s? Position:n? BottomXDim:r TopXDim:r YDim:r TopXOffset:r
+E IFCTRIANGULATEDFACESET IFCTESSELLATEDFACESET 0 Coordinates:n Normals:a? Closed:b? CoordIndex:a PnIndex:a?
+E IFCTRIANGULATEDIRREGULARNETWORK IFCTRIANGULATEDFACESET 0 Coordinates:n Normals:a? Closed:b? CoordIndex:a PnIndex:a? Flags:a
+E IFCTRIMMEDCURVE IFCBOUNDEDCURVE 0 BasisCurve:n Trim1:a Trim2:a SenseAgreement:b MasterRepresentation:e
+N IFCTRIMMINGPREFERENCE CARTESIAN,PARAMETER,UNSPECIFIED
+E IFCTUBEBUNDLE IFCENERGYCONVERSIONDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCTUBEBUNDLETYPE IFCENERGYCONVERSIONDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCTUBEBUNDLETYPEENUM FINNED,USERDEFINED,NOTDEFINED
+E IFCTYPEOBJECT IFCOBJECTDEFINITION 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a?
+E IFCTYPEPROCESS IFCTYPEOBJECT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? Identification:s? LongDescription:s? ProcessType:s?
+E IFCTYPEPRODUCT IFCTYPEOBJECT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s?
+E IFCTYPERESOURCE IFCTYPEOBJECT 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? Identification:s? LongDescription:s? ResourceType:s?
+T IFCURIREFERENCE s
+E IFCUSHAPEPROFILEDEF IFCPARAMETERIZEDPROFILEDEF 0 ProfileType:e ProfileName:s? Position:n? Depth:r FlangeWidth:r WebThickness:r FlangeThickness:r FilletRadius:r? EdgeRadius:r? FlangeSlope:r?
+E IFCUNITASSIGNMENT - 0 Units:a
+N IFCUNITENUM ABSORBEDDOSEUNIT,AMOUNTOFSUBSTANCEUNIT,AREAUNIT,DOSEEQUIVALENTUNIT,ELECTRICCAPACITANCEUNIT,ELECTRICCHARGEUNIT,ELECTRICCONDUCTANCEUNIT,ELECTRICCURRENTUNIT,ELECTRICRESISTANCEUNIT,ELECTRICVOLTAGEUNIT,ENERGYUNIT,FORCEUNIT,FREQUENCYUNIT,ILLUMINANCEUNIT,INDUCTANCEUNIT,LENGTHUNIT,LUMINOUSFLUXUNIT,LUMINOUSINTENSITYUNIT,MAGNETICFLUXDENSITYUNIT,MAGNETICFLUXUNIT,MASSUNIT,PLANEANGLEUNIT,POWERUNIT,PRESSUREUNIT,RADIOACTIVITYUNIT,SOLIDANGLEUNIT,THERMODYNAMICTEMPERATUREUNIT,TIMEUNIT,VOLUMEUNIT,USERDEFINED
+E IFCUNITARYCONTROLELEMENT IFCDISTRIBUTIONCONTROLELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCUNITARYCONTROLELEMENTTYPE IFCDISTRIBUTIONCONTROLELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCUNITARYCONTROLELEMENTTYPEENUM ALARMPANEL,BASESTATIONCONTROLLER,COMBINED,CONTROLPANEL,GASDETECTIONPANEL,HUMIDISTAT,INDICATORPANEL,MIMICPANEL,THERMOSTAT,WEATHERSTATION,USERDEFINED,NOTDEFINED
+E IFCUNITARYEQUIPMENT IFCENERGYCONVERSIONDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCUNITARYEQUIPMENTTYPE IFCENERGYCONVERSIONDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCUNITARYEQUIPMENTTYPEENUM AIRCONDITIONINGUNIT,AIRHANDLER,DEHUMIDIFIER,ROOFTOPUNIT,SPLITSYSTEM,USERDEFINED,NOTDEFINED
+E IFCVALVE IFCFLOWCONTROLLER 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCVALVETYPE IFCFLOWCONTROLLERTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCVALVETYPEENUM AIRRELEASE,ANTIVACUUM,CHANGEOVER,CHECK,COMMISSIONING,DIVERTING,DOUBLECHECK,DOUBLEREGULATING,DRAWOFFCOCK,FAUCET,FLUSHING,GASCOCK,GASTAP,ISOLATING,MIXING,PRESSUREREDUCING,PRESSURERELIEF,REGULATING,SAFETYCUTOFF,STEAMTRAP,STOPCOCK,USERDEFINED,NOTDEFINED
+T IFCVAPORPERMEABILITYMEASURE r
+E IFCVECTOR IFCGEOMETRICREPRESENTATIONITEM 0 Orientation:n Magnitude:r
+E IFCVEHICLE IFCTRANSPORTATIONDEVICE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCVEHICLETYPE IFCTRANSPORTATIONDEVICETYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCVEHICLETYPEENUM CARGO,ROLLINGSTOCK,VEHICLE,VEHICLEAIR,VEHICLEMARINE,VEHICLETRACKED,VEHICLEWHEELED,USERDEFINED,NOTDEFINED
+E IFCVERTEX IFCTOPOLOGICALREPRESENTATIONITEM 0
+E IFCVERTEXLOOP IFCLOOP 0 LoopVertex:n
+E IFCVERTEXPOINT IFCVERTEX 0 VertexGeometry:n
+E IFCVIBRATIONDAMPER IFCELEMENTCOMPONENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCVIBRATIONDAMPERTYPE IFCELEMENTCOMPONENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCVIBRATIONDAMPERTYPEENUM AXIAL_YIELD,BENDING_YIELD,FRICTION,RUBBER,SHEAR_YIELD,VISCOUS,USERDEFINED,NOTDEFINED
+E IFCVIBRATIONISOLATOR IFCELEMENTCOMPONENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCVIBRATIONISOLATORTYPE IFCELEMENTCOMPONENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCVIBRATIONISOLATORTYPEENUM BASE,COMPRESSION,SPRING,USERDEFINED,NOTDEFINED
+E IFCVIRTUALELEMENT IFCELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+N IFCVIRTUALELEMENTTYPEENUM BOUNDARY,CLEARANCE,PROVISIONFORVOID,USERDEFINED,NOTDEFINED
+E IFCVIRTUALGRIDINTERSECTION - 0 IntersectingAxes:a OffsetDistances:a
+E IFCVOIDINGFEATURE IFCFEATUREELEMENTSUBTRACTION 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+N IFCVOIDINGFEATURETYPEENUM CHAMFER,CUTOUT,EDGE,HOLE,MITER,NOTCH,USERDEFINED,NOTDEFINED
+T IFCVOLUMEMEASURE r
+T IFCVOLUMETRICFLOWRATEMEASURE r
+E IFCWALL IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCWALLSTANDARDCASE IFCWALL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCWALLTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCWALLTYPEENUM ELEMENTEDWALL,MOVABLE,PARAPET,PARTITIONING,PLUMBINGWALL,POLYGONAL,RETAININGWALL,SHEAR,SOLIDWALL,STANDARD,WAVEWALL,USERDEFINED,NOTDEFINED
+T IFCWARPINGCONSTANTMEASURE r
+T IFCWARPINGMOMENTMEASURE r
+E IFCWASTETERMINAL IFCFLOWTERMINAL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? PredefinedType:e?
+E IFCWASTETERMINALTYPE IFCFLOWTERMINALTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e
+N IFCWASTETERMINALTYPEENUM FLOORTRAP,FLOORWASTE,GULLYSUMP,GULLYTRAP,ROOFDRAIN,WASTEDISPOSALUNIT,WASTETRAP,USERDEFINED,NOTDEFINED
+E IFCWELLKNOWNTEXT - 0 WellKnownText:s CoordinateReferenceSystem:n
+T IFCWELLKNOWNTEXTLITERAL s
+E IFCWINDOW IFCBUILTELEMENT 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? ObjectPlacement:n? Representation:n? Tag:s? OverallHeight:r? OverallWidth:r? PredefinedType:e? PartitioningType:e? UserDefinedPartitioningType:s?
+E IFCWINDOWLININGPROPERTIES IFCPREDEFINEDPROPERTYSET 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? LiningDepth:r? LiningThickness:r? TransomThickness:r? MullionThickness:r? FirstTransomOffset:r? SecondTransomOffset:r? FirstMullionOffset:r? SecondMullionOffset:r? ShapeAspectStyle:n? LiningOffset:r? LiningToPanelOffsetX:r? LiningToPanelOffsetY:r?
+N IFCWINDOWPANELOPERATIONENUM BOTTOMHUNG,FIXEDCASEMENT,OTHEROPERATION,PIVOTHORIZONTAL,PIVOTVERTICAL,REMOVABLECASEMENT,SIDEHUNGLEFTHAND,SIDEHUNGRIGHTHAND,SLIDINGHORIZONTAL,SLIDINGVERTICAL,TILTANDTURNLEFTHAND,TILTANDTURNRIGHTHAND,TOPHUNG,NOTDEFINED
+N IFCWINDOWPANELPOSITIONENUM BOTTOM,LEFT,MIDDLE,RIGHT,TOP,NOTDEFINED
+E IFCWINDOWPANELPROPERTIES IFCPREDEFINEDPROPERTYSET 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? OperationType:e PanelPosition:e FrameDepth:r? FrameThickness:r? ShapeAspectStyle:n?
+E IFCWINDOWTYPE IFCBUILTELEMENTTYPE 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ApplicableOccurrence:s? HasPropertySets:a? RepresentationMaps:a? Tag:s? ElementType:s? PredefinedType:e PartitioningType:e ParameterTakesPrecedence:b? UserDefinedPartitioningType:s?
+N IFCWINDOWTYPEENUM LIGHTDOME,SKYLIGHT,WINDOW,USERDEFINED,NOTDEFINED
+N IFCWINDOWTYPEPARTITIONINGENUM DOUBLE_PANEL_HORIZONTAL,DOUBLE_PANEL_VERTICAL,SINGLE_PANEL,TRIPLE_PANEL_BOTTOM,TRIPLE_PANEL_HORIZONTAL,TRIPLE_PANEL_LEFT,TRIPLE_PANEL_RIGHT,TRIPLE_PANEL_TOP,TRIPLE_PANEL_VERTICAL,USERDEFINED,NOTDEFINED
+E IFCWORKCALENDAR IFCCONTROL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s? WorkingTimes:a? ExceptionTimes:a? PredefinedType:e?
+N IFCWORKCALENDARTYPEENUM FIRSTSHIFT,SECONDSHIFT,THIRDSHIFT,USERDEFINED,NOTDEFINED
+E IFCWORKCONTROL IFCCONTROL 1 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s? CreationDate:s Creators:a? Purpose:s? Duration:s? TotalFloat:s? StartTime:s FinishTime:s?
+E IFCWORKPLAN IFCWORKCONTROL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s? CreationDate:s Creators:a? Purpose:s? Duration:s? TotalFloat:s? StartTime:s FinishTime:s? PredefinedType:e?
+N IFCWORKPLANTYPEENUM ACTUAL,BASELINE,PLANNED,USERDEFINED,NOTDEFINED
+E IFCWORKSCHEDULE IFCWORKCONTROL 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? Identification:s? CreationDate:s Creators:a? Purpose:s? Duration:s? TotalFloat:s? StartTime:s FinishTime:s? PredefinedType:e?
+N IFCWORKSCHEDULETYPEENUM ACTUAL,BASELINE,PLANNED,USERDEFINED,NOTDEFINED
+E IFCWORKTIME IFCSCHEDULINGTIME 0 Name:s? DataOrigin:e? UserDefinedDataOrigin:s? RecurrencePattern:n? StartDate:s? FinishDate:s?
+E IFCZSHAPEPROFILEDEF IFCPARAMETERIZEDPROFILEDEF 0 ProfileType:e ProfileName:s? Position:n? Depth:r FlangeWidth:r WebThickness:r FlangeThickness:r FilletRadius:r? EdgeRadius:r?
+E IFCZONE IFCSYSTEM 0 GlobalId:s OwnerHistory:n? Name:s? Description:s? ObjectType:s? LongName:s?

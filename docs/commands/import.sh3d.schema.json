@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Importe un projet .sh3d dans un nouveau document : niveaux, murs, pièces, portes, fenêtres et meubles (objet le plus proche de la bibliothèque ou boîte).",
+  "errors": [
+    "command_not_found",
+    "file_not_found",
+    "invalid_input",
+    "invalid_sh3d",
+    "io_error"
+  ],
+  "input": {
+    "$defs": {
+      "FurnitureMode": {
+        "description": "Traitement des meubles.",
+        "oneOf": [
+          {
+            "const": "match",
+            "description": "Objet de la bibliothèque le plus proche, sinon une boîte.",
+            "type": "string"
+          },
+          {
+            "const": "box",
+            "description": "Une boîte aux mêmes dimensions pour chaque meuble.",
+            "type": "string"
+          },
+          {
+            "const": "skip",
+            "description": "Meubles ignorés.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "furniture": {
+        "$ref": "#/$defs/FurnitureMode",
+        "default": "match",
+        "x-plancraft-mode": "simple"
+      },
+      "name": {
+        "default": null,
+        "description": "Nom du projet créé ; absent : celui du fichier, sinon le nom du fichier.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "path": {
+        "description": "Fichier `.sh3d` lu.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "path"
+    ],
+    "title": "ImportInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$defs": {
+      "FurnitureReport": {
+        "properties": {
+          "boxed": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "matched": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "skipped": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "matched",
+          "boxed",
+          "skipped"
+        ],
+        "type": "object"
+      },
+      "ImportReport": {
+        "properties": {
+          "furniture": {
+            "$ref": "#/$defs/FurnitureReport"
+          },
+          "ignored": {
+            "additionalProperties": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "description": "Éléments non repris : murs nuls, portes et fenêtres sans mur, et éléments du fichier sans\néquivalent (lignes, cotes, textes, caméras…), par nom.",
+            "type": "object"
+          },
+          "levels": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "openings": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rooms": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "walls": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "levels",
+          "walls",
+          "rooms",
+          "openings",
+          "furniture",
+          "ignored"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "doc": {
+        "description": "Document créé.",
+        "type": "string"
+      },
+      "report": {
+        "$ref": "#/$defs/ImportReport"
+      }
+    },
+    "required": [
+      "doc",
+      "report"
+    ],
+    "title": "ImportOutput",
+    "type": "object"
+  },
+  "title": "import.sh3d"
+}

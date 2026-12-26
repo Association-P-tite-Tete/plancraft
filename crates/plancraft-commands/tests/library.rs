@@ -501,3 +501,89 @@ fn niveau_supprime_puis_retabli() {
     let e = t.exec("level.delete", json!({"level_id": l0})).unwrap_err();
     assert_eq!(e.code, "level_not_empty");
 }
+
+/// S22.9 : bibliothèque multilingue (tableau « Vérification »).
+mod s22_9 {
+    use super::*;
+
+    fn found<'a>(out: &'a Value, id: &str) -> &'a Value {
+        out["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["item_id"] == id)
+            .unwrap_or_else(|| panic!("{id} absent : {out}"))
+    }
+
+    /// REQ-01 : nom, mots-clés et description en français et en anglais.
+    #[test]
+    fn req01_metadonnees_par_langue() {
+        for lang in library::LANGUAGES {
+            for key in [
+                library::name_key("bathtub-170"),
+                library::keywords_key("bathtub-170"),
+                library::description_key("bathtub-170"),
+            ] {
+                assert!(plancraft_i18n::has_key(lang, &key), "{key} en {lang}");
+            }
+        }
+        let en = query(
+            "library.list",
+            json!({"language": "en", "category": "bathroom"}),
+        );
+        let bath = found(&en, "bathtub-170");
+        assert!(bath["description"].as_str().unwrap().contains("1700"));
+    }
+
+    /// REQ-02 : nom affiché dans la langue de l'interface.
+    #[test]
+    fn req02_affichage() {
+        let en = query(
+            "library.search",
+            json!({"query": "baignoire", "lang": "en"}),
+        );
+        assert_eq!(found(&en, "bathtub-170")["name"], "Bathtub 170 × 75");
+    }
+
+    /// REQ-03 : « bathtub » en interface française trouve la baignoire, nom en français.
+    #[test]
+    fn req03_recherche_toutes_langues() {
+        let out = query("library.search", json!({"query": "bathtub", "lang": "fr"}));
+        let bath = found(&out, "bathtub-170");
+        assert_eq!(bath["name"], "Baignoire 170 × 75");
+        assert_eq!(bath["matched_lang"], "en");
+        let out = query(
+            "library.search",
+            json!({"query": "baignoire", "lang": "fr"}),
+        );
+        assert_eq!(found(&out, "bathtub-170")["matched_lang"], "fr");
+        // Catégorie.
+        let none = query(
+            "library.search",
+            json!({"query": "bathtub", "lang": "fr", "category": "kitchen"}),
+        );
+        assert!(ids(&none).is_empty());
+    }
+
+    /// REQ-04 : « evier » trouve « Évier ».
+    #[test]
+    fn req04_accents() {
+        let out = query("library.search", json!({"query": "evier", "lang": "fr"}));
+        let items = out["items"].as_array().unwrap();
+        assert!(!items.is_empty());
+        assert_eq!(found(&out, "kitchen-sink-cabinet")["name"], "Meuble évier");
+        assert!(items.iter().all(|i| i["matched_lang"] == "fr"));
+    }
+
+    /// REQ-05 : un objet sans nom anglais fait échouer le contrôle du catalogue (CI).
+    #[test]
+    fn req05_completude() {
+        assert_eq!(library::check_catalog(), Vec::<String>::new());
+        assert!(library::LANGUAGES.contains(&"en"));
+        let missing = library::catalog()
+            .iter()
+            .filter(|i| !plancraft_i18n::has_key("en", &library::name_key(&i.id)))
+            .count();
+        assert_eq!(missing, 0);
+    }
+}

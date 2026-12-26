@@ -2,7 +2,7 @@
   // Journal des commandes (S14.1/REQ-04) : chaque commande, son origine (interface ou
   // assistant) et son issue ; liste virtualisée (REQ-13).
   import { api } from "./lib/api.js";
-  import VirtualList from "./VirtualList.svelte";
+  import VirtualList from "../../../shared/ui/VirtualList.svelte";
 
   let { total, t, height = 0 } = $props();
 </script>
@@ -18,8 +18,8 @@
 
 <style>
   .seq { color: var(--muted); width: 3.5em; flex: none; font-variant-numeric: tabular-nums; }
-  code { font-size: 12px; }
-  .origin { margin-left: 8px; font-size: 11px; color: var(--muted); }
+  code { font-size: 0.923rem; }
+  .origin { margin-left: 8px; font-size: 0.846rem; color: var(--muted); }
   .origin.mcp { color: var(--ok); }
-  .err { margin-left: 8px; color: var(--warn); font-size: 11px; }
+  .err { margin-left: 8px; color: var(--warn); font-size: 0.846rem; }
 </style>

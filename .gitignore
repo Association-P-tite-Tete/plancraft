@@ -6,6 +6,9 @@
 # WebAssembly / web
 /apps/web/pkg/
 /apps/web/dist/
+/apps/web/test-results/
+/apps/web/playwright-report/
+# Captures du guide utilisateur, produites par la CI (S25.5)
 node_modules/
 .pnpm-store/
 *.wasm.map

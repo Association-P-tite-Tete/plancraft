@@ -1,5 +1,7 @@
 //! Toitures simples (S15.4) : `roof.generate`, `roof.update`, `roof.delete`, `roof.restore`,
-//! `roof.list`.
+//! `roof.list` ; toitures par pans (S15.1) : `roof.edge.set`, `roof.plane.update`,
+//! `dormer.create`, `dormer.update`, `dormer.delete`, `roof_window.place`, `roof_window.delete` ;
+//! toiture en vue plan (S15.5) : `roof.pick`, `roof.handles`.
 //!
 //! Une toiture à deux ou quatre pans couvre le contour extérieur des murs d'un niveau. Seuls ses
 //! paramètres sont enregistrés (forme, pente, direction du faîtage, débords, épaisseur, hauteur
@@ -10,13 +12,24 @@
 //!
 //! `roof.list` donne aussi les plans de plafond rampant dérivés de la sous-face, à passer tels
 //! quels à `ceiling.set` (REQ-10, S04.4).
+//!
+//! Côtés et pans (S15.1) : les côtés du contour se numérotent depuis le sommet le plus bas puis
+//! le plus à gauche, dans le sens trigonométrique ; le pan `plane_id` est celui que porte le côté
+//! de même numéro. Le premier réglage par côté (`roof.edge.set`, `roof.plane.update`) fait suivre
+//! à la toiture le vrai contour des murs (plan en L ou en T), chaque côté gardant son type par
+//! défaut.
 
-use plancraft_geom::roof::{compute, RoofError, RoofGeometry};
-use plancraft_model::{CeilingPlane, Level, Project, ProjectId, Roof, RoofShape};
+use plancraft_geom::roof::{compute, default_edges, RoofError, RoofGeometry};
+use plancraft_geom::roof_skeleton::ArcKind;
+use plancraft_model::{
+    CeilingPlane, Dormer, DormerKind, Level, Project, ProjectId, Roof, RoofEdge, RoofEdgeKind,
+    RoofShape, RoofWindow,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::command::Example;
 use crate::file::Nothing;
 use crate::project::Workspace;
 use crate::wall::{invalid, level_not_found};
@@ -33,17 +46,24 @@ pub const DEFAULT_THICKNESS: f64 = 250.0;
 /// Pente admise, en degrés.
 const PITCH_RANGE: std::ops::RangeInclusive<f64> = 1.0..=80.0;
 
-fn roof_not_found(id: ProjectId) -> CommandError {
+pub(crate) fn roof_not_found(id: ProjectId) -> CommandError {
     CommandError::new("roof_not_found")
         .param("roof_id", id.to_string())
         .at("/roof_id")
+}
+
+/// Aucun toit dans le projet (S24.23).
+pub(crate) fn no_roof(path: &str) -> CommandError {
+    CommandError::new("roof_not_found")
+        .param("roof_id", "none")
+        .at(path)
 }
 
 fn no_exterior_walls(level: ProjectId) -> CommandError {
     CommandError::new("no_exterior_walls").param("level_id", level.to_string())
 }
 
-fn find(p: &Project, id: ProjectId) -> Option<(usize, usize)> {
+pub(crate) fn find(p: &Project, id: ProjectId) -> Option<(usize, usize)> {
     p.levels
         .iter()
         .enumerate()
@@ -87,23 +107,60 @@ fn check(command: &str, r: &Roof) -> Result<(), CommandError> {
     Ok(())
 }
 
-fn geometry(p: &Project, level: &Level, r: &Roof) -> Result<RoofGeometry, CommandError> {
+pub(crate) fn geometry(p: &Project, level: &Level, r: &Roof) -> Result<RoofGeometry, CommandError> {
     compute(p, level, r).map_err(|e| match e {
         RoofError::NoExteriorWalls => no_exterior_walls(level.id),
     })
 }
 
-/// Avertissements d'une toiture calculée : `roof_simplified` si le contour n'est pas un
-/// rectangle (REQ-08).
-fn warnings(g: &RoofGeometry) -> Vec<String> {
+/// Avertissements d'une toiture calculée : `roof_simplified` si elle est posée sur le rectangle
+/// englobant (S15.4/REQ-08), avec `roof_sides_ignored` si elle avait des réglages par côté ;
+/// lucarnes et fenêtres écartées (hors de leur pan après un changement des murs ou des pans).
+fn warnings(g: &RoofGeometry, r: &Roof) -> Vec<String> {
+    let mut w: Vec<String> = Vec::new();
     if g.simplified {
-        vec!["roof_simplified".into()]
-    } else {
-        Vec::new()
+        w.push("roof_simplified".into());
+        if !r.edges.is_empty() {
+            w.push("roof_sides_ignored".into());
+        }
     }
+    if g.dormers.len() < r.dormers.len() {
+        w.push("dormer_out_of_plane".into());
+    }
+    if g.windows.len() < r.windows.len() {
+        w.push("opening_out_of_plane".into());
+    }
+    w
 }
 
-fn restore_inverse(doc: String, level: &Level) -> Inverse {
+/// Toiture dont le dessin s'écarte des réglages, à signaler dans l'interface.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct RoofNotice {
+    pub roof_id: ProjectId,
+    pub level_name: String,
+    /// Mêmes codes que `computed.warnings` de `roof.list`, jamais vide.
+    pub warnings: Vec<String>,
+}
+
+/// Toitures du projet qui ont un avertissement, du premier niveau au dernier.
+pub fn notices(p: &Project) -> Vec<RoofNotice> {
+    let roofs = p
+        .levels
+        .iter()
+        .flat_map(|l| l.roofs.iter().map(move |r| (l, r)));
+    roofs
+        .filter_map(|(l, r)| {
+            let warnings = warnings(&compute(p, l, r).ok()?, r);
+            (!warnings.is_empty()).then(|| RoofNotice {
+                roof_id: r.id,
+                level_name: l.name.clone(),
+                warnings,
+            })
+        })
+        .collect()
+}
+
+pub(crate) fn restore_inverse(doc: String, level: &Level) -> Inverse {
     Inverse::new(
         RoofRestore::NAME,
         RestoreInput {
@@ -119,7 +176,9 @@ fn restore_inverse(doc: String, level: &Level) -> Inverse {
 pub struct RoofOutput {
     pub roof_id: ProjectId,
     /// `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant
-    /// orienté.
+    /// orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ;
+    /// `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas
+    /// dessinée.
     pub warnings: Vec<String>,
 }
 
@@ -203,16 +262,21 @@ impl Mutation<Workspace> for RoofGenerate {
             verge_overhang: input.verge_overhang.unwrap_or(DEFAULT_VERGE),
             thickness: input.thickness.unwrap_or(DEFAULT_THICKNESS),
             base_height: input.base_height,
+            edges: Vec::new(),
+            dormers: Vec::new(),
+            windows: Vec::new(),
+            framing: None,
         };
         check(Self::NAME, &roof)?;
         let g = geometry(p, &p.levels[li], &roof)?;
+        let warnings = warnings(&g, &roof);
         let level = &mut p.levels[li];
         let inverse = restore_inverse(input.doc, level);
         level.roofs.push(roof);
         Ok(Done {
             output: RoofOutput {
                 roof_id: id,
-                warnings: warnings(&g),
+                warnings,
             },
             inverse,
         })
@@ -304,13 +368,14 @@ impl Mutation<Workspace> for RoofUpdate {
         r.base_height = input.base_height.or(r.base_height);
         check(Self::NAME, &r)?;
         let g = geometry(p, &p.levels[li], &r)?;
+        let warnings = warnings(&g, &r);
         let level = &mut p.levels[li];
         let inverse = restore_inverse(input.doc, level);
         level.roofs[ri] = r;
         Ok(Done {
             output: RoofOutput {
                 roof_id: input.roof_id,
-                warnings: warnings(&g),
+                warnings,
             },
             inverse,
         })
@@ -406,13 +471,52 @@ pub struct ListInput {
     pub level_id: Option<ProjectId>,
 }
 
-/// Pan calculé.
+/// Morceau plan du dessus d'un pan.
 #[derive(Debug, Serialize, JsonSchema)]
-pub struct ListedPan {
-    /// Contour du dessus en plan `[[x, y]…]`, sens trigonométrique.
+pub struct ListedPiece {
+    /// Contour en plan `[[x, y]…]`, sens trigonométrique.
     pub outline: Vec<[f64; 2]>,
     /// Altitudes du dessus aux sommets du contour, en mm.
     pub heights: Vec<f64>,
+}
+
+/// Pan calculé.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListedPan {
+    /// Numéro du côté qui porte le pan (`plane_id`).
+    pub plane_id: u32,
+    pub slope_deg: f64,
+    /// Morceaux du dessus, avant percement.
+    pub pieces: Vec<ListedPiece>,
+}
+
+/// Côté du contour.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListedEdge {
+    /// Segment sur la face extérieure des murs `[[x, y], [x, y]]`.
+    pub segment: [[f64; 2]; 2],
+    pub kind: RoofEdgeKind,
+    /// Pente du pan porté (sans objet pour un pignon), en degrés.
+    pub slope_deg: f64,
+    pub eave_overhang: f64,
+    pub verge_overhang: f64,
+}
+
+/// Ligne de toiture sur le dessus.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListedLine {
+    /// `ridge`, `hip`, `valley`, `rake` ou `eave`.
+    pub kind: ArcKind,
+    pub a: [f64; 3],
+    pub b: [f64; 3],
+}
+
+/// Lucarne ou fenêtre de toit calculée.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListedOpening {
+    pub id: ProjectId,
+    /// Emprise percée dans le pan, en plan.
+    pub footprint: Vec<[f64; 2]>,
 }
 
 /// Mur pignon prolongé.
@@ -430,7 +534,15 @@ pub struct ListedGable {
 pub struct RoofComputed {
     /// Rectangle couvert (faces extérieures des murs) : quatre coins, sens trigonométrique.
     pub rectangle: Vec<[f64; 2]>,
+    /// Côtés du contour porteur, numérotés comme `edge_index` et `plane_id`.
+    pub edges: Vec<ListedEdge>,
     pub pans: Vec<ListedPan>,
+    /// Faîtages, arêtiers, noues, rives et égouts.
+    pub lines: Vec<ListedLine>,
+    /// Lucarnes calculées (une lucarne hors de son pan est absente et signalée).
+    pub dormers: Vec<ListedOpening>,
+    /// Fenêtres de toit calculées.
+    pub windows: Vec<ListedOpening>,
     /// Faîtage `[[x, y, z], [x, y, z]]` sur le dessus des pans.
     pub ridge: [[f64; 3]; 2],
     /// Altitude de la sous-face au droit de la face extérieure des murs, en mm.
@@ -440,21 +552,88 @@ pub struct RoofComputed {
     pub gables: Vec<ListedGable>,
     /// Plans de plafond rampant dérivés de la sous-face (entrée `planes` de `ceiling.set`).
     pub ceiling_planes: Vec<CeilingPlane>,
-    /// `roof_simplified`.
+    /// Charpente calculée (S15.2), si la toiture en a une.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub framing: Option<ListedFraming>,
+    /// `roof_simplified`, `roof_sides_ignored`, `dormer_out_of_plane`, `opening_out_of_plane`.
+    pub warnings: Vec<String>,
+}
+
+/// Pièce de charpente calculée.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListedMember {
+    #[serde(rename = "type")]
+    pub kind: plancraft_geom::framing::MemberKind,
+    /// Axe `[x, y, z]`, en mm.
+    pub a: [f64; 3],
+    pub b: [f64; 3],
+    pub w_mm: f64,
+    pub h_mm: f64,
+    pub length_mm: f64,
+}
+
+/// Charpente calculée.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListedFraming {
+    pub framing_id: ProjectId,
+    pub members: Vec<ListedMember>,
+    /// `framing_not_sized` (toujours), `framing_partial`.
     pub warnings: Vec<String>,
 }
 
 impl RoofComputed {
-    fn of(g: &RoofGeometry, level: &Level) -> Self {
+    fn of(g: &RoofGeometry, level: &Level, r: &Roof) -> Self {
+        let opening = |id: ProjectId, footprint: &Vec<[f64; 2]>| ListedOpening {
+            id,
+            footprint: footprint.clone(),
+        };
         Self {
             rectangle: g.rect.corners().to_vec(),
+            edges: g
+                .outline
+                .iter()
+                .map(|e| ListedEdge {
+                    segment: [e.a, e.b],
+                    kind: e.kind,
+                    slope_deg: e.slope_deg,
+                    eave_overhang: e.eave_overhang,
+                    verge_overhang: e.verge_overhang,
+                })
+                .collect(),
             pans: g
                 .pans
                 .iter()
                 .map(|p| ListedPan {
-                    outline: p.outline.clone(),
-                    heights: p.outline.iter().map(|q| p.top(*q)).collect(),
+                    plane_id: p.edge as u32,
+                    slope_deg: p.slope_deg,
+                    pieces: p
+                        .pieces
+                        .iter()
+                        .map(|o| ListedPiece {
+                            outline: o.clone(),
+                            heights: o.iter().map(|q| p.top(*q)).collect(),
+                        })
+                        .collect(),
                 })
+                .collect(),
+            lines: g
+                .lines
+                .iter()
+                .map(|l| ListedLine {
+                    kind: l.kind,
+                    a: l.a,
+                    b: l.b,
+                })
+                .collect(),
+            dormers: g
+                .dormers
+                .iter()
+                .map(|d| opening(d.id, &d.footprint))
+                .collect(),
+            windows: g
+                .windows
+                .iter()
+                .map(|w| opening(w.id, &w.footprint))
                 .collect(),
             ridge: g.ridge,
             eave_z: g.eave_z,
@@ -469,7 +648,30 @@ impl RoofComputed {
                 })
                 .collect(),
             ceiling_planes: g.ceiling_planes(level),
-            warnings: warnings(g),
+            framing: r.framing.as_ref().map(|f| {
+                let fg = plancraft_geom::framing::compute(g, f);
+                let mut warnings = vec![crate::framing::NOT_SIZED.to_owned()];
+                if fg.partial {
+                    warnings.push("framing_partial".into());
+                }
+                ListedFraming {
+                    framing_id: f.id,
+                    members: fg
+                        .members
+                        .iter()
+                        .map(|m| ListedMember {
+                            kind: m.kind,
+                            a: m.a,
+                            b: m.b,
+                            w_mm: m.section.width,
+                            h_mm: m.section.height,
+                            length_mm: m.length(),
+                        })
+                        .collect(),
+                    warnings,
+                }
+            }),
+            warnings: warnings(g, r),
         }
     }
 }
@@ -523,11 +725,840 @@ impl Query<Workspace> for RoofList {
                     level_id: l.id,
                     roof: r.clone(),
                     error: g.as_ref().err().map(|e| e.code.to_string()),
-                    computed: g.ok().map(|g| RoofComputed::of(&g, l)),
+                    computed: g.ok().map(|g| RoofComputed::of(&g, l, r)),
                 });
             }
         }
         Ok(ListOutput { roofs })
+    }
+}
+
+// --- Toitures par pans (S15.1) ---------------------------------------------------------------
+
+/// Pente admise par pan, en degrés (0 exclu : pan plat hors périmètre).
+const SLOPE_MAX: f64 = 75.0;
+
+fn invalid_slope(path: &str) -> CommandError {
+    CommandError::new("invalid_slope").at(path)
+}
+
+fn edge_not_found(index: u32, path: &str) -> CommandError {
+    CommandError::new("edge_not_found")
+        .param("edge_index", index.to_string())
+        .at(path)
+}
+
+fn dormer_not_found(id: ProjectId) -> CommandError {
+    CommandError::new("dormer_not_found")
+        .param("dormer_id", id.to_string())
+        .at("/dormer_id")
+}
+
+fn opening_not_found(id: ProjectId) -> CommandError {
+    CommandError::new("opening_not_found")
+        .param("opening_id", id.to_string())
+        .at("/window_id")
+}
+
+fn check_slope(s: Option<f64>, path: &str) -> Result<(), CommandError> {
+    match s {
+        Some(d) if !(d > 0.0 && d <= SLOPE_MAX) => Err(invalid_slope(path)),
+        _ => Ok(()),
+    }
+}
+
+fn check_size(command: &str, w: f64, h: f64) -> Result<(), CommandError> {
+    if !(w > 0.0 && w.is_finite()) {
+        return Err(invalid(command, "/width_mm"));
+    }
+    if !(h > 0.0 && h.is_finite()) {
+        return Err(invalid(command, "/height_mm"));
+    }
+    Ok(())
+}
+
+/// Passe une toiture simple aux réglages par côté : un réglage par côté du vrai contour, au type
+/// par défaut.
+fn by_sides(p: &Project, level: &Level, r: &mut Roof) -> Result<(), CommandError> {
+    if r.edges.is_empty() {
+        r.edges = default_edges(p, level, r)
+            .map_err(|e| match e {
+                RoofError::NoExteriorWalls => no_exterior_walls(level.id),
+            })?
+            .into_iter()
+            .map(|(_, kind)| RoofEdge {
+                kind,
+                slope_deg: None,
+                eave_overhang: None,
+                verge_overhang: None,
+            })
+            .collect();
+    }
+    Ok(())
+}
+
+/// Remplace la toiture `(li, ri)` par `r` après calcul ; inverse : toitures du niveau d'avant.
+fn replace(
+    p: &mut Project,
+    doc: String,
+    li: usize,
+    ri: usize,
+    r: Roof,
+) -> Result<(RoofGeometry, Inverse), CommandError> {
+    let g = geometry(p, &p.levels[li], &r)?;
+    let level = &mut p.levels[li];
+    let inverse = restore_inverse(doc, level);
+    level.roofs[ri] = r;
+    Ok((g, inverse))
+}
+
+fn find_dormer(p: &Project, id: ProjectId) -> Option<(usize, usize, usize)> {
+    p.levels.iter().enumerate().find_map(|(li, l)| {
+        l.roofs.iter().enumerate().find_map(|(ri, r)| {
+            r.dormers
+                .iter()
+                .position(|d| d.id == id)
+                .map(|di| (li, ri, di))
+        })
+    })
+}
+
+fn find_window(p: &Project, id: ProjectId) -> Option<(usize, usize, usize)> {
+    p.levels.iter().enumerate().find_map(|(li, l)| {
+        l.roofs.iter().enumerate().find_map(|(ri, r)| {
+            r.windows
+                .iter()
+                .position(|w| w.id == id)
+                .map(|wi| (li, ri, wi))
+        })
+    })
+}
+
+pub(crate) fn id_taken(p: &Project, id: ProjectId) -> bool {
+    find(p, id).is_some()
+        || find_dormer(p, id).is_some()
+        || find_window(p, id).is_some()
+        || crate::framing::find_framing(p, id).is_some()
+}
+
+// --- roof.edge.set ---------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EdgeSetInput {
+    /// Document visé.
+    pub doc: String,
+    pub roof_id: ProjectId,
+    /// Numéro du côté (`roof.list` : `edges`).
+    pub edge_index: u32,
+    /// `eave` (égout), `gable` (pignon) ou `hip` (croupe).
+    pub kind: RoofEdgeKind,
+}
+
+pub struct RoofEdgeSet;
+impl CommandInfo for RoofEdgeSet {
+    type Input = EdgeSetInput;
+    type Output = RoofOutput;
+    const NAME: &'static str = "roof.edge.set";
+    const SUMMARY_KEY: &'static str = "roof-edge-set-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "roof_not_found",
+        "edge_not_found",
+        "no_exterior_walls",
+    ];
+}
+
+impl Mutation<Workspace> for RoofEdgeSet {
+    fn run(
+        &self,
+        input: EdgeSetInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<RoofOutput>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let (li, ri) = find(p, input.roof_id).ok_or_else(|| roof_not_found(input.roof_id))?;
+        let mut r = p.levels[li].roofs[ri].clone();
+        by_sides(p, &p.levels[li], &mut r)?;
+        let e = r
+            .edges
+            .get_mut(input.edge_index as usize)
+            .ok_or_else(|| edge_not_found(input.edge_index, "/edge_index"))?;
+        e.kind = input.kind;
+        let (g, inverse) = replace(p, input.doc, li, ri, r)?;
+        let r = &p.levels[li].roofs[ri];
+        Ok(Done {
+            output: RoofOutput {
+                roof_id: input.roof_id,
+                warnings: warnings(&g, r),
+            },
+            inverse,
+        })
+    }
+}
+
+// --- roof.plane.update -----------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PlaneUpdateInput {
+    /// Document visé.
+    pub doc: String,
+    pub roof_id: ProjectId,
+    /// Numéro du côté qui porte le pan.
+    pub plane_id: u32,
+    /// Pente du pan, en degrés (plus de 0, au plus 75).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope_deg: Option<f64>,
+    /// Débord d'égout du pan, en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eave_overhang_mm: Option<f64>,
+    /// Débord de rive aux pignons voisins du pan, en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verge_overhang_mm: Option<f64>,
+}
+
+pub struct RoofPlaneUpdate;
+impl CommandInfo for RoofPlaneUpdate {
+    type Input = PlaneUpdateInput;
+    type Output = RoofOutput;
+    const NAME: &'static str = "roof.plane.update";
+    const SUMMARY_KEY: &'static str = "roof-plane-update-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "roof_not_found",
+        "edge_not_found",
+        "invalid_slope",
+        "no_exterior_walls",
+        "invalid_input",
+    ];
+}
+
+impl Mutation<Workspace> for RoofPlaneUpdate {
+    fn run(
+        &self,
+        input: PlaneUpdateInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<RoofOutput>, CommandError> {
+        check_slope(input.slope_deg, "/slope_deg")?;
+        for (v, path) in [
+            (input.eave_overhang_mm, "/eave_overhang_mm"),
+            (input.verge_overhang_mm, "/verge_overhang_mm"),
+        ] {
+            if v.is_some_and(|x| !(x >= 0.0 && x.is_finite())) {
+                return Err(invalid(Self::NAME, path));
+            }
+        }
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let (li, ri) = find(p, input.roof_id).ok_or_else(|| roof_not_found(input.roof_id))?;
+        let mut r = p.levels[li].roofs[ri].clone();
+        by_sides(p, &p.levels[li], &mut r)?;
+        let e = r
+            .edges
+            .get_mut(input.plane_id as usize)
+            .ok_or_else(|| edge_not_found(input.plane_id, "/plane_id"))?;
+        e.slope_deg = input.slope_deg.or(e.slope_deg);
+        e.eave_overhang = input.eave_overhang_mm.or(e.eave_overhang);
+        e.verge_overhang = input.verge_overhang_mm.or(e.verge_overhang);
+        let (g, inverse) = replace(p, input.doc, li, ri, r)?;
+        let r = &p.levels[li].roofs[ri];
+        Ok(Done {
+            output: RoofOutput {
+                roof_id: input.roof_id,
+                warnings: warnings(&g, r),
+            },
+            inverse,
+        })
+    }
+}
+
+// --- dormer.* --------------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DormerCreateInput {
+    /// Document visé.
+    pub doc: String,
+    pub roof_id: ProjectId,
+    /// Numéro du côté qui porte le pan percé.
+    pub plane_id: u32,
+    /// `gable` (jacobine), `shed` (rampante) ou `reverse` (chien-assis).
+    pub kind: DormerKind,
+    /// Milieu du pied de la façade, en plan `[x, y]`.
+    pub position: [f64; 2],
+    /// Largeur de la façade, en mm.
+    pub width_mm: f64,
+    /// Hauteur de la façade au-dessus du pan, en mm.
+    pub height_mm: f64,
+    /// Pente du toit de la lucarne, en degrés ; par défaut 45 (jacobine), un tiers du pan
+    /// (rampante, 5 au moins) ou 15 (chien-assis).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope_deg: Option<f64>,
+    /// Identifiant imposé (rejeu) ; par défaut un nouveau.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dormer_id: Option<ProjectId>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct DormerOutput {
+    pub dormer_id: ProjectId,
+}
+
+pub struct DormerCreate;
+impl CommandInfo for DormerCreate {
+    type Input = DormerCreateInput;
+    type Output = DormerOutput;
+    const NAME: &'static str = "dormer.create";
+    const SUMMARY_KEY: &'static str = "dormer-create-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "roof_not_found",
+        "dormer_out_of_plane",
+        "invalid_slope",
+        "no_exterior_walls",
+        "invalid_input",
+    ];
+}
+
+/// Pose la lucarne `d` (nouvelle ou modifiée) sur la toiture `(li, ri)` ; refusée si elle sort de
+/// son pan.
+fn put_dormer(
+    p: &mut Project,
+    doc: String,
+    li: usize,
+    ri: usize,
+    d: Dormer,
+) -> Result<Inverse, CommandError> {
+    let mut r = p.levels[li].roofs[ri].clone();
+    let id = d.id;
+    match r.dormers.iter().position(|x| x.id == id) {
+        Some(k) => r.dormers[k] = d,
+        None => r.dormers.push(d),
+    }
+    let g = geometry(p, &p.levels[li], &r)?;
+    if !g.dormers.iter().any(|x| x.id == id) {
+        return Err(CommandError::new("dormer_out_of_plane").param("dormer_id", id.to_string()));
+    }
+    let (_, inverse) = replace(p, doc, li, ri, r)?;
+    Ok(inverse)
+}
+
+impl Mutation<Workspace> for DormerCreate {
+    fn run(
+        &self,
+        input: DormerCreateInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<DormerOutput>, CommandError> {
+        check_size(Self::NAME, input.width_mm, input.height_mm)?;
+        check_slope(input.slope_deg, "/slope_deg")?;
+        let fresh = ws.new_id();
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let (li, ri) = find(p, input.roof_id).ok_or_else(|| roof_not_found(input.roof_id))?;
+        let id = input.dormer_id.unwrap_or(fresh);
+        if id_taken(p, id) {
+            return Err(invalid(Self::NAME, "/dormer_id"));
+        }
+        let d = Dormer {
+            id,
+            plane: input.plane_id,
+            kind: input.kind,
+            position: input.position,
+            width: input.width_mm,
+            height: input.height_mm,
+            slope_deg: input.slope_deg,
+        };
+        let inverse = put_dormer(p, input.doc, li, ri, d)?;
+        Ok(Done {
+            output: DormerOutput { dormer_id: id },
+            inverse,
+        })
+    }
+
+    fn recorded_input(&self, input: &Value, output: &DormerOutput) -> Value {
+        let mut v = input.clone();
+        v["dormer_id"] = Value::String(output.dormer_id.to_string());
+        v
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DormerUpdateInput {
+    /// Document visé.
+    pub doc: String,
+    pub dormer_id: ProjectId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plane_id: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<DormerKind>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<[f64; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope_deg: Option<f64>,
+}
+
+pub struct DormerUpdate;
+impl CommandInfo for DormerUpdate {
+    type Input = DormerUpdateInput;
+    type Output = DormerOutput;
+    const NAME: &'static str = "dormer.update";
+    const SUMMARY_KEY: &'static str = "dormer-update-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "dormer_not_found",
+        "dormer_out_of_plane",
+        "invalid_slope",
+        "no_exterior_walls",
+        "invalid_input",
+    ];
+}
+
+impl Mutation<Workspace> for DormerUpdate {
+    fn run(
+        &self,
+        input: DormerUpdateInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<DormerOutput>, CommandError> {
+        check_slope(input.slope_deg, "/slope_deg")?;
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let (li, ri, di) =
+            find_dormer(p, input.dormer_id).ok_or_else(|| dormer_not_found(input.dormer_id))?;
+        let mut d = p.levels[li].roofs[ri].dormers[di].clone();
+        d.plane = input.plane_id.unwrap_or(d.plane);
+        d.kind = input.kind.unwrap_or(d.kind);
+        d.position = input.position.unwrap_or(d.position);
+        d.width = input.width_mm.unwrap_or(d.width);
+        d.height = input.height_mm.unwrap_or(d.height);
+        d.slope_deg = input.slope_deg.or(d.slope_deg);
+        check_size(Self::NAME, d.width, d.height)?;
+        let inverse = put_dormer(p, input.doc, li, ri, d)?;
+        Ok(Done {
+            output: DormerOutput {
+                dormer_id: input.dormer_id,
+            },
+            inverse,
+        })
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DormerDeleteInput {
+    /// Document visé.
+    pub doc: String,
+    pub dormer_id: ProjectId,
+}
+
+pub struct DormerDelete;
+impl CommandInfo for DormerDelete {
+    type Input = DormerDeleteInput;
+    type Output = Nothing;
+    const NAME: &'static str = "dormer.delete";
+    const SUMMARY_KEY: &'static str = "dormer-delete-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "dormer_not_found"];
+}
+
+impl Mutation<Workspace> for DormerDelete {
+    fn run(
+        &self,
+        input: DormerDeleteInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<Nothing>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let (li, ri, di) =
+            find_dormer(p, input.dormer_id).ok_or_else(|| dormer_not_found(input.dormer_id))?;
+        let level = &mut p.levels[li];
+        let inverse = restore_inverse(input.doc, level);
+        level.roofs[ri].dormers.remove(di);
+        Ok(Done {
+            output: Nothing {},
+            inverse,
+        })
+    }
+}
+
+// --- roof_window.* ---------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WindowPlaceInput {
+    /// Document visé.
+    pub doc: String,
+    pub roof_id: ProjectId,
+    /// Numéro du côté qui porte le pan percé.
+    pub plane_id: u32,
+    /// Centre de la fenêtre, en plan `[x, y]`.
+    pub position: [f64; 2],
+    /// Largeur le long de l'égout, en mm.
+    pub width_mm: f64,
+    /// Hauteur dans la pente, en mm.
+    pub height_mm: f64,
+    /// Identifiant imposé (rejeu) ; par défaut un nouveau.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window_id: Option<ProjectId>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct WindowOutput {
+    pub window_id: ProjectId,
+}
+
+pub struct RoofWindowPlace;
+impl CommandInfo for RoofWindowPlace {
+    type Input = WindowPlaceInput;
+    type Output = WindowOutput;
+    const NAME: &'static str = "roof_window.place";
+    const SUMMARY_KEY: &'static str = "roof-window-place-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "roof_not_found",
+        "opening_out_of_plane",
+        "no_exterior_walls",
+        "invalid_input",
+    ];
+}
+
+impl Mutation<Workspace> for RoofWindowPlace {
+    fn run(
+        &self,
+        input: WindowPlaceInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<WindowOutput>, CommandError> {
+        check_size(Self::NAME, input.width_mm, input.height_mm)?;
+        let fresh = ws.new_id();
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let (li, ri) = find(p, input.roof_id).ok_or_else(|| roof_not_found(input.roof_id))?;
+        let id = input.window_id.unwrap_or(fresh);
+        if id_taken(p, id) {
+            return Err(invalid(Self::NAME, "/window_id"));
+        }
+        let mut r = p.levels[li].roofs[ri].clone();
+        r.windows.push(RoofWindow {
+            id,
+            plane: input.plane_id,
+            position: input.position,
+            width: input.width_mm,
+            height: input.height_mm,
+        });
+        let g = geometry(p, &p.levels[li], &r)?;
+        if !g.windows.iter().any(|w| w.id == id) {
+            return Err(
+                CommandError::new("opening_out_of_plane").param("opening_id", id.to_string())
+            );
+        }
+        let (_, inverse) = replace(p, input.doc, li, ri, r)?;
+        Ok(Done {
+            output: WindowOutput { window_id: id },
+            inverse,
+        })
+    }
+
+    fn recorded_input(&self, input: &Value, output: &WindowOutput) -> Value {
+        let mut v = input.clone();
+        v["window_id"] = Value::String(output.window_id.to_string());
+        v
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WindowDeleteInput {
+    /// Document visé.
+    pub doc: String,
+    pub window_id: ProjectId,
+}
+
+pub struct RoofWindowDelete;
+impl CommandInfo for RoofWindowDelete {
+    type Input = WindowDeleteInput;
+    type Output = Nothing;
+    const NAME: &'static str = "roof_window.delete";
+    const SUMMARY_KEY: &'static str = "roof-window-delete-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "opening_not_found"];
+}
+
+impl Mutation<Workspace> for RoofWindowDelete {
+    fn run(
+        &self,
+        input: WindowDeleteInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<Nothing>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let (li, ri, wi) =
+            find_window(p, input.window_id).ok_or_else(|| opening_not_found(input.window_id))?;
+        let level = &mut p.levels[li];
+        let inverse = restore_inverse(input.doc, level);
+        level.roofs[ri].windows.remove(wi);
+        Ok(Done {
+            output: Nothing {},
+            inverse,
+        })
+    }
+}
+
+// --- Toiture en vue plan (S15.5) -------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PickInput {
+    /// Document visé.
+    pub doc: String,
+    /// Niveau dont on cherche la toiture ; absent : la plus haute de tout le projet.
+    #[serde(default)]
+    pub level_id: Option<ProjectId>,
+    /// Point du plan `[x, y]`, en mm.
+    pub point: [f64; 2],
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct PickOutput {
+    /// Toiture sous le point, absente s'il n'y en a pas.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub roof_id: Option<ProjectId>,
+    /// Numéro du côté qui porte le pan sous le point.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plane_index: Option<u32>,
+}
+
+pub struct RoofPick;
+impl CommandInfo for RoofPick {
+    type Input = PickInput;
+    type Output = PickOutput;
+    const NAME: &'static str = "roof.pick";
+    const SUMMARY_KEY: &'static str = "roof-pick-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found"];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "level_id": "01a24f84-4c00-7000-8000-000000000002", "point": [5000, 4000]}"#,
+        output: r#"{}"#,
+    }];
+}
+
+impl Query<Workspace> for RoofPick {
+    fn run(&self, input: PickInput, ws: &Workspace) -> Result<PickOutput, CommandError> {
+        let p = &ws.doc(&input.doc)?.project;
+        let hit = match input.level_id {
+            Some(id) => {
+                let level = p
+                    .levels
+                    .iter()
+                    .find(|l| l.id == id)
+                    .ok_or_else(|| level_not_found(id))?;
+                let roofs = plancraft_geom::roof::level_roofs(p, level);
+                plancraft_geom::roof::pick(&roofs, input.point)
+            }
+            None => p
+                .levels
+                .iter()
+                .flat_map(|l| plancraft_geom::roof::level_roofs(p, l))
+                .filter_map(|g| Some((g.top_at(input.point)?, g.roof_id, g.pan_at(input.point)?)))
+                .max_by(|a, b| a.0.total_cmp(&b.0))
+                .map(|(_, roof, pan)| (roof, pan)),
+        };
+        Ok(PickOutput {
+            roof_id: hit.map(|h| h.0),
+            plane_index: hit.map(|h| h.1 as u32),
+        })
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct HandlesInput {
+    /// Document visé.
+    pub doc: String,
+    pub roof_id: ProjectId,
+}
+
+/// Mouvement d'une poignée, compris par le moteur de poignées de l'application.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HandleMotion {
+    /// Glissement le long de `axis`.
+    Slide,
+    /// Rotation autour de `center`.
+    Rotate,
+}
+
+/// Rôle d'une poignée de toiture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HandleRole {
+    /// Pente d'un pan (losange).
+    Slope,
+    /// Débord d'égout d'un côté (carré).
+    Eave,
+    /// Débord de rive d'un pignon (carré).
+    Verge,
+    /// Direction du faîtage (cercle de rotation).
+    Ridge,
+}
+
+/// Unité de la valeur d'une poignée.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HandleUnit {
+    /// Longueur en mm (saisie avec unité possible).
+    Length,
+    /// Angle en degrés.
+    Angle,
+}
+
+/// Poignée : contrat du moteur de poignées (S24.1) `{kind, point, axis?, command, field, step?,
+/// input}`, complété de la valeur de départ (`base`), du facteur entre déplacement et valeur
+/// (`scale`), des bornes (`range`) et, pour la toiture, du rôle et du pan ou côté visé.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct RoofHandleOut {
+    pub kind: HandleMotion,
+    /// Position de la poignée, en mm.
+    pub point: [f64; 2],
+    /// Direction où la valeur augmente (`slide`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub axis: Option<[f64; 2]>,
+    /// Centre de rotation (`rotate`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub center: Option<[f64; 2]>,
+    /// Commande appelée au relâchement.
+    pub command: String,
+    /// Champ d'entrée qui reçoit la valeur.
+    pub field: String,
+    /// Pas d'arrondi de la valeur.
+    pub step: f64,
+    /// Valeur au début du glissement : la valeur envoyée est absolue.
+    pub base: f64,
+    /// Valeur par mm de déplacement (`slide`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scale: Option<f64>,
+    /// Bornes de la valeur ; au-delà, la borne est gardée et `range_error` signalé.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub range: Option<[f64; 2]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub range_error: Option<String>,
+    pub unit: HandleUnit,
+    /// Autres valeurs de l'entrée de la commande.
+    pub input: serde_json::Map<String, Value>,
+    pub role: HandleRole,
+    /// Numéro du côté qui porte le pan (`slope`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plane_index: Option<u32>,
+    /// Numéro du côté du contour (`eave`, `verge`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub side: Option<u32>,
+    /// Valeur courante (degrés ou mm).
+    pub value: f64,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct HandlesOutput {
+    pub handles: Vec<RoofHandleOut>,
+}
+
+/// Pente, en degrés, par mm de glissement d'une poignée de pente.
+pub const SLOPE_PER_MM: f64 = 0.01;
+/// Pas d'une poignée de pente, en degrés (REQ-06).
+pub const SLOPE_STEP: f64 = 1.0;
+/// Pas d'une poignée de débord, en mm (REQ-07).
+pub const OVERHANG_STEP: f64 = 10.0;
+/// Plus grand débord réglé à la poignée, en mm.
+pub const OVERHANG_MAX: f64 = 5000.0;
+/// Pas de la poignée de faîtage, en degrés (REQ-08).
+pub const RIDGE_STEP: f64 = 15.0;
+
+pub struct RoofHandles;
+impl CommandInfo for RoofHandles {
+    type Input = HandlesInput;
+    type Output = HandlesOutput;
+    const NAME: &'static str = "roof.handles";
+    const SUMMARY_KEY: &'static str = "roof-handles-summary";
+    const ERRORS: &'static [&'static str] =
+        &["doc_not_found", "roof_not_found", "no_exterior_walls"];
+}
+
+impl Query<Workspace> for RoofHandles {
+    fn run(&self, input: HandlesInput, ws: &Workspace) -> Result<HandlesOutput, CommandError> {
+        use plancraft_geom::roof::HandleRole as R;
+        let p = &ws.doc(&input.doc)?.project;
+        let (li, ri) = find(p, input.roof_id).ok_or_else(|| roof_not_found(input.roof_id))?;
+        let (level, r) = (&p.levels[li], &p.levels[li].roofs[ri]);
+        let g = geometry(p, level, r)?;
+        // Toiture simple : réglages d'ensemble (`roof.update`) ; par pans : réglages du côté
+        // (`roof.plane.update`, numéros des côtés du vrai contour).
+        let by_sides = !r.edges.is_empty();
+        let mut base = serde_json::Map::new();
+        base.insert("doc".into(), Value::String(input.doc.clone()));
+        base.insert("roof_id".into(), Value::String(r.id.to_string()));
+        let handles = g
+            .handles(r.shape)
+            .into_iter()
+            .map(|h| {
+                let mut inp = base.clone();
+                let index = h.plane.or(h.side).map(|i| i as u32);
+                let (command, field) = match (h.role, by_sides) {
+                    (R::Slope, true) => ("roof.plane.update", "slope_deg"),
+                    (R::Slope, false) => ("roof.update", "pitch_deg"),
+                    (R::Eave, true) => ("roof.plane.update", "eave_overhang_mm"),
+                    (R::Eave, false) => ("roof.update", "eave_overhang"),
+                    (R::Verge, true) => ("roof.plane.update", "verge_overhang_mm"),
+                    (R::Verge, false) => ("roof.update", "verge_overhang"),
+                    (R::Ridge, _) => ("roof.update", "ridge_direction_deg"),
+                };
+                if command == "roof.plane.update" {
+                    if let Some(i) = index {
+                        inp.insert("plane_id".into(), Value::from(i));
+                    }
+                }
+                let (kind, step, scale, range, unit) = match h.role {
+                    R::Slope => (
+                        HandleMotion::Slide,
+                        SLOPE_STEP,
+                        Some(SLOPE_PER_MM),
+                        Some([if by_sides { 0.0 } else { 1.0 }, SLOPE_MAX]),
+                        HandleUnit::Angle,
+                    ),
+                    R::Eave | R::Verge => (
+                        HandleMotion::Slide,
+                        OVERHANG_STEP,
+                        None,
+                        Some([0.0, OVERHANG_MAX]),
+                        HandleUnit::Length,
+                    ),
+                    R::Ridge => (
+                        HandleMotion::Rotate,
+                        RIDGE_STEP,
+                        None,
+                        None,
+                        HandleUnit::Angle,
+                    ),
+                };
+                RoofHandleOut {
+                    kind,
+                    point: h.point,
+                    axis: h.axis,
+                    center: h.center,
+                    command: command.into(),
+                    field: field.into(),
+                    step,
+                    base: h.value,
+                    scale,
+                    range,
+                    range_error: (h.role == R::Slope).then(|| "invalid_slope".into()),
+                    unit,
+                    input: inp,
+                    role: match h.role {
+                        R::Slope => HandleRole::Slope,
+                        R::Eave => HandleRole::Eave,
+                        R::Verge => HandleRole::Verge,
+                        R::Ridge => HandleRole::Ridge,
+                    },
+                    plane_index: h.plane.map(|i| i as u32),
+                    side: h.side.map(|i| i as u32),
+                    value: h.value,
+                }
+            })
+            .collect();
+        Ok(HandlesOutput { handles })
     }
 }
 
@@ -536,5 +1567,14 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(RoofUpdate)?;
     reg.register_mutation(RoofDelete)?;
     reg.register_mutation(RoofRestore)?;
-    reg.register_query(RoofList)
+    reg.register_mutation(RoofEdgeSet)?;
+    reg.register_mutation(RoofPlaneUpdate)?;
+    reg.register_mutation(DormerCreate)?;
+    reg.register_mutation(DormerUpdate)?;
+    reg.register_mutation(DormerDelete)?;
+    reg.register_mutation(RoofWindowPlace)?;
+    reg.register_mutation(RoofWindowDelete)?;
+    reg.register_query(RoofList)?;
+    reg.register_query(RoofPick)?;
+    reg.register_query(RoofHandles)
 }

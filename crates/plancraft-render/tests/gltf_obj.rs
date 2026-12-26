@@ -697,3 +697,123 @@ fn export_par_niveau_et_phase() {
     );
     assert_eq!(e.code, "level_not_found");
 }
+
+/// Image PNG de `side` pixels au grain irrégulier (peu compressible).
+fn grain_png(side: u32) -> Vec<u8> {
+    let mut seed = 0x2545_f491_u32;
+    let data: Vec<u8> = (0..side * side * 3)
+        .map(|_| {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            (seed >> 24) as u8
+        })
+        .collect();
+    let mut out = Vec::new();
+    {
+        let mut e = png::Encoder::new(&mut out, side, side);
+        e.set_color(png::ColorType::Rgb);
+        e.set_depth(png::BitDepth::Eight);
+        e.write_header().unwrap().write_image_data(&data).unwrap();
+    }
+    out
+}
+
+/// Maison avec un lambris texturé de `side` pixels sur les murs de la pièce.
+fn house_textured(side: u32) -> T {
+    use base64::Engine as _;
+    let mut t = T::house();
+    let png = base64::engine::general_purpose::STANDARD.encode(grain_png(side));
+    let asset = t.ok(
+        "asset.add",
+        json!({"media_type": "image/png", "base64": png, "name": "parquet.png"}),
+    )["asset_id"]
+        .clone();
+    let wood = t.ok(
+        "material.create",
+        json!({"name": "Parquet", "family": "wood", "color": "#b08050", "texture_asset": asset,
+               "texture_scale_mm": 500, "roughness": 0.55,
+               "license": {"spdx": "CC0-1.0", "author": "Projet PlanCraft (test)"}}),
+    )["material_id"]
+        .clone();
+    let room = t.project().levels[0].rooms[0].id;
+    t.ok(
+        "material.apply",
+        json!({"material_id": wood, "target": {"kind": "room", "id": room}}),
+    );
+    t
+}
+
+/// S12.14 REQ-01, REQ-05 : paquet USDZ valide, matériaux PBR et texture du parquet.
+#[test]
+fn s12_14_req01_req05_export_usdz() {
+    let mut t = house_textured(64);
+    let out = t.ok("export.usdz", json!({"path": "/sortie/maison.usdz"}));
+    let bytes = t.file("/sortie/maison.usdz");
+    assert_eq!(out["bytes"], bytes.len());
+    assert!(out.get("texture_reductions").is_none());
+    let names = plancraft_io::usdz::check(&bytes).expect("USDZ valide");
+    assert_eq!(names[0], "scene.usda");
+    assert!(
+        names.iter().any(|n| n.starts_with("textures/")),
+        "{names:?}"
+    );
+    std::fs::write(reference_path("plancraft-reference.usdz"), &bytes).unwrap();
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    let mut usda = String::new();
+    std::io::Read::read_to_string(&mut z.by_name("scene.usda").unwrap(), &mut usda).unwrap();
+    assert!(usda.contains("UsdPreviewSurface"));
+    assert!(usda.contains("UsdUVTexture"));
+    assert!(usda.contains("float inputs:roughness = 0.55"));
+    assert!(usda.contains("texCoord2f[] primvars:st"));
+}
+
+/// S12.14 REQ-03 : maison de 6 m au 1:50 → 12 cm.
+#[test]
+fn s12_14_req03_echelle_de_maquette() {
+    let mut t = T::house();
+    t.ok("export.usdz", json!({"path": "/m.usdz", "scale": 50}));
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(t.file("/m.usdz"))).unwrap();
+    let mut usda = String::new();
+    std::io::Read::read_to_string(&mut z.by_name("scene.usda").unwrap(), &mut usda).unwrap();
+    let xs: Vec<f64> = usda
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("point3f[] points = ["))
+        .flat_map(|l| {
+            l.trim_end_matches(']')
+                .split("), (")
+                .map(|p| {
+                    p.trim_matches(['(', ')'])
+                        .split(", ")
+                        .next()
+                        .unwrap()
+                        .parse::<f64>()
+                        .unwrap()
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    let width =
+        xs.iter().cloned().fold(f64::MIN, f64::max) - xs.iter().cloned().fold(f64::MAX, f64::min);
+    // Murs extérieurs de 6 m d'axe en axe, 200 mm d'épaisseur : 6,2 m hors tout.
+    assert!((width - 6.2 / 50.0).abs() < 1e-3, "{width}");
+}
+
+/// S12.14 REQ-04, REQ-06 : textures réduites sous la taille maximale, sinon refus.
+#[test]
+fn s12_14_req04_req06_taille_maximale() {
+    let mut t = house_textured(1024);
+    let full = t.ok("export.usdz", json!({"path": "/a.usdz"}))["bytes"]
+        .as_u64()
+        .unwrap();
+    let max = full / 3;
+    let out = t.ok("export.usdz", json!({"path": "/b.usdz", "max_bytes": max}));
+    assert!(out["bytes"].as_u64().unwrap() <= max, "{out}");
+    assert!(out["texture_reductions"].as_u64().unwrap() >= 1);
+    plancraft_io::usdz::check(&t.file("/b.usdz")).unwrap();
+    let e = t.err("export.usdz", json!({"path": "/c.usdz", "max_bytes": 1000}));
+    assert_eq!(e.code, "export_too_large");
+    assert_eq!(e.path, "/max_bytes");
+    let e = t.err("export.usdz", json!({"path": "/c.usdz", "scale": 0}));
+    assert_eq!(e.code, "invalid_input");
+}

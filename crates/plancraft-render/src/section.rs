@@ -3,19 +3,17 @@
 
 use plancraft_commands::CommandError;
 use plancraft_geom::elevation::LineKind;
+use plancraft_geom::marker::ARROW_MM;
 use plancraft_model::{Level, Project, ProjectId, Section};
 
 use crate::elevation::item;
+use crate::marker_name::MarkerName;
 use crate::scene::{Item, Layer, Point, Scene, Shape};
 use crate::text::{self, Align};
 
 /// Épaisseur papier sous laquelle une couche coupée est remplie sans hachure, en mm (piège de
 /// la story : plaque de 12,5 mm au 1:100).
 pub const THIN_PAPER_MM: f64 = 0.5;
-/// Longueur des flèches du repère de coupe en plan, en mm.
-pub const ARROW_MM: f64 = 600.0;
-/// Hauteur du nom du repère de coupe en plan, en mm.
-pub const NAME_MM: f64 = 250.0;
 /// Longueur des traits forts aux extrémités de la ligne de coupe en plan, en mm.
 const END_MM: f64 = 400.0;
 
@@ -54,6 +52,7 @@ pub fn section_scene(p: &Project, s: &Section) -> Result<(Scene, [f64; 4]), Comm
             LineKind::Visible => "elevation",
             LineKind::Cut => "elevation_cut",
             LineKind::Level => "level_mark",
+            LineKind::Hidden => "hidden",
         };
         items.push(item(
             l.object_id.unwrap_or_default(),
@@ -149,20 +148,32 @@ pub fn markers(p: &Project, level: &Level) -> Vec<Item> {
                 "section_marker",
                 Shape::Polyline(vec![head(1.0), tip, head(-1.0)]),
             ));
-            // Nom au-delà de la pointe, centré, toujours horizontal.
-            let c = [
-                tip[0] + n[0] * 0.9 * NAME_MM,
-                tip[1] + n[1] * 0.9 * NAME_MM - NAME_MM / 2.0,
-            ];
-            for st in text::strokes(&s.name, c, NAME_MM, Align::Center) {
-                out.push(item(s.id, level.id, "text", Shape::Polyline(st)));
-            }
-            out.push(text::anchor_item(
-                level.id,
-                s.id,
-                &s.name,
-                text::anchor_points(&s.name, c, NAME_MM, Align::Center),
-            ));
+        }
+    }
+    out.extend(names(p, level).iter().flat_map(MarkerName::items));
+    out
+}
+
+/// Noms des repères de coupe : au-delà de la pointe de chaque flèche, centrés, toujours
+/// horizontaux.
+pub(crate) fn names(p: &Project, level: &Level) -> Vec<MarkerName> {
+    let mut out = Vec::new();
+    for s in &p.sections {
+        let Some((tips, n)) = plancraft_geom::marker::section_tips(s) else {
+            continue;
+        };
+        for tip in tips {
+            out.push(MarkerName {
+                object: s.id,
+                level: level.id,
+                text: s.name.clone(),
+                marker: tip,
+                base: tip,
+                away: n,
+                gap: 0.9,
+                align: Align::Center,
+                height: plancraft_geom::marker::SECTION_NAME_MM,
+            });
         }
     }
     out

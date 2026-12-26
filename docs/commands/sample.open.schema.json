@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Ouvre une copie d'un projet d'exemple fourni (maison de plain-pied d'environ 90 m², ou maison de ville à rénover sur trois niveaux), sans chemin de fichier : l'enregistrer demande un nouveau chemin.",
+  "errors": [
+    "command_not_found",
+    "invalid_input",
+    "sample_unavailable"
+  ],
+  "input": {
+    "$defs": {
+      "SampleKind": {
+        "description": "Exemple à ouvrir.",
+        "oneOf": [
+          {
+            "const": "single_storey",
+            "description": "Maison de plain-pied, une feuille A3 : premier contact et visite guidée.",
+            "type": "string"
+          },
+          {
+            "const": "townhouse",
+            "description": "Maison de ville à rénover, trois niveaux, trois planches A0 : projet complet.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "language": {
+        "description": "Langue de l'exemple (BCP 47) ; sans exemple dans cette langue, l'exemple français.",
+        "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "sample": {
+        "$ref": "#/$defs/SampleKind",
+        "description": "Exemple à ouvrir ; par défaut la maison de plain-pied.",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "title": "OpenInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "doc": {
+        "description": "Identifiant du document ouvert.",
+        "type": "string"
+      },
+      "project_id": {
+        "description": "Identifiant de la copie, propre à chaque ouverture.",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "project_id"
+    ],
+    "title": "OpenOutput",
+    "type": "object"
+  },
+  "title": "sample.open"
+}

@@ -17,14 +17,15 @@
 use std::collections::BTreeMap;
 
 use plancraft_model::{
-    Finishes, Level, MaterialLicense, Project, ProjectId, ProjectMaterial, Wall, WallSide,
+    Finishes, Level, MaterialLicense, Project, ProjectId, ProjectMaterial, TextureTransform, Wall,
+    WallSide,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::file::Nothing;
 use crate::project::Workspace;
-use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry};
+use crate::{CommandError, CommandInfo, Done, Example, Inverse, Mutation, Query, Registry};
 
 /// Licences admises pour une texture (INV-4) : CC0 et CC-BY, par leur identifiant SPDX.
 pub fn license_allowed(spdx: &str) -> bool {
@@ -56,16 +57,225 @@ pub struct MaterialInfo {
     pub family: String,
     /// `#rrggbb`.
     pub color: String,
+    /// Texture du matériau (S06.9) ; absente : couleur unie.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub texture: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub texture_scale_mm: Option<f64>,
+    pub texture: Option<TextureInfo>,
     pub roughness: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hatch: Option<String>,
     pub license: MaterialLicense,
     /// `builtin` (bibliothèque fournie) ou `project`.
     pub origin: String,
+}
+
+/// Côté du motif d'une texture du projet sans côté déclaré, en mm.
+pub const DEFAULT_TEXTURE_SIDE_MM: f64 = 1000.0;
+/// Plus grand côté d'une image de texture, en pixels (REQ-10).
+pub const MAX_TEXTURE_SIDE: u32 = 4096;
+/// Plus grand poids d'une image de texture, en octets (REQ-10).
+pub const MAX_TEXTURE_BYTES: usize = 16 * 1024 * 1024;
+
+/// D'où vient l'image d'une texture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TextureSource {
+    /// Bibliothèque fournie (`assets/textures`).
+    Builtin,
+    /// Ressource du projet (`assets`).
+    Asset,
+}
+
+/// Texture d'un matériau (S06.9/REQ-01).
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct TextureInfo {
+    /// Identifiant de la texture fournie, ou de la ressource du projet.
+    pub texture_id: String,
+    pub source: TextureSource,
+    /// Côté du motif, en mm.
+    pub side_mm: f64,
+    /// Famille de la texture fournie (`tile`, `parquet`, `brick`, `stone`, `render`,
+    /// `concrete`, `wood`, `carpet`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub family: Option<String>,
+    pub license: MaterialLicense,
+}
+
+/// Entrée du manifeste `assets/textures/manifest.json`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct TextureEntry {
+    pub id: String,
+    pub file: String,
+    pub family: String,
+    pub side_mm: f64,
+    pub license: MaterialLicense,
+}
+
+#[derive(Deserialize)]
+struct TextureManifest {
+    textures: Vec<TextureEntry>,
+}
+
+/// Textures de la bibliothèque fournie (manifeste embarqué ; les images restent des fichiers).
+pub fn texture_manifest() -> &'static [TextureEntry] {
+    static M: std::sync::OnceLock<Vec<TextureEntry>> = std::sync::OnceLock::new();
+    M.get_or_init(|| {
+        let m: TextureManifest =
+            serde_json::from_str(include_str!("../../../assets/textures/manifest.json"))
+                .expect("assets/textures/manifest.json valide");
+        m.textures
+    })
+}
+
+fn builtin_texture_info(t: &crate::walltype::BuiltinTexture) -> Option<TextureInfo> {
+    let e = texture_manifest().iter().find(|e| e.id == t.id)?;
+    Some(TextureInfo {
+        texture_id: e.id.clone(),
+        source: TextureSource::Builtin,
+        side_mm: t.side_mm,
+        family: Some(e.family.clone()),
+        license: e.license.clone(),
+    })
+}
+
+/// Texture du matériau `id` (bibliothèque ou projet), s'il en a une.
+pub fn texture(p: &Project, id: &str) -> Option<TextureInfo> {
+    if let Some(m) = p.materials.iter().find(|m| m.id == id) {
+        return m.texture_asset.as_ref().map(|a| TextureInfo {
+            texture_id: a.clone(),
+            source: TextureSource::Asset,
+            side_mm: m.texture_scale_mm.unwrap_or(DEFAULT_TEXTURE_SIDE_MM),
+            family: None,
+            license: m.license.clone().unwrap_or_else(builtin_license),
+        });
+    }
+    crate::walltype::material(id)?
+        .texture
+        .as_ref()
+        .and_then(builtin_texture_info)
+}
+
+/// Face d'une toiture pour le placement du motif : toute la couverture (S06.9/REQ-04).
+pub const COVERING: &str = "covering";
+
+/// Placement du motif réglé sur la face `face` de l'objet `id` (REQ-04, REQ-05).
+pub fn texture_transform(p: &Project, id: ProjectId, face: &str) -> TextureTransform {
+    p.finishes
+        .textures
+        .get(&id)
+        .and_then(|f| f.get(face))
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// Enregistre le placement `t` ; le placement par défaut ne garde pas d'entrée.
+fn put_transform(p: &mut Project, id: ProjectId, face: &str, t: TextureTransform) {
+    let all = &mut p.finishes.textures;
+    if t != TextureTransform::default() {
+        all.entry(id).or_default().insert(face.to_owned(), t);
+    } else if let Some(faces) = all.get_mut(&id) {
+        faces.remove(face);
+        if faces.is_empty() {
+            all.remove(&id);
+        }
+    }
+}
+
+/// Garde en place les motifs du mur `id`, dont le départ a bougé de `-by` mm le long du tracé :
+/// ceux qui sont réglés et ceux qui se voient au placement par défaut.
+pub(crate) fn shift_motif(p: &mut Project, id: ProjectId, by: f64) {
+    let Some(h) = holder(p, id).filter(|_| by.abs() > 1e-6) else {
+        return;
+    };
+    let mut faces: Vec<String> = face_textures(p, h, None)
+        .into_iter()
+        .map(|f| f.face)
+        .collect();
+    faces.extend(
+        p.finishes
+            .textures
+            .get(&id)
+            .into_iter()
+            .flat_map(|f| f.keys().cloned()),
+    );
+    faces.sort();
+    faces.dedup();
+    for face in faces {
+        let mut t = texture_transform(p, id, &face);
+        t.offset_mm[0] = ((t.offset_mm[0] + by) * 1000.0).round() / 1000.0;
+        put_transform(p, id, &face, t);
+    }
+}
+
+/// Matière d'une zone de revêtement mural (S03.9).
+fn zone_material(p: &Project, id: ProjectId) -> Option<String> {
+    p.levels
+        .iter()
+        .flat_map(|l| &l.wall_finish_zones)
+        .find(|z| z.id == id)
+        .map(|z| z.material_id.clone())
+}
+
+/// Objet dont le motif se place : ceux de [`holder`] et les zones de revêtement mural, dont la
+/// matière est un réglage de la zone et non une finition.
+fn textured(p: &Project, id: ProjectId) -> Option<Holder<'_>> {
+    holder(p, id).or_else(|| {
+        let l = p
+            .levels
+            .iter()
+            .find(|l| l.wall_finish_zones.iter().any(|z| z.id == id))?;
+        Some(Holder::Other(id, l.id))
+    })
+}
+
+/// Faces de `h` dont le motif se place : les faces nommées, toute la couverture d'un toit ou
+/// d'une zone de revêtement.
+fn texture_faces(p: &Project, h: Holder<'_>) -> &'static [&'static str] {
+    let mut roofs = p.levels.iter().flat_map(|l| &l.roofs);
+    match h {
+        Holder::Other(id, _) if zone_material(p, id).is_some() => &[COVERING],
+        Holder::Other(id, _) if roofs.any(|r| r.id == id) => &[COVERING],
+        _ => h.faces(),
+    }
+}
+
+/// Motif d'une face : matériau texturé et placement (S06.9).
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct FaceTexture {
+    /// Face à passer à `material.texture.set`.
+    pub face: String,
+    pub material_id: String,
+    /// Côté du motif du matériau, en mm.
+    pub side_mm: f64,
+    /// Côté réglé sur la face, en mm ; absent : celui du matériau.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale_mm: Option<f64>,
+    pub rotation_deg: f64,
+    pub offset_mm: [f64; 2],
+}
+
+/// Motifs visibles de `h` : faces dont la finition a une texture ; `face` : cette face seule.
+fn face_textures(p: &Project, h: Holder<'_>, face: Option<&str>) -> Vec<FaceTexture> {
+    texture_faces(p, h)
+        .iter()
+        .filter(|f| face.is_none_or(|x| x == **f))
+        .filter_map(|f| {
+            let named = (*f != COVERING).then_some(*f);
+            let material_id = zone_material(p, h.id()).or_else(|| {
+                let (m, source) = effective(p, h, named);
+                m.filter(|_| source != Source::Construction)
+            })?;
+            let side_mm = texture(p, &material_id)?.side_mm;
+            let t = texture_transform(p, h.id(), f);
+            Some(FaceTexture {
+                face: (*f).to_owned(),
+                material_id,
+                side_mm,
+                scale_mm: t.scale_mm,
+                rotation_deg: t.rotation_deg,
+                offset_mm: t.offset_mm,
+            })
+        })
+        .collect()
 }
 
 fn lang(p: &Project) -> String {
@@ -94,8 +304,7 @@ pub fn all(p: &Project) -> Vec<MaterialInfo> {
                 name,
                 family: m.family.clone(),
                 color: m.color.clone().unwrap_or_else(|| "#cccccc".into()),
-                texture: None,
-                texture_scale_mm: None,
+                texture: m.texture.as_ref().and_then(builtin_texture_info),
                 roughness: m.roughness,
                 hatch: m.hatch.clone(),
                 license: builtin_license(),
@@ -109,8 +318,13 @@ pub fn all(p: &Project) -> Vec<MaterialInfo> {
         name: m.name.clone(),
         family: m.family.clone(),
         color: m.color.clone(),
-        texture: m.texture_asset.clone(),
-        texture_scale_mm: m.texture_scale_mm,
+        texture: m.texture_asset.as_ref().map(|a| TextureInfo {
+            texture_id: a.clone(),
+            source: TextureSource::Asset,
+            side_mm: m.texture_scale_mm.unwrap_or(DEFAULT_TEXTURE_SIDE_MM),
+            family: None,
+            license: m.license.clone().unwrap_or_else(builtin_license),
+        }),
         roughness: m.roughness,
         hatch: m.hatch.clone(),
         license: m.license.clone().unwrap_or_else(builtin_license),
@@ -378,7 +592,7 @@ pub fn finish(p: &Project, h: Holder<'_>, face: &str) -> Option<String> {
 /// polygone ; plancher = aire nette (trémies déduites).
 pub fn face_area(p: &Project, f: &FaceRef<'_>) -> f64 {
     let mm2 = match f.holder {
-        Holder::Wall(_, w) => {
+        Holder::Wall(l, w) => {
             let holes: f64 = w
                 .openings
                 .iter()
@@ -387,7 +601,15 @@ pub fn face_area(p: &Project, f: &FaceRef<'_>) -> f64 {
                     o.width * h
                 })
                 .sum();
-            (w.length() * w.height - holes).max(0.0)
+            // Contour suivant la toiture pour un mur attaché (S03.10/REQ-05), ramené à la face
+            // réelle (S03.7/REQ-06) : oblique d'un mur d'épaisseur variable, inclinée d'un faux
+            // aplomb.
+            let ratio = |real: f64, plain: f64| if plain > 0.0 { real / plain } else { 1.0 };
+            let k = side(f.face).map_or(1.0, |s| {
+                ratio(w.face_length(&p.wall_types, s), w.length())
+                    * ratio(w.face_height(s), w.height)
+            });
+            (crate::wall_roof::face_area(p, l, w) * k - holes).max(0.0)
         }
         Holder::Room(l, id) => l
             .rooms
@@ -399,7 +621,6 @@ pub fn face_area(p: &Project, f: &FaceRef<'_>) -> f64 {
         }),
         Holder::Other(..) => 0.0,
     };
-    let _ = p;
     mm2 / 1e6
 }
 
@@ -542,6 +763,13 @@ pub struct CreateInput {
     /// Texture : identifiant d'une ressource du projet (`asset.add`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub texture_asset: Option<String>,
+    /// Texture : image PNG ou JPEG de l'hôte, ajoutée aux ressources du projet (S06.9/REQ-09) ;
+    /// 4 096 × 4 096 px et 16 Mio au plus.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub texture_path: Option<String>,
+    /// Texture déjà chargée dans le document, par son empreinte (rejeu de `texture_path`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blob: Option<String>,
     /// Côté d'un motif de la texture, en mm.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub texture_scale_mm: Option<f64>,
@@ -562,6 +790,35 @@ pub struct CreateInput {
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct CreateOutput {
     pub material_id: String,
+    /// Ressource ajoutée pour la texture (`texture_path`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub texture_asset: Option<String>,
+}
+
+/// Contrôle une image de texture (REQ-09, REQ-10) : PNG ou JPEG, taille et poids bornés ; rend
+/// son type de média.
+pub fn check_texture_image(bytes: &[u8], path: &str) -> Result<&'static str, CommandError> {
+    let media = match plancraft_io::mesh::image_media_type(bytes) {
+        Some(m @ ("image/png" | "image/jpeg")) => m,
+        _ => {
+            return Err(CommandError::new("unsupported_image")
+                .param("path", path.to_owned())
+                .at(path.to_owned()))
+        }
+    };
+    let (w, h) = plancraft_io::underlay::image_size(bytes).map_err(|_| {
+        CommandError::new("unsupported_image")
+            .param("path", path.to_owned())
+            .at(path.to_owned())
+    })?;
+    if w.max(h) > MAX_TEXTURE_SIDE || bytes.len() > MAX_TEXTURE_BYTES {
+        return Err(CommandError::new("texture_too_large")
+            .param("width", w)
+            .param("height", h)
+            .param("size", bytes.len() as u64)
+            .at(path.to_owned()));
+    }
+    Ok(media)
 }
 
 pub struct MaterialCreate;
@@ -574,6 +831,10 @@ impl CommandInfo for MaterialCreate {
         "doc_not_found",
         "license_required",
         "asset_not_found",
+        "texture_too_large",
+        "unsupported_image",
+        "file_not_found",
+        "io_error",
         "invalid_input",
     ];
 }
@@ -610,6 +871,38 @@ impl Mutation<Workspace> for MaterialCreate {
                 return Err(invalid(N, "/hatch", "hachure inconnue"));
             }
         }
+        let sources = [&input.texture_asset, &input.texture_path, &input.blob]
+            .iter()
+            .filter(|s| s.is_some())
+            .count();
+        if sources > 1 {
+            return Err(invalid(N, "/texture_path", "single_texture_source"));
+        }
+        // Image de l'hôte ou ressource rejouée : contrôlée avant tout changement (REQ-10).
+        let image = if let Some(path) = &input.texture_path {
+            let bytes = ws
+                .env()
+                .read_file(path)
+                .map_err(|e| e.into_command_error().at("/texture_path"))?;
+            Some((
+                check_texture_image(&bytes, "/texture_path")?,
+                "/texture_path",
+            ))
+        } else if let Some(blob) = &input.blob {
+            let bytes = ws
+                .doc(&input.doc)?
+                .assets
+                .get(blob)
+                .cloned()
+                .ok_or_else(|| {
+                    CommandError::new("asset_not_found")
+                        .param("asset_id", blob.clone())
+                        .at("/blob")
+                })?;
+            Some((check_texture_image(&bytes, "/blob")?, "/blob"))
+        } else {
+            None
+        };
         let p = &ws.doc(&input.doc)?.project;
         if let Some(a) = &input.texture_asset {
             if !p.assets.contains_key(a) {
@@ -629,7 +922,7 @@ impl Mutation<Workspace> for MaterialCreate {
                     .param("spdx", l.spdx.clone())
                     .at("/license/spdx"));
             }
-            None if input.texture_asset.is_some() => {
+            None if input.texture_asset.is_some() || image.is_some() => {
                 return Err(CommandError::new("license_required").at("/license"));
             }
             _ => {}
@@ -641,7 +934,38 @@ impl Mutation<Workspace> for MaterialCreate {
         if exists(&ws.doc(&input.doc)?.project, &id) {
             return Err(invalid(N, "/material_id", "identifiant déjà pris"));
         }
-        let inverse = restore(ws, &input.doc)?;
+        let mut inverse = restore(ws, &input.doc)?;
+        let mut added = None;
+        let texture_asset = match image {
+            Some((media, _)) => {
+                let done = crate::file::AssetAdd.run(
+                    crate::file::AddInput {
+                        doc: input.doc.clone(),
+                        path: input.texture_path.clone(),
+                        base64: None,
+                        blob: input.blob.clone(),
+                        media_type: media.to_owned(),
+                        name: input
+                            .texture_path
+                            .as_deref()
+                            .and_then(|p| p.rsplit(['/', '\\']).next())
+                            .map(str::to_owned),
+                    },
+                    ws,
+                )?;
+                // Annulation : matériau retiré, puis la ressource ajoutée.
+                inverse = Inverse::new(
+                    crate::room::CommandSequence::NAME,
+                    crate::room::SequenceInput {
+                        doc: input.doc.clone(),
+                        steps: vec![inverse, done.inverse],
+                    },
+                );
+                added = Some(done.output.asset_id.clone());
+                Some(done.output.asset_id)
+            }
+            None => input.texture_asset,
+        };
         ws.doc_mut(&input.doc)?
             .project
             .materials
@@ -650,16 +974,38 @@ impl Mutation<Workspace> for MaterialCreate {
                 name: input.name.trim().to_owned(),
                 family: input.family.trim().to_owned(),
                 color: input.color.to_ascii_lowercase(),
-                texture_asset: input.texture_asset,
+                texture_asset,
                 texture_scale_mm: input.texture_scale_mm,
                 roughness,
                 hatch: input.hatch,
                 license: declared.cloned(),
             });
         Ok(Done {
-            output: CreateOutput { material_id: id },
+            output: CreateOutput {
+                material_id: id,
+                texture_asset: added,
+            },
             inverse,
         })
+    }
+
+    /// Rejeu déterministe (S26.4) : l'identifiant créé est enregistré dans l'historique.
+    /// L'historique garde l'identifiant et l'empreinte de l'image (`blob`) au lieu du chemin :
+    /// rejeu sans relire le fichier d'origine (S01.3).
+    fn recorded_input(
+        &self,
+        input: &serde_json::Value,
+        output: &CreateOutput,
+    ) -> serde_json::Value {
+        let mut v = input.clone();
+        if let Some(obj) = v.as_object_mut() {
+            obj.insert("material_id".into(), output.material_id.clone().into());
+            if let Some(a) = &output.texture_asset {
+                obj.remove("texture_path");
+                obj.insert("blob".into(), a.clone().into());
+            }
+        }
+        v
     }
 }
 
@@ -845,6 +1191,9 @@ pub struct PickOutput {
     /// Matériau effectif ; `null` si aucun n'est connu.
     pub material_id: Option<String>,
     pub source: Source,
+    /// Motifs des faces texturées de l'objet, avec leur placement (`material.texture.set`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub textures: Vec<FaceTexture>,
 }
 
 pub struct MaterialPick;
@@ -858,7 +1207,7 @@ impl CommandInfo for MaterialPick {
 impl Query<Workspace> for MaterialPick {
     fn run(&self, input: PickInput, ws: &Workspace) -> Result<PickOutput, CommandError> {
         let p = &ws.doc(&input.doc)?.project;
-        let h = holder(p, input.object_id).ok_or_else(|| {
+        let h = textured(p, input.object_id).ok_or_else(|| {
             CommandError::new("object_not_found")
                 .param("object_id", input.object_id.to_string())
                 .at("/object_id")
@@ -872,10 +1221,14 @@ impl Query<Workspace> for MaterialPick {
                 ));
             }
         }
-        let (material_id, source) = effective(p, h, input.face.as_deref());
+        let (material_id, source) = match zone_material(p, input.object_id) {
+            Some(m) => (Some(m), Source::Object),
+            None => effective(p, h, input.face.as_deref()),
+        };
         Ok(PickOutput {
             material_id,
             source,
+            textures: face_textures(p, h, input.face.as_deref()),
         })
     }
 }
@@ -952,7 +1305,143 @@ impl Query<Workspace> for MaterialAreas {
     }
 }
 
+// --- material.texture.set ------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TextureSetInput {
+    /// Document visé.
+    pub doc: String,
+    /// Objet porteur de la face : mur, pièce, plancher, toiture ou zone de revêtement.
+    pub object_id: ProjectId,
+    /// Face : `left`/`right` (mur), `floor`/`ceiling` (pièce), `top`/`bottom` (plancher),
+    /// `covering` (toiture, zone de revêtement).
+    pub face: String,
+    /// Côté du motif, en mm ; `null` : celui du matériau.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::template::present"
+    )]
+    #[schemars(with = "Option<f64>")]
+    pub scale_mm: Option<Option<f64>>,
+    /// Rotation du motif, en degrés.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rotation_deg: Option<f64>,
+    /// Décalage du motif `[u, v]`, en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offset_mm: Option<[f64; 2]>,
+    /// Remet le placement par défaut avant d'appliquer les autres champs.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reset: bool,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct TextureSetOutput {
+    pub object_id: ProjectId,
+    pub face: String,
+    /// Placement effectif : côté du motif (celui du matériau s'il n'est pas réglé), rotation,
+    /// décalage.
+    pub texture: TextureOut,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct TextureOut {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scale_mm: Option<f64>,
+    pub rotation_deg: f64,
+    pub offset_mm: [f64; 2],
+}
+
+/// `material.texture.set` : échelle, rotation et décalage du motif sur une face (REQ-04 à
+/// REQ-06).
+pub struct MaterialTextureSet;
+impl CommandInfo for MaterialTextureSet {
+    type Input = TextureSetInput;
+    type Output = TextureSetOutput;
+    const NAME: &'static str = "material.texture.set";
+    const SUMMARY_KEY: &'static str = "material-texture-set-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "object_not_found",
+        "invalid_face",
+        "invalid_input",
+    ];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "object_id": "01a24f84-4c00-7000-8000-000000000003", "face": "left", "scale_mm": 600, "rotation_deg": 90}"#,
+        output: r#"{"object_id": "01a24f84-4c00-7000-8000-000000000003", "face": "left", "texture": {"scale_mm": 600.0, "rotation_deg": 90.0, "offset_mm": [0.0, 0.0]}}"#,
+    }];
+}
+impl Mutation<Workspace> for MaterialTextureSet {
+    fn run(
+        &self,
+        input: TextureSetInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<TextureSetOutput>, CommandError> {
+        const N: &str = MaterialTextureSet::NAME;
+        let p = &ws.doc(&input.doc)?.project;
+        let h = textured(p, input.object_id).ok_or_else(|| {
+            CommandError::new("object_not_found")
+                .param("object_id", input.object_id.to_string())
+                .at("/object_id")
+        })?;
+        let Some(face) = texture_faces(p, h)
+            .iter()
+            .find(|f| **f == input.face)
+            .copied()
+        else {
+            return Err(CommandError::new("invalid_face")
+                .param("face", input.face.clone())
+                .at("/face"));
+        };
+        if let Some(Some(sc)) = input.scale_mm {
+            if !(sc.is_finite() && sc > 0.0) {
+                return Err(invalid(N, "/scale_mm", "positif attendu"));
+            }
+        }
+        if input.rotation_deg.is_some_and(|r| !r.is_finite()) {
+            return Err(invalid(N, "/rotation_deg", "finite_number"));
+        }
+        if input
+            .offset_mm
+            .is_some_and(|o| !(o[0].is_finite() && o[1].is_finite()))
+        {
+            return Err(invalid(N, "/offset_mm", "finite_numbers"));
+        }
+        let mut t = if input.reset {
+            TextureTransform::default()
+        } else {
+            texture_transform(p, input.object_id, face)
+        };
+        if let Some(sc) = input.scale_mm {
+            t.scale_mm = sc;
+        }
+        if let Some(r) = input.rotation_deg {
+            t.rotation_deg = r.rem_euclid(360.0);
+        }
+        if let Some(o) = input.offset_mm {
+            t.offset_mm = o;
+        }
+        let inverse = restore(ws, &input.doc)?;
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        put_transform(p, input.object_id, face, t.clone());
+        Ok(Done {
+            output: TextureSetOutput {
+                object_id: input.object_id,
+                face: face.to_owned(),
+                texture: TextureOut {
+                    scale_mm: t.scale_mm,
+                    rotation_deg: t.rotation_deg,
+                    offset_mm: t.offset_mm,
+                },
+            },
+            inverse,
+        })
+    }
+}
+
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
+    reg.register_mutation(MaterialTextureSet)?;
     reg.register_mutation(MaterialRestore)?;
     reg.register_query(MaterialList)?;
     reg.register_mutation(MaterialCreate)?;

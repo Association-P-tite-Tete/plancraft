@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie une lucarne : pan, type, position, largeur, hauteur, pente de son toit.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "dormer_not_found",
+    "dormer_out_of_plane",
+    "invalid_input",
+    "invalid_slope",
+    "no_exterior_walls"
+  ],
+  "input": {
+    "$defs": {
+      "DormerKind": {
+        "description": "Forme d'une lucarne (S15.1).",
+        "oneOf": [
+          {
+            "const": "gable",
+            "description": "Jacobine : toit à deux pans, faîtage perpendiculaire à l'égout, pignon en façade.",
+            "type": "string"
+          },
+          {
+            "const": "shed",
+            "description": "Rampante : toit à un pan dans le sens du pan, moins pentu.",
+            "type": "string"
+          },
+          {
+            "const": "reverse",
+            "description": "Chien-assis : toit à un pan en pente inverse de celle du toit.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "dormer_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "height_mm": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "kind": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/DormerKind"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "plane_id": {
+        "format": "uint32",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "position": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "slope_deg": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "width_mm": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "dormer_id"
+    ],
+    "title": "DormerUpdateInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "dormer_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "dormer_id"
+    ],
+    "title": "DormerOutput",
+    "type": "object"
+  },
+  "title": "dormer.update"
+}

@@ -1,0 +1,403 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Exécute tous les contrôles du projet (règles, escaliers, réseaux, ergonomie) et rend leurs résultats dans une liste commune : source, gravité, message, objets, règle, valeur et limite.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "Severity": {
+        "description": "Gravité commune, de la moins à la plus forte.",
+        "oneOf": [
+          {
+            "enum": [
+              "warning",
+              "error"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "advice",
+            "description": "Conseil (ergonomie, bonne pratique).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "description": "Seulement ce niveau : transmis aux contrôles qui le prennent, résultats d'autres niveaux\nécartés.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "severity_min": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Severity"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Gravité minimale gardée.",
+        "x-plancraft-mode": "simple"
+      },
+      "sources": {
+        "description": "Seulement ces commandes de contrôle (`stair.check`…).",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "RunInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "EvaluatedRule": {
+        "description": "Règle comparée au projet.",
+        "properties": {
+          "objects": {
+            "description": "Objets comparés ; 0 : le projet n'a rien à comparer à cette règle.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/$defs/Status"
+          }
+        },
+        "required": [
+          "rule_id",
+          "status",
+          "objects"
+        ],
+        "type": "object"
+      },
+      "FailedCheck": {
+        "description": "Contrôle qui a renvoyé une erreur (REQ-06).",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "code"
+        ],
+        "type": "object"
+      },
+      "Finding": {
+        "description": "Résultat commun (REQ-02).",
+        "properties": {
+          "level_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "message_key": {
+            "description": "Clé de traduction du message.",
+            "type": "string"
+          },
+          "object_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "params": {
+            "additionalProperties": true,
+            "description": "Paramètres du message (`value`, `limit`, `unit`, `property`…).",
+            "type": "object"
+          },
+          "rule_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rule_status": {
+            "description": "`verified` ou `unverified` (REQ-07).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "severity": {
+            "$ref": "#/$defs/Severity"
+          },
+          "source": {
+            "description": "Commande de contrôle d'origine.",
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "source",
+          "severity",
+          "message_key",
+          "params",
+          "object_ids"
+        ],
+        "type": "object"
+      },
+      "NotEvaluatedRule": {
+        "description": "Règle en vigueur, du profil du projet, que `rules.check` n'évalue pas.",
+        "properties": {
+          "checked_by": {
+            "description": "Commande qui la contrôle à part ; absente : aucun contrôle automatique.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/$defs/Status"
+          }
+        },
+        "required": [
+          "rule_id",
+          "status"
+        ],
+        "type": "object"
+      },
+      "OutOfProfileRule": {
+        "description": "Règle en vigueur que le profil réglementaire du projet écarte.",
+        "properties": {
+          "note_key": {
+            "description": "Clé du texte qui dit ce que ce profil laisse sans contrôle (S18.9).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profiles": {
+            "description": "Profils auxquels la règle s'applique.",
+            "items": {
+              "$ref": "#/$defs/RegulatoryProfile"
+            },
+            "type": "array"
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/$defs/Status"
+          }
+        },
+        "required": [
+          "rule_id",
+          "status",
+          "profiles"
+        ],
+        "type": "object"
+      },
+      "RegulatoryProfile": {
+        "description": "Profil réglementaire d'un projet (S18.9/REQ-01) : choisit les règles qui s'appliquent.",
+        "oneOf": [
+          {
+            "const": "new_sale",
+            "description": "Neuf destiné à la vente.",
+            "type": "string"
+          },
+          {
+            "const": "new_own",
+            "description": "Neuf pour soi.",
+            "type": "string"
+          },
+          {
+            "const": "renovation",
+            "description": "Rénovation.",
+            "type": "string"
+          },
+          {
+            "const": "rental",
+            "description": "Location.",
+            "type": "string"
+          }
+        ]
+      },
+      "RulesCoverage": {
+        "description": "Règles du pays : comparées au projet, en vigueur sans contrôle automatique, ou écartées par le\nprofil du projet (`rules.check`).",
+        "properties": {
+          "evaluated": {
+            "items": {
+              "$ref": "#/$defs/EvaluatedRule"
+            },
+            "type": "array"
+          },
+          "not_evaluated": {
+            "items": {
+              "$ref": "#/$defs/NotEvaluatedRule"
+            },
+            "type": "array"
+          },
+          "out_of_profile": {
+            "items": {
+              "$ref": "#/$defs/OutOfProfileRule"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "evaluated",
+          "not_evaluated",
+          "out_of_profile"
+        ],
+        "type": "object"
+      },
+      "RunWarning": {
+        "description": "Avertissement général : `no_regulatory_check` quand le projet est sans pays (conseils\nseulement) ou que le référentiel n'a aucune règle pour sa juridiction (REQ-13), `nothing_evaluated` quand aucun objet du projet n'a été comparé\nà une règle, sinon `profile_missing` quand toutes les règles ont servi faute de profil.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "jurisdiction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "Severity": {
+        "description": "Gravité commune, de la moins à la plus forte.",
+        "oneOf": [
+          {
+            "enum": [
+              "warning",
+              "error"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "advice",
+            "description": "Conseil (ergonomie, bonne pratique).",
+            "type": "string"
+          }
+        ]
+      },
+      "Status": {
+        "description": "Statut de vérification d'une version de règle.",
+        "oneOf": [
+          {
+            "const": "verified",
+            "description": "Vérifiée sur le texte officiel par une personne nommée.",
+            "type": "string"
+          },
+          {
+            "const": "unverified",
+            "description": "Saisie mais pas encore vérifiée : tout résultat qui l'utilise porte `rule_unverified`.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "failed_checks": {
+        "items": {
+          "$ref": "#/$defs/FailedCheck"
+        },
+        "type": "array"
+      },
+      "findings": {
+        "items": {
+          "$ref": "#/$defs/Finding"
+        },
+        "type": "array"
+      },
+      "ran": {
+        "description": "Contrôles exécutés.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "rules": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/RulesCoverage"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Présent quand `rules.check` a été exécuté."
+      },
+      "warnings": {
+        "items": {
+          "$ref": "#/$defs/RunWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "findings",
+      "failed_checks",
+      "ran",
+      "warnings"
+    ],
+    "title": "RunOutput",
+    "type": "object"
+  },
+  "title": "checks.run"
+}

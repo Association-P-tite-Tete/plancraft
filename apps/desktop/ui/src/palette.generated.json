@@ -1,0 +1,1646 @@
+{
+  "advanced": [
+    {
+      "icon": "metier-structure",
+      "id": "structure",
+      "tools": [
+        {
+          "available": true,
+          "command": "wall.create",
+          "help": "Les murs et les cloisons se tracent point par point, puis se coupent, se joignent, se prolongent ou se décalent.",
+          "help_id": "guide.walls",
+          "icon": "wall",
+          "id": "wall",
+          "level": "simple",
+          "rank": 10,
+          "shortcut": "M"
+        },
+        {
+          "available": true,
+          "command": "partition.create",
+          "help": "Les murs et les cloisons se tracent point par point, puis se coupent, se joignent, se prolongent ou se décalent.",
+          "help_id": "guide.walls",
+          "icon": "partition",
+          "id": "partition",
+          "level": "simple",
+          "rank": 20,
+          "shortcut": "C"
+        },
+        {
+          "available": true,
+          "command": "wall.split",
+          "help": "Les murs et les cloisons se tracent point par point, puis se coupent, se joignent, se prolongent ou se décalent.",
+          "help_id": "guide.walls",
+          "icon": "wall-split",
+          "id": "wall-split",
+          "level": "simple",
+          "rank": 22
+        },
+        {
+          "available": true,
+          "command": "wall.join",
+          "help": "Les murs et les cloisons se tracent point par point, puis se coupent, se joignent, se prolongent ou se décalent.",
+          "help_id": "guide.walls",
+          "icon": "wall-join",
+          "id": "wall-join",
+          "level": "simple",
+          "rank": 24
+        },
+        {
+          "available": true,
+          "command": "wall.extend",
+          "help": "Les murs et les cloisons se tracent point par point, puis se coupent, se joignent, se prolongent ou se décalent.",
+          "help_id": "guide.walls",
+          "icon": "wall-extend",
+          "id": "wall-extend",
+          "level": "simple",
+          "rank": 26
+        },
+        {
+          "available": true,
+          "command": "wall.offset",
+          "help": "Les murs et les cloisons se tracent point par point, puis se coupent, se joignent, se prolongent ou se décalent.",
+          "help_id": "guide.walls",
+          "icon": "wall-offset",
+          "id": "wall-offset",
+          "level": "simple",
+          "rank": 28
+        },
+        {
+          "available": true,
+          "command": "lining.create",
+          "help": "Ces outils complètent les murs : dalles, trémies, faux plafonds, doublages, coffrages, escaliers et garde-corps.",
+          "help_id": "guide.structure",
+          "icon": "lining",
+          "id": "lining",
+          "level": "advanced",
+          "rank": 30
+        },
+        {
+          "available": true,
+          "command": "slab.create",
+          "help": "Ces outils complètent les murs : dalles, trémies, faux plafonds, doublages, coffrages, escaliers et garde-corps.",
+          "help_id": "guide.structure",
+          "icon": "slab",
+          "id": "slab",
+          "level": "advanced",
+          "rank": 40
+        },
+        {
+          "available": true,
+          "command": "slab_opening.create",
+          "help": "Ces outils complètent les murs : dalles, trémies, faux plafonds, doublages, coffrages, escaliers et garde-corps.",
+          "help_id": "guide.structure",
+          "icon": "shaft",
+          "id": "shaft",
+          "level": "advanced",
+          "rank": 50
+        },
+        {
+          "available": true,
+          "command": "dropceiling.create",
+          "help": "Ces outils complètent les murs : dalles, trémies, faux plafonds, doublages, coffrages, escaliers et garde-corps.",
+          "help_id": "guide.structure",
+          "icon": "dropceiling",
+          "id": "dropceiling",
+          "level": "simple",
+          "rank": 52
+        },
+        {
+          "available": true,
+          "command": "boxing.create",
+          "help": "Ces outils complètent les murs : dalles, trémies, faux plafonds, doublages, coffrages, escaliers et garde-corps.",
+          "help_id": "guide.structure",
+          "icon": "boxing",
+          "id": "boxing",
+          "level": "advanced",
+          "rank": 55
+        },
+        {
+          "available": true,
+          "command": "stair.create",
+          "help": "Ces outils complètent les murs : dalles, trémies, faux plafonds, doublages, coffrages, escaliers et garde-corps.",
+          "help_id": "guide.structure",
+          "icon": "stair",
+          "id": "stair",
+          "level": "simple",
+          "rank": 60
+        },
+        {
+          "available": true,
+          "command": "railing.create",
+          "help": "Ces outils complètent les murs : dalles, trémies, faux plafonds, doublages, coffrages, escaliers et garde-corps.",
+          "help_id": "guide.structure",
+          "icon": "railing",
+          "id": "railing",
+          "level": "simple",
+          "rank": 65
+        },
+        {
+          "available": true,
+          "command": "phase.demolish",
+          "help": "Dessinez d'abord la maison telle qu'elle est, puis ce que vous démolissez et ce que vous construisez : PlanCraft garde les trois états dans le même plan.",
+          "help_id": "guide.renovation",
+          "icon": "ph-demo",
+          "id": "renovation-demolish",
+          "level": "advanced",
+          "rank": 80,
+          "shortcut": "X"
+        },
+        {
+          "available": true,
+          "command": "defect.add",
+          "help": "Dessinez d'abord la maison telle qu'elle est, puis ce que vous démolissez et ce que vous construisez : PlanCraft garde les trois états dans le même plan.",
+          "help_id": "guide.renovation",
+          "icon": "defect",
+          "id": "defect-add",
+          "level": "simple",
+          "rank": 90
+        }
+      ]
+    },
+    {
+      "icon": "metier-door",
+      "id": "openings",
+      "tools": [
+        {
+          "available": true,
+          "command": "door.place",
+          "help": "Une porte ou une fenêtre se pose d'un clic sur un mur ou une cloison, puis se règle dans le panneau de droite.",
+          "help_id": "guide.openings",
+          "icon": "door",
+          "id": "door",
+          "level": "simple",
+          "rank": 10,
+          "shortcut": "P"
+        },
+        {
+          "available": true,
+          "command": "window.place",
+          "help": "Une porte ou une fenêtre se pose d'un clic sur un mur ou une cloison, puis se règle dans le panneau de droite.",
+          "help_id": "guide.openings",
+          "icon": "window",
+          "id": "window",
+          "level": "simple",
+          "rank": 20,
+          "shortcut": "F"
+        },
+        {
+          "available": true,
+          "command": "window.place",
+          "help": "Une porte ou une fenêtre se pose d'un clic sur un mur ou une cloison, puis se règle dans le panneau de droite.",
+          "help_id": "guide.openings",
+          "icon": "frenchdoor",
+          "id": "frenchdoor",
+          "level": "simple",
+          "rank": 30
+        },
+        {
+          "available": true,
+          "command": "opening.free.place",
+          "help": "Une porte ou une fenêtre se pose d'un clic sur un mur ou une cloison, puis se règle dans le panneau de droite.",
+          "help_id": "guide.openings",
+          "icon": "opening-free",
+          "id": "opening-free",
+          "level": "advanced",
+          "rank": 40
+        },
+        {
+          "available": true,
+          "command": "niche.place",
+          "help": "Une porte ou une fenêtre se pose d'un clic sur un mur ou une cloison, puis se règle dans le panneau de droite.",
+          "help_id": "guide.openings",
+          "icon": "niche",
+          "id": "niche",
+          "level": "advanced",
+          "rank": 50
+        }
+      ]
+    },
+    {
+      "icon": "metier-rooms",
+      "id": "rooms",
+      "tools": [
+        {
+          "available": true,
+          "command": "room.detect",
+          "help": "Dès que des murs forment un contour fermé, la pièce se colore et sa surface s'écrit au milieu.",
+          "help_id": "guide.rooms",
+          "icon": "rooms",
+          "id": "rooms",
+          "level": "simple",
+          "rank": 10
+        },
+        {
+          "available": true,
+          "command": "annotation.text",
+          "help": "Une cote écrit une longueur sur le plan.",
+          "help_id": "guide.dimensions",
+          "icon": "text",
+          "id": "text",
+          "level": "simple",
+          "rank": 20
+        },
+        {
+          "available": true,
+          "command": "schedule.create",
+          "help": "Dès que des murs forment un contour fermé, la pièce se colore et sa surface s'écrit au milieu.",
+          "help_id": "guide.rooms",
+          "icon": "table",
+          "id": "table",
+          "level": "advanced",
+          "rank": 30
+        },
+        {
+          "available": true,
+          "command": "material.apply",
+          "help": "Pose le matériau choisi dans le panneau Matériaux sur la face cliquée.",
+          "help_id": "guide.rooms",
+          "icon": "brush",
+          "id": "brush",
+          "level": "simple",
+          "rank": 40,
+          "shortcut": "B"
+        },
+        {
+          "available": true,
+          "command": "material.pick",
+          "help": "Reprend le matériau de la face cliquée et passe au pinceau.",
+          "help_id": "guide.rooms",
+          "icon": "eyedropper",
+          "id": "eyedropper",
+          "level": "simple",
+          "rank": 50,
+          "shortcut": "I"
+        }
+      ]
+    },
+    {
+      "icon": "metier-outlet",
+      "id": "electricity",
+      "tools": [
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "outlet",
+          "level": "simple",
+          "rank": 10
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "switch",
+          "level": "simple",
+          "rank": 20
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "light",
+          "id": "light",
+          "level": "simple",
+          "rank": 30
+        },
+        {
+          "available": true,
+          "command": "elec.panel.create",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "panel",
+          "id": "panel",
+          "level": "advanced",
+          "rank": 40
+        },
+        {
+          "available": true,
+          "command": "elec.link",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-link",
+          "level": "advanced",
+          "rank": 45,
+          "shortcut": "L"
+        },
+        {
+          "available": true,
+          "command": "elec.circuit.create",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "circuit",
+          "id": "circuit",
+          "level": "advanced",
+          "rank": 50
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-double-switch",
+          "level": "advanced",
+          "rank": 100
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-two-way-switch",
+          "level": "advanced",
+          "rank": 101
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-intermediate-switch",
+          "level": "advanced",
+          "rank": 102
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-pilot-light-switch",
+          "level": "advanced",
+          "rank": 103
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-push-button",
+          "level": "advanced",
+          "rank": 104
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-dimmer",
+          "level": "advanced",
+          "rank": 105
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "elec-shutter-control",
+          "level": "advanced",
+          "rank": 106
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "light",
+          "id": "elec-wall-light",
+          "level": "advanced",
+          "rank": 107
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "light",
+          "id": "elec-spotlight",
+          "level": "advanced",
+          "rank": 108
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "light",
+          "id": "elec-batten-light",
+          "level": "advanced",
+          "rank": 109
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "light",
+          "id": "elec-waterproof-light",
+          "level": "advanced",
+          "rank": 110
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-switched-socket",
+          "level": "advanced",
+          "rank": 111
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-waterproof-socket",
+          "level": "advanced",
+          "rank": 112
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-rj45",
+          "level": "advanced",
+          "rank": 113
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-tv-socket",
+          "level": "advanced",
+          "rank": 114
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-usb-socket",
+          "level": "advanced",
+          "rank": 115
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-cable-outlet",
+          "level": "advanced",
+          "rank": 116
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-socket32a",
+          "level": "advanced",
+          "rank": 117
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-hob",
+          "level": "advanced",
+          "rank": 118
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-oven",
+          "level": "advanced",
+          "rank": 119
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-washing-machine",
+          "level": "advanced",
+          "rank": 120
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-dishwasher",
+          "level": "advanced",
+          "rank": 121
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-dryer",
+          "level": "advanced",
+          "rank": 122
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-water-heater",
+          "level": "advanced",
+          "rank": 123
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-heating-outlet",
+          "level": "advanced",
+          "rank": 124
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-ev-charger",
+          "level": "advanced",
+          "rank": 125
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "panel",
+          "id": "elec-distribution-board",
+          "level": "advanced",
+          "rank": 126
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "panel",
+          "id": "elec-communication-box",
+          "level": "advanced",
+          "rank": 127
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-junction-box",
+          "level": "advanced",
+          "rank": 128
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-ventilation",
+          "level": "advanced",
+          "rank": 129
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-smoke-detector",
+          "level": "advanced",
+          "rank": 130
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "elec-earth-electrode",
+          "level": "advanced",
+          "rank": 131
+        }
+      ]
+    },
+    {
+      "icon": "metier-drop",
+      "id": "water",
+      "tools": [
+        {
+          "available": true,
+          "command": "plumb.pipe.create",
+          "help": "Posez les appareils sanitaires, puis tracez les arrivées d'eau et les évacuations qui les desservent.",
+          "help_id": "guide.plumbing",
+          "icon": "drop",
+          "id": "drop",
+          "level": "advanced",
+          "rank": 10
+        },
+        {
+          "available": true,
+          "command": "plumb.pipe.create",
+          "help": "Posez les appareils sanitaires, puis tracez les arrivées d'eau et les évacuations qui les desservent.",
+          "help_id": "guide.plumbing",
+          "icon": "drain",
+          "id": "drain",
+          "level": "advanced",
+          "rank": 20
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Posez les appareils sanitaires, puis tracez les arrivées d'eau et les évacuations qui les desservent.",
+          "help_id": "guide.plumbing",
+          "icon": "sink",
+          "id": "sink",
+          "level": "simple",
+          "rank": 30
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Posez les appareils sanitaires, puis tracez les arrivées d'eau et les évacuations qui les desservent.",
+          "help_id": "guide.plumbing",
+          "icon": "wc",
+          "id": "wc",
+          "level": "simple",
+          "rank": 40
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Posez les appareils sanitaires, puis tracez les arrivées d'eau et les évacuations qui les desservent.",
+          "help_id": "guide.plumbing",
+          "icon": "shower",
+          "id": "shower",
+          "level": "simple",
+          "rank": 50
+        },
+        {
+          "available": true,
+          "command": "plumb.pipe.create",
+          "help": "Posez les appareils sanitaires, puis tracez les arrivées d'eau et les évacuations qui les desservent.",
+          "help_id": "guide.plumbing",
+          "icon": "drop",
+          "id": "plumb-network",
+          "level": "advanced",
+          "rank": 60,
+          "shortcut": "E"
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Posez les appareils sanitaires, puis tracez les arrivées d'eau et les évacuations qui les desservent.",
+          "help_id": "guide.plumbing",
+          "icon": "sink",
+          "id": "plumb-basin",
+          "level": "advanced",
+          "rank": 100
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Posez les appareils sanitaires, puis tracez les arrivées d'eau et les évacuations qui les desservent.",
+          "help_id": "guide.plumbing",
+          "icon": "shower",
+          "id": "plumb-shower-tray",
+          "level": "advanced",
+          "rank": 101
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Posez les appareils sanitaires, puis tracez les arrivées d'eau et les évacuations qui les desservent.",
+          "help_id": "guide.plumbing",
+          "icon": "shower",
+          "id": "plumb-bathtub",
+          "level": "advanced",
+          "rank": 102
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Posez les appareils sanitaires, puis tracez les arrivées d'eau et les évacuations qui les desservent.",
+          "help_id": "guide.plumbing",
+          "icon": "wc",
+          "id": "plumb-wall-hung-wc",
+          "level": "advanced",
+          "rank": 103
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Posez les appareils sanitaires, puis tracez les arrivées d'eau et les évacuations qui les desservent.",
+          "help_id": "guide.plumbing",
+          "icon": "wc",
+          "id": "plumb-bidet",
+          "level": "advanced",
+          "rank": 104
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Posez les appareils sanitaires, puis tracez les arrivées d'eau et les évacuations qui les desservent.",
+          "help_id": "guide.plumbing",
+          "icon": "sink",
+          "id": "plumb-sink",
+          "level": "advanced",
+          "rank": 105
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Posez les appareils sanitaires, puis tracez les arrivées d'eau et les évacuations qui les desservent.",
+          "help_id": "guide.plumbing",
+          "icon": "drop",
+          "id": "plumb-washing-machine",
+          "level": "advanced",
+          "rank": 106
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Posez les appareils sanitaires, puis tracez les arrivées d'eau et les évacuations qui les desservent.",
+          "help_id": "guide.plumbing",
+          "icon": "drop",
+          "id": "plumb-dishwasher",
+          "level": "advanced",
+          "rank": 107
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Posez les appareils sanitaires, puis tracez les arrivées d'eau et les évacuations qui les desservent.",
+          "help_id": "guide.plumbing",
+          "icon": "drop",
+          "id": "plumb-water-heater",
+          "level": "advanced",
+          "rank": 108
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Posez les appareils sanitaires, puis tracez les arrivées d'eau et les évacuations qui les desservent.",
+          "help_id": "guide.plumbing",
+          "icon": "drop",
+          "id": "plumb-outdoor-tap",
+          "level": "advanced",
+          "rank": 109
+        }
+      ]
+    },
+    {
+      "icon": "metier-kitchen",
+      "id": "kitchen_bath",
+      "tools": [
+        {
+          "available": true,
+          "command": "kitchen.cabinet.place",
+          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez la plaque.",
+          "help_id": "guide.kitchen",
+          "icon": "cabinet",
+          "id": "cabinet",
+          "level": "simple",
+          "rank": 10
+        },
+        {
+          "available": true,
+          "command": "kitchen.worktop.create",
+          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez la plaque.",
+          "help_id": "guide.kitchen",
+          "icon": "worktop",
+          "id": "worktop",
+          "level": "simple",
+          "rank": 20
+        },
+        {
+          "available": true,
+          "command": "kitchen.cutout.add",
+          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez la plaque.",
+          "help_id": "guide.kitchen",
+          "icon": "cutout",
+          "id": "cutout",
+          "level": "simple",
+          "rank": 24
+        },
+        {
+          "available": true,
+          "command": "kitchen.backsplash.create",
+          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez la plaque.",
+          "help_id": "guide.kitchen",
+          "icon": "backsplash",
+          "id": "backsplash",
+          "level": "simple",
+          "rank": 26
+        },
+        {
+          "available": true,
+          "command": "kitchen.appliance.place",
+          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez la plaque.",
+          "help_id": "guide.kitchen",
+          "icon": "kitchen",
+          "id": "kitchen",
+          "level": "simple",
+          "rank": 30
+        }
+      ]
+    },
+    {
+      "icon": "metier-roof",
+      "id": "roof",
+      "tools": [
+        {
+          "available": true,
+          "command": "roof.generate",
+          "help": "L'outil Toit couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
+          "help_id": "guide.roof",
+          "icon": "roof",
+          "id": "roof",
+          "level": "simple",
+          "rank": 10
+        },
+        {
+          "available": true,
+          "command": "roof_window.place",
+          "help": "L'outil Toit couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
+          "help_id": "guide.roof",
+          "icon": "window",
+          "id": "roof-window",
+          "level": "simple",
+          "rank": 20
+        },
+        {
+          "available": true,
+          "command": "dormer.create",
+          "help": "L'outil Toit couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
+          "help_id": "guide.roof",
+          "icon": "door",
+          "id": "dormer",
+          "level": "simple",
+          "rank": 30
+        }
+      ]
+    },
+    {
+      "icon": "metier-dims",
+      "id": "dimensions",
+      "tools": [
+        {
+          "available": true,
+          "command": "dimension.create",
+          "help": "Une cote écrit une longueur sur le plan.",
+          "help_id": "guide.dimensions",
+          "icon": "dims",
+          "id": "dimension",
+          "level": "advanced",
+          "rank": 10,
+          "shortcut": "D"
+        },
+        {
+          "available": true,
+          "command": "dimension.create",
+          "help": "Une cote écrit une longueur sur le plan.",
+          "help_id": "guide.dimensions",
+          "icon": "dims",
+          "id": "dimension-angular",
+          "level": "advanced",
+          "rank": 12
+        },
+        {
+          "available": true,
+          "command": "dimension.create",
+          "help": "Une cote écrit une longueur sur le plan.",
+          "help_id": "guide.dimensions",
+          "icon": "dims",
+          "id": "dimension-radius",
+          "level": "advanced",
+          "rank": 14
+        },
+        {
+          "available": true,
+          "command": "annotation.text",
+          "help": "Une cote écrit une longueur sur le plan.",
+          "help_id": "guide.dimensions",
+          "icon": "text",
+          "id": "annotation-text",
+          "level": "simple",
+          "rank": 15
+        },
+        {
+          "available": true,
+          "command": "annotation.leader",
+          "help": "Une cote écrit une longueur sur le plan.",
+          "help_id": "guide.dimensions",
+          "icon": "pin",
+          "id": "annotation-leader",
+          "level": "simple",
+          "rank": 16
+        },
+        {
+          "available": true,
+          "command": "level_mark.create",
+          "help": "Une cote écrit une longueur sur le plan.",
+          "help_id": "guide.dimensions",
+          "icon": "levels",
+          "id": "level-mark",
+          "level": "advanced",
+          "rank": 18
+        },
+        {
+          "available": true,
+          "command": "dimension.temporary",
+          "help": "Une cote écrit une longueur sur le plan.",
+          "help_id": "guide.dimensions",
+          "icon": "measure",
+          "id": "measure",
+          "level": "simple",
+          "rank": 20
+        },
+        {
+          "available": true,
+          "command": "section.create",
+          "help": "Une coupe ou une élévation se dessine toute seule depuis le plan et se met à jour quand le plan change.",
+          "help_id": "guide.views",
+          "icon": "section",
+          "id": "section",
+          "level": "advanced",
+          "rank": 30
+        },
+        {
+          "available": true,
+          "command": "elevation.create",
+          "help": "Une coupe ou une élévation se dessine toute seule depuis le plan et se met à jour quand le plan change.",
+          "help_id": "guide.views",
+          "icon": "elevation",
+          "id": "elevation",
+          "level": "advanced",
+          "rank": 40
+        }
+      ]
+    },
+    {
+      "icon": "metier-sheet",
+      "id": "layout",
+      "tools": [
+        {
+          "available": true,
+          "command": "sheet.create",
+          "help": "Une feuille est la page que vous imprimez : votre plan à l'échelle, dans un cadre, avec un cartouche qui donne le nom du projet et la date.",
+          "help_id": "guide.sheets",
+          "icon": "sheet",
+          "id": "sheet",
+          "level": "advanced",
+          "rank": 10
+        }
+      ]
+    },
+    {
+      "icon": "metier-terrain",
+      "id": "site",
+      "tools": [
+        {
+          "available": true,
+          "command": "site.parcel.set",
+          "help": "Dans le panneau Terrain, tapez une adresse ou une référence cadastrale puis « Chercher » : les parcelles les plus proches s'affichent (cadastre.search).",
+          "help_id": "guide.site",
+          "icon": "site-parcel",
+          "id": "site-parcel",
+          "level": "simple",
+          "rank": 5
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "help": "Dans le panneau Terrain, tapez une adresse ou une référence cadastrale puis « Chercher » : les parcelles les plus proches s'affichent (cadastre.search).",
+          "help_id": "guide.site",
+          "icon": "site-access",
+          "id": "site-access",
+          "level": "simple",
+          "rank": 10
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "help": "Dans le panneau Terrain, tapez une adresse ou une référence cadastrale puis « Chercher » : les parcelles les plus proches s'affichent (cadastre.search).",
+          "help_id": "guide.site",
+          "icon": "site-parking",
+          "id": "site-parking",
+          "level": "simple",
+          "rank": 20
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "help": "Dans le panneau Terrain, tapez une adresse ou une référence cadastrale puis « Chercher » : les parcelles les plus proches s'affichent (cadastre.search).",
+          "help_id": "guide.site",
+          "icon": "site-fence",
+          "id": "site-fence",
+          "level": "simple",
+          "rank": 30
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "help": "Dans le panneau Terrain, tapez une adresse ou une référence cadastrale puis « Chercher » : les parcelles les plus proches s'affichent (cadastre.search).",
+          "help_id": "guide.site",
+          "icon": "site-tree",
+          "id": "site-tree",
+          "level": "simple",
+          "rank": 40
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "help": "Dans le panneau Terrain, tapez une adresse ou une référence cadastrale puis « Chercher » : les parcelles les plus proches s'affichent (cadastre.search).",
+          "help_id": "guide.site",
+          "icon": "site-water",
+          "id": "site-water",
+          "level": "simple",
+          "rank": 50
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "help": "Dans le panneau Terrain, tapez une adresse ou une référence cadastrale puis « Chercher » : les parcelles les plus proches s'affichent (cadastre.search).",
+          "help_id": "guide.site",
+          "icon": "site-electricity",
+          "id": "site-electricity",
+          "level": "simple",
+          "rank": 60
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "help": "Dans le panneau Terrain, tapez une adresse ou une référence cadastrale puis « Chercher » : les parcelles les plus proches s'affichent (cadastre.search).",
+          "help_id": "guide.site",
+          "icon": "site-sewer",
+          "id": "site-sewer",
+          "level": "simple",
+          "rank": 70
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "help": "Dans le panneau Terrain, tapez une adresse ou une référence cadastrale puis « Chercher » : les parcelles les plus proches s'affichent (cadastre.search).",
+          "help_id": "guide.site",
+          "icon": "site-telecom",
+          "id": "site-telecom",
+          "level": "simple",
+          "rank": 80
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "help": "Dans le panneau Terrain, tapez une adresse ou une référence cadastrale puis « Chercher » : les parcelles les plus proches s'affichent (cadastre.search).",
+          "help_id": "guide.site",
+          "icon": "site-gas",
+          "id": "site-gas",
+          "level": "simple",
+          "rank": 90
+        }
+      ]
+    }
+  ],
+  "simple": [
+    {
+      "icon": "metier-structure",
+      "id": "structure",
+      "tools": [
+        {
+          "available": true,
+          "command": "wall.create",
+          "help": "Les murs et les cloisons se tracent point par point, puis se coupent, se joignent, se prolongent ou se décalent.",
+          "help_id": "guide.walls",
+          "icon": "wall",
+          "id": "wall",
+          "level": "simple",
+          "rank": 10,
+          "shortcut": "M"
+        },
+        {
+          "available": true,
+          "command": "partition.create",
+          "help": "Les murs et les cloisons se tracent point par point, puis se coupent, se joignent, se prolongent ou se décalent.",
+          "help_id": "guide.walls",
+          "icon": "partition",
+          "id": "partition",
+          "level": "simple",
+          "rank": 20,
+          "shortcut": "C"
+        },
+        {
+          "available": true,
+          "command": "wall.split",
+          "help": "Les murs et les cloisons se tracent point par point, puis se coupent, se joignent, se prolongent ou se décalent.",
+          "help_id": "guide.walls",
+          "icon": "wall-split",
+          "id": "wall-split",
+          "level": "simple",
+          "rank": 22
+        },
+        {
+          "available": true,
+          "command": "wall.join",
+          "help": "Les murs et les cloisons se tracent point par point, puis se coupent, se joignent, se prolongent ou se décalent.",
+          "help_id": "guide.walls",
+          "icon": "wall-join",
+          "id": "wall-join",
+          "level": "simple",
+          "rank": 24
+        },
+        {
+          "available": true,
+          "command": "wall.extend",
+          "help": "Les murs et les cloisons se tracent point par point, puis se coupent, se joignent, se prolongent ou se décalent.",
+          "help_id": "guide.walls",
+          "icon": "wall-extend",
+          "id": "wall-extend",
+          "level": "simple",
+          "rank": 26
+        },
+        {
+          "available": true,
+          "command": "wall.offset",
+          "help": "Les murs et les cloisons se tracent point par point, puis se coupent, se joignent, se prolongent ou se décalent.",
+          "help_id": "guide.walls",
+          "icon": "wall-offset",
+          "id": "wall-offset",
+          "level": "simple",
+          "rank": 28
+        },
+        {
+          "available": true,
+          "command": "dropceiling.create",
+          "help": "Ces outils complètent les murs : dalles, trémies, faux plafonds, doublages, coffrages, escaliers et garde-corps.",
+          "help_id": "guide.structure",
+          "icon": "dropceiling",
+          "id": "dropceiling",
+          "level": "simple",
+          "rank": 52
+        },
+        {
+          "available": true,
+          "command": "stair.create",
+          "help": "Ces outils complètent les murs : dalles, trémies, faux plafonds, doublages, coffrages, escaliers et garde-corps.",
+          "help_id": "guide.structure",
+          "icon": "stair",
+          "id": "stair",
+          "level": "simple",
+          "rank": 60
+        },
+        {
+          "available": true,
+          "command": "railing.create",
+          "help": "Ces outils complètent les murs : dalles, trémies, faux plafonds, doublages, coffrages, escaliers et garde-corps.",
+          "help_id": "guide.structure",
+          "icon": "railing",
+          "id": "railing",
+          "level": "simple",
+          "rank": 65
+        },
+        {
+          "available": true,
+          "command": "defect.add",
+          "help": "Dessinez d'abord la maison telle qu'elle est, puis ce que vous démolissez et ce que vous construisez : PlanCraft garde les trois états dans le même plan.",
+          "help_id": "guide.renovation",
+          "icon": "defect",
+          "id": "defect-add",
+          "level": "simple",
+          "rank": 90
+        }
+      ]
+    },
+    {
+      "icon": "metier-door",
+      "id": "openings",
+      "tools": [
+        {
+          "available": true,
+          "command": "door.place",
+          "help": "Une porte ou une fenêtre se pose d'un clic sur un mur ou une cloison, puis se règle dans le panneau de droite.",
+          "help_id": "guide.openings",
+          "icon": "door",
+          "id": "door",
+          "level": "simple",
+          "rank": 10,
+          "shortcut": "P"
+        },
+        {
+          "available": true,
+          "command": "window.place",
+          "help": "Une porte ou une fenêtre se pose d'un clic sur un mur ou une cloison, puis se règle dans le panneau de droite.",
+          "help_id": "guide.openings",
+          "icon": "window",
+          "id": "window",
+          "level": "simple",
+          "rank": 20,
+          "shortcut": "F"
+        },
+        {
+          "available": true,
+          "command": "window.place",
+          "help": "Une porte ou une fenêtre se pose d'un clic sur un mur ou une cloison, puis se règle dans le panneau de droite.",
+          "help_id": "guide.openings",
+          "icon": "frenchdoor",
+          "id": "frenchdoor",
+          "level": "simple",
+          "rank": 30
+        }
+      ]
+    },
+    {
+      "icon": "metier-rooms",
+      "id": "rooms",
+      "tools": [
+        {
+          "available": true,
+          "command": "room.detect",
+          "help": "Dès que des murs forment un contour fermé, la pièce se colore et sa surface s'écrit au milieu.",
+          "help_id": "guide.rooms",
+          "icon": "rooms",
+          "id": "rooms",
+          "level": "simple",
+          "rank": 10
+        },
+        {
+          "available": true,
+          "command": "annotation.text",
+          "help": "Une cote écrit une longueur sur le plan.",
+          "help_id": "guide.dimensions",
+          "icon": "text",
+          "id": "text",
+          "level": "simple",
+          "rank": 20
+        },
+        {
+          "available": true,
+          "command": "material.apply",
+          "help": "Pose le matériau choisi dans le panneau Matériaux sur la face cliquée.",
+          "help_id": "guide.rooms",
+          "icon": "brush",
+          "id": "brush",
+          "level": "simple",
+          "rank": 40,
+          "shortcut": "B"
+        },
+        {
+          "available": true,
+          "command": "material.pick",
+          "help": "Reprend le matériau de la face cliquée et passe au pinceau.",
+          "help_id": "guide.rooms",
+          "icon": "eyedropper",
+          "id": "eyedropper",
+          "level": "simple",
+          "rank": 50,
+          "shortcut": "I"
+        }
+      ]
+    },
+    {
+      "icon": "metier-outlet",
+      "id": "electricity",
+      "tools": [
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "outlet",
+          "id": "outlet",
+          "level": "simple",
+          "rank": 10
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "switch",
+          "id": "switch",
+          "level": "simple",
+          "rank": 20
+        },
+        {
+          "available": true,
+          "command": "elec.place",
+          "help": "Posez les prises, les interrupteurs et les lampes sur le plan, reliez-les, puis rangez-les en circuits dans le tableau électrique.",
+          "help_id": "guide.electrical",
+          "icon": "light",
+          "id": "light",
+          "level": "simple",
+          "rank": 30
+        }
+      ]
+    },
+    {
+      "icon": "metier-drop",
+      "id": "water",
+      "tools": [
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Posez les appareils sanitaires, puis tracez les arrivées d'eau et les évacuations qui les desservent.",
+          "help_id": "guide.plumbing",
+          "icon": "sink",
+          "id": "sink",
+          "level": "simple",
+          "rank": 30
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Posez les appareils sanitaires, puis tracez les arrivées d'eau et les évacuations qui les desservent.",
+          "help_id": "guide.plumbing",
+          "icon": "wc",
+          "id": "wc",
+          "level": "simple",
+          "rank": 40
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "help": "Posez les appareils sanitaires, puis tracez les arrivées d'eau et les évacuations qui les desservent.",
+          "help_id": "guide.plumbing",
+          "icon": "shower",
+          "id": "shower",
+          "level": "simple",
+          "rank": 50
+        }
+      ]
+    },
+    {
+      "icon": "metier-kitchen",
+      "id": "kitchen_bath",
+      "tools": [
+        {
+          "available": true,
+          "command": "kitchen.cabinet.place",
+          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez la plaque.",
+          "help_id": "guide.kitchen",
+          "icon": "cabinet",
+          "id": "cabinet",
+          "level": "simple",
+          "rank": 10
+        },
+        {
+          "available": true,
+          "command": "kitchen.worktop.create",
+          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez la plaque.",
+          "help_id": "guide.kitchen",
+          "icon": "worktop",
+          "id": "worktop",
+          "level": "simple",
+          "rank": 20
+        },
+        {
+          "available": true,
+          "command": "kitchen.cutout.add",
+          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez la plaque.",
+          "help_id": "guide.kitchen",
+          "icon": "cutout",
+          "id": "cutout",
+          "level": "simple",
+          "rank": 24
+        },
+        {
+          "available": true,
+          "command": "kitchen.backsplash.create",
+          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez la plaque.",
+          "help_id": "guide.kitchen",
+          "icon": "backsplash",
+          "id": "backsplash",
+          "level": "simple",
+          "rank": 26
+        },
+        {
+          "available": true,
+          "command": "kitchen.appliance.place",
+          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez la plaque.",
+          "help_id": "guide.kitchen",
+          "icon": "kitchen",
+          "id": "kitchen",
+          "level": "simple",
+          "rank": 30
+        }
+      ]
+    },
+    {
+      "icon": "metier-roof",
+      "id": "roof",
+      "tools": [
+        {
+          "available": true,
+          "command": "roof.generate",
+          "help": "L'outil Toit couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
+          "help_id": "guide.roof",
+          "icon": "roof",
+          "id": "roof",
+          "level": "simple",
+          "rank": 10
+        },
+        {
+          "available": true,
+          "command": "roof_window.place",
+          "help": "L'outil Toit couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
+          "help_id": "guide.roof",
+          "icon": "window",
+          "id": "roof-window",
+          "level": "simple",
+          "rank": 20
+        },
+        {
+          "available": true,
+          "command": "dormer.create",
+          "help": "L'outil Toit couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
+          "help_id": "guide.roof",
+          "icon": "door",
+          "id": "dormer",
+          "level": "simple",
+          "rank": 30
+        }
+      ]
+    },
+    {
+      "icon": "metier-dims",
+      "id": "dimensions",
+      "tools": [
+        {
+          "available": true,
+          "command": "annotation.text",
+          "help": "Une cote écrit une longueur sur le plan.",
+          "help_id": "guide.dimensions",
+          "icon": "text",
+          "id": "annotation-text",
+          "level": "simple",
+          "rank": 15
+        },
+        {
+          "available": true,
+          "command": "annotation.leader",
+          "help": "Une cote écrit une longueur sur le plan.",
+          "help_id": "guide.dimensions",
+          "icon": "pin",
+          "id": "annotation-leader",
+          "level": "simple",
+          "rank": 16
+        },
+        {
+          "available": true,
+          "command": "dimension.temporary",
+          "help": "Une cote écrit une longueur sur le plan.",
+          "help_id": "guide.dimensions",
+          "icon": "measure",
+          "id": "measure",
+          "level": "simple",
+          "rank": 20
+        }
+      ]
+    },
+    {
+      "icon": "metier-terrain",
+      "id": "site",
+      "tools": [
+        {
+          "available": true,
+          "command": "site.parcel.set",
+          "help": "Dans le panneau Terrain, tapez une adresse ou une référence cadastrale puis « Chercher » : les parcelles les plus proches s'affichent (cadastre.search).",
+          "help_id": "guide.site",
+          "icon": "site-parcel",
+          "id": "site-parcel",
+          "level": "simple",
+          "rank": 5
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "help": "Dans le panneau Terrain, tapez une adresse ou une référence cadastrale puis « Chercher » : les parcelles les plus proches s'affichent (cadastre.search).",
+          "help_id": "guide.site",
+          "icon": "site-access",
+          "id": "site-access",
+          "level": "simple",
+          "rank": 10
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "help": "Dans le panneau Terrain, tapez une adresse ou une référence cadastrale puis « Chercher » : les parcelles les plus proches s'affichent (cadastre.search).",
+          "help_id": "guide.site",
+          "icon": "site-parking",
+          "id": "site-parking",
+          "level": "simple",
+          "rank": 20
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "help": "Dans le panneau Terrain, tapez une adresse ou une référence cadastrale puis « Chercher » : les parcelles les plus proches s'affichent (cadastre.search).",
+          "help_id": "guide.site",
+          "icon": "site-fence",
+          "id": "site-fence",
+          "level": "simple",
+          "rank": 30
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "help": "Dans le panneau Terrain, tapez une adresse ou une référence cadastrale puis « Chercher » : les parcelles les plus proches s'affichent (cadastre.search).",
+          "help_id": "guide.site",
+          "icon": "site-tree",
+          "id": "site-tree",
+          "level": "simple",
+          "rank": 40
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "help": "Dans le panneau Terrain, tapez une adresse ou une référence cadastrale puis « Chercher » : les parcelles les plus proches s'affichent (cadastre.search).",
+          "help_id": "guide.site",
+          "icon": "site-water",
+          "id": "site-water",
+          "level": "simple",
+          "rank": 50
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "help": "Dans le panneau Terrain, tapez une adresse ou une référence cadastrale puis « Chercher » : les parcelles les plus proches s'affichent (cadastre.search).",
+          "help_id": "guide.site",
+          "icon": "site-electricity",
+          "id": "site-electricity",
+          "level": "simple",
+          "rank": 60
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "help": "Dans le panneau Terrain, tapez une adresse ou une référence cadastrale puis « Chercher » : les parcelles les plus proches s'affichent (cadastre.search).",
+          "help_id": "guide.site",
+          "icon": "site-sewer",
+          "id": "site-sewer",
+          "level": "simple",
+          "rank": 70
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "help": "Dans le panneau Terrain, tapez une adresse ou une référence cadastrale puis « Chercher » : les parcelles les plus proches s'affichent (cadastre.search).",
+          "help_id": "guide.site",
+          "icon": "site-telecom",
+          "id": "site-telecom",
+          "level": "simple",
+          "rank": 80
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "help": "Dans le panneau Terrain, tapez une adresse ou une référence cadastrale puis « Chercher » : les parcelles les plus proches s'affichent (cadastre.search).",
+          "help_id": "guide.site",
+          "icon": "site-gas",
+          "id": "site-gas",
+          "level": "simple",
+          "rank": 90
+        }
+      ]
+    }
+  ]
+}

@@ -135,6 +135,10 @@
         ],
         "description": "Phase montrée (S06.6, E16)."
       },
+      "roof_plan": {
+        "description": "Le plan de toiture est affiché ; `level_id` est alors le niveau que couvre le toit le plus\nhaut.",
+        "type": "boolean"
+      },
       "scale": {
         "description": "Échelle `1:50`.",
         "type": "string"
@@ -181,7 +185,8 @@
       "viewport",
       "visible",
       "grid_step",
-      "hidden_layers"
+      "hidden_layers",
+      "roof_plan"
     ],
     "title": "GetOutput",
     "type": "object"
