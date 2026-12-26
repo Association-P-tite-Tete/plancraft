@@ -134,7 +134,7 @@
         "type": "array"
       },
       "warnings": {
-        "description": "`insufficient_wall_space` par pièce trop petite (`room_id`, `room`) ; `rule_unverified` si\nla règle n'est pas vérifiée ; `rule_missing_for_country` sans règle.",
+        "description": "`insufficient_wall_space` par pièce trop petite (`room_id`, `room`) ; `rule_unverified` si\nla règle n'est pas vérifiée ; `rule_missing_for_country` sans règle ; `room_usage_undefined`\n(`rooms`) : pièces sans usage, limitées au minimum commun ; `bathroom_zones_unchecked`\n(`rooms`) : salles d'eau qui reçoivent un appareil, distances non contrôlées.",
         "items": {
           "$ref": "#/$defs/Warning"
         },
