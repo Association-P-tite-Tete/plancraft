@@ -22,6 +22,7 @@ Les entrées antérieures au 2026-12-19 ont été reconstituées depuis l'histor
 ## 2026-12-26 — contrôle de l'installation électrique (#350)
 Aucune valeur, source ni statut ne change : ces règles disent maintenant comment elles se contrôlent.
 - `fr.electrical.rooms`, `fr.electrical.dedicated`, `fr.electrical.circuits`, `fr.electrical.installation` : contrôlées par `elec.check`.
+- `fr.electrical.rooms`, `fr.electrical.dedicated`, `fr.electrical.circuits`, `fr.electrical.installation` : texte de la source, « relevé interne » à la place d'un prénom, car il s'affiche dans le panneau Conformité ; valeurs et statuts inchangés.
 
 ## 2026-12-23 — contrôles de `rules.check` (#585)
 Aucune valeur, source ni statut ne change : ces règles disent maintenant comment elles se contrôlent.
