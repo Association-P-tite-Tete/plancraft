@@ -217,30 +217,36 @@ fn remove_bays(level: &mut Level, dormers: &[Dormer]) {
     }
 }
 
-/// Mur qui porte l'ouverture `id`, et centre de celle-ci en plan.
-fn bay_center(level: &Level, id: ProjectId) -> Option<(&plancraft_model::Wall, [f64; 2])> {
+/// Mur qui porte l'ouverture `id`, et abscisse du milieu de celle-ci.
+fn bay_wall(level: &Level, id: ProjectId) -> Option<(&plancraft_model::Wall, f64)> {
     level.walls.iter().find_map(|w| {
         let o = w.openings.iter().find(|o| o.id == id)?;
-        let t = (o.offset + o.width / 2.0) / w.length().max(1e-9);
-        let on = |k: usize| w.start[k] + (w.end[k] - w.start[k]) * t;
-        Some((w, [on(0), on(1)]))
+        Some((w, o.offset + o.width / 2.0))
     })
 }
 
 /// Suite de toute commande modifiante (S15.6) : une lucarne pendante suit sa baie quand le mur qui
-/// la porte bouge ; une baie réglée dans un mur en place ne la déplace pas. Rend, par document,
+/// la porte bouge ou change d'épaisseur ; une baie réglée dans un mur en place ne la déplace pas. Rend, par document,
 /// l'étape d'annulation qui remet les toitures d'avant.
 pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, Inverse)> {
     let mut steps = Vec::new();
+    // Une annulation remet les toitures elle-même.
+    if after.undoing() {
+        return steps;
+    }
     for (name, doc) in after.docs.iter_mut() {
         let Some(old) = before.docs.get(name).map(|d| &d.project) else {
             continue;
         };
+        // Changer de variante remet un état complet, lucarnes comprises (S13.3).
+        if old.variants != doc.project.variants {
+            continue;
+        }
         for level in &mut doc.project.levels {
             let Some(prev) = old.levels.iter().find(|l| l.id == level.id) else {
                 continue;
             };
-            if prev.walls == level.walls {
+            if prev.walls == level.walls && old.wall_types == doc.project.wall_types {
                 continue;
             }
             let mut roofs = level.roofs.clone();
@@ -251,11 +257,22 @@ pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, I
                 let Some(id) = d.opening_id.filter(|_| same) else {
                     continue;
                 };
-                let (Some((w0, a)), Some((w1, b))) = (bay_center(prev, id), bay_center(level, id))
+                let (Some((w0, t0)), Some((w1, t1))) = (bay_wall(prev, id), bay_wall(level, id))
                 else {
                     continue;
                 };
-                let still = w0.id == w1.id && (w0.start, w0.end) == (w1.start, w1.end);
+                let f0 = plancraft_geom::WallFrame::of(w0, &old.wall_types);
+                let f1 = plancraft_geom::WallFrame::of(w1, &doc.project.wall_types);
+                // Milieu de la baie, sur la face où la lucarne est posée.
+                let q = [d.position[0] - f0.origin[0], d.position[1] - f0.origin[1]];
+                let off = q[0] * f0.n[0] + q[1] * f0.n[1];
+                let high = (off - f0.hi).abs() < (off - f0.lo).abs();
+                let turned = (w0.start, w0.end) == (w1.end, w1.start);
+                let face =
+                    |f: &plancraft_geom::WallFrame, high: bool| if high { f.hi } else { f.lo };
+                let (o0, o1) = (face(&f0, high), face(&f1, high != turned));
+                let (a, b) = (f0.at(t0, o0), f1.at(t1, o1));
+                let still = w0.id == w1.id && (w0.start, w0.end) == (w1.start, w1.end) && o0 == o1;
                 let v = [b[0] - a[0], b[1] - a[1]];
                 if still || v[0].hypot(v[1]) < 1e-3 {
                     continue;
@@ -1250,7 +1267,7 @@ fn hang(p: &Project, li: usize, ri: usize, d: &mut Dormer) -> Result<Facade, Com
     Ok(Facade { wall, at })
 }
 
-/// Pose la lucarne pendante `d` avec sa baie `o`, dans le mur `wall` du niveau (S15.6/REQ-02,
+/// Pose la lucarne pendante `d` avec sa baie `o`, dans son mur `facade` (S15.6/REQ-02,
 /// REQ-07) ; la baie doit tenir dans la lucarne (REQ-10).
 fn put_hanging(
     command: &str,
@@ -1258,9 +1275,10 @@ fn put_hanging(
     doc: String,
     (li, ri): (usize, usize),
     d: Dormer,
-    wall: usize,
+    facade: &Facade,
     o: Opening,
 ) -> Result<Inverse, CommandError> {
+    let (wall, half) = (facade.wall, d.width / 2.0);
     let bay_path = |e: CommandError| e.at("/bay");
     let mut touched = bay_walls(&p.levels[li], std::iter::once(&d));
     touched.push(p.levels[li].walls[wall].id);
@@ -1273,13 +1291,17 @@ fn put_hanging(
     // Contrôle hors du projet : rien ne change si la baie ne convient pas.
     let g = geometry(p, &level, &level.roofs[ri])?;
     let w = &mut level.walls[wall];
-    let top = g
-        .rises
-        .iter()
-        .find(|r| r.dormer_id == id && r.wall_id == w.id)
-        .and_then(|r| r.top_over(o.span()))
-        .map(|z| z - level.elevation);
-    if top.is_none_or(|top| o.top() > top + 1e-6) {
+    crate::opening::out_of_wall(&o, w.length()).map_err(bay_path)?;
+    let [a, b] = o.span();
+    let inside = a >= facade.at - half - 1e-6 && b <= facade.at + half + 1e-6;
+    // Un mur aussi haut que la lucarne n'est pas prolongé : la baie tient alors en lui.
+    let fits = (inside && o.top() <= w.height + 1e-6)
+        || g.rises
+            .iter()
+            .find(|r| r.dormer_id == id && r.wall_id == w.id)
+            .and_then(|r| r.top_over(o.span()))
+            .is_some_and(|z| o.top() <= z - level.elevation + 1e-6);
+    if !fits {
         return Err(CommandError::new("bay_out_of_dormer")
             .param("dormer_id", id.to_string())
             .at("/bay"));
@@ -1376,7 +1398,7 @@ impl Mutation<Workspace> for DormerCreate {
         let inverse = match (facade, input.bay, fresh_bay) {
             (Some(f), Some(b), Some(bay_id)) => {
                 let o = bay(p, li, &f, &d, &b, bay_id);
-                put_hanging(Self::NAME, p, input.doc, (li, ri), d, f.wall, o)?
+                put_hanging(Self::NAME, p, input.doc, (li, ri), d, &f, o)?
             }
             _ => put_dormer(p, input.doc, li, ri, d)?,
         };
@@ -1485,7 +1507,7 @@ impl Mutation<Workspace> for DormerUpdate {
                         Some(f) => o.offset + to.at - f.at,
                         None => to.at - o.width / 2.0,
                     };
-                    put_hanging(Self::NAME, p, input.doc, (li, ri), d, to.wall, o)?
+                    put_hanging(Self::NAME, p, input.doc, (li, ri), d, &to, o)?
                 }
                 None => {
                     d.opening_id = None;

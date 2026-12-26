@@ -1864,6 +1864,10 @@ pub fn hanging<'a>(
     pan.contains(d.position).then_some((d, w))
 }
 
+/// Écart admis entre les faces extérieures de deux murs d'une même façade, en mm : celui d'un
+/// relevé.
+const ALIGNED: f64 = 10.0;
+
 /// Murs dans l'alignement de `main` sous la largeur de la lucarne `d`, lui compris : une façade
 /// en plusieurs murs monte tout entière jusqu'à elle.
 fn aligned_walls<'a>(
@@ -1885,7 +1889,7 @@ fn aligned_walls<'a>(
                     ends[0].min(ends[1]).max(s - half),
                     ends[0].max(ends[1]).min(s + half),
                 );
-                hi - lo > 1.0 && (outer_depth(w, ends, &f, e, (lo + hi) / 2.0) - u).abs() <= 1.0
+                hi - lo > 1.0 && (outer_depth(w, ends, &f, e, (lo + hi) / 2.0) - u).abs() <= ALIGNED
             })
     });
     std::iter::once(main).chain(others).collect()
