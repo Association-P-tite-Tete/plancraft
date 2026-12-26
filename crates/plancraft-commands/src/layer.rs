@@ -603,5 +603,6 @@ pub(crate) fn retain_objects(v: &mut Project, shown: impl Fn(ProjectId, &str) ->
         level.worktops.retain(|x| shown(x.id, "worktop"));
         level.appliances.retain(|x| shown(x.id, "appliance"));
         level.roofs.retain(|r| shown(r.id, "roof"));
+        level.hvac.retain(|e| shown(e.id, "hvac"));
     }
 }

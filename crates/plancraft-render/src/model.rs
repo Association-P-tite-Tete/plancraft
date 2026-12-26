@@ -283,6 +283,8 @@ pub fn plan_scene(p: &Project) -> Scene {
         items.extend(crate::elec::items(p, level));
         // Numéros de circuit près des appareils rattachés (S08.3/REQ-08).
         items.extend(crate::elec::circuit_marks(p, level));
+        // Équipements de chauffage et de ventilation (S19.1/REQ-04).
+        items.extend(crate::hvac::items(p, level));
         for upper in p
             .levels
             .iter()

@@ -43,6 +43,8 @@ enum Kind {
     Object,
     Device,
     Appliance,
+    /// Équipement de chauffage ou de ventilation (S19.1).
+    Hvac,
     Worktop,
     Cabinet,
     Stair,
@@ -103,6 +105,7 @@ fn find(p: &Project, id: ProjectId) -> Option<Found> {
                 Kind::Device,
             ),
             (l.appliances.iter().any(|x| x.id == id), Kind::Appliance),
+            (l.hvac.iter().any(|x| x.id == id), Kind::Hvac),
             (l.worktops.iter().any(|x| x.id == id), Kind::Worktop),
             (l.cabinets.iter().any(|x| x.id == id), Kind::Cabinet),
             (l.stairs.iter().any(|x| x.id == id), Kind::Stair),
@@ -127,6 +130,7 @@ fn moves_with(p: &Project, id: ProjectId, f: Found, set: &BTreeSet<ProjectId>) -
         | Kind::Niche
         | Kind::Object
         | Kind::Device
+        | Kind::Hvac
         | Kind::Cabinet
         | Kind::Stair
         | Kind::SlabOpening
@@ -282,6 +286,7 @@ fn full_snapshot(doc: &str, p: &Project, li: usize) -> RestoreInput {
         slabs: Some(l.slabs.clone()),
         slab_openings: Some(l.slab_openings.clone()),
         pipes: Some(l.pipes.clone()),
+        hvac: Some(l.hvac.clone()),
         ..snapshot(doc, p, li)
     }
 }
@@ -374,7 +379,8 @@ fn apply(
                     .iter()
                     .map(|d| (d.id, &d.wall, d.rotation_deg)),
             )
-            .chain(l.cabinets.iter().map(|c| (c.id, &c.wall, c.rotation_deg)));
+            .chain(l.cabinets.iter().map(|c| (c.id, &c.wall, c.rotation_deg)))
+            .chain(l.hvac.iter().map(|e| (e.id, &e.wall, e.rotation_deg)));
         for (id, wall, rotation) in anchored.filter(|(id, ..)| set.contains(id)) {
             let Some(a) = wall.as_ref().filter(|a| !set.contains(&a.wall_id)) else {
                 continue;
@@ -396,6 +402,7 @@ fn apply(
             ((deg + angle_deg) * 1000.0).round().rem_euclid(360_000.0) / 1000.0
         }
     };
+    let types = p.wall_types.clone();
     let l = &mut p.levels[li];
     for c in l.cabinets.iter_mut().filter(|c| set.contains(&c.id)) {
         if c.wall.as_ref().is_some_and(|a| set.contains(&a.wall_id)) {
@@ -447,6 +454,12 @@ fn apply(
             (c.wall, c.rotation_deg) = (Some(a.clone()), *r);
         }
     }
+    for e in l.hvac.iter_mut() {
+        if let Some((a, r)) = kept.get(&e.id) {
+            (e.wall, e.rotation_deg) = (Some(a.clone()), *r);
+        }
+    }
+    crate::hvac::settle(l, &types);
     detached.retain(|id| !kept.contains_key(id));
     Ok(detached)
 }
@@ -525,10 +538,12 @@ fn change_level(p: &mut Project, from: usize, to: usize, set: &BTreeSet<ProjectI
     let walls = take(&mut l.walls, |w| set.contains(&w.id));
     let objects = take(&mut l.objects, |o| follows(&o.id, &o.wall));
     let devices = take(&mut l.electrical_devices, |d| follows(&d.id, &d.wall));
+    let hvac = take(&mut l.hvac, |e| follows(&e.id, &e.wall));
     let l = &mut p.levels[to];
     l.walls.extend(walls);
     l.objects.extend(objects);
     l.electrical_devices.extend(devices);
+    l.hvac.extend(hvac);
     let id = l.id;
     for d in p.defects.iter_mut() {
         if d.wall.as_ref().is_some_and(|a| set.contains(&a.wall_id)) {
@@ -803,6 +818,13 @@ fn delete_one(
                 appliance_id: id,
             };
             crate::appliance::ApplianceDelete.run(i, ws)?.inverse
+        }
+        Kind::Hvac => {
+            let i = crate::hvac::DeleteInput {
+                doc,
+                equipment_id: id,
+            };
+            crate::hvac::HvacDelete.run(i, ws)?.inverse
         }
         Kind::Worktop => {
             let i = crate::worktop::DeleteInput {

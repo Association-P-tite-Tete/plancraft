@@ -592,6 +592,8 @@ pub struct RestoreInput {
     pub slab_openings: Option<Vec<SlabOpening>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pipes: Option<Vec<Pipe>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hvac: Option<Vec<plancraft_model::HvacEquipment>>,
 }
 
 pub(crate) fn snapshot(doc: &str, p: &Project, li: usize) -> RestoreInput {
@@ -616,6 +618,7 @@ pub(crate) fn snapshot(doc: &str, p: &Project, li: usize) -> RestoreInput {
         slabs: None,
         slab_openings: None,
         pipes: None,
+        hvac: (!l.hvac.is_empty()).then(|| l.hvac.clone()),
     }
 }
 
@@ -654,6 +657,7 @@ impl Mutation<Workspace> for EditRestore {
         back.slabs = swap(&mut l.slabs, input.slabs);
         back.slab_openings = swap(&mut l.slab_openings, input.slab_openings);
         back.pipes = swap(&mut l.pipes, input.pipes);
+        back.hvac = swap(&mut l.hvac, input.hvac);
         l.walls = input.walls;
         l.rooms = input.rooms;
         l.room_counter = input.room_counter;
@@ -1093,6 +1097,24 @@ pub(crate) fn transform_in_place(
         if let Some(a) = d.wall.as_mut() {
             fix(a);
         }
+    }
+    for e in level.hvac.iter_mut() {
+        if let Some(a) = e.wall.as_mut() {
+            fix(a);
+        }
+    }
+    for e in level.hvac.iter_mut().filter(|e| ids.contains(&e.id)) {
+        changed.push(e.id);
+        if e.wall
+            .as_ref()
+            .is_some_and(|a| lengths.contains_key(&a.wall_id))
+        {
+            continue; // suit son mur
+        }
+        if e.wall.take().is_some() {
+            detached.push(e.id);
+        }
+        crate::hvac::transform(e, t);
     }
     for o in level.objects.iter_mut().filter(|o| ids.contains(&o.id)) {
         changed.push(o.id);
