@@ -1650,6 +1650,55 @@
     "width_mm": 1000,
     "height_mm": 700
    }
+  },
+  {
+   "since": 73,
+   "id": "hv",
+   "command": "hvac.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "type": "radiator",
+    "host": {
+     "wall_id": "$ref:w.wall_ids.0"
+    },
+    "position": [
+     1500,
+     0
+    ],
+    "props": {
+     "power_w": 1500
+    }
+   }
+  },
+  {
+   "since": 73,
+   "id": "hz",
+   "command": "hvac.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "type": "underfloor_heating",
+    "host": {
+     "level_id": "$ref:l0.level_id"
+    },
+    "zone": [
+     [
+      300,
+      300
+     ],
+     [
+      1500,
+      300
+     ],
+     [
+      1500,
+      1500
+     ],
+     [
+      300,
+      1500
+     ]
+    ]
+   }
   }
  ]
 }

@@ -107,6 +107,7 @@ fn placed(item: &Item) -> bool {
             | "worktop"
             | "appliance"
             | "appliance_wall"
+            | "hvac"
     ) || c.starts_with("electrical")
 }
 

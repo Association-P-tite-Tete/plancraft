@@ -25,6 +25,8 @@
     {"category": "plumbing_fixture", "unit": "u", "trade": "plumbing"},
     {"category": "electrical_cable", "unit": "ml", "trade": "electrical"},
     {"category": "electrical_protection", "unit": "u", "trade": "electrical"},
+    {"category": "hvac", "unit": "u", "trade": "hvac"},
+    {"category": "underfloor_heating", "unit": "m2", "trade": "hvac"},
     {"category": "finish", "unit": "m2", "trade": "finishes"},
     {"category": "finish_zone", "unit": "m2", "trade": "finishes", "deduct_openings_over_m2": 0.5},
     {"category": "partial_demolition", "unit": "m3", "trade": "demolition"},

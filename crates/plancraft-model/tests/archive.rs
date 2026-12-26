@@ -277,6 +277,7 @@ fn aller_retour_par_proprietes() {
                 wall_finish_zones: Vec::new(),
                 drop_ceilings: Vec::new(),
                 boxings: Vec::new(),
+                hvac: Vec::new(),
             });
         }
         let opened =
@@ -319,6 +320,7 @@ fn req13_cache_par_contenu() {
             wall_finish_zones: Vec::new(),
             drop_ceilings: Vec::new(),
             boxings: Vec::new(),
+            hvac: Vec::new(),
         });
     }
     // Résultat dérivé fictif par niveau (en attendant les maillages des murs).

@@ -30,6 +30,10 @@ phrase-equipment-electrical = { $count ->
     [one] one electrical device
    *[other] { $count } electrical devices
 }
+phrase-equipment-hvac = { $count ->
+    [one] one heating or ventilation item
+   *[other] { $count } heating or ventilation items
+}
 phrase-works = Works: { $items }.
 phrase-works-wall-demolished = { $count ->
     [one] demolition of one wall

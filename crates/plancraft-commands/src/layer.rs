@@ -29,7 +29,8 @@ pub fn category_of(kind: &str) -> Option<LayerCategory> {
         "stair" => LayerCategory::Stair,
         "electrical" => LayerCategory::Electrical,
         "furniture" | "cabinet" | "worktop" | "appliance" => LayerCategory::Furniture,
-        "plumbing" | "pipe" => LayerCategory::Plumbing,
+        // Chauffage et ventilation (S19.1) : le calque du lot plomberie et chauffage.
+        "plumbing" | "pipe" | "hvac" => LayerCategory::Plumbing,
         _ => return None,
     })
 }
@@ -608,5 +609,6 @@ pub(crate) fn retain_objects(v: &mut Project, shown: impl Fn(ProjectId, &str) ->
         level.worktops.retain(|x| shown(x.id, "worktop"));
         level.appliances.retain(|x| shown(x.id, "appliance"));
         level.roofs.retain(|r| shown(r.id, "roof"));
+        level.hvac.retain(|e| shown(e.id, "hvac"));
     }
 }
