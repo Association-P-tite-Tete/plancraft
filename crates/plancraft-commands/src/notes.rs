@@ -325,7 +325,7 @@ impl CommandInfo for AnnotationRestore {
     type Output = Nothing;
     const NAME: &'static str = "annotation.restore";
     const SUMMARY_KEY: &'static str = "annotation-restore-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found"];
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "layer_locked"];
 }
 impl Mutation<Workspace> for AnnotationRestore {
     fn run(&self, input: RestoreInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
@@ -378,7 +378,12 @@ impl CommandInfo for AnnotationText {
     type Output = AnnotationOutput;
     const NAME: &'static str = "annotation.text";
     const SUMMARY_KEY: &'static str = "annotation-text-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found", "invalid_input"];
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "view_not_found",
+        "layer_locked",
+        "invalid_input",
+    ];
 }
 impl Mutation<Workspace> for AnnotationText {
     fn run(
@@ -498,6 +503,7 @@ impl CommandInfo for AnnotationLeader {
         "doc_not_found",
         "view_not_found",
         "object_not_found",
+        "layer_locked",
         "invalid_input",
     ];
 }
@@ -587,7 +593,12 @@ impl CommandInfo for LegendCreate {
     type Output = LegendOutput;
     const NAME: &'static str = "legend.create";
     const SUMMARY_KEY: &'static str = "legend-create-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found", "invalid_input"];
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "view_not_found",
+        "layer_locked",
+        "invalid_input",
+    ];
 }
 impl Mutation<Workspace> for LegendCreate {
     fn run(
@@ -678,6 +689,7 @@ impl CommandInfo for AnnotationUpdate {
         "doc_not_found",
         "annotation_not_found",
         "object_not_found",
+        "layer_locked",
         "invalid_input",
     ];
 }
@@ -828,7 +840,8 @@ impl CommandInfo for AnnotationDelete {
     type Output = Nothing;
     const NAME: &'static str = "annotation.delete";
     const SUMMARY_KEY: &'static str = "annotation-delete-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "annotation_not_found"];
+    const ERRORS: &'static [&'static str] =
+        &["doc_not_found", "annotation_not_found", "layer_locked"];
 }
 impl Mutation<Workspace> for AnnotationDelete {
     fn run(&self, input: DeleteInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
