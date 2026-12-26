@@ -139,6 +139,12 @@ pub fn run(app: &AppHandle, name: &str) {
             s.sync_language();
             report(app, r);
         }
+        // Image HD de la vue 3D (S24.24) : dialogue Exporter réglé sur elle.
+        "export_3d" => {
+            let r = s.desktop().prepare_hd_image();
+            report(app, r);
+            crate::export::open_dialog(app, "export");
+        }
         // Dialogue Exporter et imprimer (S24.16).
         "export" | "print" => crate::export::open_dialog(app, name),
         n if n.starts_with("theme:") => {

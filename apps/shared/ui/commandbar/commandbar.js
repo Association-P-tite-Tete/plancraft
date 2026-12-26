@@ -37,3 +37,19 @@ export function shownValue(bar, field) {
   if (typeof v === "number") return String(Math.round(v * 100) / 100);
   return String(v);
 }
+
+/** Réglages montrés en premier : ceux qu'on change à chaque tracé. */
+const FIRST = ["thickness", "thickness_mm", "width", "width_mm", "height", "height_mm"];
+
+/**
+ * Champs dans l'ordre d'affichage : dimensions courantes, autres longueurs, puis le reste dans
+ * l'ordre du schéma. La bande est étroite : l'essentiel reste visible sans la faire défiler.
+ */
+export function ordered(bar) {
+  const rank = (f) => {
+    const i = FIRST.indexOf(f.name);
+    if (i >= 0) return i;
+    return FIRST.length + (bar.lengths?.includes(f.name) ? 0 : 1);
+  };
+  return [...(bar?.fields ?? [])].sort((a, b) => rank(a) - rank(b));
+}

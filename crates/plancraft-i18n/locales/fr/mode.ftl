@@ -6,5 +6,4 @@ mode-get-summary = Donne le mode de l'interface et son profil : outils visibles,
 mode-label = Mode
 mode-simple = Simple
 mode-advanced = Avancé
-mode-toggle = Passer en mode { $mode }
 mode-tool-hidden = L'outil { $tool } n'est disponible qu'en mode avancé.

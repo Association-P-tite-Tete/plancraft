@@ -32,6 +32,7 @@ pub mod roof_ui;
 pub mod selection;
 pub mod sheet_editor;
 pub mod structure;
+mod sun;
 pub mod task;
 pub mod views;
 
@@ -173,6 +174,8 @@ const QUIET: &[&str] = &[
     "view.pan",
     "view.zoom",
     "view.fit",
+    "view.3d.mode",
+    "view.3d.walk",
     "view.show_level",
     "ui.layout.set",
 ];
@@ -372,6 +375,8 @@ pub struct Desktop {
     env: Arc<dyn Env>,
     /// Nature de chaque commande (`read`, `write`, `session`…), lue une fois au démarrage.
     kinds: BTreeMap<String, String>,
+    /// Soleil réglé dans la bande et pas encore écrit (S24.24/REQ-07).
+    sun: sun::Pending,
     /// Outil actif partagé tel que l'application l'a vu en dernier (S14.10) : un autre état
     /// dans l'espace de travail vient de `tool.set` d'un assistant ou de la CLI.
     shared_seen: Option<ActiveTool>,
@@ -544,6 +549,7 @@ impl Desktop {
             workspace: Arc::new(Mutex::new(workspace)),
             env,
             kinds,
+            sun: Default::default(),
             summaries,
             hover: Vec::new(),
             created: None,
@@ -684,6 +690,11 @@ impl Desktop {
 
     /// Exécute une commande du registre avec l'origine `ui` et la note au journal.
     pub fn execute(&mut self, name: &str, input: Value) -> Result<Value, UiError> {
+        if self.settles_sun(name) {
+            // Un refus (projet fermé, lieu retiré) n'empêche pas la commande demandée.
+            let _ = self.settle_sun();
+        }
+        let walk = input["mode"] == "walk";
         let result = {
             let mut ws = self.ws();
             self.registry
@@ -708,6 +719,10 @@ impl Desktop {
         // Outil déjà en main : ses accroches suivent ce qui est montré (S24.21/REQ-05).
         if name == "view.visibility.set" && result.is_ok() {
             self.retarget();
+        }
+        // Entrée en visite : les flèches vont à la 3D, même en vue partagée (S24.24/REQ-05).
+        if name == "view.3d.mode" && walk && result.is_ok() {
+            self.last_pane = Some(plancraft_commands::ui_views::ViewKind::View3d);
         }
         // Langue à chaud, par sa commande ou par les préférences (S22.2, S25.2/REQ-11).
         if matches!(name, "app.language.set" | "prefs.set" | "prefs.reset") && result.is_ok() {
@@ -865,6 +880,7 @@ impl Desktop {
             .doc(doc)
             .map(|d| d.save_state.modified())
             .unwrap_or(false)
+            || self.sun_unwritten()
     }
 
     /// Le projet a-t-il un fichier (sinon « Enregistrer » demande un chemin).
@@ -885,6 +901,7 @@ impl Desktop {
 
     pub fn undo(&mut self) -> Result<Value, UiError> {
         let doc = self.doc_or_err()?;
+        let _ = self.settle_sun();
         if self.undo_creation_first(&doc)? {
             return Ok(json!({ "undone": [], "closed": true }));
         }
@@ -2514,6 +2531,24 @@ impl Desktop {
         };
         let mut fields = fields;
         fields.extend(self.plumb_fields());
+        let defaults = self.wall_defaults(at.command.as_deref());
+        let placeholders = fields
+            .iter()
+            .filter(|f| f.value.is_null())
+            .filter_map(|f| {
+                let default = defaults.iter().find(|(n, _)| *n == f.name).map(|(_, v)| *v);
+                let text = commandbar::placeholder(f, default, unit, &self.lang)?;
+                Some((f.name.clone(), text))
+            })
+            .collect();
+        let help = fields
+            .iter()
+            .filter(|f| lengths.contains(&f.name))
+            .map(|f| {
+                let text = commandbar::length_help(&f.description, unit, &self.lang);
+                (f.name.clone(), text)
+            })
+            .collect();
         let note = self.stair_summary();
         let warning = self.stair_check.as_ref().is_some_and(structure::warns);
         Some(commandbar::CommandBar {
@@ -2524,6 +2559,8 @@ impl Desktop {
             fields,
             lengths,
             display,
+            placeholders,
+            help,
             hidden,
             drawing,
             typed,
@@ -2532,6 +2569,23 @@ impl Desktop {
             note,
             warning,
         })
+    }
+
+    /// Épaisseur et hauteur (mm) qu'un mur ou une cloison prend si le champ reste vide : préférence
+    /// du projet et hauteur d'étage du niveau affiché, comme `wall.create`.
+    fn wall_defaults(&self, command: Option<&str>) -> Vec<(&'static str, f64)> {
+        if !matches!(command, Some("wall.create" | "partition.create")) {
+            return Vec::new();
+        }
+        let active = self.active_level();
+        self.project_of_doc(|p| {
+            let level = p.levels.iter().find(|l| Some(l.id) == active);
+            let height = level.map(|l| ("height", l.storey_height));
+            std::iter::once(("thickness", p.preferences.wall_thickness))
+                .chain(height)
+                .collect()
+        })
+        .unwrap_or_default()
     }
 
     /// Change un paramètre de l'outil actif depuis sa pastille (S14.10/REQ-03, REQ-04) : la
@@ -3420,7 +3474,7 @@ impl Desktop {
             }
             return Ok(());
         }
-        if self.sheet_key(key) {
+        if self.sheet_key(key) || self.walk_key(key)? {
             return Ok(());
         }
         if self.keyboard_key(key)? {
@@ -4245,8 +4299,13 @@ impl Desktop {
             .unwrap_or_default()
     }
 
-    /// Résumé traduit d'une commande, pour le journal.
+    /// Résumé traduit d'une action faite, pour le journal : « Mur créé » (S24.25/REQ-08), à
+    /// défaut le début du résumé de sa commande.
     fn command_summary(&self, command: &str) -> String {
+        let done = journal::done_key(command);
+        if i18n::has_key(&self.lang, &done) {
+            return i18n::translate(&self.lang, &done, &Default::default());
+        }
         match self.summaries.get(command) {
             Some(key) => {
                 journal::short_summary(&i18n::translate(&self.lang, key, &Default::default()))
@@ -4447,7 +4506,8 @@ impl Desktop {
             generation.fetch_add(1, Ordering::SeqCst);
         });
         let server = PlanCraftServer::with_shared(self.workspace.clone(), &self.lang)
-            .with_observer(observer);
+            .with_observer(observer)
+            .with_before(self.settle_before());
         let assistants = self.assistants.clone();
         let generation = self.generation.clone();
         let on_change = Arc::new(move |n: usize| {
@@ -4489,6 +4549,9 @@ pub fn ui_strings(lang: &str) -> BTreeMap<String, String> {
     if let Some(m) = plancraft_i18n::messages(lang) {
         out.extend(m);
     }
-    out.retain(|k, _| UI_PREFIXES.iter().any(|p| k.starts_with(p)));
+    // Les résumés du journal arrivent avec ses lignes.
+    out.retain(|k, _| {
+        UI_PREFIXES.iter().any(|p| k.starts_with(p)) && !k.starts_with(journal::DONE)
+    });
     out
 }

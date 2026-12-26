@@ -2,6 +2,7 @@
 import panelsData from "../../../../data/ui/panels.json";
 import palettes from "./palette.generated.json";
 export const strings = {
+  "app-export": "Exporter",
   "panel-sheets-name": "Feuilles",
   "panel-diagnostics-name": "Diagnostics",
   "panel-diagnostics-alerts": "{ $count } diagnostic(s) expiré(s) ou bientôt expiré(s).",
@@ -119,7 +120,6 @@ export const strings = {
   "mode-label": "Mode",
   "mode-simple": "Simple",
   "mode-advanced": "Avancé",
-  "mode-toggle": "Passer en mode { $mode }",
   "inspector-advanced-hint": "Paramètres avancés modifiés : visibles en mode avancé.",
 };
 
@@ -216,6 +216,20 @@ export function viewTabs() {
       visible: id !== "water",
       count: 1,
     })),
+  };
+}
+
+/** Vue 3D affichée (S24.24) : maison entière, lieu connu. */
+export function view3dFixture(over = {}) {
+  return {
+    view_id: "3d",
+    mode: "orbit",
+    show_roof: true,
+    height_range: [-2500, 6000],
+    shadows: true,
+    located: true,
+    sun: null,
+    ...over,
   };
 }
 

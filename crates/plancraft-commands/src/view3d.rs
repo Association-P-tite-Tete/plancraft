@@ -11,6 +11,7 @@
 use std::collections::BTreeMap;
 
 use plancraft_geom::view3d::{Camera3, WALK_RADIUS};
+use plancraft_geom::Point;
 use plancraft_model::{Project, ProjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -25,6 +26,10 @@ pub const DEFAULT_VIEW_3D: &str = "3d";
 pub const DEFAULT_FOV_DEG: f64 = 50.0;
 /// Hauteur d'œil par défaut de la visite, en mm au-dessus du plancher.
 pub const DEFAULT_EYE_HEIGHT: f64 = 1600.0;
+/// Entrée en visite : le regard est gardé si son dégagement atteint cette part du meilleur.
+const WALK_KEEP: f64 = 0.6;
+/// Écart au centre de l'image des deux autres directions regardées, en degrés.
+const WALK_GLANCE_DEG: f64 = 20.0;
 /// Direction de la caméra automatique : azimut depuis le point visé (degrés, sens trigonométrique
 /// depuis l'est : sud-ouest) et élévation.
 const AUTO_AZIMUTH_DEG: f64 = 235.0;
@@ -60,6 +65,27 @@ pub struct View3d {
     pub eye_height: f64,
     /// Niveaux affichés ; absent : tous (REQ-08).
     pub visible_levels: Option<Vec<ProjectId>>,
+    /// Toitures, lucarnes et fenêtres de toit dessinées (S24.24/REQ-02).
+    #[serde(default = "yes")]
+    pub show_roof: bool,
+    /// Altitude au-dessus de laquelle rien n'est dessiné, en mm ; absente : pas de coupe
+    /// (S24.24/REQ-04).
+    #[serde(default)]
+    pub cut_height_mm: Option<f64>,
+    /// Ombres portées dessinées.
+    #[serde(default = "yes")]
+    pub shadows: bool,
+    /// Instant du soleil montré à la place de celui du projet, pendant que le curseur glisse
+    /// (S24.24/REQ-06) : rien n'est écrit dans le projet.
+    #[serde(default)]
+    pub sun_preview: Option<String>,
+    /// Caméra d'avant la visite, reprise en la quittant ; `None` hors visite.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before_walk: Option<Option<CameraPose>>,
+}
+
+fn yes() -> bool {
+    true
 }
 
 impl Default for View3d {
@@ -70,6 +96,11 @@ impl Default for View3d {
             fov_deg: DEFAULT_FOV_DEG,
             eye_height: DEFAULT_EYE_HEIGHT,
             visible_levels: None,
+            show_roof: true,
+            cut_height_mm: None,
+            shadows: true,
+            sun_preview: None,
+            before_walk: None,
         }
     }
 }
@@ -82,7 +113,8 @@ impl View3d {
             .is_none_or(|v| v.contains(&level))
     }
 
-    /// Caméra effective : la caméra posée, sinon le cadrage automatique.
+    /// Caméra effective : la caméra posée, sinon le cadrage automatique de tout le projet. Elle
+    /// ne bouge pas quand on masque des niveaux (S24.24).
     pub fn camera(&self, p: &Project) -> Camera3 {
         match self.camera {
             Some(c) => Camera3 {
@@ -90,9 +122,19 @@ impl View3d {
                 target: c.target,
                 fov_deg: self.fov_deg,
             },
-            None => auto_camera(p, self, None),
+            None => auto_camera(p, self, extent(p, &Self::default())),
         }
     }
+}
+
+/// Altitudes du projet entier, faîtages compris (S24.24/REQ-04).
+fn height_range(p: &Project) -> [f64; 2] {
+    let [lo, hi] = extent(p, &View3d::default()).map_or([0.0, 2700.0], |[lo, hi]| [lo[2], hi[2]]);
+    let ridge = plancraft_geom::elevation::roof_heights(p)
+        .iter()
+        .fold(hi, |z, (_, ridge)| z.max(*ridge));
+    // Au pas du curseur : le haut de la course laisse voir le faîtage.
+    [lo, (ridge / 50.0).ceil() * 50.0]
 }
 
 /// Vues créées avec chaque document : une vue 3D `3d`.
@@ -206,6 +248,43 @@ fn at_eye(cam: Camera3, floor: f64, eye_height: f64, xy: [f64; 2]) -> CameraPose
     }
 }
 
+/// Départ de la visite sur le niveau `l` (S24.24/REQ-05) : la plus grande pièce. Le point visé
+/// est gardé s'il y est déjà, le regard aussi s'il est assez dégagé ([`WALK_KEEP`]) ; sinon le
+/// milieu de la pièce, tourné du côté le plus ouvert. `None` : aucune pièce où se tenir.
+fn walk_start(p: &Project, l: &plancraft_model::Level, cam: &Camera3) -> Option<([f64; 2], Point)> {
+    let largest = l.rooms.iter().max_by(|a, b| {
+        let area = |r: &plancraft_model::Room| plancraft_geom::slabs::area(&r.polygon);
+        area(a).total_cmp(&area(b))
+    })?;
+    let obstacles = plancraft_geom::view3d::walk_obstacles(l, &p.wall_types);
+    let stands = |q: &[f64; 2]| {
+        plancraft_geom::label::signed_distance(&largest.polygon, *q) > 0.0
+            && !plancraft_geom::view3d::collides(&obstacles, *q, WALK_RADIUS)
+    };
+    let at = Some([cam.target[0], cam.target[1]])
+        .filter(stands)
+        .or_else(|| crate::room_label::auto_point(&largest.polygon).filter(stands))?;
+    // Le regard s'arrête aux limites de la pièce : une porte ouverte n'attire pas l'œil.
+    let bounds = [largest.polygon.clone()];
+    let turned = |degrees: f64| {
+        let a = cam.heading()[1].atan2(cam.heading()[0]) + degrees.to_radians();
+        [a.cos(), a.sin()]
+    };
+    // Dégagement moyen au centre et de chaque côté de l'image.
+    let open = |degrees: f64| -> f64 {
+        [-WALK_GLANCE_DEG, 0.0, WALK_GLANCE_DEG]
+            .iter()
+            .map(|g| plancraft_geom::view3d::free_ahead(&bounds, at, turned(degrees + g)))
+            .sum()
+    };
+    let best =
+        (0..24)
+            .map(|i| f64::from(i) * 15.0)
+            .reduce(|a, b| if open(b) > open(a) + 1.0 { b } else { a })?;
+    let kept = open(0.0) >= WALK_KEEP * open(best);
+    Some((at, turned(if kept { 0.0 } else { best })))
+}
+
 pub(crate) fn view3d_mut<'a>(
     ws: &'a mut Workspace,
     doc: &str,
@@ -309,6 +388,29 @@ pub struct ModeInput {
     )]
     #[schemars(with = "Option<Vec<ProjectId>>")]
     pub visible_levels: Option<Option<Vec<ProjectId>>>,
+    /// Dessiner les toitures, lucarnes et fenêtres de toit.
+    #[serde(default)]
+    pub show_roof: Option<bool>,
+    /// Altitude de coupe, en mm : ce qui la dépasse n'est pas dessiné ; `null` : pas de coupe.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::template::present"
+    )]
+    #[schemars(with = "Option<f64>")]
+    pub cut_height_mm: Option<Option<f64>>,
+    /// Dessiner les ombres portées.
+    #[serde(default)]
+    pub shadows: Option<bool>,
+    /// Aperçu du soleil à cet instant (heure locale `AAAA-MM-JJTHH:MM`), sans l'enregistrer ;
+    /// `null` : soleil du projet (`sun.set`).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::template::present"
+    )]
+    #[schemars(with = "Option<String>")]
+    pub sun_preview: Option<Option<String>>,
 }
 
 pub struct View3dMode;
@@ -317,7 +419,17 @@ impl CommandInfo for View3dMode {
     type Output = ViewOutput;
     const NAME: &'static str = "view.3d.mode";
     const SUMMARY_KEY: &'static str = "view-3d-mode-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found", "level_not_found"];
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "view_not_found",
+        "level_not_found",
+        "invalid_input",
+        "location_missing",
+    ];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "show_roof": false, "cut_height_mm": 4000}"#,
+        output: r#"{"view_id": "3d"}"#,
+    }];
 }
 impl Session<Workspace> for View3dMode {
     fn run(&self, input: ModeInput, ws: &mut Workspace) -> Result<ViewOutput, CommandError> {
@@ -331,9 +443,31 @@ impl Session<Workspace> for View3dMode {
                 }
             }
         }
+        // Instant refusé avant tout changement, comme par `sun.set`.
+        let sun_preview = match input.sun_preview {
+            Some(Some(t)) => Some(Some(crate::sun::local_instant(
+                &p.site,
+                &t,
+                Self::NAME,
+                "/sun_preview",
+            )?)),
+            other => other,
+        };
         let v = view3d_mut(ws, &input.doc, &input.view_id)?;
         if let Some(levels) = input.visible_levels {
             v.visible_levels = levels;
+        }
+        if let Some(show) = input.show_roof {
+            v.show_roof = show;
+        }
+        if let Some(cut) = input.cut_height_mm {
+            v.cut_height_mm = cut;
+        }
+        if let Some(shadows) = input.shadows {
+            v.shadows = shadows;
+        }
+        if let Some(t) = sun_preview {
+            v.sun_preview = t;
         }
         if let Some(h) = input.eye_height {
             v.eye_height = h.clamp(300.0, 3000.0);
@@ -341,6 +475,13 @@ impl Session<Workspace> for View3dMode {
         let was = v.mode;
         if let Some(m) = input.mode {
             v.mode = m;
+            if m == Mode3d::Walk && was != m {
+                v.before_walk = Some(v.camera);
+            } else if m == Mode3d::Orbit {
+                if let Some(camera) = v.before_walk.take() {
+                    v.camera = camera;
+                }
+            }
         }
         if v.mode == Mode3d::Walk {
             let cam = v.camera(&p);
@@ -352,9 +493,19 @@ impl Session<Workspace> for View3dMode {
                     .map_or(0.0, |l| l.elevation);
                 at_eye(cam, floor, v.eye_height, [cam.position[0], cam.position[1]])
             } else {
-                // Entrée en visite : au point visé, sur le niveau affiché le plus proche du sol.
-                let floor = walk_start_level(&p, v).map_or(0.0, |l| l.elevation);
-                at_eye(cam, floor, v.eye_height, [cam.target[0], cam.target[1]])
+                // Entrée en visite, sur le niveau affiché le plus proche du sol : dans sa plus
+                // grande pièce, à défaut au point visé.
+                let level = walk_start_level(&p, v);
+                let floor = level.map_or(0.0, |l| l.elevation);
+                let target = [cam.target[0], cam.target[1]];
+                let (at, look) = level
+                    .and_then(|l| walk_start(&p, l, &cam))
+                    .unwrap_or((target, cam.heading()));
+                let z = floor + v.eye_height;
+                CameraPose {
+                    position: [at[0], at[1], z],
+                    target: [at[0] + 1000.0 * look[0], at[1] + 1000.0 * look[1], z],
+                }
             };
             v.camera = Some(pose);
         }
@@ -539,6 +690,17 @@ pub struct GetOutput {
     /// Niveaux affichés ; absent : tous.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub visible_levels: Option<Vec<ProjectId>>,
+    /// Toitures dessinées.
+    pub show_roof: bool,
+    /// Altitude de coupe, en mm ; absente : pas de coupe.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cut_height_mm: Option<f64>,
+    /// Altitudes du projet entier, en mm : bornes utiles de la coupe.
+    pub height_range: [f64; 2],
+    pub shadows: bool,
+    /// Instant du soleil en aperçu ; absent : soleil du projet.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sun_preview: Option<String>,
 }
 
 pub struct View3dGet;
@@ -563,6 +725,11 @@ impl Query<Workspace> for View3dGet {
             auto: v.camera.is_none(),
             eye_height: v.eye_height,
             visible_levels: v.visible_levels.clone(),
+            show_roof: v.show_roof,
+            cut_height_mm: v.cut_height_mm,
+            height_range: height_range(p),
+            shadows: v.shadows,
+            sun_preview: v.sun_preview.clone(),
         })
     }
 }

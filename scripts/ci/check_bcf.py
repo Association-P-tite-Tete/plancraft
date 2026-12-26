@@ -20,6 +20,8 @@ import io
 import struct
 import sys
 import tempfile
+import time
+import urllib.error
 import urllib.request
 import zipfile
 import zlib
@@ -29,6 +31,18 @@ XSD_BASE = "https://raw.githubusercontent.com/buildingSMART/BCF-XML/release_3_0/
 XSDS = ["markup.xsd", "visinfo.xsd", "version.xsd", "extensions.xsd", "project.xsd",
         "documents.xsd", "shared-types.xsd"]
 UNKNOWN = "2O2Fr$t4X7Zf8NOew3FLOH"
+
+
+def download(url, target, attempts=5):
+    """Télécharge un schéma ; une panne passagère du serveur (5xx, réseau) est réessayée."""
+    for n in range(attempts):
+        try:
+            urllib.request.urlretrieve(url, target)
+            return
+        except urllib.error.URLError as e:
+            if n == attempts - 1 or (isinstance(e, urllib.error.HTTPError) and e.code < 500):
+                raise
+            time.sleep(5 * 2**n)
 
 
 def schema_for(name: str) -> str | None:
@@ -52,7 +66,7 @@ def check(path: Path) -> None:
 
     tmp = Path(tempfile.mkdtemp())
     for x in XSDS:
-        urllib.request.urlretrieve(XSD_BASE + x, tmp / x)
+        download(XSD_BASE + x, tmp / x)
     schemas = {x: xmlschema.XMLSchema(str(tmp / x)) for x in XSDS if x != "shared-types.xsd"}
     errors = 0
     with zipfile.ZipFile(path) as z:
