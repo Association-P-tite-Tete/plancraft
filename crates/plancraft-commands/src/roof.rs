@@ -219,6 +219,61 @@ fn remove_bays(level: &mut Level, dormers: &[Dormer]) {
     }
 }
 
+/// Mur qui porte l'ouverture `id`, et centre de celle-ci en plan.
+fn bay_center(level: &Level, id: ProjectId) -> Option<(&plancraft_model::Wall, [f64; 2])> {
+    level.walls.iter().find_map(|w| {
+        let o = w.openings.iter().find(|o| o.id == id)?;
+        let t = (o.offset + o.width / 2.0) / w.length().max(1e-9);
+        let on = |k: usize| w.start[k] + (w.end[k] - w.start[k]) * t;
+        Some((w, [on(0), on(1)]))
+    })
+}
+
+/// Suite de toute commande modifiante (S15.6) : une lucarne pendante suit sa baie quand le mur qui
+/// la porte bouge ; une baie réglée dans un mur en place ne la déplace pas. Rend, par document,
+/// l'étape d'annulation qui remet les toitures d'avant.
+pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, Inverse)> {
+    let mut steps = Vec::new();
+    for (name, doc) in after.docs.iter_mut() {
+        let Some(old) = before.docs.get(name).map(|d| &d.project) else {
+            continue;
+        };
+        for level in &mut doc.project.levels {
+            let Some(prev) = old.levels.iter().find(|l| l.id == level.id) else {
+                continue;
+            };
+            if prev.walls == level.walls {
+                continue;
+            }
+            let mut roofs = level.roofs.clone();
+            let mut moved = false;
+            for d in roofs.iter_mut().flat_map(|r| &mut r.dormers) {
+                // Lucarne modifiée par la commande elle-même : déjà à sa place.
+                let same = prev.roofs.iter().flat_map(|r| &r.dormers).any(|x| x == d);
+                let Some(id) = d.opening_id.filter(|_| same) else {
+                    continue;
+                };
+                let (Some((w0, a)), Some((w1, b))) = (bay_center(prev, id), bay_center(level, id))
+                else {
+                    continue;
+                };
+                let still = w0.id == w1.id && (w0.start, w0.end) == (w1.start, w1.end);
+                let v = [b[0] - a[0], b[1] - a[1]];
+                if still || v[0].hypot(v[1]) < 1e-3 {
+                    continue;
+                }
+                d.position = [0, 1].map(|k| ((d.position[k] + v[k]) * 1000.0).round() / 1000.0);
+                moved = true;
+            }
+            if moved {
+                level.roofs = roofs;
+                steps.push((name.clone(), restore_inverse(name.clone(), prev)));
+            }
+        }
+    }
+    steps
+}
+
 /// Résultat de création et de modification.
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct RoofOutput {
@@ -1240,7 +1295,7 @@ fn put_hanging(
     let top = g
         .rises
         .iter()
-        .find(|r| r.dormer_id == id)
+        .find(|r| r.dormer_id == id && r.wall_id == w.id)
         .and_then(|r| r.top_over(o.span()))
         .map(|z| z - level.elevation);
     if top.is_none_or(|top| o.top() > top + 1e-6) {
@@ -1302,6 +1357,11 @@ impl Mutation<Workspace> for DormerCreate {
         let placement = input.placement.unwrap_or_default();
         if input.bay.is_some() && placement != DormerPlacement::Hanging {
             return Err(invalid(Self::NAME, "/bay"));
+        }
+        // Une porte-fenêtre part du plancher : une allège serait ignorée sans le dire.
+        let door = input.bay.as_ref().filter(|b| b.kind == BayKind::Door);
+        if door.and_then(|b| b.sill_mm).is_some_and(|z| z != 0.0) {
+            return Err(invalid(Self::NAME, "/bay/sill_mm"));
         }
         let fresh = ws.new_id();
         let fresh_bay = input

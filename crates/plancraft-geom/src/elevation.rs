@@ -778,6 +778,20 @@ pub(crate) fn roofs(
             if let Some(f) = r.pieces.first().map(|x| x.frame) {
                 for t in r.span() {
                     let q = f.at(t, f.face(r.side));
+                    // Façade en plusieurs murs : pas de trait entre leurs prolongements.
+                    let joined = g.rises.iter().any(|x| {
+                        x.dormer_id == r.dormer_id
+                            && x.wall_id != r.wall_id
+                            && x.pieces.first().is_some_and(|y| {
+                                x.span().iter().any(|t| {
+                                    let o = y.frame.at(*t, y.frame.face(x.side));
+                                    (o[0] - q[0]).hypot(o[1] - q[1]) < 1.0
+                                })
+                            })
+                    });
+                    if joined {
+                        continue;
+                    }
                     edges.push(edge(
                         frame,
                         q,

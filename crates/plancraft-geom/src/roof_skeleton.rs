@@ -589,13 +589,18 @@ pub fn height_at(facets: &[Facet], q: Point) -> Option<f64> {
 
 /// Point dans un polygone convexe trigonométrique (bord compris).
 pub fn inside_convex(poly: &[Point], q: Point) -> bool {
+    within_convex(poly, q, 1e-6)
+}
+
+/// Point dans un polygone convexe trigonométrique, ou à moins de `tol` mm de son bord.
+pub fn within_convex(poly: &[Point], q: Point, tol: f64) -> bool {
     let n = poly.len();
     n >= 3
         && (0..n).all(|k| {
             let (a, b) = (poly[k], poly[(k + 1) % n]);
             let e = sub(b, a);
             let l = len(e);
-            l < 1e-12 || cross(e, sub(q, a)) / l >= -1e-6
+            l < 1e-12 || cross(e, sub(q, a)) / l >= -tol
         })
 }
 
