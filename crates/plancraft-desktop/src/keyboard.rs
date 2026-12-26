@@ -2,7 +2,7 @@
 //! (un dixième de pas avec Maj), Espace clique à cet endroit. Le repère passe par les mêmes
 //! évènements que la souris ([`Desktop::pointer`]) : accrochages, aperçus et outils ne font pas
 //! la différence. Avec une sélection et l'outil Sélection, les flèches gardent leur rôle : elles
-//! déplacent les éléments choisis.
+//! déplacent les éléments choisis, s'ils se déplacent.
 
 use crate::selection::Overlaid;
 use crate::{palette, Desktop, Pointer, Tool, UiError};
@@ -40,12 +40,14 @@ impl Desktop {
             }
             _ => return Ok(false),
         };
-        // Des éléments choisis : les flèches les déplacent (S14.4, S24.17).
-        if matches!(self.tool, Tool::Select)
-            && self.keyboard_cursor.is_none()
-            && !self.selected_ids().is_empty()
-        {
-            return Ok(false);
+        // Des éléments choisis : les flèches les déplacent (S14.4, S24.17). Une pièce ou une cote ne
+        // se déplace pas : le repère garde alors les flèches.
+        if matches!(self.tool, Tool::Select) && self.keyboard_cursor.is_none() {
+            let ids = self.selected_ids();
+            let moves = |p: &_| !plancraft_commands::edit_move::movable(p, &ids).is_empty();
+            if self.project_of_doc(moves).unwrap_or(false) {
+                return Ok(false);
+            }
         }
         let step = self
             .project_of_doc(|p| p.snap.grid_mm)
