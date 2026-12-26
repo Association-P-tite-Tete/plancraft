@@ -945,9 +945,11 @@ impl Desktop {
             "available": self.project_of_doc(|p| plancraft_commands::view::covered_level(p).is_some()),
             "shown": self.roof_plan(),
             "notices": notices,
-            // Lucarne ou fenêtre de toit choisie qui ne tient plus dans son pan.
-            "undrawn": undrawn,
         });
+        // Lucarne ou fenêtre de toit choisie qui ne tient plus dans son pan.
+        if let Some(kind) = undrawn {
+            list["roof"]["undrawn"] = json!(kind);
+        }
         // Éléments restés dans un doublage : la barre d'état mène au contrôle qui les repose.
         list["off_face"] = json!(self
             .project_of_doc(plancraft_commands::lining_pose::count)
