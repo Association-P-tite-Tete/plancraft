@@ -81,7 +81,7 @@ export function llmsTxt(pages) {
   return [
     `# PlanCraft\n\n> ${accueil.description}\n`,
     `PlanCraft est en développement par l'association P'tite Tête (loi 1901, France) et n'est pas encore téléchargeable. Le code est libre (MIT ou Apache 2.0). Les images de l'interface sont des maquettes.\n`,
-    `Chaque page du site existe en Markdown : ajouter \`index.md\` à son adresse.\n`,
+    `Chaque page du site existe en Markdown : ajouter \`index.md\` à son adresse, ou la demander avec \`Accept: text/markdown\`.\n`,
     `Le serveur MCP de PlanCraft s'exécute avec le logiciel, sur l'ordinateur de l'utilisateur ou sur un serveur qu'il héberge lui-même. Ce site n'en propose pas.\n`,
     section("Site", (p) => p.lang === "fr" && !guide(p)),
     section("Guide utilisateur", (p) => p.lang === "fr" && guide(p)),
