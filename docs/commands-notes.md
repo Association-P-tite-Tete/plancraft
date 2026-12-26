@@ -343,7 +343,10 @@ celui où il a été rangé, sinon le calque par défaut de sa catégorie, cré�
 protégé. La visibilité d'un calque se règle par vue ; le verrou vaut pour tout le projet : toute
 commande qui modifierait, supprimerait ou créerait un objet d'un calque verrouillé est refusée
 avec `layer_locked` (contrôle commun du registre, après la commande et avant le recalcul des
-pièces). Toutes les commandes de calques s'annulent par `layer.restore`.
+pièces). Quand un mur est déplacé, ce qui y est accroché le suit même sous un calque verrouillé ;
+le couper ou en faire le symétrique (`wall.split`, `edit.mirror`) reste refusé si un équipement de
+chauffage ou de ventilation verrouillé doit changer de place. Une commande acceptée s'annule
+toujours. Toutes les commandes de calques s'annulent par `layer.restore`.
 
 ## layer.create
 
@@ -681,6 +684,12 @@ rangé dans son mur hôte : il le suit quand le mur bouge et disparaît avec lui
 face du mur : lame d'air (`framed` seulement), isolant (`mineral_wool`), plaque (`plasterboard`).
 Son contour s'arrête sur les murs voisins et les doublages plus anciens (angle intérieur raccordé).
 
+## lining.check
+
+- En bref : entrée `{doc, level_id?}` ; appareils électriques, objets, équipements de chauffage et meubles de cuisine accrochés à un mur mais à plus de 1 mm de sa face finie, doublage compris ; sortie `{issues: [{kind: "off_face", value, object_ids, level_id}]}`, un résultat par niveau ; repris par `checks.run`
+- Deux causes : un projet enregistré quand la pose ignorait les doublages (`project.open` rend alors `poses_off_face`), ou un élément propre à une variante alors que le doublage a changé dans une autre. Seule la variante courante est lue
+- Erreurs : `doc_not_found`, `level_not_found`
+
 ## lining.create
 
 - En bref : entrée `{doc, wall_id, side: "left" | "right", from?, to?, mode: "glued" | "framed", insulation, air_gap?, board, lining_id?, index?}` ; sortie `{lining_id, thickness}` (somme lame d'air + isolant + plaque) ; inverse : `lining.delete`
@@ -697,6 +706,12 @@ Son contour s'arrête sur les murs voisins et les doublages plus anciens (angle 
 
 - En bref : entrée `{doc, level_id?, wall_id?}` ; sortie `{linings: [{lining_id, host_wall_id, level_id, side, from, to, mode, insulation, air_gap?, board, thickness, outline, layers}]}` ; `outline` = morceaux calculés
 - Story : S03.3
+
+## lining.refit
+
+- En bref : entrée `{doc, level_id?}` ; repose sur la face finie les éléments que `lining.check` signale, le long du mur au même endroit ; les découpes de plan de travail et les appareils portés par un meuble le suivent ; sortie `{moved}` ; une seule annulation remet tout
+- Seule la variante courante change
+- Erreurs : `doc_not_found`, `level_not_found`, `layer_locked` si un des éléments est sur un calque verrouillé
 
 # Domaine room : Pièces
 
@@ -1584,6 +1599,36 @@ projet en a plusieurs (`2.C3`).
 - Erreurs : `doc_not_found`
 - Story : S19.1
 
+## thermal.report
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, side, room_id, other_room_id?, boundary, behind_wall_ids, from, to, area_mm2, layers: [{material_id?, thickness_mm, r_m2k_w?}], r_layers_m2k_w?, r_m2k_w?, u_w_m2k?, orientation_deg, thermal_data_missing}], windows: [{opening_id, wall_id?, roof_id?, kind?, level_id, room_id, area_mm2, boundary, orientation_deg, uw?, sw?, thermal_data_missing}], floors: [{kind, slab_id?, roof_id?, level_id, room_id, other_room_id?, boundary?, area_mm2, layers, r_layers_m2k_w?, r_m2k_w?, u_w_m2k?, thermal_data_missing}], rooms: [{room_id, level_id, heated}], warnings}` ; `floors` : planchers et toitures d'une pièce chauffée, `kind` parmi `low_floor` (sur local non chauffé ou sur vide), `ground_floor` (niveau le plus bas : sol ou vide sanitaire, sans U), `upper_floor` (sous combles ou local non chauffé), `flat_roof`, `roof` (toiture sans couches connues : donnée manquante) ; chaque mur est parcouru par pas de 100 mm : une portion est déperditive quand un côté est une pièce chauffée et l'autre l'extérieur (`exterior`) ou une pièce non chauffée (`unheated`) ; `side` = face côté chauffé ; couches de l'extérieur (face droite) vers l'intérieur, doublages compris ; R d'une couche = R fourni, sinon épaisseur / λ ; `r_m2k_w` = somme + résistances superficielles de `data/thermal/surface_resistances.json` (flux horizontal ; vers un local non chauffé, Rse = Rsi) ; `area_mm2` = longueur × hauteur du mur moins la part des baies dans la portion ; là où un autre mur touche celui-ci, la portion suit ce qui borde le mur juste à côté ; un mur accolé (parallèle à 30° près, à 300 mm au plus) est traversé : la paroi est découpée de face, chaque ligne garde les murs qui y sont pleins (`wall_id` le plus proche de la pièce, `behind_wall_ids` les autres), avec leurs couches et la lame d'air ; une menuiserie compte là où aucun mur plus froid ne la cache ; une fenêtre de toit au-dessus d'une pièce chauffée (au moins un tiers de sa surface) est listée avec `roof_id`, sans `wall_id` ni `kind`, et déduite de la toiture ; un plancher non saisi garde sa ligne, sans `slab_id` ni couches ; `orientation_deg` = azimut de la face froide depuis le nord (`site.north_deg`, nord en haut sinon), sens horaire ; `warnings` porte toujours `thermal_indicative` (ponts thermiques non comptés), `thermal_surface_unverified` tant que les résistances superficielles fournies ne sont pas vérifiées, `thermal_resistance_thickness` pour un matériau dont le R, donné sans épaisseur, sert à plusieurs épaisseurs, `thermal_room_open` pour une pièce que des démolitions ouvrent, ou déjà ouverte et dont les murs ne bordent plus 60 % du tour (extension effacée) : comptée comme l'extérieur, `thermal_room_unclosed` pour une autre pièce, chauffée ou non, déjà ouverte dans le dessin, ou d'un niveau importé sans murs (comptée avec son dernier contour), et `thermal_data_missing` pour une paroi dont une couche n'a ni λ ni R (mur sans type compris) et pour une menuiserie sans Uw. L'isolant d'un faux plafond n'est pas compté.
+- Erreurs : `doc_not_found`
+- Story : S19.3
+
+## thermal.restore
+
+- En bref : entrée `{doc, thermal}` ; remet les données thermiques du projet telles quelles ; annulation commune de `material.set_thermal`, `opening.set_thermal` et `room.set_heated`
+- Erreurs : `doc_not_found`
+- Story : S19.3
+
+## material.set_thermal
+
+- En bref : entrée `{doc, material_id, lambda_w_mk?, r_m2k_w?, r_thickness_mm?}` ; enregistre la conductivité λ (W/(m·K)) ou la résistance fournie R (m²·K/W, qui prime) d'un matériau de la bibliothèque ou du projet, dans `thermal.materials` ; avec `r_thickness_mm`, R ne vaut que pour une couche de cette épaisseur, une autre prend λ ; une valeur absente reste, `null` l'efface ; sortie `{material_id}` ; inverse : `thermal.restore`
+- Erreurs : `doc_not_found`, `invalid_input` (matériau inconnu, λ hors de 0,001 à 500 ou de plus de 1 pour un isolant, R hors de 0,001 à 100, épaisseur nulle ou négative)
+- Story : S19.3
+
+## opening.set_thermal
+
+- En bref : entrée `{doc, opening_ids, uw?, sw?}` ; enregistre Uw (W/(m²·K)) et Sw (0 à 1) des ouvertures et fenêtres de toit données, dans `thermal.openings` ; une valeur absente reste, `null` l'efface ; Sw d'une fenêtre avec volet ou store : valeur protection déployée ; sortie `{}` ; inverse : `thermal.restore`
+- Erreurs : `doc_not_found`, `opening_not_found`, `invalid_input` (liste vide, Uw hors de 0,05 à 20, Sw hors de 0..1)
+- Story : S19.3
+
+## room.set_heated
+
+- En bref : entrée `{doc, room_ids, heated}` ; enregistre l'état chauffé des pièces dans `thermal.heated_rooms` ; une pièce sans état donné est chauffée, sauf usage garage, cave, combles ou véranda ou, sans usage, dans un niveau de cave, de sous-sol ou de combles ; une pièce coupée en deux garde son état (donné, ou par son usage) ; sortie `{}` ; inverse : `thermal.restore`
+- Erreurs : `doc_not_found`, `room_not_found`, `invalid_input`
+- Story : S19.3
+
 ## elec.link
 
 - En bref : entrée `{doc, control_id, target_ids, link_ids?}` ; relie la commande à chaque point ; une paire déjà reliée reprend sa liaison ; sortie `{link_ids, assembly}` ; `assembly` = montage des points (`simple`, `two_way` ou `impulse`, le plus complet s'ils diffèrent) ; tout ou rien : une cible refusée n'en relie aucune ; inverse : `elec.link_restore`
@@ -2365,7 +2410,7 @@ ligne de rappel.
 
 - En bref : entrée `{doc, dimension_id, offset_mm?, override_text?: texte|null, orientation?}` ; sortie `{dimension_id}` ; inverse : `dimension.restore`
 - Une orientation qui mesurerait zéro est refusée (`dimension_empty`) : la cote ne se verrait plus
-- Calque des cotes verrouillé : `dimension.create`, `dimension.update`, `dimension.delete` et `level_mark.create` sont refusés (`layer_locked`) ; une cote part quand même avec le mur qu'elle mesure, et la cotation automatique se règle toujours. De même, calque des textes verrouillé, pour `annotation.text`, `annotation.leader`, `annotation.update`, `annotation.delete` et `legend.create`
+- Calque des cotes verrouillé : poser, modifier, supprimer une cote ou un repère et régler la cotation automatique sont refusés (`layer_locked`) ; une cote part quand même avec le mur qu'elle mesure. De même, calque des textes verrouillé, pour les textes, repères fléchés et légendes
 - Story : S07.2
 
 ## dimension.delete
@@ -3982,7 +4027,7 @@ nouveaux identifiants sont enregistrés dans l'historique).
 
 ## edit.move
 
-- En bref : entrée `{doc, ids, vector: [dx, dy], level_id?}` (mm) ; déplace un ensemble en une seule opération ; sortie `{moved, detached}` ; un mur emporte ses baies, ses niches et ses doublages, et ce qui lui est accroché ; une baie ou une niche seule glisse le long de son mur ; un élément accroché garde son accroche s'il glisse le long du mur, sinon il est détaché (`detached`) ; `level_id` change de niveau les murs, objets, appareils et équipements de chauffage et de ventilation
+- En bref : entrée `{doc, ids, vector: [dx, dy], level_id?}` (mm) ; déplace un ensemble en une seule opération ; sortie `{moved, detached}` ; un mur emporte ses baies, ses niches et ses doublages, et ce qui lui est accroché ; une baie ou une niche seule glisse le long de son mur ; un élément accroché garde son accroche s'il glisse le long du mur, sinon il est détaché (`detached`) ; un meuble de cuisine emporte ses appareils et leurs découpes ; si l'un de ces appareils est sur un calque verrouillé, le déplacement est refusé (`layer_locked`) ; `level_id` change de niveau les murs, objets, appareils et équipements de chauffage et de ventilation
 - Erreurs : `object_not_found`, `layer_locked`, `opening_out_of_wall` (baie sortie de son mur), `invalid_input` (pièce, toiture, plan de travail ou dalle du niveau, qui ne se déplacent pas seuls)
 - Story : S24.17
 

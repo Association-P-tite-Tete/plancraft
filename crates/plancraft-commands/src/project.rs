@@ -992,6 +992,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::elec_route::register(reg)?;
     crate::elec_circuit::register(reg)?;
     crate::hvac::register(reg)?;
+    crate::thermal::register(reg)?;
     crate::library::register(reg)?;
     crate::object::register(reg)?;
     crate::replace::register(reg)?;

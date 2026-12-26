@@ -266,6 +266,18 @@ describe("panneau Conformité", () => {
     await waitFor(() => expect(container.querySelectorAll("[data-finding-pick]")).toHaveLength(1));
   });
 
+  it("éléments hors de la face finie : « Reposer » lance lining.refit, absent sinon", async () => {
+    const off = f("warning", { source: "lining.check", message_key: "checks-lining-off-face", params: { value: 2 }, rule_id: undefined, rule_status: undefined });
+    const b = backend(report({ findings: [off] }));
+    const { container } = mount(b);
+    await waitFor(() => expect(container.querySelector("[data-lining-refit]")).toBeTruthy());
+    await fireEvent.click(container.querySelector("[data-lining-refit]"));
+    await waitFor(() => expect(b.commands()).toContainEqual(["lining.refit", {}]));
+    const none = mount(backend());
+    await waitFor(() => expect(none.container.querySelectorAll("[data-finding-pick]").length).toBeGreaterThan(0));
+    expect(none.container.querySelector("[data-lining-refit]")).toBeNull();
+  });
+
   it("bySeverity garde l'ordre erreur, avertissement, conseil", () => {
     expect(bySeverity([f("advice"), f("error")]).map((g) => g.severity)).toEqual(["error", "advice"]);
   });

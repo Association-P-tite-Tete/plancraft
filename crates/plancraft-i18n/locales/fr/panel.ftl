@@ -163,6 +163,7 @@ panel-checks-severity-warning = Avertissements
 panel-checks-severity-advice = Conseils
 panel-checks-pick-hint = Sélectionner l'objet et le cadrer
 panel-checks-source = Source
+panel-checks-lining-refit = Reposer contre les murs
 panel-checks-all = Tous les contrôles
 panel-checks-version = version { $version }
 panel-checks-verified-on = vérifiée le { $date }

@@ -305,7 +305,7 @@ pub struct RestoreInput {
     pub worktops: Option<Vec<Worktop>>,
 }
 
-fn restore(
+pub(crate) fn restore(
     doc: String,
     level_id: ProjectId,
     appliances: Vec<Appliance>,

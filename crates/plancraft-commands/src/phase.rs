@@ -592,6 +592,13 @@ pub fn visible_project(p: &Project, phase: Option<ViewPhase>) -> std::borrow::Co
         if level.walls.len() != orig.walls.len() {
             crate::room::detect_level(level, &types, &language);
         }
+        if level.walls.iter().any(|w| {
+            orig.walls
+                .iter()
+                .any(|o| o.id == w.id && o.linings.len() != w.linings.len())
+        }) {
+            crate::lining_pose::settle(level, &types, |_| true);
+        }
     }
     std::borrow::Cow::Owned(v)
 }

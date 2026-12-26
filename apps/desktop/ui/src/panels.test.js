@@ -106,6 +106,22 @@ describe("inspecteur", () => {
     await waitFor(() => expect(b.calls.some(([, x]) => x?.command === "ui.layout.set")).toBe(true));
   });
 
+  it("signale les éléments restés dans un doublage et mène au panneau Conformité", async () => {
+    const s = appState();
+    s.levels.off_face = 3;
+    const b = fakeBackend(s);
+    setBackend(b);
+    const bar = render(App, { panel: "status" });
+    await waitFor(() => expect(bar.container.querySelector("[data-off-face-alert]")).toBeTruthy());
+    await fireEvent.click(bar.container.querySelector("[data-off-face-alert]"));
+    const layout = () => b.calls.find(([, x]) => x?.command === "ui.layout.set")?.[1].args;
+    await waitFor(() => expect(JSON.stringify(layout())).toContain('"checks"'));
+    setBackend(fakeBackend(appState()));
+    const none = render(App, { panel: "status" });
+    await waitFor(() => expect(none.container.querySelector("[data-saved]")).toBeTruthy());
+    expect(none.container.querySelector("[data-off-face-alert]")).toBeNull();
+  });
+
   it("sans sélection, l'inspecteur le dit (REQ-07)", async () => {
     setBackend(fakeBackend(appState({ inspector: null, selection_count: 0 })));
     render(App, { panel: "side" });

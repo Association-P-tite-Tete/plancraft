@@ -940,6 +940,10 @@ impl Desktop {
             "shown": self.roof_plan(),
             "notices": notices,
         });
+        // Éléments restés dans un doublage : la barre d'état mène au contrôle qui les repose.
+        list["off_face"] = json!(self
+            .project_of_doc(plancraft_commands::lining_pose::count)
+            .unwrap_or_default());
         Ok(list)
     }
 

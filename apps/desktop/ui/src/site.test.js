@@ -360,6 +360,11 @@ describe("panneau Terrain (S24.15)", () => {
     expect(container.querySelector("[data-site-time]").value).toBe("");
     // La date seule : l'heure est midi.
     const date = container.querySelector("[data-site-date]");
+    // Date hors bornes quittée : le champ revient à la valeur du projet, ici aucune.
+    await fireEvent.input(date, { target: { value: "1850-03-01" } });
+    await fireEvent.change(date);
+    await fireEvent.blur(date);
+    await waitFor(() => expect(date.value).toBe(""));
     // Année tapée chiffre à chiffre : une seule écriture, la bonne.
     for (const value of ["0002-03-01", "0020-03-01", "0202-03-01"]) {
       await fireEvent.input(date, { target: { value } });

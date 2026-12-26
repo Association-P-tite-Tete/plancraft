@@ -92,3 +92,6 @@ material-texture-face-ceiling = Plafond
 material-texture-face-top = Dessus
 material-texture-face-bottom = Dessous
 material-texture-face-covering = Couverture
+
+# Caractéristiques thermiques (S19.3)
+material-set-thermal-summary = Enregistre la conductivité thermique λ d'un matériau de couche, ou sa résistance R fournie.
