@@ -334,6 +334,9 @@ impl Mutation<Workspace> for WallUpdate {
         input: UpdateInput,
         ws: &mut Workspace,
     ) -> Result<Done<WallOutput>, CommandError> {
+        // À l'annulation, la lucarne qui porte la baie n'est remise qu'après le mur (S15.6) : la
+        // hauteur, déjà acceptée, ne se remesure pas.
+        let undoing = ws.undoing();
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let (li, wi) =
             locate(p, input.wall_id).ok_or_else(|| wall_not_found(input.wall_id, "/wall_id"))?;
@@ -375,8 +378,10 @@ impl Mutation<Workspace> for WallUpdate {
                 h if h > w.height => own.max(h),
                 _ => own,
             };
-            crate::opening::too_high(o, height).map_err(|e| e.at("/height"))?;
-            crate::opening::above_wall(o, w, height).map_err(|e| e.at("/height"))?;
+            if !undoing {
+                crate::opening::too_high(o, height).map_err(|e| e.at("/height"))?;
+                crate::opening::above_wall(o, w, height).map_err(|e| e.at("/height"))?;
+            }
             if o.kind == plancraft_model::OpeningKind::Pocket
                 && input.thickness.unwrap_or(w.thickness) < plancraft_model::MIN_POCKET_WALL
             {
