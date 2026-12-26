@@ -261,6 +261,23 @@ fn req07_req08_suit_puis_disparait() {
     assert_eq!(t.level(), &created);
 }
 
+/// Baie supprimée directement dans le mur : la lucarne reste, son lien est vidé à sa modification
+/// suivante, et rien d'autre ne disparaît avec elle.
+#[test]
+fn baie_supprimee_dans_le_mur() {
+    let mut t = T::new();
+    let out = t.create(T::bay()).unwrap();
+    let (d, o) = (out["dormer_id"].clone(), out["opening_id"].clone());
+    t.run("opening.delete", json!({"opening_id": o}));
+    assert_eq!(t.level().roofs[0].dormers.len(), 1);
+    t.run("dormer.update", json!({"dormer_id": d, "width_mm": 1400}));
+    let dormer = &t.level().roofs[0].dormers[0];
+    assert_eq!((dormer.width, dormer.opening_id), (1400.0, None));
+    assert!(t.wall().openings.is_empty());
+    t.run("dormer.delete", json!({"dormer_id": d}));
+    assert!(t.level().roofs[0].dormers.is_empty());
+}
+
 /// REQ-09, REQ-10 et entrées refusées : rien ne change dans le projet.
 #[test]
 fn req09_req10_refus() {
