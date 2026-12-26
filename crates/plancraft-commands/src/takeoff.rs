@@ -404,25 +404,26 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
     let id = r.id;
     // Couverture : surface rampante nette de chaque pan.
     let threshold = c.rule("roofing").and_then(|x| x.deduct_openings_over_m2);
+    let deducted = |a: f64| threshold.is_none_or(|t| a > t);
     let mut net_total = 0.0;
+    let mut pierced = Vec::new();
     for pan in &g.pans {
         let cos = pan.slope_deg.to_radians().cos();
         let gross: f64 = pan.pieces.iter().map(|x| ring_area(x)).sum::<f64>() / cos / 1e6;
-        let openings: f64 = g
-            .dormers
-            .iter()
-            .filter(|d| d.plane == pan.edge)
-            .map(|d| d.openings().map(|x| pan.covered_area(x)).sum::<f64>())
-            .chain(
-                g.windows
-                    .iter()
-                    .filter(|w| w.plane == pan.edge)
-                    .map(|w| pan.covered_area(&w.footprint)),
-            )
-            .map(|a| a / cos / 1e6)
-            .filter(|a| threshold.is_none_or(|t| *a > t))
-            .sum();
-        let net = gross - openings;
+        let mut net = gross;
+        for d in g.dormers.iter().filter(|d| d.plane == pan.edge) {
+            let a = d.openings().map(|x| pan.covered_area(x)).sum::<f64>() / cos / 1e6;
+            if deducted(a) {
+                net -= a;
+                pierced.push(d.id);
+            }
+        }
+        for w in g.windows.iter().filter(|w| w.plane == pan.edge) {
+            let a = pan.covered_area(&w.footprint) / cos / 1e6;
+            if deducted(a) {
+                net -= a;
+            }
+        }
         net_total += net;
         out.extend(roof_line(
             c,
@@ -435,14 +436,15 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
             id,
         ));
     }
-    // Toit des lucarnes capucines (S15.7/REQ-06) : surface rampante des trois pans.
+    // Toit des lucarnes capucines (S15.7/REQ-06) : surface rampante des trois pans, sauf si
+    // le percement, sous le seuil, reste compté dans le pan.
     let hips = || {
         r.dormers
             .iter()
             .filter(|d| d.kind == plancraft_model::DormerKind::Hip)
             .filter_map(|d| g.dormers.iter().find(|x| x.id == d.id))
     };
-    for d in hips() {
+    for d in hips().filter(|d| pierced.contains(&d.id)) {
         let area: f64 = d
             .faces
             .iter()
