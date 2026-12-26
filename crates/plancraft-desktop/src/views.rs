@@ -89,6 +89,14 @@ impl Desktop {
         out
     }
 
+    /// Le pixel `px` est sur une vue 3D en visite : ses flèches passent par le relais clavier.
+    pub fn walking_at(&self, px: [f64; 2]) -> bool {
+        let Some(tab) = self.pane_at(px).map(|p| p.tab) else {
+            return false;
+        };
+        tab.kind == ViewKind::View3d && self.view3d_state()["mode"] == "walk"
+    }
+
     /// Flèches pendant une visite : avancer, reculer, tourner. `true` si la touche est prise.
     pub(crate) fn walk_key(&mut self, key: &str) -> Result<bool, UiError> {
         let step = match key {

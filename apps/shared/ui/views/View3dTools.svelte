@@ -16,6 +16,8 @@
     call,
     materials = () => {},
     image = () => {},
+    /** Entrée en visite : l'hôte donne le clavier à la vue. */
+    walked = () => {},
   } = $props();
 
   /** Réglage ouvert dans la bande : `null`, `levels` ou `cut`. */
@@ -48,9 +50,15 @@
       return;
     }
     open = "cut";
-    // Départ utile : 1,20 m au-dessus du niveau le plus haut, hauteur de coupe habituelle.
-    const top = Math.max(range[0], ...levels.map((l) => l.elevation ?? 0));
+    // Départ utile : 1,20 m au-dessus du plus haut niveau montré, hauteur de coupe habituelle.
+    const seen = levels.filter((l) => isShown(l.level_id));
+    const top = Math.max(range[0], ...seen.map((l) => l.elevation ?? 0));
     set({ cut_height_mm: Math.min(top + 1200, range[1]) });
+  }
+
+  function toggleWalk() {
+    set({ mode: walking ? "orbit" : "walk" });
+    if (!walking) walked();
   }
 
   function slide(e) {
@@ -125,7 +133,7 @@
       {@render tool("roof", "roof", view?.show_roof ?? true, () => set({ show_roof: !view.show_roof }))}
       {@render tool("levels", "levels", !!shown, () => (open = "levels"), shown ? `${shown.length}/${levels.length}` : undefined)}
       {@render tool("cut", "section", cut !== null, () => (cut === null ? toggleCut() : (open = "cut")))}
-      {@render tool("walk", "eye", walking, () => set({ mode: walking ? "orbit" : "walk" }))}
+      {@render tool("walk", "eye", walking, toggleWalk)}
       {@render tool("materials", "brush", undefined, materials)}
       {@render tool("image", "camera", undefined, image)}
     {/if}

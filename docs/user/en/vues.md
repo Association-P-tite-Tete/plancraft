@@ -51,14 +51,14 @@ Above the 3D view, the tools change what you see, never the project (`view.3d.mo
 - **{{t:views-3d-roof}}** takes the roofs off: you see the rooms of the top floor.
 - **{{t:views-3d-levels}}** chooses the floors to show.
 - **{{t:views-3d-cut}}** cuts the house at the height of the slider.
-- **{{t:views-3d-walk}}** puts you at eye height: move and turn with the arrow keys. A second click
-  takes you back outside.
+- **{{t:views-3d-walk}}** puts you at eye height in the largest room: move and turn with the arrow
+  keys. A second click takes you back outside.
 - **{{t:views-3d-image}}** opens the export, set to the view on screen.
 - **{{t:views-3d-all}}** brings the whole house back.
 
 Below the view, drag the **{{t:views-3d-sun}}** slider: the shadows follow the time. The time you
-choose is kept in the project when you let go (`sun.set`). First say where the house is, in the Site
-panel.
+choose is kept in the project when you let go or stop typing (`sun.set`). First say where the house
+is, in the Site panel.
 
 ## Cut the house
 

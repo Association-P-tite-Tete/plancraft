@@ -1,7 +1,9 @@
 <script>
   // Soleil de la vue 3D (S24.24/REQ-06 à REQ-08), sous la vue : date, heure au curseur, ombres.
-  // Glisser montre l'heure sans l'écrire (`view.3d.mode`, `sun_preview`) ; relâcher l'enregistre
-  // une fois (`sun.set`, annulable). Sans lieu connu, un bouton mène au panneau Terrain.
+  // Régler montre l'instant sans l'écrire (`view.3d.mode`, `sun_preview`) ; finir le geste
+  // l'enregistre une fois (`sun.set`, annulable) : curseur relâché, champ quitté, Entrée, ou un
+  // court silence au clavier. Sans lieu connu, un bouton mène au panneau Terrain.
+  import { onDestroy } from "svelte";
   import { latest } from "./latest.js";
 
   let { view = null, idle = false, t, call, locate = () => {} } = $props();
@@ -9,33 +11,78 @@
   /** Instant montré avant tout réglage : midi au solstice d'été. */
   const DEFAULT = `${new Date().getFullYear()}-06-21T12:00`;
   const STEP_MIN = 5;
+  /** Silence au clavier qui vaut fin du geste, en ms. */
+  const QUIET_MS = 800;
+  /** Une année se tape chiffre à chiffre : 0002 n'est pas encore une date. */
+  const FIRST_DAY = "1900-01-01";
 
+  /** Instant réglé et pas encore enregistré ; `null` : aucun geste en cours. */
   let moving = $state(null);
-  let kept = $derived((view?.sun_preview ?? view?.sun ?? DEFAULT).slice(0, 16));
-  let date = $derived(kept.slice(0, 10));
-  let minutes = $derived(moving ?? Number(kept.slice(11, 13)) * 60 + Number(kept.slice(14, 16)));
+  let saved = $derived((view?.sun ?? DEFAULT).slice(0, 16));
+  let shown = $derived(moving ?? (view?.sun_preview ?? saved).slice(0, 16));
+  let date = $derived(shown.slice(0, 10));
+  let clock = $derived(shown.slice(11));
+  let minutes = $derived(Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3)));
 
   const two = (n) => String(n).padStart(2, "0");
   const at = (day, m) => `${day}T${two(Math.floor(m / 60))}:${two(m % 60)}`;
-  let clock = $derived(at(date, minutes).slice(11));
 
   const preview = latest((input) => call("view.3d.mode", input));
+  /** Vue réglée et instant enregistré : gardés, l'onglet 3D peut se fermer avant la fin. */
+  let viewId = null;
+  let before = null;
+  let held = false;
+  let timer = null;
+  let finishing = null;
 
-  function slide(e) {
-    moving = Number(e.currentTarget.value);
-    preview({ view_id: view.view_id, sun_preview: at(date, moving) });
+  function change(instant) {
+    viewId = view.view_id;
+    before = saved;
+    moving = instant;
+    preview({ view_id: viewId, sun_preview: instant });
+    clearTimeout(timer);
+    if (!held) timer = setTimeout(finish, QUIET_MS);
   }
 
-  /** Enregistre puis quitte l'aperçu, qui montre déjà la même heure. */
-  async function keep(day, m) {
-    await preview({});
-    await call("sun.set", { datetime: at(day, m) });
-    await preview({ view_id: view.view_id, sun_preview: null });
-    moving = null;
+  /** Fin du geste : enregistre s'il a changé l'instant, puis quitte l'aperçu, qui montre la même
+   *  heure. */
+  async function finish() {
+    clearTimeout(timer);
+    held = false;
+    const instant = moving;
+    if (instant === null || finishing === instant) return;
+    finishing = instant;
+    try {
+      await preview({});
+      if (instant !== before) await call("sun.set", { datetime: instant });
+    } finally {
+      finishing = null;
+      // Un autre geste a commencé entre-temps : son aperçu reste.
+      if (moving === instant) {
+        moving = null;
+        await preview({ view_id: viewId, sun_preview: null });
+      }
+    }
   }
+
+  function pickDay(e) {
+    const day = e.currentTarget.value;
+    if (day >= FIRST_DAY && day !== date) change(at(day, minutes));
+  }
+
+  // Onglet 3D fermé pendant un geste.
+  $effect(() => {
+    if (!view) finish();
+  });
+  // Autre document : l'instant réglé n'est pas le sien.
+  onDestroy(() => clearTimeout(timer));
 </script>
 
+<!-- Le curseur se relâche souvent hors de sa bande. -->
+<svelte:window onpointerup={() => held && finish()} onpointercancel={() => held && finish()} />
+
 {#if view}
+  <div class="sunband">
   <div class="sun" role="group" aria-label={t("views-3d-sun")} data-sun-bar>
     <span class="title">{t("views-3d-sun")}</span>
     {#if view.located}
@@ -45,7 +92,9 @@
         disabled={idle}
         aria-label={t("views-3d-sun-date")}
         data-sun-date
-        onchange={(e) => e.currentTarget.value && keep(e.currentTarget.value, minutes)}
+        oninput={pickDay}
+        onblur={finish}
+        onkeydown={(e) => e.key === "Enter" && finish()}
       />
       <input
         type="range"
@@ -58,8 +107,10 @@
         aria-label={t("views-3d-sun-time")}
         aria-valuetext={clock}
         data-sun-time
-        oninput={slide}
-        onchange={(e) => keep(date, Number(e.currentTarget.value))}
+        onpointerdown={() => (held = true)}
+        oninput={(e) => change(at(date, Number(e.currentTarget.value)))}
+        onblur={finish}
+        onkeydown={(e) => e.key === "Enter" && finish()}
       />
       <span class="clock" data-sun-clock>{clock}</span>
     {:else}
@@ -71,17 +122,21 @@
       class="shadows"
       role="switch"
       aria-checked={view.shadows}
+      aria-label={t("views-3d-shadows")}
+      title={t("views-3d-shadows")}
       disabled={idle}
       data-sun-shadows
       onclick={() => call("view.3d.mode", { view_id: view.view_id, shadows: !view.shadows })}
     >
-      <span>{t("views-3d-shadows")}</span>
+      <span class="name">{t("views-3d-shadows")}</span>
       <span class="track" aria-hidden="true"><span class="knob"></span></span>
     </button>
+  </div>
   </div>
 {/if}
 
 <style>
+  .sunband { container-type: inline-size; }
   .sun { display: flex; align-items: center; gap: var(--space-m); height: 44px; box-sizing: border-box; padding: 0 var(--space-l); overflow-x: auto; white-space: nowrap; background: var(--surface-panel); border-bottom: 1px solid var(--line); }
   .title { font-weight: 600; }
   .hours { flex: 1 1 200px; min-width: 100px; }
@@ -94,4 +149,20 @@
   .knob { display: block; width: 14px; height: 14px; border-radius: var(--radius-round); background: var(--surface-panel); }
   [aria-checked="true"] > .track { background: var(--ink); }
   [aria-checked="true"] .knob { margin-left: auto; }
+  /* Petite fenêtre, vue partagée : deux lignes, le curseur sur toute la largeur. */
+  @container (max-width: 480px) {
+    .sun { flex-wrap: wrap; align-content: center; gap: 0 var(--space-s); padding: 0 var(--space-m); overflow: hidden; font-size: 12px; }
+    .title, .missing { display: none; }
+    [data-sun-date] { width: 7em; height: 20px; padding: 0 2px; }
+    [data-sun-date]::-webkit-calendar-picker-indicator { display: none; }
+    .hours { order: 1; flex: 1 0 100%; height: 20px; margin: 0; }
+    button { min-height: 20px; padding: 0 2px; }
+    .locate { min-height: 28px; padding: 0 var(--space-s); }
+  }
+  @container (max-width: 230px) {
+    .sun { gap: 0 var(--space-xs); }
+    [data-sun-date] { width: 6.4em; }
+    .clock { min-width: 0; }
+    .shadows .name { display: none; }
+  }
 </style>

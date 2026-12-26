@@ -11,6 +11,7 @@
 use std::collections::BTreeMap;
 
 use plancraft_geom::view3d::{Camera3, WALK_RADIUS};
+use plancraft_geom::Point;
 use plancraft_model::{Project, ProjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -25,6 +26,10 @@ pub const DEFAULT_VIEW_3D: &str = "3d";
 pub const DEFAULT_FOV_DEG: f64 = 50.0;
 /// Hauteur d'œil par défaut de la visite, en mm au-dessus du plancher.
 pub const DEFAULT_EYE_HEIGHT: f64 = 1600.0;
+/// Entrée en visite : le regard est gardé si son dégagement atteint cette part du meilleur.
+const WALK_KEEP: f64 = 0.6;
+/// Écart au centre de l'image des deux autres directions regardées, en degrés.
+const WALK_GLANCE_DEG: f64 = 20.0;
 /// Direction de la caméra automatique : azimut depuis le point visé (degrés, sens trigonométrique
 /// depuis l'est : sud-ouest) et élévation.
 const AUTO_AZIMUTH_DEG: f64 = 235.0;
@@ -120,6 +125,16 @@ impl View3d {
             None => auto_camera(p, self, extent(p, &Self::default())),
         }
     }
+}
+
+/// Altitudes du projet entier, faîtages compris (S24.24/REQ-04).
+fn height_range(p: &Project) -> [f64; 2] {
+    let [lo, hi] = extent(p, &View3d::default()).map_or([0.0, 2700.0], |[lo, hi]| [lo[2], hi[2]]);
+    let ridge = plancraft_geom::elevation::roof_heights(p)
+        .iter()
+        .fold(hi, |z, (_, ridge)| z.max(*ridge));
+    // Au pas du curseur : le haut de la course laisse voir le faîtage.
+    [lo, (ridge / 50.0).ceil() * 50.0]
 }
 
 /// Vues créées avec chaque document : une vue 3D `3d`.
@@ -231,6 +246,43 @@ fn at_eye(cam: Camera3, floor: f64, eye_height: f64, xy: [f64; 2]) -> CameraPose
             z + 1000.0 * slope,
         ],
     }
+}
+
+/// Départ de la visite sur le niveau `l` (S24.24/REQ-05) : la plus grande pièce. Le point visé
+/// est gardé s'il y est déjà, le regard aussi s'il est assez dégagé ([`WALK_KEEP`]) ; sinon le
+/// milieu de la pièce, tourné du côté le plus ouvert. `None` : aucune pièce où se tenir.
+fn walk_start(p: &Project, l: &plancraft_model::Level, cam: &Camera3) -> Option<([f64; 2], Point)> {
+    let largest = l.rooms.iter().max_by(|a, b| {
+        let area = |r: &plancraft_model::Room| plancraft_geom::slabs::area(&r.polygon);
+        area(a).total_cmp(&area(b))
+    })?;
+    let obstacles = plancraft_geom::view3d::walk_obstacles(l, &p.wall_types);
+    let stands = |q: &[f64; 2]| {
+        plancraft_geom::label::signed_distance(&largest.polygon, *q) > 0.0
+            && !plancraft_geom::view3d::collides(&obstacles, *q, WALK_RADIUS)
+    };
+    let at = Some([cam.target[0], cam.target[1]])
+        .filter(stands)
+        .or_else(|| crate::room_label::auto_point(&largest.polygon).filter(stands))?;
+    // Le regard s'arrête aux limites de la pièce : une porte ouverte n'attire pas l'œil.
+    let bounds = [largest.polygon.clone()];
+    let turned = |degrees: f64| {
+        let a = cam.heading()[1].atan2(cam.heading()[0]) + degrees.to_radians();
+        [a.cos(), a.sin()]
+    };
+    // Dégagement moyen au centre et de chaque côté de l'image.
+    let open = |degrees: f64| -> f64 {
+        [-WALK_GLANCE_DEG, 0.0, WALK_GLANCE_DEG]
+            .iter()
+            .map(|g| plancraft_geom::view3d::free_ahead(&bounds, at, turned(degrees + g)))
+            .sum()
+    };
+    let best =
+        (0..24)
+            .map(|i| f64::from(i) * 15.0)
+            .reduce(|a, b| if open(b) > open(a) + 1.0 { b } else { a })?;
+    let kept = open(0.0) >= WALK_KEEP * open(best);
+    Some((at, turned(if kept { 0.0 } else { best })))
 }
 
 pub(crate) fn view3d_mut<'a>(
@@ -441,9 +493,19 @@ impl Session<Workspace> for View3dMode {
                     .map_or(0.0, |l| l.elevation);
                 at_eye(cam, floor, v.eye_height, [cam.position[0], cam.position[1]])
             } else {
-                // Entrée en visite : au point visé, sur le niveau affiché le plus proche du sol.
-                let floor = walk_start_level(&p, v).map_or(0.0, |l| l.elevation);
-                at_eye(cam, floor, v.eye_height, [cam.target[0], cam.target[1]])
+                // Entrée en visite, sur le niveau affiché le plus proche du sol : dans sa plus
+                // grande pièce, à défaut au point visé.
+                let level = walk_start_level(&p, v);
+                let floor = level.map_or(0.0, |l| l.elevation);
+                let target = [cam.target[0], cam.target[1]];
+                let (at, look) = level
+                    .and_then(|l| walk_start(&p, l, &cam))
+                    .unwrap_or((target, cam.heading()));
+                let z = floor + v.eye_height;
+                CameraPose {
+                    position: [at[0], at[1], z],
+                    target: [at[0] + 1000.0 * look[0], at[1] + 1000.0 * look[1], z],
+                }
             };
             v.camera = Some(pose);
         }
@@ -665,8 +727,7 @@ impl Query<Workspace> for View3dGet {
             visible_levels: v.visible_levels.clone(),
             show_roof: v.show_roof,
             cut_height_mm: v.cut_height_mm,
-            height_range: extent(p, &View3d::default())
-                .map_or([0.0, 2700.0], |[lo, hi]| [lo[2], hi[2]]),
+            height_range: height_range(p),
             shadows: v.shadows,
             sun_preview: v.sun_preview.clone(),
         })

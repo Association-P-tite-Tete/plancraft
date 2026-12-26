@@ -186,6 +186,35 @@ fn req04_visite_hauteur_constante() {
     assert!(close(v3(&t.get()["position"])[2], 1200.0, 1e-6));
 }
 
+/// S24.24/REQ-05 : cadrage automatique visé hors de la grande pièce ; la visite part du milieu de
+/// celle-ci, le regard dégagé.
+#[test]
+fn s24_24_visite_depuis_la_plus_grande_piece() {
+    let mut t = T::new();
+    // Séjour de 6 m à l'est d'une cloison, deux petites pièces à l'ouest.
+    t.ok(
+        "wall.create",
+        json!({"level_id": t.rdc, "points": [[2000, 0], [2000, 6000]], "thickness": 100}),
+    );
+    t.ok(
+        "wall.create",
+        json!({"level_id": t.rdc, "points": [[0, 3000], [2000, 3000]], "thickness": 100}),
+    );
+    t.ok(
+        "view.3d.set_camera",
+        json!({"position": [1000, -9000, 6000], "target": [-3000, -2000, 1000]}),
+    );
+    t.ok("view.3d.mode", json!({"mode": "walk"}));
+    let g = t.get();
+    let (p, c) = (v3(&g["position"]), v3(&g["target"]));
+    assert!(p[0] > 2300.0 && p[0] < 7650.0, "{p:?}");
+    assert!(p[1] > 350.0 && p[1] < 5650.0, "{p:?}");
+    assert_eq!([p[2], c[2]], [1600.0, 1600.0]);
+    // Deux mètres devant soi, sans mur.
+    let out = t.ok("view.3d.walk", json!({"forward": 2000}));
+    assert_eq!(out["blocked"], false);
+}
+
 #[test]
 fn req05_arret_devant_le_mur() {
     let mut t = T::new();

@@ -35,6 +35,13 @@ def problems(r):
         for command in ("wall.create", "selection.set"):
             if command not in log:
                 out.append(f"{command} absent du journal après le scénario : {log}")
+        # Deux pas de 300 mm depuis le milieu de la pièce de 8 × 6 m : une flèche après le bouton
+        # Visiter, une après un clic dans la 3D (S24.24/REQ-05).
+        walk = r.get("view3d") or {}
+        x, y = (walk.get("position") or [0, 0])[:2]
+        steps = ((x - 4000) ** 2 + (y - 3000) ** 2) ** 0.5
+        if walk.get("mode") != "walk" or abs(steps - 600) > 5:
+            out.append(f"visite de la 3D : 600 mm attendus, {steps:.0f} parcourus ({walk.get('mode')})")
         # Suppr et une lettre d'outil ont été tapés dans la fenêtre Préférences.
         if "edit.delete" in log:
             out.append("Suppr tapé dans les Préférences a supprimé la sélection du plan")

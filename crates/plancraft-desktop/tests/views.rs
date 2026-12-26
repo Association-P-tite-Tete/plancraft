@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use plancraft_commands::SystemEnv;
+use plancraft_commands::{ui_views::ViewKind, SystemEnv};
 use plancraft_desktop::{Desktop, Pointer};
 use plancraft_render::gpu::Adapter;
 use serde_json::{json, Value};
@@ -265,7 +265,44 @@ fn s24_24_outils_de_la_vue_3d() {
     assert_eq!(at(&mut d), outside);
     assert_eq!(d.status().history_len, ops);
 
-    // REQ-09 : le dialogue Exporter s'ouvre sur une image de la vue 3D.
+    // Vue partagée, pointeur passé en dernier sur le plan : Visiter donne les flèches à la 3D.
+    d.execute(
+        "ui.views.open",
+        json!({ "doc": doc, "view": { "kind": "plan" } }),
+    )
+    .unwrap();
+    d.execute("ui.views.split", json!({ "doc": doc, "split": true }))
+        .unwrap();
+    let rect = |d: &Desktop, kind| {
+        let p = d.panes().into_iter().find(|p| p.tab.kind == kind).unwrap();
+        [p.x as f64 + p.width as f64 / 2.0, 100.0]
+    };
+    let (plan, view) = (rect(&d, ViewKind::Plan), rect(&d, ViewKind::View3d));
+    d.pointer(Pointer::Move(plan)).unwrap();
+    assert!(!d.walking_at(view));
+    d.execute("view.3d.mode", json!({ "doc": doc, "mode": "walk" }))
+        .unwrap();
+    assert!(d.walking_at(view) && !d.walking_at(plan));
+    let before = at(&mut d);
+    d.key("ArrowDown").unwrap();
+    assert_ne!(at(&mut d)["position"], before["position"]);
+    d.execute("view.3d.mode", json!({ "doc": doc, "mode": "orbit" }))
+        .unwrap();
+
+    // REQ-09 : le dialogue Exporter s'ouvre sur une image de la vue 3D, tous niveaux compris,
+    // même si le dernier export 3D n'en montrait qu'un.
+    d.prepare_hd_image().unwrap();
+    let folder = dir.0.join("donnees/export");
+    let kept = std::fs::read_dir(folder)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let mut memory: Value = serde_json::from_slice(&std::fs::read(&kept).unwrap()).unwrap();
+    let levels = d.execute("level.list", json!({ "doc": doc })).unwrap();
+    memory["options"]["png_view"]["level_id"] = levels["levels"][0]["level_id"].clone();
+    std::fs::write(&kept, memory.to_string()).unwrap();
     d.prepare_hd_image().unwrap();
     let dialog = d.export_dialog().unwrap();
     assert_eq!(dialog.format.as_deref(), Some("png_view"));
@@ -280,4 +317,5 @@ fn s24_24_outils_de_la_vue_3d() {
     };
     assert_eq!(value("view"), "3d");
     assert_eq!(value("width_px"), 3840);
+    assert!(value("level_id").is_null());
 }

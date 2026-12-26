@@ -246,3 +246,39 @@ fn req08_lieu_inconnu() {
     assert_eq!(e.unwrap_err().code, "location_missing");
     assert_eq!(h.view(), before);
 }
+
+/// REQ-04 : le curseur de coupe monte jusqu'au faîtage, pas seulement au haut des murs.
+#[test]
+fn req04_course_de_la_coupe_jusqu_au_faitage() {
+    let mut h = House::new();
+    let state = h.run("view.3d.get", json!({})).unwrap();
+    let ridge = plancraft_geom::elevation::roof_heights(&h.project())
+        .iter()
+        .fold(f64::MIN, |z, r| z.max(r.1));
+    let top = state["height_range"][1].as_f64().unwrap();
+    assert!(top >= ridge && top < ridge + 50.0, "{top} {ridge}");
+}
+
+/// REQ-05 : la visite de la maison d'exemple part dans une pièce, le regard dégagé.
+#[test]
+fn req05_visite_part_dans_la_grande_piece() {
+    let mut h = House::new();
+    h.run("view.3d.mode", json!({ "mode": "walk" })).unwrap();
+    let state = h.run("view.3d.get", json!({})).unwrap();
+    let at = [0, 1].map(|i| state["position"][i].as_f64().unwrap());
+    let p = h.project();
+    let level = p
+        .levels
+        .iter()
+        .min_by(|a, b| a.elevation.abs().total_cmp(&b.elevation.abs()))
+        .unwrap();
+    let room = level
+        .rooms
+        .iter()
+        .find(|r| plancraft_geom::label::signed_distance(&r.polygon, at) > 0.0);
+    let area = |r: &plancraft_model::Room| plancraft_geom::slabs::area(&r.polygon);
+    let largest = level.rooms.iter().map(area).fold(0.0, f64::max);
+    assert_eq!(room.map(area), Some(largest));
+    let step = h.run("view.3d.walk", json!({ "forward": 2000 })).unwrap();
+    assert_eq!(step["blocked"], false);
+}

@@ -6,7 +6,7 @@
 # Sous Linux avec xdotool, un scénario pilote ensuite la souris et le clavier comme
 # l'utilisateur (REQ-04 à REQ-07) : outil Mur dans la barre d'outils, deux clics dans la vue,
 # Entrée, puis outil Sélection et clic sur le mur ; le rapport doit montrer `wall.create` et
-# `selection.set` dans le journal, et l'inspecteur du mur. Suppr et une lettre d'outil tapés ensuite
+# `selection.set` dans le journal, et l'inspecteur du mur. Avant cela, deux pas de visite dans la 3D. Suppr et une lettre d'outil tapés ensuite
 # dans la fenêtre Préférences ne doivent rien changer au plan.
 #
 # Usage : PLANCRAFT_CLI=<plancraft-cli> PLANCRAFT_APP=<plancraft> smoke.sh [dossier de sortie]
@@ -64,6 +64,15 @@ if [ -n "$scenario" ]; then
   # Fenêtre en 0,0 (Xvfb sans gestionnaire de fenêtres) ; coordonnées de la disposition par
   # défaut 1280 × 800 : barre de menus, barre d'outils, rail des métiers (220 px) à gauche, vue
   # plan entre le rail et le panneau latéral.
+  # Visite de la 3D (S24.24/REQ-05) : un pas aussitôt après le bouton Visiter, un autre après un
+  # clic dans la vue, puis retour au plan.
+  xdotool mousemove 355 105 click 1; sleep 6             # onglet 3D
+  xdotool mousemove 616 146 click 1; sleep 3             # Visiter
+  xdotool key Up; sleep 1
+  xdotool mousemove 560 420 click 1; sleep 1
+  xdotool key Up; sleep 1
+  import -window root "$out/visite.png" 2>/dev/null || true
+  xdotool mousemove 292 105 click 1; sleep 1             # onglet Plan
   xdotool mousemove 145 138 click 1; sleep 0.5           # outil Mur, premier de la palette Structure
   xdotool mousemove 400 420 click 1; sleep 0.3         # premier point
   xdotool mousemove 800 420 click 1; sleep 0.3         # second point

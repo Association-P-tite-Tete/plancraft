@@ -27,6 +27,7 @@
   let { panel = "side", viewKeys = false, inlineField = true } = $props();
   let state = $state(null);
   let error = $state(null);
+  let root = $state(null);
   let t = $derived(translator(state?.strings));
 
   // Thème (S14.7/REQ-06) : appliqué à la racine sans recharger, variables de design/tokens.json.
@@ -98,7 +99,7 @@
 </script>
 
 {#if state}
-  <div class="panel {panel}" onwheel={wheel} data-panel={panel} lang={state.lang}>
+  <div class="panel {panel}" onwheel={wheel} bind:this={root} data-panel={panel} lang={state.lang}>
     {#if panel === "export" || panel === "print"}
       <ExportDialog {exporter} {t} mode={panel} />
     {:else if panel === "toolbar"}
@@ -131,12 +132,17 @@
               call={(command, args) => run(api.call(command, args))}
               materials={() => showPanel("materials")}
               image={() => run(api.action("export_3d"))}
+              walked={() => root?.querySelector("[data-view-keys]")?.focus()}
             />
           {/key}
         {/if}
       </div>
       {#if viewKeys && state.status.project}
-        <ViewKeys {t} onkey={(key) => run(api.key(key))} />
+        <ViewKeys
+          {t}
+          onkey={(key) => run(api.key(key))}
+          hint={view3d?.mode === "walk" ? t("views-3d-walk-hint") : null}
+        />
       {/if}
     {:else if panel === "rail"}
       <Rail

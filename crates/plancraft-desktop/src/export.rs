@@ -320,6 +320,9 @@ impl Desktop {
         if options.get("view") != Some(&json!("3d")) {
             options = Map::from_iter([("width_px".to_owned(), json!(HD_WIDTH))]);
         }
+        // La vue affichée, avec ses niveaux : pas ceux du dernier export (S24.24/REQ-09).
+        options.remove("level_id");
+        options.remove(VIEW_ID);
         options.insert("view".into(), json!("3d"));
         let request = json!({ "format": VIEW_IMAGE, "options": options, "path": "" });
         if let Ok(req) = serde_json::from_value(request) {

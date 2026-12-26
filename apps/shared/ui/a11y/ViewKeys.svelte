@@ -4,7 +4,9 @@
   // touche à l'application.
   import { viewKey } from "./keys.js";
 
-  let { t, onkey } = $props();
+  /** `hint` : aide propre au moment (visite de la 3D), lue mais pas affichée : la bande porte déjà
+   *  le bouton allumé. */
+  let { t, onkey, hint = null } = $props();
 
   function keydown(e) {
     const key = viewKey(e);
@@ -26,11 +28,11 @@
   data-view-keys
   onkeydown={keydown}
 >
-  <span id="viewkeys-hint">{t("a11y-view-hint")}</span>
+  <span id="viewkeys-hint" class:read={hint}>{hint ?? t("a11y-view-hint")}</span>
 </div>
 
 <style>
   .viewkeys { position: absolute; inset: 0; pointer-events: none; display: flex; align-items: center; }
   .viewkeys span { visibility: hidden; margin-left: auto; padding: 2px 8px; background: var(--paper); color: var(--ink); white-space: nowrap; }
-  .viewkeys:focus span { visibility: visible; }
+  .viewkeys:focus span:not(.read) { visibility: visible; }
 </style>

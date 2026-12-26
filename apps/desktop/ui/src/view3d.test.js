@@ -88,6 +88,33 @@ describe("outils de la vue 3D (S24.24)", () => {
     await waitFor(() => expect(a.asked().at(-1)).toEqual({ view_id: "3d", cut_height_mm: null }));
   });
 
+  it("REQ-04 : étage masqué, la coupe part du plus haut niveau montré", async () => {
+    const a = tools({ visible_levels: ["L0"] });
+    await a.press("cut");
+    expect(a.asked()).toEqual([{ view_id: "3d", cut_height_mm: 1200 }]);
+  });
+
+  it("REQ-05 : Visiter donne le clavier à la vue, les flèches y vont ; en sortir le laisse au bouton", async () => {
+    const state = appState({ views: { ...viewTabs(), view3d: view3dFixture() } });
+    const backend = fakeBackend(state);
+    setBackend(backend);
+    const { container } = render(App, { panel: "views", viewKeys: true });
+    await waitFor(() => expect(container.querySelector("[data-view3d-tool=walk]")).toBeTruthy());
+    const button = container.querySelector("[data-view3d-tool=walk]");
+    button.focus();
+    await fireEvent.click(button);
+    const keys = container.querySelector("[data-view-keys]");
+    expect(document.activeElement).toBe(keys);
+    await fireEvent.keyDown(document.activeElement, { key: "ArrowUp" });
+    await waitFor(() => expect(backend.calls).toContainEqual(["ui_key", { key: "ArrowUp" }]));
+    setBackend(fakeBackend({ ...state, views: { ...state.views, view3d: view3dFixture({ mode: "walk" }) } }));
+    await fireEvent.keyDown(keys, { key: "ArrowUp" });
+    await waitFor(() => expect(button.getAttribute("aria-pressed")).toBe("true"));
+    button.focus();
+    await fireEvent.click(button);
+    expect(document.activeElement).toBe(button);
+  });
+
   it("REQ-09 : Matières et Image HD, dans l'application", async () => {
     const views = { ...viewTabs(), view3d: view3dFixture() };
     const backend = fakeBackend(appState({ views }));
@@ -122,18 +149,85 @@ describe("soleil de la vue 3D (S24.24)", () => {
     return { call, ...render(SunBar, { view: view3dFixture(view), t, call, ...props }) };
   };
 
+  const sets = (call) => call.mock.calls.filter(([c]) => c === "sun.set").map(([, a]) => a.datetime);
+  const cleared = (call) =>
+    waitFor(() => expect(call.mock.calls.at(-1)).toEqual(["view.3d.mode", { view_id: "3d", sun_preview: null }]));
+  const drag = async (slider, ...values) => {
+    await fireEvent.pointerDown(slider);
+    for (const m of values) await fireEvent.input(slider, { target: { value: String(m) } });
+  };
+
   it("REQ-06, REQ-07 : glisser montre sans écrire, relâcher écrit une fois", async () => {
     const { container, call } = bar({ sun: "2026-06-21T08:00:00" });
     const slider = container.querySelector("[data-sun-time]");
     expect(slider.value).toBe("480");
-    for (const m of [600, 900, 1155]) await fireEvent.input(slider, { target: { value: String(m) } });
+    await drag(slider, 600, 900, 1155);
     expect(container.querySelector("[data-sun-clock]").textContent).toBe("19:15");
-    await fireEvent.change(slider, { target: { value: "1155" } });
-    await waitFor(() => expect(call.mock.calls.at(-1)[1]).toEqual({ view_id: "3d", sun_preview: null }));
-    const sets = call.mock.calls.filter(([c]) => c === "sun.set");
-    expect(sets).toEqual([["sun.set", { datetime: "2026-06-21T19:15" }]]);
+    expect(sets(call)).toEqual([]);
+    await fireEvent.pointerUp(window);
+    await cleared(call);
+    expect(sets(call)).toEqual(["2026-06-21T19:15"]);
     const previews = call.mock.calls.filter(([, a]) => a.sun_preview).map(([, a]) => a.sun_preview);
     expect(previews.at(-1)).toBe("2026-06-21T19:15");
+  });
+
+  it("curseur ramené à son départ : l'aperçu s'en va, rien n'est écrit", async () => {
+    const { container, call } = bar({ sun: "2026-06-21T08:00:00" });
+    await drag(container.querySelector("[data-sun-time]"), 600, 480);
+    await fireEvent.pointerUp(window);
+    await cleared(call);
+    expect(sets(call)).toEqual([]);
+  });
+
+  it("onglet 3D fermé pendant le geste : l'heure est gardée, l'aperçu s'en va", async () => {
+    const { container, call, rerender } = bar({ sun: "2026-06-21T08:00:00" });
+    await drag(container.querySelector("[data-sun-time]"), 600);
+    await rerender({ view: null });
+    await cleared(call);
+    expect(sets(call)).toEqual(["2026-06-21T10:00"]);
+    // Ramené à son départ avant la fermeture : rien à écrire.
+    const same = bar({ sun: "2026-06-21T08:00:00" });
+    await drag(same.container.querySelector("[data-sun-time]"), 600, 480);
+    await same.rerender({ view: null });
+    await cleared(same.call);
+    expect(sets(same.call)).toEqual([]);
+  });
+
+  it("au clavier : six flèches font une seule écriture, au bout d'un silence ou en sortant", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { container, call } = bar({ sun: "2026-06-21T08:00:00" });
+      const slider = container.querySelector("[data-sun-time]");
+      const six = async (from) => {
+        for (let i = 1; i <= 6; i += 1) {
+          await fireEvent.input(slider, { target: { value: String(from + 5 * i) } });
+          await fireEvent.change(slider);
+        }
+      };
+      await six(480);
+      expect(sets(call)).toEqual([]);
+      await vi.advanceTimersByTimeAsync(900);
+      expect(sets(call)).toEqual(["2026-06-21T08:30"]);
+      await six(510);
+      await fireEvent.blur(slider);
+      await waitFor(() => expect(sets(call)).toEqual(["2026-06-21T08:30", "2026-06-21T09:00"]));
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(sets(call).length).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("date tapée chiffre à chiffre : une écriture, jamais l'an 0002", async () => {
+    const { container, call } = bar({ sun: "2026-06-21T08:00:00" });
+    const input = container.querySelector("[data-sun-date]");
+    for (const day of ["2026-06-02", "2026-06-24", "2026-01-24", "2026-12-24", "0002-12-24", "0020-12-24", "0202-12-24", "2027-12-24"]) {
+      await fireEvent.input(input, { target: { value: day } });
+    }
+    await fireEvent.blur(input);
+    await cleared(call);
+    expect(sets(call)).toEqual(["2027-12-24T08:00"]);
+    expect(call.mock.calls.some(([, a]) => a.sun_preview?.startsWith("0"))).toBe(false);
   });
 
   it("REQ-08 : lieu inconnu, un bouton mène au panneau Terrain", async () => {

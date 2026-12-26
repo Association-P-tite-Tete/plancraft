@@ -677,6 +677,7 @@ impl Desktop {
 
     /// Exécute une commande du registre avec l'origine `ui` et la note au journal.
     pub fn execute(&mut self, name: &str, input: Value) -> Result<Value, UiError> {
+        let walk = input["mode"] == "walk";
         let result = {
             let mut ws = self.ws();
             self.registry
@@ -701,6 +702,10 @@ impl Desktop {
         // Outil déjà en main : ses accroches suivent ce qui est montré (S24.21/REQ-05).
         if name == "view.visibility.set" && result.is_ok() {
             self.retarget();
+        }
+        // Entrée en visite : les flèches vont à la 3D, même en vue partagée (S24.24/REQ-05).
+        if name == "view.3d.mode" && walk && result.is_ok() {
+            self.last_pane = Some(plancraft_commands::ui_views::ViewKind::View3d);
         }
         // Langue à chaud, par sa commande ou par les préférences (S22.2, S25.2/REQ-11).
         if matches!(name, "app.language.set" | "prefs.set" | "prefs.reset") && result.is_ok() {
