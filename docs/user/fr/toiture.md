@@ -24,7 +24,7 @@ Les murs pignons montent seuls jusqu'à la pente.
 ## Voir tous les toits
 
 Dans la liste des niveaux, choisissez **{{t:levels-roof}}** : tous les toits s'affichent vus de
-dessus, avec leurs pentes, et les murs qu'ils couvrent en gris (`view.plan.set`). Un clic sur un pan
+dessus, avec leurs pentes, et les murs qu'ils couvrent en gris (`view.show_level`). Un clic sur un pan
 choisit son toit. Prendre un outil d'un autre métier, comme le mur, ramène au niveau sous le toit, où
 ce que vous posez se voit.
 
@@ -33,6 +33,12 @@ ce que vous posez se voit.
 Dans **{{t:trade-roof}}**, choisissez **{{t:tool-dormer}}** ou **{{t:tool-roof-window}}**, puis cliquez
 l'endroit voulu sur un pan (`dormer.create`, `roof_window.place`). Pour une lucarne, le clic donne le
 pied de sa façade. Elle doit tenir dans le pan : sinon, cliquez plus bas ou réduisez-la.
+
+## « Toit à vérifier » dans la barre du bas
+
+Ce message apparaît quand un toit n'est pas dessiné comme vous l'avez réglé : les murs ont une forme
+qu'il ne peut pas suivre, ou une lucarne ne tient plus dans son pan. Cliquez-le : le toit s'affiche,
+et **{{t:inspector-title}}** dit quoi faire.
 
 ## Corriger le toit
 
