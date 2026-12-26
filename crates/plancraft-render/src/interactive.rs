@@ -155,9 +155,9 @@ impl PlanFrame {
 /// Contours dessinés des objets `ids` du niveau `level`, en mm.
 fn scene_outlines(scene: &Scene, level: Option<ProjectId>, ids: &[ProjectId]) -> Vec<Vec<Point>> {
     let shown = |it: &&Item| ids.contains(&it.object_id) && Some(it.level_id) == level;
-    // Une cote porte l'identifiant du premier objet qu'elle mesure : elle ne se surligne pas avec
-    // lui (#648). Repères d'altitude et notes ont le leur et se surlignent. Bornes de cote et
-    // textes posés n'ont pas de trait.
+    // Une cote automatique porte l'identifiant du premier objet qu'elle mesure : elle ne se
+    // surligne pas avec lui (#648). Cotes posées, repères d'altitude et notes ont le leur et se
+    // surlignent. Bornes de cote et textes posés n'ont pas de trait.
     let label = |it: &Item| {
         it.category.starts_with("dimension") || it.category == "text" || it.text.is_some()
     };
@@ -168,11 +168,20 @@ fn scene_outlines(scene: &Scene, level: Option<ProjectId>, ids: &[ProjectId]) ->
         .filter(|it| !label(it))
         .map(|it| it.object_id)
         .collect();
+    // Surligné, le texte d'une cote serait illisible : ses traits suffisent à la montrer.
+    let lines: BTreeSet<ProjectId> = scene
+        .items
+        .iter()
+        .filter(shown)
+        .filter(|it| it.category == "dimension")
+        .map(|it| it.object_id)
+        .collect();
     scene
         .items
         .iter()
         .filter(shown)
         .filter(|it| !(label(it) && own.contains(&it.object_id)))
+        .filter(|it| !(it.category == "text" && lines.contains(&it.object_id)))
         .filter(|it| {
             it.text.is_none() && ![DIMENSION_START, DIMENSION_END].contains(&it.category.as_str())
         })

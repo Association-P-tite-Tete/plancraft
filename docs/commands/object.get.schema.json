@@ -17,6 +17,7 @@
         "x-plancraft-mode": "simple"
       },
       "object_id": {
+        "description": "Élément du bâtiment, repère de désordre, cote ou repère d'altitude posés en plan.",
         "format": "uuid",
         "type": "string",
         "x-plancraft-mode": "simple"
