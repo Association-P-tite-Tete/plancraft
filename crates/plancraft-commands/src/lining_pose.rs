@@ -112,7 +112,13 @@ pub(crate) fn settle_cabinets(
     keep: impl Fn(ProjectId) -> bool,
 ) {
     let before = level.cabinets.clone();
-    let mut cabinets = before.clone();
+    place_cabinets(level, types, keep);
+    carry(level, &before);
+}
+
+/// Repose les meubles seuls.
+fn place_cabinets(level: &mut Level, types: &[WallType], keep: impl Fn(ProjectId) -> bool) {
+    let mut cabinets = level.cabinets.clone();
     for c in cabinets.iter_mut().filter(|c| keep(c.id)) {
         let Some(a) = &c.wall else { continue };
         match crate::object::on_face(level, types, a, [c.width, c.depth]) {
@@ -124,7 +130,6 @@ pub(crate) fn settle_cabinets(
         }
     }
     level.cabinets = cabinets;
-    carry(level, &before);
 }
 
 /// Déplacement d'un meuble : avant, après.
@@ -209,26 +214,58 @@ pub fn count(p: &Project) -> usize {
         .sum()
 }
 
-/// Avant un miroir des murs `walls` : retourne, dans leur meuble, les découpes et appareils des
-/// meubles accrochés à ces murs. Le meuble suit ensuite son mur et les emporte ([`carry`]).
-pub(crate) fn flip(level: &mut Level, walls: &BTreeSet<ProjectId>) {
-    let turn = |c: &Cabinet, point: &mut [f64; 2], rotation_deg: &mut f64| {
-        let q = crate::worktop::local(c, *point);
-        *point = crate::kitchen::to_level(c, [-q[0], q[1]]);
-        *rotation_deg = (2.0 * c.rotation_deg - *rotation_deg).rem_euclid(360.0);
+/// Meubles porteurs des appareils, puis des découpes de chaque plan de travail, dans l'ordre du
+/// niveau.
+struct Carriers {
+    appliances: Vec<Option<ProjectId>>,
+    cutouts: Vec<Vec<Option<ProjectId>>>,
+}
+
+fn carriers(level: &Level) -> Carriers {
+    let cabinets = &level.cabinets;
+    let id = |c: Option<&Cabinet>| c.map(|c| c.id);
+    let under = |w: &Worktop| {
+        let at = |x: &plancraft_model::Cutout| id(carrier(cabinets, &w.cabinet_ids, x.center));
+        w.cutouts.iter().map(at).collect()
     };
-    let on = |c: &&Cabinet| c.wall.as_ref().is_some_and(|a| walls.contains(&a.wall_id));
-    let worktops = level.worktops.clone();
-    for a in &mut level.appliances {
-        if let Some(c) = host(a, &level.cabinets, &worktops).filter(on) {
-            turn(c, &mut a.point, &mut a.rotation_deg);
-        }
+    Carriers {
+        appliances: level
+            .appliances
+            .iter()
+            .map(|a| id(host(a, cabinets, &level.worktops)))
+            .collect(),
+        cutouts: level.worktops.iter().map(under).collect(),
     }
-    for w in &mut level.worktops {
-        for x in &mut w.cutouts {
-            if let Some(c) = carrier(&level.cabinets, &w.cabinet_ids, x.center).filter(on) {
-                turn(c, &mut x.center, &mut x.rotation_deg);
-            }
+}
+
+/// Après un miroir des murs `walls` : repose leurs meubles, et place les découpes et appareils de
+/// l'autre côté du meuble qui les portait avant. Un évier à cheval sur deux meubles garde ainsi le
+/// même porteur, et les murs n'ont plus rien à entraîner après la commande.
+pub(crate) fn mirror_cabinets(level: &mut Level, types: &[WallType], walls: &BTreeSet<ProjectId>) {
+    let riders = carriers(level);
+    let before = level.cabinets.clone();
+    let on = |c: &Cabinet| c.wall.as_ref().is_some_and(|a| walls.contains(&a.wall_id));
+    let kept: BTreeSet<ProjectId> = before.iter().filter(|c| on(c)).map(|c| c.id).collect();
+    place_cabinets(level, types, |id| kept.contains(&id));
+    let after = level.cabinets.clone();
+    let flip = |id: Option<ProjectId>, point: &mut [f64; 2], rotation_deg: &mut f64| {
+        let Some(id) = id.filter(|id| kept.contains(id)) else {
+            return;
+        };
+        let find = |all: &[Cabinet]| all.iter().find(|c| c.id == id).cloned();
+        let (Some(old), Some(new)) = (find(&before), find(&after)) else {
+            return;
+        };
+        let q = crate::worktop::local(&old, *point);
+        *point = crate::kitchen::to_level(&new, [-q[0], q[1]]);
+        *rotation_deg = (new.rotation_deg + old.rotation_deg - *rotation_deg).rem_euclid(360.0);
+    };
+    for (a, id) in level.appliances.iter_mut().zip(riders.appliances) {
+        flip(id, &mut a.point, &mut a.rotation_deg);
+    }
+    for (w, ids) in level.worktops.iter_mut().zip(riders.cutouts) {
+        for (x, id) in w.cutouts.iter_mut().zip(ids) {
+            flip(id, &mut x.center, &mut x.rotation_deg);
         }
     }
 }

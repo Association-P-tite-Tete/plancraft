@@ -944,6 +944,14 @@ impl Mutation<Workspace> for HvacUpdate {
             },
         )?;
         e.id = cur.id;
+        // Plus large ou plus étroit, il peut couvrir la fin d'un doublage ou s'en dégager.
+        if let Some(a) = e.wall.as_ref().filter(|_| e.size[0] != cur.size[0]) {
+            if let Some(w) = p.levels[li].walls.iter().find(|w| w.id == a.wall_id) {
+                let f = WallFrame::of(w, &p.wall_types);
+                let t = a.offset.clamp(0.0, w.length());
+                e.point = crate::elec::finished_under(w, &f, a.side, t, e.size[0]);
+            }
+        }
         let inverse = restore_inverse(input.doc, p, &[li0, li]);
         let out = output(&p.levels[li], &p.wall_types, &e);
         if li == li0 {

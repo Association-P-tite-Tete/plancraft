@@ -963,6 +963,29 @@ fn fin_de_doublage() {
     t.run("lining.delete", json!({"lining_id": lining}));
     near(&backs(&t).0, &[0.0; 2]);
     near(&backs(&t).1, &[0.0; 2]);
+    // Un radiateur étroit sur le mur nu, élargi jusqu'au doublage, passe devant la plaque.
+    let narrow = t.run(
+        "lining.create",
+        json!({"wall_id": bottom, "side": "left", "mode": "glued", "insulation": 100, "board": 12.5, "from": 0, "to": 1000.0 - start}),
+    )["lining_id"]
+        .clone();
+    let id = t.run(
+        "hvac.place",
+        json!({"type": "radiator", "host": {"wall_id": bottom}, "position": [1300, 100], "size": [400, 100, 600]}),
+    )["equipment_id"]
+        .clone();
+    let last = |t: &T| t.project().levels[0].hvac.last().unwrap().point;
+    assert_eq!(last(&t), [1300.0, 0.0]);
+    let wide = json!({"equipment_id": id, "size": [800, 100, 600]});
+    t.run("hvac.update", wide);
+    assert_eq!(last(&t), [1300.0, 112.5]);
+    t.run("history.undo", json!({}));
+    assert_eq!(last(&t), [1300.0, 0.0]);
+    t.run("history.redo", json!({}));
+    let slim = json!({"equipment_id": id, "size": [400, 100, 600]});
+    t.run("hvac.update", slim);
+    assert_eq!(last(&t), [1300.0, 0.0]);
+    t.run("lining.delete", json!({"lining_id": narrow}));
     // Un meuble dont le bord touche la fin du doublage n'est pas devant lui.
     t.run(
         "kitchen.cabinet.place",
@@ -1044,6 +1067,61 @@ fn plaque_suit_modification_et_miroir() {
         t.run("history.redo", json!({}));
         assert_eq!(t.project().levels, done);
         t.run("history.undo", json!({}));
+    }
+}
+
+/// Évier centré sur le joint de deux meubles : un miroir l'emporte du bon côté, un second le
+/// ramène à sa place.
+#[test]
+fn evier_sur_le_joint_en_miroir() {
+    for lined in [false, true] {
+        let mut t = T::new();
+        let l0 = t.l0.clone();
+        let bottom = t.bottom.clone();
+        let ids: Vec<Value> = [3400.0, 4000.0, 4600.0]
+            .iter()
+            .map(|x| {
+                t.run(
+                    "kitchen.cabinet.place",
+                    json!({"level_id": l0, "kind": "base", "width_mm": 600, "point": [x, 300], "wall_id": bottom}),
+                )["cabinet_id"]
+                    .clone()
+            })
+            .collect();
+        let top =
+            t.run("kitchen.worktop.create", json!({"cabinet_ids": ids}))["worktop_id"].clone();
+        let c = t.project().levels[0].cabinets[1].clone();
+        let joint = c.point[0] + c.width / 2.0;
+        t.run(
+            "kitchen.appliance.place",
+            json!({"kind": "sink", "worktop_id": top, "point": [joint, 320]}),
+        );
+        if lined {
+            t.line_bottom();
+        }
+        let start = t.project().levels;
+        let at = |t: &T| {
+            let l = &t.project().levels[0];
+            [l.appliances[0].point, l.worktops[0].cutouts[0].center]
+        };
+        let near = |a: [[f64; 2]; 2], b: [[f64; 2]; 2]| {
+            let far = |(a, b): (&[f64; 2], &[f64; 2])| (a[0] - b[0]).hypot(a[1] - b[1]);
+            assert!(
+                a.iter().zip(&b).all(|x| far(x) < 1e-3),
+                "{a:?} au lieu de {b:?}"
+            );
+        };
+        let first = at(&t);
+        let walls: Vec<Value> = start[0].walls.iter().map(|w| json!(w.id)).collect();
+        let mirror = json!({"ids": walls, "axis": [[0, 0], [0, 100]], "copy": false});
+        t.run("edit.mirror", mirror.clone());
+        near(at(&t), first.map(|q| [-q[0], q[1]]));
+        assert_eq!(t.misplaced(), 0);
+        t.run("edit.mirror", mirror);
+        near(at(&t), first);
+        t.run("history.undo", json!({}));
+        t.run("history.undo", json!({}));
+        assert_eq!(t.project().levels, start);
     }
 }
 

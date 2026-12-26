@@ -1236,13 +1236,16 @@ impl Mutation<Workspace> for EditMirror {
             }
         } else {
             let set: BTreeSet<ProjectId> = input.ids.iter().copied().collect();
-            let l = &mut p.levels[li];
-            if !l.appliances.is_empty() || !l.worktops.is_empty() {
+            let l = &p.levels[li];
+            let fitted = !l.appliances.is_empty() || !l.worktops.is_empty();
+            if fitted {
                 back.appliances = Some(l.appliances.clone());
                 back.worktops = Some(l.worktops.clone());
-                crate::lining_pose::flip(l, &set);
             }
             let (changed, detached) = transform_in_place(p, li, &set, &t);
+            if fitted {
+                crate::lining_pose::mirror_cabinets(&mut p.levels[li], &p.wall_types, &set);
+            }
             MirrorOutput {
                 created: Vec::new(),
                 changed,
