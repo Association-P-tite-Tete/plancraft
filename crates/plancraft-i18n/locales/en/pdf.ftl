@@ -8,6 +8,7 @@ pdf-layer-dimension = Dimensions
 pdf-layer-text = Texts and labels
 pdf-layer-sheet-frame = Frame and title block
 pdf-layer-electrical = Electrical
+pdf-layer-hvac = Heating and ventilation
 pdf-layer-furniture = Furniture
 pdf-layer-stair = Stairs
 pdf-layer-guardrail = Guardrails

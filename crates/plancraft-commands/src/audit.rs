@@ -98,8 +98,8 @@ impl Conversation for ExampleAssistant {
 }
 
 /// Espace de travail neuf des exemples ; une entrée qui vise le document `doc-1` le trouve
-/// ouvert : projet « Maison » créé par `project.new`, avec une image, un mur, une toiture
-/// ou une fenêtre de toit si l'exemple en vise un.
+/// ouvert : projet « Maison » créé par `project.new`, avec une image, un mur, un radiateur, une
+/// toiture ou une fenêtre de toit si l'exemple en vise un.
 pub fn example_workspace(
     reg: &Registry<Workspace>,
     input: &Value,
@@ -157,6 +157,17 @@ pub fn example_workspace(
                     Origin::Cli,
                 )?;
             }
+        }
+        // Un équipement de chauffage visé : un radiateur au sol, sous l'identifiant demandé.
+        if let Some(id) = input.get("equipment_id") {
+            let level_id = ws.docs[EXAMPLE_DOC].project.levels[0].id;
+            reg.execute_from(
+                "hvac.place",
+                json!({ "doc": EXAMPLE_DOC, "type": "radiator", "equipment_id": id,
+                    "host": { "level_id": level_id }, "position": [2000, 1000] }),
+                &mut ws,
+                Origin::Cli,
+            )?;
         }
     }
     Ok(ws)

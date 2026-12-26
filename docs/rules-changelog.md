@@ -19,6 +19,11 @@ met à jour le ticket « Veille réglementaire : règles à revérifier » quand
 
 Les entrées antérieures au 2026-12-19 ont été reconstituées depuis l'historique du dépôt.
 
+## 2026-12-26 — contrôle de l'installation électrique (#350)
+Aucune valeur, source ni statut ne change : ces règles disent maintenant comment elles se contrôlent.
+- `fr.electrical.rooms`, `fr.electrical.dedicated`, `fr.electrical.circuits`, `fr.electrical.installation` : contrôlées par `elec.check`.
+- `fr.electrical.rooms`, `fr.electrical.dedicated`, `fr.electrical.circuits`, `fr.electrical.installation` : texte de la source, « relevé interne » à la place d'un prénom, car il s'affiche dans le panneau Conformité ; valeurs et statuts inchangés.
+
 ## 2026-12-23 — contrôles de `rules.check` (#585)
 Aucune valeur, source ni statut ne change : ces règles disent maintenant comment elles se contrôlent.
 - `fr.stairs.new_dwelling` : contrôles de largeur, hauteur de marche et giron ; limitée au profil `new_sale` (l'accessibilité des maisons individuelles neuves ne vise pas celle que le propriétaire construit pour son propre usage : CCH, ancien art. R. 111-18-4, d'après les fiches publiques de la DREAL Occitanie et de la DDT du Haut-Rhin, lues le 2026-12-23). Les maisons construites pour être louées sont aussi visées, mais le profil `rental` couvre surtout l'ancien : elles ne sont pas contrôlées, et `rules.check` comme le panneau Conformité le disent (`profile_notes`).

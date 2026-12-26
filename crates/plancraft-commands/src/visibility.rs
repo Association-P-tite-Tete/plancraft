@@ -30,7 +30,7 @@ pub enum Trade {
     Rooms,
     /// Appareils électriques, liaisons et circuits.
     Electricity,
-    /// Réseaux d'eau, production d'eau chaude.
+    /// Réseaux d'eau, production d'eau chaude, chauffage et ventilation (S19.1).
     Water,
     /// Aménagement : cuisine, bains et mobilier.
     KitchenBath,
@@ -69,6 +69,7 @@ impl Trade {
     pub fn of_rail(trade: &str) -> Option<Self> {
         match trade {
             "openings" | "roof" => Some(Self::Structure),
+            "hvac" => Some(Self::Water),
             other => Self::from_id(other),
         }
     }
@@ -156,6 +157,7 @@ pub fn objects(p: &Project) -> Vec<(ProjectId, Option<ProjectId>, Trade)> {
             .iter()
             .for_each(|d| push(at, "electrical", d.id));
         l.pipes.iter().for_each(|x| push(at, "pipe", x.id));
+        l.hvac.iter().for_each(|x| push(at, "hvac", x.id));
         l.cabinets.iter().for_each(|x| push(at, "cabinet", x.id));
         l.worktops.iter().for_each(|x| push(at, "worktop", x.id));
         l.appliances

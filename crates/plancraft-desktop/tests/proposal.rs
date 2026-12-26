@@ -363,3 +363,47 @@ fn req07_question_puis_proposition() {
     }
     assert!(t.d.generation() >= generation + 2, "panneaux prévenus");
 }
+
+/// S08.6 : « Compléter l'électricité » se voit en tireté sur le plan avant d'être validé ; une
+/// annulation retire toute la pose.
+#[test]
+fn completer_l_electricite() {
+    let _gpu = gpu();
+    let mut t = T::new("elec");
+    t.d.execute(
+        "wall.create",
+        json!({"doc": t.doc, "level_id": t.level, "thickness": 200, "closed": true,
+               "points": [[0, 0], [4000, 0], [4000, 3000], [0, 3000]]}),
+    )
+    .unwrap();
+    let rooms = json!({ "level_id": t.level, "phase": "project" });
+    let room = t.d.ui_call("room.list", rooms).unwrap()["rooms"][0]["room_id"].clone();
+    t.d.ui_call(
+        "room.update",
+        json!({ "room_id": room, "usage": "bedroom" }),
+    )
+    .unwrap();
+    let devices = |t: &mut T| {
+        let out = t.d.ui_call("elec.list", json!({})).unwrap();
+        out["devices"].as_array().unwrap().len()
+    };
+    let steps = json!([{"command": "elec.autoplace", "input": {"room_ids": [room]}}]);
+    let out =
+        t.d.ui_call(
+            "proposal.create",
+            json!({"title": "Compléter l'électricité", "steps": steps}),
+        )
+        .unwrap();
+    assert_eq!(out["results"][0]["placed"].as_array().unwrap().len(), 5);
+    assert_eq!(devices(&mut t), 0, "rien n'est posé avant la validation");
+    assert!(t.state().proposal.is_some(), "bandeau montré");
+    t.d.ui_call("view.fit", json!({"view_id": "plan"})).unwrap();
+    if let Some(n) = t.count(proposal_rgba()) {
+        assert!(n > 20, "appareils proposés en tireté : {n}");
+    }
+    let id = out["proposal_id"].as_str().unwrap().to_owned();
+    t.d.apply_proposal(&id).unwrap();
+    assert_eq!(devices(&mut t), 5);
+    t.d.ui_call("history.undo", json!({})).unwrap();
+    assert_eq!(devices(&mut t), 0);
+}

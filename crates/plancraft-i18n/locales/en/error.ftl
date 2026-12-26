@@ -121,7 +121,24 @@ error-pipe-not-found = Network run "{ $pipe_id }" does not exist.
 error-object-not-resizable = Object "{ $item_id }" has a fixed size.
 error-panel-not-found = Electrical panel "{ $panel_id }" does not exist.
 error-circuit-not-found = Circuit "{ $circuit_id }" does not exist.
-error-equipment-not-found = Panel equipment "{ $equipment_id }" does not exist.
+error-equipment-not-found = Equipment "{ $equipment_id }" (panel, heating or ventilation) does not exist.
+error-invalid-host = This item cannot be placed there: { $type ->
+    [radiator] { hvac-type-radiator }
+    [underfloor_heating] { hvac-type-underfloor-heating }
+    [heat_pump_indoor] { hvac-type-heat-pump-indoor }
+    [heat_pump_outdoor] { hvac-type-heat-pump-outdoor }
+    [boiler] { hvac-type-boiler }
+    [water_tank] { hvac-type-water-tank }
+    [ventilation_unit] { hvac-type-ventilation-unit }
+    [extract_vent] { hvac-type-extract-vent }
+    [air_inlet] { hvac-type-air-inlet }
+   *[other] { $type }
+} ({ $host ->
+    [wall] on a wall
+    [floor] on the floor
+    [ceiling] on the ceiling
+   *[other] { $host }
+}).
 error-cabinet-not-found = Kitchen cabinet "{ $cabinet_id }" does not exist.
 error-run-too-short = The { $length } mm run is too short: no module (the narrowest is { $min } mm) or filler fits.
 error-model-too-complex = The model has { $triangles } triangles, more than the configured maximum ({ $max }).
@@ -230,6 +247,7 @@ error-unknown-method = Method "{ $method }" does not exist in the project's pack
 
 error-anchor-not-found = Dimension anchor “{ $field }” points to no object of the view.
 error-dimension-not-found = Dimension “{ $dimension_id }” does not exist.
+error-dimension-empty = Nothing to measure in this direction: the dimension would be zero.
 error-unsupported-view = View “{ $view }” cannot be exported as { $format }.
 
 # S25.10

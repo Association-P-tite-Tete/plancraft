@@ -301,12 +301,33 @@
         "type": "object"
       },
       "RunWarning": {
-        "description": "Avertissement général : `no_regulatory_check` quand le projet est sans pays (conseils\nseulement) ou que le référentiel n'a aucune règle pour sa juridiction (REQ-13), `nothing_evaluated` quand aucun objet du projet n'a été comparé\nà une règle, sinon `profile_missing` quand toutes les règles ont servi faute de profil.",
+        "description": "Avertissement général : `no_regulatory_check` quand le projet est sans pays (conseils\nseulement) ou que le référentiel n'a aucune règle pour sa juridiction (REQ-13), `nothing_evaluated` quand aucun objet du projet n'a été comparé\nà une règle, sinon `profile_missing` quand toutes les règles ont servi faute de profil.\nAvec `source` : avertissement repris d'un contrôle (`rule_unverified`, `edition_to_determine`,\n`rule_missing_for_country`).",
         "properties": {
           "code": {
             "type": "string"
           },
+          "edition": {
+            "description": "Édition des règles appliquée par le contrôle.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "jurisdiction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rule_ids": {
+            "description": "Règles concernées.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "source": {
+            "description": "Contrôle qui a donné l'avertissement.",
             "type": [
               "string",
               "null"
