@@ -17,6 +17,7 @@ inspector-category-electrical = Electrical device
 inspector-category-cabinet = Kitchen cabinet
 inspector-category-worktop = Worktop
 inspector-category-appliance = Appliance
+inspector-category-hvac = Heating or ventilation equipment
 inspector-category-roof = Roof
 inspector-category-lining = Lining
 inspector-category-opening = Free opening

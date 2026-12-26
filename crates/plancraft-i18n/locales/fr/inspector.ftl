@@ -17,6 +17,7 @@ inspector-category-electrical = Appareil électrique
 inspector-category-cabinet = Meuble de cuisine
 inspector-category-worktop = Plan de travail
 inspector-category-appliance = Électroménager
+inspector-category-hvac = Équipement de chauffage ou de ventilation
 inspector-category-roof = Toiture
 inspector-category-lining = Doublage
 inspector-category-opening = Ouverture libre

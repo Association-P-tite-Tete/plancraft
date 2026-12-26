@@ -56,7 +56,7 @@ et donne la référence d'article, puis elles passent en `verified` (S18.5, REQ-
 
 Valeurs de la série 2024 issues des guides techniques publics de fabricants et d'organismes
 (Schneider Electric, Promotelec, Tereva, Circuia), rassemblées par Cédric. Les valeurs de
-l'édition 2002 n'y sont pas reprises. Statut : `unverified`, avec la mention « relevé Cédric,
+l'édition 2002 n'y sont pas reprises. Statut : `unverified`, avec la mention « relevé interne,
 sources publiques », jusqu'à un contrôle sur le texte 2024 acheté.
 
 | Règle | Valeur 2024 |
@@ -113,7 +113,7 @@ Ne sont listées que les valeurs différentes de la série 2024. Statut : `unver
 | Prises par circuit | 5 max en 1,5 mm² / 16 A ; 8 max en 2,5 mm² / 20 A | recoupé (guides pratiques sur la période 2002-2015) |
 | Prises du plan de travail | 8 max sur le circuit dédié | non recoupé |
 | Éclairage | 2 circuits minimum si le logement dépasse 35 m², sinon 1 | recoupé |
-| Différentiels 30 mA | ≤ 35 m² : 2 ; 35 à 100 m² : 3 ; > 100 m² : 4 (relevé Cédric, v2) | principe recoupé ; nombres par palier divergents selon les sources |
+| Différentiels 30 mA | ≤ 35 m² : 2 ; 35 à 100 m² : 3 ; > 100 m² : 4 (relevé interne, v2) | principe recoupé ; nombres par palier divergents selon les sources |
 | Décompte des prises | prise simple = 1 ; bloc double = 1 ; bloc triple ou quadruple = 2 | non recoupé (depuis l'A5 : 1 socle = 1 prise) |
 | Recharge de véhicule, communication RJ45, type F | absents de l'édition 2002/A3 | recoupé |
 | Application | en vigueur au 2010-02-13 ; remplacée par l'A5 (2015) puis par la série 2024 | recoupé |
@@ -159,7 +159,7 @@ de `fr.electrical.circuits` (S08.3). Toutes `unverified`.
 
 Accès : la norme est payante et son éditeur s'oppose à tout traitement par IA. Aucune partie du
 texte n'a été lue ni recopiée par l'IA ; les valeurs viennent des guides publics cités plus haut et
-du relevé de Cédric. Chaque règle porte la source, la version, l'URL et la date de consultation
+du relevé interne. Chaque règle porte la source, la version, l'URL et la date de consultation
 (`consulted_on`, `consulted_via`). Passage en `verified` : seulement après relecture de Cédric sur
 son exemplaire, avec son nom et la date (REQ-09).
 

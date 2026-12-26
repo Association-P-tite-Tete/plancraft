@@ -119,6 +119,8 @@ pub const UI_PREFIXES: &[&str] = &[
     "elec-kind-",
     "elec-circuit-usage-",
     "elec-panel-equipment-",
+    // Messages de `elec.check` dans le panneau Conformité (S08.4).
+    "elec-check-finding-",
     "room-usage-",
     "opening-kind-",
     // Types par petits dessins (S15.10).

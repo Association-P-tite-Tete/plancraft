@@ -151,7 +151,24 @@ error-pipe-not-found = Le tronçon de réseau « { $pipe_id } » n'existe pas.
 error-object-not-resizable = L'objet « { $item_id } » a une taille fixe.
 error-panel-not-found = Le tableau électrique « { $panel_id } » n'existe pas.
 error-circuit-not-found = Le circuit « { $circuit_id } » n'existe pas.
-error-equipment-not-found = L'équipement de tableau « { $equipment_id } » n'existe pas.
+error-equipment-not-found = L'équipement « { $equipment_id } » (de tableau, de chauffage ou de ventilation) n'existe pas.
+error-invalid-host = Ce support ne convient pas à cet équipement : { $type ->
+    [radiator] { hvac-type-radiator }
+    [underfloor_heating] { hvac-type-underfloor-heating }
+    [heat_pump_indoor] { hvac-type-heat-pump-indoor }
+    [heat_pump_outdoor] { hvac-type-heat-pump-outdoor }
+    [boiler] { hvac-type-boiler }
+    [water_tank] { hvac-type-water-tank }
+    [ventilation_unit] { hvac-type-ventilation-unit }
+    [extract_vent] { hvac-type-extract-vent }
+    [air_inlet] { hvac-type-air-inlet }
+   *[other] { $type }
+} ({ $host ->
+    [wall] sur un mur
+    [floor] au sol
+    [ceiling] au plafond
+   *[other] { $host }
+}).
 error-cabinet-not-found = Le meuble de cuisine « { $cabinet_id } » n'existe pas.
 error-run-too-short = Le linéaire de { $length } mm est trop court : aucun module (le plus étroit fait { $min } mm) ni fileur ne tombe juste.
 error-model-too-complex = Le modèle compte { $triangles } triangles, plus que le maximum réglé ({ $max }).
@@ -230,6 +247,7 @@ error-unknown-method = La méthode « { $method } » n'existe pas dans le pack d
 # Codes déclarés sans message jusqu'au contrôle de complétude du registre (S26.5).
 error-anchor-not-found = L'accroche de cote « { $field } » ne désigne aucun objet de la vue.
 error-dimension-not-found = La cote « { $dimension_id } » n'existe pas.
+error-dimension-empty = Rien à mesurer dans ce sens : la cote vaudrait zéro.
 error-unsupported-view = La vue « { $view } » ne s'exporte pas au format { $format }.
 
 # S25.10

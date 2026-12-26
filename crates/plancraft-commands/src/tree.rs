@@ -6,7 +6,9 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use plancraft_model::{ElecKind, LengthUnit, Level, PipeNetwork, Project, ProjectId, WallSide};
+use plancraft_model::{
+    ElecKind, HvacKind, LengthUnit, Level, PipeNetwork, Project, ProjectId, WallSide,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -58,6 +60,7 @@ enum Branch {
     Rooms,
     Electricity,
     Water,
+    Hvac,
     KitchenBath,
     Furniture,
     Roof,
@@ -71,6 +74,7 @@ impl Branch {
             Self::Rooms => "rooms",
             Self::Electricity => "electricity",
             Self::Water => "water",
+            Self::Hvac => "hvac",
             Self::KitchenBath => "kitchen_bath",
             Self::Furniture => "furniture",
             Self::Roof => "roof",
@@ -82,7 +86,7 @@ impl Branch {
             Self::Walls | Self::Openings | Self::Roof => Trade::Structure,
             Self::Rooms => Trade::Rooms,
             Self::Electricity => Trade::Electricity,
-            Self::Water => Trade::Water,
+            Self::Water | Self::Hvac => Trade::Water,
             Self::KitchenBath | Self::Furniture => Trade::KitchenBath,
         }
     }
@@ -410,6 +414,18 @@ fn entries(
                 (2, "appliances"),
                 t.kind("kitchen-appliance-kind", a.kind),
             )
+        });
+    }
+    for e in &level.hvac {
+        let kind = match e.kind {
+            HvacKind::VentilationUnit | HvacKind::ExtractVent | HvacKind::AirInlet => {
+                (1, "ventilation")
+            }
+            _ => (0, "heating"),
+        };
+        out.push(Entry {
+            room: crate::hvac::room_of(level, &p.wall_types, e),
+            ..object(e.id, Branch::Hvac, kind, t.kind("hvac-type", e.kind))
         });
     }
     for o in &level.objects {

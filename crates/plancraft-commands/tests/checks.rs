@@ -124,7 +124,13 @@ fn req01_req03_decouverte() {
     let out = t.run("checks.run", json!({}));
     assert_eq!(
         ran(&out),
-        ["kitchen.check", "plumb.check", "rules.check", "stair.check"]
+        [
+            "elec.check",
+            "kitchen.check",
+            "plumb.check",
+            "rules.check",
+            "stair.check"
+        ]
     );
     assert!(!findings(&out, "stair.check").is_empty());
     assert_eq!(out["failed_checks"], json!([]));

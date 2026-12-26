@@ -1,0 +1,218 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Contrôle l'installation électrique dessinée par rapport aux règles du pays à la date du projet : équipement des pièces, circuits spécialisés, points par circuit, protections.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "description": "Niveau contrôlé ; absent : tout le projet. Avec un niveau, seules ses pièces, ses appareils\net ses tableaux sont contrôlés.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "CheckInput",
+    "type": "object",
+    "x-plancraft-check": {
+      "output": "findings",
+      "warnings_if": "checked"
+    },
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Finding": {
+        "description": "Écart (REQ-06).",
+        "properties": {
+          "circuit_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "device_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "found": {
+            "format": "double",
+            "type": "number"
+          },
+          "key": {
+            "description": "`sockets`, `worktop_sockets`, `lights`, `controls`, `dedicated_circuit`,\n`cooking_circuits`, `appliance_circuits`, `kitchen_circuit`, `points_per_circuit`,\n`section`, `breaker`, `rcd_count`, `circuits_per_rcd`, `rcd_type`, `lighting_circuits`,\n`not_drawn`, `usage_undefined`, `panel_not_drawn`, `unassigned_points`.",
+            "type": "string"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lot_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message_key": {
+            "description": "Clé du message reformulé (`elec-check-finding-<clé>`).",
+            "type": "string"
+          },
+          "name": {
+            "description": "Pièce, circuit, tableau ou logement visé, tel qu'affiché ; vide pour le projet entier.",
+            "type": "string"
+          },
+          "object_ids": {
+            "description": "Objets du plan à montrer : la pièce, l'appareil, ou les appareils du circuit.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "panel_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "required": {
+            "format": "double",
+            "type": "number"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "severity": {
+            "$ref": "#/$defs/Severity",
+            "description": "`error`, `warning` (à vérifier sur place ou sur la clause) ou `advice`."
+          }
+        },
+        "required": [
+          "rule_id",
+          "key",
+          "severity",
+          "found",
+          "required",
+          "name",
+          "message_key",
+          "object_ids"
+        ],
+        "type": "object"
+      },
+      "RuleWarning": {
+        "description": "Avertissement attaché à un résultat calculé avec une règle.",
+        "properties": {
+          "code": {
+            "description": "`rule_unverified`, `translation_missing` ou `profile_missing` (S18.9) ;\n`diameter_to_verify` (contrôle des évacuations, dimensionnement sans minimum universel).",
+            "type": "string"
+          },
+          "rule_id": {
+            "description": "Règle visée ; vide pour un avertissement qui ne vise aucune règle (`profile_missing`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "Severity": {
+        "description": "Gravité commune, de la moins à la plus forte.",
+        "oneOf": [
+          {
+            "enum": [
+              "warning",
+              "error"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "advice",
+            "description": "Conseil (ergonomie, bonne pratique).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "checked": {
+        "description": "Vrai si un appareil ou un tableau est dessiné : il y a une installation à contrôler.",
+        "type": "boolean"
+      },
+      "date": {
+        "description": "Date de référence du projet.",
+        "type": "string"
+      },
+      "edition": {
+        "description": "Version des règles par pièce appliquée (texte de la source), ou vide sans règle.",
+        "type": "string"
+      },
+      "findings": {
+        "items": {
+          "$ref": "#/$defs/Finding"
+        },
+        "type": "array"
+      },
+      "rule_ids": {
+        "description": "Règles lues.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "warnings": {
+        "description": "`rule_unverified` par règle non vérifiée, `rule_missing_for_country` par règle absente,\n`edition_to_determine` quand le projet n'a pas de date de référence (l'édition suit alors sa\ndate de création).",
+        "items": {
+          "$ref": "#/$defs/RuleWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "checked",
+      "edition",
+      "date",
+      "rule_ids",
+      "findings",
+      "warnings"
+    ],
+    "title": "CheckOutput",
+    "type": "object"
+  },
+  "title": "elec.check"
+}
