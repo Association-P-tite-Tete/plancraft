@@ -6,8 +6,8 @@
 use base64::Engine;
 use plancraft_commands::ui_views::{self, Pane, Tab, ViewKind, ViewTabs};
 use plancraft_commands::visibility::{self, Trade};
-#[cfg(not(target_arch = "wasm32"))]
 use plancraft_model::ProjectId;
+#[cfg(not(target_arch = "wasm32"))]
 use plancraft_render::Image;
 use serde_json::{json, Value};
 
