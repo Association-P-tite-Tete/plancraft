@@ -180,3 +180,5 @@ inspector-value-custom = Custom
 inspector-value-portrait = Portrait
 inspector-value-landscape = Landscape
 inspector-field-placement = Placement
+inspector-field-operation = Opening type
+inspector-field-open_deg = Opening (degrees)

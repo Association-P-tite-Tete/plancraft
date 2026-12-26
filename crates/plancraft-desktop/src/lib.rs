@@ -124,6 +124,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "roof-shape-",
     "dormer-kind-",
     "dormer-placement-",
+    "roof-window-operation-",
     "slab-opening-usage-",
     "plumb-connection-",
     "plumb-fixture-kind-",
