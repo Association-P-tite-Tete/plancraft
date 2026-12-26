@@ -47,3 +47,22 @@ warning-thermal-surface-unverified = Les résistances superficielles comprises d
 warning-thermal-room-open = La pièce « { $name } » n'a plus tous ses murs, après une démolition ou un effacement : elle est comptée comme l'extérieur. Si elle est conservée, dessinez les murs qui la ferment.
 warning-thermal-room-unclosed = La pièce « { $name } » n'est pas fermée par des murs : elle est comptée avec son dernier contour. Fermez ses murs pour un bilan juste ; si elle n'existe plus, ce contour fausse le bilan.
 warning-thermal-resistance-thickness = La résistance de « { $material_id } » est donnée sans épaisseur et sert à des couches d'épaisseurs différentes : précisez l'épaisseur, ou donnez λ.
+warning-ventilation-usage-undefined = { $lot ->
+        [none] Pièces
+       *[other] Lot { $lot }, pièces
+    } sans usage, non contrôlées : { $rooms }. Choisissez leur usage : le nombre de pièces principales fixe les débits exigés.
+warning-ventilation-no-main-room = { $lot ->
+        [none] Aucune pièce principale
+       *[other] Lot { $lot } : aucune pièce principale
+    } (séjour, chambre, bureau) : les débits exigés sont ceux d'un logement d'une pièce. Vérifiez l'usage des pièces.
+warning-ventilation-no-kitchen = { $lot ->
+        [none] Aucune cuisine
+       *[other] Lot { $lot } : aucune cuisine
+    } : son extraction n'est pas contrôlée. Une cuisine ouverte sur le séjour doit aussi avoir une sortie d'air.
+warning-ventilation-open-bedroom = { $lot ->
+        [none] Aucune chambre
+       *[other] Lot { $lot } : aucune chambre
+    } : { $rooms } compte pour une pièce principale. Un séjour ouvert sur une chambre compte pour deux, avec des débits plus élevés.
+warning-ventilation-rooms-without-lot = Pièces hors lot, non contrôlées : { $rooms }. Rattachez-les à leur logement.
+warning-ventilation-no-dwelling = Aucun logement à contrôler : toutes les pièces sont dans des lots d'un autre type.
+warning-ventilation-room-open = La pièce « { $name } » n'a plus tous ses murs : sa ventilation n'est pas contrôlée. Si elle est conservée, dessinez les murs qui la ferment.

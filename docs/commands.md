@@ -98,7 +98,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Modèle (`model.*`) | [`model.compare`](#modelcompare) |
 | Niches (`niche.*`) | [`niche.delete`](#nichedelete), [`niche.list`](#nichelist), [`niche.place`](#nicheplace), [`niche.restore`](#nicherestore), [`niche.update`](#nicheupdate) |
 | Objets (`object.*`) | [`object.delete`](#objectdelete), [`object.get`](#objectget), [`object.move`](#objectmove), [`object.replace_all`](#objectreplace_all), [`object.resize`](#objectresize), [`object.restore`](#objectrestore), [`object.rotate`](#objectrotate), [`object.set_layer`](#objectset_layer), [`object.update`](#objectupdate) |
-| Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.free.place`](#openingfreeplace), [`opening.handles`](#openinghandles), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.set_thermal`](#openingset_thermal), [`opening.update`](#openingupdate) |
+| Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.free.place`](#openingfreeplace), [`opening.handles`](#openinghandles), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.set_air_transfer`](#openingset_air_transfer), [`opening.set_thermal`](#openingset_thermal), [`opening.update`](#openingupdate) |
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
 | Phases des objets (`phase.*`) | [`phase.demolish`](#phasedemolish), [`phase.list`](#phaselist), [`phase.replace`](#phasereplace), [`phase.restore`](#phaserestore), [`phase.rollback`](#phaserollback), [`phase.set`](#phaseset), [`phase.style`](#phasestyle), [`phase.view`](#phaseview) |
 | Surfaces d'urbanisme (`planning_area.*`) | [`planning_area.report`](#planning_areareport) |
@@ -143,6 +143,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Panneaux de l'interface (`ui.*`) | [`ui.layout.get`](#uilayoutget), [`ui.layout.set`](#uilayoutset), [`ui.panels.list`](#uipanelslist), [`ui.views.close`](#uiviewsclose), [`ui.views.list`](#uiviewslist), [`ui.views.open`](#uiviewsopen), [`ui.views.split`](#uiviewssplit) |
 | Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.detect_lines`](#underlaydetect_lines), [`underlay.import`](#underlayimport), [`underlay.read_dimensions`](#underlayread_dimensions), [`underlay.update`](#underlayupdate) |
 | Variantes d'aménagement (`variant.*`) | [`variant.compare`](#variantcompare), [`variant.create`](#variantcreate), [`variant.delete`](#variantdelete), [`variant.list`](#variantlist), [`variant.restore`](#variantrestore), [`variant.switch`](#variantswitch) |
+| Ventilation (`ventilation.*`) | [`ventilation.check`](#ventilationcheck), [`ventilation.restore`](#ventilationrestore) |
 | Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.app`](#viewapp), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.pick`](#viewplanpick), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.show_level`](#viewshow_level), [`view.update`](#viewupdate), [`view.visibility.get`](#viewvisibilityget), [`view.visibility.set`](#viewvisibilityset), [`view.zoom`](#viewzoom) |
 | Fenêtres de vue (`viewport.*`) | [`viewport.add`](#viewportadd), [`viewport.delete`](#viewportdelete), [`viewport.update`](#viewportupdate) |
 | Rapport de visite (`visit.*`) | [`visit.report`](#visitreport) |
@@ -3120,7 +3121,7 @@ Schéma : [`commands/edit.duplicate.schema.json`](commands/edit.duplicate.schema
 
 **write** : Retourne des éléments par symétrie autour d'un axe, sur place ou en copie.
 
-- En bref : entrée `{doc, ids, axis: [[x, y], [x, y]], copy?}` ; sur place (défaut) ou en copie ; les murs gardent leur côté extérieur, les portes changent de côté de charnière ; sortie `{created, changed, detached}`
+- En bref : entrée `{doc, ids, axis: [[x, y], [x, y]], copy?}` ; sur place (défaut) ou en copie ; les murs gardent leur côté extérieur, les portes changent de côté de charnière ; sur place, les découpes et appareils de cuisine passent de l'autre côté de leur meuble ; sortie `{created, changed, detached}`
 - Erreurs : `degenerate_axis` (deux points confondus)
 - Story : S01.9
 
@@ -6848,7 +6849,7 @@ Schéma : [`commands/kitchen.cabinet.place.schema.json`](commands/kitchen.cabine
 
 **write** : Modifie un meuble de cuisine : type, dimensions, façades, position.
 
-- En bref : entrée `{doc, cabinet_id, kind?, width_mm?, height?, depth?, elevation?, fronts?, wall_id?, side?, offset?, point?, rotation_deg?}` ; un nouveau type sans `fronts` prend les façades du type ; une nouvelle position se pose comme avec `kitchen.cabinet.place` ; sortie comme `kitchen.cabinet.place` ; inverse : `kitchen.restore`
+- En bref : entrée `{doc, cabinet_id, kind?, width_mm?, height?, depth?, elevation?, fronts?, wall_id?, side?, offset?, point?, rotation_deg?}` ; un nouveau type sans `fronts` prend les façades du type ; une nouvelle position se pose comme avec `kitchen.cabinet.place` ; découpes et appareils suivent leur meuble ; sortie comme `kitchen.cabinet.place` ; inverse : `kitchen.restore`
 - Erreurs : `doc_not_found`, `cabinet_not_found`, `wall_not_found`, `invalid_input`
 - Story : S10.1
 
@@ -7268,9 +7269,9 @@ celui où il a été rangé, sinon le calque par défaut de sa catégorie, cré�
 protégé. La visibilité d'un calque se règle par vue ; le verrou vaut pour tout le projet : toute
 commande qui modifierait, supprimerait ou créerait un objet d'un calque verrouillé est refusée
 avec `layer_locked` (contrôle commun du registre, après la commande et avant le recalcul des
-pièces). Quand un mur est déplacé, ce qui y est accroché le suit même sous un calque verrouillé ;
-le couper ou en faire le symétrique (`wall.split`, `edit.mirror`) reste refusé si un équipement de
-chauffage ou de ventilation verrouillé doit changer de place. Une commande acceptée s'annule
+pièces). Quand un mur est déplacé, coupé, raccordé, prolongé ou retourné, ce qui y est accroché le
+suit même sous un calque verrouillé ; choisi seul, il reste protégé, et raccourcir le mur au-delà de
+lui est refusé, car il glisserait avec le bout du mur. Une commande acceptée s'annule
 toujours. Toutes les commandes de calques s'annulent par `layer.restore`.
 
 | Commande | Nature | Résumé |
@@ -7907,7 +7908,7 @@ Schéma : [`commands/lining.check.schema.json`](commands/lining.check.schema.jso
 
 **write** : Pose un doublage (collé ou sur ossature) contre une face de mur, sur tout ou partie de sa longueur.
 
-- En bref : entrée `{doc, wall_id, side: "left" | "right", from?, to?, mode: "glued" | "framed", insulation, air_gap?, board, lining_id?, index?}` ; sortie `{lining_id, thickness}` (somme lame d'air + isolant + plaque) ; inverse : `lining.delete`
+- En bref : entrée `{doc, wall_id, side: "left" | "right", from?, to?, mode: "glued" | "framed", insulation, air_gap?, board, lining_id?, index?}` ; sortie `{lining_id, thickness}` (somme lame d'air + isolant + plaque) ; ce qui est adossé au mur se pose devant la plaque, même s'il ne couvre qu'une partie du doublage ; inverse : `lining.delete`
 - Erreurs : `doc_not_found`, `wall_face_not_found` (aucun mur `wall_id`, par exemple supprimé), `invalid_input` (`air_gap` en mode collé, portion hors du mur ou vide, épaisseurs négatives)
 - Story : S03.3
 
@@ -9131,6 +9132,7 @@ reste dans sa famille : une porte ne devient pas une fenêtre, ni une ouverture 
 | `opening.handles` | read | Donne les poignées d'une ouverture sélectionnée : glissement, largeur, sens et main. |
 | `opening.list` | read | Liste les ouvertures avec leurs cotes, leur passage libre et le logement d'un galandage. |
 | `opening.restore` | write | Remet une ouverture telle qu'elle était (annulation). |
+| `opening.set_air_transfer` | write | Enregistre le passage de transit d'air de portes intérieures : détalonnage en mm ou grille de transfert. |
 | `opening.set_thermal` | write | Enregistre le coefficient Uw et le facteur solaire Sw de fenêtres ou de portes-fenêtres. |
 | `opening.update` | write | Modifie une ouverture (position, cotes, type) ou inverse ses paumelles ou son côté d'ouverture. |
 
@@ -9263,6 +9265,43 @@ Aucun champ.
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `opening_overlap`, `opening_too_high`, `wall_not_found`, `wall_too_thin`.
 
 Schéma : [`commands/opening.restore.schema.json`](commands/opening.restore.schema.json)
+
+### `opening.set_air_transfer`
+
+**write** : Enregistre le passage de transit d'air de portes intérieures : détalonnage en mm ou grille de transfert.
+
+- En bref : entrée `{doc, opening_ids, undercut_mm?, grille?}` ; enregistre le passage de transit d'air de portes dans `ventilation.doors` : détalonnage en mm (0 le retire) et grille de transfert ; une valeur absente reste ; sortie `{}` ; inverse : `ventilation.restore`
+- Erreurs : `doc_not_found`, `opening_not_found`, `invalid_input` (liste vide, détalonnage négatif, fenêtre ou ouverture libre)
+- Story : S19.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `grille` | booléen ou `null` | non | Grille de transfert. |
+| `opening_ids` | tableau de texte | oui | Portes visées. |
+| `undercut_mm` | nombre ou `null` (min 0.0) | non | Détalonnage sous le vantail, en mm ; 0 le retire. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command opening.set_air_transfer '{"opening_ids":["01a24f84-4c00-7000-8000-000000000005"],"undercut_mm":15}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
+
+Schéma : [`commands/opening.set_air_transfer.schema.json`](commands/opening.set_air_transfer.schema.json)
 
 ### `opening.set_thermal`
 
@@ -16531,7 +16570,7 @@ Schéma : [`commands/variant.list.schema.json`](commands/variant.list.schema.jso
 
 **write** : Remet une variante supprimée (annulation de variant.delete).
 
-- En bref : entrée `{doc, variant, index, activate}` ; sortie `{variant_id}` ; inverse : `variant.delete`
+- En bref : entrée `{doc, variant, index, activate, back?}` ; sortie `{variant_id}` ; inverse : `variant.delete`
 - Annulation de `variant.delete` : remet la variante avec ses différences, à son rang, et la remet courante si elle l'était
 - Story : S13.3
 
@@ -16540,6 +16579,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `activate` | booléen | non | La remettre courante. |
+| `back` | Back ou `null` | non | Ce qu'il faut remettre pour revenir exactement à l'état d'avant, quand elle était courante. |
 | `doc` | texte | oui | Document visé. |
 | `index` | entier (min 0) | oui | Rang dans la liste des variantes. |
 | `variant` | Variant | oui | Variante supprimée, avec ses différences. |
@@ -16558,7 +16598,7 @@ Schéma : [`commands/variant.restore.schema.json`](commands/variant.restore.sche
 
 **write** : Bascule sur une variante : elle devient celle qui est montrée et éditée.
 
-- En bref : entrée `{doc, variant_id}` ; sortie `{variant_id}` ; inverse : `variant.switch` vers la variante d'avant
+- En bref : entrée `{doc, variant_id, back?}` ; sortie `{variant_id}` ; inverse : `variant.switch` vers la variante d'avant, avec `back` : suivi des variantes et ordre des éléments remis à l'identique (rien n'y est gardé des variantes que la bascule ne touche pas)
 - La variante devient celle qui est montrée et éditée ; les pièces et planchers sont recalculés si ses murs diffèrent
 - Story : S13.3
 
@@ -16566,6 +16606,7 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `back` | Back ou `null` | non | Ce qu'il faut remettre pour revenir exactement à l'état d'avant (annulation d'une bascule). |
 | `doc` | texte | oui | Document visé. |
 | `variant_id` | texte | oui | Variante à montrer et éditer (identifiant du projet : la principale). |
 
@@ -16578,6 +16619,93 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_project`, `variant_not_found`.
 
 Schéma : [`commands/variant.switch.schema.json`](commands/variant.switch.schema.json)
+
+## Ventilation (`ventilation.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `ventilation.check` | read | Contrôle la ventilation du logement pièce par pièce : bouche d'extraction dans chaque pièce humide, entrée d'air dans chaque pièce principale, débits extraits selon le nombre de pièces principales et passage de transit d'air sous les portes intérieures. |
+| `ventilation.restore` | write | Rétablit les données de ventilation du projet telles quelles (annulation). |
+
+### `ventilation.check`
+
+**read** : Contrôle la ventilation du logement pièce par pièce : bouche d'extraction dans chaque pièce humide, entrée d'air dans chaque pièce principale, débits extraits selon le nombre de pièces principales et passage de transit d'air sous les portes intérieures.
+
+- En bref : entrée `{doc, lot_id?}` ; sortie `{rule_ids, findings: [{rule_id, room_id, key, found, required, opening_id?}], warnings, dwellings: [{lot_id?, main_rooms}]}` ; logement = le lot donné, sinon chaque lot de type logement qui a des pièces, contrôlé à part, sinon les pièces hors lot ; pièces principales = séjour, salle à manger, chambre, bureau ; pièces humides = cuisine, salle de bains, salle d'eau, WC ; bouches d'extraction (`extract_vent`) et entrées d'air (`air_inlet`) rattachées à la pièce où elles sont posées (S19.1). Écarts (`key`) : `extract_missing` (pièce humide sans bouche ; dans un logement d'une pièce principale, une salle de bains contiguë à un WC dont la bouche extrait 15 m³/h passe) et `air_inlet_missing` (pièce principale sans entrée d'air), règle `fr.ventilation.principles` ; `extract_rate` (somme des débits des bouches sous le débit de `fr.ventilation.extract_rates` pour le nombre de pièces principales, 1 à 5 et plus ; `bathroom_*` va à une salle de bains, sinon à la salle d'eau qui extrait le plus, `other_wet_room_*` aux autres ; WC multiples à partir de `multiple_wc_from`, cuvette posée dans une salle d'eau comprise) et `extract_rate_unknown` (bouche sans débit, `found` nul) ; `air_transfer_missing` (porte entre deux pièces du logement, dont une humide ou principale, sans détalonnage ni grille, `room_id` = pièce humide si elle en touche une ; une ouverture libre laisse passer l'air, une porte vers un garage, une cave, des combles ou une véranda reste étanche). État projeté : une porte démolie ou une pièce effacée ne compte pas. « Aucun écart » ne vaut que sans avertissement : `ventilation_usage_undefined` (pièces sans usage), `ventilation_no_main_room`, `ventilation_no_kitchen`, `ventilation_open_bedroom` (séjour sans chambre : ouvert sur une chambre, il compterait pour deux pièces), `ventilation_rooms_without_lot`, `ventilation_no_dwelling` (toutes les pièces sont dans des lots d'un autre type), `ventilation_room_open` (pièce ouverte, non contrôlée), `thermal_room_unclosed` (contrôlée avec son dernier contour), `rule_missing_for_country` (rien n'est contrôlé sans règle pour le pays), `rule_unverified` par règle appliquée non vérifiée. Lecture seule.
+- Erreurs : `doc_not_found`, `lot_not_found`
+- Story : S19.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lot_id` | texte ou `null` | non | Lot contrôlé ; absent : chaque lot de type logement, ou les pièces hors lot s'il n'y en a pas. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `dwellings` | tableau de DwellingOutput | oui | Logements contrôlés. |
+| `findings` | tableau de Finding | oui |  |
+| `rule_ids` | tableau de texte | oui | Règles appliquées. |
+| `warnings` | tableau de Warning | oui | `rule_unverified` (règle appliquée non vérifiée), `rule_missing_for_country` ; ce que le contrôle n'a pas pu lire : `ventilation_usage_undefined` (pièces sans usage), `ventilation_no_main_room`, `ventilation_no_kitchen`, `ventilation_open_bedroom` (séjour sans chambre : ouvert sur une chambre, il compterait pour deux pièces), `ventilation_rooms_without_lot`, `ventilation_no_dwelling` (toutes les pièces sont dans des lots d'un autre type), `ventilation_room_open` (pièce ouverte, non contrôlée) et `thermal_room_unclosed` (contrôlée avec son dernier contour). |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `lot_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command ventilation.check '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "dwellings": [],
+  "findings": [],
+  "rule_ids": [],
+  "warnings": []
+}
+```
+
+Schéma : [`commands/ventilation.check.schema.json`](commands/ventilation.check.schema.json)
+
+### `ventilation.restore`
+
+**write** : Rétablit les données de ventilation du projet telles quelles (annulation).
+
+- En bref : entrée `{doc, ventilation}` ; remet les données de ventilation du projet telles quelles ; annulation de `opening.set_air_transfer`
+- Erreurs : `doc_not_found`
+- Story : S19.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `ventilation` | Ventilation | oui | Données de ventilation du projet, telles quelles. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command ventilation.restore '{"ventilation":{}}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
+
+Schéma : [`commands/ventilation.restore.schema.json`](commands/ventilation.restore.schema.json)
 
 ## Vue (`view.*`)
 

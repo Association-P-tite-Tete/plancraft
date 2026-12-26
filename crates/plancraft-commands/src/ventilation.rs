@@ -1,0 +1,761 @@
+//! Contrôle de ventilation par pièce (S19.2) : `ventilation.check`, `opening.set_air_transfer`,
+//! `ventilation.restore`.
+//!
+//! Le contrôle lit les équipements de S19.1 (bouches d'extraction et entrées d'air, rattachées à
+//! la pièce où elles sont posées), les usages des pièces et les règles du domaine `ventilation`
+//! du référentiel (S18.10) :
+//!
+//! - pièce humide (cuisine, salle de bains ou d'eau, WC) sans bouche d'extraction
+//!   (`extract_missing`) et pièce principale (séjour, salle à manger, chambre, bureau) sans
+//!   entrée d'air (`air_inlet_missing`), d'après `fr.ventilation.principles` ;
+//! - débit des bouches de la pièce comparé au débit extrait exigé selon le nombre de pièces
+//!   principales du logement (`extract_rate` ; `extract_rate_unknown` quand une bouche n'a pas
+//!   de débit), d'après `fr.ventilation.extract_rates` : une salle de bains, sinon la salle d'eau qui
+//!   extrait le plus, prend la valeur `bathroom_*`, les autres `other_wet_room_*` ; les WC sont
+//!   « multiples » à partir du nombre de WC de la règle, cuvette dans une salle d'eau comprise ;
+//! - logement d'une pièce principale : une salle de bains sans bouche passe si un WC contigu porte
+//!   la sortie commune ;
+//! - porte intérieure entre une pièce principale ou humide et une autre pièce sans passage de
+//!   transit (détalonnage ou grille, `air_transfer_missing`) ; une ouverture libre laisse passer
+//!   l'air, une porte vers un garage, une cave, des combles ou une véranda doit rester étanche.
+//!
+//! Un logement est le lot donné (`lot_id`), sinon chaque lot de type logement, sinon les pièces hors
+//! lot. Ce que le contrôle n'a pas pu lire (usage absent, cuisine introuvable, pièce ouverte, règle
+//! absente pour le pays) sort en avertissement : « aucun écart » ne vaut que sans eux.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use plancraft_geom::WallFrame;
+use plancraft_model::{
+    AirTransfer, HvacKind, Level, Lot, LotKind, OpeningKind, PlacedObject, Project, ProjectId,
+    Room, RoomUsage, Ventilation, Wall, WallSide,
+};
+use plancraft_rules::{Referential, Resolved};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::file::{Nothing, Warning};
+use crate::plumbing::FixtureKind;
+use crate::project::Workspace;
+use crate::thermal::{lining_depth, room_at, warning, SAMPLE_STEP};
+use crate::wall::invalid;
+use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry};
+
+/// Recul au-delà de la face (et du doublage) pour trouver la pièce voisine d'une porte, en mm.
+const PROBE: f64 = 50.0;
+
+/// Pièce principale au sens de l'aération (entrée d'air).
+pub fn is_main(u: Option<RoomUsage>) -> bool {
+    matches!(
+        u,
+        Some(RoomUsage::Living | RoomUsage::Dining | RoomUsage::Bedroom | RoomUsage::Office)
+    )
+}
+
+/// Pièce de service qui doit avoir une sortie d'air.
+pub fn is_wet(u: Option<RoomUsage>) -> bool {
+    matches!(
+        u,
+        Some(RoomUsage::Kitchen | RoomUsage::Bathroom | RoomUsage::ShowerRoom | RoomUsage::Wc)
+    )
+}
+
+/// Salle de bains ou d'eau.
+fn is_bath(u: Option<RoomUsage>) -> bool {
+    matches!(u, Some(RoomUsage::Bathroom | RoomUsage::ShowerRoom))
+}
+
+/// Une porte à vantail : ni fenêtre, ni ouverture libre (S03.6), que l'air traverse toujours.
+fn is_door(kind: OpeningKind) -> bool {
+    !kind.is_window() && !kind.is_free()
+}
+
+/// Local hors du volume habité : sa porte doit rester étanche, elle n'a pas de transit à offrir.
+fn is_outside(u: Option<RoomUsage>) -> bool {
+    matches!(
+        u,
+        Some(RoomUsage::Garage | RoomUsage::Cellar | RoomUsage::Attic | RoomUsage::Veranda)
+    )
+}
+
+fn rule<'a>(p: &Project, refs: &'a Referential, name: &str) -> Option<Resolved<'a>> {
+    refs.find(
+        &p.locale.jurisdiction,
+        "ventilation",
+        name,
+        p.reference_date(),
+    )
+    .ok()
+}
+
+// --- ventilation.check -----------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CheckInput {
+    /// Document visé.
+    pub doc: String,
+    /// Lot contrôlé ; absent : chaque lot de type logement, ou les pièces hors lot s'il n'y en a pas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lot_id: Option<ProjectId>,
+}
+
+/// Écart d'une pièce.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct Finding {
+    pub rule_id: String,
+    pub room_id: ProjectId,
+    /// `extract_missing`, `air_inlet_missing`, `extract_rate`, `extract_rate_unknown`,
+    /// `air_transfer_missing`.
+    pub key: String,
+    /// Valeur trouvée : nombre de bouches ou d'entrées d'air, débit en m³/h ; absente quand une
+    /// bouche n'a pas de débit.
+    pub found: Option<f64>,
+    /// Valeur exigée (nombre minimal, débit en m³/h).
+    pub required: f64,
+    /// Porte sans passage de transit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opening_id: Option<ProjectId>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct CheckOutput {
+    /// Règles appliquées.
+    pub rule_ids: Vec<String>,
+    pub findings: Vec<Finding>,
+    /// `rule_unverified` (règle appliquée non vérifiée), `rule_missing_for_country` ; ce que le
+    /// contrôle n'a pas pu lire : `ventilation_usage_undefined` (pièces sans usage),
+    /// `ventilation_no_main_room`, `ventilation_no_kitchen`, `ventilation_open_bedroom` (séjour sans
+    /// chambre : ouvert sur une chambre, il compterait pour deux pièces),
+    /// `ventilation_rooms_without_lot`, `ventilation_no_dwelling` (toutes les pièces sont dans des
+    /// lots d'un autre type), `ventilation_room_open` (pièce ouverte, non contrôlée) et
+    /// `thermal_room_unclosed` (contrôlée avec son dernier contour).
+    pub warnings: Vec<Warning>,
+    /// Logements contrôlés.
+    pub dwellings: Vec<DwellingOutput>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct DwellingOutput {
+    /// Lot du logement ; absent pour un projet sans lot de logement.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lot_id: Option<ProjectId>,
+    /// Nombre de pièces principales.
+    pub main_rooms: usize,
+}
+
+pub struct VentilationCheck;
+impl CommandInfo for VentilationCheck {
+    type Input = CheckInput;
+    type Output = CheckOutput;
+    const NAME: &'static str = "ventilation.check";
+    const SUMMARY_KEY: &'static str = "ventilation-check-summary";
+    const EXAMPLES: &'static [crate::Example] = &[crate::Example {
+        input: r#"{"doc": "doc-1"}"#,
+        output: r#"{"rule_ids": [], "findings": [], "warnings": [], "dwellings": []}"#,
+    }];
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "lot_not_found"];
+}
+
+struct RoomVents {
+    inlets: usize,
+    extracts: usize,
+    /// Somme des débits des bouches ; `None` si une bouche n'a pas de débit.
+    rate: Option<f64>,
+}
+
+/// Pièce sans bouche ni entrée d'air.
+const NO_VENTS: RoomVents = RoomVents {
+    inlets: 0,
+    extracts: 0,
+    rate: Some(0.0),
+};
+
+/// Bouches et entrées d'air de chaque pièce.
+fn vents(p: &Project) -> BTreeMap<ProjectId, RoomVents> {
+    let mut out: BTreeMap<ProjectId, RoomVents> = BTreeMap::new();
+    for level in &p.levels {
+        for e in &level.hvac {
+            if !matches!(e.kind, HvacKind::ExtractVent | HvacKind::AirInlet) {
+                continue;
+            }
+            let Some(room) = crate::hvac::room_of(level, &p.wall_types, e) else {
+                continue;
+            };
+            let v = out.entry(room).or_insert(NO_VENTS);
+            if e.kind == HvacKind::AirInlet {
+                v.inlets += 1;
+            } else {
+                v.extracts += 1;
+                v.rate = match (v.rate, e.airflow_m3h) {
+                    (Some(a), Some(b)) => Some(a + b),
+                    _ => None,
+                };
+            }
+        }
+    }
+    out
+}
+
+/// Suffixe d'un paramètre de débit pour `n` pièces principales (1 à 5 et plus).
+fn suffix(n: usize) -> String {
+    match n.clamp(1, 5) {
+        5 => "5_plus".into(),
+        k => k.to_string(),
+    }
+}
+
+/// Règle « domaine ventilation » appliquée : la note une fois, avec sa mention si elle n'est pas
+/// vérifiée.
+fn apply(r: &Resolved<'_>, ids: &mut Vec<String>, warnings: &mut Vec<Warning>) {
+    if ids.contains(&r.rule.id) {
+        return;
+    }
+    ids.push(r.rule.id.clone());
+    if r.warning().is_some_and(|w| w.code == "rule_unverified") {
+        warnings.push(warning(
+            "rule_unverified",
+            &[("rule_id", r.rule.id.clone())],
+        ));
+    }
+}
+
+/// Logement contrôlé : un lot, ou les pièces du projet qui ne sont dans aucun lot.
+struct Dwelling<'a> {
+    lot: Option<&'a Lot>,
+    rooms: Vec<&'a Room>,
+}
+
+/// Logements à contrôler : le lot demandé ; sinon chaque lot de type logement ; sans lot de ce type,
+/// les pièces hors lot en forment un seul.
+fn dwellings(p: &Project, lot: Option<ProjectId>) -> Vec<Dwelling<'_>> {
+    let of = |id: Option<ProjectId>| -> Vec<&Room> {
+        let rooms = p.levels.iter().flat_map(|l| &l.rooms);
+        rooms.filter(|r| r.lot_id == id).collect()
+    };
+    let wanted = |l: &&Lot| match lot {
+        Some(id) => l.id == id,
+        None => l.kind == LotKind::Dwelling,
+    };
+    // Un lot créé mais encore vide ne remplace pas les pièces hors lot.
+    let mut out: Vec<Dwelling> = p
+        .lots
+        .iter()
+        .filter(wanted)
+        .map(|l| Dwelling {
+            lot: Some(l),
+            rooms: of(Some(l.id)),
+        })
+        .filter(|d| !d.rooms.is_empty() || lot.is_some())
+        .collect();
+    let rest = of(None);
+    if out.is_empty() && !rest.is_empty() {
+        out.push(Dwelling {
+            lot: None,
+            rooms: rest,
+        });
+    }
+    out
+}
+
+/// Nom d'une pièce, avec son niveau quand une autre porte le même.
+fn label(p: &Project, room: &Room) -> String {
+    let same = |l: &&Level| l.rooms.iter().any(|r| r.id == room.id);
+    let all = p.levels.iter().flat_map(|l| &l.rooms);
+    match p.levels.iter().find(same) {
+        Some(l) if all.filter(|r| r.name == room.name).count() > 1 => {
+            format!("{} ({})", room.name, l.name)
+        }
+        _ => room.name.clone(),
+    }
+}
+
+fn names<'a>(p: &Project, rooms: impl Iterator<Item = &'a &'a Room>) -> String {
+    rooms.map(|r| label(p, r)).collect::<Vec<_>>().join(", ")
+}
+
+/// Pièces ouvertes du lot demandé (de tout le projet sans lot) : celle qui n'existe plus dans l'état
+/// projeté n'est pas contrôlée, celle qui était déjà ouverte l'est avec son dernier contour.
+fn open_rooms(p: &Project, lot: Option<ProjectId>, open: Vec<Warning>) -> Vec<Warning> {
+    let mut out = Vec::new();
+    for w in open {
+        let id = w.params.get("room_id").and_then(|v| v.as_str());
+        let mut rooms = p.levels.iter().flat_map(|l| &l.rooms);
+        let Some(room) = rooms.find(|r| Some(r.id.to_string().as_str()) == id) else {
+            continue;
+        };
+        if lot.is_some() && room.lot_id != lot {
+            continue;
+        }
+        let code = match w.code.as_str() {
+            "thermal_room_open" => "ventilation_room_open",
+            other => other,
+        };
+        let params = [("room_id", room.id.to_string()), ("name", label(p, room))];
+        out.push(warning(code, &params));
+    }
+    out
+}
+
+/// Ce que le contrôle ne peut pas savoir du logement : usages absents, cuisine introuvable, aucune
+/// pièce principale, séjour qui sert peut-être aussi de chambre.
+fn doubts(p: &Project, d: &Dwelling<'_>, main_rooms: usize, warnings: &mut Vec<Warning>) {
+    let lot = d.lot.map_or("none".to_owned(), |l| l.number.clone());
+    let mut warn = |code: &str, rooms: String| {
+        warnings.push(warning(code, &[("lot", lot.clone()), ("rooms", rooms)]));
+    };
+    let has = |u: RoomUsage| d.rooms.iter().any(|r| r.usage == Some(u));
+    let unset = names(p, d.rooms.iter().filter(|r| r.usage.is_none()));
+    if !unset.is_empty() {
+        warn("ventilation_usage_undefined", unset);
+    }
+    if main_rooms == 0 {
+        warn("ventilation_no_main_room", String::new());
+    }
+    if !has(RoomUsage::Kitchen) {
+        warn("ventilation_no_kitchen", String::new());
+    }
+    if has(RoomUsage::Living) && !has(RoomUsage::Bedroom) {
+        let living = d
+            .rooms
+            .iter()
+            .filter(|r| r.usage == Some(RoomUsage::Living));
+        warn("ventilation_open_bedroom", names(p, living));
+    }
+}
+
+/// Pièces qui ont un WC : usage WC, ou cuvette posée dans une salle de bains ou d'eau (art. 3).
+fn toilets(p: &Project, rooms: &[&Room]) -> usize {
+    let bowls: BTreeSet<ProjectId> = p
+        .levels
+        .iter()
+        .flat_map(|l| {
+            let wc = |o: &&PlacedObject| {
+                crate::plumbing::fixture_of(o).is_some_and(|f| f.kind == FixtureKind::Wc)
+            };
+            let rooms = l.objects.iter().filter(wc);
+            rooms.filter_map(|o| crate::plumbing::room_of(l, o))
+        })
+        .collect();
+    let wc =
+        |r: &&&Room| r.usage == Some(RoomUsage::Wc) || (is_bath(r.usage) && bowls.contains(&r.id));
+    rooms.iter().filter(wc).count()
+}
+
+/// Pièces séparées par un même mur, porte comprise.
+fn contiguous(p: &Project, a: ProjectId, b: ProjectId) -> bool {
+    p.levels.iter().any(|level| {
+        level.walls.iter().any(|w| {
+            let f = WallFrame::of(w, &p.wall_types);
+            let steps = (w.length() / SAMPLE_STEP).floor() as usize;
+            (0..steps).any(|i| {
+                let t = (i as f64 + 0.5) * SAMPLE_STEP;
+                let sides = beside(level, w, &f, t).map(|r| r.map(|r| r.id));
+                sides == [Some(a), Some(b)] || sides == [Some(b), Some(a)]
+            })
+        })
+    })
+}
+
+/// Pièces de part et d'autre d'un mur à la position `t`, au-delà des doublages.
+fn beside<'a>(level: &'a Level, w: &Wall, f: &WallFrame, t: f64) -> [Option<&'a Room>; 2] {
+    [WallSide::Left, WallSide::Right].map(|side| {
+        let depth = lining_depth(w, side, t) + PROBE;
+        let off = match side {
+            WallSide::Left => f.hi + depth,
+            WallSide::Right => f.lo - depth,
+        };
+        room_at(level, f.at(t, off))
+    })
+}
+
+/// Contrôle de ventilation du lot demandé, sinon de chaque logement du projet, dans son état
+/// projeté : une porte démolie ne compte pas (E16), ni la pièce d'une extension démolie ou effacée.
+pub fn check(p: &Project, refs: &Referential, lot: Option<ProjectId>) -> CheckOutput {
+    let (project, open) = crate::thermal::projected(p);
+    let open = open_rooms(p, lot, open.into_iter().map(|x| x.1).collect());
+    let p = &project;
+    let mut out = CheckOutput {
+        rule_ids: Vec::new(),
+        findings: Vec::new(),
+        warnings: Vec::new(),
+        dwellings: Vec::new(),
+    };
+    let principles = rule(p, refs, "principles");
+    let rates = rule(p, refs, "extract_rates");
+    let all = dwellings(p, lot);
+    if all.is_empty() {
+        out.warnings.extend(open);
+        if p.levels.iter().any(|l| !l.rooms.is_empty()) {
+            out.warnings.push(warning("ventilation_no_dwelling", &[]));
+        }
+        return out;
+    }
+    for (r, name) in [(&principles, "principles"), (&rates, "extract_rates")] {
+        match r {
+            Some(r) => apply(r, &mut out.rule_ids, &mut out.warnings),
+            None => {
+                let id = format!(
+                    "{}.ventilation.{name}",
+                    p.locale.jurisdiction.to_lowercase()
+                );
+                let mut w = warning("rule_missing_for_country", &[("rule_id", id)]);
+                w.message_key = "warning-elec-rule-missing".into();
+                out.warnings.push(w);
+            }
+        }
+    }
+    if principles.is_none() && rates.is_none() {
+        return out;
+    }
+    out.warnings.extend(open);
+    let vents = vents(p);
+    for d in &all {
+        let main_rooms = d.rooms.iter().filter(|r| is_main(r.usage)).count();
+        out.dwellings.push(DwellingOutput {
+            lot_id: d.lot.map(|l| l.id),
+            main_rooms,
+        });
+        doubts(p, d, main_rooms, &mut out.warnings);
+        let shared = match (&principles, main_rooms) {
+            (Some(r), 1) => shared_outlets(p, r, &d.rooms, &vents),
+            _ => BTreeSet::new(),
+        };
+        if let Some(r) = &principles {
+            outlets(r, &d.rooms, &vents, &shared, &mut out.findings);
+            transfers(p, r, &d.rooms, &mut out.findings);
+        }
+        if let Some(r) = &rates {
+            let from = principles
+                .as_ref()
+                .and_then(|x| x.number("multiple_wc_from"));
+            let multiple = toilets(p, &d.rooms) as f64 >= from.unwrap_or(2.0);
+            airflows(r, &d.rooms, &vents, main_rooms, multiple, &mut out.findings);
+        }
+    }
+    // Des lots de logement existent : une pièce à vivre ou humide restée hors lot n'est pas lue.
+    if lot.is_none() && all.iter().any(|d| d.lot.is_some()) {
+        let rooms: Vec<&Room> = p.levels.iter().flat_map(|l| &l.rooms).collect();
+        let left = names(
+            p,
+            rooms.iter().filter(|r| {
+                r.lot_id.is_none() && (r.usage.is_none() || is_main(r.usage) || is_wet(r.usage))
+            }),
+        );
+        if !left.is_empty() {
+            let params = [("rooms", left)];
+            out.warnings
+                .push(warning("ventilation_rooms_without_lot", &params));
+        }
+    }
+    out
+}
+
+fn finding(r: &Resolved<'_>, room: ProjectId, key: &str, found: Option<f64>, q: f64) -> Finding {
+    Finding {
+        rule_id: r.rule.id.clone(),
+        room_id: room,
+        key: key.into(),
+        found,
+        required: q,
+        opening_id: None,
+    }
+}
+
+/// Logement d'une pièce principale : salles de bains ou d'eau sans bouche, contiguës à un WC dont la
+/// bouche extrait au moins le débit de la sortie commune admise (art. 3).
+fn shared_outlets(
+    p: &Project,
+    r: &Resolved<'_>,
+    rooms: &[&Room],
+    vents: &BTreeMap<ProjectId, RoomVents>,
+) -> BTreeSet<ProjectId> {
+    let Some(rate) = r.number("single_room_shared_outlet_rate") else {
+        return BTreeSet::new();
+    };
+    let enough = |w: &&&Room| {
+        let v = vents.get(&w.id);
+        w.usage == Some(RoomUsage::Wc)
+            && v.is_some_and(|v| v.extracts > 0 && v.rate.is_some_and(|q| q + 1e-9 >= rate))
+    };
+    let wcs: Vec<ProjectId> = rooms.iter().filter(enough).map(|w| w.id).collect();
+    rooms
+        .iter()
+        .filter(|b| is_bath(b.usage) && vents.get(&b.id).is_none_or(|v| v.extracts == 0))
+        .filter(|b| wcs.iter().any(|w| contiguous(p, b.id, *w)))
+        .map(|b| b.id)
+        .collect()
+}
+
+/// Pièces humides sans sortie et pièces principales sans entrée d'air (REQ-02, REQ-03).
+fn outlets(
+    r: &Resolved<'_>,
+    rooms: &[&Room],
+    vents: &BTreeMap<ProjectId, RoomVents>,
+    shared: &BTreeSet<ProjectId>,
+    out: &mut Vec<Finding>,
+) {
+    for room in rooms {
+        let v = vents.get(&room.id).unwrap_or(&NO_VENTS);
+        if is_wet(room.usage) && v.extracts == 0 && !shared.contains(&room.id) {
+            out.push(finding(r, room.id, "extract_missing", Some(0.0), 1.0));
+        }
+        if is_main(room.usage) && v.inlets == 0 {
+            out.push(finding(r, room.id, "air_inlet_missing", Some(0.0), 1.0));
+        }
+    }
+}
+
+/// Débits extraits comparés à ceux du logement (REQ-04).
+fn airflows(
+    r: &Resolved<'_>,
+    rooms: &[&Room],
+    vents: &BTreeMap<ProjectId, RoomVents>,
+    main_rooms: usize,
+    multiple_wc: bool,
+    out: &mut Vec<Finding>,
+) {
+    let s = suffix(main_rooms);
+    // Le débit de salle de bains va à une salle de bains avant une salle d'eau, puis à celle qui
+    // extrait le plus : l'ordre des pièces ne change rien.
+    let rank = |x: &Room| {
+        let rate = vents.get(&x.id).and_then(|v| v.rate).unwrap_or(0.0);
+        (x.usage == Some(RoomUsage::Bathroom), rate)
+    };
+    let main_bath = rooms
+        .iter()
+        .filter(|x| is_bath(x.usage))
+        .max_by(|a, b| {
+            let (a, b) = (rank(a), rank(b));
+            a.0.cmp(&b.0).then(a.1.total_cmp(&b.1))
+        })
+        .map(|x| x.id);
+    for room in rooms {
+        let name = match room.usage {
+            Some(RoomUsage::Kitchen) => "kitchen",
+            u if is_bath(u) && main_bath == Some(room.id) => "bathroom",
+            u if is_bath(u) => "other_wet_room",
+            Some(RoomUsage::Wc) if multiple_wc => "wc_multiple",
+            Some(RoomUsage::Wc) => "wc_single",
+            _ => continue,
+        };
+        let Some(required) = r.number(&format!("{name}_{s}")) else {
+            continue;
+        };
+        let v = vents.get(&room.id).unwrap_or(&NO_VENTS);
+        if v.extracts == 0 {
+            continue;
+        }
+        match v.rate {
+            None => out.push(finding(r, room.id, "extract_rate_unknown", None, required)),
+            Some(found) if found + 1e-9 < required => {
+                out.push(finding(r, room.id, "extract_rate", Some(found), required))
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Portes intérieures sans passage de transit d'air (REQ-05).
+fn transfers(p: &Project, r: &Resolved<'_>, rooms: &[&Room], out: &mut Vec<Finding>) {
+    let here = |x: &Room| rooms.iter().any(|r| r.id == x.id);
+    for level in &p.levels {
+        for w in &level.walls {
+            let doors: Vec<_> = w.openings.iter().filter(|o| is_door(o.kind)).collect();
+            if doors.is_empty() {
+                continue;
+            }
+            let f = WallFrame::of(w, &p.wall_types);
+            for o in doors {
+                let t = o.offset + o.width / 2.0;
+                let [Some(a), Some(b)] = beside(level, w, &f, t) else {
+                    continue;
+                };
+                // Porte palière, ou vers un autre lot : pas de transit à offrir.
+                if !here(a) || !here(b) {
+                    continue;
+                }
+                if is_outside(a.usage) || is_outside(b.usage) {
+                    continue;
+                }
+                let served = |x: &Room| is_wet(x.usage) || is_main(x.usage);
+                let room = if is_wet(a.usage) {
+                    a
+                } else if is_wet(b.usage) {
+                    b
+                } else if served(a) {
+                    a
+                } else if served(b) {
+                    b
+                } else {
+                    continue;
+                };
+                let ok = p
+                    .ventilation
+                    .doors
+                    .get(&o.id)
+                    .is_some_and(|x| x.passes_air());
+                if !ok {
+                    out.push(Finding {
+                        rule_id: r.rule.id.clone(),
+                        room_id: room.id,
+                        key: "air_transfer_missing".into(),
+                        found: Some(0.0),
+                        required: 1.0,
+                        opening_id: Some(o.id),
+                    });
+                }
+            }
+        }
+    }
+}
+
+impl Query<Workspace> for VentilationCheck {
+    fn run(&self, input: CheckInput, ws: &Workspace) -> Result<CheckOutput, CommandError> {
+        let p = &ws.doc(&input.doc)?.project;
+        if let Some(l) = input.lot_id {
+            if !p.lots.iter().any(|x| x.id == l) {
+                return Err(CommandError::new("lot_not_found")
+                    .param("lot_id", l.to_string())
+                    .at("/lot_id"));
+            }
+        }
+        Ok(check(p, ws.referential(), input.lot_id))
+    }
+}
+
+// --- ventilation.restore ---------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RestoreInput {
+    /// Document visé.
+    pub doc: String,
+    /// Données de ventilation du projet, telles quelles.
+    pub ventilation: Ventilation,
+}
+
+pub struct VentilationRestore;
+impl CommandInfo for VentilationRestore {
+    type Input = RestoreInput;
+    type Output = Nothing;
+    const NAME: &'static str = "ventilation.restore";
+    const SUMMARY_KEY: &'static str = "ventilation-restore-summary";
+    const EXAMPLES: &'static [crate::Example] = &[crate::Example {
+        input: r#"{"doc": "doc-1", "ventilation": {}}"#,
+        output: r#"{}"#,
+    }];
+    const ERRORS: &'static [&'static str] = &["doc_not_found"];
+}
+
+fn restore(doc: String, before: Ventilation) -> Inverse {
+    Inverse::new(
+        VentilationRestore::NAME,
+        RestoreInput {
+            doc,
+            ventilation: before,
+        },
+    )
+}
+
+impl Mutation<Workspace> for VentilationRestore {
+    fn run(&self, input: RestoreInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let before = std::mem::replace(&mut p.ventilation, input.ventilation);
+        Ok(Done {
+            output: Nothing {},
+            inverse: restore(input.doc, before),
+        })
+    }
+}
+
+// --- opening.set_air_transfer ----------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetTransferInput {
+    /// Document visé.
+    pub doc: String,
+    /// Portes visées.
+    #[schemars(length(min = 1))]
+    pub opening_ids: Vec<ProjectId>,
+    /// Détalonnage sous le vantail, en mm ; 0 le retire.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub undercut_mm: Option<f64>,
+    /// Grille de transfert.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grille: Option<bool>,
+}
+
+pub struct OpeningSetAirTransfer;
+impl CommandInfo for OpeningSetAirTransfer {
+    type Input = SetTransferInput;
+    type Output = Nothing;
+    const NAME: &'static str = "opening.set_air_transfer";
+    const SUMMARY_KEY: &'static str = "opening-set-air-transfer-summary";
+    const EXAMPLES: &'static [crate::Example] = &[crate::Example {
+        input: r#"{"doc": "doc-1", "opening_ids": ["01a24f84-4c00-7000-8000-000000000005"], "undercut_mm": 15}"#,
+        output: r#"{}"#,
+    }];
+    const ERRORS: &'static [&'static str] =
+        &["doc_not_found", "opening_not_found", "invalid_input"];
+}
+
+impl Mutation<Workspace> for OpeningSetAirTransfer {
+    fn run(
+        &self,
+        input: SetTransferInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<Nothing>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        if input.opening_ids.is_empty() {
+            return Err(invalid(Self::NAME, "/opening_ids"));
+        }
+        if input.undercut_mm.is_some_and(|u| !u.is_finite() || u < 0.0) {
+            return Err(invalid(Self::NAME, "/undercut_mm"));
+        }
+        for (i, id) in input.opening_ids.iter().enumerate() {
+            let door = p
+                .levels
+                .iter()
+                .flat_map(|l| &l.walls)
+                .flat_map(|w| &w.openings)
+                .find(|o| o.id == *id);
+            match door {
+                None => {
+                    return Err(CommandError::new("opening_not_found")
+                        .param("opening_id", id.to_string())
+                        .at(format!("/opening_ids/{i}")))
+                }
+                Some(o) if !is_door(o.kind) => {
+                    return Err(invalid(Self::NAME, &format!("/opening_ids/{i}")))
+                }
+                Some(_) => {}
+            }
+        }
+        let before = p.ventilation.clone();
+        for id in &input.opening_ids {
+            let e = p.ventilation.doors.entry(*id).or_default();
+            if let Some(u) = input.undercut_mm {
+                e.undercut_mm = (u > 0.0).then_some(u);
+            }
+            if let Some(g) = input.grille {
+                e.grille = g;
+            }
+            if *e == AirTransfer::default() {
+                p.ventilation.doors.remove(id);
+            }
+        }
+        Ok(Done {
+            output: Nothing {},
+            inverse: restore(input.doc, before),
+        })
+    }
+}
+
+pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
+    reg.register_mutation(OpeningSetAirTransfer)?;
+    reg.register_mutation(VentilationRestore)?;
+    reg.register_query(VentilationCheck)
+}

@@ -250,7 +250,7 @@ pub fn walltype_r(p: &Project, ty: &WallType) -> Option<f64> {
         .sum()
 }
 
-fn lining_depth(w: &Wall, side: WallSide, t: f64) -> f64 {
+pub(crate) fn lining_depth(w: &Wall, side: WallSide, t: f64) -> f64 {
     w.linings
         .iter()
         .filter(|l| {
@@ -262,7 +262,7 @@ fn lining_depth(w: &Wall, side: WallSide, t: f64) -> f64 {
         .sum()
 }
 
-fn room_at(level: &Level, q: [f64; 2]) -> Option<&Room> {
+pub(crate) fn room_at(level: &Level, q: [f64; 2]) -> Option<&Room> {
     level
         .rooms
         .iter()
@@ -756,7 +756,7 @@ pub struct ReportRoom {
     pub heated: bool,
 }
 
-fn warning(code: &str, params: &[(&str, String)]) -> Warning {
+pub(crate) fn warning(code: &str, params: &[(&str, String)]) -> Warning {
     Warning {
         code: code.into(),
         message_key: format!("warning-{}", code.replace('_', "-")),
@@ -843,9 +843,9 @@ fn bordered(r: &Room, solids: &[Region]) -> f64 {
     on / all.max(1.0)
 }
 
-/// Rapport thermique d'un projet (REQ-06, REQ-07), dans son état projeté : un mur, une baie ou un
-/// doublage démoli ne compte pas (E16).
-pub fn report(p: &Project, level_id: Option<ProjectId>) -> ReportOutput {
+/// Projet dans son état projeté, sans les pièces qui n'y existent plus, et les avertissements sur
+/// les pièces ouvertes, avec leur niveau.
+pub(crate) fn projected(p: &Project) -> (Project, Vec<(ProjectId, Warning)>) {
     let mut project = crate::phase::visible_project(p, Some(ViewPhase::Project)).into_owned();
     // Une pièce que les démolitions ouvrent, ou dont le tour a presque disparu (extension démolie ou
     // effacée), est dehors. Celle qui était déjà ouverte dans le dessin (mur manquant, jeu dans le
@@ -875,6 +875,13 @@ pub fn report(p: &Project, level_id: Option<ProjectId>) -> ReportOutput {
             kept
         });
     }
+    (project, open)
+}
+
+/// Rapport thermique d'un projet (REQ-06, REQ-07), dans son état projeté : un mur, une baie ou un
+/// doublage démoli ne compte pas (E16).
+pub fn report(p: &Project, level_id: Option<ProjectId>) -> ReportOutput {
+    let (project, open) = projected(p);
     let p = &project;
     let sp = surface("horizontal");
     let mut walls = Vec::new();

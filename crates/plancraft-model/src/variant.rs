@@ -398,6 +398,67 @@ pub fn switch(p: &mut Project, id: ProjectId) -> Result<(), VariantError> {
     Ok(())
 }
 
+/// Ce qu'il faut remettre en plus d'une bascule pour l'annuler exactement : la bascule range les
+/// différences au plus court et renumérote les listes. Les variantes qu'elle ne touche pas n'y
+/// sont pas.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Back {
+    /// Entrées de la variante d'avant que la bascule seule ne rend pas à l'identique (rang d'un
+    /// élément dans sa liste).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub body: BTreeMap<String, Entry>,
+    /// Version principale des entrées modifiées par la variante d'avant (vide : la principale).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub main_patch: BTreeMap<String, Entry>,
+    /// Différences rangées de la variante montrée par la bascule (vide : la principale).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub overrides: BTreeMap<String, Entry>,
+}
+
+/// Prépare le retour à `before` depuis `after`, projet qui a encore toutes ses variantes.
+pub fn back(before: &Project, mut after: Project) -> Result<Back, VariantError> {
+    let shown = active(&after);
+    switch(&mut after, active(before))?;
+    let (old, now) = (flatten(before), flatten(&after));
+    let changed = old
+        .keys()
+        .chain(now.keys())
+        .filter(|k| old.get(*k) != now.get(*k));
+    let shown = before.variants.get(shown);
+    Ok(Back {
+        body: changed
+            .map(|k| (k.clone(), Entry::of(old.get(k))))
+            .collect(),
+        main_patch: before.variants.main_patch.clone(),
+        overrides: shown.map(|v| v.overrides.clone()).unwrap_or_default(),
+    })
+}
+
+/// Bascule sur `to` et y remet `back`. Rend `false`, sans rien changer, quand il ne va pas avec
+/// ces deux variantes : la principale n'a pas de différences.
+pub fn switch_back(p: &mut Project, to: ProjectId, back: &Back) -> Result<bool, VariantError> {
+    let from = active(p);
+    if (from == p.id && !back.overrides.is_empty()) || (to == p.id && !back.main_patch.is_empty()) {
+        return Ok(false);
+    }
+    let mut next = p.clone();
+    switch(&mut next, to)?;
+    if !back.body.is_empty() {
+        let mut flat = flatten(&next);
+        apply(&mut flat, &back.body);
+        next = rebuild(&next, &flat)?;
+    }
+    next.variants.main_patch = back.main_patch.clone();
+    if from != to {
+        if let Some(v) = next.variants.list.iter_mut().find(|v| v.id == from) {
+            v.overrides = back.overrides.clone();
+        }
+    }
+    *p = next;
+    Ok(true)
+}
+
 /// Suivi après une commande : `before` est l'état d'avant, `after` celui d'après. Les entrées
 /// modifiées pour la première fois dans la variante courante y gardent leur version
 /// principale ; une entrée revenue à sa version principale (annulation) n'est plus une

@@ -9,6 +9,34 @@
   ],
   "input": {
     "$defs": {
+      "Back": {
+        "additionalProperties": false,
+        "description": "Ce qu'il faut remettre en plus d'une bascule pour l'annuler exactement : la bascule range les\ndifférences au plus court et renumérote les listes. Les variantes qu'elle ne touche pas n'y\nsont pas.",
+        "properties": {
+          "body": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Entry"
+            },
+            "description": "Entrées de la variante d'avant que la bascule seule ne rend pas à l'identique (rang d'un\nélément dans sa liste).",
+            "type": "object"
+          },
+          "main_patch": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Entry"
+            },
+            "description": "Version principale des entrées modifiées par la variante d'avant (vide : la principale).",
+            "type": "object"
+          },
+          "overrides": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Entry"
+            },
+            "description": "Différences rangées de la variante montrée par la bascule (vide : la principale).",
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
       "Entry": {
         "description": "Différence d'une entrée avec la principale.",
         "oneOf": [
@@ -64,6 +92,18 @@
         "default": false,
         "description": "La remettre courante.",
         "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
+      "back": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Back"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Ce qu'il faut remettre pour revenir exactement à l'état d'avant, quand elle était courante.",
         "x-plancraft-mode": "simple"
       },
       "doc": {
