@@ -842,6 +842,7 @@ impl CommandInfo for OpeningRestore {
 
 impl Mutation<Workspace> for OpeningRestore {
     fn run(&self, input: RestoreInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
+        let undoing = ws.undoing();
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let (li, wi) = locate(p, input.wall_id).ok_or_else(|| wall_not_found(input.wall_id))?;
         let id = input.opening.id;
@@ -852,7 +853,10 @@ impl Mutation<Workspace> for OpeningRestore {
         let height = height_at(p, li, wi, &input.opening);
         let w = &mut p.levels[li].walls[wi];
         let k = existing.map(|e| e.2);
-        check(Self::NAME, w, &input.opening, k, height)?;
+        // État d'avant, déjà accepté : son mur ou sa lucarne ont pu changer depuis (S15.6).
+        if !undoing {
+            check(Self::NAME, w, &input.opening, k, height)?;
+        }
         let inverse = match k {
             Some(k) => {
                 let before = std::mem::replace(&mut w.openings[k], input.opening);

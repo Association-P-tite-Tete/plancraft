@@ -625,3 +625,105 @@ fn facade_relevee_a_8_mm_pres() {
     t.create(json!({})).unwrap();
     assert_eq!(t.geometry().rises.len(), 2);
 }
+
+/// Joue `ops`, seules puis en un groupe, et vérifie que l'annulation remet chaque état et que le
+/// rétablissement redonne le dernier.
+fn aller_retour(start: impl Fn() -> T, ops: &dyn Fn(&T) -> Vec<(&'static str, Value)>) {
+    for grouped in [false, true] {
+        let mut t = start();
+        let mut states = vec![t.level().clone()];
+        let ops = ops(&t);
+        if grouped {
+            t.run("history.begin_group", json!({"label": "essai"}));
+        }
+        for (name, input) in &ops {
+            t.run(name, input.clone());
+            states.push(t.level().clone());
+        }
+        if grouped {
+            t.run("history.end_group", json!({}));
+            states = vec![states[0].clone(), states.pop().unwrap()];
+        }
+        let last = states.pop().unwrap();
+        for _ in 0..2 {
+            for s in states.iter().rev() {
+                t.run("history.undo", json!({}));
+                assert_eq!(t.level(), s, "{grouped} {ops:?}");
+            }
+            for _ in &states {
+                t.run("history.redo", json!({}));
+            }
+            assert_eq!(t.level(), &last, "{grouped} {ops:?}");
+        }
+    }
+}
+
+/// Façade reculée, puis baie baissée, déplacée ou supprimée : tout s'annule, une opération après
+/// l'autre ou en groupe, même si la baie dépassait alors le mur.
+#[test]
+fn baie_changee_apres_un_recul() {
+    let start = || {
+        let mut t = T::new();
+        t.create(T::bay()).unwrap();
+        t
+    };
+    for back in ["wall.update", "edit.move"] {
+        for (last, input) in [
+            ("opening.update", json!({"height": 1000})),
+            ("opening.update", json!({"height": 1000, "offset": 5000})),
+            ("opening.delete", json!({})),
+            ("edit.delete", json!({})),
+        ] {
+            aller_retour(start, &|t| {
+                let (w, o) = (t.wall(), t.wall().openings[0].id);
+                let back = match back {
+                    "wall.update" => (
+                        back,
+                        json!({"wall_id": w.id, "start": [100, 900], "end": [9900, 900]}),
+                    ),
+                    _ => (back, json!({"ids": [w.id], "vector": [0, 900]})),
+                };
+                let mut input = input.clone();
+                if last == "edit.delete" {
+                    input["ids"] = json!([o]);
+                } else {
+                    input["opening_id"] = json!(o);
+                }
+                vec![back, (last, input)]
+            });
+        }
+    }
+}
+
+/// Doublage et niche remis dans un mur changé depuis leur pose.
+#[test]
+fn annulation_sans_nouveau_controle() {
+    aller_retour(T::new, &|t| {
+        let id = "01a24f84-4c00-7000-8000-0000000000f1";
+        let w = t.wall().id;
+        vec![
+            (
+                "lining.create",
+                json!({"wall_id": w, "side": "left", "from": 5000, "to": 9500, "mode": "glued", "insulation": 100, "board": 13, "lining_id": id}),
+            ),
+            ("wall.update", json!({"wall_id": w, "end": [6000, 100]})),
+            ("lining.delete", json!({"lining_id": id})),
+        ]
+    });
+    aller_retour(T::new, &|t| {
+        let id = "01a24f84-4c00-7000-8000-0000000000f1";
+        let thin = "0193d2a0-0000-7000-8000-000000000011";
+        let w = t.wall().id;
+        vec![
+            (
+                "niche.place",
+                json!({"wall_id": w, "side": "left", "offset": 1000, "width": 500, "height": 500, "sill": 1000, "depth": 150, "niche_id": id}),
+            ),
+            (
+                "wall.set_type",
+                json!({"wall_ids": [w], "walltype_id": thin}),
+            ),
+            ("niche.delete", json!({"niche_id": id})),
+        ]
+    });
+}
