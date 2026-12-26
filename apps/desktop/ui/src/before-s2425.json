@@ -1,0 +1,28 @@
+{
+  "tools": {
+    "advanced": {
+      "structure": ["wall", "partition", "wall-split", "wall-join", "wall-extend", "wall-offset", "lining", "slab", "shaft", "dropceiling", "boxing", "stair", "railing", "renovation-demolish", "defect-add"],
+      "openings": ["door", "window", "frenchdoor", "opening-free", "niche"],
+      "rooms": ["rooms", "text", "table", "brush", "eyedropper"],
+      "electricity": ["outlet", "switch", "light", "panel", "elec-link", "circuit", "elec-double-switch", "elec-two-way-switch", "elec-intermediate-switch", "elec-pilot-light-switch", "elec-push-button", "elec-dimmer", "elec-shutter-control", "elec-wall-light", "elec-spotlight", "elec-batten-light", "elec-waterproof-light", "elec-switched-socket", "elec-waterproof-socket", "elec-rj45", "elec-tv-socket", "elec-usb-socket", "elec-cable-outlet", "elec-socket32a", "elec-hob", "elec-oven", "elec-washing-machine", "elec-dishwasher", "elec-dryer", "elec-water-heater", "elec-heating-outlet", "elec-ev-charger", "elec-distribution-board", "elec-communication-box", "elec-junction-box", "elec-ventilation", "elec-smoke-detector", "elec-earth-electrode"],
+      "water": ["drop", "drain", "sink", "wc", "shower", "plumb-network", "plumb-basin", "plumb-shower-tray", "plumb-bathtub", "plumb-wall-hung-wc", "plumb-bidet", "plumb-sink", "plumb-washing-machine", "plumb-dishwasher", "plumb-water-heater", "plumb-outdoor-tap"],
+      "kitchen_bath": ["cabinet", "worktop", "cutout", "backsplash", "kitchen"],
+      "roof": ["roof", "roof-window", "dormer"],
+      "dimensions": ["dimension", "dimension-angular", "dimension-radius", "annotation-text", "annotation-leader", "level-mark", "measure", "section", "elevation"],
+      "layout": ["sheet"],
+      "site": ["site-parcel", "site-access", "site-parking", "site-fence", "site-tree", "site-water", "site-electricity", "site-sewer", "site-telecom", "site-gas"]
+    },
+    "simple": {
+      "structure": ["wall", "partition", "wall-split", "wall-join", "wall-extend", "wall-offset", "dropceiling", "stair", "railing", "defect-add"],
+      "openings": ["door", "window", "frenchdoor"],
+      "rooms": ["rooms", "text", "brush", "eyedropper"],
+      "electricity": ["outlet", "switch", "light"],
+      "water": ["sink", "wc", "shower"],
+      "kitchen_bath": ["cabinet", "worktop", "cutout", "backsplash", "kitchen"],
+      "roof": ["roof", "roof-window", "dormer"],
+      "dimensions": ["annotation-text", "annotation-leader", "measure"],
+      "site": ["site-parcel", "site-access", "site-parking", "site-fence", "site-tree", "site-water", "site-electricity", "site-sewer", "site-telecom", "site-gas"]
+    }
+  },
+  "panels": ["outline", "inspector", "library", "journal", "phases", "levels", "materials", "sheets", "diagnostics", "defects", "dossier", "rooms", "takeoff", "checks", "help", "elec", "site"]
+}

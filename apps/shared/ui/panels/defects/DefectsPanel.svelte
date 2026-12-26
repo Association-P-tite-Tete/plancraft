@@ -287,9 +287,9 @@
   .list li.over { border-color: var(--accent); }
   .go { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; text-align: left; border: none; background: none; padding: 4px; min-width: 0; }
   .go[aria-pressed="true"] { background: var(--surface-pressed); }
-  .severity { font-size: 0.846rem; padding: 0 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-pressed); color: var(--ink); }
+  .severity { font-size: 0.846rem; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--radius-badge); background: var(--surface-pressed); color: var(--ink); }
   .severity[data-severity="2"] { border-color: var(--warn); }
-  .severity[data-severity="3"] { border-color: var(--warn); background: var(--warn); color: #fff; }
+  .severity[data-severity="3"] { border-color: var(--warn); background: var(--warn); color: var(--surface-panel); }
   .meta { color: var(--muted); font-size: 0.923rem; flex-basis: 100%; }
   .thumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex-basis: 100%; }
   .thumbs img, .thumb { width: 40px; height: 40px; object-fit: cover; border: 1px solid var(--line); background: var(--surface-pressed); }

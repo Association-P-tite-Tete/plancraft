@@ -29,6 +29,9 @@ const POINTS_MAX: usize = 4;
 const BAND_ASK: f64 = 150.0;
 const BAND_FULL: f64 = 190.0;
 
+/// Hauteur de la bande du soleil, sous une vue 3D (S24.24).
+const BAND_SUN: f64 = 44.0;
+
 fn band_height(proposal: bool, open: bool) -> f64 {
     match (proposal, open) {
         (true, _) => BAND_FULL,
@@ -316,10 +319,15 @@ impl Desktop {
         }
     }
 
-    /// Hauteur du bandeau, sans lire le reste de son état : relue à chaque rafraîchissement.
+    /// Hauteur du bandeau et de la bande du soleil, sans lire le reste de son état : relue à chaque rafraîchissement.
     pub fn band_height(&self) -> f64 {
         let open = self.doc.is_some() && self.asking().open;
-        band_height(self.pending().is_some(), open)
+        let sun = if self.shown_3d().is_some() {
+            BAND_SUN
+        } else {
+            0.0
+        };
+        band_height(self.pending().is_some(), open) + sun
     }
 
     /// Ouvre ou ferme le champ de demande ; fermé, la question et l'erreur sont oubliées.

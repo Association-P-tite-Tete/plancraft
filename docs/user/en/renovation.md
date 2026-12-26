@@ -30,7 +30,7 @@ A new element is not demolished: remove it with Delete.
 
 ## Show one state or another
 
-The buttons of the legend, at the top, choose what the view shows: **{{t:legend-phase-kept}}**,
+The buttons of the legend, in the bottom bar, choose what the view shows: **{{t:legend-phase-kept}}**,
 **{{t:legend-phase-demolished}}**, **{{t:legend-phase-new}}** or **{{t:legend-phase-overlay}}**, which
 shows everything.
 
