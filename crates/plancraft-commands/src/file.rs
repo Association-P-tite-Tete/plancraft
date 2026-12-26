@@ -43,7 +43,8 @@ pub struct OpenInput {
 pub struct OpenOutput {
     /// Identifiant du document ouvert, à redonner à chaque commande sur ce projet.
     pub doc: String,
-    /// Avertissements : une entrée `asset_missing` par ressource absente (S01.2/REQ-08).
+    /// Avertissements : une entrée `asset_missing` par ressource absente (S01.2/REQ-08), `poses_off_face`
+    /// si des éléments adossés à un mur ne sont pas sur sa face finie (`lining.check`).
     pub warnings: Vec<Warning>,
 }
 
@@ -108,7 +109,7 @@ pub(crate) fn load_document(bytes: &[u8], label: &str) -> Result<Loaded, Command
         ArchiveError::Corrupted(detail) => corrupted(detail),
         ArchiveError::Format(f) => format_error(f),
     })?;
-    let warnings = opened
+    let mut warnings: Vec<Warning> = opened
         .missing_assets
         .iter()
         .map(|id| {
@@ -124,6 +125,7 @@ pub(crate) fn load_document(bytes: &[u8], label: &str) -> Result<Loaded, Command
             }
         })
         .collect();
+    warnings.extend(crate::lining_pose::warning(&opened.project));
     let history = History::from_files(
         &opened.project,
         opened.extra.get(HISTORY_BASE_FILE).map(Vec::as_slice),

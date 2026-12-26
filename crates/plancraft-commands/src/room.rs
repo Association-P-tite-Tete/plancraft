@@ -157,6 +157,7 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
         let types = p.wall_types.clone();
         let language = p.language.clone();
         let types_changed = old.is_none_or(|o| o.wall_types != p.wall_types);
+        let mut created = Vec::new();
         for level in p.levels.iter_mut() {
             let prev = old.and_then(|o| o.levels.iter().find(|l| l.id == level.id));
             let level_slab_empty = level
@@ -172,7 +173,7 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
             }
             let rooms_before = (level.rooms.clone(), level.room_counter);
             let slabs_before = level.slabs.clone();
-            detect_level(level, &types, &language);
+            created.extend(detect_level(level, &types, &language).created);
             // Planchers liés au niveau ou aux pièces (S04.1/REQ-01, REQ-10).
             crate::slab::sync_level(level, &types);
             let Some(prev) = prev else {
@@ -203,46 +204,54 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
                 target_doc = Some(name.clone());
             }
         }
+        // Pièce coupée en deux : la nouvelle part garde l'état chauffé ou non (S19.3/REQ-05).
+        if let Some(step) = old.and_then(|o| crate::thermal::inherit(name, o, p, &created)) {
+            steps.push(step);
+            target_doc = Some(name.clone());
+        }
     }
-    // Lucarnes pendantes dont la baie a bougé avec son mur (S15.6).
-    for (doc, step) in crate::roof::follow_walls(before, after) {
-        steps.push(step);
-        target_doc = Some(doc);
-    }
-    // Appareils électriques accrochés aux murs qui ont bougé (S08.1/REQ-09).
-    for (doc, step) in crate::elec::follow_walls(before, after) {
-        steps.push(step);
-        target_doc = Some(doc);
-    }
-    // Équipements de chauffage et de ventilation accrochés aux murs (S19.1).
-    for (doc, step) in crate::hvac::follow_walls(before, after) {
-        steps.push(step);
-        target_doc = Some(doc);
-    }
-    // Objets de bibliothèque adossés aux murs qui ont bougé (S14.4/REQ-08).
-    for (doc, step) in crate::object::follow_walls(before, after) {
-        steps.push(step);
-        target_doc = Some(doc);
-    }
-    // Meubles de cuisine adossés aux murs qui ont bougé (S10.1/REQ-08).
-    for (doc, step) in crate::kitchen::follow_walls(before, after) {
-        steps.push(step);
-        target_doc = Some(doc);
-    }
-    // Désordres rattachés aux murs qui ont bougé (S24.19).
-    for (doc, step) in crate::defect::follow_walls(before, after) {
-        steps.push(step);
-        target_doc = Some(doc);
-    }
-    // Plans de travail qui suivent leurs meubles (S10.2/REQ-04).
-    for (doc, step) in crate::worktop::sync(before, after) {
-        steps.push(step);
-        target_doc = Some(doc);
-    }
-    // Électroménager encastré qui suit son meuble (S10.3).
-    for (doc, step) in crate::appliance::sync(before, after) {
-        steps.push(step);
-        target_doc = Some(doc);
+    // Annuler remet chaque élément tel qu'il était : rien ne suit un mur ou un meuble en plus.
+    if !after.undoing() {
+        // Lucarnes pendantes dont la baie a bougé avec son mur (S15.6).
+        for (doc, step) in crate::roof::follow_walls(before, after) {
+            steps.push(step);
+            target_doc = Some(doc);
+        }
+        // Appareils électriques accrochés aux murs qui ont bougé (S08.1/REQ-09).
+        for (doc, step) in crate::elec::follow_walls(before, after) {
+            steps.push(step);
+            target_doc = Some(doc);
+        }
+        // Équipements de chauffage et de ventilation accrochés aux murs (S19.1).
+        for (doc, step) in crate::hvac::follow_walls(before, after) {
+            steps.push(step);
+            target_doc = Some(doc);
+        }
+        // Objets de bibliothèque adossés aux murs qui ont bougé (S14.4/REQ-08).
+        for (doc, step) in crate::object::follow_walls(before, after) {
+            steps.push(step);
+            target_doc = Some(doc);
+        }
+        // Meubles de cuisine adossés aux murs qui ont bougé (S10.1/REQ-08).
+        for (doc, step) in crate::kitchen::follow_walls(before, after) {
+            steps.push(step);
+            target_doc = Some(doc);
+        }
+        // Désordres rattachés aux murs qui ont bougé (S24.19).
+        for (doc, step) in crate::defect::follow_walls(before, after) {
+            steps.push(step);
+            target_doc = Some(doc);
+        }
+        // Plans de travail qui suivent leurs meubles (S10.2/REQ-04).
+        for (doc, step) in crate::worktop::sync(before, after) {
+            steps.push(step);
+            target_doc = Some(doc);
+        }
+        // Électroménager encastré qui suit son meuble (S10.3).
+        for (doc, step) in crate::appliance::sync(before, after) {
+            steps.push(step);
+            target_doc = Some(doc);
+        }
     }
     // Phase active donnée aux objets créés (S16.2/REQ-02).
     for (doc, step) in crate::phase::assign(before, after) {

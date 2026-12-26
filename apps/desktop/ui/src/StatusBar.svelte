@@ -15,6 +15,12 @@
     const layout = slot ? activate(state.layout, slot, "inspector") : open(state.layout, "inspector", "right");
     await api.call("ui.layout.set", layout);
   }
+  // Éléments restés dans un doublage : le panneau Conformité les liste et propose de les reposer.
+  let offFace = $derived(state.levels?.off_face ?? 0);
+  async function showChecks() {
+    const slot = Object.entries(state.layout?.slots ?? {}).find(([, ids]) => ids.includes("checks"))?.[0];
+    await api.call("ui.layout.set", slot ? activate(state.layout, slot, "checks") : open(state.layout, "checks", "right"));
+  }
   let s = $derived(state.status);
   const mm = (v) => Math.round(v).toLocaleString(state.lang);
 </script>
@@ -34,6 +40,11 @@
     {t("status-roof-notice", { level: n.level_name })}
   </button>
 {/each}
+{#if offFace}
+  <button type="button" class="alert" title={t("status-off-face-hint")} data-off-face-alert onclick={() => run(showChecks())}>
+    {t("status-off-face", { count: offFace })}
+  </button>
+{/if}
 {#if s.phases?.banner}<strong class="banner" data-phase-banner>{t(s.phases.banner)}</strong>{/if}
 {#if s.dropping}<strong data-dropping>{t(s.dropping)}</strong>{/if}
 <span class="spacer"></span>

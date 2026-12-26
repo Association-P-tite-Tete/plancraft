@@ -231,8 +231,16 @@ pub fn facing_deg(dir: [f64; 2]) -> f64 {
     (a + 360.0) % 360.0
 }
 
-/// Face de mur la plus proche du point `p` (celles du mur `wall_id` s'il est donné) : distance,
-/// accroche et pied de la perpendiculaire sur la face.
+/// Point de la face finie `side` du mur `w` à la position `t` : devant le doublage s'il y en a un.
+/// C'est là que se posent les appareils, les objets et les meubles.
+pub(crate) fn finished_point(w: &Wall, f: &WallFrame, side: WallSide, t: f64) -> [f64; 2] {
+    let (q, dir) = (f.at(t, f.face(side)), facing(f, side));
+    let depth = lining_depth(w, side, t);
+    [q[0] + dir[0] * depth, q[1] + dir[1] * depth]
+}
+
+/// Face de mur la plus proche du point `p` (celles du mur `wall_id` s'il est donné), doublage
+/// compris : distance, accroche et pied de la perpendiculaire sur la face finie.
 pub fn nearest_face(
     level: &Level,
     types: &[WallType],
@@ -250,7 +258,10 @@ pub fn nearest_face(
         let t_raw = dx * f.d[0] + dy * f.d[1];
         let s = dx * f.n[0] + dy * f.n[1];
         let t = t_raw.clamp(0.0, w.length());
-        for (side, o) in [(WallSide::Right, f.lo), (WallSide::Left, f.hi)] {
+        for (side, o) in [
+            (WallSide::Right, f.lo - lining_depth(w, WallSide::Right, t)),
+            (WallSide::Left, f.hi + lining_depth(w, WallSide::Left, t)),
+        ] {
             let dist = (t_raw - t).hypot(s - o);
             if best.as_ref().is_none_or(|b| dist < b.0) {
                 let anchor = ElecAnchor {
@@ -333,14 +344,14 @@ pub(crate) fn lining_depth(w: &Wall, side: WallSide, t: f64) -> f64 {
 }
 
 /// Pièce qui contient l'appareil (REQ-08) ; un appareil accroché se cherche juste devant sa
-/// face, doublage compris.
+/// face.
 pub fn room_of(level: &Level, types: &[WallType], d: &ElecDevice) -> Option<ProjectId> {
     let (p, dir) = placement(level, types, d);
     let probe = match &d.wall {
         Some(a) => {
-            let wall = level.walls.iter().find(|w| w.id == a.wall_id);
-            let depth = ROOM_PROBE + wall.map_or(0.0, |w| lining_depth(w, a.side, a.offset));
-            [p[0] + dir[0] * depth, p[1] + dir[1] * depth]
+            // Depuis la face actuelle : un appareil resté dans l'isolant garde sa pièce.
+            let q = anchored_point(level, types, a).unwrap_or(p);
+            [q[0] + dir[0] * ROOM_PROBE, q[1] + dir[1] * ROOM_PROBE]
         }
         None => p,
     };
@@ -353,10 +364,32 @@ pub fn room_of(level: &Level, types: &[WallType], d: &ElecDevice) -> Option<Proj
 
 /// Point de pose d'un appareil accroché, d'après la position actuelle de son mur ; `None` si le
 /// mur a disparu.
-fn anchored_point(level: &Level, types: &[WallType], a: &ElecAnchor) -> Option<[f64; 2]> {
+pub(crate) fn anchored_point(
+    level: &Level,
+    types: &[WallType],
+    a: &ElecAnchor,
+) -> Option<[f64; 2]> {
     let w = level.walls.iter().find(|w| w.id == a.wall_id)?;
     let f = WallFrame::of(w, types);
-    Some(f.at(a.offset.clamp(0.0, w.length()), f.face(a.side)))
+    Some(finished_point(
+        w,
+        &f,
+        a.side,
+        a.offset.clamp(0.0, w.length()),
+    ))
+}
+
+/// Le mur de l'accroche a-t-il changé ou disparu depuis `prev` ? Un élément dont le mur n'a pas
+/// bougé garde sa place, même si un autre mur du niveau change.
+pub(crate) fn wall_changed(
+    prev: Option<&Level>,
+    level: &Level,
+    types_changed: bool,
+    a: &ElecAnchor,
+) -> bool {
+    let of = |l: &'_ Level| l.walls.iter().find(|w| w.id == a.wall_id).cloned();
+    let now = of(level);
+    types_changed || now.is_none() || prev.is_none_or(|pl| of(pl) != now)
 }
 
 /// Suite de toute commande modifiante (REQ-09) : les appareils accrochés aux murs qui ont bougé
@@ -380,7 +413,6 @@ pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, I
                 continue;
             }
             let prev = old.and_then(|o| o.levels.iter().find(|l| l.id == level.id));
-            let walls_moved = prev.is_none_or(|pl| types_changed || pl.walls != level.walls);
             let mut devices = level.electrical_devices.clone();
             for d in devices.iter_mut() {
                 if entry(d.kind).mounting == Mounting::Ceiling {
@@ -391,7 +423,7 @@ pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, I
                     continue;
                 }
                 let Some(a) = &d.wall else { continue };
-                if !walls_moved {
+                if !wall_changed(prev, level, types_changed, a) {
                     continue;
                 }
                 match anchored_point(level, &types, a) {
@@ -595,7 +627,7 @@ pub struct PlaceOutput {
     /// Pied de la ligne d'attache sur la face proposée (`snap: suggested`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub suggested_point: Option<[f64; 2]>,
-    /// Point posé (sur la face du mur pour un appareil accroché).
+    /// Point posé (sur la face finie du mur, doublage compris, pour un appareil accroché).
     pub point: [f64; 2],
     /// Hauteur de pose en mm (au plafond : plafond au point, moins la suspension).
     pub height: f64,

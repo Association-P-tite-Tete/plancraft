@@ -263,6 +263,9 @@
   "v74": [
    "levels[].roofs[].dormers[].opening_id",
    "levels[].roofs[].dormers[].placement"
+  ],
+  "v75": [
+   "thermal"
   ]
  },
  "exempt": {

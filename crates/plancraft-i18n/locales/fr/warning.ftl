@@ -1,6 +1,7 @@
 # Catalogue français (langue source), domaine « warning ». Format Fluent : clé = texte, variables { $nom }.
 
 warning-asset-missing = Une ressource du projet est absente du fichier : { $asset_id }.
+warning-poses-off-face = Éléments à reposer contre leur mur : { $count }. Voyez le panneau Conformité, ou lancez lining.refit.
 warning-recovery-available = Une sauvegarde de récupération plus récente que le fichier existe ({ $at }).
 warning-autosave-failed = La sauvegarde de récupération n'a pas pu être écrite : { $detail }.
 warning-archive-failed = La version précédente n'a pas pu être archivée : { $detail }.
@@ -40,3 +41,9 @@ warning-room-usage-undefined = Usage non défini : { $rooms }. Seul le minimum c
 warning-bathroom-zones-unchecked = { $rooms } : les distances autour de la douche et de la baignoire ne sont pas contrôlées. Vérifiez l'emplacement des appareils proposés.
 warning-insufficient-wall-space = Pas assez de mur libre dans « { $room } » : seuls les appareils qui tiennent ont été posés.
 warning-elec-rule-missing = Aucune règle « { $rule_id } » pour le pays du projet.
+warning-thermal-data-missing = Donnée thermique manquante : une couche sans λ ni R, une toiture sans couches, ou une menuiserie sans Uw.
+warning-thermal-indicative = Rapport indicatif : les ponts thermiques ne sont pas comptés. Il ne remplace ni une étude thermique ni un DPE.
+warning-thermal-surface-unverified = Les résistances superficielles comprises dans R et U n'ont pas encore été vérifiées sur le texte officiel.
+warning-thermal-room-open = La pièce « { $name } » n'a plus tous ses murs, après une démolition ou un effacement : elle est comptée comme l'extérieur. Si elle est conservée, dessinez les murs qui la ferment.
+warning-thermal-room-unclosed = La pièce « { $name } » n'est pas fermée par des murs : elle est comptée avec son dernier contour. Fermez ses murs pour un bilan juste ; si elle n'existe plus, ce contour fausse le bilan.
+warning-thermal-resistance-thickness = La résistance de « { $material_id } » est donnée sans épaisseur et sert à des couches d'épaisseurs différentes : précisez l'épaisseur, ou donnez λ.

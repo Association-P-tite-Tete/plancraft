@@ -232,10 +232,6 @@ fn bay_wall(level: &Level, id: ProjectId) -> Option<(&plancraft_model::Wall, f64
 /// l'étape d'annulation qui remet les toitures d'avant.
 pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, Inverse)> {
     let mut steps = Vec::new();
-    // Une annulation remet les toitures elle-même.
-    if after.undoing() {
-        return steps;
-    }
     for (name, doc) in after.docs.iter_mut() {
         let Some(old) = before.docs.get(name).map(|d| &d.project) else {
             continue;
