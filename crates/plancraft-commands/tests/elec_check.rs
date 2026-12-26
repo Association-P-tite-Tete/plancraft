@@ -638,3 +638,18 @@ fn niveau_inconnu_et_lecture_seule() {
     t.run("elec.check", json!({"level_id": l0}));
     assert_eq!(t.ws.docs[&t.doc].project, before);
 }
+
+/// Un toit ou un vide dessiné comme un niveau n'est pas une pièce à équiper.
+#[test]
+fn espace_sans_hauteur() {
+    let mut t = T::new();
+    t.room(0.0, 3500.0, 3000.0, "bedroom");
+    t.place("socket", [1000.0, 0.0]);
+    assert!(gap(&t.check(), "sockets").is_some());
+    let l0 = t.l0.clone();
+    t.run(
+        "level.update",
+        json!({"level_id": l0, "storey_height": 500}),
+    );
+    assert_eq!(t.check()["findings"], json!([]));
+}

@@ -46,6 +46,10 @@ pub const WORKTOP_SOCKET_HEIGHTS: std::ops::Range<f64> = 1000.0..1800.0;
 /// une protection de tête.
 const RCD_SENSITIVITY_MA: u32 = 30;
 
+/// Hauteur sous plafond, en mm, sous laquelle un espace n'est pas une pièce à équiper (toit dessiné
+/// comme un niveau, vide technique). Repère de dessin, pas une exigence.
+const ROOM_MIN_HEIGHT: f64 = 1000.0;
+
 /// Recherche de la pièce d'un tableau posé sur la face d'un mur, en mm.
 const PANEL_PROBE: f64 = 150.0;
 
@@ -322,8 +326,14 @@ fn open_kitchen(level: &Level, room: &Room) -> bool {
             .any(|c| plancraft_geom::ceiling::contains(&room.polygon, c.point))
 }
 
-pub(crate) fn room_needs(r: &Resolved<'_>, level: &Level, room: &Room) -> RoomNeeds {
+pub(crate) fn room_needs(r: &Resolved<'_>, p: &Project, level: &Level, room: &Room) -> RoomNeeds {
     use RoomUsage::*;
+    let flat = plancraft_model::clear_height(level, &p.levels);
+    let (_, top) =
+        plancraft_geom::ceiling::height_range(&room.polygon, room.ceiling.as_ref(), flat);
+    if top < ROOM_MIN_HEIGHT {
+        return RoomNeeds::default();
+    }
     let area = plancraft_geom::slabs::area(&room.polygon) / 1e6;
     let need =
         |key: &str, severity: Severity| r.number(key).map(|required| Need { required, severity });
@@ -449,7 +459,7 @@ pub(crate) fn room_count<'a>(
 fn check_rooms(p: &Project, levels: &[&Level], r: &Resolved<'_>, rep: &mut Report) {
     for level in levels {
         for room in &level.rooms {
-            let needs = room_needs(r, level, room);
+            let needs = room_needs(r, p, level, room);
             let count = room_count(p, level, room, r);
             for (key, need, found) in [
                 ("sockets", needs.sockets, count.sockets),
@@ -568,7 +578,7 @@ fn check_dedicated(
             let sum = |v: &mut dyn Iterator<Item = &ElecDevice>| -> f64 {
                 v.map(|d| socket_count(rooms, d.quantity)).sum()
             };
-            let need = room_needs(rooms, level, room)
+            let need = room_needs(rooms, p, level, room)
                 .sockets
                 .map_or(0.0, |n| n.required)
                 .min(sum(&mut sockets.iter().copied()));
