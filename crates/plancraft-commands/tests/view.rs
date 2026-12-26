@@ -123,6 +123,41 @@ fn req01_niveau_actif_et_annulation() {
     assert_eq!(e.code, "level_not_found");
 }
 
+/// #649 : montrer un autre niveau ne touche ni au projet ni à l'historique.
+#[test]
+fn niveau_montre_sans_historique() {
+    let mut t = T::new();
+    let level = |t: &mut T, name: &str| {
+        t.ok(
+            "level.create",
+            json!({"name": name, "kind": "storey", "storey_height": 2700, "floor_thickness": 200}),
+        )["level_id"]
+            .clone()
+    };
+    let r1 = level(&mut t, "R+1");
+    level(&mut t, "R+2");
+    t.ok("history.undo", json!({}));
+    let before = t.ok("history.list", json!({}));
+    t.ok("view.show_level", json!({"level_id": r1}));
+    assert_eq!(t.get()["level_id"], r1);
+    assert_eq!(t.ok("history.list", json!({})), before);
+    // L'opération annulée se rétablit encore, et le niveau montré reste.
+    t.ok("history.redo", json!({}));
+    let names = t.ok("level.list", json!({}))["levels"].to_string();
+    assert!(names.contains("R+2"), "{names}");
+    assert_eq!(t.get()["level_id"], r1);
+    // Sans niveau : le plan de toiture, que ce projet n'a pas.
+    let e = t.run("view.show_level", json!({})).unwrap_err();
+    assert_eq!(e.code, "roof_not_found");
+    let e = t
+        .run(
+            "view.show_level",
+            json!({"level_id": "01a24f84-4c00-7000-8000-0000000000ff"}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "level_not_found");
+}
+
 #[test]
 fn req02_req05_echelle_et_zoom_papier() {
     // Mur de 200 mm au 1:50, zoom 100 % : 4 mm à l'écran.

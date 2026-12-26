@@ -7,14 +7,19 @@
   import { barValues, drawn, pictured } from "../../../../shared/ui/roof/roof.js";
   import { api } from "../lib/api.js";
   import ReplaceAll from "../ReplaceAll.svelte";
+  import { noticeLines } from "../../../../shared/ui/levels/levels.js";
   let { state: app, t, run } = $props();
   let bar = $derived(app.status.command_bar);
   let form = $derived(app.inspector);
   let rest = $derived(form && { ...form, fields: form.fields.filter((f) => !pictured(form.command).includes(f.name)) });
+  let notice = $derived(app.levels?.roof?.notices?.find((n) => n.roof_id === app.inspector?.object_id));
 </script>
 
 <section class="inspector" aria-label={t("inspector-title")}>
   <h2>{t("inspector-title")}</h2>
+  {#each noticeLines(app.selection_count === 1 ? notice : null) as key (key)}
+    <p class="notice" data-roof-notice={key}>{t(key)}</p>
+  {/each}
   {#if drawn(bar)}
     <!-- Outil Lucarne ou Fenêtre de toit actif (S15.10) : ce que posera le prochain clic. -->
     {#key bar.command}
@@ -32,3 +37,7 @@
   {/if}
   <ReplaceAll options={app.replace} {t} {run} />
 </section>
+
+<style>
+  .notice { margin: 0 0 8px; padding: 6px 8px; border-left: 3px solid var(--warn); background: var(--paper); }
+</style>
