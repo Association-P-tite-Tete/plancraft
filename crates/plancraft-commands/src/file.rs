@@ -104,10 +104,11 @@ pub(crate) fn load_document(bytes: &[u8], label: &str) -> Result<Loaded, Command
             .param("path", label.to_owned())
             .param("detail", detail)
     };
-    let opened = read_archive(bytes).map_err(|e| match e {
+    let mut opened = read_archive(bytes).map_err(|e| match e {
         ArchiveError::Corrupted(detail) => corrupted(detail),
         ArchiveError::Format(f) => format_error(f),
     })?;
+    crate::object::pose_on_linings(&mut opened.project);
     let warnings = opened
         .missing_assets
         .iter()

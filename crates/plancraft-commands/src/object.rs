@@ -79,6 +79,46 @@ pub(crate) fn on_face(
     ))
 }
 
+/// Remet sur la face finie les appareils électriques et les objets adossés aux murs retenus par
+/// `keep`. Un élément dont le mur manque reste en place ; les meubles de cuisine aussi, car leur
+/// plan de travail ne se recalcule que dans une commande.
+pub(crate) fn follow_faces(
+    level: &mut Level,
+    types: &[WallType],
+    keep: impl Fn(&plancraft_model::Wall) -> bool,
+) {
+    let kept: std::collections::HashSet<ProjectId> = level
+        .walls
+        .iter()
+        .filter(|w| keep(w))
+        .map(|w| w.id)
+        .collect();
+    let on = |a: &Option<ElecAnchor>| a.as_ref().filter(|a| kept.contains(&a.wall_id)).cloned();
+    let mut devices = std::mem::take(&mut level.electrical_devices);
+    for d in &mut devices {
+        if let Some(q) = on(&d.wall).and_then(|a| crate::elec::anchored_point(level, types, &a)) {
+            d.point = q;
+        }
+    }
+    level.electrical_devices = devices;
+    let mut objects = std::mem::take(&mut level.objects);
+    for o in &mut objects {
+        if let Some((c, _)) = on(&o.wall).and_then(|a| on_face(level, types, &a, o.size[1])) {
+            o.point = c;
+        }
+    }
+    level.objects = objects;
+}
+
+/// Projet lu d'un fichier : avant la face finie, la pose ignorait les doublages. Ce qui s'adosse à
+/// un mur doublé revient devant la plaque.
+pub(crate) fn pose_on_linings(p: &mut plancraft_model::Project) {
+    let types = p.wall_types.clone();
+    for level in &mut p.levels {
+        follow_faces(level, &types, |w| !w.linings.is_empty());
+    }
+}
+
 /// Accroche au mur d'un objet de centre voulu `point` (REQ-08) : au mur `wall_id` s'il est
 /// donné, sinon à la face la plus proche si le dos de l'objet en est à moins de
 /// [`SNAP_ATTACH_DISTANCE`]. Rend l'accroche, le centre et l'orientation.

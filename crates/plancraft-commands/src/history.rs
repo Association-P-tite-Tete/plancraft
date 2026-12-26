@@ -272,7 +272,8 @@ impl History {
         let Some(base) = base else {
             return Ok(Self::new(current.clone()));
         };
-        let base = read_project(base).map_err(|e| format!("{HISTORY_BASE_FILE} : {e:?}"))?;
+        let mut base = read_project(base).map_err(|e| format!("{HISTORY_BASE_FILE} : {e:?}"))?;
+        crate::object::pose_on_linings(&mut base);
         let ops = parse_jsonl(jsonl.unwrap_or_default())?;
         let cursor = ops.iter().take_while(|o| !o.undone).count();
         if ops[cursor..].iter().any(|o| !o.undone) {

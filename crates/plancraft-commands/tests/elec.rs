@@ -3,11 +3,18 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
-use plancraft_commands::{registry, CommandError, Env, Registry, Workspace};
+use plancraft_commands::{registry, CommandError, Env, IoError, Registry, Workspace};
 use serde_json::{json, Value};
 
 struct TestEnv(AtomicU64);
 impl Env for TestEnv {
+    fn read_file(&self, path: &str) -> Result<Vec<u8>, IoError> {
+        std::fs::read(path).map_err(|e| IoError {
+            code: "io_error",
+            path: path.to_owned(),
+            detail: e.to_string(),
+        })
+    }
     fn now_millis(&self) -> i64 {
         1_796_651_100_000
     }
@@ -698,7 +705,7 @@ fn mur_double() {
     let v =
         plancraft_commands::phase::visible_project(&p, Some(plancraft_model::ViewPhase::Existing));
     assert!(v.levels[0].walls.iter().all(|w| w.linings.is_empty()));
-    assert!(near(backs(&t, &v), 0.0));
+    assert!(near([backs(&t, &v)[0], 0.0], 0.0));
     assert_eq!(v.levels[0].electrical_devices[0].point, [1000.0, 0.0]);
 
     t.run("lining.delete", json!({"lining_id": lining}));
@@ -706,4 +713,36 @@ fn mur_double() {
     assert!(near(backs(&t, &project(&t)), 0.0));
     t.run("history.undo", json!({}));
     assert!(close(&t.device(&before)["point"], 1000.0, 112.5));
+}
+
+/// Projet enregistré quand la pose ignorait les doublages : la prise dans l'isolant revient devant
+/// la plaque à l'ouverture, et sa pièce est trouvée.
+#[test]
+fn mur_double_ancien_fichier() {
+    let mut t = T::new();
+    let bottom = t.bottom.clone();
+    t.place("socket", [1000.0, 50.0]);
+    t.run(
+        "lining.create",
+        json!({"wall_id": bottom, "side": "left", "mode": "glued", "insulation": 100, "board": 12.5}),
+    );
+    let mut p = t.ws.docs[&t.doc].project.clone();
+    p.levels[0].electrical_devices[0].point = [1000.0, 0.0];
+    let bytes = plancraft_model::write_archive(
+        &p,
+        &Default::default(),
+        &Default::default(),
+        "essai",
+        plancraft_model::Timestamp("2026-12-07T10:25:00Z".into()),
+    );
+    let path = std::env::temp_dir().join(format!("mur-double-{}.plancraft", std::process::id()));
+    std::fs::write(&path, bytes).unwrap();
+    let out = t
+        .reg
+        .execute("project.open", json!({"path": path}), &mut t.ws);
+    std::fs::remove_file(&path).unwrap();
+    t.doc = out.unwrap().output["doc"].as_str().unwrap().to_owned();
+    let d = t.devices(json!({})).remove(0);
+    assert!(close(&d["point"], 1000.0, 112.5), "{d}");
+    assert_eq!(d["room_id"], json!(t.living));
 }

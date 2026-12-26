@@ -597,48 +597,10 @@ pub fn visible_project(p: &Project, phase: Option<ViewPhase>) -> std::borrow::Co
                 .iter()
                 .any(|o| o.id == w.id && o.linings.len() != w.linings.len())
         }) {
-            follow_faces(level, &types);
+            crate::object::follow_faces(level, &types, |_| true);
         }
     }
     std::borrow::Cow::Owned(v)
-}
-
-/// Remet sur la face visible ce qui s'adosse à un mur dont un doublage n'est pas montré : une prise
-/// existante revient sur le mur nu dans la vue d'avant travaux.
-fn follow_faces(level: &mut plancraft_model::Level, types: &[plancraft_model::WallType]) {
-    let mut devices = std::mem::take(&mut level.electrical_devices);
-    for d in &mut devices {
-        if let Some(q) = d
-            .wall
-            .as_ref()
-            .and_then(|a| crate::elec::anchored_point(level, types, a))
-        {
-            d.point = q;
-        }
-    }
-    level.electrical_devices = devices;
-    let mut objects = std::mem::take(&mut level.objects);
-    for o in &mut objects {
-        if let Some((c, _)) = o
-            .wall
-            .as_ref()
-            .and_then(|a| crate::object::on_face(level, types, a, o.size[1]))
-        {
-            o.point = c;
-        }
-    }
-    level.objects = objects;
-    let mut cabinets = std::mem::take(&mut level.cabinets);
-    for c in &mut cabinets {
-        if let Some((q, _)) = c
-            .wall
-            .as_ref()
-            .and_then(|a| crate::object::on_face(level, types, a, c.depth))
-        {
-            c.point = q;
-        }
-    }
-    level.cabinets = cabinets;
 }
 
 /// État d'un objet dans une vue de phase ; `None` : objet sans phase (pièce, cote…).
