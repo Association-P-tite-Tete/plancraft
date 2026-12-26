@@ -225,13 +225,28 @@ pub fn plan_frame(
     let input = plan_input(doc, view_id, viewport);
     let viewport = [viewport[0].max(1), viewport[1].max(1)];
     let d = plan_drawing_as_set(ws, &input, viewport)?;
-    let image = renderer.render_full(&d.scene, &d.view, d.level, d.ghost, &d.underlays);
+    let image = renderer.render_still(&d.scene, &d.view, d.level, d.ghost, &d.underlays);
     Ok(PlanFrame {
         image,
         view: d.view,
         level: d.level,
         scene: d.scene,
     })
+}
+
+/// Image de la vue 3D `view_id` du document, la même que `view.render`, sans passer par un PNG :
+/// l'écran la redessine à chaque pas du curseur du soleil (#674).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn view3d_image(
+    renderer: &mut PlanRenderer,
+    ws: &Workspace,
+    doc: &str,
+    view_id: &str,
+    viewport: [u32; 2],
+) -> Result<Image, CommandError> {
+    let d = ws.doc(doc)?;
+    let view = plancraft_commands::view3d::view3d(ws, doc, view_id)?;
+    Ok(renderer.render_3d_assets(&d.project, view, &d.assets, viewport))
 }
 
 /// Dessine la vue plan `view_id` du document dans le canevas du navigateur (S14.2/REQ-05) ;
@@ -457,6 +472,57 @@ pub fn draw_disc(img: &mut Image, c: [f64; 2], r: f64, rgba: [u8; 4]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #674 : seules les étiquettes montrées sont placées, celles du niveau fantôme comprises.
+    #[test]
+    fn etiquettes_du_niveau_et_de_son_fantome() {
+        let reg = crate::command::registry();
+        let env = std::sync::Arc::new(plancraft_commands::SystemEnv::default());
+        let mut ws = plancraft_commands::Workspace::new(env);
+        let mut run = |name: &str, input: serde_json::Value| {
+            reg.execute(name, input, &mut ws)
+                .unwrap_or_else(|e| panic!("{name} : {e:?}"))
+                .output
+        };
+        let doc = run("sample.open", serde_json::json!({"sample": "townhouse"}))["doc"].clone();
+        run(
+            "view.set_ghost_level",
+            serde_json::json!({"doc": doc, "view_id": "plan", "ghost_level_id": "below"}),
+        );
+        let doc = doc.as_str().unwrap().to_owned();
+        let p = ws.docs[&doc].project.clone();
+        let named = |name: &str| p.levels.iter().find(|l| l.name == name).unwrap();
+        let (etage, rdc) = (named("Étage"), named("Rez-de-chaussée"));
+        let input = serde_json::json!({"doc": doc, "view_id": "plan", "level_id": etage.id});
+        reg.execute("view.show_level", input, &mut ws).unwrap();
+        let f =
+            plan_drawing_as_set(&ws, &plan_input(&doc, "plan", [900, 700]), [900, 700]).unwrap();
+        assert_eq!(f.level, Some(etage.id));
+        // Les cotes d'une pièce portent aussi son identifiant : sa surface est dans l'étiquette.
+        let labelled = |level: ProjectId, room: &plancraft_model::Room| {
+            f.scene.items.iter().any(|i| {
+                let area = i.text.as_deref().is_some_and(|t| t.ends_with(" m²"));
+                area && i.level_id == level && i.object_id == room.id
+            })
+        };
+        for l in [etage, rdc] {
+            assert!(!l.rooms.is_empty());
+            for room in &l.rooms {
+                assert!(labelled(l.id, room), "{} : {}", l.name, room.name);
+            }
+        }
+        for l in p
+            .levels
+            .iter()
+            .filter(|l| ![etage.id, rdc.id].contains(&l.id))
+        {
+            assert!(
+                l.rooms.iter().all(|room| !labelled(l.id, room)),
+                "{}",
+                l.name
+            );
+        }
+    }
 
     #[test]
     fn tirete_continu_d_un_segment_a_l_autre() {

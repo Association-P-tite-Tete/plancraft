@@ -141,6 +141,7 @@ fn req09_budgets_de_trame_et_de_wasm() {
         plan: stats(plan),
         view3d: stats(d3),
         sun: Some(stats(100.0)),
+        sun_step: Some(stats(100.0)),
     };
     let mut r = report(100.0);
     r.frames = Some(frames(false, 8.0, 16.0));
@@ -150,8 +151,12 @@ fn req09_budgets_de_trame_et_de_wasm() {
     // Ombres de l'heure choisie : 100 ms (S24.24/REQ-06).
     let mut slow = frames(false, 8.0, 16.0);
     slow.sun = Some(stats(101.0));
-    r.frames = Some(slow);
+    r.frames = Some(slow.clone());
     assert_eq!(r.check(None).failures.len(), 1);
+    // Et pour le pas entier du curseur (#674).
+    slow.sun_step = Some(stats(101.0));
+    r.frames = Some(slow);
+    assert_eq!(r.check(None).failures.len(), 2);
     // Adaptateur logiciel : signalé, sans échec.
     r.frames = Some(frames(true, 90.0, 170.0));
     let v = r.check(None);
