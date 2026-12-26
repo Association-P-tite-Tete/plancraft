@@ -204,6 +204,11 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
             }
         }
     }
+    // Lucarnes pendantes dont la baie a bougé avec son mur (S15.6).
+    for (doc, step) in crate::roof::follow_walls(before, after) {
+        steps.push(step);
+        target_doc = Some(doc);
+    }
     // Appareils électriques accrochés aux murs qui ont bougé (S08.1/REQ-09).
     for (doc, step) in crate::elec::follow_walls(before, after) {
         steps.push(step);
