@@ -359,6 +359,60 @@ fn defect(d: &mut Desktop, doc: &str, level: &Value, at: [f64; 2]) -> Value {
     d.execute("defect.list", json!({ "doc": doc })).unwrap()["defects"][0].clone()
 }
 
+/// Champ de texte vidé dans les propriétés : effacé là où la commande le permet, refusé avec un
+/// message sinon ; jamais sans effet ni sans mot.
+#[test]
+fn champ_vide_efface_ou_refuse() {
+    let _g = gpu();
+    let dir = Dir::new("champ-vide");
+    let (mut d, doc, level) = app(&dir);
+    let found = defect(&mut d, &doc, &level, [2000.0, 60.0]);
+    assert!(found["wall_id"].is_string(), "{found}");
+    let read = |d: &mut Desktop| {
+        d.execute("defect.list", json!({ "doc": doc })).unwrap()["defects"][0].clone()
+    };
+    d.set_property("comment", json!("Fissure")).unwrap();
+    assert_eq!(read(&mut d)["comment"], "Fissure");
+    d.set_property("comment", json!("")).unwrap();
+    let now = read(&mut d);
+    assert_eq!(now["comment"].as_str().unwrap_or_default(), "", "{now}");
+    d.set_property("wall_id", json!("")).unwrap();
+    assert!(read(&mut d)["wall_id"].is_null());
+
+    let select = |d: &mut Desktop, id: &Value| {
+        let sel = json!({ "doc": doc, "object_ids": [id] });
+        d.execute("selection.set", sel).unwrap();
+    };
+    let get = |d: &mut Desktop, id: &Value| {
+        let o = json!({ "doc": doc, "object_id": id });
+        d.execute("object.get", o).unwrap()["object"]["properties"].clone()
+    };
+    let pipe = d
+        .execute(
+            "plumb.pipe.create",
+            json!({ "doc": doc, "level_id": level, "network": "waste", "diameter_mm": 40,
+                    "points": [[500, 1000, 0], [2500, 1000, 0]] }),
+        )
+        .unwrap()["pipe_id"]
+        .clone();
+    select(&mut d, &pipe);
+    d.set_property("material", json!("PVC")).unwrap();
+    assert_eq!(get(&mut d, &pipe)["material"], "PVC");
+    d.set_property("material", json!("")).unwrap();
+    let now = get(&mut d, &pipe);
+    assert_eq!(now["material"].as_str().unwrap_or_default(), "", "{now}");
+
+    let room = found["room_id"].clone();
+    select(&mut d, &room);
+    let before = get(&mut d, &room);
+    for field in ["name", "color"] {
+        let e = d.set_property(field, json!("")).unwrap_err();
+        assert_eq!(e.code, "invalid_input", "{field}");
+        assert!(!e.message.is_empty());
+    }
+    assert_eq!(get(&mut d, &room), before);
+}
+
 /// REQ-07, REQ-09, REQ-10 : repère au point cliqué, dans sa pièce, choisi et modifiable ; la vue
 /// le cadre ; l'annulation le retire.
 #[test]
