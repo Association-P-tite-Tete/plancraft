@@ -2115,6 +2115,8 @@ fn s15_1_toitures_par_pans_v49() {
             width: 1200.0,
             height: 1000.0,
             slope_deg: None,
+            placement: Default::default(),
+            opening_id: None,
         }],
         windows: vec![RoofWindow {
             id: ProjectId::from_u128(203),
@@ -2719,4 +2721,26 @@ fn s15_7_capucine_v72() {
     );
     let v71 = json!({"levels": []});
     assert_eq!(plancraft_model::v71_to_v72(v71.clone()).unwrap(), v71);
+}
+
+/// S15.6 : pose et baie d'une lucarne pendante (format v73), relues à l'identique ; un fichier v72
+/// n'a rien à réécrire, et une lucarne posée sur le toit n'écrit rien de plus.
+#[test]
+fn s15_6_lucarne_pendante_v73() {
+    use plancraft_model::{Dormer, DormerPlacement};
+    let old = json!({
+        "id": "01a24f84-4c00-7000-8000-000000000001", "plane": 0, "kind": "gable",
+        "position": [1000.0, 0.0], "width": 1200.0, "height": 900.0,
+    });
+    let d: Dormer = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!((d.placement, d.opening_id), (DormerPlacement::Roof, None));
+    assert_eq!(serde_json::to_value(&d).unwrap(), old);
+    let mut new = old;
+    new["placement"] = json!("hanging");
+    new["opening_id"] = json!("01a24f84-4c00-7000-8000-000000000002");
+    let d: Dormer = serde_json::from_value(new.clone()).unwrap();
+    assert_eq!(d.placement, DormerPlacement::Hanging);
+    assert_eq!(serde_json::to_value(&d).unwrap(), new);
+    let v72 = json!({"levels": []});
+    assert_eq!(plancraft_model::v72_to_v73(v72.clone()).unwrap(), v72);
 }

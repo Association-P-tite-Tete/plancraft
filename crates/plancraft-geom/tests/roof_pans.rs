@@ -225,6 +225,8 @@ fn dormer(kind: DormerKind, plane: u32, at: Point, w: f64, h: f64) -> Dormer {
         width: w,
         height: h,
         slope_deg: None,
+        placement: Default::default(),
+        opening_id: None,
     }
 }
 

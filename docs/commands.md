@@ -2619,6 +2619,12 @@ plus de vitrage propre dès que la baie y monte de 5 cm. Le débord, l'égout, l
 sablière s'arrêtent de part et d'autre du mur qui porte la baie ; ce mur doit monter au moins
 jusqu'au haut de celle-ci. Si la lucarne est en retrait, le pan continue entre le mur et elle.
 
+`placement: "hanging"` fait tout cela en une commande (S15.6) : la façade se met au nu extérieur du
+mur de façade et y reste si le mur bouge ; le mur monte jusqu'à la lucarne sur la largeur de
+celle-ci, sans que sa hauteur enregistrée change ; il est compté dans les métrés de mur. La baie
+(`bay`) est une vraie ouverture du mur : elle se règle par `opening.update`, suit la lucarne et
+disparaît avec elle.
+
 | Commande | Nature | Résumé |
 | --- | --- | --- |
 | `dormer.create` | write | Crée une lucarne (jacobine, capucine, rampante ou chien-assis) qui perce un pan de toiture. |
@@ -2629,18 +2635,20 @@ jusqu'au haut de celle-ci. Si la lucarne est en retrait, le pan continue entre l
 
 **write** : Crée une lucarne (jacobine, capucine, rampante ou chien-assis) qui perce un pan de toiture.
 
-- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse"|"hip", position: [x, y], width_mm, height_mm, slope_deg?, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse), `hip` capucine (deux versants et une croupe au-dessus de la façade, 45°, comptée dans les métrés de couverture) ; sortie `{dormer_id}` ; inverse : `roof.restore`
-- Erreurs : `doc_not_found`, `roof_not_found`, `dormer_out_of_plane` (emprise hors du pan ou toit qui ne rejoint pas le pan), `invalid_slope`, `no_exterior_walls`, `invalid_input`
+- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse"|"hip", position: [x, y], width_mm, height_mm, slope_deg?, placement?: "roof"|"hanging", bay?: {kind: "window"|"door", width_mm, height_mm, sill_mm?, opening_id?}, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse), `hip` capucine (deux versants et une croupe au-dessus de la façade, 45°, comptée dans les métrés de couverture) ; sortie `{dormer_id, opening_id?}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `roof_not_found`, `dormer_out_of_plane` (emprise hors du pan ou toit qui ne rejoint pas le pan), `facade_wall_not_found` (aucun mur de façade sous la lucarne pendante), `bay_out_of_dormer` (baie plus large ou plus haute que la lucarne), `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
 - Story : S15.1
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `bay` | BayInput ou `null` | non | Baie d'une lucarne pendante, créée dans le mur, au milieu de la lucarne. |
 | `doc` | texte | oui | Document visé. |
 | `dormer_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
 | `height_mm` | nombre | oui | Hauteur de la façade au-dessus du pan, en mm. |
 | `kind` | `gable`, `shed`, `reverse`, `hip` | oui | `gable` (jacobine), `shed` (rampante), `reverse` (chien-assis) ou `hip` (capucine). |
+| `placement` | `roof`, `hanging` ou `null` | non | `roof` (défaut) : façade posée sur le pan, à `position`. `hanging` : lucarne pendante, sa façade se met au nu extérieur du mur de façade, qui monte jusqu'à elle. |
 | `plane_id` | entier (min 0) | oui | Numéro du côté qui porte le pan percé. |
 | `position` | tableau de nombre | oui | Milieu du pied de la façade, en plan `[x, y]`. |
 | `roof_id` | texte | oui |  |
@@ -2652,8 +2660,9 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `dormer_id` | texte | oui |  |
+| `opening_id` | texte ou `null` | non | Baie créée dans le mur avec une lucarne pendante. |
 
-Erreurs : `command_not_found`, `doc_not_found`, `dormer_out_of_plane`, `invalid_input`, `invalid_slope`, `no_exterior_walls`, `roof_not_found`.
+Erreurs : `bay_out_of_dormer`, `command_not_found`, `doc_not_found`, `dormer_out_of_plane`, `facade_wall_not_found`, `invalid_input`, `invalid_slope`, `no_exterior_walls`, `opening_out_of_wall`, `opening_overlap`, `roof_not_found`.
 
 Schéma : [`commands/dormer.create.schema.json`](commands/dormer.create.schema.json)
 
@@ -2684,8 +2693,8 @@ Schéma : [`commands/dormer.delete.schema.json`](commands/dormer.delete.schema.j
 
 **write** : Modifie une lucarne : pan, type, position, largeur, hauteur, pente de son toit.
 
-- En bref : entrée `{doc, dormer_id, plane_id?, kind?, position?, width_mm?, height_mm?, slope_deg?}` ; sortie `{dormer_id}` ; inverse : `roof.restore`
-- Erreurs : `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
+- En bref : entrée `{doc, dormer_id, plane_id?, kind?, position?, width_mm?, height_mm?, slope_deg?, placement?}` ; `placement: "roof"` retire du mur la baie d'une lucarne pendante ; sortie `{dormer_id}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `facade_wall_not_found`, `bay_out_of_dormer`, `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
 - Story : S15.1
 
 Entrée :
@@ -2696,6 +2705,7 @@ Entrée :
 | `dormer_id` | texte | oui |  |
 | `height_mm` | nombre ou `null` | non |  |
 | `kind` | `gable`, `shed`, `reverse`, `hip` ou `null` | non |  |
+| `placement` | `roof`, `hanging` ou `null` | non | `hanging` : la rend pendante. `roof` : la pose sur le pan ; la baie créée avec elle est retirée du mur. |
 | `plane_id` | entier ou `null` (min 0) | non |  |
 | `position` | tableau de nombre ou `null` | non |  |
 | `slope_deg` | nombre ou `null` | non |  |
@@ -2706,8 +2716,9 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `dormer_id` | texte | oui |  |
+| `opening_id` | texte ou `null` | non | Baie créée dans le mur avec une lucarne pendante. |
 
-Erreurs : `command_not_found`, `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `invalid_input`, `invalid_slope`, `no_exterior_walls`.
+Erreurs : `bay_out_of_dormer`, `command_not_found`, `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `facade_wall_not_found`, `invalid_input`, `invalid_slope`, `no_exterior_walls`, `opening_out_of_wall`, `opening_overlap`.
 
 Schéma : [`commands/dormer.update.schema.json`](commands/dormer.update.schema.json)
 
@@ -11194,7 +11205,7 @@ Schéma : [`commands/roof.plane.update.schema.json`](commands/roof.plane.update.
 
 **write** : Rétablit les toitures d'un niveau (annulation).
 
-- En bref : entrée `{doc, level_id, roofs}` ; remet les toitures du niveau telles quelles (annulation commune des commandes `roof.*`) ; sortie `{}`
+- En bref : entrée `{doc, level_id, roofs, walls?: [{wall_id, openings}]}` ; remet les toitures du niveau telles quelles, et les ouvertures des murs données dans `walls` (annulation commune des commandes `roof.*`) ; sortie `{}`
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S15.4
 
@@ -11205,6 +11216,7 @@ Entrée :
 | `doc` | texte | oui | Document visé. |
 | `level_id` | texte | oui |  |
 | `roofs` | tableau de Roof | oui | Toitures du niveau, telles quelles. |
+| `walls` | tableau de WallOpenings | non | Ouvertures des murs changées avec la toiture (baies des lucarnes pendantes, S15.6). |
 
 Sortie :
 

@@ -1,0 +1,345 @@
+//! Tests de la story S15.6 : lucarne pendante posée en une fois (tableau « Vérification »).
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+
+use plancraft_commands::{registry, CommandError, Env, Registry, Workspace};
+use plancraft_geom::roof::{level_roofs, DormerGeometry, DormerPart, RoofGeometry};
+use plancraft_model::{DormerPlacement, Level, Project, Wall};
+use serde_json::{json, Value};
+
+struct TestEnv(AtomicU64);
+impl Env for TestEnv {
+    fn now_millis(&self) -> i64 {
+        1_796_651_100_000
+    }
+    fn random_bytes(&self) -> [u8; 10] {
+        let mut b = [0u8; 10];
+        b[2..].copy_from_slice(&self.0.fetch_add(1, Ordering::SeqCst).to_be_bytes());
+        b
+    }
+}
+
+struct T {
+    reg: Registry<Workspace>,
+    ws: Workspace,
+    doc: String,
+    roof: Value,
+}
+
+impl T {
+    /// Maison 10 × 10 m (faces extérieures), deux pans à 45°, débord de 400 mm,
+    /// murs de 2,50 m.
+    fn new() -> Self {
+        let reg = registry();
+        let mut ws = Workspace::new(Arc::new(TestEnv(AtomicU64::new(1))));
+        let doc = reg
+            .execute(
+                "project.new",
+                json!({"name": "Maison", "country": "FR"}),
+                &mut ws,
+            )
+            .unwrap()
+            .output["doc"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let l0 = ws.docs[&doc].project.levels[0].id.to_string();
+        let mut t = Self {
+            reg,
+            ws,
+            doc,
+            roof: Value::Null,
+        };
+        t.run(
+            "wall.create",
+            json!({"level_id": l0, "points": [[100, 100], [9900, 100], [9900, 9900], [100, 9900]], "closed": true, "thickness": 200, "height": 2500}),
+        );
+        t.roof = t.run(
+            "roof.generate",
+            json!({"level_id": l0, "shape": "gable", "pitch_deg": 45, "ridge_direction_deg": 0, "eave_overhang": 400, "thickness": 250, "verge_overhang": 0}),
+        )["roof_id"]
+            .clone();
+        t
+    }
+    fn exec(&mut self, name: &str, mut input: Value) -> Result<Value, CommandError> {
+        input["doc"] = self.doc.clone().into();
+        self.reg
+            .execute(name, input, &mut self.ws)
+            .map(|o| o.output)
+    }
+    fn run(&mut self, name: &str, input: Value) -> Value {
+        self.exec(name, input)
+            .unwrap_or_else(|e| panic!("{name} : {e:?}"))
+    }
+}
+
+impl T {
+    fn project(&self) -> &Project {
+        &self.ws.docs[&self.doc].project
+    }
+    fn level(&self) -> &Level {
+        &self.project().levels[0]
+    }
+    fn geometry(&self) -> RoofGeometry {
+        level_roofs(self.project(), self.level()).remove(0)
+    }
+    fn create(&mut self, extra: Value) -> Result<Value, CommandError> {
+        let mut v = json!({"roof_id": self.roof, "plane_id": 0, "kind": "gable", "position": [5000, 300], "width_mm": 1200, "height_mm": 900, "placement": "hanging"});
+        for (k, x) in extra.as_object().unwrap() {
+            v[k] = x.clone();
+        }
+        self.exec("dormer.create", v)
+    }
+    /// Fenêtre de 900 mm, de 0,30 à 3,20 m : elle dépasse le mur de 0,70 m.
+    fn bay() -> Value {
+        json!({"bay": {"kind": "window", "width_mm": 900, "height_mm": 2900, "sill_mm": 300}})
+    }
+    fn wall(&self) -> &Wall {
+        &self.level().walls[0]
+    }
+}
+
+/// REQ-01, REQ-02, REQ-06 : façade au nu extérieur du mur, fenêtre centrée dans le mur, le tout
+/// annulé d'un coup, puis refait à l'identique.
+#[test]
+fn req01_req02_req06_pose_en_une_fois() {
+    let mut t = T::new();
+    let before = t.level().clone();
+    let out = t
+        .create(
+            json!({"bay": {"kind": "window", "width_mm": 900, "height_mm": 2100, "sill_mm": 300}}),
+        )
+        .unwrap();
+    let d = &t.level().roofs[0].dormers[0];
+    assert_eq!(d.placement, DormerPlacement::Hanging);
+    assert_eq!(d.position, [5000.0, 0.0]);
+    assert_eq!(out["opening_id"], d.opening_id.unwrap().to_string());
+    let o = &t.wall().openings[0];
+    assert_eq!(Some(o.id), d.opening_id);
+    assert_eq!((o.width, o.height, o.sill), (900.0, 2100.0, 300.0));
+    // Le mur part de x = 100 : axe de la baie à 5 000.
+    assert_eq!(o.offset + o.width / 2.0, 4900.0);
+    let after = t.level().clone();
+    t.run("history.undo", json!({}));
+    assert_eq!(t.level(), &before);
+    t.run("history.redo", json!({}));
+    assert_eq!(t.level(), &after);
+}
+
+/// REQ-03, REQ-04 : le mur monte jusqu'à la lucarne sur sa largeur, baie percée, sans changer sa
+/// hauteur enregistrée ni traverser un toit ; le pan s'arrête de part et d'autre.
+#[test]
+fn req03_req04_mur_raccorde() {
+    for kind in ["gable", "hip", "shed", "reverse"] {
+        let mut t = T::new();
+        t.create(json!({"kind": kind, "bay": T::bay()["bay"]}))
+            .unwrap_or_else(|e| panic!("{kind} {e:?}"));
+        assert_eq!(t.wall().height, 2500.0);
+        let g = t.geometry();
+        let (r, d) = (&g.rises[0], &g.dormers[0]);
+        assert_eq!(r.wall_id, t.wall().id);
+        assert_eq!(r.span(), [4300.0, 5500.0], "{kind}");
+        assert_eq!(r.base, 2500.0);
+        assert!(d.breaks_eave());
+        // Pas de second vitrage : la fenêtre du mur est la baie.
+        assert!(d.faces.iter().all(|(k, _)| *k != DormerPart::Glass));
+        // Morceaux du mur : autour de la baie, du haut du mur au toit de la lucarne.
+        let area = |p: &[[f64; 2]]| plancraft_geom::signed_area(p).abs();
+        let whole = area(&r.outline);
+        let pieces: f64 = r.pieces.iter().map(|x| area(&x.outline)).sum();
+        assert!(
+            (whole - pieces - 900.0 * 700.0).abs() < 6000.0,
+            "{kind} {whole} {pieces}"
+        );
+        // Aucun point du mur prolongé au-dessus du toit de la lucarne.
+        for q in r.pieces.iter().flat_map(|x| x.faces()).flatten() {
+            let z = roof_over(d, [q[0], q[1]]).unwrap_or_else(|| panic!("{kind} {q:?} dehors"));
+            assert!(q[2] < z, "{kind} {q:?} au-dessus de {z}");
+        }
+        // Vu de dessus : le débord est interrompu sur toute la largeur, pas à côté.
+        for x in [4401.0, 5000.0, 5599.0] {
+            assert!(!g.covers([x, -200.0]), "{kind} {x}");
+        }
+        assert!(g.covers([4399.0, -200.0]) && g.covers([5601.0, -200.0]));
+    }
+}
+
+/// Altitude du toit d'une lucarne au-dessus de `q`.
+fn roof_over(d: &DormerGeometry, q: [f64; 2]) -> Option<f64> {
+    d.faces
+        .iter()
+        .filter(|(k, _)| *k == DormerPart::Roof)
+        .filter_map(|(_, f)| {
+            let inside = (0..f.len()).all(|k| {
+                let (a, b) = (f[k], f[(k + 1) % f.len()]);
+                (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) >= -1e-3
+            });
+            let (a, b, c) = (f[0], f[1], f[2]);
+            let (u, v) = (
+                [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+                [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
+            );
+            let n = [
+                u[1] * v[2] - u[2] * v[1],
+                u[2] * v[0] - u[0] * v[2],
+                u[0] * v[1] - u[1] * v[0],
+            ];
+            inside.then(|| a[2] - (n[0] * (q[0] - a[0]) + n[1] * (q[1] - a[1])) / n[2])
+        })
+        .reduce(f64::max)
+}
+
+/// REQ-05 : le mur prolongé et sa baie entière comptent dans la surface du mur.
+#[test]
+fn req05_metres() {
+    let mut t = T::new();
+    let area = |t: &mut T| {
+        let out = t.run(
+            "takeoff.compute",
+            json!({"categories": ["wall_layer"], "rules": [{"category": "wall_layer", "deduct_openings_over_m2": 0.5}]}),
+        );
+        out["totals"][0]["quantity"].as_f64().unwrap()
+    };
+    let before = area(&mut t);
+    t.create(T::bay()).unwrap();
+    // Pan au nu du mur : 2 500 + 250 · √2. Lucarne : 0,90 m de façade et un pignon de 0,60 m.
+    let foot = 353.553;
+    let raised = 1200.0 * (foot + 900.0) + 1200.0 * 600.0 / 2.0;
+    let expected = (raised - 900.0 * 2900.0) / 1e6;
+    let got = area(&mut t) - before;
+    assert!((got - expected).abs() < 0.02, "{got} contre {expected}");
+}
+
+/// REQ-07, REQ-08 : la baie suit la lucarne ; supprimer la lucarne la retire du mur.
+#[test]
+fn req07_req08_suit_puis_disparait() {
+    let mut t = T::new();
+    let before = t.level().clone();
+    let out = t.create(T::bay()).unwrap();
+    let (d, o) = (out["dormer_id"].clone(), out["opening_id"].clone());
+    let created = t.level().clone();
+    // Fenêtre décalée de 50 mm par l'utilisateur : elle garde son décalage.
+    t.run("opening.update", json!({"opening_id": o, "offset": 4500}));
+    t.run(
+        "dormer.update",
+        json!({"dormer_id": d, "position": [5500, 900]}),
+    );
+    assert_eq!(t.wall().openings[0].offset, 5000.0);
+    assert_eq!(t.level().roofs[0].dormers[0].position, [5500.0, 0.0]);
+    t.run("dormer.update", json!({"dormer_id": d, "width_mm": 1600}));
+    assert_eq!(t.wall().openings[0].offset, 5000.0);
+    for _ in 0..3 {
+        t.run("history.undo", json!({}));
+    }
+    assert_eq!(t.level(), &created);
+    // Sur un autre mur.
+    t.run(
+        "dormer.update",
+        json!({"dormer_id": d, "plane_id": 2, "position": [3000, 9000]}),
+    );
+    assert!(t.wall().openings.is_empty());
+    let o = &t.level().walls[2].openings[0];
+    assert_eq!(9900.0 - o.offset - o.width / 2.0, 3000.0);
+    t.run("history.undo", json!({}));
+    // Posée sur le pan : la baie s'en va aussi.
+    t.run(
+        "dormer.update",
+        json!({"dormer_id": d, "placement": "roof"}),
+    );
+    assert!(t.wall().openings.is_empty() && t.geometry().rises.is_empty());
+    t.run("history.undo", json!({}));
+    assert_eq!(t.level(), &created);
+    t.run("dormer.delete", json!({"dormer_id": d}));
+    assert_eq!(t.level(), &before);
+    t.run("history.undo", json!({}));
+    assert_eq!(t.level(), &created);
+    let roof = t.roof.clone();
+    t.run("roof.delete", json!({"roof_id": roof}));
+    assert!(t.wall().openings.is_empty());
+    t.run("history.undo", json!({}));
+    assert_eq!(t.level(), &created);
+}
+
+/// Baie supprimée directement dans le mur : la lucarne reste, son lien est vidé à sa modification
+/// suivante, et rien d'autre ne disparaît avec elle.
+#[test]
+fn baie_supprimee_dans_le_mur() {
+    let mut t = T::new();
+    let out = t.create(T::bay()).unwrap();
+    let (d, o) = (out["dormer_id"].clone(), out["opening_id"].clone());
+    t.run("opening.delete", json!({"opening_id": o}));
+    assert_eq!(t.level().roofs[0].dormers.len(), 1);
+    t.run("dormer.update", json!({"dormer_id": d, "width_mm": 1400}));
+    let dormer = &t.level().roofs[0].dormers[0];
+    assert_eq!((dormer.width, dormer.opening_id), (1400.0, None));
+    assert!(t.wall().openings.is_empty());
+    t.run("dormer.delete", json!({"dormer_id": d}));
+    assert!(t.level().roofs[0].dormers.is_empty());
+}
+
+/// REQ-09, REQ-10 et entrées refusées : rien ne change dans le projet.
+#[test]
+fn req09_req10_refus() {
+    let mut t = T::new();
+    let before = t.level().clone();
+    for (extra, code) in [
+        (
+            json!({"bay": {"kind": "window", "width_mm": 1300, "height_mm": 1000}}),
+            "bay_out_of_dormer",
+        ),
+        (
+            json!({"bay": {"kind": "window", "width_mm": 900, "height_mm": 3700, "sill_mm": 300}}),
+            "bay_out_of_dormer",
+        ),
+        (
+            json!({"placement": "roof", "bay": {"kind": "door", "width_mm": 900, "height_mm": 2100}}),
+            "invalid_input",
+        ),
+        (json!({"position": [9900, 0]}), "dormer_out_of_plane"),
+        (json!({"plane_id": 7}), "dormer_out_of_plane"),
+    ] {
+        assert_eq!(t.create(extra.clone()).unwrap_err().code, code, "{extra}");
+        assert_eq!(t.level(), &before);
+    }
+    // Fenêtre déjà là, au même endroit.
+    let wall = t.wall().id;
+    t.run(
+        "window.place",
+        json!({"wall_id": wall, "offset": 4000, "width": 800, "height": 1000, "kind": "single"}),
+    );
+    assert_eq!(t.create(T::bay()).unwrap_err().code, "opening_overlap");
+    // Aucun mur sous cette partie de l'égout.
+    t.run("wall.update", json!({"wall_id": wall, "end": [7000, 100]}));
+    let e = t.create(json!({"position": [8000, 300]})).unwrap_err();
+    assert_eq!(e.code, "facade_wall_not_found");
+}
+
+/// La baie se règle comme une autre fenêtre, sans sortir de la lucarne ; sans baie, la lucarne
+/// garde son vitrage et une fenêtre peut être posée ensuite dans le mur prolongé.
+#[test]
+fn baie_reglable() {
+    let mut t = T::new();
+    let o = t.create(T::bay()).unwrap()["opening_id"].clone();
+    t.run("opening.update", json!({"opening_id": o, "height": 3400}));
+    let e = t
+        .exec("opening.update", json!({"opening_id": o, "height": 3700}))
+        .unwrap_err();
+    assert_eq!(e.code, "opening_too_high");
+    let wall = t.wall().id;
+    t.run("wall.update", json!({"wall_id": wall, "height": 2600}));
+    let mut t = T::new();
+    t.create(json!({})).unwrap();
+    let glass = |t: &T| {
+        let g = t.geometry();
+        let n = g.dormers[0].faces.iter();
+        n.filter(|(k, _)| *k == DormerPart::Glass).count()
+    };
+    assert_eq!(glass(&t), 1);
+    let wall = t.wall().id;
+    t.run(
+        "window.place",
+        json!({"wall_id": wall, "offset": 4450, "width": 900, "height": 2900, "sill": 300, "kind": "single"}),
+    );
+    assert_eq!(glass(&t), 0);
+}

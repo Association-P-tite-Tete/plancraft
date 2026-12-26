@@ -181,7 +181,11 @@ fn roof_solid(p: &Project, level: &Level) -> Option<Csg> {
             }
         }
         items.extend(pans.into_iter().map(Csg::Hull));
-        for gable in &g.gables {
+        for gable in g
+            .gables
+            .iter()
+            .chain(g.rises.iter().flat_map(|r| &r.pieces))
+        {
             items.push(Csg::Hull(gable.faces().into_iter().flatten().collect()));
         }
     }
