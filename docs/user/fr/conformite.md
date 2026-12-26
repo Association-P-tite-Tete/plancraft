@@ -32,9 +32,13 @@ logement en vigueur à la date du projet (`elec.check`) :
 - circuit réservé à chaque gros appareil et aux prises de la cuisine ;
 - points, câble et disjoncteur de chaque circuit, différentiels du tableau.
 
+Ce qui n'a pas pu être contrôlé apparaît en conseil : pièce sans usage, tableau absent, prises et lampes
+sans circuit. Dans un séjour ouvert sur une cuisine, la limite entre les deux n'est pas dessinée : ses écarts sont des
+avertissements, à vérifier.
+
 Un interrupteur posé dans le couloir compte pour la pièce qu'il éclaire s'il est
 [relié](electricite.md) à sa lampe. Les volumes de la salle d'eau et les prises de communication ne sont pas contrôlés. Ces
-règles viennent de guides publics, pas du texte de la norme : faites valider l'installation par un
+règles viennent de guides publics, pas du texte de la norme, et le panneau le rappelle en tête : faites valider l'installation par un
 électricien.
 
 ## Décence du logement

@@ -23,6 +23,8 @@ const texts = {
   "panel-decency-lot": "Lot { $number }",
   "panel-decency-min": "min. { $value }",
   "panel-decency-no-rule": "Aucune règle de décence",
+  "checks-elec-rule-unverified": "Électricité : règles non relues",
+  "checks-elec-edition-to-determine": "Électricité : édition supposée ({ $edition })",
   "checks-nothing-evaluated": "Aucune règle du pays n'a pu être comparée",
   "finding-below-min": "{ $property } vaut { $value }, sous le minimum de { $limit }.",
   "finding-property-riser-height": "Hauteur de marche",
@@ -183,6 +185,15 @@ describe("panneau Conformité", () => {
     expect(first.textContent).toContain("ZZ");
     // Jamais « aucun point à corriger » à côté de « aucun contrôle » (#570).
     expect(container.querySelector("[data-checks-empty]")).toBeNull();
+  });
+
+  it("réserves reprises d'un contrôle, même sans écart (S08.4/REQ-08)", async () => {
+    const warnings = [{ code: "rule_unverified", source: "elec.check", rule_ids: ["fr.electrical.rooms"], edition: "série 2024" },
+      { code: "edition_to_determine", source: "elec.check", rule_ids: ["fr.electrical.rooms"], edition: "série 2024" }];
+    const { container } = mount(backend(report({ findings: [], warnings })));
+    await waitFor(() => expect(container.querySelector("[data-checks-warning=rule_unverified]")).toBeTruthy());
+    expect(container.querySelector("[data-checks-warning=rule_unverified]").textContent).toBe("Électricité : règles non relues");
+    expect(container.querySelector("[data-checks-warning=edition_to_determine]").textContent).toContain("série 2024");
   });
 
   it("règles comparées et non évaluées, rien d'évalué annoncé (#570)", async () => {

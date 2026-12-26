@@ -20,7 +20,9 @@
 //! avertissements (REQ-08).
 //!
 //! Sans aucun appareil ni tableau dessiné, il n'y a rien à contrôler : un seul conseil le dit
-//! (`not_drawn`), au lieu d'un écart par pièce.
+//! (`not_drawn`), au lieu d'un écart par pièce. De même, un conseil nomme ce qui n'a pas pu être
+//! contrôlé : pièce sans usage (`usage_undefined`), logement équipé sans tableau
+//! (`panel_not_drawn`), points d'utilisation sans circuit (`unassigned_points`).
 
 use std::collections::BTreeMap;
 
@@ -55,7 +57,7 @@ const PANEL_PROBE: f64 = 150.0;
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-#[schemars(extend("x-plancraft-check" = {"output": "findings"}))]
+#[schemars(extend("x-plancraft-check" = {"output": "findings", "warnings_if": "checked"}))]
 pub struct CheckInput {
     /// Document visé.
     pub doc: String,
@@ -72,7 +74,7 @@ pub struct Finding {
     /// `sockets`, `worktop_sockets`, `lights`, `controls`, `dedicated_circuit`,
     /// `cooking_circuits`, `appliance_circuits`, `kitchen_circuit`, `points_per_circuit`,
     /// `section`, `breaker`, `rcd_count`, `circuits_per_rcd`, `rcd_type`, `lighting_circuits`,
-    /// `not_drawn`.
+    /// `not_drawn`, `usage_undefined`, `panel_not_drawn`, `unassigned_points`.
     pub key: String,
     /// `error`, `warning` (à vérifier sur place ou sur la clause) ou `advice`.
     pub severity: Severity,
@@ -100,6 +102,8 @@ pub struct Finding {
 
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct CheckOutput {
+    /// Vrai si un appareil ou un tableau est dessiné : il y a une installation à contrôler.
+    pub checked: bool,
     /// Version des règles par pièce appliquée (texte de la source), ou vide sans règle.
     pub edition: String,
     /// Date de référence du projet.
@@ -123,7 +127,7 @@ impl CommandInfo for ElecCheck {
     const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found"];
     const EXAMPLES: &'static [Example] = &[Example {
         input: r#"{"doc": "doc-1"}"#,
-        output: r#"{"edition": "série 2024 (à confirmer)", "date": "2026-12-07", "rule_ids": ["fr.electrical.rooms", "fr.electrical.dedicated", "fr.electrical.circuits", "fr.electrical.installation"], "findings": [], "warnings": [{"code": "rule_unverified", "rule_id": "fr.electrical.rooms"}, {"code": "edition_to_determine", "rule_id": "fr.electrical.rooms"}, {"code": "rule_unverified", "rule_id": "fr.electrical.dedicated"}, {"code": "rule_unverified", "rule_id": "fr.electrical.circuits"}, {"code": "rule_unverified", "rule_id": "fr.electrical.installation"}]}"#,
+        output: r#"{"checked": true, "edition": "série 2024 (à confirmer)", "date": "2026-12-07", "rule_ids": ["fr.electrical.rooms", "fr.electrical.dedicated", "fr.electrical.circuits", "fr.electrical.installation"], "findings": [], "warnings": [{"code": "rule_unverified", "rule_id": "fr.electrical.rooms"}, {"code": "edition_to_determine", "rule_id": "fr.electrical.rooms"}, {"code": "rule_unverified", "rule_id": "fr.electrical.dedicated"}, {"code": "rule_unverified", "rule_id": "fr.electrical.circuits"}, {"code": "rule_unverified", "rule_id": "fr.electrical.installation"}]}"#,
     }];
 }
 
@@ -315,6 +319,8 @@ pub(crate) struct RoomNeeds {
     pub worktop: Option<Need>,
     pub lights: Option<Need>,
     pub controls: Option<Need>,
+    /// Pièce sans usage : seul le minimum commun à toutes les pièces est exigé.
+    pub undefined: bool,
 }
 
 /// Le séjour est-il ouvert sur une cuisine : des meubles de cuisine y sont posés ?
@@ -345,7 +351,10 @@ pub(crate) fn room_needs(r: &Resolved<'_>, p: &Project, level: &Level, room: &Ro
             .and_then(|v| v.value.as_array())
             .is_some_and(|a| a.contains(&name))
     };
-    let mut out = RoomNeeds::default();
+    let mut out = RoomNeeds {
+        undefined: room.usage.is_none(),
+        ..RoomNeeds::default()
+    };
     match room.usage {
         Some(Living | Dining) => {
             let history = severity(r, "living_sockets_historical_review");
@@ -363,7 +372,12 @@ pub(crate) fn room_needs(r: &Resolved<'_>, p: &Project, level: &Level, room: &Ro
                 }
                 None => living_required(r, area).map(|required| Need {
                     required,
-                    severity: history,
+                    // Les sources publiques donnent la formule pour le séjour, pas pour une salle
+                    // à manger séparée : à vérifier.
+                    severity: match room.usage {
+                        Some(Dining) => Severity::Warning,
+                        _ => history,
+                    },
                 }),
             };
         }
@@ -472,6 +486,10 @@ fn check_rooms(p: &Project, levels: &[&Level], r: &Resolved<'_>, rep: &mut Repor
                         .at_room(level, room);
                 }
             }
+            if needs.undefined {
+                rep.push(r, "usage_undefined", Severity::Advice, &room.name, 0.0, 1.0)
+                    .at_room(level, room);
+            }
         }
     }
 }
@@ -489,6 +507,11 @@ fn dedicated_usage(k: ElecKind) -> Option<(CircuitUsage, &'static str)> {
         EvCharger => (CircuitUsage::EvCharging, "ev_charging_dedicated"),
         _ => return None,
     })
+}
+
+/// Pièce où l'on cuisine : cuisine, ou séjour ouvert sur une cuisine.
+fn cooks(level: &Level, room: &Room) -> bool {
+    room.usage == Some(RoomUsage::Kitchen) || open_kitchen(level, room)
 }
 
 /// Gros appareils comptés dans les circuits spécialisés, hors cuisson.
@@ -509,7 +532,16 @@ fn check_dedicated(
 ) {
     for level in levels {
         for d in &level.electrical_devices {
-            let Some((usage, param)) = dedicated_usage(d.kind) else {
+            let room = crate::elec::room_of(level, &p.wall_types, d)
+                .and_then(|id| level.rooms.iter().find(|x| x.id == id));
+            let expected = match d.kind {
+                // Prise 32 A d'une cuisine : celle de la plaque ou de la cuisinière.
+                ElecKind::Socket32a if room.is_some_and(|x| cooks(level, x)) => {
+                    dedicated_usage(ElecKind::Hob)
+                }
+                k => dedicated_usage(k),
+            };
+            let Some((usage, param)) = expected else {
                 continue;
             };
             // Vrai, ou condition remplie par l'appareil dessiné (`if_charging_point_planned`).
@@ -521,9 +553,7 @@ fn check_dedicated(
             if on.is_some_and(|(_, c)| c.usage == usage && points(p, c) <= d.quantity.max(1)) {
                 continue;
             }
-            let name = crate::elec::room_of(level, &p.wall_types, d)
-                .and_then(|id| level.rooms.iter().find(|x| x.id == id))
-                .map_or(level.name.as_str(), |x| x.name.as_str());
+            let name = room.map_or(level.name.as_str(), |x| x.name.as_str());
             let f = rep.push(r, "dedicated_circuit", Severity::Error, name, 0.0, 1.0);
             f.at_device(p, level, d);
             f.circuit_id = on.map(|(_, c)| c.id);
@@ -538,16 +568,13 @@ fn check_dedicated(
         .levels
         .iter()
         .flat_map(|l| {
-            l.rooms
-                .iter()
-                .filter(|x| x.usage == Some(RoomUsage::Kitchen))
-                .flat_map(|x| {
-                    let sockets = room_count(p, l, x, rooms).devices;
-                    sockets
-                        .into_iter()
-                        .filter(|d| is_socket(d.kind))
-                        .map(|d| (d.id, x.id))
-                })
+            l.rooms.iter().filter(|x| cooks(l, x)).flat_map(|x| {
+                let sockets = room_count(p, l, x, rooms).devices;
+                sockets
+                    .into_iter()
+                    .filter(|d| is_socket(d.kind))
+                    .map(|d| (d.id, x.id))
+            })
         })
         .collect();
     // Circuit réservé : d'usage « prises plan de travail », sans point ailleurs que dans les
@@ -578,21 +605,24 @@ fn check_dedicated(
             let sum = |v: &mut dyn Iterator<Item = &ElecDevice>| -> f64 {
                 v.map(|d| socket_count(rooms, d.quantity)).sum()
             };
-            let need = room_needs(rooms, p, level, room)
+            let all = sum(&mut sockets.iter().copied());
+            let required = room_needs(rooms, p, level, room)
                 .sockets
-                .map_or(0.0, |n| n.required)
-                .min(sum(&mut sockets.iter().copied()));
+                .map_or(0.0, |n| n.required);
+            let (need, severity) = if open_kitchen(level, room) {
+                // La limite de la cuisine n'est pas dessinée : ses prises sont celles posées
+                // au-dessus du plan de travail, et celles au-delà du minimum du séjour.
+                let kitchen = rooms.number("kitchen_sockets_min").unwrap_or(0.0);
+                let above = sum(&mut sockets.iter().copied().filter(|d| is_worktop_socket(d)));
+                let beyond = all - (required - kitchen);
+                (above.max(beyond).clamp(0.0, kitchen), Severity::Warning)
+            } else {
+                (required.min(all), Severity::Error)
+            };
             let found = sum(&mut on.iter().filter(|(_, c)| reserved(c)).map(|(d, _)| *d));
             if found + 1e-9 < need {
-                rep.push(
-                    r,
-                    "kitchen_circuit",
-                    Severity::Error,
-                    &room.name,
-                    found,
-                    need,
-                )
-                .at_room(level, room);
+                rep.push(r, "kitchen_circuit", severity, &room.name, found, need)
+                    .at_room(level, room);
             }
         }
     }
@@ -617,12 +647,14 @@ fn check_circuits(p: &Project, panels: &[&ElecPanel], r: &Resolved<'_>, rep: &mu
             if let Some(max) = lc.max_points.filter(|_| lc.overloaded) {
                 push("points_per_circuit", f64::from(lc.points), f64::from(max));
             }
-            if !small_sockets(r, c.usage, c.section_mm2) {
-                if let Some(s) = proposed(r, c.usage, None).0 {
-                    if c.section_mm2 + 1e-9 < s {
-                        push("section", c.section_mm2, s);
-                    }
-                }
+            // Des prises en petite section sont admises, mais pas en dessous de cette section.
+            let section = if small_sockets(r, c.usage, c.section_mm2) {
+                r.number("sockets_small_section")
+            } else {
+                proposed(r, c.usage, None).0
+            };
+            if let Some(s) = section.filter(|s| c.section_mm2 + 1e-9 < *s) {
+                push("section", c.section_mm2, s);
             }
             if let Some(b) = proposed(r, c.usage, Some(c.section_mm2)).1 {
                 if c.breaker_a > b + 1e-9 {
@@ -638,6 +670,8 @@ struct Dwelling<'a> {
     lot_id: Option<ProjectId>,
     name: String,
     panels: Vec<&'a ElecPanel>,
+    /// Appareils de ses pièces (tous ceux du projet sans lots), avec leur niveau.
+    devices: Vec<(&'a Level, &'a ElecDevice)>,
     /// Surface des pièces, en m².
     area: f64,
     main_rooms: usize,
@@ -659,7 +693,7 @@ fn panel_lot(p: &Project, panel: &ElecPanel) -> Option<ProjectId> {
         .lot_id
 }
 
-/// Logements qui ont au moins un tableau dessiné.
+/// Logements où un tableau ou un appareil est dessiné.
 fn dwellings(p: &Project) -> Vec<Dwelling<'_>> {
     let build = |lot_id: Option<ProjectId>, label: Option<String>, panels: Vec<_>| {
         let rooms: Vec<&Room> = p
@@ -669,11 +703,23 @@ fn dwellings(p: &Project) -> Vec<Dwelling<'_>> {
             .filter(|x| lot_id.is_none() || x.lot_id == lot_id)
             .collect();
         let first: Option<&&ElecPanel> = panels.first();
+        let mine = |l: &Level, d: &ElecDevice| {
+            lot_id.is_none()
+                || crate::elec::room_of(l, &p.wall_types, d)
+                    .is_some_and(|id| rooms.iter().any(|x| x.id == id))
+        };
+        let devices = p
+            .levels
+            .iter()
+            .flat_map(|l| l.electrical_devices.iter().map(move |d| (l, d)))
+            .filter(|(l, d)| mine(l, d))
+            .collect();
         Dwelling {
             lot_id,
             name: label
                 .or_else(|| first.map(|x| x.name.clone()))
-                .unwrap_or_default(),
+                .unwrap_or_else(|| p.name.clone()),
+            devices,
             area: rooms
                 .iter()
                 .map(|x| plancraft_geom::slabs::area(&x.polygon) / 1e6)
@@ -702,7 +748,9 @@ fn dwellings(p: &Project) -> Vec<Dwelling<'_>> {
             })
             .collect()
     };
-    all.into_iter().filter(|d| !d.panels.is_empty()).collect()
+    all.into_iter()
+        .filter(|d| !d.panels.is_empty() || !d.devices.is_empty())
+        .collect()
 }
 
 impl Dwelling<'_> {
@@ -725,11 +773,41 @@ impl Dwelling<'_> {
         found: f64,
         required: Option<f64>,
     ) {
+        // Sans tableau, rien à compter : `panel_not_drawn` le dit.
+        let Some(panel) = self.panels.first() else {
+            return;
+        };
         if let Some(min) = required.filter(|min| found + 1e-9 < *min) {
             let f = rep.push(r, key, severity, &self.name, found, min);
             f.lot_id = self.lot_id;
-            f.level_id = Some(self.panels[0].level_id);
-            f.panel_id = Some(self.panels[0].id);
+            f.level_id = Some(panel.level_id);
+            f.panel_id = Some(panel.id);
+        }
+    }
+
+    /// Conseil sur ce qui échappe au contrôle : aucun tableau, ou des points d'utilisation sur
+    /// aucun circuit.
+    fn not_covered(&self, p: &Project, r: &Resolved<'_>, rep: &mut Report) {
+        let points: Vec<_> = self
+            .devices
+            .iter()
+            .filter(|(_, d)| crate::elec_circuit::is_point(d.kind))
+            .collect();
+        let free: Vec<_> = points
+            .iter()
+            .filter(|(_, d)| circuit_of(p, d.id).is_none())
+            .collect();
+        let advice = Severity::Advice;
+        if self.panels.is_empty() {
+            let f = rep.push(r, "panel_not_drawn", advice, &self.name, 0.0, 1.0);
+            f.lot_id = self.lot_id;
+        } else if let Some((level, _)) = free.first() {
+            let (on, all) = ((points.len() - free.len()) as f64, points.len() as f64);
+            let f = rep.push(r, "unassigned_points", advice, &self.name, on, all);
+            f.lot_id = self.lot_id;
+            // Le niveau n'est donné que s'il est le même pour tous.
+            f.level_id = Some(level.id).filter(|id| free.iter().all(|(l, _)| l.id == *id));
+            f.object_ids = free.iter().map(|(_, d)| d.id).collect();
         }
     }
 }
@@ -884,6 +962,10 @@ pub fn check_with(p: &Project, refs: &Referential, level_id: Option<ProjectId>) 
                 d.panels
                     .iter()
                     .any(|x| level_id.is_none_or(|id| id == x.level_id))
+                    || (d.panels.is_empty()
+                        && d.devices
+                            .iter()
+                            .any(|(l, _)| level_id.is_none_or(|id| id == l.id)))
             })
             .collect();
         if let Some(r) = &rooms {
@@ -897,6 +979,9 @@ pub fn check_with(p: &Project, refs: &Referential, level_id: Option<ProjectId>) 
         }
         if let Some(r) = &circuits {
             check_circuits(p, &panels, r, &mut rep);
+            for d in &dwellings {
+                d.not_covered(p, r, &mut rep);
+            }
         }
         if let Some(r) = &installation {
             for d in &dwellings {
@@ -911,6 +996,7 @@ pub fn check_with(p: &Project, refs: &Referential, level_id: Option<ProjectId>) 
             .retain(|id| crate::describe::find_object(original, *id).is_some());
     }
     CheckOutput {
+        checked: drawn,
         edition: rooms.map_or_else(String::new, |r| r.version.source.version.clone()),
         date: p.reference_date().to_owned(),
         rule_ids: rep.rule_ids,
