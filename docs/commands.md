@@ -2621,15 +2621,15 @@ jusqu'au haut de celle-ci. Si la lucarne est en retrait, le pan continue entre l
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
-| `dormer.create` | write | Crée une lucarne (jacobine, rampante ou chien-assis) qui perce un pan de toiture. |
+| `dormer.create` | write | Crée une lucarne (jacobine, capucine, rampante ou chien-assis) qui perce un pan de toiture. |
 | `dormer.delete` | write | Supprime une lucarne ; le pan n'est plus percé. |
 | `dormer.update` | write | Modifie une lucarne : pan, type, position, largeur, hauteur, pente de son toit. |
 
 ### `dormer.create`
 
-**write** : Crée une lucarne (jacobine, rampante ou chien-assis) qui perce un pan de toiture.
+**write** : Crée une lucarne (jacobine, capucine, rampante ou chien-assis) qui perce un pan de toiture.
 
-- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse", position: [x, y], width_mm, height_mm, slope_deg?, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse) ; sortie `{dormer_id}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse"|"hip", position: [x, y], width_mm, height_mm, slope_deg?, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse), `hip` capucine (deux versants et une croupe au-dessus de la façade, 45°, comptée dans les métrés de couverture) ; sortie `{dormer_id}` ; inverse : `roof.restore`
 - Erreurs : `doc_not_found`, `roof_not_found`, `dormer_out_of_plane` (emprise hors du pan ou toit qui ne rejoint pas le pan), `invalid_slope`, `no_exterior_walls`, `invalid_input`
 - Story : S15.1
 
@@ -2640,11 +2640,11 @@ Entrée :
 | `doc` | texte | oui | Document visé. |
 | `dormer_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
 | `height_mm` | nombre | oui | Hauteur de la façade au-dessus du pan, en mm. |
-| `kind` | `gable`, `shed`, `reverse` | oui | `gable` (jacobine), `shed` (rampante) ou `reverse` (chien-assis). |
+| `kind` | `gable`, `shed`, `reverse`, `hip` | oui | `gable` (jacobine), `shed` (rampante), `reverse` (chien-assis) ou `hip` (capucine). |
 | `plane_id` | entier (min 0) | oui | Numéro du côté qui porte le pan percé. |
 | `position` | tableau de nombre | oui | Milieu du pied de la façade, en plan `[x, y]`. |
 | `roof_id` | texte | oui |  |
-| `slope_deg` | nombre ou `null` | non | Pente du toit de la lucarne, en degrés ; par défaut 45 (jacobine), un tiers du pan (rampante, 5 au moins) ou 15 (chien-assis). |
+| `slope_deg` | nombre ou `null` | non | Pente du toit de la lucarne, en degrés ; par défaut 45 (jacobine, capucine), un tiers du pan (rampante, 5 au moins) ou 15 (chien-assis). |
 | `width_mm` | nombre | oui | Largeur de la façade, en mm. |
 
 Sortie :
@@ -2695,7 +2695,7 @@ Entrée :
 | `doc` | texte | oui | Document visé. |
 | `dormer_id` | texte | oui |  |
 | `height_mm` | nombre ou `null` | non |  |
-| `kind` | `gable`, `shed`, `reverse` ou `null` | non |  |
+| `kind` | `gable`, `shed`, `reverse`, `hip` ou `null` | non |  |
 | `plane_id` | entier ou `null` (min 0) | non |  |
 | `position` | tableau de nombre ou `null` | non |  |
 | `slope_deg` | nombre ou `null` | non |  |
@@ -14217,10 +14217,10 @@ Schéma : [`commands/surface.report.schema.json`](commands/surface.report.schema
 - Règles : `data/takeoff/rules.fr.json`, puis la copie de l'utilisateur dans le stockage de l'application (`takeoff/rules.json`, même forme, champs partiels), puis `rules` de l'appel, catégorie par catégorie
 - Cache par objet : seules les lignes des objets touchés sont recalculées (`recomputed`) ; les finitions sont recalculées à chaque appel
 - Formes de métré (S17.2) : une ligne par forme, nommée (`label`), dans sa catégorie, en m² (surface) ou ml (longueur), plus une ligne m² de surface verticale pour une longueur qui a une hauteur ; unité de la forme, lot de travaux de la forme, sinon de la règle de la catégorie, sinon `other` ; les totaux séparent les ouvrages par nom
-- Toitures (S15.3) : `roofing` (lot `roofing`) : une ligne m² par pan (`kind` `pan`, surface rampante dessus compris débords, lucarnes et fenêtres de toit déduites au-delà de `deduct_openings_over_m2`), une ligne ml par sorte de ligne de toiture (`ridge`, `hip`, `valley`, `rake`, `eave`, longueurs sur la pente) et, si la règle donne `units_per_m2` (produit de couverture choisi), une ligne `element` en u (surface nette × éléments par m², arrondi à l'unité supérieure) ; `flashing` (lot `roofing`) : gouttières `gutter` (ml d'égout) et descentes `downpipe` (u : une par tranche commencée de `downpipe_every_m` mètres de chaque longueur continue d'égout, 12 par défaut ; un tronçon de moins de 3 m coupé par une lucarne se raccorde à son voisin) ; une lucarne qui atteint l'égout interrompt l'égout et la gouttière sur sa largeur ; `framing` (lot `framing`) : bois de charpente S15.2 en ml et en m³ par type et section (`kind` `rafter:63x175`)
+- Toitures (S15.3) : `roofing` (lot `roofing`) : une ligne m² par pan (`kind` `pan`, surface rampante dessus compris débords, lucarnes et fenêtres de toit déduites au-delà de `deduct_openings_over_m2`), une ligne m² par lucarne capucine (S15.7, `kind` `pan`, surface rampante de ses trois pans, seulement si son percement est déduit du pan), une ligne ml par sorte de ligne de toiture (`ridge`, `hip`, `valley`, `rake`, `eave`, longueurs sur la pente ; faîtage et arêtiers des capucines compris) et, si la règle donne `units_per_m2` (produit de couverture choisi), une ligne `element` en u (surface nette × éléments par m², arrondi à l'unité supérieure) ; `flashing` (lot `roofing`) : gouttières `gutter` (ml d'égout) et descentes `downpipe` (u : une par tranche commencée de `downpipe_every_m` mètres de chaque longueur continue d'égout, 12 par défaut ; un tronçon de moins de 3 m coupé par une lucarne se raccorde à son voisin) ; une lucarne qui atteint l'égout interrompt l'égout et la gouttière sur sa largeur ; `framing` (lot `framing`) : bois de charpente S15.2 en ml et en m³ par type et section (`kind` `rafter:63x175`)
 - Sanitaires et meubles : comptés quand ils existeront dans le modèle (E09, S14.4)
 - Erreurs : `level_not_found`, `invalid_input` (unité inconnue, seuil négatif, `downpipe_every_m` ou `units_per_m2` non positif)
-- Story : S17.1, S17.2, S16.3, S15.3
+- Story : S17.1, S17.2, S16.3, S15.3, S15.7
 
 Entrée :
 

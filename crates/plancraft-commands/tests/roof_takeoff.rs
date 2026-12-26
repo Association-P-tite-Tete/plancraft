@@ -335,3 +335,43 @@ fn lucarne_a_cheval_sur_l_egout() {
         assert!(across.is_none(), "débord {overhang} : {across:?}");
     }
 }
+
+/// S15.7/REQ-06 : capucine 1200 × 1000 à 45° sur un pan à 45°. Ses trois pans remplacent la part
+/// percée (1,56 m² en plan) ; un mètre de faîtage et deux arêtiers de 0,6 · √3 m en plus.
+#[test]
+fn capucine_dans_les_metres() {
+    let mut t = T::new();
+    let roof = t.roof.clone();
+    let rules = json!([{"category": "roofing", "deduct_openings_over_m2": 0.5}]);
+    let ridge = get(&t.totals("roofing", rules.clone()), "ridge", "ml");
+    let d = t.run(
+        "dormer.create",
+        json!({"roof_id": roof, "plane_id": 0, "kind": "hip", "position": [5000, 1000], "width_mm": 1200, "height_mm": 1000}),
+    )["dormer_id"]
+        .clone();
+    let out = t.run(
+        "takeoff.compute",
+        json!({"categories": ["roofing"], "rules": rules}),
+    );
+    let own: Vec<f64> = out["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|l| l["line_id"].as_str().unwrap().contains("dormer"))
+        .map(|l| l["quantity"].as_f64().unwrap())
+        .collect();
+    assert_eq!(own, [2.21]);
+    let v = t.totals("roofing", rules.clone());
+    assert!((get(&v, "pan", "m2") - 141.42).abs() < 0.011);
+    assert!((get(&v, "ridge", "ml") - ridge - 1.0).abs() < 1e-6);
+    assert!((get(&v, "hip", "ml") - 1.2 * 3f64.sqrt()).abs() < 0.006);
+    // Seuil plus grand que le percement : le pan reste plein, le toit de la lucarne ne s'ajoute pas.
+    let high = json!([{"category": "roofing", "deduct_openings_over_m2": 3}]);
+    let v = t.totals("roofing", high);
+    assert!((get(&v, "pan", "m2") - 141.42).abs() < 0.011);
+    // La jacobine garde ses métrés d'avant : son toit n'est pas compté.
+    t.run("dormer.update", json!({"dormer_id": d, "kind": "gable"}));
+    let v = t.totals("roofing", rules);
+    assert!((get(&v, "pan", "m2") - 139.21).abs() < 0.011);
+    assert_eq!(get(&v, "ridge", "ml"), ridge);
+}
