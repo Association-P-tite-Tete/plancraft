@@ -47,3 +47,22 @@ warning-thermal-surface-unverified = The surface resistances included in R and U
 warning-thermal-room-open = Room “{ $name }” has lost walls, demolished or deleted: it is counted as outdoors. If it is kept, draw the walls that close it.
 warning-thermal-room-unclosed = Room “{ $name }” is not closed by walls: it is counted with its last outline. Close its walls for a correct report; if it no longer exists, this outline distorts the report.
 warning-thermal-resistance-thickness = The resistance of “{ $material_id }” is given without a thickness and is used for layers of different thicknesses: give the thickness, or give λ.
+warning-ventilation-usage-undefined = { $lot ->
+        [none] Rooms
+       *[other] Unit { $lot }, rooms
+    } without a usage, not checked: { $rooms }. Choose their usage: the number of main rooms sets the required airflows.
+warning-ventilation-no-main-room = { $lot ->
+        [none] No main room
+       *[other] Unit { $lot }: no main room
+    } (living room, bedroom, office): the required airflows are those of a one-room dwelling. Check the usage of the rooms.
+warning-ventilation-no-kitchen = { $lot ->
+        [none] No kitchen
+       *[other] Unit { $lot }: no kitchen
+    }: its extraction is not checked. A kitchen open onto the living room also needs an air outlet.
+warning-ventilation-open-bedroom = { $lot ->
+        [none] No bedroom
+       *[other] Unit { $lot }: no bedroom
+    }: { $rooms } counts as one main room. A living room open onto a bedroom counts as two, with higher airflows.
+warning-ventilation-rooms-without-lot = Rooms outside any unit, not checked: { $rooms }. Assign them to their dwelling.
+warning-ventilation-no-dwelling = No dwelling to check: every room belongs to a unit of another type.
+warning-ventilation-room-open = Room “{ $name }” no longer has all its walls: its ventilation is not checked. If it is kept, draw the walls that close it.

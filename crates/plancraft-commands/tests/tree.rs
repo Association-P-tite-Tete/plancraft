@@ -159,6 +159,29 @@ fn req04_la_toiture_montre_toits_lucarnes_et_fenetres_de_toit() {
     );
 }
 
+/// Un groupe de fenêtres de toit (S15.9) est un seul objet, avec son nombre de fenêtres.
+#[test]
+fn groupe_de_fenetres_de_toit() {
+    let (mut ws, doc) = sample();
+    let p = &ws.docs[&doc].project;
+    let level = p.levels.iter().find(|l| l.name == "Étage").unwrap();
+    let roof = level.roofs[0].id;
+    let mut names = Vec::new();
+    for columns in [1, 2] {
+        let w = json!({"doc": doc, "roof_id": roof, "plane_id": 0, "position": [6000, 1200], "width_mm": 300, "height_mm": 300, "columns": columns});
+        let id = ok(&mut ws, "roof_window.place", w)["window_id"].clone();
+        let t = tree(&mut ws, &doc, json!({"group_by": "category"}));
+        let n = flat(&t).into_iter().find(|n| n["id"] == id).unwrap();
+        names.push(n["label"].as_str().unwrap().to_owned());
+        ok(
+            &mut ws,
+            "roof_window.delete",
+            json!({"doc": doc, "window_id": id}),
+        );
+    }
+    assert_eq!(names, ["Fenêtre de toit", "Fenêtre de toit ×2"]);
+}
+
 #[test]
 fn req05_memes_objets_et_memes_comptes_que_project_describe() {
     let (mut ws, doc) = sample();

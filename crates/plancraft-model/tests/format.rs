@@ -2845,3 +2845,50 @@ fn s15_8_ouverture_v76() {
     let v75 = json!({"levels": []});
     assert_eq!(plancraft_model::v75_to_v76(v75.clone()).unwrap(), v75);
 }
+
+/// S19.2 : passages de transit d'air des portes, omis quand vides.
+#[test]
+fn s19_2_ventilation_v77() {
+    let v76 = json!({"levels": []});
+    assert_eq!(plancraft_model::v76_to_v77(v76.clone()).unwrap(), v76);
+    let mut p = sample();
+    assert!(serde_json::to_value(&p)
+        .unwrap()
+        .get("ventilation")
+        .is_none());
+    p.ventilation.doors.insert(
+        id(92),
+        plancraft_model::AirTransfer {
+            undercut_mm: Some(15.0),
+            grille: false,
+        },
+    );
+    let v = serde_json::to_value(&p).unwrap();
+    let d = &v["ventilation"]["doors"][id(92).to_string()];
+    assert_eq!(d["undercut_mm"], 15.0);
+    assert!(d.get("grille").is_none());
+    let back: Project = serde_json::from_value(v).unwrap();
+    assert_eq!(back, p);
+}
+
+/// S15.9 : groupe de fenêtres de toit (format v78), relu à l'identique ; un fichier v77 n'a rien à
+/// réécrire, et une fenêtre seule n'écrit rien de plus.
+#[test]
+fn s15_9_groupe_v78() {
+    use plancraft_model::RoofWindow;
+    let old = json!({
+        "id": "01a24f84-4c00-7000-8000-000000000001", "plane": 0,
+        "position": [1000.0, 1000.0], "width": 780.0, "height": 980.0,
+    });
+    let w: RoofWindow = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(w.grid, None);
+    assert_eq!(serde_json::to_value(&w).unwrap(), old);
+    let mut new = old.clone();
+    new["grid"] = json!({"columns": 2, "rows": 3, "gap": 120.0});
+    let w: RoofWindow = serde_json::from_value(new.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&w).unwrap(), new);
+    new["grid"]["other"] = json!(1);
+    assert!(serde_json::from_value::<RoofWindow>(new).is_err());
+    let v77 = json!({"levels": []});
+    assert_eq!(plancraft_model::v77_to_v78(v77.clone()).unwrap(), v77);
+}

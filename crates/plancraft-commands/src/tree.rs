@@ -369,7 +369,11 @@ fn entries(
             child(d.id, label, d.width, d.height);
         }
         for w in &r.windows {
-            child(w.id, t.get("tree-roof-window"), w.width, w.height);
+            let mut label = t.get("tree-roof-window");
+            if let Some(g) = w.grid {
+                label.push_str(&format!(" ×{}", g.columns * g.rows));
+            }
+            child(w.id, label, w.width, w.height);
         }
         out.push(e);
     }

@@ -1659,8 +1659,9 @@ pub struct WindowPlaceInput {
     #[schemars(range(min = 1, max = 10))]
     pub rows: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    /// Écart entre deux cadres du groupe, dans le plan du pan, en mm ; 100 par défaut.
-    #[schemars(range(min = 0.0))]
+    /// Écart entre deux cadres du groupe, dans le plan du pan, de 0 à 10 000 mm ; 100 par défaut.
+    /// Refusé sur une fenêtre seule.
+    #[schemars(range(min = 0.0, max = 10000.0))]
     pub gap_mm: Option<f64>,
     /// Identifiant imposé (rejeu) ; par défaut un nouveau.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1687,23 +1688,29 @@ impl CommandInfo for RoofWindowPlace {
     ];
 }
 
-/// Groupe `old` (une seule fenêtre s'il est absent) avec les réglages donnés.
+/// Groupe `old` (une seule fenêtre s'il est absent) avec les réglages donnés ; un écart donné à une
+/// fenêtre seule est refusé plutôt que perdu.
 fn grid(
+    command: &str,
     old: Option<RoofWindowGrid>,
     columns: Option<u32>,
     rows: Option<u32>,
     gap_mm: Option<f64>,
-) -> Option<RoofWindowGrid> {
+) -> Result<RoofWindowGrid, CommandError> {
     let old = old.unwrap_or(RoofWindowGrid {
         columns: 1,
         rows: 1,
         gap: WINDOW_GAP,
     });
-    Some(RoofWindowGrid {
+    let new = RoofWindowGrid {
         columns: columns.unwrap_or(old.columns),
         rows: rows.unwrap_or(old.rows),
         gap: gap_mm.unwrap_or(old.gap),
-    })
+    };
+    if gap_mm.is_some() && (new.columns, new.rows) == (1, 1) {
+        return Err(invalid(command, "/gap_mm"));
+    }
+    Ok(new)
 }
 
 /// Pose la fenêtre `w` (nouvelle ou modifiée) sur la toiture `(li, ri)` ; refusée si elle sort de
@@ -1772,7 +1779,13 @@ impl Mutation<Workspace> for RoofWindowPlace {
             height: input.height_mm,
             operation: input.operation.unwrap_or_default(),
             open_deg: input.open_deg,
-            grid: grid(None, input.columns, input.rows, input.gap_mm),
+            grid: Some(grid(
+                Self::NAME,
+                None,
+                input.columns,
+                input.rows,
+                input.gap_mm,
+            )?),
         };
         let inverse = put_window(Self::NAME, p, input.doc, li, ri, w)?;
         Ok(Done {
@@ -1822,8 +1835,9 @@ pub struct WindowUpdateInput {
     #[schemars(range(min = 1, max = 10))]
     pub rows: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    /// Écart entre deux cadres du groupe, dans le plan du pan, en mm ; 100 par défaut.
-    #[schemars(range(min = 0.0))]
+    /// Écart entre deux cadres du groupe, dans le plan du pan, de 0 à 10 000 mm ; 100 par défaut.
+    /// Refusé sur une fenêtre seule.
+    #[schemars(range(min = 0.0, max = 10000.0))]
     pub gap_mm: Option<f64>,
 }
 
@@ -1869,7 +1883,13 @@ impl Mutation<Workspace> for RoofWindowUpdate {
             .open_deg
             .filter(|_| w.operation != RoofWindowOperation::Fixed);
         w.open_deg = input.open_deg.or(kept);
-        w.grid = grid(w.grid, input.columns, input.rows, input.gap_mm);
+        w.grid = Some(grid(
+            Self::NAME,
+            w.grid,
+            input.columns,
+            input.rows,
+            input.gap_mm,
+        )?);
         let inverse = put_window(Self::NAME, p, input.doc, li, ri, w)?;
         Ok(Done {
             output: WindowOutput {

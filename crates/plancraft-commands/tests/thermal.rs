@@ -963,6 +963,88 @@ fn req04_fenetre_de_toit() {
     assert!(find(&t.report()).is_none());
 }
 
+/// S15.9 : un groupe de fenêtres de toit à cheval sur plusieurs pièces donne les mêmes surfaces que
+/// ses fenêtres posées une à une ; la part au-dessus d'une pièce non chauffée ne compte pas.
+#[test]
+fn groupe_de_fenetres_de_toit_a_cheval() {
+    // Pièces de 1 000 de large environ, puis abscisses des fenêtres et pièce non chauffée.
+    let cases: [(&[f64], Option<f64>, usize); 4] = [
+        (&[500.0, 1500.0, 2500.0, 3500.0, 4500.0], None, 5),
+        (&[500.0, 1500.0], Some(1500.0), 1),
+        (&[500.0, 1500.0], None, 2),
+        (&[2500.0, 3500.0, 4500.0], Some(3500.0), 2),
+    ];
+    for (xs, cold, lines) in cases {
+        let mut seen = Vec::new();
+        for grouped in [false, true] {
+            let mut t = T::new();
+            let l0 = t.ws.docs[&t.doc].project.levels[0].id;
+            for x in [1000, 2000, 4000] {
+                t.run(
+                    "wall.create",
+                    json!({"level_id": l0, "points": [[x, -100], [x, 4100]], "thickness": 100}),
+                );
+            }
+            let rooms = t.run("room.list", json!({}))["rooms"].clone();
+            assert_eq!(rooms.as_array().unwrap().len(), 5);
+            if let Some(cold) = cold {
+                let at = |r: &&Value| {
+                    let ring = r["polygon"][0].as_array().unwrap();
+                    let xs = ring.iter().map(|q| q[0].as_f64().unwrap());
+                    xs.clone().fold(f64::MAX, f64::min) < cold && xs.fold(f64::MIN, f64::max) > cold
+                };
+                let id = rooms.as_array().unwrap().iter().find(at).unwrap()["room_id"].clone();
+                t.run(
+                    "room.set_heated",
+                    json!({"room_ids": [id], "heated": false}),
+                );
+            }
+            let roof = t.run(
+                "roof.generate",
+                json!({"level_id": l0, "shape": "gable", "pitch_deg": 40, "ridge_direction_deg": 0}),
+            )["roof_id"]
+                .clone();
+            let mut place = |x: f64, extra: Value| {
+                let mut w = json!({"roof_id": roof, "plane_id": 0, "position": [x, 1000], "width_mm": 550, "height_mm": 780});
+                w.as_object_mut()
+                    .unwrap()
+                    .extend(extra.as_object().unwrap().clone());
+                t.run("roof_window.place", w)["window_id"].clone()
+            };
+            if grouped {
+                let middle = xs.iter().sum::<f64>() / xs.len() as f64;
+                place(middle, json!({"columns": xs.len(), "gap_mm": 450}));
+            } else {
+                xs.iter().for_each(|x| drop(place(*x, json!({}))));
+            }
+            let r = t.report();
+            let mut areas: Vec<(String, String)> = r["windows"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|w| (w["room_id"].to_string(), w["area_mm2"].to_string()))
+                .collect();
+            areas.sort();
+            assert_eq!(areas.len(), lines, "{xs:?} {grouped}");
+            assert!(areas.iter().all(|a| a.1 == "429000.0"), "{areas:?}");
+            // Uw manquant : dit une fois par objet.
+            let ids: std::collections::BTreeSet<_> = (r["windows"].as_array().unwrap().iter())
+                .map(|w| w["opening_id"].to_string())
+                .collect();
+            let told = warned(&r, "thermal_data_missing");
+            let told = told
+                .iter()
+                .filter(|w| w["params"].get("opening_id").is_some());
+            assert_eq!(told.count(), ids.len());
+            let floors: Vec<_> = (r["floors"].as_array().unwrap().iter())
+                .map(|f| (f["kind"].to_string(), f["area_mm2"].to_string()))
+                .collect();
+            seen.push((areas.into_iter().map(|a| a.1).collect::<Vec<_>>(), floors));
+        }
+        assert_eq!(seen[0], seen[1], "{xs:?}");
+    }
+}
+
 /// Baie à cheval sur la fin d'un doublage : déduite de chaque portion à proportion, listée une fois.
 #[test]
 fn baie_a_cheval_sur_deux_portions() {

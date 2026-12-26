@@ -384,6 +384,9 @@ fn s15_9_req07_req08_refus() {
         json!({"rows": 0}),
         json!({"rows": 11}),
         json!({"columns": 2, "gap_mm": -1}),
+        json!({"columns": 2, "gap_mm": 10_001}),
+        // Écart sans groupe : dit, pas perdu.
+        json!({"gap_mm": 140}),
     ] {
         assert_eq!(t.place(v).unwrap_err().code, "invalid_input");
     }

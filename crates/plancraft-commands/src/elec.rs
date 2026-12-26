@@ -234,8 +234,28 @@ pub fn facing_deg(dir: [f64; 2]) -> f64 {
 /// Point de la face finie `side` du mur `w` à la position `t` : devant le doublage s'il y en a un.
 /// C'est là que se posent les appareils, les objets et les meubles.
 pub(crate) fn finished_point(w: &Wall, f: &WallFrame, side: WallSide, t: f64) -> [f64; 2] {
+    finished_under(w, f, side, t, 0.0)
+}
+
+/// [`finished_point`] d'un élément large de `width` centré en `t` : devant le plus épais des
+/// doublages qu'il couvre, même en partie.
+pub(crate) fn finished_under(
+    w: &Wall,
+    f: &WallFrame,
+    side: WallSide,
+    t: f64,
+    width: f64,
+) -> [f64; 2] {
     let (q, dir) = (f.at(t, f.face(side)), facing(f, side));
-    let depth = lining_depth(w, side, t);
+    let (lo, hi) = (t - width / 2.0 + COVERED, t + width / 2.0 - COVERED);
+    let depth = w
+        .linings
+        .iter()
+        .filter(|l| {
+            l.side == side && l.from.unwrap_or(0.0) < hi && lo < l.to.unwrap_or(f64::INFINITY)
+        })
+        .map(|l| l.thickness())
+        .fold(lining_depth(w, side, t), f64::max);
     [q[0] + dir[0] * depth, q[1] + dir[1] * depth]
 }
 
@@ -330,6 +350,10 @@ pub fn ceiling_at(level: &Level, flat: f64, p: [f64; 2]) -> f64 {
 pub fn ceiling_device_height(level: &Level, flat: f64, p: [f64; 2], suspension: f64) -> f64 {
     (ceiling_at(level, flat, p) - suspension).max(0.0)
 }
+
+/// Recouvrement, en mm, à partir duquel un élément est devant un doublage : bord à bord, il ne
+/// l'est pas.
+const COVERED: f64 = 1.0;
 
 /// Épaisseur du doublage posé sur la face `side` à la position `t` du mur, en mm ; 0 sans
 /// doublage. La pièce commence devant lui, pas à la face du mur.
