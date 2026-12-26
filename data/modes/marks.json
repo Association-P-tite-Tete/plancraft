@@ -456,6 +456,7 @@
     "view.restore": "simple",
     "view.save": "simple",
     "view.set_ghost_level": "simple",
+    "view.show_level": "simple",
     "view.update": "simple",
     "view.visibility.get": "simple",
     "view.visibility.set": "simple",

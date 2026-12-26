@@ -172,7 +172,7 @@
         show={(id) => run(api.switchVariant(id))}
       />
     {:else if panel === "status"}
-      <StatusBar {state} {t} />
+      <StatusBar {state} {t} {run} />
     {:else if panel === "home"}
       {#if home && !state.status.project}
         <Home

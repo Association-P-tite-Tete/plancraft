@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Montre un autre niveau ou le plan de toiture, sans modifier le projet.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found",
+    "roof_not_found",
+    "view_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "default": null,
+        "description": "Niveau à montrer ; absent : le plan de toiture.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "view_id": {
+        "description": "Vue visée.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "view_id"
+    ],
+    "title": "ShowLevelInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "roof_plan": {
+        "description": "Le plan de toiture est affiché.",
+        "type": "boolean"
+      },
+      "view_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "view_id",
+      "roof_plan"
+    ],
+    "title": "PlanSetOutput",
+    "type": "object"
+  },
+  "title": "view.show_level"
+}

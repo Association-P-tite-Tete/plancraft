@@ -35,3 +35,4 @@ warning-nothing-evaluated = Aucune règle n'a pu être comparée au projet : l'a
 warning-no-regulatory-check = Projet sans pays : aucune règle réglementaire n'a été vérifiée, seulement des conseils d'ergonomie.
 warning-height-assumed = Pièce sans plafond défini : hauteur du niveau prise par défaut.
 warning-rule-missing-for-country = Aucune règle de surface habitable pour ce pays : surfaces au sol seulement.
+warning-roof-sides-ignored = La toiture ne peut pas suivre le contour des murs : ses réglages par côté ne s'appliquent pas.

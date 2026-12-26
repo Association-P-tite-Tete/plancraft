@@ -359,3 +359,16 @@ fn req14_image_independante_de_la_taille_du_projet() {
         r.drawn_indices
     );
 }
+
+/// Une ligne ou un polygone démesuré se dessine sans détailler ses tirets ni ses hachures, qui
+/// épuiseraient la mémoire.
+#[test]
+fn trace_demesure_borne() {
+    use plancraft_render::mesh::dashes;
+    assert_eq!(dashes(&[[0.0, 0.0], [1000.0, 0.0]], 75.0, 25.0).len(), 10);
+    for far in [1.6e11, f64::INFINITY, f64::NAN] {
+        assert_eq!(dashes(&[[0.0, 0.0], [far, 4e10]], 300.0, 75.0).len(), 1);
+    }
+    let square = [[0.0, 0.0], [1.6e11, 0.0], [1.6e11, 1.6e11], [0.0, 1.6e11]];
+    assert!(hatch::lines(&square, 45.0, 60.0).is_empty());
+}
