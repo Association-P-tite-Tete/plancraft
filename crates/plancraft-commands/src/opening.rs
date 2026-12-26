@@ -51,12 +51,28 @@ pub(crate) fn footprint(o: &Opening) -> [f64; 2] {
     }
 }
 
-/// Contrôle d'une ouverture dans son mur ; `skip` : rang de l'ouverture modifiée.
+/// Hauteur du mur au droit de l'ouverture `o` : la sienne, ou jusqu'au toit de la lucarne pendante
+/// qui le prolonge (S15.6).
+pub(crate) fn height_at(p: &Project, li: usize, wi: usize, o: &Opening) -> f64 {
+    let (level, w) = (&p.levels[li], &p.levels[li].walls[wi]);
+    if o.top()
+        .max(o.head_height() + o.lintel.map_or(0.0, |l| l.height))
+        <= w.height
+    {
+        return w.height;
+    }
+    let rises = crate::wall_roof::rises(p, level, w.id);
+    crate::wall_roof::height_over(level.elevation, w, &rises, o.span())
+}
+
+/// Contrôle d'une ouverture dans son mur ; `skip` : rang de l'ouverture modifiée ; `height` :
+/// hauteur du mur à son droit ([`height_at`]).
 pub(crate) fn check(
     command: &str,
     w: &Wall,
     o: &Opening,
     skip: Option<usize>,
+    height: f64,
 ) -> Result<(), CommandError> {
     let pos = |v: f64| v.is_finite() && v > 0.0;
     if !(o.offset.is_finite() && o.offset >= 0.0) {
@@ -97,10 +113,10 @@ pub(crate) fn check(
         }
     }
     if o.kind.is_window() {
-        too_high(o, w.height)?;
+        too_high(o, height)?;
     }
     if o.kind.is_free() {
-        above_wall(o, w, w.height)?;
+        above_wall(o, w, height)?;
     }
     if o.kind == OpeningKind::Pocket && w.thickness < MIN_POCKET_WALL {
         return Err(CommandError::new("wall_too_thin")
@@ -258,8 +274,9 @@ impl Mutation<Workspace> for DoorPlace {
             lintel: None,
         };
         same_family(Self::NAME, o.kind, OpeningKind::Swing)?;
+        let height = height_at(p, li, wi, &o);
         let w = &mut p.levels[li].walls[wi];
-        check(Self::NAME, w, &o, None)?;
+        check(Self::NAME, w, &o, None, height)?;
         let clear_width = o.clear_width();
         let at = input.index.unwrap_or(usize::MAX).min(w.openings.len());
         w.openings.insert(at, o);
@@ -392,8 +409,9 @@ impl Mutation<Workspace> for WindowPlace {
             arch: None,
             lintel: None,
         };
+        let height = height_at(p, li, wi, &o);
         let w = &mut p.levels[li].walls[wi];
-        check(Self::NAME, w, &o, None)?;
+        check(Self::NAME, w, &o, None, height)?;
         let head_height = o.head_height();
         w.openings.push(o);
         Ok(Done {
@@ -525,8 +543,9 @@ impl Mutation<Workspace> for OpeningFreePlace {
             },
             lintel: input.lintel,
         };
+        let height = height_at(p, li, wi, &o);
         let w = &mut p.levels[li].walls[wi];
-        check(Self::NAME, w, &o, None)?;
+        check(Self::NAME, w, &o, None, height)?;
         let area_m2 = o.face_area() / 1e6;
         w.openings.push(o);
         Ok(Done {
@@ -650,8 +669,7 @@ impl Mutation<Workspace> for OpeningUpdate {
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let (li, wi, k) =
             find(p, input.opening_id).ok_or_else(|| opening_not_found(input.opening_id))?;
-        let w = &mut p.levels[li].walls[wi];
-        let before = w.openings[k].clone();
+        let before = p.levels[li].walls[wi].openings[k].clone();
         let mut o = before.clone();
         o.offset = input.offset.unwrap_or(o.offset);
         o.width = input.width.unwrap_or(o.width);
@@ -726,7 +744,9 @@ impl Mutation<Workspace> for OpeningUpdate {
             }
             None => {}
         }
-        check(Self::NAME, w, &o, Some(k))?;
+        let height = height_at(p, li, wi, &o);
+        let w = &mut p.levels[li].walls[wi];
+        check(Self::NAME, w, &o, Some(k), height)?;
         w.openings[k] = o;
         Ok(Done {
             output: UpdateOutput {
@@ -829,9 +849,10 @@ impl Mutation<Workspace> for OpeningRestore {
         if existing.is_some_and(|(l, w, _)| (l, w) != (li, wi)) {
             return Err(invalid(Self::NAME, "/opening/id"));
         }
+        let height = height_at(p, li, wi, &input.opening);
         let w = &mut p.levels[li].walls[wi];
         let k = existing.map(|e| e.2);
-        check(Self::NAME, w, &input.opening, k)?;
+        check(Self::NAME, w, &input.opening, k, height)?;
         let inverse = match k {
             Some(k) => {
                 let before = std::mem::replace(&mut w.openings[k], input.opening);

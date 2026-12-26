@@ -179,3 +179,4 @@ inspector-value-interior = Mur intérieur
 inspector-value-custom = Personnalisé
 inspector-value-portrait = Portrait
 inspector-value-landscape = Paysage
+inspector-field-placement = Pose

@@ -1650,6 +1650,30 @@
     "width_mm": 1000,
     "height_mm": 700
    }
+  },
+  {
+   "since": 73,
+   "id": "hang",
+   "command": "dormer.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "plane_id": 2,
+    "kind": "gable",
+    "position": [
+     4000,
+     5900
+    ],
+    "width_mm": 1200,
+    "height_mm": 900,
+    "placement": "hanging",
+    "bay": {
+     "kind": "window",
+     "width_mm": 800,
+     "height_mm": 1500,
+     "sill_mm": 900
+    }
+   }
   }
  ]
 }

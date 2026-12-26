@@ -469,6 +469,66 @@ fn roofs(p: &Project, level: &Level, a: Point, b: Point, frame: &Frame, out: &mu
                 });
             }
         }
+        // Murs prolongés jusqu'à leur lucarne (S15.6), autour de leurs baies.
+        let mut raised: Vec<(ProjectId, f64, Vec<Point>)> = Vec::new();
+        for piece in g.rises.iter().flat_map(|r| &r.pieces) {
+            let f = &piece.frame;
+            let ts = || piece.outline.iter().map(|q| q[0]);
+            let (t0, t1) = (
+                ts().fold(f64::INFINITY, f64::min),
+                ts().fold(f64::NEG_INFINITY, f64::max),
+            );
+            let body = f.rect(t0, t1, f.lo, f.hi);
+            for iv in inside_intervals(a, b, std::slice::from_ref(&body)) {
+                let [q0, q1] = iv.map(|t| lerp2(a, b, t));
+                let [u0, u1] = [q0, q1].map(|q| dot(q, frame.r));
+                if (u1 - u0).abs() < MIN_PART {
+                    continue;
+                }
+                let z = |q: Point| piece.heights_at(dot(sub(q, f.origin), f.d).clamp(t0, t1));
+                let (Some([a0, a1]), Some([b0, b1])) = (z(q0), z(q1)) else {
+                    continue;
+                };
+                let mut poly = vec![[u0, a0], [u1, b0], [u1, b1], [u0, a1]];
+                if u1 < u0 {
+                    poly.reverse();
+                }
+                raised.push((piece.wall_id, piece.base, poly.clone()));
+                out.polygon_part(poly, (u1 - u0).abs(), piece.wall_id);
+            }
+        }
+        // Un seul contour pour le mur et son prolongement : ni trait entre les morceaux, ni trait
+        // au haut du mur.
+        for r in &g.rises {
+            let polys: Vec<Vec<Point>> = raised
+                .iter()
+                .filter(|(id, base, _)| *id == r.wall_id && *base == r.base)
+                .map(|x| x.2.clone())
+                .collect();
+            let mut lines = Vec::new();
+            for ring in union_rings(&polys) {
+                ring_lines(&ring, r.wall_id, &mut lines);
+            }
+            let on_base = |l: &Line| {
+                l.object_id == Some(r.wall_id)
+                    && l.kind == LineKind::Cut
+                    && [l.a, l.b].iter().all(|q| (q[1] - r.base).abs() < 0.1)
+            };
+            let within = |l: &Line, m: &Line| {
+                let (x0, x1) = (m.a[0].min(m.b[0]), m.a[0].max(m.b[0]));
+                [l.a, l.b]
+                    .iter()
+                    .all(|q| q[0] >= x0 - 0.1 && q[0] <= x1 + 0.1)
+            };
+            let joints: Vec<Line> = lines.iter().filter(|l| on_base(l)).cloned().collect();
+            let before = out.lines.len();
+            out.lines
+                .retain(|l| !(on_base(l) && joints.iter().any(|m| within(l, m))));
+            if out.lines.len() < before {
+                lines.retain(|l| !on_base(l));
+            }
+            out.lines.extend(lines);
+        }
         for gb in &g.gables {
             let f = &gb.frame;
             let Some(w) = level.walls.iter().find(|w| w.id == gb.wall_id) else {

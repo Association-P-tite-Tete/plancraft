@@ -6,7 +6,7 @@
 //! donc suit tout changement de pente ou de hauteur (REQ-03). Un lien vers un mur ou une
 //! toiture supprimés est ignoré.
 
-use plancraft_geom::roof::{self as roof_geom, RoofGeometry};
+use plancraft_geom::roof::{self as roof_geom, RoofGeometry, WallRise};
 use plancraft_geom::wall_roof;
 use plancraft_model::{Level, Project, ProjectId, RoofAttachment, Wall};
 use schemars::JsonSchema;
@@ -55,9 +55,40 @@ pub fn outline(p: &Project, level: &Level, w: &Wall) -> Option<Vec<[f64; 2]>> {
     wall_roof::covered(w, &g).then(|| wall_roof::outline(level, w, &g))
 }
 
-/// Surface d'une face du mur en mm², contour découpé compris (REQ-05).
+/// Prolongements du mur jusqu'à ses lucarnes pendantes (S15.6).
+pub fn rises(p: &Project, level: &Level, wall_id: ProjectId) -> Vec<WallRise> {
+    let mut all = roof_geom::level_rises(p, level);
+    all.retain(|r| r.wall_id == wall_id);
+    all
+}
+
+/// Hauteur jusqu'où monte le mur, depuis le plancher, au droit d'une baie : sa hauteur propre, ou
+/// le toit de la lucarne pendante qui le prolonge.
+pub fn height_over(elevation: f64, w: &Wall, rises: &[WallRise], span: [f64; 2]) -> f64 {
+    rises
+        .iter()
+        .filter(|r| r.wall_id == w.id)
+        .filter_map(|r| r.top_over(span))
+        .map(|z| z - elevation)
+        .fold(w.height, f64::max)
+}
+
+/// Surface d'une face du mur en mm², contour découpé et prolongements compris (REQ-05).
 pub fn face_area(p: &Project, level: &Level, w: &Wall) -> f64 {
-    outline(p, level, w).map_or(w.length() * w.height, |o| wall_roof::area(&o))
+    let own = outline(p, level, w).map_or(w.length() * w.height, |o| wall_roof::area(&o));
+    let roof = attached_roof(p, level, w.id).filter(|g| wall_roof::covered(w, g));
+    let raised: f64 = rises(p, level, w.id)
+        .iter()
+        .map(|r| {
+            // Bande sous la toiture, déjà comptée quand le mur la suit.
+            let [a, b] = r.span();
+            let counted = roof.as_ref().map_or(0.0, |g| {
+                (wall_roof::top_at(level, w, g, (a + b) / 2.0) - r.base).max(0.0) * (b - a)
+            });
+            (wall_roof::area(&r.outline) - counted).max(0.0)
+        })
+        .sum();
+    own + raised
 }
 
 /// Toiture qui couvre le mur : celle demandée, sinon la première qui le couvre (son niveau
