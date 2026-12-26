@@ -9,7 +9,6 @@
 use std::collections::BTreeMap;
 
 use plancraft_commands::mode::{self, Mode, MARK};
-use plancraft_commands::schedule::unit_suffix;
 use plancraft_model::LengthUnit;
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -91,6 +90,16 @@ fn written_default(text: &str) -> Option<(std::ops::Range<usize>, f64)> {
     })?;
     let value = text[range.clone()].replace(',', ".").parse().ok()?;
     Some((range, value))
+}
+
+/// Unité d'un nombre tapé seul dans la barre.
+fn unit_suffix(unit: LengthUnit) -> &'static str {
+    match unit {
+        LengthUnit::Millimeter => "mm",
+        LengthUnit::Centimeter => "cm",
+        LengthUnit::Meter => "m",
+        LengthUnit::FootInch => "ft",
+    }
 }
 
 /// Texte du champ `f` tant qu'il est vide : `default` (mm) ou la valeur par défaut que donne sa
