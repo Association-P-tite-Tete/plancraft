@@ -119,7 +119,11 @@ pub fn items(dims: &Dimensions, style: &DimensionStyle, scale: u32, level: Proje
     let mut out = Vec::new();
     let mut extensions: Vec<[i64; 4]> = Vec::new();
     for d in &dims.dimensions {
-        let object = d.objects.first().copied().unwrap_or_default();
+        // Une cote posée est un objet du plan, qui se choisit ; une cote automatique renvoie au
+        // premier objet qu'elle mesure.
+        let object =
+            d.id.or_else(|| d.objects.first().copied())
+                .unwrap_or_default();
         // Lignes d'attache, une seule fois par point mesuré et position de ligne.
         for (from, to) in [(d.a, d.line[0]), (d.b, d.line[1])] {
             let Some(u) = unit(from, to) else {

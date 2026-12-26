@@ -4,6 +4,7 @@
 use rstar::primitives::{GeomWithData, Rectangle};
 use rstar::{RTree, AABB};
 
+use crate::dimension::{DIMENSION_END, DIMENSION_START};
 use crate::scene::{contains, plain_category, segment_distance, Item, Point, Scene, Shape};
 
 type Entry = GeomWithData<Rectangle<[f64; 2]>, usize>;
@@ -60,6 +61,7 @@ impl SpatialIndex {
             .locate_in_envelope_intersecting(area)
             .map(|e| e.data)
             .filter(|&i| !scene.items[i].object_id.is_nil())
+            .filter(|&i| !bounds(&scene.items[i]))
             .collect();
         let direct = near
             .iter()
@@ -78,6 +80,11 @@ impl SpatialIndex {
             })
             .or(direct)
     }
+}
+
+/// Bornes du dessin d'une cote : rien n'est tracé là, rien ne s'y touche.
+fn bounds(item: &Item) -> bool {
+    [DIMENSION_START, DIMENSION_END].contains(&item.category.as_str())
 }
 
 /// Fond d'une pièce ou d'un plancher : ce qui est posé dessus passe avant.
