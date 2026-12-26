@@ -204,8 +204,13 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
             }
         }
     }
-    // Annuler remet chaque élément tel qu'il était : rien ne suit un mur en plus.
+    // Annuler remet chaque élément tel qu'il était : rien ne suit un mur ou un meuble en plus.
     if !after.undoing() {
+        // Lucarnes pendantes dont la baie a bougé avec son mur (S15.6).
+        for (doc, step) in crate::roof::follow_walls(before, after) {
+            steps.push(step);
+            target_doc = Some(doc);
+        }
         // Appareils électriques accrochés aux murs qui ont bougé (S08.1/REQ-09).
         for (doc, step) in crate::elec::follow_walls(before, after) {
             steps.push(step);
@@ -231,16 +236,16 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
             steps.push(step);
             target_doc = Some(doc);
         }
-    }
-    // Plans de travail qui suivent leurs meubles (S10.2/REQ-04).
-    for (doc, step) in crate::worktop::sync(before, after) {
-        steps.push(step);
-        target_doc = Some(doc);
-    }
-    // Électroménager encastré qui suit son meuble (S10.3).
-    for (doc, step) in crate::appliance::sync(before, after) {
-        steps.push(step);
-        target_doc = Some(doc);
+        // Plans de travail qui suivent leurs meubles (S10.2/REQ-04).
+        for (doc, step) in crate::worktop::sync(before, after) {
+            steps.push(step);
+            target_doc = Some(doc);
+        }
+        // Électroménager encastré qui suit son meuble (S10.3).
+        for (doc, step) in crate::appliance::sync(before, after) {
+            steps.push(step);
+            target_doc = Some(doc);
+        }
     }
     // Phase active donnée aux objets créés (S16.2/REQ-02).
     for (doc, step) in crate::phase::assign(before, after) {

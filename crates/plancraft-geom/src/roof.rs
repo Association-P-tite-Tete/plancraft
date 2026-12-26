@@ -23,8 +23,8 @@
 //! complexe mesurée à la verticale, `épaisseur / cos(pente)` (REQ-06). Longueurs en mm (INV-8).
 
 use plancraft_model::{
-    CeilingPlane, DormerKind, Level, Project, ProjectId, Roof, RoofEdgeKind, RoofShape, Wall,
-    WallCategory, WallSide,
+    CeilingPlane, DormerKind, DormerPlacement, Level, Project, ProjectId, Roof, RoofEdgeKind,
+    RoofShape, Wall, WallCategory, WallSide,
 };
 
 use crate::roof_skeleton::{self as sk, ArcKind, SkelEdge};
@@ -282,11 +282,17 @@ impl Pan {
             .sum()
     }
 
-    /// Point dans un morceau du pan (bord compris).
+    /// Point dans un morceau du pan (bord compris, à [`EDGE_TOLERANCE`] près).
     pub fn contains(&self, q: Point) -> bool {
-        self.pieces.iter().any(|p| sk::inside_convex(p, q))
+        self.pieces
+            .iter()
+            .any(|p| sk::within_convex(p, q, EDGE_TOLERANCE))
     }
 }
+
+/// Écart, en mm, sous lequel un point est au bord d'un pan : une position est enregistrée au
+/// millième, et une maison tournée ajoute son arrondi.
+const EDGE_TOLERANCE: f64 = 0.01;
 
 /// Mur pignon prolongé jusqu'au rampant (S15.4/REQ-07) : partie au-dessus du haut du mur.
 #[derive(Debug, Clone, PartialEq)]
@@ -323,6 +329,28 @@ impl Gable {
         best
     }
 
+    /// Bas et haut du contour à l'abscisse `t` ; `None` hors de son étendue.
+    pub fn heights_at(&self, t: f64) -> Option<[f64; 2]> {
+        let n = self.outline.len();
+        let mut out: Option<[f64; 2]> = None;
+        let mut add = |z: f64| {
+            out = Some(out.map_or([z, z], |[a, b]| [a.min(z), b.max(z)]));
+        };
+        for k in 0..n {
+            let (p, q) = (self.outline[k], self.outline[(k + 1) % n]);
+            if t < p[0].min(q[0]) - 1e-9 || t > p[0].max(q[0]) + 1e-9 {
+                continue;
+            }
+            if (q[0] - p[0]).abs() < 1e-9 {
+                add(p[1]);
+                add(q[1]);
+            } else {
+                add(p[1] + (q[1] - p[1]) * (t - p[0]) / (q[0] - p[0]));
+            }
+        }
+        out
+    }
+
     /// Faces planes du pignon en 3D (deux faces du mur et chants), sommets dans le sens
     /// trigonométrique vus de l'extérieur du solide.
     pub fn faces(&self) -> Vec<Vec<P3>> {
@@ -348,6 +376,61 @@ impl Gable {
             ]);
         }
         out
+    }
+}
+
+/// Jeu, en mm, entre un mur prolongé et le toit ou les jouées de sa lucarne : leurs faces ne se
+/// confondent pas.
+const RISE_GAP: f64 = 1.0;
+
+/// Mur de façade prolongé jusqu'à une lucarne pendante (S15.6/REQ-03), sur la largeur de
+/// celle-ci : partie au-dessus du haut du mur, calculée comme un pignon.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WallRise {
+    pub wall_id: ProjectId,
+    pub dormer_id: ProjectId,
+    /// Face extérieure du mur.
+    pub side: WallSide,
+    /// Altitude du haut du mur (bas du prolongement).
+    pub base: f64,
+    /// Altitude du pan au nu du mur : pied de la lucarne.
+    pub foot: f64,
+    /// Contour `[t, z]` dans le plan du mur, baies comprises (voir [`Gable::outline`]).
+    pub outline: Vec<Point>,
+    /// Morceaux convexes autour des baies.
+    pub pieces: Vec<Gable>,
+}
+
+impl WallRise {
+    /// Étendue le long du tracé du mur.
+    pub fn span(&self) -> [f64; 2] {
+        self.outline
+            .iter()
+            .fold([f64::INFINITY, f64::NEG_INFINITY], |s, q| {
+                [s[0].min(q[0]), s[1].max(q[0])]
+            })
+    }
+
+    /// Altitude jusqu'où une baie d'étendue `span` peut monter ; `None` si elle déborde du
+    /// prolongement.
+    pub fn top_over(&self, span: [f64; 2]) -> Option<f64> {
+        let [a, b] = self.span();
+        if span[0] < a - 1e-6 || span[1] > b + 1e-6 {
+            return None;
+        }
+        // Contour convexe : le plus bas de son haut est à un bout de l'étendue.
+        let top = |t: f64| {
+            let n = self.outline.len();
+            (0..n)
+                .filter_map(|k| {
+                    let (p, q) = (self.outline[k], self.outline[(k + 1) % n]);
+                    let (lo, hi) = (p[0].min(q[0]), p[0].max(q[0]));
+                    (hi - lo > 1e-9 && t >= lo - 1e-9 && t <= hi + 1e-9)
+                        .then(|| p[1] + (q[1] - p[1]) * (t - p[0]) / (q[0] - p[0]))
+                })
+                .fold(f64::NEG_INFINITY, f64::max)
+        };
+        Some(top(span[0].max(a)).min(top(span[1].min(b))))
     }
 }
 
@@ -438,6 +521,8 @@ pub struct RoofGeometry {
     pub simplified: bool,
     pub gables: Vec<Gable>,
     pub dormers: Vec<DormerGeometry>,
+    /// Murs prolongés jusqu'à leur lucarne pendante (S15.6).
+    pub rises: Vec<WallRise>,
     pub windows: Vec<WindowGeometry>,
 }
 
@@ -1066,16 +1151,32 @@ fn compute_exact(
     let gables = gables(p, level, &outline, &surface);
     // Lucarnes et fenêtres de toit valides, puis percements.
     let mut dormers = Vec::new();
+    let mut rises = Vec::new();
     for d in &roof.dormers {
         if let Some(g) = pans
             .iter()
             .find(|x| x.edge == d.plane as usize)
             .and_then(|pan| {
                 let e = &outline[pan.edge];
+                // Une lucarne pendante suit son mur, où qu'il soit.
+                let hung = (d.placement == DormerPlacement::Hanging)
+                    .then(|| hanging(p, level, d, pan, e))
+                    .flatten();
+                let d = hung.as_ref().map_or(d, |(x, _)| x);
                 let mut g = dormer(d, pan, e)?;
                 let bays = crowned_bays(p, level, d, pan, e);
                 if !bays.is_empty() {
                     pierce(&mut g, d, pan, e, &bays);
+                }
+                if let Some((_, w)) = hung {
+                    for w in aligned_walls(p, level, d, e, w) {
+                        cross_eave(p, d, pan, e, w, &mut g);
+                        rises.extend(rise(p, level, d, pan, e, w));
+                    }
+                    // Le mur est d'un seul tenant : pas de trait au pied de la façade.
+                    let foot = pan.top(d.position);
+                    g.edges
+                        .retain(|[a, b]| (a[2] - foot).abs() > 1e-6 || (b[2] - foot).abs() > 1e-6);
                 }
                 Some(g)
             })
@@ -1140,6 +1241,7 @@ fn compute_exact(
         simplified,
         gables,
         dormers,
+        rises,
         windows,
     }))
 }
@@ -1704,6 +1806,255 @@ fn pierce(
     }
 }
 
+/// Mur du niveau le long de l'égout `e` : ses deux bouts le long de l'égout, et le repère du mur.
+fn along_eave(p: &Project, w: &Wall, e: &OutlineEdge) -> Option<([f64; 2], WallFrame)> {
+    let len = w.length();
+    if w.category != WallCategory::Wall || len <= 1e-6 {
+        return None;
+    }
+    let (dir, _) = e.frame();
+    let v = [(w.end[0] - w.start[0]) / len, (w.end[1] - w.start[1]) / len];
+    if (v[0] * dir[1] - v[1] * dir[0]).abs() > GABLE_ANGLE_DEG.to_radians().sin() {
+        return None;
+    }
+    let along = |q: Point| (q[0] - e.a[0]) * dir[0] + (q[1] - e.a[1]) * dir[1];
+    Some((
+        [along(w.start), along(w.end)],
+        WallFrame::of(w, &p.wall_types),
+    ))
+}
+
+/// Profondeur, depuis l'égout `e`, de la face extérieure du mur à l'abscisse `s`.
+fn outer_depth(w: &Wall, [a, b]: [f64; 2], f: &WallFrame, e: &OutlineEdge, s: f64) -> f64 {
+    let (_, inward) = e.frame();
+    let depth = |q: Point| (q[0] - e.a[0]) * inward[0] + (q[1] - e.a[1]) * inward[1];
+    let t = w.length() * (s - a) / (b - a);
+    depth(f.at(t, f.lo)).min(depth(f.at(t, f.hi)))
+}
+
+/// Mur de façade qui porte une lucarne pendante, et la lucarne ramenée à son nu extérieur
+/// (S15.6/REQ-01) ; `None` si aucun mur ne longe l'égout à cet endroit.
+pub fn hanging<'a>(
+    p: &Project,
+    level: &'a Level,
+    d: &plancraft_model::Dormer,
+    pan: &Pan,
+    e: &OutlineEdge,
+) -> Option<(plancraft_model::Dormer, &'a Wall)> {
+    let (dir, inward) = e.frame();
+    let s = (d.position[0] - e.a[0]) * dir[0] + (d.position[1] - e.a[1]) * dir[1];
+    let (w, u) = level
+        .walls
+        .iter()
+        .filter_map(|w| {
+            let (ends, f) = along_eave(p, w, e)?;
+            if s < ends[0].min(ends[1]) || s > ends[0].max(ends[1]) {
+                return None;
+            }
+            let outer = outer_depth(w, ends, &f, e, s);
+            // Au bord du contour porteur, à une épaisseur près : pas un mur intérieur.
+            (outer.abs() <= w.thickness).then_some((w, outer))
+        })
+        .min_by(|a, b| a.1.total_cmp(&b.1))?;
+    let mut d = d.clone();
+    d.position = [
+        e.a[0] + dir[0] * s + inward[0] * u,
+        e.a[1] + dir[1] * s + inward[1] * u,
+    ];
+    pan.contains(d.position).then_some((d, w))
+}
+
+/// Écart admis entre les faces extérieures de deux murs d'une même façade, en mm : celui d'un
+/// relevé.
+const ALIGNED: f64 = 10.0;
+
+/// Murs dans l'alignement de `main` sous la largeur de la lucarne `d`, lui compris : une façade
+/// en plusieurs murs monte tout entière jusqu'à elle.
+fn aligned_walls<'a>(
+    p: &Project,
+    level: &'a Level,
+    d: &plancraft_model::Dormer,
+    e: &OutlineEdge,
+    main: &'a Wall,
+) -> Vec<&'a Wall> {
+    let (dir, inward) = e.frame();
+    let v = [d.position[0] - e.a[0], d.position[1] - e.a[1]];
+    let s = v[0] * dir[0] + v[1] * dir[1];
+    let u = v[0] * inward[0] + v[1] * inward[1];
+    let half = d.width / 2.0;
+    let others = level.walls.iter().filter(|w| {
+        w.id != main.id
+            && along_eave(p, w, e).is_some_and(|(ends, f)| {
+                let (lo, hi) = (
+                    ends[0].min(ends[1]).max(s - half),
+                    ends[0].max(ends[1]).min(s + half),
+                );
+                hi - lo > 1.0 && (outer_depth(w, ends, &f, e, (lo + hi) / 2.0) - u).abs() <= ALIGNED
+            })
+    });
+    std::iter::once(main).chain(others).collect()
+}
+
+/// Interrompt l'égout devant le mur `w`, sous la lucarne pendante `d`, là où une baie ne l'a pas
+/// déjà fait.
+fn cross_eave(
+    p: &Project,
+    d: &plancraft_model::Dormer,
+    pan: &Pan,
+    e: &OutlineEdge,
+    w: &Wall,
+    g: &mut DormerGeometry,
+) {
+    let Some((ends, _)) = along_eave(p, w, e) else {
+        return;
+    };
+    let (dir, inward) = e.frame();
+    let local = |q: Point| {
+        let v = [q[0] - d.position[0], q[1] - d.position[1]];
+        [
+            v[0] * dir[0] + v[1] * dir[1],
+            v[0] * inward[0] + v[1] * inward[1],
+        ]
+    };
+    let at = |s: f64, u: f64| {
+        [
+            d.position[0] + dir[0] * s + inward[0] * u,
+            d.position[1] + dir[1] * s + inward[1] * u,
+        ]
+    };
+    let origin = local(e.a)[0];
+    let half = d.width / 2.0;
+    let (lo, hi) = (
+        (origin + ends[0].min(ends[1])).max(-half),
+        (origin + ends[0].max(ends[1])).min(half),
+    );
+    if hi - lo <= 1.0 {
+        return;
+    }
+    let mut free = vec![[lo, hi]];
+    for c in &g.crossings {
+        let [a, b] = c.map(|q| local(q)[0]);
+        free = crate::framing::cut(&free, a.min(b), a.max(b));
+    }
+    let low = pan
+        .pieces
+        .iter()
+        .flatten()
+        .map(|q| local(*q)[1])
+        .fold(0.0, f64::min);
+    for [s0, s1] in free {
+        if s1 - s0 <= 1.0 {
+            continue;
+        }
+        g.crossings.push([at(s0, 0.0), at(s1, 0.0)]);
+        if low < -1.0 {
+            g.notches
+                .push(vec![at(s0, low), at(s1, low), at(s1, 0.0), at(s0, 0.0)]);
+        }
+    }
+}
+
+/// Prolonge le mur `w` jusqu'à la lucarne pendante `d`, sur sa largeur, baies percées ; `None`
+/// s'il monte déjà aussi haut qu'elle.
+fn rise(
+    p: &Project,
+    level: &Level,
+    d: &plancraft_model::Dormer,
+    pan: &Pan,
+    e: &OutlineEdge,
+    w: &Wall,
+) -> Option<WallRise> {
+    let (dir, inward) = e.frame();
+    let frame = WallFrame::of(w, &p.wall_types);
+    let base = level.elevation + w.height;
+    let foot = pan.top(d.position);
+    let half = d.width / 2.0;
+    let at = |s: f64, u: f64| {
+        [
+            d.position[0] + dir[0] * s + inward[0] * u,
+            d.position[1] + dir[1] * s + inward[1] * u,
+        ]
+    };
+    let t_of = |s: f64| {
+        let q = at(s, 0.0);
+        (q[0] - frame.origin[0]) * frame.d[0] + (q[1] - frame.origin[1]) * frame.d[1]
+    };
+    let tb = d
+        .slope_deg
+        .unwrap_or_else(|| dormer_slope(d.kind, pan.slope_deg))
+        .to_radians()
+        .tan();
+    // Le toit d'un chien-assis descend vers l'arrière : le mur s'arrête sous lui.
+    let top = foot + d.height
+        - if d.kind == DormerKind::Reverse {
+            (frame.hi - frame.lo) * tb
+        } else {
+            0.0
+        };
+    // Contour rentré de `gap`, limité au mur, trigonométrique dans `(t, z)`.
+    let contour = |gap: f64| {
+        let (h, z) = (half - gap, top - gap * tb.hypot(1.0));
+        let mut ring = vec![[-h, base], [h, base]];
+        if d.kind == DormerKind::Gable {
+            ring.extend([[h, z + gap * tb], [0.0, z + half * tb], [-h, z + gap * tb]]);
+        } else {
+            ring.extend([[h, z], [-h, z]]);
+        }
+        let mut ring: Vec<P3> = ring.iter().map(|q| [t_of(q[0]), q[1], 0.0]).collect();
+        ring = clip_half(&ring, [0.0, 0.0], [0.0, 1.0], false);
+        ring = clip_half(&ring, [w.length(), 0.0], [w.length(), 1.0], true);
+        // Un mur plus haut que l'égout de la lucarne ne la dépasse qu'au-dessus de lui.
+        ring = clip_half(&ring, [0.0, base], [1.0, base], true);
+        if plan_area3(&ring) < 0.0 {
+            ring.reverse();
+        }
+        ring
+    };
+    let whole = contour(0.0);
+    if whole.len() < 3 || plan_area3(&whole) < 1.0 {
+        return None;
+    }
+    let mut pieces = vec![contour(RISE_GAP)];
+    for o in &w.openings {
+        let mut hole: Vec<Point> = o
+            .profile(12)
+            .into_iter()
+            .map(|[t, z]| [t, level.elevation + z])
+            .collect();
+        if signed_area(&hole) < 0.0 {
+            hole.reverse();
+        }
+        pieces = pieces
+            .iter()
+            .flat_map(|x| subtract_convex(x, &hole))
+            .collect();
+    }
+    let flat = |r: &Vec<P3>| -> Vec<Point> { r.iter().map(|q| [q[0], q[1]]).collect() };
+    let outside = frame.n[0] * inward[0] + frame.n[1] * inward[1] < 0.0;
+    Some(WallRise {
+        wall_id: w.id,
+        dormer_id: d.id,
+        side: if outside {
+            WallSide::Left
+        } else {
+            WallSide::Right
+        },
+        base,
+        foot,
+        outline: flat(&whole),
+        pieces: pieces
+            .iter()
+            .filter(|x| x.len() >= 3)
+            .map(|x| Gable {
+                wall_id: w.id,
+                frame,
+                outline: flat(x),
+                base,
+            })
+            .collect(),
+    })
+}
+
 /// Mur de façade que prolonge une lucarne d'emprise `footprint`, et son côté extérieur : le plus
 /// proche parmi ceux qui longent le côté `e` de la toiture.
 pub fn facade_wall<'a>(
@@ -1983,6 +2334,21 @@ pub fn level_roofs(p: &Project, level: &Level) -> Vec<RoofGeometry> {
         .roofs
         .iter()
         .filter_map(|r| compute(p, level, r).ok())
+        .collect()
+}
+
+/// Murs du niveau prolongés jusqu'à une lucarne pendante (S15.6).
+pub fn level_rises(p: &Project, level: &Level) -> Vec<WallRise> {
+    level
+        .roofs
+        .iter()
+        .filter(|r| {
+            r.dormers
+                .iter()
+                .any(|d| d.placement == DormerPlacement::Hanging)
+        })
+        .filter_map(|r| compute(p, level, r).ok())
+        .flat_map(|g| g.rises)
         .collect()
 }
 

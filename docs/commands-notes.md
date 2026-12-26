@@ -342,8 +342,10 @@ celui où il a été rangé, sinon le calque par défaut de sa catégorie, cré�
 protégé. La visibilité d'un calque se règle par vue ; le verrou vaut pour tout le projet : toute
 commande qui modifierait, supprimerait ou créerait un objet d'un calque verrouillé est refusée
 avec `layer_locked` (contrôle commun du registre, après la commande et avant le recalcul des
-pièces). Ce qui est accroché à un mur le suit même sous un calque verrouillé, et une commande
-acceptée s'annule toujours. Toutes les commandes de calques s'annulent par `layer.restore`.
+pièces). Quand un mur est déplacé, ce qui y est accroché le suit même sous un calque verrouillé ;
+le couper ou en faire le symétrique (`wall.split`, `edit.mirror`) reste refusé si un équipement de
+chauffage ou de ventilation verrouillé doit changer de place. Une commande acceptée s'annule
+toujours. Toutes les commandes de calques s'annulent par `layer.restore`.
 
 ## layer.create
 
@@ -3777,7 +3779,7 @@ immobiles) : faîtages, arêtiers et noues en découlent.
 
 ## roof.restore
 
-- En bref : entrée `{doc, level_id, roofs}` ; remet les toitures du niveau telles quelles (annulation commune des commandes `roof.*`) ; sortie `{}`
+- En bref : entrée `{doc, level_id, roofs, walls?: [{wall_id, openings}]}` ; remet les toitures du niveau telles quelles, et les ouvertures des murs données dans `walls` (annulation commune des commandes `roof.*`) ; sortie `{}`
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S15.4
 
@@ -3813,16 +3815,24 @@ plus de vitrage propre dès que la baie y monte de 5 cm. Le débord, l'égout, l
 sablière s'arrêtent de part et d'autre du mur qui porte la baie ; ce mur doit monter au moins
 jusqu'au haut de celle-ci. Si la lucarne est en retrait, le pan continue entre le mur et elle.
 
+`placement: "hanging"` fait tout cela en une commande (S15.6) : la façade se met au nu extérieur du
+mur de façade et y reste si le mur bouge ; le mur monte jusqu'à la lucarne sur la largeur de
+celle-ci, sans que sa hauteur enregistrée change ; il est compté dans les métrés de mur. La baie
+(`bay`) est une vraie ouverture du mur : elle se règle par `opening.update`, suit la lucarne et
+disparaît avec elle. Quand le mur bouge, la lucarne suit sa baie. Une façade en plusieurs murs
+alignés à 10 mm près monte tout entière jusqu'à la lucarne. Une porte (`kind: "door"`) part du plancher : `sill_mm` y est
+refusé (`invalid_input`).
+
 ## dormer.create
 
-- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse"|"hip", position: [x, y], width_mm, height_mm, slope_deg?, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse), `hip` capucine (deux versants et une croupe au-dessus de la façade, 45°, comptée dans les métrés de couverture) ; sortie `{dormer_id}` ; inverse : `roof.restore`
-- Erreurs : `doc_not_found`, `roof_not_found`, `dormer_out_of_plane` (emprise hors du pan ou toit qui ne rejoint pas le pan), `invalid_slope`, `no_exterior_walls`, `invalid_input`
+- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse"|"hip", position: [x, y], width_mm, height_mm, slope_deg?, placement?: "roof"|"hanging", bay?: {kind: "window"|"door", width_mm, height_mm, sill_mm?, opening_id?}, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse), `hip` capucine (deux versants et une croupe au-dessus de la façade, 45°, comptée dans les métrés de couverture) ; sortie `{dormer_id, opening_id?}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `roof_not_found`, `dormer_out_of_plane` (emprise hors du pan ou toit qui ne rejoint pas le pan), `facade_wall_not_found` (aucun mur de façade sous la lucarne pendante), `bay_out_of_dormer` (baie plus large ou plus haute que la lucarne), `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
 - Story : S15.1
 
 ## dormer.update
 
-- En bref : entrée `{doc, dormer_id, plane_id?, kind?, position?, width_mm?, height_mm?, slope_deg?}` ; sortie `{dormer_id}` ; inverse : `roof.restore`
-- Erreurs : `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
+- En bref : entrée `{doc, dormer_id, plane_id?, kind?, position?, width_mm?, height_mm?, slope_deg?, placement?}` ; `placement: "roof"` retire du mur la baie d'une lucarne pendante ; sortie `{dormer_id}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `facade_wall_not_found`, `bay_out_of_dormer`, `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
 - Story : S15.1
 
 ## dormer.delete
