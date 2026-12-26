@@ -283,6 +283,8 @@ pub fn plan_scene(p: &Project) -> Scene {
         items.extend(crate::elec::items(p, level));
         // Numéros de circuit près des appareils rattachés (S08.3/REQ-08).
         items.extend(crate::elec::circuit_marks(p, level));
+        // Équipements de chauffage et de ventilation (S19.1/REQ-04).
+        items.extend(crate::hvac::items(p, level));
         for upper in p
             .levels
             .iter()
@@ -370,15 +372,9 @@ pub(crate) fn roof_items(p: &Project, level: &plancraft_model::Level) -> Vec<Ite
             }
             push(closed);
         }
-        // Faîtage des jacobines : du milieu de la façade au sommet de l'emprise.
-        for d in &g.dormers {
-            if d.footprint.len() == 5 {
-                let f = &d.footprint;
-                push(vec![
-                    [(f[0][0] + f[1][0]) / 2.0, (f[0][1] + f[1][1]) / 2.0],
-                    f[3],
-                ]);
-            }
+        // Faîtage et arêtiers des lucarnes.
+        for (_, [a, b]) in g.dormers.iter().flat_map(|d| &d.lines) {
+            push(vec![[a[0], a[1]], [b[0], b[1]]]);
         }
     }
     out

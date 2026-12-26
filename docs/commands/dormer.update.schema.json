@@ -29,6 +29,11 @@
             "const": "reverse",
             "description": "Chien-assis : toit à un pan en pente inverse de celle du toit.",
             "type": "string"
+          },
+          {
+            "const": "hip",
+            "description": "Capucine : toit à trois pans, une croupe au-dessus de la façade (S15.7).",
+            "type": "string"
           }
         ]
       }

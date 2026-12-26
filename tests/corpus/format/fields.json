@@ -255,6 +255,10 @@
   ],
   "v71": [
    "finishes.textures"
+  ],
+  "v72": [],
+  "v73": [
+   "levels[].hvac"
   ]
  },
  "exempt": {

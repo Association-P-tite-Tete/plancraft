@@ -319,6 +319,7 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         }
         worktops(p, level, &mut parts);
         appliances(p, level, &mut parts);
+        hvac(p, level, &mut parts);
         drop_ceilings(p, level, &mut parts);
         for part in &mut parts[first..] {
             texture_part(p, level, part);
@@ -1665,6 +1666,19 @@ fn beam(a: P3, b: P3, w: f64, h: f64) -> Vec<Vec<P3>> {
     out
 }
 
+/// Équipements de chauffage et de ventilation (S19.1/REQ-04) : leur volume, prisme de leur
+/// emprise entre le dessous et le dessus ; un plancher chauffant, noyé dans la dalle, n'a pas de
+/// volume propre.
+fn hvac(p: &Project, level: &Level, parts: &mut Vec<Part>) {
+    for e in level.hvac.iter().filter(|e| e.zone.is_empty()) {
+        let foot = plancraft_commands::hvac::footprint(level, &p.wall_types, e);
+        let z0 = level.elevation + e.elevation;
+        let mut part = Part::new(e.id, level.id, "hvac", None);
+        part.prism(&ring_region(&foot), z0, z0 + e.size[2]);
+        parts.push(part);
+    }
+}
+
 /// Polygone plan convexe en éventail, dans l'ordre de ses sommets.
 fn polygon(part: &mut Part, pts: &[P3]) {
     for k in 1..pts.len().saturating_sub(1) {
@@ -1699,6 +1713,7 @@ pub fn color(part: &Part) -> [f32; 4] {
         "roof" => [0.62, 0.33, 0.24],
         "framing" => [0.80, 0.64, 0.42],
         "ground" => [0.69, 0.76, 0.60],
+        "hvac" => [0.94, 0.94, 0.95],
         _ => [0.8, 0.8, 0.8],
     };
     [rgb[0], rgb[1], rgb[2], 1.0]

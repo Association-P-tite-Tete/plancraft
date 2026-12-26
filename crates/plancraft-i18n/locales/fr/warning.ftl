@@ -36,3 +36,7 @@ warning-no-regulatory-check = Projet sans pays : aucune règle réglementaire n'
 warning-height-assumed = Pièce sans plafond défini : hauteur du niveau prise par défaut.
 warning-rule-missing-for-country = Aucune règle de surface habitable pour ce pays : surfaces au sol seulement.
 warning-roof-sides-ignored = La toiture ne peut pas suivre le contour des murs : ses réglages par côté ne s'appliquent pas.
+warning-room-usage-undefined = Usage non défini : { $rooms }. Seul le minimum commun à toutes les pièces y est proposé. Choisissez leur usage, puis recommencez.
+warning-bathroom-zones-unchecked = { $rooms } : les distances autour de la douche et de la baignoire ne sont pas contrôlées. Vérifiez l'emplacement des appareils proposés.
+warning-insufficient-wall-space = Pas assez de mur libre dans « { $room } » : seuls les appareils qui tiennent ont été posés.
+warning-elec-rule-missing = Aucune règle « { $rule_id } » pour le pays du projet.

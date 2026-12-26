@@ -7,8 +7,8 @@ order: 20
 ## Reading the results
 
 In **{{t:menu-view-panels}}**, the **{{t:panel-checks-name}}** panel gathers every check of the
-project: country rules, stairs, drainage and kitchen (`checks.run`). The points are grouped into
-errors, warnings and advice. The list updates when you change the plan; the
+project: country rules, stairs, drainage, electricity and kitchen (`checks.run`). The points are
+grouped into errors, warnings and advice. The list updates when you change the plan; the
 **{{t:panel-checks-source}}** choice shows a single check.
 
 ![Checks panel with a rule expanded](/guide/captures/en/conformite.png)
@@ -22,6 +22,23 @@ A click on a point selects the object, opens its level and frames it in the view
 Unfold a point that comes from a rule to read its text, source, version and verification date
 (`rules.explain`). The mention **{{t:checks-rule-unverified}}** marks a rule not yet checked against
 the official text: verify it before relying on it.
+
+## Electrical installation
+
+As soon as a device or a panel is drawn, the installation is compared with the housing rules in force
+at the project date (`elec.check`):
+
+- sockets, lighting points and controls of each room, by use and area;
+- a circuit reserved for each large appliance and for the kitchen sockets;
+- outlets, cable and breaker of each circuit, residual current devices of the panel.
+
+What could not be checked appears as advice: room without a use, no panel, sockets and lamps on no
+circuit. In a living room open to a kitchen, the limit between the two is not drawn: its findings are
+warnings, to be verified.
+
+A switch placed in the hallway counts for the room it lights if it is [linked](electricite.md) to its
+lamp. Shower room zones and communication outlets are not checked. These rules come from public guides, not
+from the text of the standard, and the panel says so at the top: have the installation approved by an electrician.
 
 ## Decent housing
 

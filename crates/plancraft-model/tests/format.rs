@@ -50,6 +50,7 @@ fn sample() -> Project {
         wall_finish_zones: Vec::new(),
         drop_ceilings: Vec::new(),
         boxings: Vec::new(),
+        hvac: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -81,6 +82,7 @@ fn sample() -> Project {
         wall_finish_zones: Vec::new(),
         drop_ceilings: Vec::new(),
         boxings: Vec::new(),
+        hvac: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -210,6 +212,7 @@ fn req05_aller_retour_par_proprietes() {
                 wall_finish_zones: Vec::new(),
                 drop_ceilings: Vec::new(),
                 boxings: Vec::new(),
+                hvac: Vec::new(),
                 electrical_devices: Vec::new(),
                 objects: Vec::new(),
             });
@@ -2031,6 +2034,40 @@ fn s24_19_desordre_rattache_v70() {
     );
 }
 
+/// S19.1 : équipements de chauffage et de ventilation, champ facultatif ; un fichier v72 n'a
+/// rien à réécrire.
+#[test]
+fn s19_1_cvc_v73() {
+    let v72 = json!({"levels": [{"walls": []}]});
+    assert_eq!(plancraft_model::v72_to_v73(v72.clone()).unwrap(), v72);
+    let mut p = sample();
+    assert!(
+        serde_json::to_value(&p).unwrap()["levels"][0]
+            .get("hvac")
+            .is_none(),
+        "vide omis"
+    );
+    p.levels[0].hvac.push(plancraft_model::HvacEquipment {
+        id: id(80),
+        kind: plancraft_model::HvacKind::Radiator,
+        mount: plancraft_model::HvacMount::Floor,
+        point: [1000.0, 500.0],
+        rotation_deg: 90.0,
+        elevation: 0.0,
+        size: [800.0, 100.0, 600.0],
+        wall: None,
+        zone: Vec::new(),
+        power_w: Some(1500.0),
+        airflow_m3h: None,
+        volume_l: None,
+    });
+    let v = serde_json::to_value(&p).unwrap();
+    assert_eq!(v["levels"][0]["hvac"][0]["kind"], "radiator");
+    assert_eq!(v["levels"][0]["hvac"][0]["power_w"], 1500.0);
+    let back: Project = serde_json::from_value(v).unwrap();
+    assert_eq!(back, p);
+}
+
 /// S13.3 : variantes d'aménagement, champ facultatif ; un fichier v46 n'a rien à réécrire.
 #[test]
 fn s13_3_variantes_v47() {
@@ -2704,4 +2741,19 @@ fn s06_9_textures_v71() {
     assert!(t.get("offset_mm").is_none(), "décalage nul omis");
     let v70 = json!({"levels": []});
     assert_eq!(plancraft_model::v70_to_v71(v70.clone()).unwrap(), v70);
+}
+
+/// S15.7 : lucarne capucine (format v72), relue à l'identique ; un fichier v71 n'a rien à
+/// réécrire.
+#[test]
+fn s15_7_capucine_v72() {
+    use plancraft_model::DormerKind;
+    let kind = serde_json::to_value(DormerKind::Hip).unwrap();
+    assert_eq!(kind, "hip");
+    assert_eq!(
+        serde_json::from_value::<DormerKind>(kind).unwrap(),
+        DormerKind::Hip
+    );
+    let v71 = json!({"levels": []});
+    assert_eq!(plancraft_model::v71_to_v72(v71.clone()).unwrap(), v71);
 }

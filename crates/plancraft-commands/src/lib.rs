@@ -62,7 +62,9 @@ pub mod dxf;
 pub mod edit;
 pub mod edit_move;
 pub mod elec;
+pub mod elec_autoplace;
 pub mod elec_bom;
+pub mod elec_check;
 pub mod elec_circuit;
 pub mod elec_link;
 pub mod elec_route;
@@ -79,6 +81,7 @@ pub mod help;
 pub mod history;
 #[cfg(not(target_arch = "wasm32"))]
 mod http;
+pub mod hvac;
 pub mod i18n;
 pub mod i18n_catalog;
 pub mod icon;
