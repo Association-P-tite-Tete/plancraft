@@ -418,7 +418,7 @@ fn rien_d_evalue_est_annonce() {
     assert!(rest.contains(
         &json!({"rule_id": "fr.stairs.blondel", "status": "verified", "checked_by": "stair.check"})
     ));
-    assert!(rest.contains(&json!({"rule_id": "fr.electrical.rooms", "status": "unverified"})));
+    assert!(rest.contains(&json!({"rule_id": "fr.electrical.rooms", "status": "unverified", "checked_by": "elec.check"})));
     let run = t.run("checks.run", json!({}));
     assert_eq!(codes(&run), ["nothing_evaluated"]);
     assert_eq!(run["rules"]["not_evaluated"], out["not_evaluated"]);
