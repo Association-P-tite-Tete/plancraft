@@ -43,6 +43,6 @@ warning-elec-rule-missing = No rule “{ $rule_id }” for the project country.
 warning-thermal-data-missing = Missing thermal data: a layer without λ or R, a roof without layers, or a window without Uw.
 warning-thermal-indicative = Indicative report: thermal bridges are not counted. It does not replace a thermal study or an energy performance certificate.
 warning-thermal-surface-unverified = The surface resistances included in R and U have not yet been checked against the official text.
-warning-thermal-room-open = Room “{ $name }” is left open by the demolitions: it is counted as outdoors. Draw the walls that close it if it is kept.
+warning-thermal-room-open = Room “{ $name }” has lost walls, demolished or deleted: it is counted as outdoors. If it is kept, draw the walls that close it.
 warning-thermal-room-unclosed = Room “{ $name }” is not closed by walls: it is counted with its last outline. Close its walls for a correct report.
 warning-thermal-resistance-thickness = The resistance of “{ $material_id }” is given without a thickness and is used for layers of different thicknesses: give the thickness, or give λ.

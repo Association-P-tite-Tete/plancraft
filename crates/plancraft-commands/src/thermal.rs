@@ -43,6 +43,10 @@ const PROBE: f64 = 50.0;
 /// Vide le plus large entre deux murs accolés, en mm : au-delà, c'est une pièce ou l'extérieur. En
 /// deçà, c'est une lame d'air, même si le tracé en a fait une pièce de quelques centimètres.
 const CAVITY: f64 = 300.0;
+/// Part du tour d'une pièce ouverte dans le dessin que des murs doivent encore border pour qu'elle
+/// existe : un mur manquant sur quatre en laisse les trois quarts ; d'une extension effacée, il ne
+/// reste que le mur commun, ou deux dans un angle.
+const BORDERED: f64 = 0.6;
 /// Jeu en dessous duquel deux murs se touchent, en mm.
 const CONTACT: f64 = 1.0;
 /// Cosinus de l'angle au-delà duquel un mur est en travers, pas accolé (30°).
@@ -740,7 +744,7 @@ pub struct ReportOutput {
     /// les résistances superficielles fournies ne sont pas vérifiées ; `thermal_data_missing` (paroi
     /// ou menuiserie sans donnée), `thermal_resistance_thickness` (une résistance donnée sans
     /// épaisseur sert à plusieurs épaisseurs du même matériau), `thermal_room_open` (pièce que des
-    /// démolitions ouvrent : comptée comme l'extérieur), `thermal_room_unclosed` (pièce chauffée
+    /// démolitions ouvrent, ou dont presque tous les murs ont disparu : comptée comme l'extérieur), `thermal_room_unclosed` (pièce chauffée
     /// déjà ouverte dans le dessin : comptée avec son dernier contour).
     pub warnings: Vec<Warning>,
 }
@@ -810,30 +814,67 @@ fn strip_area(outline: Option<&Region>, w: &Wall, t0: f64, t1: f64) -> f64 {
     area(rings) - area(&difference(rings, &strip))
 }
 
+/// Emprise des murs d'un niveau.
+fn solids(level: &Level, types: &[WallType]) -> Vec<Region> {
+    let rings = room_boundaries(&level.walls, types);
+    rings.into_iter().map(|r| vec![r]).collect()
+}
+
+/// Part du tour d'une pièce que des murs bordent encore, de 0 à 1.
+fn bordered(r: &Room, solids: &[Region]) -> f64 {
+    let Some(ring) = r.polygon.first() else {
+        return 0.0;
+    };
+    let near = |q: [f64; 2]| {
+        let mut all = solids.iter();
+        all.any(|s| plancraft_geom::label::signed_distance(s, q) >= -CAVITY)
+    };
+    let (mut on, mut all) = (0.0, 0.0);
+    for (i, a) in ring.iter().enumerate() {
+        let b = ring[(i + 1) % ring.len()];
+        let d = [b[0] - a[0], b[1] - a[1]];
+        let len = d[0].hypot(d[1]);
+        let n = (len / SAMPLE_STEP).ceil().max(1.0) as usize;
+        let at = |k: usize| (k as f64 + 0.5) / n as f64;
+        let hits = (0..n).filter(|&k| near([a[0] + d[0] * at(k), a[1] + d[1] * at(k)]));
+        on += len * hits.count() as f64 / n as f64;
+        all += len;
+    }
+    on / all.max(1.0)
+}
+
 /// Rapport thermique d'un projet (REQ-06, REQ-07), dans son état projeté : un mur, une baie ou un
 /// doublage démoli ne compte pas (E16).
 pub fn report(p: &Project, level_id: Option<ProjectId>) -> ReportOutput {
     let mut project = crate::phase::visible_project(p, Some(ViewPhase::Project)).into_owned();
-    // Une pièce que les démolitions ouvrent (extension démolie) est dehors. Celle qui était déjà
-    // ouverte dans le dessin (jeu dans le tracé, pièce importée sans murs) compte encore.
+    // Une pièce que les démolitions ouvrent, ou dont le tour a presque disparu (extension démolie ou
+    // effacée), est dehors. Celle qui était déjà ouverte dans le dessin (mur manquant, jeu dans le
+    // tracé, niveau importé sans murs) compte encore.
     let mut open: Vec<(ProjectId, Warning)> = Vec::new();
     for (level, before) in project.levels.iter_mut().zip(&p.levels) {
-        let was_open = |r: &Room| {
+        if level.rooms.iter().all(|r| r.state == RoomState::Closed) {
+            continue;
+        }
+        let solids = solids(level, &p.wall_types);
+        let kept = |r: &Room| {
             let mut old = before.rooms.iter();
             old.any(|x| x.id == r.id && x.state == RoomState::NotClosed)
+                && (before.walls.is_empty() || bordered(r, &solids) >= BORDERED)
         };
-        for r in level.rooms.iter().filter(|r| r.state != RoomState::Closed) {
-            let code = match was_open(r) {
+        level.rooms.retain(|r| {
+            if r.state == RoomState::Closed {
+                return true;
+            }
+            let kept = kept(r);
+            let code = match kept {
                 false => "thermal_room_open",
                 true if is_heated(p, before, r) => "thermal_room_unclosed",
-                true => continue,
+                true => return true,
             };
             let params = [("room_id", r.id.to_string()), ("name", r.name.clone())];
             open.push((level.id, warning(code, &params)));
-        }
-        level
-            .rooms
-            .retain(|r| r.state == RoomState::Closed || was_open(r));
+            kept
+        });
     }
     let p = &project;
     let sp = surface("horizontal");
@@ -883,10 +924,7 @@ pub fn report(p: &Project, level_id: Option<ProjectId>) -> ReportOutput {
             }
             floors.push(f);
         }
-        let solids: Vec<Region> = room_boundaries(&level.walls, &p.wall_types)
-            .into_iter()
-            .map(|r| vec![r])
-            .collect();
+        let solids = solids(level, &p.wall_types);
         let around = Around {
             p,
             level,

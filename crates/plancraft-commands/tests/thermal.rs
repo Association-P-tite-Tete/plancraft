@@ -1248,52 +1248,124 @@ fn deux_fenetres_face_a_face() {
     assert!((walls + panes - 13.5).abs() < 0.01, "{walls} {panes}");
 }
 
-/// Extension attenante démolie : son mur commun redevient une façade, et le rapport le dit.
+/// Extension attenante démolie (existante, ou neuve et donc retirée du projet), effacée du dessin, ou
+/// déjà ouverte puis démolie : son mur commun redevient une façade, et le rapport le dit.
 #[test]
 fn extension_demolie() {
-    let mut t = T::new();
-    let l0 = t.ws.docs[&t.doc].project.levels[0].id;
-    let side = t.ws.docs[&t.doc].project.levels[0].walls[1].id.to_string();
-    let room = t.kitchen.clone();
-    let before = runs(&t.report(), &side, &room)[0]["area_mm2"].clone();
-    let ext = t.run(
+    for case in ["existing", "new", "effacée", "ouverte puis démolie"] {
+        let mut t = T::new();
+        let l0 = t.ws.docs[&t.doc].project.levels[0].id;
+        let side = t.ws.docs[&t.doc].project.levels[0].walls[1].id.to_string();
+        let room = t.kitchen.clone();
+        let before = runs(&t.report(), &side, &room)[0]["area_mm2"].clone();
+        let ext = t.run(
         "wall.create",
         json!({"level_id": l0, "points": [[5100, -100], [8000, -100], [8000, 4100], [5100, 4100]], "thickness": 200}),
     )["wall_ids"]
         .clone();
-    let up = t.run(
+        let up = t.run(
         "level.create",
         json!({"name": "R+1", "kind": "storey", "elevation": 2700, "storey_height": 2700, "floor_thickness": 200}),
     )["level_id"]
         .clone();
-    t.run(
+        t.run(
         "wall.create",
         json!({"level_id": up, "points": [[-100, -100], [8000, -100], [8000, 4100], [-100, 4100]], "closed": true, "thickness": 200}),
     );
-    let r = t.report();
-    assert!(runs(&r, &side, &room).is_empty());
-    assert!(warned(&r, "thermal_room_open").is_empty());
+        let r = t.report();
+        assert!(runs(&r, &side, &room).is_empty());
+        assert!(warned(&r, "thermal_room_open").is_empty());
+        match case {
+            "effacée" => {
+                t.run("edit.delete", json!({"ids": ext}));
+            }
+            "ouverte puis démolie" => {
+                t.run(
+                    "phase.set",
+                    json!({"object_ids": ext, "created": "existing"}),
+                );
+                t.run("edit.delete", json!({"ids": [ext[1]]}));
+                assert_eq!(warned(&t.report(), "thermal_room_unclosed").len(), 1);
+                t.run("phase.demolish", json!({"object_ids": [ext[0], ext[2]]}));
+            }
+            created => {
+                t.run("phase.set", json!({"object_ids": ext, "created": created}));
+                t.run("phase.demolish", json!({"object_ids": ext}));
+            }
+        }
+        let r = t.report();
+        let w = runs(&r, &side, &room);
+        assert_eq!(w.len(), 1, "{}", r["walls"]);
+        assert_eq!(w[0]["boundary"], "exterior");
+        assert_eq!(w[0]["area_mm2"], before);
+        assert_eq!(warned(&r, "thermal_room_open").len(), 1);
+        assert_eq!(r["rooms"].as_array().unwrap().len(), 3);
+        // L'étage conservé est en porte-à-faux au-dessus de l'extension.
+        let bed = r["rooms"][2]["room_id"].as_str().unwrap();
+        let kinds = floor_kinds(&r, bed);
+        let low: f64 = kinds
+            .iter()
+            .filter(|(k, _)| k == "low_floor")
+            .map(|(_, a)| a)
+            .sum();
+        assert!((low - 2.7 * 4.0).abs() < 0.3, "{kinds:?}");
+        assert!(warned(&r, "thermal_room_unclosed").is_empty(), "{case}");
+    }
+}
+
+/// Extension effacée dans un angle de la maison (deux murs communs) : dehors aussi.
+#[test]
+fn extension_effacee_dans_un_angle() {
+    let mut t = T::new();
+    let l0 = t.ws.docs[&t.doc].project.levels[0].id;
     t.run(
-        "phase.set",
-        json!({"object_ids": ext, "created": "existing"}),
+        "wall.create",
+        json!({"level_id": l0, "points": [[5100, 4100], [9000, 4100], [9000, 9000], [5100, 9000]], "closed": true, "thickness": 200}),
     );
-    t.run("phase.demolish", json!({"object_ids": ext}));
+    let before = t.report();
+    let ext = t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": [[5100, 9000], [-100, 9000], [-100, 4100]], "thickness": 200}),
+    )["wall_ids"]
+        .clone();
+    assert_eq!(t.report()["rooms"].as_array().unwrap().len(), 4);
+    t.run("edit.delete", json!({"ids": ext}));
     let r = t.report();
-    let w = runs(&r, &side, &room);
-    assert_eq!(w.len(), 1, "{}", r["walls"]);
-    assert_eq!(w[0]["boundary"], "exterior");
-    assert_eq!(w[0]["area_mm2"], before);
+    assert_eq!(r["walls"], before["walls"]);
+    assert_eq!(r["floors"], before["floors"]);
     assert_eq!(warned(&r, "thermal_room_open").len(), 1);
-    assert_eq!(r["rooms"].as_array().unwrap().len(), 3);
-    // L'étage conservé est en porte-à-faux au-dessus de l'extension.
-    let bed = r["rooms"][2]["room_id"].as_str().unwrap();
-    let kinds = floor_kinds(&r, bed);
-    let low: f64 = kinds
-        .iter()
-        .filter(|(k, _)| k == "low_floor")
-        .map(|(_, a)| a)
-        .sum();
-    assert!((low - 2.7 * 4.0).abs() < 0.3, "{kinds:?}");
+}
+
+/// Jeu dans le tracé (un mur raccourci) : la pièce reste comptée. Niveau sans aucun mur (pièces
+/// importées seules) : la pièce compte pour ses planchers.
+#[test]
+fn jeu_de_trace_et_piece_sans_murs() {
+    let mut t = T::new();
+    let (living, kitchen) = (t.living.clone(), t.kitchen.clone());
+    let full = t.report();
+    let level = &mut t.ws.docs.get_mut(&t.doc).unwrap().project.levels[0];
+    level.walls[1].start[1] += 400.0;
+    for r in &mut level.rooms {
+        if r.id.to_string() == kitchen {
+            r.state = plancraft_model::RoomState::NotClosed;
+        }
+    }
+    let r = t.report();
+    assert_eq!(warned(&r, "thermal_room_unclosed").len(), 1);
+    assert!(warned(&r, "thermal_room_open").is_empty());
+    assert_eq!(floor_kinds(&r, &kitchen), floor_kinds(&full, &kitchen));
+
+    let level = &mut t.ws.docs.get_mut(&t.doc).unwrap().project.levels[0];
+    level.walls.clear();
+    for r in &mut level.rooms {
+        r.state = plancraft_model::RoomState::NotClosed;
+    }
+    let r = t.report();
+    assert_eq!(r["walls"], json!([]));
+    assert_eq!(warned(&r, "thermal_room_unclosed").len(), 2);
+    for room in [&living, &kitchen] {
+        assert_eq!(floor_kinds(&r, room), floor_kinds(&full, room));
+    }
 }
 
 /// Pièce chauffée déjà ouverte dans le dessin (un mur du tour manque) : elle reste dans le bilan,

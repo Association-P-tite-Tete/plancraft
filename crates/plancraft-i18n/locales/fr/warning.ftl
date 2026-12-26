@@ -43,6 +43,6 @@ warning-elec-rule-missing = Aucune règle « { $rule_id } » pour le pays du pro
 warning-thermal-data-missing = Donnée thermique manquante : une couche sans λ ni R, une toiture sans couches, ou une menuiserie sans Uw.
 warning-thermal-indicative = Rapport indicatif : les ponts thermiques ne sont pas comptés. Il ne remplace ni une étude thermique ni un DPE.
 warning-thermal-surface-unverified = Les résistances superficielles comprises dans R et U n'ont pas encore été vérifiées sur le texte officiel.
-warning-thermal-room-open = La pièce « { $name } » reste ouverte après les démolitions : elle est comptée comme l'extérieur. Dessinez les murs qui la ferment si elle est conservée.
+warning-thermal-room-open = La pièce « { $name } » n'a plus tous ses murs, après une démolition ou un effacement : elle est comptée comme l'extérieur. Si elle est conservée, dessinez les murs qui la ferment.
 warning-thermal-room-unclosed = La pièce « { $name } » n'est pas fermée par des murs : elle est comptée avec son dernier contour. Fermez ses murs pour un bilan juste.
 warning-thermal-resistance-thickness = La résistance de « { $material_id } » est donnée sans épaisseur et sert à des couches d'épaisseurs différentes : précisez l'épaisseur, ou donnez λ.

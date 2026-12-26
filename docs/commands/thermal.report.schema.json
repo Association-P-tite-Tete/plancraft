@@ -536,7 +536,7 @@
         "type": "array"
       },
       "warnings": {
-        "description": "Toujours `thermal_indicative` (hors ponts thermiques), `thermal_surface_unverified` tant que\nles résistances superficielles fournies ne sont pas vérifiées ; `thermal_data_missing` (paroi\nou menuiserie sans donnée), `thermal_resistance_thickness` (une résistance donnée sans\népaisseur sert à plusieurs épaisseurs du même matériau), `thermal_room_open` (pièce que des\ndémolitions ouvrent : comptée comme l'extérieur), `thermal_room_unclosed` (pièce chauffée\ndéjà ouverte dans le dessin : comptée avec son dernier contour).",
+        "description": "Toujours `thermal_indicative` (hors ponts thermiques), `thermal_surface_unverified` tant que\nles résistances superficielles fournies ne sont pas vérifiées ; `thermal_data_missing` (paroi\nou menuiserie sans donnée), `thermal_resistance_thickness` (une résistance donnée sans\népaisseur sert à plusieurs épaisseurs du même matériau), `thermal_room_open` (pièce que des\ndémolitions ouvrent, ou dont presque tous les murs ont disparu : comptée comme l'extérieur), `thermal_room_unclosed` (pièce chauffée\ndéjà ouverte dans le dessin : comptée avec son dernier contour).",
         "items": {
           "$ref": "#/$defs/Warning"
         },
