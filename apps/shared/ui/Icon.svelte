@@ -10,6 +10,7 @@
 
 <span
   class="icon"
+  class:badge={id?.startsWith("metier-")}
   data-icon={id}
   role={label ? "img" : undefined}
   aria-label={label}
@@ -27,6 +28,8 @@
     flex: none;
     color: var(--ink);
   }
+  /* Pastille de métier : dessin blanc sur fond foncé dans les deux thèmes. */
+  .icon.badge { color: var(--icon-badge); }
   .icon :global(svg) {
     width: 100%;
     height: 100%;

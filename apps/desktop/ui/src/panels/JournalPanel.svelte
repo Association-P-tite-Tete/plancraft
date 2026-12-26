@@ -35,6 +35,6 @@
 <style>
   .log { display: flex; flex-direction: column; min-height: 0; height: 100%; }
   .tabs { display: flex; gap: 2px; margin: 6px 10px 4px; }
-  .tabs button { font-family: var(--font-title); font-size: 0.923rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-  .tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--accent); }
+  .tabs button { color: var(--muted); }
+  .tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--line); font-weight: 600; }
 </style>

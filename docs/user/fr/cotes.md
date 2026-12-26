@@ -29,7 +29,7 @@ texte.
 ## Coter tout le plan d'un coup
 
 La commande `dimension.auto` calcule les chaînes de cotes extérieures et intérieures. Demandez-la à
-un [assistant](assistant.md), ou tapez-la dans la barre de commande de l'application de bureau.
+un [assistant](assistant.md).
 
 Commandes pour un assistant : `dimension.create`, `dimension.auto_style`.
 

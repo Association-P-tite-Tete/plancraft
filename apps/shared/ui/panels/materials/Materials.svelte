@@ -125,8 +125,8 @@
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
   li button { display: grid; grid-template-columns: 24px 1fr auto; gap: 6px; align-items: center; width: 100%; border: 1px solid transparent; background: none; text-align: left; padding: 2px; }
   li.current button { border-color: var(--accent); }
-  .swatch { width: 24px; height: 24px; border-radius: 4px; border: 1px solid var(--line); }
+  .swatch { width: 24px; height: 24px; border-radius: var(--radius-small); border: 1px solid var(--line); }
   .area { color: var(--muted); }
   .empty { color: var(--muted); }
-  .error { color: var(--danger, #c00); }
+  .error { color: var(--warn); }
 </style>

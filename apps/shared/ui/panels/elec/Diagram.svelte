@@ -17,7 +17,7 @@
 </svg>
 
 <style>
-  svg { width: 100%; height: auto; background: var(--paper, #fff); }
+  svg { width: 100%; height: auto; background: var(--paper); }
   line { stroke: var(--ink); stroke-width: 0.25; }
   text { fill: var(--ink); font-family: var(--font-body, sans-serif); }
 </style>

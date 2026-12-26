@@ -21,11 +21,12 @@ ligne de commande ou par un assistant IA.
 
 ## Se repérer
 
-- La barre d'outils en haut donne les outils de dessin ; **{{t:tool-select}}** revient à la
-  sélection.
+- La colonne de gauche range les outils par métier : cliquez un métier, puis un outil dans la liste
+  à côté. **{{t:tool-select}}**, dans la barre sombre sous la vue, revient à la sélection.
 - Chaque outil qui a un raccourci affiche sa lettre dans la palette : tapez-la dans la vue pour
   choisir l'outil. Une lettre tapée pendant un tracé ou une saisie n'en change pas.
-- La vue au centre montre le niveau courant ; **{{t:menu-view-fit}}** cadre tout le plan.
+- La vue au centre montre le niveau courant ; **{{t:menu-view-fit}}**, au-dessus d'elle à droite, cadre
+  tout le plan.
 - Le panneau de droite affiche les propriétés de l'objet sélectionné et le journal.
 - Chaque action s'annule avec **{{t:menu-edit-undo}}** (Ctrl+Z), y compris celles de l'assistant
   (`history.undo`).

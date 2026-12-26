@@ -11,8 +11,8 @@ dernière action.
 
 ## Je ne vois plus mon plan
 
-Cliquez **{{t:menu-view-fit}}** dans la barre du haut : la vue cadre tout le niveau. Si elle reste
-vide, vérifiez le niveau affiché dans la liste de la même barre.
+Cliquez **{{t:menu-view-fit}}**, au-dessus de la vue à droite : la vue cadre tout le niveau. Si elle
+reste vide, vérifiez le niveau choisi dans la barre du haut.
 
 ## La surface de la pièce ne s'affiche pas
 
@@ -27,8 +27,8 @@ Une pièce n'est reconnue que si ses murs se touchent tous. Cherchez l'angle ouv
 
 ## Je ne trouve pas un outil
 
-Le mode simple cache les outils avancés. Le bouton en haut à droite change de mode. La touche F1
-ouvre l'aide, avec une recherche.
+Le mode simple cache les outils avancés. Choisissez **{{t:mode-advanced}}** dans la barre du
+haut pour les retrouver. La touche F1 ouvre l'aide, avec une recherche.
 
 ## La 3D ou une coupe ne s'affiche pas
 
