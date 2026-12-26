@@ -75,6 +75,7 @@ fn req01_req09_req10_parcours() {
         [
             "elec.check",
             "kitchen.check",
+            "lining.check",
             "plumb.check",
             "rules.check",
             "stair.check"
@@ -162,4 +163,53 @@ fn niveau_d_arrivee_par_son_nom() {
         .map(|c| (c.description.as_str(), &c.value))
         .collect();
     assert_eq!(shown, [("Étage", &first), ("Combles", &second)]);
+}
+
+/// Ancien projet dont une prise est restée dans un doublage : l'état de l'application le dit dès
+/// l'ouverture, et « Reposer contre les murs » (`lining.refit`) l'efface.
+#[test]
+fn elements_a_reposer_signales() {
+    let dir = Dir::new("reposer");
+    let mut d = dir.app();
+    d.new_project("Doublage").unwrap();
+    assert_eq!(d.levels().unwrap()["off_face"], 0);
+    let l0 = d.status().level_id.unwrap().to_string();
+    let walls = d
+        .ui_call(
+            "wall.create",
+            json!({"level_id": l0, "points": [[-100, -100], [6100, -100], [6100, 4100], [-100, 4100]], "closed": true, "thickness": 200}),
+        )
+        .unwrap()["wall_ids"]
+        .clone();
+    d.ui_call(
+        "elec.place",
+        json!({"level_id": l0, "kind": "socket", "point": [1000, 50]}),
+    )
+    .unwrap();
+    d.ui_call(
+        "lining.create",
+        json!({"wall_id": walls[0], "side": "left", "mode": "glued", "insulation": 100, "board": 12.5}),
+    )
+    .unwrap();
+    let path = dir.0.join("ancien.plancraft");
+    let path = path.to_str().unwrap();
+    d.save(Some(path)).unwrap();
+    let mut project = plancraft_model::read_archive(&std::fs::read(path).unwrap())
+        .unwrap()
+        .project;
+    project.levels[0].electrical_devices[0].point = [1000.0, 0.0];
+    let bytes = plancraft_model::write_archive(
+        &project,
+        &Default::default(),
+        &Default::default(),
+        "essai",
+        plancraft_model::Timestamp("2026-12-07T10:25:00Z".into()),
+    );
+    std::fs::write(path, bytes).unwrap();
+    d.open(path).unwrap();
+    assert_eq!(d.levels().unwrap()["off_face"], 1);
+    d.ui_call("lining.refit", json!({})).unwrap();
+    assert_eq!(d.levels().unwrap()["off_face"], 0);
+    d.undo().unwrap();
+    assert_eq!(d.levels().unwrap()["off_face"], 1);
 }

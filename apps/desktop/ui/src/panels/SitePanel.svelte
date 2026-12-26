@@ -245,6 +245,11 @@
     await call("sun.set", { datetime: `${date}T${time}` }).catch(() => {});
   }
 
+  /** Champ quitté sur une date impossible (année 1850, frappe interrompue) : celle du projet revient. */
+  function leaveDate() {
+    if (date && !isDay(date)) date = site?.sun?.datetime.slice(0, 10) ?? "";
+  }
+
   // REQ-11 : commande longue du registre (LONG_RUNNING côté MCP et CLI).
   async function study() {
     images = null;
@@ -419,7 +424,7 @@
       <label>{t("site-panel-lon")} <input type="number" step="0.0001" data-site-lon bind:value={lon} onchange={setLocation} /></label>
     </div>
     <div class="row">
-      <label>{t("site-panel-date")} <input type="date" min={FIRST_DAY} max={LAST_DAY} class:blank={!date} data-site-date bind:value={date} onchange={setSun} /></label>
+      <label>{t("site-panel-date")} <input type="date" min={FIRST_DAY} max={LAST_DAY} class:blank={!date} data-site-date bind:value={date} onchange={setSun} onblur={leaveDate} /></label>
       <label>{t("site-panel-time")} <input type="time" class:blank={!time} data-site-time bind:value={time} onchange={setSun} /></label>
     </div>
     {#if !site?.sun}

@@ -69,29 +69,74 @@ pub fn is_locked(p: &Project, id: ProjectId, kind: &str) -> bool {
     layer.is_some_and(|l| l.locked)
 }
 
-/// Refuse de créer, modifier ou supprimer une cote ou un texte `id` quand le calque de sa
-/// `category` est verrouillé (S01.5/REQ-06). Appelé par leurs commandes, pas par [`guard`] : une
-/// cote part avec le mur qu'elle mesure, et annuler doit la remettre. Rétablir et rejouer passent :
-/// l'opération a déjà été acceptée.
-pub(crate) fn check_unlocked(
-    ws: &Workspace,
-    doc: &str,
-    category: LayerCategory,
-    id: ProjectId,
-) -> Result<(), CommandError> {
-    if ws.replaying() {
-        return Ok(());
+/// Première différence entre les entrées `old` et `new` d'une vue, repérée par l'identifiant de
+/// l'élément, sinon par celui de la vue (options, style).
+fn first_change<T: PartialEq>(
+    old: &BTreeMap<ProjectId, T>,
+    new: &BTreeMap<ProjectId, T>,
+    known: impl Fn(ProjectId) -> bool,
+    items: impl Fn(&T) -> Vec<(ProjectId, Value)>,
+) -> Option<ProjectId> {
+    let views: BTreeSet<ProjectId> = old.keys().chain(new.keys()).copied().collect();
+    let view = views
+        .into_iter()
+        .find(|v| known(*v) && old.get(v) != new.get(v))?;
+    let of = |m: &BTreeMap<ProjectId, T>| m.get(&view).map(&items).unwrap_or_default();
+    let (a, b) = (of(old), of(new));
+    let changed = a.iter().find(|x| !b.contains(x));
+    let changed = changed.or_else(|| b.iter().find(|x| !a.contains(x)));
+    Some(changed.map_or(view, |(id, _)| *id))
+}
+
+/// Cotes, textes et légendes : rangés par vue, sans calque à eux, ils suivent celui de leur
+/// catégorie. Une cote qui part avec le mur qu'elle mesure est retirée après ce contrôle.
+fn guard_annotations(old: &Project, new: &Project) -> Result<(), CommandError> {
+    fn item<T: Serialize>(id: ProjectId, v: &T) -> (ProjectId, Value) {
+        (id, serde_json::to_value(v).unwrap_or_default())
     }
-    match ws.doc(doc)?.project.default_layer(category) {
-        Some(l) if l.locked => Err(layer_locked(l, id)),
-        _ => Ok(()),
+    let locked = |c| old.default_layer(c).filter(|l| l.locked);
+    if let Some(layer) = locked(LayerCategory::Dimension) {
+        // La cotation d'une vue que la commande vient de créer arrive avec elle.
+        let known = |v| crate::annotation::place(old, v).is_some();
+        let changed = first_change(&old.dimensions, &new.dimensions, known, |d| {
+            let marks = d.level_marks.iter().map(|m| item(m.id, m));
+            d.manual
+                .iter()
+                .map(|d| item(d.id, d))
+                .chain(marks)
+                .collect()
+        });
+        if let Some(id) = changed {
+            return Err(layer_locked(layer, id));
+        }
     }
+    if let Some(layer) = locked(LayerCategory::Text) {
+        let changed = first_change(
+            &old.annotations,
+            &new.annotations,
+            |_| true,
+            |a| {
+                let leaders = a.leaders.iter().map(|l| item(l.id, l));
+                let legends = a.legends.iter().map(|g| item(g.id, g));
+                let texts = a.texts.iter().map(|t| item(t.id, t));
+                texts.chain(leaders).chain(legends).collect()
+            },
+        );
+        if let Some(id) = changed {
+            return Err(layer_locked(layer, id));
+        }
+    }
+    Ok(())
 }
 
 /// Contrôle du verrou (S01.5/REQ-06), commun à toutes les commandes modifiantes : un objet d'un
 /// calque verrouillé ne peut être ni modifié, ni supprimé, ni créé. Les pièces et planchers
-/// recalculés à la suite d'une commande ne comptent pas (le contrôle passe avant).
+/// recalculés à la suite d'une commande ne comptent pas (le contrôle passe avant). Une commande
+/// acceptée s'annule toujours.
 pub fn guard(before: &Workspace, after: &Workspace) -> Result<(), CommandError> {
+    if after.undoing() {
+        return Ok(());
+    }
     for (name, doc) in &after.docs {
         let Some(old) = before.docs.get(name).map(|d| &d.project) else {
             continue;
@@ -118,6 +163,10 @@ pub fn guard(before: &Workspace, after: &Workspace) -> Result<(), CommandError> 
             if let Some(layer) = layer_of(new, *id, kind).filter(|l| new_locked.contains(&l.id)) {
                 return Err(layer_locked(layer, *id));
             }
+        }
+        // Rétablir ou rejouer une opération d'avant ce contrôle passe : elle a été acceptée.
+        if !after.replaying() {
+            guard_annotations(old, new)?;
         }
     }
     Ok(())

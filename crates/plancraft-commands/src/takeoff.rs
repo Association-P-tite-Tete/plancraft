@@ -619,7 +619,7 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
 }
 
 /// Surface d'une ouverture dans la hauteur `height` du mur à son droit, en m².
-fn opening_area(o: &plancraft_model::Opening, height: f64) -> f64 {
+pub(crate) fn opening_area(o: &plancraft_model::Opening, height: f64) -> f64 {
     if o.arch.is_some() {
         // Haut cintré (S03.6) : rectangle sous les naissances plus le segment de l'arc.
         return o.face_area() / 1e6;

@@ -21,7 +21,7 @@ use plancraft_geom::transform::{round, Transform};
 use plancraft_model::{
     Appliance, Cabinet, DrawingLayer, ElecDevice, ElecLink, Finishes, HvacEquipment, Pipe,
     PlacedObject, Project, ProjectId, ProjectMaterial, Room, RoomState, Slab, SlabOpening, Stair,
-    Wall, WallType,
+    Wall, WallType, Worktop,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -614,6 +614,9 @@ pub struct RestoreInput {
     /// Présents seulement pour l'annulation de `edit.move` et `edit.rotate` (S24.17).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub appliances: Option<Vec<Appliance>>,
+    /// Plans de travail : leurs découpes suivent un meuble déplacé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worktops: Option<Vec<Worktop>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stairs: Option<Vec<Stair>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -644,6 +647,7 @@ pub(crate) fn snapshot(doc: &str, p: &Project, li: usize) -> RestoreInput {
         materials: p.materials.clone(),
         layers: p.layers.clone(),
         appliances: None,
+        worktops: None,
         stairs: None,
         slabs: None,
         slab_openings: None,
@@ -665,45 +669,6 @@ fn before_place(doc: &str, p: &Project, li: usize, ex: &Extract) -> Inverse {
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct RestoreOutput {}
 
-/// Éléments d'un calque verrouillé accrochés à un mur du niveau.
-fn locked_followers(p: &Project, li: usize) -> BTreeSet<ProjectId> {
-    let l = &p.levels[li];
-    let kind_of =
-        |o: &PlacedObject| crate::object::item_of(o).map_or("furniture", |i| i.layer.kind());
-    let objects = l.objects.iter().map(|o| (o.id, &o.wall, kind_of(o)));
-    let cabinets = l.cabinets.iter().map(|c| (c.id, &c.wall, "cabinet"));
-    let devices = l.electrical_devices.iter();
-    let devices = devices.map(|d| (d.id, &d.wall, "electrical"));
-    let hvac = l.hvac.iter().map(|e| (e.id, &e.wall, "hvac"));
-    objects
-        .chain(cabinets)
-        .chain(devices)
-        .chain(hvac)
-        .filter(|(id, wall, kind)| wall.is_some() && crate::layer::is_locked(p, *id, kind))
-        .map(|(id, ..)| id)
-        .collect()
-}
-
-/// Laisse tels quels, dans la liste à remettre, les éléments verrouillés restés sur le même mur :
-/// ils le suivent après la commande, comme quand il a bougé. Sans cela, déplacer un mur passerait
-/// sous un calque verrouillé et l'annuler serait refusé.
-fn leave<T: Clone>(
-    locked: &BTreeSet<ProjectId>,
-    now: &[T],
-    back: &mut [T],
-    key: impl Fn(&T) -> (ProjectId, &Option<plancraft_model::ElecAnchor>),
-) {
-    for b in back.iter_mut() {
-        let (id, wall) = key(b);
-        if !locked.contains(&id) {
-            continue;
-        }
-        if let Some(n) = now.iter().find(|n| key(n) == (id, wall)) {
-            *b = n.clone();
-        }
-    }
-}
-
 /// Annulation des commandes `edit.*` : remet les éléments du niveau et les tables du projet.
 pub struct EditRestore;
 impl CommandInfo for EditRestore {
@@ -717,7 +682,7 @@ impl CommandInfo for EditRestore {
 impl Mutation<Workspace> for EditRestore {
     fn run(
         &self,
-        mut input: RestoreInput,
+        input: RestoreInput,
         ws: &mut Workspace,
     ) -> Result<Done<RestoreOutput>, CommandError> {
         let p = &mut ws.doc_mut(&input.doc)?.project;
@@ -727,25 +692,12 @@ impl Mutation<Workspace> for EditRestore {
             .position(|l| l.id == input.level_id)
             .ok_or_else(|| level_not_found(input.level_id))?;
         let mut back = snapshot(&input.doc, p, li);
-        let locked = locked_followers(p, li);
         let l = &mut p.levels[li];
-        leave(&locked, &l.objects, &mut input.objects, |o| (o.id, &o.wall));
-        leave(&locked, &l.cabinets, &mut input.cabinets, |c| {
-            (c.id, &c.wall)
-        });
-        leave(
-            &locked,
-            &l.electrical_devices,
-            &mut input.electrical_devices,
-            |d| (d.id, &d.wall),
-        );
-        if let Some(hvac) = input.hvac.as_mut() {
-            leave(&locked, &l.hvac, hvac, |e| (e.id, &e.wall));
-        }
         fn swap<T>(now: &mut Vec<T>, back: Option<Vec<T>>) -> Option<Vec<T>> {
             back.map(|b| std::mem::replace(now, b))
         }
         back.appliances = swap(&mut l.appliances, input.appliances);
+        back.worktops = swap(&mut l.worktops, input.worktops);
         back.stairs = swap(&mut l.stairs, input.stairs);
         back.slabs = swap(&mut l.slabs, input.slabs);
         back.slab_openings = swap(&mut l.slab_openings, input.slab_openings);
