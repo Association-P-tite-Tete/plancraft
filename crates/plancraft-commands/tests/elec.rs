@@ -668,6 +668,10 @@ fn mur_double() {
         "kitchen.cabinet.place",
         json!({"level_id": l0, "kind": "base", "width_mm": 600, "point": [4000, 300]}),
     );
+    t.run(
+        "hvac.place",
+        json!({"type": "radiator", "host": {"wall_id": bottom}, "position": [1500, 100]}),
+    );
     let backs = |t: &T, p: &plancraft_model::Project| {
         let l = &p.levels[0];
         let (o, c) = (&l.objects[0], &l.cabinets[0]);
@@ -686,6 +690,7 @@ fn mur_double() {
         .clone();
     assert!(close(&t.device(&before)["point"], 1000.0, 112.5));
     assert!(near(backs(&t, &project(&t)), 112.5));
+    assert_eq!(project(&t).levels[0].hvac[0].point, [1500.0, 112.5]);
     let after = t.place("socket", [1500.0, 300.0]);
     assert!(close(&after["point"], 1500.0, 112.5), "{after}");
     assert_eq!(after["room_id"], json!(t.living));
@@ -707,6 +712,7 @@ fn mur_double() {
     assert!(v.levels[0].walls.iter().all(|w| w.linings.is_empty()));
     assert!(near([backs(&t, &v)[0], 0.0], 0.0));
     assert_eq!(v.levels[0].electrical_devices[0].point, [1000.0, 0.0]);
+    assert_eq!(v.levels[0].hvac[0].point, [1500.0, 0.0]);
 
     t.run("lining.delete", json!({"lining_id": lining}));
     assert!(close(&t.device(&before)["point"], 1000.0, 0.0));

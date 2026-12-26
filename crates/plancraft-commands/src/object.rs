@@ -79,8 +79,8 @@ pub(crate) fn on_face(
     ))
 }
 
-/// Remet sur la face finie les appareils électriques et les objets adossés aux murs retenus par
-/// `keep`. Un élément dont le mur manque reste en place ; les meubles de cuisine aussi, car leur
+/// Remet sur la face finie les appareils électriques, les objets et les équipements de chauffage
+/// adossés aux murs retenus par `keep`. Un élément dont le mur manque reste en place ; les meubles de cuisine aussi, car leur
 /// plan de travail ne se recalcule que dans une commande.
 pub(crate) fn follow_faces(
     level: &mut Level,
@@ -108,6 +108,13 @@ pub(crate) fn follow_faces(
         }
     }
     level.objects = objects;
+    let hvac: std::collections::BTreeSet<ProjectId> = level
+        .hvac
+        .iter()
+        .filter(|e| on(&e.wall).is_some())
+        .map(|e| e.id)
+        .collect();
+    crate::hvac::settle(level, types, Some(&hvac));
 }
 
 /// Projet lu d'un fichier : avant la face finie, la pose ignorait les doublages. Ce qui s'adosse à

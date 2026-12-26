@@ -225,7 +225,7 @@ pub fn room_of(level: &Level, types: &[WallType], e: &HvacEquipment) -> Option<P
         .map(|r| r.id)
 }
 
-/// Remet chaque équipement accroché de `only` (tous sans elle) sur la face de son mur ; un équipement dont le mur a disparu
+/// Remet chaque équipement accroché de `only` (tous sans elle) sur la face finie de son mur ; un équipement dont le mur a disparu
 /// reste en place, sans accroche. Rend vrai si l'un d'eux a changé.
 pub(crate) fn settle(
     level: &mut Level,
@@ -246,7 +246,8 @@ pub(crate) fn settle(
         match level.walls.iter().find(|w| w.id == a.wall_id) {
             Some(w) => {
                 let f = WallFrame::of(w, types);
-                e.point = f.at(a.offset.clamp(0.0, w.length()), f.face(a.side));
+                let t = a.offset.clamp(0.0, w.length());
+                e.point = crate::elec::finished_point(w, &f, a.side, t);
                 e.rotation_deg = rotation_of(facing(&f, a.side));
             }
             None => e.wall = None,
