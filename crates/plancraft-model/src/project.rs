@@ -257,6 +257,9 @@ pub struct Project {
     /// Réglages d'accrochage (S24.18) : modes actifs, pas de grille et d'angle.
     #[serde(default, skip_serializing_if = "crate::snap::SnapSettings::is_default")]
     pub snap: crate::snap::SnapSettings,
+    /// Données thermiques (S19.3) : conductivités des matériaux, menuiseries, pièces chauffées.
+    #[serde(default, skip_serializing_if = "Thermal::is_empty")]
+    pub thermal: Thermal,
     /// Données d'outils tiers, conservées sans être interprétées.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub extensions: Extensions,
@@ -1446,6 +1449,19 @@ pub struct Dormer {
     pub opening_id: Option<ProjectId>,
 }
 
+/// Ouverture d'une fenêtre de toit (S15.8).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RoofWindowOperation {
+    /// Fixe : ne s'ouvre pas.
+    #[default]
+    Fixed,
+    /// À rotation : l'ouvrant tourne autour de son axe à mi-hauteur.
+    Pivot,
+    /// À projection : l'ouvrant tourne autour de son bord haut.
+    TopHung,
+}
+
 /// Fenêtre de toit (S15.1) : châssis dans le plan du pan.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -1461,6 +1477,13 @@ pub struct RoofWindow {
     /// Hauteur dans la pente, en mm.
     #[schemars(range(min = 1.0))]
     pub height: f64,
+    /// Façon de s'ouvrir (S15.8).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub operation: RoofWindowOperation,
+    /// Angle de l'ouvrant dessiné ouvert, en degrés ; absent : fermé (S15.8).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 45.0))]
+    pub open_deg: Option<f64>,
 }
 
 /// Système de charpente (S15.2).
@@ -3027,6 +3050,7 @@ impl Project {
             defects: Vec::new(),
             description: None,
             snap: Default::default(),
+            thermal: Thermal::default(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }
@@ -4248,6 +4272,63 @@ pub struct MaterialLicense {
     /// Adresse d'origine de la texture.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub source_url: String,
+}
+
+/// Caractéristiques thermiques d'un matériau de couche (S19.3/REQ-01) : conductivité, ou
+/// résistance fournie, qui prime. Sans épaisseur donnée, la résistance vaut pour toute épaisseur de
+/// la couche (bloc, lame d'air) ; avec, pour cette épaisseur seulement (isolant).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MaterialThermal {
+    /// Conductivité thermique λ, en W/(m·K).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub lambda_w_mk: Option<f64>,
+    /// Résistance thermique de la couche, en m²·K/W.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub r_m2k_w: Option<f64>,
+    /// Épaisseur de la couche pour laquelle la résistance est donnée, en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub r_thickness_mm: Option<f64>,
+}
+
+/// Caractéristiques thermiques d'une menuiserie (S19.3/REQ-04).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OpeningThermal {
+    /// Coefficient de transmission thermique Uw, en W/(m²·K).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub uw: Option<f64>,
+    /// Facteur solaire Sw, de 0 à 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub sw: Option<f64>,
+}
+
+/// Données thermiques du projet (S19.3).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Thermal {
+    /// Par identifiant de matériau (bibliothèque ou projet).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub materials: BTreeMap<String, MaterialThermal>,
+    /// Par identifiant d'ouverture ou de fenêtre de toit.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub openings: BTreeMap<ProjectId, OpeningThermal>,
+    /// Pièces dont l'état chauffé est donné, par identifiant ; les autres suivent leur usage
+    /// (garage, cave, combles, véranda : non chauffés) ou, sans usage, leur niveau (cave,
+    /// sous-sol, combles : non chauffés).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub heated_rooms: BTreeMap<ProjectId, bool>,
+}
+
+impl Thermal {
+    pub fn is_empty(&self) -> bool {
+        self.materials.is_empty() && self.openings.is_empty() && self.heated_rooms.is_empty()
+    }
 }
 
 /// Matériau propre au projet (S06.7/REQ-07).

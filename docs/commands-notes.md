@@ -37,7 +37,8 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
   identifiants les ajoute à l'entrée enregistrée pour que le rejeu les réutilise.
 - Exemples : exécutés en CI sur un espace de travail neuf, avec une horloge et un aléa fixes ;
   une entrée qui vise `doc-1` trouve ouvert un projet neuf « Maison » (`maison.plancraft` dans
-  l'appel CLI). Les identifiants affichés sont donc fixes, ceux d'un vrai appel diffèrent.
+  l'appel CLI), avec l'image, le mur, l'équipement, la toiture ou la fenêtre de toit que
+  l'exemple vise. Les identifiants affichés sont donc fixes, ceux d'un vrai appel diffèrent.
 
 # Domaine command : Registre
 
@@ -1597,6 +1598,36 @@ projet en a plusieurs (`2.C3`).
 - En bref : entrée `{doc, level_id?, room_id?, type?}` ; sortie `{equipment: [{equipment_id, level_id, type, mount, room_id?, wall_id?, point, rotation_deg, elevation, size, zone?, area_m2?, power_w?, airflow_m3h?, volume_l?}], types: [{type, mounts, size, wall_elevation, props, label}]}` ; équipements par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `room_id` = pièce qui contient l'équipement (devant sa face au mur, centre de la zone d'un plancher chauffant) ; `types` = catalogue des types proposés, avec leurs supports admis (le premier sert par défaut) et leurs caractéristiques
 - Erreurs : `doc_not_found`
 - Story : S19.1
+
+## thermal.report
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, side, room_id, other_room_id?, boundary, behind_wall_ids, from, to, area_mm2, layers: [{material_id?, thickness_mm, r_m2k_w?}], r_layers_m2k_w?, r_m2k_w?, u_w_m2k?, orientation_deg, thermal_data_missing}], windows: [{opening_id, wall_id?, roof_id?, kind?, level_id, room_id, area_mm2, boundary, orientation_deg, uw?, sw?, thermal_data_missing}], floors: [{kind, slab_id?, roof_id?, level_id, room_id, other_room_id?, boundary?, area_mm2, layers, r_layers_m2k_w?, r_m2k_w?, u_w_m2k?, thermal_data_missing}], rooms: [{room_id, level_id, heated}], warnings}` ; `floors` : planchers et toitures d'une pièce chauffée, `kind` parmi `low_floor` (sur local non chauffé ou sur vide), `ground_floor` (niveau le plus bas : sol ou vide sanitaire, sans U), `upper_floor` (sous combles ou local non chauffé), `flat_roof`, `roof` (toiture sans couches connues : donnée manquante) ; chaque mur est parcouru par pas de 100 mm : une portion est déperditive quand un côté est une pièce chauffée et l'autre l'extérieur (`exterior`) ou une pièce non chauffée (`unheated`) ; `side` = face côté chauffé ; couches de l'extérieur (face droite) vers l'intérieur, doublages compris ; R d'une couche = R fourni, sinon épaisseur / λ ; `r_m2k_w` = somme + résistances superficielles de `data/thermal/surface_resistances.json` (flux horizontal ; vers un local non chauffé, Rse = Rsi) ; `area_mm2` = longueur × hauteur du mur moins la part des baies dans la portion ; là où un autre mur touche celui-ci, la portion suit ce qui borde le mur juste à côté ; un mur accolé (parallèle à 30° près, à 300 mm au plus) est traversé : la paroi est découpée de face, chaque ligne garde les murs qui y sont pleins (`wall_id` le plus proche de la pièce, `behind_wall_ids` les autres), avec leurs couches et la lame d'air ; une menuiserie compte là où aucun mur plus froid ne la cache ; une fenêtre de toit au-dessus d'une pièce chauffée (au moins un tiers de sa surface) est listée avec `roof_id`, sans `wall_id` ni `kind`, et déduite de la toiture ; un plancher non saisi garde sa ligne, sans `slab_id` ni couches ; `orientation_deg` = azimut de la face froide depuis le nord (`site.north_deg`, nord en haut sinon), sens horaire ; `warnings` porte toujours `thermal_indicative` (ponts thermiques non comptés), `thermal_surface_unverified` tant que les résistances superficielles fournies ne sont pas vérifiées, `thermal_resistance_thickness` pour un matériau dont le R, donné sans épaisseur, sert à plusieurs épaisseurs, `thermal_room_open` pour une pièce que des démolitions ouvrent, ou déjà ouverte et dont les murs ne bordent plus 60 % du tour (extension effacée) : comptée comme l'extérieur, `thermal_room_unclosed` pour une autre pièce, chauffée ou non, déjà ouverte dans le dessin, ou d'un niveau importé sans murs (comptée avec son dernier contour), et `thermal_data_missing` pour une paroi dont une couche n'a ni λ ni R (mur sans type compris) et pour une menuiserie sans Uw. L'isolant d'un faux plafond n'est pas compté.
+- Erreurs : `doc_not_found`
+- Story : S19.3
+
+## thermal.restore
+
+- En bref : entrée `{doc, thermal}` ; remet les données thermiques du projet telles quelles ; annulation commune de `material.set_thermal`, `opening.set_thermal` et `room.set_heated`
+- Erreurs : `doc_not_found`
+- Story : S19.3
+
+## material.set_thermal
+
+- En bref : entrée `{doc, material_id, lambda_w_mk?, r_m2k_w?, r_thickness_mm?}` ; enregistre la conductivité λ (W/(m·K)) ou la résistance fournie R (m²·K/W, qui prime) d'un matériau de la bibliothèque ou du projet, dans `thermal.materials` ; avec `r_thickness_mm`, R ne vaut que pour une couche de cette épaisseur, une autre prend λ ; une valeur absente reste, `null` l'efface ; sortie `{material_id}` ; inverse : `thermal.restore`
+- Erreurs : `doc_not_found`, `invalid_input` (matériau inconnu, λ hors de 0,001 à 500 ou de plus de 1 pour un isolant, R hors de 0,001 à 100, épaisseur nulle ou négative)
+- Story : S19.3
+
+## opening.set_thermal
+
+- En bref : entrée `{doc, opening_ids, uw?, sw?}` ; enregistre Uw (W/(m²·K)) et Sw (0 à 1) des ouvertures et fenêtres de toit données, dans `thermal.openings` ; une valeur absente reste, `null` l'efface ; Sw d'une fenêtre avec volet ou store : valeur protection déployée ; sortie `{}` ; inverse : `thermal.restore`
+- Erreurs : `doc_not_found`, `opening_not_found`, `invalid_input` (liste vide, Uw hors de 0,05 à 20, Sw hors de 0..1)
+- Story : S19.3
+
+## room.set_heated
+
+- En bref : entrée `{doc, room_ids, heated}` ; enregistre l'état chauffé des pièces dans `thermal.heated_rooms` ; une pièce sans état donné est chauffée, sauf usage garage, cave, combles ou véranda ou, sans usage, dans un niveau de cave, de sous-sol ou de combles ; une pièce coupée en deux garde son état (donné, ou par son usage) ; sortie `{}` ; inverse : `thermal.restore`
+- Erreurs : `doc_not_found`, `room_not_found`, `invalid_input`
+- Story : S19.3
 
 ## elec.link
 
@@ -3889,9 +3920,16 @@ Fenêtres posées dans la pente d'un pan, qu'elles percent (S15.1).
 
 ## roof_window.place
 
-- En bref : entrée `{doc, roof_id, plane_id, position: [x, y], width_mm, height_mm, window_id?}` ; `position` = centre en plan, largeur le long de l'égout, hauteur dans la pente (emprise en plan : hauteur × cos de la pente) ; sortie `{window_id}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, roof_id, plane_id, position: [x, y], width_mm, height_mm, operation?, open_deg?, window_id?}` ; `operation` = `fixed` (défaut), `pivot` (à rotation, axe à mi-hauteur) ou `top_hung` (à projection, axe en haut) ; `open_deg` = ouvrant dessiné ouvert, de 0 à 45°, refusé sur une fenêtre fixe ; `position` = centre en plan, largeur le long de l'égout, hauteur dans la pente (emprise en plan : hauteur × cos de la pente) ; sortie `{window_id}` ; inverse : `roof.restore`
 - Erreurs : `doc_not_found`, `roof_not_found`, `opening_out_of_plane`, `no_exterior_walls`, `invalid_input`
-- Story : S15.1
+- Story : S15.1, S15.8
+
+## roof_window.update
+
+- En bref : entrée `{doc, window_id, plane_id?, position?, width_mm?, height_mm?, operation?, open_deg?}` (champs de `roof_window.place`, absents : inchangés) ; `open_deg: 0` ou `operation: "fixed"` referme la fenêtre ; sortie `{window_id}` ; inverse : `roof.restore`
+- L'angle d'ouverture sert au dessin : ni les surfaces ni les métrés n'en dépendent
+- Erreurs : `doc_not_found`, `window_not_found`, `opening_out_of_plane`, `no_exterior_walls`, `invalid_input`
+- Story : S15.8
 
 ## roof_window.delete
 

@@ -10,6 +10,28 @@
     "roof_not_found"
   ],
   "input": {
+    "$defs": {
+      "RoofWindowOperation": {
+        "description": "Ouverture d'une fenêtre de toit (S15.8).",
+        "oneOf": [
+          {
+            "const": "fixed",
+            "description": "Fixe : ne s'ouvre pas.",
+            "type": "string"
+          },
+          {
+            "const": "pivot",
+            "description": "À rotation : l'ouvrant tourne autour de son axe à mi-hauteur.",
+            "type": "string"
+          },
+          {
+            "const": "top_hung",
+            "description": "À projection : l'ouvrant tourne autour de son bord haut.",
+            "type": "string"
+          }
+        ]
+      }
+    },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
@@ -22,6 +44,29 @@
         "description": "Hauteur dans la pente, en mm.",
         "format": "double",
         "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "open_deg": {
+        "description": "Angle de l'ouvrant dessiné ouvert, de 0 à 45° ; refusé sur une fenêtre fixe.",
+        "format": "double",
+        "maximum": 45.0,
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "operation": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/RoofWindowOperation"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "`fixed` (défaut), `pivot` (à rotation) ou `top_hung` (à projection).",
         "x-plancraft-mode": "simple"
       },
       "plane_id": {

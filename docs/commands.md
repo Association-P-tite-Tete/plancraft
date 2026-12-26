@@ -34,7 +34,8 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
   identifiants les ajoute à l'entrée enregistrée pour que le rejeu les réutilise.
 - Exemples : exécutés en CI sur un espace de travail neuf, avec une horloge et un aléa fixes ;
   une entrée qui vise `doc-1` trouve ouvert un projet neuf « Maison » (`maison.plancraft` dans
-  l'appel CLI). Les identifiants affichés sont donc fixes, ceux d'un vrai appel diffèrent.
+  l'appel CLI), avec l'image, le mur, l'équipement, la toiture ou la fenêtre de toit que
+  l'exemple vise. Les identifiants affichés sont donc fixes, ceux d'un vrai appel diffèrent.
 
 ## Domaines
 
@@ -92,12 +93,12 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Doublages (`lining.*`) | [`lining.check`](#liningcheck), [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist), [`lining.refit`](#liningrefit) |
 | Formats régionaux (`locale.*`) | [`locale.format`](#localeformat), [`locale.parse`](#localeparse) |
 | Lots (`lot.*`) | [`lot.assign_rooms`](#lotassign_rooms), [`lot.create`](#lotcreate), [`lot.delete`](#lotdelete), [`lot.report`](#lotreport), [`lot.restore`](#lotrestore), [`lot.update`](#lotupdate) |
-| Material (`material.*`) | [`material.apply`](#materialapply), [`material.areas`](#materialareas), [`material.create`](#materialcreate), [`material.list`](#materiallist), [`material.pick`](#materialpick), [`material.restore`](#materialrestore), [`material.texture.set`](#materialtextureset) |
+| Material (`material.*`) | [`material.apply`](#materialapply), [`material.areas`](#materialareas), [`material.create`](#materialcreate), [`material.list`](#materiallist), [`material.pick`](#materialpick), [`material.restore`](#materialrestore), [`material.set_thermal`](#materialset_thermal), [`material.texture.set`](#materialtextureset) |
 | Modes simple et avancé (`mode.*`) | [`mode.get`](#modeget), [`mode.set`](#modeset) |
 | Modèle (`model.*`) | [`model.compare`](#modelcompare) |
 | Niches (`niche.*`) | [`niche.delete`](#nichedelete), [`niche.list`](#nichelist), [`niche.place`](#nicheplace), [`niche.restore`](#nicherestore), [`niche.update`](#nicheupdate) |
 | Objets (`object.*`) | [`object.delete`](#objectdelete), [`object.get`](#objectget), [`object.move`](#objectmove), [`object.replace_all`](#objectreplace_all), [`object.resize`](#objectresize), [`object.restore`](#objectrestore), [`object.rotate`](#objectrotate), [`object.set_layer`](#objectset_layer), [`object.update`](#objectupdate) |
-| Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.free.place`](#openingfreeplace), [`opening.handles`](#openinghandles), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.update`](#openingupdate) |
+| Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.free.place`](#openingfreeplace), [`opening.handles`](#openinghandles), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.set_thermal`](#openingset_thermal), [`opening.update`](#openingupdate) |
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
 | Phases des objets (`phase.*`) | [`phase.demolish`](#phasedemolish), [`phase.list`](#phaselist), [`phase.replace`](#phasereplace), [`phase.restore`](#phaserestore), [`phase.rollback`](#phaserollback), [`phase.set`](#phaseset), [`phase.style`](#phasestyle), [`phase.view`](#phaseview) |
 | Surfaces d'urbanisme (`planning_area.*`) | [`planning_area.report`](#planning_areareport) |
@@ -112,8 +113,8 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Rendus haute définition (`render.*`) | [`render.image`](#renderimage), [`render.panorama`](#renderpanorama) |
 | Revision_table (`revision_table.*`) | [`revision_table.place`](#revision_tableplace) |
 | Toitures (`roof.*`) | [`roof.delete`](#roofdelete), [`roof.edge.set`](#roofedgeset), [`roof.generate`](#roofgenerate), [`roof.handles`](#roofhandles), [`roof.list`](#rooflist), [`roof.pick`](#roofpick), [`roof.plane.update`](#roofplaneupdate), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
-| Fenêtres de toit (`roof_window.*`) | [`roof_window.delete`](#roof_windowdelete), [`roof_window.place`](#roof_windowplace) |
-| Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
+| Fenêtres de toit (`roof_window.*`) | [`roof_window.delete`](#roof_windowdelete), [`roof_window.place`](#roof_windowplace), [`roof_window.update`](#roof_windowupdate) |
+| Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.set_heated`](#roomset_heated), [`room.update`](#roomupdate) |
 | Étiquettes de pièces (`room_label.*`) | [`room_label.list`](#room_labellist), [`room_label.move`](#room_labelmove), [`room_label.restore`](#room_labelrestore), [`room_label.style`](#room_labelstyle) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist), [`rules.packs.list`](#rulespackslist), [`rules.packs.load`](#rulespacksload) |
 | Projet d'exemple (`sample.*`) | [`sample.open`](#sampleopen) |
@@ -135,6 +136,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Takeoff (`takeoff.*`) | [`takeoff.compute`](#takeoffcompute), [`takeoff.export`](#takeoffexport), [`takeoff.rules`](#takeoffrules), [`takeoff.shape.create`](#takeoffshapecreate), [`takeoff.shape.delete`](#takeoffshapedelete), [`takeoff.shape.restore`](#takeoffshaperestore), [`takeoff.shape.update`](#takeoffshapeupdate) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
 | Thème et jetons de design (`theme.*`) | [`theme.get`](#themeget), [`theme.set`](#themeset) |
+| Thermal (`thermal.*`) | [`thermal.report`](#thermalreport), [`thermal.restore`](#thermalrestore) |
 | Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
 | Outil actif (`tool.*`) | [`tool.get`](#toolget), [`tool.set`](#toolset) |
 | Visite guidée (`tour.*`) | [`tour.set`](#tourset), [`tour.status`](#tourstatus) |
@@ -2668,6 +2670,21 @@ Sortie :
 | `opening_id` | texte ou `null` | non | Baie créée dans le mur avec une lucarne pendante. |
 
 Erreurs : `bay_out_of_dormer`, `command_not_found`, `doc_not_found`, `dormer_out_of_plane`, `facade_wall_not_found`, `invalid_input`, `invalid_slope`, `no_exterior_walls`, `opening_out_of_wall`, `opening_overlap`, `roof_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command dormer.create '{"bay":{"height_mm":1300,"kind":"window","width_mm":1000},"height_mm":1200,"kind":"gable","placement":"hanging","plane_id":0,"position":[4000,0],"roof_id":"01a24f84-4c00-7000-8000-000000000008","width_mm":1400}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "dormer_id": "01a24f84-4c00-7000-8000-00000000000a",
+  "opening_id": "01a24f84-4c00-7000-8000-00000000000b"
+}
+```
 
 Schéma : [`commands/dormer.create.schema.json`](commands/dormer.create.schema.json)
 
@@ -8293,6 +8310,7 @@ Schéma : [`commands/lot.update.schema.json`](commands/lot.update.schema.json)
 | `material.list` | read | Renvoie la bibliothèque de matériaux (fournis et propres au projet) par famille, avec couleur, texture et licence. |
 | `material.pick` | read | Pipette : renvoie le matériau effectif d'une face ou d'un objet et la cible dont il vient. |
 | `material.restore` | write | Remet les matériaux et finitions du projet (annulation des commandes de matériaux). |
+| `material.set_thermal` | write | Enregistre la conductivité thermique λ d'un matériau de couche, ou sa résistance R fournie. |
 | `material.texture.set` | write | Règle le motif de la texture sur une face : taille du motif, rotation, décalage ; annulable. |
 
 ### `material.apply`
@@ -8475,6 +8493,48 @@ Aucun champ.
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/material.restore.schema.json`](commands/material.restore.schema.json)
+
+### `material.set_thermal`
+
+**write** : Enregistre la conductivité thermique λ d'un matériau de couche, ou sa résistance R fournie.
+
+- En bref : entrée `{doc, material_id, lambda_w_mk?, r_m2k_w?, r_thickness_mm?}` ; enregistre la conductivité λ (W/(m·K)) ou la résistance fournie R (m²·K/W, qui prime) d'un matériau de la bibliothèque ou du projet, dans `thermal.materials` ; avec `r_thickness_mm`, R ne vaut que pour une couche de cette épaisseur, une autre prend λ ; une valeur absente reste, `null` l'efface ; sortie `{material_id}` ; inverse : `thermal.restore`
+- Erreurs : `doc_not_found`, `invalid_input` (matériau inconnu, λ hors de 0,001 à 500 ou de plus de 1 pour un isolant, R hors de 0,001 à 100, épaisseur nulle ou négative)
+- Story : S19.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lambda_w_mk` | nombre ou `null` (min 0.001, max 500.0) | non | Conductivité λ en W/(m·K), de 0,001 à 500 (1 au plus pour un isolant) ; absente : gardée ; `null` : effacée. |
+| `material_id` | texte | oui | Matériau de la bibliothèque ou du projet. |
+| `r_m2k_w` | nombre ou `null` (min 0.001, max 100.0) | non | Résistance fournie en m²·K/W ; prime sur λ. Absente : gardée ; `null` : effacée. |
+| `r_thickness_mm` | nombre ou `null` | non | Épaisseur, en mm, pour laquelle la résistance est donnée : une couche d'une autre épaisseur prend λ, sinon la donnée manque. Absente : gardée ; `null` : la résistance vaut pour toute épaisseur (bloc, lame d'air). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `material_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command material.set_thermal '{"lambda_w_mk":0.035,"material_id":"mineral_wool"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "material_id": "mineral_wool"
+}
+```
+
+Schéma : [`commands/material.set_thermal.schema.json`](commands/material.set_thermal.schema.json)
 
 ### `material.texture.set`
 
@@ -9071,6 +9131,7 @@ reste dans sa famille : une porte ne devient pas une fenêtre, ni une ouverture 
 | `opening.handles` | read | Donne les poignées d'une ouverture sélectionnée : glissement, largeur, sens et main. |
 | `opening.list` | read | Liste les ouvertures avec leurs cotes, leur passage libre et le logement d'un galandage. |
 | `opening.restore` | write | Remet une ouverture telle qu'elle était (annulation). |
+| `opening.set_thermal` | write | Enregistre le coefficient Uw et le facteur solaire Sw de fenêtres ou de portes-fenêtres. |
 | `opening.update` | write | Modifie une ouverture (position, cotes, type) ou inverse ses paumelles ou son côté d'ouverture. |
 
 ### `opening.delete`
@@ -9202,6 +9263,43 @@ Aucun champ.
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `opening_overlap`, `opening_too_high`, `wall_not_found`, `wall_too_thin`.
 
 Schéma : [`commands/opening.restore.schema.json`](commands/opening.restore.schema.json)
+
+### `opening.set_thermal`
+
+**write** : Enregistre le coefficient Uw et le facteur solaire Sw de fenêtres ou de portes-fenêtres.
+
+- En bref : entrée `{doc, opening_ids, uw?, sw?}` ; enregistre Uw (W/(m²·K)) et Sw (0 à 1) des ouvertures et fenêtres de toit données, dans `thermal.openings` ; une valeur absente reste, `null` l'efface ; Sw d'une fenêtre avec volet ou store : valeur protection déployée ; sortie `{}` ; inverse : `thermal.restore`
+- Erreurs : `doc_not_found`, `opening_not_found`, `invalid_input` (liste vide, Uw hors de 0,05 à 20, Sw hors de 0..1)
+- Story : S19.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `opening_ids` | tableau de texte | oui | Fenêtres, portes-fenêtres, portes et fenêtres de toit ; une ouverture libre n'a pas de menuiserie. |
+| `sw` | nombre ou `null` (min 0.0, max 1.0) | non | Sw, de 0 à 1 ; absent : gardé ; `null` : effacé. |
+| `uw` | nombre ou `null` (min 0.05, max 20.0) | non | Uw en W/(m²·K), de 0,05 à 20 ; absent : gardé ; `null` : effacé. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command opening.set_thermal '{"opening_ids":["01a24f84-4c00-7000-8000-000000000008"],"sw":0.4,"uw":1.3}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
+
+Schéma : [`commands/opening.set_thermal.schema.json`](commands/opening.set_thermal.schema.json)
 
 ### `opening.update`
 
@@ -11901,6 +11999,7 @@ Fenêtres posées dans la pente d'un pan, qu'elles percent (S15.1).
 | --- | --- | --- |
 | `roof_window.delete` | write | Retire une fenêtre de toit ; le pan n'est plus percé. |
 | `roof_window.place` | write | Perce un pan de toiture d'une fenêtre de toit aux dimensions données. |
+| `roof_window.update` | write | Modifie une fenêtre de toit : pan, position, dimensions, type et angle d'ouverture. |
 
 ### `roof_window.delete`
 
@@ -11929,9 +12028,9 @@ Schéma : [`commands/roof_window.delete.schema.json`](commands/roof_window.delet
 
 **write** : Perce un pan de toiture d'une fenêtre de toit aux dimensions données.
 
-- En bref : entrée `{doc, roof_id, plane_id, position: [x, y], width_mm, height_mm, window_id?}` ; `position` = centre en plan, largeur le long de l'égout, hauteur dans la pente (emprise en plan : hauteur × cos de la pente) ; sortie `{window_id}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, roof_id, plane_id, position: [x, y], width_mm, height_mm, operation?, open_deg?, window_id?}` ; `operation` = `fixed` (défaut), `pivot` (à rotation, axe à mi-hauteur) ou `top_hung` (à projection, axe en haut) ; `open_deg` = ouvrant dessiné ouvert, de 0 à 45°, refusé sur une fenêtre fixe ; `position` = centre en plan, largeur le long de l'égout, hauteur dans la pente (emprise en plan : hauteur × cos de la pente) ; sortie `{window_id}` ; inverse : `roof.restore`
 - Erreurs : `doc_not_found`, `roof_not_found`, `opening_out_of_plane`, `no_exterior_walls`, `invalid_input`
-- Story : S15.1
+- Story : S15.1, S15.8
 
 Entrée :
 
@@ -11939,6 +12038,8 @@ Entrée :
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
 | `height_mm` | nombre | oui | Hauteur dans la pente, en mm. |
+| `open_deg` | nombre ou `null` (min 0.0, max 45.0) | non | Angle de l'ouvrant dessiné ouvert, de 0 à 45° ; refusé sur une fenêtre fixe. |
+| `operation` | `fixed`, `pivot`, `top_hung` ou `null` | non | `fixed` (défaut), `pivot` (à rotation) ou `top_hung` (à projection). |
 | `plane_id` | entier (min 0) | oui | Numéro du côté qui porte le pan percé. |
 | `position` | tableau de nombre | oui | Centre de la fenêtre, en plan `[x, y]`. |
 | `roof_id` | texte | oui |  |
@@ -11954,6 +12055,52 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `no_exterior_walls`, `opening_out_of_plane`, `roof_not_found`.
 
 Schéma : [`commands/roof_window.place.schema.json`](commands/roof_window.place.schema.json)
+
+### `roof_window.update`
+
+**write** : Modifie une fenêtre de toit : pan, position, dimensions, type et angle d'ouverture.
+
+- En bref : entrée `{doc, window_id, plane_id?, position?, width_mm?, height_mm?, operation?, open_deg?}` (champs de `roof_window.place`, absents : inchangés) ; `open_deg: 0` ou `operation: "fixed"` referme la fenêtre ; sortie `{window_id}` ; inverse : `roof.restore`
+- L'angle d'ouverture sert au dessin : ni les surfaces ni les métrés n'en dépendent
+- Erreurs : `doc_not_found`, `window_not_found`, `opening_out_of_plane`, `no_exterior_walls`, `invalid_input`
+- Story : S15.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `height_mm` | nombre ou `null` | non | Hauteur dans la pente, en mm. |
+| `open_deg` | nombre ou `null` (min 0.0, max 45.0) | non | Angle de l'ouvrant dessiné ouvert, de 0 à 45° ; refusé sur une fenêtre fixe. |
+| `operation` | `fixed`, `pivot`, `top_hung` ou `null` | non | `fixed` (défaut), `pivot` (à rotation) ou `top_hung` (à projection). |
+| `plane_id` | entier ou `null` (min 0) | non | Numéro du côté qui porte le pan percé. |
+| `position` | tableau de nombre ou `null` | non | Centre de la fenêtre, en plan `[x, y]`. |
+| `width_mm` | nombre ou `null` | non | Largeur le long de l'égout, en mm. |
+| `window_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `window_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `no_exterior_walls`, `opening_out_of_plane`, `window_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command roof_window.update '{"open_deg":30,"operation":"pivot","window_id":"01a24f84-4c00-7000-8000-0000000000f1"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "window_id": "01a24f84-4c00-7000-8000-0000000000f1"
+}
+```
+
+Schéma : [`commands/roof_window.update.schema.json`](commands/roof_window.update.schema.json)
 
 ## Pièces (`room.*`)
 
@@ -11974,6 +12121,7 @@ projet. Usages : `living`, `dining`, `kitchen`, `bedroom`, `office`, `bathroom`,
 | `room.detect` | write | Recalcule les pièces d'un niveau depuis les murs, cloisons et doublages en gardant les identifiants. |
 | `room.list` | read | Liste les pièces avec leur nom, leur usage, leur contour et leur état. |
 | `room.restore` | write | Remet les pièces d'un niveau telles qu'elles étaient (annulation). |
+| `room.set_heated` | write | Indique si des pièces sont chauffées ou non. |
 | `room.update` | write | Modifie le nom, l'usage ou la couleur d'une pièce. |
 
 ### `room.detect`
@@ -12051,6 +12199,42 @@ Aucun champ.
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
 
 Schéma : [`commands/room.restore.schema.json`](commands/room.restore.schema.json)
+
+### `room.set_heated`
+
+**write** : Indique si des pièces sont chauffées ou non.
+
+- En bref : entrée `{doc, room_ids, heated}` ; enregistre l'état chauffé des pièces dans `thermal.heated_rooms` ; une pièce sans état donné est chauffée, sauf usage garage, cave, combles ou véranda ou, sans usage, dans un niveau de cave, de sous-sol ou de combles ; une pièce coupée en deux garde son état (donné, ou par son usage) ; sortie `{}` ; inverse : `thermal.restore`
+- Erreurs : `doc_not_found`, `room_not_found`, `invalid_input`
+- Story : S19.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `heated` | booléen | oui |  |
+| `room_ids` | tableau de texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `room_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command room.set_heated '{"heated":false,"room_ids":["eb8855fc-0dac-88ed-b9a8-6c27f9cbecb8"]}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
+
+Schéma : [`commands/room.set_heated.schema.json`](commands/room.set_heated.schema.json)
 
 ### `room.update`
 
@@ -15204,6 +15388,106 @@ Sortie de la commande :
 ```
 
 Schéma : [`commands/theme.set.schema.json`](commands/theme.set.schema.json)
+
+## Thermal (`thermal.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `thermal.report` | read | Liste les parois déperditives, murs, planchers et toitures (entre une pièce chauffée et l'extérieur ou une pièce non chauffée) avec leur surface, leur résistance R, leur coefficient U et leur orientation, et les menuiseries qu'elles portent avec Uw et Sw. |
+| `thermal.restore` | write | Rétablit les données thermiques du projet telles quelles (annulation). |
+
+### `thermal.report`
+
+**read** : Liste les parois déperditives, murs, planchers et toitures (entre une pièce chauffée et l'extérieur ou une pièce non chauffée) avec leur surface, leur résistance R, leur coefficient U et leur orientation, et les menuiseries qu'elles portent avec Uw et Sw.
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, side, room_id, other_room_id?, boundary, behind_wall_ids, from, to, area_mm2, layers: [{material_id?, thickness_mm, r_m2k_w?}], r_layers_m2k_w?, r_m2k_w?, u_w_m2k?, orientation_deg, thermal_data_missing}], windows: [{opening_id, wall_id?, roof_id?, kind?, level_id, room_id, area_mm2, boundary, orientation_deg, uw?, sw?, thermal_data_missing}], floors: [{kind, slab_id?, roof_id?, level_id, room_id, other_room_id?, boundary?, area_mm2, layers, r_layers_m2k_w?, r_m2k_w?, u_w_m2k?, thermal_data_missing}], rooms: [{room_id, level_id, heated}], warnings}` ; `floors` : planchers et toitures d'une pièce chauffée, `kind` parmi `low_floor` (sur local non chauffé ou sur vide), `ground_floor` (niveau le plus bas : sol ou vide sanitaire, sans U), `upper_floor` (sous combles ou local non chauffé), `flat_roof`, `roof` (toiture sans couches connues : donnée manquante) ; chaque mur est parcouru par pas de 100 mm : une portion est déperditive quand un côté est une pièce chauffée et l'autre l'extérieur (`exterior`) ou une pièce non chauffée (`unheated`) ; `side` = face côté chauffé ; couches de l'extérieur (face droite) vers l'intérieur, doublages compris ; R d'une couche = R fourni, sinon épaisseur / λ ; `r_m2k_w` = somme + résistances superficielles de `data/thermal/surface_resistances.json` (flux horizontal ; vers un local non chauffé, Rse = Rsi) ; `area_mm2` = longueur × hauteur du mur moins la part des baies dans la portion ; là où un autre mur touche celui-ci, la portion suit ce qui borde le mur juste à côté ; un mur accolé (parallèle à 30° près, à 300 mm au plus) est traversé : la paroi est découpée de face, chaque ligne garde les murs qui y sont pleins (`wall_id` le plus proche de la pièce, `behind_wall_ids` les autres), avec leurs couches et la lame d'air ; une menuiserie compte là où aucun mur plus froid ne la cache ; une fenêtre de toit au-dessus d'une pièce chauffée (au moins un tiers de sa surface) est listée avec `roof_id`, sans `wall_id` ni `kind`, et déduite de la toiture ; un plancher non saisi garde sa ligne, sans `slab_id` ni couches ; `orientation_deg` = azimut de la face froide depuis le nord (`site.north_deg`, nord en haut sinon), sens horaire ; `warnings` porte toujours `thermal_indicative` (ponts thermiques non comptés), `thermal_surface_unverified` tant que les résistances superficielles fournies ne sont pas vérifiées, `thermal_resistance_thickness` pour un matériau dont le R, donné sans épaisseur, sert à plusieurs épaisseurs, `thermal_room_open` pour une pièce que des démolitions ouvrent, ou déjà ouverte et dont les murs ne bordent plus 60 % du tour (extension effacée) : comptée comme l'extérieur, `thermal_room_unclosed` pour une autre pièce, chauffée ou non, déjà ouverte dans le dessin, ou d'un niveau importé sans murs (comptée avec son dernier contour), et `thermal_data_missing` pour une paroi dont une couche n'a ni λ ni R (mur sans type compris) et pour une menuiserie sans Uw. L'isolant d'un faux plafond n'est pas compté.
+- Erreurs : `doc_not_found`
+- Story : S19.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `floors` | tableau de ReportFloor | oui | Planchers et toitures, par pièce chauffée. |
+| `rooms` | tableau de ReportRoom | oui | Pièces et leur état chauffé. |
+| `walls` | tableau de ReportWall | oui |  |
+| `warnings` | tableau de Warning | oui | Toujours `thermal_indicative` (hors ponts thermiques), `thermal_surface_unverified` tant que les résistances superficielles fournies ne sont pas vérifiées ; `thermal_data_missing` (paroi ou menuiserie sans donnée), `thermal_resistance_thickness` (une résistance donnée sans épaisseur sert à plusieurs épaisseurs du même matériau), `thermal_room_open` (pièce que des démolitions ouvrent, ou dont presque tous les murs ont disparu : comptée comme l'extérieur), `thermal_room_unclosed` (pièce déjà ouverte dans le dessin : comptée avec son dernier contour). |
+| `windows` | tableau de ReportWindow | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command thermal.report '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "floors": [],
+  "rooms": [],
+  "walls": [],
+  "warnings": [
+    {
+      "code": "thermal_indicative",
+      "message_key": "warning-thermal-indicative",
+      "params": {}
+    },
+    {
+      "code": "thermal_surface_unverified",
+      "message_key": "warning-thermal-surface-unverified",
+      "params": {}
+    }
+  ],
+  "windows": []
+}
+```
+
+Schéma : [`commands/thermal.report.schema.json`](commands/thermal.report.schema.json)
+
+### `thermal.restore`
+
+**write** : Rétablit les données thermiques du projet telles quelles (annulation).
+
+- En bref : entrée `{doc, thermal}` ; remet les données thermiques du projet telles quelles ; annulation commune de `material.set_thermal`, `opening.set_thermal` et `room.set_heated`
+- Erreurs : `doc_not_found`
+- Story : S19.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `thermal` | Thermal | oui | Données thermiques du projet, telles quelles. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command thermal.restore '{"thermal":{}}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
+
+Schéma : [`commands/thermal.restore.schema.json`](commands/thermal.restore.schema.json)
 
 ## Titleblock (`titleblock.*`)
 

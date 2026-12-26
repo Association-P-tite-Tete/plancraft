@@ -34,3 +34,6 @@ room-count =
         [one] { $count } pièce
        *[other] { $count } pièces
     }
+
+# Caractéristiques thermiques (S19.3)
+room-set-heated-summary = Indique si des pièces sont chauffées ou non.

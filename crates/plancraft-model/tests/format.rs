@@ -2034,6 +2034,41 @@ fn s24_19_desordre_rattache_v70() {
     );
 }
 
+/// S19.3 : données thermiques, champ facultatif ; un fichier v74 n'a rien à réécrire.
+#[test]
+fn s19_3_thermique_v75() {
+    let v74 = json!({"levels": []});
+    assert_eq!(plancraft_model::v74_to_v75(v74.clone()).unwrap(), v74);
+    let mut p = sample();
+    assert!(
+        serde_json::to_value(&p).unwrap().get("thermal").is_none(),
+        "vide omis"
+    );
+    p.thermal.materials.insert(
+        "mineral_wool".into(),
+        plancraft_model::MaterialThermal {
+            lambda_w_mk: Some(0.035),
+            r_m2k_w: None,
+            r_thickness_mm: None,
+        },
+    );
+    p.thermal.heated_rooms.insert(id(90), false);
+    p.thermal.openings.insert(
+        id(91),
+        plancraft_model::OpeningThermal {
+            uw: Some(1.3),
+            sw: Some(0.4),
+        },
+    );
+    let v = serde_json::to_value(&p).unwrap();
+    assert_eq!(
+        v["thermal"]["materials"]["mineral_wool"]["lambda_w_mk"],
+        0.035
+    );
+    let back: Project = serde_json::from_value(v).unwrap();
+    assert_eq!(back, p);
+}
+
 /// S19.1 : équipements de chauffage et de ventilation, champ facultatif ; un fichier v72 n'a
 /// rien à réécrire.
 #[test]
@@ -2161,6 +2196,8 @@ fn s15_1_toitures_par_pans_v49() {
             position: [4000.0, 6000.0],
             width: 780.0,
             height: 980.0,
+            operation: Default::default(),
+            open_deg: None,
         }],
         ..simple
     };
@@ -2780,4 +2817,30 @@ fn s15_6_lucarne_pendante_v74() {
     assert_eq!(serde_json::to_value(&d).unwrap(), new);
     let v73 = json!({"levels": []});
     assert_eq!(plancraft_model::v73_to_v74(v73.clone()).unwrap(), v73);
+}
+
+/// S15.8 : ouverture d'une fenêtre de toit (format v76), relue à l'identique ; un fichier v75 n'a
+/// rien à réécrire, et une fenêtre fixe et fermée n'écrit rien de plus.
+#[test]
+fn s15_8_ouverture_v76() {
+    use plancraft_model::{RoofWindow, RoofWindowOperation};
+    let old = json!({
+        "id": "01a24f84-4c00-7000-8000-000000000001", "plane": 0,
+        "position": [1000.0, 1000.0], "width": 780.0, "height": 980.0,
+    });
+    let w: RoofWindow = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(
+        (w.operation, w.open_deg),
+        (RoofWindowOperation::Fixed, None)
+    );
+    assert_eq!(serde_json::to_value(&w).unwrap(), old);
+    for operation in ["pivot", "top_hung"] {
+        let mut new = old.clone();
+        new["operation"] = json!(operation);
+        new["open_deg"] = json!(30.0);
+        let w: RoofWindow = serde_json::from_value(new.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&w).unwrap(), new);
+    }
+    let v75 = json!({"levels": []});
+    assert_eq!(plancraft_model::v75_to_v76(v75.clone()).unwrap(), v75);
 }
