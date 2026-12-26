@@ -35,6 +35,7 @@
         "x-plancraft-mode": "simple"
       },
       "doc": {
+        "description": "Document visé.",
         "type": "string",
         "x-plancraft-mode": "simple"
       },
@@ -133,7 +134,7 @@
         "type": "array"
       },
       "warnings": {
-        "description": "`insufficient_wall_space` par pièce trop petite ; `rule_unverified` si la règle n'est pas\nvérifiée ; `rule_missing_for_country` sans règle.",
+        "description": "`insufficient_wall_space` par pièce trop petite (`room_id`, `room`) ; `rule_unverified` si\nla règle n'est pas vérifiée ; `rule_missing_for_country` sans règle.",
         "items": {
           "$ref": "#/$defs/Warning"
         },

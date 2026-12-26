@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Corrige un paragraphe du descriptif ; il est marqué corrigé et gardé aux régénérations.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "paragraph_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "paragraph_id": {
+        "description": "Paragraphe corrigé (`description.generate`).",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "text": {
+        "description": "Nouveau texte.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "paragraph_id",
+      "text"
+    ],
+    "title": "EditInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "paragraph_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "paragraph_id"
+    ],
+    "title": "EditOutput",
+    "type": "object"
+  },
+  "title": "description.edit"
+}

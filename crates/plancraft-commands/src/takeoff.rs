@@ -45,6 +45,14 @@ pub struct Rule {
     /// Plinthes : largeur des portes retirée.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deduct_door_widths: Option<bool>,
+    /// Zinguerie (S15.3) : une descente d'eaux pluviales par tranche commencée de cette longueur
+    /// d'égout, en m.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub downpipe_every_m: Option<f64>,
+    /// Couverture (S15.3) : éléments (tuiles, ardoises) par m² du produit choisi ; absent : pas
+    /// de conversion en nombre d'éléments.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub units_per_m2: Option<f64>,
 }
 
 /// Modification d'une règle : seuls les champs donnés changent.
@@ -60,6 +68,10 @@ pub struct RuleOverride {
     pub deduct_openings_over_m2: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deduct_door_widths: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub downpipe_every_m: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub units_per_m2: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -89,6 +101,8 @@ fn apply_overrides(rules: &mut Vec<Rule>, overrides: &[RuleOverride]) {
                     trade: "other".into(),
                     deduct_openings_over_m2: None,
                     deduct_door_widths: None,
+                    downpipe_every_m: None,
+                    units_per_m2: None,
                 });
                 rules.last_mut().expect("règle ajoutée")
             }
@@ -104,6 +118,12 @@ fn apply_overrides(rules: &mut Vec<Rule>, overrides: &[RuleOverride]) {
         }
         if o.deduct_door_widths.is_some() {
             r.deduct_door_widths = o.deduct_door_widths;
+        }
+        if o.downpipe_every_m.is_some() {
+            r.downpipe_every_m = o.downpipe_every_m;
+        }
+        if o.units_per_m2.is_some() {
+            r.units_per_m2 = o.units_per_m2;
         }
     }
 }
@@ -135,6 +155,18 @@ fn check_overrides(command: &str, overrides: &[RuleOverride]) -> Result<(), Comm
                 &format!("/rules/{i}/deduct_openings_over_m2"),
                 "seuil positif attendu",
             ));
+        }
+        for (v, name) in [
+            (o.downpipe_every_m, "downpipe_every_m"),
+            (o.units_per_m2, "units_per_m2"),
+        ] {
+            if v.is_some_and(|v| v <= 0.0 || !v.is_finite()) {
+                return Err(invalid(
+                    command,
+                    &format!("/rules/{i}/{name}"),
+                    "seuil positif attendu",
+                ));
+            }
         }
     }
     Ok(())
@@ -260,7 +292,7 @@ impl Ctx<'_> {
         let rule = self.rule(category)?;
         let quantity = match rule.unit.as_str() {
             // Une règle passée en unités compte les objets.
-            "u" if category != "electrical" => 1.0,
+            "u" if !matches!(category, "electrical" | "plumbing_fitting") => 1.0,
             _ => quantity,
         };
         Some(Line {
@@ -288,8 +320,241 @@ fn snake<T: Serialize>(v: &T) -> Option<String> {
         .and_then(|v| v.as_str().map(str::to_owned))
 }
 
+/// Ligne d'une toiture dans l'unité donnée (une catégorie de toiture mêle surfaces, longueurs,
+/// volumes et nombres) ; `None` sans règle pour la catégorie.
+#[allow(clippy::too_many_arguments)]
+fn roof_line(
+    c: &Ctx<'_>,
+    level: &Level,
+    category: &str,
+    part: &str,
+    kind: String,
+    quantity: f64,
+    unit: &str,
+    object: ProjectId,
+) -> Option<Line> {
+    let rule = c.rule(category)?;
+    Some(Line {
+        line_id: format!("{category}:{object}:{part}"),
+        category: category.to_owned(),
+        trade: rule.trade.clone(),
+        description_key: format!("takeoff-category-{category}"),
+        label: None,
+        kind: Some(kind),
+        material_id: None,
+        quantity: round(quantity, unit),
+        unit: unit.to_owned(),
+        room_id: None,
+        lot_id: None,
+        level_id: level.id,
+        phase: c.phase(object),
+        object_ids: vec![object],
+    })
+}
+
+fn ring_area(r: &[[f64; 2]]) -> f64 {
+    plancraft_geom::signed_area(r).abs()
+}
+
+fn fmt_mm(v: f64) -> String {
+    if (v - v.round()).abs() < 1e-9 {
+        format!("{}", v.round() as i64)
+    } else {
+        format!("{v}")
+    }
+}
+
+/// Longueur en dessous de laquelle, en mm, un tronçon de gouttière coupé par une lucarne n'a pas
+/// sa propre descente : il se raccorde au tronçon voisin.
+const MIN_DRAINED_RUN: f64 = 3000.0;
+
+/// Longueurs de gouttière qui partagent leurs descentes, le long d'un même égout.
+fn drained_runs(runs: &[f64]) -> Vec<f64> {
+    let mut out: Vec<f64> = Vec::new();
+    for &run in runs {
+        match out.last_mut() {
+            Some(last) if *last < MIN_DRAINED_RUN || run < MIN_DRAINED_RUN => *last += run,
+            _ => out.push(run),
+        }
+    }
+    out
+}
+
+/// Lignes d'une toiture (S15.3) : surface rampante de chaque pan, ouvertures déduites, et
+/// nombre d'éléments de couverture (`roofing`) ; longueurs de faîtage, arêtiers, noues, rives et
+/// égouts (`roofing`, ml) ; gouttières et descentes (`flashing`) ; bois de charpente en ml par
+/// section et en m³ (`framing`).
+fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line> {
+    let Ok(g) = plancraft_geom::roof::compute(c.p, level, r) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let id = r.id;
+    // Couverture : surface rampante nette de chaque pan.
+    let threshold = c.rule("roofing").and_then(|x| x.deduct_openings_over_m2);
+    let mut net_total = 0.0;
+    for pan in &g.pans {
+        let cos = pan.slope_deg.to_radians().cos();
+        let gross: f64 = pan.pieces.iter().map(|x| ring_area(x)).sum::<f64>() / cos / 1e6;
+        let openings: f64 = g
+            .dormers
+            .iter()
+            .filter(|d| d.plane == pan.edge)
+            .map(|d| d.openings().map(|x| pan.covered_area(x)).sum::<f64>())
+            .chain(
+                g.windows
+                    .iter()
+                    .filter(|w| w.plane == pan.edge)
+                    .map(|w| pan.covered_area(&w.footprint)),
+            )
+            .map(|a| a / cos / 1e6)
+            .filter(|a| threshold.is_none_or(|t| *a > t))
+            .sum();
+        let net = gross - openings;
+        net_total += net;
+        out.extend(roof_line(
+            c,
+            level,
+            "roofing",
+            &format!("pan{}", pan.edge),
+            "pan".into(),
+            net,
+            "m2",
+            id,
+        ));
+    }
+    // Éléments de couverture : surface nette × éléments par m², arrondi à l'unité supérieure.
+    if let Some(per) = c.rule("roofing").and_then(|x| x.units_per_m2) {
+        let n = (net_total * per - 1e-9).ceil();
+        out.extend(roof_line(
+            c,
+            level,
+            "roofing",
+            "elements",
+            "element".into(),
+            n,
+            "u",
+            id,
+        ));
+    }
+    // Linéaires, sur la pente.
+    let len3 = |a: &plancraft_geom::roof_skeleton::Arc| {
+        let d = [a.b[0] - a.a[0], a.b[1] - a.a[1], a.b[2] - a.a[2]];
+        (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
+    };
+    use plancraft_geom::roof_skeleton::ArcKind;
+    for (kind, name) in [
+        (ArcKind::Ridge, "ridge"),
+        (ArcKind::Hip, "hip"),
+        (ArcKind::Valley, "valley"),
+        (ArcKind::Rake, "rake"),
+        (ArcKind::Eave, "eave"),
+    ] {
+        // Un égout s'arrête aux lucarnes qui l'interrompent.
+        let l = if kind == ArcKind::Eave {
+            g.eave_runs().iter().flatten().sum::<f64>()
+        } else {
+            g.lines
+                .iter()
+                .filter(|a| a.kind == kind)
+                .map(len3)
+                .sum::<f64>()
+        } / 1000.0;
+        if l > 0.0 {
+            out.extend(roof_line(
+                c,
+                level,
+                "roofing",
+                name,
+                name.into(),
+                l,
+                "ml",
+                id,
+            ));
+        }
+    }
+    // Zinguerie : gouttières le long des égouts, interrompues par les lucarnes à cheval ;
+    // descentes par tranche de gouttière, un petit tronçon s'écoulant par son voisin.
+    let eaves: Vec<f64> = g
+        .eave_runs()
+        .iter()
+        .flat_map(|runs| drained_runs(runs))
+        .map(|l| l / 1000.0)
+        .collect();
+    if !eaves.is_empty() {
+        out.extend(roof_line(
+            c,
+            level,
+            "flashing",
+            "gutter",
+            "gutter".into(),
+            eaves.iter().sum(),
+            "ml",
+            id,
+        ));
+        let every = c
+            .rule("flashing")
+            .and_then(|x| x.downpipe_every_m)
+            .unwrap_or(12.0);
+        let n: f64 = eaves
+            .iter()
+            .map(|l| (l / every - 1e-9).ceil().max(1.0))
+            .sum();
+        out.extend(roof_line(
+            c,
+            level,
+            "flashing",
+            "downpipe",
+            "downpipe".into(),
+            n,
+            "u",
+            id,
+        ));
+    }
+    // Bois de charpente : ml par type et section, et m³.
+    if let Some(f) = &r.framing {
+        let fg = plancraft_geom::framing::compute(&g, f);
+        let mut groups: BTreeMap<(String, String), (f64, f64)> = BTreeMap::new();
+        for m in &fg.members {
+            let kind = snake(&m.kind).unwrap_or_default();
+            let sec = format!("{}x{}", fmt_mm(m.section.width), fmt_mm(m.section.height));
+            let e = groups.entry((kind, sec)).or_default();
+            e.0 += m.length() / 1000.0;
+            e.1 += m.volume() / 1e9;
+        }
+        for ((kind, sec), (ml, m3)) in groups {
+            let k = format!("{kind}:{sec}");
+            out.extend(roof_line(
+                c,
+                level,
+                "framing",
+                &format!("{k}:ml"),
+                k.clone(),
+                ml,
+                "ml",
+                f.id,
+            ));
+            out.extend(roof_line(
+                c,
+                level,
+                "framing",
+                &format!("{k}:m3"),
+                k,
+                m3,
+                "m3",
+                f.id,
+            ));
+        }
+    }
+    out
+}
+
 /// Surface d'une ouverture dans la hauteur du mur, en m².
 fn opening_area(w: &Wall, o: &plancraft_model::Opening) -> f64 {
+    if o.arch.is_some() {
+        // Haut cintré (S03.6) : rectangle sous les naissances plus le segment de l'arc.
+        return o.face_area() / 1e6;
+    }
     let h = (o.head_height().min(w.height) - o.sill.max(0.0)).max(0.0);
     o.width * h / 1e6
 }
@@ -305,8 +570,7 @@ fn deducted(w: &Wall, span: [f64; 2], threshold: Option<f64>) -> f64 {
         .map(|o| {
             let [s, e] = o.span();
             let overlap = (e.min(span[1]) - s.max(span[0])).max(0.0);
-            let h = (o.head_height().min(w.height) - o.sill.max(0.0)).max(0.0);
-            overlap * h / 1e6
+            opening_area(w, o) * overlap / o.width.max(f64::MIN_POSITIVE)
         })
         .sum()
 }
@@ -321,7 +585,9 @@ fn wall_lines(c: &Ctx<'_>, level: &Level, w: &Wall) -> Vec<Line> {
         _ => "wall_layer",
     };
     let threshold = c.rule(category).and_then(|r| r.deduct_openings_over_m2);
-    let face = (len * w.height / 1e6 - deducted(w, [0.0, len], threshold)).max(0.0);
+    // Contour découpé ou élevé par la toiture pour un mur attaché (S03.10/REQ-05).
+    let gross = crate::wall_roof::face_area(p, level, w) / 1e6;
+    let face = (gross - deducted(w, [0.0, len], threshold)).max(0.0);
     for (i, b) in w.bands(&p.wall_types).iter().enumerate() {
         out.extend(c.line(
             level,
@@ -358,7 +624,13 @@ fn wall_lines(c: &Ctx<'_>, level: &Level, w: &Wall) -> Vec<Line> {
         }
     }
     for o in &w.openings {
-        let category = if o.kind.is_window() { "window" } else { "door" };
+        let category = if o.kind.is_window() {
+            "window"
+        } else if o.kind.is_free() {
+            "free_opening"
+        } else {
+            "door"
+        };
         let room = material::room_facing(p, level, w, o.opens_to).or_else(|| {
             let other = match o.opens_to {
                 WallSide::Left => WallSide::Right,
@@ -367,6 +639,15 @@ fn wall_lines(c: &Ctx<'_>, level: &Level, w: &Wall) -> Vec<Line> {
             material::room_facing(p, level, w, other)
         });
         out.extend(c.line(level, category, "", snake(&o.kind), None, 1.0, room, o.id));
+        // Linteau (S03.6/REQ-05) : compté à l'unité.
+        if o.lintel.is_some() {
+            out.extend(c.line(level, "lintel", "", None, None, 1.0, None, o.id));
+        }
+    }
+    // Niches (S03.6/REQ-05) : comptées à l'unité, dans la pièce de leur face.
+    for n in &w.niches {
+        let room = material::room_facing(p, level, w, n.side);
+        out.extend(c.line(level, "niche", "", None, None, 1.0, room, n.id));
     }
     // Ouvrages induits par les ouvertures d'un mur conservé (S16.3/REQ-02, REQ-03) : volume de
     // mur démoli pour une baie neuve, rebouchage neuf pour une baie existante démolie.
@@ -557,6 +838,7 @@ fn walls_plan_hash(level: &Level) -> u64 {
         hash_of(&w.reference, &mut h);
         hash_of(&w.linings, &mut h);
         hash_of(&w.openings, &mut h);
+        hash_of(&w.niches, &mut h);
     }
     h.finish()
 }
@@ -686,6 +968,90 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
                 &mut out,
             );
         }
+        // Toitures (S15.3) : couverture, zinguerie, bois de charpente.
+        for r in &level.roofs {
+            let k = key(&|h| {
+                lvl(h);
+                hash_of(r, h);
+                hash_of(&level.walls, h);
+            });
+            cached(r.id, k, &|| roof_lines(&c, level, r), &mut out);
+        }
+        // Faux plafonds en m², coffrages en ml et m² de faces vues (S04.6/REQ-06).
+        for d in &level.drop_ceilings {
+            let k = key(&|h| {
+                lvl(h);
+                hash_of(d, h);
+                rooms.hash(h);
+                hash_of(&p.lots, h);
+            });
+            cached(
+                d.id,
+                k,
+                &|| {
+                    let region = plancraft_geom::dropceiling::polygon_of(level, d);
+                    let area = plancraft_geom::slabs::area(region) / 1e6;
+                    let material = d
+                        .type_id
+                        .clone()
+                        .or_else(|| Some(crate::dropceiling::DEFAULT_CEILING_MATERIAL.to_owned()));
+                    c.line(
+                        level,
+                        "drop_ceiling",
+                        "",
+                        None,
+                        material,
+                        area,
+                        d.room_id,
+                        d.id,
+                    )
+                    .into_iter()
+                    .collect()
+                },
+                &mut out,
+            );
+        }
+        for b in &level.boxings {
+            let k = key(&|h| {
+                lvl(h);
+                hash_of(b, h);
+                rooms.hash(h);
+                hash_of(&p.lots, h);
+            });
+            cached(
+                b.id,
+                k,
+                &|| {
+                    let room = b.points.first().and_then(|q| room_at(level, *q));
+                    let len = b.length();
+                    let mut v: Vec<Line> = c
+                        .line(
+                            level,
+                            "boxing",
+                            "",
+                            snake(&b.against),
+                            None,
+                            len / 1000.0,
+                            room,
+                            b.id,
+                        )
+                        .into_iter()
+                        .collect();
+                    v.extend(c.line(
+                        level,
+                        "boxing_face",
+                        "",
+                        snake(&b.against),
+                        None,
+                        len * b.face_width() / 1e6,
+                        room,
+                        b.id,
+                    ));
+                    v
+                },
+                &mut out,
+            );
+        }
         for sh in &level.takeoff_shapes {
             let k = key(&|h| {
                 lvl(h);
@@ -700,6 +1066,198 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
     cache.recomputed = recomputed;
     // Finitions : rapides, recalculées à chaque appel.
     out.extend(finish_lines(&c));
+    // Plomberie (S09.3/REQ-05) : tubes par tronçon et par pièce (chute par défaut), raccords
+    // par tronçon, appareils sanitaires ; recalculés à chaque appel.
+    out.extend(plumbing_lines(&c));
+    // Câbles et protections des tableaux électriques (S08.5/REQ-05), recalculés à chaque appel.
+    for l in crate::elec_bom::circuit_lines(p) {
+        let Some(level) = p.levels.iter().find(|x| x.id == l.level_id) else {
+            continue;
+        };
+        out.extend(c.line(
+            level,
+            l.category,
+            "",
+            Some(l.kind),
+            None,
+            l.quantity,
+            None,
+            l.object,
+        ));
+    }
+    out.extend(finish_zone_lines(&c));
+    out.extend(floor_layout_lines(&c));
+    out.extend(railing_lines(&c));
+    out
+}
+
+fn plumbing_lines(c: &Ctx<'_>) -> Vec<Line> {
+    use crate::plumb_bom::{analyse, fitting_kind, pipe_kind, DEFAULT_WASTE_PCT};
+    let a = analyse(c.p);
+    let level = |id: ProjectId| c.p.levels.iter().find(|l| l.id == id);
+    let mut out = Vec::new();
+    let mut runs: BTreeMap<(ProjectId, Option<ProjectId>), (ProjectId, String, f64)> =
+        BTreeMap::new();
+    for r in &a.runs {
+        runs.entry((r.pipe_id, r.room_id))
+            .or_insert((
+                r.level_id,
+                pipe_kind(r.network, r.material.as_deref(), r.dn),
+                0.0,
+            ))
+            .2 += r.length_mm;
+    }
+    for ((pipe, room), (lvl, kind, mm)) in runs {
+        let Some(l) = level(lvl) else { continue };
+        let part = format!(":{}", room.map(|r| r.to_string()).unwrap_or_default());
+        let m = mm * (1.0 + DEFAULT_WASTE_PCT / 100.0) / 1000.0;
+        out.extend(c.line(l, "plumbing_pipe", &part, Some(kind), None, m, room, pipe));
+    }
+    let mut fittings: BTreeMap<(ProjectId, String, Option<ProjectId>), (ProjectId, f64)> =
+        BTreeMap::new();
+    for f in &a.fittings {
+        fittings
+            .entry((f.pipe_id, fitting_kind(f), f.room_id))
+            .or_insert((f.level_id, 0.0))
+            .1 += 1.0;
+    }
+    for ((pipe, kind, room), (lvl, n)) in fittings {
+        let Some(l) = level(lvl) else { continue };
+        let part = format!(
+            ":{kind}:{}",
+            room.map(|r| r.to_string()).unwrap_or_default()
+        );
+        out.extend(c.line(
+            l,
+            "plumbing_fitting",
+            &part,
+            Some(kind),
+            None,
+            n,
+            room,
+            pipe,
+        ));
+    }
+    for f in &a.fixtures {
+        let Some(l) = level(f.level_id) else { continue };
+        out.extend(c.line(
+            l,
+            "plumbing_fixture",
+            "",
+            snake(&f.kind),
+            None,
+            1.0,
+            f.room_id,
+            f.fixture_id,
+        ));
+    }
+    out
+}
+
+/// Lignes des zones de revêtement mural (S03.9/REQ-05) : surface nette, ouvertures plus grandes
+/// que le seuil de la règle déduites, rangée dans la pièce que regarde le premier morceau.
+fn finish_zone_lines(c: &Ctx<'_>) -> Vec<Line> {
+    let p = c.p;
+    let Some(rule) = c.rule(crate::finish_zone::CATEGORY) else {
+        return Vec::new();
+    };
+    let t = rule.deduct_openings_over_m2;
+    let mut out = Vec::new();
+    for level in &p.levels {
+        for z in &level.wall_finish_zones {
+            let (_, net) = crate::finish_zone::area(level, z, t);
+            let room = z.segments.iter().find_map(|s| {
+                level
+                    .walls
+                    .iter()
+                    .find(|w| w.id == s.wall_id)
+                    .and_then(|w| material::room_facing(p, level, w, s.side))
+            });
+            out.extend(c.line(
+                level,
+                crate::finish_zone::CATEGORY,
+                "",
+                None,
+                Some(z.material_id.clone()),
+                net / 1e6,
+                room,
+                z.id,
+            ));
+        }
+    }
+    out
+}
+
+/// Lignes des garde-corps (S03.8/REQ-08) : longueur développée en ml et poteaux en unités.
+fn railing_lines(c: &Ctx<'_>) -> Vec<Line> {
+    use crate::railing::CATEGORY;
+    let Some(rule) = c.rule(CATEGORY) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for level in &c.p.levels {
+        for r in &level.railings {
+            let l = crate::railing::layout(c.p, level, r);
+            let kind = serde_json::to_value(r.kind)
+                .ok()
+                .and_then(|v| v.as_str().map(str::to_owned));
+            let line = |part: &str, quantity: f64, unit: &str| Line {
+                line_id: format!("{CATEGORY}:{}{part}", r.id),
+                category: CATEGORY.to_owned(),
+                trade: rule.trade.clone(),
+                description_key: format!("takeoff-category-railing{}", part.replace(':', "-")),
+                label: None,
+                kind: kind.clone(),
+                material_id: None,
+                quantity: round(quantity, unit),
+                unit: unit.to_owned(),
+                room_id: None,
+                lot_id: c.lot(level, None),
+                level_id: level.id,
+                phase: c.phase(r.id),
+                object_ids: vec![r.id],
+            };
+            out.push(line("", l.length / 1000.0, "ml"));
+            out.push(line(":posts", l.posts.len() as f64, "u"));
+        }
+    }
+    out
+}
+
+/// Lignes des calepinages (S04.5/REQ-07) : quantité à commander, chutes comprises, en m² et en
+/// éléments, rangée dans la pièce calepinée.
+fn floor_layout_lines(c: &Ctx<'_>) -> Vec<Line> {
+    const CATEGORY: &str = "floor_layout";
+    let Some(rule) = c.rule(CATEGORY) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for level in &c.p.levels {
+        for l in &level.floor_layouts {
+            let Some((l, room)) = crate::floor_layout::of_room(level, l.room_id) else {
+                continue;
+            };
+            let r = crate::floor_layout::report(l, room);
+            let line = |part: &str, quantity: f64, unit: &str| Line {
+                line_id: format!("{CATEGORY}:{}{part}", l.id),
+                category: CATEGORY.to_owned(),
+                trade: rule.trade.clone(),
+                description_key: "takeoff-category-floor-layout".to_owned(),
+                label: None,
+                kind: Some(format!("{}x{}", l.tile[0], l.tile[1])),
+                material_id: Some(l.material_id.clone()),
+                quantity: round(quantity, unit),
+                unit: unit.to_owned(),
+                room_id: Some(room.id),
+                lot_id: c.lot(level, Some(room.id)),
+                level_id: level.id,
+                phase: c.phase(l.id),
+                object_ids: vec![l.id],
+            };
+            out.push(line("", r.order_mm2 / 1e6, "m2"));
+            out.push(line(":count", r.order_count as f64, "u"));
+        }
+    }
     out
 }
 
@@ -943,4 +1501,19 @@ impl Query<Workspace> for TakeoffRules {
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_query(TakeoffCompute)?;
     reg.register_query(TakeoffRules)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::drained_runs;
+
+    /// Un petit tronçon de gouttière coupé par une lucarne se raccorde à son voisin.
+    #[test]
+    fn descentes_des_petits_troncons() {
+        assert_eq!(drained_runs(&[4400.0, 4400.0]), [4400.0, 4400.0]);
+        assert_eq!(drained_runs(&[5000.0, 900.0, 1200.0]), [7100.0]);
+        assert_eq!(drained_runs(&[700.0, 5000.0, 6000.0]), [5700.0, 6000.0]);
+        assert_eq!(drained_runs(&[700.0, 800.0]), [1500.0]);
+        assert!(drained_runs(&[]).is_empty());
+    }
 }

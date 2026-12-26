@@ -10,10 +10,10 @@ description = "Rendu de PlanCraft (wgpu) : vue plan 2D, hachures, index spatial"
 base64 = "0.23.1"
 bytemuck = { version = "1.25.2", features = ["derive"] }
 lyon = "1.0.19"
-plancraft-geom = { version = "0.0.1", path = "../plancraft-geom" }
-plancraft-commands = { version = "0.0.1", path = "../plancraft-commands" }
-plancraft-io = { version = "0.0.1", path = "../plancraft-io" }
-plancraft-model = { version = "0.0.1", path = "../plancraft-model" }
+plancraft-geom = { version = "0.0.2", path = "../plancraft-geom" }
+plancraft-commands = { version = "0.0.2", path = "../plancraft-commands" }
+plancraft-io = { version = "0.0.2", path = "../plancraft-io" }
+plancraft-model = { version = "0.0.2", path = "../plancraft-model" }
 png = "0.18.1"
 rstar = "0.14.0"
 schemars = "1.2.3"
@@ -23,9 +23,17 @@ wgpu = "30.0.2"
 krilla = { version = "=0.8.2", default-features = false, features = ["raster-images"] }
 skrifa = "0.42.1"
 hayro-syntax = "0.10.0"
+jiff = { version = "1.1.1", default-features = false, features = ["std"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 pollster = "1.0.3"
 
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# WebGL2 en repli quand le navigateur n'a pas WebGPU (S14.2/REQ-05).
+wgpu = { version = "30.0.2", features = ["webgl"] }
+web-sys = { version = "0.3.107", features = ["HtmlCanvasElement"] }
+
 [dev-dependencies]
+plancraft-rules = { version = "0.0.2", path = "../plancraft-rules" }
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 gltf = { version = "1.4.1", default-features = false, features = ["utils", "names"] }

@@ -2,27 +2,48 @@
 :root {
   --paper: var(--surface-paper);
   font-family: var(--font-text);
-  font-size: 13px;
+  /* 13 px par défaut ; suit la taille de texte choisie dans le système (S14.14/REQ-06). */
+  font-size: 81.25%;
   color: var(--ink);
   background: var(--paper);
 }
 * { box-sizing: border-box; }
 html, body, #app { margin: 0; height: 100%; overflow: hidden; }
 .panel { height: 100%; display: flex; flex-direction: column; }
-.panel.toolbar { flex-direction: row; align-items: center; gap: 4px; padding: 0 8px; border-bottom: 1px solid var(--line); }
-.panel.status { flex-direction: row; align-items: center; gap: 16px; padding: 0 10px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+/* Fonds blancs : barre du haut, rail et panneau de droite se détachent de la vue (S24.25). */
+.panel.toolbar, .panel.rail, .panel.side { --paper: var(--surface-panel); background: var(--paper); }
+.panel.toolbar { flex-direction: row; align-items: center; gap: var(--space-m); padding: 0 var(--space-l); overflow-x: auto; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.panel.status { flex-direction: row; align-items: center; gap: 16px; padding: 0 10px; overflow-x: auto; white-space: nowrap; border-top: 1px solid var(--line); font-size: 0.923rem; color: var(--muted); }
+.panel.rail { border-right: 1px solid var(--line); }
 .panel.side { border-left: 1px solid var(--line); }
-button { font: inherit; color: inherit; background: none; border: 1px solid transparent; border-radius: var(--radius-medium); padding: 4px 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+button { font: inherit; color: inherit; background: none; border: 1px solid transparent; border-radius: var(--radius-badge); padding: 4px 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
 button:hover { background: var(--surface-hover); }
 button[aria-pressed="true"] { background: var(--surface-pressed); border-color: var(--accent); }
 button:disabled { opacity: 0.4; cursor: default; }
 button img { width: 20px; height: 20px; }
-.sep { width: 1px; align-self: stretch; margin: 8px 4px; background: var(--line); }
 .spacer { flex: 1; }
-select, input { font: inherit; border: 1px solid var(--line); border-radius: var(--radius-small); padding: 3px 5px; background: var(--surface-field); color: var(--ink); min-width: 0; }
-h2 { font-family: var(--font-title); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 10px 10px 6px; }
+select, input { font: inherit; border: 1px solid var(--line); border-radius: var(--radius-medium); padding: 3px 5px; background: var(--surface-field); color: var(--ink); min-width: 0; }
+h2 { font-family: var(--font-title); font-size: 1.154rem; font-weight: 600; color: var(--ink); margin: 10px 10px 6px; }
 .error { color: var(--warn); margin: 4px 10px; }
+/* Une erreur se reconnaît aussi sans la couleur (S14.14/REQ-04). */
+.error::before { content: "⚠ " / ""; }
 .assistant { color: var(--ok); font-weight: 600; }
 code, .mono { font-family: var(--font-mono); }
 /* Thème sombre : l'encre des icônes suit le jeton `ink` (composant Icône, S14.8/REQ-07). */
 
+/* Bandes qui défilent en largeur (S14.14/REQ-06) : sans barre visible, qui prendrait les clics du
+   bas des boutons sous Linux ; elles défilent à la molette (App.svelte), à la tabulation et au doigt. */
+.panel.toolbar, .panel.status, .commandbar, .views { scrollbar-width: none; }
+.panel.toolbar::-webkit-scrollbar, .panel.status::-webkit-scrollbar, .commandbar::-webkit-scrollbar, .views::-webkit-scrollbar { display: none; }
+/* Focus du clavier (S14.14/REQ-02) : contour de 2 px, contraste contrôlé dans design/tokens.json. */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.panel :focus-visible { outline-offset: -2px; }
+/* Le système demande moins d'animations (S14.14/REQ-07). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
+}
+
+/* Au-dessus de la vue : filtres du plan et outils de la 3D, chacun sur sa moitié (S24.24). */
+.viewtools { display: grid; grid-template-columns: minmax(0, 1fr); }
+.viewtools.both { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }

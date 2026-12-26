@@ -106,8 +106,10 @@ fn from_open_view(p: &Project, v: &PlanView) -> SavedView {
 }
 
 /// Recopie les réglages d'une vue enregistrée dans une vue ouverte (REQ-02). Un niveau ou des
-/// calques qui n'existent plus sont ignorés.
+/// calques qui n'existent plus sont ignorés. Une vue enregistrée montre un niveau : le plan de
+/// toiture est quitté (S24.23/REQ-07).
 pub fn apply(p: &Project, saved: &SavedView, v: &mut PlanView) {
+    v.set_roof_plan(false, p);
     if let Some(id) = saved
         .level_id
         .filter(|id| p.levels.iter().any(|l| l.id == *id))
@@ -245,6 +247,17 @@ impl Mutation<Workspace> for ViewSave {
             output: SavedViewOutput { view_id: id },
             inverse: restore(&input.doc, before),
         })
+    }
+
+    /// Rejeu déterministe (S26.4) : l'identifiant créé est enregistré dans l'historique.
+    fn recorded_input(
+        &self,
+        input: &serde_json::Value,
+        output: &SavedViewOutput,
+    ) -> serde_json::Value {
+        let mut v = input.clone();
+        v["view_id"] = serde_json::Value::String(output.view_id.to_string());
+        v
     }
 }
 

@@ -24,6 +24,21 @@
           }
         ],
         "description": "Échelle : `\"1:50\"` ou dénominateur `50`."
+      },
+      "ViewNetwork": {
+        "description": "Réseau dessiné sur une vue posée (S08.7).",
+        "oneOf": [
+          {
+            "const": "electrical",
+            "description": "Cheminement électrique de principe : arrivée, tableau, appareils des circuits.",
+            "type": "string"
+          },
+          {
+            "const": "plumbing",
+            "description": "Conduites d'eau et d'évacuation.",
+            "type": "string"
+          }
+        ]
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -46,6 +61,17 @@
       "doc": {
         "description": "Document visé.",
         "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "networks": {
+        "description": "Réseaux dessinés par-dessus la vue ; liste vide : aucun.",
+        "items": {
+          "$ref": "#/$defs/ViewNetwork"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       },
       "rect_mm": {
@@ -121,7 +147,7 @@
         "type": "string"
       },
       "warnings": {
-        "description": "`viewport_clipped` si le dessin déborde du cadre (il y est rogné).",
+        "description": "`viewport_clipped` si le dessin déborde du cadre (il y est rogné) ; `marker_name_hidden`\nsi le nom d'un repère de coupe ou d'élévation est trop grand pour le cadre (il n'est pas\ndessiné).",
         "items": {
           "$ref": "#/$defs/Warning"
         },

@@ -1,6 +1,20 @@
 <script>
-  // Barre d'état (S14.1/REQ-02) : projet, état d'enregistrement, échelle, zoom, curseur.
-  let { state, t } = $props();
+  // Barre d'état (S14.1/REQ-02) : projet, état d'enregistrement, échelle, zoom, curseur, et
+  // légende des phases (S14.12), qui choisit ce que montre la vue.
+  import { api } from "./lib/api.js";
+  import PhaseLegend from "../../../shared/ui/phase/PhaseLegend.svelte";
+  import { activate, open } from "../../../shared/ui/panels/layout.js";
+  let { state, t, run } = $props();
+  // Toitures dessinées autrement que réglées : un clic les montre et ouvre leurs propriétés, où
+  // le texte dit quoi faire.
+  let roofs = $derived(state.levels?.roof?.notices ?? []);
+  async function showRoof(id) {
+    await api.call("selection.set", { object_ids: [id], mode: "replace" });
+    await api.setLevel("roof");
+    const slot = Object.entries(state.layout?.slots ?? {}).find(([, ids]) => ids.includes("inspector"))?.[0];
+    const layout = slot ? activate(state.layout, slot, "inspector") : open(state.layout, "inspector", "right");
+    await api.call("ui.layout.set", layout);
+  }
   let s = $derived(state.status);
   const mm = (v) => Math.round(v).toLocaleString(state.lang);
 </script>
@@ -15,5 +29,17 @@
 {:else}
   <span>{t("app-open-hint")}</span>
 {/if}
+{#each roofs as n (n.roof_id)}
+  <button type="button" class="alert" title={t("status-roof-notice-hint")} data-roof-alert={n.roof_id} onclick={() => run(showRoof(n.roof_id))}>
+    {t("status-roof-notice", { level: n.level_name })}
+  </button>
+{/each}
+{#if s.phases?.banner}<strong class="banner" data-phase-banner>{t(s.phases.banner)}</strong>{/if}
+{#if s.dropping}<strong data-dropping>{t(s.dropping)}</strong>{/if}
 <span class="spacer"></span>
+<PhaseLegend phases={s.phases} toolState={s.tool_state} {t} onView={(phase) => run(api.setViewPhase(phase))} />
 <span>{t("status-commands", { count: s.log_len })}</span>
+
+<style>
+  .alert { flex: none; min-height: 24px; padding: 0 8px; border: 1px solid var(--warn); border-radius: var(--radius-round); background: transparent; color: var(--warn); font: inherit; font-weight: 600; cursor: pointer; }
+</style>

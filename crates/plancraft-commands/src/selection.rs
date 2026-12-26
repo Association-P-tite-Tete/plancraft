@@ -23,6 +23,8 @@ pub enum SelectionMode {
     Add,
     /// Les objets donnés sortent.
     Remove,
+    /// Chaque objet donné s'ajoute, ou sort s'il était déjà choisi (Maj+clic, S24.17).
+    Toggle,
 }
 
 /// Commande de modification d'un objet de catégorie `category` (inspecteur, REQ-05, REQ-06) ;
@@ -30,7 +32,8 @@ pub enum SelectionMode {
 pub fn update_command(category: &str) -> Option<&'static str> {
     Some(match category {
         "wall" | "partition" => "wall.update",
-        "door" | "window" => "opening.update",
+        "door" | "window" | "opening" => "opening.update",
+        "niche" => "niche.update",
         "room" => "room.update",
         "slab" => "slab.update",
         "slab_opening" => "slab_opening.update",
@@ -38,6 +41,8 @@ pub fn update_command(category: &str) -> Option<&'static str> {
         "electrical" => "elec.update",
         "furniture" | "plumbing" => "object.update",
         "pipe" => "plumb.pipe.update",
+        "defect" => "defect.update",
+        "dimension" => "dimension.update",
         _ => return None,
     })
 }
@@ -55,9 +60,10 @@ pub fn current(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
 pub struct SetInput {
     /// Document visé.
     pub doc: String,
-    /// Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils).
+    /// Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils)
+    /// ou repères de désordre, cotes et repères d'altitude posés en plan.
     pub object_ids: Vec<ProjectId>,
-    /// `replace` (par défaut), `add` ou `remove`.
+    /// `replace` (par défaut), `add`, `remove` ou `toggle`.
     #[serde(default)]
     pub mode: SelectionMode,
 }
@@ -110,6 +116,11 @@ impl CommandInfo for SelectionSet {
 
 impl Session<Workspace> for SelectionSet {
     fn run(&self, input: SetInput, ws: &mut Workspace) -> Result<SelectionOutput, CommandError> {
+        ws.doc(&input.doc)?;
+        // Un choix, même vide, oublie la sélection mise de côté par un métier masqué (S24.21).
+        if let Some(t) = ws.ui_views.get_mut(&input.doc) {
+            t.set_aside = Default::default();
+        }
         let d = ws.doc_mut(&input.doc)?;
         // Tous les objets vérifiés avant tout changement.
         for (i, id) in input.object_ids.iter().enumerate() {
@@ -137,6 +148,14 @@ impl Session<Workspace> for SelectionSet {
                 }
             }
             SelectionMode::Remove => ids.retain(|id| !input.object_ids.contains(id)),
+            SelectionMode::Toggle => {
+                for id in input.object_ids {
+                    match ids.iter().position(|x| *x == id) {
+                        Some(i) => drop(ids.remove(i)),
+                        None => ids.push(id),
+                    }
+                }
+            }
         }
         d.selection = ids;
         Ok(output(&d.project, &d.selection))

@@ -174,9 +174,9 @@ fn req03_emplacements() {
         let w = s["wall"]["wall_id"].as_str().unwrap();
         let off = s["wall"]["offset"].as_f64().unwrap();
         if w == t.walls[0] {
-            // Porte de 500 à 1330, débattement d'une largeur de part et d'autre.
+            // Porte de 500 à 1330, vantail rabattu côté paumelles.
             assert!(
-                !(-430.0..=2260.0).contains(&off),
+                !(-330.0..=1430.0).contains(&off),
                 "prise dans le débattement : {off}"
             );
         }
@@ -229,13 +229,15 @@ fn req05_controle_apres() {
     for usage in ["bedroom", "kitchen", "living", "office"] {
         let mut t = T::new(5000.0, 4500.0, usage);
         t.door();
-        let keys = ["sockets", "worktop_sockets", "lights", "controls"];
+        let keys = [
+            "sockets",
+            "worktop_sockets",
+            "lights",
+            "controls",
+            "not_drawn",
+        ];
         let before = t.run("elec.check", json!({}));
-        assert!(before["findings"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|f| keys.contains(&f["key"].as_str().unwrap())));
+        assert_eq!(before["findings"][0]["key"], "not_drawn");
         t.autoplace(json!({}));
         let after = t.run("elec.check", json!({}));
         let left: Vec<&Value> = after["findings"]
@@ -272,7 +274,7 @@ fn req06_annulation() {
 /// REQ-07 : pièce trop petite → ce qui tient et `insufficient_wall_space`.
 #[test]
 fn req07_mur_insuffisant() {
-    let mut t = T::new(400.0, 400.0, "bedroom");
+    let mut t = T::new(300.0, 300.0, "bedroom");
     let out = t.autoplace(json!({}));
     let w: Vec<&Value> = out["warnings"]
         .as_array()
@@ -315,4 +317,106 @@ fn deterministe_et_erreurs() {
         .unwrap_err();
     assert_eq!(e.code, "room_not_found");
     assert_eq!(e.path, "/room_ids/0");
+}
+
+/// Une pièce à deux portes : une commande par porte, en va-et-vient.
+#[test]
+fn va_et_vient() {
+    let mut t = T::new(4000.0, 3000.0, "living");
+    t.door();
+    let top = t.walls[2].clone();
+    t.run(
+        "door.place",
+        json!({"wall_id": top, "offset": 500, "width": 830, "height": 2040, "kind": "swing", "hinge_side": "start", "opens_to": "right"}),
+    );
+    let out = t.autoplace(json!({"kinds": ["switch"]}));
+    assert_eq!(of_type(&out, "switch").len(), 2);
+    assert!(t.devices().iter().all(|d| d["kind"] == "two_way_switch"));
+    // Les portes sont servies : un second appel ne pose rien.
+    let again = t.autoplace(json!({"kinds": ["switch"]}));
+    assert!(again["placed"].as_array().unwrap().is_empty());
+}
+
+/// Dans un couloir, une commande sert les portes voisines.
+#[test]
+fn couloir() {
+    for (usage, n) in [("hallway", 1), ("living", 2)] {
+        let mut t = T::new(4000.0, 1200.0, usage);
+        t.door();
+        let wall = t.walls[0].clone();
+        t.run(
+            "door.place",
+            json!({"wall_id": wall, "offset": 2600, "width": 830, "height": 2040, "kind": "swing", "hinge_side": "start", "opens_to": "right"}),
+        );
+        let out = t.autoplace(json!({"kinds": ["switch"]}));
+        assert_eq!(of_type(&out, "switch").len(), n, "{usage}");
+    }
+}
+
+/// Les prises du plan de travail vont au-dessus des meubles bas ; rien derrière une colonne.
+#[test]
+fn cuisine_meublee() {
+    let mut t = T::new(5000.0, 4000.0, "kitchen");
+    t.door();
+    let (l0, top) = (t.l0.clone(), t.walls[2].clone());
+    for (kind, x, width) in [
+        ("base", 1000, 1200),
+        ("base", 2200, 1200),
+        ("tall", 4000, 600),
+    ] {
+        t.run(
+            "kitchen.cabinet.place",
+            json!({"level_id": l0, "kind": kind, "point": [x, 4000], "width_mm": width}),
+        );
+    }
+    t.autoplace(json!({"kinds": ["socket"]}));
+    let mut above = 0;
+    for d in t.devices() {
+        let x = d["point"][0].as_f64().unwrap();
+        let on_top = d["wall"]["wall_id"] == json!(top);
+        if d["height"].as_f64().unwrap() >= 1000.0 {
+            above += usize::from(on_top && (400.0..=2800.0).contains(&x));
+        }
+        assert!(
+            !(on_top && (3700.0..=4300.0).contains(&x)),
+            "derrière la colonne"
+        );
+    }
+    assert_eq!(above, 4);
+}
+
+/// Un mur commun à deux pièces sert aux deux, chacune de son côté ; un mur démoli à aucune.
+#[test]
+fn cloison_et_mur_demoli() {
+    let mut t = T::new(6000.0, 3000.0, "bedroom");
+    t.door();
+    let l0 = t.l0.clone();
+    let mid = t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": [[4000, 0], [4000, 3000]], "thickness": 100}),
+    )["wall_ids"][0]
+        .clone();
+    let rooms = t.run("room.list", json!({}))["rooms"].clone();
+    assert_eq!(rooms.as_array().unwrap().len(), 2);
+    for r in rooms.as_array().unwrap() {
+        t.run(
+            "room.update",
+            json!({"room_id": r["room_id"], "usage": "bedroom"}),
+        );
+    }
+    t.run("phase.demolish", json!({"object_ids": [mid]}));
+    let out = t.autoplace(json!({}));
+    // Une seule chambre dans l'état projeté.
+    assert_eq!(of_type(&out, "socket").len(), 3);
+    assert!(t.devices().iter().all(|d| d["wall"]["wall_id"] != mid));
+    t.run("history.undo", json!({}));
+    t.run("history.undo", json!({}));
+    let out = t.autoplace(json!({}));
+    assert_eq!(of_type(&out, "socket").len(), 6);
+    let after = t.run("elec.check", json!({}));
+    assert!(after["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|f| f["key"] != "sockets" && f["key"] != "controls"));
 }

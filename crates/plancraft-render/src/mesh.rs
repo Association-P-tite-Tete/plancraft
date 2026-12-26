@@ -140,10 +140,20 @@ impl Mesh {
     }
 }
 
-/// Découpe une ligne brisée en tirets `on` / `off` (mm du projet).
+/// Nombre de motifs (tirets, hachures) d'un tracé au-delà duquel il n'est plus détaillé : une
+/// ligne démesurée épuiserait la mémoire. À l'échelle 1:50, plus d'un kilomètre.
+pub(crate) const MAX_PATTERNS: f64 = 20_000.0;
+
+/// Découpe une ligne brisée en tirets `on` / `off` (mm du projet). Trait plein pour une ligne
+/// démesurée ([`MAX_PATTERNS`]).
 pub fn dashes(points: &[Point], on: f64, off: f64) -> Vec<Vec<Point>> {
     let mut out = Vec::new();
-    if on <= 0.0 || points.len() < 2 {
+    let length: f64 = points
+        .windows(2)
+        .map(|w| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]))
+        .sum();
+    let patterns = length / (on + off.max(0.0));
+    if on <= 0.0 || points.len() < 2 || !patterns.is_finite() || patterns > MAX_PATTERNS {
         return vec![points.to_vec()];
     }
     let mut drawing = true;
@@ -186,9 +196,36 @@ pub fn item_mesh(item: &Item, style: &Style, scale: f64, origin: Point) -> Mesh 
 }
 
 /// Remplissage clair d'un état de phase : sa couleur éclaircie (aplat lisible sous les traits).
+/// Couleur claire (luminance relative > 0,45) : peu lisible en trait sur fond blanc, surtout en
+/// impression noir et blanc.
+pub fn light(c: [u8; 4]) -> bool {
+    let y = 0.299 * f64::from(c[0]) + 0.587 * f64::from(c[1]) + 0.114 * f64::from(c[2]);
+    y > 0.45 * 255.0
+}
+
 pub fn tint(c: [u8; 4]) -> [u8; 4] {
     let l = |v: u8| (255.0 - (255.0 - f64::from(v)) * 0.3).round() as u8;
     [l(c[0]), l(c[1]), l(c[2]), 255]
+}
+
+/// Catégorie d'un parement de façade, suivie de sa couleur (`cladding@material-a8553a`).
+pub const CLADDING: &str = "cladding";
+const CLADDING_COLOR: &str = "material-";
+
+/// Catégorie d'un parement de couleur `#rrggbb`.
+pub fn cladding_category(color: &str) -> String {
+    format!(
+        "{CLADDING}@{CLADDING_COLOR}{}",
+        color.trim_start_matches('#')
+    )
+}
+
+/// Couleur d'un parement, éclaircie d'un tiers pour laisser lire les traits.
+pub fn cladding_fill(category: &str) -> Option<[u8; 4]> {
+    let hex = category.split_once('@')?.1.strip_prefix(CLADDING_COLOR)?;
+    let c = plancraft_commands::phase::parse_color(&format!("#{hex}"))?;
+    let l = |v: u8| (255.0 - (255.0 - f64::from(v)) * 0.65).round() as u8;
+    Some([l(c[0]), l(c[1]), l(c[2]), 255])
 }
 
 /// Surface de dessin : le même code de dessin des éléments ([`paint_item`]) sert l'écran (pavage
@@ -274,14 +311,26 @@ pub fn paint_item(
     look: Option<&PhaseLook>,
     scale: f64,
 ) {
-    let mut cat = style.category(crate::scene::base_category(&item.category));
+    let category = crate::scene::base_category(&item.category);
+    let mut cat = style.category(category);
+    let hatching = style.resolve(category).0.hatching;
     let hatch = look.map_or(PhaseHatch::None, |l| l.hatch);
+    // Contour d'un état de couleur claire (jaune du démoli) : trait de l'état dans l'encre du
+    // style, l'aplat et les hachures gardent la couleur de l'état (S14.12/REQ-02 : lisible en
+    // noir et blanc).
+    let mut contour = None;
     if let Some(l) = look {
+        if light(l.color) {
+            contour = Some(cat.color);
+        }
         cat.color = l.color;
         cat.dash = l.dash;
         if l.hatch == PhaseHatch::Solid {
             cat.fill = cat.fill.map(|_| tint(l.color));
         }
+    }
+    if let Some(c) = cladding_fill(&item.category) {
+        cat.fill = cat.fill.map(|_| c);
     }
     if let Shape::Polygon(poly) = &item.shape {
         if let Some(fill) = cat.fill {
@@ -301,7 +350,7 @@ pub fn paint_item(
         }
     }
     for layer in &item.layers {
-        if !style.hatching {
+        if !hatching {
             continue;
         }
         if hatch == PhaseHatch::None {
@@ -315,6 +364,10 @@ pub fn paint_item(
         m.stroke(&layer.polygon, true, HATCH_STROKE_MM * scale, cat.color);
     }
     if item.stroke {
+        let mut cat = cat;
+        if let Some(c) = contour {
+            cat.color = c;
+        }
         let pts = item.shape.points();
         // Ligne brisée qui revient à son départ : tracée fermée (angle net au départ).
         let looped =

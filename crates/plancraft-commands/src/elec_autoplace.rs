@@ -1,51 +1,61 @@
 //! Placement automatique des prises, points lumineux et commandes (S08.6) : `elec.autoplace`.
 //!
-//! Pour chaque pièce visée, les minimums viennent de la règle `<pays>.electrical.rooms` en
-//! vigueur à la date de référence du projet (INV-7), comme pour `elec.check` (S08.4). Les
-//! appareils déjà posés sont comptés et jamais déplacés (REQ-02) ; seule la différence est posée.
+//! Pour chaque pièce visée, les minimums sont ceux que contrôle `elec.check` (S08.4) : même règle
+//! `<pays>.electrical.rooms`, même date de référence (INV-7), même décompte. Les appareils déjà
+//! posés sont comptés et jamais déplacés (REQ-02) ; seule la différence est posée. Le projet est
+//! lu dans son état projeté : rien n'est accroché à un mur démoli.
 //!
 //! Heuristique déterministe (même entrée, même sortie) :
 //! - prises : emplacements candidats tous les [`STEP`] mm le long des faces de mur qui bordent la
-//!   pièce, à plus de [`CORNER_CLEARANCE`] mm des bouts de mur, hors baies (fenêtres et portes à
-//!   [`OPENING_CLEARANCE`] mm près) et hors débattement des portes (une largeur de porte de part et
-//!   d'autre sur la face où elle s'ouvre) ; les prises sont réparties à intervalles réguliers le
-//!   long de la suite des candidats, à [`MIN_SPACING`] mm au moins de tout autre appareil
-//!   (REQ-03). En cuisine, les prises du plan de travail passent d'abord, à
-//!   [`WORKTOP_SOCKET_HEIGHT`] mm ;
-//! - points lumineux : au plafond, au point d'étiquette de la pièce ou à son centre ;
-//! - commandes : une près de chaque porte de la pièce, côté poignée (à l'opposé des paumelles), à
-//!   [`SWITCH_FROM_DOOR`] mm du bord du tableau, sur la face tournée vers la pièce (REQ-04).
+//!   pièce, à plus de [`CORNER_CLEARANCE`] mm d'un angle, hors baies (à [`OPENING_CLEARANCE`] mm
+//!   près), hors logement d'une porte à galandage, hors débattement des portes et hors meubles
+//!   colonnes ; elles sont réparties à intervalles réguliers le long des candidats, à
+//!   [`MIN_SPACING`] mm de tout autre appareil mural, puis à [`TIGHT_SPACING`] mm si la place
+//!   manque (REQ-03). En cuisine, les prises du plan de travail passent d'abord, au-dessus des
+//!   meubles bas s'il y en a. Dans une salle d'eau, les plus éloignées des objets posés d'abord :
+//!   les volumes restent à contrôler (hors périmètre) ;
+//! - points lumineux : au plafond, au milieu de la pièce ;
+//! - commandes : une près de chaque porte de la pièce, côté poignée, à [`SWITCH_FROM_DOOR`] mm du
+//!   bord du tableau (REQ-04). Dans une circulation (couloir, entrée, véranda, rangement), une commande
+//!   sert les portes à moins de [`HALL_REACH`] mm. Une pièce à plusieurs commandes reçoit des va-et-vient.
 //!
 //! Une pièce trop petite reçoit ce qui tient et l'avertissement `insufficient_wall_space`
 //! (REQ-07). Toute la pose s'annule en une étape (REQ-06).
 
 use plancraft_geom::WallFrame;
 use plancraft_model::{
-    ElecAnchor, ElecDevice, ElecKind, HingeSide, Level, Project, ProjectId, Room, WallSide,
+    CabinetKind, ElecAnchor, ElecDevice, ElecKind, HingeSide, Level, Opening, OpeningKind, Project,
+    ProjectId, Room, RoomUsage, ViewPhase, Wall, WallSide,
 };
-use plancraft_rules::Referential;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::elec_check::{is_control, is_light, is_socket, room_devices, room_requirements};
+use crate::elec::{entry, Mounting};
+use crate::elec_check::{is_control, room_count, room_needs, Need};
 use crate::file::Warning;
 use crate::project::Workspace;
 use crate::room::{CommandSequence, SequenceInput};
-use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Registry};
+use crate::{CommandError, CommandInfo, Done, Example, Inverse, Mutation, Registry};
 
 /// Pas des emplacements candidats le long des faces de mur, en mm.
 pub const STEP: f64 = 100.0;
-/// Distance minimale aux bouts d'un mur, en mm.
-pub const CORNER_CLEARANCE: f64 = 300.0;
+/// Distance minimale à un angle de la pièce, en mm.
+pub const CORNER_CLEARANCE: f64 = 200.0;
 /// Marge autour d'une baie, en mm.
 pub const OPENING_CLEARANCE: f64 = 100.0;
-/// Écart minimal entre deux appareils muraux posés, en mm.
+/// Écart voulu entre deux appareils muraux, en mm.
 pub const MIN_SPACING: f64 = 500.0;
+/// Écart accepté quand la place manque, en mm.
+pub const TIGHT_SPACING: f64 = 200.0;
 /// Hauteur d'axe des prises du plan de travail, en mm.
 pub const WORKTOP_SOCKET_HEIGHT: f64 = 1100.0;
 /// Distance entre le bord du tableau de la porte et la commande, en mm.
 pub const SWITCH_FROM_DOOR: f64 = 150.0;
+/// Portée d'une commande dans une circulation, en mm : les portes voisines s'en servent.
+pub const HALL_REACH: f64 = 2000.0;
+/// Hauteur libre à garder au-dessus d'un appareil mural (dessous de rampant), en mm.
+const HEADROOM: f64 = 100.0;
 /// Recul pour savoir de quel côté d'une face est la pièce, en mm.
 const PROBE: f64 = 10.0;
 
@@ -63,6 +73,7 @@ pub enum AutoKind {
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AutoplaceInput {
+    /// Document visé.
     pub doc: String,
     /// Pièces visées ; absentes : toutes les pièces du projet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -86,8 +97,8 @@ pub struct Placed {
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct AutoplaceOutput {
     pub placed: Vec<Placed>,
-    /// `insufficient_wall_space` par pièce trop petite ; `rule_unverified` si la règle n'est pas
-    /// vérifiée ; `rule_missing_for_country` sans règle.
+    /// `insufficient_wall_space` par pièce trop petite (`room_id`, `room`) ; `rule_unverified` si
+    /// la règle n'est pas vérifiée ; `rule_missing_for_country` sans règle.
     pub warnings: Vec<Warning>,
 }
 
@@ -98,17 +109,20 @@ impl CommandInfo for ElecAutoplace {
     const NAME: &'static str = "elec.autoplace";
     const SUMMARY_KEY: &'static str = "elec-autoplace-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found", "room_not_found"];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "kinds": ["socket", "light"]}"#,
+        output: r#"{"placed": [], "warnings": [{"code": "rule_unverified", "message_key": "warning-rule-unverified", "params": {"rule_id": "fr.electrical.rooms"}}]}"#,
+    }];
 }
 
 fn warning(code: &str, key: &str, params: &[(&str, String)]) -> Warning {
-    let mut m = serde_json::Map::new();
-    for (k, v) in params {
-        m.insert((*k).to_owned(), Value::String(v.clone()));
-    }
     Warning {
         code: code.to_owned(),
         message_key: key.to_owned(),
-        params: m,
+        params: params
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), Value::String(v.clone())))
+            .collect(),
     }
 }
 
@@ -119,13 +133,40 @@ struct Spot {
     side: WallSide,
     t: f64,
     point: [f64; 2],
+    /// Plus grande hauteur de pose à cet endroit, en mm.
+    top: f64,
 }
 
-fn contains(room: &Room, q: [f64; 2]) -> bool {
-    plancraft_geom::ceiling::contains(&room.polygon, q)
+/// Secteur balayé par un vantail : paumelles, longueur, sens d'ouverture.
+struct Swing {
+    hinge: [f64; 2],
+    leaf: f64,
+    toward: [f64; 2],
 }
 
-/// Décalage de la face `side` vers l'extérieur du mur (vers la pièce de ce côté).
+impl Swing {
+    fn covers(&self, q: [f64; 2]) -> bool {
+        let v = [q[0] - self.hinge[0], q[1] - self.hinge[1]];
+        v[0] * self.toward[0] + v[1] * self.toward[1] > -1.0 && v[0].hypot(v[1]) <= self.leaf
+    }
+}
+
+/// Pièce à équiper, dans son niveau.
+struct Site<'a> {
+    p: &'a Project,
+    level: &'a Level,
+    room: &'a Room,
+    /// Hauteur sous plafond du niveau.
+    flat: f64,
+    swings: Vec<Swing>,
+}
+
+/// Porte vue d'une pièce : son mur, elle-même, la face tournée vers la pièce.
+type Door<'a> = (&'a Wall, &'a Opening, WallSide);
+
+const SIDES: [WallSide; 2] = [WallSide::Left, WallSide::Right];
+
+/// Normale de la face `side`, vers l'extérieur du mur.
 fn outward(f: &WallFrame, side: WallSide) -> [f64; 2] {
     match side {
         WallSide::Left => [f.n[0], f.n[1]],
@@ -133,147 +174,231 @@ fn outward(f: &WallFrame, side: WallSide) -> [f64; 2] {
     }
 }
 
-fn probe(f: &WallFrame, side: WallSide, q: [f64; 2]) -> [f64; 2] {
-    let o = outward(f, side);
+/// Point juste devant la position `t` de la face `side`.
+fn in_front(f: &WallFrame, side: WallSide, t: f64) -> [f64; 2] {
+    let (q, o) = (f.at(t, f.face(side)), outward(f, side));
     [q[0] + o[0] * PROBE, q[1] + o[1] * PROBE]
-}
-
-/// Faces de mur qui bordent la pièce : (rang du mur, côté).
-fn faces(p: &Project, level: &Level, room: &Room) -> Vec<(usize, WallSide)> {
-    let mut out = Vec::new();
-    for (i, w) in level.walls.iter().enumerate() {
-        let f = WallFrame::of(w, &p.wall_types);
-        let mid = w.length() / 2.0;
-        for side in [WallSide::Left, WallSide::Right] {
-            let q = f.at(mid, f.face(side));
-            if contains(room, probe(&f, side, q)) {
-                out.push((i, side));
-            }
-        }
-    }
-    out
-}
-
-/// Intervalles interdits le long d'une face (baies, débattements).
-fn blocked(level: &Level, wi: usize, side: WallSide) -> Vec<(f64, f64)> {
-    let w = &level.walls[wi];
-    w.openings
-        .iter()
-        .flat_map(|o| {
-            let (a, b) = (o.offset, o.offset + o.width);
-            let mut v = vec![(a - OPENING_CLEARANCE, b + OPENING_CLEARANCE)];
-            if !o.kind.is_window() && o.opens_to == side {
-                v.push((
-                    a - o.width - OPENING_CLEARANCE,
-                    b + o.width + OPENING_CLEARANCE,
-                ));
-            }
-            v
-        })
-        .collect()
-}
-
-/// Emplacements candidats de la pièce, dans l'ordre des murs puis le long de chaque face.
-fn spots(p: &Project, level: &Level, room: &Room) -> Vec<Spot> {
-    let mut out = Vec::new();
-    for (wi, side) in faces(p, level, room) {
-        let w = &level.walls[wi];
-        let f = WallFrame::of(w, &p.wall_types);
-        let len = w.length();
-        let bad = blocked(level, wi, side);
-        let mut t = CORNER_CLEARANCE;
-        while t <= len - CORNER_CLEARANCE + 1e-9 {
-            let q = f.at(t, f.face(side));
-            if !bad.iter().any(|(a, b)| t >= *a && t <= *b) && contains(room, probe(&f, side, q)) {
-                out.push(Spot {
-                    wall_id: w.id,
-                    side,
-                    t,
-                    point: q,
-                });
-            }
-            t += STEP;
-        }
-    }
-    out
 }
 
 fn dist(a: [f64; 2], b: [f64; 2]) -> f64 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
 
-/// Choisit `n` emplacements répartis, loin des points `taken` ; rend ceux qui tiennent.
-fn spread(spots: &[Spot], n: usize, taken: &mut Vec<[f64; 2]>) -> Vec<Spot> {
-    let mut chosen = Vec::new();
-    if n == 0 || spots.is_empty() {
-        return chosen;
-    }
-    let free =
-        |s: &Spot, taken: &[[f64; 2]]| taken.iter().all(|q| dist(*q, s.point) >= MIN_SPACING);
-    for k in 0..n {
-        let target = ((k as f64 + 0.5) * spots.len() as f64 / n as f64) as usize;
-        // Le plus proche de la cible (dans l'ordre des candidats) qui reste libre.
-        let pick = (0..spots.len())
-            .flat_map(|d| [target.checked_add(d), target.checked_sub(d)])
-            .flatten()
-            .filter(|&i| i < spots.len())
-            .find(|&i| free(&spots[i], taken));
-        if let Some(i) = pick {
-            taken.push(spots[i].point);
-            chosen.push(spots[i]);
-        }
-    }
-    chosen
+fn default_height(kind: ElecKind) -> f64 {
+    entry(kind).height.unwrap_or(0.0)
 }
 
-/// Point intérieur de la pièce pour un point lumineux.
-fn light_point(room: &Room) -> Option<[f64; 2]> {
-    if let Some(q) = room.label_point.filter(|q| contains(room, *q)) {
-        return Some(q);
+impl<'a> Site<'a> {
+    fn new(p: &'a Project, level: &'a Level, room: &'a Room) -> Self {
+        let mut site = Self {
+            p,
+            level,
+            room,
+            flat: plancraft_model::clear_height(level, &p.levels),
+            swings: Vec::new(),
+        };
+        site.swings = site.swings();
+        site
     }
-    let ring = room.polygon.first()?;
-    let n = ring.len() as f64;
-    let c = [
-        ring.iter().map(|q| q[0]).sum::<f64>() / n,
-        ring.iter().map(|q| q[1]).sum::<f64>() / n,
-    ];
-    contains(room, c).then_some(c)
-}
 
-/// Emplacements de commande près des portes de la pièce, côté poignée.
-fn door_switches(p: &Project, level: &Level, room: &Room) -> Vec<Spot> {
-    let mut out = Vec::new();
-    for w in &level.walls {
-        let f = WallFrame::of(w, &p.wall_types);
-        for o in w.openings.iter().filter(|o| !o.kind.is_window()) {
-            let t = match o.hinge_side {
-                HingeSide::Start => o.offset + o.width + SWITCH_FROM_DOOR,
-                HingeSide::End => o.offset - SWITCH_FROM_DOOR,
-            }
-            .clamp(0.0, w.length());
-            for side in [WallSide::Left, WallSide::Right] {
-                let q = f.at(t, f.face(side));
-                if contains(room, probe(&f, side, q)) {
-                    out.push(Spot {
-                        wall_id: w.id,
-                        side,
-                        t,
-                        point: q,
-                    });
+    fn frame(&self, w: &Wall) -> WallFrame {
+        WallFrame::of(w, &self.p.wall_types)
+    }
+
+    /// La position `t` de la face `side` donne-t-elle sur la pièce ?
+    fn faces(&self, f: &WallFrame, side: WallSide, t: f64) -> bool {
+        plancraft_geom::ceiling::contains(&self.room.polygon, in_front(f, side, t))
+    }
+
+    /// Vantaux qui s'ouvrent dans la pièce ou coulissent contre une de ses faces.
+    fn swings(&self) -> Vec<Swing> {
+        let mut out = Vec::new();
+        for w in &self.level.walls {
+            let f = self.frame(w);
+            for o in &w.openings {
+                let hinges: &[HingeSide] = match o.kind {
+                    OpeningKind::Swing | OpeningKind::SlidingSurface => &[o.hinge_side],
+                    OpeningKind::DoubleSwing => &[HingeSide::Start, HingeSide::End],
+                    _ => continue,
+                };
+                if !self.faces(&f, o.opens_to, o.offset + o.width / 2.0) {
+                    continue;
                 }
+                out.extend(hinges.iter().map(|h| {
+                    let t = match h {
+                        HingeSide::Start => o.offset,
+                        HingeSide::End => o.offset + o.width,
+                    };
+                    Swing {
+                        hinge: f.at(t, f.face(o.opens_to)),
+                        leaf: o.leaf_width(),
+                        toward: outward(&f, o.opens_to),
+                    }
+                }));
             }
         }
+        out
     }
-    out
+
+    /// Emplacement `t` de la face `side` du mur `w`, s'il est libre : dans la pièce, à `corner` mm
+    /// au moins d'un angle, hors baies et hors débattements.
+    fn spot(&self, w: &Wall, f: &WallFrame, side: WallSide, t: f64, corner: f64) -> Option<Spot> {
+        let inside = |x: &f64| self.faces(f, side, *x);
+        if t < 0.0 || t > w.length() || ![t - corner, t, t + corner].iter().all(inside) {
+            return None;
+        }
+        let blocked = |o: &Opening| {
+            let [a, b] = plancraft_geom::pocket_span(o).unwrap_or([o.offset, o.offset]);
+            t > a.min(o.offset) - OPENING_CLEARANCE
+                && t < b.max(o.offset + o.width) + OPENING_CLEARANCE
+        };
+        let q = f.at(t, f.face(side));
+        if w.openings.iter().any(blocked) || self.swings.iter().any(|s| s.covers(q)) {
+            return None;
+        }
+        let ceiling = crate::elec::ceiling_at(self.level, self.flat, in_front(f, side, t));
+        Some(Spot {
+            wall_id: w.id,
+            side,
+            t,
+            point: q,
+            top: ceiling.min(w.height) - HEADROOM,
+        })
+    }
+
+    /// Emplacements candidats de la pièce, dans l'ordre des murs puis le long de chaque face, pour
+    /// un appareil à `height` mm du sol.
+    fn spots(&self, height: f64) -> Vec<Spot> {
+        let mut out = Vec::new();
+        for w in &self.level.walls {
+            let f = self.frame(w);
+            let steps = (w.length() / STEP).floor() as usize;
+            for side in SIDES {
+                out.extend(
+                    (1..=steps)
+                        .filter_map(|k| self.spot(w, &f, side, k as f64 * STEP, CORNER_CLEARANCE))
+                        .filter(|s| s.top >= height && !self.on_cabinet(s, &[CabinetKind::Tall])),
+                );
+            }
+        }
+        out
+    }
+
+    /// Un meuble d'une des sortes `kinds` est-il adossé à l'emplacement ?
+    fn on_cabinet(&self, s: &Spot, kinds: &[CabinetKind]) -> bool {
+        self.level.cabinets.iter().any(|c| {
+            kinds.contains(&c.kind)
+                && c.wall.as_ref().is_some_and(|a| {
+                    a.wall_id == s.wall_id
+                        && a.side == s.side
+                        && (a.offset - s.t).abs() <= c.width / 2.0
+                })
+        })
+    }
+
+    /// Portes de la pièce ; sans porte, ses passages libres.
+    fn doors(&self) -> Vec<Door<'a>> {
+        let mut all: Vec<Door<'a>> = Vec::new();
+        for w in &self.level.walls {
+            let f = self.frame(w);
+            for o in w.openings.iter().filter(|o| !o.kind.is_window()) {
+                let middle = o.offset + o.width / 2.0;
+                all.extend(
+                    SIDES
+                        .iter()
+                        .filter(|s| self.faces(&f, **s, middle))
+                        .map(|s| (w, o, *s)),
+                );
+            }
+        }
+        if all.iter().any(|d| !d.1.kind.is_free()) {
+            all.retain(|d| !d.1.kind.is_free());
+        }
+        all
+    }
+
+    /// Emplacement de la commande d'une porte : côté poignée, sinon de l'autre côté, sinon le
+    /// plus proche de la poignée parmi `candidates`.
+    fn switch_spot(
+        &self,
+        (w, o, side): Door<'_>,
+        candidates: &[Spot],
+        taken: &[[f64; 2]],
+    ) -> Option<Spot> {
+        let f = self.frame(w);
+        let after = o.offset + o.width + SWITCH_FROM_DOOR;
+        let before = o.offset - SWITCH_FROM_DOOR;
+        let positions = match o.hinge_side {
+            HingeSide::Start => [after, before],
+            HingeSide::End => [before, after],
+        };
+        let height = default_height(ElecKind::Switch);
+        let free = |s: &Spot| taken.iter().all(|q| dist(*q, s.point) >= TIGHT_SPACING);
+        let handle = f.at(positions[0], f.face(side));
+        positions
+            .iter()
+            .filter_map(|t| self.spot(w, &f, side, *t, 0.0))
+            .find(|s| s.top >= height && free(s))
+            .or_else(|| {
+                candidates
+                    .iter()
+                    .filter(|s| free(s))
+                    .min_by(|a, b| dist(a.point, handle).total_cmp(&dist(b.point, handle)))
+                    .copied()
+            })
+    }
+}
+
+/// Premier des emplacements `order` à [`MIN_SPACING`] des points `taken`, sinon à
+/// [`TIGHT_SPACING`].
+fn pick<'s>(
+    order: impl Iterator<Item = &'s Spot> + Clone,
+    taken: &mut Vec<[f64; 2]>,
+) -> Option<Spot> {
+    let s = [MIN_SPACING, TIGHT_SPACING].iter().find_map(|gap| {
+        order
+            .clone()
+            .find(|s| taken.iter().all(|q| dist(*q, s.point) >= *gap))
+    })?;
+    taken.push(s.point);
+    Some(*s)
+}
+
+/// Choisit `n` emplacements répartis le long de `spots`, loin des points `taken` ; rend ceux qui
+/// tiennent.
+fn spread(spots: &[Spot], n: usize, taken: &mut Vec<[f64; 2]>) -> Vec<Spot> {
+    (0..n)
+        .map_while(|k| {
+            // Le plus proche de la cible dans l'ordre des candidats.
+            let target = ((k as f64 + 0.5) * spots.len() as f64 / n as f64) as usize;
+            let mut order: Vec<usize> = (0..spots.len()).collect();
+            order.sort_by_key(|i| i.abs_diff(target));
+            pick(order.iter().map(|i| &spots[*i]), taken)
+        })
+        .collect()
+}
+
+/// Choisit `n` emplacements en commençant par les plus éloignés des points `away`.
+fn farthest(spots: &[Spot], n: usize, away: &[[f64; 2]], taken: &mut Vec<[f64; 2]>) -> Vec<Spot> {
+    let clearance = |s: &Spot| {
+        away.iter()
+            .map(|q| dist(*q, s.point))
+            .fold(f64::INFINITY, f64::min)
+    };
+    let mut order: Vec<&Spot> = spots.iter().collect();
+    order.sort_by(|a, b| clearance(b).total_cmp(&clearance(a)));
+    (0..n)
+        .map_while(|_| pick(order.iter().copied(), taken))
+        .collect()
 }
 
 /// Appareil mural accroché à l'emplacement `s`.
-fn wall_device(id: ProjectId, kind: ElecKind, s: &Spot, height: Option<f64>) -> ElecDevice {
+fn wall_device(id: ProjectId, kind: ElecKind, s: &Spot, height: f64) -> ElecDevice {
     ElecDevice {
         id,
         kind,
         point: s.point,
-        height: height.unwrap_or_else(|| crate::elec::entry(kind).height.unwrap_or(0.0)),
+        height,
         suspension: 0.0,
         quantity: 1,
         rotation_deg: 0.0,
@@ -285,256 +410,295 @@ fn wall_device(id: ProjectId, kind: ElecKind, s: &Spot, height: Option<f64>) -> 
     }
 }
 
+/// Pose en cours : points muraux pris, identifiants à donner.
+struct Planner<'i> {
+    taken: Vec<[f64; 2]>,
+    next_id: &'i mut dyn FnMut() -> ProjectId,
+}
+
+/// Appareils à poser dans une pièce ; `short` : la place manque.
+#[derive(Default)]
+struct RoomPlan {
+    devices: Vec<(AutoKind, ElecDevice)>,
+    short: bool,
+}
+
+fn missing(need: Option<Need>, found: f64) -> usize {
+    need.map_or(0, |n| (n.required - found - 1e-9).max(0.0).ceil() as usize)
+}
+
+impl Planner<'_> {
+    /// Prises : celles du plan de travail d'abord, puis les autres.
+    fn sockets(&mut self, site: &Site<'_>, total: usize, worktop: usize, out: &mut RoomPlan) {
+        use CabinetKind::*;
+        let high = site.spots(WORKTOP_SOCKET_HEIGHT);
+        // Au-dessus des meubles bas, sauf l'évier ; sans meubles, n'importe où.
+        let above: Vec<Spot> = high
+            .iter()
+            .filter(|s| {
+                site.on_cabinet(s, &[Base, Drawers, Corner]) && !site.on_cabinet(s, &[Sink])
+            })
+            .copied()
+            .collect();
+        let mut first = spread(&above, worktop, &mut self.taken);
+        first.extend(spread(&high, worktop - first.len(), &mut self.taken));
+        let rest = total.saturating_sub(first.len());
+        let height = default_height(ElecKind::Socket);
+        let low = site.spots(height);
+        let more = match site.room.usage {
+            Some(RoomUsage::Bathroom | RoomUsage::ShowerRoom) => {
+                let away: Vec<[f64; 2]> = site.level.objects.iter().map(|o| o.point).collect();
+                farthest(&low, rest, &away, &mut self.taken)
+            }
+            _ => spread(&low, rest, &mut self.taken),
+        };
+        out.short |= first.len() < worktop || more.len() < rest;
+        let first = first.iter().map(|s| (s, WORKTOP_SOCKET_HEIGHT));
+        for (s, h) in first.chain(more.iter().map(|s| (s, height))) {
+            let d = wall_device((self.next_id)(), ElecKind::Socket, s, h);
+            out.devices.push((AutoKind::Socket, d));
+        }
+    }
+
+    /// Points lumineux au plafond, au milieu de la pièce.
+    fn lights(
+        &mut self,
+        site: &Site<'_>,
+        n: usize,
+        out: &mut RoomPlan,
+    ) -> Result<(), CommandError> {
+        for k in 0..n {
+            let Some(c) = plancraft_geom::label::pole(&site.room.polygon, 10.0) else {
+                out.short = true;
+                break;
+            };
+            let q = [(c[0] + 300.0 * k as f64).round(), c[1].round()];
+            let inside = plancraft_geom::ceiling::contains(&site.room.polygon, q);
+            let mut d = ElecDevice {
+                id: (self.next_id)(),
+                kind: ElecKind::CeilingLight,
+                point: if inside { q } else { c },
+                height: 0.0,
+                suspension: 0.0,
+                quantity: 1,
+                rotation_deg: 0.0,
+                wall: None,
+            };
+            (d.height, d.suspension) =
+                crate::elec::heights(ElecAutoplace::NAME, site.p, site.level, &d, None, None)?;
+            out.devices.push((AutoKind::Light, d));
+        }
+        Ok(())
+    }
+
+    /// Commandes : une près de chaque porte qui n'en a pas, et au moins le minimum de la pièce.
+    /// `found` : commandes déjà comptées ; `existing` : appareils de la pièce.
+    fn switches(
+        &mut self,
+        site: &Site<'_>,
+        need: Need,
+        found: f64,
+        existing: &[&ElecDevice],
+        out: &mut RoomPlan,
+    ) {
+        let height = default_height(ElecKind::Switch);
+        let candidates = site.spots(height);
+        let reach = match site.room.usage {
+            Some(
+                RoomUsage::Hallway | RoomUsage::Entrance | RoomUsage::Veranda | RoomUsage::Storage,
+            ) => HALL_REACH,
+            _ => MIN_SPACING,
+        };
+        let mut controls: Vec<[f64; 2]> = existing
+            .iter()
+            .filter(|d| is_control(d.kind))
+            .map(|d| d.point)
+            .collect();
+        let doors = site.doors();
+        let mut wanted = doors.len().saturating_sub(found as usize);
+        let mut spots = Vec::new();
+        for d in doors {
+            let f = site.frame(d.0);
+            let middle = f.at(d.1.offset + d.1.width / 2.0, f.face(d.2));
+            let served = |q: &[f64; 2]| dist(*q, middle) < reach + d.1.width / 2.0;
+            if wanted == 0 || controls.iter().any(served) {
+                continue;
+            }
+            // Rien de libre près de cette porte : une autre commande de la pièce suffit.
+            let fallback: &[Spot] = if controls.is_empty() {
+                &candidates
+            } else {
+                &[]
+            };
+            if let Some(s) = site.switch_spot(d, fallback, &self.taken) {
+                self.taken.push(s.point);
+                controls.push(s.point);
+                spots.push(s);
+                wanted -= 1;
+            }
+        }
+        let left = missing(Some(need), found + spots.len() as f64);
+        let more = spread(&candidates, left, &mut self.taken);
+        out.short |= more.len() < left;
+        spots.extend(more);
+        let before = found as usize;
+        for (k, s) in spots.iter().enumerate() {
+            // Deux commandes : va-et-vient ; au-delà, les suivantes sont des permutateurs.
+            let kind = match (before + spots.len(), before + k) {
+                (0 | 1, _) => ElecKind::Switch,
+                (_, 0 | 1) => ElecKind::TwoWaySwitch,
+                _ => ElecKind::IntermediateSwitch,
+            };
+            let d = wall_device((self.next_id)(), kind, s, height);
+            out.devices.push((AutoKind::Switch, d));
+        }
+    }
+}
+
 impl Mutation<Workspace> for ElecAutoplace {
     fn run(
         &self,
         input: AutoplaceInput,
         ws: &mut Workspace,
     ) -> Result<Done<AutoplaceOutput>, CommandError> {
-        let p0 = &ws.doc(&input.doc)?.project;
-        if let Some(ids) = &input.room_ids {
-            for (i, id) in ids.iter().enumerate() {
-                if !p0
-                    .levels
-                    .iter()
-                    .any(|l| l.rooms.iter().any(|r| r.id == *id))
-                {
-                    return Err(CommandError::new("room_not_found")
-                        .param("room_id", id.to_string())
-                        .at(format!("/room_ids/{i}")));
-                }
+        let current = &ws.doc(&input.doc)?.project;
+        let shown = crate::phase::visible_project(current, Some(ViewPhase::Project));
+        let p: &Project = &shown;
+        for (i, id) in input.room_ids.iter().flatten().enumerate() {
+            let known = |p: &Project| p.levels.iter().any(|l| l.rooms.iter().any(|r| r.id == *id));
+            if !known(p) && !known(current) {
+                return Err(CommandError::new("room_not_found")
+                    .param("room_id", id.to_string())
+                    .at(format!("/room_ids/{i}")));
             }
         }
         let mut imposed = input.device_ids.clone().unwrap_or_default().into_iter();
         let mut next_id = || imposed.next().unwrap_or_else(|| ws.new_id());
         let wanted = |k: AutoKind| input.kinds.as_ref().is_none_or(|v| v.contains(&k));
         let mut warnings = Vec::new();
-        let rule = match Referential::builtin().find(
-            &p0.locale.jurisdiction,
-            "electrical",
-            "rooms",
-            p0.reference_date(),
-        ) {
+        let mut placed = Vec::new();
+        let mut plan: Vec<(ProjectId, Vec<ElecDevice>)> = Vec::new();
+        let country = &p.locale.jurisdiction;
+        let rule = ws
+            .referential()
+            .find(country, "electrical", "rooms", p.reference_date());
+        let rule = match rule {
             Ok(r) => {
-                if let Some(w) = r.warning() {
-                    warnings.push(warning(
+                warnings.extend(r.warning().map(|w| {
+                    warning(
                         &w.code,
                         "warning-rule-unverified",
                         &[("rule_id", w.rule_id)],
-                    ));
-                }
+                    )
+                }));
                 Some(r)
             }
             Err(_) => {
-                let id = format!("{}.electrical.rooms", p0.locale.jurisdiction.to_lowercase());
+                let id = format!("{}.electrical.rooms", country.to_lowercase());
                 warnings.push(warning(
                     "rule_missing_for_country",
-                    "warning-rule-missing-for-country",
+                    "warning-elec-rule-missing",
                     &[("rule_id", id)],
                 ));
                 None
             }
         };
-
-        // Calcul de la pose, niveau par niveau, sans rien changer.
-        let mut plan: Vec<(usize, Vec<ElecDevice>)> = Vec::new();
-        let mut placed = Vec::new();
-        if let Some(r) = &rule {
-            for (li, level) in p0.levels.iter().enumerate() {
-                let mut new_devices = Vec::new();
-                let mut taken: Vec<[f64; 2]> = level
+        for (r, level) in rule
+            .iter()
+            .flat_map(|r| p.levels.iter().map(move |l| (r, l)))
+        {
+            let mut devices = Vec::new();
+            let mut planner = Planner {
+                taken: level
                     .electrical_devices
                     .iter()
-                    .filter(|d| {
-                        d.wall.is_some()
-                            || crate::elec::entry(d.kind).mounting == crate::elec::Mounting::Wall
-                    })
+                    .filter(|d| entry(d.kind).mounting == Mounting::Wall)
                     .map(|d| d.point)
-                    .collect();
-                for room in level.rooms.iter().filter(|x| {
-                    input
-                        .room_ids
-                        .as_ref()
-                        .is_none_or(|ids| ids.contains(&x.id))
-                }) {
-                    let area = plancraft_geom::slabs::area(&room.polygon) / 1e6;
-                    let (sockets, worktop, lights, controls) =
-                        room_requirements(r, room.usage, area);
-                    let existing = room_devices(p0, level, room.id);
-                    let count = |f: &dyn Fn(&ElecDevice) -> bool, sockets: bool| -> f64 {
-                        existing
-                            .iter()
-                            .filter(|d| f(d))
-                            .map(|d| {
-                                if sockets {
-                                    crate::elec_check::socket_count(r, d.quantity)
-                                } else {
-                                    f64::from(d.quantity.max(1))
-                                }
-                            })
-                            .sum()
-                    };
-                    let missing = |req: Option<f64>, have: f64| -> usize {
-                        req.map_or(0, |q| (q - have).max(0.0).ceil() as usize)
-                    };
-                    let mut short = false;
-                    let mut push = |d: ElecDevice, kind: AutoKind, out: &mut Vec<ElecDevice>| {
-                        placed.push(Placed {
-                            device_id: d.id,
-                            room_id: room.id,
-                            kind,
-                        });
-                        out.push(d);
-                    };
-                    if wanted(AutoKind::Socket) {
-                        let candidates = spots(p0, level, room);
-                        let have_worktop = count(
-                            &|d| {
-                                is_socket(d.kind)
-                                    && d.height >= crate::elec_check::WORKTOP_SOCKET_MIN_HEIGHT
-                            },
-                            true,
-                        );
-                        let n_worktop = missing(worktop, have_worktop);
-                        let n_all = missing(sockets, count(&|d| is_socket(d.kind), true));
-                        let first = spread(&candidates, n_worktop, &mut taken);
-                        short |= first.len() < n_worktop;
-                        for s in &first {
-                            let d = wall_device(
-                                next_id(),
-                                ElecKind::Socket,
-                                s,
-                                Some(WORKTOP_SOCKET_HEIGHT),
-                            );
-                            push(d, AutoKind::Socket, &mut new_devices);
-                        }
-                        let rest = n_all.saturating_sub(first.len());
-                        let more = spread(&candidates, rest, &mut taken);
-                        short |= more.len() < rest;
-                        for s in &more {
-                            let d = wall_device(next_id(), ElecKind::Socket, s, None);
-                            push(d, AutoKind::Socket, &mut new_devices);
-                        }
-                    }
-                    if wanted(AutoKind::Light) {
-                        let n = missing(lights, count(&|d| is_light(d.kind), false));
-                        if let Some(c) = light_point(room) {
-                            for k in 0..n {
-                                let q = [c[0] + 300.0 * k as f64, c[1]];
-                                let mut d = ElecDevice {
-                                    id: next_id(),
-                                    kind: ElecKind::CeilingLight,
-                                    point: q,
-                                    height: 0.0,
-                                    suspension: 0.0,
-                                    quantity: 1,
-                                    rotation_deg: 0.0,
-                                    wall: None,
-                                };
-                                (d.height, d.suspension) =
-                                    crate::elec::heights(Self::NAME, p0, level, &d, None, None)?;
-                                push(d, AutoKind::Light, &mut new_devices);
-                            }
-                        } else {
-                            short |= n > 0;
-                        }
-                    }
-                    if wanted(AutoKind::Switch) {
-                        let doors = door_switches(p0, level, room);
-                        let have = count(&|d| is_control(d.kind), false);
-                        let required = controls.map(|c| c.max(doors.len() as f64));
-                        let mut n = missing(required, have);
-                        // D'abord près des portes qui n'ont pas déjà une commande.
-                        for s in &doors {
-                            if n == 0 {
-                                break;
-                            }
-                            let near = existing.iter().any(|d| {
-                                is_control(d.kind) && dist(d.point, s.point) < MIN_SPACING
-                            });
-                            if near {
-                                continue;
-                            }
-                            taken.push(s.point);
-                            let d = wall_device(next_id(), ElecKind::Switch, s, None);
-                            push(d, AutoKind::Switch, &mut new_devices);
-                            n -= 1;
-                        }
-                        if n > 0 {
-                            let candidates = spots(p0, level, room);
-                            let more = spread(&candidates, n, &mut taken);
-                            short |= more.len() < n;
-                            for s in &more {
-                                let d = wall_device(next_id(), ElecKind::Switch, s, None);
-                                push(d, AutoKind::Switch, &mut new_devices);
-                            }
-                        }
-                    }
-                    if short {
-                        warnings.push(warning(
-                            "insufficient_wall_space",
-                            "warning-insufficient-wall-space",
-                            &[("room_id", room.id.to_string())],
-                        ));
-                    }
+                    .collect(),
+                next_id: &mut next_id,
+            };
+            let aimed = |x: &&Room| input.room_ids.as_ref().is_none_or(|v| v.contains(&x.id));
+            for room in level.rooms.iter().filter(aimed) {
+                let needs = room_needs(r, p, level, room);
+                let count = room_count(p, level, room, r);
+                let site = Site::new(p, level, room);
+                let mut out = RoomPlan::default();
+                // Les commandes d'abord : la porte impose leur place.
+                if let Some(need) = needs.controls.filter(|_| wanted(AutoKind::Switch)) {
+                    planner.switches(&site, need, count.controls, &count.devices, &mut out);
                 }
-                if !new_devices.is_empty() {
-                    plan.push((li, new_devices));
+                if wanted(AutoKind::Light) {
+                    planner.lights(&site, missing(needs.lights, count.lights), &mut out)?;
                 }
+                if wanted(AutoKind::Socket) {
+                    let worktop = missing(needs.worktop, count.worktop);
+                    let total = missing(needs.sockets, count.sockets);
+                    planner.sockets(&site, total, worktop, &mut out);
+                }
+                if out.short {
+                    warnings.push(warning(
+                        "insufficient_wall_space",
+                        "warning-insufficient-wall-space",
+                        &[
+                            ("room_id", room.id.to_string()),
+                            ("room", room.name.clone()),
+                        ],
+                    ));
+                }
+                for (kind, d) in out.devices {
+                    placed.push(Placed {
+                        device_id: d.id,
+                        room_id: room.id,
+                        kind,
+                    });
+                    devices.push(d);
+                }
+            }
+            if !devices.is_empty() {
+                plan.push((level.id, devices));
             }
         }
 
         // Pose et annulation groupée (REQ-06).
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let mut steps = Vec::new();
-        for (li, devices) in plan {
-            let level = &mut p.levels[li];
-            steps.push(crate::elec::restore_inverse(
-                input.doc.clone(),
-                level.id,
-                level.electrical_devices.clone(),
-            ));
-            level.electrical_devices.extend(devices);
+        for (level_id, devices) in plan {
+            for level in p.levels.iter_mut().filter(|l| l.id == level_id) {
+                steps.push(crate::elec::restore_inverse(
+                    input.doc.clone(),
+                    level.id,
+                    level.electrical_devices.clone(),
+                ));
+                level.electrical_devices.extend(devices.iter().cloned());
+            }
         }
-        let inverse = if steps.is_empty() {
-            // Rien posé : l'annulation remet le premier niveau tel quel.
-            let level = &p.levels[0];
-            crate::elec::restore_inverse(
-                input.doc.clone(),
-                level.id,
-                level.electrical_devices.clone(),
-            )
-        } else if steps.len() == 1 {
-            steps.pop().expect("une étape")
-        } else {
-            Inverse::new(
-                CommandSequence::NAME,
-                SequenceInput {
-                    doc: input.doc.clone(),
-                    steps,
-                },
-            )
-        };
+        if steps.is_empty() {
+            // Rien posé : l'annulation remet un niveau tel quel.
+            steps.extend(p.levels.first().map(|l| {
+                crate::elec::restore_inverse(input.doc.clone(), l.id, l.electrical_devices.clone())
+            }));
+        }
         Ok(Done {
             output: AutoplaceOutput { placed, warnings },
-            inverse,
+            inverse: Inverse::new(
+                CommandSequence::NAME,
+                SequenceInput {
+                    doc: input.doc,
+                    steps,
+                },
+            ),
         })
     }
 
     fn recorded_input(&self, input: &Value, output: &AutoplaceOutput) -> Value {
         let mut v = input.clone();
-        v["device_ids"] = Self::ids(output).into();
-        v
-    }
-}
-
-impl ElecAutoplace {
-    fn ids(output: &AutoplaceOutput) -> Vec<String> {
-        output
+        v["device_ids"] = output
             .placed
             .iter()
             .map(|x| x.device_id.to_string())
-            .collect()
+            .collect::<Vec<_>>()
+            .into();
+        v
     }
 }
 

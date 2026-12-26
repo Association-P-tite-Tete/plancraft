@@ -1,25 +1,45 @@
 name: CI
-on: [push, pull_request]
+# Les PR sont testées par l'événement pull_request seulement (avant : push + pull_request, soit
+# deux exécutions par poussée). main est testé à chaque push, et un lancement manuel teste une branche.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 
-# Une seule exécution par branche ou PR : une nouvelle poussée annule la précédente.
+# Jobs macOS (rust, desktop) : l'organisation n'a que quelques machines macOS simultanées et la file
+# bloquait toutes les fusions. Ils tournent seulement sur main (après fusion) et au lancement manuel
+# (workflow_dispatch sur une branche) ; les PR ne testent que Linux et Windows. Le contrôle requis
+# « rust » reste le même : il agrège les jobs réellement lancés.
+# Condition répétée dans les matrices (le contexte env n'y est pas disponible) :
+#   github.event_name != 'pull_request'
+
+# Une seule exécution par branche ou PR : une nouvelle poussée annule la précédente. Sur main,
+# l'exécution en cours va au bout (seules celles en attente sont remplacées) : sinon des fusions
+# rapprochées annulent tout et une régression macOS reste invisible pendant des heures.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   CARGO_TERM_COLOR: always
+  # Disque des runners (14 Go libres) : sans informations de débogage, les binaires de test du
+  # workspace tiennent encore ; avec, `cargo test --workspace` finit en « No space left ».
+  CARGO_PROFILE_DEV_DEBUG: "line-tables-only"
+  CARGO_PROFILE_TEST_DEBUG: "line-tables-only"
+  CARGO_INCREMENTAL: "0"
   # Crates du cœur qui doivent compiler pour le navigateur (S00.1/REQ-07).
   # Ne jamais y mettre un crate qui dépend de Tauri ou d'une bibliothèque système.
-  WASM_CRATES: "-p plancraft-model -p plancraft-geom -p plancraft-rules -p plancraft-commands -p plancraft-render"
+  WASM_CRATES: "-p plancraft-model -p plancraft-geom -p plancraft-rules -p plancraft-commands -p plancraft-render -p plancraft-desktop -p plancraft-web"
 
 jobs:
-  # fmt + clippy + test sur les trois systèmes (S00.1/REQ-03 à REQ-06).
+  # fmt + clippy + test sur les trois systèmes (S00.1/REQ-03 à REQ-06 ; macOS sur main seulement).
   build:
     name: rust (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON(github.event_name != 'pull_request' && '["ubuntu-latest","macos-latest","windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     # L'image ubuntu-latest est passée à Ubuntu 26.04 (2026-12-07) sans dépôt Ubuntu pour apt :
     # mesa-vulkan-drivers (lavapipe) ne s'installe plus. Ubuntu 24.04 garde le nom du contrôle
     # requis, « rust (ubuntu-latest) », en attendant que l'image 26.04 le fournisse.
@@ -29,6 +49,11 @@ jobs:
       # Installe la version, les composants et les cibles de rust-toolchain.toml (REQ-02).
       - run: rustup toolchain install
       - run: rustc --version
+      # Image et outils Apple visibles en annotation : macos-latest change de version sans commit.
+      - name: Versions macOS et Xcode
+        if: runner.os == 'macOS'
+        run: |
+          echo "::notice title=Outils Apple::macOS $(sw_vers -productVersion), image ${ImageOS:-?} ${ImageVersion:-?}, $(xcodebuild -version | tr '\n' ' '), SDK $(xcrun --show-sdk-version), présents : $(ls -d /Applications/Xcode*.app | xargs -n1 basename | tr '\n' ' ')"
       # Cache des dépendances et de target/ entre exécutions (REQ-08).
       - uses: Swatinem/rust-cache@v2
       # Rendu logiciel Vulkan (lavapipe) pour les tests de rendu sans GPU (S06.1/REQ-12) : sous
@@ -47,11 +72,17 @@ jobs:
           echo "PLANCRAFT_REQUIRE_GPU=1" >> "$GITHUB_ENV"
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
+      # --no-fail-fast : tous les tests en échec d'un coup, pas seulement ceux du premier binaire.
+      # Les échecs sortent en annotations et dans le résumé du job (scripts/ci/run_annotated.sh).
+      - name: Tests du workspace
+        shell: bash
+        run: bash scripts/ci/run_annotated.sh "Tests ${{ matrix.os }}" cargo test --workspace --no-fail-fast
       # Catalogue des commandes à jour et exemples vérifiés (S02.5/REQ-05, REQ-08).
       - run: cargo run -q -p plancraft-cli -- docs commands --check
       # Table des formats à jour (S12.8/REQ-04).
       - run: cargo run -q -p plancraft-cli -- docs formats --check
+      # Registre complet : exemples, traductions, modes, inverses (S26.5/REQ-08).
+      - run: cargo run -q -p plancraft-cli -- docs audit --check
 
   # Le cœur compile pour wasm32 (S00.1/REQ-07) et le workspace reste sous crates/ et apps/ (REQ-01).
   wasm32:
@@ -72,11 +103,24 @@ jobs:
       - uses: actions/checkout@v5
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p plancraft-commands --test export_ifc
+      - run: cargo test -p plancraft-commands --test export_ifc --test bcf
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install ifcopenshell==0.9.0.post1 ifctester==0.9.0 pytest
+      - run: pip install ifcopenshell==0.9.0.post1 ifctester==0.9.0 pytest bcf-client==0.9.0 xmlschema==4.3.2
       - run: python3 scripts/ci/check_ifc.py target/tmp/plancraft-reference.ifc data/ids/export-ifc.ids
+      # BCF 3.0 (S12.11) : schémas XSD publics et relecture par une bibliothèque BCF libre tierce.
+      - run: python3 scripts/ci/check_bcf.py target/tmp/plancraft-reference.bcf
+      - run: python3 scripts/ci/check_bcf.py tests/corpus/bcf/bcf-client-mur.bcf tests/corpus/bcf/bcf-client-orthogonal.bcf
+      # Contrôle IDS (S12.12/REQ-06) : suite publique de buildingSMART, téléchargée à un commit
+      # fixé (CC BY-ND, non copiée dans le dépôt) ; taux de réussite publié dans le résumé.
+      - run: bash scripts/ci/fetch_ids_suite.sh target/ids-suite
+      - run: cargo test -p plancraft-io --test ids_suite
+        env:
+          PLANCRAFT_IDS_SUITE: ${{ github.workspace }}/target/ids-suite
+          PLANCRAFT_IDS_REPORT: ${{ github.workspace }}/target/ids-suite-report.txt
+      - if: always()
+        run: cat target/ids-suite-report.txt >> "$GITHUB_STEP_SUMMARY" || true
+      - run: python3 -c "import glob, xmlschema; s = xmlschema.XMLSchema('target/ids-suite/ids.xsd'); [s.validate(f) for f in sorted(glob.glob('tests/corpus/ids/*.ids'))]"
 
   # Export DXF du projet de référence relu par une bibliothèque DXF indépendante (S12.4) : audit,
   # version R2013, calques, mur de 5000, textes, cotes et hachures. ezdxf (MIT) est un outil de
@@ -107,6 +151,9 @@ jobs:
         with: { node-version: "22" }
       - run: npm install --no-save --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
       - run: node scripts/ci/check_gltf.cjs target/tmp/plancraft-reference.glb | tee -a "$GITHUB_STEP_SUMMARY"
+      # USDZ (S12.14) : validateurs de la bibliothèque USD de référence (outil de CI seulement).
+      - run: pip install --quiet usd-core==26.11
+      - run: python3 scripts/ci/check_usdz.py target/tmp/plancraft-reference.usdz | tee -a "$GITHUB_STEP_SUMMARY"; exit "${PIPESTATUS[0]}"
 
   # Export PDF du projet de référence (S11.3) : contrôles poppler (page A0, aucune image, polices
   # intégrées, texte extractible, taille) et validation PDF/A-2b par veraPDF (REQ-11). poppler et
@@ -149,18 +196,53 @@ jobs:
             /tmp/verapdf/verapdf --flavour 2b --format text "$f" | grep -q '^PASS'
           done
 
+  # Corpus d'interopérabilité et allers-retours (S12.9) : chaque fichier de tests/corpus/ lu par
+  # son lecteur, licences contrôlées, projets de référence exportés puis relus (.plancraft, JSON,
+  # DXF, glTF, OBJ ; IFC relu par IfcOpenShell), écarts listés dans le résumé du job, puis
+  # validateurs officiels ou indépendants sur chaque fichier exporté (REQ-06). IfcOpenShell,
+  # ifctester, ezdxf et gltf-validator sont des outils de CI, jamais liés au produit.
+  interop:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Corpus et allers-retours
+        run: cargo test -p plancraft-io --test corpus --test roundtrip
+      - name: Rapport des allers-retours (REQ-05)
+        if: always()
+        run: |
+          { echo "### Allers-retours et corpus (tolérances 1 mm, 0,01 m²)"; echo; cat target/tmp/interop/*.md 2>/dev/null || echo "aucun rapport"; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install ifcopenshell==0.9.0.post1 ifctester==0.9.0 pytest ezdxf==1.4.5
+      - name: Comparateur IFC (tolérances et rapport)
+        run: python3 scripts/ci/interop_ifc.py --self-test
+      - name: Aller-retour IFC relu par IfcOpenShell
+        run: python3 scripts/ci/interop_ifc.py target/tmp/interop | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: IFC exportés validés (schéma, IDS, géométrie)
+        run: for f in target/tmp/interop/*.ifc; do python3 scripts/ci/check_ifc.py "$f" data/ids/export-ifc.ids; done
+      - name: DXF exportés audités par ezdxf
+        run: python3 scripts/ci/interop_dxf.py target/tmp/interop | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm install --no-save --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
+      - name: glTF exportés et du corpus validés par le validateur Khronos
+        run: node scripts/ci/interop_gltf.cjs target/tmp/interop tests/corpus/gltf | tee -a "$GITHUB_STEP_SUMMARY"
+
   # Application de bureau (S14.1) : workspace à part (apps/desktop), panneaux Svelte testés, paquets
-  # des trois systèmes produits à chaque PR (REQ-01) et essai de démarrage réel (REQ-02 à REQ-07,
+  # des trois systèmes produits (REQ-01 ; macOS sur main seulement) et essai de démarrage réel (REQ-02 à REQ-07,
   # REQ-09) : sous Linux dans Xvfb avec un scénario souris et clavier, sous macOS sans scénario.
   desktop:
     name: desktop (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: ubuntu-24.04, bundles: "deb,appimage", target: "" }
-          - { os: windows-latest, bundles: "msi,nsis", target: "" }
-          - { os: macos-latest, bundles: "app,dmg", target: universal-apple-darwin }
+        # Linux et Windows toujours ; macOS ajouté hors PR (voir en tête du fichier).
+        include: ${{ fromJSON(github.event_name != 'pull_request' && '[{"os":"ubuntu-24.04","bundles":"deb,appimage","target":""},{"os":"windows-latest","bundles":"msi,nsis","target":""},{"os":"macos-latest","bundles":"app,dmg","target":"universal-apple-darwin"}]' || '[{"os":"ubuntu-24.04","bundles":"deb,appimage","target":""},{"os":"windows-latest","bundles":"msi,nsis","target":""}]') }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -201,7 +283,12 @@ jobs:
         run: |
           args=(--bundles "${{ matrix.bundles }}")
           if [ -n "${{ matrix.target }}" ]; then args+=(--target "${{ matrix.target }}"); fi
-          ./ui/node_modules/.bin/tauri build "${args[@]}"
+          bash ../../scripts/ci/run_annotated.sh "Paquets ${{ matrix.os }}" ./ui/node_modules/.bin/tauri build --verbose "${args[@]}"
+      # Sans sceau valide sur tout le paquet, macOS dit l'application téléchargée « endommagée » et ne
+      # propose pas « Ouvrir quand même » (signature ad hoc : `signingIdentity` de tauri.conf.json).
+      - name: Signature du paquet macOS
+        if: runner.os == 'macOS'
+        run: codesign --verify --deep --strict --verbose=2 apps/desktop/target/universal-apple-darwin/release/bundle/macos/PlanCraft.app
       - uses: actions/upload-artifact@v4
         with:
           name: plancraft-desktop-${{ runner.os }}
@@ -212,34 +299,199 @@ jobs:
             apps/desktop/target/release/bundle/msi/*.msi
             apps/desktop/target/release/bundle/nsis/*.exe
             apps/desktop/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+      # À part : cette construction comptait dans les dix minutes de l'essai et le faisait expirer.
+      - name: CLI de l'essai de démarrage
+        run: cargo build --release --locked -p plancraft-cli --target-dir apps/desktop/target
+      # macOS : essai du .dmg monté (sans la quarantaine ni le message d'un fichier téléchargé).
       - name: Essai de démarrage
         if: runner.os != 'Windows'
         continue-on-error: ${{ runner.os == 'macOS' }}
         timeout-minutes: 10
         run: |
-          cargo build --release --locked -p plancraft-cli --target-dir apps/desktop/target
-          app=apps/desktop/target/release/plancraft
-          if [ -n "${{ matrix.target }}" ]; then app=apps/desktop/target/${{ matrix.target }}/release/plancraft; fi
-          PLANCRAFT_CLI=apps/desktop/target/release/plancraft-cli PLANCRAFT_APP="$app" \
-            apps/desktop/tests/smoke.sh sortie-desktop | tee -a "$GITHUB_STEP_SUMMARY"
+          export PLANCRAFT_CLI=apps/desktop/target/release/plancraft-cli
+          if [ "$RUNNER_OS" = macOS ]; then
+            scripts/ci/smoke_dmg.sh apps/desktop/target/universal-apple-darwin/release/bundle/dmg/*.dmg sortie-desktop
+          else
+            PLANCRAFT_APP=apps/desktop/target/release/plancraft apps/desktop/tests/smoke.sh sortie-desktop
+          fi | tee -a "$GITHUB_STEP_SUMMARY"
+      # Double-clic sur un .plancraft : le système choisit PlanCraft et le projet s'ouvre (S25.9).
+      - name: Double-clic sur un projet
+        if: runner.os != 'Windows'
+        timeout-minutes: 10
+        run: |
+          export PLANCRAFT_CLI="$PWD/apps/desktop/target/release/plancraft-cli"
+          if [ "$RUNNER_OS" = macOS ]; then
+            scripts/ci/open_with_macos.sh apps/desktop/target/universal-apple-darwin/release/bundle/dmg/*.dmg sortie-desktop
+          else
+            scripts/ci/open_with_linux.sh apps/desktop/target/release/bundle/deb/*.deb sortie-desktop
+          fi | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Double-clic sur un projet (Windows)
+        if: runner.os == 'Windows'
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          ./scripts/ci/open_with_windows.ps1 -Setup (Get-Item apps/desktop/target/release/bundle/nsis/*-setup.exe).FullName `
+            -Cli "$PWD/apps/desktop/target/release/plancraft-cli.exe" -Out sortie-desktop
       - uses: actions/upload-artifact@v4
-        if: always() && runner.os != 'Windows'
+        if: always()
         with:
           name: desktop-essai-${{ runner.os }}
           path: sortie-desktop/
           if-no-files-found: ignore
 
+  # Application navigateur (S14.2) : cœur en WebAssembly, page construite, essais Playwright dans
+  # Chromium, Firefox et WebKit (REQ-07). wasm-bindgen-cli a la version du Cargo.lock.
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    # Écriture : les captures du guide régénérées sont commitées sur la branche de la PR (S25.5).
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: wasm-bindgen-cli
+        run: |
+          v=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/version = |"/, ""); print; exit}' Cargo.lock)
+          echo "WASM_BINDGEN_VERSION=$v" >> "$GITHUB_ENV"
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@${{ env.WASM_BINDGEN_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: "Page : tests, WebAssembly, construction"
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm test
+          npm run wasm
+          npm run build
+          ls -l dist/assets | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Navigateurs
+        working-directory: apps/web
+        run: |
+          npx playwright install --with-deps chromium firefox webkit
+          sudo apt-get install -y xvfb libgl1-mesa-dri
+      # Firefox sans écran n'a pas de WebGL sans GPU : il tourne avec fenêtre sur un écran
+      # virtuel (Xvfb), rendu logiciel de Mesa.
+      - name: Essais dans les navigateurs (REQ-01 à REQ-05, REQ-07 à REQ-09)
+        working-directory: apps/web
+        env:
+          PLANCRAFT_BROWSERS: chromium,firefox,webkit
+          PLANCRAFT_FIREFOX_HEADED: "1"
+          PLANCRAFT_E2E: skip
+        run: xvfb-run -a npx playwright test
+      - name: Page construite pour le scénario de bout en bout
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: apps/web/dist
+          retention-days: 1
+      # Une page dont la scène n'ouvre rien reprendrait l'image d'une autre : refusé.
+      - name: Captures du guide toutes différentes
+        run: python3 scripts/ci/same_png.py --distinct site/public/guide/captures/fr site/public/guide/captures/en
+      # Guide utilisateur (S25.5/REQ-03, REQ-05) : captures produites ci-dessus par le projet
+      # Playwright « captures », puis site construit avec le guide en deux langues.
+      - name: Guide utilisateur avec captures
+        working-directory: site
+        run: |
+          npm ci
+          npm run build
+          for f in dist/guide/index.html dist/en/guide/index.html dist/guide/captures/fr/murs.png dist/guide/captures/en/murs.png; do
+            test -f "$f" || { echo "::error::$f absent"; exit 1; }
+          done
+      # Captures versionnées (S25.5, décision du 2026-12-19) : Hostinger construit le site depuis
+      # main sans lancer l'application, donc les captures doivent être dans le dépôt. Quand elles
+      # changent, la CI les commite sur la branche de la PR (PR du dépôt seulement, pas les forks).
+      # Une poussée faite avec GITHUB_TOKEN ne relance pas la CI : la poussée suivante (au plus
+      # tard la mise à jour sur main avant fusion) la relance, et les captures sont alors à jour.
+      - name: Commit des captures du guide sur la branche de la PR
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$HEAD_REF"
+          git worktree add /tmp/pr FETCH_HEAD
+          rm -rf /tmp/pr/site/public/guide/captures
+          mkdir -p /tmp/pr/site/public/guide
+          cp -r site/public/guide/captures /tmp/pr/site/public/guide/captures
+          cd /tmp/pr
+          # Bruit de rendu (quelques pixels d'une unité) : capture gardée telle quelle, sinon
+          # chaque poussée recommiterait les captures et laisserait la PR sans contrôles.
+          git diff --name-only -- site/public/guide/captures | while read -r f; do
+            git show "HEAD:$f" > /tmp/old.png
+            if python3 "$GITHUB_WORKSPACE/scripts/ci/same_png.py" /tmp/old.png "$f"; then git checkout -- "$f"; fi
+          done
+          git add -A site/public/guide/captures
+          if git diff --cached --quiet; then echo "Captures à jour"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Guide utilisateur : captures régénérées par la CI"
+          git push origin "HEAD:refs/heads/$HEAD_REF"
+          echo "Captures commitées sur $HEAD_REF" >> "$GITHUB_STEP_SUMMARY"
+
+  # Scénario de bout en bout (S26.3) : une maison dessinée à la souris jusqu'au PDF A3, un job par
+  # navigateur (REQ-09), trace et capture jointes en échec (REQ-10), moins de 3 minutes (REQ-11).
+  e2e:
+    needs: web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    name: e2e (${{ matrix.browser }})
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: apps/web/dist
+      - name: Navigateur
+        working-directory: apps/web
+        run: |
+          npm ci
+          npx playwright install --with-deps ${{ matrix.browser }}
+          sudo apt-get install -y xvfb libgl1-mesa-dri
+      - name: Scénario de bout en bout (REQ-01 à REQ-08)
+        working-directory: apps/web
+        env:
+          PLANCRAFT_BROWSERS: ${{ matrix.browser }}
+          PLANCRAFT_FIREFOX_HEADED: "1"
+          PLANCRAFT_E2E: only
+        run: |
+          start=$(date +%s)
+          xvfb-run -a npx playwright test
+          took=$(( $(date +%s) - start ))
+          echo "Scénario ${{ matrix.browser }} : ${took} s" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$took" -lt 180
+      - name: Trace et capture de l'échec (REQ-10)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-${{ matrix.browser }}-trace
+          path: apps/web/test-results
+          retention-days: 14
+
   # Contrôle obligatoire de la branche protégée (REQ-09) : le ruleset exige un contrôle nommé « rust ».
   # Ce job agrège la matrice pour que le nom du contrôle requis ne change pas.
   rust:
     if: always()
-    needs: [build, wasm32, ifc, dxf, gltf, pdf, desktop]
+    needs: [build, wasm32, ifc, dxf, gltf, pdf, interop, desktop, web, e2e]
     runs-on: ubuntu-latest
     steps:
       - name: Résultat des jobs Rust
         run: |
-          echo "build: ${{ needs.build.result }}, wasm32: ${{ needs.wasm32.result }}, ifc: ${{ needs.ifc.result }}, dxf: ${{ needs.dxf.result }}, gltf: ${{ needs.gltf.result }}, pdf: ${{ needs.pdf.result }}, desktop: ${{ needs.desktop.result }}"
-          test "${{ needs.build.result }}" = "success" && test "${{ needs.wasm32.result }}" = "success" && test "${{ needs.ifc.result }}" = "success" && test "${{ needs.dxf.result }}" = "success" && test "${{ needs.gltf.result }}" = "success" && test "${{ needs.pdf.result }}" = "success" && test "${{ needs.desktop.result }}" = "success"
+          echo "build: ${{ needs.build.result }}, wasm32: ${{ needs.wasm32.result }}, ifc: ${{ needs.ifc.result }}, dxf: ${{ needs.dxf.result }}, gltf: ${{ needs.gltf.result }}, pdf: ${{ needs.pdf.result }}, interop: ${{ needs.interop.result }}, desktop: ${{ needs.desktop.result }}, web: ${{ needs.web.result }}, e2e: ${{ needs.e2e.result }}"
+          test "${{ needs.build.result }}" = "success" && test "${{ needs.wasm32.result }}" = "success" && test "${{ needs.ifc.result }}" = "success" && test "${{ needs.dxf.result }}" = "success" && test "${{ needs.gltf.result }}" = "success" && test "${{ needs.pdf.result }}" = "success" && test "${{ needs.interop.result }}" = "success" && test "${{ needs.desktop.result }}" = "success" && test "${{ needs.web.result }}" = "success" && test "${{ needs.e2e.result }}" = "success"
 
   stories:
     runs-on: ubuntu-latest

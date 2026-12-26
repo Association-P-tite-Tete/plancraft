@@ -1,0 +1,38 @@
+---
+title: Exporting
+help_id: guide.export
+order: 17
+---
+
+An export makes a file that other people can open without PlanCraft. Your project does not change.
+
+## Export
+
+1. Open **{{t:menu-file-export}}** (Ctrl+E).
+2. Choose a format, then its options.
+3. For a PDF, tick the sheets you want.
+4. Click **{{t:export-dialog-export}}**. In the browser, the file goes to your downloads.
+
+![Export](/guide/captures/en/export.png)
+
+## Which format to choose
+
+| To | Format |
+| --- | --- |
+| Send or print a plan to scale | PDF (you need a [sheet](feuilles.md)) |
+| Put the plan in a message or a document | PNG or SVG image |
+| Work with a drafter, a surveyor, an engineer | DXF |
+| Work with an architect who uses a building model | IFC |
+| Open the house in 3D software | glTF or OBJ |
+| See the house in augmented reality on a phone | USDZ |
+| Print a scale model in 3D | STL or 3MF, with a scale to choose |
+
+## Print
+
+**{{t:menu-file-print}}** (Ctrl+P) prints the ticked sheets; keep the actual size (100 %) so that the
+scale is right.
+
+Commands for an assistant: `export.pdf`, `view.export`, `export.dxf`, `export.ifc`,
+`export.gltf`, `io.formats.list`.
+
+See also: [layout](feuilles.md), [importing](importer.md).

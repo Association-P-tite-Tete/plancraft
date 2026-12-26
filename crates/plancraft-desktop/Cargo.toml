@@ -7,11 +7,15 @@ repository.workspace = true
 description = "Cœur de l'application de bureau PlanCraft (S14.1) : commandes, journal, inspecteur, outils, vue plan et pont MCP, sans dépendance à la fenêtre"
 
 [dependencies]
-plancraft-commands = { version = "0.0.1", path = "../plancraft-commands" }
-plancraft-i18n = { version = "0.0.1", path = "../plancraft-i18n" }
-plancraft-mcp = { version = "0.0.1", path = "../plancraft-mcp" }
-plancraft-model = { version = "0.0.1", path = "../plancraft-model" }
-plancraft-render = { version = "0.0.1", path = "../plancraft-render" }
+base64 = "0.23.1"
+plancraft-commands = { version = "0.0.2", path = "../plancraft-commands" }
+plancraft-geom = { version = "0.0.2", path = "../plancraft-geom" }
+plancraft-i18n = { version = "0.0.2", path = "../plancraft-i18n" }
+plancraft-model = { version = "0.0.2", path = "../plancraft-model" }
+plancraft-render = { version = "0.0.2", path = "../plancraft-render" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+plancraft-mcp = { version = "0.0.2", path = "../plancraft-mcp" }
 tokio = { version = "1.54.1", features = ["rt-multi-thread"] }

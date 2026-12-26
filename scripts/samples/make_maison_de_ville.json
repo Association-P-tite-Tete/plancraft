@@ -1,0 +1,8449 @@
+{
+ "version": 1,
+ "steps": [
+  {
+   "id": "p",
+   "command": "project.new",
+   "input": {
+    "name": "Maison de ville à rénover",
+    "country": "FR"
+   }
+  },
+  {
+   "id": "niv",
+   "command": "level.list",
+   "input": {
+    "doc": "$ref:p.doc"
+   }
+  },
+  {
+   "command": "project.set_info",
+   "input": {
+    "doc": "$ref:p.doc",
+    "active_phase": "existing"
+   }
+  },
+  {
+   "command": "level.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "name": "Rez-de-chaussée",
+    "storey_height": 2800,
+    "floor_thickness": 200
+   }
+  },
+  {
+   "command": "level.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Cave",
+    "kind": "cellar",
+    "elevation": -2380,
+    "storey_height": 2130,
+    "floor_thickness": 200,
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6"
+   }
+  },
+  {
+   "command": "level.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Étage",
+    "kind": "storey",
+    "elevation": 3000,
+    "storey_height": 2500,
+    "floor_thickness": 200,
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf"
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      11000,
+      0
+     ]
+    ],
+    "thickness": 280,
+    "alignment": "right",
+    "wall_ids": [
+     "45650aa9-244f-5c0c-8585-62b7317a334e"
+    ],
+    "height": 2380
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "points": [
+     [
+      11000,
+      0
+     ],
+     [
+      11000,
+      5400
+     ]
+    ],
+    "thickness": 500,
+    "alignment": "right",
+    "wall_ids": [
+     "4bef60e1-7024-5ec9-9a17-4560ce5c8ad4"
+    ],
+    "height": 2380
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "points": [
+     [
+      11000,
+      5400
+     ],
+     [
+      0,
+      5400
+     ]
+    ],
+    "thickness": 495,
+    "alignment": "right",
+    "wall_ids": [
+     "a603122a-23fc-5822-9468-481bed479179"
+    ],
+    "height": 2380
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "points": [
+     [
+      0,
+      5400
+     ],
+     [
+      0,
+      0
+     ]
+    ],
+    "thickness": 530,
+    "alignment": "right",
+    "wall_ids": [
+     "ccb24ee7-f6c1-5939-b0c4-4be9a28efa57"
+    ],
+    "height": 2380
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      11000,
+      0
+     ]
+    ],
+    "thickness": 250,
+    "alignment": "right",
+    "wall_ids": [
+     "0d212cd2-c4b9-5722-869e-ca8d7ef3b175"
+    ],
+    "height": 3000
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "points": [
+     [
+      11000,
+      0
+     ],
+     [
+      11000,
+      5400
+     ]
+    ],
+    "thickness": 575,
+    "alignment": "right",
+    "wall_ids": [
+     "8beccd7b-4ff4-508b-b08b-ac4314af5a2d"
+    ],
+    "height": 3000
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "points": [
+     [
+      11000,
+      5400
+     ],
+     [
+      10425,
+      5400
+     ]
+    ],
+    "thickness": 575,
+    "alignment": "right",
+    "wall_ids": [
+     "6d3d3e2e-8dd0-5dc2-be16-7f2f24987f16"
+    ],
+    "height": 3000
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "points": [
+     [
+      10425,
+      5400
+     ],
+     [
+      6900,
+      5400
+     ]
+    ],
+    "thickness": 180,
+    "alignment": "right",
+    "wall_ids": [
+     "70359b36-1bbb-507b-97a9-7243d7e5c5ff"
+    ],
+    "height": 3000
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "points": [
+     [
+      6900,
+      5400
+     ],
+     [
+      0,
+      5400
+     ]
+    ],
+    "thickness": 575,
+    "alignment": "right",
+    "wall_ids": [
+     "49c10cfc-e86e-586e-9ca0-bca378d3fada"
+    ],
+    "height": 3000
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "points": [
+     [
+      0,
+      5400
+     ],
+     [
+      0,
+      0
+     ]
+    ],
+    "thickness": 530,
+    "alignment": "right",
+    "wall_ids": [
+     "e67d6057-0c0b-54e7-863e-f3ccf4592fd1"
+    ],
+    "height": 3000
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      11000,
+      0
+     ]
+    ],
+    "thickness": 280,
+    "alignment": "right",
+    "wall_ids": [
+     "5522a33a-bc5c-5889-ae0c-a306593eb279"
+    ],
+    "height": 1780
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      11000,
+      0
+     ],
+     [
+      11000,
+      1500
+     ]
+    ],
+    "thickness": 575,
+    "alignment": "right",
+    "wall_ids": [
+     "47d301ab-5140-5ab9-9866-2020023ad4b5"
+    ],
+    "height": 1780
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      11000,
+      1500
+     ],
+     [
+      11000,
+      3900
+     ]
+    ],
+    "thickness": 575,
+    "alignment": "right",
+    "wall_ids": [
+     "89bba497-6612-577d-b35c-b78439499d53"
+    ],
+    "height": 2500
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      11000,
+      3900
+     ],
+     [
+      11000,
+      5400
+     ]
+    ],
+    "thickness": 575,
+    "alignment": "right",
+    "wall_ids": [
+     "969fec78-57d2-56fa-8921-307955f29218"
+    ],
+    "height": 1780
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      11000,
+      5400
+     ],
+     [
+      10430,
+      5400
+     ]
+    ],
+    "thickness": 575,
+    "alignment": "right",
+    "wall_ids": [
+     "42cbcf41-307e-5075-9e6f-db41d54619ba"
+    ],
+    "height": 1780
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      10430,
+      5400
+     ],
+     [
+      8300,
+      5400
+     ]
+    ],
+    "thickness": 285,
+    "alignment": "right",
+    "wall_ids": [
+     "b17e57bd-1ef8-54fc-a8f8-c08ce22f5990"
+    ],
+    "height": 1780
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      8300,
+      5400
+     ],
+     [
+      5735,
+      5400
+     ]
+    ],
+    "thickness": 575,
+    "alignment": "right",
+    "wall_ids": [
+     "ba27d92f-534b-5995-8fe2-ea830f62e6a7"
+    ],
+    "height": 1780
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      5735,
+      5400
+     ],
+     [
+      4535,
+      5400
+     ]
+    ],
+    "thickness": 575,
+    "alignment": "right",
+    "wall_ids": [
+     "8b210d34-a904-5038-9a1d-c8e5bd4c297f"
+    ],
+    "height": 2480
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      4535,
+      5400
+     ],
+     [
+      2565,
+      5400
+     ]
+    ],
+    "thickness": 575,
+    "alignment": "right",
+    "wall_ids": [
+     "547df01b-3805-5ddf-b677-3a2d0073fcdd"
+    ],
+    "height": 1780
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      2565,
+      5400
+     ],
+     [
+      1300,
+      5400
+     ]
+    ],
+    "thickness": 575,
+    "alignment": "right",
+    "wall_ids": [
+     "14563182-6190-5b9e-accc-f275c35ec544"
+    ],
+    "height": 2480
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      1300,
+      5400
+     ],
+     [
+      0,
+      5400
+     ]
+    ],
+    "thickness": 575,
+    "alignment": "right",
+    "wall_ids": [
+     "1530aa20-d5c2-5329-a1b8-a729f70b9f62"
+    ],
+    "height": 2480
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      0,
+      5400
+     ],
+     [
+      0,
+      4035
+     ]
+    ],
+    "thickness": 250,
+    "alignment": "right",
+    "wall_ids": [
+     "986fa7b1-4585-549c-8965-bee3ad5edfbb"
+    ],
+    "height": 1780
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      0,
+      4035
+     ],
+     [
+      0,
+      0
+     ]
+    ],
+    "thickness": 530,
+    "alignment": "right",
+    "wall_ids": [
+     "ae8504a0-b78a-5f29-9bb9-5d3e3ce3980f"
+    ],
+    "height": 1780
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "points": [
+     [
+      11000,
+      5400
+     ],
+     [
+      11000,
+      11960
+     ]
+    ],
+    "thickness": 250,
+    "alignment": "right",
+    "wall_ids": [
+     "300f87cb-393f-59fa-8e86-9304e20cfa62"
+    ],
+    "height": 2550
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "points": [
+     [
+      11000,
+      11960
+     ],
+     [
+      9010,
+      11960
+     ]
+    ],
+    "thickness": 250,
+    "alignment": "right",
+    "wall_ids": [
+     "40189daf-1909-5135-8258-b9313f5323e5"
+    ],
+    "height": 2350
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "points": [
+     [
+      9010,
+      11960
+     ],
+     [
+      9010,
+      7530
+     ]
+    ],
+    "thickness": 250,
+    "alignment": "right",
+    "wall_ids": [
+     "e9ca3dc7-9ec0-5fed-818c-30ce5af66bb7"
+    ],
+    "height": 2100
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "points": [
+     [
+      9010,
+      7530
+     ],
+     [
+      6600,
+      7530
+     ]
+    ],
+    "thickness": 235,
+    "alignment": "right",
+    "wall_ids": [
+     "c62254ef-aee1-5d19-8039-67f615edc6dd"
+    ],
+    "height": 2350
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "points": [
+     [
+      6600,
+      7530
+     ],
+     [
+      6600,
+      5400
+     ]
+    ],
+    "thickness": 250,
+    "alignment": "right",
+    "wall_ids": [
+     "5945f9b0-c92a-56fa-82f9-ec8eb96ec8e8"
+    ],
+    "height": 2400
+   }
+  },
+  {
+   "command": "window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "49c10cfc-e86e-586e-9ca0-bca378d3fada",
+    "offset": 4302,
+    "width": 1055,
+    "height": 1805,
+    "sill": 900,
+    "kind": "double",
+    "opening_id": "e33bac7a-c236-5e01-bfbd-1c52af9a6ea7"
+   }
+  },
+  {
+   "command": "window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "49c10cfc-e86e-586e-9ca0-bca378d3fada",
+    "offset": 978,
+    "width": 1065,
+    "height": 1820,
+    "sill": 900,
+    "kind": "double",
+    "opening_id": "01880745-ecd0-5b63-8a4f-dbb46d1beb58"
+   }
+  },
+  {
+   "command": "window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "8beccd7b-4ff4-508b-b08b-ac4314af5a2d",
+    "offset": 2280,
+    "width": 1050,
+    "height": 1770,
+    "sill": 900,
+    "kind": "double",
+    "opening_id": "d2bcefb8-bd34-594f-8460-87c800c9de04"
+   }
+  },
+  {
+   "command": "door.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "70359b36-1bbb-507b-97a9-7243d7e5c5ff",
+    "offset": 2215,
+    "width": 930,
+    "height": 2150,
+    "kind": "swing",
+    "opening_id": "35db34ec-db63-59e1-9926-3ee72c7ac982",
+    "hinge_side": "end",
+    "opens_to": "left"
+   }
+  },
+  {
+   "command": "window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "14563182-6190-5b9e-accc-f275c35ec544",
+    "offset": 135,
+    "width": 930,
+    "height": 1770,
+    "sill": 530,
+    "kind": "double",
+    "opening_id": "f7e62951-4734-5f4f-8343-aac65bc16fab",
+    "shutter": {
+     "kind": "roller",
+     "box": "inside",
+     "box_height": 180
+    }
+   }
+  },
+  {
+   "command": "window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "8b210d34-a904-5038-9a1d-c8e5bd4c297f",
+    "offset": 135,
+    "width": 930,
+    "height": 1770,
+    "sill": 530,
+    "kind": "double",
+    "opening_id": "636d6d65-3824-50e6-83f7-7e075bb985d3",
+    "shutter": {
+     "kind": "roller",
+     "box": "inside",
+     "box_height": 180
+    }
+   }
+  },
+  {
+   "command": "door.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "1530aa20-d5c2-5329-a1b8-a729f70b9f62",
+    "offset": 170,
+    "width": 880,
+    "height": 2110,
+    "kind": "swing",
+    "opening_id": "d666097f-00a6-5845-89c2-c0f7458cb239",
+    "hinge_side": "end",
+    "opens_to": "left"
+   }
+  },
+  {
+   "command": "window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "89bba497-6612-577d-b35c-b78439499d53",
+    "offset": 480,
+    "width": 870,
+    "height": 1890,
+    "sill": 410,
+    "kind": "double",
+    "opening_id": "66f27e65-7b1e-5b42-9b52-42e7d5b0cd77",
+    "shutter": {
+     "kind": "roller",
+     "box": "inside",
+     "box_height": 180
+    }
+   }
+  },
+  {
+   "command": "window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "c62254ef-aee1-5d19-8039-67f615edc6dd",
+    "offset": 35,
+    "width": 1080,
+    "height": 1200,
+    "sill": 950,
+    "kind": "double",
+    "opening_id": "e000802b-6139-53f0-91c7-a663cc058256"
+   }
+  },
+  {
+   "command": "door.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "c62254ef-aee1-5d19-8039-67f615edc6dd",
+    "offset": 1265,
+    "width": 830,
+    "height": 2040,
+    "kind": "swing",
+    "opening_id": "a316da5c-3014-5e0c-9e79-006541c58dbe",
+    "hinge_side": "end",
+    "opens_to": "right"
+   }
+  },
+  {
+   "command": "opening.free.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "300f87cb-393f-59fa-8e86-9304e20cfa62",
+    "offset": 4940,
+    "width": 1200,
+    "height": 2100
+   }
+  },
+  {
+   "command": "opening.free.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "e9ca3dc7-9ec0-5fed-818c-30ce5af66bb7",
+    "offset": 420,
+    "width": 1200,
+    "height": 2050
+   }
+  },
+  {
+   "command": "window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "a603122a-23fc-5822-9468-481bed479179",
+    "offset": 5090,
+    "width": 1040,
+    "height": 1000,
+    "sill": 1050,
+    "kind": "double",
+    "opening_id": "b3fbf4ea-0a94-5b03-9d83-74b77192108b"
+   }
+  },
+  {
+   "command": "project.set_info",
+   "input": {
+    "doc": "$ref:p.doc",
+    "active_phase": "new"
+   }
+  },
+  {
+   "command": "partition.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "points": [
+     [
+      7160,
+      4905
+     ],
+     [
+      7160,
+      2518
+     ]
+    ],
+    "wall_ids": [
+     "ce496124-c368-5504-9c0a-127cf026220f"
+    ]
+   }
+  },
+  {
+   "command": "partition.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "points": [
+     [
+      7160,
+      2518
+     ],
+     [
+      10500,
+      2518
+     ]
+    ],
+    "wall_ids": [
+     "845c6df3-9b63-5356-a727-21ab402af7d5"
+    ]
+   }
+  },
+  {
+   "command": "partition.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "points": [
+     [
+      2480,
+      280
+     ],
+     [
+      2480,
+      2120
+     ]
+    ],
+    "wall_ids": [
+     "a245cc1e-3615-5de7-89b4-02009b726037"
+    ]
+   }
+  },
+  {
+   "command": "partition.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "points": [
+     [
+      530,
+      2120
+     ],
+     [
+      2480,
+      2120
+     ]
+    ],
+    "wall_ids": [
+     "c28ef6b3-1881-5d3b-9890-80081e7b56de"
+    ]
+   }
+  },
+  {
+   "command": "partition.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "points": [
+     [
+      9045,
+      5400
+     ],
+     [
+      9045,
+      7295
+     ]
+    ],
+    "wall_ids": [
+     "655d4022-d70f-5451-8dd9-5b485fcf7336"
+    ],
+    "height": 2150
+   }
+  },
+  {
+   "command": "partition.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "points": [
+     [
+      9045,
+      6285
+     ],
+     [
+      10750,
+      6285
+     ]
+    ],
+    "wall_ids": [
+     "1dc9064a-4a49-58c9-9ebf-6a1d580b3421"
+    ],
+    "height": 2150
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "points": [
+     [
+      10750,
+      9353
+     ],
+     [
+      9260,
+      9353
+     ]
+    ],
+    "thickness": 250,
+    "alignment": "left",
+    "wall_ids": [
+     "b6d5084c-516b-549a-bc2c-6759b9a1deb1"
+    ],
+    "height": 2350
+   }
+  },
+  {
+   "command": "partition.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "snap": 0,
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      3634,
+      4825
+     ],
+     [
+      3634,
+      4300
+     ]
+    ],
+    "wall_ids": [
+     "2387e42d-42ba-58a1-a893-c36ec1fbd35f"
+    ],
+    "height": 2100
+   }
+  },
+  {
+   "command": "partition.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "snap": 0,
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      3634,
+      4300
+     ],
+     [
+      3634,
+      1393
+     ]
+    ],
+    "wall_ids": [
+     "aae0ad2b-d03f-5ba4-ac0d-dfcd6d52b3b5"
+    ]
+   }
+  },
+  {
+   "command": "partition.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "snap": 0,
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      6372,
+      4825
+     ],
+     [
+      6372,
+      4300
+     ]
+    ],
+    "wall_ids": [
+     "3cd7b8e5-cbb2-5fd0-8008-edbe2fb3e2fe"
+    ],
+    "height": 2100
+   }
+  },
+  {
+   "command": "partition.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "snap": 0,
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      6372,
+      4300
+     ],
+     [
+      6372,
+      1393
+     ]
+    ],
+    "wall_ids": [
+     "a6e35be7-2b9a-5004-b6c9-f9d1fad846d2"
+    ]
+   }
+  },
+  {
+   "command": "partition.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "snap": 0,
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      2453,
+      1393
+     ],
+     [
+      6372,
+      1393
+     ]
+    ],
+    "wall_ids": [
+     "e3231c46-2ae6-5835-9d07-b5464707f982"
+    ]
+   }
+  },
+  {
+   "command": "partition.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "snap": 0,
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      530,
+      2090
+     ],
+     [
+      2453,
+      2090
+     ]
+    ],
+    "wall_ids": [
+     "44ac4588-9645-5add-9913-6fb0508f3737"
+    ]
+   }
+  },
+  {
+   "command": "partition.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "snap": 0,
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      2453,
+      2090
+     ],
+     [
+      2453,
+      1393
+     ]
+    ],
+    "wall_ids": [
+     "537ded1e-2b7b-5032-88b1-4db280ffd704"
+    ]
+   }
+  },
+  {
+   "command": "partition.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "snap": 0,
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      6372,
+      1833
+     ],
+     [
+      7423,
+      1833
+     ]
+    ],
+    "wall_ids": [
+     "6caee217-535a-50f7-b7a9-efdae22eb67c"
+    ]
+   }
+  },
+  {
+   "command": "partition.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "snap": 0,
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      7423,
+      280
+     ],
+     [
+      7423,
+      800
+     ]
+    ],
+    "wall_ids": [
+     "cfab261d-e802-51e2-b61a-8f6fd61671ce"
+    ],
+    "height": 2100
+   }
+  },
+  {
+   "command": "partition.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "snap": 0,
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      7423,
+      800
+     ],
+     [
+      7423,
+      1956
+     ]
+    ],
+    "wall_ids": [
+     "d513423f-139a-577c-b6d7-2a7fc6b5ee70"
+    ]
+   }
+  },
+  {
+   "command": "partition.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "snap": 0,
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "points": [
+     [
+      7423,
+      1956
+     ],
+     [
+      10425,
+      1956
+     ]
+    ],
+    "wall_ids": [
+     "f42f2087-e24f-5c33-a86c-800cae1f8c58"
+    ]
+   }
+  },
+  {
+   "command": "door.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "a245cc1e-3615-5de7-89b4-02009b726037",
+    "offset": 895,
+    "width": 830,
+    "height": 2040,
+    "kind": "swing",
+    "opens_to": "right",
+    "hinge_side": "end"
+   }
+  },
+  {
+   "command": "door.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "845c6df3-9b63-5356-a727-21ab402af7d5",
+    "offset": 290,
+    "width": 830,
+    "height": 2040,
+    "kind": "swing",
+    "opens_to": "left"
+   }
+  },
+  {
+   "command": "door.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "655d4022-d70f-5451-8dd9-5b485fcf7336",
+    "offset": 70,
+    "width": 730,
+    "height": 2040,
+    "kind": "swing",
+    "opens_to": "left"
+   }
+  },
+  {
+   "command": "door.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "655d4022-d70f-5451-8dd9-5b485fcf7336",
+    "offset": 975,
+    "width": 830,
+    "height": 2040,
+    "kind": "swing",
+    "opens_to": "right"
+   }
+  },
+  {
+   "command": "door.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "e3231c46-2ae6-5835-9d07-b5464707f982",
+    "offset": 117,
+    "width": 830,
+    "height": 2040,
+    "kind": "swing",
+    "hinge_side": "end",
+    "opens_to": "left",
+    "opening_id": "2c348185-c981-535f-ba62-1cd19d56c72f"
+   }
+  },
+  {
+   "command": "door.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "e3231c46-2ae6-5835-9d07-b5464707f982",
+    "offset": 1353,
+    "width": 830,
+    "height": 2040,
+    "kind": "swing",
+    "opens_to": "left",
+    "opening_id": "6abd5f53-b821-5bc0-9920-279568aa2213"
+   }
+  },
+  {
+   "command": "door.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "6caee217-535a-50f7-b7a9-efdae22eb67c",
+    "offset": 113,
+    "width": 830,
+    "height": 2040,
+    "kind": "swing",
+    "opens_to": "left",
+    "opening_id": "39bbf3b0-afcf-5270-ac61-2a3293006a4c"
+   }
+  },
+  {
+   "command": "door.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "d513423f-139a-577c-b6d7-2a7fc6b5ee70",
+    "offset": 23,
+    "width": 830,
+    "height": 2040,
+    "kind": "swing",
+    "hinge_side": "end",
+    "opens_to": "right",
+    "opening_id": "6c5266b8-0009-5772-bfb7-798f6127e0d7"
+   }
+  },
+  {
+   "command": "stair.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "from_level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "to_level_id": "$ref:niv.levels.0.level_id",
+    "shape": "half",
+    "origin": [
+     2440,
+     1610
+    ],
+    "direction_deg": 180,
+    "width": 880,
+    "risers": 14,
+    "max_run": 1910,
+    "stair_id": "e7e5ef38-7b62-567b-b069-b0470025c3dc"
+   }
+  },
+  {
+   "command": "stair.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "from_level_id": "$ref:niv.levels.0.level_id",
+    "to_level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "shape": "half",
+    "origin": [
+     2440,
+     1610
+    ],
+    "direction_deg": 180,
+    "width": 880,
+    "risers": 14,
+    "max_run": 1910,
+    "stair_id": "b90918d9-8d05-53f6-96b2-9bad11da7817"
+   }
+  },
+  {
+   "command": "slab_opening.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "polygon": [
+     [
+      530,
+      280
+     ],
+     [
+      2440,
+      280
+     ],
+     [
+      2440,
+      2050
+     ],
+     [
+      530,
+      2050
+     ]
+    ],
+    "usage": "stairs"
+   }
+  },
+  {
+   "command": "slab_opening.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "polygon": [
+     [
+      530,
+      280
+     ],
+     [
+      2440,
+      280
+     ],
+     [
+      2440,
+      2050
+     ],
+     [
+      530,
+      2050
+     ]
+    ],
+    "usage": "stairs"
+   }
+  },
+  {
+   "command": "project.set_info",
+   "input": {
+    "doc": "$ref:p.doc",
+    "active_phase": "existing"
+   }
+  },
+  {
+   "command": "stair.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "from_level_id": "$ref:niv.levels.0.level_id",
+    "to_level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "shape": "straight",
+    "origin": [
+     590,
+     10770
+    ],
+    "direction_deg": 270,
+    "width": 1060,
+    "risers": 17,
+    "max_run": 4320,
+    "stair_id": "a0e0e63a-aa40-5c84-81d9-c066905ef60d"
+   }
+  },
+  {
+   "command": "slab.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "polygon": [
+     [
+      60,
+      5400
+     ],
+     [
+      1120,
+      5400
+     ],
+     [
+      1120,
+      6450
+     ],
+     [
+      60,
+      6450
+     ]
+    ],
+    "slab_id": "9c456cac-cc4e-5af4-9584-dd67573995b9"
+   }
+  },
+  {
+   "command": "project.set_info",
+   "input": {
+    "doc": "$ref:p.doc",
+    "active_phase": "new"
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "points": [
+     [
+      1120,
+      5400
+     ],
+     [
+      1120,
+      6450
+     ]
+    ],
+    "thickness": 70,
+    "alignment": "left",
+    "wall_ids": [
+     "58c8a9ea-0247-5e77-a1ea-7b50d20f802f"
+    ],
+    "height": 2700
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "points": [
+     [
+      1120,
+      6450
+     ],
+     [
+      1120,
+      7900
+     ]
+    ],
+    "thickness": 70,
+    "alignment": "left",
+    "wall_ids": [
+     "87d68f60-e270-55a1-ad6b-43f689b7b1e8"
+    ],
+    "height": 1800
+   }
+  },
+  {
+   "command": "door.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "58c8a9ea-0247-5e77-a1ea-7b50d20f802f",
+    "offset": 185,
+    "width": 730,
+    "height": 2040,
+    "kind": "swing",
+    "opens_to": "right"
+   }
+  },
+  {
+   "command": "walltype.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "walltype_id": "e5761355-66aa-57d9-a9dc-318b1d129fcd",
+    "name": "Pierre + laine 60 + plaque 13, 575 mm",
+    "layers": [
+     {
+      "material_id": "stone",
+      "thickness": 502.5,
+      "function": "structure",
+      "load_bearing": true
+     },
+     {
+      "material_id": "mineral_wool",
+      "thickness": 60,
+      "function": "insulation",
+      "load_bearing": false
+     },
+     {
+      "material_id": "plasterboard",
+      "thickness": 12.5,
+      "function": "finish",
+      "load_bearing": false
+     }
+    ]
+   }
+  },
+  {
+   "command": "walltype.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "walltype_id": "71facb67-979a-51ef-90cd-16ff5fc46564",
+    "name": "Pierre + laine 60 + plaque 13, 530 mm",
+    "layers": [
+     {
+      "material_id": "stone",
+      "thickness": 457.5,
+      "function": "structure",
+      "load_bearing": true
+     },
+     {
+      "material_id": "mineral_wool",
+      "thickness": 60,
+      "function": "insulation",
+      "load_bearing": false
+     },
+     {
+      "material_id": "plasterboard",
+      "thickness": 12.5,
+      "function": "finish",
+      "load_bearing": false
+     }
+    ]
+   }
+  },
+  {
+   "command": "walltype.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "walltype_id": "e2112ac0-b2ad-5501-8b7a-5fe0df11e0e4",
+    "name": "Pierre + laine 60 + plaque 13, 285 mm",
+    "layers": [
+     {
+      "material_id": "stone",
+      "thickness": 212.5,
+      "function": "structure",
+      "load_bearing": true
+     },
+     {
+      "material_id": "mineral_wool",
+      "thickness": 60,
+      "function": "insulation",
+      "load_bearing": false
+     },
+     {
+      "material_id": "plasterboard",
+      "thickness": 12.5,
+      "function": "finish",
+      "load_bearing": false
+     }
+    ]
+   }
+  },
+  {
+   "command": "walltype.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "walltype_id": "0e13c704-ab08-52c1-8754-4bae42a2eb08",
+    "name": "Pierre + laine 60 + plaque 13, 250 mm",
+    "layers": [
+     {
+      "material_id": "stone",
+      "thickness": 177.5,
+      "function": "structure",
+      "load_bearing": true
+     },
+     {
+      "material_id": "mineral_wool",
+      "thickness": 60,
+      "function": "insulation",
+      "load_bearing": false
+     },
+     {
+      "material_id": "plasterboard",
+      "thickness": 12.5,
+      "function": "finish",
+      "load_bearing": false
+     }
+    ]
+   }
+  },
+  {
+   "command": "wall.set_type",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_ids": [
+     "8beccd7b-4ff4-508b-b08b-ac4314af5a2d",
+     "6d3d3e2e-8dd0-5dc2-be16-7f2f24987f16",
+     "49c10cfc-e86e-586e-9ca0-bca378d3fada",
+     "47d301ab-5140-5ab9-9866-2020023ad4b5",
+     "89bba497-6612-577d-b35c-b78439499d53",
+     "969fec78-57d2-56fa-8921-307955f29218",
+     "42cbcf41-307e-5075-9e6f-db41d54619ba",
+     "ba27d92f-534b-5995-8fe2-ea830f62e6a7",
+     "8b210d34-a904-5038-9a1d-c8e5bd4c297f",
+     "547df01b-3805-5ddf-b677-3a2d0073fcdd",
+     "14563182-6190-5b9e-accc-f275c35ec544",
+     "1530aa20-d5c2-5329-a1b8-a729f70b9f62"
+    ],
+    "walltype_id": "e5761355-66aa-57d9-a9dc-318b1d129fcd"
+   }
+  },
+  {
+   "command": "wall.set_type",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_ids": [
+     "e67d6057-0c0b-54e7-863e-f3ccf4592fd1",
+     "ae8504a0-b78a-5f29-9bb9-5d3e3ce3980f"
+    ],
+    "walltype_id": "71facb67-979a-51ef-90cd-16ff5fc46564"
+   }
+  },
+  {
+   "command": "wall.set_type",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_ids": [
+     "b17e57bd-1ef8-54fc-a8f8-c08ce22f5990"
+    ],
+    "walltype_id": "e2112ac0-b2ad-5501-8b7a-5fe0df11e0e4"
+   }
+  },
+  {
+   "command": "wall.set_type",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_ids": [
+     "986fa7b1-4585-549c-8965-bee3ad5edfbb"
+    ],
+    "walltype_id": "0e13c704-ab08-52c1-8754-4bae42a2eb08"
+   }
+  },
+  {
+   "command": "project.set_info",
+   "input": {
+    "doc": "$ref:p.doc",
+    "active_phase": "existing"
+   }
+  },
+  {
+   "command": "roof.generate",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "shape": "gable",
+    "pitch_deg": 36,
+    "eave_overhang": 300,
+    "verge_overhang": 60,
+    "thickness": 280,
+    "ridge_direction_deg": 0,
+    "base_height": 1700,
+    "roof_id": "2063b935-bf80-5413-9b91-a598add08265"
+   }
+  },
+  {
+   "command": "roof.plane.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "2063b935-bf80-5413-9b91-a598add08265",
+    "plane_id": 2,
+    "eave_overhang_mm": 20
+   }
+  },
+  {
+   "command": "dormer.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "2063b935-bf80-5413-9b91-a598add08265",
+    "plane_id": 2,
+    "kind": "gable",
+    "position": [
+     690,
+     5420
+    ],
+    "width_mm": 1000,
+    "height_mm": 700,
+    "slope_deg": 36,
+    "dormer_id": "eba0738c-3b7b-5bee-be9a-3810b092149b"
+   }
+  },
+  {
+   "command": "dormer.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "2063b935-bf80-5413-9b91-a598add08265",
+    "plane_id": 2,
+    "kind": "gable",
+    "position": [
+     1965,
+     5420
+    ],
+    "width_mm": 1130,
+    "height_mm": 700,
+    "slope_deg": 36,
+    "dormer_id": "2b97900b-0610-5633-92b8-ba7a50541100"
+   }
+  },
+  {
+   "command": "dormer.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "2063b935-bf80-5413-9b91-a598add08265",
+    "plane_id": 2,
+    "kind": "gable",
+    "position": [
+     5135,
+     5420
+    ],
+    "width_mm": 1130,
+    "height_mm": 700,
+    "slope_deg": 36,
+    "dormer_id": "17229411-6bfe-501e-b28e-ff51062dc4bf"
+   }
+  },
+  {
+   "command": "level.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Toit buanderie",
+    "kind": "cellar",
+    "elevation": -236,
+    "storey_height": 10,
+    "floor_thickness": 4,
+    "level_id": "5d25bbc9-53a0-5dff-b944-f1b6b8e34961"
+   }
+  },
+  {
+   "command": "level.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Toit véranda",
+    "kind": "cellar",
+    "elevation": -220,
+    "storey_height": 10,
+    "floor_thickness": 4,
+    "level_id": "50f6713c-b49c-586f-a1d2-f4042d501921"
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "5d25bbc9-53a0-5dff-b944-f1b6b8e34961",
+    "points": [
+     [
+      9010,
+      5400
+     ],
+     [
+      11000,
+      5400
+     ]
+    ],
+    "thickness": 60,
+    "alignment": "right",
+    "wall_ids": [
+     "e12ce820-7ac5-51a8-8d17-b52c12adf847"
+    ],
+    "height": 5
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "5d25bbc9-53a0-5dff-b944-f1b6b8e34961",
+    "points": [
+     [
+      11000,
+      5400
+     ],
+     [
+      11000,
+      9603
+     ]
+    ],
+    "thickness": 60,
+    "alignment": "right",
+    "wall_ids": [
+     "4984babe-13a6-5bc6-8f67-20b66e4081fe"
+    ],
+    "height": 5
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "5d25bbc9-53a0-5dff-b944-f1b6b8e34961",
+    "points": [
+     [
+      11000,
+      9603
+     ],
+     [
+      9010,
+      9603
+     ]
+    ],
+    "thickness": 60,
+    "alignment": "right",
+    "wall_ids": [
+     "a2a8ad19-c565-568d-bd91-7bd216191b90"
+    ],
+    "height": 5
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "5d25bbc9-53a0-5dff-b944-f1b6b8e34961",
+    "points": [
+     [
+      9010,
+      9603
+     ],
+     [
+      9010,
+      5400
+     ]
+    ],
+    "thickness": 60,
+    "alignment": "right",
+    "wall_ids": [
+     "24665f04-a23d-5abf-8ddc-54cd579d217f"
+    ],
+    "height": 5
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "50f6713c-b49c-586f-a1d2-f4042d501921",
+    "points": [
+     [
+      6600,
+      5400
+     ],
+     [
+      9010,
+      5400
+     ]
+    ],
+    "thickness": 60,
+    "alignment": "right",
+    "wall_ids": [
+     "8661f589-ef7c-5b1a-b9fd-707a1f0b1d64"
+    ],
+    "height": 5
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "50f6713c-b49c-586f-a1d2-f4042d501921",
+    "points": [
+     [
+      9010,
+      5400
+     ],
+     [
+      9010,
+      7530
+     ]
+    ],
+    "thickness": 60,
+    "alignment": "right",
+    "wall_ids": [
+     "2e09c55b-f100-5077-821e-f59796f8c7da"
+    ],
+    "height": 5
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "50f6713c-b49c-586f-a1d2-f4042d501921",
+    "points": [
+     [
+      9010,
+      7530
+     ],
+     [
+      6600,
+      7530
+     ]
+    ],
+    "thickness": 60,
+    "alignment": "right",
+    "wall_ids": [
+     "937c6eb8-2363-5f66-af49-b059896a4db2"
+    ],
+    "height": 5
+   }
+  },
+  {
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "50f6713c-b49c-586f-a1d2-f4042d501921",
+    "points": [
+     [
+      6600,
+      7530
+     ],
+     [
+      6600,
+      5400
+     ]
+    ],
+    "thickness": 60,
+    "alignment": "right",
+    "wall_ids": [
+     "01c72ffa-ab4a-58a5-804e-7886998c8856"
+    ],
+    "height": 5
+   }
+  },
+  {
+   "command": "roof.generate",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "5d25bbc9-53a0-5dff-b944-f1b6b8e34961",
+    "shape": "gable",
+    "pitch_deg": 14,
+    "eave_overhang": 150,
+    "verge_overhang": 0,
+    "thickness": 120,
+    "ridge_direction_deg": 90,
+    "base_height": 2336,
+    "roof_id": "7f35504d-bb47-54e1-8f74-15db6fc8e6fd"
+   }
+  },
+  {
+   "command": "roof.edge.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "7f35504d-bb47-54e1-8f74-15db6fc8e6fd",
+    "edge_index": 1,
+    "kind": "gable"
+   }
+  },
+  {
+   "command": "roof.generate",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "50f6713c-b49c-586f-a1d2-f4042d501921",
+    "shape": "gable",
+    "pitch_deg": 6,
+    "eave_overhang": 80,
+    "verge_overhang": 0,
+    "thickness": 50,
+    "ridge_direction_deg": 0,
+    "base_height": 2570,
+    "roof_id": "18a4d150-07f9-566d-bc3d-8eb133abba1d"
+   }
+  },
+  {
+   "command": "roof.edge.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "18a4d150-07f9-566d-bc3d-8eb133abba1d",
+    "edge_index": 0,
+    "kind": "gable"
+   }
+  },
+  {
+   "command": "project.set_info",
+   "input": {
+    "doc": "$ref:p.doc",
+    "active_phase": "new"
+   }
+  },
+  {
+   "command": "material.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "material_id": "tuile_vieillie",
+    "name": "Tuile terre cuite vieillie brun rouge",
+    "family": "tile",
+    "color": "#8a5140",
+    "roughness": 0.9
+   }
+  },
+  {
+   "command": "material.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "material_id": "enduit_beige",
+    "name": "Enduit gratté beige",
+    "family": "render",
+    "color": "#e6d8bd",
+    "roughness": 0.9
+   }
+  },
+  {
+   "command": "material.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "material_id": "verre_ver",
+    "name": "Verre de véranda",
+    "family": "glass",
+    "color": "#c9dde2",
+    "roughness": 0.1
+   }
+  },
+  {
+   "command": "material.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "material_id": "porte_anthracite",
+    "name": "Porte d'entrée",
+    "family": "wood",
+    "color": "#4a4f4c",
+    "roughness": 0.9
+   }
+  },
+  {
+   "command": "material.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "material_id": "blanc_casse",
+    "name": "Peinture blanc cassé mat",
+    "family": "paint",
+    "color": "#f3efe6",
+    "roughness": 0.9
+   }
+  },
+  {
+   "command": "material.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "material_id": "pierre_apparente",
+    "name": "Pierre apparente jointoyée",
+    "family": "masonry",
+    "color": "#cdb892",
+    "roughness": 0.9
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "object",
+     "id": "2063b935-bf80-5413-9b91-a598add08265"
+    },
+    "material_id": "roof_interlocking_tile"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "object",
+     "id": "7f35504d-bb47-54e1-8f74-15db6fc8e6fd"
+    },
+    "material_id": "roof_interlocking_tile"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "object",
+     "id": "18a4d150-07f9-566d-bc3d-8eb133abba1d"
+    },
+    "material_id": "verre_ver"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "object",
+     "id": "35db34ec-db63-59e1-9926-3ee72c7ac982"
+    },
+    "material_id": "porte_anthracite"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "0d212cd2-c4b9-5722-869e-ca8d7ef3b175",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "8beccd7b-4ff4-508b-b08b-ac4314af5a2d",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "6d3d3e2e-8dd0-5dc2-be16-7f2f24987f16",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "70359b36-1bbb-507b-97a9-7243d7e5c5ff",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "49c10cfc-e86e-586e-9ca0-bca378d3fada",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "e67d6057-0c0b-54e7-863e-f3ccf4592fd1",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "300f87cb-393f-59fa-8e86-9304e20cfa62",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "40189daf-1909-5135-8258-b9313f5323e5",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "e9ca3dc7-9ec0-5fed-818c-30ce5af66bb7",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "c62254ef-aee1-5d19-8039-67f615edc6dd",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "5945f9b0-c92a-56fa-82f9-ec8eb96ec8e8",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "5522a33a-bc5c-5889-ae0c-a306593eb279",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "47d301ab-5140-5ab9-9866-2020023ad4b5",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "89bba497-6612-577d-b35c-b78439499d53",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "969fec78-57d2-56fa-8921-307955f29218",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "42cbcf41-307e-5075-9e6f-db41d54619ba",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "b17e57bd-1ef8-54fc-a8f8-c08ce22f5990",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "ba27d92f-534b-5995-8fe2-ea830f62e6a7",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "8b210d34-a904-5038-9a1d-c8e5bd4c297f",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "547df01b-3805-5ddf-b677-3a2d0073fcdd",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "14563182-6190-5b9e-accc-f275c35ec544",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "1530aa20-d5c2-5329-a1b8-a729f70b9f62",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "986fa7b1-4585-549c-8965-bee3ad5edfbb",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "ae8504a0-b78a-5f29-9bb9-5d3e3ce3980f",
+     "face": "right"
+    },
+    "material_id": "lime_render"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "0d212cd2-c4b9-5722-869e-ca8d7ef3b175",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "8beccd7b-4ff4-508b-b08b-ac4314af5a2d",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "6d3d3e2e-8dd0-5dc2-be16-7f2f24987f16",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "70359b36-1bbb-507b-97a9-7243d7e5c5ff",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "49c10cfc-e86e-586e-9ca0-bca378d3fada",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "e67d6057-0c0b-54e7-863e-f3ccf4592fd1",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "300f87cb-393f-59fa-8e86-9304e20cfa62",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "40189daf-1909-5135-8258-b9313f5323e5",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "e9ca3dc7-9ec0-5fed-818c-30ce5af66bb7",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "c62254ef-aee1-5d19-8039-67f615edc6dd",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "5945f9b0-c92a-56fa-82f9-ec8eb96ec8e8",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "5522a33a-bc5c-5889-ae0c-a306593eb279",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "47d301ab-5140-5ab9-9866-2020023ad4b5",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "89bba497-6612-577d-b35c-b78439499d53",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "969fec78-57d2-56fa-8921-307955f29218",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "42cbcf41-307e-5075-9e6f-db41d54619ba",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "b17e57bd-1ef8-54fc-a8f8-c08ce22f5990",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "ba27d92f-534b-5995-8fe2-ea830f62e6a7",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "8b210d34-a904-5038-9a1d-c8e5bd4c297f",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "547df01b-3805-5ddf-b677-3a2d0073fcdd",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "14563182-6190-5b9e-accc-f275c35ec544",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "1530aa20-d5c2-5329-a1b8-a729f70b9f62",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "986fa7b1-4585-549c-8965-bee3ad5edfbb",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "material.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "target": {
+     "kind": "face",
+     "id": "ae8504a0-b78a-5f29-9bb9-5d3e3ce3980f",
+     "face": "left"
+    },
+    "material_id": "blanc_casse"
+   }
+  },
+  {
+   "command": "wall.finish_zone.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "segments": [
+     {
+      "wall_id": "0d212cd2-c4b9-5722-869e-ca8d7ef3b175",
+      "side": "left",
+      "start": 2540,
+      "end": 7825
+     }
+    ],
+    "bottom": 0,
+    "top": 2800,
+    "material_id": "pierre_apparente"
+   }
+  },
+  {
+   "command": "wall.finish_zone.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "segments": [
+     {
+      "wall_id": "5522a33a-bc5c-5889-ae0c-a306593eb279",
+      "side": "left",
+      "start": 2540,
+      "end": 7380
+     }
+    ],
+    "bottom": 0,
+    "top": 1780,
+    "material_id": "pierre_apparente"
+   }
+  },
+  {
+   "id": "pieces-cave",
+   "command": "room.list",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6"
+   }
+  },
+  {
+   "id": "pieces-rdc",
+   "command": "room.list",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id"
+   }
+  },
+  {
+   "id": "pieces-r1",
+   "command": "room.list",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf"
+   }
+  },
+  {
+   "command": "room.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces-cave.rooms.0.room_id",
+    "name": "Pièce aménageable",
+    "usage": "storage"
+   }
+  },
+  {
+   "command": "room.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces-cave.rooms.2.room_id",
+    "name": "Escalier",
+    "usage": "hallway"
+   }
+  },
+  {
+   "command": "room.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces-cave.rooms.1.room_id",
+    "name": "Local technique",
+    "usage": "technical_room"
+   }
+  },
+  {
+   "command": "room.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces-rdc.rooms.0.room_id",
+    "name": "Séjour, salle à manger, cuisine",
+    "usage": "living"
+   }
+  },
+  {
+   "command": "room.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces-rdc.rooms.2.room_id",
+    "name": "Véranda",
+    "usage": "veranda"
+   }
+  },
+  {
+   "command": "room.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces-rdc.rooms.3.room_id",
+    "name": "WC",
+    "usage": "wc"
+   }
+  },
+  {
+   "command": "room.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces-rdc.rooms.1.room_id",
+    "name": "Buanderie",
+    "usage": "laundry"
+   }
+  },
+  {
+   "command": "room.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces-rdc.rooms.4.room_id",
+    "name": "Passage",
+    "usage": "storage"
+   }
+  },
+  {
+   "command": "room.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces-r1.rooms.3.room_id",
+    "name": "Couloir",
+    "usage": "hallway"
+   }
+  },
+  {
+   "command": "room.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces-r1.rooms.2.room_id",
+    "name": "Chambre 1",
+    "usage": "bedroom"
+   }
+  },
+  {
+   "command": "room.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces-r1.rooms.1.room_id",
+    "name": "Chambre 2",
+    "usage": "bedroom"
+   }
+  },
+  {
+   "command": "room.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces-r1.rooms.0.room_id",
+    "name": "Chambre parentale",
+    "usage": "bedroom"
+   }
+  },
+  {
+   "command": "room.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces-r1.rooms.4.room_id",
+    "name": "Salle d'eau",
+    "usage": "shower_room"
+   }
+  },
+  {
+   "command": "ceiling.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces-r1.rooms.3.room_id",
+    "max_height": 2500,
+    "planes": [
+     {
+      "low_height": 1780,
+      "low_line": [
+       [
+        0,
+        280
+       ],
+       [
+        11000,
+        280
+       ]
+      ],
+      "slope_deg": 36
+     },
+     {
+      "low_height": 1780,
+      "low_line": [
+       [
+        11000,
+        4825
+       ],
+       [
+        0,
+        4825
+       ]
+      ],
+      "slope_deg": 36
+     }
+    ]
+   }
+  },
+  {
+   "command": "ceiling.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces-r1.rooms.2.room_id",
+    "max_height": 2500,
+    "planes": [
+     {
+      "low_height": 1780,
+      "low_line": [
+       [
+        0,
+        280
+       ],
+       [
+        11000,
+        280
+       ]
+      ],
+      "slope_deg": 36
+     },
+     {
+      "low_height": 1780,
+      "low_line": [
+       [
+        11000,
+        4825
+       ],
+       [
+        0,
+        4825
+       ]
+      ],
+      "slope_deg": 36
+     }
+    ]
+   }
+  },
+  {
+   "command": "ceiling.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces-r1.rooms.1.room_id",
+    "max_height": 2500,
+    "planes": [
+     {
+      "low_height": 1780,
+      "low_line": [
+       [
+        0,
+        280
+       ],
+       [
+        11000,
+        280
+       ]
+      ],
+      "slope_deg": 36
+     },
+     {
+      "low_height": 1780,
+      "low_line": [
+       [
+        11000,
+        4825
+       ],
+       [
+        0,
+        4825
+       ]
+      ],
+      "slope_deg": 36
+     }
+    ]
+   }
+  },
+  {
+   "command": "ceiling.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces-r1.rooms.0.room_id",
+    "max_height": 2500,
+    "planes": [
+     {
+      "low_height": 1780,
+      "low_line": [
+       [
+        0,
+        280
+       ],
+       [
+        11000,
+        280
+       ]
+      ],
+      "slope_deg": 36
+     },
+     {
+      "low_height": 1780,
+      "low_line": [
+       [
+        11000,
+        4825
+       ],
+       [
+        0,
+        4825
+       ]
+      ],
+      "slope_deg": 36
+     }
+    ]
+   }
+  },
+  {
+   "command": "ceiling.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces-r1.rooms.4.room_id",
+    "max_height": 2500,
+    "planes": [
+     {
+      "low_height": 1780,
+      "low_line": [
+       [
+        0,
+        280
+       ],
+       [
+        11000,
+        280
+       ]
+      ],
+      "slope_deg": 36
+     },
+     {
+      "low_height": 1780,
+      "low_line": [
+       [
+        11000,
+        4825
+       ],
+       [
+        0,
+        4825
+       ]
+      ],
+      "slope_deg": 36
+     }
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "tv-stand",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     715,
+     3950
+    ],
+    "rotation_deg": -90,
+    "scale": [
+     0.9375,
+     0.7778,
+     1
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "sofa-3",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     3600,
+     3750
+    ],
+    "rotation_deg": 90,
+    "scale": [
+     0.9524,
+     1.0,
+     1
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "coffee-table",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     2450,
+     3750
+    ],
+    "rotation_deg": 90,
+    "scale": [
+     0.75,
+     0.8333,
+     1
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "dining-table-6",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     5850,
+     3200
+    ],
+    "rotation_deg": 0,
+    "scale": [
+     1.0,
+     1.0,
+     1
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "chair",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     5250,
+     2620
+    ],
+    "rotation_deg": 0
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "chair",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     5850,
+     2620
+    ],
+    "rotation_deg": 0
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "chair",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     6450,
+     2620
+    ],
+    "rotation_deg": 0
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "chair",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     5250,
+     3780
+    ],
+    "rotation_deg": 180
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "chair",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     5850,
+     3780
+    ],
+    "rotation_deg": 180
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "chair",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     6450,
+     3780
+    ],
+    "rotation_deg": 180
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "sideboard",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     5350,
+     470
+    ],
+    "rotation_deg": 0,
+    "scale": [
+     0.8889,
+     0.8889,
+     1
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "high-table",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     8125,
+     1000
+    ],
+    "rotation_deg": 90,
+    "scale": [
+     1.25,
+     1.3333,
+     0.8571
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "bar-stool",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     7560,
+     640
+    ],
+    "rotation_deg": -90
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "bar-stool",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     7560,
+     1360
+    ],
+    "rotation_deg": -90
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "bar-stool",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     8690,
+     640
+    ],
+    "rotation_deg": 90
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "bar-stool",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     8690,
+     1360
+    ],
+    "rotation_deg": 90
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "washing-machine",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     10425,
+     8560
+    ],
+    "rotation_deg": 90,
+    "scale": [
+     1.0,
+     1.0744,
+     1
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "dryer",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     10425,
+     7900
+    ],
+    "rotation_deg": 90,
+    "scale": [
+     1.0,
+     1.0833,
+     1
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "laundry-sink",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     10450,
+     7020
+    ],
+    "rotation_deg": 90,
+    "scale": [
+     1.0,
+     1.2,
+     1
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "bins",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     10005,
+     9975
+    ],
+    "rotation_deg": 0,
+    "scale": [
+     1.0167,
+     0.9867,
+     1
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "bed-queen",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "point": [
+     9250,
+     4105
+    ],
+    "rotation_deg": 180,
+    "scale": [
+     1.0,
+     0.9524,
+     1
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "nightstand",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "point": [
+     10245,
+     4910
+    ],
+    "rotation_deg": 180,
+    "scale": [
+     0.7778,
+     0.95,
+     1
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "nightstand",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "point": [
+     8230,
+     4605
+    ],
+    "rotation_deg": 180,
+    "scale": [
+     0.8889,
+     1.025,
+     1
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "dressing",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "point": [
+     6720,
+     3780
+    ],
+    "rotation_deg": -90,
+    "scale": [
+     1.0,
+     1.0,
+     0.8696
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "tv-stand",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "point": [
+     9250,
+     2200
+    ],
+    "rotation_deg": 0,
+    "scale": [
+     0.75,
+     0.8889,
+     1
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "bed-queen",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "point": [
+     5325,
+     3440
+    ],
+    "rotation_deg": 90,
+    "scale": [
+     1.0,
+     0.9524,
+     1
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "nightstand",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "point": [
+     6137,
+     2350
+    ],
+    "rotation_deg": 90,
+    "scale": [
+     1.1111,
+     0.9375,
+     1
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "nightstand",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "point": [
+     6137,
+     4540
+    ],
+    "rotation_deg": 90,
+    "scale": [
+     1.1111,
+     0.9375,
+     1
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "wardrobe-2",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "point": [
+     5647,
+     1740
+    ],
+    "rotation_deg": 0,
+    "scale": [
+     1.355,
+     1.0,
+     0.9524
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "bed-double",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "point": [
+     2630,
+     3630
+    ],
+    "rotation_deg": 90,
+    "scale": [
+     1.0,
+     0.95,
+     1
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "nightstand",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "point": [
+     3390,
+     4570
+    ],
+    "rotation_deg": 90,
+    "scale": [
+     0.8889,
+     0.95,
+     1
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "nightstand",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "point": [
+     3390,
+     2695
+    ],
+    "rotation_deg": 90,
+    "scale": [
+     0.8667,
+     0.95,
+     1
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "wardrobe-2",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "point": [
+     1150,
+     2440
+    ],
+    "rotation_deg": 0,
+    "scale": [
+     1.2,
+     1.0,
+     0.9524
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "storage-unit",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "point": [
+     7695,
+     465
+    ],
+    "rotation_deg": 0,
+    "scale": [
+     0.5625,
+     0.875,
+     1
+    ]
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "aircon-indoor",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     9050,
+     5100
+    ],
+    "rotation_deg": 180,
+    "scale": [
+     1.2222,
+     1.0,
+     1
+    ],
+    "elevation": 2350,
+    "wall_id": "70359b36-1bbb-507b-97a9-7243d7e5c5ff"
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "aircon-indoor",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "point": [
+     2985,
+     1553
+    ],
+    "rotation_deg": 0,
+    "scale": [
+     0.9444,
+     1.0,
+     1
+    ],
+    "elevation": 2100,
+    "wall_id": "e3231c46-2ae6-5835-9d07-b5464707f982"
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "aircon-indoor",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "point": [
+     4221,
+     1553
+    ],
+    "rotation_deg": 0,
+    "scale": [
+     0.9444,
+     1.0,
+     1
+    ],
+    "elevation": 2100,
+    "wall_id": "e3231c46-2ae6-5835-9d07-b5464707f982"
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "aircon-indoor",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "point": [
+     6900,
+     1993
+    ],
+    "rotation_deg": 0,
+    "scale": [
+     0.9444,
+     1.0,
+     1
+    ],
+    "elevation": 2100,
+    "wall_id": "6caee217-535a-50f7-b7a9-efdae22eb67c"
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "heat-pump-outdoor",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     10005,
+     9885
+    ],
+    "rotation_deg": 0,
+    "scale": [
+     0.915,
+     0.9037,
+     0.875
+    ],
+    "elevation": 1600
+   }
+  },
+  {
+   "command": "library.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "item_id": "heat-pump-outdoor",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     8755,
+     8950
+    ],
+    "rotation_deg": 90,
+    "scale": [
+     0.8,
+     0.7037,
+     0.6875
+    ],
+    "elevation": 100
+   }
+  },
+  {
+   "command": "kitchen.run.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "8beccd7b-4ff4-508b-b08b-ac4314af5a2d",
+    "side": "left",
+    "from": 910,
+    "to": 1310,
+    "kind": "base",
+    "run_id": "5bb3625b-d6dc-5c08-8210-0f7f45d6d716",
+    "preferred_widths": [
+     400
+    ],
+    "cabinet_ids": [
+     "b764b1d6-7512-59d7-8f61-663a7be13387"
+    ]
+   }
+  },
+  {
+   "command": "kitchen.run.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "8beccd7b-4ff4-508b-b08b-ac4314af5a2d",
+    "side": "left",
+    "from": 1310,
+    "to": 1710,
+    "kind": "base",
+    "run_id": "f1a4b13d-8312-5a64-9d2a-19beba34f73d",
+    "preferred_widths": [
+     400
+    ],
+    "cabinet_ids": [
+     "8c3e1077-09fa-579b-be83-c8254c8151ea"
+    ]
+   }
+  },
+  {
+   "command": "kitchen.run.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "8beccd7b-4ff4-508b-b08b-ac4314af5a2d",
+    "side": "left",
+    "from": 1710,
+    "to": 2510,
+    "kind": "base",
+    "run_id": "cb8d0fb7-e086-5859-9df4-bea88e1472a2",
+    "preferred_widths": [
+     800
+    ],
+    "cabinet_ids": [
+     "2204d39a-85a0-56d7-a2f9-8c32f1f18a30"
+    ]
+   }
+  },
+  {
+   "command": "kitchen.run.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "8beccd7b-4ff4-508b-b08b-ac4314af5a2d",
+    "side": "left",
+    "from": 3110,
+    "to": 3710,
+    "kind": "base",
+    "run_id": "a2d5f0ea-9276-5524-b728-4dde726548c0",
+    "preferred_widths": [
+     600
+    ],
+    "cabinet_ids": [
+     "aa5aea64-4600-5617-b806-84b340f8844d"
+    ]
+   }
+  },
+  {
+   "command": "kitchen.run.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "8beccd7b-4ff4-508b-b08b-ac4314af5a2d",
+    "side": "left",
+    "from": 3710,
+    "to": 4310,
+    "kind": "base",
+    "run_id": "fb66f673-5e2f-577e-9d16-ddc202fd0234",
+    "preferred_widths": [
+     600
+    ],
+    "cabinet_ids": [
+     "d3a2944c-da8d-5d80-a827-0c34feedde1b"
+    ]
+   }
+  },
+  {
+   "command": "kitchen.run.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "8beccd7b-4ff4-508b-b08b-ac4314af5a2d",
+    "side": "left",
+    "from": 4310,
+    "to": 5210,
+    "kind": "base",
+    "run_id": "8e92d7b1-9e71-545c-a0d4-d093d47f15d4",
+    "preferred_widths": [
+     900
+    ],
+    "cabinet_ids": [
+     "e26be756-9ffb-5511-a560-7f4c08921645"
+    ]
+   }
+  },
+  {
+   "command": "kitchen.worktop.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "cabinet_ids": [
+     "b764b1d6-7512-59d7-8f61-663a7be13387",
+     "8c3e1077-09fa-579b-be83-c8254c8151ea",
+     "2204d39a-85a0-56d7-a2f9-8c32f1f18a30"
+    ],
+    "side_overhangs": [
+     0,
+     600
+    ],
+    "worktop_id": "ccff6b24-0a0e-5783-a382-a38626dc03da"
+   }
+  },
+  {
+   "command": "kitchen.worktop.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "cabinet_ids": [
+     "aa5aea64-4600-5617-b806-84b340f8844d",
+     "d3a2944c-da8d-5d80-a827-0c34feedde1b",
+     "e26be756-9ffb-5511-a560-7f4c08921645"
+    ],
+    "worktop_id": "bab1cb2b-7af2-53e6-9376-6f95855b9421"
+   }
+  },
+  {
+   "command": "kitchen.appliance.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "kind": "sink",
+    "worktop_id": "ccff6b24-0a0e-5783-a382-a38626dc03da",
+    "point": [
+     10125,
+     2110
+    ]
+   }
+  },
+  {
+   "command": "kitchen.appliance.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "kind": "dishwasher",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     10125,
+     2810
+    ],
+    "rotation_deg": 90
+   }
+  },
+  {
+   "command": "kitchen.appliance.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "kind": "hob",
+    "worktop_id": "bab1cb2b-7af2-53e6-9376-6f95855b9421",
+    "point": [
+     10125,
+     4010
+    ]
+   }
+  },
+  {
+   "command": "kitchen.appliance.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "kind": "oven",
+    "host_cabinet_id": "d3a2944c-da8d-5d80-a827-0c34feedde1b"
+   }
+  },
+  {
+   "command": "kitchen.appliance.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "kind": "hood",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     10125,
+     4010
+    ],
+    "rotation_deg": 90
+   }
+  },
+  {
+   "command": "kitchen.appliance.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "kind": "fridge",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     10100,
+     610
+    ],
+    "rotation_deg": 90
+   }
+  },
+  {
+   "command": "plumb.fixture.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "shower_tray",
+    "point": [
+     9820,
+     1465
+    ],
+    "fixture_id": "9ff9b445-4995-5b2a-8c38-e5e002f0f220",
+    "width": 1200,
+    "depth": 900,
+    "rotation_deg": 180
+   }
+  },
+  {
+   "command": "plumb.fixture.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "washbasin",
+    "point": [
+     8550,
+     520
+    ],
+    "fixture_id": "3e4433a3-ea36-5c89-8eb3-c18488516c86",
+    "width": 800,
+    "depth": 470
+   }
+  },
+  {
+   "command": "plumb.fixture.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "wall_hung_wc",
+    "point": [
+     10145,
+     640
+    ],
+    "fixture_id": "7190ab58-69e1-5ba4-8515-e755a86f26d0",
+    "rotation_deg": 90
+   }
+  },
+  {
+   "command": "plumb.fixture.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "wall_hung_wc",
+    "point": [
+     10480,
+     5835
+    ],
+    "fixture_id": "dc68425f-ddf6-57f5-bab6-2d1259692e07",
+    "rotation_deg": 90
+   }
+  },
+  {
+   "command": "plumb.fixture.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "washbasin",
+    "point": [
+     9680,
+     5505
+    ],
+    "fixture_id": "7fdaf2b6-e611-5000-ae79-6257b4e2f2cb",
+    "width": 360,
+    "depth": 190
+   }
+  },
+  {
+   "command": "plumb.fixture.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "washing_machine",
+    "point": [
+     10425,
+     8560
+    ],
+    "fixture_id": "bf47ffda-0e28-5b15-b1b4-573da409a2d7",
+    "rotation_deg": 90
+   }
+  },
+  {
+   "command": "plumb.fixture.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "kind": "water_heater",
+    "point": [
+     9550,
+     4640
+    ],
+    "fixture_id": "0cc119c6-a939-5b22-87a6-5152162fbc87",
+    "rotation_deg": 180
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "network": "waste",
+    "points": [
+     [
+      10050,
+      640,
+      180
+     ],
+     [
+      10050,
+      640,
+      -40
+     ],
+     [
+      10240,
+      640,
+      -50
+     ],
+     [
+      10240,
+      965,
+      -60
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "network": "waste",
+    "points": [
+     [
+      8550,
+      330,
+      450
+     ],
+     [
+      8550,
+      330,
+      60
+     ],
+     [
+      10240,
+      330,
+      26
+     ],
+     [
+      10240,
+      965,
+      13
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "network": "waste",
+    "points": [
+     [
+      9750,
+      1460,
+      0
+     ],
+     [
+      9750,
+      1460,
+      -45
+     ],
+     [
+      10240,
+      1300,
+      -55
+     ],
+     [
+      10240,
+      965,
+      -62
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "network": "waste",
+    "points": [
+     [
+      10240,
+      965,
+      2300
+     ],
+     [
+      10240,
+      965,
+      -250
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "network": "waste",
+    "points": [
+     [
+      10240,
+      965,
+      2750
+     ],
+     [
+      10240,
+      965,
+      2620
+     ],
+     [
+      10240,
+      1410,
+      2600
+     ],
+     [
+      10240,
+      1410,
+      -300
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "network": "waste",
+    "points": [
+     [
+      10050,
+      2110,
+      450
+     ],
+     [
+      10050,
+      2110,
+      420
+     ],
+     [
+      10240,
+      2110,
+      416
+     ],
+     [
+      10240,
+      1410,
+      402
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "network": "waste",
+    "points": [
+     [
+      10050,
+      2810,
+      450
+     ],
+     [
+      10050,
+      2810,
+      436
+     ],
+     [
+      10240,
+      2810,
+      432
+     ],
+     [
+      10240,
+      2110,
+      416
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "network": "waste",
+    "points": [
+     [
+      10240,
+      1410,
+      2080
+     ],
+     [
+      10240,
+      1410,
+      2050
+     ],
+     [
+      10240,
+      4740,
+      1970
+     ],
+     [
+      10240,
+      4740,
+      100
+     ],
+     [
+      10950,
+      4740,
+      85
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "network": "waste",
+    "points": [
+     [
+      9550,
+      4300,
+      850
+     ],
+     [
+      9550,
+      4020,
+      300
+     ],
+     [
+      10240,
+      4020,
+      285
+     ],
+     [
+      10240,
+      4740,
+      270
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "network": "waste",
+    "points": [
+     [
+      10700,
+      8560,
+      550
+     ],
+     [
+      10550,
+      8560,
+      160
+     ],
+     [
+      10550,
+      5835,
+      105
+     ],
+     [
+      10550,
+      5050,
+      90
+     ],
+     [
+      10550,
+      5050,
+      -100
+     ],
+     [
+      10240,
+      4740,
+      -450
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "network": "waste",
+    "points": [
+     [
+      10450,
+      7020,
+      400
+     ],
+     [
+      10450,
+      7020,
+      135
+     ],
+     [
+      10550,
+      7020,
+      130
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "network": "waste",
+    "points": [
+     [
+      10480,
+      5835,
+      180
+     ],
+     [
+      10550,
+      5835,
+      110
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "network": "waste",
+    "points": [
+     [
+      9680,
+      5460,
+      450
+     ],
+     [
+      9680,
+      5460,
+      120
+     ],
+     [
+      10550,
+      5460,
+      98
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "network": "cold",
+    "points": [
+     [
+      10990,
+      3760,
+      1200
+     ],
+     [
+      10430,
+      3760,
+      1200
+     ],
+     [
+      10430,
+      3760,
+      1740
+     ],
+     [
+      10430,
+      1460,
+      1740
+     ],
+     [
+      10430,
+      1460,
+      2380
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "network": "cold",
+    "points": [
+     [
+      10430,
+      3760,
+      1740
+     ],
+     [
+      10430,
+      4850,
+      1740
+     ],
+     [
+      10430,
+      4850,
+      2380
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "network": "cold",
+    "points": [
+     [
+      10430,
+      4160,
+      1740
+     ],
+     [
+      9620,
+      4160,
+      1740
+     ],
+     [
+      9620,
+      4600,
+      1740
+     ],
+     [
+      9620,
+      4600,
+      850
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "network": "hot",
+    "points": [
+     [
+      9500,
+      4600,
+      850
+     ],
+     [
+      9500,
+      4600,
+      760
+     ],
+     [
+      10350,
+      4600,
+      760
+     ],
+     [
+      10350,
+      4600,
+      1820
+     ],
+     [
+      10350,
+      1390,
+      1820
+     ],
+     [
+      10350,
+      1390,
+      2380
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "network": "hot",
+    "points": [
+     [
+      10350,
+      4600,
+      1820
+     ],
+     [
+      10350,
+      4850,
+      1820
+     ],
+     [
+      10350,
+      4850,
+      2380
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "network": "cold",
+    "points": [
+     [
+      10430,
+      1460,
+      0
+     ],
+     [
+      10400,
+      1460,
+      560
+     ],
+     [
+      10400,
+      2810,
+      560
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "network": "cold",
+    "points": [
+     [
+      10400,
+      2110,
+      560
+     ],
+     [
+      10180,
+      2110,
+      560
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "network": "cold",
+    "points": [
+     [
+      10400,
+      1460,
+      560
+     ],
+     [
+      10400,
+      1460,
+      2700
+     ],
+     [
+      10400,
+      1010,
+      2700
+     ],
+     [
+      10400,
+      1010,
+      2900
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "network": "cold",
+    "points": [
+     [
+      10400,
+      1460,
+      300
+     ],
+     [
+      10400,
+      700,
+      300
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "network": "hot",
+    "points": [
+     [
+      10350,
+      1390,
+      0
+     ],
+     [
+      10330,
+      1390,
+      500
+     ],
+     [
+      10330,
+      2050,
+      500
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "network": "hot",
+    "points": [
+     [
+      10330,
+      1390,
+      500
+     ],
+     [
+      10330,
+      1390,
+      2650
+     ],
+     [
+      10330,
+      945,
+      2650
+     ],
+     [
+      10330,
+      945,
+      2900
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "network": "cold",
+    "points": [
+     [
+      10430,
+      4850,
+      0
+     ],
+     [
+      10430,
+      4850,
+      -100
+     ],
+     [
+      10690,
+      5150,
+      -100
+     ],
+     [
+      10690,
+      5150,
+      250
+     ],
+     [
+      10690,
+      8420,
+      250
+     ],
+     [
+      10690,
+      8420,
+      700
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "network": "cold",
+    "points": [
+     [
+      10690,
+      5835,
+      250
+     ],
+     [
+      10690,
+      5835,
+      900
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "network": "cold",
+    "points": [
+     [
+      10690,
+      5600,
+      250
+     ],
+     [
+      9660,
+      5600,
+      250
+     ],
+     [
+      9660,
+      5520,
+      550
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "network": "hot",
+    "points": [
+     [
+      10350,
+      4850,
+      0
+     ],
+     [
+      10350,
+      4850,
+      -100
+     ],
+     [
+      10620,
+      5150,
+      -100
+     ],
+     [
+      10620,
+      5150,
+      200
+     ],
+     [
+      10620,
+      7020,
+      200
+     ],
+     [
+      10620,
+      7020,
+      700
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "network": "hot",
+    "points": [
+     [
+      10620,
+      5520,
+      200
+     ],
+     [
+      9740,
+      5520,
+      200
+     ],
+     [
+      9740,
+      5520,
+      550
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "network": "cold",
+    "points": [
+     [
+      10390,
+      1010,
+      -100
+     ],
+     [
+      10390,
+      1010,
+      1050
+     ],
+     [
+      10390,
+      1500,
+      1050
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "network": "cold",
+    "points": [
+     [
+      10390,
+      1010,
+      100
+     ],
+     [
+      10390,
+      360,
+      100
+     ],
+     [
+      8620,
+      360,
+      100
+     ],
+     [
+      8620,
+      360,
+      550
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "network": "cold",
+    "points": [
+     [
+      10390,
+      640,
+      100
+     ],
+     [
+      10390,
+      640,
+      900
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "network": "hot",
+    "points": [
+     [
+      10330,
+      945,
+      -100
+     ],
+     [
+      10330,
+      945,
+      1100
+     ],
+     [
+      10330,
+      1420,
+      1100
+     ]
+    ]
+   }
+  },
+  {
+   "command": "plumb.pipe.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "network": "hot",
+    "points": [
+     [
+      10330,
+      945,
+      170
+     ],
+     [
+      10330,
+      420,
+      170
+     ],
+     [
+      8480,
+      420,
+      170
+     ],
+     [
+      8480,
+      420,
+      550
+     ]
+    ]
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "kind": "waterproof_light",
+    "point": [
+     3600,
+     3700
+    ],
+    "device_id": "a46d1c3a-4276-57e2-9c83-a5261c57f086"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "kind": "waterproof_light",
+    "point": [
+     5600,
+     1400
+    ],
+    "device_id": "9fef72f7-d6a8-544f-99f1-c251f9639d30"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "kind": "waterproof_light",
+    "point": [
+     8900,
+     3200
+    ],
+    "device_id": "0cfb3531-1334-5c02-9020-b717788bd5a0"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "kind": "waterproof_light",
+    "point": [
+     1000,
+     1600
+    ],
+    "device_id": "82154740-89a7-5491-8e3d-2f886d3e6101"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "ceiling_light",
+    "point": [
+     2450,
+     3450
+    ],
+    "device_id": "9371c6b7-64cc-5deb-b7eb-335dd19c76e4"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "ceiling_light",
+    "point": [
+     5850,
+     3200
+    ],
+    "device_id": "63767312-dd1a-5a20-b2b5-0cad76bae38b"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "ceiling_light",
+    "point": [
+     9250,
+     3300
+    ],
+    "device_id": "078ca261-a99c-566a-a012-fe745050c93b"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "ceiling_light",
+    "point": [
+     8125,
+     1400
+    ],
+    "device_id": "8bdb9f62-a190-5cbf-8f63-3378fea2f71f"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "ceiling_light",
+    "point": [
+     10200,
+     2950
+    ],
+    "device_id": "044f098d-6efe-5496-a33b-81de29377967"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "ceiling_light",
+    "point": [
+     7750,
+     6350
+    ],
+    "device_id": "215be338-e002-5b25-a00a-32aea8bc1b47"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "wall_light",
+    "point": [
+     8000,
+     7550
+    ],
+    "device_id": "a67b33c9-6694-5a67-9437-bee28e44cce1"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "wall_light",
+    "point": [
+     3730,
+     5420
+    ],
+    "device_id": "483907d6-a233-5d22-92de-476007516f12"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "waterproof_light",
+    "point": [
+     9950,
+     7900
+    ],
+    "device_id": "2e700444-b696-5754-aa27-3a160aeb4215"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "waterproof_light",
+    "point": [
+     9950,
+     5950
+    ],
+    "device_id": "f9d143fa-3d3b-5b47-976e-b46b4258bf62"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "waterproof_light",
+    "point": [
+     9420,
+     10220
+    ],
+    "device_id": "fd51b76c-c429-5dbd-ad15-34e9c3db2cb0"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "waterproof_light",
+    "point": [
+     590,
+     5750
+    ],
+    "device_id": "3d46b170-2c8f-53a0-a5fe-1ec311c9d0ed"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "ceiling_light",
+    "point": [
+     1000,
+     1600
+    ],
+    "device_id": "1aef45af-d3e1-52da-ad89-569f503efef6"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "waterproof_light",
+    "point": [
+     1350,
+     8400
+    ],
+    "device_id": "b0f01645-de6e-533e-88be-6943e781c653"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "ceiling_light",
+    "point": [
+     2000,
+     3750
+    ],
+    "device_id": "7243d190-593d-5a8f-a5fe-367ed30f0849"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "ceiling_light",
+    "point": [
+     4900,
+     3100
+    ],
+    "device_id": "ee100a76-360e-508d-a38f-cd77116a19f9"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "ceiling_light",
+    "point": [
+     7800,
+     3600
+    ],
+    "device_id": "9057a538-eaab-56f6-a549-a53bfc5fa69d"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "ceiling_light",
+    "point": [
+     3900,
+     950
+    ],
+    "device_id": "6f9af508-f1a3-5604-aba7-1f7b1d3e372c"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "ceiling_light",
+    "point": [
+     6300,
+     950
+    ],
+    "device_id": "956af424-14bc-5478-82fa-c4acb846cad3"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "waterproof_light",
+    "point": [
+     8600,
+     1350
+    ],
+    "device_id": "fe0856ef-efe4-5e1a-94fb-fcc14491a84e"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "wall_light",
+    "point": [
+     8550,
+     300
+    ],
+    "device_id": "527de1e1-dfc6-55e5-b4ed-706ca2c33e01"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "ceiling_light",
+    "point": [
+     1000,
+     750
+    ],
+    "device_id": "7d8921a7-e200-5187-9aa9-f661253568b6"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "wall_light",
+    "point": [
+     1300,
+     5420
+    ],
+    "device_id": "7d9d314b-c700-5b25-b133-35619fc46ed5"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "kind": "switch",
+    "point": [
+     2516,
+     1070
+    ],
+    "device_id": "535ca467-95d9-53c4-8735-7b66f2e57655"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "kind": "switch",
+    "point": [
+     8450,
+     2554
+    ],
+    "device_id": "a9ce90f8-d642-5880-830e-34e52a0bc32a"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "kind": "waterproof_socket",
+    "point": [
+     2516,
+     840
+    ],
+    "device_id": "20eea930-b6db-517f-bd71-0ee5f097ba5c",
+    "quantity": 2,
+    "height": 1100
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "kind": "waterproof_socket",
+    "point": [
+     1450,
+     2157
+    ],
+    "device_id": "c65b4df5-267b-54e2-aecb-d72299bd878c",
+    "quantity": 2,
+    "height": 1100
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "kind": "waterproof_socket",
+    "point": [
+     7124,
+     3050
+    ],
+    "device_id": "e0c36221-39ec-5e8d-8906-8482bc4f8b04",
+    "quantity": 2,
+    "height": 1100
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "kind": "waterproof_socket",
+    "point": [
+     7124,
+     4300
+    ],
+    "device_id": "b3f235bc-4de2-5030-a5ce-a124da653882",
+    "quantity": 2,
+    "height": 1100
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "kind": "rj45",
+    "point": [
+     7020,
+     3750
+    ],
+    "device_id": "482aa9e4-4d91-5349-a6b1-d9da67fe870b"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "kind": "waterproof_socket",
+    "point": [
+     9550,
+     2481
+    ],
+    "device_id": "96211b63-d50b-5906-b316-4fea1ee0104a",
+    "quantity": 2,
+    "height": 1100
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "kind": "waterproof_socket",
+    "point": [
+     7196,
+     3450
+    ],
+    "device_id": "c51111c3-529b-588e-89e7-3621bdcc39bd",
+    "quantity": 2,
+    "height": 1100
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "kind": "water_heater",
+    "point": [
+     9750,
+     4900
+    ],
+    "device_id": "0a2ff1d8-3656-5507-9e5e-84f746fd65a2"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "two_way_switch",
+    "point": [
+     9440,
+     5220
+    ],
+    "device_id": "46ab4fb4-f6f4-5ca8-9561-fff0a1ba5d14"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "two_way_switch",
+    "point": [
+     530,
+     2450
+    ],
+    "device_id": "641940cb-fb7f-511d-a00c-d920fbbbe94f"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "double_switch",
+    "point": [
+     10425,
+     3430
+    ],
+    "device_id": "919de1ac-2948-515c-94a8-661028e61a59"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "switch",
+    "point": [
+     9320,
+     6248
+    ],
+    "device_id": "fc919fa5-89e7-548a-8975-f837f9721a70"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "socket",
+    "point": [
+     530,
+     3720
+    ],
+    "device_id": "9398049f-385f-5545-999b-a2dcedf19791",
+    "quantity": 4
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "rj45",
+    "point": [
+     630,
+     4120
+    ],
+    "device_id": "6f2bf3eb-1309-587e-b9ac-0fb8aa6a3292"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "tv_socket",
+    "point": [
+     530,
+     4400
+    ],
+    "device_id": "6dd0d945-cf82-5ac5-ab55-45996a4b71db",
+    "height": 1100
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "socket",
+    "point": [
+     530,
+     2720
+    ],
+    "device_id": "1f1dd556-6ef2-5b18-8dd6-365e7154ace5",
+    "quantity": 2
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "socket",
+    "point": [
+     4250,
+     4825
+    ],
+    "device_id": "0cfbf2d9-d0a8-578e-9d5c-90d50ed77c29",
+    "quantity": 2
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "socket",
+    "point": [
+     6080,
+     4825
+    ],
+    "device_id": "cfc095fc-9525-5d8f-b4ae-b5236a22362a",
+    "quantity": 2
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "socket",
+    "point": [
+     6350,
+     250
+    ],
+    "device_id": "5bbd7dbf-5616-5d21-bad2-007ac515af56",
+    "quantity": 2
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "socket",
+    "point": [
+     9700,
+     5220
+    ],
+    "device_id": "d9d8367e-4a9e-593e-b6f3-d3deb66b3777",
+    "quantity": 2
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "socket",
+    "point": [
+     8125,
+     250
+    ],
+    "device_id": "a9f973b4-d655-5081-b502-0f52a4de7798",
+    "quantity": 2
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "socket",
+    "point": [
+     10425,
+     600
+    ],
+    "device_id": "0fb2f1c0-8623-5c07-826e-6f9a127e05f5"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "socket",
+    "point": [
+     10425,
+     1120
+    ],
+    "device_id": "0c58a8f6-27c1-5492-98c2-733a9f6240b2",
+    "quantity": 2,
+    "height": 1100
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "socket",
+    "point": [
+     10425,
+     1600
+    ],
+    "device_id": "3de48708-394a-5f60-a584-6b4a044a2f44",
+    "quantity": 2,
+    "height": 1100
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "dishwasher",
+    "point": [
+     10425,
+     2810
+    ],
+    "device_id": "02fae7c7-d815-5244-8717-7f5af55e25bd"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "socket",
+    "point": [
+     10425,
+     3630
+    ],
+    "device_id": "9d1ec321-9f9b-5e63-bf9c-178589ef0cbe",
+    "quantity": 2,
+    "height": 1100
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "hob",
+    "point": [
+     10425,
+     3880
+    ],
+    "device_id": "5162fc17-7421-5ede-b35c-e8d55a9eaa6f"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "oven",
+    "point": [
+     10425,
+     4140
+    ],
+    "device_id": "c9570923-d7dd-5412-a216-a04d9df9982b"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "socket",
+    "point": [
+     10425,
+     4420
+    ],
+    "device_id": "117c8e9e-cb43-5f6f-b035-281d86c1a016",
+    "quantity": 2,
+    "height": 1100
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "socket",
+    "point": [
+     10425,
+     4700
+    ],
+    "device_id": "7f9be6c1-cf66-5488-b223-6d31ff522e95",
+    "quantity": 2,
+    "height": 1100
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "washing_machine",
+    "point": [
+     10750,
+     8560
+    ],
+    "device_id": "f0be89ce-5b7b-5eab-bcb5-38a7d071baf0"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "dryer",
+    "point": [
+     10750,
+     7750
+    ],
+    "device_id": "fae25743-8f7e-58b3-8201-a44131138c72"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "socket",
+    "point": [
+     9750,
+     6322
+    ],
+    "device_id": "4e7b6ebd-8d6c-5e4d-8c1d-8aba2b4e3b25",
+    "quantity": 2
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "socket",
+    "point": [
+     6850,
+     6000
+    ],
+    "device_id": "ae087f66-8e25-5820-9fbf-53b58f753a09",
+    "quantity": 2
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "waterproof_socket",
+    "point": [
+     3150,
+     5400
+    ],
+    "device_id": "e0922966-5903-5ec0-902b-2d55aa8648ef",
+    "quantity": 2
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "smoke_detector",
+    "point": [
+     3100,
+     1750
+    ],
+    "device_id": "0bccfa41-2b81-537d-89bb-0a8988a35cb4"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "shutter_control",
+    "point": [
+     2620,
+     4825
+    ],
+    "device_id": "27d87bfe-607c-591c-962f-910820e994f4"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "shutter_control",
+    "point": [
+     5760,
+     4825
+    ],
+    "device_id": "1fbc271e-2f24-53d9-90d4-8fa1ae95b592"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "shutter_control",
+    "point": [
+     10425,
+     3020
+    ],
+    "device_id": "56059d6e-1f24-5680-bd40-e230988831df"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "two_way_switch",
+    "point": [
+     3620,
+     1356
+    ],
+    "device_id": "5e382ed7-eed1-592d-ac4f-a6e4be9df33e"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "two_way_switch",
+    "point": [
+     7386,
+     600
+    ],
+    "device_id": "802e6491-c5e9-5630-a894-1716e48adaa1"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "two_way_switch",
+    "point": [
+     2490,
+     1720
+    ],
+    "device_id": "3176645c-1f70-54ac-83c8-460e58ccd98d"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "two_way_switch",
+    "point": [
+     3597,
+     2520
+    ],
+    "device_id": "dbb5f810-56cf-5405-a65d-260dc57d0c0c"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "two_way_switch",
+    "point": [
+     4800,
+     1430
+    ],
+    "device_id": "860f87de-aa50-54ac-b71d-c49990a33228"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "two_way_switch",
+    "point": [
+     6336,
+     2520
+    ],
+    "device_id": "18177b39-20b7-5aaa-9dd0-c274b9a83d48"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "two_way_switch",
+    "point": [
+     7620,
+     1992
+    ],
+    "device_id": "8b11c522-06be-5311-ba0d-4693ed5156d3"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "two_way_switch",
+    "point": [
+     10425,
+     4360
+    ],
+    "device_id": "1738c9d8-09d3-5521-958a-1f6093d3b3d2"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "double_switch",
+    "point": [
+     7460,
+     700
+    ],
+    "device_id": "fb69b6a4-d17c-540b-9e1e-a5caed4e91d0"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "socket",
+    "point": [
+     3597,
+     2860
+    ],
+    "device_id": "d4ef7124-3c59-5be2-bdf3-76890743d254",
+    "quantity": 2
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "socket",
+    "point": [
+     3597,
+     4550
+    ],
+    "device_id": "69fa18cc-4dbd-5d1d-9d4c-41bd0e6218cd",
+    "quantity": 2
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "socket",
+    "point": [
+     2120,
+     2126
+    ],
+    "device_id": "acb0c8b2-5405-50ee-8717-612f090f6295",
+    "quantity": 2
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "rj45",
+    "point": [
+     1880,
+     2220
+    ],
+    "device_id": "ffef985e-4a8f-58e9-80a7-e7c4c8a05d1e"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "socket",
+    "point": [
+     6336,
+     2200
+    ],
+    "device_id": "5a5b762b-edbd-5b34-9b2c-315b35486fa2",
+    "quantity": 2
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "socket",
+    "point": [
+     6336,
+     4520
+    ],
+    "device_id": "d30e7a3f-3188-5ec9-bd3b-90dc06bb658d",
+    "quantity": 2
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "socket",
+    "point": [
+     3670,
+     3500
+    ],
+    "device_id": "3073c445-ddbe-5718-8311-c9a436b01c08",
+    "quantity": 2
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "rj45",
+    "point": [
+     3774,
+     3150
+    ],
+    "device_id": "c6804e2c-9738-59e6-b30f-c77af342ea3c"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "socket",
+    "point": [
+     10425,
+     4660
+    ],
+    "device_id": "628f7d0f-2480-5d7d-8cc7-f4689d9be50f",
+    "quantity": 2
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "socket",
+    "point": [
+     8140,
+     4825
+    ],
+    "device_id": "06ddaa7b-b1ff-5901-907c-ed4b85f26659",
+    "quantity": 2
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "socket",
+    "point": [
+     9450,
+     1992
+    ],
+    "device_id": "2a8fa2e8-b7ff-529a-89b0-9fc3b3e370e3",
+    "quantity": 4
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "rj45",
+    "point": [
+     8980,
+     2096
+    ],
+    "device_id": "e94fe6ac-fdd8-546b-b551-ee44ee2bfaef"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "tv_socket",
+    "point": [
+     9800,
+     1992
+    ],
+    "device_id": "9f6c8bed-ae82-50bf-9a3a-c4c0c7733497",
+    "height": 900
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "socket",
+    "point": [
+     7980,
+     1992
+    ],
+    "device_id": "7dcd5c66-ad0a-53e7-add4-a7a03396036f",
+    "quantity": 2
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "socket",
+    "point": [
+     5100,
+     1356
+    ],
+    "device_id": "769dda51-68e8-5032-9bd4-ba0d17628764",
+    "quantity": 2
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "socket",
+    "point": [
+     7460,
+     420
+    ],
+    "device_id": "ce49b122-810c-5922-bfdb-09dabad295f5",
+    "quantity": 2
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "heating_outlet",
+    "point": [
+     8600,
+     1920
+    ],
+    "device_id": "0169e62f-a58e-5d89-9563-0f3d392ff8e8"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "smoke_detector",
+    "point": [
+     3000,
+     620
+    ],
+    "device_id": "98f43e11-c345-5631-9264-2f0e15acac8d"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "ventilation",
+    "point": [
+     8550,
+     3050
+    ],
+    "device_id": "f1db6036-276e-5d5e-8640-9584816aec2b"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "cable_outlet",
+    "point": [
+     10200,
+     9620
+    ],
+    "device_id": "f6a1bfea-217f-5d22-9d40-9df7af2452a4",
+    "height": 1800
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "cable_outlet",
+    "point": [
+     9000,
+     8950
+    ],
+    "device_id": "cc05ad07-56a5-542d-b51e-83817e7faa8e",
+    "height": 400
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "ventilation",
+    "point": [
+     9950,
+     8950
+    ],
+    "device_id": "3d90e4b2-5bdd-5071-8731-322e83b0251b"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "ventilation",
+    "point": [
+     9620,
+     6080
+    ],
+    "device_id": "9613f9c7-101d-5220-9fb3-2d1a83421937"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "ventilation",
+    "point": [
+     9600,
+     4300
+    ],
+    "device_id": "6c2f5f66-0e41-50ec-af58-12412d4940a6"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "kind": "ventilation",
+    "point": [
+     8950,
+     1250
+    ],
+    "device_id": "433df47d-80f5-575d-abd3-fcca8c834d25"
+   }
+  },
+  {
+   "command": "elec.link",
+   "input": {
+    "doc": "$ref:p.doc",
+    "control_id": "535ca467-95d9-53c4-8735-7b66f2e57655",
+    "target_ids": [
+     "a46d1c3a-4276-57e2-9c83-a5261c57f086",
+     "9fef72f7-d6a8-544f-99f1-c251f9639d30"
+    ]
+   }
+  },
+  {
+   "command": "elec.link",
+   "input": {
+    "doc": "$ref:p.doc",
+    "control_id": "a9ce90f8-d642-5880-830e-34e52a0bc32a",
+    "target_ids": [
+     "0cfb3531-1334-5c02-9020-b717788bd5a0"
+    ]
+   }
+  },
+  {
+   "command": "elec.link",
+   "input": {
+    "doc": "$ref:p.doc",
+    "control_id": "46ab4fb4-f6f4-5ca8-9561-fff0a1ba5d14",
+    "target_ids": [
+     "9371c6b7-64cc-5deb-b7eb-335dd19c76e4",
+     "63767312-dd1a-5a20-b2b5-0cad76bae38b",
+     "078ca261-a99c-566a-a012-fe745050c93b",
+     "a67b33c9-6694-5a67-9437-bee28e44cce1",
+     "483907d6-a233-5d22-92de-476007516f12"
+    ]
+   }
+  },
+  {
+   "command": "elec.link",
+   "input": {
+    "doc": "$ref:p.doc",
+    "control_id": "641940cb-fb7f-511d-a00c-d920fbbbe94f",
+    "target_ids": [
+     "9371c6b7-64cc-5deb-b7eb-335dd19c76e4"
+    ]
+   }
+  },
+  {
+   "command": "elec.link",
+   "input": {
+    "doc": "$ref:p.doc",
+    "control_id": "919de1ac-2948-515c-94a8-661028e61a59",
+    "target_ids": [
+     "044f098d-6efe-5496-a33b-81de29377967",
+     "8bdb9f62-a190-5cbf-8f63-3378fea2f71f"
+    ]
+   }
+  },
+  {
+   "command": "elec.link",
+   "input": {
+    "doc": "$ref:p.doc",
+    "control_id": "fc919fa5-89e7-548a-8975-f837f9721a70",
+    "target_ids": [
+     "f9d143fa-3d3b-5b47-976e-b46b4258bf62"
+    ]
+   }
+  },
+  {
+   "command": "elec.link",
+   "input": {
+    "doc": "$ref:p.doc",
+    "control_id": "5e382ed7-eed1-592d-ac4f-a6e4be9df33e",
+    "target_ids": [
+     "6f9af508-f1a3-5604-aba7-1f7b1d3e372c",
+     "956af424-14bc-5478-82fa-c4acb846cad3"
+    ]
+   }
+  },
+  {
+   "command": "elec.link",
+   "input": {
+    "doc": "$ref:p.doc",
+    "control_id": "802e6491-c5e9-5630-a894-1716e48adaa1",
+    "target_ids": [
+     "6f9af508-f1a3-5604-aba7-1f7b1d3e372c",
+     "956af424-14bc-5478-82fa-c4acb846cad3"
+    ]
+   }
+  },
+  {
+   "command": "elec.link",
+   "input": {
+    "doc": "$ref:p.doc",
+    "control_id": "3176645c-1f70-54ac-83c8-460e58ccd98d",
+    "target_ids": [
+     "7243d190-593d-5a8f-a5fe-367ed30f0849"
+    ]
+   }
+  },
+  {
+   "command": "elec.link",
+   "input": {
+    "doc": "$ref:p.doc",
+    "control_id": "dbb5f810-56cf-5405-a65d-260dc57d0c0c",
+    "target_ids": [
+     "7243d190-593d-5a8f-a5fe-367ed30f0849"
+    ]
+   }
+  },
+  {
+   "command": "elec.link",
+   "input": {
+    "doc": "$ref:p.doc",
+    "control_id": "860f87de-aa50-54ac-b71d-c49990a33228",
+    "target_ids": [
+     "ee100a76-360e-508d-a38f-cd77116a19f9"
+    ]
+   }
+  },
+  {
+   "command": "elec.link",
+   "input": {
+    "doc": "$ref:p.doc",
+    "control_id": "18177b39-20b7-5aaa-9dd0-c274b9a83d48",
+    "target_ids": [
+     "ee100a76-360e-508d-a38f-cd77116a19f9"
+    ]
+   }
+  },
+  {
+   "command": "elec.link",
+   "input": {
+    "doc": "$ref:p.doc",
+    "control_id": "8b11c522-06be-5311-ba0d-4693ed5156d3",
+    "target_ids": [
+     "9057a538-eaab-56f6-a549-a53bfc5fa69d"
+    ]
+   }
+  },
+  {
+   "command": "elec.link",
+   "input": {
+    "doc": "$ref:p.doc",
+    "control_id": "1738c9d8-09d3-5521-958a-1f6093d3b3d2",
+    "target_ids": [
+     "9057a538-eaab-56f6-a549-a53bfc5fa69d"
+    ]
+   }
+  },
+  {
+   "command": "elec.link",
+   "input": {
+    "doc": "$ref:p.doc",
+    "control_id": "fb69b6a4-d17c-540b-9e1e-a5caed4e91d0",
+    "target_ids": [
+     "fe0856ef-efe4-5e1a-94fb-fcc14491a84e",
+     "527de1e1-dfc6-55e5-b4ed-706ca2c33e01"
+    ]
+   }
+  },
+  {
+   "command": "elec.panel.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "point": [
+     6580,
+     4700
+    ],
+    "rows": 4,
+    "name": "Tableau principal",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "distribution_board",
+    "point": [
+     6580,
+     4825
+    ],
+    "device_id": "c154368f-5c12-58de-be5a-8c3ba1071dd2"
+   }
+  },
+  {
+   "command": "elec.panel.add_device",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "kind": "rcd",
+    "rcd_type": "A",
+    "equipment_id": "4c2017c0-be98-539a-ae30-328b3dba0661"
+   }
+  },
+  {
+   "command": "elec.panel.add_device",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "kind": "rcd",
+    "rcd_type": "AC",
+    "equipment_id": "d0e771a4-1379-5593-897e-7cb53831d9f8"
+   }
+  },
+  {
+   "command": "elec.panel.add_device",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "kind": "rcd",
+    "rcd_type": "A",
+    "equipment_id": "a8d47f71-b4ee-520f-9d6d-7e71fa8902e7"
+   }
+  },
+  {
+   "command": "elec.panel.add_device",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "kind": "rcd",
+    "rcd_type": "A",
+    "equipment_id": "f38d4fda-1912-5c9e-86f4-5b7ff22fd7cf"
+   }
+  },
+  {
+   "command": "elec.panel.add_device",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "kind": "rcd",
+    "rcd_type": "AC",
+    "equipment_id": "1a7e6f93-deff-5bcc-8622-6b6b3cd2e797"
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "lighting",
+    "circuit_id": "7c6ce05e-ec62-5bf7-80e7-74290b7b46fb",
+    "rcd_id": "4c2017c0-be98-539a-ae30-328b3dba0661",
+    "label": "Éclairage cave"
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "7c6ce05e-ec62-5bf7-80e7-74290b7b46fb",
+    "device_ids": [
+     "a46d1c3a-4276-57e2-9c83-a5261c57f086",
+     "9fef72f7-d6a8-544f-99f1-c251f9639d30",
+     "0cfb3531-1334-5c02-9020-b717788bd5a0",
+     "82154740-89a7-5491-8e3d-2f886d3e6101"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "sockets",
+    "circuit_id": "bc1cd45e-d300-5419-a862-2abc54ed8c7a",
+    "rcd_id": "4c2017c0-be98-539a-ae30-328b3dba0661",
+    "label": "Prises cave"
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "bc1cd45e-d300-5419-a862-2abc54ed8c7a",
+    "device_ids": [
+     "20eea930-b6db-517f-bd71-0ee5f097ba5c",
+     "c65b4df5-267b-54e2-aecb-d72299bd878c",
+     "e0c36221-39ec-5e8d-8906-8482bc4f8b04",
+     "b3f235bc-4de2-5030-a5ce-a124da653882",
+     "96211b63-d50b-5906-b316-4fea1ee0104a",
+     "c51111c3-529b-588e-89e7-3621bdcc39bd"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "water_heater",
+    "circuit_id": "04792cf6-26b6-513c-8f9c-cc82f8c621a2",
+    "rcd_id": "4c2017c0-be98-539a-ae30-328b3dba0661",
+    "label": "Ballon"
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "04792cf6-26b6-513c-8f9c-cc82f8c621a2",
+    "device_ids": [
+     "0a2ff1d8-3656-5507-9e5e-84f746fd65a2"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "lighting",
+    "circuit_id": "69ee75f2-2305-5007-8a5e-34d3d066082f",
+    "rcd_id": "d0e771a4-1379-5593-897e-7cb53831d9f8",
+    "label": "Éclairage séjour"
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "69ee75f2-2305-5007-8a5e-34d3d066082f",
+    "device_ids": [
+     "9371c6b7-64cc-5deb-b7eb-335dd19c76e4",
+     "63767312-dd1a-5a20-b2b5-0cad76bae38b",
+     "078ca261-a99c-566a-a012-fe745050c93b",
+     "8bdb9f62-a190-5cbf-8f63-3378fea2f71f",
+     "044f098d-6efe-5496-a33b-81de29377967",
+     "1aef45af-d3e1-52da-ad89-569f503efef6"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "lighting",
+    "circuit_id": "00bf8e3a-1d2b-5b51-9997-9072a5c0da86",
+    "rcd_id": "4c2017c0-be98-539a-ae30-328b3dba0661",
+    "label": "Éclairage annexe"
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "00bf8e3a-1d2b-5b51-9997-9072a5c0da86",
+    "device_ids": [
+     "215be338-e002-5b25-a00a-32aea8bc1b47",
+     "a67b33c9-6694-5a67-9437-bee28e44cce1",
+     "2e700444-b696-5754-aa27-3a160aeb4215",
+     "f9d143fa-3d3b-5b47-976e-b46b4258bf62",
+     "fd51b76c-c429-5dbd-ad15-34e9c3db2cb0"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "lighting",
+    "circuit_id": "a104d1ba-774a-5f70-9960-b5b31f943523",
+    "rcd_id": "4c2017c0-be98-539a-ae30-328b3dba0661",
+    "label": "Éclairage cour"
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "a104d1ba-774a-5f70-9960-b5b31f943523",
+    "device_ids": [
+     "483907d6-a233-5d22-92de-476007516f12",
+     "3d46b170-2c8f-53a0-a5fe-1ec311c9d0ed",
+     "b0f01645-de6e-533e-88be-6943e781c653",
+     "7d9d314b-c700-5b25-b133-35619fc46ed5"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "sockets",
+    "circuit_id": "e93fe850-a40a-57f6-8596-4a300be86ea5",
+    "rcd_id": "d0e771a4-1379-5593-897e-7cb53831d9f8",
+    "label": "Prises séjour"
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "e93fe850-a40a-57f6-8596-4a300be86ea5",
+    "device_ids": [
+     "9398049f-385f-5545-999b-a2dcedf19791",
+     "1f1dd556-6ef2-5b18-8dd6-365e7154ace5",
+     "0cfbf2d9-d0a8-578e-9d5c-90d50ed77c29",
+     "cfc095fc-9525-5d8f-b4ae-b5236a22362a"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "sockets",
+    "circuit_id": "1e1a5857-7767-52e7-ac82-f9fa96d8313f",
+    "rcd_id": "d0e771a4-1379-5593-897e-7cb53831d9f8",
+    "label": "Prises repas, cuisine"
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "1e1a5857-7767-52e7-ac82-f9fa96d8313f",
+    "device_ids": [
+     "5bbd7dbf-5616-5d21-bad2-007ac515af56",
+     "d9d8367e-4a9e-593e-b6f3-d3deb66b3777",
+     "a9f973b4-d655-5081-b502-0f52a4de7798"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "worktop_sockets",
+    "circuit_id": "39d3fa56-415a-5218-b27c-b326953b71f1",
+    "rcd_id": "a8d47f71-b4ee-520f-9d6d-7e71fa8902e7",
+    "label": "Plan de travail"
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "39d3fa56-415a-5218-b27c-b326953b71f1",
+    "device_ids": [
+     "0c58a8f6-27c1-5492-98c2-733a9f6240b2",
+     "3de48708-394a-5f60-a584-6b4a044a2f44"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "worktop_sockets",
+    "circuit_id": "2d680166-934e-508d-890f-817f48654955",
+    "rcd_id": "f38d4fda-1912-5c9e-86f4-5b7ff22fd7cf",
+    "label": "Plan de travail, cuisson"
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "2d680166-934e-508d-890f-817f48654955",
+    "device_ids": [
+     "9d1ec321-9f9b-5e63-bf9c-178589ef0cbe",
+     "117c8e9e-cb43-5f6f-b035-281d86c1a016",
+     "7f9be6c1-cf66-5488-b223-6d31ff522e95"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "sockets",
+    "circuit_id": "6a0c6269-f738-5fc5-a214-a4ee7dc73de7",
+    "rcd_id": "4c2017c0-be98-539a-ae30-328b3dba0661",
+    "label": "Prises annexe, cour"
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "6a0c6269-f738-5fc5-a214-a4ee7dc73de7",
+    "device_ids": [
+     "4e7b6ebd-8d6c-5e4d-8c1d-8aba2b4e3b25",
+     "ae087f66-8e25-5820-9fbf-53b58f753a09",
+     "e0922966-5903-5ec0-902b-2d55aa8648ef"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "other",
+    "circuit_id": "72890d88-db5f-58d8-8960-3b3b68ecc84f",
+    "rcd_id": "a8d47f71-b4ee-520f-9d6d-7e71fa8902e7",
+    "label": "Réfrigérateur",
+    "section_mm2": 2.5,
+    "breaker_a": 20
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "72890d88-db5f-58d8-8960-3b3b68ecc84f",
+    "device_ids": [
+     "0fb2f1c0-8623-5c07-826e-6f9a127e05f5"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "cooking",
+    "circuit_id": "9a7d1758-77de-529a-95a3-87d5220ebebd",
+    "rcd_id": "a8d47f71-b4ee-520f-9d6d-7e71fa8902e7",
+    "label": "Plaque"
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "9a7d1758-77de-529a-95a3-87d5220ebebd",
+    "device_ids": [
+     "5162fc17-7421-5ede-b35c-e8d55a9eaa6f"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "oven",
+    "circuit_id": "f61a509f-cddf-52ab-8415-8cdd3b383011",
+    "rcd_id": "f38d4fda-1912-5c9e-86f4-5b7ff22fd7cf",
+    "label": "Four, hotte"
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "f61a509f-cddf-52ab-8415-8cdd3b383011",
+    "device_ids": [
+     "c9570923-d7dd-5412-a216-a04d9df9982b"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "dishwasher",
+    "circuit_id": "a0a48c2d-e2d8-5d76-8675-3cd9f236a1d7",
+    "rcd_id": "f38d4fda-1912-5c9e-86f4-5b7ff22fd7cf",
+    "label": "Lave-vaisselle"
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "a0a48c2d-e2d8-5d76-8675-3cd9f236a1d7",
+    "device_ids": [
+     "02fae7c7-d815-5244-8717-7f5af55e25bd"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "washing_machine",
+    "circuit_id": "75533930-b82a-548a-be76-221f8366aac9",
+    "rcd_id": "a8d47f71-b4ee-520f-9d6d-7e71fa8902e7",
+    "label": "Lave-linge"
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "75533930-b82a-548a-be76-221f8366aac9",
+    "device_ids": [
+     "f0be89ce-5b7b-5eab-bcb5-38a7d071baf0"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "dryer",
+    "circuit_id": "18c0f36b-266c-53e4-abd7-116e72eff5b4",
+    "rcd_id": "f38d4fda-1912-5c9e-86f4-5b7ff22fd7cf",
+    "label": "Sèche-linge"
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "18c0f36b-266c-53e4-abd7-116e72eff5b4",
+    "device_ids": [
+     "fae25743-8f7e-58b3-8201-a44131138c72"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "lighting",
+    "circuit_id": "4475df8f-954a-55cd-92cb-8983f9caa7d6",
+    "rcd_id": "f38d4fda-1912-5c9e-86f4-5b7ff22fd7cf",
+    "label": "Éclairage étage"
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "4475df8f-954a-55cd-92cb-8983f9caa7d6",
+    "device_ids": [
+     "7243d190-593d-5a8f-a5fe-367ed30f0849",
+     "ee100a76-360e-508d-a38f-cd77116a19f9",
+     "9057a538-eaab-56f6-a549-a53bfc5fa69d",
+     "6f9af508-f1a3-5604-aba7-1f7b1d3e372c",
+     "956af424-14bc-5478-82fa-c4acb846cad3",
+     "fe0856ef-efe4-5e1a-94fb-fcc14491a84e",
+     "527de1e1-dfc6-55e5-b4ed-706ca2c33e01",
+     "7d8921a7-e200-5187-9aa9-f661253568b6"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "sockets",
+    "circuit_id": "2710a984-32c9-5d60-b0ec-724ffa0ff55d",
+    "rcd_id": "d0e771a4-1379-5593-897e-7cb53831d9f8",
+    "label": "Prises chambres 1 et 2"
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "2710a984-32c9-5d60-b0ec-724ffa0ff55d",
+    "device_ids": [
+     "d4ef7124-3c59-5be2-bdf3-76890743d254",
+     "69fa18cc-4dbd-5d1d-9d4c-41bd0e6218cd",
+     "acb0c8b2-5405-50ee-8717-612f090f6295",
+     "5a5b762b-edbd-5b34-9b2c-315b35486fa2",
+     "d30e7a3f-3188-5ec9-bd3b-90dc06bb658d",
+     "3073c445-ddbe-5718-8311-c9a436b01c08"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "sockets",
+    "circuit_id": "c2386b5f-dc5e-5428-b736-bef92857bd6d",
+    "rcd_id": "f38d4fda-1912-5c9e-86f4-5b7ff22fd7cf",
+    "label": "Prises parentale"
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "c2386b5f-dc5e-5428-b736-bef92857bd6d",
+    "device_ids": [
+     "628f7d0f-2480-5d7d-8cc7-f4689d9be50f",
+     "06ddaa7b-b1ff-5901-907c-ed4b85f26659",
+     "2a8fa2e8-b7ff-529a-89b0-9fc3b3e370e3",
+     "7dcd5c66-ad0a-53e7-add4-a7a03396036f"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "sockets",
+    "circuit_id": "81e3d0ff-7502-5832-9e6b-cca70ba8c7b5",
+    "rcd_id": "1a7e6f93-deff-5bcc-8622-6b6b3cd2e797",
+    "label": "Prises couloir, eau"
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "81e3d0ff-7502-5832-9e6b-cca70ba8c7b5",
+    "device_ids": [
+     "769dda51-68e8-5032-9bd4-ba0d17628764",
+     "ce49b122-810c-5922-bfdb-09dabad295f5"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "heating",
+    "circuit_id": "179cbb27-a6ad-508f-a95e-c62052bd2faf",
+    "rcd_id": "1a7e6f93-deff-5bcc-8622-6b6b3cd2e797",
+    "label": "Sèche-serviettes",
+    "section_mm2": 2.5,
+    "breaker_a": 16
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "179cbb27-a6ad-508f-a95e-c62052bd2faf",
+    "device_ids": [
+     "0169e62f-a58e-5d89-9563-0f3d392ff8e8"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "shutters",
+    "circuit_id": "061e99cd-bab7-53e9-ab87-0210f9f8eee2",
+    "rcd_id": "1a7e6f93-deff-5bcc-8622-6b6b3cd2e797",
+    "label": "Volets",
+    "section_mm2": 1.5,
+    "breaker_a": 16
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "061e99cd-bab7-53e9-ab87-0210f9f8eee2",
+    "device_ids": [
+     "27d87bfe-607c-591c-962f-910820e994f4",
+     "1fbc271e-2f24-53d9-90d4-8fa1ae95b592",
+     "56059d6e-1f24-5680-bd40-e230988831df"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "other",
+    "circuit_id": "c80a29e1-5494-524a-88b9-1b2273563114",
+    "rcd_id": "1a7e6f93-deff-5bcc-8622-6b6b3cd2e797",
+    "label": "Clim des chambres",
+    "section_mm2": 2.5,
+    "breaker_a": 20
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "c80a29e1-5494-524a-88b9-1b2273563114",
+    "device_ids": [
+     "f6a1bfea-217f-5d22-9d40-9df7af2452a4"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "other",
+    "circuit_id": "cea1ee84-a019-5510-bdc7-9946d34e822d",
+    "rcd_id": "a8d47f71-b4ee-520f-9d6d-7e71fa8902e7",
+    "label": "Clim du bas",
+    "section_mm2": 2.5,
+    "breaker_a": 16
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "cea1ee84-a019-5510-bdc7-9946d34e822d",
+    "device_ids": [
+     "cc05ad07-56a5-542d-b51e-83817e7faa8e"
+    ]
+   }
+  },
+  {
+   "command": "elec.circuit.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "panel_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "usage": "ventilation",
+    "circuit_id": "8dd4cf74-2053-559c-9624-b845e774edbf",
+    "rcd_id": "d0e771a4-1379-5593-897e-7cb53831d9f8",
+    "label": "VMC",
+    "section_mm2": 1.5,
+    "breaker_a": 2
+   }
+  },
+  {
+   "command": "elec.circuit.assign",
+   "input": {
+    "doc": "$ref:p.doc",
+    "circuit_id": "8dd4cf74-2053-559c-9624-b845e774edbf",
+    "device_ids": [
+     "f1db6036-276e-5d5e-8640-9584816aec2b",
+     "3d90e4b2-5bdd-5071-8731-322e83b0251b",
+     "9613f9c7-101d-5220-9fb3-2d1a83421937",
+     "6c2f5f66-0e41-50ec-af58-12412d4940a6",
+     "433df47d-80f5-575d-abd3-fcca8c834d25"
+    ]
+   }
+  },
+  {
+   "command": "site.feature.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "kind": "access",
+    "position": [
+     11000,
+     10940
+    ],
+    "props": {
+     "rotation_deg": 180,
+     "label": "Accès rue"
+    }
+   }
+  },
+  {
+   "command": "site.feature.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "kind": "water",
+    "points": [
+     [
+      12500,
+      3760
+     ],
+     [
+      11000,
+      3760
+     ]
+    ],
+    "feature_id": "3457220d-5418-5e86-9e07-1c0f9a125deb",
+    "props": {
+     "label": "Eau"
+    }
+   }
+  },
+  {
+   "command": "site.feature.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "kind": "sewer",
+    "points": [
+     [
+      11000,
+      4740
+     ],
+     [
+      12500,
+      4740
+     ]
+    ],
+    "feature_id": "e4c8148a-666d-51d6-abcb-fd4f37c0245f",
+    "props": {
+     "label": "Assainissement"
+    }
+   }
+  },
+  {
+   "id": "cal",
+   "command": "layer.list",
+   "input": {
+    "doc": "$ref:p.doc"
+   }
+  },
+  {
+   "command": "view.save",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Plan de toiture",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "style_id": "toiture",
+    "scale": "1:50",
+    "view_id": "b9ce948b-9135-52f2-a92c-15d0fdb0760a",
+    "layers": [
+     "$ref:cal.layers.0.layer_id"
+    ]
+   }
+  },
+  {
+   "command": "view.save",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Plan coté, cave",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "style_id": "standard",
+    "scale": "1:50",
+    "view_id": "c4793623-36fe-5333-8bb8-8a81f7a03929",
+    "layers": [
+     "$ref:cal.layers.0.layer_id",
+     "$ref:cal.layers.1.layer_id",
+     "$ref:cal.layers.2.layer_id",
+     "$ref:cal.layers.3.layer_id",
+     "$ref:cal.layers.4.layer_id",
+     "$ref:cal.layers.7.layer_id",
+     "$ref:cal.layers.6.layer_id",
+     "$ref:cal.layers.8.layer_id",
+     "$ref:cal.layers.9.layer_id"
+    ]
+   }
+  },
+  {
+   "command": "view.save",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Plan coté, rez-de-chaussée",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "style_id": "standard",
+    "scale": "1:50",
+    "view_id": "dbaf81ca-7e66-58ac-b868-e3aa9b94bc74",
+    "layers": [
+     "$ref:cal.layers.0.layer_id",
+     "$ref:cal.layers.1.layer_id",
+     "$ref:cal.layers.2.layer_id",
+     "$ref:cal.layers.3.layer_id",
+     "$ref:cal.layers.4.layer_id",
+     "$ref:cal.layers.7.layer_id",
+     "$ref:cal.layers.6.layer_id",
+     "$ref:cal.layers.8.layer_id",
+     "$ref:cal.layers.9.layer_id"
+    ]
+   }
+  },
+  {
+   "command": "view.save",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Plan coté, étage",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "style_id": "standard",
+    "scale": "1:50",
+    "view_id": "347a4186-1a66-5d1a-afff-d79f12c62810",
+    "layers": [
+     "$ref:cal.layers.0.layer_id",
+     "$ref:cal.layers.1.layer_id",
+     "$ref:cal.layers.2.layer_id",
+     "$ref:cal.layers.3.layer_id",
+     "$ref:cal.layers.4.layer_id",
+     "$ref:cal.layers.7.layer_id",
+     "$ref:cal.layers.6.layer_id",
+     "$ref:cal.layers.8.layer_id",
+     "$ref:cal.layers.9.layer_id"
+    ]
+   }
+  },
+  {
+   "command": "view.save",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Électricité, cave",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "style_id": "electricite",
+    "scale": "1:50",
+    "view_id": "3ae99136-1e12-5672-ba51-1cd9ad157698",
+    "layers": [
+     "$ref:cal.layers.0.layer_id",
+     "$ref:cal.layers.1.layer_id",
+     "$ref:cal.layers.2.layer_id",
+     "$ref:cal.layers.4.layer_id",
+     "$ref:cal.layers.5.layer_id",
+     "$ref:cal.layers.9.layer_id"
+    ]
+   }
+  },
+  {
+   "command": "view.save",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Électricité, rez-de-chaussée",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "style_id": "electricite",
+    "scale": "1:50",
+    "view_id": "e924d3ae-9806-5dc0-8304-1ea91d7b6962",
+    "layers": [
+     "$ref:cal.layers.0.layer_id",
+     "$ref:cal.layers.1.layer_id",
+     "$ref:cal.layers.2.layer_id",
+     "$ref:cal.layers.4.layer_id",
+     "$ref:cal.layers.5.layer_id",
+     "$ref:cal.layers.9.layer_id"
+    ]
+   }
+  },
+  {
+   "command": "view.save",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Électricité, étage",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "style_id": "electricite",
+    "scale": "1:50",
+    "view_id": "079450b7-3f85-5e49-8b2e-a6b77580f791",
+    "layers": [
+     "$ref:cal.layers.0.layer_id",
+     "$ref:cal.layers.1.layer_id",
+     "$ref:cal.layers.2.layer_id",
+     "$ref:cal.layers.4.layer_id",
+     "$ref:cal.layers.5.layer_id",
+     "$ref:cal.layers.9.layer_id"
+    ]
+   }
+  },
+  {
+   "command": "view.save",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Plomberie, cave",
+    "level_id": "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+    "style_id": "plomberie",
+    "scale": "1:50",
+    "view_id": "55650370-e567-533b-9c3a-f10624761606",
+    "layers": [
+     "$ref:cal.layers.0.layer_id",
+     "$ref:cal.layers.1.layer_id",
+     "$ref:cal.layers.2.layer_id",
+     "$ref:cal.layers.4.layer_id",
+     "$ref:cal.layers.6.layer_id",
+     "$ref:cal.layers.9.layer_id"
+    ]
+   }
+  },
+  {
+   "command": "view.save",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Plomberie, rez-de-chaussée",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "style_id": "plomberie",
+    "scale": "1:50",
+    "view_id": "69cddc69-162c-5ce2-b247-90a66448485d",
+    "layers": [
+     "$ref:cal.layers.0.layer_id",
+     "$ref:cal.layers.1.layer_id",
+     "$ref:cal.layers.2.layer_id",
+     "$ref:cal.layers.4.layer_id",
+     "$ref:cal.layers.6.layer_id",
+     "$ref:cal.layers.9.layer_id"
+    ]
+   }
+  },
+  {
+   "command": "view.save",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Plomberie, étage",
+    "level_id": "23219586-e4d4-5166-98be-455be2137abf",
+    "style_id": "plomberie",
+    "scale": "1:50",
+    "view_id": "00a421a6-64ff-5990-a6d1-21741517c826",
+    "layers": [
+     "$ref:cal.layers.0.layer_id",
+     "$ref:cal.layers.1.layer_id",
+     "$ref:cal.layers.2.layer_id",
+     "$ref:cal.layers.4.layer_id",
+     "$ref:cal.layers.6.layer_id",
+     "$ref:cal.layers.9.layer_id"
+    ]
+   }
+  },
+  {
+   "command": "view.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "view_id": "c4793623-36fe-5333-8bb8-8a81f7a03929"
+   }
+  },
+  {
+   "command": "dimension.auto",
+   "input": {
+    "doc": "$ref:p.doc",
+    "view_id": "plan"
+   }
+  },
+  {
+   "command": "view.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "view_id": "dbaf81ca-7e66-58ac-b868-e3aa9b94bc74"
+   }
+  },
+  {
+   "command": "dimension.auto",
+   "input": {
+    "doc": "$ref:p.doc",
+    "view_id": "plan"
+   }
+  },
+  {
+   "command": "view.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "view_id": "347a4186-1a66-5d1a-afff-d79f12c62810"
+   }
+  },
+  {
+   "command": "dimension.auto",
+   "input": {
+    "doc": "$ref:p.doc",
+    "view_id": "plan"
+   }
+  },
+  {
+   "command": "kitchen.elevations",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "ids": [
+     "98b9ed6b-082c-5d3a-8498-e7b91ba9f907"
+    ]
+   }
+  },
+  {
+   "command": "elevation.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "kind": "facade",
+    "direction": "north",
+    "name": "Façade cour",
+    "scale": 50,
+    "ids": [
+     "36036b62-ec8a-5ec5-a991-2fda723c8cf8"
+    ]
+   }
+  },
+  {
+   "command": "elevation.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "kind": "facade",
+    "direction": "east",
+    "name": "Façade rue",
+    "scale": 50,
+    "ids": [
+     "8121ea36-11cd-5284-8f88-184be06fa152"
+    ]
+   }
+  },
+  {
+   "command": "elevation.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "kind": "facade",
+    "direction": "west",
+    "name": "Pignon",
+    "scale": 50,
+    "ids": [
+     "c55a09b9-60fc-530f-bd36-da37a7e6b241"
+    ]
+   }
+  },
+  {
+   "command": "elevation.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "kind": "facade",
+    "direction": "south",
+    "name": "Mitoyen",
+    "scale": 50,
+    "ids": [
+     "55f3f848-ac28-54eb-99c0-6a55fcedbfb9"
+    ]
+   }
+  },
+  {
+   "command": "section.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "line": [
+     [
+      5135,
+      -900
+     ],
+     [
+      5135,
+      6300
+     ]
+    ],
+    "look": "left",
+    "name": "A",
+    "scale": 50,
+    "view_id": "6dc4a178-7070-5ce5-9937-8ed321bec5d8"
+   }
+  },
+  {
+   "command": "section.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "line": [
+     [
+      11700,
+      1550
+     ],
+     [
+      -700,
+      1550
+     ]
+    ],
+    "look": "right",
+    "name": "B",
+    "scale": 50,
+    "view_id": "7b62796e-de0e-5018-9427-7bba157aa816"
+   }
+  },
+  {
+   "command": "section.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "line": [
+     [
+      9900,
+      -1200
+     ],
+     [
+      9900,
+      13000
+     ]
+    ],
+    "look": "right",
+    "name": "C",
+    "scale": 50,
+    "view_id": "66f46f99-adc6-5a29-a25b-3bd742538499"
+   }
+  },
+  {
+   "command": "sheet.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Dossier 1 : architecture",
+    "format": "A0",
+    "orientation": "landscape",
+    "sheet_id": "b2356486-45ad-51ef-b5a9-33f141c9fc74"
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "b2356486-45ad-51ef-b5a9-33f141c9fc74",
+    "view_id": "c4793623-36fe-5333-8bb8-8a81f7a03929",
+    "rect_mm": [
+     20,
+     500,
+     382,
+     330
+    ],
+    "scale": "1:50"
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "b2356486-45ad-51ef-b5a9-33f141c9fc74",
+    "view_id": "dbaf81ca-7e66-58ac-b868-e3aa9b94bc74",
+    "rect_mm": [
+     402,
+     500,
+     384,
+     330
+    ],
+    "scale": "1:50",
+    "center": [
+     5500,
+     5650
+    ]
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "b2356486-45ad-51ef-b5a9-33f141c9fc74",
+    "view_id": "347a4186-1a66-5d1a-afff-d79f12c62810",
+    "rect_mm": [
+     786,
+     500,
+     382,
+     330
+    ],
+    "scale": "1:50"
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "b2356486-45ad-51ef-b5a9-33f141c9fc74",
+    "view_id": "7b62796e-de0e-5018-9427-7bba157aa816",
+    "rect_mm": [
+     20,
+     262,
+     330,
+     236
+    ],
+    "scale": "1:50"
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "b2356486-45ad-51ef-b5a9-33f141c9fc74",
+    "view_id": "36036b62-ec8a-5ec5-a991-2fda723c8cf8",
+    "rect_mm": [
+     350,
+     262,
+     315,
+     236
+    ],
+    "scale": "1:50"
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "b2356486-45ad-51ef-b5a9-33f141c9fc74",
+    "view_id": "8121ea36-11cd-5284-8f88-184be06fa152",
+    "rect_mm": [
+     665,
+     262,
+     345,
+     236
+    ],
+    "scale": "1:50"
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "b2356486-45ad-51ef-b5a9-33f141c9fc74",
+    "view_id": "6dc4a178-7070-5ce5-9937-8ed321bec5d8",
+    "rect_mm": [
+     20,
+     20,
+     240,
+     238
+    ],
+    "scale": "1:50"
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "b2356486-45ad-51ef-b5a9-33f141c9fc74",
+    "view_id": "b9ce948b-9135-52f2-a92c-15d0fdb0760a",
+    "rect_mm": [
+     605,
+     20,
+     235,
+     238
+    ],
+    "scale": "1:50"
+   }
+  },
+  {
+   "command": "titleblock.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_ids": [
+     "b2356486-45ad-51ef-b5a9-33f141c9fc74"
+    ],
+    "titleblock_id": "compact"
+   }
+  },
+  {
+   "command": "titleblock.set_fields",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "b2356486-45ad-51ef-b5a9-33f141c9fc74",
+    "fields": {
+     "phase": "Projet"
+    }
+   }
+  },
+  {
+   "command": "legend.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "view_id": "b2356486-45ad-51ef-b5a9-33f141c9fc74",
+    "categories": [
+     "materials"
+    ],
+    "point": [
+     850,
+     120
+    ],
+    "size_mm": 2.5
+   }
+  },
+  {
+   "command": "schedule.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "category": "rooms",
+    "schedule_id": "b8c855ff-f2c9-5bae-8319-e43b5c8972ec",
+    "name": "Surfaces des pièces",
+    "level_ids": [
+     "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+     "$ref:niv.levels.0.level_id",
+     "23219586-e4d4-5166-98be-455be2137abf"
+    ]
+   }
+  },
+  {
+   "command": "schedule.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "category": "doors",
+    "schedule_id": "f1e1c93c-eef0-5ffe-93e4-2722a2a53c7a",
+    "name": "Portes",
+    "level_ids": [
+     "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+     "$ref:niv.levels.0.level_id",
+     "23219586-e4d4-5166-98be-455be2137abf"
+    ],
+    "numbering": {
+     "pattern": "P{n:02}"
+    }
+   }
+  },
+  {
+   "command": "schedule.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "category": "windows",
+    "schedule_id": "d80f2db9-a716-55f8-b6be-e3aeac4020e5",
+    "name": "Fenêtres",
+    "level_ids": [
+     "3c4d7b80-e612-5476-bd98-de7bf14801c6",
+     "$ref:niv.levels.0.level_id",
+     "23219586-e4d4-5166-98be-455be2137abf"
+    ],
+    "numbering": {
+     "pattern": "F{n:02}"
+    }
+   }
+  },
+  {
+   "command": "schedule.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "schedule_id": "b8c855ff-f2c9-5bae-8319-e43b5c8972ec",
+    "sheet_id": "b2356486-45ad-51ef-b5a9-33f141c9fc74",
+    "position": [
+     843,
+     250
+    ],
+    "text_mm": 2.2,
+    "table_id": "550e105a-2a88-5324-a253-40682b1c5b10"
+   }
+  },
+  {
+   "command": "schedule.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "schedule_id": "f1e1c93c-eef0-5ffe-93e4-2722a2a53c7a",
+    "sheet_id": "b2356486-45ad-51ef-b5a9-33f141c9fc74",
+    "position": [
+     975,
+     250
+    ],
+    "text_mm": 2.2,
+    "table_id": "dd72af75-5ace-57f3-91bb-711e0589c2a3"
+   }
+  },
+  {
+   "command": "schedule.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "schedule_id": "d80f2db9-a716-55f8-b6be-e3aeac4020e5",
+    "sheet_id": "b2356486-45ad-51ef-b5a9-33f141c9fc74",
+    "position": [
+     975,
+     165
+    ],
+    "text_mm": 2.2,
+    "table_id": "1e0a9117-3eca-548d-a64c-54825f50cf68"
+   }
+  },
+  {
+   "command": "sheet.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Dossier 2 : réseaux",
+    "format": "A0",
+    "orientation": "landscape",
+    "sheet_id": "3f001c6d-2072-5105-9738-ee8037179344"
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "3f001c6d-2072-5105-9738-ee8037179344",
+    "view_id": "3ae99136-1e12-5672-ba51-1cd9ad157698",
+    "rect_mm": [
+     20,
+     545,
+     383,
+     286
+    ],
+    "scale": "1:50",
+    "networks": [
+     "electrical"
+    ]
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "3f001c6d-2072-5105-9738-ee8037179344",
+    "view_id": "e924d3ae-9806-5dc0-8304-1ea91d7b6962",
+    "rect_mm": [
+     403,
+     545,
+     383,
+     286
+    ],
+    "scale": "1:50",
+    "networks": [
+     "electrical"
+    ],
+    "center": [
+     5500,
+     5650
+    ]
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "3f001c6d-2072-5105-9738-ee8037179344",
+    "view_id": "079450b7-3f85-5e49-8b2e-a6b77580f791",
+    "rect_mm": [
+     786,
+     545,
+     383,
+     286
+    ],
+    "scale": "1:50",
+    "networks": [
+     "electrical"
+    ]
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "3f001c6d-2072-5105-9738-ee8037179344",
+    "view_id": "55650370-e567-533b-9c3a-f10624761606",
+    "rect_mm": [
+     20,
+     258,
+     383,
+     286
+    ],
+    "scale": "1:50"
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "3f001c6d-2072-5105-9738-ee8037179344",
+    "view_id": "69cddc69-162c-5ce2-b247-90a66448485d",
+    "rect_mm": [
+     403,
+     258,
+     383,
+     286
+    ],
+    "scale": "1:50",
+    "center": [
+     5500,
+     5650
+    ]
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "3f001c6d-2072-5105-9738-ee8037179344",
+    "view_id": "00a421a6-64ff-5990-a6d1-21741517c826",
+    "rect_mm": [
+     786,
+     258,
+     383,
+     286
+    ],
+    "scale": "1:50"
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "3f001c6d-2072-5105-9738-ee8037179344",
+    "view_id": "7b62796e-de0e-5018-9427-7bba157aa816",
+    "rect_mm": [
+     20,
+     20,
+     330,
+     236
+    ],
+    "scale": "1:50",
+    "networks": [
+     "electrical"
+    ]
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "3f001c6d-2072-5105-9738-ee8037179344",
+    "view_id": "66f46f99-adc6-5a29-a25b-3bd742538499",
+    "rect_mm": [
+     350,
+     20,
+     350,
+     236
+    ],
+    "scale": "1:50",
+    "networks": [
+     "plumbing"
+    ]
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "3f001c6d-2072-5105-9738-ee8037179344",
+    "view_id": "6dc4a178-7070-5ce5-9937-8ed321bec5d8",
+    "rect_mm": [
+     700,
+     20,
+     240,
+     236
+    ],
+    "scale": "1:50",
+    "networks": [
+     "electrical"
+    ]
+   }
+  },
+  {
+   "command": "titleblock.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_ids": [
+     "3f001c6d-2072-5105-9738-ee8037179344"
+    ],
+    "titleblock_id": "compact"
+   }
+  },
+  {
+   "command": "titleblock.set_fields",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "3f001c6d-2072-5105-9738-ee8037179344",
+    "fields": {
+     "phase": "Projet"
+    }
+   }
+  },
+  {
+   "command": "legend.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "view_id": "3f001c6d-2072-5105-9738-ee8037179344",
+    "categories": [
+     "electrical"
+    ],
+    "point": [
+     945,
+     250
+    ],
+    "size_mm": 2.5
+   }
+  },
+  {
+   "command": "legend.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "view_id": "3f001c6d-2072-5105-9738-ee8037179344",
+    "categories": [
+     "plumbing"
+    ],
+    "point": [
+     1060,
+     250
+    ],
+    "size_mm": 2.5
+   }
+  },
+  {
+   "command": "sheet.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Dossier 3 : tableau, cuisine, salle d'eau",
+    "format": "A0",
+    "orientation": "landscape",
+    "sheet_id": "225002bc-008f-5aad-bf66-3423ef3dc45a"
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "225002bc-008f-5aad-bf66-3423ef3dc45a",
+    "view_id": "ade0cdff-cc27-5b8c-9aa6-e08e3cd7b408",
+    "rect_mm": [
+     430,
+     545,
+     405,
+     285
+    ],
+    "scale": "1:1"
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "225002bc-008f-5aad-bf66-3423ef3dc45a",
+    "view_id": "98b9ed6b-082c-5d3a-8498-e7b91ba9f907",
+    "rect_mm": [
+     20,
+     440,
+     400,
+     200
+    ],
+    "scale": "1:25"
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "225002bc-008f-5aad-bf66-3423ef3dc45a",
+    "view_id": "55f3f848-ac28-54eb-99c0-6a55fcedbfb9",
+    "rect_mm": [
+     840,
+     410,
+     328,
+     236
+    ],
+    "scale": "1:50"
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "225002bc-008f-5aad-bf66-3423ef3dc45a",
+    "view_id": "347a4186-1a66-5d1a-afff-d79f12c62810",
+    "rect_mm": [
+     20,
+     225,
+     220,
+     205
+    ],
+    "scale": "1:20",
+    "center": [
+     9000,
+     1200
+    ]
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "225002bc-008f-5aad-bf66-3423ef3dc45a",
+    "view_id": "079450b7-3f85-5e49-8b2e-a6b77580f791",
+    "rect_mm": [
+     245,
+     225,
+     220,
+     205
+    ],
+    "scale": "1:20",
+    "center": [
+     9000,
+     1200
+    ],
+    "networks": [
+     "electrical"
+    ]
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "225002bc-008f-5aad-bf66-3423ef3dc45a",
+    "view_id": "00a421a6-64ff-5990-a6d1-21741517c826",
+    "rect_mm": [
+     470,
+     225,
+     220,
+     205
+    ],
+    "scale": "1:20",
+    "center": [
+     9000,
+     1200
+    ]
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "225002bc-008f-5aad-bf66-3423ef3dc45a",
+    "view_id": "dbaf81ca-7e66-58ac-b868-e3aa9b94bc74",
+    "rect_mm": [
+     20,
+     15,
+     220,
+     205
+    ],
+    "scale": "1:20",
+    "center": [
+     9000,
+     2700
+    ]
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "225002bc-008f-5aad-bf66-3423ef3dc45a",
+    "view_id": "e924d3ae-9806-5dc0-8304-1ea91d7b6962",
+    "rect_mm": [
+     245,
+     15,
+     220,
+     205
+    ],
+    "scale": "1:20",
+    "center": [
+     9000,
+     2700
+    ],
+    "networks": [
+     "electrical"
+    ]
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "225002bc-008f-5aad-bf66-3423ef3dc45a",
+    "view_id": "69cddc69-162c-5ce2-b247-90a66448485d",
+    "rect_mm": [
+     470,
+     15,
+     220,
+     205
+    ],
+    "scale": "1:20",
+    "center": [
+     9000,
+     2700
+    ]
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "225002bc-008f-5aad-bf66-3423ef3dc45a",
+    "view_id": "dbaf81ca-7e66-58ac-b868-e3aa9b94bc74",
+    "rect_mm": [
+     700,
+     85,
+     230,
+     300
+    ],
+    "scale": "1:25",
+    "center": [
+     9000,
+     8700
+    ]
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "225002bc-008f-5aad-bf66-3423ef3dc45a",
+    "view_id": "e924d3ae-9806-5dc0-8304-1ea91d7b6962",
+    "rect_mm": [
+     935,
+     85,
+     230,
+     300
+    ],
+    "scale": "1:25",
+    "center": [
+     9000,
+     8700
+    ],
+    "networks": [
+     "electrical"
+    ]
+   }
+  },
+  {
+   "command": "titleblock.apply",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_ids": [
+     "225002bc-008f-5aad-bf66-3423ef3dc45a"
+    ],
+    "titleblock_id": "compact"
+   }
+  },
+  {
+   "command": "titleblock.set_fields",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "225002bc-008f-5aad-bf66-3423ef3dc45a",
+    "fields": {
+     "phase": "Projet"
+    }
+   }
+  }
+ ]
+}

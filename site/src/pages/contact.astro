@@ -1,0 +1,19 @@
+---
+import Base from "../layouts/Base.astro";
+import { EMAIL, REPO } from "../agents/identite.mjs";
+---
+<Base title="Contact" type="ContactPage" alternate="/en/contact/" description="Contacter l'équipe de PlanCraft : e-mail de l'association P'tite Tête, tickets GitHub et signalement d'une faille de sécurité.">
+  <section class="band">
+    <div class="wrap narrow prose">
+      <h1>Contact</h1>
+      <h2>Par e-mail</h2>
+      <p>Pour toute question sur le projet ou l'association : <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.</p>
+      <h2>Un bug ou une idée</h2>
+      <p>Les tickets du projet sont publics : <a href={`${REPO}/issues`}>voir les tickets</a> ou <a href={`${REPO}/issues/new/choose`}>en ouvrir un</a>. N'y mettez pas de données personnelles.</p>
+      <h2>Une faille de sécurité</h2>
+      <p>Ne publiez pas de ticket : utilisez le <a href={`${REPO}/security/advisories/new`}>signalement privé de GitHub</a>.</p>
+      <h2>Par courrier</h2>
+      <p>Association P'tite Tête<br />5 Grande Rue<br />21220 Urcy, France</p>
+    </div>
+  </section>
+</Base>

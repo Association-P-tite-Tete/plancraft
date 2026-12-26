@@ -1,0 +1,11 @@
+# Seuils du banc immeuble 20 logements (S26.1), en millisecondes, sur la médiane des essais.
+# Décision du 2026-12-19 : 50 ms pour une édition, 300 ms pour les surfaces, 100 ms pour un
+# métré déjà calculé, 1 s pour les contrôles, 10 s pour l'export de 8 feuilles A1.
+# Arbre des objets d'un projet de 5 000 objets : 200 ms (S24.22/REQ-11).
+"wall.update" = 50
+"history.undo" = 50
+"surface.report" = 300
+"takeoff.compute" = 100
+"rules.check" = 1000
+"export.pdf" = 10000
+"project.tree" = 200

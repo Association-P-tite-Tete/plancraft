@@ -123,14 +123,18 @@ TEMPLATE = re.compile(r"`((?:[^`\\\n]|\\.)*)`")
 
 
 def code_corpus(root):
-    """Littéraux de tout le code Rust (sources et tests), des données JSON et des panneaux de
-    l'application de bureau (Svelte, JavaScript)."""
+    """Littéraux de tout le code Rust (sources et tests), des données JSON, des panneaux de
+    l'application de bureau et de l'application navigateur (Svelte, JavaScript)."""
     literals = set()
     files = list((root / "crates").glob("*/**/*.rs")) + list((root / "data").glob("**/*.json"))
     files += list((root / "apps").glob("*/src/**/*.rs"))
     ui = []
     for ext in ("svelte", "js"):
         ui += [f for f in (root / "apps").glob(f"*/ui/src/**/*.{ext}") if "node_modules" not in f.parts]
+        # Application navigateur (S14.2) : apps/web/src.
+        ui += [f for f in (root / "apps").glob(f"web/src/**/*.{ext}") if "node_modules" not in f.parts]
+        # Panneaux communs aux deux applications (S24.2) : apps/shared/ui.
+        ui += [f for f in (root / "apps").glob(f"shared/ui/**/*.{ext}") if "node_modules" not in f.parts]
     for f in files + ui:
         if "plancraft-i18n/locales" in f.as_posix():
             continue

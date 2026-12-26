@@ -4,7 +4,7 @@
 //! (S08.2/REQ-02) sont des traits courbes de la commande vers chaque point commandé.
 
 use plancraft_commands::elec::{placement, symbol, Primitive};
-use plancraft_model::{ElecDevice, Level, Project, ProjectId};
+use plancraft_model::{ElecDevice, ElecKind, Level, Project, ProjectId};
 
 use crate::model::fingerprint;
 use crate::scene::{Item, Point, Scene, Shape};
@@ -42,8 +42,45 @@ pub fn link_curve(from: Point, to: Point) -> Vec<Point> {
         .collect()
 }
 
+/// Catégorie de dessin d'un appareil : sa famille, que le style électricité met en couleur (les
+/// autres styles la dessinent comme `electrical`).
+pub fn family(kind: ElecKind) -> &'static str {
+    use ElecKind as K;
+    match kind {
+        K::Switch
+        | K::TwoWaySwitch
+        | K::DoubleSwitch
+        | K::IntermediateSwitch
+        | K::PilotLightSwitch
+        | K::PushButton
+        | K::Dimmer
+        | K::ShutterControl
+        | K::CeilingLight
+        | K::WallLight
+        | K::Spotlight
+        | K::BattenLight
+        | K::WaterproofLight => "electrical_light",
+        K::Socket | K::SwitchedSocket | K::WaterproofSocket | K::UsbSocket => "electrical_socket",
+        K::Rj45 | K::TvSocket | K::CommunicationBox => "electrical_network",
+        K::DistributionBoard | K::JunctionBox | K::EarthElectrode | K::SmokeDetector => {
+            "electrical_board"
+        }
+        K::Socket32a
+        | K::CableOutlet
+        | K::Hob
+        | K::Oven
+        | K::WashingMachine
+        | K::Dishwasher
+        | K::Dryer
+        | K::WaterHeater
+        | K::EvCharger
+        | K::HeatingOutlet
+        | K::Ventilation => "electrical_special",
+    }
+}
+
 /// Éléments de scène des appareils électriques d'un niveau et de leurs liaisons, catégorie
-/// `electrical`. Une liaison n'est dessinée que si ses deux appareils sont sur ce niveau.
+/// de leur famille ([`family`]). Une liaison n'est dessinée que si ses deux appareils sont sur ce niveau.
 pub fn items(p: &Project, level: &Level) -> Vec<Item> {
     let mut out = Vec::new();
     let on_level = |id| level.electrical_devices.iter().find(|d| d.id == id);
@@ -58,7 +95,7 @@ pub fn items(p: &Project, level: &Level) -> Vec<Item> {
             text: None,
             object_id: k.id,
             level_id: level.id,
-            category: "electrical".into(),
+            category: "electrical_light".into(),
             version: fingerprint(&curve),
             shape: Shape::Polyline(curve),
             layers: Vec::new(),
@@ -71,7 +108,7 @@ pub fn items(p: &Project, level: &Level) -> Vec<Item> {
                 text: None,
                 object_id: d.id,
                 level_id: level.id,
-                category: "electrical".into(),
+                category: family(d.kind).into(),
                 version: fingerprint(&stroke),
                 shape: Shape::Polyline(stroke),
                 layers: Vec::new(),
@@ -93,7 +130,10 @@ pub fn strokes(p: &Project, level: &Level, d: &ElecDevice) -> Vec<Vec<Point>> {
             origin[1] + right[1] * q[0] + up[1] * q[1],
         ]
     };
-    let (mut out, top) = primitive_strokes(symbol(&p.country, d.kind), world);
+    let (mut out, top) = primitive_strokes(
+        symbol(&plancraft_commands::elec::convention(p), d.kind),
+        world,
+    );
     if d.quantity > 1 {
         let c = world([0.0, top + QUANTITY_GAP_MM + QUANTITY_TEXT_MM / 2.0]);
         out.extend(text::strokes(
@@ -155,9 +195,18 @@ pub fn primitive_strokes(
 }
 
 /// Scène du schéma unifilaire d'un tableau (S08.3/REQ-07), en mm papier, au « niveau » de
-/// l'identifiant du tableau ; et l'emprise à cadrer.
-pub fn diagram_scene(p: &Project, panel: &plancraft_model::ElecPanel) -> (Scene, [f64; 4]) {
-    let d = plancraft_commands::elec_circuit::diagram(p, panel);
+/// l'identifiant du tableau ; et l'emprise à cadrer. `width_mm` : largeur de la fenêtre où il est
+/// posé.
+pub fn diagram_scene(
+    p: &Project,
+    panel: &plancraft_model::ElecPanel,
+    width_mm: Option<f64>,
+) -> (Scene, [f64; 4]) {
+    use plancraft_commands::elec_circuit::{diagram, diagram_within};
+    let d = match width_mm {
+        Some(w) => diagram_within(p, panel, w),
+        None => diagram(p, panel, None),
+    };
     let mut items = Vec::new();
     for l in &d.lines {
         let line = vec![l.a, l.b];

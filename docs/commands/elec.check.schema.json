@@ -12,12 +12,12 @@
     "additionalProperties": false,
     "properties": {
       "doc": {
+        "description": "Document visé.",
         "type": "string",
         "x-plancraft-mode": "simple"
       },
       "level_id": {
-        "default": null,
-        "description": "Niveau contrôlé ; absent : tout le projet. Avec un niveau, seuls ses pièces et ses\ntableaux sont contrôlés.",
+        "description": "Niveau contrôlé ; absent : tout le projet. Avec un niveau, seules ses pièces, ses appareils\net ses tableaux sont contrôlés.",
         "format": "uuid",
         "type": [
           "string",
@@ -31,6 +31,9 @@
     ],
     "title": "CheckInput",
     "type": "object",
+    "x-plancraft-check": {
+      "output": "findings"
+    },
     "x-plancraft-mode": "advanced"
   },
   "kind": "read",
@@ -58,12 +61,38 @@
             "type": "number"
           },
           "key": {
-            "description": "`sockets`, `worktop_sockets`, `lights`, `controls`, `dedicated_circuit`,\n`dedicated_circuits`, `worktop_circuit`, `points_per_circuit`, `section`, `breaker`,\n`rcd_count`, `circuits_per_rcd`, `rcd_type`, `lighting_circuits`.",
+            "description": "`sockets`, `worktop_sockets`, `lights`, `controls`, `dedicated_circuit`,\n`cooking_circuits`, `appliance_circuits`, `kitchen_circuit`, `points_per_circuit`,\n`section`, `breaker`, `rcd_count`, `circuits_per_rcd`, `rcd_type`, `lighting_circuits`,\n`not_drawn`.",
             "type": "string"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lot_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "message_key": {
             "description": "Clé du message reformulé (`elec-check-finding-<clé>`).",
             "type": "string"
+          },
+          "name": {
+            "description": "Pièce, circuit, tableau ou logement visé, tel qu'affiché ; vide pour le projet entier.",
+            "type": "string"
+          },
+          "object_ids": {
+            "description": "Objets du plan à montrer : la pièce, l'appareil, ou les appareils du circuit.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
           },
           "panel_id": {
             "format": "uuid",
@@ -85,14 +114,21 @@
           },
           "rule_id": {
             "type": "string"
+          },
+          "severity": {
+            "$ref": "#/$defs/Severity",
+            "description": "`error`, `warning` (à vérifier sur place ou sur la clause) ou `advice`."
           }
         },
         "required": [
           "rule_id",
           "key",
+          "severity",
           "found",
           "required",
-          "message_key"
+          "name",
+          "message_key",
+          "object_ids"
         ],
         "type": "object"
       },
@@ -100,7 +136,7 @@
         "description": "Avertissement attaché à un résultat calculé avec une règle.",
         "properties": {
           "code": {
-            "description": "`rule_unverified`, `translation_missing` ou `profile_missing` (S18.9).",
+            "description": "`rule_unverified`, `translation_missing` ou `profile_missing` (S18.9) ;\n`diameter_to_verify` (contrôle des évacuations, dimensionnement sans minimum universel).",
             "type": "string"
           },
           "rule_id": {
@@ -112,6 +148,23 @@
           "code"
         ],
         "type": "object"
+      },
+      "Severity": {
+        "description": "Gravité commune, de la moins à la plus forte.",
+        "oneOf": [
+          {
+            "enum": [
+              "warning",
+              "error"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "advice",
+            "description": "Conseil (ergonomie, bonne pratique).",
+            "type": "string"
+          }
+        ]
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -138,6 +191,7 @@
         "type": "array"
       },
       "warnings": {
+        "description": "`rule_unverified` par règle non vérifiée, `rule_missing_for_country` par règle absente,\n`edition_to_determine` quand le projet n'a pas de date de référence (l'édition suit alors sa\ndate de création).",
         "items": {
           "$ref": "#/$defs/RuleWarning"
         },

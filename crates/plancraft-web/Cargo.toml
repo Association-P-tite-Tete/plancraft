@@ -1,0 +1,28 @@
+[package]
+name = "plancraft-web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Application navigateur de PlanCraft (S14.2) : cœur de l'application compilé en WebAssembly, rendu dans un canevas (WebGPU, repli WebGL2)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+base64 = "0.23.1"
+plancraft-commands = { version = "0.0.2", path = "../plancraft-commands" }
+plancraft-desktop = { version = "0.0.2", path = "../plancraft-desktop" }
+plancraft-model = { version = "0.0.2", path = "../plancraft-model" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+plancraft-render = { version = "0.0.2", path = "../plancraft-render" }
+js-sys = "0.3.107"
+wasm-bindgen = "0.2.130"
+wasm-bindgen-futures = "0.4.80"
+web-sys = { version = "0.3.107", features = ["Crypto", "HtmlCanvasElement", "XmlHttpRequest", "XmlHttpRequestResponseType"] }
+
+[dev-dependencies]
+plancraft-render = { version = "0.0.2", path = "../plancraft-render" }

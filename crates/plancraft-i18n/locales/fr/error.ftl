@@ -6,12 +6,14 @@ error-invalid-command-name = Le nom de commande « { $name } » est invalide : i
 error-invalid-input = Entrée invalide pour la commande « { $command } » (champ « { $field } »).
 error-invalid-output = La commande « { $command } » a produit une sortie invalide.
 error-template-not-found = Le gabarit « { $template_id } » n'existe pas.
+error-sample-unavailable = Le projet d'exemple n'est pas disponible ({ $detail }).
 error-invalid-project = Le fichier de projet est invalide (champ « { $field } »).
 error-schema-too-new = Ce projet a été enregistré par une version plus récente de PlanCraft (format { $found }, version prise en charge : { $supported }).
 error-doc-not-found = Le document « { $doc } » n'est pas ouvert.
 error-file-not-found = Le fichier « { $path } » est introuvable.
 error-file-corrupted = Le fichier « { $path } » est endommagé : il ne peut pas être ouvert.
 error-io-error = Erreur d'accès au fichier « { $path } ».
+error-export-too-large = Le fichier dépasserait { $max_bytes } octets ({ $bytes } octets), même avec les textures réduites au plus petit.
 error-path-required = Indiquez le fichier où enregistrer le projet.
 error-asset-too-large = La ressource est trop grosse ({ $size } octets, maximum { $max }).
 error-unsupported-media-type = Type de fichier non pris en charge : { $media_type }.
@@ -19,6 +21,7 @@ error-asset-not-found = La ressource « { $asset_id } » n'existe pas dans ce pr
 error-asset-in-use = La ressource « { $asset_id } » est encore utilisée.
 error-nothing-to-undo = Il n'y a rien à annuler.
 error-nothing-to-redo = Il n'y a rien à rétablir.
+error-op-not-found = L'opération « { $op_id } » n'est pas dans l'historique : rien n'a été annulé.
 error-replay-failed = Le rejeu a échoué à l'opération « { $op_id } » ({ $cause }).
 error-no-open-group = Aucun groupe d'opérations n'est ouvert.
 error-archive-not-found = L'archive « { $archive_id } » n'existe pas.
@@ -26,6 +29,7 @@ error-level-not-found = Le niveau « { $level_id } » n'existe pas.
 error-level-overlap = Le niveau « { $name } » chevaucherait le niveau « { $other } ».
 error-level-name-taken = Un niveau s'appelle déjà « { $name } ».
 error-level-not-empty = Le niveau « { $name } » contient { $objects } objet(s) : confirmez la suppression.
+error-last-level = Le niveau « { $name } » est le seul du projet : il ne peut pas être supprimé.
 error-view-name-taken = Une vue nommée « { $name } » existe déjà.
 error-view-not-found = La vue « { $view_id } » n'existe pas.
 error-style-not-found = Le style « { $style_id } » n'existe pas.
@@ -46,6 +50,8 @@ error-opening-not-found = L'ouverture « { $opening_id } » n'existe pas.
 error-opening-out-of-wall = L'ouverture dépasse du mur ({ $length } mm de long).
 error-opening-overlap = L'ouverture chevauche l'ouverture « { $opening_id } » du même mur.
 error-wall-too-thin = Mur trop mince ({ $thickness } mm) : il faut au moins { $minimum } mm pour un galandage.
+error-niche-too-deep = Niche trop profonde ({ $depth } mm) : le mur ne fait que { $thickness } mm.
+error-niche-not-found = Niche « { $niche_id } » introuvable.
 error-opening-too-high = Linteau à { $head_height } mm : plus haut que le mur ({ $wall_height } mm).
 error-room-not-found = La pièce « { $room_id } » n'existe pas.
 error-slab-not-found = Le plancher « { $slab_id } » n'existe pas.
@@ -58,6 +64,11 @@ error-rule-not-found = La règle « { $id } » n'existe pas.
 error-rule-missing-for-country = Aucune règle « { $id } » pour le pays { $country } à la date du { $date }.
 error-unsupported-schema = Schéma non pris en charge : seul IFC4 est écrit.
 error-lot-not-found = Le lot « { $lot_id } » n'existe pas.
+error-empty-lot = Le lot « { $number } » n'a aucune pièce fermée : impossible de calculer les tantièmes.
+error-no-weighted-area = Toutes les surfaces pondérées sont nulles : aucun tantième à répartir. Donnez un coefficient supérieur à 0.
+error-invalid-coefficient = Le coefficient doit être un nombre entre 0 et 100.
+error-diagnostic-not-found = Le diagnostic « { $diagnostic_id } » n'existe pas.
+error-unknown-diagnostic-type = Le type de diagnostic « { $type } » n'existe pas (amiante, plomb, termites, électricité, gaz, DPE, état des risques, assainissement, mesurage).
 error-shape-not-found = La forme de métré « { $shape_id } » n'existe pas.
 error-lot-number-taken = Le numéro de lot « { $number } » est déjà pris.
 error-point-outside-room = Le point est hors de la pièce « { $room_id } ».
@@ -70,7 +81,7 @@ error-layer-not-found = Le calque « { $layer_id } » n'existe pas.
 error-layer-protected = Le calque « { $layer } » est le calque par défaut d'une catégorie : il ne peut pas être supprimé.
 error-layer-locked = Le calque « { $layer } » est verrouillé : ses objets ne peuvent pas être modifiés.
 error-unknown-jurisdiction = Aucun pack de règles chargé pour la juridiction « { $jurisdiction } » (packs chargés : { $loaded }).
-error-unknown-language = La langue « { $language } » n'est pas disponible pour les documents (langues : { $allowed }).
+error-unknown-language = La langue « { $language } » n'est pas livrée (langues : { $allowed }).
 error-invalid-profile = Profil réglementaire inconnu : « { $profile } ». Profils possibles : { $allowed }.
 error-invalid-date = Date invalide : « { $date } ». Format attendu : AAAA-MM-JJ.
 error-template-name-taken = Un gabarit nommé « { $name } » existe déjà.
@@ -81,7 +92,15 @@ error-invalid-continuation = La reprise de la demande de validation est invalide
 error-project-changed = Le projet a changé depuis la demande de validation : une nouvelle demande est posée.
 error-test-failure = Échec simulé à l'étape { $step }.
 error-parcel-not-closed = Le contour saisi par cotes ne se referme pas : écart de { $gap_mm } mm (tolérance { $tolerance_mm } mm).
-error-parcel-not-found = Le projet n'a pas de parcelle.
+error-parcel-not-found = { $source ->
+    [cadastre] Aucune parcelle du cadastre ne correspond à « { $query } ».
+   *[other] Le projet n'a pas de parcelle.
+}
+error-parcel-missing = Le projet n'a pas de parcelle : dessinez-la ou importez-la du cadastre avant le plan de masse.
+error-invalid-location = Position invalide ({ $field }) : latitude de -90 à 90°, longitude de -180 à 180°, fuseau horaire IANA connu (par exemple Europe/Paris).
+error-location-missing = Le projet n'est pas placé sur la carte : donnez sa latitude et sa longitude avant de régler le soleil.
+error-feature-not-found = L'élément de terrain « { $feature_id } » n'existe pas.
+error-cadastre-unreachable = Le service du cadastre ({ $service }) ne répond pas : vérifiez la connexion à Internet, puis réessayez.
 error-invalid-length = Valeur « { $text } » illisible : tape une longueur positive ou un calcul simple, par exemple 350-7 ou 120/2.
 error-phase-not-applicable = L'objet « { $object_id } » ne porte pas de phase ici : une pièce suit ses murs, un plancher lié au niveau ou à une pièce ne se supprime pas.
 error-device-not-found = L'appareil électrique « { $device_id } » n'existe pas.
@@ -139,11 +158,106 @@ error-invalid-model = Le modèle 3D est illisible : { $detail }.
 error-item-in-use = L'objet « { $item_id } » est posé { $count } fois dans le projet.
 error-block-name-taken = Un bloc « { $name } » existe déjà dans la bibliothèque.
 error-block-not-found = Bloc introuvable : { $block_id }.
+error-blocks-overlap = Des blocs se chevauchent : { $block_ids }.
 error-invalid-block = Fichier de bloc invalide ({ $detail }).
-error-roof-not-found = La toiture « { $roof_id } » n'existe pas.
+error-roof-not-found = { $roof_id ->
+    [none] Ce projet n'a pas de toiture.
+   *[other] La toiture « { $roof_id } » n'existe pas.
+}
 error-no-exterior-walls = Le niveau « { $level_id } » n'a aucun mur extérieur pour porter une toiture.
+error-invalid-slope = La pente d'un pan doit être supérieure à 0° et au plus de 75°.
+error-edge-not-found = La toiture n'a pas de côté numéro { $edge_index }.
+error-dormer-not-found = La lucarne « { $dormer_id } » n'existe pas.
+error-dormer-out-of-plane = La lucarne « { $dormer_id } » sort de son pan de toiture.
+error-opening-out-of-plane = La fenêtre de toit « { $opening_id } » sort de son pan de toiture.
+error-framing-not-found = La charpente « { $framing_id } » n'existe pas.
 error-worktop-not-found = Le plan de travail « { $worktop_id } » n'existe pas.
 error-cutout-not-found = La découpe « { $cutout_id } » n'existe pas.
 error-cutout-outside-worktop = La découpe sort du plan de travail « { $worktop_id } ».
+error-unknown-locale = La locale « { $locale } » n'est pas disponible (langues : { $allowed }).
+error-invalid-value = La valeur « { $value } » est illisible : nombre, date ISO 8601 (AAAA-MM-JJ) ou code de devise ISO 4217 attendu.
 error-host-too-small = L'appareil de { $width } mm ne tient pas dans un meuble de { $host_width } mm.
 error-appliance-not-found = L'appareil « { $appliance_id } » n'existe pas.
+error-conflicting-infill = Le remplissage ne peut pas imposer à la fois un espacement et un nombre d'éléments.
+error-railing-not-found = Le garde-corps « { $railing_id } » n'existe pas.
+error-invalid-thickness = Épaisseur de mur impossible ({ $thickness } mm) : chaque extrémité doit garder une épaisseur positive, en pied comme en tête une fois les fruits retranchés.
+error-invalid-format = Format de pose invalide : les dimensions de l'élément doivent être positives ({ $w } × { $h } mm) et le joint positif ou nul ({ $joint } mm).
+error-layout-not-found = La pièce « { $room_id } » n'a pas de calepinage.
+error-defect-not-found = Le désordre « { $defect_id } » n'existe pas.
+error-unsupported-image = Le fichier « { $path } » n'est pas une image reconnue (PNG, JPEG, WebP, TIFF).
+error-paragraph-not-found = Le paragraphe « { $paragraph_id } » n'existe pas dans le descriptif.
+error-revision-description-required = L'objet de la révision est vide : décrivez la modification.
+error-revision-scheme-locked = La feuille « { $sheet_id } » a déjà des indices dans une autre suite.
+error-zone-out-of-wall = La zone sort de la face du mur « { $wall_id } » (longueur { $length } mm, hauteur { $height } mm).
+error-walls-not-contiguous = Le mur « { $wall_id } » ne touche pas le précédent : une zone ne continue que sur des murs contigus.
+error-zone-not-found = La zone de revêtement « { $zone_id } » n'existe pas.
+error-above-structural-ceiling = Le faux plafond ({ $height } mm, épaisseur { $thickness } mm) dépasse le plafond porteur ({ $structural } mm).
+error-ceiling-not-found = Faux plafond « { $ceiling_id } » introuvable.
+error-boxing-not-found = Coffrage « { $boxing_id } » introuvable.
+error-invalid-path = Tracé invalide : au moins deux points, sans segment nul.
+error-render-too-large = Rendu trop grand : { $width } × { $height } pixels demandés, { $max_width } × { $max_height } au plus.
+error-unknown-trade = L'outil « { $tool } » de la commande « { $command } » déclare un métier inconnu : « { $trade } ».
+error-unknown-icon = L'outil « { $tool } » de la commande « { $command } » déclare une icône absente du manifeste : « { $icon } ».
+error-tool-duplicate = L'outil « { $id } » est déclaré deux fois (commande « { $command } »).
+error-tool-not-found = Aucun outil « { $tool } » au registre.
+error-tool-gesture-invalid = Le geste « { $gesture } » de l'outil « { $tool } » ne trouve pas ses champs dans la commande « { $command } ».
+error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
+error-no-roof-above = Aucun pan de toiture ne couvre le mur « { $wall_id } ».
+error-split-out-of-range = Le point de coupe doit être à l'intérieur du mur ({ $length } mm de long), à au moins 1 mm de ses extrémités.
+error-split-through-opening = Le point de coupe traverse l'ouverture ou la niche « { $opening_id } ».
+error-walls-not-aligned = Les deux murs ne sont pas alignés (0,5° et 1 mm de tolérance).
+error-walls-differ = Les deux murs n'ont pas même type, épaisseur, hauteur et catégorie.
+error-walls-not-touching = Les deux murs ne se touchent pas bout à bout.
+error-no-intersection = Le prolongement du mur ne rencontre pas le tracé du mur cible.
+error-walls-not-chained = Les murs ne forment pas une seule chaîne raccordée bout à bout.
+error-element-not-found = L'élément « { $id } » n'existe pas dans ce document.
+error-clipboard-empty = Le presse-papiers est vide : copiez d'abord des éléments.
+error-array-too-large = Réseau de { $count } exemplaires refusé : { $max } au plus.
+error-degenerate-axis = L'axe de symétrie doit passer par deux points distincts.
+error-help-not-found = Aucune page d'aide pour « { $id } ».
+
+error-issue-not-found = La remarque « { $issue_id } » n'existe pas.
+error-viewpoint-not-found = Le point de vue « { $viewpoint_id } » n'existe pas dans cette remarque.
+error-invalid-bcf = Fichier BCF illisible : { $detail }
+error-tab-not-found = L'onglet « { $tab_id } » n'est pas ouvert.
+error-tab-not-closable = L'onglet du plan ne se ferme pas.
+error-invalid-sh3d = Fichier .sh3d illisible : { $detail }
+error-unknown-method = La méthode « { $method } » n'existe pas dans le pack du projet (méthodes : { $allowed }).
+
+# Codes déclarés sans message jusqu'au contrôle de complétude du registre (S26.5).
+error-anchor-not-found = L'accroche de cote « { $field } » ne désigne aucun objet de la vue.
+error-dimension-not-found = La cote « { $dimension_id } » n'existe pas.
+error-unsupported-view = La vue « { $view } » ne s'exporte pas au format { $format }.
+
+# S25.10
+error-recovery-not-found = Aucune récupération pour le projet « { $project_id } ».
+error-recovery-unreadable = La récupération du projet ne peut pas être lue ; elle est gardée dans le dossier « { $folder } ».
+
+# S25.9
+error-format-unknown = Format de « { $name } » non reconnu : ce fichier ne peut être ni ouvert ni importé.
+error-format-not-supported = « { $name } » est au format { $format_id }, que PlanCraft ne sait pas encore lire.
+
+# S25.2
+error-storage-failed = Les préférences ne peuvent pas être enregistrées dans « { $path } ».
+error-nothing-to-freeze = Aucun prix à figer : aucun code utilisé n'a de prix dans votre bibliothèque.
+
+# Assistant intégré (S14.13)
+error-assistant-not-configured = Aucun assistant n'est réglé : ajoutez la clé d'API d'un fournisseur, ou connectez un agent externe en MCP.
+error-assistant-failed = { $reason ->
+    [auth] Le fournisseur de l'assistant refuse la clé : vérifiez-la dans le réglage de l'assistant. { $detail }
+    [network] Le fournisseur de l'assistant ne répond pas : vérifiez la connexion à Internet. { $detail }
+    [rate_limited] Le fournisseur de l'assistant est surchargé ou votre quota est atteint : réessayez plus tard. { $detail }
+    [refused] L'assistant a refusé cette demande.
+    [too_long] L'assistant n'a pas abouti : demandez une modification plus simple.
+   *[provider] L'assistant n'a pas rendu de réponse utilisable. { $detail }
+}
+error-keychain-unavailable = Le trousseau du système est indisponible, la clé n'est pas enregistrée : { $detail }
+
+# S12.12
+error-invalid-ids = Le fichier IDS n'est pas conforme au schéma IDS 1.0 ({ $detail }).
+error-invalid-ifc = Le fichier IFC est illisible à la ligne { $line } ({ $detail }).
+error-structure-no-room = Aucune pièce fermée ne contient ce point.
+error-rule-unverified = La règle « { $rule_id } » n'est pas vérifiée sur le texte officiel : impossible d'établir l'attestation.
+error-lot-not-concerned = Le lot « { $lot_id } » n'est ni un logement ni un local professionnel : pas de surface privative.
+error-texture-too-large = Image trop grande pour une texture : { $width } × { $height } px, { $size } octets (au plus 4096 px de côté et 16 Mio).
+error-invalid-face = La face « { $face } » n'existe pas sur cet objet.

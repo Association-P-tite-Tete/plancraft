@@ -18,6 +18,8 @@ use std::time::Duration;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
+pub mod app;
+pub mod auth;
 pub mod bridge;
 pub mod confirm;
 
@@ -49,6 +51,32 @@ pub const LIST_TTL_MS: u64 = 3_600_000;
 pub const RESOURCE_COMMANDS: &str = "plancraft://commands";
 /// Schéma de `project.json` (S01.1), en ressource.
 pub const RESOURCE_PROJECT_SCHEMA: &str = "plancraft://schema/project";
+/// Consignes pour l'assistant (S22.7/REQ-05), en ressource.
+pub const RESOURCE_INSTRUCTIONS: &str = "plancraft://instructions";
+
+/// Clé `_meta` d'une requête qui choisit la langue de la réponse (S22.7/REQ-01) : étiquette
+/// BCP 47 (`en`, `fr-CA`), seule sa langue compte.
+pub const LOCALE_META: &str = "io.plancraft/locale";
+
+/// Langue de la réponse à une requête (S22.7) : celle de [`LOCALE_META`] si elle est livrée,
+/// le français si elle ne l'est pas (REQ-06) ; sans clé, `default`, la langue de l'utilisateur
+/// (REQ-02). Seuls les textes lisibles changent, jamais les noms ni les codes (REQ-03).
+pub fn request_lang(meta: &JsonObject, default: &str) -> String {
+    let Some(tag) = meta.get(LOCALE_META) else {
+        return default.to_owned();
+    };
+    let primary = tag
+        .as_str()
+        .and_then(|t| t.split(['-', '_']).next())
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
+    if i18n::languages().any(|l| l == primary) {
+        primary
+    } else {
+        i18n::DEFAULT_LANG.to_owned()
+    }
+}
+
 /// Ressource : procédure recommandée de décalque d'un plan existant (S13.1/REQ-09).
 pub const RESOURCE_GUIDE_TRACE: &str = "plancraft://guides/trace-from-plan";
 
@@ -93,6 +121,8 @@ pub struct PlanCraftServer {
     codec: Arc<rmcp::model::RequestStateCodec>,
     /// Prévenu après chaque appel d'outil (application de bureau, S14.1/REQ-14).
     observer: Option<Observer>,
+    /// Appelé avant chaque commande, espace de travail déjà verrouillé.
+    before: Option<Before>,
 }
 
 /// Issue d'un appel d'outil, pour un observateur (journal des commandes de l'application).
@@ -110,6 +140,9 @@ pub enum CallOutcome {
 
 /// Observateur des appels d'outils : nom de l'outil et issue.
 pub type Observer = Arc<dyn Fn(&str, CallOutcome) + Send + Sync>;
+
+/// Préparation d'une commande : son nom et l'espace de travail où elle va s'exécuter.
+pub type Before = Arc<dyn Fn(&str, &mut Workspace) + Send + Sync>;
 
 impl PlanCraftServer {
     /// Serveur sur le registre complet et un espace de travail neuf.
@@ -143,6 +176,7 @@ impl PlanCraftServer {
             task_ttl_ms,
             codec,
             observer: None,
+            before: None,
         }
     }
 
@@ -150,6 +184,25 @@ impl PlanCraftServer {
     pub fn with_observer(mut self, observer: Observer) -> Self {
         self.observer = Some(observer);
         self
+    }
+
+    /// Appelle `before` avant chaque commande : l'application y termine un geste en cours.
+    pub fn with_before(mut self, before: Before) -> Self {
+        self.before = Some(before);
+        self
+    }
+
+    /// Langue des textes lisibles des réponses.
+    pub fn lang(&self) -> &str {
+        &self.lang
+    }
+
+    /// Le même serveur (registre, documents, tâches partagés) qui répond dans la langue demandée
+    /// par une requête (S22.7).
+    pub fn for_request(&self, meta: &JsonObject) -> Self {
+        let mut s = self.clone();
+        s.lang = request_lang(meta, &self.lang);
+        s
     }
 
     fn notify(&self, name: &str, outcome: CallOutcome) {
@@ -164,9 +217,22 @@ impl PlanCraftServer {
         self.workspace.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    /// Espace de travail prêt pour la commande `name`.
+    fn ws_for(&self, name: &str) -> MutexGuard<'_, Workspace> {
+        let mut ws = self.ws();
+        if let Some(before) = &self.before {
+            before(name, &mut ws);
+        }
+        ws
+    }
+
     /// Exécute une commande du registre avec l'origine `mcp`.
     pub fn execute(&self, name: &str, input: Value) -> Result<Value, CommandError> {
-        let mut ws = self.ws();
+        interface_only(name)?;
+        if name == ASK {
+            return self.ask_assistant(input, None);
+        }
+        let mut ws = self.ws_for(name);
         self.registry
             .execute_from(name, input, &mut ws, Origin::Mcp)
             .map(|o| o.output)
@@ -179,7 +245,11 @@ impl PlanCraftServer {
         input: Value,
         progress: Arc<dyn Progress>,
     ) -> Result<Value, CommandError> {
-        let mut ws = self.ws();
+        interface_only(name)?;
+        if name == ASK {
+            return self.ask_assistant(input, Some(progress));
+        }
+        let mut ws = self.ws_for(name);
         ws.set_progress(Some(progress));
         let result = self
             .registry
@@ -187,6 +257,22 @@ impl PlanCraftServer {
             .map(|o| o.output);
         ws.set_progress(None);
         result
+    }
+
+    /// `assistant.ask` (S14.13) : l'échange avec le fournisseur ne bloque ni l'interface ni les
+    /// autres appels.
+    fn ask_assistant(
+        &self,
+        input: Value,
+        progress: Option<Arc<dyn Progress>>,
+    ) -> Result<Value, CommandError> {
+        plancraft_commands::assistant::ask_shared(
+            &self.registry,
+            &self.workspace,
+            input,
+            Origin::Mcp,
+            progress,
+        )
     }
 
     /// Erreur structurée du registre, avec son message traduit (REQ-11).
@@ -202,6 +288,8 @@ impl PlanCraftServer {
 
     /// Un outil par commande du registre, triés par nom (REQ-01).
     pub fn tools(&self) -> Vec<Tool> {
+        // Les commandes réservées à l'interface n'ont pas d'outil (S25.10 : `recovery.list`
+        // seulement côté MCP).
         let list = self
             .execute("command.list", json!({}))
             .expect("command.list est toujours disponible");
@@ -210,6 +298,7 @@ impl PlanCraftServer {
             .into_iter()
             .flatten()
             .filter_map(|c| c["name"].as_str())
+            .filter(|name| interface_only(name).is_ok())
             .filter_map(|name| self.tool(name))
             .collect()
     }
@@ -234,8 +323,7 @@ impl PlanCraftServer {
                         "type": "string",
                         "enum": ["ask", "auto"],
                         "default": "ask",
-                        "description": "ask : demander la validation de l'utilisateur ; \
-                                        auto : appliquer le choix par défaut sans demander",
+                        "description": self.message("mcp-confirm-description", json!({})),
                     }),
                 );
             }
@@ -252,6 +340,10 @@ impl PlanCraftServer {
         meta.insert("plancraft/long_running".into(), d["long_running"].clone());
         if confirms {
             meta.insert("plancraft/confirms".into(), d["confirms"].clone());
+        }
+        if name == app::APP_TOOL {
+            // Ressource d'interface affichée par un client MCP Apps (S02.8/REQ-02).
+            meta.insert("ui".into(), app::tool_meta());
         }
         Some(
             Tool::new(name.to_owned(), summary, input)
@@ -289,7 +381,7 @@ impl PlanCraftServer {
         // Outil inconnu : erreur de protocole (paramètres invalides), pas résultat d'outil.
         if e.code == "command_not_found" {
             return Err(McpError::invalid_params(
-                format!("outil inconnu : {name}"),
+                self.message("mcp-unknown_tool", json!({ "name": name })),
                 Some(self.error_value(e)),
             ));
         }
@@ -322,12 +414,15 @@ impl PlanCraftServer {
                 let e = CommandError::new(codes::INVALID_INPUT)
                     .param("command", name)
                     .param("field", "/confirm")
-                    .param("detail", format!("valeur inconnue : {v} (auto ou ask)"))
+                    .param(
+                        "detail",
+                        self.message("mcp-confirm-unknown", json!({ "value": v })),
+                    )
                     .at("/confirm");
                 return self.error_result(name, &e).map(Into::into);
             }
         };
-        let mut ws = self.ws();
+        let mut ws = self.ws_for(name);
         let mut answers = Default::default();
         let mut notice = None;
         if let Some(sealed) = request_state {
@@ -427,11 +522,14 @@ impl PlanCraftServer {
     pub fn resources(&self) -> Vec<Resource> {
         vec![
             Resource::new(RESOURCE_COMMANDS, "commands")
-                .with_title("Catalogue des commandes PlanCraft")
+                .with_title(self.message("mcp-resource-commands", json!({})))
                 .with_mime_type("application/json"),
             Resource::new(RESOURCE_PROJECT_SCHEMA, "project-schema")
-                .with_title("Schéma JSON de project.json")
+                .with_title(self.message("mcp-resource-schema", json!({})))
                 .with_mime_type("application/schema+json"),
+            Resource::new(RESOURCE_INSTRUCTIONS, "instructions")
+                .with_title(self.message("mcp-resource-instructions", json!({})))
+                .with_mime_type("text/plain"),
             Resource::new(RESOURCE_GUIDE_TRACE, "guide-trace-from-plan")
                 .with_title(i18n::translate(
                     &self.lang,
@@ -439,11 +537,22 @@ impl PlanCraftServer {
                     &Map::new(),
                 ))
                 .with_mime_type("text/markdown"),
+            Resource::new(app::RESOURCE_APP, "view")
+                .with_title(i18n::translate(&self.lang, "mcp-app-title", &Map::new()))
+                .with_mime_type(app::APP_MIME),
         ]
     }
 
     /// Contenu d'une ressource, lu dans le registre.
     pub fn read(&self, uri: &str) -> Result<ResourceContents, McpError> {
+        if uri == app::RESOURCE_APP {
+            return Ok(app::contents(&self.lang));
+        }
+        if uri == RESOURCE_INSTRUCTIONS {
+            return Ok(
+                ResourceContents::text(self.instructions(), uri).with_mime_type("text/plain")
+            );
+        }
         if uri == RESOURCE_GUIDE_TRACE {
             return Ok(ResourceContents::text(guide(GUIDE_TRACE, &self.lang), uri)
                 .with_mime_type("text/markdown"));
@@ -458,13 +567,28 @@ impl PlanCraftServer {
             ),
             _ => {
                 return Err(McpError::resource_not_found(
-                    format!("ressource inconnue : {uri}"),
+                    self.message("mcp-unknown_resource", json!({ "uri": uri })),
                     Some(json!({ "uri": uri })),
                 ))
             }
         };
         let text = serde_json::to_string_pretty(&value).expect("JSON sérialisable");
         Ok(ResourceContents::text(text, uri).with_mime_type(mime))
+    }
+
+    /// Texte d'une clé de catalogue dans la langue du serveur.
+    fn message(&self, key: &str, params: Value) -> String {
+        let params = match params {
+            Value::Object(m) => m,
+            _ => Map::new(),
+        };
+        i18n::translate(&self.lang, key, &params)
+    }
+
+    /// Consignes pour l'assistant : manière d'appeler les outils, réponse dans la langue de
+    /// l'utilisateur (S22.7/REQ-05).
+    pub fn instructions(&self) -> String {
+        self.message("mcp-instructions", json!({}))
     }
 
     /// Catalogue : chaque commande avec sa nature, son résumé traduit et ses schémas.
@@ -588,12 +712,29 @@ impl PlanCraftServer {
     ) -> Result<CallToolResponse, McpError> {
         // Le serveur décide seul : une commande longue devient une tâche si le client déclare
         // l'extension ; sinon l'appel reste direct (S02.6/REQ-03).
+        if interface_only(&request.name).is_err() {
+            return self
+                .error_result(
+                    &request.name,
+                    &CommandError::new("command_not_found").param("name", request.name.to_string()),
+                )
+                .map(Into::into);
+        }
         let tasks = context
             .client_capabilities()
             .is_some_and(|c| c.supports_tasks());
         if tasks && self.registry.is_long_running(&request.name) {
             let task = self.spawn_task(&request.name, request.arguments);
             return Ok(CallToolResponse::Task(CreateTaskResult::new(task)));
+        }
+        let mut request = request;
+        if request.name == app::APP_TOOL
+            && app::client_supports(context.client_capabilities().as_ref())
+        {
+            // Le client affiche la vue, qui demande ses images elle-même : pas d'image ici
+            // (S02.8/REQ-03) ; sans MCP Apps, l'image et le résumé (REQ-07).
+            let args = request.arguments.get_or_insert_with(JsonObject::new);
+            args.entry("image").or_insert(Value::Bool(false));
         }
         if !self.registry.confirms(&request.name).is_empty() {
             return self.call_confirmed(
@@ -613,10 +754,22 @@ impl PlanCraftServer {
 /// Résultat d'outil d'une commande réussie : la sortie en contenu structuré ; une image rendue
 /// (`view.render`) va aussi en contenu image (S02.4/REQ-10).
 fn success(output: Value) -> CallToolResult {
-    let png = output["png_base64"].as_str().map(str::to_owned);
+    let png = output["png_base64"]
+        .as_str()
+        .or_else(|| output["image_png"].as_str())
+        .map(str::to_owned);
+    // Vue du projet (`view.app`, S02.8/REQ-07) : le résumé lisible en texte.
+    let summary = output["resource_uri"]
+        .is_string()
+        .then(|| output["summary"].as_str().map(str::to_owned))
+        .flatten();
     let mut result = CallToolResult::structured(output);
-    if let Some(png) = png {
-        result.content = vec![ContentBlock::image(png, "image/png")];
+    if png.is_some() || summary.is_some() {
+        result.content = png
+            .map(|png| ContentBlock::image(png, "image/png"))
+            .into_iter()
+            .chain(summary.map(ContentBlock::text))
+            .collect();
     }
     result
 }
@@ -669,22 +822,20 @@ impl ServerHandler for PlanCraftServer {
     fn get_info(&self) -> ServerConfig {
         // Outils, ressources et tâches seulement : ni roots, ni sampling, ni logging (S02.3/REQ-15,
         // S02.6/REQ-01).
-        let capabilities = ServerCapabilities::builder()
+        let mut capabilities = ServerCapabilities::builder()
             .enable_tools()
             .enable_resources()
             .enable_tasks()
             .build();
+        // Extension MCP Apps : vue du projet dans le client (S02.8/REQ-01).
+        capabilities
+            .extensions
+            .get_or_insert_with(Default::default)
+            .insert(app::UI_EXTENSION_ID.into(), app::extension_settings());
         let mut info = ServerConfig::new(capabilities);
         info.server_info = Implementation::new(SERVER_NAME, env!("CARGO_PKG_VERSION"));
         info.protocol_version = PROTOCOL;
-        info.instructions = Some(
-            "Chaque outil est une commande PlanCraft. Ouvrir ou créer un projet \
-             (project.open, project.new), puis passer l'identifiant `doc` renvoyé aux outils \
-             suivants. Les ressources plancraft://commands et plancraft://schema/project \
-             décrivent les commandes et le format ; plancraft://guides/trace-from-plan donne la \
-             procédure pour décalquer un plan existant."
-                .into(),
-        );
+        info.instructions = Some(self.instructions());
         info
     }
 
@@ -697,9 +848,10 @@ impl ServerHandler for PlanCraftServer {
     async fn list_tools(
         &self,
         _request: Option<PaginatedRequestParams>,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, McpError> {
-        Ok(ListToolsResult::with_all_items(self.tools())
+        let server = self.for_request(&context.meta.0 .0);
+        Ok(ListToolsResult::with_all_items(server.tools())
             .with_ttl_ms(LIST_TTL_MS)
             .with_cache_scope(CacheScope::Public))
     }
@@ -710,7 +862,8 @@ impl ServerHandler for PlanCraftServer {
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, McpError> {
         let name = request.name.to_string();
-        let response = self.call_tool_now(request, context);
+        let server = self.for_request(&context.meta.0 .0);
+        let response = server.call_tool_now(request, context);
         let outcome = match &response {
             Ok(CallToolResponse::Task(_)) => CallOutcome::Task,
             Ok(CallToolResponse::InputRequired(_)) => CallOutcome::InputRequired,
@@ -750,9 +903,10 @@ impl ServerHandler for PlanCraftServer {
     async fn list_resources(
         &self,
         _request: Option<PaginatedRequestParams>,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<ListResourcesResult, McpError> {
-        Ok(ListResourcesResult::with_all_items(self.resources())
+        let server = self.for_request(&context.meta.0 .0);
+        Ok(ListResourcesResult::with_all_items(server.resources())
             .with_ttl_ms(LIST_TTL_MS)
             .with_cache_scope(CacheScope::Public))
     }
@@ -760,9 +914,9 @@ impl ServerHandler for PlanCraftServer {
     async fn read_resource(
         &self,
         request: ReadResourceRequestParams,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<ReadResourceResponse, McpError> {
-        let contents = self.read(&request.uri)?;
+        let contents = self.for_request(&context.meta.0 .0).read(&request.uri)?;
         Ok(ReadResourceResult::new(vec![contents])
             .with_ttl_ms(LIST_TTL_MS)
             .with_cache_scope(CacheScope::Public)
@@ -790,15 +944,34 @@ pub async fn serve_stdio(server: PlanCraftServer) -> Result<(), ServeError> {
 
 /// Sert MCP en Streamable HTTP sans session sur `address`, chemin `/mcp` (REQ-07, REQ-08).
 ///
-/// Seuls les hôtes de boucle locale sont acceptés (protection contre le rebond DNS) et toute
-/// requête de navigateur portant un en-tête `Origin` est refusée.
+/// Sans autorisation, seule la boucle locale est servie (S02.9/REQ-09) : hôtes de boucle locale
+/// seulement (protection contre le rebond DNS) et toute requête de navigateur portant un en-tête
+/// `Origin` est refusée.
 pub async fn serve_http(server: PlanCraftServer, address: &str) -> Result<(), ServeError> {
+    serve_http_auth(server, address, None).await
+}
+
+/// Comme [`serve_http`] ; avec `auth`, le serveur est une ressource protégée OAuth (S02.9) et
+/// peut écouter sur toute adresse.
+pub async fn serve_http_auth(
+    server: PlanCraftServer,
+    address: &str,
+    auth: Option<auth::server::AuthConfig>,
+) -> Result<(), ServeError> {
     let listener = tokio::net::TcpListener::bind(address).await?;
-    eprintln!(
-        "serveur MCP 2026-07-28 sur http://{}/mcp",
-        listener.local_addr()?
-    );
-    serve_http_on(server, listener).await
+    let local = listener.local_addr()?;
+    eprintln!("serveur MCP 2026-07-28 sur http://{}/mcp", local);
+    if let Some(a) = &auth {
+        let mut params = Map::new();
+        params.insert("resource".into(), a.resource.clone().into());
+        params.insert("issuer".into(), a.issuer.clone().into());
+        eprintln!(
+            "{}",
+            i18n::translate(&server.lang, "mcp-auth-protected", &params)
+        );
+    }
+    let verifier = auth.map(|a| Arc::new(auth::server::TokenVerifier::new(a)));
+    serve_http_with(server, listener, verifier).await
 }
 
 /// Comme [`serve_http`], sur une écoute déjà ouverte (tests : port choisi par le système).
@@ -806,24 +979,96 @@ pub async fn serve_http_on(
     server: PlanCraftServer,
     listener: tokio::net::TcpListener,
 ) -> Result<(), ServeError> {
+    serve_http_with(server, listener, None).await
+}
+
+/// Serveur HTTP sur une écoute ouverte, avec ou sans vérificateur de jetons (S02.9).
+pub async fn serve_http_with(
+    server: PlanCraftServer,
+    listener: tokio::net::TcpListener,
+    verifier: Option<Arc<auth::server::TokenVerifier>>,
+) -> Result<(), ServeError> {
     use rmcp::transport::streamable_http_server::{
         session::local::LocalSessionManager, StreamableHttpServerConfig, StreamableHttpService,
     };
+    // Sans autorisation : boucle locale seulement (S02.9/REQ-09).
+    if verifier.is_none() && !listener.local_addr()?.ip().is_loopback() {
+        let mut params = Map::new();
+        params.insert("address".into(), listener.local_addr()?.to_string().into());
+        return Err(i18n::translate(&server.lang, "mcp-auth-not-loopback", &params).into());
+    }
     server.spawn_autosave();
     // Réglages indispensables (spike S00.11) : les valeurs par défaut de rmcp 3.12 gardent le
     // mode à sessions et tolèrent l'absence d'en-têtes de version.
-    let config = StreamableHttpServerConfig::default()
+    let mut config = StreamableHttpServerConfig::default()
         .with_legacy_session_mode(false)
         .with_stateless_protocol_metadata_required(true)
         .with_json_response(true)
         .with_sse_keep_alive(None)
         .enforce_origin_validation();
+    if let Some(v) = &verifier {
+        // Ressource publique : son hôte, en plus de la boucle locale.
+        if let Ok(u) = url::Url::parse(&v.config().resource) {
+            if let Some(host) = u.host_str() {
+                let mut hosts = vec![
+                    "localhost".to_owned(),
+                    "127.0.0.1".to_owned(),
+                    "::1".to_owned(),
+                    host.to_owned(),
+                ];
+                if let Some(port) = u.port() {
+                    hosts.push(format!("{host}:{port}"));
+                }
+                config = config.with_allowed_hosts(hosts);
+            }
+        }
+    }
     let service = StreamableHttpService::new(
         move || Ok(server.clone()),
         LocalSessionManager::default().into(),
         config,
     );
-    let app = axum::Router::new().nest_service("/mcp", service);
+    let mut app = axum::Router::new().nest_service("/mcp", service);
+    if let Some(v) = verifier {
+        let guard = v.clone();
+        app = app.layer(axum::middleware::from_fn(move |req, next| {
+            auth::server::guard(guard.clone(), req, next)
+        }));
+        let c = v.config().clone();
+        let metadata = move || {
+            let c = c.clone();
+            async move { auth::server::metadata_response(&c) }
+        };
+        // Métadonnées de ressource protégée (RFC 9728) : chemin inséré et racine.
+        let path = v.config().metadata_path();
+        let mut wk = axum::Router::new().route(&path, axum::routing::get(metadata.clone()));
+        if path != "/.well-known/oauth-protected-resource" {
+            wk = wk.route(
+                "/.well-known/oauth-protected-resource",
+                axum::routing::get(metadata),
+            );
+        }
+        app = app.merge(wk);
+    }
     axum::serve(listener, app).await?;
+    Ok(())
+}
+
+/// Demande à l'assistant intégré, exécutée hors du verrou de l'espace de travail.
+const ASK: &str =
+    <plancraft_commands::assistant::AssistantAsk as plancraft_commands::CommandInfo>::NAME;
+
+/// Refuse une commande réservée à l'interface, comme une commande inconnue (S25.10).
+fn interface_only(name: &str) -> Result<(), CommandError> {
+    // Commandes réservées à l'interface : récupération (S25.10), réglages du poste (S25.2) et
+    // clé de l'assistant intégré (S14.13).
+    if plancraft_commands::recovery::INTERFACE_ONLY.contains(&name)
+        || plancraft_commands::prefs::INTERFACE_ONLY.contains(&name)
+        || plancraft_commands::assistant::INTERFACE_ONLY.contains(&name)
+    {
+        return Err(
+            CommandError::new(plancraft_commands::codes::COMMAND_NOT_FOUND).param("name", name),
+        );
+    }
     Ok(())
 }

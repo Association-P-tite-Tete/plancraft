@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne l'objet sous un pixel d'une image de la vue plan, pour le sélectionner.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "image_too_large",
+    "invalid_input",
+    "level_not_found",
+    "view_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "description": "Niveau, comme `view.render`.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "pixel": {
+        "description": "Pixel cliqué `[x, y]`, origine en haut à gauche.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "screen_filters": {
+        "default": false,
+        "description": "Image rendue avec les métiers montrés à l'écran seulement, comme `view.render`.",
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
+      "view": {
+        "default": "plan",
+        "description": "Vue plan visée (`plan` par défaut), comme `view.render`.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "viewport": {
+        "description": "Taille de l'image en pixels `[largeur, hauteur]` (1 024 × 768 par défaut, comme\n`view.render`).",
+        "items": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "pixel"
+    ],
+    "title": "PlanPickInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "category": {
+        "description": "Catégorie dessinée de l'objet (`wall`, `opening`, `room`…).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "object_id": {
+        "description": "Objet sous le pixel ; absent : rien.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "point": {
+        "description": "Point cliqué `[x, y]` en mm.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      }
+    },
+    "required": [
+      "point"
+    ],
+    "title": "PlanPickOutput",
+    "type": "object"
+  },
+  "title": "view.plan.pick"
+}

@@ -1,0 +1,57 @@
+// Clavier de l'interface (S14.14/REQ-01) : zones atteintes par F6 et touches de la vue de dessin.
+// Fonctions pures, communes au bureau et au navigateur.
+
+/** Éléments qui prennent le focus au clavier. */
+const FOCUSABLE = [
+  "button:not(:disabled)",
+  "input:not(:disabled)",
+  "select:not(:disabled)",
+  "textarea:not(:disabled)",
+  "a[href]",
+  '[tabindex]:not([tabindex="-1"])',
+].join(",");
+
+/** Premier élément de `root` qui prend le focus ; celui marqué `data-region-focus` d'abord. */
+export function firstFocusable(root) {
+  if (!root) return null;
+  if (root.matches?.(FOCUSABLE)) return root;
+  return root.querySelector(`[data-region-focus]:is(${FOCUSABLE})`) ?? root.querySelector(FOCUSABLE);
+}
+
+/**
+ * Zone suivante (ou précédente, `back`) après celle qui contient `active` : l'élément à mettre au
+ * focus, en sautant les zones qui n'en ont pas ; `null` si aucune n'en a.
+ */
+export function nextRegion(regions, active, back = false) {
+  const all = regions.filter(Boolean);
+  const n = all.length;
+  const step = back ? -1 : 1;
+  const at = all.findIndex((r) => r.contains(active));
+  const from = at < 0 ? (back ? 0 : -1) : at;
+  for (let i = 1; i <= n; i += 1) {
+    const target = firstFocusable(all[(((from + step * i) % n) + n) % n]);
+    if (target) return target;
+  }
+  return null;
+}
+
+const NAMED = new Set(["Enter", "Escape", "Backspace", "Delete", "F9", "F10"]);
+
+/**
+ * Touche à passer à la vue de dessin, ou `null` : flèches (préfixe `Shift+` avec Maj, pas fin),
+ * touches nommées et caractères. Les raccourcis avec Ctrl, Alt ou Cmd n'en sont pas.
+ */
+export function viewKey(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return null;
+  if (/^Arrow/.test(e.key)) return e.shiftKey ? `Shift+${e.key}` : e.key;
+  return NAMED.has(e.key) || [...e.key].length === 1 ? e.key : null;
+}
+
+/** Éléments qui cherchent dans leur contenu la lettre tapée. */
+const TYPE_AHEAD = '[role="listbox"], [role="menu"], [role="menubar"], [role="tree"], [role="combobox"]';
+
+/** Touches que l'élément au focus garde pour lui : une liste garde aussi les lettres. */
+export function keptByControl(e, focused = null) {
+  if (e.key === "Enter" || e.key === " " || /^Arrow/.test(e.key)) return true;
+  return [...e.key].length === 1 && !!focused?.closest?.(TYPE_AHEAD);
+}

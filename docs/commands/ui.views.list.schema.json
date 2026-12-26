@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne les onglets de vues ouverts dans la zone de dessin, le partage et l'onglet actif de chaque moitié.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "DocInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Active": {
+        "description": "Onglet actif de chaque moitié.",
+        "properties": {
+          "left": {
+            "type": "string"
+          },
+          "right": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "left"
+        ],
+        "type": "object"
+      },
+      "Pane": {
+        "description": "Moitié de la zone de dessin.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      },
+      "Tab": {
+        "description": "Onglet ouvert.",
+        "properties": {
+          "id": {
+            "description": "Vue du projet (coupe, élévation, feuille, plan de masse) ; la vue 3D `3d` ; absent pour le plan.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/$defs/ViewKind"
+          },
+          "pane": {
+            "$ref": "#/$defs/Pane",
+            "default": "left"
+          },
+          "tab_id": {
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "description": "Titre traduit.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tab_id",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "ViewKind": {
+        "description": "Type de vue d'un onglet.",
+        "oneOf": [
+          {
+            "enum": [
+              "plan",
+              "3d",
+              "section",
+              "elevation",
+              "sheet"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "site_plan",
+            "description": "Plan de masse (S20.3).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Onglets d'un document.",
+    "properties": {
+      "active": {
+        "$ref": "#/$defs/Active"
+      },
+      "hidden_objects": {
+        "additionalProperties": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "description": "Objets masqués un à un à l'écran, par vue plan (S24.22).",
+        "type": "object"
+      },
+      "hidden_trades": {
+        "additionalProperties": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "description": "Métiers masqués à l'écran, par vue plan (S24.21) ; identifiants de\n[`crate::visibility::Trade`], un inconnu est ignoré.",
+        "type": "object"
+      },
+      "ratio": {
+        "format": "double",
+        "type": "number"
+      },
+      "split": {
+        "type": "boolean"
+      },
+      "tabs": {
+        "items": {
+          "$ref": "#/$defs/Tab"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "tabs",
+      "split",
+      "ratio",
+      "active"
+    ],
+    "title": "ViewTabs",
+    "type": "object"
+  },
+  "title": "ui.views.list"
+}

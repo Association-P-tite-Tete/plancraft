@@ -30,6 +30,9 @@
     ],
     "title": "CheckInput",
     "type": "object",
+    "x-plancraft-check": {
+      "output": "issues"
+    },
     "x-plancraft-mode": "advanced"
   },
   "kind": "read",
@@ -119,7 +122,7 @@
         "description": "Avertissement attaché à un résultat calculé avec une règle.",
         "properties": {
           "code": {
-            "description": "`rule_unverified`, `translation_missing` ou `profile_missing` (S18.9).",
+            "description": "`rule_unverified`, `translation_missing` ou `profile_missing` (S18.9) ;\n`diameter_to_verify` (contrôle des évacuations, dimensionnement sans minimum universel).",
             "type": "string"
           },
           "rule_id": {

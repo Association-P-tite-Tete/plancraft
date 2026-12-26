@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Calcule la surface pondérée de chaque lot et répartit la base en tantièmes entiers dont la somme égale la base (plus forts restes).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "empty_lot",
+    "invalid_coefficient",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "base": {
+        "description": "Base de répartition (1000, 10000…).",
+        "format": "uint64",
+        "minimum": 1,
+        "type": "integer",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "base"
+    ],
+    "title": "ComputeInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "RoomUsage": {
+        "description": "Usage d'une pièce (S05.1/REQ-07) ; libellés traduits par `room-usage-<usage>`.",
+        "enum": [
+          "living",
+          "dining",
+          "kitchen",
+          "bedroom",
+          "office",
+          "bathroom",
+          "shower_room",
+          "wc",
+          "hallway",
+          "entrance",
+          "laundry",
+          "storage",
+          "dressing",
+          "garage",
+          "cellar",
+          "attic",
+          "technical_room",
+          "veranda",
+          "other"
+        ],
+        "type": "string"
+      },
+      "SharesLot": {
+        "properties": {
+          "coefficient": {
+            "description": "Coefficient de situation du lot.",
+            "format": "double",
+            "type": "number"
+          },
+          "floor_mm2": {
+            "description": "Surface au sol des pièces fermées.",
+            "format": "double",
+            "type": "number"
+          },
+          "lot_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "type": "string"
+          },
+          "rooms": {
+            "items": {
+              "$ref": "#/$defs/SharesRoom"
+            },
+            "type": "array"
+          },
+          "rooms_weighted_mm2": {
+            "description": "Somme des surfaces pondérées des pièces, avant le coefficient de situation.",
+            "format": "double",
+            "type": "number"
+          },
+          "shares": {
+            "description": "Tantièmes (REQ-04, REQ-05).",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "weighted_mm2": {
+            "description": "Surface pondérée du lot (REQ-02, REQ-03).",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lot_id",
+          "number",
+          "rooms",
+          "floor_mm2",
+          "rooms_weighted_mm2",
+          "coefficient",
+          "weighted_mm2",
+          "shares"
+        ],
+        "type": "object"
+      },
+      "SharesRoom": {
+        "description": "Pièce d'un lot pondérée.",
+        "properties": {
+          "coefficient": {
+            "format": "double",
+            "type": "number"
+          },
+          "floor_mm2": {
+            "description": "Surface au sol (S05.2).",
+            "format": "double",
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RoomUsage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weighted_mm2": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "room_id",
+          "name",
+          "floor_mm2",
+          "coefficient",
+          "weighted_mm2"
+        ],
+        "type": "object"
+      },
+      "SharesWarning": {
+        "description": "Avertissement de la répartition.",
+        "properties": {
+          "code": {
+            "description": "`room_not_closed` : pièce d'un lot non fermée, donc absente du calcul ;\n`no_weighted_area` : surfaces pondérées toutes nulles, aucun tantième réparti.",
+            "type": "string"
+          },
+          "lot_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Nom de la pièce.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "description": "Numéro du lot.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "base": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "lots": {
+        "description": "Lots, parties communes exceptées, dans l'ordre du projet.",
+        "items": {
+          "$ref": "#/$defs/SharesLot"
+        },
+        "type": "array"
+      },
+      "total": {
+        "description": "Somme des tantièmes répartis : la base, ou 0 sans lot ou sans surface pondérée.",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "warnings": {
+        "items": {
+          "$ref": "#/$defs/SharesWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "lots",
+      "base",
+      "total",
+      "warnings"
+    ],
+    "title": "ComputeOutput",
+    "type": "object"
+  },
+  "title": "shares.compute"
+}

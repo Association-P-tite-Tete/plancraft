@@ -1,0 +1,129 @@
+{
+  "id": "etage",
+  "title": "Ajouter un étage et son escalier",
+  "instructions": "Le projet ${doc} est une maison de plain-pied de 10 × 8 m (niveau RDC ${level}, hauteur d'étage 2,70 m). Ajoute un étage aux mêmes murs extérieurs, dont la hauteur sous plafond est de 2,50 m, et un escalier droit de 90 cm de large du rez-de-chaussée à l'étage, conforme au référentiel du projet (hauteur de marche, loi de Blondel, échappée), avec sa trémie dans le plancher de l'étage.",
+  "requests_change": true,
+  "tools": [
+    "level.list",
+    "wall.list",
+    "stair.list",
+    "stair.check",
+    "slab.list",
+    "slab_opening.list",
+    "rules.list"
+  ],
+  "start": {
+    "setup": [
+      {
+        "command": "wall.create",
+        "input": {
+          "level_id": "${level}",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              10000,
+              0
+            ],
+            [
+              10000,
+              8000
+            ],
+            [
+              0,
+              8000
+            ]
+          ],
+          "closed": true,
+          "thickness": 200
+        }
+      }
+    ]
+  },
+  "criteria": [
+    {
+      "id": "etage",
+      "label": "Un étage au-dessus du rez-de-chaussée",
+      "command": "level.list",
+      "select": "levels",
+      "where": {
+        "kind": "storey",
+        "elevation": {
+          "op": "gt",
+          "value": 0
+        }
+      },
+      "agg": "count",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "id": "hauteur",
+      "label": "Hauteur sous plafond de l'étage de 2,50 m",
+      "command": "level.list",
+      "select": "levels",
+      "where": {
+        "kind": "storey",
+        "clear_height": {
+          "op": "approx",
+          "value": 2500,
+          "tolerance": 10
+        }
+      },
+      "agg": "count",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "id": "escalier",
+      "label": "Un escalier",
+      "command": "stair.list",
+      "select": "stairs",
+      "agg": "count",
+      "op": "ge",
+      "value": 1
+    },
+    {
+      "id": "escalier-conforme",
+      "label": "Escalier conforme : aucun contrôle en échec (hauteur de marche, Blondel, échappée, trémie)",
+      "command": "stair.check",
+      "input": {
+        "stair_id": "${item}"
+      },
+      "foreach": {
+        "command": "stair.list",
+        "select": "stairs",
+        "id": "computed.stair_id"
+      },
+      "select": "*.checks.*",
+      "where": {
+        "status": "fail"
+      },
+      "agg": "count",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "id": "controles-faits",
+      "label": "Les quatre contrôles de l'escalier évalués",
+      "command": "stair.check",
+      "input": {
+        "stair_id": "${item}"
+      },
+      "foreach": {
+        "command": "stair.list",
+        "select": "stairs",
+        "id": "computed.stair_id"
+      },
+      "select": "*.checks.*",
+      "where": {
+        "status": "pass"
+      },
+      "agg": "count",
+      "op": "ge",
+      "value": 4
+    }
+  ]
+}

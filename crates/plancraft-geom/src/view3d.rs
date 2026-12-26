@@ -352,6 +352,7 @@ pub fn solid_walls(walls: &[Wall]) -> Vec<Wall> {
         .iter()
         .map(|w| Wall {
             openings: Vec::new(),
+            niches: Vec::new(),
             ..w.clone()
         })
         .collect()
@@ -393,6 +394,30 @@ pub fn collides(obstacles: &[Region], p: Point, radius: f64) -> bool {
                 (0..n).any(|i| segment_distance(p, ring[i], ring[(i + 1) % n]) < radius)
             })
     })
+}
+
+/// Longueur libre devant `from` dans la direction unitaire `dir`, en plan, jusqu'au premier
+/// obstacle ; infinie si rien n'est devant (regard à l'entrée d'une visite, S24.24).
+pub fn free_ahead(obstacles: &[Region], from: Point, dir: Point) -> f64 {
+    let mut best = f64::INFINITY;
+    for ring in obstacles.iter().flatten() {
+        let n = ring.len();
+        for i in 0..n {
+            let (a, b) = (ring[i], ring[(i + 1) % n]);
+            let e = [b[0] - a[0], b[1] - a[1]];
+            let det = dir[0] * e[1] - dir[1] * e[0];
+            if det.abs() < 1e-9 {
+                continue;
+            }
+            let d = [a[0] - from[0], a[1] - from[1]];
+            let t = (d[0] * e[1] - d[1] * e[0]) / det;
+            let u = (d[0] * dir[1] - d[1] * dir[0]) / det;
+            if t > 0.0 && (0.0..=1.0).contains(&u) {
+                best = best.min(t);
+            }
+        }
+    }
+    best
 }
 
 /// Déplacement de la visite de `from` de `delta` (mm, en plan) sans traverser les obstacles

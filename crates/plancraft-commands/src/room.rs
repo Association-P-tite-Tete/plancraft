@@ -134,6 +134,7 @@ fn boundaries(walls: &[Wall]) -> Vec<Wall> {
         .iter()
         .map(|w| Wall {
             openings: Vec::new(),
+            niches: Vec::new(),
             ..w.clone()
         })
         .collect()
@@ -215,6 +216,11 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
     }
     // Meubles de cuisine adossés aux murs qui ont bougé (S10.1/REQ-08).
     for (doc, step) in crate::kitchen::follow_walls(before, after) {
+        steps.push(step);
+        target_doc = Some(doc);
+    }
+    // Désordres rattachés aux murs qui ont bougé (S24.19).
+    for (doc, step) in crate::defect::follow_walls(before, after) {
         steps.push(step);
         target_doc = Some(doc);
     }

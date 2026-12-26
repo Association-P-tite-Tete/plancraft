@@ -166,9 +166,23 @@
             "description": "Le dessin déborde du cadre et y est rogné (REQ-09).",
             "type": "boolean"
           },
+          "hidden_names": {
+            "description": "Noms de repères de coupe et d'élévation trop grands pour le cadre : ils n'y sont pas\ndessinés.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "kind": {
             "$ref": "#/$defs/PlacedKind",
             "description": "Sorte de vue posée."
+          },
+          "networks": {
+            "description": "Réseaux dessinés par-dessus la vue (S08.7).",
+            "items": {
+              "$ref": "#/$defs/ViewNetwork"
+            },
+            "type": "array"
           },
           "rect_mm": {
             "description": "Cadre `[x, y, largeur, hauteur]` en mm sur la feuille.",
@@ -285,6 +299,11 @@
             "type": "string"
           },
           {
+            "const": "site_plan",
+            "description": "Plan de masse (S20.3).",
+            "type": "string"
+          },
+          {
             "const": "missing",
             "description": "La vue posée n'existe plus (élévation ou coupe supprimée) : cadre vide.",
             "type": "string"
@@ -300,6 +319,13 @@
             },
             "type": "array"
           },
+          "notice": {
+            "description": "Mention portée par le cartouche dans la langue du projet : « aucune conformité\nréglementaire vérifiée » pour un projet sans pays (S23.3/REQ-04).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "titleblock_id": {
             "type": "string"
           }
@@ -312,20 +338,27 @@
       },
       "Revision": {
         "additionalProperties": false,
-        "description": "Indice de révision d'une feuille (S11.2/REQ-06).",
+        "description": "Indice de révision d'une feuille (S11.2/REQ-06, S11.8).",
         "properties": {
+          "author": {
+            "description": "Auteur de la modification (S11.8/REQ-01).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "date": {
             "description": "Date `AAAA-MM-JJ`.",
             "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
             "type": "string"
           },
           "description": {
-            "description": "Description de la modification.",
+            "description": "Objet de la modification.",
             "type": "string"
           },
           "index": {
-            "description": "Indice : `A`, `B`… `Z`, puis `AA`.",
-            "pattern": "^[A-Z]+$",
+            "description": "Indice : `A`, `B`… `Z`, puis `AA` ; ou `01`, `02`… selon la suite de la feuille.",
+            "pattern": "^([A-Z]+|[0-9]{2,})$",
             "type": "string"
           }
         },
@@ -335,6 +368,21 @@
           "description"
         ],
         "type": "object"
+      },
+      "ViewNetwork": {
+        "description": "Réseau dessiné sur une vue posée (S08.7).",
+        "oneOf": [
+          {
+            "const": "electrical",
+            "description": "Cheminement électrique de principe : arrivée, tableau, appareils des circuits.",
+            "type": "string"
+          },
+          {
+            "const": "plumbing",
+            "description": "Conduites d'eau et d'évacuation.",
+            "type": "string"
+          }
+        ]
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",

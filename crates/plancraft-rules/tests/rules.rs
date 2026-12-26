@@ -152,6 +152,8 @@ fn door(width: f64) -> Opening {
         sill: 0.0,
         shutter: None,
         setting: None,
+        arch: None,
+        lintel: None,
     }
 }
 
@@ -176,6 +178,8 @@ fn project_with(openings: Vec<Opening>) -> Project {
         category: Default::default(),
         linings: Vec::new(),
         openings,
+        shape: None,
+        niches: Vec::new(),
     });
     p
 }
@@ -238,6 +242,17 @@ fn req10_tous_les_fichiers_de_regles_sont_valides_et_embarques() {
     let root = rules_dir();
     let mut all = Vec::new();
     files(&root, &mut all);
+    // Gabarit et exemple (S23.10) : contrôlés par tests/packs.rs et tests/country_guide.rs.
+    all.retain(|p| {
+        let rel = p.strip_prefix(&root).unwrap();
+        let top = rel
+            .components()
+            .next()
+            .unwrap()
+            .as_os_str()
+            .to_string_lossy();
+        !plancraft_rules::NOT_SHIPPED.contains(&top.as_ref())
+    });
     assert!(!all.is_empty());
     for path in &all {
         let rel = path
@@ -282,8 +297,8 @@ fn req12_pack_france() {
             Some("mm")
         );
     }
-    // Surface habitable relue sur R156-1 (S18.2) ; Carrez attend la relecture du décret
-    // n° 67-223.
+    // Surface habitable relue sur R156-1 (S18.2) ; Carrez relue sur le décret n° 67-223
+    // (S05.6).
     let habitable = r.find("FR", "surface", "habitable", "2026-12-09").unwrap();
     assert!(habitable.warning().is_none());
     assert_eq!(
@@ -291,7 +306,7 @@ fn req12_pack_france() {
         Some("Cédric Petitcuenot")
     );
     let carrez = r.find("FR", "surface", "carrez", "2026-12-09").unwrap();
-    assert!(carrez.warning().is_some());
+    assert!(carrez.warning().is_none());
     // Tolérance Carrez : version de 2014 relue, version antérieure non vérifiée.
     let t = "fr.surface.carrez_tolerance";
     assert!(r.get(t, "2026-12-09").unwrap().warning().is_none());

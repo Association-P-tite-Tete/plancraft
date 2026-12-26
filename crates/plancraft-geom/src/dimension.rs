@@ -29,10 +29,43 @@ const TEXT_GAP: f64 = 0.4;
 const SQUARE_COS: f64 = 0.99;
 /// Écart sous lequel deux points d'une chaîne sont confondus, en mm.
 const MERGE_MM: f64 = 1.0;
+/// Écart (mm) sous lequel deux angles de façade ne font qu'une borne : défaut d'équerre de murs
+/// tracés à la souris, pas un décrochement.
+const CORNER_MM: f64 = 20.0;
 /// Pas de déplacement d'un texte qui en chevauche un autre, en hauteurs de texte.
 const STEP: f64 = 1.5;
 /// Nombre maximal de déplacements essayés pour un texte.
 const MAX_STEPS: usize = 400;
+
+/// Texte de hauteur de capitale `h` coupé entre ses mots, et dans un mot trop long, en lignes de
+/// largeur `width` au plus.
+pub fn wrap_text(text: &str, h: f64, width: f64) -> Vec<String> {
+    let fits = |s: &str| text_width(s, h) <= width;
+    let mut out: Vec<String> = Vec::new();
+    for w in text.split_whitespace() {
+        if let Some(l) = out.last_mut() {
+            let joined = format!("{l} {w}");
+            if fits(&joined) {
+                *l = joined;
+                continue;
+            }
+        }
+        let mut row = String::new();
+        for c in w.chars() {
+            row.push(c);
+            if !fits(&row) && row.chars().count() > 1 {
+                // Coupe au trait d'union s'il y en a un, sinon à la lettre qui dépasse.
+                let cut = row[..row.len() - c.len_utf8()]
+                    .rfind('-')
+                    .map_or(row.len() - c.len_utf8(), |i| i + 1);
+                let rest = row.split_off(cut);
+                out.push(std::mem::replace(&mut row, rest));
+            }
+        }
+        out.push(row);
+    }
+    out
+}
 
 /// Largeur d'un texte de hauteur de capitale `h` dans la police à traits.
 pub fn text_width(text: &str, h: f64) -> f64 {
@@ -84,6 +117,13 @@ pub enum DimensionKind {
     LevelHeights,
     /// Allège et hauteur d'une baie en élévation (REQ-11).
     OpeningHeights,
+    /// Largeurs des modules de cuisine en élévation (S10.4).
+    ModuleWidths,
+    /// Hauteurs de cuisine en élévation : plan de travail, crédence, meubles hauts (S10.4).
+    FittingHeights,
+    /// Hauteur d'un point de service (prise, sortie de câble, arrivée d'eau) en élévation
+    /// (S10.4).
+    ServiceHeight,
     /// Cote manuelle linéaire (S07.2).
     Linear,
     /// Cote manuelle angulaire, en degrés (S07.2).
@@ -641,10 +681,12 @@ fn exterior_chains(
             at: p,
             object,
         };
-        let corners: Vec<Stop> = facing
-            .iter()
-            .flat_map(|e| [stop(e.a, None), stop(e.b, None)])
-            .collect();
+        let corners = merge_corners(
+            facing
+                .iter()
+                .flat_map(|e| [stop(e.a, None), stop(e.b, None)])
+                .collect(),
+        );
         let (smin, smax) = vertices
             .iter()
             .fold((None::<Point>, None::<Point>), |(lo, hi), v| {
@@ -657,7 +699,15 @@ fn exterior_chains(
         let (Some(vmin), Some(vmax)) = (smin, smax) else {
             continue;
         };
-        let ends = [stop(vmin, None), stop(vmax, None)];
+        // Bout du bâtiment à un défaut d'équerre près de l'angle de la façade : c'est cet angle.
+        let end = |v: Point, corner: Option<&Stop>| {
+            let e = stop(v, None);
+            match corner {
+                Some(c) if (c.s - e.s).abs() < CORNER_MM => *c,
+                _ => e,
+            }
+        };
+        let ends = [end(vmin, corners.first()), end(vmax, corners.last())];
         let mut chains: Vec<(DimensionKind, Vec<Stop>, Vec<ProjectId>)> = Vec::new();
         // Chaîne des ouvertures.
         let side_openings: Vec<&FaceOpening> = exterior
@@ -761,6 +811,26 @@ fn exterior_chains(
             out,
         );
     }
+}
+
+/// Angles d'une façade, triés, ceux à moins de [`CORNER_MM`] réunis ; le premier et le dernier
+/// restent.
+fn merge_corners(mut corners: Vec<Stop>) -> Vec<Stop> {
+    corners.sort_by(|a, b| a.s.total_cmp(&b.s));
+    let last = corners.last().copied();
+    let mut out: Vec<Stop> = Vec::new();
+    for c in corners {
+        if out.last().is_none_or(|p| c.s - p.s >= CORNER_MM) {
+            out.push(c);
+        }
+    }
+    if let Some(l) = last {
+        if out.len() > 1 {
+            out.pop_if(|p| l.s - p.s < CORNER_MM);
+            out.push(l);
+        }
+    }
+    out
 }
 
 /// Nombre de points distincts d'une chaîne.
@@ -998,15 +1068,87 @@ pub fn elevation(
     style: &DimensionStyle,
     lang: &str,
 ) -> Dimensions {
+    elevation_with(p, e, d, style, lang, Vec::new())
+}
+
+/// Point d'une chaîne de cotes d'élévation fournie par l'appelant.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ChainStop {
+    /// Abscisse (`u`, chaîne horizontale) ou altitude (`z`, chaîne verticale), en mm.
+    pub s: f64,
+    /// Point coté `[u, z]` sur l'objet (pied de la ligne d'attache).
+    pub at: Point,
+    pub object: Option<ProjectId>,
+}
+
+/// Chaîne de cotes d'élévation fournie par l'appelant (S10.4).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ElevationChain {
+    pub kind: DimensionKind,
+    /// Chaîne verticale (hauteurs) ; sinon horizontale (largeurs).
+    pub vertical: bool,
+    /// Position de la ligne de cote : `z` (horizontale) ou `u` (verticale), en mm…
+    pub line: f64,
+    /// … plus ce nombre d'écarts entre chaînes (négatif : vers le bas ou la gauche).
+    pub shift: f64,
+    pub stops: Vec<ChainStop>,
+    pub objects: Vec<ProjectId>,
+}
+
+/// Cotes automatiques d'une élévation, avec des chaînes en plus (S10.4).
+pub fn elevation_with(
+    p: &Project,
+    e: &Elevation,
+    d: &Drawing,
+    style: &DimensionStyle,
+    lang: &str,
+    extra: Vec<ElevationChain>,
+) -> Dimensions {
     let sz = sizes(style, e.scale);
     let mut dims = Vec::new();
+    for c in extra {
+        let line = c.line + c.shift * sz.offset;
+        let (t, n, h) = if c.vertical {
+            ([0.0, 1.0], [-1.0, 0.0], -line)
+        } else {
+            ([1.0, 0.0], [0.0, 1.0], line)
+        };
+        let stops = c
+            .stops
+            .iter()
+            .map(|s| Stop {
+                s: s.s,
+                at: s.at,
+                object: s.object,
+            })
+            .collect();
+        chain_dimensions(
+            Chain {
+                kind: c.kind,
+                t,
+                n,
+                h,
+                stops,
+                objects: c.objects,
+            },
+            sz,
+            style,
+            lang,
+            &mut dims,
+        );
+    }
     let objects: Vec<_> = d
         .lines
         .iter()
-        .filter(|l| l.kind != LineKind::Level && l.object_id.is_some())
+        .filter(|l| !matches!(l.kind, LineKind::Level | LineKind::Hidden) && l.object_id.is_some())
         .collect();
     if objects.is_empty() {
-        return Dimensions::default();
+        let mut d = Dimensions {
+            dimensions: dims,
+            ..Dimensions::default()
+        };
+        place_labels(&mut d, Vec::new());
+        return d;
     }
     let pts = objects.iter().flat_map(|l| [l.a, l.b]);
     let [_, z0, u1, z1] = bbox_of(pts);

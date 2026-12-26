@@ -1,5 +1,7 @@
 //! Commandes `export.gltf` et `export.obj` (S12.5) : la scène 3D du projet écrite en glTF 2.0
-//! binaire (.glb) ou en OBJ et MTL par [`plancraft_io::mesh`].
+//! binaire (.glb) ou en OBJ et MTL par [`plancraft_io::mesh`] ; `export.usdz` (S12.14) écrit la
+//! même scène en USDZ par [`plancraft_io::usdz`], textures réduites pour tenir sous la taille
+//! maximale.
 //!
 //! La scène est celle de la vue 3D ([`crate::model3d::scene_3d`]) sans le sol : murs, doublages,
 //! menuiseries, planchers, garde-corps, escaliers, plafonds, sols finis, finitions, mobilier et
@@ -15,6 +17,7 @@ use plancraft_commands::imported;
 use plancraft_commands::view3d::View3d;
 use plancraft_commands::{CommandError, CommandInfo, Query, Workspace};
 use plancraft_io::mesh::{self, Material, Model3, Node, Primitive, Texture};
+use plancraft_io::usdz;
 use plancraft_model::{Project, ProjectId, ViewPhase};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -258,7 +261,15 @@ pub fn model(ws: &Workspace, input: &Export3dInput) -> Result<Model3, CommandErr
             let uvs = if !textured {
                 Vec::new()
             } else if part.uvs.len() == part.positions.len() {
-                part.uvs.clone()
+                // Motif d'une finition : v monte le long de la face, l'image se lit vers le bas
+                // et garde ses proportions. Objet importé : coordonnées déjà dans l'image.
+                match (&part.texture, &l.texture) {
+                    (Some(_), Some((_, t))) => {
+                        let k = crate::textures::aspect(&t.bytes).unwrap_or(1.0);
+                        part.uvs.iter().map(|[u, v]| [*u, -v * k]).collect()
+                    }
+                    _ => part.uvs.clone(),
+                }
             } else {
                 planar_uvs(part, l.scale_mm.unwrap_or(TEXTURE_SCALE_MM))
             };
@@ -373,6 +384,114 @@ impl Query<Workspace> for ExportObj {
             path: input.path,
             mtl_path: mtl,
             textures,
+        })
+    }
+}
+
+/// Taille maximale par défaut d'un USDZ, en octets (25 Mo).
+pub const USDZ_MAX_BYTES: usize = 25_000_000;
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ExportUsdzInput {
+    /// Document visé.
+    pub doc: String,
+    /// Fichier écrit (`.usdz`).
+    pub path: String,
+    /// Échelle de maquette : 1 (défaut) pour la grandeur réelle, 50 pour le 1:50.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale: Option<f64>,
+    /// Taille maximale du fichier en octets (25 Mo par défaut) ; les textures sont réduites
+    /// pour tenir dessous.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_bytes: Option<usize>,
+    /// Niveaux exportés ; par défaut tous.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub levels: Option<Vec<ProjectId>>,
+    /// Phase exportée ; par défaut tout le modèle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phase: Option<ViewPhase>,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct ExportUsdzOutput {
+    pub path: String,
+    /// Taille du fichier, en octets.
+    pub bytes: usize,
+    /// Nombre de réductions de moitié des textures faites pour tenir sous `max_bytes`.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub texture_reductions: usize,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
+}
+
+/// `export.usdz` (S12.14) : la scène de `export.gltf` en USDZ, pour la réalité augmentée.
+pub struct ExportUsdz;
+impl CommandInfo for ExportUsdz {
+    type Input = ExportUsdzInput;
+    type Output = ExportUsdzOutput;
+    const NAME: &'static str = "export.usdz";
+    const SUMMARY_KEY: &'static str = "export-usdz-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "level_not_found",
+        "invalid_input",
+        "export_too_large",
+        "io_error",
+    ];
+    const LONG_RUNNING: bool = true;
+}
+
+impl Query<Workspace> for ExportUsdz {
+    fn run(
+        &self,
+        input: ExportUsdzInput,
+        ws: &Workspace,
+    ) -> Result<ExportUsdzOutput, CommandError> {
+        ws.progress(0, Self::SUMMARY_KEY)?;
+        let scale = input.scale.unwrap_or(1.0);
+        if !(scale.is_finite() && scale > 0.0) {
+            return Err(CommandError::new("invalid_input")
+                .param("reason", "scale")
+                .at("/scale"));
+        }
+        let max = input.max_bytes.unwrap_or(USDZ_MAX_BYTES);
+        let m = model(
+            ws,
+            &Export3dInput {
+                doc: input.doc.clone(),
+                path: input.path.clone(),
+                levels: input.levels.clone(),
+                phase: input.phase,
+            },
+        )?;
+        ws.progress(50, Self::SUMMARY_KEY)?;
+        let name = ws.doc(&input.doc)?.project.name.clone();
+        let io = |e: std::io::Error| {
+            CommandError::new("io_error")
+                .param("path", input.path.clone())
+                .param("detail", e.to_string())
+        };
+        let (bytes, reductions) = match usdz::fit(m, &name, scale, max).map_err(io)? {
+            Ok(v) => v,
+            Err(size) => {
+                return Err(CommandError::new("export_too_large")
+                    .param("bytes", size)
+                    .param("max_bytes", max)
+                    .at("/max_bytes"))
+            }
+        };
+        ws.progress(90, Self::SUMMARY_KEY)?;
+        ws.env()
+            .write_file_atomic(&input.path, &bytes)
+            .map_err(|e| e.into_command_error())?;
+        ws.progress(100, Self::SUMMARY_KEY)?;
+        Ok(ExportUsdzOutput {
+            path: input.path,
+            bytes: bytes.len(),
+            texture_reductions: reductions,
         })
     }
 }

@@ -23,7 +23,7 @@ use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry}
 pub fn category_of(kind: &str) -> Option<LayerCategory> {
     Some(match kind {
         "wall" | "partition" | "lining" => LayerCategory::Wall,
-        "door" | "window" => LayerCategory::Opening,
+        "door" | "window" | "opening" | "niche" => LayerCategory::Opening,
         "room" => LayerCategory::Room,
         "slab" | "slab_opening" => LayerCategory::Slab,
         "stair" => LayerCategory::Stair,
@@ -56,6 +56,16 @@ fn layer_locked(layer: &DrawingLayer, object: ProjectId) -> CommandError {
     CommandError::new("layer_locked")
         .param("layer", layer.name.clone())
         .param("object_id", object.to_string())
+}
+
+/// Vrai si l'objet `id` de catégorie `kind` est sur un calque verrouillé.
+pub fn is_locked(p: &Project, id: ProjectId, kind: &str) -> bool {
+    // Une cote n'a pas de calque à elle : elle suit celui des cotes.
+    let layer = match kind {
+        "dimension" | "level_mark" => p.default_layer(LayerCategory::Dimension),
+        _ => layer_of(p, id, kind),
+    };
+    layer.is_some_and(|l| l.locked)
 }
 
 /// Contrôle du verrou (S01.5/REQ-06), commun à toutes les commandes modifiantes : un objet d'un
@@ -214,6 +224,13 @@ impl Mutation<Workspace> for LayerCreate {
             output: LayerOutput { layer_id: id },
             inverse: restore_inverse(before),
         })
+    }
+
+    /// Rejeu déterministe (S26.4) : l'identifiant créé est enregistré dans l'historique.
+    fn recorded_input(&self, input: &serde_json::Value, output: &LayerOutput) -> serde_json::Value {
+        let mut v = input.clone();
+        v["layer_id"] = serde_json::Value::String(output.layer_id.to_string());
+        v
     }
 }
 
@@ -555,6 +572,13 @@ pub fn visible_project<'a>(p: &'a Project, hidden: &[ProjectId]) -> std::borrow:
     let shown =
         |id: ProjectId, kind: &str| layer_of(p, id, kind).is_none_or(|l| !hidden.contains(&l.id));
     let mut v = p.clone();
+    retain_objects(&mut v, shown);
+    std::borrow::Cow::Owned(v)
+}
+
+/// Ne garde que les objets pour lesquels `shown(identifiant, type)` est vrai ; un mur emporte ses
+/// ouvertures, ses niches et ses doublages.
+pub(crate) fn retain_objects(v: &mut Project, shown: impl Fn(ProjectId, &str) -> bool) {
     for level in &mut v.levels {
         level.walls.retain(|w| {
             let kind = match w.category {
@@ -565,6 +589,7 @@ pub fn visible_project<'a>(p: &'a Project, hidden: &[ProjectId]) -> std::borrow:
         });
         for w in &mut level.walls {
             w.openings.retain(|o| shown(o.id, "door"));
+            w.niches.retain(|n| shown(n.id, "niche"));
             w.linings.retain(|l| shown(l.id, "lining"));
         }
         level.rooms.retain(|r| shown(r.id, "room"));
@@ -582,6 +607,6 @@ pub fn visible_project<'a>(p: &'a Project, hidden: &[ProjectId]) -> std::borrow:
         level.cabinets.retain(|x| shown(x.id, "cabinet"));
         level.worktops.retain(|x| shown(x.id, "worktop"));
         level.appliances.retain(|x| shown(x.id, "appliance"));
+        level.roofs.retain(|r| shown(r.id, "roof"));
     }
-    std::borrow::Cow::Owned(v)
 }
