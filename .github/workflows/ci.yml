@@ -56,6 +56,15 @@ jobs:
           echo "::notice title=Outils Apple::macOS $(sw_vers -productVersion), image ${ImageOS:-?} ${ImageVersion:-?}, $(xcodebuild -version | tr '\n' ' '), SDK $(xcrun --show-sdk-version), présents : $(ls -d /Applications/Xcode*.app | xargs -n1 basename | tr '\n' ' ')"
       # Cache des dépendances et de target/ entre exécutions (REQ-08).
       - uses: Swatinem/rust-cache@v2
+      # Disque : les binaires de test du workspace remplissent celui du runner et l'éditeur de liens
+      # meurt (« ld terminated with signal 7 [Bus error] »). Les outils préinstallés que PlanCraft
+      # n'utilise pas lui laissent la place.
+      - name: Libérer le disque
+        if: runner.os == 'Linux'
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h /
       # Rendu logiciel Vulkan (lavapipe) pour les tests de rendu sans GPU (S06.1/REQ-12) : sous
       # Linux, ils sont obligatoires ; Windows a WARP ; un runner macOS sans Metal les passe.
       - if: runner.os == 'Linux'
