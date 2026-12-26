@@ -945,6 +945,16 @@ fn req04_fenetre_de_toit() {
         }
     }
 
+    // Deux fenêtres côte à côte : une ligne, deux surfaces, et la toiture en perd autant (S15.9).
+    t.run(
+        "roof_window.update",
+        json!({"window_id": window, "columns": 2, "rows": 1, "gap_mm": 100}),
+    );
+    let r = t.report();
+    assert!(near(&find(&r).unwrap()["area_mm2"], 2.0 * 780.0 * 1180.0));
+    let got = floor_kinds(&r, &living)[1].1;
+    assert!((got - (11.8 - 2.0 * plan)).abs() < 0.011, "{got}");
+
     // Un niveau de combles non chauffé s'intercale : la fenêtre n'éclaire plus le séjour.
     t.run(
         "room.set_heated",

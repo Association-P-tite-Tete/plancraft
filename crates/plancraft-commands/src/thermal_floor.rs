@@ -110,7 +110,7 @@ pub(crate) struct RoofLight {
     /// Altitude du niveau de sa toiture.
     elevation: f64,
     footprint: Region,
-    /// Surface dans le plan du pan, en mm².
+    /// Surface dans le plan du pan, en mm² ; celle de toutes les fenêtres d'un groupe.
     pub area_mm2: f64,
     /// Direction de la pente descendante, en plan.
     pub down: [f64; 2],
@@ -130,16 +130,18 @@ pub(crate) fn roof_lights(p: &Project) -> Vec<RoofLight> {
         for g in plancraft_geom::roof::level_roofs(p, level) {
             let sizes = level.roofs.iter().filter(|r| r.id == g.roof_id);
             for w in sizes.flat_map(|r| &r.windows) {
-                let Some(x) = g.windows.iter().find(|x| x.id == w.id) else {
+                // Un groupe (S15.9) compte toutes ses fenêtres, mais une seule fois dans la liste.
+                let units: Vec<_> = g.windows.iter().filter(|x| x.id == w.id).collect();
+                let Some(first) = units.first() else {
                     continue;
                 };
-                let (low, high) = (x.footprint[0], x.footprint[3]);
+                let (low, high) = (first.footprint[0], first.footprint[3]);
                 out.push(RoofLight {
                     id: w.id,
                     roof_id: g.roof_id,
                     elevation: level.elevation,
-                    footprint: vec![x.footprint.clone()],
-                    area_mm2: w.width * w.height,
+                    footprint: units.iter().map(|x| x.footprint.clone()).collect(),
+                    area_mm2: w.width * w.height * units.len() as f64,
                     down: [low[0] - high[0], low[1] - high[1]],
                 });
             }
