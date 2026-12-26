@@ -256,7 +256,11 @@
   "v71": [
    "finishes.textures"
   ],
-  "v72": []
+  "v72": [
+   "levels[].roofs[].dormers[].opening_id",
+   "levels[].roofs[].dormers[].placement"
+  ],
+  "v73": []
  },
  "exempt": {
   "v01": {
