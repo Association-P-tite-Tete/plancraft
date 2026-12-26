@@ -34,8 +34,12 @@ impl Drop for Dir {
 }
 
 fn app(dir: &Dir) -> Desktop {
+    app_in(dir, "fr")
+}
+
+fn app_in(dir: &Dir, lang: &str) -> Desktop {
     let env = Arc::new(SystemEnv::with_data_dir(dir.0.join("donnees")));
-    let mut d = Desktop::with_adapter(env, "fr", Adapter::Software);
+    let mut d = Desktop::with_adapter(env, lang, Adapter::Software);
     d.resize(800, 600);
     d
 }
@@ -772,6 +776,54 @@ fn barre_unite_des_champs_vides() {
         let bar = d.status().command_bar.unwrap();
         let section = bar.fields.iter().find(|f| f.name == "section_mm2").unwrap();
         assert_eq!(section.value, json!(2.5));
+    }
+}
+
+/// Une saisie refusée dit le réglage et ce qui est attendu, sans nom interne.
+#[test]
+fn barre_saisie_refusee_en_clair() {
+    let _g = gpu();
+    let cases = [
+        (
+            "fr",
+            [
+                "Épaisseur : tapez une longueur, comme 20,0 cm.",
+                "Épaisseur : plus de 0,0 cm.",
+                "Section du fil (mm²) : tapez un nombre, comme 10.",
+                "Rangées de modules : tapez un nombre entier, comme 3.",
+                "Pente (%) : tapez un nombre, comme 10.",
+            ],
+        ),
+        (
+            "en",
+            [
+                "Thickness: type a length, such as 20.0 cm.",
+                "Thickness: more than 0.0 cm.",
+                "Wire size (mm²): type a number, such as 10.",
+                "Module rows: type a whole number, such as 3.",
+                "Slope (%): type a number, such as 10.",
+            ],
+        ),
+    ];
+    for (lang, want) in cases {
+        let dir = Dir::new(&format!("barre-refus-{lang}"));
+        let mut d = app_in(&dir, lang);
+        d.create_project(json!({ "name": "Refus", "units": { "length": "centimeter" } }))
+            .unwrap();
+        let mut refuse = |tool: &str, field: &str, text: &str| {
+            d.set_tool(tool).unwrap();
+            let e = d.set_tool_param(field, json!(text)).unwrap_err();
+            assert_eq!(e.code, "invalid_input");
+            e.message
+        };
+        let got = [
+            refuse("wall", "thickness", "abc"),
+            refuse("wall", "thickness", "0"),
+            refuse("circuit", "section_mm2", "gros"),
+            refuse("panel", "rows", "1,5"),
+            refuse("plumb-network", "slope_pct", "abc"),
+        ];
+        assert_eq!(got, want);
     }
 }
 

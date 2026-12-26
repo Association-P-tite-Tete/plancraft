@@ -300,6 +300,93 @@ fn appli_cote_lineaire_accrochee() {
     assert_eq!(out["manual"]["dimensions"][0]["value"], 5000.0, "{out}");
 }
 
+/// Une cote posée se choisit, se règle et se supprime seule ; un outil qui la touche vise
+/// toujours le mur mesuré, et une cote automatique renvoie toujours à lui.
+#[test]
+fn appli_cote_posee_se_choisit() {
+    let _g = gpu();
+    let dir = Dir::new("cote-choisie");
+    let (mut d, doc, level) = app(&dir);
+    let w = d
+        .execute(
+            "wall.create",
+            json!({ "doc": doc, "level_id": level, "points": [[0.0, 0.0], [4000.0, 0.0]] }),
+        )
+        .unwrap()["wall_ids"][0]
+        .clone();
+    let anchors = json!([{ "object_id": w, "ref": "start" }, { "object_id": w, "ref": "end" }]);
+    let cote = d
+        .execute(
+            "dimension.create",
+            json!({ "doc": doc, "view_id": "plan", "kind": "linear", "anchors": anchors }),
+        )
+        .unwrap()["dimension_id"]
+        .clone();
+    let mark = d
+        .execute(
+            "level_mark.create",
+            json!({ "doc": doc, "view_id": "plan", "point": [6000.0, 3000.0] }),
+        )
+        .unwrap();
+    let mark = mark["mark_id"].clone();
+    d.execute("view.fit", json!({ "doc": doc })).ok();
+    draw(&mut d);
+    let line = d
+        .execute("dimension.list", json!({ "doc": doc, "view_id": "plan" }))
+        .unwrap()["manual"]["dimensions"][0]["line"]
+        .clone();
+    let line: [[f64; 2]; 2] = serde_json::from_value(line).unwrap();
+    let on_line = [line[0][0] + 700.0, line[0][1]];
+
+    click(&mut d, on_line);
+    let s = d.execute("selection.get", json!({ "doc": doc })).unwrap();
+    assert_eq!(s["object_ids"], json!([cote]), "{s}");
+    assert_eq!(s["selection"][0]["category"], "dimension");
+    // Propriétés : valeur mesurée, réglages de `dimension.update`.
+    let form = d.inspector().unwrap().unwrap();
+    assert_eq!(form.command, "dimension.update");
+    let names: Vec<&str> = form.fields.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(names, ["offset_mm", "orientation", "override_text"]);
+    let o = json!({ "doc": doc, "object_id": cote });
+    let o = d.execute("object.get", o).unwrap();
+    assert_eq!(o["object"]["computed"]["value"], 4000.0, "{o}");
+    d.set_property("override_text", json!("4 m env.")).unwrap();
+
+    // Un outil qui touche la cote vise le mur qu'elle mesure.
+    draw(&mut d);
+    d.set_tool("lining").unwrap();
+    click(&mut d, on_line);
+    let s = d.execute("selection.get", json!({ "doc": doc })).unwrap();
+    assert_eq!(s["object_ids"], json!([w]), "{s}");
+    d.set_tool("select").unwrap();
+
+    // Ensemble : cote, mur et repère partent d'un coup et reviennent d'un coup.
+    d.execute(
+        "selection.set",
+        json!({ "doc": doc, "object_ids": [cote, w, mark] }),
+    )
+    .unwrap();
+    d.key("Delete").unwrap();
+    let list = json!({ "doc": doc, "view_id": "plan" });
+    let out = d.execute("dimension.list", list.clone()).unwrap();
+    assert_eq!(out["manual"]["dimensions"], json!([]), "{out}");
+    // Une seule annulation rend le tout.
+    d.execute("history.undo", json!({ "doc": doc })).unwrap();
+    let all = json!({ "doc": doc, "object_ids": [cote, w, mark] });
+    d.execute("selection.set", all).unwrap();
+    let out = d.execute("dimension.list", list).unwrap();
+    assert_eq!(out["manual"]["dimensions"][0]["id"], cote, "{out}");
+
+    // Suppr sur la cote seule : le mur reste.
+    draw(&mut d);
+    click(&mut d, on_line);
+    d.key("Delete").unwrap();
+    let walls = d
+        .execute("project.describe", json!({ "doc": doc, "detail": "full" }))
+        .unwrap();
+    assert!(walls["objects"].to_string().contains(w.as_str().unwrap()));
+}
+
 /// REQ-09, REQ-14 dans l'application : outil Texte, clic, champ en place, Entrée.
 #[test]
 fn appli_texte_en_place() {

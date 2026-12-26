@@ -322,13 +322,21 @@ impl crate::Desktop {
         let v = match value {
             Value::Null => None,
             Value::String(s) if s.trim().is_empty() => None,
-            Value::String(s) => Some(s.trim().replace(',', ".").parse::<f64>().map_err(|_| {
-                self.ui_error(
-                    "invalid_input",
-                    "commandbar-invalid-length",
-                    json!({ "text": s }),
-                )
-            })?),
+            Value::String(s) => match s.trim().replace(',', ".").parse::<f64>() {
+                Ok(v) => Some(v),
+                Err(_) => {
+                    // Nombre seul : la pente en %, la hauteur en mm.
+                    let field = self.plumb_fields().into_iter().find(|f| f.name == name);
+                    let refused = field.and_then(|f| self.refused(&f, value, false));
+                    return Err(refused.unwrap_or_else(|| {
+                        self.ui_error(
+                            "invalid_input",
+                            "commandbar-invalid-length",
+                            json!({ "text": s }),
+                        )
+                    }));
+                }
+            },
             v => v.as_f64(),
         };
         if let crate::Tool::Gesture(t) = &mut self.tool {

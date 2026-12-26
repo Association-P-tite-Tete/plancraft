@@ -2570,6 +2570,17 @@ impl Desktop {
         .unwrap_or_default()
     }
 
+    /// Saisie refusée d'un réglage : son nom et ce qui est attendu, en une phrase courte.
+    pub(crate) fn refused(
+        &self,
+        f: &inspector::Field,
+        value: &Value,
+        length: bool,
+    ) -> Option<UiError> {
+        commandbar::refusal(f, value, length, self.length_unit(), &self.lang)
+            .map(|(key, params)| self.ui_error("invalid_input", key, params))
+    }
+
     /// Change un paramètre de l'outil actif depuis sa pastille (S14.10/REQ-03, REQ-04) : la
     /// valeur saisie est convertie (longueur dans l'unité du projet), puis validée contre le
     /// schéma de la commande par `tool.set`. Refusée, l'ancienne valeur reste et l'erreur est
@@ -2587,6 +2598,7 @@ impl Desktop {
             .and_then(|b| b.fields.into_iter().find(|f| f.name == name));
         let mut params = at.params.clone();
         let value = commandbar::convert(field.as_ref(), value, self.length_unit());
+        let typed = value.clone();
         let nested = commandbar::split(name).filter(|_| field.is_some());
         match value {
             value if nested.is_some() => {
@@ -2607,7 +2619,14 @@ impl Desktop {
                 params.remove(name);
             }
         }
-        let out = self.execute("tool.set", json!({ "tool": at.tool, "params": params }))?;
+        let out = self
+            .execute("tool.set", json!({ "tool": at.tool, "params": params }))
+            .map_err(|e| match (&field, &typed) {
+                (Some(f), Some(v)) if e.code == "invalid_input" => {
+                    self.refused(f, v, commandbar::is_length(f)).unwrap_or(e)
+                }
+                _ => e,
+            })?;
         let params = out["params"].as_object().cloned().unwrap_or_default();
         match &mut self.tool {
             Tool::Wall(t) => t.params = params,
@@ -3643,7 +3662,23 @@ impl Desktop {
         self.roof_at(world).map(|(roof, _)| roof).or(hit)
     }
 
+    /// Objet sous le pixel, pour un outil : une cote posée renvoie au premier objet qu'elle
+    /// mesure, sinon un trait d'attache empêcherait de viser le mur qu'il touche.
     fn pick(&mut self, px: [f64; 2]) -> Option<ProjectId> {
+        let hit = self.pick_drawn(px)?;
+        let measured = self.project_of_doc(|p| {
+            let mut all = p.dimensions.values().flat_map(|vd| &vd.manual);
+            let d = all.find(|d| d.id == hit)?;
+            Some(d.anchors.iter().find_map(|a| a.object_id))
+        });
+        match measured.flatten() {
+            Some(object) => object,
+            None => Some(hit),
+        }
+    }
+
+    /// Objet dessiné sous le pixel, cotes posées comprises.
+    fn pick_drawn(&mut self, px: [f64; 2]) -> Option<ProjectId> {
         let frame = self.frame.take()?;
         // Pixel de la zone de dessin → pixel de la vue plan (S24.3).
         let px = [px[0] - self.plan_offset[0], px[1] - self.plan_offset[1]];
@@ -4155,6 +4190,10 @@ impl Desktop {
         let profile = plancraft_commands::mode::profile(mode);
         let defaults = profile.defaults.get(command.as_str());
         let mut fields = inspector::fields(&schema, &object["properties"]);
+        // Angle ou rayon : pas d'orientation à choisir, `dimension.update` la refuse.
+        if command == "dimension.update" && object["properties"]["kind"] != "linear" {
+            fields.retain(|f| f.name != "orientation");
+        }
         if let Ok(d) = self.ws().doc(&doc) {
             inspector::name_levels(&mut fields, &d.project.levels, &object["level_id"]);
         }

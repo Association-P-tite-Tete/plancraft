@@ -196,3 +196,32 @@ fn raccourcis_sans_projet() {
     d.key("m").unwrap();
     assert_eq!(tool(&mut d), "select");
 }
+
+/// Une pièce choisie d'un clic ne se déplace pas : les flèches restent au repère.
+#[test]
+fn repere_apres_un_clic_dans_une_piece() {
+    let mut d = app("clic-piece");
+    let doc = d.doc().unwrap().to_owned();
+    let level = d.levels().unwrap()["active"].clone();
+    let points = json!([[0, 0], [4000, 0], [4000, 3000], [0, 3000]]);
+    d.execute(
+        "wall.create",
+        json!({ "doc": doc, "level_id": level, "points": points, "closed": true }),
+    )
+    .unwrap();
+    let all = json!({ "doc": doc, "detail": "full", "categories": ["room"] });
+    let room = d.execute("project.describe", all).unwrap()["objects"][0]["id"].clone();
+    let one = json!({ "doc": doc, "object_ids": [room] });
+    d.execute("selection.set", one).unwrap();
+    d.key("ArrowRight").unwrap();
+    let from = d.keyboard_cursor().unwrap();
+    d.key("ArrowRight").unwrap();
+    assert!(d.keyboard_cursor().unwrap()[0] > from[0]);
+    // Un mur choisi se déplace : les flèches sont à lui.
+    d.hide_keyboard_cursor();
+    let wall = walls(&mut d)[0]["wall_id"].clone();
+    let one = json!({ "doc": doc, "object_ids": [wall] });
+    d.execute("selection.set", one).unwrap();
+    d.key("ArrowRight").unwrap();
+    assert!(d.keyboard_cursor().is_none());
+}

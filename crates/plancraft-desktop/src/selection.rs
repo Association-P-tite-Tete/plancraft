@@ -120,6 +120,18 @@ fn defects(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
     found.filter(|id| ids.contains(id)).collect()
 }
 
+/// Cotes et repères d'altitude posés parmi `ids`, supprimés par `dimension.delete`.
+fn dimensions(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
+    p.dimensions
+        .values()
+        .flat_map(|vd| {
+            let marks = vd.level_marks.iter().map(|m| m.id);
+            vd.manual.iter().map(|d| d.id).chain(marks)
+        })
+        .filter(|id| ids.contains(id))
+        .collect()
+}
+
 fn object(v: Value) -> Map<String, Value> {
     v.as_object().cloned().unwrap_or_default()
 }
@@ -391,7 +403,7 @@ impl Desktop {
     /// Élément sous le pixel, toiture comprise ; rien s'il est sur un calque verrouillé (REQ-04).
     pub(crate) fn pick_unlocked(&mut self, px: [f64; 2]) -> Option<ProjectId> {
         let world = self.to_world(px)?;
-        let hit = self.pick(px);
+        let hit = self.pick_drawn(px);
         let id = self.roof_or(world, hit)?;
         let locked = self
             .project_of_doc(|p| {
@@ -548,7 +560,9 @@ impl Desktop {
             .project_of_doc(|p| {
                 (
                     !copyable(p, &ids).is_empty(),
-                    !deletable(p, &ids).is_empty() || !defects(p, &ids).is_empty(),
+                    !deletable(p, &ids).is_empty()
+                        || !defects(p, &ids).is_empty()
+                        || !dimensions(p, &ids).is_empty(),
                     !crate::renovation::phased(p, &ids).is_empty(),
                 )
             })
@@ -627,24 +641,24 @@ impl Desktop {
                 }
             }
             "delete" => {
-                let (ids, defects) = self
-                    .project_of_doc(|p| (deletable(p, &ids), defects(p, &ids)))
+                let (ids, defects, dimensions) = self
+                    .project_of_doc(|p| (deletable(p, &ids), defects(p, &ids), dimensions(p, &ids)))
                     .unwrap_or_default();
-                if defects.is_empty() {
+                if defects.is_empty() && dimensions.is_empty() {
                     if !ids.is_empty() {
                         self.execute("edit.delete", json!({ "doc": doc, "ids": ids }))?;
                     }
                     return Ok(());
                 }
-                // Un désordre a sa propre commande (S24.19) : groupées, elles s'annulent en une
-                // fois (S24.17/REQ-14).
+                // Un désordre (S24.19) ou une cote a sa propre commande : groupées, elles
+                // s'annulent en une fois (S24.17/REQ-14).
                 let label = plancraft_commands::i18n::translate(
                     &self.lang,
                     "edit-menu-delete",
                     &Map::new(),
                 );
                 self.execute("history.begin_group", json!({ "doc": doc, "label": label }))?;
-                let done = self.delete_all(&doc, &ids, &defects);
+                let done = self.delete_all(&doc, &ids, &defects, &dimensions);
                 self.execute("history.end_group", json!({ "doc": doc }))?;
                 done?;
             }
@@ -680,18 +694,26 @@ impl Desktop {
         Ok(())
     }
 
-    /// Supprime les éléments `ids`, puis les désordres `defects` ; s'arrête au premier refus.
+    /// Supprime les cotes `dimensions`, les désordres `defects`, puis les éléments `ids` ;
+    /// s'arrête au premier refus. Les cotes d'abord : celles d'un mur supprimé partent avec lui.
     fn delete_all(
         &mut self,
         doc: &str,
         ids: &[ProjectId],
         defects: &[ProjectId],
+        dimensions: &[ProjectId],
     ) -> Result<(), UiError> {
-        if !ids.is_empty() {
-            self.execute("edit.delete", json!({ "doc": doc, "ids": ids }))?;
+        for id in dimensions {
+            self.execute(
+                "dimension.delete",
+                json!({ "doc": doc, "dimension_id": id }),
+            )?;
         }
         for id in defects {
             self.execute("defect.delete", json!({ "doc": doc, "defect_id": id }))?;
+        }
+        if !ids.is_empty() {
+            self.execute("edit.delete", json!({ "doc": doc, "ids": ids }))?;
         }
         Ok(())
     }

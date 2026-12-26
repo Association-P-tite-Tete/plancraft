@@ -50,7 +50,7 @@
         "x-plancraft-mode": "simple"
       },
       "object_ids": {
-        "description": "Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils)\nou repères de désordre.",
+        "description": "Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils)\nou repères de désordre, cotes et repères d'altitude posés en plan.",
         "items": {
           "format": "uuid",
           "type": "string"

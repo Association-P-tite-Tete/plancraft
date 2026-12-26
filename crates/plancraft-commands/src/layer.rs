@@ -60,7 +60,12 @@ fn layer_locked(layer: &DrawingLayer, object: ProjectId) -> CommandError {
 
 /// Vrai si l'objet `id` de catégorie `kind` est sur un calque verrouillé.
 pub fn is_locked(p: &Project, id: ProjectId, kind: &str) -> bool {
-    layer_of(p, id, kind).is_some_and(|l| l.locked)
+    // Une cote n'a pas de calque à elle : elle suit celui des cotes.
+    let layer = match kind {
+        "dimension" | "level_mark" => p.default_layer(LayerCategory::Dimension),
+        _ => layer_of(p, id, kind),
+    };
+    layer.is_some_and(|l| l.locked)
 }
 
 /// Contrôle du verrou (S01.5/REQ-06), commun à toutes les commandes modifiantes : un objet d'un
