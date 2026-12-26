@@ -22,8 +22,8 @@
 use plancraft_geom::roof::{compute, default_edges, RoofError, RoofGeometry};
 use plancraft_geom::roof_skeleton::ArcKind;
 use plancraft_model::{
-    CeilingPlane, Dormer, DormerKind, Level, Project, ProjectId, Roof, RoofEdge, RoofEdgeKind,
-    RoofShape, RoofWindow,
+    CeilingPlane, Dormer, DormerKind, DormerPlacement, Level, Opening, OpeningKind, Project,
+    ProjectId, Roof, RoofEdge, RoofEdgeKind, RoofShape, RoofWindow, WallSide,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -167,8 +167,54 @@ pub(crate) fn restore_inverse(doc: String, level: &Level) -> Inverse {
             doc,
             level_id: level.id,
             roofs: level.roofs.clone(),
+            walls: Vec::new(),
         },
     )
+}
+
+/// Comme [`restore_inverse`], avec les ouvertures des murs `walls` (baies des lucarnes pendantes).
+fn restore_with_walls(doc: String, level: &Level, walls: &[ProjectId]) -> Inverse {
+    Inverse::new(
+        RoofRestore::NAME,
+        RestoreInput {
+            doc,
+            level_id: level.id,
+            roofs: level.roofs.clone(),
+            walls: openings_of(level, walls),
+        },
+    )
+}
+
+/// Ouvertures des murs `walls` du niveau.
+fn openings_of(level: &Level, walls: &[ProjectId]) -> Vec<WallOpenings> {
+    level
+        .walls
+        .iter()
+        .filter(|w| walls.contains(&w.id))
+        .map(|w| WallOpenings {
+            wall_id: w.id,
+            openings: w.openings.clone(),
+        })
+        .collect()
+}
+
+/// Murs du niveau qui portent la baie d'une des lucarnes `dormers`.
+fn bay_walls<'a>(level: &Level, dormers: impl Iterator<Item = &'a Dormer>) -> Vec<ProjectId> {
+    let bays: Vec<ProjectId> = dormers.filter_map(|d| d.opening_id).collect();
+    level
+        .walls
+        .iter()
+        .filter(|w| w.openings.iter().any(|o| bays.contains(&o.id)))
+        .map(|w| w.id)
+        .collect()
+}
+
+/// Retire du niveau les baies créées avec les lucarnes `dormers` (S15.6/REQ-08).
+fn remove_bays(level: &mut Level, dormers: &[Dormer]) {
+    for w in &mut level.walls {
+        w.openings
+            .retain(|o| !dormers.iter().any(|d| d.opening_id == Some(o.id)));
+    }
 }
 
 /// Résultat de création et de modification.
@@ -406,8 +452,10 @@ impl Mutation<Workspace> for RoofDelete {
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let (li, ri) = find(p, input.roof_id).ok_or_else(|| roof_not_found(input.roof_id))?;
         let level = &mut p.levels[li];
-        let inverse = restore_inverse(input.doc, level);
-        level.roofs.remove(ri);
+        let bays = bay_walls(level, level.roofs[ri].dormers.iter());
+        let inverse = restore_with_walls(input.doc, level, &bays);
+        let gone = level.roofs.remove(ri);
+        remove_bays(level, &gone.dormers);
         Ok(Done {
             output: Nothing {},
             inverse,
@@ -425,6 +473,17 @@ pub struct RestoreInput {
     pub level_id: ProjectId,
     /// Toitures du niveau, telles quelles.
     pub roofs: Vec<Roof>,
+    /// Ouvertures des murs changées avec la toiture (baies des lucarnes pendantes, S15.6).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub walls: Vec<WallOpenings>,
+}
+
+/// Ouvertures d'un mur, telles quelles.
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WallOpenings {
+    pub wall_id: ProjectId,
+    pub openings: Vec<Opening>,
 }
 
 pub struct RoofRestore;
@@ -444,6 +503,13 @@ impl Mutation<Workspace> for RoofRestore {
             .iter_mut()
             .find(|l| l.id == input.level_id)
             .ok_or_else(|| level_not_found(input.level_id))?;
+        let ids: Vec<ProjectId> = input.walls.iter().map(|w| w.wall_id).collect();
+        let walls = openings_of(level, &ids);
+        for x in input.walls {
+            if let Some(w) = level.walls.iter_mut().find(|w| w.id == x.wall_id) {
+                w.openings = x.openings;
+            }
+        }
         let before = std::mem::replace(&mut level.roofs, input.roofs);
         Ok(Done {
             output: Nothing {},
@@ -453,6 +519,7 @@ impl Mutation<Workspace> for RoofRestore {
                     doc: input.doc,
                     level_id: input.level_id,
                     roofs: before,
+                    walls,
                 },
             ),
         })
@@ -993,14 +1060,56 @@ pub struct DormerCreateInput {
     /// du pan (rampante, 5 au moins) ou 15 (chien-assis).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slope_deg: Option<f64>,
+    /// `roof` (défaut) : façade posée sur le pan, à `position`. `hanging` : lucarne pendante, sa
+    /// façade se met au nu extérieur du mur de façade, qui monte jusqu'à elle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placement: Option<DormerPlacement>,
+    /// Baie d'une lucarne pendante, créée dans le mur, au milieu de la lucarne.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bay: Option<BayInput>,
     /// Identifiant imposé (rejeu) ; par défaut un nouveau.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dormer_id: Option<ProjectId>,
 }
 
+/// Nature de la baie d'une lucarne pendante.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum BayKind {
+    /// Fenêtre : un vantail, deux à partir de 1 m de large.
+    Window,
+    /// Porte-fenêtre, sans allège.
+    Door,
+}
+
+/// Baie d'une lucarne pendante (S15.6/REQ-02) ; ses autres réglages se changent ensuite par
+/// `opening.update`.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BayInput {
+    /// `window` ou `door` (porte-fenêtre).
+    pub kind: BayKind,
+    /// Largeur de tableau, en mm.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub width_mm: f64,
+    /// Hauteur de baie, en mm.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub height_mm: f64,
+    /// Allège d'une fenêtre depuis le plancher fini, en mm (950 par défaut).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub sill_mm: Option<f64>,
+    /// Identifiant imposé (rejeu) ; par défaut un nouveau.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opening_id: Option<ProjectId>,
+}
+
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct DormerOutput {
     pub dormer_id: ProjectId,
+    /// Baie créée dans le mur avec une lucarne pendante.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opening_id: Option<ProjectId>,
 }
 
 pub struct DormerCreate;
@@ -1013,6 +1122,10 @@ impl CommandInfo for DormerCreate {
         "doc_not_found",
         "roof_not_found",
         "dormer_out_of_plane",
+        "facade_wall_not_found",
+        "bay_out_of_dormer",
+        "opening_out_of_wall",
+        "opening_overlap",
         "invalid_slope",
         "no_exterior_walls",
         "invalid_input",
@@ -1028,18 +1141,135 @@ fn put_dormer(
     ri: usize,
     d: Dormer,
 ) -> Result<Inverse, CommandError> {
-    let mut r = p.levels[li].roofs[ri].clone();
+    let inverse = restore_inverse(doc, &p.levels[li]);
+    p.levels[li] = with_dormer(p, li, ri, d)?;
+    Ok(inverse)
+}
+
+/// Niveau `li` avec la lucarne `d` sur sa toiture `ri`.
+fn with_dormer(p: &Project, li: usize, ri: usize, d: Dormer) -> Result<Level, CommandError> {
+    let mut level = p.levels[li].clone();
+    let r = &mut level.roofs[ri];
     let id = d.id;
     match r.dormers.iter().position(|x| x.id == id) {
         Some(k) => r.dormers[k] = d,
         None => r.dormers.push(d),
     }
-    let g = geometry(p, &p.levels[li], &r)?;
+    let g = geometry(p, &level, &level.roofs[ri])?;
     if !g.dormers.iter().any(|x| x.id == id) {
         return Err(CommandError::new("dormer_out_of_plane").param("dormer_id", id.to_string()));
     }
-    let (_, inverse) = replace(p, doc, li, ri, r)?;
+    Ok(level)
+}
+
+/// Mur de façade sous une lucarne pendante : rang dans le niveau, et abscisse de l'axe de la
+/// lucarne le long de son tracé.
+struct Facade {
+    wall: usize,
+    at: f64,
+}
+
+/// Ramène la lucarne pendante `d` au nu de son mur de façade (S15.6/REQ-01, REQ-09).
+fn hang(p: &Project, li: usize, ri: usize, d: &mut Dormer) -> Result<Facade, CommandError> {
+    let level = &p.levels[li];
+    let g = geometry(p, level, &level.roofs[ri])?;
+    let pan = g
+        .pans
+        .iter()
+        .find(|x| x.edge == d.plane as usize)
+        .ok_or_else(|| {
+            CommandError::new("dormer_out_of_plane").param("dormer_id", d.id.to_string())
+        })?;
+    let (hung, w) = plancraft_geom::roof::hanging(p, level, d, pan, &g.outline[pan.edge])
+        .ok_or_else(|| {
+            CommandError::new("facade_wall_not_found")
+                .param("roof_id", level.roofs[ri].id.to_string())
+                .at("/position")
+        })?;
+    d.position = hung.position.map(|v| (v * 1000.0).round() / 1000.0);
+    let len = w.length();
+    let at = ((hung.position[0] - w.start[0]) * (w.end[0] - w.start[0])
+        + (hung.position[1] - w.start[1]) * (w.end[1] - w.start[1]))
+        / len;
+    let wall = level.walls.iter().position(|x| x.id == w.id).unwrap_or(0);
+    Ok(Facade { wall, at })
+}
+
+/// Pose la lucarne pendante `d` avec sa baie `o`, dans le mur `wall` du niveau (S15.6/REQ-02,
+/// REQ-07) ; la baie doit tenir dans la lucarne (REQ-10).
+fn put_hanging(
+    command: &str,
+    p: &mut Project,
+    doc: String,
+    (li, ri): (usize, usize),
+    d: Dormer,
+    wall: usize,
+    o: Opening,
+) -> Result<Inverse, CommandError> {
+    let bay_path = |e: CommandError| e.at("/bay");
+    let mut touched = bay_walls(&p.levels[li], std::iter::once(&d));
+    touched.push(p.levels[li].walls[wall].id);
+    let inverse = restore_with_walls(doc, &p.levels[li], &touched);
+    let id = d.id;
+    let mut level = with_dormer(p, li, ri, d)?;
+    for w in &mut level.walls {
+        w.openings.retain(|x| x.id != o.id);
+    }
+    // Contrôle hors du projet : rien ne change si la baie ne convient pas.
+    let g = geometry(p, &level, &level.roofs[ri])?;
+    let w = &mut level.walls[wall];
+    let top = g
+        .rises
+        .iter()
+        .find(|r| r.dormer_id == id)
+        .and_then(|r| r.top_over(o.span()))
+        .map(|z| z - level.elevation);
+    if top.is_none_or(|top| o.top() > top + 1e-6) {
+        return Err(CommandError::new("bay_out_of_dormer")
+            .param("dormer_id", id.to_string())
+            .at("/bay"));
+    }
+    crate::opening::check(command, w, &o, None, f64::INFINITY).map_err(bay_path)?;
+    w.openings.push(o);
+    p.levels[li] = level;
     Ok(inverse)
+}
+
+/// Baie d'une lucarne pendante, centrée sur elle : une vraie ouverture du mur, ouverte vers
+/// l'intérieur.
+fn bay(p: &Project, li: usize, f: &Facade, d: &Dormer, b: &BayInput, id: ProjectId) -> Opening {
+    let w = &p.levels[li].walls[f.wall];
+    let outside = plancraft_geom::WallFrame::of(w, &p.wall_types);
+    // Côté extérieur : celui où tombe la façade de la lucarne.
+    let o = (d.position[0] - outside.origin[0]) * outside.n[0]
+        + (d.position[1] - outside.origin[1]) * outside.n[1];
+    let left = (o - outside.hi).abs() < (o - outside.lo).abs();
+    Opening {
+        id,
+        kind: match b.kind {
+            BayKind::Door => OpeningKind::FrenchDoor,
+            BayKind::Window if b.width_mm >= 1000.0 => OpeningKind::Double,
+            BayKind::Window => OpeningKind::Single,
+        },
+        offset: f.at - b.width_mm / 2.0,
+        width: b.width_mm,
+        height: b.height_mm,
+        hinge_side: Default::default(),
+        opens_to: if left {
+            WallSide::Right
+        } else {
+            WallSide::Left
+        },
+        frame: 0.0,
+        sill: match b.kind {
+            BayKind::Door => 0.0,
+            BayKind::Window => b.sill_mm.unwrap_or(crate::opening::DEFAULT_SILL),
+        },
+        shutter: None,
+        setting: Some(Default::default()),
+        arch: None,
+        lintel: None,
+    }
 }
 
 impl Mutation<Workspace> for DormerCreate {
@@ -1050,14 +1280,25 @@ impl Mutation<Workspace> for DormerCreate {
     ) -> Result<Done<DormerOutput>, CommandError> {
         check_size(Self::NAME, input.width_mm, input.height_mm)?;
         check_slope(input.slope_deg, "/slope_deg")?;
+        let placement = input.placement.unwrap_or_default();
+        if input.bay.is_some() && placement != DormerPlacement::Hanging {
+            return Err(invalid(Self::NAME, "/bay"));
+        }
         let fresh = ws.new_id();
+        let fresh_bay = input
+            .bay
+            .as_ref()
+            .map(|b| b.opening_id.unwrap_or_else(|| ws.new_id()));
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let (li, ri) = find(p, input.roof_id).ok_or_else(|| roof_not_found(input.roof_id))?;
         let id = input.dormer_id.unwrap_or(fresh);
         if id_taken(p, id) {
             return Err(invalid(Self::NAME, "/dormer_id"));
         }
-        let d = Dormer {
+        if fresh_bay.is_some_and(|b| b == id || crate::opening::find(p, b).is_some()) {
+            return Err(invalid(Self::NAME, "/bay/opening_id"));
+        }
+        let mut d = Dormer {
             id,
             plane: input.plane_id,
             kind: input.kind,
@@ -1065,10 +1306,25 @@ impl Mutation<Workspace> for DormerCreate {
             width: input.width_mm,
             height: input.height_mm,
             slope_deg: input.slope_deg,
+            placement,
+            opening_id: fresh_bay,
         };
-        let inverse = put_dormer(p, input.doc, li, ri, d)?;
+        let facade = match placement {
+            DormerPlacement::Hanging => Some(hang(p, li, ri, &mut d)?),
+            DormerPlacement::Roof => None,
+        };
+        let inverse = match (facade, input.bay, fresh_bay) {
+            (Some(f), Some(b), Some(bay_id)) => {
+                let o = bay(p, li, &f, &d, &b, bay_id);
+                put_hanging(Self::NAME, p, input.doc, (li, ri), d, f.wall, o)?
+            }
+            _ => put_dormer(p, input.doc, li, ri, d)?,
+        };
         Ok(Done {
-            output: DormerOutput { dormer_id: id },
+            output: DormerOutput {
+                dormer_id: id,
+                opening_id: fresh_bay,
+            },
             inverse,
         })
     }
@@ -1076,6 +1332,9 @@ impl Mutation<Workspace> for DormerCreate {
     fn recorded_input(&self, input: &Value, output: &DormerOutput) -> Value {
         let mut v = input.clone();
         v["dormer_id"] = Value::String(output.dormer_id.to_string());
+        if let Some(id) = output.opening_id {
+            v["bay"]["opening_id"] = Value::String(id.to_string());
+        }
         v
     }
 }
@@ -1098,6 +1357,10 @@ pub struct DormerUpdateInput {
     pub height_mm: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slope_deg: Option<f64>,
+    /// `hanging` : la rend pendante. `roof` : la pose sur le pan ; la baie créée avec elle est
+    /// retirée du mur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placement: Option<DormerPlacement>,
 }
 
 pub struct DormerUpdate;
@@ -1110,6 +1373,10 @@ impl CommandInfo for DormerUpdate {
         "doc_not_found",
         "dormer_not_found",
         "dormer_out_of_plane",
+        "facade_wall_not_found",
+        "bay_out_of_dormer",
+        "opening_out_of_wall",
+        "opening_overlap",
         "invalid_slope",
         "no_exterior_walls",
         "invalid_input",
@@ -1134,10 +1401,42 @@ impl Mutation<Workspace> for DormerUpdate {
         d.height = input.height_mm.unwrap_or(d.height);
         d.slope_deg = input.slope_deg.or(d.slope_deg);
         check_size(Self::NAME, d.width, d.height)?;
-        let inverse = put_dormer(p, input.doc, li, ri, d)?;
+        d.placement = input.placement.unwrap_or(d.placement);
+        let bay = d.opening_id.and_then(|id| crate::opening::find(p, id));
+        let bay = bay.filter(|(bl, _, _)| *bl == li);
+        let inverse = if d.placement == DormerPlacement::Roof {
+            let bays = bay_walls(&p.levels[li], std::iter::once(&d));
+            let inverse = restore_with_walls(input.doc, &p.levels[li], &bays);
+            let gone = d.clone();
+            d.opening_id = None;
+            let mut level = with_dormer(p, li, ri, d)?;
+            remove_bays(&mut level, std::slice::from_ref(&gone));
+            p.levels[li] = level;
+            inverse
+        } else {
+            let mut before = p.levels[li].roofs[ri].dormers[di].clone();
+            let to = hang(p, li, ri, &mut d)?;
+            match bay {
+                // La baie garde sa place par rapport à l'axe de la lucarne.
+                Some((_, wi, k)) => {
+                    let mut o = p.levels[li].walls[wi].openings[k].clone();
+                    let from = hang(p, li, ri, &mut before).ok().filter(|f| f.wall == wi);
+                    o.offset = match from {
+                        Some(f) => o.offset + to.at - f.at,
+                        None => to.at - o.width / 2.0,
+                    };
+                    put_hanging(Self::NAME, p, input.doc, (li, ri), d, to.wall, o)?
+                }
+                None => {
+                    d.opening_id = None;
+                    put_dormer(p, input.doc, li, ri, d)?
+                }
+            }
+        };
         Ok(Done {
             output: DormerOutput {
                 dormer_id: input.dormer_id,
+                opening_id: None,
             },
             inverse,
         })
@@ -1171,8 +1470,10 @@ impl Mutation<Workspace> for DormerDelete {
         let (li, ri, di) =
             find_dormer(p, input.dormer_id).ok_or_else(|| dormer_not_found(input.dormer_id))?;
         let level = &mut p.levels[li];
-        let inverse = restore_inverse(input.doc, level);
-        level.roofs[ri].dormers.remove(di);
+        let bays = bay_walls(level, level.roofs[ri].dormers[di..=di].iter());
+        let inverse = restore_with_walls(input.doc, level, &bays);
+        let gone = level.roofs[ri].dormers.remove(di);
+        remove_bays(level, std::slice::from_ref(&gone));
         Ok(Done {
             output: Nothing {},
             inverse,

@@ -596,28 +596,34 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
     out
 }
 
-/// Surface d'une ouverture dans la hauteur du mur, en m².
-fn opening_area(w: &Wall, o: &plancraft_model::Opening) -> f64 {
+/// Surface d'une ouverture dans la hauteur `height` du mur à son droit, en m².
+fn opening_area(o: &plancraft_model::Opening, height: f64) -> f64 {
     if o.arch.is_some() {
         // Haut cintré (S03.6) : rectangle sous les naissances plus le segment de l'arc.
         return o.face_area() / 1e6;
     }
-    let h = (o.head_height().min(w.height) - o.sill.max(0.0)).max(0.0);
+    let h = (o.head_height().min(height) - o.sill.max(0.0)).max(0.0);
     o.width * h / 1e6
 }
 
-/// Surface des vides à déduire sur `[t1, t2]` le long du mur (vides au-delà du seuil).
-fn deducted(w: &Wall, span: [f64; 2], threshold: Option<f64>) -> f64 {
+/// Surface des vides à déduire sur `[t1, t2]` le long du mur (vides au-delà du seuil), `height`
+/// donnant la hauteur du mur au droit d'une baie.
+fn deducted(
+    w: &Wall,
+    span: [f64; 2],
+    threshold: Option<f64>,
+    height: &dyn Fn(&plancraft_model::Opening) -> f64,
+) -> f64 {
     let Some(min) = threshold else {
         return 0.0;
     };
     w.openings
         .iter()
-        .filter(|o| opening_area(w, o) > min + 1e-9)
+        .filter(|o| opening_area(o, height(o)) > min + 1e-9)
         .map(|o| {
             let [s, e] = o.span();
             let overlap = (e.min(span[1]) - s.max(span[0])).max(0.0);
-            opening_area(w, o) * overlap / o.width.max(f64::MIN_POSITIVE)
+            opening_area(o, height(o)) * overlap / o.width.max(f64::MIN_POSITIVE)
         })
         .sum()
 }
@@ -634,7 +640,12 @@ fn wall_lines(c: &Ctx<'_>, level: &Level, w: &Wall) -> Vec<Line> {
     let threshold = c.rule(category).and_then(|r| r.deduct_openings_over_m2);
     // Contour découpé ou élevé par la toiture pour un mur attaché (S03.10/REQ-05).
     let gross = crate::wall_roof::face_area(p, level, w) / 1e6;
-    let face = (gross - deducted(w, [0.0, len], threshold)).max(0.0);
+    // Une baie qui monte dans une lucarne pendante perce aussi le mur prolongé (S15.6/REQ-05).
+    let rises = crate::wall_roof::rises(p, level, w.id);
+    let raised = |o: &plancraft_model::Opening| {
+        crate::wall_roof::height_over(level.elevation, w, &rises, o.span())
+    };
+    let face = (gross - deducted(w, [0.0, len], threshold, &raised)).max(0.0);
     for (i, b) in w.bands(&p.wall_types).iter().enumerate() {
         out.extend(c.line(
             level,
@@ -651,8 +662,9 @@ fn wall_lines(c: &Ctx<'_>, level: &Level, w: &Wall) -> Vec<Line> {
     let lthreshold = c.rule("lining").and_then(|r| r.deduct_openings_over_m2);
     for l in &w.linings {
         let span = [l.from.unwrap_or(0.0).max(0.0), l.to.unwrap_or(len).min(len)];
-        let area = ((span[1] - span[0]).max(0.0) * w.height / 1e6 - deducted(w, span, lthreshold))
-            .max(0.0);
+        let area = ((span[1] - span[0]).max(0.0) * w.height / 1e6
+            - deducted(w, span, lthreshold, &|_| w.height))
+        .max(0.0);
         let room = material::room_facing(p, level, w, l.side);
         for (k, (m, _)) in l.layers().iter().enumerate() {
             if *m == "air" {

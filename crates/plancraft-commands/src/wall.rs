@@ -338,6 +338,8 @@ impl Mutation<Workspace> for WallUpdate {
         let (li, wi) =
             locate(p, input.wall_id).ok_or_else(|| wall_not_found(input.wall_id, "/wall_id"))?;
         let types = p.wall_types.clone();
+        let rises = crate::wall_roof::rises(p, &p.levels[li], input.wall_id);
+        let elevation = p.levels[li].elevation;
         let w = &mut p.levels[li].walls[wi];
         // Mur typé : son épaisseur est celle du type (S03.2/REQ-06).
         if input.thickness.is_some() && w.walltype_id.is_some() {
@@ -367,10 +369,14 @@ impl Mutation<Workspace> for WallUpdate {
                     "/start"
                 })
             })?;
-            crate::opening::too_high(o, input.height.unwrap_or(w.height))
-                .map_err(|e| e.at("/height"))?;
-            crate::opening::above_wall(o, w, input.height.unwrap_or(w.height))
-                .map_err(|e| e.at("/height"))?;
+            // Une baie qui monte dans une lucarne pendante dépasse le haut du mur (S15.6).
+            let own = input.height.unwrap_or(w.height);
+            let height = match crate::wall_roof::height_over(elevation, w, &rises, o.span()) {
+                h if h > w.height => own.max(h),
+                _ => own,
+            };
+            crate::opening::too_high(o, height).map_err(|e| e.at("/height"))?;
+            crate::opening::above_wall(o, w, height).map_err(|e| e.at("/height"))?;
             if o.kind == plancraft_model::OpeningKind::Pocket
                 && input.thickness.unwrap_or(w.thickness) < plancraft_model::MIN_POCKET_WALL
             {

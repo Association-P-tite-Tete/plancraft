@@ -123,6 +123,7 @@ pub const UI_PREFIXES: &[&str] = &[
     // Listes de la barre de commande : toit, lucarne, trémie, raccord.
     "roof-shape-",
     "dormer-kind-",
+    "dormer-placement-",
     "slab-opening-usage-",
     "plumb-connection-",
     "plumb-fixture-kind-",

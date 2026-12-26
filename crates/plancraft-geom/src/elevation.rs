@@ -758,6 +758,36 @@ pub(crate) fn roofs(
                 .collect();
             solid_face(&glass, frame, id, glazed, faces, &mut Vec::new());
         }
+        // Murs prolongés jusqu'à leur lucarne : faces du mur, sans trait aux joints.
+        for r in &g.rises {
+            for piece in &r.pieces {
+                for (k, f) in piece.faces().iter().take(2).enumerate() {
+                    let surface = Some(Surface {
+                        kind: SurfaceKind::Wall(if k == 0 {
+                            WallSide::Left
+                        } else {
+                            WallSide::Right
+                        }),
+                        object_id: r.wall_id,
+                    });
+                    solid_face(f, frame, Some(r.wall_id), surface, faces, &mut Vec::new());
+                }
+            }
+            if let Some(f) = r.pieces.first().map(|x| x.frame) {
+                for t in r.span() {
+                    let q = f.at(t, f.face(r.side));
+                    edges.push(edge(
+                        frame,
+                        q,
+                        r.base,
+                        q,
+                        r.foot,
+                        LineKind::Visible,
+                        Some(r.wall_id),
+                    ));
+                }
+            }
+        }
         for gb in &g.gables {
             // Côté du mur vu : celui dont la normale fait face à l'observateur.
             let side = level.walls.iter().find(|w| w.id == gb.wall_id).map(|w| {
@@ -841,11 +871,14 @@ pub(crate) fn walls(
     let lw = level_walls_typed(&solid, &p.wall_types);
     let z0 = level.elevation;
     let joints = joints(p, level, &lw.pieces, frame);
+    let rises: Vec<crate::roof::WallRise> = crate::roof::level_rises(p, level);
     for (i, w) in level.walls.iter().enumerate() {
         let z1 = z0 + w.height;
         let first = edges.len();
+        let raised: Vec<&crate::roof::WallRise> =
+            rises.iter().filter(|r| r.wall_id == w.id).collect();
         for poly in &lw.pieces[i] {
-            prism(w, poly, z0, z1, frame, faces, edges);
+            prism(w, poly, z0, z1, &raised, frame, faces, edges);
         }
         // Deux faces d'un même plan et d'un même matériau : pas d'arête à leur jonction (#534).
         for j in joints.iter().filter(|j| j.walls.contains(&i)) {
@@ -983,12 +1016,15 @@ fn face_material<'a>(
 /// Écart sous lequel deux faces parallèles sont dans le même plan, en mm.
 const PLANE_EPS: f64 = 0.1;
 
-/// Corps d'un mur : prisme de son contour, percé de ses ouvertures.
+/// Corps d'un mur : prisme de son contour, percé de ses ouvertures. Là où une lucarne pendante le
+/// prolonge (`raised`), son haut n'est pas une arête et ses baies montent plus haut (S15.6).
+#[allow(clippy::too_many_arguments)]
 fn prism(
     w: &Wall,
     poly: &[Point],
     z0: f64,
     z1: f64,
+    raised: &[&crate::roof::WallRise],
     frame: &Frame,
     faces: &mut Vec<Face>,
     edges: &mut Vec<Edge>,
@@ -1037,9 +1073,20 @@ fn prism(
         // Arête verticale au sommet, arêtes basse et haute du côté.
         edges.push(edge(frame, a, z0, a, z1, LineKind::Visible, id));
         edges.push(edge(frame, a, z0, b, z0, LineKind::Visible, id));
-        edges.push(edge(frame, a, z1, b, z1, LineKind::Visible, id));
         let e = [b[0] - a[0], b[1] - a[1]];
         let el = (e[0] * e[0] + e[1] * e[1]).sqrt();
+        let mut tops = vec![[0.0, 1.0]];
+        for r in raised {
+            let (sa, sb) = (s_of(a), s_of(b));
+            if (sb - sa).abs() > 1e-9 {
+                let [t0, t1] = r.span().map(|s| (s - sa) / (sb - sa));
+                tops = crate::framing::cut(&tops, t0.min(t1), t0.max(t1));
+            }
+        }
+        let on = |t: f64| [a[0] + t * e[0], a[1] + t * e[1]];
+        for [t0, t1] in tops {
+            edges.push(edge(frame, on(t0), z1, on(t1), z1, LineKind::Visible, id));
+        }
         if el < 1e-9 {
             continue;
         }
@@ -1108,7 +1155,11 @@ fn prism(
             let oid = Some(h.id);
             let r = h.rect;
             let (s0, s1) = (r[0].max(lo), r[2].min(hi));
-            let (h0, h1) = (r[1].max(z0), r[3].min(z1));
+            let above = raised
+                .iter()
+                .filter_map(|x| x.top_over([r[0], r[2]]))
+                .fold(z1, f64::max);
+            let (h0, h1) = (r[1].max(z0), r[3].min(above));
             // Haut cintré : écoinçons au-dessus de l'arc, en bandes verticales convexes.
             if h.profile.len() > 4 {
                 let arc = &h.profile[2..];

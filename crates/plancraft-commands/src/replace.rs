@@ -250,6 +250,11 @@ impl Mutation<Workspace> for ObjectReplaceAll {
         let mut restored_objects = Vec::new();
         let mut replaced = 0u64;
         let mut skipped = Vec::new();
+        let rises: Vec<_> = p
+            .levels
+            .iter()
+            .flat_map(|l| plancraft_geom::roof::level_rises(p, l))
+            .collect();
         for level in p.levels.iter_mut() {
             if !within.level(level.id) {
                 continue;
@@ -283,7 +288,9 @@ impl Mutation<Workspace> for ObjectReplaceAll {
                     if after.kind == OpeningKind::FrenchDoor {
                         after.sill = 0.0;
                     }
-                    if crate::opening::check(Self::NAME, wall, &after, Some(k)).is_err() {
+                    let limit =
+                        crate::wall_roof::height_over(level.elevation, wall, &rises, after.span());
+                    if crate::opening::check(Self::NAME, wall, &after, Some(k), limit).is_err() {
                         skipped.push(Skipped {
                             object_id: before.id,
                             reason: "does_not_fit".into(),
