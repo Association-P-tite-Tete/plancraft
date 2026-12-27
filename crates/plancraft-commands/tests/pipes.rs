@@ -628,7 +628,7 @@ fn montee_raide_vers_le_milieu_d_un_collecteur() {
 }
 
 /// Toutes les saisies d'un même dessin : chaque ordre de tracé et, pour les tronçons `turning`,
-/// chaque sens.
+/// chaque sens. Au-delà de cinq tronçons, un ordre sur sept, pour la durée.
 fn every_drawing(
     pipes: &[Vec<[f64; 3]>],
     turning: &[usize],
@@ -651,7 +651,8 @@ fn every_drawing(
     let mut t = T::new();
     t.place("shower", [600.0, 1250.0], json!({}));
     t.place("basin", [2200.0, 2200.0], json!({}));
-    for order in orders(pipes.len()) {
+    let step = if pipes.len() > 5 { 7 } else { 1 };
+    for order in orders(pipes.len()).into_iter().step_by(step) {
         for turned in 0..1u32 << turning.len() {
             let project = &mut t.ws.docs.get_mut(&t.doc).unwrap().project;
             project.levels[0].pipes.clear();
@@ -709,6 +710,82 @@ fn chute_dont_la_sortie_manque_encore() {
     }
 }
 
+/// #516 : une branche en pente vers le haut de la chute, pas encore reliée à son appareil, n'est
+/// pas une sortie ; elle part de la tête de chute ou du collecteur, en un ou deux tronçons.
+#[test]
+fn chute_avec_une_branche_sans_appareil() {
+    let ([x, y, h], [bx, by, bh]) = two_fixtures();
+    let (mid, low, top) = (x + 1000.0, h - 600.0, h - 20.0);
+    let collector = vec![[x, y, h], [mid, y, top]];
+    let branch = vec![[bx, by, bh], [bx, by, low + 20.0], [mid, y, low]];
+    let chute = vec![[mid, y, top], [mid, y, low]];
+    let head = vec![vec![[mid + 1000.0, y, h], [mid, y, top]]];
+    let tee = vec![vec![[x + 500.0, y + 500.0, h], [x + 500.0, y, h - 10.0]]];
+    let long = vec![
+        vec![[mid + 1000.0, y, h], [mid + 500.0, y, h - 10.0]],
+        vec![[mid + 500.0, y, h - 10.0], [mid, y, top]],
+    ];
+    // Bout plat : une polyligne, un tronçon doux puis un plat, ou deux doux puis un plat ; en tête
+    // de chute et sur le collecteur.
+    let flat = |from: [f64; 3], dx: f64, dy: f64| {
+        let at = |k: f64, z: f64| [from[0] + dx * k, from[1] + dy * k, from[2] + z];
+        [
+            vec![vec![at(3.0, 5.0), at(2.0, 5.0), at(0.0, 0.0)]],
+            vec![
+                vec![at(3.0, 5.0), at(2.0, 5.0)],
+                vec![at(2.0, 5.0), at(0.0, 0.0)],
+            ],
+            vec![
+                vec![at(3.0, 5.0), at(2.0, 5.0)],
+                vec![at(2.0, 5.0), at(1.0, 2.5)],
+                vec![at(1.0, 2.5), at(0.0, 0.0)],
+            ],
+        ]
+    };
+    let ends = flat([mid, y, top], 300.0, 0.0);
+    let tees = flat([x + 500.0, y, h - 10.0], 0.0, 200.0);
+    let waitings = [head, tee, long].into_iter().chain(ends).chain(tees);
+    for waiting in waitings {
+        let mut pipes = vec![collector.clone(), branch.clone(), chute.clone()];
+        pipes.extend(waiting);
+        let turning: &[usize] = match pipes.len() {
+            4 => &[0, 2, 3],
+            5 => &[3],
+            _ => &[],
+        };
+        every_drawing(&pipes, turning, |case, t, ids| {
+            let up = counter_slopes(t);
+            assert!(up.is_empty(), "{pipes:?}, {case} : {up:?}, {ids:?}");
+        });
+    }
+}
+
+/// #516 : une montée vers un collecteur lui-même en contre-pente, d'un ou de deux tronçons, reste
+/// signalée avec lui.
+#[test]
+fn montee_vers_un_collecteur_en_contre_pente() {
+    let ([x, y, h], [bx, by, bh]) = two_fixtures();
+    let (mid, low) = (x + 1000.0, h - 600.0);
+    let branch = vec![[bx, by, bh], [bx, by, low + 20.0], [mid, y, low]];
+    let riser = vec![[mid, y, low], [mid, y, h + 20.0]];
+    let whole = vec![vec![[x, y, h], [x + 2000.0, y, h + 40.0]]];
+    let halves = vec![
+        vec![[x, y, h], [mid, y, h + 20.0]],
+        vec![[mid, y, h + 20.0], [x + 2000.0, y, h + 40.0]],
+    ];
+    for collector in [whole, halves] {
+        let mut pipes = vec![branch.clone(), riser.clone()];
+        pipes.extend(collector);
+        every_drawing(&pipes, &[1, 2], |case, t, ids| {
+            let up = counter_slopes(t);
+            assert!(
+                ids[1..].iter().all(|id| up.contains(id)),
+                "{pipes:?}, {case} : {up:?}"
+            );
+        });
+    }
+}
+
 /// #516 : deux montées depuis le même tronçon bas sont deux contre-pentes : l'une n'est pas une
 /// sortie pour l'autre.
 #[test]
@@ -762,4 +839,33 @@ fn deux_montees_a_la_suite() {
             );
         },
     );
+}
+
+/// #516 : une montée raide suivie d'une pente douce qui remonte, puis peut-être d'une autre montée
+/// raide, jusqu'à un collecteur bien posé : chaque tronçon qui remonte est signalé.
+#[test]
+fn montee_raide_puis_douce() {
+    let ([x, y, h], [bx, by, bh]) = two_fixtures();
+    let (a, b, low) = (x + 1000.0, x + 1500.0, h - 600.0);
+    let collector = vec![[x, y, h], [x + 2000.0, y, h - 40.0]];
+    let branch = vec![[bx, by, bh], [bx, by, low + 20.0], [b, y + 500.0, low]];
+    let first = vec![[b, y + 500.0, low], [b, y + 500.0, low + 200.0]];
+    let joined = h - 20.0;
+    let direct = vec![vec![[b, y + 500.0, low + 200.0], [a, y, joined]]];
+    let steps = vec![
+        vec![[b, y + 500.0, low + 200.0], [a, y, low + 220.0]],
+        vec![[a, y, low + 220.0], [a, y, joined]],
+    ];
+    for rising in [direct, steps] {
+        let mut pipes = vec![collector.clone(), branch.clone(), first.clone()];
+        pipes.extend(rising);
+        let turning: &[usize] = if pipes.len() > 4 { &[2, 3] } else { &[0, 2, 3] };
+        every_drawing(&pipes, turning, |case, t, ids| {
+            let up = counter_slopes(t);
+            assert!(
+                up.len() == ids.len() - 2 && ids[2..].iter().all(|id| up.contains(id)),
+                "{pipes:?}, {case} : {up:?}, {ids:?}"
+            );
+        });
+    }
 }

@@ -221,6 +221,19 @@ impl Graph {
                 _ => chute_top(&pipes[i]).map(|top| (top == End::Start) != paths.climbs(i, top)),
             })
             .collect();
+        // Une branche en pente vers le haut d'une chute s'y déverse, même si un autre tronçon
+        // arrive au même point.
+        for &(i, e, j, t) in &contacts {
+            let head = match chute_top(&pipes[j]) {
+                Some(End::Start) if dir[j] == Some(true) => Touch::Start,
+                Some(End::End) if dir[j] == Some(false) => Touch::End,
+                _ => continue,
+            };
+            let drop = end_point(&pipes[i], other(e))[2] - end_point(&pipes[i], e)[2];
+            if dir[i].is_none() && t == head && drop > LEVEL_TOLERANCE {
+                dir[i] = Some(e == End::End);
+            }
+        }
         loop {
             let mut changed = false;
             for &(i, e, j, t) in &contacts {
@@ -301,6 +314,17 @@ impl Graph {
     }
 }
 
+/// Passage de l'eau d'un nœud au suivant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Way {
+    /// L'eau y descend ou y reste de niveau.
+    Flows,
+    /// Elle y remonte une pente douce.
+    Rises,
+    /// Elle y remonte à plus de 45°.
+    Climbs,
+}
+
 /// Chemins possibles de l'eau dans les évacuations d'un niveau : un nœud par sommet de tronçon et
 /// par raccord, relié au suivant.
 #[derive(Default)]
@@ -309,8 +333,8 @@ struct Paths {
     nodes: Vec<(usize, f64)>,
     /// Nœuds du premier et du dernier point de chaque tronçon.
     ends: Vec<[usize; 2]>,
-    /// Voisins de chaque nœud ; `true` si l'eau remonte en y allant.
-    links: Vec<Vec<(usize, bool)>>,
+    /// Voisins de chaque nœud, avec le passage pour y aller et celui pour en revenir.
+    links: Vec<Vec<(usize, Way, Way)>>,
     /// Bouts libres par où l'eau peut sortir : ni appareil, ni raccord, ni haut d'une chute (une
     /// ventilation).
     exits: Vec<usize>,
@@ -349,15 +373,16 @@ impl Paths {
             let mut last = first;
             for (s, points) in inner.iter_mut().zip(p.points.windows(2)) {
                 let climb = points[1][2] - points[0][2];
+                let steep = slope(points[0], points[1]).is_none();
                 s.sort_by(|a, b| a.0.total_cmp(&b.0));
                 for &(_, z, c) in s.iter() {
                     let n = w.node(k, z);
                     joints[c] = Some(n);
-                    w.link(last, n, climb);
+                    w.link(last, n, climb, steep);
                     last = n;
                 }
                 let n = w.node(k, points[1][2]);
-                w.link(last, n, climb);
+                w.link(last, n, climb, steep);
                 last = n;
             }
             w.ends.push([first, last]);
@@ -368,7 +393,7 @@ impl Paths {
                 Touch::End => w.end(j, End::End),
                 Touch::Interior => joint.expect("raccord rangé au-dessus"),
             };
-            w.link(w.end(i, e), to, 0.0);
+            w.link(w.end(i, e), to, 0.0, false);
         }
         for (k, p) in pipes.iter().enumerate() {
             for (side, e) in [End::Start, End::End].into_iter().enumerate() {
@@ -380,7 +405,7 @@ impl Paths {
             }
         }
         // En partant des sorties, on remonte le courant.
-        w.drains = w.reach(w.exits.clone(), |_, _, climbs_back| !climbs_back);
+        w.drains = w.reach(w.exits.clone(), |_, _, back| back == Way::Flows);
         w
     }
 
@@ -394,24 +419,28 @@ impl Paths {
         self.ends[pipe][usize::from(e == End::End)]
     }
 
-    /// Relie deux nœuds ; `climb` : dénivelé du segment, de `a` vers `b`.
-    fn link(&mut self, a: usize, b: usize, climb: f64) {
-        self.links[a].push((b, climb > LEVEL_TOLERANCE));
-        self.links[b].push((a, -climb > LEVEL_TOLERANCE));
+    /// Relie deux nœuds ; `climb` : dénivelé du segment, de `a` vers `b` ; `steep` : à plus de 45°.
+    fn link(&mut self, a: usize, b: usize, climb: f64, steep: bool) {
+        let way = |climb: f64| match climb > LEVEL_TOLERANCE {
+            false => Way::Flows,
+            true if steep => Way::Climbs,
+            true => Way::Rises,
+        };
+        self.links[a].push((b, way(climb), way(-climb)));
+        self.links[b].push((a, way(-climb), way(climb)));
     }
 
-    /// Nœuds atteints depuis `from`, par les passages que `open` accepte : départ, arrivée, et si
-    /// l'eau remonte de l'arrivée vers le départ.
-    fn reach(&self, from: Vec<usize>, open: impl Fn(usize, usize, bool) -> bool) -> Vec<bool> {
+    /// Nœuds atteints depuis `from`, par les passages que `open` accepte : nœud d'arrivée, passage
+    /// pour y aller, passage pour en revenir.
+    fn reach(&self, from: Vec<usize>, open: impl Fn(usize, Way, Way) -> bool) -> Vec<bool> {
         let mut seen = vec![false; self.nodes.len()];
         for &n in &from {
             seen[n] = true;
         }
         let mut todo = from;
         while let Some(a) = todo.pop() {
-            for &(b, _) in &self.links[a] {
-                let back = self.links[b].iter().any(|&(x, up)| x == a && up);
-                if !seen[b] && open(a, b, back) {
+            for &(b, there, back) in &self.links[a] {
+                if !seen[b] && open(b, there, back) {
                     seen[b] = true;
                     todo.push(b);
                 }
@@ -433,16 +462,37 @@ impl Paths {
                 .filter(|&b| self.nodes[b].0 != i)
                 .collect()
         };
-        let below = self.reach(around(foot), |_, b, _| self.nodes[b].0 != i);
+        let below = self.reach(around(foot), |b, _, _| self.nodes[b].0 != i);
         if !self.sources.iter().any(|&s| below[s] && !self.drains[s]) {
             return false;
         }
-        // Le haut a une sortie : par la pente, ou plus haut par d'autres montées.
+        if self.drains[top] {
+            return true;
+        }
+        // Sortie plus haute que le tronçon, au bout d'autres montées, raides ou douces.
         let middle = (self.nodes[top].1 + self.nodes[foot].1) / 2.0;
-        let above = self.reach(around(top), |_, b, _| {
+        let above = self.reach(around(top), |b, _, _| {
             self.nodes[b].0 != i && self.nodes[b].1 > middle
         });
-        self.drains[top] || self.exits.iter().any(|&x| above[x])
+        let exits = || self.exits.iter().filter(|&&x| above[x]);
+        // Un bout libre atteint en montant une pente douce, palier plat compris, est une branche qui
+        // attend son appareil, sauf si un appareil du haut ne descend pas jusqu'ici : le collecteur
+        // est alors en contre-pente.
+        let outlet = |x: usize| {
+            let flat = self.reach(vec![x], |b, there, back| {
+                above[b] && there == Way::Flows && back == Way::Flows
+            });
+            let arrives =
+                |&(b, _, there): &(usize, Way, Way)| above[b] && !flat[b] && there != Way::Rises;
+            (0..flat.len()).any(|n| flat[n] && self.links[n].iter().any(arrives))
+        };
+        if exits().any(|&x| outlet(x)) {
+            return true;
+        }
+        let falling = self.reach(vec![top], |b, _, back| {
+            self.nodes[b].0 != i && back == Way::Flows
+        });
+        exits().next().is_some() && self.sources.iter().any(|&s| above[s] && !falling[s])
     }
 }
 
