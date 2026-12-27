@@ -426,10 +426,10 @@ fn s15_14_verriere() {
     assert_eq!(g.windows.len(), 1);
     assert_eq!(g.windows[0].symbol().len(), 3);
     assert!((before - covering(&mut t) - 5.4).abs() < 0.011);
-    // Quatre côtés de cadre et trois montants, à six faces chacun ; quatre vitrages.
+    // Quatre côtés de cadre et trois montants, en deux boîtes de six faces ; quatre vitrages.
     let count = |t: &T| {
         (
-            parts(t, WindowPart::Frame).len() / 6,
+            parts(t, WindowPart::Frame).len() / 12,
             parts(t, WindowPart::Glass).len() / 6,
             parts(t, WindowPart::Sash).len(),
         )
