@@ -69,7 +69,7 @@ impl T {
             &self.ws,
             &self.doc,
             (roof, plane as u32),
-            point,
+            (point, 50.0),
             command,
             params.as_object().unwrap(),
         )
@@ -259,9 +259,18 @@ fn double_clic() {
                     continue;
                 }
                 t.run(command, a.input);
-                let again = t.aim([x, y], command, params.clone()).unwrap();
-                let label = format!("{command} {params} {x} {y} : {:?}", again.input);
-                assert!(again.error.is_some(), "{label}");
+                // Le second clic tremble d'un ou de quelques pixels.
+                for [dx, dy] in [
+                    [0.0, 0.0],
+                    [0.0, -1.0],
+                    [1.0, 1.0],
+                    [0.0, 30.0],
+                    [-30.0, -30.0],
+                ] {
+                    let again = t.aim([x + dx, y + dy], command, params.clone()).unwrap();
+                    let label = format!("{command} {params} {x} {y} {dx} {dy} : {:?}", again.input);
+                    assert!(again.error.is_some(), "{label}");
+                }
             }
         }
     }

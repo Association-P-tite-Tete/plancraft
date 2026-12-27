@@ -279,12 +279,13 @@ pub struct Aim {
 ///
 /// Un objet qui ne tient pas juste au point visé glisse sur le pan jusqu'à la place libre la plus
 /// proche, tant que son emprise couvre encore ce point ; ses dimensions ne changent pas. Un point
-/// déjà sur une lucarne ou une fenêtre, bord compris, ne fait rien glisser.
+/// déjà sur une lucarne ou une fenêtre, ou à moins de `near` mm d'elle, ne fait rien glisser : un
+/// double clic qui tremble de quelques pixels en poserait deux.
 pub fn aim(
     ws: &Workspace,
     doc: &str,
     (roof_id, plane): (ProjectId, u32),
-    point: [f64; 2],
+    (point, near): ([f64; 2], f64),
     command: &str,
     params: &Map<String, Value>,
 ) -> Option<Aim> {
@@ -309,9 +310,9 @@ pub fn aim(
         .as_ref()
         .is_err_and(|e| DOES_NOT_FIT.contains(&&*e.code))
     {
-        if let Some(near) = slide(project, level.id, g, command, &input) {
+        if let Some(free) = slide((project, level.id), g, command, &input, near) {
             let mut moved = input.clone();
-            moved["position"] = json!(near);
+            moved["position"] = json!(free);
             if let Ok(o) = try_place(ws, command, &moved) {
                 (input, tried) = (moved, Ok(o));
             }
@@ -337,17 +338,20 @@ const DOES_NOT_FIT: &[&str] = &[
 
 /// Pas de la recherche d'une place voisine, en mm.
 const SLIDE_STEP: f64 = 50.0;
+/// Écart, en mm, dû à l'arrondi des positions au centième.
+const ROUNDING: f64 = 0.02;
 /// Places essayées au plus, à chaque mouvement du pointeur : le pas s'élargit pour un grand groupe.
 const SLIDE_TRIES: f64 = 2500.0;
 
 /// Place libre la plus proche du point visé, à moins d'une emprise ; `None` s'il n'y en a pas, ou si
-/// le point est déjà sur une lucarne ou une fenêtre (un double clic en poserait deux).
+/// le point est déjà sur une lucarne ou une fenêtre, à `near` mm près (un double clic en poserait
+/// deux).
 fn slide(
-    project: &Project,
-    level_id: ProjectId,
+    (project, level_id): (&Project, ProjectId),
     g: &RoofGeometry,
     command: &str,
     input: &Value,
+    near: f64,
 ) -> Option<[f64; 2]> {
     let li = project.levels.iter().position(|l| l.id == level_id)?;
     let level = &project.levels[li];
@@ -411,8 +415,8 @@ fn slide(
         .map(|k| k.map(|v| f64::from(v) * step))
         .collect();
     offsets.sort_by(|a, b| a[0].hypot(a[1]).total_cmp(&b[0].hypot(b[1])));
-    // Le point visé reste dans le rectangle de l'emprise, mesuré dans le repère du pan.
-    let covers = |outlines: &[&Vec<[f64; 2]>]| {
+    // Le point visé reste dans le rectangle de l'emprise, à `margin` près, dans le repère du pan.
+    let covers = |outlines: &[&Vec<[f64; 2]>], margin: f64| {
         let axis = if along_only {
             &[dir][..]
         } else {
@@ -425,7 +429,7 @@ fn slide(
                 .flatten()
                 .map(|q| (q[0] - aimed[0]) * a[0] + (q[1] - aimed[1]) * a[1]);
             let (lo, hi) = at.fold((f64::MAX, f64::MIN), |r, v| (r.0.min(v), r.1.max(v)));
-            lo <= 1e-6 && hi >= -1e-6
+            lo <= margin && hi >= -margin
         })
     };
     // Percements déjà faits, par objet, avec leur rectangle.
@@ -460,13 +464,16 @@ fn slide(
         let hits = |o: &Vec<[f64; 2]>| own.iter().any(|h| roof::footprints_overlap(o, h));
         !along_only || here.as_ref().is_some_and(|x| x.iter().any(hits))
     };
-    if taken.iter().any(|(_, own)| covers(own) && blocks(own)) {
+    if taken
+        .iter()
+        .any(|(_, own)| covers(own, near.max(ROUNDING)) && blocks(own))
+    {
         return None;
     }
     let pan = pan_of(plane)?;
     // Du moins cher au plus cher : des milliers de places à chaque mouvement.
     let fits = |o: &[Vec<[f64; 2]>]| {
-        covers(&o.iter().collect::<Vec<_>>())
+        covers(&o.iter().collect::<Vec<_>>(), ROUNDING)
             && free(o)
             && (command == "dormer.create" || o.iter().all(|x| pan.holds(x)))
     };

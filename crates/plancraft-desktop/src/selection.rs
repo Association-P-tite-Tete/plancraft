@@ -204,7 +204,7 @@ impl Desktop {
         ws.doc(doc).ok().map(|d| read(&d.project))
     }
 
-    fn px_per_mm(&self) -> f64 {
+    pub(crate) fn px_per_mm(&self) -> f64 {
         self.view().map(|v| v.px_per_mm()).unwrap_or(1.0).max(1e-9)
     }
 

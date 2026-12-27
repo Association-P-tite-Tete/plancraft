@@ -110,7 +110,8 @@ impl Desktop {
         };
         let doc = self.doc.clone()?;
         let ws = self.ws();
-        aim(&ws, &doc, on, cursor, command, &t.params)
+        let near = crate::SNAP_PX / self.px_per_mm();
+        aim(&ws, &doc, on, (cursor, near), command, &t.params)
     }
 
     /// Réglage changé pendant la visée (type, dimensions) : l'emprise suit.
