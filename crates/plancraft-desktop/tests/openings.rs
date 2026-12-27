@@ -304,3 +304,108 @@ fn porte_sur_une_cloison() {
     try_click(&mut d, [2000.0, 1500.0]).unwrap();
     assert_eq!(openings(&mut d, &doc).len(), 1);
 }
+
+/// Échap range l'outil : l'aperçu ne reste pas dessiné sur l'ouverture posée.
+#[test]
+fn echap_efface_l_apercu() {
+    let _g = gpu();
+    let dir = Dir::new("echap");
+    let Some((mut d, doc)) = app(&dir, &[WALL]) else {
+        return;
+    };
+    d.set_tool("window").unwrap();
+    hover(&mut d, [1200.0, 0.0]);
+    try_click(&mut d, [1200.0, 0.0]).unwrap();
+    assert_eq!(openings(&mut d, &doc).len(), 1);
+    assert!(d.opening_preview().is_some());
+    d.key("Escape").unwrap();
+    assert!(d.opening_preview().is_none());
+    assert!(d.opening_strokes(1.0).is_none());
+}
+
+/// Une fenêtre ou une porte s'ouvre vers la pièce, que le contour soit tracé dans un sens ou dans
+/// l'autre ; F retourne le sens affiché ; la pose reprend l'aperçu.
+#[test]
+fn la_menuiserie_s_ouvre_vers_la_piece() {
+    let _g = gpu();
+    let (a, b, c, e) = ([0.0, 0.0], [4000.0, 0.0], [4000.0, 3000.0], [0.0, 3000.0]);
+    for (name, walls, inside, outside) in [
+        ("piece-g", [[a, b], [b, c], [c, e], [e, a]], "left", "right"),
+        ("piece-d", [[b, a], [a, e], [e, c], [c, b]], "right", "left"),
+    ] {
+        for tool in ["window", "door", "frenchdoor"] {
+            let dir = Dir::new(&format!("{name}-{tool}"));
+            let Some((mut d, doc)) = app(&dir, &walls) else {
+                return;
+            };
+            d.set_tool(tool).unwrap();
+            for (x, key, side) in [(900.0, None, inside), (2900.0, Some("f"), outside)] {
+                hover(&mut d, [x, 0.0]);
+                if let Some(k) = key {
+                    d.key(k).unwrap();
+                }
+                let shown = d.opening_preview().unwrap().clone();
+                assert_eq!(shown.input["opens_to"], side, "{name} {tool} {x}");
+                assert_eq!(shown.drawing.leaf.unwrap().0, side == "left");
+                let before = openings(&mut d, &doc);
+                click(&mut d, [x, 0.0]);
+                let placed = openings(&mut d, &doc)
+                    .into_iter()
+                    .find(|o| !before.contains(o))
+                    .unwrap();
+                assert_eq!(placed["opens_to"], side, "{name} {tool} {x}");
+            }
+        }
+    }
+}
+
+/// Sans pièce, ou entre deux pièces, l'ouvrant garde le sens par défaut ; un sens choisi dans la
+/// barre ou donné à la commande n'est jamais changé.
+#[test]
+fn le_sens_choisi_ou_par_defaut_reste() {
+    let _g = gpu();
+    let dir = Dir::new("sens");
+    let Some((mut d, doc)) = app(&dir, &[WALL]) else {
+        return;
+    };
+    d.set_tool("window").unwrap();
+    click(&mut d, [2000.0, 0.0]);
+    assert_eq!(openings(&mut d, &doc)[0]["opens_to"], "left");
+
+    let (a, b, c, e) = ([0.0, 0.0], [4000.0, 0.0], [4000.0, 3000.0], [0.0, 3000.0]);
+    let split = [[2000.0, 0.0], [2000.0, 3000.0]];
+    let dir = Dir::new("sens-cloison");
+    let Some((mut d, doc)) = app(&dir, &[[b, a], [a, e], [e, c], [c, b], split]) else {
+        return;
+    };
+    let level = d.levels().unwrap()["active"].clone();
+    let rooms = d
+        .execute("room.list", json!({ "doc": doc, "level_id": level }))
+        .unwrap();
+    assert_eq!(rooms["rooms"].as_array().unwrap().len(), 2, "{rooms}");
+    d.set_tool("door").unwrap();
+    click(&mut d, [2000.0, 1500.0]);
+    assert_eq!(openings(&mut d, &doc)[0]["opens_to"], "left");
+
+    // Appel direct sur le mur du bas, tracé avec la pièce à sa droite.
+    let wall = d.execute("wall.list", json!({ "doc": doc })).unwrap()["walls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|w| w["start"] == json!([4000.0, 0.0]) && w["end"] == json!([0.0, 0.0]))
+        .unwrap()["wall_id"]
+        .clone();
+    for (offset, side, stored) in [(300.0, None, "left"), (2600.0, Some("left"), "left")] {
+        let mut input = json!({ "doc": doc, "wall_id": wall, "offset": offset,
+            "width": 600, "height": 1150, "kind": "double" });
+        if let Some(side) = side {
+            input["opens_to"] = json!(side);
+        }
+        let id = d.execute("window.place", input).unwrap()["opening_id"].clone();
+        let o = openings(&mut d, &doc)
+            .into_iter()
+            .find(|o| o["opening_id"] == id)
+            .unwrap();
+        assert_eq!(o["opens_to"], stored);
+    }
+}
