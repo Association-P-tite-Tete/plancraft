@@ -16,6 +16,11 @@
         "type": "string",
         "x-plancraft-mode": "simple"
       },
+      "keep_asset": {
+        "description": "Garde la ressource dans le projet même si plus rien ne s'en sert (annulation d'un import\nfait depuis une ressource déjà là).",
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
       "underlay_id": {
         "format": "uuid",
         "type": "string",

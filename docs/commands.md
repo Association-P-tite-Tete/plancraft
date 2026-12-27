@@ -535,6 +535,7 @@ Schéma : [`commands/asset.add.schema.json`](commands/asset.add.schema.json)
 **write** : Retire une ressource du projet.
 
 - En bref : entrée `{doc, asset_id}` ; sortie `{}` ; inverse : `asset.add` avec `blob`
+- Refus `asset_in_use` si un élément du projet s'en sert : texture, photo, fond de plan, capture d'un signalement, dans toutes les variantes
 - Story : S01.2
 
 Entrée :
@@ -3122,7 +3123,7 @@ Schéma : [`commands/edit.duplicate.schema.json`](commands/edit.duplicate.schema
 
 **write** : Retourne des éléments par symétrie autour d'un axe, sur place ou en copie.
 
-- En bref : entrée `{doc, ids, axis: [[x, y], [x, y]], copy?}` ; sur place (défaut) ou en copie ; les murs gardent leur côté extérieur, les portes changent de côté de charnière ; sur place, les découpes et appareils de cuisine passent de l'autre côté de leur meuble ; sortie `{created, changed, detached}`
+- En bref : entrée `{doc, ids, axis: [[x, y], [x, y]], copy?}` ; sur place (défaut) ou en copie ; les murs gardent leur côté extérieur, les portes changent de côté de charnière ; sur place, les découpes et appareils de cuisine passent de l'autre côté de leur meuble ; sur place, la toiture d'une maison retournée en entier est retournée avec elle ; sortie `{created, changed, detached}`
 - Erreurs : `degenerate_axis` (deux points confondus)
 - Story : S01.9
 
@@ -3152,7 +3153,7 @@ Schéma : [`commands/edit.mirror.schema.json`](commands/edit.mirror.schema.json)
 
 **write** : Déplace un ensemble d'éléments d'un niveau en une seule opération, sur place ou vers un autre niveau.
 
-- En bref : entrée `{doc, ids, vector: [dx, dy], level_id?}` (mm) ; déplace un ensemble en une seule opération ; sortie `{moved, detached}` ; un mur emporte ses baies, ses niches et ses doublages, et ce qui lui est accroché ; une baie ou une niche seule glisse le long de son mur ; un élément accroché garde son accroche s'il glisse le long du mur, sinon il est détaché (`detached`) ; un meuble de cuisine emporte ses appareils et leurs découpes ; si l'un de ces appareils est sur un calque verrouillé, le déplacement est refusé (`layer_locked`) ; `level_id` change de niveau les murs, objets, appareils et équipements de chauffage et de ventilation
+- En bref : entrée `{doc, ids, vector: [dx, dy], level_id?}` (mm) ; déplace un ensemble en une seule opération ; sortie `{moved, detached}` ; un mur emporte ses baies, ses niches et ses doublages, et ce qui lui est accroché ; une baie ou une niche seule glisse le long de son mur ; un élément accroché garde son accroche s'il glisse le long du mur, sinon il est détaché (`detached`) ; un meuble de cuisine emporte ses appareils et leurs découpes ; la toiture suit les murs, et les lucarnes et fenêtres de toit gardent leur place quand tous les murs qu'elle couvre bougent ensemble ; si l'un de ces appareils est sur un calque verrouillé, le déplacement est refusé (`layer_locked`) ; `level_id` change de niveau les murs, objets, appareils et équipements de chauffage et de ventilation
 - Erreurs : `object_not_found`, `layer_locked`, `opening_out_of_wall` (baie sortie de son mur), `invalid_input` (pièce, toiture, plan de travail ou dalle du niveau, qui ne se déplacent pas seuls)
 - Story : S24.17
 
@@ -3250,7 +3251,7 @@ Schéma : [`commands/edit.restore.schema.json`](commands/edit.restore.schema.jso
 
 **write** : Tourne un ensemble d'éléments d'un niveau autour d'un point, en une seule opération.
 
-- En bref : entrée `{doc, ids, center: [x, y], angle_deg}` (sens trigonométrique) ; tourne un ensemble en une seule opération ; sortie `{rotated, detached}`
+- En bref : entrée `{doc, ids, center: [x, y], angle_deg}` (sens trigonométrique) ; tourne un ensemble en une seule opération ; la toiture d'une maison tournée en entier tourne avec elle : réglages par côté, faîtage, lucarnes et fenêtres de toit ; un faîtage automatique peut devenir fixe pour garder son sens (maison carrée) : `roof.update` avec `reset: ["ridge_direction"]` le rend automatique ; sortie `{rotated, detached}`
 - Erreurs : `object_not_found`, `layer_locked`, `invalid_input` (élément qui ne tourne pas seul : baie, niche, pièce)
 - Story : S24.17
 
@@ -6298,7 +6299,7 @@ Schéma : [`commands/import.ifc.restore.schema.json`](commands/import.ifc.restor
 
 **write** : Ajoute un modèle 3D glTF ou OBJ à la bibliothèque du projet comme objet posable, avec sa licence et son contour vu de dessus.
 
-- En bref : entrée `{doc, name, category, license: {spdx, author, source_url?}}` et une source : `path` ou `asset_id` ; sortie `{library_item_id, size_mm: [x, y, z], triangles, asset_id}` ; inverse : `library.imported.delete` ; tâche longue par MCP
+- En bref : entrée `{doc, name, category, license: {spdx, author, source_url?}}` et une source : `path` ou `asset_id` ; sortie `{library_item_id, size_mm: [x, y, z], triangles, asset_id}` ; inverse : `library.imported.delete`, puis `asset.remove` si l'import a ajouté la ressource ; tâche longue par MCP
 - Formats : glTF 2.0 (`.glb`, ou `.gltf` avec tampons et images embarqués ou voisins) et OBJ (`.mtl` et textures voisins), reconnus par leur contenu. Les noms de fichiers voisins sont relatifs au fichier, sans remontée (`..`) ni chemin absolu
 - Unités : mètres, axe vertical +y (convention glTF, supposée pour l'OBJ). Transformations des nœuds appliquées, primitives non triangulaires ignorées
 - Normalisation : origine au centre de l'emprise en plan, au sol ; le maillage normalisé est gardé en ressource `.glb` du projet (`model/gltf-binary`), matériaux PBR et textures de couleur compris
@@ -6443,6 +6444,7 @@ Schéma : [`commands/io.formats.list.schema.json`](commands/io.formats.list.sche
 
 - En bref : entrée `{doc, title, description?, object_ids?, comment?, author?, snapshot_asset_id?}` ; sortie `{issue_id, ifc_guids}` ; inverse : `issue.restore`
 - Remarque de type `Issue`, statut `Open`, un point de vue : caméra de la vue 3D du document, objets `object_ids` (la sélection du document par défaut) désignés par leur GlobalId IFC (celui de `export.ifc`), capture facultative (ressource PNG ou JPEG déjà chargée)
+- `issue` : signalement complet tel qu'il a été créé, noté dans l'historique ; rétablir le rend à l'identique, date et identifiants compris
 - Story : S12.11
 
 Entrée :
@@ -6453,6 +6455,7 @@ Entrée :
 | `comment` | texte ou `null` | non | Premier commentaire. |
 | `description` | texte ou `null` | non |  |
 | `doc` | texte | oui |  |
+| `issue` | Issue ou `null` | non | Signalement tel qu'il a été créé (rejeu) : identifiants, date et caméra compris. |
 | `object_ids` | tableau de texte ou `null` | non | Objets concernés ; absent : la sélection du document. |
 | `snapshot_asset_id` | texte ou `null` | non | Capture : ressource du projet déjà chargée (`asset.add`), PNG ou JPEG. |
 | `title` | texte | oui |  |
@@ -10485,7 +10488,7 @@ Schéma : [`commands/pricebook.freeze.schema.json`](commands/pricebook.freeze.sc
 - En bref : entrée `{doc?, scope, path?, content?}` (fichier de l'hôte ou texte, l'un des deux) ; sortie `{created, updated, rejected: [{line, code}]}` ; annulation : bordereau précédent
 - CSV avec en-tête, séparateur `;`, `,` ou tabulation (celui de l'en-tête), guillemets doubles ; colonnes `code`, `label`, `unit`, `unit_price`, `vat_rate`, et facultatives `category`, `material_id`, `kind` (noms français admis : libellé, unité, prix_ht, tva, catégorie…)
 - Prix en euros, virgule ou point décimal, deux décimales au plus, `€` et espaces ignorés ; unités `m²`/`m³` admises
-- Crée ou met à jour les prix par code ; en portée `project`, chaque prix importé est daté du jour
+- Crée ou met à jour les prix par code ; en portée `project`, chaque prix importé est daté du jour, ou de `copied_on` (rejeu)
 - Lignes refusées, numérotées dans le fichier (en-tête = 1) : `invalid_row`, `invalid_code`, `duplicate_code`, `invalid_label`, `invalid_unit`, `invalid_price`, `invalid_vat_rate`, `unit_mismatch`
 - Erreurs : `invalid_csv` (fichier vide, colonne requise absente, non UTF-8), `io_error`, `invalid_input`
 - Story : S17.4
@@ -10495,6 +10498,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `content` | texte ou `null` | non | Texte CSV, à la place de `path`. |
+| `copied_on` | texte ou `null` | non | Date de copie imposée, `AAAA-MM-JJ` (rejeu) ; par défaut aujourd'hui. |
 | `doc` | texte ou `null` | non | Document visé, requis en portée `project`. |
 | `path` | texte ou `null` | non | Fichier CSV de l'hôte ; ou bien `content`. |
 | `scope` | `user`, `project` | oui |  |
@@ -10566,6 +10570,7 @@ Schéma : [`commands/pricebook.restore.schema.json`](commands/pricebook.restore.
 **write** : Crée ou modifie un prix du bordereau de l'utilisateur ou du projet ; en portée projet, un code seul copie le prix de la bibliothèque avec sa date.
 
 - En bref : entrée `{doc?, scope: "user"|"project", code, label?, unit?, unit_price_cents?, vat_rate?, category?, material_id?, kind?}` ; sortie `{code, price}` ; annulation : bordereau précédent (`pricebook.restore`)
+- `copied_on` : date de copie imposée (`AAAA-MM-JJ`), notée dans l'historique pour que rétablir garde celle d'origine
 - Deux bordereaux : la bibliothèque de l'utilisateur (`scope: "user"`, stockage de l'application `pricebook/prices.json`, hors du fichier projet, commune à tous les projets) et les prix copiés dans le projet (`scope: "project"`, `doc` requis, champ `prices` du format, avec la date de copie `copied_on`)
 - Un nouveau prix demande `label`, `unit` (`m2`, `ml`, `m3`, `u`), `unit_price_cents` (centimes HT) et `vat_rate` (pour cent, au centième) ; en portée `project`, un code seul copie le prix de la bibliothèque, daté du jour, et les champs donnés le modifient
 - `category` lie le prix aux lignes de métré de cette catégorie, `material_id` et `kind` le restreignent ; l'unité doit être celle de la règle de métré de la catégorie (`unit_mismatch`)
@@ -10579,6 +10584,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `category` | texte ou `null` | non | Catégorie de métré ; `null` l'efface ; absente : inchangée. |
 | `code` | texte | oui |  |
+| `copied_on` | texte ou `null` | non | Date de copie imposée, `AAAA-MM-JJ` (rejeu) ; par défaut aujourd'hui. |
 | `doc` | texte ou `null` | non | Document visé, requis en portée `project`. |
 | `kind` | texte ou `null` | non | Sorte des lignes visées ; `null` l'efface. |
 | `label` | texte ou `null` | non |  |
@@ -16398,7 +16404,8 @@ Schéma : [`commands/underlay.calibrate.schema.json`](commands/underlay.calibrat
 **write** : Supprime un calque de fond.
 
 - En bref : entrée `{doc, underlay_id}` ; sortie `{}` ; inverse : `underlay.import` avec la ressource et le placement d'avant (fond vectoriel : `import.dxf`, calques masqués compris)
-- La ressource sort du projet si plus aucun calque ne s'en sert
+- La ressource sort du projet si plus rien ne s'en sert (autre fond, texture, photo) ; `keep_asset` la garde dans tous les cas (annulation d'un import fait depuis une ressource déjà là)
+- Annuler rend d'abord la ressource, avec son nom d'origine (`command.sequence`)
 - Story : S12.1
 
 Entrée :
@@ -16406,6 +16413,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
+| `keep_asset` | booléen | non | Garde la ressource dans le projet même si plus rien ne s'en sert (annulation d'un import fait depuis une ressource déjà là). |
 | `underlay_id` | texte | oui |  |
 
 Sortie :

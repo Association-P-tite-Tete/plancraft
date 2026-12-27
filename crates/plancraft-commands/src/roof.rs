@@ -18,13 +18,19 @@
 //! de même numéro. Le premier réglage par côté (`roof.edge.set`, `roof.plane.update`) fait suivre
 //! à la toiture le vrai contour des murs (plan en L ou en T), chaque côté gardant son type par
 //! défaut.
+//!
+//! Ces numéros changent quand la maison tourne : si tous les murs sous une toiture bougent d'un bloc,
+//! réglages par côté, faîtage, lucarnes et fenêtres de toit sont remis au même endroit de la maison
+//! ([`follow_walls`]).
 
 use plancraft_geom::roof::{compute, default_edges, RoofError, RoofGeometry};
 use plancraft_geom::roof_skeleton::ArcKind;
+use plancraft_geom::transform::Transform;
+use plancraft_geom::Point;
 use plancraft_model::{
     CeilingPlane, Dormer, DormerKind, DormerPlacement, Level, Opening, OpeningKind, Project,
     ProjectId, Roof, RoofEdge, RoofEdgeKind, RoofShape, RoofWindow, RoofWindowGrid,
-    RoofWindowOperation, WallSide,
+    RoofWindowOperation, Wall, WallCategory, WallSide,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -235,9 +241,297 @@ fn bay_wall(level: &Level, id: ProjectId) -> Option<(&plancraft_model::Wall, f64
     })
 }
 
-/// Suite de toute commande modifiante (S15.6) : une lucarne pendante suit sa baie quand le mur qui
-/// la porte bouge ou change d'épaisseur ; une baie réglée dans un mur en place ne la déplace pas. Rend, par document,
-/// l'étape d'annulation qui remet les toitures d'avant.
+/// Écart, en mm, admis entre deux murs pour dire que la maison a bougé d'un bloc : les murs tournés
+/// sont arrondis au centième.
+const RIGID_TOLERANCE: f64 = 0.1;
+/// Écart, en mm, entre un côté de toiture transporté et le côté du nouveau contour.
+const SIDE_TOLERANCE: f64 = 5.0;
+
+/// Côté du contour `after` où arrive chaque côté du contour `before` ; `None` si les deux contours
+/// ne se correspondent pas.
+fn sides_after(before: &[Point], after: &[Point], t: &Transform) -> Option<Vec<usize>> {
+    let n = before.len();
+    let middle = |ring: &[Point], k: usize| {
+        let (a, b) = (ring[k], ring[(k + 1) % ring.len()]);
+        [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0]
+    };
+    if after.len() != n {
+        return None;
+    }
+    let to: Vec<usize> = (0..n)
+        .filter_map(|k| {
+            let q = t.point(middle(before, k));
+            let gap = |j: usize| {
+                let m = middle(after, j);
+                (m[0] - q[0]).hypot(m[1] - q[1])
+            };
+            (0..n)
+                .min_by(|&i, &j| gap(i).total_cmp(&gap(j)))
+                .filter(|&j| gap(j) <= SIDE_TOLERANCE)
+        })
+        .collect();
+    let distinct: std::collections::BTreeSet<usize> = to.iter().copied().collect();
+    (distinct.len() == n).then_some(to)
+}
+
+/// Direction de `v`, en degrés dans `[0, 180)`, au millième.
+fn line_deg(v: [f64; 2]) -> f64 {
+    let a = v[1].atan2(v[0]).to_degrees().rem_euclid(180.0);
+    let a = (a * 1e3).round() / 1e3;
+    if a >= 180.0 || a == 0.0 {
+        0.0
+    } else {
+        a
+    }
+}
+
+/// Écart, en mm, entre la face d'un mur et le contour de la toiture qu'il porte.
+const ON_OUTLINE: f64 = 2.0;
+
+/// Murs qui dessinent le contour `ring` : une de leurs faces est dessus. Un refend, une cloison ou
+/// un muret détaché n'en sont pas.
+fn walls_on<'a>(p: &Project, level: &'a Level, ring: &[Point]) -> Vec<&'a Wall> {
+    let n = ring.len();
+    let on = |q: Point, d: Point| {
+        (0..n).any(|k| {
+            let (a, b) = (ring[k], ring[(k + 1) % n]);
+            let l = (b[0] - a[0]).hypot(b[1] - a[1]);
+            if l < 1.0 {
+                return false;
+            }
+            let e = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+            let v = [q[0] - a[0], q[1] - a[1]];
+            let s = v[0] * e[0] + v[1] * e[1];
+            (e[0] * d[1] - e[1] * d[0]).abs() < 0.01
+                && (0.0..=l).contains(&s)
+                && (v[1] * e[0] - v[0] * e[1]).abs() <= ON_OUTLINE
+        })
+    };
+    let walls = level.walls.iter();
+    walls
+        .filter(|w| w.category == WallCategory::Wall && w.length() > 0.0)
+        .filter(|w| {
+            let f = plancraft_geom::WallFrame::of(w, &p.wall_types);
+            [f.lo, f.hi]
+                .iter()
+                .any(|o| on(f.at(w.length() / 2.0, *o), f.d))
+        })
+        .collect()
+}
+
+/// Mouvement d'un bloc des murs qui portent la toiture `r0`, calculée en `g0`, du niveau `prev` ;
+/// `None` si l'un d'eux a bougé autrement, si aucun n'a bougé, ou si rien ne dit lequel de
+/// plusieurs mouvements a été fait (deux pignons égaux sans baie).
+fn rigid_motion(
+    p0: &Project,
+    prev: &Level,
+    r0: &Roof,
+    level: &Level,
+    g0: &RoofGeometry,
+) -> Option<Transform> {
+    let house: Vec<Point> = default_edges(p0, prev, r0)
+        .map(|sides| sides.into_iter().map(|(a, _)| a).collect())
+        .unwrap_or_default();
+    let mut walls = walls_on(p0, prev, &house);
+    // Murs séparés : le contour de la toiture est leur rectangle englobant.
+    if walls.len() < 3 {
+        let ring: Vec<Point> = g0.outline.iter().map(|e| e.a).collect();
+        walls = walls_on(p0, prev, &ring);
+    }
+    let pairs: Vec<(&Wall, &Wall)> = walls
+        .into_iter()
+        .map(|w| Some((w, level.walls.iter().find(|x| x.id == w.id)?)))
+        .collect::<Option<_>>()?;
+    let segments: Vec<_> = pairs
+        .iter()
+        .map(|(a, b)| ([a.start, a.end], [b.start, b.end]))
+        .collect();
+    let still = |(a, b): &([Point; 2], [Point; 2])| a == b || *a == [b[1], b[0]];
+    if segments.iter().all(still) {
+        return None;
+    }
+    let mut fits = Transform::between(&segments, RIGID_TOLERANCE);
+    if fits.len() > 1 {
+        // Les baies départagent les mouvements qui portent les murs au même endroit.
+        let center = |w: &Wall, o: &Opening| {
+            let t = (o.offset + o.width / 2.0) / w.length();
+            [0, 1].map(|k| w.start[k] + (w.end[k] - w.start[k]) * t)
+        };
+        let bays: Vec<(Point, Point)> = pairs
+            .iter()
+            .flat_map(|(a, b)| {
+                a.openings.iter().filter_map(|o| {
+                    let to = b.openings.iter().find(|x| x.id == o.id)?;
+                    Some((center(a, o), center(b, to)))
+                })
+            })
+            .collect();
+        fits.retain(|t| {
+            bays.iter().all(|(a, b)| {
+                let q = t.point(*a);
+                (q[0] - b[0]).hypot(q[1] - b[1]) <= RIGID_TOLERANCE
+            })
+        });
+    }
+    match fits.as_slice() {
+        [one] => Some(*one),
+        // Le cas courant : un simple déplacement.
+        several => several.iter().find(|t| t.is_translation()).copied(),
+    }
+}
+
+/// Toiture `r` (`old` avant la commande) après le mouvement `t` de toute la maison : côtés réglés,
+/// faîtage, lucarnes et fenêtres de toit restent au même endroit de la maison. Ce que la commande a
+/// changé elle-même est déjà à sa place.
+fn carry(
+    (p0, prev, old): (&Project, &Level, &Roof),
+    (p1, level, r): (&Project, &Level, &mut Roof),
+    g0: &RoofGeometry,
+    t: &Transform,
+) {
+    if r.edges == old.edges && !r.edges.is_empty() {
+        let ring = |p: &Project, l: &Level| -> Option<Vec<Point>> {
+            let sides = default_edges(p, l, old).ok()?;
+            Some(sides.into_iter().map(|(a, _)| a).collect())
+        };
+        let to = ring(p0, prev)
+            .zip(ring(p1, level))
+            .and_then(|(a, b)| sides_after(&a, &b, t))
+            .filter(|to| to.len() == r.edges.len());
+        for (k, j) in to.into_iter().flatten().enumerate() {
+            r.edges[j] = old.edges[k].clone();
+        }
+    }
+    if r.ridge_direction_deg == old.ridge_direction_deg {
+        if let Some(d) = r.ridge_direction_deg {
+            let (sin, cos) = d.to_radians().sin_cos();
+            let turned = line_deg(t.vector([cos, sin]));
+            // Une translation ne réécrit pas la valeur saisie.
+            let gap = (turned - d).rem_euclid(180.0);
+            if gap.min(180.0 - gap) > 1e-3 {
+                r.ridge_direction_deg = Some(turned);
+            }
+        }
+    }
+    let Ok(mut g1) = compute(p1, level, r) else {
+        return;
+    };
+    // Faîtage automatique d'une maison carrée : il garde sa direction dans la maison.
+    if r.shape == RoofShape::Gable
+        && old.shape == r.shape
+        && r.edges.is_empty()
+        && r.ridge_direction_deg.is_none()
+    {
+        let (u, now) = (t.vector(g0.rect.u), g1.rect.u);
+        if (u[0] * now[0] + u[1] * now[1]).abs() < 0.5 {
+            r.ridge_direction_deg = Some(line_deg(g1.rect.v));
+            if let Ok(g) = compute(p1, level, r) {
+                g1 = g;
+            }
+        }
+    }
+    let ring = |g: &RoofGeometry| g.outline.iter().map(|e| e.a).collect::<Vec<Point>>();
+    let to = sides_after(&ring(g0), &ring(&g1), t);
+    // Contours différents (un muret resté en place agrandit le rectangle couvert) : le côté qui
+    // regarde du même côté de la maison.
+    let facing = |plane: u32| {
+        let (_, n) = g0.outline.get(plane as usize)?.frame();
+        let n = t.vector(n);
+        let mut same = g1.outline.iter().enumerate().filter(|(_, e)| {
+            let (_, m) = e.frame();
+            n[0] * m[0] + n[1] * m[1] > 0.99
+        });
+        same.next()
+            .filter(|_| same.next().is_none())
+            .map(|(j, _)| j)
+    };
+    let side = |plane: u32| {
+        let j = match &to {
+            Some(to) => to.get(plane as usize).copied(),
+            None => facing(plane),
+        };
+        j.map_or(plane, |j| j as u32)
+    };
+    for d in &mut r.dormers {
+        if old.dormers.contains(d) {
+            d.position = t.point(d.position);
+            d.plane = side(d.plane);
+        }
+    }
+    for w in &mut r.windows {
+        if old.windows.contains(w) {
+            w.position = t.point(w.position);
+            w.plane = side(w.plane);
+        }
+    }
+}
+
+/// Distance d'un point au contour de la toiture.
+fn outline_gap(g: &RoofGeometry, q: Point) -> f64 {
+    let gap = |e: &plancraft_geom::roof::OutlineEdge| {
+        let (d, _) = e.frame();
+        let l = (e.b[0] - e.a[0]).hypot(e.b[1] - e.a[1]);
+        let s = ((q[0] - e.a[0]) * d[0] + (q[1] - e.a[1]) * d[1]).clamp(0.0, l);
+        (q[0] - e.a[0] - d[0] * s).hypot(q[1] - e.a[1] - d[1] * s)
+    };
+    g.outline.iter().map(gap).fold(f64::INFINITY, f64::min)
+}
+
+/// Une lucarne pendante suit sa baie quand le mur qui la porte bouge seul ou change d'épaisseur.
+fn follow_bays(
+    (p0, prev, old): (&Project, &Level, &Roof),
+    (p1, level, r): (&Project, &Level, &mut Roof),
+) {
+    let mut shape = None;
+    for i in 0..r.dormers.len() {
+        let d = &r.dormers[i];
+        // Lucarne modifiée par la commande elle-même : déjà à sa place.
+        let Some(id) = d.opening_id.filter(|_| old.dormers.contains(d)) else {
+            continue;
+        };
+        let (Some((w0, t0)), Some((w1, t1))) = (bay_wall(prev, id), bay_wall(level, id)) else {
+            continue;
+        };
+        let f0 = plancraft_geom::WallFrame::of(w0, &p0.wall_types);
+        let f1 = plancraft_geom::WallFrame::of(w1, &p1.wall_types);
+        // Milieu de la baie, sur la face où la lucarne est posée.
+        let q = [d.position[0] - f0.origin[0], d.position[1] - f0.origin[1]];
+        let off = q[0] * f0.n[0] + q[1] * f0.n[1];
+        let high = (off - f0.hi).abs() < (off - f0.lo).abs();
+        let face = |f: &plancraft_geom::WallFrame, high: bool| if high { f.hi } else { f.lo };
+        let same_line = (w0.start, w0.end) == (w1.start, w1.end);
+        // Mur retourné ou tourné : l'autre face peut être dehors. Le contour de la toiture le dit ;
+        // à défaut, la face garde son côté de la maison.
+        let high1 = if same_line {
+            high
+        } else {
+            let g = shape.get_or_insert_with(|| compute(p1, level, r).ok());
+            let on = |high: bool| {
+                g.as_ref()
+                    .is_some_and(|g| outline_gap(g, f1.at(t1, face(&f1, high))) < 1.0)
+            };
+            match (on(true), on(false)) {
+                (true, false) => true,
+                (false, true) => false,
+                _ => high == (f0.n[0] * f1.n[0] + f0.n[1] * f1.n[1] >= 0.0),
+            }
+        };
+        let (o0, o1) = (face(&f0, high), face(&f1, high1));
+        let (a, b) = (f0.at(t0, o0), f1.at(t1, o1));
+        let still = w0.id == w1.id && same_line && o0 == o1;
+        let v = [b[0] - a[0], b[1] - a[1]];
+        if still || v[0].hypot(v[1]) < 1e-3 {
+            continue;
+        }
+        let d = &mut r.dormers[i];
+        d.position = [0, 1].map(|k| ((d.position[k] + v[k]) * 1000.0).round() / 1000.0);
+    }
+}
+
+/// Suite de toute commande modifiante : une maison déplacée, tournée ou retournée d'un bloc emporte
+/// les côtés réglés, le faîtage, les lucarnes et les fenêtres de sa toiture ; sinon une lucarne
+/// pendante suit le mur de sa baie (S15.6). Une baie réglée dans un mur en place ne la déplace pas.
+/// Rend, par document, l'étape d'annulation qui remet les toitures d'avant.
 pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, Inverse)> {
     let mut steps = Vec::new();
     for (name, doc) in after.docs.iter_mut() {
@@ -248,46 +542,37 @@ pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, I
         if old.variants != doc.project.variants {
             continue;
         }
-        for level in &mut doc.project.levels {
+        for li in 0..doc.project.levels.len() {
+            let p = &doc.project;
+            let level = &p.levels[li];
             let Some(prev) = old.levels.iter().find(|l| l.id == level.id) else {
                 continue;
             };
-            if prev.walls == level.walls && old.wall_types == doc.project.wall_types {
+            if prev.walls == level.walls && old.wall_types == p.wall_types {
                 continue;
             }
+            // Sans mur déplacé, l'ancienne toiture n'a pas à être recalculée.
+            let displaced = prev.walls.iter().any(|w| {
+                let now = level.walls.iter().find(|x| x.id == w.id);
+                now.is_some_and(|x| (x.start, x.end) != (w.start, w.end))
+            });
             let mut roofs = level.roofs.clone();
-            let mut moved = false;
-            for d in roofs.iter_mut().flat_map(|r| &mut r.dormers) {
-                // Lucarne modifiée par la commande elle-même : déjà à sa place.
-                let same = prev.roofs.iter().flat_map(|r| &r.dormers).any(|x| x == d);
-                let Some(id) = d.opening_id.filter(|_| same) else {
+            for r in &mut roofs {
+                let Some(r0) = prev.roofs.iter().find(|x| x.id == r.id) else {
                     continue;
                 };
-                let (Some((w0, t0)), Some((w1, t1))) = (bay_wall(prev, id), bay_wall(level, id))
-                else {
-                    continue;
-                };
-                let f0 = plancraft_geom::WallFrame::of(w0, &old.wall_types);
-                let f1 = plancraft_geom::WallFrame::of(w1, &doc.project.wall_types);
-                // Milieu de la baie, sur la face où la lucarne est posée.
-                let q = [d.position[0] - f0.origin[0], d.position[1] - f0.origin[1]];
-                let off = q[0] * f0.n[0] + q[1] * f0.n[1];
-                let high = (off - f0.hi).abs() < (off - f0.lo).abs();
-                let turned = (w0.start, w0.end) == (w1.end, w1.start);
-                let face =
-                    |f: &plancraft_geom::WallFrame, high: bool| if high { f.hi } else { f.lo };
-                let (o0, o1) = (face(&f0, high), face(&f1, high != turned));
-                let (a, b) = (f0.at(t0, o0), f1.at(t1, o1));
-                let still = w0.id == w1.id && (w0.start, w0.end) == (w1.start, w1.end) && o0 == o1;
-                let v = [b[0] - a[0], b[1] - a[1]];
-                if still || v[0].hypot(v[1]) < 1e-3 {
-                    continue;
+                let (was, now) = ((old, prev, r0), (p, level, r));
+                let moved = displaced
+                    .then(|| compute(old, prev, r0).ok())
+                    .flatten()
+                    .and_then(|g0| Some((rigid_motion(old, prev, r0, level, &g0)?, g0)));
+                match moved {
+                    Some((t, g0)) => carry(was, now, &g0, &t),
+                    None => follow_bays(was, now),
                 }
-                d.position = [0, 1].map(|k| ((d.position[k] + v[k]) * 1000.0).round() / 1000.0);
-                moved = true;
             }
-            if moved {
-                level.roofs = roofs;
+            if roofs != level.roofs {
+                doc.project.levels[li].roofs = roofs;
                 steps.push((name.clone(), restore_inverse(name.clone(), prev)));
             }
         }

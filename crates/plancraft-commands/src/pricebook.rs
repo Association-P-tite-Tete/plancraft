@@ -207,6 +207,9 @@ pub struct SetInput {
     )]
     #[schemars(with = "Option<String>")]
     pub kind: Option<Option<String>>,
+    /// Date de copie imposée, `AAAA-MM-JJ` (rejeu) ; par défaut aujourd'hui.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copied_on: Option<String>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -214,6 +217,30 @@ pub struct SetOutput {
     pub code: String,
     /// Prix enregistré.
     pub price: Price,
+}
+
+/// Jour de copie dans un projet : celui du rejeu, sinon aujourd'hui.
+fn copy_day(ws: &Workspace, given: Option<&str>, name: &str) -> Result<String, CommandError> {
+    let Some(day) = given else {
+        return Ok(ws.now().0[..10].to_owned());
+    };
+    let digits = |c: &u8, i: usize| match i {
+        4 | 7 => *c == b'-',
+        _ => c.is_ascii_digit(),
+    };
+    if day.len() != 10 || !day.bytes().enumerate().all(|(i, c)| digits(&c, i)) {
+        return Err(crate::wall::invalid(name, "/copied_on"));
+    }
+    Ok(day.to_owned())
+}
+
+/// Entrée notée dans l'historique : rétablir garde la date de copie.
+fn with_day(input: &Value, day: Option<&str>) -> Value {
+    let mut v = input.clone();
+    if let Some(day) = day {
+        v["copied_on"] = day.into();
+    }
+    v
 }
 
 pub struct PricebookSet;
@@ -233,7 +260,7 @@ impl Mutation<Workspace> for PricebookSet {
     fn run(&self, input: SetInput, ws: &mut Workspace) -> Result<Done<SetOutput>, CommandError> {
         let mut prices = read(ws, input.scope, input.doc.as_deref(), Self::NAME)?;
         let code = input.code.trim().to_owned();
-        let today = ws.now().0[..10].to_owned();
+        let today = copy_day(ws, input.copied_on.as_deref(), Self::NAME)?;
         let existing = prices.iter().position(|p| p.code == code);
         // Base : le prix du bordereau, sinon (portée projet) celui de la bibliothèque.
         let base = match existing {
@@ -308,6 +335,10 @@ impl Mutation<Workspace> for PricebookSet {
             inverse,
         })
     }
+
+    fn recorded_input(&self, input: &Value, output: &SetOutput) -> Value {
+        with_day(input, output.price.copied_on.as_deref())
+    }
 }
 
 // --- pricebook.import ------------------------------------------------------------------------
@@ -325,6 +356,9 @@ pub struct ImportInput {
     /// Texte CSV, à la place de `path`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content: Option<String>,
+    /// Date de copie imposée, `AAAA-MM-JJ` (rejeu) ; par défaut aujourd'hui.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copied_on: Option<String>,
 }
 
 /// Ligne refusée d'un import (REQ-09).
@@ -342,6 +376,10 @@ pub struct ImportOutput {
     pub created: usize,
     pub updated: usize,
     pub rejected: Vec<Rejected>,
+    /// Date de copie, gardée pour le rejeu.
+    #[serde(skip)]
+    #[schemars(skip)]
+    copied_on: Option<String>,
 }
 
 fn invalid_csv(detail: &str) -> CommandError {
@@ -556,7 +594,7 @@ impl Mutation<Workspace> for PricebookImport {
         };
         let mut prices = read(ws, input.scope, input.doc.as_deref(), Self::NAME)?;
         let (read_prices, rejected) = parse_csv(ws, &text)?;
-        let today = ws.now().0[..10].to_owned();
+        let today = copy_day(ws, input.copied_on.as_deref(), Self::NAME)?;
         let (mut created, mut updated) = (0, 0);
         for mut p in read_prices {
             if input.scope == Scope::Project {
@@ -579,9 +617,14 @@ impl Mutation<Workspace> for PricebookImport {
                 created,
                 updated,
                 rejected,
+                copied_on: (input.scope == Scope::Project).then_some(today),
             },
             inverse,
         })
+    }
+
+    fn recorded_input(&self, input: &Value, output: &ImportOutput) -> Value {
+        with_day(input, output.copied_on.as_deref())
     }
 }
 

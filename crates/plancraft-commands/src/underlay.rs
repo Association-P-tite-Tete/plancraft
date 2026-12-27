@@ -15,8 +15,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::file::Nothing;
+use crate::file::{AddInput, AssetAdd, Nothing};
 use crate::project::Workspace;
+use crate::room::{CommandSequence, SequenceInput};
 use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Registry};
 
 /// Échelle d'un calque importé, avant calage : 10 mm du projet par pixel.
@@ -287,6 +288,7 @@ impl Mutation<Workspace> for UnderlayImport {
             return Err(invalid(Self::NAME, "/underlay_id", "identifiant déjà pris"));
         }
         d.assets.entry(asset_id.clone()).or_insert(stored.clone());
+        let keep_asset = d.project.assets.contains_key(&asset_id);
         d.project
             .assets
             .entry(asset_id.clone())
@@ -336,6 +338,7 @@ impl Mutation<Workspace> for UnderlayImport {
                 DeleteInput {
                     doc: input.doc,
                     underlay_id: id,
+                    keep_asset,
                 },
             ),
         })
@@ -646,6 +649,10 @@ pub struct DeleteInput {
     /// Document visé.
     pub doc: String,
     pub underlay_id: ProjectId,
+    /// Garde la ressource dans le projet même si plus rien ne s'en sert (annulation d'un import
+    /// fait depuis une ressource déjà là).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keep_asset: bool,
 }
 
 pub struct UnderlayDelete;
@@ -665,27 +672,43 @@ impl Mutation<Workspace> for UnderlayDelete {
         let u = p.levels[l].underlays.remove(i);
         // Ressource retirée du projet si plus aucun calque ne s'en sert : ses octets restent
         // chargés pour l'annulation, mais ne sont plus enregistrés (S01.2).
-        let used = p
-            .levels
-            .iter()
-            .flat_map(|l| &l.underlays)
-            .any(|o| o.asset_id == u.asset_id);
-        if !used {
-            p.assets.remove(&u.asset_id);
-        }
+        // Texture, photo ou autre fond : la ressource reste.
+        let asset = if input.keep_asset || crate::file::asset_used(p, &u.asset_id) {
+            None
+        } else {
+            p.assets.remove(&u.asset_id)
+        };
+        // Annuler remet la ressource telle qu'elle était (son nom peut différer de celui du fond).
+        let doc = input.doc.clone();
+        let asset_id = u.asset_id.clone();
+        let with_asset = |inverse: Inverse| match asset {
+            None => inverse,
+            Some(a) => {
+                let add = AddInput {
+                    doc: doc.clone(),
+                    path: None,
+                    base64: None,
+                    blob: Some(asset_id),
+                    media_type: a.media_type,
+                    name: a.name,
+                };
+                let steps = vec![Inverse::new(AssetAdd::NAME, add), inverse];
+                Inverse::new(CommandSequence::NAME, SequenceInput { doc, steps })
+            }
+        };
         // Fond vectoriel (S12.4) : recréé par `import.dxf`.
         if u.vector.is_some() {
             return Ok(Done {
                 output: Nothing {},
-                inverse: Inverse::new(
+                inverse: with_asset(Inverse::new(
                     crate::dxf::ImportDxf::NAME,
                     crate::dxf::restore_input(input.doc, level_id, u),
-                ),
+                )),
             });
         }
         Ok(Done {
             output: Nothing {},
-            inverse: Inverse::new(
+            inverse: with_asset(Inverse::new(
                 UnderlayImport::NAME,
                 ImportInput {
                     doc: input.doc,
@@ -704,7 +727,7 @@ impl Mutation<Workspace> for UnderlayDelete {
                     visible: Some(u.visible),
                     calibrated: Some(u.calibrated),
                 },
-            ),
+            )),
         })
     }
 }

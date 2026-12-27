@@ -475,6 +475,7 @@ impl Mutation<Workspace> for ImportModel {
             return Err(invalid(Self::NAME, "/library_item_id", "already_used"));
         }
         d.assets.entry(asset_id.clone()).or_insert(glb.clone());
+        let known = d.project.assets.contains_key(&asset_id);
         d.project
             .assets
             .entry(asset_id.clone())
@@ -500,6 +501,28 @@ impl Mutation<Workspace> for ImportModel {
             .or_insert_with(|| Arc::new(model));
         register(&d.project);
         ws.progress(100, Self::SUMMARY_KEY)?;
+        let delete = DeleteInput {
+            doc: input.doc.clone(),
+            library_item_id: id.clone(),
+        };
+        let mut inverse = Inverse::new(LibraryImportedDelete::NAME, delete);
+        // Ressource ajoutée par l'import : elle repart avec lui.
+        if !known {
+            let remove = crate::file::RemoveInput {
+                doc: input.doc.clone(),
+                asset_id: asset_id.clone(),
+            };
+            inverse = Inverse::new(
+                crate::room::CommandSequence::NAME,
+                crate::room::SequenceInput {
+                    doc: input.doc,
+                    steps: vec![
+                        inverse,
+                        Inverse::new(crate::file::AssetRemove::NAME, remove),
+                    ],
+                },
+            );
+        }
         Ok(Done {
             output: ImportOutput {
                 library_item_id: id.clone(),
@@ -507,13 +530,7 @@ impl Mutation<Workspace> for ImportModel {
                 triangles,
                 asset_id,
             },
-            inverse: Inverse::new(
-                LibraryImportedDelete::NAME,
-                DeleteInput {
-                    doc: input.doc,
-                    library_item_id: id,
-                },
-            ),
+            inverse,
         })
     }
 
