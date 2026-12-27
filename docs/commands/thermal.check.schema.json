@@ -130,6 +130,11 @@
             "type": "string"
           },
           {
+            "const": "no_insulation",
+            "description": "Mur ou plancher neuf sans isolant : la règle vise les travaux d'isolation.",
+            "type": "string"
+          },
+          {
             "const": "door",
             "description": "Porte extérieure dont rien ne dit qu'elle est l'entrée d'une maison individuelle.",
             "type": "string"
