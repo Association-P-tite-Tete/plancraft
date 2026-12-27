@@ -284,8 +284,21 @@ const SCENES = {
     await panels(page, ["inspector"]);
     await select(page, shower.point);
   },
-  async cuisine(page, c) {
+  async chauffage(page, c) {
     await deselect(page);
+    const hvac = (type, wall_id, position, more = {}) =>
+      ui(page, "hvac.place", { type, host: wall_id ? { wall_id } : { level_id: c.level }, position, ...more });
+    await hvac("radiator", c.walls[0], [2400, 100]);
+    await hvac("radiator", c.walls[0], [6800, 100]);
+    await hvac("extract_vent", null, [7600, 5600], { props: { airflow_m3h: 15 } });
+    await trade(page, "hvac");
+    await panels(page, ["energy"]);
+    await page.locator("[data-energy-tab=ventilation]").click();
+    await expect(page.locator(`[data-energy-row="${c.rooms[2]}"]`)).toBeVisible();
+    await action(page, "fit");
+  },
+  async cuisine(page, c) {
+    await undo(page, 3);
     // Linéaire le long du mur du haut du séjour (tracé de droite à gauche).
     const run = await ui(page, "kitchen.run.create", {
       wall_id: c.walls[2], side: "left", from: 4150, to: 7750, kind: "base", preferred_widths: [600],
