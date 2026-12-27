@@ -239,7 +239,8 @@ fn raccourcis_des_onglets() {
     .unwrap();
     d.view_shortcut("next").unwrap();
     assert_eq!(active(&mut d, &doc)["left"], "plan");
-    d.view_shortcut("close").unwrap();
+    // Sur le plan, une autre vue ouverte : rien ne se ferme, ni l'onglet ni le projet.
+    assert!(!d.close_tab().unwrap());
     d.view_shortcut("next").unwrap();
     assert_eq!(active(&mut d, &doc)["left"], "3d");
     // Partage depuis la 3D : le plan à gauche, la 3D à droite.
@@ -249,9 +250,11 @@ fn raccourcis_des_onglets() {
     assert_eq!(panes[1].tab.tab_id, "3d");
     d.view_shortcut("split").unwrap();
     d.view_shortcut("next").unwrap();
-    d.view_shortcut("close").unwrap();
+    assert!(!d.close_tab().unwrap());
     let l = d.execute("ui.views.list", json!({ "doc": doc })).unwrap();
     assert_eq!(l["tabs"].as_array().unwrap().len(), 1, "{l}");
+    // Il ne reste que le plan : au tour du projet.
+    assert!(d.close_tab().unwrap());
 }
 
 /// S24.24 : outils de la vue 3D. Bande du soleil sous la vue, visite aux flèches, image HD.

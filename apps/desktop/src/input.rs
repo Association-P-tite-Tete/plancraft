@@ -9,7 +9,7 @@
 //! - Molette : zoom autour du pointeur.
 //! - Clavier : longueur tapée, Entrée, Échap, Retour arrière pour l'outil en cours ; objets
 //!   sélectionnés : Suppr, `r` (quart de tour) et flèches (S14.4).
-//! - Ctrl+Tab, Ctrl+W, Ctrl+\\ : onglet de vue suivant, fermer l'onglet, partager (S24.3).
+//! - Ctrl+Tab, Ctrl+\\ : onglet de vue suivant, partager (S24.3) ; Ctrl+W est lu par le menu.
 //! - F6, Maj+F6 : focus à la zone suivante ou précédente de la fenêtre (S14.14).
 //! - Fichier déposé sur la fenêtre : ouvert (REQ-03).
 
@@ -327,7 +327,6 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                 }
                 let shortcut = match &k.logical_key {
                     Key::Tab if ctrl => Some("next"),
-                    Key::Character(c) if ctrl && c.eq_ignore_ascii_case("w") => Some("close"),
                     Key::Character(c) if ctrl && *c == "\\" => Some("split"),
                     _ => None,
                 };

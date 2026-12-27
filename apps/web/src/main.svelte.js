@@ -80,6 +80,7 @@ async function start() {
     exportFile: printer.exportFile,
     cancelExport: printer.cancelExport,
     print: printer.print,
+    download: printer.downloadFile,
     startTask: tasks.start,
     cancelTask: tasks.cancel,
   });

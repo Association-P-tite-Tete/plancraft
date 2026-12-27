@@ -6666,8 +6666,9 @@ Schéma : [`commands/kitchen.appliance.delete.schema.json`](commands/kitchen.app
 
 **write** : Pose un appareil électroménager dans un meuble, sur le plan de travail (avec sa découpe) ou librement.
 
-- En bref : entrée `{doc, kind, host_cabinet_id? | worktop_id? | level_id?, point?, rotation_deg?, width?, depth?, height?, elevation?, appliance_id?, cutout_id?}` ; un seul hôte : meuble (encastrement), plan de travail (`point` = centre, sinon au-dessus du meuble sous évier ou du premier meuble où la découpe tient) ou niveau (pose libre, `point` obligatoire) ; sortie `{appliance_id, cutout_id?, point, rotation_deg, elevation, warnings}` ; `warnings` = avertissements de la découpe ; inverse : `kitchen.appliance.restore`
-- Erreurs : `doc_not_found`, `level_not_found`, `cabinet_not_found`, `worktop_not_found`, `host_too_small` (meuble plus étroit que l'appareil, ou fileur), `cutout_outside_worktop`, `invalid_input`
+- En bref : entrée `{doc, kind, host_cabinet_id? | worktop_id? | level_id?, point?, attach?, rotation_deg?, width?, depth?, height?, elevation?, appliance_id?, cutout_id?}` ; un seul hôte : meuble (encastrement), plan de travail (`point` = centre, sinon au-dessus du meuble sous évier ou du premier meuble où la découpe tient) ou niveau (pose libre, `point` obligatoire) ; `attach: true` avec `level_id` et `point` cherche l'hôte à cet endroit : plan de travail pour une plaque ou un évier (centré sur le meuble visé, réduit à la largeur du meuble et à la place libre), meuble qui convient et encore libre pour les autres (four : meuble bas ou colonne ; lave-vaisselle : meuble bas ; réfrigérateur : colonne ; micro-ondes : tout meuble), sinon mur proche ; sortie `{appliance_id, cutout_id?, point, rotation_deg, elevation, warnings}` ; `warnings` = avertissements de la découpe, dont `cutout_reduced` (une plaque de 600 au bout d'un plan peut passer à 536) ; inverse : `kitchen.appliance.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `cabinet_not_found`, `worktop_not_found`, `host_too_small` (meuble plus étroit que l'appareil, ou fileur), `worktop_required` (`attach` : pas de plan de travail sous le point), `host_unsuitable` (`attach` : le meuble visé ne reçoit pas cet appareil), `host_occupied` (`attach` : il en contient déjà un ; une colonne en empile de différents), `cutout_outside_worktop`, `cutout_overlap`, `invalid_input`
+- Interface : outil « Électroménager », type choisi dans la barre de commande, un clic pose (`attach: true`)
 - Story : S10.3
 
 Entrée :
@@ -6675,6 +6676,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `appliance_id` | texte ou `null` | non | Identifiants imposés (rejeu de l'historique). |
+| `attach` | booléen | non | Avec `level_id` et `point` : l'appareil prend sa place à cet endroit. Une plaque ou un évier se pose sur le plan de travail et le perce, un four ou un lave-vaisselle entre dans le meuble, un réfrigérateur s'adosse au mur proche. |
 | `cutout_id` | texte ou `null` | non |  |
 | `depth` | nombre ou `null` | non |  |
 | `doc` | texte | oui |  |
@@ -6697,9 +6699,9 @@ Sortie :
 | `elevation` | nombre | oui |  |
 | `point` | tableau de nombre | oui |  |
 | `rotation_deg` | nombre | oui |  |
-| `warnings` | tableau de WorktopWarning | oui | Avertissements de la découpe (`cutout_too_close_to_edge`). |
+| `warnings` | tableau de WorktopWarning | oui | Avertissements de la découpe (`cutout_too_close_to_edge`, `cutout_reduced`). |
 
-Erreurs : `cabinet_not_found`, `command_not_found`, `cutout_outside_worktop`, `doc_not_found`, `host_too_small`, `invalid_input`, `level_not_found`, `worktop_not_found`.
+Erreurs : `cabinet_not_found`, `command_not_found`, `cutout_outside_worktop`, `cutout_overlap`, `doc_not_found`, `host_occupied`, `host_too_small`, `host_unsuitable`, `invalid_input`, `level_not_found`, `worktop_not_found`, `worktop_required`.
 
 Schéma : [`commands/kitchen.appliance.place.schema.json`](commands/kitchen.appliance.place.schema.json)
 
@@ -6931,9 +6933,9 @@ Schéma : [`commands/kitchen.check.schema.json`](commands/kitchen.check.schema.j
 
 **write** : Perce un plan de travail pour un évier, une plaque ou un autre encastré ; signale une découpe trop près du bord.
 
-- En bref : entrée `{doc, worktop_id, kind: "sink"|"hob"|"other", center: [x, y], width, depth, rotation_deg?, cutout_id?}` ; `width` le long du plan, `depth` en travers ; orientation par défaut celle du meuble sous le centre ; sortie `{cutout_id, polygon, warnings}` ; `warnings` = `cutout_too_close_to_edge` (`distance`, `min`) ; inverse : `kitchen.worktop.restore`
-- Erreurs : `doc_not_found`, `worktop_not_found`, `cutout_outside_worktop`, `invalid_input`
-- Bureau : outil « Découpe », un clic sur le plan de travail pose la découpe (taille dans la barre de commande)
+- En bref : entrée `{doc, worktop_id, kind: "sink"|"hob"|"other", center: [x, y], width?, depth?, rotation_deg?, cutout_id?}` ; `width` le long du plan, `depth` en travers ; une mesure absente prend la valeur du type (évier 780 × 480, plaque 560 × 490, autre 500 × 400), réduite de moitié au plus pour tenir dans le plan à la distance minimale du bord et à 20 mm des autres découpes ; orientation par défaut celle du meuble sous le centre ; sortie `{cutout_id, width, depth, polygon, warnings}` ; `warnings` = `cutout_too_close_to_edge` (`distance`, `min`), `cutout_reduced` (`width`, `depth`, `usual_width`, `usual_depth`) ; inverse : `kitchen.worktop.restore`
+- Erreurs : `doc_not_found`, `worktop_not_found`, `cutout_outside_worktop`, `cutout_overlap` (une autre découpe est au même endroit), `invalid_input`
+- Bureau : outil « Découpe », un clic sur le plan de travail pose la découpe, à la largeur disponible ou à la taille tapée dans la barre de commande
 - Story : S10.2
 
 Entrée :
@@ -6942,11 +6944,11 @@ Entrée :
 | --- | --- | --- | --- |
 | `center` | tableau de nombre | oui | Centre de la découpe en mm du niveau. |
 | `cutout_id` | texte ou `null` | non | Identifiant imposé (rejeu de l'historique). |
-| `depth` | nombre | oui | Profondeur en travers du plan, en mm. |
+| `depth` | nombre ou `null` | non | Profondeur en travers du plan, en mm ; sans valeur, comme la largeur. |
 | `doc` | texte | oui |  |
 | `kind` | `sink`, `hob`, `other` | oui | `sink` (évier), `hob` (plaque) ou `other`. |
 | `rotation_deg` | nombre ou `null` | non | Orientation ; par défaut celle du meuble sous le centre. |
-| `width` | nombre | oui | Largeur le long du plan, en mm. |
+| `width` | nombre ou `null` | non | Largeur le long du plan, en mm ; sans valeur, celle du type, réduite pour tenir dans le plan. |
 | `worktop_id` | texte | oui |  |
 
 Sortie :
@@ -6954,10 +6956,12 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `cutout_id` | texte | oui |  |
+| `depth` | nombre | oui |  |
 | `polygon` | tableau de tableau de nombre | oui | Coins de la découpe en mm du niveau. |
-| `warnings` | tableau de WorktopWarning | oui | `cutout_too_close_to_edge` si la découpe est plus près du bord que le minimum réglé. |
+| `warnings` | tableau de WorktopWarning | oui | `cutout_too_close_to_edge` si la découpe est plus près du bord que le minimum réglé, `cutout_reduced` si elle a été réduite pour tenir. |
+| `width` | nombre | oui | Taille percée, en mm. |
 
-Erreurs : `command_not_found`, `cutout_outside_worktop`, `doc_not_found`, `invalid_input`, `worktop_not_found`.
+Erreurs : `command_not_found`, `cutout_outside_worktop`, `cutout_overlap`, `doc_not_found`, `invalid_input`, `worktop_not_found`.
 
 Schéma : [`commands/kitchen.cutout.add.schema.json`](commands/kitchen.cutout.add.schema.json)
 
@@ -7035,9 +7039,10 @@ règle réglementaire. Plan : contour et découpes (catégorie `worktop`, cuve d
 plaque), joints en tireté (`worktop_joint`), crédence ; 3D : dalle percée posée sur les meubles,
 crédence du dessus du plan à sa hauteur.
 
-Avertissements des plans : `{code, worktop_id, cutout_id?, distance?, min?, length?, max_length?}`
-avec `code` = `worktop_too_long`, `cutout_too_close_to_edge` (découpe plus près du bord que le
-minimum) ou `cutout_outside_worktop` (découpe sortie du plan après un changement de meubles).
+Avertissements des plans : `{code, worktop_id, cutout_id?, distance?, min?, length?, max_length?,
+width?, depth?, usual_width?, usual_depth?}` avec `code` = `worktop_too_long`, `cutout_too_close_to_edge` (découpe plus près du bord que le
+minimum), `cutout_outside_worktop` (découpe sortie du plan après un changement de meubles) ou, à la
+pose seulement, `cutout_reduced` (découpe plus petite que sa taille courante, faute de place).
 
 Entrée :
 

@@ -1,6 +1,10 @@
 # Gestes des outils dans la vue plan (S24.1).
 gesture-hint-point = Cliquer pour placer
 gesture-hint-host = Choisir un mur
+gesture-hint-side = Cliquer la face du mur à doubler
+gesture-hint-elevation = Cliquer le mur, du côté à montrer
+gesture-hint-apply = Cliquer l'objet, puis Appliquer
+gesture-hint-apply-many = Cliquer les objets un par un avec Maj, puis Appliquer
 gesture-hint-next = Point suivant
 gesture-hint-close = Fermer le contour
 gesture-host-missing = Cliquer sur un objet hôte pour poser cet outil.

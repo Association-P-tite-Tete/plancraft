@@ -180,6 +180,15 @@ pub fn fields(schema: &Value, params: &Map<String, Value>, mode: Mode) -> (Vec<F
     (out, hidden)
 }
 
+/// Réglages que l'outil `tool` décide lui-même ou lit dans le clic : hors de la barre.
+pub fn settled(tool: &str) -> &'static [&'static str] {
+    match tool {
+        "elevation" => &["kind", "direction", "all_facades", "side"],
+        "lining" => &["side"],
+        _ => &[],
+    }
+}
+
 /// Sépare un champ composé (`infill.type`) de son objet ; `None` : champ simple.
 pub fn split(name: &str) -> Option<(&str, &str)> {
     name.split_once('.')
@@ -237,6 +246,27 @@ fn signed_length(text: &str, unit: LengthUnit) -> Option<f64> {
     }
 }
 
+/// Nom du réglage `field`, comme dans l'interface : le nom propre à la commande, sinon le nom
+/// commun, sinon sa description.
+pub fn field_name(command: &str, field: &str, description: &str, lang: &str) -> String {
+    let own = format!("inspector-field-{}-{field}", command.replace('.', "-"));
+    let common = format!("inspector-field-{}", field.replace('.', "-"));
+    match [own, common].iter().find(|k| i18n::has_key(lang, k)) {
+        Some(key) => i18n::translate(lang, key, &Map::new()),
+        None => description.to_owned(),
+    }
+}
+
+/// Nom de la catégorie `category` d'un objet à choisir ; une catégorie sans nom se dit « objet ».
+pub fn object_name(category: &str, lang: &str) -> String {
+    let own = format!("inspector-category-{category}");
+    let key = match i18n::has_key(lang, &own) {
+        true => own.as_str(),
+        false => "inspector-category-object",
+    };
+    i18n::translate(lang, key, &Map::new())
+}
+
 /// Message d'une saisie refusée : clé et paramètres, avec le nom du réglage et ce qui est attendu
 /// (« Épaisseur : tapez une longueur, comme 20 cm »). `value` : valeur lue ; `length` : le champ
 /// est une longueur de l'unité du projet. `None` : le champ n'est pas un nombre.
@@ -251,13 +281,7 @@ pub fn refusal(
     if !matches!(f.kind, FieldKind::Number | FieldKind::Integer) {
         return None;
     }
-    // Comme l'interface : le nom propre à la commande, sinon le nom commun du champ.
-    let own = format!("inspector-field-{}-{}", command.replace('.', "-"), f.name);
-    let common = format!("inspector-field-{}", f.name.replace('.', "-"));
-    let mut name = match [own, common].iter().find(|k| i18n::has_key(lang, k)) {
-        Some(key) => i18n::translate(lang, key, &Map::new()),
-        None => f.description.clone(),
-    };
+    let mut name = field_name(command, &f.name, &f.description, lang);
     // La valeur montrée porte déjà son unité.
     if length {
         if let Some(short) = name.strip_suffix("(mm)") {

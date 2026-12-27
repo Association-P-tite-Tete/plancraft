@@ -72,8 +72,8 @@ trouve la maison, dans le panneau Terrain.
 
 ## Montrer un mur ou une façade
 
-- **Un mur** : en mode avancé, choisissez **{{t:tool-elevation}}** et cliquez le mur. Un onglet
-  montre ce mur seul, de face, avec ses ouvertures (`elevation.create`).
+- **Un mur** : en mode avancé, choisissez **{{t:tool-elevation}}** et cliquez le mur, du côté à
+  montrer. Un onglet montre ce côté du mur, de face, avec ses ouvertures (`elevation.create`).
 - **Une façade entière, toit compris** : tracez une coupe dehors, devant la maison, d'un bout à
   l'autre et un peu plus large qu'elle. Rien n'est coupé : la vue montre la façade. De gauche à
   droite, le trait regarde vers le haut du plan.
