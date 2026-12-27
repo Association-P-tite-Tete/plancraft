@@ -84,14 +84,6 @@ pub fn begin_session(ws: &mut Workspace) -> bool {
     let unclean = env.data_read(SESSION_LOCK).is_ok();
     let stamp = format!("{}\n", env.now_millis());
     let _ = env.data_write(SESSION_LOCK, stamp.as_bytes());
-    // Fiche restée seule : arrêt entre son écriture et celle de la récupération.
-    for (key, _) in env.data_list(INDEX_DIR).unwrap_or_default() {
-        let Some(id) = indexed(&key) else { continue };
-        let folder = env.data_list(&format!("projects/{id}"));
-        if folder.is_ok_and(|files| files.iter().all(|(k, _)| *k != recovery_key(id))) {
-            let _ = env.data_delete(&key);
-        }
-    }
     ws.unclean_exit = unclean;
     unclean
 }
@@ -150,11 +142,14 @@ impl Query<Workspace> for RecoveryList {
                 .ok()
                 .and_then(|b| serde_json::from_slice(&b).ok())
                 .unwrap_or_default();
-            // Fiche sans récupération (déjà enregistrée ailleurs) : ignorée.
-            let Ok(bytes) = env.data_read(&recovery_key(id)) else {
-                continue;
+            let archive = match env.data_read(&recovery_key(id)) {
+                Ok(bytes) => read_archive(&bytes).ok(),
+                // Fiche sans récupération (arrêt entre les deux écritures) : ignorée, jamais
+                // retirée ici, car un dossier absent un moment donne la même réponse.
+                Err(e) if e.code == "file_not_found" => continue,
+                // Présente mais refusée par le stockage : signalée comme illisible (REQ-10).
+                Err(_) => None,
             };
-            let archive = read_archive(&bytes).ok();
             let saved_at = archive.as_ref().map(|a| a.manifest.saved_at.clone());
             let file_saved = entry
                 .path
@@ -213,15 +208,10 @@ impl Session<Workspace> for RecoveryOpen {
     fn run(&self, input: OpenInput, ws: &mut Workspace) -> Result<OpenOutput, CommandError> {
         let id = input.project_id;
         let key = recovery_key(id);
-        let bytes = ws.env().data_read(&key).map_err(|_| not_found(id))?;
+        let bytes = ws.env().data_read(&key).map_err(|e| unread(id, &e))?;
         // Illisible (REQ-10) : rien n'est retiré, le dossier est donné pour l'ouvrir à la main.
-        let (mut document, warnings, _, _) = load_document(&bytes, &key).map_err(|e| {
-            CommandError::new("recovery_unreadable")
-                .param("project_id", id.to_string())
-                .param("folder", format!("projects/{id}"))
-                .param("cause", e.code)
-                .at("/project_id")
-        })?;
+        let (mut document, warnings, _, _) =
+            load_document(&bytes, &key).map_err(|e| unreadable(id, &e.code))?;
         let entry: IndexEntry = ws
             .env()
             .data_read(&index_key(id))
@@ -265,7 +255,10 @@ impl Session<Workspace> for RecoveryDiscard {
         let bytes = ws
             .env()
             .data_read(&recovery_key(id))
-            .map_err(|_| not_found(id))?;
+            .map_err(|e| match e.code {
+                "file_not_found" => not_found(id),
+                _ => e.into_command_error(),
+            })?;
         // Archive datée (REQ-05), sans rétention : une récupération abandonnée n'est jamais
         // effacée directement.
         let archived_as = crate::autosave::store_archive(ws.env(), id, &bytes)
@@ -279,6 +272,22 @@ fn not_found(id: ProjectId) -> CommandError {
     CommandError::new("recovery_not_found")
         .param("project_id", id.to_string())
         .at("/project_id")
+}
+
+fn unreadable(id: ProjectId, cause: &str) -> CommandError {
+    CommandError::new("recovery_unreadable")
+        .param("project_id", id.to_string())
+        .param("folder", format!("projects/{id}"))
+        .param("cause", cause)
+        .at("/project_id")
+}
+
+/// Lecture refusée : récupération absente, ou présente mais illisible pour l'instant.
+fn unread(id: ProjectId, e: &IoError) -> CommandError {
+    match e.code {
+        "file_not_found" => not_found(id),
+        code => unreadable(id, code),
+    }
 }
 
 // --- crash.report ----------------------------------------------------------------------------

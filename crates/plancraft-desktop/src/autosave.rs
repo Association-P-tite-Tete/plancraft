@@ -76,11 +76,13 @@ impl Desktop {
         });
     }
 
-    /// Avertissement traduit si la récupération du projet affiché n'a pas pu être écrite.
+    /// Avertissement traduit si la récupération du projet affiché n'a pas pu être écrite ; aucun
+    /// une fois la sauvegarde automatique coupée.
     pub(crate) fn autosave_warning(&self) -> Option<String> {
         let failure = self.autosave_failure.lock();
         let w = failure.unwrap_or_else(|e| e.into_inner()).clone()?;
-        (self.modified() && w.params.get("doc").and_then(|d| d.as_str()) == self.doc())
+        let enabled = self.ws().autosave.enabled;
+        (enabled && self.modified() && w.params.get("doc").and_then(|d| d.as_str()) == self.doc())
             .then(|| i18n::translate(&self.lang, &w.message_key, &w.params))
     }
 }

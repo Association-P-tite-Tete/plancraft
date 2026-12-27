@@ -1433,6 +1433,12 @@ fn s01_7_echec_affiche_puis_efface() {
         std::thread::sleep(std::time::Duration::from_millis(2500));
     }
     assert!(d.status().autosave_warning.is_some());
+    // Coupée par l'utilisateur, elle n'a plus rien à signaler.
+    for enabled in [false, true] {
+        d.execute("autosave.configure", json!({ "enabled": enabled }))
+            .unwrap();
+        assert_eq!(d.status().autosave_warning.is_some(), enabled);
+    }
     std::fs::remove_file(&projects).unwrap();
     wait_for("avertissement parti", || {
         d.status().autosave_warning.is_none()

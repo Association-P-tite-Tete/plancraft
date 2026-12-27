@@ -19,6 +19,8 @@ struct SimEnv {
     data_broken: AtomicBool,
     data_panics: AtomicBool,
     recovery_broken: AtomicBool,
+    /// Récupération présente, lecture refusée.
+    recovery_unread: AtomicBool,
 }
 
 impl SimEnv {
@@ -101,12 +103,15 @@ impl Env for SimEnv {
         Ok(())
     }
     fn data_read(&self, key: &str) -> Result<Vec<u8>, IoError> {
-        self.data
-            .lock()
-            .unwrap()
-            .get(key)
-            .cloned()
-            .ok_or_else(|| broken(key))
+        if self.recovery_unread.load(Ordering::SeqCst) && key.ends_with("recovery.plancraft") {
+            return Err(broken(key));
+        }
+        let data = self.data.lock().unwrap();
+        data.get(key).cloned().ok_or_else(|| IoError {
+            code: "file_not_found",
+            path: key.to_owned(),
+            detail: String::new(),
+        })
     }
     fn data_list(&self, prefix: &str) -> Result<Vec<(String, u64)>, IoError> {
         let dir = format!("{}/", prefix.trim_end_matches('/'));
@@ -455,6 +460,39 @@ fn ecriture_refusee_une_seule_archive() {
         assert_eq!(t.tick()["written"], json!([]));
     }
     assert_eq!(t.keys("/archives/"), 1);
+}
+
+/// Récupération ignorée que le disque refuse de lire un moment : ni la sauvegarde automatique ni
+/// l'enregistrement ne la remplacent ou ne la retirent ; elle va en archive dès qu'elle se lit.
+#[test]
+fn recuperation_ignoree_illisible_un_moment() {
+    let mut t = T::new();
+    t.ignored_recovery();
+    let recovery = |t: &T| {
+        let data = t.env.data.lock().unwrap();
+        let mut found = data
+            .iter()
+            .filter(|(k, _)| k.ends_with("/recovery.plancraft"));
+        found.next().unwrap().1.clone()
+    };
+    let before = recovery(&t);
+    let doc = t.open();
+    t.modify(&doc, 2);
+    t.env.advance(1500);
+    t.env.recovery_unread.store(true, Ordering::SeqCst);
+    let out = t.tick();
+    assert_eq!(out["written"], json!([]));
+    assert_eq!(out["warnings"][0]["code"], "autosave_failed");
+    t.run("project.save", json!({"doc": doc}));
+    assert_eq!(recovery(&t), before);
+    t.env.recovery_unread.store(false, Ordering::SeqCst);
+    t.modify(&doc, 3);
+    t.env.advance(1500);
+    assert_eq!(t.tick()["written"], json!([doc]));
+    let data = t.env.data.lock().unwrap();
+    assert!(data
+        .iter()
+        .any(|(k, b)| k.contains("/archives/") && *b == before));
 }
 
 /// Horloge reculée d'une heure : la sauvegarde continue.

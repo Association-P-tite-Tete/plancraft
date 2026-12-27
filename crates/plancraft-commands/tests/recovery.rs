@@ -22,6 +22,8 @@ struct SimEnv {
     data_broken: AtomicBool,
     /// Seules les clés qui finissent ainsi sont refusées.
     refused: Mutex<Option<&'static str>>,
+    /// Récupération présente, lecture refusée.
+    recovery_unread: AtomicBool,
 }
 
 impl SimEnv {
@@ -90,12 +92,15 @@ impl Env for SimEnv {
         Ok(())
     }
     fn data_read(&self, key: &str) -> Result<Vec<u8>, IoError> {
-        self.data
-            .lock()
-            .unwrap()
-            .get(key)
-            .cloned()
-            .ok_or_else(|| broken(key))
+        if self.recovery_unread.load(Ordering::SeqCst) && key.ends_with("recovery.plancraft") {
+            return Err(broken(key));
+        }
+        let data = self.data.lock().unwrap();
+        data.get(key).cloned().ok_or_else(|| IoError {
+            code: "file_not_found",
+            path: key.to_owned(),
+            detail: String::new(),
+        })
     }
     fn data_list(&self, prefix: &str) -> Result<Vec<(String, u64)>, IoError> {
         let dir = format!("{}/", prefix.trim_end_matches('/'));
@@ -224,9 +229,10 @@ fn sheets(t: &T) -> usize {
 }
 
 /// Arrêt entre la fiche et la récupération, écrites dans cet ordre : la fiche seule n'est pas
-/// proposée, et le démarrage suivant la retire.
+/// proposée. Le démarrage ne la retire pas : un dossier absent un moment ferait perdre celle d'une
+/// vraie récupération.
 #[test]
-fn fiche_seule_ignoree_puis_retiree() {
+fn fiche_seule_ignoree() {
     let mut t = T::new();
     begin_session(&mut t.ws);
     t.run("autosave.configure", json!({"interval_s": 1}));
@@ -241,13 +247,43 @@ fn fiche_seule_ignoree_puis_retiree() {
     let list = |t: &mut T| t.run("recovery.list", json!({}))["items"].clone();
     assert_eq!(list(&mut t), json!([]));
     assert!(begin_session(&mut t.ws));
-    assert_eq!(sheets(&t), 0);
-    assert_eq!(list(&mut t), json!([]));
-    // Une fiche avec sa récupération reste.
-    crashed(&mut t);
-    begin_session(&mut t.ws);
     assert_eq!(sheets(&t), 1);
+    assert_eq!(list(&mut t), json!([]));
+}
+
+/// Dossier du projet absent au démarrage, puis revenu : la récupération est de nouveau proposée.
+#[test]
+fn dossier_absent_un_moment() {
+    let mut t = T::new();
+    let key = format!("projects/{}/recovery.plancraft", crashed(&mut t));
+    let bytes = t.env.data.lock().unwrap().remove(&key).unwrap();
+    begin_session(&mut t.ws);
+    let list = |t: &mut T| t.run("recovery.list", json!({}))["items"].clone();
+    assert_eq!(list(&mut t), json!([]));
+    t.env.data.lock().unwrap().insert(key, bytes);
+    t.restart();
+    begin_session(&mut t.ws);
     assert_eq!(list(&mut t).as_array().unwrap().len(), 1);
+}
+
+/// Lecture refusée un moment : la récupération est signalée illisible, pas donnée pour absente,
+/// et rien n'est retiré.
+#[test]
+fn lecture_refusee_un_moment() {
+    let mut t = T::new();
+    let id = crashed(&mut t);
+    let before = t.env.data_keys();
+    t.env.recovery_unread.store(true, Ordering::SeqCst);
+    let items = t.run("recovery.list", json!({}))["items"].clone();
+    assert_eq!(items[0]["unreadable"], true);
+    let input = json!({"project_id": id});
+    let e = t.exec("recovery.open", input.clone()).unwrap_err();
+    assert_eq!(e.code, "recovery_unreadable");
+    let e = t.exec("recovery.discard", input.clone()).unwrap_err();
+    assert_eq!(e.code, "io_error");
+    assert_eq!(t.env.data_keys(), before);
+    t.env.recovery_unread.store(false, Ordering::SeqCst);
+    t.run("recovery.open", input);
 }
 
 /// Arrêt pendant une réécriture : nom et date proposés sont ceux de la récupération en place.

@@ -27,12 +27,31 @@ pub fn write_atomic_with(
         f.sync_all()?;
         drop(f);
         before_rename(&tmp)?;
-        std::fs::rename(&tmp, target)
+        std::fs::rename(&tmp, target)?;
+        sync_parent(target);
+        Ok(())
     })();
     if result.is_err() {
         let _ = std::fs::remove_file(&tmp);
     }
     result
+}
+
+/// Écrit aussi le dossier sur le disque : sans cela, une coupure de courant peut faire perdre le
+/// renommage. Le fichier est déjà en place : un système qui refuse n'est pas une erreur.
+fn sync_parent(target: &Path) {
+    #[cfg(unix)]
+    if let Some(dir) = target.parent() {
+        let dir = if dir.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            dir
+        };
+        let _ = std::fs::File::open(dir).and_then(|d| d.sync_all());
+    }
+    // Windows n'ouvre pas un dossier comme un fichier ; NTFS journalise le renommage.
+    #[cfg(not(unix))]
+    let _ = target;
 }
 
 fn temp_path(target: &Path) -> PathBuf {

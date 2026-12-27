@@ -140,11 +140,13 @@ fn owner(ws: &Workspace, doc: &str) -> Option<(ProjectId, bool)> {
     Some((d.project.id, d.save_state.owns_recovery))
 }
 
-/// Range la récupération présente, s'il y en a une, dans les archives.
+/// Range la récupération présente, s'il y en a une, dans les archives. Présente mais illisible pour
+/// l'instant, c'est une erreur : l'appelant ne doit ni la remplacer ni la retirer.
 fn archive_recovery(env: &dyn Env, id: ProjectId) -> Result<(), IoError> {
     match env.data_read(&recovery_key(id)) {
         Ok(previous) => store_archive(env, id, &previous).map(|_| ()),
-        Err(_) => Ok(()),
+        Err(e) if e.code == "file_not_found" => Ok(()),
+        Err(e) => Err(e),
     }
 }
 
