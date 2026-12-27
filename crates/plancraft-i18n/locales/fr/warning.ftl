@@ -10,6 +10,7 @@ warning-floor-step = Ressaut de { $height } mm entre deux pièces voisines.
 warning-rule-unverified = La règle « { $rule_id } » n'est pas encore vérifiée sur le texte officiel.
 warning-translation-missing = Le résumé de la règle « { $rule_id } » n'est pas traduit : il est affiché dans la langue du pays.
 warning-existing-building-only = La règle « { $rule_id } » vise les travaux sur un bâtiment existant ; le projet est déclaré neuf.
+warning-thermal-existing-insulation = Parois existantes isolées sous le minimum, non contrôlées : { $count }. Si leur isolant fait partie des travaux, dessinez-le en doublage neuf ou marquez la paroi neuve.
 warning-thermal-altitude-unknown = Altitude du chantier inconnue : contrôle fait avec les exigences sous { $altitude } m, moins fortes. Renseignez l'altitude du terrain.
 warning-profile-missing = Le projet n'a pas de profil réglementaire : toutes les règles ont été appliquées.
 warning-elec-outside-room = L'appareil électrique { $device_id } n'est dans aucune pièce.

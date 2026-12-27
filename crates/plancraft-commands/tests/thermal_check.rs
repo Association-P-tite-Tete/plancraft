@@ -605,3 +605,42 @@ fn req02_plaque_sans_isolant() {
     );
     assert_eq!(t.findings(), Vec::<Value>::new());
 }
+
+/// REQ-02 : isolant ajouté en changeant le type d'un mur existant : pas d'écart, mais un
+/// avertissement ; le mur marqué neuf est contrôlé.
+#[test]
+fn req02_isolant_dans_un_mur_existant() {
+    let count = |out: &Value| -> Option<Value> {
+        let all = out["warnings"].as_array().unwrap().iter();
+        all.filter(|w| w["code"] == "thermal_existing_insulation")
+            .map(|w| w["params"]["count"].clone())
+            .next()
+    };
+    let mut t = T::new();
+    t.existing();
+    // R 3,71, au-dessus du minimum : rien à dire.
+    assert_eq!(count(&t.check()), None);
+    let ty = t.run(
+        "walltype.create",
+        json!({"name": "Isolé mince", "layers": [
+            {"material_id": "concrete_block", "thickness": 200, "function": "structure", "load_bearing": true},
+            {"material_id": "mineral_wool", "thickness": 60, "function": "insulation", "load_bearing": false}
+        ]}),
+    )["walltype_id"]
+        .clone();
+    let bottom = t.outer[0].clone();
+    t.run(
+        "wall.set_type",
+        json!({"wall_ids": [bottom], "walltype_id": ty}),
+    );
+    let out = t.check();
+    assert_eq!(out["findings"], json!([]));
+    assert_eq!(count(&out), Some(json!("1")));
+    t.run(
+        "phase.set",
+        json!({"object_ids": [bottom], "created": "new"}),
+    );
+    let out = t.check();
+    assert_eq!(out["findings"].as_array().unwrap().len(), 1, "{out}");
+    assert_eq!(count(&out), None);
+}

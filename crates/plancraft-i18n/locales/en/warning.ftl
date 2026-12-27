@@ -5,6 +5,7 @@ warning-floor-step = { $height } mm step between two neighbouring rooms.
 warning-rule-unverified = Rule "{ $rule_id }" has not yet been checked against the official text.
 warning-translation-missing = The summary of rule "{ $rule_id }" is not translated: it is shown in the country's language.
 warning-existing-building-only = Rule "{ $rule_id }" covers works on an existing building; the project is declared as new.
+warning-thermal-existing-insulation = Existing insulated walls or floors below the minimum, not checked: { $count }. If their insulation is part of the works, draw it as a new lining or mark the element as new.
 warning-thermal-altitude-unknown = Site altitude unknown: checked against the requirements below { $altitude } m, which are lower. Enter the ground altitude.
 warning-profile-missing = The project has no regulatory profile: all rules were applied.
 warning-elec-outside-room = Electrical device { $device_id } is not inside any room.

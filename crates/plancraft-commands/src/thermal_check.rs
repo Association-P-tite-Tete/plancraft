@@ -18,8 +18,8 @@
 //! dans `data_missing` ou, avec son motif, dans `not_checked`.
 
 use plancraft_model::{
-    Level, LevelKind, Lining, OpeningKind, PhaseState, Project, ProjectId, RegulatoryProfile, Room,
-    RoomUsage,
+    Layer as TypeLayer, LayerFunction, Level, LevelKind, Lining, OpeningKind, PhaseState, Project,
+    ProjectId, RegulatoryProfile, Room, RoomUsage, Wall,
 };
 use plancraft_rules::{Referential, Resolved};
 use schemars::JsonSchema;
@@ -38,6 +38,10 @@ pub const EXISTING_BUILDING_ONLY: &str = "existing_building_only";
 
 /// Avertissement d'un chantier en H3 sans altitude : les exigences y dépendent de l'altitude.
 pub const ALTITUDE_UNKNOWN: &str = "thermal_altitude_unknown";
+
+/// Avertissement de parois existantes isolées sous le minimum : un isolant ajouté en changeant le
+/// type d'une paroi existante ne se distingue pas d'un isolant déjà là.
+pub const EXISTING_INSULATION: &str = "thermal_existing_insulation";
 
 fn rule<'a>(p: &Project, refs: &'a Referential, name: &str) -> Option<Resolved<'a>> {
     refs.find(&p.locale.jurisdiction, "thermal", name, p.reference_date())
@@ -117,7 +121,8 @@ pub struct CheckOutput {
     pub findings: Vec<Finding>,
     /// `rule_unverified` pour chaque règle appliquée non vérifiée ; `existing_building_only` pour un
     /// projet au profil neuf ; `thermal_altitude_unknown` en H3 sans altitude du chantier
-    /// (exigences de basse altitude appliquées) ; `rule_missing_for_country` (parois ou menuiseries non contrôlées,
+    /// (exigences de basse altitude appliquées) ;
+    /// `thermal_existing_insulation` (parois existantes isolées sous le minimum, non contrôlées) ; `rule_missing_for_country` (parois ou menuiseries non contrôlées,
     /// faute de règle) ; `thermal_room_open` et `thermal_room_unclosed` (pièces ouvertes) et
     /// `thermal_resistance_thickness`, comme dans `thermal.report`.
     pub warnings: Vec<Warning>,
@@ -260,6 +265,20 @@ pub fn check(
                 _ => {}
             }
         };
+        // Parois existantes isolées sous le minimum : rien ne dit si cet isolant fait partie des
+        // travaux.
+        let mut existing: Vec<ProjectId> = Vec::new();
+        let mut keep = |id: ProjectId, element: &str, found: Option<f64>| {
+            let min = r.number(&format!("{element}_{column}"));
+            if min.is_some_and(|m| found.is_none_or(|x| x + R_SLACK < m)) {
+                push_once(&mut existing, id);
+            }
+        };
+        let insulating = |layers: &[TypeLayer]| {
+            layers
+                .iter()
+                .any(|l| l.function == LayerFunction::Insulation)
+        };
         for w in &thermal.walls {
             let wall = p
                 .levels
@@ -282,17 +301,27 @@ pub fn check(
                     .flat_map(|l| &l.walls)
                     .filter(|x| w.behind_wall_ids.contains(&x.id))
                     .any(|x| is_new(p, x.id) || x.linings.iter().any(insulated));
+            let element = match w.boundary {
+                Boundary::Exterior => "wall_ext",
+                Boundary::Unheated => "wall_unheated",
+            };
+            let found = exact(w.r_layers_m2k_w, &w.layers);
+            let has_insulation = |x: &Wall| {
+                x.linings.iter().any(|l| l.insulation > 0.0)
+                    || p.wall_types
+                        .iter()
+                        .any(|t| Some(t.id) == x.walltype_id && insulating(&t.layers))
+            };
             if worked {
-                let element = match w.boundary {
-                    Boundary::Exterior => "wall_ext",
-                    Boundary::Unheated => "wall_unheated",
-                };
-                compare(
-                    w.wall_id,
-                    element,
-                    "wall_r",
-                    exact(w.r_layers_m2k_w, &w.layers),
-                );
+                compare(w.wall_id, element, "wall_r", found);
+            } else if p
+                .levels
+                .iter()
+                .flat_map(|l| &l.walls)
+                .filter(|x| x.id == w.wall_id || w.behind_wall_ids.contains(&x.id))
+                .any(has_insulation)
+            {
+                keep(w.wall_id, element, found);
             }
         }
         // Une pièce sans usage prend celui de son niveau, comme dans le rapport.
@@ -310,15 +339,26 @@ pub fn check(
         };
         let mut left = Vec::new();
         for f in &thermal.floors {
-            let Some(id) = f.slab_id.or(f.roof_id).filter(|id| is_new(p, *id)) else {
+            let Some(id) = f.slab_id.or(f.roof_id) else {
                 continue;
             };
+            let worked = is_new(p, id);
+            let slab = p.levels.iter().flat_map(|l| &l.slabs).find(|s| s.id == id);
+            let has_insulation = slab.and_then(|s| s.floortype_id).is_some_and(|ty| {
+                p.floor_types
+                    .iter()
+                    .any(|t| t.id == ty && insulating(&t.layers))
+            });
+            if !worked && !has_insulation {
+                continue;
+            }
             let (element, key) = match f.kind {
                 FloorKind::LowFloor => ("floor_low", "low_floor_r"),
                 FloorKind::UpperFloor if attic(f.other_room_id) => ("attic_floor", "attic_floor_r"),
                 FloorKind::FlatRoof => ("roof_flat", "flat_roof_r"),
                 // Le modèle ne donne pas les couches d'une toiture : donnée manquante.
                 FloorKind::Roof => ("roof_pitched", "roof_r"),
+                FloorKind::GroundFloor | FloorKind::UpperFloor if !worked => continue,
                 FloorKind::GroundFloor => {
                     left.push((id, Reason::GroundFloor));
                     continue;
@@ -328,10 +368,19 @@ pub fn check(
                     continue;
                 }
             };
-            compare(id, element, key, exact(f.r_layers_m2k_w, &f.layers));
+            let found = exact(f.r_layers_m2k_w, &f.layers);
+            if worked {
+                compare(id, element, key, found);
+            } else {
+                keep(id, element, found);
+            }
         }
         for (object_id, reason) in left {
             push_once(&mut not_checked, NotChecked { object_id, reason });
+        }
+        if !existing.is_empty() {
+            let params = [("count", existing.len().to_string())];
+            warnings.push(warning(EXISTING_INSULATION, &params));
         }
     }
 
