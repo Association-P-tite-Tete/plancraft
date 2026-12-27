@@ -52,6 +52,7 @@ warning-thermal-indicative = Rapport indicatif : les ponts thermiques ne sont pa
 warning-thermal-surface-unverified = Les résistances superficielles comprises dans R et U n'ont pas encore été vérifiées sur le texte officiel.
 warning-thermal-room-open = La pièce « { $name } » n'a plus tous ses murs, après une démolition ou un effacement : elle est comptée comme l'extérieur. Si elle est conservée, dessinez les murs qui la ferment.
 warning-thermal-room-unclosed = La pièce « { $name } » n'est pas fermée par des murs : elle est comptée avec son dernier contour. Fermez ses murs pour un bilan juste ; si elle n'existe plus, supprimez-la : ce contour fausse le bilan.
+warning-thermal-ceilings-overlap = Au niveau { $level }, deux faux plafonds isolés se recouvrent : un seul isolant est compté dans la partie commune.
 warning-thermal-resistance-thickness = La résistance de « { $name } » est donnée sans épaisseur et sert à des couches d'épaisseurs différentes : précisez l'épaisseur, ou donnez λ.
 warning-ventilation-usage-undefined = Pièces sans usage, non contrôlées : { $rooms }. Choisissez leur usage : le nombre de pièces principales fixe les débits exigés.
 warning-ventilation-usage-undefined-lot = Lot { $lot }, pièces sans usage, non contrôlées : { $rooms }. Choisissez leur usage : le nombre de pièces principales fixe les débits exigés.

@@ -6,12 +6,14 @@
 //! (plancher bas), sol sous le niveau le plus bas. Vers le haut, la part d'une pièce chauffée sous
 //! un plancher est comparée aux pièces des niveaux supérieurs : combles ou autre pièce non chauffée,
 //! toiture-terrasse ; ce qu'aucun plancher ne couvre est sous la toiture, dont le modèle ne donne
-//! pas les couches (donnée manquante), et percé par ses fenêtres de toit. Une pièce sans plancher
+//! pas les couches (donnée manquante), et percé par ses fenêtres de toit. L'isolant posé sur un faux
+//! plafond (#696) s'ajoute là où il est, sous le plancher haut de la pièce chauffée ou sous le
+//! plancher bas, dans la pièce non chauffée du dessous ; la plaque et l'air ne sont pas comptés. Une pièce sans plancher
 //! saisi garde sa ligne, sans couches : donnée manquante aussi.
 
 use plancraft_geom::rooms::{overlap_area, room_boundaries, Region};
 use plancraft_geom::slabs::{area, difference, footprint, union};
-use plancraft_model::{Level, LevelKind, Project, ProjectId, Slab};
+use plancraft_model::{DropCeiling, Level, LevelKind, Project, ProjectId, Room, Slab};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -46,6 +48,9 @@ pub struct ReportFloor {
     /// Toiture du niveau, quand il y en a une.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub roof_id: Option<ProjectId>,
+    /// Faux plafond isolé compté dans cette part (#696).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ceiling_id: Option<ProjectId>,
     /// Niveau de la pièce chauffée.
     pub level_id: ProjectId,
     pub room_id: ProjectId,
@@ -165,20 +170,88 @@ struct Side<'a> {
     slab: Option<(&'a Level, &'a Slab)>,
 }
 
+/// Matériau de l'isolant d'un faux plafond.
+pub const CEILING_WOOL: &str = "mineral_wool";
+
+fn overlap(a: &Region, b: &Region) -> bool {
+    area(&intersection(a, b)) >= MIN_AREA
+}
+
+/// Faux plafonds d'une pièce, isolés ou non.
+pub fn ceilings_over<'a>(
+    level: &'a Level,
+    room: &'a Room,
+) -> impl Iterator<Item = &'a DropCeiling> {
+    level.drop_ceilings.iter().filter(|d| {
+        d.room_id == Some(room.id)
+            || overlap(
+                &room.polygon,
+                plancraft_geom::dropceiling::polygon_of(level, d),
+            )
+    })
+}
+
+/// Faux plafonds isolés comptés sous le plancher `slab` dans le rapport.
+pub fn ceilings_under(p: &Project, slab: ProjectId) -> Vec<&DropCeiling> {
+    let all = || p.levels.iter().flat_map(|l| &l.drop_ceilings);
+    if all().all(|d| d.insulation <= 0.0) {
+        return Vec::new();
+    }
+    let lights = roof_lights(p);
+    let ids: Vec<ProjectId> = p
+        .levels
+        .iter()
+        .flat_map(|l| floors(p, l, &lights).floors)
+        .filter(|f| f.slab_id == Some(slab))
+        .filter_map(|f| f.ceiling_id)
+        .collect();
+    all().filter(|d| ids.contains(&d.id)).collect()
+}
+
+/// Deux faux plafonds isolés du niveau se recouvrent-ils ? Un seul isolant y est compté.
+pub(crate) fn ceilings_overlap(level: &Level) -> bool {
+    let of = |d| plancraft_geom::dropceiling::polygon_of(level, d);
+    let wool: Vec<&DropCeiling> = level
+        .drop_ceilings
+        .iter()
+        .filter(|d| d.insulation > 0.0)
+        .collect();
+    wool.iter()
+        .enumerate()
+        .any(|(i, a)| wool[..i].iter().any(|b| overlap(of(a), of(b))))
+}
+
+/// Part de `region` sous chaque faux plafond isolé du niveau, puis le reste.
+fn under_ceilings<'a>(level: &'a Level, region: &Region) -> Vec<(Option<&'a DropCeiling>, Region)> {
+    let mut rest = region.clone();
+    let mut out = Vec::new();
+    for d in level.drop_ceilings.iter().filter(|d| d.insulation > 0.0) {
+        let covered = plancraft_geom::dropceiling::polygon_of(level, d);
+        let part = intersection(&rest, covered);
+        if area(&part) >= MIN_AREA {
+            rest = difference(&rest, covered);
+            out.push((Some(d), part));
+        }
+    }
+    out.push((None, rest));
+    out
+}
+
 fn entry(
     p: &Project,
     kind: FloorKind,
     side: &Side<'_>,
     boundary: Option<Boundary>,
     other: Option<ProjectId>,
+    ceiling: Option<&DropCeiling>,
     area_mm2: f64,
 ) -> ReportFloor {
-    let layers = side.slab.map_or(Vec::new(), |(l, s)| slab_layers(p, l, s));
-    let r_layers = if layers.is_empty() {
-        None
-    } else {
-        layers_r(&layers)
-    };
+    let mut layers = side.slab.map_or(Vec::new(), |(l, s)| slab_layers(p, l, s));
+    layers.extend(ceiling.map(|d| layer(p, Some(CEILING_WOOL), d.insulation)));
+    // Sans plancher dessiné sous des combles, le faux plafond isolé est toute la paroi ; ailleurs,
+    // il reste un plancher ou une toiture que rien ne décrit.
+    let known = side.slab.is_some() || ceiling.is_some() && kind == FloorKind::UpperFloor;
+    let r_layers = layers_r(&layers).filter(|_| known);
     let sp = surface(match kind {
         FloorKind::LowFloor | FloorKind::GroundFloor => "downward",
         _ => "upward",
@@ -186,8 +259,8 @@ fn entry(
     let r = r_layers.zip(boundary).map(|(r, b)| {
         r + sp.rsi
             + match b {
-                Boundary::Exterior => sp.rse,
                 Boundary::Unheated => sp.rsi,
+                _ => sp.rse,
             }
     });
     ReportFloor {
@@ -196,6 +269,7 @@ fn entry(
         roof_id: (kind == FloorKind::Roof)
             .then(|| side.level.roofs.first().map(|r| r.id))
             .flatten(),
+        ceiling_id: ceiling.map(|d| d.id),
         level_id: side.level.id,
         room_id: side.room,
         other_room_id: other,
@@ -251,10 +325,13 @@ pub(crate) fn floors<'a>(p: &Project, level: &Level, lights: &'a [RoofLight]) ->
             };
             for l in &below {
                 for r in l.rooms.iter().filter(|r| !is_heated(p, l, r)) {
-                    let a = overlap_area(&rest, &r.polygon);
-                    if a >= MIN_AREA {
-                        let b = Some(Boundary::Unheated);
-                        out.push(entry(p, FloorKind::LowFloor, &side, b, Some(r.id), a));
+                    let over = intersection(&rest, &r.polygon);
+                    let b = Some(Boundary::Unheated);
+                    for (d, part) in under_ceilings(l, &over) {
+                        let a = area(&part);
+                        if a >= MIN_AREA {
+                            out.push(entry(p, FloorKind::LowFloor, &side, b, Some(r.id), d, a));
+                        }
                     }
                 }
                 // Sans mur qui ferme le niveau inférieur, ses pièces comptent quand même.
@@ -270,11 +347,19 @@ pub(crate) fn floors<'a>(p: &Project, level: &Level, lights: &'a [RoofLight]) ->
                 } else {
                     (FloorKind::LowFloor, Some(Boundary::Exterior))
                 };
-                out.push(entry(p, kind, &side, b, None, a));
+                out.push(entry(p, kind, &side, b, None, None, a));
             }
         }
         // Vers le haut.
         let mut rest: Region = room.polygon.clone();
+        let mut up = |kind, side: &Side<'_>, b, other, region: &Region| {
+            for (d, part) in under_ceilings(level, region) {
+                let a = area(&part);
+                if a >= MIN_AREA {
+                    out.push(entry(p, kind, side, Some(b), other, d, a));
+                }
+            }
+        };
         for l in &above {
             for s in &l.slabs {
                 let side = Side {
@@ -285,37 +370,37 @@ pub(crate) fn floors<'a>(p: &Project, level: &Level, lights: &'a [RoofLight]) ->
                 let net = crate::slab_opening::net_polygon(l, s);
                 let mut under = intersection(&rest, &net);
                 for r in &l.rooms {
-                    let a = overlap_area(&under, &r.polygon);
-                    if a >= MIN_AREA && !is_heated(p, l, r) {
-                        let b = Some(Boundary::Unheated);
-                        out.push(entry(p, FloorKind::UpperFloor, &side, b, Some(r.id), a));
+                    if !is_heated(p, l, r) {
+                        let part = intersection(&under, &r.polygon);
+                        let b = Boundary::Unheated;
+                        up(FloorKind::UpperFloor, &side, b, Some(r.id), &part);
                     }
                 }
                 for r in &l.rooms {
                     under = difference(&under, &r.polygon);
                 }
-                let a = area(&difference(&under, &walls_of(p, l)));
-                if a >= MIN_AREA {
-                    let (kind, b) = if l.kind == LevelKind::Attic || !l.roofs.is_empty() {
-                        (FloorKind::UpperFloor, Boundary::Unheated)
-                    } else {
-                        (FloorKind::FlatRoof, Boundary::Exterior)
-                    };
-                    out.push(entry(p, kind, &side, Some(b), None, a));
+                let (kind, b) = if l.kind == LevelKind::Attic || !l.roofs.is_empty() {
+                    (FloorKind::UpperFloor, Boundary::Unheated)
+                } else {
+                    (FloorKind::FlatRoof, Boundary::Exterior)
+                };
+                let bare = difference(&under, &walls_of(p, l));
+                if area(&bare) >= MIN_AREA {
+                    up(kind, &side, b, None, &bare);
                 }
                 rest = difference(&rest, &s.polygon);
             }
             // Pièces du dessus sans plancher saisi.
             for r in &l.rooms {
-                let a = overlap_area(&rest, &r.polygon);
-                if a >= MIN_AREA && !is_heated(p, l, r) {
+                if !is_heated(p, l, r) {
                     let side = Side {
                         level,
                         room: room.id,
                         slab: None,
                     };
-                    let b = Some(Boundary::Unheated);
-                    out.push(entry(p, FloorKind::UpperFloor, &side, b, Some(r.id), a));
+                    let part = intersection(&rest, &r.polygon);
+                    let b = Boundary::Unheated;
+                    up(FloorKind::UpperFloor, &side, b, Some(r.id), &part);
                 }
                 rest = difference(&rest, &r.polygon);
             }
@@ -330,16 +415,12 @@ pub(crate) fn floors<'a>(p: &Project, level: &Level, lights: &'a [RoofLight]) ->
                 rest = difference(&rest, &x.footprint);
             }
         }
-        let a = area(&rest);
-        if a >= MIN_AREA {
-            let side = Side {
-                level,
-                room: room.id,
-                slab: None,
-            };
-            let b = Some(Boundary::Exterior);
-            out.push(entry(p, FloorKind::Roof, &side, b, None, a));
-        }
+        let side = Side {
+            level,
+            room: room.id,
+            slab: None,
+        };
+        up(FloorKind::Roof, &side, Boundary::Exterior, None, &rest);
     }
     Found {
         floors: out,

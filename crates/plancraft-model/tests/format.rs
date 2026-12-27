@@ -403,6 +403,7 @@ fn s03_1_migration_v2_vers_v3_preferences_et_murs() {
         openings: Vec::new(),
         niches: Vec::new(),
         shape: None,
+        contact: Default::default(),
     });
     let bytes = write_project(&p);
     let text = String::from_utf8(bytes.clone()).unwrap();
@@ -1930,6 +1931,7 @@ fn s10_3_electromenager_v45() {
         host_cabinet_id: Some(ProjectId::from_u128(302)),
         worktop_id: None,
         cutout_id: None,
+        power_w: None,
     });
     let bytes = write_project(&p);
     assert_eq!(read_project(&bytes).unwrap(), p);
@@ -2658,6 +2660,7 @@ fn s03_7_murs_anciens_v64() {
             batter_left: 30.0,
             batter_right: 0.0,
         }),
+        contact: Default::default(),
     });
     let bytes = write_project(&p);
     assert_eq!(read_project(&bytes).unwrap(), p);
@@ -2996,4 +2999,81 @@ fn piece_d_une_elevation_v81() {
     assert_eq!(serde_json::to_value(&e).unwrap(), new);
     let v80 = json!({"levels": []});
     assert_eq!(plancraft_model::v80_to_v81(v80.clone()).unwrap(), v80);
+}
+
+/// #696 : contact d'un mur et isolant d'un faux plafond (format v82), relus à l'identique ; un
+/// fichier v81 n'a rien à réécrire, et sans eux rien de plus n'est écrit.
+#[test]
+fn t696_contact_et_isolant_v82() {
+    use plancraft_model::{DropCeiling, WallContact};
+    let old = json!({
+        "id": "01a24f84-4c00-7000-8000-000000000001", "height": 2400.0, "thickness": 50.0,
+        "polygon": [[[0.0, 0.0], [1000.0, 0.0], [1000.0, 1000.0]]],
+    });
+    let d: DropCeiling = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(d.insulation, 0.0);
+    assert_eq!(serde_json::to_value(&d).unwrap(), old);
+    let mut new = old;
+    new["insulation"] = json!(200.0);
+    let d: DropCeiling = serde_json::from_value(new.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&d).unwrap(), new);
+    for (c, name) in [
+        (WallContact::OpenAir, "open_air"),
+        (WallContact::HeatedBuilding, "heated_building"),
+        (WallContact::UnheatedBuilding, "unheated_building"),
+        (WallContact::Ground, "ground"),
+    ] {
+        assert_eq!(serde_json::to_value(c).unwrap(), json!(name));
+    }
+    let v81 = json!({"levels": []});
+    assert_eq!(plancraft_model::v81_to_v82(v81.clone()).unwrap(), v81);
+}
+
+/// S17.9 : nomenclatures de l'électroménager et du CVC, puissance de l'électroménager (format
+/// v83) ; migration v82 → v83 sans réécriture.
+#[test]
+fn s17_9_nomenclatures_objets_v83() {
+    use plancraft_model::{Appliance, ApplianceKind, ProjectId, Schedule, ScheduleCategory};
+    let v82 = json!({"schedules": []});
+    assert_eq!(plancraft_model::v82_to_v83(v82.clone()).unwrap(), v82);
+    let mut p = sample();
+    p.levels[0].appliances.push(Appliance {
+        id: ProjectId::from_u128(311),
+        kind: ApplianceKind::Oven,
+        point: [300.0, 285.0],
+        rotation_deg: 0.0,
+        width: 595.0,
+        depth: 550.0,
+        height: 595.0,
+        elevation: 900.0,
+        host_cabinet_id: None,
+        worktop_id: None,
+        cutout_id: None,
+        power_w: Some(3000.0),
+    });
+    for (i, c) in [ScheduleCategory::Appliances, ScheduleCategory::Hvac]
+        .into_iter()
+        .enumerate()
+    {
+        p.schedules.push(Schedule {
+            id: ProjectId::from_u128(320 + i as u128),
+            name: c.as_str().into(),
+            category: c,
+            columns: Vec::new(),
+            sort: Vec::new(),
+            group: false,
+            level_ids: None,
+            numbering: None,
+        });
+    }
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["levels"][0]["appliances"][0]["power_w"], 3000.0);
+    assert_eq!(v["schedules"][0]["category"], "appliances");
+    assert_eq!(v["schedules"][1]["category"], "hvac");
+    assert_eq!(
+        ScheduleCategory::parse("hvac"),
+        Some(ScheduleCategory::Hvac)
+    );
 }

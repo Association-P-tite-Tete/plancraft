@@ -494,3 +494,378 @@ fn s09_2_salle_d_eau() {
     assert_eq!(issues[0]["pipe_id"], s["pipe_id"]);
     assert_eq!(issues[0]["kind"], "counter_slope");
 }
+
+/// #516 : une chute qui part du milieu d'un tronçon en reçoit l'eau, sans contre-pente, quel que
+/// soit le sens de saisie. Elle ne reçoit pas les appareils raccordés plus loin en aval.
+#[test]
+fn chute_partie_du_milieu_d_un_troncon() {
+    for reversed in [false, true] {
+        let mut t = T::new();
+        let shower = t.place("shower", [600.0, 1250.0], json!({}));
+        let basin = t.place("basin", [2200.0, 2200.0], json!({}));
+        let (c, h) = t.connection(&shower, "waste");
+        let (l, lh) = t.connection(&basin, "waste");
+        let end = c[0] + 2000.0;
+        t.pipe(
+            "waste",
+            json!([[c[0], c[1], h], [end, c[1], h - 40.0]]),
+            json!({}),
+        );
+        // Raccordement du lavabo, en aval de la chute.
+        let far = c[0] + 1500.0;
+        t.pipe(
+            "waste",
+            json!([
+                [l[0], l[1], lh],
+                [l[0], l[1], h + 20.0],
+                [far, c[1], h - 30.0]
+            ]),
+            json!({}),
+        );
+        let mut points = vec![
+            json!([c[0] + 500.0, c[1], h - 10.0]),
+            json!([c[0] + 500.0, c[1], h - 580.0]),
+        ];
+        if reversed {
+            points.reverse();
+        }
+        let drop = t.pipe("waste", json!(points), json!({}));
+        let kinds: Vec<Value> = t.issues().iter().map(|i| i["kind"].clone()).collect();
+        assert!(!kinds.contains(&json!("counter_slope")), "{kinds:?}");
+        let listed = t.pipes();
+        let row = listed
+            .iter()
+            .find(|p| p["pipe_id"] == drop["pipe_id"])
+            .unwrap();
+        assert_eq!(
+            row["upstream"],
+            json!([shower["fixture_id"]]),
+            "la chute reçoit la douche, pas le lavabo raccordé plus loin"
+        );
+    }
+}
+
+/// #516 : un branchement en pente douce qui remonte vers le milieu d'un tronçon reste en erreur.
+#[test]
+fn branchement_qui_remonte_vers_un_troncon() {
+    let mut t = T::new();
+    let shower = t.place("shower", [600.0, 1250.0], json!({}));
+    let (c, h) = t.connection(&shower, "waste");
+    t.pipe(
+        "waste",
+        json!([[c[0], c[1], h], [c[0] + 2000.0, c[1], h - 40.0]]),
+        json!({}),
+    );
+    t.pipe(
+        "waste",
+        json!([
+            [c[0] + 1000.0, c[1] + 800.0, h - 60.0],
+            [c[0] + 1000.0, c[1], h - 20.0]
+        ]),
+        json!({}),
+    );
+    let issues = t.issues();
+    assert_eq!(issues.len(), 1, "{issues:?}");
+    assert_eq!(issues[0]["kind"], "counter_slope");
+}
+
+/// #516 : un lavabo se vide dans un tronçon bas, puis une montée raide remonte l'eau au milieu du
+/// collecteur de la douche. C'est une contre-pente, quels que soient l'ordre et le sens de saisie,
+/// et le lavabo compte en amont du collecteur. Avec une sortie basse au pied, la même pièce est une
+/// chute.
+#[test]
+fn montee_raide_vers_le_milieu_d_un_collecteur() {
+    for outlet in [false, true] {
+        for case in 0..12 {
+            let mut t = T::new();
+            let shower = t.place("shower", [600.0, 1250.0], json!({}));
+            let basin = t.place("basin", [2200.0, 2200.0], json!({}));
+            let (c, h) = t.connection(&shower, "waste");
+            let (l, lh) = t.connection(&basin, "waste");
+            let mid = c[0] + 1000.0;
+            let low = h - 600.0;
+            let collector = vec![[c[0], c[1], h], [c[0] + 2000.0, c[1], h - 40.0]];
+            let branch = vec![[l[0], l[1], lh], [l[0], l[1], low + 20.0], [mid, c[1], low]];
+            let mut riser = vec![[mid, c[1], low], [mid, c[1], h - 20.0]];
+            if case % 2 == 1 {
+                riser.reverse();
+            }
+            let mut order = [(0, collector), (1, branch), (2, riser)];
+            order.rotate_left(case / 2 % 3);
+            if case >= 6 {
+                order.reverse();
+            }
+            if outlet {
+                let sewer = json!([[mid, c[1], low], [mid, c[1] - 1000.0, low - 20.0]]);
+                t.pipe("waste", sewer, json!({}));
+            }
+            let mut ids = [Value::Null, Value::Null, Value::Null];
+            for (k, points) in order {
+                ids[k] = t.pipe("waste", json!(points), json!({}))["pipe_id"].clone();
+            }
+            let issues = t.issues();
+            let up: Vec<&Value> = issues
+                .iter()
+                .filter(|i| i["kind"] == "counter_slope")
+                .map(|i| &i["pipe_id"])
+                .collect();
+            let listed = t.pipes();
+            let feeds = |id: &Value, fixture: &Value| {
+                let row = listed.iter().find(|p| p["pipe_id"] == *id).unwrap();
+                let upstream = row["upstream"].as_array().unwrap();
+                upstream.contains(&fixture["fixture_id"])
+            };
+            if outlet {
+                assert!(up.is_empty(), "cas {case} : {issues:?}");
+                assert!(feeds(&ids[2], &shower) && !feeds(&ids[2], &basin));
+            } else {
+                assert_eq!(up, [&ids[2]], "cas {case} : {issues:?}");
+                assert!(feeds(&ids[2], &basin) && !feeds(&ids[2], &shower));
+                assert!(feeds(&ids[0], &basin) && !feeds(&ids[1], &shower));
+            }
+        }
+    }
+}
+
+/// Toutes les saisies d'un même dessin : chaque ordre de tracé et, pour les tronçons `turning`,
+/// chaque sens. Au-delà de cinq tronçons, un ordre sur sept, pour la durée.
+fn every_drawing(
+    pipes: &[Vec<[f64; 3]>],
+    turning: &[usize],
+    mut seen: impl FnMut(&str, &mut T, &[Value]),
+) {
+    fn orders(n: usize) -> Vec<Vec<usize>> {
+        if n == 0 {
+            return vec![Vec::new()];
+        }
+        (orders(n - 1).into_iter())
+            .flat_map(|o| {
+                (0..n).map(move |at| {
+                    let mut o = o.clone();
+                    o.insert(at, n - 1);
+                    o
+                })
+            })
+            .collect()
+    }
+    let mut t = T::new();
+    t.place("shower", [600.0, 1250.0], json!({}));
+    t.place("basin", [2200.0, 2200.0], json!({}));
+    let step = if pipes.len() > 5 { 7 } else { 1 };
+    for order in orders(pipes.len()).into_iter().step_by(step) {
+        for turned in 0..1u32 << turning.len() {
+            let project = &mut t.ws.docs.get_mut(&t.doc).unwrap().project;
+            project.levels[0].pipes.clear();
+            let mut ids = vec![Value::Null; pipes.len()];
+            for &k in &order {
+                let mut points = pipes[k].clone();
+                if (turning.iter().enumerate()).any(|(b, &x)| x == k && turned >> b & 1 == 1) {
+                    points.reverse();
+                }
+                ids[k] = t.pipe("waste", json!(points), json!({}))["pipe_id"].clone();
+            }
+            seen(&format!("ordre {order:?}, sens {turned:b}"), &mut t, &ids);
+        }
+    }
+}
+
+/// Raccordements de la douche et du lavabo de `every_drawing`.
+fn two_fixtures() -> ([f64; 3], [f64; 3]) {
+    let mut t = T::new();
+    let shower = t.place("shower", [600.0, 1250.0], json!({}));
+    let basin = t.place("basin", [2200.0, 2200.0], json!({}));
+    let ((c, h), (l, lh)) = (
+        t.connection(&shower, "waste"),
+        t.connection(&basin, "waste"),
+    );
+    ([c[0], c[1], h], [l[0], l[1], lh])
+}
+
+fn counter_slopes(t: &mut T) -> Vec<Value> {
+    let mut up: Vec<Value> = (t.issues().iter())
+        .filter(|i| i["kind"] == "counter_slope")
+        .map(|i| i["pipe_id"].clone())
+        .collect();
+    up.dedup();
+    up
+}
+
+/// #516 : tant que la sortie n'est pas dessinée, une chute dont le pied reçoit un appareil n'est
+/// pas une montée, même prolongée au-dessus par une ventilation.
+#[test]
+fn chute_dont_la_sortie_manque_encore() {
+    let ([x, y, h], [bx, by, bh]) = two_fixtures();
+    let (mid, low) = (x + 1000.0, h - 600.0);
+    let collector = vec![[x, y, h], [mid, y, h - 20.0]];
+    let branch = vec![[bx, by, bh], [bx, by, low + 20.0], [mid, y, low]];
+    for top in [h - 20.0, h + 2000.0] {
+        let chute = vec![[mid, y, top], [mid, y, low]];
+        every_drawing(
+            &[collector.clone(), branch.clone(), chute],
+            &[0, 1, 2],
+            |case, t, _| {
+                assert_eq!(counter_slopes(t), [] as [Value; 0], "haut à {top}, {case}");
+            },
+        );
+    }
+}
+
+/// #516 : une branche en pente vers le haut de la chute, pas encore reliée à son appareil, n'est
+/// pas une sortie ; elle part de la tête de chute ou du collecteur, en un ou deux tronçons.
+#[test]
+fn chute_avec_une_branche_sans_appareil() {
+    let ([x, y, h], [bx, by, bh]) = two_fixtures();
+    let (mid, low, top) = (x + 1000.0, h - 600.0, h - 20.0);
+    let collector = vec![[x, y, h], [mid, y, top]];
+    let branch = vec![[bx, by, bh], [bx, by, low + 20.0], [mid, y, low]];
+    let chute = vec![[mid, y, top], [mid, y, low]];
+    let head = vec![vec![[mid + 1000.0, y, h], [mid, y, top]]];
+    let tee = vec![vec![[x + 500.0, y + 500.0, h], [x + 500.0, y, h - 10.0]]];
+    let long = vec![
+        vec![[mid + 1000.0, y, h], [mid + 500.0, y, h - 10.0]],
+        vec![[mid + 500.0, y, h - 10.0], [mid, y, top]],
+    ];
+    // Bout plat : une polyligne, un tronçon doux puis un plat, ou deux doux puis un plat ; en tête
+    // de chute et sur le collecteur.
+    let flat = |from: [f64; 3], dx: f64, dy: f64| {
+        let at = |k: f64, z: f64| [from[0] + dx * k, from[1] + dy * k, from[2] + z];
+        [
+            vec![vec![at(3.0, 5.0), at(2.0, 5.0), at(0.0, 0.0)]],
+            vec![
+                vec![at(3.0, 5.0), at(2.0, 5.0)],
+                vec![at(2.0, 5.0), at(0.0, 0.0)],
+            ],
+            vec![
+                vec![at(3.0, 5.0), at(2.0, 5.0)],
+                vec![at(2.0, 5.0), at(1.0, 2.5)],
+                vec![at(1.0, 2.5), at(0.0, 0.0)],
+            ],
+        ]
+    };
+    let ends = flat([mid, y, top], 300.0, 0.0);
+    let tees = flat([x + 500.0, y, h - 10.0], 0.0, 200.0);
+    let waitings = [head, tee, long].into_iter().chain(ends).chain(tees);
+    for waiting in waitings {
+        let mut pipes = vec![collector.clone(), branch.clone(), chute.clone()];
+        pipes.extend(waiting);
+        let turning: &[usize] = match pipes.len() {
+            4 => &[0, 2, 3],
+            5 => &[3],
+            _ => &[],
+        };
+        every_drawing(&pipes, turning, |case, t, ids| {
+            let up = counter_slopes(t);
+            assert!(up.is_empty(), "{pipes:?}, {case} : {up:?}, {ids:?}");
+        });
+    }
+}
+
+/// #516 : une montée vers un collecteur lui-même en contre-pente, d'un ou de deux tronçons, reste
+/// signalée avec lui.
+#[test]
+fn montee_vers_un_collecteur_en_contre_pente() {
+    let ([x, y, h], [bx, by, bh]) = two_fixtures();
+    let (mid, low) = (x + 1000.0, h - 600.0);
+    let branch = vec![[bx, by, bh], [bx, by, low + 20.0], [mid, y, low]];
+    let riser = vec![[mid, y, low], [mid, y, h + 20.0]];
+    let whole = vec![vec![[x, y, h], [x + 2000.0, y, h + 40.0]]];
+    let halves = vec![
+        vec![[x, y, h], [mid, y, h + 20.0]],
+        vec![[mid, y, h + 20.0], [x + 2000.0, y, h + 40.0]],
+    ];
+    for collector in [whole, halves] {
+        let mut pipes = vec![branch.clone(), riser.clone()];
+        pipes.extend(collector);
+        every_drawing(&pipes, &[1, 2], |case, t, ids| {
+            let up = counter_slopes(t);
+            assert!(
+                ids[1..].iter().all(|id| up.contains(id)),
+                "{pipes:?}, {case} : {up:?}"
+            );
+        });
+    }
+}
+
+/// #516 : deux montées depuis le même tronçon bas sont deux contre-pentes : l'une n'est pas une
+/// sortie pour l'autre.
+#[test]
+fn deux_montees_depuis_le_meme_troncon() {
+    let ([x, y, h], [bx, by, bh]) = two_fixtures();
+    let (a, b, low) = (x + 600.0, x + 1200.0, h - 600.0);
+    let collector = vec![[x, y, h], [x + 2000.0, y, h - 40.0]];
+    let branch = vec![
+        [bx, by, bh],
+        [bx, by, low + 20.0],
+        [b, y, low + 10.0],
+        [a, y, low],
+    ];
+    let first = vec![[a, y, low], [a, y, h - 12.0]];
+    let second = vec![[b, y, low + 10.0], [b, y, h - 24.0]];
+    every_drawing(
+        &[collector, branch, first, second],
+        &[0, 1, 2, 3],
+        |case, t, ids| {
+            let up = counter_slopes(t);
+            assert!(
+                up.len() == 2 && up.contains(&ids[2]) && up.contains(&ids[3]),
+                "{case} : {up:?}"
+            );
+        },
+    );
+}
+
+/// #516 : deux montées à la suite, par un tronçon intermédiaire, sont deux contre-pentes.
+#[test]
+fn deux_montees_a_la_suite() {
+    let ([x, y, h], [bx, by, bh]) = two_fixtures();
+    let (a, b, low, half) = (x + 1000.0, x + 1500.0, h - 600.0, h - 300.0);
+    let collector = vec![[x, y, h], [x + 2000.0, y, h - 40.0]];
+    let branch = vec![[bx, by, bh], [bx, by, low + 20.0], [b, y + 500.0, low]];
+    let first = vec![[b, y + 500.0, low], [b, y + 500.0, half]];
+    let link = vec![
+        [b, y + 500.0, half],
+        [a, y + 500.0, half - 10.0],
+        [a, y, half - 20.0],
+    ];
+    let second = vec![[a, y, half - 20.0], [a, y, h - 20.0]];
+    every_drawing(
+        &[collector, branch, first, link, second],
+        &[2, 4],
+        |case, t, ids| {
+            let up = counter_slopes(t);
+            assert!(
+                up.contains(&ids[2]) && up.contains(&ids[4]),
+                "{case} : {up:?}"
+            );
+        },
+    );
+}
+
+/// #516 : une montée raide suivie d'une pente douce qui remonte, puis peut-être d'une autre montée
+/// raide, jusqu'à un collecteur bien posé : chaque tronçon qui remonte est signalé.
+#[test]
+fn montee_raide_puis_douce() {
+    let ([x, y, h], [bx, by, bh]) = two_fixtures();
+    let (a, b, low) = (x + 1000.0, x + 1500.0, h - 600.0);
+    let collector = vec![[x, y, h], [x + 2000.0, y, h - 40.0]];
+    let branch = vec![[bx, by, bh], [bx, by, low + 20.0], [b, y + 500.0, low]];
+    let first = vec![[b, y + 500.0, low], [b, y + 500.0, low + 200.0]];
+    let joined = h - 20.0;
+    let direct = vec![vec![[b, y + 500.0, low + 200.0], [a, y, joined]]];
+    let steps = vec![
+        vec![[b, y + 500.0, low + 200.0], [a, y, low + 220.0]],
+        vec![[a, y, low + 220.0], [a, y, joined]],
+    ];
+    for rising in [direct, steps] {
+        let mut pipes = vec![collector.clone(), branch.clone(), first.clone()];
+        pipes.extend(rising);
+        let turning: &[usize] = if pipes.len() > 4 { &[2, 3] } else { &[0, 2, 3] };
+        every_drawing(&pipes, turning, |case, t, ids| {
+            let up = counter_slopes(t);
+            assert!(
+                up.len() == ids.len() - 2 && ids[2..].iter().all(|id| up.contains(id)),
+                "{pipes:?}, {case} : {up:?}, {ids:?}"
+            );
+        });
+    }
+}

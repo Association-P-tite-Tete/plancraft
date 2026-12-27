@@ -892,8 +892,15 @@ fn drop_ceilings(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             .unwrap_or_else(|| plancraft_commands::dropceiling::DEFAULT_CEILING_MATERIAL.into());
         let mut part = Part::new(d.id, level.id, "drop_ceiling", Some(material));
         let z0 = level.elevation + d.height;
-        part.prism(polygon_of(level, d), z0, z0 + d.thickness);
+        let z1 = z0 + d.thickness;
+        part.prism(polygon_of(level, d), z0, z1);
         parts.push(part);
+        if d.insulation > 0.0 {
+            let wool = Some("mineral_wool".into());
+            let mut part = Part::new(d.id, level.id, "drop_ceiling", wool);
+            part.prism(polygon_of(level, d), z1, z1 + d.insulation);
+            parts.push(part);
+        }
     }
     for b in &level.boxings {
         let [z0, z1] = boxing_z(p, level, b);

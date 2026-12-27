@@ -323,6 +323,7 @@ fn fill_level(
             linings: Vec::new(),
             openings,
             niches: Vec::new(),
+            contact: Default::default(),
             shape: None,
         });
         report.walls += 1;

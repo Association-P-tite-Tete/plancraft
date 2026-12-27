@@ -369,9 +369,16 @@ fn drop_ceilings(
             if u[1] - u[0] < MIN_PART {
                 continue;
             }
-            let r = [u[0], z0, u[1], z0 + d.thickness];
+            let z1 = z0 + d.thickness;
+            let r = [u[0], z0, u[1], z1];
             rect_lines(r, d.id, &mut out.lines);
             out.part(r, Some(material.clone()), d.id);
+            // Isolant posé dessus (#696).
+            if d.insulation > 0.0 {
+                let r = [u[0], z1, u[1], z1 + d.insulation];
+                rect_lines(r, d.id, &mut out.lines);
+                out.part(r, Some("mineral_wool".to_owned()), d.id);
+            }
         }
     }
     for bx in &level.boxings {
@@ -699,6 +706,7 @@ fn walls(
         .map(|w| Wall {
             openings: Vec::new(),
             niches: Vec::new(),
+            contact: Default::default(),
             ..w.clone()
         })
         .collect();

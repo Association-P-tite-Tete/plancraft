@@ -31,6 +31,17 @@
         ],
         "x-plancraft-mode": "simple"
       },
+      "insulation": {
+        "description": "Épaisseur en mm d'isolant (laine minérale) posé sur le faux plafond, au plus 1000 ; 0 :\naucun. Il compte dans le rapport et le contrôle thermiques.",
+        "format": "double",
+        "maximum": 1000.0,
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "points": {
         "description": "Nouveau contour libre (détache le faux plafond de sa pièce).",
         "items": {

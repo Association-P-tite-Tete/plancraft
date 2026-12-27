@@ -36,6 +36,10 @@ lave-vaisselle entrent dans le meuble. Le réfrigérateur se met dos au mur ou d
 Si la place manque, la plaque ou l'évier est réduit et la barre du bas l'indique : prenez un meuble
 plus large pour garder la taille courante. Deux découpes ne se posent jamais au même endroit.
 
+Pour deux éviers côte à côte, posez-les tous les deux avec cet outil. Un évier pris dans la
+bibliothèque à moins d'un mètre d'un évier de cuisine sans arrivée d'eau compte comme cette arrivée :
+il n'apparaît pas dans la liste des sanitaires.
+
 ## Ce qui passe par l'assistant
 
 Certains réglages n'ont pas encore de bouton : un [assistant](assistant.md) les fait pour vous.

@@ -149,6 +149,7 @@ fn level_regions(p: &Project, level: &Level) -> (Region, Region) {
         .map(|w| Wall {
             openings: Vec::new(),
             niches: Vec::new(),
+            contact: Default::default(),
             ..w.clone()
         })
         .collect();
