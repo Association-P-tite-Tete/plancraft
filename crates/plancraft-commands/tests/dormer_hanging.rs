@@ -950,3 +950,49 @@ fn mur_de_facade_manquant_signale() {
     assert!(!has(codes(&mut t)));
     assert_eq!(issues(&mut t), []);
 }
+
+/// Identifiant imposé déjà pris par un objet d'une autre sorte (#700) : refusé partout, sans rien
+/// changer ; l'annulation et le rétablissement gardent les identifiants d'origine.
+#[test]
+fn identifiant_deja_pris() {
+    let mut t = T::new();
+    let (wall, l0, roof) = (t.wall().id, t.level().id, t.roof.clone());
+    let before = t.project().clone();
+    let refused = |t: &mut T, name: &str, input: Value, path: &str| {
+        let e = t.exec(name, input).unwrap_err();
+        assert_eq!(e.code, "invalid_input", "{name} {path}");
+        assert_eq!(e.path, path, "{name}");
+        assert_eq!(t.project(), &before, "{name}");
+    };
+    let dormer = json!({"roof_id": roof, "plane_id": 0, "kind": "gable", "position": [5000, 300], "width_mm": 1200, "height_mm": 900, "placement": "hanging", "bay": T::bay()["bay"]});
+    let mut v = dormer.clone();
+    v["dormer_id"] = json!(wall);
+    refused(&mut t, "dormer.create", v, "/dormer_id");
+    let mut v = dormer.clone();
+    v["bay"]["opening_id"] = json!(wall);
+    refused(&mut t, "dormer.create", v, "/bay/opening_id");
+    let points = json!([[3000, 200], [3000, 9800], [6000, 9800]]);
+    let walls = json!({"level_id": l0, "points": points, "thickness": 200});
+    let free = "01900000-0000-7000-8000-000000000001";
+    for ids in [json!([free, roof]), json!([free, free])] {
+        let mut v = walls.clone();
+        v["wall_ids"] = ids;
+        refused(&mut t, "wall.create", v, "/wall_ids/1");
+    }
+    refused(
+        &mut t,
+        "elec.place",
+        json!({"level_id": l0, "kind": "socket", "point": [5000, 250], "device_id": wall}),
+        "/device_id",
+    );
+    // Libre : accepté, annulé, rétabli.
+    let mut v = dormer;
+    v["dormer_id"] = json!(free);
+    t.run("dormer.create", v);
+    let after = t.project().clone();
+    t.run("history.undo", json!({}));
+    t.run("history.redo", json!({}));
+    assert_eq!(t.level(), &after.levels[0]);
+    // Modifier un objet existant n'est pas une création.
+    t.run("wall.update", json!({"wall_id": wall, "height": 2600}));
+}

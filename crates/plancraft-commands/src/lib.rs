@@ -85,6 +85,7 @@ pub mod hvac;
 pub mod i18n;
 pub mod i18n_catalog;
 pub mod icon;
+mod ids;
 pub mod ifc_import;
 pub mod ifc_validate;
 pub mod imported;

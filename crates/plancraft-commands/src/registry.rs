@@ -78,6 +78,7 @@ pub struct Registry<C> {
     recorder: Option<Recorder<C>>,
     after_mutation: Option<AfterMutation<C>>,
     guard: Option<Guard<C>>,
+    id_guard: Option<IdGuard<C>>,
     /// Outils de l'interface déclarés par chaque commande (S14.9), dans l'ordre de déclaration.
     tools: BTreeMap<&'static str, Vec<crate::tools::Tool>>,
 }
@@ -86,6 +87,11 @@ pub struct Registry<C> {
 /// d'avant et celui d'après ; une erreur annule la commande (par exemple un objet d'un calque
 /// verrouillé modifié, S01.5/REQ-06).
 pub type Guard<C> = fn(&str, &C, &C) -> Result<(), CommandError>;
+
+/// Contrôle des identifiants d'une entrée après une commande modifiante demandée par l'utilisateur
+/// (ni annulée, ni rejouée) : nom de la commande, identifiants avec leur chemin, contexte d'avant
+/// et d'après ([`crate::ids`]).
+pub(crate) type IdGuard<C> = fn(&str, &[(String, String)], &C, &C) -> Result<(), CommandError>;
 
 /// Suite d'une commande modifiante réussie, dans la même opération d'historique : reçoit le
 /// contexte d'avant et celui d'après (modifiable) et l'inverse de la commande ; rend l'inverse
@@ -106,6 +112,7 @@ impl<C: Clone + 'static> Registry<C> {
             recorder: None,
             after_mutation: None,
             guard: None,
+            id_guard: None,
             tools: BTreeMap::new(),
         };
         builtin::register(&mut reg).expect("commandes intégrées valides");
@@ -166,6 +173,11 @@ impl<C: Clone + 'static> Registry<C> {
     /// Branche le contrôle commun appelé après chaque commande modifiante, avant sa suite.
     pub fn set_guard(&mut self, guard: Guard<C>) {
         self.guard = Some(guard);
+    }
+
+    /// Branche le contrôle des identifiants imposés à la création.
+    pub(crate) fn set_id_guard(&mut self, guard: IdGuard<C>) {
+        self.id_guard = Some(guard);
     }
 
     /// Branche la suite appelée après chaque commande modifiante réussie, avant l'historique.
@@ -289,7 +301,12 @@ impl<C: Clone + 'static> Registry<C> {
             }),
             Run::Mutation(run) => {
                 let mut work = ctx.clone();
+                let id_guard = self.id_guard.filter(|_| record.is_some());
+                let imposed = id_guard.map(|g| (g, crate::ids::of_input(&input)));
                 let (output, mut inverse, recorded) = run(input, &mut work)?;
+                if let Some((guard, ids)) = imposed {
+                    guard(entry.name, &ids, ctx, &work)?;
+                }
                 if let Some(guard) = self.guard {
                     guard(entry.name, ctx, &work)?;
                 }
