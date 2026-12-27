@@ -439,3 +439,45 @@ fn ensembles_acceptes_par_l_interface() {
     assert_eq!(rotatable(p, &all), all[..1]);
     assert_eq!(deletable(p, &all), all[..2]);
 }
+
+/// #713 : une pièce dont les murs ont disparu se retire, avec son calepinage ; son plancher garde
+/// son contour. Une annulation remet tout.
+#[test]
+fn piece_ouverte_retiree() {
+    use plancraft_commands::edit_move::deletable;
+    let mut t = T::new();
+    let room = t.rooms()[0]["room_id"].as_str().unwrap().to_owned();
+    let l0 = t.l0.clone();
+    t.run("floor.layout.set", json!({"room_id": room, "material_id": "tile", "tile": {"w": 600, "h": 600}, "joint": 3, "pattern": "straight"}));
+    t.run("slab.create", json!({"level_id": l0, "room_id": room}));
+    // Fermée : refusée, seule ou avec ses murs.
+    let e = t.exec("edit.delete", json!({"ids": [room]})).unwrap_err();
+    assert_eq!(
+        (e.code.as_str(), e.path.as_str()),
+        ("invalid_input", "/ids/0")
+    );
+    let (a, b) = (t.walls[0].clone(), t.walls[1].clone());
+    t.run("edit.delete", json!({"ids": [a]}));
+    assert_eq!(t.rooms()[0]["state"], "not_closed");
+    let id = [room.parse().unwrap()];
+    assert_eq!(deletable(&t.ws.docs[&t.doc].project, &id), id);
+    let (before, n) = (t.state(), t.ops());
+    // Avec un mur restant, en une seule opération.
+    let out = t.run("edit.delete", json!({"ids": [room, b]}));
+    assert_eq!(out["deleted"], json!([room, b]));
+    assert!(t.rooms().is_empty());
+    let l = t.level(0);
+    assert!(l["floor_layouts"].as_array().is_none_or(|x| x.is_empty()));
+    let slab = l["slabs"].as_array().unwrap().last().unwrap().clone();
+    assert_eq!(slab["basis"]["kind"], "free");
+    assert_eq!(slab["polygon"][0].as_array().unwrap().len(), 4);
+    assert_eq!(t.ops(), n + 1);
+    t.undo();
+    assert_eq!(t.state(), before);
+    t.run("history.redo", json!({}));
+    assert!(t.rooms().is_empty());
+    // Refermer l'espace crée une nouvelle pièce.
+    t.run("wall.create", json!({"level_id": l0, "points": [[0, 3000], [0, 0], [4000, 0], [4000, 3000]], "thickness": 200, "height": 2500}));
+    assert_eq!(t.rooms().len(), 1);
+    assert_ne!(t.rooms()[0]["room_id"], json!(room));
+}

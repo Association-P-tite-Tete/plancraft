@@ -3072,7 +3072,7 @@ Schéma : [`commands/edit.copy.schema.json`](commands/edit.copy.schema.json)
 
 **write** : Supprime un ensemble d'éléments en une seule opération.
 
-- En bref : entrée `{doc, ids}` ; supprime un ensemble en une seule opération par la commande de suppression de chaque élément ; sortie `{deleted}` ; un mur porteur demande confirmation, comme `wall.delete` ; les pièces se suppriment avec leurs murs (`invalid_input`)
+- En bref : entrée `{doc, ids}` ; supprime un ensemble en une seule opération par la commande de suppression de chaque élément ; sortie `{deleted}` ; un mur porteur demande confirmation, comme `wall.delete` ; une pièce encore fermée par ses murs est refusée (`invalid_input`) ; une pièce ouverte, dont les murs ont disparu, se retire avec son calepinage, et son plancher devient libre
 - Erreurs : `object_not_found`, `layer_locked`, `invalid_input`
 - Story : S24.17
 
@@ -3081,7 +3081,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `doc` | texte | oui |  |
-| `ids` | tableau de texte | oui | Éléments à supprimer, de tous les niveaux ; tous sauf les pièces, qui se redétectent. |
+| `ids` | tableau de texte | oui | Éléments à supprimer, de tous les niveaux ; tous sauf les pièces encore fermées, qui se redétectent. |
 
 Sortie :
 

@@ -4061,7 +4061,7 @@ nouveaux identifiants sont enregistrés dans l'historique).
 
 ## edit.delete
 
-- En bref : entrée `{doc, ids}` ; supprime un ensemble en une seule opération par la commande de suppression de chaque élément ; sortie `{deleted}` ; un mur porteur demande confirmation, comme `wall.delete` ; les pièces se suppriment avec leurs murs (`invalid_input`)
+- En bref : entrée `{doc, ids}` ; supprime un ensemble en une seule opération par la commande de suppression de chaque élément ; sortie `{deleted}` ; un mur porteur demande confirmation, comme `wall.delete` ; une pièce encore fermée par ses murs est refusée (`invalid_input`) ; une pièce ouverte, dont les murs ont disparu, se retire avec son calepinage, et son plancher devient libre
 - Erreurs : `object_not_found`, `layer_locked`, `invalid_input`
 - Story : S24.17
 
