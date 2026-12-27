@@ -250,6 +250,7 @@ pub struct Snapshot {
     history: Arc<History>,
     path: Option<String>,
     revision: u64,
+    saved_revision: u64,
     taken_ms: i64,
     /// Une récupération déjà présente ne vient pas de ce document mais d'une session précédente.
     foreign: bool,
@@ -280,6 +281,7 @@ pub fn due(ws: &Workspace) -> Vec<Snapshot> {
             history: d.history.clone(),
             path: d.path.clone(),
             revision: d.save_state.revision,
+            saved_revision: d.save_state.saved_revision,
             taken_ms,
             foreign: !d.save_state.owns_recovery,
             env: ws.shared_env(),
@@ -321,12 +323,14 @@ impl Snapshot {
     }
 
     /// Note l'écriture dans le document. Enregistré ou fermé pendant ce temps, il n'a plus besoin
-    /// de récupération : elle est retirée.
+    /// de cette récupération, plus ancienne que son fichier : elle est retirée. Modifié de nouveau
+    /// après l'enregistrement, il en aura une autre à l'intervalle suivant.
     pub fn finish(&self, ws: &mut Workspace) {
-        let id = self.project.id;
+        let mut current = false;
         if let Some(d) = ws.docs.get_mut(&self.doc) {
             let s = &mut d.save_state;
-            if s.modified() {
+            if s.modified() && s.saved_revision == self.saved_revision {
+                current = true;
                 s.recovered_revision = self.revision;
                 s.owns_recovery = true;
                 // Modifié pendant l'écriture : l'intervalle suivant court depuis l'instantané.
@@ -335,12 +339,14 @@ impl Snapshot {
                 }
             }
         }
-        if !ws
-            .docs
-            .values()
-            .any(|d| d.project.id == id && d.save_state.modified())
-        {
-            forget_recovery(ws, id);
+        if !current {
+            forget_recovery(ws, self.project.id);
+            // Autre document ouvert du même projet : sa copie est partie aussi, il la refait.
+            for d in ws.docs.values_mut() {
+                if d.project.id == self.project.id && d.save_state.modified() {
+                    d.save_state.recovered_revision = d.save_state.saved_revision;
+                }
+            }
         }
     }
 }

@@ -1386,6 +1386,13 @@ fn s01_7_echec_affiche_puis_efface() {
     let text = d.status().autosave_warning.unwrap();
     assert!(text.starts_with("La sauvegarde de récupération"), "{text}");
     add_wall(&mut d);
+    // Une opération qui dure ne fait pas croire que l'écriture a réussi.
+    {
+        let ws = d.shared_workspace();
+        let _busy = ws.lock().unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(2500));
+    }
+    assert!(d.status().autosave_warning.is_some());
     std::fs::remove_file(&projects).unwrap();
     wait_for("avertissement parti", || {
         d.status().autosave_warning.is_none()

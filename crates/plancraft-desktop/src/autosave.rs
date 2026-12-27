@@ -49,13 +49,17 @@ impl Desktop {
                 if pause.is_some_and(|until| Instant::now() < until) {
                     continue;
                 }
-                let failed = tick(&workspace);
+                let shown = || failure.lock().unwrap_or_else(|e| e.into_inner());
+                let before = shown().clone();
+                // Rien d'essayé : l'avertissement affiché reste vrai.
+                let Some(after) = tick(&workspace, before.as_ref()) else {
+                    continue;
+                };
                 // Stockage indisponible : nouvel essai après un intervalle.
-                pause = failed.as_ref().map(|(_, wait)| Instant::now() + *wait);
-                let failed = failed.map(|(w, _)| w);
-                let mut shown = failure.lock().unwrap_or_else(|e| e.into_inner());
-                if *shown != failed {
-                    *shown = failed;
+                pause = after.as_ref().map(|(_, wait)| Instant::now() + *wait);
+                let after = after.map(|(w, _)| w);
+                if before != after {
+                    *shown() = after;
                     changed.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                 }
             }
@@ -75,23 +79,33 @@ impl Desktop {
     }
 }
 
-/// Un pas : rend l'échec d'écriture et l'attente avant de réessayer. Une commande en cours
-/// (espace de travail pris) remet le travail au pas suivant.
-fn tick(workspace: &Mutex<Workspace>) -> Option<(Warning, Duration)> {
-    let (due, interval) = match workspace.try_lock() {
-        Ok(ws) => (autosave::due(&ws), ws.autosave.interval_s),
-        Err(TryLockError::Poisoned(e)) => {
-            let ws = e.into_inner();
-            (autosave::due(&ws), ws.autosave.interval_s)
-        }
+/// Un pas : rend l'échec d'écriture et l'attente avant de réessayer, ou `None` si rien n'a été
+/// essayé. Une commande en cours (espace de travail pris) remet le travail au pas suivant.
+/// `shown` : échec affiché, oublié quand son projet n'a plus rien à écrire.
+fn tick(
+    workspace: &Mutex<Workspace>,
+    shown: Option<&Warning>,
+) -> Option<Option<(Warning, Duration)>> {
+    let ws = match workspace.try_lock() {
+        Ok(ws) => ws,
+        Err(TryLockError::Poisoned(e)) => e.into_inner(),
         Err(TryLockError::WouldBlock) => return None,
     };
+    let due = autosave::due(&ws);
+    if due.is_empty() {
+        let waiting = shown
+            .and_then(|w| ws.doc(w.params.get("doc")?.as_str()?).ok())
+            .is_some_and(|d| d.save_state.modified());
+        return (!waiting).then_some(None);
+    }
+    let interval = Duration::from_secs(ws.autosave.interval_s.into());
+    drop(ws);
     let mut failed = None;
     for snapshot in due {
         match snapshot.write() {
             Ok(()) => snapshot.finish(&mut workspace.lock().unwrap_or_else(|e| e.into_inner())),
-            Err(w) => failed = Some((w, Duration::from_secs(interval.into()))),
+            Err(w) => failed = Some((w, interval)),
         }
     }
-    failed
+    Some(failed)
 }

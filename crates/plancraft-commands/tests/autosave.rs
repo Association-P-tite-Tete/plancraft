@@ -243,6 +243,23 @@ fn ecriture_hors_de_l_espace_de_travail() {
     snapshot.finish(&mut t.ws);
     assert!(recovery_keys(&t.env).is_empty());
     assert!(due(&t.ws).is_empty());
+    // Enregistré puis modifié pendant l'écriture : la copie est plus ancienne que le fichier, elle
+    // part ; l'intervalle suivant en écrit une à jour.
+    t.modify(&doc, 4);
+    t.env.advance(10_000);
+    let snapshot = due(&t.ws).remove(0);
+    t.run(
+        "project.save",
+        json!({"doc": doc, "path": "maison.plancraft"}),
+    );
+    t.modify(&doc, 5);
+    snapshot.write().unwrap();
+    snapshot.finish(&mut t.ws);
+    assert!(recovery_keys(&t.env).is_empty());
+    t.env.advance(9_999);
+    assert!(due(&t.ws).is_empty());
+    t.env.advance(1);
+    assert_eq!(t.tick()["written"], json!([doc]));
     // Fermé pendant l'écriture : de même.
     t.modify(&doc, 3);
     t.env.advance(10_000);
