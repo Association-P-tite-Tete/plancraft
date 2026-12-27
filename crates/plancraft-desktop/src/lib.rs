@@ -137,6 +137,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "defect-kind-",
     "kitchen-appliance-kind-",
     "kitchen-cabinet-kind-",
+    "schedule-category-",
     "finding-",
     "profile-",
     "checks-",
@@ -1514,7 +1515,7 @@ impl Desktop {
         Some(gesture::HostHit {
             id,
             offset: t.clamp(0.0, len),
-            face: None,
+            face: Some(gesture::wall_face(w, &d.project.wall_types, world)),
         })
     }
 
@@ -2552,6 +2553,7 @@ impl Desktop {
             Tool::Gesture(t) => Some(t.hint().to_owned()),
             Tool::Link(_) => Some("gesture-hint-elec-link".to_owned()),
             Tool::Annotate(t) => Some(t.hint().to_owned()),
+            Tool::Apply(t) => self.apply_hint(t.command).map(str::to_owned),
             _ => None,
         };
         let defaults = self.wall_defaults(at.command.as_deref());
@@ -2694,6 +2696,31 @@ impl Desktop {
             .unwrap_or_default()
             .iter()
             .any(|r| r == "center" || r == "point")
+    }
+
+    /// L'outil agit sur la sélection : un clic la remplace, Maj+clic y ajoute un objet.
+    pub(crate) fn applies_to_selection(&self) -> bool {
+        matches!(&self.tool, Tool::Apply(t)
+            if t.command != renovation::DEMOLISH && !self.needs_point(t.command))
+    }
+
+    /// Indication d'un outil qui agit sur la sélection : un objet à cliquer, ou plusieurs.
+    fn apply_hint(&self, command: &str) -> Option<&'static str> {
+        let schema = self.registry.input_schema(command).ok()?;
+        let required = schema["required"].as_array()?;
+        let asks = |suffix: &str| {
+            required
+                .iter()
+                .filter_map(Value::as_str)
+                .any(|n| n.ends_with(suffix) && !matches!(n, "level_id" | "view_id"))
+        };
+        if command == renovation::DEMOLISH {
+            return None;
+        }
+        if asks("_ids") {
+            return Some("gesture-hint-apply-many");
+        }
+        asks("_id").then_some("gesture-hint-apply")
     }
 
     /// Exécute l'outil actif sans point (touche Entrée ou bouton Appliquer de la barre).
@@ -2908,17 +2935,28 @@ impl Desktop {
                     ));
                 }
                 None => {
-                    let cat = name.trim_end_matches("_ids").trim_end_matches("_id");
-                    let object = i18n::translate(
-                        &self.lang,
-                        &format!("inspector-category-{cat}"),
-                        &Default::default(),
-                    );
-                    return Err(self.ui_error(
-                        "selection_required",
-                        "commandbar-needs-object",
-                        json!({ "object": object }),
-                    ));
+                    let id = name.strip_suffix("_ids").or(name.strip_suffix("_id"));
+                    return Err(match id {
+                        Some(cat) => self.ui_error(
+                            "selection_required",
+                            "commandbar-needs-object",
+                            json!({ "object": commandbar::object_name(cat, &self.lang) }),
+                        ),
+                        None => {
+                            let about = schema["properties"][name]["description"].as_str();
+                            let field = commandbar::field_name(
+                                t.command,
+                                name,
+                                about.unwrap_or(name),
+                                &self.lang,
+                            );
+                            self.ui_error(
+                                "invalid_input",
+                                "commandbar-needs-field",
+                                json!({ "field": field }),
+                            )
+                        }
+                    });
                 }
             }
         }
@@ -4256,6 +4294,7 @@ impl Desktop {
         }
         fields.retain(|f| {
             plancraft_commands::roof_opening::applies(command, &f.name, &object["properties"])
+                && inspector::settable(command, &f.name, &object["properties"])
         });
         let (fields, hidden): (Vec<_>, Vec<_>) = fields.into_iter().partition(|f| {
             plancraft_commands::mode::shows(

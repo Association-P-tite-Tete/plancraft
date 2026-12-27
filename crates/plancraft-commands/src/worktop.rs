@@ -1138,10 +1138,13 @@ pub struct CutoutInput {
     pub kind: CutoutKind,
     /// Centre de la découpe en mm du niveau.
     pub center: [f64; 2],
-    /// Largeur le long du plan, en mm.
-    pub width: f64,
-    /// Profondeur en travers du plan, en mm.
-    pub depth: f64,
+    /// Largeur le long du plan, en mm ; sans valeur, celle du type, réduite pour tenir dans le
+    /// plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<f64>,
+    /// Profondeur en travers du plan, en mm ; sans valeur, comme la largeur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub depth: Option<f64>,
     /// Orientation ; par défaut celle du meuble sous le centre.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rotation_deg: Option<f64>,
@@ -1153,6 +1156,9 @@ pub struct CutoutInput {
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct CutoutOutput {
     pub cutout_id: ProjectId,
+    /// Taille percée, en mm.
+    pub width: f64,
+    pub depth: f64,
     /// Coins de la découpe en mm du niveau.
     pub polygon: Vec<[f64; 2]>,
     /// `cutout_too_close_to_edge` si la découpe est plus près du bord que le minimum réglé.
@@ -1182,8 +1188,8 @@ impl Mutation<Workspace> for CutoutAdd {
         if !input.center.iter().all(|v| v.is_finite()) {
             return Err(invalid(Self::NAME, "/center"));
         }
-        finite_min(Self::NAME, Some(input.width), 0.0, true, "/width")?;
-        finite_min(Self::NAME, Some(input.depth), 0.0, true, "/depth")?;
+        finite_min(Self::NAME, input.width, 0.0, true, "/width")?;
+        finite_min(Self::NAME, input.depth, 0.0, true, "/depth")?;
         if input.rotation_deg.is_some_and(|r| !r.is_finite()) {
             return Err(invalid(Self::NAME, "/rotation_deg"));
         }
@@ -1196,6 +1202,14 @@ impl Mutation<Workspace> for CutoutAdd {
         }
         let level_id = p.levels[li].id;
         let before = p.levels[li].worktops.clone();
+        let [width, depth] = fit_cutout(
+            &p.levels[li],
+            &p.wall_types,
+            wi,
+            (input.center, input.rotation_deg),
+            [input.width, input.depth],
+            cutout_size(input.kind),
+        );
         let (polygon, warnings) = add_cutout(
             p,
             (li, wi),
@@ -1203,8 +1217,8 @@ impl Mutation<Workspace> for CutoutAdd {
                 id,
                 kind: input.kind,
                 center: input.center,
-                width: input.width,
-                depth: input.depth,
+                width,
+                depth,
                 rotation_deg: 0.0,
             },
             input.rotation_deg,
@@ -1212,6 +1226,8 @@ impl Mutation<Workspace> for CutoutAdd {
         Ok(Done {
             output: CutoutOutput {
                 cutout_id: id,
+                width,
+                depth,
                 polygon,
                 warnings,
             },
@@ -1222,8 +1238,88 @@ impl Mutation<Workspace> for CutoutAdd {
     fn recorded_input(&self, input: &Value, output: &CutoutOutput) -> Value {
         let mut v = input.clone();
         v["cutout_id"] = Value::String(output.cutout_id.to_string());
+        v["width"] = output.width.into();
+        v["depth"] = output.depth.into();
         v
     }
+}
+
+/// Taille courante d'une découpe : celle de l'appareil du catalogue, 500 × 400 mm sinon.
+fn cutout_size(kind: CutoutKind) -> [f64; 2] {
+    use plancraft_model::ApplianceKind::{Hob, Sink};
+    let appliance = match kind {
+        CutoutKind::Sink => Some(Sink),
+        CutoutKind::Hob => Some(Hob),
+        CutoutKind::Other => None,
+    };
+    appliance
+        .and_then(|k| crate::appliance::entry(k).cutout)
+        .unwrap_or([500.0, 400.0])
+}
+
+/// Taille d'une découpe centrée en `at` sur le plan `wi` : les mesures `given` telles quelles, les
+/// autres au plus `usual`, réduites pour garder la distance minimale au bord. Trop peu de place :
+/// la taille courante, que [`add_cutout`] refuse.
+pub(crate) fn fit_cutout(
+    level: &Level,
+    types: &[WallType],
+    wi: usize,
+    (center, rotation): ([f64; 2], Option<f64>),
+    given: [Option<f64>; 2],
+    usual: [f64; 2],
+) -> [f64; 2] {
+    /// Pas de réduction et plus petite découpe utile, en mm.
+    const STEP: f64 = 10.0;
+    const LEAST: f64 = 200.0;
+    let size = [0, 1].map(|i| given[i].unwrap_or(usual[i]));
+    let w = &level.worktops[wi];
+    let outline = geometry(level, types, w).outline;
+    let edge = min_cutout_edge(w);
+    let rotation_deg = rotation.unwrap_or_else(|| rotation_at(level, w, center));
+    let holds = |[width, depth]: [f64; 2]| {
+        let rect = cutout_rect(&Cutout {
+            id: ProjectId::nil(),
+            kind: CutoutKind::Other,
+            center,
+            width: width + 2.0 * edge,
+            depth: depth + 2.0 * edge,
+            rotation_deg,
+        });
+        area(&difference(&ring_region(&rect), &outline)) <= 1.0
+    };
+    let largest = |i: usize, other: f64| {
+        let mut v = size[i];
+        while given[i].is_none() && v >= LEAST {
+            if holds(if i == 0 { [v, other] } else { [other, v] }) {
+                return Some(v);
+            }
+            v -= STEP;
+        }
+        given[i]
+    };
+    let depth = largest(1, given[0].unwrap_or(LEAST.min(size[0])));
+    match depth.and_then(|d| largest(0, d).map(|v| [v, d])) {
+        Some(fitted) => fitted,
+        None => size,
+    }
+}
+
+/// Orientation du plan `w` sous `center` : celle du meuble couvert à cet endroit, sinon du plus
+/// proche.
+fn rotation_at(level: &Level, w: &Worktop, center: Point) -> f64 {
+    let cabs = covered(level, w);
+    cabs.iter()
+        .find(|k| {
+            let q = local(k, center);
+            q[0].abs() <= k.width / 2.0
+                && q[1] >= -k.depth / 2.0
+                && q[1] <= k.depth / 2.0 + w.front_overhang
+        })
+        .or_else(|| {
+            cabs.iter()
+                .min_by(|a, b| len(sub(a.point, center)).total_cmp(&len(sub(b.point, center))))
+        })
+        .map_or(0.0, |k| k.rotation_deg)
 }
 
 /// Perce le plan `wi` du niveau `li` de la découpe `c` (orientation `rotation`, sinon celle du
@@ -1237,22 +1333,7 @@ pub(crate) fn add_cutout(
 ) -> Result<(Vec<[f64; 2]>, Vec<WorktopWarning>), CommandError> {
     let level = &p.levels[li];
     let w = &level.worktops[wi];
-    c.rotation_deg = rotation.unwrap_or_else(|| {
-        let cabs = covered(level, w);
-        cabs.iter()
-            .find(|k| {
-                let q = local(k, c.center);
-                q[0].abs() <= k.width / 2.0
-                    && q[1] >= -k.depth / 2.0
-                    && q[1] <= k.depth / 2.0 + w.front_overhang
-            })
-            .or_else(|| {
-                cabs.iter().min_by(|a, b| {
-                    len(sub(a.point, c.center)).total_cmp(&len(sub(b.point, c.center)))
-                })
-            })
-            .map_or(0.0, |k| k.rotation_deg)
-    });
+    c.rotation_deg = rotation.unwrap_or_else(|| rotation_at(level, w, c.center));
     let outline = geometry(level, &p.wall_types, w).outline;
     if area(&difference(&ring_region(&cutout_rect(&c)), &outline)) > 1.0 {
         return Err(CommandError::new("cutout_outside_worktop")

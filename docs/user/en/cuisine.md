@@ -4,33 +4,40 @@ help_id: guide.kitchen
 order: 13
 ---
 
-Line up the base units against a wall, cover them with a worktop, then place the hob.
+Line up the base units against a wall, cover them with a worktop, then place the sink and the appliances.
 
-## Place base units
+## Place the units
 
 1. Open **{{t:trade-kitchen-bath}}** and choose **{{t:tool-cabinet}}**.
-2. Click near a wall: a 60 cm unit backs onto it.
-3. Click beside it for the next one: it sticks to the first.
+2. In the bottom bar, choose the type (base, wall, tall) and the width.
+3. Click near a wall: the unit backs onto it.
+4. Click beside it for the next one: it sticks to the first.
+
+To change a unit, click it with the Select tool: its type and sizes are set in
+**{{t:panel-inspector-name}}**.
 
 ![Kitchen](/guide/captures/en/cuisine.png)
 
 ## Worktop
 
 1. Choose **{{t:tool-worktop}}**.
-2. Click a base unit, then press Enter: the worktop covers it.
+2. Click the first base unit, then the others while holding Shift.
+3. Click **{{t:commandbar-apply}}**: a single worktop covers them.
 
-## Hob
+## Sink, hob, oven and fridge
 
-Choose **{{t:tool-kitchen}}** and click where you want it.
+1. Choose **{{t:tool-kitchen}}**.
+2. In the bottom bar, choose the type of appliance.
+3. Click where you want it.
+
+The hob and the sink cut the worktop, in the middle of the unit you click. The oven and the
+dishwasher go into the unit. The fridge backs onto the wall.
 
 ## What goes through the assistant
 
 Some settings have no button yet: an [assistant](assistant.md) does them for you.
 
-- One worktop over several units: `kitchen.worktop.create`.
-- Wall units, tall units and other widths: `kitchen.cabinet.place`, `kitchen.cabinet.update`, or a
-  whole row with `kitchen.run.create`.
-- The oven, the fridge, the dishwasher: `kitchen.appliance.place`.
+- A whole row of units placed at once: `kitchen.run.create`.
 - Checking clearances and distances: `kitchen.check`.
 - Dimensioned wall elevations: `kitchen.elevations`.
 

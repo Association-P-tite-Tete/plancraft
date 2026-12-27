@@ -4,33 +4,40 @@ help_id: guide.kitchen
 order: 13
 ---
 
-Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez la plaque.
+Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez l'évier et les appareils.
 
-## Poser les meubles bas
+## Poser les meubles
 
 1. Ouvrez **{{t:trade-kitchen-bath}}** et choisissez **{{t:tool-cabinet}}**.
-2. Cliquez près d'un mur : un meuble de 60 cm s'y adosse.
-3. Cliquez à côté pour le suivant : il se colle au premier.
+2. Dans la barre du bas, choisissez le type (bas, haut, colonne) et la largeur.
+3. Cliquez près d'un mur : le meuble s'y adosse.
+4. Cliquez à côté pour le suivant : il se colle au premier.
+
+Pour changer un meuble posé, cliquez-le avec l'outil Sélection : son type et ses mesures se règlent dans
+**{{t:panel-inspector-name}}**.
 
 ![Cuisine](/guide/captures/fr/cuisine.png)
 
 ## Plan de travail
 
 1. Choisissez **{{t:tool-worktop}}**.
-2. Cliquez un meuble bas, puis appuyez sur Entrée : le plan de travail le couvre.
+2. Cliquez le premier meuble bas, puis les autres en tenant Maj.
+3. Cliquez **{{t:commandbar-apply}}** : un seul plan de travail les couvre.
 
-## Plaque de cuisson
+## Évier, plaque, four et réfrigérateur
 
-Choisissez **{{t:tool-kitchen}}** et cliquez à l'endroit voulu.
+1. Choisissez **{{t:tool-kitchen}}**.
+2. Dans la barre du bas, choisissez le type d'appareil.
+3. Cliquez à l'endroit voulu.
+
+La plaque et l'évier percent le plan de travail, au milieu du meuble cliqué. Le four et le
+lave-vaisselle entrent dans le meuble. Le réfrigérateur se met dos au mur.
 
 ## Ce qui passe par l'assistant
 
 Certains réglages n'ont pas encore de bouton : un [assistant](assistant.md) les fait pour vous.
 
-- Un plan de travail continu sur plusieurs meubles : `kitchen.worktop.create`.
-- Les meubles hauts, les colonnes et les autres largeurs : `kitchen.cabinet.place`,
-  `kitchen.cabinet.update`, ou une rangée entière avec `kitchen.run.create`.
-- Le four, le réfrigérateur, le lave-vaisselle : `kitchen.appliance.place`.
+- Une rangée de meubles posée d'un coup : `kitchen.run.create`.
 - Le contrôle des passages et des distances : `kitchen.check`.
 - Les élévations cotées des murs : `kitchen.elevations`.
 

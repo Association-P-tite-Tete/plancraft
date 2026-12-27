@@ -43,14 +43,13 @@ Le garde-corps suit la ligne cliquée (`railing.create`). Le coffrage habille un
 
 ## Doublage d'un mur
 
-Le doublage ajoute de l'isolant et une plaque sur une face de mur. Il demande l'application de
-bureau, car ses réglages se font dans la barre sous la vue.
+Le doublage ajoute de l'isolant et une plaque sur une face de mur.
 
-1. Choisissez **{{t:tool-lining}}** et cliquez le mur à doubler.
-2. Dans la barre, remplissez le mode de pose, la face du mur, l'épaisseur d'isolant et l'épaisseur
-   de la plaque. La barre défile si elle est plus large que la fenêtre.
-3. Cliquez **{{t:commandbar-apply}}** (`lining.create`).
+1. Choisissez **{{t:tool-lining}}**.
+2. Dans la barre sous la vue, réglez au besoin le mode de pose, l'isolant (10 cm au départ) et la
+   plaque.
+3. Cliquez le mur, du côté de la face à doubler (`lining.create`).
 
-Les quatre valeurs sont nécessaires. La surface de la pièce se réduit de l'épaisseur du doublage.
+La surface de la pièce se réduit de l'épaisseur du doublage.
 
 Voir aussi : [murs](murs.md), [toiture](toiture.md).

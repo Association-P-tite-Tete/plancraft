@@ -1,6 +1,9 @@
 # Tool gestures in the plan view (S24.1).
 gesture-hint-point = Click to place
 gesture-hint-host = Choose a wall
+gesture-hint-side = Click the wall face to line
+gesture-hint-apply = Click the object, then Apply
+gesture-hint-apply-many = Click the objects one by one with Shift, then Apply
 gesture-hint-next = Next point
 gesture-hint-close = Close the outline
 gesture-host-missing = Click a host object to place this tool.

@@ -371,6 +371,11 @@ pub struct PlaceInput {
     /// Centre de l'emprise en mm du niveau (pose libre, ou sur le plan de travail).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub point: Option<[f64; 2]>,
+    /// Avec `level_id` et `point` : l'appareil prend sa place à cet endroit. Une plaque ou un évier
+    /// se pose sur le plan de travail et le perce, un four ou un lave-vaisselle entre dans le
+    /// meuble, un réfrigérateur s'adosse au mur proche.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub attach: bool,
     /// Orientation en pose libre (0 : le devant regarde vers +y).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rotation_deg: Option<f64>,
@@ -415,6 +420,7 @@ impl CommandInfo for AppliancePlace {
         "cabinet_not_found",
         "worktop_not_found",
         "host_too_small",
+        "worktop_required",
         "cutout_outside_worktop",
         "invalid_input",
     ];
@@ -459,6 +465,90 @@ fn default_center(
     })
 }
 
+/// Le plan de travail `w` couvre le point `q`.
+fn over(level: &Level, types: &[plancraft_model::WallType], w: &Worktop, q: Point) -> bool {
+    use plancraft_geom::slabs::{area, difference, ring_region};
+    let dot =
+        [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]].map(|d| [q[0] + d[0], q[1] + d[1]]);
+    let outline = crate::worktop::geometry(level, types, w).outline;
+    area(&difference(&ring_region(&dot), &outline)) <= 0.5
+}
+
+/// `attach` : place d'un appareil visé au point `point` du niveau `level_id`. Rend l'entrée avec
+/// son hôte, ou l'orientation contre le mur proche en pose libre.
+fn attached(p: &Project, mut input: PlaceInput) -> Result<PlaceInput, CommandError> {
+    let (Some(lid), Some(q)) = (input.level_id, input.point) else {
+        return Err(invalid(AppliancePlace::NAME, "/attach"));
+    };
+    let level = p
+        .levels
+        .iter()
+        .find(|l| l.id == lid)
+        .ok_or_else(|| level_not_found(lid))?;
+    let e = entry(input.kind);
+    match e.mount {
+        Mount::Worktop => {
+            let (wi, w) = level
+                .worktops
+                .iter()
+                .enumerate()
+                .find(|(_, w)| over(level, &p.wall_types, w, q))
+                .ok_or_else(|| CommandError::new("worktop_required").at("/point"))?;
+            input.level_id = None;
+            input.worktop_id = Some(w.id);
+            let Some(cut) = e.cutout else {
+                return Ok(input);
+            };
+            // Centré sur le meuble visé, sauf si une autre découpe est déjà là.
+            let host = covered(level, w).into_iter().find(|c| {
+                c.kind != CabinetKind::Filler && crate::worktop::inside(c, q, w.front_overhang)
+            });
+            let center = host
+                .map(|c| to_level(c, [0.0, w.front_overhang / 2.0]))
+                .filter(|c| !w.cutouts.iter().any(|o| dist(o.center, *c) < o.width / 2.0))
+                .unwrap_or(q);
+            input.point = Some(center);
+            if input.width.is_none() {
+                let size = crate::worktop::fit_cutout(
+                    level,
+                    &p.wall_types,
+                    wi,
+                    (center, input.rotation_deg),
+                    [None, input.depth.map(|d| cut[1] * d / e.depth)],
+                    cut,
+                );
+                input.width = Some(size[0] * e.width / cut[0]);
+                input.depth.get_or_insert(size[1] * e.depth / cut[1]);
+            }
+        }
+        Mount::Cabinet => {
+            // Meuble bas ou colonne avant le meuble haut qui le surplombe.
+            let host = level
+                .cabinets
+                .iter()
+                .filter(|c| c.kind != CabinetKind::Filler && crate::worktop::inside(c, q, TOUCH))
+                .min_by(|a, b| a.elevation.total_cmp(&b.elevation));
+            if let Some(c) = host {
+                input.level_id = None;
+                input.point = None;
+                input.host_cabinet_id = Some(c.id);
+            }
+        }
+        Mount::Free => {}
+    }
+    if input.level_id.is_some() && input.rotation_deg.is_none() {
+        let size = [
+            input.width.unwrap_or(e.width),
+            input.depth.unwrap_or(e.depth),
+        ];
+        if let Some((_, center, r)) = crate::object::attach(level, &p.wall_types, q, size, None) {
+            input.point = Some(center);
+            input.rotation_deg = Some(r);
+        }
+    }
+    Ok(input)
+}
+
 impl Mutation<Workspace> for AppliancePlace {
     fn run(
         &self,
@@ -477,6 +567,10 @@ impl Mutation<Workspace> for AppliancePlace {
         {
             return Err(invalid(Self::NAME, "/point"));
         }
+        let input = match input.attach {
+            true => attached(&ws.doc(&input.doc)?.project, input)?,
+            false => input,
+        };
         let hosts = [
             input.host_cabinet_id.is_some(),
             input.worktop_id.is_some(),

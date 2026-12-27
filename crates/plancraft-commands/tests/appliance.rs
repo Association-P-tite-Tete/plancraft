@@ -333,3 +333,84 @@ fn controles() {
         .unwrap_err();
     assert_eq!(e.code, "appliance_not_found");
 }
+
+/// #610 : `attach` place l'appareil visé d'un clic. Une plaque perce le plan au milieu du meuble,
+/// un évier prend la largeur disponible, un four entre dans le meuble bas, un réfrigérateur
+/// s'adosse au mur ; rejoué, l'historique rend le même projet.
+#[test]
+fn t610_appareils_a_leur_place() {
+    let mut t = T::new();
+    let base = t.on_wall(0, "base", 600.0, 100.0);
+    t.on_wall(0, "wall", 600.0, 100.0);
+    let l0 = t.l0.clone();
+    let at = |kind: &str, point: [f64; 2]| json!({"kind": kind, "level_id": l0, "point": point, "attach": true});
+    let e = t.place(at("hob", [300.0, 300.0])).unwrap_err();
+    assert_eq!(e.code, "worktop_required");
+    let top = t.run("kitchen.worktop.create", json!({"cabinet_ids": [base]}))["worktop_id"].clone();
+
+    // Un seul meuble de 60 : l'évier de 80 se réduit, à 5 cm des bords.
+    let out = t.place(at("sink", [250.0, 200.0])).unwrap();
+    assert_eq!(out["point"][0], 300.0, "centré sur le meuble : {out}");
+    assert_eq!(out["warnings"], json!([]), "{out}");
+    let cut = t.ws.docs[&t.doc].project.levels[0].worktops[0].cutouts[0].clone();
+    assert!((cut.width - 500.0).abs() < 1e-6, "{}", cut.width);
+    t.run("history.undo", json!({}));
+    assert!(t.appliances().is_empty());
+
+    t.place(at("hob", [250.0, 200.0])).unwrap();
+    t.place(at("oven", [250.0, 200.0])).unwrap();
+    t.place(at("fridge", [1500.0, 500.0])).unwrap();
+    let all = t.appliances();
+    assert_eq!(all[0]["worktop_id"], top);
+    assert!(all[0]["cutout_id"].is_string(), "{all:?}");
+    assert_eq!(
+        all[1]["host_cabinet_id"], base,
+        "meuble bas, pas le meuble haut"
+    );
+    assert_eq!(all[2]["point"], json!([1500.0, 325.0]), "dos au mur");
+    let before = serde_json::to_value(&t.ws.docs[&t.doc].project).unwrap();
+    for _ in 0..3 {
+        t.run("history.undo", json!({}));
+    }
+    for _ in 0..3 {
+        t.run("history.redo", json!({}));
+    }
+    let after = serde_json::to_value(&t.ws.docs[&t.doc].project).unwrap();
+    assert_eq!(before, after);
+}
+
+/// #610 : découpe sans mesures, réduite au plan ; une mesure donnée est gardée, et une découpe qui
+/// ne tient pas est refusée sans identifiant dans le message.
+#[test]
+fn t610_decoupe_a_la_largeur_disponible() {
+    let mut t = T::new();
+    let base = t.on_wall(0, "base", 600.0, 100.0);
+    let top = t.run("kitchen.worktop.create", json!({"cabinet_ids": [base]}))["worktop_id"].clone();
+    let add = |extra: Value| {
+        let mut v = json!({"worktop_id": top, "kind": "sink", "center": [300.0, 310.0]});
+        v.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        v
+    };
+    let out = t.run("kitchen.cutout.add", add(json!({})));
+    assert_eq!(
+        (&out["width"], &out["depth"]),
+        (&json!(500.0), &json!(480.0)),
+        "{out}"
+    );
+    assert_eq!(out["warnings"], json!([]));
+    t.run("history.undo", json!({}));
+    let out = t.run("kitchen.cutout.add", add(json!({"width": 300.0})));
+    assert_eq!(out["width"], 300.0);
+    t.run("history.undo", json!({}));
+    let e = t
+        .exec("kitchen.cutout.add", add(json!({"width": 800.0})))
+        .unwrap_err();
+    assert_eq!(e.code, "cutout_outside_worktop");
+    let text = plancraft_commands::i18n::translate("fr", &e.message_key, &e.params);
+    assert_eq!(text, "La découpe sort du plan de travail.");
+    assert!(t
+        .exec("kitchen.cutout.add", add(json!({"center": [595.0, 310.0]})))
+        .is_err());
+}

@@ -27,3 +27,4 @@ commandbar-apply-hint = Sélectionnez puis appliquez (Entrée)
 commandbar-place-hint = Cliquez dans la vue pour poser
 commandbar-needs-point = Cliquez dans la vue à l'endroit voulu.
 commandbar-needs-object = Sélectionnez d'abord : { $object }.
+commandbar-needs-field = Renseignez d'abord : { $field }.

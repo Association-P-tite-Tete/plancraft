@@ -44,9 +44,12 @@
         "x-plancraft-mode": "simple"
       },
       "depth": {
-        "description": "Profondeur en travers du plan, en mm.",
+        "description": "Profondeur en travers du plan, en mm ; sans valeur, comme la largeur.",
         "format": "double",
-        "type": "number",
+        "type": [
+          "number",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       },
       "doc": {
@@ -68,9 +71,12 @@
         "x-plancraft-mode": "simple"
       },
       "width": {
-        "description": "Largeur le long du plan, en mm.",
+        "description": "Largeur le long du plan, en mm ; sans valeur, celle du type, réduite pour tenir dans le\nplan.",
         "format": "double",
-        "type": "number",
+        "type": [
+          "number",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       },
       "worktop_id": {
@@ -83,9 +89,7 @@
       "doc",
       "worktop_id",
       "kind",
-      "center",
-      "width",
-      "depth"
+      "center"
     ],
     "title": "CutoutInput",
     "type": "object",
@@ -158,6 +162,10 @@
         "format": "uuid",
         "type": "string"
       },
+      "depth": {
+        "format": "double",
+        "type": "number"
+      },
       "polygon": {
         "description": "Coins de la découpe en mm du niveau.",
         "items": {
@@ -177,10 +185,17 @@
           "$ref": "#/$defs/WorktopWarning"
         },
         "type": "array"
+      },
+      "width": {
+        "description": "Taille percée, en mm.",
+        "format": "double",
+        "type": "number"
       }
     },
     "required": [
       "cutout_id",
+      "width",
+      "depth",
       "polygon",
       "warnings"
     ],

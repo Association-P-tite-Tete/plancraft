@@ -321,7 +321,9 @@ pub fn level_objects(p: &Project, level: &Level) -> Vec<ObjectRef> {
     }
     // Meubles de cuisine (S10.1) : type, largeur, hauteur, profondeur.
     for c in &level.cabinets {
-        let full = serde_json::to_value(c).unwrap_or_default();
+        let mut full = serde_json::to_value(c).unwrap_or_default();
+        // Nom du champ de `kitchen.cabinet.update`.
+        full["width_mm"] = json!(c.width);
         let summary = props(&full, &["kind", "width", "height", "depth", "elevation"]);
         out.push(ObjectRef {
             id: c.id,
@@ -334,7 +336,11 @@ pub fn level_objects(p: &Project, level: &Level) -> Vec<ObjectRef> {
     }
     // Plans de travail (S10.2) : épaisseur, matériau, nombre de meubles couverts.
     for w in &level.worktops {
-        let full = serde_json::to_value(w).unwrap_or_default();
+        let mut full = serde_json::to_value(w).unwrap_or_default();
+        // Noms des champs de `kitchen.worktop.update`.
+        full["thickness_mm"] = json!(w.thickness);
+        full["max_length_mm"] = json!(crate::worktop::max_length(w));
+        full["min_cutout_edge_mm"] = json!(crate::worktop::min_cutout_edge(w));
         let summary = props(&full, &["thickness", "material_id", "front_overhang"]);
         let outline = crate::worktop::geometry(level, &p.wall_types, w).outline;
         let pts: Vec<[f64; 2]> = outline.into_iter().flatten().collect();
