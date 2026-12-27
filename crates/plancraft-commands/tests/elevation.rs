@@ -155,6 +155,98 @@ fn req02_quatre_facades() {
         .is_empty());
 }
 
+/// #605 : la façade se désigne par un mur ou par une direction, pas les deux, et l'un des deux.
+#[test]
+fn t605_facade_par_un_mur_ou_une_direction() {
+    let mut t = T::new();
+    // Mur sud, tracé vers l'est : la façade regarde vers le sud, dehors.
+    let v = t.ok(
+        "elevation.create",
+        json!({"kind": "facade", "wall_id": t.walls[0]}),
+    );
+    assert_eq!(t.drawing(&v["view_ids"][0])["name"], "Façade sud");
+    for (input, path) in [
+        (
+            json!({"kind": "facade", "wall_id": t.walls[0], "direction": "north"}),
+            "/wall_id",
+        ),
+        (json!({"kind": "facade"}), "/direction"),
+        (
+            json!({"kind": "facade", "wall_id": t.walls[0], "room_id": t.walls[1]}),
+            "/room_id",
+        ),
+        (
+            json!({"kind": "facade", "wall_id": t.walls[0], "wall_offset": 1000}),
+            "/wall_offset",
+        ),
+    ] {
+        let e = t.run("elevation.create", input).unwrap_err();
+        assert_eq!(e.code, "invalid_input");
+        assert_eq!(e.message_key, "error-facade-target");
+        assert_eq!(e.path, path);
+    }
+}
+
+/// #605 : ni un garage en face, ni l'aile d'en face ne retournent la façade.
+#[test]
+fn t605_facade_vers_le_dehors_malgre_les_murs_d_en_face() {
+    let mut t = T::new();
+    let level = t.ws.docs[&t.doc].project.levels[0].id.to_string();
+    let facade = |t: &mut T, wall: &str| {
+        let v = t.ok(
+            "elevation.create",
+            json!({"kind": "facade", "wall_id": wall}),
+        );
+        t.drawing(&v["view_ids"][0])["name"].clone()
+    };
+    // Garage isolé, 3 m au sud.
+    t.ok(
+        "wall.create",
+        json!({"level_id": level, "points": [[2000, -9000], [6000, -9000], [6000, -3000], [2000, -3000]], "closed": true}),
+    );
+    let south = t.walls[0].clone();
+    assert_eq!(facade(&mut t, &south), "Façade sud");
+
+    // Maison en U ouverte au nord : les murs de la cour regardent la cour.
+    let u = t.ok(
+        "wall.create",
+        json!({"level_id": level, "closed": true, "points": [
+            [20000, 0], [32000, 0], [32000, 10000], [28000, 10000],
+            [28000, 4000], [24000, 4000], [24000, 10000], [20000, 10000],
+        ]}),
+    );
+    let court = |i: usize| u["wall_ids"][i].as_str().unwrap().to_owned();
+    assert_eq!(facade(&mut t, &court(3)), "Façade ouest");
+    assert_eq!(facade(&mut t, &court(5)), "Façade est");
+    assert_eq!(facade(&mut t, &court(4)), "Façade nord");
+    // Pièces détectées : même réponse.
+    t.ok("room.detect", json!({"level_id": level}));
+    assert_eq!(facade(&mut t, &court(3)), "Façade ouest 2");
+    assert_eq!(facade(&mut t, &south), "Façade sud 2");
+}
+
+/// #605 : une cloison au milieu exact du mur et une clôture en face ne retournent pas la façade.
+#[test]
+fn t605_facade_avec_une_cloison_au_milieu_et_une_cloture() {
+    let mut t = T::new();
+    let level = t.ws.docs[&t.doc].project.levels[0].id.to_string();
+    for points in [
+        json!([[4000, 0], [4000, 6000]]),
+        json!([[-3000, 9000], [11000, 9000]]),
+    ] {
+        t.ok(
+            "wall.create",
+            json!({"level_id": level, "points": points, "thickness": 100}),
+        );
+    }
+    t.ok("room.detect", json!({"level_id": level}));
+    let v = t.ok(
+        "elevation.create",
+        json!({"kind": "facade", "wall_id": t.walls[2]}),
+    );
+    assert_eq!(t.drawing(&v["view_ids"][0])["name"], "Façade nord");
+}
+
 #[test]
 fn req03_interieure_depuis_la_piece() {
     let mut t = T::new();

@@ -134,3 +134,122 @@ fn etiquette_ecartee_d_une_cote() {
     let (lo, hi) = span(&plancraft_render::room_label::plan_items(&p, 50, &drawn));
     assert!(lo < 3000.0 && hi > 3000.0, "{lo} {hi}");
 }
+
+/// #643 : sur la maison d'exemple, aucune étiquette automatique n'est coupée par une ouverture.
+#[test]
+fn t643_etiquettes_hors_des_ouvertures() {
+    use plancraft_commands::{SystemEnv, Workspace};
+    use plancraft_render::command::registry;
+    let mut ws = Workspace::new(std::sync::Arc::new(SystemEnv::default()));
+    let out = registry()
+        .execute(
+            "sample.open",
+            serde_json::json!({"sample": "townhouse"}),
+            &mut ws,
+        )
+        .unwrap()
+        .output;
+    let mut p = ws.docs[out["doc"].as_str().unwrap()].project.clone();
+    for level in &mut p.levels {
+        for room in &mut level.rooms {
+            room.label_point = None;
+        }
+    }
+    let scene = plancraft_render::model::plan_scene(&p);
+    for scale in [50, 100] {
+        let labels = plancraft_render::room_label::plan_items(&p, scale, &scene.items);
+        for room in p.levels.iter().flat_map(|l| &l.rooms) {
+            let pts: Vec<[f64; 2]> = labels
+                .iter()
+                .filter(|it| it.object_id == room.id && it.text.is_none())
+                .flat_map(|it| it.shape.points().to_vec())
+                .collect();
+            let level = p
+                .levels
+                .iter()
+                .find(|l| l.rooms.iter().any(|r| r.id == room.id))
+                .unwrap()
+                .id;
+            let b = plancraft_render::scene::bbox(pts.iter());
+            for it in scene.items.iter().filter(|it| {
+                it.level_id == level
+                    && plancraft_render::scene::plain_category(&it.category) == "opening"
+            }) {
+                for w in it.shape.points().windows(2) {
+                    // Points du trait tous les 20 mm au plus.
+                    let n = ((w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]) / 20.0).ceil() as u32;
+                    let cut = (0..=n).any(|i| {
+                        let k = f64::from(i) / f64::from(n.max(1));
+                        let q = [
+                            w[0][0] + k * (w[1][0] - w[0][0]),
+                            w[0][1] + k * (w[1][1] - w[0][1]),
+                        ];
+                        q[0] > b[0] && q[0] < b[2] && q[1] > b[1] && q[1] < b[3]
+                    });
+                    assert!(!cut, "1:{scale} : « {} » coupée", room.name);
+                }
+            }
+        }
+    }
+}
+
+/// #643 : le fond d'une pièce à cheval sur deux tuiles du plan ne recouvre pas ce que porte la
+/// tuile d'avant (étiquette, cote, appareil), ni sans carte graphique ni avec elle.
+#[test]
+fn t643_fond_de_piece_sous_les_traits_de_la_tuile_voisine() {
+    use plancraft_render::scene::{Item, Shape};
+    let (_, level) = project();
+    let side = plancraft_render::TILE_MM;
+    let item = |n: u128, category: &str, shape: Shape| Item {
+        text: None,
+        object_id: id(n),
+        level_id: level,
+        category: category.into(),
+        version: 0,
+        stroke: matches!(shape, Shape::Polyline(_)),
+        shape,
+        layers: Vec::new(),
+    };
+    let scene = Scene {
+        items: vec![
+            item(
+                3,
+                "room",
+                Shape::Polygon(vec![
+                    [side - 1000.0, 0.0],
+                    [side + 2000.0, 0.0],
+                    [side + 2000.0, 2000.0],
+                    [side - 1000.0, 2000.0],
+                ]),
+            ),
+            item(
+                4,
+                "text",
+                Shape::Polyline(vec![[side - 800.0, 1000.0], [side - 200.0, 1000.0]]),
+            ),
+        ],
+        ..Default::default()
+    };
+    let v = PlanView {
+        viewport: [300, 200],
+        grid: false,
+        scale: 50,
+        zoom: 4.0,
+        center: [side - 500.0, 1000.0],
+        ..PlanView::default()
+    };
+    let dark = |img: &plancraft_render::Image| {
+        (0..img.height).any(|y| (0..img.width).any(|x| img.pixel(x, y)[0] < 120))
+    };
+    let soft = plancraft_render::soft::SoftRenderer::default().render_full(
+        &scene,
+        &v,
+        Some(level),
+        None,
+        &[],
+    );
+    assert!(dark(&soft), "rendu logiciel");
+    if let Some(mut r) = gpu::open(Adapter::Auto) {
+        assert!(dark(&r.render(&scene, &v, Some(level))), "carte graphique");
+    }
+}

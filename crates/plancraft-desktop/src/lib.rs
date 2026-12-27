@@ -22,6 +22,7 @@ pub mod keyboard;
 pub mod lang;
 pub mod layout;
 pub mod log;
+pub mod model_import;
 pub mod openings;
 pub mod palette;
 pub mod phase;
@@ -95,6 +96,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "gesture-",
     "prefs-",
     "home-",
+    "keymap-",
     "newproject-",
     "opening-hint-",
     "opening-handle-",
@@ -108,6 +110,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "recovery-",
     "crash-",
     "drop-",
+    "model-import-",
     "diagnostic-type-",
     "diagnostic-status-",
     "diagnostic-usage-",
@@ -301,6 +304,16 @@ pub enum Pointer {
     Click([f64; 2]),
 }
 
+/// Raccourci d'une entrée de menu (S25.3).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct MenuShortcut {
+    /// Entrée de menu, sans préfixe.
+    pub action: String,
+    pub shortcut: String,
+    /// Choisi par l'utilisateur : le navigateur ne lui oppose pas ses propres raccourcis.
+    pub changed: bool,
+}
+
 /// Barre d'état.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Status {
@@ -338,6 +351,8 @@ pub struct Status {
     /// Rail des métiers et palettes, générés depuis les outils du registre et filtrés par le
     /// mode (S14.9).
     pub palette: Vec<palette::Trade>,
+    /// Raccourcis en vigueur des menus, pour les coquilles sans menu natif (S25.3).
+    pub shortcuts: Vec<MenuShortcut>,
     /// Barre de commande : outil actif, paramètres, commande (S14.10).
     pub command_bar: Option<commandbar::CommandBar>,
     /// Légende des phases et phase de la vue plan (S14.12) ; absente sans projet.
@@ -399,6 +414,8 @@ pub struct Desktop {
     press: Option<selection::Press>,
     /// Repère déplacé aux flèches, en mm (S14.14) ; absent quand la souris a la main.
     keyboard_cursor: Option<[f64; 2]>,
+    /// Raccourcis en vigueur (S25.3), relus après chaque changement des préférences.
+    keymap: Vec<plancraft_commands::keymap::Action>,
     /// Rectangle de sélection en cours (S24.17).
     marquee: Option<plancraft_render::selection_box::SelectionBox>,
     /// Contours de la sélection au début du glissement d'une poignée (S24.17/REQ-09).
@@ -437,6 +454,8 @@ pub struct Desktop {
     pose_note: Option<(String, String)>,
     /// Demande à l'assistant intégré (S14.13), partagée avec le fil qui l'attend.
     ask: Arc<Mutex<proposal::Ask>>,
+    /// Objets 3D déposés qui attendent leur licence, dans l'ordre du dépôt.
+    models: std::collections::VecDeque<String>,
     /// Aperçu de la proposition montrée.
     outline: Option<proposal::Cached>,
     /// Proposition dont la validation a échoué et objets en conflit (S14.13/REQ-09).
@@ -515,6 +534,9 @@ pub struct OverlayIssue {
 /// Outil Pinceau (S24.14).
 const BRUSH: &str = "brush";
 
+/// Mise à l'échelle d'un fond de plan : deux clics, puis la longueur réelle.
+const UNDERLAY_SCALE: &str = "underlay.scale";
+
 /// Matériau `m` donné au Pinceau `at` activé sans matériau ; `null` (retrait) est gardé.
 fn fill_brush(at: &mut ActiveTool, m: String) {
     if at.tool == BRUSH {
@@ -559,6 +581,7 @@ impl Desktop {
         // Préférences relues avant d'afficher la fenêtre (S25.2/REQ-04, REQ-10).
         plancraft_commands::prefs::apply_startup(&mut workspace);
         let lang = plancraft_commands::language::current(&workspace);
+        let keymap = plancraft_commands::keymap::actions(&registry, &workspace);
         Self {
             registry: Arc::new(registry),
             workspace: Arc::new(Mutex::new(workspace)),
@@ -603,10 +626,12 @@ impl Desktop {
             press: None,
             marquee: None,
             keyboard_cursor: None,
+            keymap,
             ghost: Vec::new(),
             demolition: None,
             snap_suspended: false,
             ask: Arc::default(),
+            models: Default::default(),
             outline: None,
             conflicts: None,
             annotation_view: PLAN_VIEW.to_owned(),
@@ -665,6 +690,7 @@ impl Desktop {
     /// sauvegarde automatique et langue appliquées (S25.2/REQ-04, REQ-12).
     pub fn apply_preferences(&mut self) {
         plancraft_commands::prefs::apply_startup(&mut self.ws());
+        self.sync_keymap();
         self.sync_language();
     }
 
@@ -745,7 +771,40 @@ impl Desktop {
         if matches!(name, "app.language.set" | "prefs.set" | "prefs.reset") && result.is_ok() {
             self.sync_language();
         }
+        // Raccourcis à chaud : palette, clavier et menus (S25.3/REQ-07).
+        if matches!(name, "keymap.set" | "keymap.reset") && result.is_ok() {
+            self.sync_keymap();
+        }
         result.map_err(|e| self.error(&e))
+    }
+
+    fn sync_keymap(&mut self) {
+        let keymap = plancraft_commands::keymap::actions(&self.registry, &self.ws());
+        self.keymap = keymap;
+    }
+
+    /// Raccourci en vigueur de l'entrée de menu `action` (S25.3).
+    pub fn menu_shortcut(&self, action: &str) -> Option<&str> {
+        self.keymap
+            .iter()
+            .find(|a| a.id.strip_prefix(plancraft_commands::keymap::MENU) == Some(action))
+            .and_then(|a| a.effective.as_deref())
+    }
+
+    fn menu_shortcuts(&self) -> Vec<MenuShortcut> {
+        self.keymap
+            .iter()
+            .filter_map(|a| {
+                Some(MenuShortcut {
+                    action: a
+                        .id
+                        .strip_prefix(plancraft_commands::keymap::MENU)?
+                        .to_owned(),
+                    shortcut: a.effective.clone()?,
+                    changed: a.effective != a.default,
+                })
+            })
+            .collect()
     }
 
     /// Accroches de l'outil en main, relues d'après ce qui est montré (S24.21/REQ-05).
@@ -866,8 +925,17 @@ impl Desktop {
     /// Ouvre ou importe un fichier par `file.open_any` (S25.9/REQ-05, REQ-07, REQ-08) : un
     /// projet est affiché (le même s'il l'est déjà, REQ-04), un import va dans le projet
     /// affiché, ou dans un projet créé pour lui.
+    ///
+    /// Un objet 3D attend sa licence dans une fiche : `{"action": "license"}`, rien n'est importé.
     pub fn open_any(&mut self, path: &str) -> Result<Value, UiError> {
-        let mut input = json!({ "path": path });
+        if self.queue_model(path) {
+            return Ok(json!({ "action": "license" }));
+        }
+        self.open_file(json!({ "path": path }))
+    }
+
+    /// `file.open_any` avec l'entrée `input`, dans le projet affiché.
+    pub(crate) fn open_file(&mut self, mut input: Value) -> Result<Value, UiError> {
         if let Some(doc) = &self.doc {
             input["doc"] = doc.clone().into();
         }
@@ -876,7 +944,19 @@ impl Desktop {
         if self.doc.as_deref() != Some(doc.as_str()) {
             self.show(&doc)?;
         }
+        // Image ou PDF : posé à une échelle provisoire, d'où l'outil qui la règle tout de suite.
+        if out["command"] == "underlay.import" {
+            self.fit_plan();
+            let _ = self.set_tool("underlay-scale");
+        }
         Ok(out)
+    }
+
+    /// Plan entier dans la vue.
+    fn fit_plan(&mut self) {
+        if let Some(doc) = self.doc.clone() {
+            let _ = self.execute("view.fit", json!({ "doc": doc, "view_id": PLAN_VIEW }));
+        }
     }
 
     fn show(&mut self, doc: &str) -> Result<String, UiError> {
@@ -1447,6 +1527,9 @@ impl Desktop {
         if command == elec_ui::PLACE {
             t.typed_field = elec_ui::kind(&t.params).map(elec_ui::typed_field);
         }
+        if command == UNDERLAY_SCALE {
+            t.measured_field = Some("distance_mm");
+        }
         // S24.5/REQ-07 : escalier du niveau actif au niveau immédiatement supérieur.
         if command == "stair.create" {
             if let Some(level) = self.active_level() {
@@ -1501,8 +1584,10 @@ impl Desktop {
             t.snap_settings = Some(d.project.snap.clone());
             t.guides = level_guides(&d.project, level);
         }
-        // Un désordre se pose au point cliqué, jamais ramené sur l'axe d'un mur (S24.19/REQ-07).
-        t.suspended = self.snap_suspended || t.command == renovation::DEFECT;
+        // Un désordre se pose au point cliqué, jamais ramené sur l'axe d'un mur (S24.19/REQ-07) ;
+        // les bouts d'une cote d'un fond de plan suivent l'image, pas le dessin.
+        t.suspended =
+            self.snap_suspended || t.command == renovation::DEFECT || t.command == UNDERLAY_SCALE;
     }
 
     /// Hôte de la catégorie `host` sous le pixel `px` : identifiant et position le long de son
@@ -1848,6 +1933,12 @@ impl Desktop {
             self.stair_check = None;
             if let Tool::Gesture(t) = &mut self.tool {
                 t.done();
+            }
+            // Fond mis à l'échelle : l'outil a fini, la vue montre le plan à sa vraie taille.
+            if command == UNDERLAY_SCALE {
+                self.select_tool();
+                self.fit_plan();
+                return Ok(());
             }
             if selection::is_edit_tool(id) {
                 // Symétrie ou réseau du menu contextuel (S24.17) : un seul appel.
@@ -2525,7 +2616,7 @@ impl Desktop {
         let by_selection = self.selected_wall().is_some();
         fields.retain(|f| {
             !commandbar::settled(&at.tool).contains(&f.name.as_str())
-                || (by_selection && f.name == "side")
+                || (by_selection && f.name == "side" && at.tool != "facade")
         });
         fields.extend(self.plumb_fields());
         let lengths: Vec<String> = fields
@@ -3611,6 +3702,10 @@ impl Desktop {
             }
             return Ok(());
         }
+        // Raccourci à plusieurs touches (S25.3) : seul un outil peut l'avoir pris.
+        if keyboard::is_combo(key) {
+            return self.tool_shortcut(key).map(|_| ());
+        }
         if self.sheet_key(key) || self.walk_key(key)? {
             return Ok(());
         }
@@ -4295,6 +4390,21 @@ impl Desktop {
         self.execute("object.replace_all", input)
     }
 
+    /// Nombre d'objets choisis et empreinte de la sélection, sans mesurer les objets : lus à
+    /// chaque état envoyé à l'interface. Tant que l'empreinte ne change pas, `selection.get`
+    /// rend la même réponse.
+    pub fn selection_state(&self) -> (usize, String) {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let ws = self.ws();
+        let Some(d) = self.doc.as_deref().and_then(|doc| ws.doc(doc).ok()) else {
+            return (0, String::new());
+        };
+        let mut h = DefaultHasher::new();
+        (d.selection.as_slice(), d.save_state.revision).hash(&mut h);
+        let count = plancraft_commands::selection::current(&d.project, &d.selection).len();
+        (count, format!("{:x}", h.finish()))
+    }
+
     pub fn selection(&mut self) -> Result<SelectionOutput, UiError> {
         let doc = self.doc_or_err()?;
         let out = {
@@ -4583,7 +4693,8 @@ impl Desktop {
             history_applied: self.history_applied(),
             mode: self.mode().name(),
             tools: plancraft_commands::mode::profile(self.mode()).tools,
-            palette: palette::palette(&self.registry, self.mode(), &self.lang),
+            palette: palette::palette(&self.registry, &self.keymap, self.mode(), &self.lang),
+            shortcuts: self.menu_shortcuts(),
             theme: plancraft_commands::theme::current(&self.ws()).name(),
             command_bar,
             phases,

@@ -78,8 +78,10 @@ tool-annotation-text = Texte
 tool-annotation-leader = Repère à flèche
 tool-level-mark = Repère de niveau
 tool-measure = Mesurer
+tool-underlay-scale = Mettre un fond à l'échelle
 tool-section = Coupe
 tool-elevation = Élévation
+tool-facade = Façade
 tool-sheet = Feuille
 
 # Appareils électriques (S24.8)

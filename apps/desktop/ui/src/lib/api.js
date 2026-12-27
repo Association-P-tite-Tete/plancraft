@@ -74,6 +74,8 @@ export const api = {
   discardProposal: (id) => backend.call("ui_discard_proposal", { id }),
   reviseProposal: (id, step, name, value) =>
     backend.call("ui_revise_proposal", { id, step, name, value }),
+  /** Objet 3D déposé : `{ name, category, license }` l'importe, `null` y renonce. */
+  importModel: (answers) => backend.call("ui_import_model", { answers }),
   /** Écran d'accueil (S25.1) : récents, gabarits, pays et valeurs par défaut de l'assistant. */
   home: () => backend.call("ui_home"),
   createProject: (answers) => backend.call("ui_create_project", { answers }),

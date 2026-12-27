@@ -70,9 +70,9 @@ is, in the Site panel.
 
 - **One wall**: in advanced mode, choose **{{t:tool-elevation}}** and click the wall, on the side
   to show. A tab shows that side of the wall, from the front, with its openings (`elevation.create`).
-- **A whole façade, roof included**: draw a section outside, in front of the house, from end to end
-  and a little wider than the house. Nothing is cut: the view shows the façade. From left to right,
-  the line looks towards the top of the plan.
+- **A whole façade, roof included**: choose **{{t:tool-facade}}** and click an outside wall. A tab
+  shows the house from outside, facing this wall. To get them all at once, tick
+  **{{t:inspector-field-all_facades}}** in the bar before you click.
 
 ## Two views side by side
 

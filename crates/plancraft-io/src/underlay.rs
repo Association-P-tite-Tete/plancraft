@@ -145,7 +145,8 @@ fn image_format(bytes: &[u8]) -> Result<image::ImageFormat, UnderlayError> {
     })
 }
 
-/// Décode une image matricielle (PNG, JPEG, TIFF, WebP).
+/// Décode une image matricielle (PNG, JPEG, TIFF, WebP), pixels tels qu'ils sont enregistrés :
+/// l'orientation notée par l'appareil photo est ignorée (voir [`decode_upright`]).
 pub fn decode_image(bytes: &[u8]) -> Result<Raster, UnderlayError> {
     let img = image::load_from_memory_with_format(bytes, image_format(bytes)?)
         .map_err(|e| UnderlayError::Invalid(e.to_string()))?
@@ -178,6 +179,59 @@ pub fn reduced_image(bytes: &[u8], max: u32) -> Result<Raster, UnderlayError> {
         height: img.height(),
         rgba: img.into_raw(),
     })
+}
+
+/// Orientation notée dans l'image (EXIF) ; aucune si elle est absente ou illisible.
+fn orientation(bytes: &[u8]) -> Result<image::metadata::Orientation, UnderlayError> {
+    use image::ImageDecoder;
+    let mut decoder =
+        image::ImageReader::with_format(std::io::Cursor::new(bytes), image_format(bytes)?)
+            .into_decoder()
+            .map_err(|e| UnderlayError::Invalid(e.to_string()))?;
+    Ok(decoder
+        .orientation()
+        .unwrap_or(image::metadata::Orientation::NoTransforms))
+}
+
+/// Comme [`decode_image`], redressée comme dans une visionneuse (EXIF).
+pub fn decode_upright(bytes: &[u8]) -> Result<Raster, UnderlayError> {
+    reduced_image(bytes, u32::MAX)
+}
+
+/// Dimensions d'une image redressée (EXIF), lues dans son en-tête.
+pub fn upright_size(bytes: &[u8]) -> Result<(u32, u32), UnderlayError> {
+    use image::metadata::Orientation as O;
+    let (w, h) = image_size(bytes)?;
+    Ok(match orientation(bytes)? {
+        O::Rotate90 | O::Rotate270 | O::Rotate90FlipH | O::Rotate270FlipH => (h, w),
+        O::NoTransforms | O::Rotate180 | O::FlipHorizontal | O::FlipVertical => (w, h),
+    })
+}
+
+/// Qualité d'une photo JPEG enregistrée redressée.
+const UPRIGHT_JPEG_QUALITY: u8 = 92;
+
+/// Octets de la même image dont les pixels sont à l'endroit, sans orientation à appliquer :
+/// inchangés si l'image n'en note pas, ou si elle est illisible.
+pub fn upright(bytes: &[u8]) -> std::borrow::Cow<'_, [u8]> {
+    if !matches!(orientation(bytes), Ok(o) if o != image::metadata::Orientation::NoTransforms) {
+        return bytes.into();
+    }
+    let (Ok(r), Ok(format)) = (decode_upright(bytes), image_format(bytes)) else {
+        return bytes.into();
+    };
+    let img = image::RgbaImage::from_raw(r.width, r.height, r.rgba).expect("taille cohérente");
+    let mut out = std::io::Cursor::new(Vec::new());
+    let done = if format == image::ImageFormat::Jpeg {
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, UPRIGHT_JPEG_QUALITY)
+            .encode_image(&image::DynamicImage::ImageRgba8(img).into_rgb8())
+    } else {
+        img.write_to(&mut out, format)
+    };
+    match done {
+        Ok(()) => out.into_inner().into(),
+        Err(_) => bytes.into(),
+    }
 }
 
 /// Dimensions d'une image matricielle, lues dans son en-tête.
@@ -583,6 +637,52 @@ mod tests {
         }
         assert_eq!(sniff(b"GIF89a......"), None);
         assert_eq!(decode_image(b"GIF89a"), Err(UnderlayError::Unsupported));
+    }
+
+    /// Photo JPEG 40 × 20, moitié gauche rouge, moitié droite bleue, avec l'orientation EXIF `o`.
+    fn photo(o: u8) -> Vec<u8> {
+        let img = Raster {
+            width: 40,
+            height: 20,
+            rgba: (0..800)
+                .flat_map(|i| {
+                    if i % 40 < 20 {
+                        [255, 0, 0, 255]
+                    } else {
+                        [0, 0, 255, 255]
+                    }
+                })
+                .collect(),
+        };
+        let jpeg = encode_image(&img, Kind::Jpeg);
+        let mut exif =
+            b"\xff\xe1\x00\x22Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0".to_vec();
+        exif.extend([o, 0, 0, 0, 0, 0, 0]);
+        [&jpeg[..2], &exif, &jpeg[2..]].concat()
+    }
+
+    #[test]
+    fn photo_redressee_comme_dans_une_visionneuse() {
+        // Téléphone tenu debout (orientation 6) : la gauche des pixels est en haut de l'image.
+        let raw = photo(6);
+        assert_eq!(image_size(&raw).unwrap(), (40, 20));
+        assert_eq!(upright_size(&raw).unwrap(), (20, 40));
+        let same = upright(&raw);
+        for r in [decode_upright(&raw).unwrap(), decode_image(&same).unwrap()] {
+            assert_eq!((r.width, r.height), (20, 40));
+            let px = |x: usize, y: usize| &r.rgba[(y * 20 + x) * 4..][..3];
+            assert!(px(10, 5)[0] > 200 && px(10, 5)[2] < 60, "{:?}", px(10, 5));
+            assert!(
+                px(10, 35)[2] > 200 && px(10, 35)[0] < 60,
+                "{:?}",
+                px(10, 35)
+            );
+        }
+        // Image déjà à l'endroit : octets inchangés.
+        let plain = photo(1);
+        assert_eq!(&*upright(&plain), &plain[..]);
+        assert_eq!(upright_size(&plain).unwrap(), (40, 20));
+        assert_eq!(&*upright(b"GIF89a"), b"GIF89a");
     }
 
     #[test]

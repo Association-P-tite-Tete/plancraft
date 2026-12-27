@@ -2,7 +2,9 @@
   // Menu contextuel de la sélection (S24.17/REQ-11) : entrées traduites, raccourcis et sous-menus
   // fournis par l'application ; le menu ne fait que les montrer et rendre l'action choisie.
   // Flèches, Entrée et Échap au clavier.
-  let { entries = [], x = 0, y = 0, label = "", onaction = () => {}, onclose = () => {} } = $props();
+  import { shortcutLabel } from "../a11y/keys.js";
+
+  let { entries = [], x = 0, y = 0, label = "", t = (k) => k, onaction = () => {}, onclose = () => {} } = $props();
 
   let menu = $state();
   /** Entrée dont le sous-menu est ouvert. */
@@ -52,7 +54,7 @@
       onclick={() => choose(entry)}
     >
       <span>{entry.label}</span>
-      {#if entry.shortcut}<kbd>{entry.shortcut}</kbd>{/if}
+      {#if entry.shortcut}<kbd>{shortcutLabel(entry.shortcut, t)}</kbd>{/if}
       {#if entry.children?.length}<span aria-hidden="true">›</span>{/if}
     </button>
     {#if open === entry.id}

@@ -1372,6 +1372,12 @@ pub fn texture_uv(c: [f64; 2], t: &plancraft_model::TextureTransform, side_mm: f
     ]
 }
 
+/// Motif retourné autour de ses propres lignes, quand le tracé du mur va de droite à gauche pour
+/// qui regarde la face : l'image se lit à l'endroit et le motif ne bouge pas (#624).
+fn readable([u, v]: [f32; 2], leftward: bool) -> [f32; 2] {
+    [if leftward { -u } else { u }, v]
+}
+
 /// Coordonnées, en mm, d'un point sur le plan d'un triangle de normale `n` : horizontale du plan
 /// puis montée dans la pente, pour que les rangs de tuiles suivent l'égout (S06.9/REQ-03).
 fn plane_coords(n: P3, q: P3) -> [f64; 2] {
@@ -1421,10 +1427,13 @@ fn texture_part(p: &Project, level: &Level, part: &mut Part) {
             let [a, b, c] = part.triangle(k);
             let n = v3::normalize(v3::cross(v3::sub(b, a), v3::sub(c, a)));
             for (i, q) in part.triangles[k].into_iter().zip([a, b, c]) {
+                let mut leftward = false;
                 let c = match &wall {
                     Some(f)
                         if (n[0] * f.d[0] + n[1] * f.d[1]).abs() < 0.01 && n[2].abs() < 0.01 =>
                     {
+                        // Face à gauche du tracé : sa normale est à gauche de la direction.
+                        leftward = f.d[0] * n[1] - f.d[1] * n[0] > 0.0;
                         let [u, v] = wall_coords(level, f, q);
                         [u - motif.origin, v]
                     }
@@ -1432,14 +1441,17 @@ fn texture_part(p: &Project, level: &Level, part: &mut Part) {
                     Some(_) => plane_coords(n, [q[0], q[1], q[2] - level.elevation]),
                     None => plane_coords(n, q),
                 };
-                uvs[i as usize] = texture_uv(c, &t, tex.side_mm);
+                uvs[i as usize] = readable(texture_uv(c, &t, tex.side_mm), leftward);
             }
         }
         uvs
     } else {
         part.positions
             .iter()
-            .map(|q| texture_uv(face_coords(level, part, *q, &p.wall_types), &t, tex.side_mm))
+            .map(|q| {
+                let c = face_coords(level, part, *q, &p.wall_types);
+                readable(texture_uv(c, &t, tex.side_mm), part.face == Some("left"))
+            })
             .collect()
     };
     part.texture = Some(tex);
@@ -1480,7 +1492,7 @@ fn facade_finish(
     Some((finish_rgba(p, Holder::Wall(level, w), face)?, motif))
 }
 
-/// Partie d'un mur au-dessus de son haut, sous le rampant : le mur, et la pellicule de finition
+/// Partie d'un mur au-dessus de son haut, sous le rampant : les couches du mur, et la pellicule de finition
 /// de chaque face comme sur le reste du mur.
 fn gable_parts(
     p: &Project,
@@ -1488,14 +1500,20 @@ fn gable_parts(
     gable: &plancraft_geom::roof::Gable,
     parts: &mut Vec<Part>,
 ) {
-    let mut part = Part::new(gable.wall_id, level.id, "wall", None);
-    for face in gable.faces() {
-        polygon(&mut part, &face);
-    }
-    parts.push(part);
     let Some(w) = level.walls.iter().find(|w| w.id == gable.wall_id) else {
         return;
     };
+    // Une épaisseur par couche, avec son matériau, comme sous le haut du mur (#567).
+    for band in w.bands(&p.wall_types) {
+        let mut layer = gable.clone();
+        layer.frame.lo = band.lo;
+        layer.frame.hi = band.hi;
+        let mut part = Part::new(w.id, level.id, "wall", band.material_id);
+        for face in layer.faces() {
+            polygon(&mut part, &face);
+        }
+        parts.push(part);
+    }
     for (side, face, sgn) in [
         (WallSide::Left, "left", 1.0),
         (WallSide::Right, "right", -1.0),

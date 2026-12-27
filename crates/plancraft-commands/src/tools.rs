@@ -1079,6 +1079,18 @@ pub const TOOLS: &[ToolSpec] = &[
         20,
         Simple,
     ),
+    // Fond de plan à l'échelle : les deux bouts d'une cote connue, puis sa longueur.
+    by(
+        tool(
+            "underlay-scale",
+            "underlay.scale",
+            "dimensions",
+            "scan",
+            22,
+            Simple,
+        ),
+        Segment,
+    ),
     with(
         by(
             tool(
@@ -1107,6 +1119,21 @@ pub const TOOLS: &[ToolSpec] = &[
             "wall",
         ),
         r#"{"kind": "interior", "side": "left"}"#,
+    ),
+    // Façade du mur cliqué, vue de dehors.
+    with(
+        on(
+            tool(
+                "facade",
+                "elevation.create",
+                "dimensions",
+                "elevation",
+                42,
+                Advanced,
+            ),
+            "wall",
+        ),
+        r#"{"kind": "facade"}"#,
     ),
     // Mise en page
     with(

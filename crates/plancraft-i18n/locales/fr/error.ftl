@@ -31,6 +31,7 @@ error-level-name-taken = Un niveau s'appelle déjà « { $name } ».
 error-level-not-empty = Le niveau « { $name } » contient { $objects } objet(s) : confirmez la suppression.
 error-last-level = Le niveau « { $name } » est le seul du projet : il ne peut pas être supprimé.
 error-view-name-taken = Une vue nommée « { $name } » existe déjà.
+error-roof-view-not-saved = Le plan de toiture ne s'enregistre pas comme vue : affichez d'abord le niveau à garder.
 error-view-not-found = La vue « { $view_id } » n'existe pas.
 error-style-not-found = Le style « { $style_id } » n'existe pas.
 error-invalid-scale = Échelle « { $scale } » invalide : écrire 1:50 (de 1:1 à 1:100000).
@@ -121,6 +122,8 @@ error-step-not-allowed = « { $command } » ne modifie pas le projet : une propo
 error-underlay-not-found = Le calque de fond « { $underlay_id } » n'existe pas.
 error-underlay-locked = Le calque de fond « { $underlay_id } » est verrouillé : déverrouillez-le pour le caler ou le déplacer.
 error-calibration-points-identical = Les deux points de calage sont confondus : choisissez deux points distincts de l'image.
+error-no-underlay-here = Aucun fond de plan sous ce point : cliquez sur l'image ou le PDF à mettre à l'échelle.
+error-facade-target = Désignez la façade par un mur ou par une direction, l'un des deux seulement, sans pièce ni endroit du mur.
 error-page-not-found = La page { $page } n'existe pas (le document en compte { $pages }).
 error-invalid-underlay-file = Le fichier du fond de plan est illisible : { $detail }.
 error-titleblock-not-found = Le modèle de cartouche « { $titleblock_id } » n'existe pas.
@@ -292,3 +295,9 @@ error-invalid-face = La face « { $face } » n'existe pas sur cet objet.
 error-climate-zone-unknown = Zone climatique inconnue : renseignez le code postal du chantier, en France métropolitaine.
 error-climate-zone-unknown-department = Zone climatique inconnue : la règle ne couvre pas le département { $department }, seulement la France métropolitaine.
 error-climate-zone-unknown-country = Zone climatique inconnue : le chantier est dans le pays { $country }, la règle ne couvre que la France métropolitaine.
+
+# Raccourcis clavier (S25.3)
+error-action-not-found = L'action « { $action } » n'existe pas.
+error-shortcut-conflict = Le raccourci { $shortcut } sert déjà à « { $name } ».
+error-shortcut-reserved = Le raccourci { $shortcut } est réservé par le système ou par PlanCraft.
+error-shortcut-invalid = « { $shortcut } » ne peut pas servir de raccourci ici. Un outil prend une lettre seule, Ctrl (Cmd sur Mac) avec une lettre, ou une touche de fonction. Un menu prend Ctrl ou Cmd avec une lettre, un chiffre ou un signe, ou une touche de fonction.

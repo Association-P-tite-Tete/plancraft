@@ -67,7 +67,7 @@
         "x-plancraft-mode": "simple"
       },
       "show": {
-        "description": "Objets à montrer de nouveau, avec leur métier et le mur qui les porte.",
+        "description": "Objets à montrer de nouveau, avec le mur qui les porte ; le reste d'un métier masqué le\nreste.",
         "items": {
           "format": "uuid",
           "type": "string"

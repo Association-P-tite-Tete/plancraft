@@ -12,6 +12,7 @@
   import Rail from "../../../shared/ui/rail/Rail.svelte";
   import CommandBar from "../../../shared/ui/commandbar/CommandBar.svelte";
   import ProposalBand from "../../../shared/ui/proposal/ProposalBand.svelte";
+  import ModelForm from "../../../shared/ui/library/ModelForm.svelte";
   import VariantCompare from "../../../shared/ui/variant/VariantCompare.svelte";
   import ViewKeys from "../../../shared/ui/a11y/ViewKeys.svelte";
   import ExportDialog from "../../../shared/ui/export/ExportDialog.svelte";
@@ -24,7 +25,7 @@
   /** `viewKeys` : la vue de dessin est hors de la page (bureau), un relais prend son focus.
    *  `inlineField` : le champ de texte en place s'ouvre dans la barre de commande ; le navigateur
    *  le pose sur la vue. */
-  let { panel = "side", viewKeys = false, inlineField = true } = $props();
+  let { panel = "side", viewKeys = false, inlineField = true, keys = undefined } = $props();
   let state = $state(null);
   let error = $state(null);
   let root = $state(null);
@@ -164,6 +165,9 @@
           locate={() => showPanel("site")}
         />
       {/key}
+      {#key state.proposal?.model?.path}
+        <ModelForm form={state.proposal?.model} {t} send={then(api.importModel)} />
+      {/key}
       <ProposalBand
         band={state.proposal}
         {dictating}
@@ -245,6 +249,16 @@
         {t}
         onSet={(key, value) => run(api.setPref(key, value))}
         onReset={(keys) => run(api.resetPrefs(keys))}
+        keymap={{
+          note: keys?.note,
+          get: async () => {
+            const { actions } = await api.call("keymap.get");
+            return { actions: actions.filter((a) => !keys?.hidden.has(a.id.replace(/^menu:/, ""))) };
+          },
+          set: (action, shortcut) => api.call("keymap.set", { action, shortcut }),
+          reset: (actions) => api.call("keymap.reset", { actions }),
+          cheatsheet: () => run(api.action("cheatsheet")),
+        }}
       />
     {:else}
       <Side {state} {t} {run} />

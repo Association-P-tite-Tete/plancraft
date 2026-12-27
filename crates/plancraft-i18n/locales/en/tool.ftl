@@ -78,8 +78,10 @@ tool-annotation-text = Text
 tool-annotation-leader = Leader
 tool-level-mark = Level mark
 tool-measure = Measure
+tool-underlay-scale = Scale an underlay
 tool-section = Section
 tool-elevation = Elevation
+tool-facade = Façade
 tool-sheet = Sheet
 
 # Appareils électriques (S24.8)

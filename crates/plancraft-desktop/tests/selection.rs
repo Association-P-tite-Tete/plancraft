@@ -424,7 +424,7 @@ fn req11_menu_contextuel() {
             "Propriétés"
         ]
     );
-    assert_eq!(menu[0].shortcut.as_deref(), Some("Ctrl+D"));
+    assert_eq!(menu[0].shortcut.as_deref(), Some("CmdOrCtrl+D"));
     assert!(menu.iter().all(|e| e.enabled));
     assert_eq!(menu[2].children[1].id, "array:3");
     // Symétrie : deux clics donnent l'axe.

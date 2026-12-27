@@ -55,7 +55,7 @@ fn half_size(label: &RoomLabel, style: &RoomLabelStyle, scale: u32) -> Point {
 }
 
 /// Éléments de fond : une étiquette peut les croiser.
-fn background(category: &str) -> bool {
+pub(crate) fn background(category: &str) -> bool {
     matches!(
         crate::scene::plain_category(category),
         "wall"
@@ -196,21 +196,40 @@ pub(crate) fn crosses(c: Point, half: Point, level: ProjectId, drawn: &[Item]) -
 }
 
 /// Point d'une étiquette automatique : le point habituel s'il ne croise rien, sinon le point de
-/// la pièce le plus proche où elle tient sans rien croiser, à défaut celui qui croise le moins.
+/// la pièce le plus proche où elle tient sans rien croiser, à défaut celui qui croise le moins de
+/// traits (`openings_first` : d'abord le moins de traits d'ouverture, #643). Avec le nombre de
+/// traits d'ouverture croisés.
 fn clear_point(
     label: &RoomLabel,
     style: &RoomLabelStyle,
     scale: u32,
     room: &plancraft_geom::rooms::Region,
     drawn: &[Item],
-) -> Point {
+    openings_first: bool,
+) -> (usize, Point) {
     let half = half_size(label, style, scale);
     let area = crate::scene::bbox(room.iter().flatten());
-    let segments = segments(drawn, label.level_id, area, background);
+    let opening = |c: &str| crate::scene::plain_category(c) == "opening";
+    let openings = segments(drawn, label.level_id, area, |c| !opening(c));
+    let all = segments(drawn, label.level_id, area, background);
+    // Traits d'ouverture (ou aucun : tous les traits se valent), puis traits en tout.
+    let count = |c: Point, best: [usize; 2]| {
+        let n = if openings_first {
+            crossings(&openings, c, half, best[0].saturating_add(1))
+        } else {
+            0
+        };
+        let rest = if n < best[0] {
+            usize::MAX
+        } else {
+            best[1].max(1)
+        };
+        [n, crossings(&all, c, half, rest)]
+    };
     let start = label.point;
-    let mut best = (crossings(&segments, start, half, usize::MAX), 0.0, start);
-    if best.0 == 0 {
-        return start;
+    let mut best = (count(start, [usize::MAX; 2]), 0.0, start);
+    if best.0 == [0, 0] {
+        return (0, start);
     }
     // Contour de la pièce : l'étiquette entière doit y tenir.
     let walls: Vec<[Point; 2]> = room
@@ -233,17 +252,48 @@ fn clear_point(
             ];
             let far = (c[0] - start[0]).hypot(c[1] - start[1]);
             // Une place libre plus proche est déjà trouvée.
-            if best.0 == 0 && far >= best.1 {
+            if best.0 == [0, 0] && far >= best.1 {
                 continue;
             }
             // Le compte d'abord : il s'arrête tôt, tenir dans la pièce coûte plus cher.
-            let n = crossings(&segments, c, half, best.0.max(1));
-            if (n < best.0 || n == 0) && fits(c) {
+            let n = count(c, best.0);
+            if (n < best.0 || n == [0, 0]) && fits(c) {
                 best = (n, far, c);
             }
         }
     }
-    best.2
+    (crossings(&openings, best.2, half, usize::MAX), best.2)
+}
+
+/// Tailles essayées pour une étiquette coupée par une ouverture ; en dessous, elle ne se lit plus.
+const SHRINK: [f64; 4] = [1.0, 0.85, 0.7, 0.55];
+
+/// Point et taille d'une étiquette automatique : la plus grande taille où la place la plus libre
+/// ne croise aucune ouverture ; à défaut, la plus grande qui en évite toutes au prix d'autres
+/// traits ; à défaut, la taille normale.
+fn place(
+    label: &RoomLabel,
+    style: &RoomLabelStyle,
+    scale: u32,
+    room: &plancraft_geom::rooms::Region,
+    drawn: &[Item],
+) -> (Point, f64) {
+    let mut first = None;
+    let tries = [false, true]
+        .into_iter()
+        .flat_map(|o| SHRINK.into_iter().map(move |size| (o, size)));
+    for (openings_first, size) in tries {
+        let style = RoomLabelStyle {
+            size_mm: style.size_mm * size,
+            ..style.clone()
+        };
+        let (cut, at) = clear_point(label, &style, scale, room, drawn, openings_first);
+        if cut == 0 {
+            return (at, size);
+        }
+        first.get_or_insert(at);
+    }
+    (first.unwrap_or(label.point), 1.0)
 }
 
 /// Éléments de scène d'une étiquette, à l'échelle `1:scale`.
@@ -311,9 +361,12 @@ pub(crate) fn plan_items_on(
         }
         let st = style(p, level.id);
         for mut l in labels(p, level, &st) {
+            let mut st = st.clone();
             if !l.moved {
                 if let Some(room) = level.rooms.iter().find(|r| r.id == l.room_id) {
-                    l.point = clear_point(&l, &st, scale, &room.polygon, drawn);
+                    let (point, size) = place(&l, &st, scale, &room.polygon, drawn);
+                    l.point = point;
+                    st.size_mm *= size;
                 }
             }
             out.extend(label_items(&l, &st, scale));

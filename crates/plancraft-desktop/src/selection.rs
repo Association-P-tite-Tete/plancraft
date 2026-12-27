@@ -600,12 +600,11 @@ impl Desktop {
                 children: Vec::new(),
             })
             .collect();
-        let suppr = translate("edit-menu-key-delete", json!({}));
         Ok(vec![
-            entry("duplicate", Some("Ctrl+D"), copy),
+            entry("duplicate", Some("CmdOrCtrl+D"), copy),
             entry("mirror", None, copy),
             array,
-            entry("delete", Some(&suppr), delete),
+            entry("delete", Some("Delete"), delete),
             mark("existing"),
             mark("new"),
             entry("properties", None, true),

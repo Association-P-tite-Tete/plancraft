@@ -206,13 +206,13 @@ fn req02_sanitaires_avec_l_eau_ou_l_amenagement() {
     assert_eq!(masked(&[Trade::Water]), [false, false, true]);
     assert_eq!(masked(&[Trade::KitchenBath]), [false, true, false]);
     assert_eq!(masked(&[Trade::Water, Trade::KitchenBath]), [true; 3]);
-    // Masqué un à un puis remontré, il ne rallume un métier que si aucun des siens ne l'est.
+    // Remontré, il ne rallume aucun métier.
     let mut show = |trades: &[&str]| {
         let set = |hide: Value| json!({"doc": doc, "view_id": "plan", "trades": trades, "hide": hide, "show": [wc]});
         ok(&mut ws, "view.visibility.set", set(json!([wc])))["trades"].clone()
     };
     assert_eq!(show(&["water"]), json!(["water"]));
-    assert_eq!(show(&["rooms"]), json!(["rooms", "kitchen_bath"]));
+    assert_eq!(show(&["rooms"]), json!(["rooms"]));
 }
 
 #[test]
@@ -380,4 +380,70 @@ fn le_compte_suit_le_niveau_affiche() {
     let level = ws.docs[&doc].views["plan"].active_level(p).unwrap();
     let rooms = &p.levels.iter().find(|l| l.id == level).unwrap().rooms;
     assert_eq!(out["trades"][1]["count"], rooms.len());
+}
+
+/// #647 : remontrer un seul objet d'un métier masqué laisse les autres masqués ; le métier est
+/// dit partiel jusqu'à ce qu'il soit montré en entier.
+#[test]
+fn t647_un_seul_objet_d_un_metier_masque() {
+    let dir = Dir::new("un-seul");
+    let mut ws = dir.ws();
+    let doc = sample(&mut ws);
+    let (wall, door, other) = {
+        let level = &ws.docs[&doc].project.levels[0];
+        let wall = level.walls.iter().find(|w| w.openings.len() == 1).unwrap();
+        let other = level.walls.iter().find(|w| w.id != wall.id).unwrap();
+        (wall.id, wall.openings[0].id, other.id)
+    };
+    let set = |ws: &mut Workspace, mut v: Value| {
+        v["doc"] = json!(doc);
+        v["view_id"] = json!("plan");
+        ok(ws, "view.visibility.set", v)
+    };
+    let masked = |ws: &Workspace| {
+        let off = plancraft_commands::visibility::hidden(ws, &doc, "plan");
+        let off = off.masked(&ws.docs[&doc].project);
+        [wall, door, other].map(|id| off.contains(&id))
+    };
+    let structure = |ws: &mut Workspace| {
+        let out = ok(
+            ws,
+            "view.visibility.get",
+            json!({"doc": doc, "view_id": "plan"}),
+        );
+        let t = &out["trades"][0];
+        (t["visible"] == true, t["partial"] == true)
+    };
+    let rest = [
+        "rooms",
+        "electricity",
+        "water",
+        "kitchen_bath",
+        "dimensions",
+    ];
+    let out = set(&mut ws, json!({"trades": rest}));
+    assert_eq!(masked(&ws), [true; 3]);
+    // Une porte revient avec son mur, sans les autres murs.
+    let after = set(&mut ws, json!({"show": [door]}));
+    assert_eq!(after, out, "aucun métier rallumé");
+    assert_eq!(masked(&ws), [false, false, true]);
+    assert_eq!(structure(&mut ws), (false, true));
+    // Masquée de nouveau, elle rejoint son métier.
+    set(&mut ws, json!({"hide": [door]}));
+    assert_eq!(masked(&ws), [false, true, true]);
+    set(&mut ws, json!({"hide": [wall]}));
+    assert_eq!(masked(&ws), [true; 3]);
+    assert_eq!(structure(&mut ws), (false, false));
+    // Un mur revient avec ce qu'il porte ; changer un autre métier n'y touche pas.
+    set(&mut ws, json!({"show": [wall]}));
+    set(&mut ws, json!({"trades": ["rooms"]}));
+    assert_eq!(masked(&ws), [false, false, true]);
+    // Le métier entier montré puis masqué oublie l'exception.
+    set(&mut ws, json!({"trades": ALL}));
+    assert_eq!(
+        (masked(&ws), structure(&mut ws)),
+        ([false; 3], (true, false))
+    );
+    set(&mut ws, json!({"trades": rest}));
+    assert_eq!(masked(&ws), [true; 3]);
 }

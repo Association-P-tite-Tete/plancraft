@@ -1062,10 +1062,11 @@ const ASK: &str =
 
 /// Refuse une commande réservée à l'interface, comme une commande inconnue (S25.10).
 fn interface_only(name: &str) -> Result<(), CommandError> {
-    // Commandes réservées à l'interface : récupération (S25.10), réglages du poste (S25.2) et
+    // Commandes réservées à l'interface : récupération (S25.10), réglages du poste (S25.2, S25.3) et
     // clé de l'assistant intégré (S14.13).
     if plancraft_commands::recovery::INTERFACE_ONLY.contains(&name)
         || plancraft_commands::prefs::INTERFACE_ONLY.contains(&name)
+        || plancraft_commands::keymap::INTERFACE_ONLY.contains(&name)
         || plancraft_commands::assistant::INTERFACE_ONLY.contains(&name)
     {
         return Err(

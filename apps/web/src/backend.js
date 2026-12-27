@@ -4,6 +4,7 @@
 // vue. Ouvrir et enregistrer passent par la page (`files`), le reste par le cœur.
 
 import { SIDE_DROP } from "../../desktop/ui/src/lib/api.js";
+import { platform } from "../../shared/ui/a11y/keys.js";
 import { isGuideUrl } from "../../shared/ui/help/help.js";
 
 /** Appels sans effet sur l'état : ni rafraîchissement des panneaux, ni nouvelle image. */
@@ -80,6 +81,11 @@ export function webBackend(app, page) {
     if (name === "ui_action" && DIALOGS.has(args?.name)) {
       page.dialog?.(args.name);
       return null;
+    }
+    // Aide-mémoire des raccourcis (S25.3) : calculé dans la page, puis téléchargé.
+    if (name === "ui_action" && args?.name === "cheatsheet") {
+      const file = raw("ui_state").strings["keymap-cheatsheet-file"];
+      return call("ui_call", { command: "keymap.cheatsheet", args: { path: `/${file}.pdf`, platform: platform() } });
     }
     if (name === "ui_close_dialog") {
       page.dialog?.(null);

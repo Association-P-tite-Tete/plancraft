@@ -150,6 +150,7 @@ inspector-field-attach = Place automatique
 inspector-field-category = Liste
 inspector-field-closed = Fermer le tracé
 inspector-field-distance = Décalage (mm)
+inspector-field-distance_mm = Longueur réelle (mm)
 inspector-field-face = Face
 inspector-field-format = Format
 inspector-field-from = Début (mm)

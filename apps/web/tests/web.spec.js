@@ -152,6 +152,78 @@ test("S25.2 REQ-12, REQ-13 : préférences gardées dans le navigateur, fenêtre
   expect(out.values["units.length"]).toBe("cm");
 });
 
+test("S25.3 REQ-04, REQ-07 : raccourci d'outil et de menu changés dans les Préférences, suivis tout de suite et gardés", async ({ page }) => {
+  await start(page);
+  await page.locator("[data-file=new]").click();
+  const active = () => page.evaluate(() => window.plancraft.backend.raw("ui_state").status.command_bar?.tool);
+  await page.keyboard.press("Control+Comma");
+  const modal = page.locator("[data-prefs-modal]");
+  await modal.locator("[data-prefs-tab=shortcuts]").click();
+  const key = (id) => modal.locator(`[data-action="${id}"] [data-keymap-key]`);
+  await key("tool:wall").click();
+  // Déjà pris : le nom de l'action en place, sous la ligne.
+  await page.keyboard.press("p");
+  await expect(modal.locator("[data-keymap-refusal]")).toContainText("Porte");
+  await key("tool:wall").click();
+  await page.keyboard.press("k");
+  await expect(key("tool:wall")).toHaveText("K");
+  await key("menu:fit").click();
+  await page.keyboard.press("Control+u");
+  await expect(key("menu:fit")).toHaveText("Ctrl+U");
+  await key("tool:door").click();
+  await page.keyboard.press("Control+j");
+  await expect(key("tool:door")).toHaveText("Ctrl+J");
+  // Aide-mémoire : un PDF téléchargé.
+  const [pdf] = await Promise.all([page.waitForEvent("download"), modal.locator("[data-keymap-cheatsheet]").click()]);
+  expect(pdf.suggestedFilename()).toBe("raccourcis-plancraft.pdf");
+  await modal.locator(".close").click();
+  await page.locator("canvas").first().click({ position: { x: 200, y: 200 } });
+  await page.keyboard.press("k");
+  await expect.poll(active).toBe("wall");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+j");
+  await expect.poll(active).toBe("door");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("plancraft.preferences"))).toContain('"tool:wall"');
+  await page.reload();
+  await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+  const out = await call(page, "web_execute", { name: "keymap.get", input: { actions: ["tool:wall"] } });
+  expect(out.actions[0].effective).toBe("K");
+});
+
+test("S25.3 : fermer au clavier un projet modifié demande avant", async ({ page }) => {
+  await start(page);
+  await page.locator("[data-file=new]").click();
+  await page.keyboard.press("Control+Comma");
+  const modal = page.locator("[data-prefs-modal]");
+  await modal.locator("[data-prefs-tab=shortcuts]").click();
+  await expect(modal.locator("[data-keymap-note]")).toBeVisible();
+  // Entrées sans effet dans une page : absentes.
+  await expect(modal.locator('[data-action="menu:close"]')).toHaveCount(1);
+  await expect(modal.locator('[data-action="menu:quit"]')).toHaveCount(0);
+  await modal.locator('[data-action="menu:close"] [data-keymap-key]').click();
+  await page.keyboard.press("F2");
+  await expect(modal.locator('[data-action="menu:close"] [data-keymap-key]')).toHaveText("F2");
+  await modal.locator(".close").click();
+  await page.evaluate(() => {
+    const p = window.plancraft;
+    const { active } = p.backend.raw("ui_state").levels;
+    return p.backend.call("ui_call", { command: "wall.create", args: { level_id: active, points: [[0, 0], [5000, 0]], thickness: 200 } });
+  });
+  const asked = [];
+  let answer = "dismiss";
+  page.on("dialog", (d) => {
+    asked.push(d.message());
+    return d[answer]();
+  });
+  await page.keyboard.press("F2");
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0]).toContain("Nouveau projet");
+  await expect(page.locator("[data-project]")).toHaveText("Nouveau projet");
+  answer = "accept";
+  await page.keyboard.press("F2");
+  await expect(page.locator("[data-home]")).toBeVisible();
+});
+
 test("S25.1 : écran d'accueil sans projet, récents du navigateur, nouveau projet guidé", async ({ page, browserName }) => {
   await start(page);
   // REQ-01 : sans projet, l'écran d'accueil remplace la vue.
