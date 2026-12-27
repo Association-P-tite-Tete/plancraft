@@ -178,6 +178,7 @@
     "kitchen.appliance.delete",
     "kitchen.appliance.place",
     "kitchen.appliance.restore",
+    "kitchen.appliance.update",
     "kitchen.backsplash.create",
     "kitchen.backsplash.delete",
     "kitchen.cabinet.delete",

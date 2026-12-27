@@ -1931,6 +1931,7 @@ fn s10_3_electromenager_v45() {
         host_cabinet_id: Some(ProjectId::from_u128(302)),
         worktop_id: None,
         cutout_id: None,
+        power_w: None,
     });
     let bytes = write_project(&p);
     assert_eq!(read_project(&bytes).unwrap(), p);
@@ -3026,4 +3027,54 @@ fn t696_contact_et_isolant_v82() {
     }
     let v81 = json!({"levels": []});
     assert_eq!(plancraft_model::v81_to_v82(v81.clone()).unwrap(), v81);
+}
+
+/// S17.9 : nomenclatures de l'électroménager et du CVC, puissance de l'électroménager (format
+/// v83) ; migration v82 → v83 sans réécriture.
+#[test]
+fn s17_9_nomenclatures_objets_v83() {
+    use plancraft_model::{Appliance, ApplianceKind, ProjectId, Schedule, ScheduleCategory};
+    let v82 = json!({"schedules": []});
+    assert_eq!(plancraft_model::v82_to_v83(v82.clone()).unwrap(), v82);
+    let mut p = sample();
+    p.levels[0].appliances.push(Appliance {
+        id: ProjectId::from_u128(311),
+        kind: ApplianceKind::Oven,
+        point: [300.0, 285.0],
+        rotation_deg: 0.0,
+        width: 595.0,
+        depth: 550.0,
+        height: 595.0,
+        elevation: 900.0,
+        host_cabinet_id: None,
+        worktop_id: None,
+        cutout_id: None,
+        power_w: None,
+        power_w: Some(3000.0),
+    });
+    for (i, c) in [ScheduleCategory::Appliances, ScheduleCategory::Hvac]
+        .into_iter()
+        .enumerate()
+    {
+        p.schedules.push(Schedule {
+            id: ProjectId::from_u128(320 + i as u128),
+            name: c.as_str().into(),
+            category: c,
+            columns: Vec::new(),
+            sort: Vec::new(),
+            group: false,
+            level_ids: None,
+            numbering: None,
+        });
+    }
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["levels"][0]["appliances"][0]["power_w"], 3000.0);
+    assert_eq!(v["schedules"][0]["category"], "appliances");
+    assert_eq!(v["schedules"][1]["category"], "hvac");
+    assert_eq!(
+        ScheduleCategory::parse("hvac"),
+        Some(ScheduleCategory::Hvac)
+    );
 }

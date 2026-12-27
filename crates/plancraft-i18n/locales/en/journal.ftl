@@ -107,6 +107,7 @@ journal-done-issue-restore = Issue restored
 journal-done-kitchen-appliance-delete = Appliance deleted
 journal-done-kitchen-appliance-place = Appliance placed
 journal-done-kitchen-appliance-restore = Appliance restored
+journal-done-kitchen-appliance-update = Appliance changed
 journal-done-kitchen-backsplash-create = Backsplash created
 journal-done-kitchen-backsplash-delete = Backsplash deleted
 journal-done-kitchen-cabinet-delete = Kitchen cabinet deleted

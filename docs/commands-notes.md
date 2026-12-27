@@ -2166,10 +2166,18 @@ repère du type (hotte en tireté) ; 3D : pavé, façade seule pour un appareil 
 
 ## kitchen.appliance.place
 
-- En bref : entrée `{doc, kind, host_cabinet_id? | worktop_id? | level_id?, point?, attach?, rotation_deg?, width?, depth?, height?, elevation?, appliance_id?, cutout_id?}` ; un seul hôte : meuble (encastrement), plan de travail (`point` = centre, sinon au-dessus du meuble sous évier ou du premier meuble où la découpe tient) ou niveau (pose libre, `point` obligatoire) ; `attach: true` avec `level_id` et `point` cherche l'hôte à cet endroit : plan de travail pour une plaque ou un évier (centré sur le meuble visé, réduit à la largeur du meuble et à la place libre), meuble qui convient et encore libre pour les autres (four : meuble bas ou colonne ; lave-vaisselle : meuble bas ; réfrigérateur : colonne ; micro-ondes : tout meuble), sinon mur proche ; sortie `{appliance_id, cutout_id?, point, rotation_deg, elevation, warnings}` ; `warnings` = avertissements de la découpe, dont `cutout_reduced` (une plaque de 600 au bout d'un plan peut passer à 536) ; inverse : `kitchen.appliance.restore`
+- En bref : entrée `{doc, kind, host_cabinet_id? | worktop_id? | level_id?, point?, attach?, rotation_deg?, width?, depth?, height?, elevation?, power_w?, appliance_id?, cutout_id?}` ; un seul hôte : meuble (encastrement), plan de travail (`point` = centre, sinon au-dessus du meuble sous évier ou du premier meuble où la découpe tient) ou niveau (pose libre, `point` obligatoire) ; `attach: true` avec `level_id` et `point` cherche l'hôte à cet endroit : plan de travail pour une plaque ou un évier (centré sur le meuble visé, réduit à la largeur du meuble et à la place libre), meuble qui convient et encore libre pour les autres (four : meuble bas ou colonne ; lave-vaisselle : meuble bas ; réfrigérateur : colonne ; micro-ondes : tout meuble), sinon mur proche ; sortie `{appliance_id, cutout_id?, point, rotation_deg, elevation, warnings}` ; `warnings` = avertissements de la découpe, dont `cutout_reduced` (une plaque de 600 au bout d'un plan peut passer à 536) ; inverse : `kitchen.appliance.restore`
 - Erreurs : `doc_not_found`, `level_not_found`, `cabinet_not_found`, `worktop_not_found`, `host_too_small` (meuble plus étroit que l'appareil, ou fileur), `worktop_required` (`attach` : pas de plan de travail sous le point), `host_unsuitable` (`attach` : le meuble visé ne reçoit pas cet appareil), `host_occupied` (`attach` : il en contient déjà un ; une colonne en empile de différents), `cutout_outside_worktop`, `cutout_overlap`, `invalid_input`
 - Interface : outil « Électroménager », type choisi dans la barre de commande, un clic pose (`attach: true`)
+- `power_w` : puissance électrique en W, reprise par la nomenclature `appliances` (S17.9) ; elle se change ensuite par `kitchen.appliance.update`
 - Story : S10.3
+
+## kitchen.appliance.update
+
+- En bref : entrée `{doc, appliance_id, power_w?}` ; change la puissance électrique d'un appareil posé, en W, reprise par la nomenclature `appliances` ; `null` l'efface, absente elle reste ; sortie `{}` ; inverse : `kitchen.appliance.restore`
+- Erreurs : `doc_not_found`, `appliance_not_found`, `invalid_input` (puissance négative)
+- Interface : inspecteur d'un appareil sélectionné, champ « Puissance (W) »
+- Story : S17.9
 
 ## kitchen.appliance.delete
 
@@ -3281,17 +3289,19 @@ de PDF y est rasterisée à la finesse du zoom.
 ## schedule.categories
 
 - En bref : entrée `{doc}` ; sortie `{categories: [{category, label, properties: [{prop, label, kind}], default_columns}]}` ; requête
-- Catégories : `rooms`, `doors`, `windows`, `electrical`, `plumbing`, `furniture` ; sanitaires et meubles restent vides tant que le modèle n'a pas ces objets (E09, S14.4)
-- `kind` : `text`, `length` (mm, affichée dans l'unité du projet), `area` (m²), `count`
-- Story : S17.3
+- Catégories : `rooms`, `doors`, `windows`, `electrical`, `plumbing`, `furniture`, `appliances`, `hvac`
+- `furniture` : objets de la bibliothèque (hors sanitaires) et meubles de cuisine ; `plumbing` : sanitaires posés et évier de cuisine, avec type et raccordements ; `appliances` : électroménager avec sa puissance ; `hvac` : radiateurs, générateurs, ballons, ventilation et bouches avec puissance, débit et volume (S17.9)
+- Les quatre catégories d'objets ont au moins `mark`, `level`, `room`, `name`, `width`, `depth`, `height`, `reference`, `quantity` ; la pièce est celle qui contient le point d'insertion (celle que regarde un équipement mural), sinon « Hors pièce » ; dimensions posées (après `object.resize`)
+- `kind` : `text`, `length` (mm, affichée dans l'unité du projet), `area` (m²), `count`, `power` (W), `airflow` (m³/h)
+- Story : S17.3, S17.9
 
 ## schedule.create
 
 - En bref : entrée `{doc, category, name?, columns?: [{prop, label?}], sort?: [{prop, descending?}], group?, level_ids?, numbering?: {pattern}}` ; sortie `{schedule_id}` ; annulation : supprime la nomenclature et les repères posés
 - Colonnes absentes : colonnes par défaut de la catégorie ; libellé absent : nom de la propriété dans la langue du projet, avec l'unité des longueurs (`Largeur (cm)`) et des surfaces
 - Numérotation : `{level}` (0 pour le premier niveau hors sol, négatif en dessous), `{n}` ou `{n:02}` (compteur sur 2 chiffres, par niveau si `{level}` est présent) ; `P{level}{n:02}` donne `P001` ; les repères sont posés sur les objets qui n'en ont pas ; en plan, un repère s'écarte de 70 cm au plus pour ne pas croiser un trait
-- Erreurs : `unknown_category`, `unknown_column` (colonne ou clé de tri), `level_not_found`, `invalid_input` (modèle sans compteur, nom vide)
-- Story : S17.3
+- Erreurs : `unknown_category` (catégorie absente, projet inchangé), `unknown_column` (colonne ou clé de tri), `level_not_found`, `invalid_input` (modèle sans compteur, nom vide)
+- Story : S17.3, S17.9
 
 ## schedule.update
 
@@ -3311,11 +3321,11 @@ de PDF y est rasterisée à la finesse du zoom.
 ## schedule.compute
 
 - En bref : entrée `{doc, schedule_id}` ; sortie `{title, columns: [{prop, label}], rows: [{mark?, values, quantity, object_ids}]}` ; requête
-- Lignes lues dans le modèle à chaque appel ; tri par les clés données, sinon par repère puis niveau ; avec `group`, les objets aux mêmes valeurs affichées (hors repère) font une ligne avec leur quantité et leurs repères
+- Lignes lues dans le modèle à chaque appel ; tri par les clés données, sinon par repère puis niveau ; avec `group`, les objets aux mêmes valeurs affichées (hors repère) font une ligne avec leur quantité et leurs repères ; meubles, sanitaires, électroménager et équipements de chauffage doivent aussi avoir le même modèle et les mêmes dimensions, même si ces colonnes ne sont pas affichées, et leur colonne `quantity` donne ce total (S17.9)
 - Un objet ajouté après la numérotation reçoit le numéro suivant le plus grand déjà posé : les trous laissés par une suppression restent
 - `object_ids` : objets à sélectionner dans le plan quand on clique la ligne
 - Erreurs : `schedule_not_found`
-- Story : S17.3
+- Story : S17.3, S17.9
 
 ## schedule.renumber
 

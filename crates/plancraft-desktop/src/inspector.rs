@@ -337,6 +337,7 @@ pub fn name_floor_types(fields: &mut [Field], types: &[FloorType], lang: &str) {
 const CLEARED_BY_NULL: &[(&str, &str)] = &[
     ("defect.update", "wall_id"),
     ("dimension.update", "override_text"),
+    ("kitchen.appliance.update", "power_w"),
 ];
 
 /// Le champ se règle dans l'inspecteur : la place d'un meuble de cuisine le long du mur demande

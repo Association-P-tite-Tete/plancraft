@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Liste les catégories de nomenclature (pièces, portes, fenêtres, appareils électriques, sanitaires, meubles) et leurs propriétés.",
+  "description": "Liste les catégories de nomenclature (pièces, portes, fenêtres, appareils électriques, sanitaires, meubles, électroménager, chauffage et ventilation) et leurs propriétés.",
   "errors": [
     "command_not_found",
     "doc_not_found",
@@ -97,20 +97,44 @@
             "const": "count",
             "description": "Nombre entier.",
             "type": "string"
+          },
+          {
+            "const": "power",
+            "description": "Puissance en W.",
+            "type": "string"
+          },
+          {
+            "const": "airflow",
+            "description": "Débit d'air en m³/h.",
+            "type": "string"
           }
         ]
       },
       "ScheduleCategory": {
         "description": "Catégorie d'objets d'une nomenclature (REQ-02).",
-        "enum": [
-          "rooms",
-          "doors",
-          "windows",
-          "electrical",
-          "plumbing",
-          "furniture"
-        ],
-        "type": "string"
+        "oneOf": [
+          {
+            "enum": [
+              "rooms",
+              "doors",
+              "windows",
+              "electrical",
+              "plumbing",
+              "furniture"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "appliances",
+            "description": "Électroménager (S17.9).",
+            "type": "string"
+          },
+          {
+            "const": "hvac",
+            "description": "Équipements de chauffage et de ventilation (S17.9).",
+            "type": "string"
+          }
+        ]
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",

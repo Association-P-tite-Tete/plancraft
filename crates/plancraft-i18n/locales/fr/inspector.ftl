@@ -226,5 +226,6 @@ inspector-field-undercut_mm = Détalonnage (mm)
 inspector-field-grille = Grille de transfert
 inspector-field-size = Taille (mm)
 inspector-field-host = Support
+inspector-field-power_w = Puissance (W)
 inspector-field-props = Caractéristiques
 inspector-field-zone = Contour

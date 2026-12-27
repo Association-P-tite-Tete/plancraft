@@ -226,5 +226,6 @@ inspector-field-undercut_mm = Undercut (mm)
 inspector-field-grille = Transfer grille
 inspector-field-size = Size (mm)
 inspector-field-host = Support
+inspector-field-power_w = Power (W)
 inspector-field-props = Characteristics
 inspector-field-zone = Outline

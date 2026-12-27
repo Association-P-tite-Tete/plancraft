@@ -12,7 +12,7 @@
 //!   manquants avec `elec.place` et `plumb.fixture.place`, et signale les points cachés derrière
 //!   un meuble haut ou dans une découpe (REQ-08).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use plancraft_geom::dimension::{ChainStop, DimensionKind, ElevationChain};
 use plancraft_geom::elevation::{
@@ -817,9 +817,21 @@ fn needs_of(a: &Appliance) -> Vec<Need> {
     out
 }
 
-/// Besoins non couverts du niveau : chaque point couvre un besoin (un bloc de `n` prises en
-/// couvre `n`), le plus proche d'abord, dans l'ordre des appareils.
+/// Besoins non couverts du niveau.
 fn missing(level: &Level) -> Vec<MissingNeed> {
+    matched(level).0
+}
+
+/// Sanitaires qui ne sont que le point d'eau d'un appareil de cuisine : le même objet, à ne pas
+/// compter deux fois (S17.9).
+pub fn water_points(level: &Level) -> BTreeSet<ProjectId> {
+    matched(level).1
+}
+
+/// Besoins non couverts, et sanitaires qui couvrent un besoin d'eau : chaque point couvre un
+/// besoin (un bloc de `n` prises en couvre `n`), le plus proche d'abord, dans l'ordre des appareils.
+fn matched(level: &Level) -> (Vec<MissingNeed>, BTreeSet<ProjectId>) {
+    let mut water = BTreeSet::new();
     let reach = settings().match_distance;
     let mut used: BTreeMap<ProjectId, u32> = BTreeMap::new();
     let mut out = Vec::new();
@@ -845,7 +857,12 @@ fn missing(level: &Level) -> Vec<MissingNeed> {
                     .min_by(|x, y| x.0.total_cmp(&y.0)),
             };
             match found {
-                Some((_, id)) => *used.entry(id).or_insert(0) += 1,
+                Some((_, id)) => {
+                    *used.entry(id).or_insert(0) += 1;
+                    if matches!(need, Need::Water { .. }) {
+                        water.insert(id);
+                    }
+                }
                 None => out.push(MissingNeed {
                     appliance_id: a.id,
                     appliance_kind: a.kind,
@@ -854,7 +871,7 @@ fn missing(level: &Level) -> Vec<MissingNeed> {
             }
         }
     }
-    out
+    (out, water)
 }
 
 /// Points de service derrière un meuble haut ou dans une découpe (REQ-08).
