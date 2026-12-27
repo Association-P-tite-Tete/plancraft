@@ -13,4 +13,4 @@ status-roof-notice-hint = The roof is not drawn as set. Click to see it and lear
 status-off-face = To set back against walls: { $count }
 status-off-face-hint = Some elements do not touch the finished face of their wall. Click to see them and set them back.
 status-above-wall = Openings taller than their wall: { $count }
-status-above-wall-hint = The dormer that extended the wall is gone. Click to see the openings concerned.
+status-above-wall-hint = Some openings rise above the top of their wall. Click to see them and what to do.

@@ -1,12 +1,13 @@
-//! `roof.check` : lucarnes pendantes et murs qui ne vont plus ensemble.
+//! `roof.check` : baies plus hautes que leur mur, lucarnes pendantes sans mur.
 //!
 //! Une lucarne pendante (S15.6) prolonge le mur de façade jusqu'à elle, et une baie posée dans ce
-//! prolongement dépasse le mur. Supprimer la lucarne, la reposer sur le toit ou retirer la toiture
-//! laisse cette baie au-dessus du mur : elle n'a pas été créée par la lucarne, elle n'est donc pas
-//! supprimée, mais signalée. De même, une lucarne pendante dont la façade a reculé ou tourné reste
-//! dessinée sans mur sous elle.
+//! prolongement dépasse le mur. Supprimer la lucarne, la rétrécir, la reposer sur le toit ou retirer
+//! la toiture laisse cette baie au-dessus du mur : elle n'a pas été créée par la lucarne, elle n'est
+//! donc pas supprimée, mais signalée. Le mur est pris comme il est dessiné, pignon et toiture suivie
+//! compris. De même, une lucarne pendante dont la façade a reculé ou tourné reste dessinée sans mur
+//! sous elle.
 
-use plancraft_geom::roof::{hanging, level_rises, level_roofs, RoofGeometry};
+use plancraft_geom::roof::{hanging, level_roofs, RoofGeometry};
 use plancraft_model::{DormerPlacement, Level, Project, ProjectId, Roof};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -33,7 +34,7 @@ pub struct CheckInput {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum IssueKind {
-    /// Baie plus haute que son mur, sans lucarne pendante pour la porter.
+    /// Baie plus haute que son mur, prolongements compris : pignon, toiture suivie, lucarne pendante.
     OpeningAboveWall,
     /// Lucarne pendante sans mur de façade sous elle.
     DormerWallMissing,
@@ -81,16 +82,16 @@ pub(crate) fn without_wall(
 /// Baies d'un niveau plus hautes que leur mur, et leur dépassement en mm.
 fn above_wall(p: &Project, level: &Level) -> Vec<(ProjectId, f64)> {
     let tall = |h: f64, top: f64| top - h > TOLERANCE;
-    let mut rises = None;
+    let mut roofs = None;
     let mut out = Vec::new();
     for w in &level.walls {
         for o in &w.openings {
-            let top = o.head_height();
+            let top = crate::opening::occupied_top(o);
             if !tall(w.height, top) {
                 continue;
             }
-            let rises = rises.get_or_insert_with(|| level_rises(p, level));
-            let h = crate::wall_roof::height_over(level.elevation, w, rises, o.span());
+            let roofs = roofs.get_or_insert_with(|| level_roofs(p, level));
+            let h = crate::wall_roof::drawn_height(p, level, w, roofs, o.span());
             if tall(h, top) {
                 out.push((o.id, (top - h).round()));
             }

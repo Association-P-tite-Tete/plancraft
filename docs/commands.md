@@ -11755,7 +11755,7 @@ immobiles) : faîtages, arêtiers et noues en découlent.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
-| `roof.check` | read | Liste les ouvertures plus hautes que leur mur depuis que leur lucarne a disparu, et les lucarnes pendantes qui n'ont plus de mur de façade. |
+| `roof.check` | read | Liste les ouvertures plus hautes que leur mur, et les lucarnes pendantes qui n'ont plus de mur de façade. |
 | `roof.delete` | write | Supprime une toiture ; les murs pignons reprennent leur hauteur. |
 | `roof.edge.set` | write | Fait d'un côté de la toiture un égout, un pignon ou une croupe ; la toiture suit alors le vrai contour des murs. |
 | `roof.generate` | write | Génère une toiture à deux ou quatre pans sur les murs extérieurs d'un niveau : pente en degrés ou en pourcentage, débords d'égout et de rive, épaisseur du complexe ; les murs pignons montent jusqu'au rampant. |
@@ -11768,9 +11768,9 @@ immobiles) : faîtages, arêtiers et noues en découlent.
 
 ### `roof.check`
 
-**read** : Liste les ouvertures plus hautes que leur mur depuis que leur lucarne a disparu, et les lucarnes pendantes qui n'ont plus de mur de façade.
+**read** : Liste les ouvertures plus hautes que leur mur, et les lucarnes pendantes qui n'ont plus de mur de façade.
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{kind, value?, object_ids, dormer_id?, level_id}]}` ; `opening_above_wall` : ouverture dont le haut dépasse son mur de `value` mm (`object_ids` : l'ouverture), restée quand la lucarne pendante qui prolongeait le mur a été supprimée, reposée sur le toit ou retirée avec la toiture ; `dormer_wall_missing` : lucarne pendante `dormer_id` sans mur de façade sous elle (`object_ids` : la toiture) ; repris par `checks.run`
+- En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{kind, value?, object_ids, dormer_id?, level_id}]}` ; `opening_above_wall` : ouverture qui dépasse de `value` mm le haut de son mur (`object_ids` : l'ouverture), coffre extérieur et linteau comptés comme à la pose ; le haut du mur compte son pignon, la toiture qu'il suit et la lucarne pendante qui le prolonge ; `dormer_wall_missing` : lucarne pendante `dormer_id` sans mur de façade sous elle (`object_ids` : la toiture) ; repris par `checks.run`
 - L'ouverture n'est jamais supprimée : la lucarne ne l'a pas créée
 - Erreurs : `doc_not_found`, `level_not_found`
 

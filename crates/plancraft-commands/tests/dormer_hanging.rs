@@ -347,7 +347,7 @@ fn baie_reglable() {
     let wall = t.wall().id;
     t.run(
         "window.place",
-        json!({"wall_id": wall, "kind": "single", "offset": 4450, "width": 900, "height": 2900, "sill": 300, "kind": "single"}),
+        json!({"wall_id": wall, "kind": "single", "offset": 4450, "width": 900, "height": 2900, "sill": 300}),
     );
     assert_eq!(glass(&t), 0);
 }
@@ -852,6 +852,69 @@ fn fenetre_sans_sa_lucarne_signalee() {
         t.run("history.undo", json!({}));
         assert_eq!(issues(&mut t), [], "{name}");
     }
+}
+
+/// Combles à murs de 1 m : une porte sous le pignon, ou dans un refend qui suit le toit, est dans le
+/// mur dessiné et n'est pas signalée ; au bout du pignon, ou dans un refend détaché, elle l'est.
+#[test]
+fn porte_sous_le_rampant_saine() {
+    let mut t = T::empty();
+    let l0 = t.level().id;
+    let points = json!([[100, 100], [9900, 100], [9900, 9900], [100, 9900]]);
+    t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": points, "closed": true, "thickness": 200, "height": 1000}),
+    );
+    t.run(
+        "roof.generate",
+        json!({"level_id": l0, "shape": "gable", "pitch_deg": 45, "ridge_direction_deg": 0, "eave_overhang": 400, "thickness": 250, "verge_overhang": 0}),
+    );
+    let gable = t.level().walls[1].id;
+    let inner = t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": [[5000, 200], [5000, 9800]], "thickness": 100, "height": 1000}),
+    )["wall_ids"][0]
+        .clone();
+    let door = |w: Value, offset: f64| json!({"wall_id": w, "kind": "swing", "offset": offset, "width": 830, "height": 2040});
+    t.run("door.place", door(json!(gable), 4400.0));
+    assert_eq!(issues(&mut t), []);
+    let o = t.run("door.place", door(inner.clone(), 4400.0))["opening_id"].clone();
+    let over = |v: f64, o: &Value| ("opening_above_wall".to_owned(), json!(v), json!([o]));
+    assert_eq!(issues(&mut t), [over(1040.0, &o)]);
+    t.run("wall.attach_to_roof", json!({"wall_ids": [inner]}));
+    assert_eq!(issues(&mut t), []);
+    let low = t.run("door.place", door(json!(gable), 100.0))["opening_id"].clone();
+    let found = issues(&mut t);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].2, json!([low]));
+    // Le bas du rampant décide, pas son haut : la porte dépasse à un seul de ses bouts.
+    let v = found[0].1.as_f64().unwrap();
+    assert!(v > 0.0 && v < 1040.0, "{v}");
+}
+
+/// Coffre de volet posé au-dessus d'une fenêtre à ras du mur : compté comme à la pose. Porte plus
+/// haute que son mur, sans lucarne ni toiture : signalée aussi.
+#[test]
+fn coffre_et_porte_trop_hauts_signales() {
+    let mut t = T::new();
+    let d = t.create(json!({})).unwrap()["dormer_id"].clone();
+    let w = t.wall().id;
+    let o = t.run(
+        "window.place",
+        json!({"wall_id": w, "kind": "single", "offset": 4450, "width": 900, "height": 2200, "sill": 300, "shutter": {"kind": "roller", "box": "outside", "box_height": 250}}),
+    )["opening_id"]
+        .clone();
+    assert_eq!(issues(&mut t), []);
+    t.run("dormer.delete", json!({"dormer_id": d}));
+    let kind = "opening_above_wall".to_owned();
+    assert_eq!(issues(&mut t), [(kind.clone(), json!(250.0), json!([o]))]);
+    t.run("opening.delete", json!({"opening_id": o}));
+    let o = t.run(
+        "door.place",
+        json!({"wall_id": w, "kind": "swing", "offset": 4450, "width": 900, "height": 2600}),
+    )["opening_id"]
+        .clone();
+    assert_eq!(issues(&mut t), [(kind, json!(100.0), json!([o]))]);
 }
 
 /// Porche creusé dans la façade sous une lucarne pendante sans baie (#701) : le toit couvre le

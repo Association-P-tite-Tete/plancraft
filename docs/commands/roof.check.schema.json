@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Liste les ouvertures plus hautes que leur mur depuis que leur lucarne a disparu, et les lucarnes pendantes qui n'ont plus de mur de façade.",
+  "description": "Liste les ouvertures plus hautes que leur mur, et les lucarnes pendantes qui n'ont plus de mur de façade.",
   "errors": [
     "command_not_found",
     "doc_not_found",
@@ -86,7 +86,7 @@
         "oneOf": [
           {
             "const": "opening_above_wall",
-            "description": "Baie plus haute que son mur, sans lucarne pendante pour la porter.",
+            "description": "Baie plus haute que son mur, prolongements compris : pignon, toiture suivie, lucarne pendante.",
             "type": "string"
           },
           {

@@ -3826,7 +3826,7 @@ immobiles) : faîtages, arêtiers et noues en découlent.
 
 ## roof.check
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{kind, value?, object_ids, dormer_id?, level_id}]}` ; `opening_above_wall` : ouverture dont le haut dépasse son mur de `value` mm (`object_ids` : l'ouverture), restée quand la lucarne pendante qui prolongeait le mur a été supprimée, reposée sur le toit ou retirée avec la toiture ; `dormer_wall_missing` : lucarne pendante `dormer_id` sans mur de façade sous elle (`object_ids` : la toiture) ; repris par `checks.run`
+- En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{kind, value?, object_ids, dormer_id?, level_id}]}` ; `opening_above_wall` : ouverture qui dépasse de `value` mm le haut de son mur (`object_ids` : l'ouverture), coffre extérieur et linteau comptés comme à la pose ; le haut du mur compte son pignon, la toiture qu'il suit et la lucarne pendante qui le prolonge ; `dormer_wall_missing` : lucarne pendante `dormer_id` sans mur de façade sous elle (`object_ids` : la toiture) ; repris par `checks.run`
 - L'ouverture n'est jamais supprimée : la lucarne ne l'a pas créée
 - Erreurs : `doc_not_found`, `level_not_found`
 

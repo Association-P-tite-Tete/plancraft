@@ -65,6 +65,18 @@ pub(crate) fn height_at(p: &Project, li: usize, wi: usize, o: &Opening) -> f64 {
     crate::wall_roof::height_over(level.elevation, w, &rises, o.span())
 }
 
+/// Haut de ce que l'ouverture occupe dans le mur, comme à la pose ([`too_high`], [`above_wall`]) :
+/// coffre extérieur d'une fenêtre et linteau d'une ouverture libre compris.
+pub(crate) fn occupied_top(o: &Opening) -> f64 {
+    if o.kind.is_window() {
+        o.top()
+    } else if o.kind.is_free() {
+        o.head_height() + o.lintel.map_or(0.0, |l| l.height)
+    } else {
+        o.head_height()
+    }
+}
+
 /// Contrôle d'une ouverture dans son mur ; `skip` : rang de l'ouverture modifiée ; `height` :
 /// hauteur du mur à son droit ([`height_at`]).
 pub(crate) fn check(
@@ -142,9 +154,10 @@ pub(crate) fn check(
 
 /// Fenêtre (linteau, coffre extérieur compris) plus haute que le mur (S03.5/REQ-06).
 pub(crate) fn too_high(o: &Opening, wall_height: f64) -> Result<(), CommandError> {
-    if o.kind.is_window() && o.top() > wall_height + 1e-9 {
+    let top = occupied_top(o);
+    if o.kind.is_window() && top > wall_height + 1e-9 {
         return Err(CommandError::new("opening_too_high")
-            .param("head_height", o.top())
+            .param("head_height", top)
             .param("wall_height", wall_height)
             .at("/height"));
     }
@@ -153,7 +166,7 @@ pub(crate) fn too_high(o: &Opening, wall_height: f64) -> Result<(), CommandError
 
 /// Ouverture libre, linteau compris, plus haute que le mur (S03.6/REQ-06).
 pub(crate) fn above_wall(o: &Opening, w: &Wall, wall_height: f64) -> Result<(), CommandError> {
-    let top = o.head_height() + o.lintel.map_or(0.0, |l| l.height);
+    let top = occupied_top(o);
     if o.kind.is_free() && top > wall_height + 1e-9 {
         return Err(CommandError::new("opening_out_of_wall")
             .param("length", w.length())

@@ -13,4 +13,4 @@ status-roof-notice-hint = Le toit n'est pas dessiné comme réglé. Cliquez pour
 status-off-face = À reposer contre les murs : { $count }
 status-off-face-hint = Des éléments ne touchent pas la face finie de leur mur. Cliquez pour les voir et les reposer.
 status-above-wall = Ouvertures plus hautes que leur mur : { $count }
-status-above-wall-hint = La lucarne qui prolongeait le mur n'est plus là. Cliquez pour voir les ouvertures en cause.
+status-above-wall-hint = Des ouvertures dépassent le haut de leur mur. Cliquez pour les voir et savoir quoi faire.

@@ -6,7 +6,7 @@ roof-update-summary = Modifie une toiture : forme, pente, direction du faîtage,
 roof-delete-summary = Supprime une toiture ; les murs pignons reprennent leur hauteur.
 roof-restore-summary = Rétablit les toitures d'un niveau (annulation).
 roof-list-summary = Liste les toitures avec leurs pans, leur faîtage, leurs pignons et les plans de plafond rampant dérivés de leur sous-face.
-roof-check-summary = Liste les ouvertures plus hautes que leur mur depuis que leur lucarne a disparu, et les lucarnes pendantes qui n'ont plus de mur de façade.
+roof-check-summary = Liste les ouvertures plus hautes que leur mur, et les lucarnes pendantes qui n'ont plus de mur de façade.
 roof-shape-gable = Deux pans
 roof-shape-hip = Quatre pans
 
