@@ -78,9 +78,19 @@ async function sameRow(page) {
   const heights = () => list.evaluate((v) => v.querySelector(".spacer").clientHeight);
   const wide = (px) => section.evaluate((e, w) => (e.style.width = `${w}px`), px);
   await list.evaluate((v) => (v.style.maxHeight = "60px"));
-  await wide(320);
+  await wide(1200);
   await expect.poll(first).toBe(0);
-  const tall = await heights();
+  const low = await heights();
+  await wide(320);
+  // Les lignes grandissent après la mesure des textes : la hauteur se lit une fois stable.
+  let tall = low;
+  await expect
+    .poll(async () => {
+      const before = tall;
+      tall = await heights();
+      return tall > low && tall === before;
+    })
+    .toBe(true);
   await list.evaluate((v) => {
     const row = v.querySelector('.row[data-index="3"]');
     v.scrollTop = row.offsetTop + 10;
