@@ -22,6 +22,7 @@ warning-fixture-overlaps-wall = L'appareil sanitaire { $fixture_id } chevauche l
 warning-block-no-host = L'élément mural { $object_id } du bloc n'a pas de mur proche : il est posé sans accroche.
 warning-roof-simplified = Le contour des murs n'est pas un rectangle : la toiture couvre son rectangle englobant.
 warning-dormer-out-of-plane = Une lucarne sort de son pan depuis le dernier changement : elle n'est pas dessinée.
+warning-dormer-wall-missing = Une lucarne pendante n'a plus de mur de façade sous elle depuis le dernier changement.
 warning-opening-out-of-plane = Une fenêtre de toit sort de son pan depuis le dernier changement : elle n'est pas dessinée.
 warning-framing-not-sized = Sections de charpente non dimensionnées : elles doivent être validées par un professionnel.
 warning-framing-partial = Des travées n'ont pas reçu de fermette (aile en retour ou pignon) : charpente partielle.

@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les ouvertures plus hautes que leur mur depuis que leur lucarne a disparu, et les lucarnes pendantes qui n'ont plus de mur de façade.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "default": null,
+        "description": "Seulement ce niveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "CheckInput",
+    "type": "object",
+    "x-plancraft-check": {
+      "output": "issues",
+      "severity": "warning"
+    },
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Issue": {
+        "properties": {
+          "dormer_id": {
+            "description": "Lucarne en cause.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/$defs/IssueKind"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "object_ids": {
+            "description": "La baie, ou la toiture qui porte la lucarne.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "value": {
+            "description": "Dépassement de la baie au-dessus du mur, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "object_ids",
+          "level_id"
+        ],
+        "type": "object"
+      },
+      "IssueKind": {
+        "oneOf": [
+          {
+            "const": "opening_above_wall",
+            "description": "Baie plus haute que son mur, sans lucarne pendante pour la porter.",
+            "type": "string"
+          },
+          {
+            "const": "dormer_wall_missing",
+            "description": "Lucarne pendante sans mur de façade sous elle.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "issues": {
+        "items": {
+          "$ref": "#/$defs/Issue"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "issues"
+    ],
+    "title": "CheckOutput",
+    "type": "object"
+  },
+  "title": "roof.check"
+}

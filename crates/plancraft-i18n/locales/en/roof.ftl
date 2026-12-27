@@ -6,6 +6,7 @@ roof-update-summary = Changes a roof: shape, pitch, ridge direction, overhangs, 
 roof-delete-summary = Deletes a roof; gable walls return to their own height.
 roof-restore-summary = Restores the roofs of a level (undo).
 roof-list-summary = Lists roofs with their slopes, ridge, gables and the sloped ceiling planes derived from their underside.
+roof-check-summary = Lists openings taller than their wall since their dormer was removed, and wall dormers that no longer have a front wall.
 roof-shape-gable = Gable roof
 roof-shape-hip = Hip roof
 

@@ -347,7 +347,7 @@ fn baie_reglable() {
     let wall = t.wall().id;
     t.run(
         "window.place",
-        json!({"wall_id": wall, "offset": 4450, "width": 900, "height": 2900, "sill": 300, "kind": "single"}),
+        json!({"wall_id": wall, "kind": "single", "offset": 4450, "width": 900, "height": 2900, "sill": 300, "kind": "single"}),
     );
     assert_eq!(glass(&t), 0);
 }
@@ -805,4 +805,85 @@ fn toiture_verrouillee_annulable() {
     assert_ne!(t.level().roofs, before.levels[0].roofs, "lucarne en place");
     t.run("history.undo", json!({}));
     assert!(*t.project() == before, "annulation inexacte");
+}
+
+/// Résultats de `roof.check` : code, dépassement et objets.
+fn issues(t: &mut T) -> Vec<(String, Value, Value)> {
+    let out = t.run("roof.check", json!({}));
+    let list = out["issues"].as_array().unwrap().iter();
+    list.map(|i| {
+        let kind = i["kind"].as_str().unwrap().to_owned();
+        (kind, i["value"].clone(), i["object_ids"].clone())
+    })
+    .collect()
+}
+
+/// Fenêtre posée à la main dans le mur prolongé (#698) : elle reste quand la lucarne ou la toiture
+/// disparaît, et le contrôle du projet la signale, avec son dépassement.
+#[test]
+fn fenetre_sans_sa_lucarne_signalee() {
+    let mut t = T::new();
+    let d = t.create(json!({})).unwrap()["dormer_id"].clone();
+    let wall = t.wall().id;
+    let o = t.run(
+        "window.place",
+        json!({"wall_id": wall, "kind": "single", "offset": 4450, "width": 900, "height": 2900, "sill": 300}),
+    )["opening_id"]
+        .clone();
+    assert_eq!(issues(&mut t), []);
+    let roof = t.roof.clone();
+    let lost = [("opening_above_wall".to_owned(), json!(700.0), json!([o]))];
+    for (name, input) in [
+        ("dormer.delete", json!({"dormer_id": d})),
+        (
+            "dormer.update",
+            json!({"dormer_id": d, "placement": "roof"}),
+        ),
+        ("roof.delete", json!({"roof_id": roof})),
+    ] {
+        t.run(name, input);
+        assert_eq!(t.wall().openings.len(), 1, "{name}");
+        assert_eq!(issues(&mut t), lost, "{name}");
+        let all = t.run("checks.run", json!({}));
+        let mut found = all["findings"].as_array().unwrap().iter();
+        let f = found.find(|f| f["source"] == "roof.check").unwrap();
+        assert_eq!(f["message_key"], "checks-roof-opening-above-wall");
+        assert_eq!(f["severity"], "warning");
+        t.run("history.undo", json!({}));
+        assert_eq!(issues(&mut t), [], "{name}");
+    }
+}
+
+/// Porche creusé dans la façade sous une lucarne pendante sans baie (#701) : le toit couvre le
+/// porche, la lucarne reste dessinée, et la toiture comme le contrôle disent que le mur manque.
+#[test]
+fn mur_de_facade_manquant_signale() {
+    let mut t = T::new();
+    let d = t.create(json!({})).unwrap()["dormer_id"].clone();
+    let (roof, l0, south) = (t.roof.clone(), t.level().id, t.wall().id);
+    let codes = |t: &mut T| {
+        let out = t.run("roof.list", json!({}));
+        out["roofs"][0]["computed"]["warnings"].clone()
+    };
+    assert_eq!(codes(&mut t), json!([]));
+    assert_eq!(issues(&mut t), []);
+    t.run("wall.delete", json!({"wall_id": south}));
+    t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": [[100, 100], [3000, 100], [3000, 2000], [7000, 2000], [7000, 100], [9900, 100]], "thickness": 200, "height": 2500}),
+    );
+    assert_eq!(t.geometry().dormers.len(), 1);
+    assert!(t.geometry().rises.is_empty());
+    let has = |w: Value| {
+        w.as_array()
+            .unwrap()
+            .contains(&json!("dormer_wall_missing"))
+    };
+    assert!(has(codes(&mut t)));
+    let missing = ("dormer_wall_missing".to_owned(), Value::Null, json!([roof]));
+    assert_eq!(issues(&mut t), [missing]);
+    let update = json!({"dormer_id": d, "placement": "roof"});
+    t.run("dormer.update", update);
+    assert!(!has(codes(&mut t)));
+    assert_eq!(issues(&mut t), []);
 }
