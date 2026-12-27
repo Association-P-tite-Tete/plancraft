@@ -76,6 +76,49 @@ impl Transform {
         })
     }
 
+    /// Isométrie qui porte chaque segment `avant` sur son segment `après`, à `tolerance` mm près ;
+    /// `None` s'ils n'ont pas bougé d'un bloc. Un segment peut changer de sens : une symétrie
+    /// retourne les murs ([`Transform::wall`]).
+    pub fn between(segments: &[([Point; 2], [Point; 2])], tolerance: f64) -> Option<Self> {
+        let length = |[a, b]: [Point; 2]| (b[0] - a[0]).hypot(b[1] - a[1]);
+        // Le plus long segment donne l'angle le plus juste.
+        let &(from, to) = segments
+            .iter()
+            .max_by(|x, y| length(x.0).total_cmp(&length(y.0)))?;
+        if length(from) < 1.0 || length(to) < 1.0 {
+            return None;
+        }
+        let unit = |s: [Point; 2]| {
+            let l = length(s);
+            [(s[1][0] - s[0][0]) / l, (s[1][1] - s[0][1]) / l]
+        };
+        let mid = |[a, b]: [Point; 2]| [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+        let near = |a: Point, b: Point| (a[0] - b[0]).hypot(a[1] - b[1]) <= tolerance;
+        let u = unit(from);
+        [(false, false), (true, true), (true, false), (false, true)]
+            .into_iter()
+            .map(|(reflected, reversed)| {
+                let v = unit(if reversed { [to[1], to[0]] } else { to });
+                let m = if reflected {
+                    let (c, s) = (u[0] * v[0] - u[1] * v[1], u[0] * v[1] + u[1] * v[0]);
+                    [[c, s], [s, -c]]
+                } else {
+                    let (c, s) = (u[0] * v[0] + u[1] * v[1], u[0] * v[1] - u[1] * v[0]);
+                    [[c, -s], [s, c]]
+                };
+                let mut t = Self { m, t: [0.0, 0.0] };
+                let (a, b) = (t.point_raw(mid(from)), mid(to));
+                t.t = [b[0] - a[0], b[1] - a[1]];
+                t
+            })
+            .find(|t| {
+                segments.iter().all(|([a, b], [c, d])| {
+                    let (a, b) = (t.point_raw(*a), t.point_raw(*b));
+                    (near(a, *c) && near(b, *d)) || (near(a, *d) && near(b, *c))
+                })
+            })
+    }
+
     /// Composition : `self` puis `then`.
     pub fn then(&self, then: &Transform) -> Transform {
         let a = &then.m;
