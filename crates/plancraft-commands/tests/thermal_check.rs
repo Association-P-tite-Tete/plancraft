@@ -184,6 +184,11 @@ fn req04_r_minimal() {
     // R des couches = 3,2 tout juste : 0,23 + 0,12 / λ + 0,052 = 3,2 → λ = 0,12 / 2,918.
     t.wool(0.12 / 2.918);
     assert_eq!(t.findings(), Vec::<Value>::new());
+    // R 3,1951, affiché 3,20 dans le rapport : sous le minimum, et l'écart ne montre pas 3,20.
+    t.wool(0.12 / (3.1951 - 0.282));
+    let f = t.findings();
+    assert_eq!(f.len(), 4, "{f:?}");
+    assert_eq!(f[0]["found"], 3.19);
 }
 
 /// REQ-02 : murs existants non modifiés → non contrôlés ; un doublage neuf sur le mur du bas le

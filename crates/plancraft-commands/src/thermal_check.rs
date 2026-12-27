@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::file::Warning;
 use crate::project::Workspace;
-use crate::thermal::{report, warning, Boundary};
+use crate::thermal::{layers_r, report, warning, Boundary, Layer};
 use crate::thermal_floor::FloorKind;
 use crate::ventilation::{apply, rule_missing};
 use crate::{CommandError, CommandInfo, Query, Registry};
@@ -152,6 +152,19 @@ fn is_new(p: &Project, id: ProjectId) -> bool {
     p.phase_of(id).state() == PhaseState::New
 }
 
+/// Écart de calcul admis sur un R au seuil exact.
+const R_SLACK: f64 = 1e-9;
+
+/// R des couches sans l'arrondi du rapport : 3,195 ne vaut pas 3,2.
+fn exact(shown: Option<f64>, layers: &[Layer]) -> Option<f64> {
+    shown.and_then(|_| layers_r(layers))
+}
+
+/// Deux décimales par défaut : un R insuffisant ne s'affiche jamais égal au minimum.
+fn floor2(v: f64) -> f64 {
+    (v * 100.0 + 1e-6).floor() / 100.0
+}
+
 fn push_once<T: PartialEq>(v: &mut Vec<T>, x: T) {
     if !v.contains(&x) {
         v.push(x);
@@ -234,13 +247,13 @@ pub fn check(
             }
             match found {
                 None => push_once(&mut data_missing, id),
-                Some(found) if found + 1e-9 < required => push_once(
+                Some(found) if found + R_SLACK < required => push_once(
                     &mut findings,
                     Finding {
                         rule_id: r.rule.id.clone(),
                         object_id: id,
                         key: key.into(),
-                        found,
+                        found: floor2(found),
                         required,
                     },
                 ),
@@ -274,7 +287,12 @@ pub fn check(
                     Boundary::Exterior => "wall_ext",
                     Boundary::Unheated => "wall_unheated",
                 };
-                compare(w.wall_id, element, "wall_r", w.r_layers_m2k_w);
+                compare(
+                    w.wall_id,
+                    element,
+                    "wall_r",
+                    exact(w.r_layers_m2k_w, &w.layers),
+                );
             }
         }
         // Une pièce sans usage prend celui de son niveau, comme dans le rapport.
@@ -310,7 +328,7 @@ pub fn check(
                     continue;
                 }
             };
-            compare(id, element, key, f.r_layers_m2k_w);
+            compare(id, element, key, exact(f.r_layers_m2k_w, &f.layers));
         }
         for (object_id, reason) in left {
             push_once(&mut not_checked, NotChecked { object_id, reason });
