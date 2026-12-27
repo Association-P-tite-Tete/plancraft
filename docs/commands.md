@@ -85,7 +85,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Échanges (`io.*`) | [`io.dwg.convert`](#iodwgconvert), [`io.formats.list`](#ioformatslist) |
 | Issue (`issue.*`) | [`issue.create`](#issuecreate), [`issue.list`](#issuelist), [`issue.open`](#issueopen), [`issue.restore`](#issuerestore) |
 | Raccourcis clavier (`keymap.*`) | [`keymap.cheatsheet`](#keymapcheatsheet), [`keymap.get`](#keymapget), [`keymap.reset`](#keymapreset), [`keymap.set`](#keymapset) |
-| Cuisine (`kitchen.*`) | [`kitchen.appliance.delete`](#kitchenappliancedelete), [`kitchen.appliance.place`](#kitchenapplianceplace), [`kitchen.appliance.restore`](#kitchenappliancerestore), [`kitchen.backsplash.create`](#kitchenbacksplashcreate), [`kitchen.backsplash.delete`](#kitchenbacksplashdelete), [`kitchen.cabinet.delete`](#kitchencabinetdelete), [`kitchen.cabinet.place`](#kitchencabinetplace), [`kitchen.cabinet.update`](#kitchencabinetupdate), [`kitchen.check`](#kitchencheck), [`kitchen.cutout.add`](#kitchencutoutadd), [`kitchen.cutout.delete`](#kitchencutoutdelete), [`kitchen.elevations`](#kitchenelevations), [`kitchen.list`](#kitchenlist), [`kitchen.restore`](#kitchenrestore), [`kitchen.run.create`](#kitchenruncreate), [`kitchen.services.sync`](#kitchenservicessync), [`kitchen.worktop.create`](#kitchenworktopcreate), [`kitchen.worktop.delete`](#kitchenworktopdelete), [`kitchen.worktop.restore`](#kitchenworktoprestore), [`kitchen.worktop.update`](#kitchenworktopupdate) |
+| Cuisine (`kitchen.*`) | [`kitchen.appliance.delete`](#kitchenappliancedelete), [`kitchen.appliance.place`](#kitchenapplianceplace), [`kitchen.appliance.restore`](#kitchenappliancerestore), [`kitchen.appliance.update`](#kitchenapplianceupdate), [`kitchen.backsplash.create`](#kitchenbacksplashcreate), [`kitchen.backsplash.delete`](#kitchenbacksplashdelete), [`kitchen.cabinet.delete`](#kitchencabinetdelete), [`kitchen.cabinet.place`](#kitchencabinetplace), [`kitchen.cabinet.update`](#kitchencabinetupdate), [`kitchen.check`](#kitchencheck), [`kitchen.cutout.add`](#kitchencutoutadd), [`kitchen.cutout.delete`](#kitchencutoutdelete), [`kitchen.elevations`](#kitchenelevations), [`kitchen.list`](#kitchenlist), [`kitchen.restore`](#kitchenrestore), [`kitchen.run.create`](#kitchenruncreate), [`kitchen.services.sync`](#kitchenservicessync), [`kitchen.worktop.create`](#kitchenworktopcreate), [`kitchen.worktop.delete`](#kitchenworktopdelete), [`kitchen.worktop.restore`](#kitchenworktoprestore), [`kitchen.worktop.update`](#kitchenworktopupdate) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
 | Legend (`legend.*`) | [`legend.create`](#legendcreate) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
@@ -6845,6 +6845,7 @@ façades générés.
 | `kitchen.appliance.delete` | write | Supprime un appareil électroménager et sa découpe. |
 | `kitchen.appliance.place` | write | Pose un appareil électroménager dans un meuble, sur le plan de travail (avec sa découpe) ou librement. |
 | `kitchen.appliance.restore` | write | Rétablit l'électroménager d'un niveau (annulation). |
+| `kitchen.appliance.update` | write | Modifie un appareil électroménager posé : puissance électrique. |
 | `kitchen.backsplash.create` | write | Pose une crédence le long des bords du plan de travail contre les murs, jusqu'aux meubles hauts ou à la hauteur donnée. |
 | `kitchen.backsplash.delete` | write | Retire la crédence d'un plan de travail. |
 | `kitchen.cabinet.delete` | write | Supprime un meuble de cuisine. |
@@ -6890,9 +6891,10 @@ Schéma : [`commands/kitchen.appliance.delete.schema.json`](commands/kitchen.app
 
 **write** : Pose un appareil électroménager dans un meuble, sur le plan de travail (avec sa découpe) ou librement.
 
-- En bref : entrée `{doc, kind, host_cabinet_id? | worktop_id? | level_id?, point?, attach?, rotation_deg?, width?, depth?, height?, elevation?, appliance_id?, cutout_id?}` ; un seul hôte : meuble (encastrement), plan de travail (`point` = centre, sinon au-dessus du meuble sous évier ou du premier meuble où la découpe tient) ou niveau (pose libre, `point` obligatoire) ; `attach: true` avec `level_id` et `point` cherche l'hôte à cet endroit : plan de travail pour une plaque ou un évier (centré sur le meuble visé, réduit à la largeur du meuble et à la place libre), meuble qui convient et encore libre pour les autres (four : meuble bas ou colonne ; lave-vaisselle : meuble bas ; réfrigérateur : colonne ; micro-ondes : tout meuble), sinon mur proche ; sortie `{appliance_id, cutout_id?, point, rotation_deg, elevation, warnings}` ; `warnings` = avertissements de la découpe, dont `cutout_reduced` (une plaque de 600 au bout d'un plan peut passer à 536) ; inverse : `kitchen.appliance.restore`
+- En bref : entrée `{doc, kind, host_cabinet_id? | worktop_id? | level_id?, point?, attach?, rotation_deg?, width?, depth?, height?, elevation?, power_w?, appliance_id?, cutout_id?}` ; un seul hôte : meuble (encastrement), plan de travail (`point` = centre, sinon au-dessus du meuble sous évier ou du premier meuble où la découpe tient) ou niveau (pose libre, `point` obligatoire) ; `attach: true` avec `level_id` et `point` cherche l'hôte à cet endroit : plan de travail pour une plaque ou un évier (centré sur le meuble visé, réduit à la largeur du meuble et à la place libre), meuble qui convient et encore libre pour les autres (four : meuble bas ou colonne ; lave-vaisselle : meuble bas ; réfrigérateur : colonne ; micro-ondes : tout meuble), sinon mur proche ; sortie `{appliance_id, cutout_id?, point, rotation_deg, elevation, warnings}` ; `warnings` = avertissements de la découpe, dont `cutout_reduced` (une plaque de 600 au bout d'un plan peut passer à 536) ; inverse : `kitchen.appliance.restore`
 - Erreurs : `doc_not_found`, `level_not_found`, `cabinet_not_found`, `worktop_not_found`, `host_too_small` (meuble plus étroit que l'appareil, ou fileur), `worktop_required` (`attach` : pas de plan de travail sous le point), `host_unsuitable` (`attach` : le meuble visé ne reçoit pas cet appareil), `host_occupied` (`attach` : il en contient déjà un ; une colonne en empile de différents), `cutout_outside_worktop`, `cutout_overlap`, `invalid_input`
 - Interface : outil « Électroménager », type choisi dans la barre de commande, un clic pose (`attach: true`)
+- `power_w` : puissance électrique en W, reprise par la nomenclature `appliances` (S17.9) ; elle se change ensuite par `kitchen.appliance.update`
 - Story : S10.3
 
 Entrée :
@@ -6910,6 +6912,7 @@ Entrée :
 | `kind` | `oven`, `microwave` ou `hob` ou `hood` ou `fridge` ou `freezer` ou `dishwasher` ou `sink` | oui | `hob`, `oven`, `microwave`, `hood`, `fridge`, `freezer`, `dishwasher` ou `sink`. |
 | `level_id` | texte ou `null` | non | Niveau d'un appareil posé librement. |
 | `point` | tableau de nombre ou `null` | non | Centre de l'emprise en mm du niveau (pose libre, ou sur le plan de travail). |
+| `power_w` | nombre ou `null` (min 0.0, max 100000.0) | non | Puissance électrique en W, reprise par la nomenclature de l'électroménager (S17.9). |
 | `rotation_deg` | nombre ou `null` | non | Orientation en pose libre (0 : le devant regarde vers +y). |
 | `width` | nombre ou `null` | non |  |
 | `worktop_id` | texte ou `null` | non | Plan de travail qui porte l'appareil (plaque, évier) ; `point` en donne le centre, sinon au-dessus d'un meuble couvert libre (le meuble sous évier pour un évier). |
@@ -6953,6 +6956,43 @@ Aucun champ.
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
 
 Schéma : [`commands/kitchen.appliance.restore.schema.json`](commands/kitchen.appliance.restore.schema.json)
+
+### `kitchen.appliance.update`
+
+**write** : Modifie un appareil électroménager posé : puissance électrique.
+
+- En bref : entrée `{doc, appliance_id, power_w?}` ; change la puissance électrique d'un appareil posé, en W, reprise par la nomenclature `appliances` ; `null` l'efface, absente elle reste ; sortie `{}` ; inverse : `kitchen.appliance.restore`
+- Erreurs : `doc_not_found`, `appliance_not_found`, `invalid_input` (puissance négative)
+- Interface : inspecteur d'un appareil sélectionné, champ « Puissance (W) »
+- Story : S17.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `appliance_id` | texte | oui |  |
+| `doc` | texte | oui |  |
+| `power_w` | nombre ou `null` (min 0.0, max 100000.0) | non | Puissance électrique en W, reprise par la nomenclature de l'électroménager ; `null` l'efface. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `appliance_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command kitchen.appliance.update '{"appliance_id":"01a24f84-4c00-7000-8000-000000000010","power_w":3000}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
+
+Schéma : [`commands/kitchen.appliance.update.schema.json`](commands/kitchen.appliance.update.schema.json)
 
 ### `kitchen.backsplash.create`
 
@@ -13166,7 +13206,7 @@ Schéma : [`commands/sample.open.schema.json`](commands/sample.open.schema.json)
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
-| `schedule.categories` | read | Liste les catégories de nomenclature (pièces, portes, fenêtres, appareils électriques, sanitaires, meubles) et leurs propriétés. |
+| `schedule.categories` | read | Liste les catégories de nomenclature (pièces, portes, fenêtres, appareils électriques, sanitaires, meubles, électroménager, chauffage et ventilation) et leurs propriétés. |
 | `schedule.compute` | read | Calcule le tableau d'une nomenclature depuis le modèle : colonnes, lignes avec repère, valeurs, quantité et objets. |
 | `schedule.create` | write | Crée une nomenclature d'une catégorie d'objets : colonnes choisies, tri, filtre par niveau, regroupement et numérotation. |
 | `schedule.delete` | write | Supprime une nomenclature et ses tableaux posés sur les feuilles ; les repères des objets restent. |
@@ -13178,12 +13218,14 @@ Schéma : [`commands/sample.open.schema.json`](commands/sample.open.schema.json)
 
 ### `schedule.categories`
 
-**read** : Liste les catégories de nomenclature (pièces, portes, fenêtres, appareils électriques, sanitaires, meubles) et leurs propriétés.
+**read** : Liste les catégories de nomenclature (pièces, portes, fenêtres, appareils électriques, sanitaires, meubles, électroménager, chauffage et ventilation) et leurs propriétés.
 
 - En bref : entrée `{doc}` ; sortie `{categories: [{category, label, properties: [{prop, label, kind}], default_columns}]}` ; requête
-- Catégories : `rooms`, `doors`, `windows`, `electrical`, `plumbing`, `furniture` ; sanitaires et meubles restent vides tant que le modèle n'a pas ces objets (E09, S14.4)
-- `kind` : `text`, `length` (mm, affichée dans l'unité du projet), `area` (m²), `count`
-- Story : S17.3
+- Catégories : `rooms`, `doors`, `windows`, `electrical`, `plumbing`, `furniture`, `appliances`, `hvac`
+- `furniture` : objets de la bibliothèque (hors sanitaires) et meubles de cuisine ; `plumbing` : sanitaires posés et évier de cuisine, avec type et raccordements ; `appliances` : électroménager avec sa puissance ; `hvac` : radiateurs, générateurs, ballons, ventilation et bouches avec puissance, débit et volume (S17.9)
+- Les quatre catégories d'objets ont au moins `mark`, `level`, `room`, `name`, `width`, `depth`, `height`, `reference`, `quantity` ; la pièce est celle qui contient le point d'insertion (celle que regarde un équipement mural), sinon « Hors pièce » ; dimensions posées (après `object.resize`)
+- `kind` : `text`, `length` (mm, affichée dans l'unité du projet), `area` (m²), `count`, `power` (W), `airflow` (m³/h)
+- Story : S17.3, S17.9
 
 Entrée :
 
@@ -13206,11 +13248,11 @@ Schéma : [`commands/schedule.categories.schema.json`](commands/schedule.categor
 **read** : Calcule le tableau d'une nomenclature depuis le modèle : colonnes, lignes avec repère, valeurs, quantité et objets.
 
 - En bref : entrée `{doc, schedule_id}` ; sortie `{title, columns: [{prop, label}], rows: [{mark?, values, quantity, object_ids}]}` ; requête
-- Lignes lues dans le modèle à chaque appel ; tri par les clés données, sinon par repère puis niveau ; avec `group`, les objets aux mêmes valeurs affichées (hors repère) font une ligne avec leur quantité et leurs repères
+- Lignes lues dans le modèle à chaque appel ; tri par les clés données, sinon par repère puis niveau ; avec `group`, les objets aux mêmes valeurs affichées (hors repère) font une ligne avec leur quantité et leurs repères ; meubles, sanitaires, électroménager et équipements de chauffage doivent aussi avoir le même modèle et les mêmes dimensions, même si ces colonnes ne sont pas affichées, et leur colonne `quantity` donne ce total (S17.9)
 - Un objet ajouté après la numérotation reçoit le numéro suivant le plus grand déjà posé : les trous laissés par une suppression restent
 - `object_ids` : objets à sélectionner dans le plan quand on clique la ligne
 - Erreurs : `schedule_not_found`
-- Story : S17.3
+- Story : S17.3, S17.9
 
 Entrée :
 
@@ -13238,14 +13280,14 @@ Schéma : [`commands/schedule.compute.schema.json`](commands/schedule.compute.sc
 - En bref : entrée `{doc, category, name?, columns?: [{prop, label?}], sort?: [{prop, descending?}], group?, level_ids?, numbering?: {pattern}}` ; sortie `{schedule_id}` ; annulation : supprime la nomenclature et les repères posés
 - Colonnes absentes : colonnes par défaut de la catégorie ; libellé absent : nom de la propriété dans la langue du projet, avec l'unité des longueurs (`Largeur (cm)`) et des surfaces
 - Numérotation : `{level}` (0 pour le premier niveau hors sol, négatif en dessous), `{n}` ou `{n:02}` (compteur sur 2 chiffres, par niveau si `{level}` est présent) ; `P{level}{n:02}` donne `P001` ; les repères sont posés sur les objets qui n'en ont pas ; en plan, un repère s'écarte de 70 cm au plus pour ne pas croiser un trait
-- Erreurs : `unknown_category`, `unknown_column` (colonne ou clé de tri), `level_not_found`, `invalid_input` (modèle sans compteur, nom vide)
-- Story : S17.3
+- Erreurs : `unknown_category` (catégorie absente, projet inchangé), `unknown_column` (colonne ou clé de tri), `level_not_found`, `invalid_input` (modèle sans compteur, nom vide)
+- Story : S17.3, S17.9
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `category` | texte | oui | `rooms`, `doors`, `windows`, `electrical`, `plumbing` ou `furniture`. |
+| `category` | texte | oui | `rooms`, `doors`, `windows`, `electrical`, `plumbing`, `furniture`, `appliances` ou `hvac`. |
 | `columns` | tableau de ScheduleColumn ou `null` | non | Colonnes, dans l'ordre ; par défaut celles de la catégorie. |
 | `doc` | texte | oui | Document visé. |
 | `group` | booléen ou `null` | non | Fusionner les objets identiques. |

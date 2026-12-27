@@ -3049,7 +3049,6 @@ fn s17_9_nomenclatures_objets_v83() {
         host_cabinet_id: None,
         worktop_id: None,
         cutout_id: None,
-        power_w: None,
         power_w: Some(3000.0),
     });
     for (i, c) in [ScheduleCategory::Appliances, ScheduleCategory::Hvac]
