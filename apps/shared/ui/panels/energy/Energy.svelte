@@ -7,7 +7,7 @@
   import { PLAN_VIEW, throttle } from "../../checks/checks.js";
   import Icon from "../../Icon.svelte";
   import VirtualList from "../../VirtualList.svelte";
-  import { airRows, dashed, reportNotes, roomNames, thermalRows, unverified } from "./energy.js";
+  import { airRows, dashed, reportNotes, roomPlaces, textLines, thermalRows, unverified } from "./energy.js";
 
   let { state: app, t, run } = $props();
 
@@ -18,7 +18,8 @@
   let report = $state(null);
   let check = $state(null);
   let air = $state(null);
-  let names = $state({});
+  let rooms = $state(null);
+  let lots = $state([]);
   // Pourquoi les exigences ne sont pas comparées ; nul si elles le sont.
   let unchecked = $state(null);
   let error = $state(null);
@@ -27,11 +28,14 @@
 
   async function load() {
     try {
-      const [r, a, rooms] = await Promise.all([
+      const [r, a, list] = await Promise.all([
         api.call("thermal.report", {}),
         api.call("ventilation.check", {}),
         api.call("room.list", {}),
       ]);
+      // Deux logements : le numéro du lot distingue leurs cuisines.
+      const several = (a?.dwellings ?? []).length > 1;
+      const parts = several ? ((await api.call("lot.report", {}))?.lots ?? []) : [];
       let c = null;
       let why = null;
       try {
@@ -39,14 +43,14 @@
       } catch (e) {
         // Sans code postal du chantier ou sans règle du pays, le rapport reste lisible, sans les
         // exigences.
-        if (e?.code === "climate_zone_unknown") why = t("energy-no-zone");
-        else if (e?.code === "rule_missing_for_country") why = e.message;
+        if (["climate_zone_unknown", "rule_missing_for_country"].includes(e?.code)) why = e.message;
         else throw e;
       }
       if (!alive) return;
       report = r;
       air = a;
-      names = roomNames(rooms);
+      rooms = list;
+      lots = parts;
       check = c;
       unchecked = why;
       error = null;
@@ -61,9 +65,53 @@
     if (app.status.project) request();
   });
 
+  let names = $derived(roomPlaces(rooms, app.levels?.levels, lots, (number) => t("energy-lot", { number })));
   let rows = $derived(tab === "thermal" ? thermalRows(report, check, names) : airRows(air, names));
-  let notes = $derived(tab === "thermal" ? reportNotes(report, check) : reportNotes(air));
+  // Règles lues sur une ligne ou à côté de la zone : leur statut n'a pas besoin d'une note.
+  let shown = $derived(new Set([...rows.flatMap((r) => r.rule_ids), ...(tab === "thermal" && check?.zone_rule_id ? [check.zone_rule_id] : [])]));
+  let notes = $derived(tab === "thermal" ? reportNotes(shown, report, check) : reportNotes(shown, air));
   let doubtful = $derived(unverified(check, air));
+  // Sans règle du pays, donner un usage aux pièces ne changerait rien : la note dit la cause.
+  let empty = $derived((tab === "thermal" ? report : air) && !rows.length && !notes.some((w) => w.code === "rule_missing_for_country"));
+
+  /** Ce que dit le contrôle d'une ligne thermique : écarts, donnée à saisir, motifs, ou son état. */
+  function says(r) {
+    const parts = r.gaps.map(gapText);
+    if (r.missing) parts.push(t(r.missing));
+    if (r.reasons.length) {
+      parts.push(t("energy-state-review", { reason: r.reasons.map((x) => t(`energy-reason-${dashed(x)}`)).join(" ; ") }));
+    }
+    return parts.join(" ") || (r.state === "none" ? "" : t(`energy-state-${dashed(r.state)}`));
+  }
+  const saysAir = (r) => (r.ok ? t("energy-state-ok") : r.gaps.map(gapText).join(" "));
+  const labelOf = (r) => [r.label && t(r.label), r.room, r.boundary && t(`energy-boundary-${dashed(r.boundary)}`)].filter(Boolean).join(" · ");
+  const badge = (id) => t(doubtful.has(id) ? "energy-rule-unverified" : "energy-rule-verified");
+
+  // Le contrôle et sa règle passent à la ligne au lieu d'être coupés. Toutes les lignes ont la même
+  // hauteur, celle de la plus longue.
+  let rowHeight = $derived.by(() => {
+    const free = Math.max(width - 20, 280);
+    const [label, state] = narrow ? [Math.max(free - 198, free / 4), free - 16] : [(free - 186) / 3, ((free - 186) * 2) / 3 - 16];
+    let lines = 1;
+    for (const r of rows) {
+      const rules = r.rule_ids.map((id) => `${id} ${badge(id)}`).join(" ");
+      const text = `${tab === "thermal" ? says(r) : saysAir(r)} ${rules}`;
+      const [a, b] = [textLines(labelOf(r), label), textLines(text, state)];
+      lines = Math.max(lines, narrow ? a + b : Math.max(a, b));
+    }
+    return lines * 16 + 10;
+  });
+
+  // Flèches, Début et Fin passent d'un onglet à l'autre (modèle « tabs » de l'ARIA).
+  const TABS = ["thermal", "ventilation"];
+  function tabKey(e) {
+    const i = TABS.indexOf(tab);
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    tab = TABS[(to + TABS.length) % TABS.length];
+    e.currentTarget.parentElement.querySelector(`[data-energy-tab="${tab}"]`)?.focus();
+  }
   // Nouvelle fonction à chaque relecture : la liste redemande ses lignes visibles.
   let fetch = $derived.by(() => {
     const all = rows;
@@ -94,27 +142,35 @@
     t(`energy-gap-${dashed(f.key)}`, { found: number(f.found, 2), required: number(f.required, 2) });
 </script>
 
-{#snippet rule(row)}
-  {#if row.rule_id}
-    <code class="rule" data-energy-rule={row.rule_id}>{row.rule_id}</code>
-    <em class="badge" class:unverified={doubtful.has(row.rule_id)} data-energy-badge={doubtful.has(row.rule_id) ? "unverified" : "verified"}>
-      {t(doubtful.has(row.rule_id) ? "energy-rule-unverified" : "energy-rule-verified")}
-    </em>
-  {/if}
+{#snippet rule(ids)}
+  {#each ids as id (id)}
+    <span class="source">
+      <code class="rule" data-energy-rule={id}>{id}</code>
+      <em class="badge" class:unverified={doubtful.has(id)} data-energy-badge={doubtful.has(id) ? "unverified" : "verified"}>{badge(id)}</em>
+    </span>
+  {/each}
 {/snippet}
 
+<!-- Valeur d'une colonne, précédée de son titre pour un lecteur d'écran. -->
+{#snippet title(key)}<span class="spoken">{t(key)}</span>{/snippet}
+
 <section class="energy" class:narrow bind:clientWidth={width} aria-label={t("panel-energy-name")}>
-  <div class="tabs" role="tablist">
-    {#each ["thermal", "ventilation"] as id (id)}
-      <button type="button" role="tab" data-energy-tab={id} aria-selected={tab === id} onclick={() => (tab = id)}>
-        {t(`energy-tab-${id}`)}
-      </button>
-    {/each}
-    {#if tab === "thermal" && check}<span class="zone" data-energy-zone>{t("energy-zone", { zone: check.zone })}</span>{/if}
+  <div class="tabs">
+    <div class="tablist" role="tablist" aria-label={t("panel-energy-name")}>
+      {#each TABS as id (id)}
+        <button type="button" role="tab" id="energy-tab-{id}" aria-controls="energy-panel" data-energy-tab={id} aria-selected={tab === id} tabindex={tab === id ? 0 : -1} onkeydown={tabKey} onclick={() => (tab = id)}>
+          {t(`energy-tab-${id}`)}
+        </button>
+      {/each}
+    </div>
+    {#if tab === "thermal" && check}
+      <span class="zone"><span data-energy-zone>{t("energy-zone", { zone: check.zone })}</span>{@render rule(check.zone_rule_id ? [check.zone_rule_id] : [])}</span>
+    {/if}
   </div>
+  <div class="panel" role="tabpanel" id="energy-panel" aria-labelledby="energy-tab-{tab}">
   {#if error}<p class="error" role="alert">{error}</p>{/if}
-  {#if tab === "thermal" && unchecked}<p class="note" role="status" data-energy-no-zone>{unchecked}</p>{/if}
-  {#if (tab === "thermal" ? report : air) && !rows.length}
+  {#if tab === "thermal" && unchecked}<p class="note" role="status" data-energy-no-zone>{t("energy-unchecked", { cause: unchecked })}</p>{/if}
+  {#if empty}
     <p class="empty" data-energy-empty>{t(`energy-empty-${tab}`)}</p>
   {:else if rows.length}
     <div class="grid head {tab}" aria-hidden="true">
@@ -125,58 +181,63 @@
       {/if}
     </div>
     <div class="list">
-      <VirtualList total={rows.length} rowHeight={narrow ? 78 : 26} {fetch}>
+      <!-- Une liste par onglet : la même garderait un instant les lignes de l'autre tableau. -->
+      {#key tab}
+      <VirtualList total={rows.length} {rowHeight} {fetch}>
         {#snippet row(r)}
           <button type="button" class="grid {tab}" data-energy-row={r.id} title={t("energy-pick-hint")} onclick={() => pick(r)}>
+            <span>{labelOf(r)}</span>
             {#if tab === "thermal"}
-              <span>{t(r.label)}{#if r.room}{" · "}{r.room}{/if}{#if r.boundary}{" · "}{t(`energy-boundary-${dashed(r.boundary)}`)}{/if}</span>
-              <span class="num" data-energy-area>{number(r.area_mm2 / 1e6, 2)}</span>
-              <span class="num" data-energy-u>{number(r.u, 2)}</span>
+              <span class="num">{@render title("energy-col-area")}<span data-energy-area>{number(r.area_mm2 / 1e6, 2)}</span></span>
+              <span class="num">{@render title("energy-col-u")}<span data-energy-u>{number(r.u, 2)}</span></span>
               <span class="state" data-energy-state={r.state}>
-                {#if r.state === "gap"}<Icon id="alert" size={12} /><span class="gap">{r.gaps.map(gapText).join(" ")}</span>
-                {:else if r.state !== "none"}{t(`energy-state-${r.state}`)}{/if}
-                {@render rule(r)}
+                {#if r.state === "gap"}<Icon id="alert" size={12} />{:else if r.state === "ok"}<Icon id="ok" size={12} />{/if}
+                <span data-energy-says>{says(r)}</span>
+                {@render rule(r.rule_ids)}
               </span>
             {:else}
-              <span>{r.room}</span>
-              <span class="num" data-energy-required>{number(r.required, 0)}</span>
-              <span class="num" data-energy-provided>{number(r.provided, 0)}</span>
+              <span class="num">{@render title("energy-col-required")}<span data-energy-required>{number(r.required, 0)}</span></span>
+              <span class="num">{@render title("energy-col-provided")}<span data-energy-provided>{number(r.provided, 0)}</span></span>
               <span class="state" data-energy-state={r.ok ? "ok" : "gap"}>
-                {#if r.ok}<Icon id="ok" size={12} />{t("energy-state-ok")}
-                {:else}<Icon id="alert" size={12} /><span class="gap">{r.gaps.map(gapText).join(" ")}</span>{/if}
-                {@render rule(r)}
+                <Icon id={r.ok ? "ok" : "alert"} size={12} />
+                <span data-energy-says>{saysAir(r)}</span>
+                {@render rule(r.rule_ids)}
               </span>
             {/if}
           </button>
         {/snippet}
       </VirtualList>
+      {/key}
     </div>
   {/if}
   <!-- Ce que le contrôle n'a pas pu lire : sans ces lignes, « Conforme » tromperait. -->
   {#each notes as w (w.key)}
     <p class="note" data-energy-note={w.code}>{t(w.message_key, w.params)}</p>
   {/each}
+  </div>
 </section>
 
 <style>
   .energy { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-  .tabs { display: flex; gap: 6px; padding: 4px 6px; align-items: center; }
+  .panel { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 2px 6px; padding: 4px 6px; align-items: center; }
+  .tablist { display: flex; gap: 6px; }
+  .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .tabs button[aria-selected="true"] { background: var(--surface-pressed); border-color: var(--accent); }
   .zone { color: var(--muted); font-size: 0.846rem; margin-left: auto; padding-right: 6px; }
   .list { flex: 1; min-height: 120px; display: flex; }
-  .grid { display: grid; grid-template-columns: minmax(10em, 2fr) 5.5em 7em minmax(12em, 4fr); gap: 8px; align-items: center; width: 100%; text-align: left; font-size: 0.846rem; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 6em 8em minmax(0, 2fr); gap: 8px; align-items: center; width: 100%; line-height: 16px; text-align: left; font-size: 0.846rem; }
   .head { padding: 2px 10px; color: var(--muted); border-bottom: 1px solid var(--line); }
   button.grid { border: none; background: none; padding: 0; min-height: 24px; }
-  .grid > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .narrow .grid { grid-template-columns: minmax(5em, 1fr) 7em 7em; row-gap: 2px; }
+  .grid > span { overflow-wrap: anywhere; white-space: normal; position: relative; }
+  .narrow .grid { grid-template-columns: minmax(5em, 1fr) 7em 7em; row-gap: 0; }
   .narrow .head > span:last-child { display: none; }
-  .narrow button.grid { padding: 4px 0; align-content: center; border-bottom: 1px solid var(--line); height: 100%; }
-  .narrow .state { grid-column: 1 / -1; white-space: normal; }
-  .narrow .rule { margin-left: 0; }
+  .narrow button.grid { padding: 0; align-content: center; border-bottom: 1px solid var(--line); height: 100%; }
+  .narrow .state { grid-column: 1 / -1; }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
   .state[data-energy-state="gap"] { color: var(--warn); }
-  .state[data-energy-state="missing"], .state[data-energy-state="review"] { color: var(--muted); }
-  .rule { margin-left: 8px; color: var(--muted); font-size: 0.769rem; }
+  .state[data-energy-state="missing"], .state[data-energy-state="review"], .state[data-energy-state="existing"], .state[data-energy-state="no_rule"] { color: var(--muted); }
+  .rule { margin-left: 4px; color: var(--muted); font-size: 0.769rem; }
   .badge { margin-left: 4px; color: var(--ok); font-size: 0.769rem; }
   .badge.unverified { color: var(--warn); }
   .error { color: var(--warn); margin: 4px 10px; }

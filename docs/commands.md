@@ -9289,8 +9289,8 @@ Schéma : [`commands/opening.restore.schema.json`](commands/opening.restore.sche
 
 **write** : Enregistre le passage de transit d'air de portes intérieures : détalonnage en mm ou grille de transfert.
 
-- En bref : entrée `{doc, opening_ids, undercut_mm?, grille?}` ; enregistre le passage de transit d'air de portes dans `ventilation.doors` : détalonnage en mm (0 le retire) et grille de transfert ; une valeur absente reste ; sortie `{}` ; inverse : `ventilation.restore`
-- Erreurs : `doc_not_found`, `opening_not_found`, `invalid_input` (liste vide, détalonnage négatif, fenêtre ou ouverture libre)
+- En bref : entrée `{doc, opening_ids, undercut_mm?, grille?}` ; enregistre le passage de transit d'air de portes dans `ventilation.doors` : détalonnage en mm (200 au plus ; 0 ou `null` le retire) et grille de transfert ; une valeur absente reste ; sortie `{}` ; inverse : `ventilation.restore`
+- Erreurs : `doc_not_found`, `opening_not_found`, `invalid_input` (liste vide, détalonnage négatif ou de plus de 200 mm, fenêtre ou ouverture libre)
 - Story : S19.2
 
 Entrée :
@@ -9300,7 +9300,7 @@ Entrée :
 | `doc` | texte | oui | Document visé. |
 | `grille` | booléen ou `null` | non | Grille de transfert. |
 | `opening_ids` | tableau de texte | oui | Portes visées. |
-| `undercut_mm` | nombre ou `null` (min 0.0) | non | Détalonnage sous le vantail, en mm ; 0 le retire. |
+| `undercut_mm` | nombre ou `null` (min 0.0, max 200.0) | non | Détalonnage sous le vantail, en mm, 200 au plus ; 0 ou `null` le retire. |
 
 Sortie :
 
@@ -15627,7 +15627,7 @@ Schéma : [`commands/theme.set.schema.json`](commands/theme.set.schema.json)
 
 **read** : Contrôle les parois et menuiseries neuves ou modifiées de la phase projetée : R des murs et planchers et Uw, Ud, Sw des menuiseries comparés aux exigences de la zone climatique du chantier.
 
-- En bref : entrée `{doc, postal_code?}` ; sortie `{zone, column, department, rule_ids, findings: [{rule_id, object_id, key, found, required}], warnings, data_missing, not_checked: [{object_id, reason}]}` ; département tiré du code postal donné, sinon de l'adresse du chantier (`info.site_address` ; 20000-20199 : 2A, 20200 et plus : 2B), zone par `fr.thermal.climate_zone`, colonne d'exigences `h1`, `h2` ou `h3` (H3 au-dessus de l'altitude de la règle, d'après `site.ground_ngf` : `h2`). Seuls les éléments neufs de la phase projetée sont contrôlés : mur ou plancher neuf qui a une couche isolante, mur existant qui reçoit un doublage isolant neuf ou un mur isolé neuf accolé, ouverture neuve. Un isolant ajouté en changeant le type d'une paroi existante ne se voit pas : le dessiner en doublage neuf ou marquer la paroi neuve (`phase.set`). R des couches (sans arrondi ni résistances superficielles ; `found` est arrondi vers le bas) sous le minimum de `fr.thermal.opaque_min_r` : `wall_r` (mur vers l'extérieur ou un local non chauffé), `low_floor_r` (plancher bas), `attic_floor_r` (combles), `flat_roof_r` (toiture-terrasse). Menuiseries (`fr.thermal.glazing`) : `window_uw` (fenêtre de plus de la petite surface, ou porte-fenêtre, au-dessus de `window_uw_max`), `door_ud` (entrée d'une maison individuelle au-dessus de `entrance_door_ud_max` : porte d'une pièce Entrée ; Ud donné comme `uw` par `opening.set_thermal`), `window_sw` (baie à volet dont Sw, protection déployée, dépasse `mobile_protection_sw_max`). `data_missing` : éléments travaillés sans λ, R ou Uw, et toitures (leurs couches ne sont pas dans le modèle). `not_checked` : éléments laissés à l'examen, `reason` parmi `small_window` (la règle vise Ug), `area_at_threshold`, `altitude_at_threshold`, `ground_floor` (terre-plein ou vide sanitaire), `upper_floor` (local non chauffé autre que des combles), `solar_protection` (volet sans Sw), `roof_window` (la règle fournie ne dit pas si elle vise les fenêtres de toit), `unheated_side` (menuiserie vers un local non chauffé), `door` (autre porte extérieure, ou porte d'un immeuble), `no_insulation` (mur ou plancher neuf sans couche isolante : la règle vise les travaux d'isolation), `professional_sw` (Sw d'une baie d'un lot professionnel). `warnings` porte `rule_unverified` par règle appliquée non vérifiée, `existing_building_only` pour un projet au profil neuf, `thermal_altitude_unknown` en H3 sans altitude (exigences de basse altitude appliquées), `thermal_existing_insulation` (parois existantes isolées, sous le minimum ou de résistance inconnue, non contrôlées, `count`), `rule_missing_for_country` quand le pays n'a pas la règle des parois ou des menuiseries, et reprend de `thermal.report` `thermal_room_open`, `thermal_room_unclosed` et `thermal_resistance_thickness` : « aucun écart » ne vaut que sans eux. Lecture seule.
+- En bref : entrée `{doc, postal_code?}` ; sortie `{zone, column, department, zone_rule_id, rule_ids, findings: [{rule_id, object_id, key, found, required}], warnings, data_missing, not_checked: [{object_id, reason}], lines: [{object_id, room_id, state, rule_id?, gaps: [{key, found, required}], reasons}]}` ; `lines` donne un état par ligne de `thermal.report`, dans son ordre (murs, planchers, menuiseries) : `gap`, `missing` (donnée manquante), `review` (voir `reasons`), `ok` (comparée et suffisante), `existing` (existante, non comparée) ou `no_rule` ; département tiré du code postal donné, sinon de l'adresse du chantier (`info.site_address` ; 20000-20199 : 2A, 20200 et plus : 2B), zone par `fr.thermal.climate_zone`, colonne d'exigences `h1`, `h2` ou `h3` (H3 au-dessus de l'altitude de la règle, d'après `site.ground_ngf` : `h2`). Seuls les éléments neufs de la phase projetée sont contrôlés : mur ou plancher neuf qui a une couche isolante, mur existant qui reçoit un doublage isolant neuf ou un mur isolé neuf accolé, ouverture neuve. Un isolant ajouté en changeant le type d'une paroi existante ne se voit pas : le dessiner en doublage neuf ou marquer la paroi neuve (`phase.set`). R des couches (sans arrondi ni résistances superficielles ; `found` est arrondi vers le bas) sous le minimum de `fr.thermal.opaque_min_r` : `wall_r` (mur vers l'extérieur ou un local non chauffé), `low_floor_r` (plancher bas), `attic_floor_r` (combles), `flat_roof_r` (toiture-terrasse). Menuiseries (`fr.thermal.glazing`) : `window_uw` (fenêtre de plus de la petite surface, ou porte-fenêtre, au-dessus de `window_uw_max`), `door_ud` (entrée d'une maison individuelle au-dessus de `entrance_door_ud_max` : porte d'une pièce Entrée ; Ud donné comme `uw` par `opening.set_thermal`), `window_sw` (baie à volet dont Sw, protection déployée, dépasse `mobile_protection_sw_max`). `data_missing` : éléments travaillés sans λ, R ou Uw, et toitures (leurs couches ne sont pas dans le modèle). `not_checked` : éléments laissés à l'examen, `reason` parmi `small_window` (la règle vise Ug), `area_at_threshold`, `altitude_at_threshold`, `ground_floor` (terre-plein ou vide sanitaire), `upper_floor` (local non chauffé autre que des combles), `solar_protection` (volet sans Sw), `roof_window` (la règle fournie ne dit pas si elle vise les fenêtres de toit), `unheated_side` (menuiserie vers un local non chauffé), `door` (autre porte extérieure, ou porte d'un immeuble), `no_insulation` (mur ou plancher neuf sans couche isolante : la règle vise les travaux d'isolation), `professional_sw` (Sw d'une baie d'un lot professionnel). `warnings` porte `rule_unverified` par règle appliquée non vérifiée, `existing_building_only` pour un projet au profil neuf, `thermal_altitude_unknown` en H3 sans altitude (exigences de basse altitude appliquées), `thermal_existing_insulation` (parois existantes isolées, sous le minimum ou de résistance inconnue, non contrôlées, `count`), `rule_missing_for_country` quand le pays n'a pas la règle des parois ou des menuiseries, et reprend de `thermal.report` `thermal_room_open`, `thermal_room_unclosed` et `thermal_resistance_thickness` : « aucun écart » ne vaut que sans eux. Lecture seule.
 - Erreurs : `doc_not_found`, `climate_zone_unknown` (`postal_code` donné, sinon adresse du chantier : pas d'adresse de chantier, adresse d'un autre pays que le projet, ou code postal hors métropole), `rule_missing_for_country` (pays ou date sans table des zones)
 - Story : S19.4
 
@@ -15646,10 +15646,12 @@ Sortie :
 | `data_missing` | tableau de texte | oui | Éléments travaillés qu'on n'a pas pu contrôler faute de λ, R ou Uw (S19.3). |
 | `department` | texte | oui |  |
 | `findings` | tableau de Finding | oui |  |
+| `lines` | tableau de CheckedLine | oui | Une entrée par ligne de `thermal.report`, dans le même ordre : murs, planchers, menuiseries. |
 | `not_checked` | tableau de NotChecked | oui | Éléments travaillés que la règle laisse à l'examen, avec le motif. |
 | `rule_ids` | tableau de texte | oui |  |
 | `warnings` | tableau de Warning | oui | `rule_unverified` pour chaque règle appliquée non vérifiée ; `existing_building_only` pour un projet au profil neuf ; `thermal_altitude_unknown` en H3 sans altitude du chantier (exigences de basse altitude appliquées) ; `thermal_existing_insulation` (parois existantes isolées sous le minimum, non contrôlées) ; `rule_missing_for_country` (parois ou menuiseries non contrôlées, faute de règle) ; `thermal_room_open` et `thermal_room_unclosed` (pièces ouvertes) et `thermal_resistance_thickness`, comme dans `thermal.report`. |
 | `zone` | texte | oui | Zone climatique du département (`H1a`…`H3`). |
+| `zone_rule_id` | texte | oui | Règle qui donne la zone. |
 
 Erreurs : `climate_zone_unknown`, `command_not_found`, `doc_not_found`, `invalid_input`, `rule_missing_for_country`.
 
@@ -15667,6 +15669,7 @@ Sortie de la commande :
   "data_missing": [],
   "department": "21",
   "findings": [],
+  "lines": [],
   "not_checked": [],
   "rule_ids": [
     "fr.thermal.climate_zone",
@@ -15682,7 +15685,8 @@ Sortie de la commande :
       }
     }
   ],
-  "zone": "H1c"
+  "zone": "H1c",
+  "zone_rule_id": "fr.thermal.climate_zone"
 }
 ```
 

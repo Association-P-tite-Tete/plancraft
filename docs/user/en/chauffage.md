@@ -22,12 +22,13 @@ Select a piece of equipment to enter its power, airflow or height in
 
 In **{{t:panel-inspector-name}}**:
 
-- a wall shows λ and R for each of its materials; the value applies to the whole project. The R of
+- a wall or a slab shows λ and R for each of its materials; the value applies to the whole project. The R of
   an insulation depends on its thickness: also enter the thickness it is given for;
-- a window shows Uw and Sw, a door Ud, its undercut and transfer grille;
+- a slab without known layers first needs its floor type, in the same panel;
+- a window, in a wall or a roof, shows Uw and Sw, a door Ud, its undercut and transfer grille;
 - a room has the **{{t:inspector-field-heated}}** box.
 
-The Uw of a roof window is given through the assistant (`opening.set_thermal`).
+The insulation of a pitched roof cannot be described yet: its row says so, and its U is not calculated.
 
 Take these values from the manufacturer's data sheet: PlanCraft does not suggest any.
 
@@ -38,6 +39,10 @@ Open the **{{t:panel-energy-name}}** panel:
 - **{{t:energy-tab-thermal}}** gives the area and U value of each element next to the outside or an
   unheated room, and the gap to the rule for new work. The postcode of the site is required;
 - **{{t:energy-tab-ventilation}}** compares the required and installed airflow, room by room.
+
+Each row gives its state and the rule that covers it: "{{t:energy-state-ok}}", the gap to close, the
+value to enter, the reason a professional should review it, or "{{t:energy-state-existing}}". A wall that
+faces both the outside and a garage has one row for each part.
 
 Only the works are compared to the rule: new walls and floors with an insulating layer, new windows,
 and existing walls that get new insulation. A door is compared only if it opens into a room used as

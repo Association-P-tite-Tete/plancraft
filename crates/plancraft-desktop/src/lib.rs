@@ -4352,6 +4352,7 @@ impl Desktop {
         }
         if let Ok(d) = self.ws().doc(&doc) {
             inspector::name_levels(&mut fields, &d.project.levels, &object["level_id"]);
+            inspector::name_floor_types(&mut fields, &d.project.floor_types, &self.lang);
         }
         fields.retain(|f| {
             plancraft_commands::roof_opening::applies(command, &f.name, &object["properties"])

@@ -41,7 +41,7 @@
     {/key}
   {/if}
   {#if app.inspector || !lines.length}
-    <Inspector form={rest} selected={app.selection_count} phases={app.status.phases} {t} {run} />
+    <Inspector form={rest} selected={app.selection_count} phases={app.status.phases} lang={app.lang} {t} {run} />
   {/if}
   {#if app.inspector?.object_id && app.selection_count === 1}
     <FaceTextures call={api.call} {t} objectId={app.inspector.object_id} mode={app.status.mode} stamp={app} />

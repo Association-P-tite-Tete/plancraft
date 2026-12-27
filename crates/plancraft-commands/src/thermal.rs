@@ -784,7 +784,11 @@ fn shared_resistances<'a>(p: &Project, layers: impl Iterator<Item = &'a Layer>) 
     }
     seen.into_iter()
         .filter(|(_, (a, b))| b - a >= SAME_THICKNESS)
-        .map(|(m, _)| warning("thermal_resistance_thickness", &[("material_id", m.into())]))
+        .map(|(m, _)| {
+            let name = crate::description::material_name(p, m);
+            let params = [("material_id", m.to_owned()), ("name", name)];
+            warning("thermal_resistance_thickness", &params)
+        })
         .collect()
 }
 
@@ -1260,6 +1264,18 @@ pub struct SetMaterialOutput {
     pub material_id: String,
 }
 
+/// λ le plus grand qu'accepte `material.set_thermal` : plus petit pour un isolant.
+pub fn lambda_max(p: &Project, material_id: &str) -> f64 {
+    let own = p.materials.iter().find(|m| m.id == material_id);
+    let family = own
+        .map(|m| &m.family)
+        .or(crate::walltype::material(material_id).map(|m| &m.family));
+    match family {
+        Some(f) if f == "insulation" => INSULATION_LAMBDA_MAX,
+        _ => LAMBDA.1,
+    }
+}
+
 pub struct MaterialSetThermal;
 impl CommandInfo for MaterialSetThermal {
     type Input = SetMaterialInput;
@@ -1282,14 +1298,10 @@ impl Mutation<Workspace> for MaterialSetThermal {
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let own = p.materials.iter().find(|m| m.id == input.material_id);
         let library = crate::walltype::material(&input.material_id);
-        let Some(family) = own.map(|m| &m.family).or(library.map(|m| &m.family)) else {
+        if own.is_none() && library.is_none() {
             return Err(invalid(Self::NAME, "/material_id"));
-        };
-        let max = if family == "insulation" {
-            INSULATION_LAMBDA_MAX
-        } else {
-            LAMBDA.1
-        };
+        }
+        let max = lambda_max(p, &input.material_id);
         within(
             Self::NAME,
             input.lambda_w_mk.flatten(),

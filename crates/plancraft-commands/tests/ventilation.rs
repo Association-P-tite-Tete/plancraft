@@ -555,6 +555,17 @@ fn rien_de_controle_en_silence() {
     let w = warned(&out, "ventilation_usage_undefined");
     assert_eq!(w.len(), 1, "{out}");
     assert_eq!(w[0]["params"]["lot"], "none");
+    // L'interface remplit elle-même les textes : sans lot, aucun ne doit en parler.
+    assert_eq!(w[0]["message_key"], "warning-ventilation-usage-undefined");
+    for lang in ["fr", "en"] {
+        let texts = plancraft_commands::i18n::messages(lang).unwrap();
+        for (key, text) in texts
+            .iter()
+            .filter(|(k, _)| k.starts_with("warning-ventilation-"))
+        {
+            assert!(!text.contains("$lot") || key.ends_with("-lot"), "{key}");
+        }
+    }
     assert!(warned(&out, "ventilation_no_kitchen").is_empty());
     assert!(warned(&out, "ventilation_open_bedroom").is_empty());
 
@@ -645,6 +656,7 @@ fn chaque_logement_a_part() {
     let w = warned(&out, "ventilation_no_kitchen");
     assert_eq!(w.len(), 1);
     assert_eq!(w[0]["params"]["lot"], "1");
+    assert_eq!(w[0]["message_key"], "warning-ventilation-no-kitchen-lot");
     assert!(warned(&out, "ventilation_rooms_without_lot").is_empty());
 
     // Le WC, resté hors lot, n'est contrôlé dans aucun logement.

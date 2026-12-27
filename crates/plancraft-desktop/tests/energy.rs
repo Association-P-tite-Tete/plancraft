@@ -302,6 +302,55 @@ fn req05_materiau_d_une_paroi() {
     assert!(form(&mut d)["sections"][0]["fields"][0]["value"].is_null());
 }
 
+/// REQ-05 : une dalle propose les types de plancher par leur nom, puis λ des matériaux du sien ; un
+/// λ trop grand pour un isolant est refusé avec sa limite.
+#[test]
+fn req05_materiau_d_une_dalle() {
+    let dir = Dir::new("dalle");
+    let (mut d, doc, level, _) = app(&dir);
+    let ring = json!([[0, 1000], [3000, 1000], [3000, 4000], [0, 4000]]);
+    let slab = d
+        .execute(
+            "slab.create",
+            json!({ "doc": doc, "level_id": level, "polygon": ring }),
+        )
+        .unwrap()["slab_id"]
+        .clone();
+    select(&mut d, &doc, &slab);
+    let f = form(&mut d);
+    let fields = f["fields"].as_array().unwrap();
+    let ty = fields.iter().find(|x| x["name"] == "floortype_id").unwrap();
+    assert_eq!(ty["kind"], "choice");
+    let wool = |d: &mut Desktop, id: &Value| {
+        let ws = d.shared_workspace();
+        let ws = ws.lock().unwrap();
+        let p = &ws.docs[&doc].project;
+        let t = p.floor_types.iter().find(|t| json!(t.id) == *id).unwrap();
+        t.layers
+            .iter()
+            .find(|l| l.function == plancraft_model::LayerFunction::Insulation)
+            .map(|l| l.material_id.clone())
+    };
+    let (ty, material) = ty["choices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find_map(|c| Some((c["value"].clone(), wool(&mut d, &c["value"])?)))
+        .expect("type isolé de la bibliothèque");
+    d.set_property("floortype_id", ty).unwrap();
+    let id = format!("material.set_thermal#{material}");
+    d.set_property(&format!("{id}/lambda_w_mk"), json!(0.035))
+        .unwrap();
+    let f = form(&mut d);
+    let all = f["sections"].as_array().unwrap();
+    let s = all.iter().find(|s| s["id"] == id.as_str()).unwrap();
+    assert_eq!(s["fields"][0]["value"], 0.035);
+    let e = d
+        .set_property(&format!("{id}/lambda_w_mk"), json!(35))
+        .unwrap_err();
+    assert!(e.message.contains(" 1"), "{}", e.message);
+}
+
 /// REQ-06, REQ-07 : Uw et Sw d'une fenêtre ; Ud, détalonnage et grille d'une porte ; rien pour
 /// une ouverture libre.
 #[test]
@@ -358,9 +407,51 @@ fn req06_req07_menuiseries_et_portes() {
     let s = section(&f, "opening.set_air_transfer").unwrap();
     assert_eq!(s["fields"][0]["value"], true);
     assert_eq!(s["fields"][1]["value"], 10.0);
+    // Vidé, le détalonnage s'efface ; 5 000 mm est une erreur d'unité.
+    let e = d.set_property("opening.set_air_transfer/undercut_mm", json!(5000));
+    assert!(e.unwrap_err().message.contains("20"));
+    d.set_property("opening.set_air_transfer/undercut_mm", Value::Null)
+        .unwrap();
+    let f = form(&mut d);
+    let s = section(&f, "opening.set_air_transfer").unwrap();
+    assert!(s["fields"][1]["value"].is_null());
 
     select(&mut d, &doc, &free);
     assert!(form(&mut d).get("sections").is_none());
+}
+
+/// REQ-06 : Uw d'une fenêtre de toit, choisie elle-même et non par sa toiture.
+#[test]
+fn req06_fenetre_de_toit() {
+    let dir = Dir::new("toit");
+    let (mut d, doc, level, _) = app(&dir);
+    let ring = json!([[0, 1000], [6000, 1000], [6000, 6000], [0, 6000]]);
+    d.execute(
+        "wall.create",
+        json!({ "doc": doc, "level_id": level, "points": ring, "closed": true }),
+    )
+    .unwrap();
+    let roof = d
+        .execute(
+            "roof.generate",
+            json!({ "doc": doc, "level_id": level, "shape": "gable", "pitch_deg": 45 }),
+        )
+        .unwrap()["roof_id"]
+        .clone();
+    let light = d
+        .execute(
+            "roof_window.place",
+            json!({ "doc": doc, "roof_id": roof, "plane_id": 0, "position": [3000, 2200], "width_mm": 780, "height_mm": 980 }),
+        )
+        .unwrap()["window_id"]
+        .clone();
+    select(&mut d, &doc, &light);
+    d.set_property("opening.set_thermal/uw", json!(1.3))
+        .unwrap();
+    let f = form(&mut d);
+    let s = section(&f, "opening.set_thermal").unwrap();
+    assert_eq!(names(&s["fields"]), ["sw", "uw"]);
+    assert_eq!(s["fields"][1]["value"], 1.3);
 }
 
 /// REQ-08 : case Chauffée d'une pièce, par `room.set_heated`.

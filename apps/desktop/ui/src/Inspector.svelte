@@ -9,7 +9,7 @@
 
   // `phases` : légende du projet ; l'état de l'objet s'affiche avec le même échantillon
   // (S14.12/REQ-06).
-  let { form, selected = 0, phases = null, t, run } = $props();
+  let { form, selected = 0, phases = null, lang = null, t, run } = $props();
   let look = $derived(form?.phase ? phases?.states?.find((s) => s.state === form.phase) : null);
 
   // Nom propre à la commande, là où le nom commun dirait autre chose (comme la barre de commande).
@@ -33,19 +33,20 @@
 
   function commit(el, prefix, field, raw, reset) {
     let value = raw;
-    if (field.kind === "number") value = raw === "" ? null : Number(String(raw).replace(",", "."));
+    if (field.kind === "number") value = String(raw).trim() === "" ? null : decimal(raw);
     else if (field.kind === "integer") value = raw === "" ? null : parseInt(raw, 10);
     else if (field.kind === "boolean") value = Boolean(raw);
     else if (field.kind === "choice") value = field.choices[Number(raw)]?.value ?? null;
     if (field.kind === "number" || field.kind === "integer") {
-      if (value !== null && Number.isNaN(value)) return;
+      // Texte qui n'est pas un nombre : la saisie reprend la valeur du projet.
+      if (value !== null && Number.isNaN(value)) return reset(field);
     }
     save(el, prefix, field, value, reset);
   }
 
   function commitPoint(el, prefix, field, i) {
-    const n = Number(String(el.value).replace(",", "."));
-    if (Number.isNaN(n)) return;
+    const n = decimal(el.value);
+    if (Number.isNaN(n)) return (el.value = shown(field.value?.[i]));
     const p = [...(field.value ?? [0, 0])];
     p[i] = n;
     save(el, prefix, field, p, (f) => (el.value = shown(f.value?.[i])));
@@ -56,7 +57,14 @@
   const shown = (v) => {
     if (typeof v !== "number") return v ?? "";
     const scale = Math.abs(v) < 1 ? 10000 : 100;
-    return Math.round(v * scale) / scale;
+    return String(Math.round(v * scale) / scale).replace(".", separator);
+  };
+  // Virgule ou point selon la langue de l'application. Un champ `type="number"` suit celle du
+  // navigateur : en anglais, « 1,3 » y devient 13.
+  let separator = $derived(lang ? new Intl.NumberFormat(lang).formatToParts(1.5).find((p) => p.type === "decimal").value : ".");
+  const decimal = (raw) => {
+    const s = String(raw).replace(/\s/g, "").replace(",", ".");
+    return s === "" ? NaN : Number(s);
   };
 
   const choiceIndex = (field) =>
@@ -67,10 +75,18 @@
 {#snippet control(field, command, prefix)}
   <label class="field" data-field={prefix + field.name} title={field.description}>
     <span class="name">{fieldName(command, field)}</span>
-    {#if field.kind === "number" || field.kind === "integer"}
+    {#if field.kind === "number"}
+      <input
+        type="text"
+        inputmode="decimal"
+        autocomplete="off"
+        value={shown(field.value)}
+        onchange={({ currentTarget: el }) => commit(el, prefix, field, el.value, (f) => (el.value = shown(f.value)))}
+      />
+    {:else if field.kind === "integer"}
       <input
         type="number"
-        step={field.kind === "integer" ? 1 : "any"}
+        step="1"
         min={field.minimum ?? undefined}
         max={field.maximum ?? undefined}
         value={shown(field.value)}
@@ -90,7 +106,7 @@
     {:else if field.kind === "point"}
       <span class="point">
         {#each [0, 1] as i (i)}
-          <input type="number" step="any" value={shown(field.value?.[i])} onchange={(e) => commitPoint(e.currentTarget, prefix, field, i)} />
+          <input type="text" inputmode="decimal" autocomplete="off" value={shown(field.value?.[i])} onchange={(e) => commitPoint(e.currentTarget, prefix, field, i)} />
         {/each}
       </span>
     {:else}

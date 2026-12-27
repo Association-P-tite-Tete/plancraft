@@ -2,7 +2,7 @@
 //! commande `*.update` du type de l'objet, les valeurs de `object.get`. Aucun formulaire n'est
 //! écrit par type : un nouveau champ de `*.update` apparaît seul dans l'inspecteur.
 
-use plancraft_model::Level;
+use plancraft_model::{FloorType, Level};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
@@ -282,6 +282,23 @@ pub fn name_levels(fields: &mut [Field], levels: &[Level], own: &Value) {
             .map(|l| Choice {
                 value: l.id.to_string().into(),
                 description: l.name.clone(),
+            })
+            .collect();
+    }
+}
+
+/// Champ qui désigne un type de plancher : liste des types du projet par leur nom.
+pub fn name_floor_types(fields: &mut [Field], types: &[FloorType], lang: &str) {
+    for f in fields.iter_mut().filter(|f| f.name == "floortype_id") {
+        f.kind = FieldKind::Choice;
+        f.choices = types
+            .iter()
+            .map(|t| Choice {
+                value: t.id.to_string().into(),
+                description: match &t.name_key {
+                    Some(k) => plancraft_commands::i18n::translate(lang, k, &Map::new()),
+                    None => t.name.clone(),
+                },
             })
             .collect();
     }

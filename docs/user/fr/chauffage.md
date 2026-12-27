@@ -23,12 +23,13 @@ Sélectionnez un équipement pour saisir sa puissance, son débit ou sa hauteur 
 
 Dans **{{t:panel-inspector-name}}** :
 
-- un mur montre λ et R de chacun de ses matériaux ; la valeur vaut pour tout le projet. Le R d'un
+- un mur ou une dalle montre λ et R de chacun de ses matériaux ; la valeur vaut pour tout le projet. Le R d'un
   isolant dépend de son épaisseur : saisissez aussi l'épaisseur qui lui correspond ;
-- une fenêtre montre Uw et Sw, une porte Ud, le détalonnage et la grille de transfert ;
+- une dalle sans couches connues demande d'abord son type de plancher, dans le même panneau ;
+- une fenêtre, de mur ou de toit, montre Uw et Sw, une porte Ud, le détalonnage et la grille de transfert ;
 - une pièce porte la case **{{t:inspector-field-heated}}**.
 
-Le Uw d'une fenêtre de toit se donne par l'assistant (`opening.set_thermal`).
+L'isolant d'une toiture en pente ne se décrit pas encore : sa ligne le dit, et son U n'est pas calculé.
 
 Prenez ces valeurs sur la fiche du fabricant : PlanCraft n'en propose aucune.
 
@@ -40,6 +41,10 @@ Ouvrez le panneau **{{t:panel-energy-name}}** :
   un local non chauffé, et l'écart à la règle pour les travaux neufs. Il faut le code postal du
   chantier ;
 - **{{t:energy-tab-ventilation}}** compare, pièce par pièce, le débit exigé et le débit posé.
+
+Chaque ligne dit son état et la règle qui la vise : « {{t:energy-state-ok}} », l'écart à combler, la
+donnée à saisir, le motif d'un examen par un professionnel, ou « {{t:energy-state-existing}} ». Un mur
+qui donne à la fois dehors et sur un garage a une ligne pour chaque portion.
 
 Seuls les travaux sont comparés à la règle : murs et planchers neufs qui ont une couche isolante,
 menuiseries neuves, et murs existants qui reçoivent un isolant neuf. Une porte n'est comparée que si

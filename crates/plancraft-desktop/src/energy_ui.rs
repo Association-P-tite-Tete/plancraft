@@ -82,6 +82,32 @@ struct Setting {
     only: &'static [&'static str],
 }
 
+/// Caractéristiques d'un matériau : λ, R et son épaisseur.
+fn material(p: &Project, id: String) -> Setting {
+    Setting {
+        command: "material.set_thermal",
+        title: "energy-section-material",
+        name: Some(material_name(p, &id)),
+        input: json!({ "material_id": id }),
+        values: json!(p.thermal.materials.get(&id)),
+        suffix: Some(id),
+        only: &[],
+    }
+}
+
+/// Uw et Sw d'une menuiserie, fenêtre de toit comprise.
+fn joinery(p: &Project, id: ProjectId, only: &'static [&'static str]) -> Setting {
+    Setting {
+        command: "opening.set_thermal",
+        title: "energy-section-opening",
+        suffix: None,
+        name: None,
+        input: json!({ "opening_ids": [id] }),
+        values: json!(p.thermal.openings.get(&id)),
+        only,
+    }
+}
+
 fn settings(p: &Project, id: ProjectId) -> Vec<Setting> {
     let mut out = Vec::new();
     for level in &p.levels {
@@ -96,35 +122,31 @@ fn settings(p: &Project, id: ProjectId) -> Vec<Setting> {
                 only: &[],
             });
         }
+        if let Some(s) = level.slabs.iter().find(|s| s.id == id) {
+            let list = p.floor_types.iter().find(|t| Some(t.id) == s.floortype_id);
+            let mut seen: Vec<&String> = Vec::new();
+            for l in list.iter().flat_map(|t| &t.layers) {
+                if !seen.contains(&&l.material_id) {
+                    seen.push(&l.material_id);
+                    out.push(material(p, l.material_id.clone()));
+                }
+            }
+        }
+        let mut lights = level.roofs.iter().flat_map(|r| &r.windows);
+        if lights.any(|w| w.id == id) {
+            out.push(joinery(p, id, &[]));
+        }
         for w in &level.walls {
             if w.id == id {
-                for m in wall_materials(p, w) {
-                    out.push(Setting {
-                        command: "material.set_thermal",
-                        title: "energy-section-material",
-                        name: Some(material_name(p, &m)),
-                        input: json!({ "material_id": m }),
-                        values: json!(p.thermal.materials.get(&m)),
-                        suffix: Some(m),
-                        only: &[],
-                    });
-                }
+                out.extend(wall_materials(p, w).into_iter().map(|m| material(p, m)));
             }
             // Une ouverture libre n'a ni menuiserie ni vantail.
             let Some(o) = w.openings.iter().find(|o| o.id == id && !o.kind.is_free()) else {
                 continue;
             };
             let door = ventilation::is_door(o.kind);
-            out.push(Setting {
-                command: "opening.set_thermal",
-                title: "energy-section-opening",
-                suffix: None,
-                name: None,
-                input: json!({ "opening_ids": [id] }),
-                values: json!(p.thermal.openings.get(&id)),
-                // Le facteur solaire concerne le vitrage.
-                only: if door { &["uw"] } else { &[] },
-            });
+            // Le facteur solaire concerne le vitrage.
+            out.push(joinery(p, id, if door { &["uw"] } else { &[] }));
             if door {
                 let air = p.ventilation.doors.get(&id).cloned().unwrap_or_default();
                 out.push(Setting {
@@ -167,10 +189,11 @@ impl Desktop {
     /// Sections thermiques et de ventilation de l'objet `id` (REQ-05 à REQ-08), pour les
     /// commandes que le mode montre.
     pub(crate) fn energy_sections(&self, doc: &str, id: ProjectId, mode: Mode) -> Vec<Section> {
-        let list = match self.ws().doc(doc) {
-            Ok(d) => settings(&d.project, id),
-            Err(_) => return Vec::new(),
+        let ws = self.ws();
+        let Ok(p) = ws.doc(doc).map(|d| &d.project) else {
+            return Vec::new();
         };
+        let list = settings(p, id);
         list.into_iter()
             .filter(|s| mode::command_mark(s.command).is_none_or(|m| mode::shows(mode, m)))
             .filter_map(|s| {
@@ -181,6 +204,12 @@ impl Desktop {
                     !input.contains_key(&f.name)
                         && (s.only.is_empty() || s.only.contains(&f.name.as_str()))
                 });
+                // Un isolant accepte un λ plus petit que le schéma : le refus doit dire sa limite.
+                if let Some(m) = &s.suffix {
+                    for f in fields.iter_mut().filter(|f| f.name == "lambda_w_mk") {
+                        f.maximum = Some(thermal::lambda_max(p, m));
+                    }
+                }
                 Some(Section {
                     id: match &s.suffix {
                         Some(x) => format!("{}#{x}", s.command),

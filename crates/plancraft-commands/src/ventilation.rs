@@ -328,7 +328,13 @@ fn open_rooms(p: &Project, lot: Option<ProjectId>, open: Vec<Warning>) -> Vec<Wa
 fn doubts(p: &Project, d: &Dwelling<'_>, main_rooms: usize, warnings: &mut Vec<Warning>) {
     let lot = d.lot.map_or("none".to_owned(), |l| l.number.clone());
     let mut warn = |code: &str, rooms: String| {
-        warnings.push(warning(code, &[("lot", lot.clone()), ("rooms", rooms)]));
+        let mut w = warning(code, &[("lot", lot.clone()), ("rooms", rooms)]);
+        // Un texte par cas plutôt qu'une variante Fluent : l'interface reçoit les textes sans leurs
+        // valeurs et ne saurait pas choisir.
+        if d.lot.is_some() {
+            w.message_key.push_str("-lot");
+        }
+        warnings.push(w);
     };
     let has = |u: RoomUsage| d.rooms.iter().any(|r| r.usage == Some(u));
     let unset = names(p, d.rooms.iter().filter(|r| r.usage.is_none()));
@@ -713,6 +719,9 @@ impl Mutation<Workspace> for VentilationRestore {
 
 // --- opening.set_air_transfer ----------------------------------------------------------------
 
+/// Détalonnage au-delà duquel la saisie est une erreur d'unité, en mm.
+const UNDERCUT_MAX: f64 = 200.0;
+
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SetTransferInput {
@@ -721,10 +730,14 @@ pub struct SetTransferInput {
     /// Portes visées.
     #[schemars(length(min = 1))]
     pub opening_ids: Vec<ProjectId>,
-    /// Détalonnage sous le vantail, en mm ; 0 le retire.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(range(min = 0.0))]
-    pub undercut_mm: Option<f64>,
+    /// Détalonnage sous le vantail, en mm, 200 au plus ; 0 ou `null` le retire.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::template::present"
+    )]
+    #[schemars(with = "Option<f64>", range(min = 0.0, max = 200.0))]
+    pub undercut_mm: Option<Option<f64>>,
     /// Grille de transfert.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grille: Option<bool>,
@@ -754,7 +767,8 @@ impl Mutation<Workspace> for OpeningSetAirTransfer {
         if input.opening_ids.is_empty() {
             return Err(invalid(Self::NAME, "/opening_ids"));
         }
-        if input.undercut_mm.is_some_and(|u| !u.is_finite() || u < 0.0) {
+        let undercut = input.undercut_mm.flatten();
+        if undercut.is_some_and(|u| !(0.0..=UNDERCUT_MAX).contains(&u)) {
             return Err(invalid(Self::NAME, "/undercut_mm"));
         }
         for (i, id) in input.opening_ids.iter().enumerate() {
@@ -779,8 +793,8 @@ impl Mutation<Workspace> for OpeningSetAirTransfer {
         let before = p.ventilation.clone();
         for id in &input.opening_ids {
             let e = p.ventilation.doors.entry(*id).or_default();
-            if let Some(u) = input.undercut_mm {
-                e.undercut_mm = (u > 0.0).then_some(u);
+            if input.undercut_mm.is_some() {
+                e.undercut_mm = undercut.filter(|u| *u > 0.0);
             }
             if let Some(g) = input.grille {
                 e.grille = g;

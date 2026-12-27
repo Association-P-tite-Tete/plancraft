@@ -289,3 +289,5 @@ error-invalid-face = Face “{ $face }” does not exist on this object.
 
 # Thermal check (S19.4)
 error-climate-zone-unknown = Unknown climate zone: enter a site postal code in metropolitan France.
+error-climate-zone-unknown-department = Unknown climate zone: the rule does not cover department { $department }, only metropolitan France.
+error-climate-zone-unknown-country = Unknown climate zone: the site is in country { $country }, the rule only covers metropolitan France.

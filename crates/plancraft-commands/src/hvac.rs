@@ -397,6 +397,9 @@ pub struct Host {
     pub surface: Option<HvacMount>,
 }
 
+/// Débit d'air au-delà duquel la saisie est une erreur d'unité, en m³/h.
+const AIRFLOW_MAX: f64 = 10_000.0;
+
 /// Caractéristiques d'un équipement (REQ-03), selon son type.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -405,7 +408,7 @@ pub struct Props {
     #[schemars(range(min = 0.0))]
     pub power_w: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(range(min = 0.0))]
+    #[schemars(range(min = 0.0, max = 10000.0))]
     pub airflow_m3h: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.0))]
@@ -430,7 +433,7 @@ pub struct PropsPatch {
         skip_serializing_if = "Option::is_none",
         deserialize_with = "crate::template::present"
     )]
-    #[schemars(with = "Option<f64>", range(min = 0.0))]
+    #[schemars(with = "Option<f64>", range(min = 0.0, max = 10000.0))]
     pub airflow_m3h: Option<Option<f64>>,
     /// Volume en litres ; `null` l'efface.
     #[serde(
@@ -501,7 +504,11 @@ impl Props {
     fn check(&self, command: &str, kind: HvacKind) -> Result<(), CommandError> {
         for (prop, v, path) in self.fields() {
             if let Some(v) = v {
-                if !entry(kind).props.contains(&prop) || !v.is_finite() || v < 0.0 {
+                let max = match prop {
+                    Prop::AirflowM3h => AIRFLOW_MAX,
+                    _ => f64::MAX,
+                };
+                if !entry(kind).props.contains(&prop) || !(0.0..=max).contains(&v) {
                     return Err(invalid(command, path));
                 }
             }
