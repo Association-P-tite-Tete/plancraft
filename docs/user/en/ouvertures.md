@@ -15,8 +15,8 @@ panel.
 3. Click to place it. For an exact position, first type the distance from the nearest end, then
    Enter.
 
-During the preview, F changes the side the door opens to and G the hinge side. The tool stays
-active so you can place more; Escape leaves it.
+A door or window first opens towards the room. During the preview, F changes the side it opens to
+and G the hinge side. The tool stays active so you can place more; Escape leaves it.
 
 ![Door and window placed](/guide/captures/en/ouvertures.png)
 

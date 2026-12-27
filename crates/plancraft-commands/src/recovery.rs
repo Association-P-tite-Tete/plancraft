@@ -19,7 +19,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::file::{load_document, Warning};
-use crate::project::Workspace;
+use crate::project::{Env, Workspace};
 use crate::{CommandError, CommandInfo, Query, Registry, Session};
 
 /// Marque de session, relative au stockage de l'application.
@@ -51,13 +51,13 @@ struct IndexEntry {
     path: Option<String>,
 }
 
-/// Écrit la fiche d'une récupération (appelé par `autosave.tick`).
-pub(crate) fn note_recovery(ws: &Workspace, id: ProjectId, path: Option<&str>) {
+/// Écrit la fiche d'une récupération (appelé par la sauvegarde automatique).
+pub(crate) fn note_recovery(env: &dyn Env, id: ProjectId, path: Option<&str>) {
     let entry = IndexEntry {
         path: path.map(str::to_owned),
     };
     if let Ok(bytes) = serde_json::to_vec(&entry) {
-        let _ = ws.env().data_write(&index_key(id), &bytes);
+        let _ = env.data_write(&index_key(id), &bytes);
     }
 }
 
@@ -221,6 +221,7 @@ impl Session<Workspace> for RecoveryOpen {
         document.path = entry.path;
         let doc = ws.insert(document);
         ws.touch(&doc);
+        crate::autosave::recovered(ws, &doc);
         Ok(OpenOutput { doc, warnings })
     }
 }
@@ -256,8 +257,8 @@ impl Session<Workspace> for RecoveryDiscard {
             .map_err(|_| not_found(id))?;
         // Archive datée (REQ-05), sans rétention : une récupération abandonnée n'est jamais
         // effacée directement.
-        let archived_as =
-            crate::autosave::store_archive(ws, id, &bytes).map_err(|e| e.into_command_error())?;
+        let archived_as = crate::autosave::store_archive(ws.env(), id, &bytes)
+            .map_err(|e| e.into_command_error())?;
         crate::autosave::forget_recovery(ws, id);
         Ok(DiscardOutput { archived_as })
     }

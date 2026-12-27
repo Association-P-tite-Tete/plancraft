@@ -10,12 +10,14 @@ ligne de commande ou par un assistant IA.
 
 ## Créer un projet
 
-1. Choisissez **{{t:menu-file-new}}** (Ctrl+N). Le projet reçoit le profil de votre pays : unités,
-   papier, conventions graphiques et règles applicables (commande `project.new`).
+1. Choisissez **{{t:menu-file-new}}** (Ctrl+N). Le pays choisi règle le papier, les
+   conventions graphiques et les règles applicables ; les unités, proposées selon vos préférences,
+   se changent à l'étape **{{t:newproject-step-options}}** (commande `project.new`).
 2. Donnez-lui un nom et les coordonnées du client dans les informations du projet
    (`project.set_info`).
 3. Enregistrez avec **{{t:menu-file-save}}** (Ctrl+S) : un fichier `.plancraft` contient tout le
-   projet (`project.save`).
+   projet (`project.save`). La première fois, l'application de bureau demande où le ranger ; dans le
+   navigateur, le projet [reste sur cet appareil](versions.md#où-sont-vos-projets).
 
 ![Fenêtre principale](/guide/captures/fr/demarrer.png)
 
@@ -27,7 +29,8 @@ ligne de commande ou par un assistant IA.
   choisir l'outil. Une lettre tapée pendant un tracé ou une saisie n'en change pas.
 - La vue au centre montre le niveau courant ; **{{t:menu-view-fit}}**, au-dessus d'elle à droite, cadre
   tout le plan.
-- Le panneau de droite affiche les propriétés de l'objet sélectionné et le journal.
+- À droite, des onglets donnent la liste des objets, les propriétés de l'objet sélectionné, la
+  bibliothèque et le journal ; le bouton « + » ouvre les autres panneaux.
 - Chaque action s'annule avec **{{t:menu-edit-undo}}** (Ctrl+Z), y compris celles de l'assistant
   (`history.undo`).
 

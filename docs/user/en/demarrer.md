@@ -10,11 +10,13 @@ or an AI assistant.
 
 ## Create a project
 
-1. Choose **{{t:menu-file-new}}** (Ctrl+N). The project gets your country's profile: units,
-   paper, drawing conventions and applicable rules (`project.new` command).
+1. Choose **{{t:menu-file-new}}** (Ctrl+N). The country you choose sets the paper, the
+   drawing conventions and the applicable rules; the units, suggested from your preferences, can be
+   changed at the **{{t:newproject-step-options}}** step (`project.new` command).
 2. Give it a name and the client details in the project information (`project.set_info`).
 3. Save with **{{t:menu-file-save}}** (Ctrl+S): a `.plancraft` file holds the whole project
-   (`project.save`).
+   (`project.save`). The first time, the desktop application asks where to put it; in the browser, the
+   project [stays on this device](versions.md#where-your-projects-are).
 
 ![Main window](/guide/captures/en/demarrer.png)
 
@@ -26,7 +28,8 @@ or an AI assistant.
   A letter typed while drawing or entering a value does not change the tool.
 - The view in the middle shows the current level; **{{t:menu-view-fit}}**, above it on the right,
   frames the whole plan.
-- The right panel shows the properties of the selected object and the log.
+- On the right, tabs give the list of objects, the properties of the selected object, the library
+  and the log; the “+” button opens the other panels.
 - Every action can be undone with **{{t:menu-edit-undo}}** (Ctrl+Z), including the assistant's
   (`history.undo`).
 

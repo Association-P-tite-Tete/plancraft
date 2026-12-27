@@ -96,7 +96,11 @@ pub fn run(app: &AppHandle, name: &str) {
         }
         "quit" => {
             let app2 = app.clone();
-            confirm_close(app, move || app2.exit(0));
+            confirm_close(app, move || {
+                // Projet fermé d'abord : « Ne pas enregistrer » ne doit pas le reproposer.
+                let _ = shell(&app2).desktop().close();
+                app2.exit(0);
+            });
         }
         "undo" => {
             let r = s.desktop().undo();
@@ -267,10 +271,7 @@ pub fn confirm_close(app: &AppHandle, then: impl FnOnce() + Send + 'static) {
         s.t("dialog-unsaved-discard"),
         s.t("dialog-unsaved-cancel"),
     );
-    let message = s
-        .t("dialog-unsaved-message")
-        .replace("{ $name }", &name)
-        .replace("{$name}", &name);
+    let message = s.fill("dialog-unsaved-message", &[("name", &name)]);
     let app2 = app.clone();
     let (yes2, no2) = (yes.clone(), no.clone());
     app.dialog()
@@ -317,7 +318,8 @@ fn data_dir() -> std::path::PathBuf {
 
 /// Démarrage : après un arrêt non propre, signale le rapport d'incident écrit (s'il y en a
 /// un), puis propose chaque récupération : Restaurer, Comparer à l'enregistré, Abandonner
-/// (REQ-03). Fermer la fenêtre sans choisir garde la récupération.
+/// (REQ-03). Fermer la fenêtre sans choisir garde la récupération. Une fois un projet restauré,
+/// les autres attendent le démarrage suivant : un seul projet s'affiche à la fois.
 pub fn offer_recovery(app: &AppHandle, unclean: bool) {
     let items = shell(app).desktop().recoveries().unwrap_or_default();
     let app2 = app.clone();
@@ -328,6 +330,23 @@ pub fn offer_recovery(app: &AppHandle, unclean: bool) {
     next();
 }
 
+/// Date et heure du poste, à la minute, d'une date UTC enregistrée ; rendue telle quelle si elle
+/// est illisible.
+fn local_time(utc: &str, lang: &str) -> String {
+    let format = match lang {
+        "fr" => "%d/%m/%Y %H:%M",
+        _ => "%Y-%m-%d %H:%M",
+    };
+    utc.parse::<jiff::Timestamp>().map_or_else(
+        |_| utc.to_owned(),
+        |t| {
+            t.to_zoned_datetime(jiff::tz::TimeZone::system())
+                .strftime(format)
+                .to_string()
+        },
+    )
+}
+
 fn ask_recovery(app: &AppHandle, items: Vec<serde_json::Value>, i: usize) {
     let Some(item) = items.get(i).cloned() else {
         return;
@@ -335,7 +354,10 @@ fn ask_recovery(app: &AppHandle, items: Vec<serde_json::Value>, i: usize) {
     let s = shell(app);
     let id = item["project_id"].as_str().unwrap_or_default().to_owned();
     let name = item["name"].as_str().unwrap_or_default().to_owned();
-    let at = item["saved_at"].as_str().unwrap_or_default().to_owned();
+    let at = local_time(
+        item["saved_at"].as_str().unwrap_or_default(),
+        s.desktop().lang(),
+    );
     let app2 = app.clone();
     let next = move |app: &AppHandle| ask_recovery(app, items, i + 1);
     if item["unreadable"] == true {
@@ -343,9 +365,12 @@ fn ask_recovery(app: &AppHandle, items: Vec<serde_json::Value>, i: usize) {
         let folder = data_dir().join("projects").join(&id);
         let open = s.t("recovery-unreadable-folder");
         let open2 = open.clone();
-        let message = s.t("recovery-unreadable");
+        let message = s.fill(
+            "recovery-unreadable",
+            &[("folder", &folder.to_string_lossy())],
+        );
         app.dialog()
-            .message(message.replace("{ $folder }", &folder.to_string_lossy()))
+            .message(message)
             .title(s.t("recovery-title"))
             .kind(MessageDialogKind::Warning)
             .buttons(MessageDialogButtons::OkCancelCustom(
@@ -371,9 +396,7 @@ fn ask_recovery(app: &AppHandle, items: Vec<serde_json::Value>, i: usize) {
     let message = format!(
         "{}\n\n{}",
         s.t("recovery-intro"),
-        s.t("recovery-item")
-            .replace("{ $name }", &name)
-            .replace("{ $at }", &at)
+        s.fill("recovery-item", &[("name", &name), ("at", &at)])
     );
     app.dialog()
         .message(message)
@@ -387,19 +410,28 @@ fn ask_recovery(app: &AppHandle, items: Vec<serde_json::Value>, i: usize) {
             match choice {
                 MessageDialogResult::Yes => {
                     let r = s.desktop().restore_recovery(&id);
+                    let restored = r.is_ok();
                     report(&app2, r);
+                    if restored {
+                        return;
+                    }
                 }
                 MessageDialogResult::Custom(c) if c == r2 => {
                     let r = s.desktop().restore_recovery(&id);
+                    let restored = r.is_ok();
                     report(&app2, r);
+                    if restored {
+                        return;
+                    }
                 }
-                MessageDialogResult::No => return compare_then_ask(&app2, Box::new(next), id),
+                MessageDialogResult::No => {
+                    return compare_then_ask(&app2, Box::new(next), id, name)
+                }
                 MessageDialogResult::Custom(c) if c == c2 => {
-                    return compare_then_ask(&app2, Box::new(next), id)
+                    return compare_then_ask(&app2, Box::new(next), id, name)
                 }
                 MessageDialogResult::Custom(c) if c == d2 => {
-                    let r = s.desktop().discard_recovery(&id);
-                    report(&app2, r);
+                    return confirm_discard(&app2, Box::new(next), id, name);
                 }
                 _ => {}
             }
@@ -407,16 +439,55 @@ fn ask_recovery(app: &AppHandle, items: Vec<serde_json::Value>, i: usize) {
         });
 }
 
+/// Abandonner : demandé une seconde fois, car Échap et la croix de la fenêtre rendent la même
+/// réponse que le dernier bouton. Ici, ils gardent la récupération.
+fn confirm_discard(
+    app: &AppHandle,
+    next: Box<dyn FnOnce(&AppHandle) + Send>,
+    id: String,
+    name: String,
+) {
+    let s = shell(app);
+    let discard = s.t("recovery-discard");
+    let d2 = discard.clone();
+    let app2 = app.clone();
+    app.dialog()
+        .message(s.fill("recovery-discard-confirm", &[("name", &name)]))
+        .title(s.t("recovery-discard"))
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            discard,
+            s.t("recovery-keep"),
+        ))
+        .show_with_result(move |choice| {
+            let discard = matches!(&choice, MessageDialogResult::Custom(c) if *c == d2);
+            if discard || choice == MessageDialogResult::Ok {
+                let r = shell(&app2).desktop().discard_recovery(&id);
+                report(&app2, r);
+            }
+            next(&app2);
+        });
+}
+
 /// Comparer à l'enregistré : écart affiché, puis Restaurer ou Abandonner.
-fn compare_then_ask(app: &AppHandle, next: Box<dyn FnOnce(&AppHandle) + Send>, id: String) {
+fn compare_then_ask(
+    app: &AppHandle,
+    next: Box<dyn FnOnce(&AppHandle) + Send>,
+    id: String,
+    name: String,
+) {
     let s = shell(app);
     let summary = match s.desktop().compare_recovery(&id) {
         Ok(Some(c)) => {
             let count = |v: &serde_json::Value| v.as_array().map_or(0, Vec::len).to_string();
-            s.t("recovery-compare-result")
-                .replace("{ $pairs }", &count(&c["pairs"]))
-                .replace("{ $ours }", &count(&c["unmatched"]["ours"]))
-                .replace("{ $reference }", &count(&c["unmatched"]["reference"]))
+            s.fill(
+                "recovery-compare-result",
+                &[
+                    ("pairs", &count(&c["pairs"])),
+                    ("ours", &count(&c["unmatched"]["ours"])),
+                    ("reference", &count(&c["unmatched"]["reference"])),
+                ],
+            )
         }
         Ok(None) => s.t("recovery-intro"),
         Err(e) => e.message,
@@ -434,15 +505,22 @@ fn compare_then_ask(app: &AppHandle, next: Box<dyn FnOnce(&AppHandle) + Send>, i
             match choice {
                 MessageDialogResult::Ok => {
                     let r = s.desktop().restore_recovery(&id);
+                    let restored = r.is_ok();
                     report(&app2, r);
+                    if restored {
+                        return;
+                    }
                 }
                 MessageDialogResult::Custom(c) if c == r2 => {
                     let r = s.desktop().restore_recovery(&id);
+                    let restored = r.is_ok();
                     report(&app2, r);
+                    if restored {
+                        return;
+                    }
                 }
                 MessageDialogResult::Custom(c) if c == d2 => {
-                    let r = s.desktop().discard_recovery(&id);
-                    report(&app2, r);
+                    return confirm_discard(&app2, Box::new(next), id, name);
                 }
                 _ => {}
             }
