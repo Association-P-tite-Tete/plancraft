@@ -205,9 +205,9 @@ fn suffix(n: usize) -> String {
     }
 }
 
-/// Règle « domaine ventilation » appliquée : la note une fois, avec sa mention si elle n'est pas
+/// Règle appliquée : la note une fois, avec sa mention si elle n'est pas
 /// vérifiée.
-fn apply(r: &Resolved<'_>, ids: &mut Vec<String>, warnings: &mut Vec<Warning>) {
+pub(crate) fn apply(r: &Resolved<'_>, ids: &mut Vec<String>, warnings: &mut Vec<Warning>) {
     if ids.contains(&r.rule.id) {
         return;
     }
@@ -218,6 +218,14 @@ fn apply(r: &Resolved<'_>, ids: &mut Vec<String>, warnings: &mut Vec<Warning>) {
             &[("rule_id", r.rule.id.clone())],
         ));
     }
+}
+
+/// Règle absente du pays du projet : ce qu'elle contrôlerait ne l'est pas.
+pub(crate) fn rule_missing(p: &Project, domain: &str, name: &str) -> Warning {
+    let id = format!("{}.{domain}.{name}", p.locale.jurisdiction.to_lowercase());
+    let mut w = warning("rule_missing_for_country", &[("rule_id", id)]);
+    w.message_key = "warning-elec-rule-missing".into();
+    w
 }
 
 /// Logement contrôlé : un lot, ou les pièces du projet qui ne sont dans aucun lot.
@@ -394,15 +402,7 @@ pub fn check(p: &Project, refs: &Referential, lot: Option<ProjectId>) -> CheckOu
     for (r, name) in [(&principles, "principles"), (&rates, "extract_rates")] {
         match r {
             Some(r) => apply(r, &mut out.rule_ids, &mut out.warnings),
-            None => {
-                let id = format!(
-                    "{}.ventilation.{name}",
-                    p.locale.jurisdiction.to_lowercase()
-                );
-                let mut w = warning("rule_missing_for_country", &[("rule_id", id)]);
-                w.message_key = "warning-elec-rule-missing".into();
-                out.warnings.push(w);
-            }
+            None => out.warnings.push(rule_missing(p, "ventilation", name)),
         }
     }
     if principles.is_none() && rates.is_none() {

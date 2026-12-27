@@ -112,7 +112,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Reprise après plantage (`recovery.*`) | [`recovery.discard`](#recoverydiscard), [`recovery.list`](#recoverylist), [`recovery.open`](#recoveryopen) |
 | Rendus haute définition (`render.*`) | [`render.image`](#renderimage), [`render.panorama`](#renderpanorama) |
 | Revision_table (`revision_table.*`) | [`revision_table.place`](#revision_tableplace) |
-| Toitures (`roof.*`) | [`roof.delete`](#roofdelete), [`roof.edge.set`](#roofedgeset), [`roof.generate`](#roofgenerate), [`roof.handles`](#roofhandles), [`roof.list`](#rooflist), [`roof.pick`](#roofpick), [`roof.plane.update`](#roofplaneupdate), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
+| Toitures (`roof.*`) | [`roof.check`](#roofcheck), [`roof.delete`](#roofdelete), [`roof.edge.set`](#roofedgeset), [`roof.generate`](#roofgenerate), [`roof.handles`](#roofhandles), [`roof.list`](#rooflist), [`roof.pick`](#roofpick), [`roof.plane.update`](#roofplaneupdate), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
 | Lucarnes et fenêtres de toit (`roof_opening.*`) | [`roof_opening.types`](#roof_openingtypes) |
 | Fenêtres de toit (`roof_window.*`) | [`roof_window.delete`](#roof_windowdelete), [`roof_window.place`](#roof_windowplace), [`roof_window.update`](#roof_windowupdate) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.set_heated`](#roomset_heated), [`room.update`](#roomupdate) |
@@ -137,7 +137,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Takeoff (`takeoff.*`) | [`takeoff.compute`](#takeoffcompute), [`takeoff.export`](#takeoffexport), [`takeoff.rules`](#takeoffrules), [`takeoff.shape.create`](#takeoffshapecreate), [`takeoff.shape.delete`](#takeoffshapedelete), [`takeoff.shape.restore`](#takeoffshaperestore), [`takeoff.shape.update`](#takeoffshapeupdate) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
 | Thème et jetons de design (`theme.*`) | [`theme.get`](#themeget), [`theme.set`](#themeset) |
-| Thermal (`thermal.*`) | [`thermal.report`](#thermalreport), [`thermal.restore`](#thermalrestore) |
+| Thermal (`thermal.*`) | [`thermal.check`](#thermalcheck), [`thermal.report`](#thermalreport), [`thermal.restore`](#thermalrestore) |
 | Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
 | Outil actif (`tool.*`) | [`tool.get`](#toolget), [`tool.set`](#toolset) |
 | Visite guidée (`tour.*`) | [`tour.set`](#tourset), [`tour.status`](#tourstatus) |
@@ -801,7 +801,10 @@ Schéma : [`commands/bcf.export.schema.json`](commands/bcf.export.schema.json)
 
 **write** : Importe un fichier BCF 3.0 : crée les remarques et les relie aux objets de même GlobalId IFC.
 
-- En bref : entrée `{doc, path}` ; sortie `{topics, linked, warnings: [{code: object_not_found, issue_id, ifc_guid}]}` ; inverse : `issue.restore`
+- En bref : entrée `{doc, path? | issues?}` ; sortie `{topics, linked, warnings: [{code: object_not_found, issue_id, ifc_guid}]}` ; inverse : `issue.restore`, suivi du retrait des captures que l'import a ajoutées
+- `issues` (rejeu, à la place de `path`) : remarques telles qu'elles ont été lues. L'historique les note au lieu du chemin, et le fichier n'est pas relu. Une capture citée doit être une ressource du projet (`asset_not_found`), PNG ou JPEG (`unsupported_image`)
+- Titre vide ou date qui n'est pas au format ISO 8601 : `invalid_bcf`. Une capture qui manque dans le fichier, ou qui n'est ni PNG ni JPEG, est ignorée et la remarque reste
+- Annuler retire les remarques et les captures du projet, pas de son historique : tant qu'il est enregistré avec le projet, le fichier garde les remarques, leurs auteurs et leurs captures
 - Sujets, commentaires, points de vue (caméra perspective ou orthogonale, sélection) et captures (PNG, JPEG : ressources du projet). Un sujet de même GUID qu'une remarque existante la remplace. GlobalId sans objet dans le projet : remarque gardée, avertissement (REQ-05)
 - Ignorés : lignes, plans de coupe, images posées, couleurs, documents joints, extraits de modèle
 - BCF 2.1 et autres versions : `unsupported_version` (structure différente) ; archive ou XML illisible : `invalid_bcf`
@@ -812,7 +815,8 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `doc` | texte | oui |  |
-| `path` | texte | oui | Fichier `.bcf` lu (BCF 3.0). |
+| `issues` | tableau de Issue ou `null` | non | Remarques déjà lues, à la place de `path` (rejeu). Leurs captures sont des ressources gardées avec le projet. |
+| `path` | texte ou `null` | non | Fichier `.bcf` lu (BCF 3.0). |
 
 Sortie :
 
@@ -822,7 +826,7 @@ Sortie :
 | `topics` | entier (min 0) | oui | Remarques créées ou remplacées (même GUID de sujet). |
 | `warnings` | tableau de ImportWarning | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_bcf`, `invalid_input`, `io_error`, `unsupported_version`.
+Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_bcf`, `invalid_input`, `io_error`, `unsupported_image`, `unsupported_version`.
 
 Schéma : [`commands/bcf.import.schema.json`](commands/bcf.import.schema.json)
 
@@ -944,11 +948,12 @@ Schéma : [`commands/block.list.schema.json`](commands/block.list.schema.json)
 
 **write** : Pose une copie indépendante d'un bloc au point et à l'orientation donnés ; les éléments muraux s'accrochent au mur le plus proche.
 
-- En bref : entrée `{doc, block_id, level_id, point: [x, y], rotation_deg?, object_ids?, item_ids?}` ; sortie `{object_ids, item_ids?, warnings}` ; inverse : `command.sequence` qui retire les éléments posés puis les objets importés ajoutés
+- En bref : entrée `{doc, block_id, level_id, point: [x, y], rotation_deg?, object_ids?, item_ids?, block?}` ; sortie `{object_ids, item_ids?, warnings}` ; inverse : `command.sequence` qui retire les éléments posés, puis les objets importés et les ressources ajoutés
 - Chaque élément est posé par sa commande (`library.place`, `elec.place`, `kitchen.cabinet.place`) avec un nouvel identifiant : les éléments posés sont des copies indépendantes du bloc. `point` reçoit le point d'insertion ; `rotation_deg` tourne le bloc autour de lui
 - Éléments muraux (REQ-05) : ils s'accrochent au mur le plus proche comme une pose à la main ; sans mur assez proche, avertissement `block_no_host` (`object_id`, `kind` : `object`, `elec` ou `cabinet`) et élément posé libre. Les avertissements des poses (`elec_outside_room`, `cabinet_conflict`) suivent
 - Objets importés (REQ-06) : un objet du projet au même maillage est repris, sinon l'objet entre dans la bibliothèque du projet avec sa ressource ; `item_ids` donne l'identifiant d'origine et celui du projet
-- `object_ids`, `item_ids` : identifiants imposés (rejeu) ; le rejeu relit le bloc dans la bibliothèque de l'utilisateur
+- `object_ids`, `item_ids` : identifiants imposés (rejeu) ; `block` : le bloc posé, noté dans l'historique. Le rejeu ne relit pas la bibliothèque : un bloc modifié ou supprimé depuis revient tel qu'il a été posé. Une opération enregistrée avant ce champ relit la bibliothèque
+- Un bloc, lu dans la bibliothèque ou donné par `block`, est contrôlé contre son format : champ hors format ou maillage dont l'empreinte ne correspond pas, `invalid_block`
 - Erreurs : `doc_not_found`, `level_not_found`, `block_not_found`, `invalid_block`, `item_not_found` (article du catalogue absent de cette version), `invalid_input`
 - Story : S14.5
 
@@ -956,6 +961,7 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `block` | objet ou `null` | non | Bloc tel qu'il était à la pose (rejeu), au format de `block.json` : la bibliothèque n'est pas relue. |
 | `block_id` | texte | oui |  |
 | `doc` | texte | oui |  |
 | `item_ids` | objet ou `null` | non | Identifiants imposés des objets importés ajoutés au projet (rejeu), par identifiant d'origine. |
@@ -1729,9 +1735,9 @@ les feuilles (catégories `defect`, `defect_mark`, calque PDF « Désordres »).
 
 **write** : Pose sur le plan un repère de désordre numéroté (type, gravité, commentaire, photos, direction de prise de vue).
 
-- En bref : entrée `{doc, level_id, position: [x, y], kind, severity: 1|2|3, wall_id?, comment?, photos?: [chemin], asset_ids?: [ressource], view_dir_deg?, defect_id?}` ; sortie `{defect_id, number, photos, wall_id?}`
+- En bref : entrée `{doc, level_id, position: [x, y], kind, severity: 1|2|3, wall_id?, comment?, photos?: [chemin], asset_ids?: [ressource], asset_names?: {ressource: nom}, view_dir_deg?, defect_id?}` ; sortie `{defect_id, number, photos, wall_id?}`
 - `kind` : `crack`, `damp`, `alignment`, `mould`, `wood`, `equipment`, `other` ; numéro = plus grand du projet + 1
-- Photos PNG, JPEG, WebP ou TIFF ; le rejeu désigne les photos par leur ressource (`asset_ids`), sans relire les fichiers
+- Photos PNG, JPEG, WebP ou TIFF ; le rejeu désigne les photos par leur ressource (`asset_ids`), avec leur nom de fichier (`asset_names`), sans relire les fichiers
 - Chaque photo est décodée à l'ajout, par fichier ou par ressource : une image que le décodeur ne lit pas (PNG coupé, par exemple) est refusée au lieu de manquer au rapport de visite ; un JPEG coupé après son en-tête reste lisible, sa fin en gris. Rétablir et rejouer ne refont pas ce contrôle (S24.19)
 - `view_dir_deg` : degrés, sens trigonométrique depuis l'axe +X, ramenés dans `[0, 360)` ; flèche dessinée depuis le repère
 - Erreurs : `unsupported_image` (`/photos/i`, `/asset_ids/i`), `level_not_found`, `asset_not_found`, `asset_too_large`, `file_not_found`, `invalid_input` (gravité hors 1 à 3)
@@ -1748,6 +1754,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `asset_ids` | tableau de texte | non | Photos déjà dans le projet (`asset.add`), jointes avant celles de `photos`. |
+| `asset_names` | objet | non | Nom de fichier des photos de `asset_ids`, par ressource (rejeu). |
 | `comment` | texte ou `null` | non |  |
 | `defect_id` | texte ou `null` | non | Identifiant imposé (rejeu). |
 | `doc` | texte | oui | Document visé. |
@@ -1889,7 +1896,7 @@ Schéma : [`commands/defect.restore.schema.json`](commands/defect.restore.schema
 
 **write** : Modifie un désordre : position, type, gravité, commentaire, photos ou direction de prise de vue.
 
-- En bref : entrée `{doc, defect_id, position?, wall_id?, kind?, severity?, comment?, add_photos?, asset_ids?, remove_photos?, view_dir_deg?}` ; sortie `{defect_id, photos, wall_id?}`
+- En bref : entrée `{doc, defect_id, position?, wall_id?, kind?, severity?, comment?, add_photos?, asset_ids?, asset_names?, remove_photos?, view_dir_deg?}` ; sortie `{defect_id, photos, wall_id?}`
 - `wall_id` comme dans `defect.add` ; absent, une nouvelle `position` choisit le mur le plus proche, sinon rien ne change ; `null` détache
 - `comment` vide efface le commentaire, `view_dir_deg: null` efface la direction ; le numéro ne change pas
 - Erreurs : `defect_not_found`, `unsupported_image`, `invalid_input`
@@ -1901,6 +1908,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `add_photos` | tableau de texte | non | Photos à ajouter : fichiers de l'hôte. |
 | `asset_ids` | tableau de texte | non | Photos à ajouter, déjà dans le projet. |
+| `asset_names` | objet | non | Nom de fichier des photos de `asset_ids`, par ressource (rejeu). |
 | `comment` | texte ou `null` | non | Commentaire ; vide : effacé. |
 | `defect_id` | texte | oui |  |
 | `doc` | texte | oui | Document visé. |
@@ -10489,8 +10497,10 @@ Schéma : [`commands/pricebook.freeze.schema.json`](commands/pricebook.freeze.sc
 
 - En bref : entrée `{doc?, scope, path?, content?}` (fichier de l'hôte ou texte, l'un des deux) ; sortie `{created, updated, rejected: [{line, code}]}` ; annulation : bordereau précédent
 - CSV avec en-tête, séparateur `;`, `,` ou tabulation (celui de l'en-tête), guillemets doubles ; colonnes `code`, `label`, `unit`, `unit_price`, `vat_rate`, et facultatives `category`, `material_id`, `kind` (noms français admis : libellé, unité, prix_ht, tva, catégorie…)
+- En portée `user`, l'opération n'est pas enregistrée dans le fichier du projet, qui n'emporte donc pas les prix personnels : elle s'annule tant que le projet reste ouvert, plus après réouverture. De même pour `pricebook.set`
 - Prix en euros, virgule ou point décimal, deux décimales au plus, `€` et espaces ignorés ; unités `m²`/`m³` admises
 - Crée ou met à jour les prix par code ; en portée `project`, chaque prix importé est daté du jour, ou de `copied_on` (rejeu)
+- Le rejeu ne relit pas le fichier : l'historique note son texte (`content`) à la place de `path`
 - Lignes refusées, numérotées dans le fichier (en-tête = 1) : `invalid_row`, `invalid_code`, `duplicate_code`, `invalid_label`, `invalid_unit`, `invalid_price`, `invalid_vat_rate`, `unit_mismatch`
 - Erreurs : `invalid_csv` (fichier vide, colonne requise absente, non UTF-8), `io_error`, `invalid_input`
 - Story : S17.4
@@ -10577,6 +10587,7 @@ Schéma : [`commands/pricebook.restore.schema.json`](commands/pricebook.restore.
 - Un nouveau prix demande `label`, `unit` (`m2`, `ml`, `m3`, `u`), `unit_price_cents` (centimes HT) et `vat_rate` (pour cent, au centième) ; en portée `project`, un code seul copie le prix de la bibliothèque, daté du jour, et les champs donnés le modifient
 - `category` lie le prix aux lignes de métré de cette catégorie, `material_id` et `kind` le restreignent ; l'unité doit être celle de la règle de métré de la catégorie (`unit_mismatch`)
 - Aucune règle fiscale codée : le taux de TVA est celui saisi
+- En portée `user`, l'opération n'est pas enregistrée dans le fichier du projet : elle s'annule tant qu'il reste ouvert
 - Erreurs : `invalid_input` (champ manquant, taux hors de 0 à 100, `doc` absent en portée projet), `unit_mismatch`, `io_error`
 - Story : S17.4
 
@@ -11755,6 +11766,7 @@ immobiles) : faîtages, arêtiers et noues en découlent.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `roof.check` | read | Liste les ouvertures plus hautes que leur mur, et les lucarnes pendantes qui n'ont plus de mur de façade. |
 | `roof.delete` | write | Supprime une toiture ; les murs pignons reprennent leur hauteur. |
 | `roof.edge.set` | write | Fait d'un côté de la toiture un égout, un pignon ou une croupe ; la toiture suit alors le vrai contour des murs. |
 | `roof.generate` | write | Génère une toiture à deux ou quatre pans sur les murs extérieurs d'un niveau : pente en degrés ou en pourcentage, débords d'égout et de rive, épaisseur du complexe ; les murs pignons montent jusqu'au rampant. |
@@ -11764,6 +11776,45 @@ immobiles) : faîtages, arêtiers et noues en découlent.
 | `roof.plane.update` | write | Règle un pan de toiture : pente (plus de 0 à 75°), débord d'égout et débord de rive ; faîtages, arêtiers et noues sont recalculés. |
 | `roof.restore` | write | Rétablit les toitures d'un niveau (annulation). |
 | `roof.update` | write | Modifie une toiture : forme, pente, direction du faîtage, débords, épaisseur, hauteur de base. |
+
+### `roof.check`
+
+**read** : Liste les ouvertures plus hautes que leur mur, et les lucarnes pendantes qui n'ont plus de mur de façade.
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{kind, value?, object_ids, dormer_id?, level_id}]}` ; `opening_above_wall` : ouverture qui dépasse de `value` mm le haut de son mur (`object_ids` : l'ouverture), coffre extérieur et linteau comptés comme à la pose ; le haut du mur compte son pignon, la toiture qu'il suit et la lucarne pendante qui le prolonge ; `dormer_wall_missing` : lucarne pendante `dormer_id` sans mur de façade sous elle (`object_ids` : la toiture) ; repris par `checks.run`
+- L'ouverture n'est jamais supprimée : la lucarne ne l'a pas créée
+- Erreurs : `doc_not_found`, `level_not_found`
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Seulement ce niveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `issues` | tableau de Issue | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command roof.check '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "issues": []
+}
+```
+
+Schéma : [`commands/roof.check.schema.json`](commands/roof.check.schema.json)
 
 ### `roof.delete`
 
@@ -11810,7 +11861,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `roof_id` | texte | oui |  |
-| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée. |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `edge_not_found`, `invalid_input`, `no_exterior_walls`, `roof_not_found`.
 
@@ -11847,7 +11898,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `roof_id` | texte | oui |  |
-| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée. |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `no_exterior_walls`.
 
@@ -11886,7 +11937,7 @@ Schéma : [`commands/roof.handles.schema.json`](commands/roof.handles.schema.jso
 **read** : Liste les toitures avec leurs pans, leur faîtage, leurs pignons et les plans de plafond rampant dérivés de leur sous-face.
 
 - En bref : entrée `{doc, level_id?}` ; sortie `{roofs: [{roof_id, level_id, roof, computed?, error?}]}` ; `computed` = `{rectangle, edges: [{segment, kind, slope_deg, eave_overhang, verge_overhang}], pans: [{plane_id, slope_deg, pieces: [{outline, heights}]}], lines: [{kind, a, b}], dormers: [{id, footprint}], windows: [{id, footprint}], ridge, eave_z, vertical_thickness, gables: [{wall_id, base, top}], ceiling_planes, warnings}` ; `error` = `no_exterior_walls` quand les murs extérieurs ont disparu
-- `lines.kind` : `ridge` (faîtage), `hip` (arêtier), `valley` (noue), `rake` (rive), `eave` (égout) ; avertissements `dormer_out_of_plane` et `opening_out_of_plane` quand une lucarne ou une fenêtre sort de son pan après un changement (elle n'est plus dessinée)
+- `lines.kind` : `ridge` (faîtage), `hip` (arêtier), `valley` (noue), `rake` (rive), `eave` (égout) ; avertissements `dormer_out_of_plane` et `opening_out_of_plane` quand une lucarne ou une fenêtre sort de son pan après un changement (elle n'est plus dessinée) ; `dormer_wall_missing` quand une lucarne pendante n'a plus de mur de façade sous elle (elle reste dessinée)
 - `ceiling_planes` se passe tel quel à `ceiling.set` (`planes`) pour dériver le plafond rampant des combles de la sous-face (S04.4)
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S15.4, S15.1
@@ -11974,7 +12025,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `roof_id` | texte | oui |  |
-| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée. |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `edge_not_found`, `invalid_input`, `invalid_slope`, `no_exterior_walls`, `roof_not_found`.
 
@@ -12034,7 +12085,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `roof_id` | texte | oui |  |
-| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée. |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `no_exterior_walls`, `roof_not_found`.
 
@@ -12298,7 +12349,7 @@ projet. Usages : `living`, `dining`, `kitchen`, `bedroom`, `office`, `bathroom`,
 
 **write** : Recalcule les pièces d'un niveau depuis les murs, cloisons et doublages en gardant les identifiants.
 
-- En bref : entrée `{doc, level_id}` ; recalcule les pièces du niveau en gardant identifiants, noms et usages ; sortie `{created, updated, unclosed}` ; inverse : `room.restore`
+- En bref : entrée `{doc, level_id}` ; recalcule les pièces du niveau en gardant identifiants, noms et usages ; un petit local fermé dessiné dans une pièce ouverte est une nouvelle pièce, retirée du contour de la grande ; sortie `{created, updated, unclosed}` ; inverse : `room.restore`
 - Story : S05.1
 
 Entrée :
@@ -15563,8 +15614,74 @@ Schéma : [`commands/theme.set.schema.json`](commands/theme.set.schema.json)
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `thermal.check` | read | Contrôle les parois et menuiseries neuves ou modifiées de la phase projetée : R des murs et planchers et Uw, Ud, Sw des menuiseries comparés aux exigences de la zone climatique du chantier. |
 | `thermal.report` | read | Liste les parois déperditives, murs, planchers et toitures (entre une pièce chauffée et l'extérieur ou une pièce non chauffée) avec leur surface, leur résistance R, leur coefficient U et leur orientation, et les menuiseries qu'elles portent avec Uw et Sw. |
 | `thermal.restore` | write | Rétablit les données thermiques du projet telles quelles (annulation). |
+
+### `thermal.check`
+
+**read** : Contrôle les parois et menuiseries neuves ou modifiées de la phase projetée : R des murs et planchers et Uw, Ud, Sw des menuiseries comparés aux exigences de la zone climatique du chantier.
+
+- En bref : entrée `{doc, postal_code?}` ; sortie `{zone, column, department, rule_ids, findings: [{rule_id, object_id, key, found, required}], warnings, data_missing, not_checked: [{object_id, reason}]}` ; département tiré du code postal donné, sinon de l'adresse du chantier (`info.site_address` ; 20000-20199 : 2A, 20200 et plus : 2B), zone par `fr.thermal.climate_zone`, colonne d'exigences `h1`, `h2` ou `h3` (H3 au-dessus de l'altitude de la règle, d'après `site.ground_ngf` : `h2`). Seuls les éléments neufs de la phase projetée sont contrôlés : mur ou plancher neuf qui a une couche isolante, mur existant qui reçoit un doublage isolant neuf ou un mur isolé neuf accolé, ouverture neuve. Un isolant ajouté en changeant le type d'une paroi existante ne se voit pas : le dessiner en doublage neuf ou marquer la paroi neuve (`phase.set`). R des couches (sans arrondi ni résistances superficielles ; `found` est arrondi vers le bas) sous le minimum de `fr.thermal.opaque_min_r` : `wall_r` (mur vers l'extérieur ou un local non chauffé), `low_floor_r` (plancher bas), `attic_floor_r` (combles), `flat_roof_r` (toiture-terrasse). Menuiseries (`fr.thermal.glazing`) : `window_uw` (fenêtre de plus de la petite surface, ou porte-fenêtre, au-dessus de `window_uw_max`), `door_ud` (entrée d'une maison individuelle au-dessus de `entrance_door_ud_max` : porte d'une pièce Entrée ; Ud donné comme `uw` par `opening.set_thermal`), `window_sw` (baie à volet dont Sw, protection déployée, dépasse `mobile_protection_sw_max`). `data_missing` : éléments travaillés sans λ, R ou Uw, et toitures (leurs couches ne sont pas dans le modèle). `not_checked` : éléments laissés à l'examen, `reason` parmi `small_window` (la règle vise Ug), `area_at_threshold`, `altitude_at_threshold`, `ground_floor` (terre-plein ou vide sanitaire), `upper_floor` (local non chauffé autre que des combles), `solar_protection` (volet sans Sw), `roof_window` (la règle fournie ne dit pas si elle vise les fenêtres de toit), `unheated_side` (menuiserie vers un local non chauffé), `door` (autre porte extérieure, ou porte d'un immeuble), `no_insulation` (mur ou plancher neuf sans couche isolante : la règle vise les travaux d'isolation), `professional_sw` (Sw d'une baie d'un lot professionnel). `warnings` porte `rule_unverified` par règle appliquée non vérifiée, `existing_building_only` pour un projet au profil neuf, `thermal_altitude_unknown` en H3 sans altitude (exigences de basse altitude appliquées), `thermal_existing_insulation` (parois existantes isolées, sous le minimum ou de résistance inconnue, non contrôlées, `count`), `rule_missing_for_country` quand le pays n'a pas la règle des parois ou des menuiseries, et reprend de `thermal.report` `thermal_room_open`, `thermal_room_unclosed` et `thermal_resistance_thickness` : « aucun écart » ne vaut que sans eux. Lecture seule.
+- Erreurs : `doc_not_found`, `climate_zone_unknown` (`postal_code` donné, sinon adresse du chantier : pas d'adresse de chantier, adresse d'un autre pays que le projet, ou code postal hors métropole), `rule_missing_for_country` (pays ou date sans table des zones)
+- Story : S19.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `postal_code` | texte ou `null` | non | Code postal du chantier ; par défaut, celui de l'adresse du projet. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `column` | texte | oui | Colonne d'exigences appliquée : `h1`, `h2` ou `h3`. |
+| `data_missing` | tableau de texte | oui | Éléments travaillés qu'on n'a pas pu contrôler faute de λ, R ou Uw (S19.3). |
+| `department` | texte | oui |  |
+| `findings` | tableau de Finding | oui |  |
+| `not_checked` | tableau de NotChecked | oui | Éléments travaillés que la règle laisse à l'examen, avec le motif. |
+| `rule_ids` | tableau de texte | oui |  |
+| `warnings` | tableau de Warning | oui | `rule_unverified` pour chaque règle appliquée non vérifiée ; `existing_building_only` pour un projet au profil neuf ; `thermal_altitude_unknown` en H3 sans altitude du chantier (exigences de basse altitude appliquées) ; `thermal_existing_insulation` (parois existantes isolées sous le minimum, non contrôlées) ; `rule_missing_for_country` (parois ou menuiseries non contrôlées, faute de règle) ; `thermal_room_open` et `thermal_room_unclosed` (pièces ouvertes) et `thermal_resistance_thickness`, comme dans `thermal.report`. |
+| `zone` | texte | oui | Zone climatique du département (`H1a`…`H3`). |
+
+Erreurs : `climate_zone_unknown`, `command_not_found`, `doc_not_found`, `invalid_input`, `rule_missing_for_country`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command thermal.check '{"postal_code":"21000"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "column": "h1",
+  "data_missing": [],
+  "department": "21",
+  "findings": [],
+  "not_checked": [],
+  "rule_ids": [
+    "fr.thermal.climate_zone",
+    "fr.thermal.opaque_min_r",
+    "fr.thermal.glazing"
+  ],
+  "warnings": [
+    {
+      "code": "rule_unverified",
+      "message_key": "warning-rule-unverified",
+      "params": {
+        "rule_id": "fr.thermal.climate_zone"
+      }
+    }
+  ],
+  "zone": "H1c"
+}
+```
+
+Schéma : [`commands/thermal.check.schema.json`](commands/thermal.check.schema.json)
 
 ### `thermal.report`
 

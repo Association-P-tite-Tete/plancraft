@@ -67,6 +67,14 @@
         "type": "array",
         "x-plancraft-mode": "simple"
       },
+      "asset_names": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "Nom de fichier des photos de `asset_ids`, par ressource (rejeu).",
+        "type": "object",
+        "x-plancraft-mode": "simple"
+      },
       "comment": {
         "type": [
           "string",
