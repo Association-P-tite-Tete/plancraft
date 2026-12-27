@@ -1629,6 +1629,24 @@ projet en a plusieurs (`2.C3`).
 - Erreurs : `doc_not_found`, `room_not_found`, `invalid_input`
 - Story : S19.3
 
+## ventilation.check
+
+- En bref : entrée `{doc, lot_id?}` ; sortie `{rule_ids, findings: [{rule_id, room_id, key, found, required, opening_id?}], warnings, dwellings: [{lot_id?, main_rooms}]}` ; logement = le lot donné, sinon chaque lot de type logement qui a des pièces, contrôlé à part, sinon les pièces hors lot ; pièces principales = séjour, salle à manger, chambre, bureau ; pièces humides = cuisine, salle de bains, salle d'eau, WC ; bouches d'extraction (`extract_vent`) et entrées d'air (`air_inlet`) rattachées à la pièce où elles sont posées (S19.1). Écarts (`key`) : `extract_missing` (pièce humide sans bouche ; dans un logement d'une pièce principale, une salle de bains contiguë à un WC dont la bouche extrait 15 m³/h passe) et `air_inlet_missing` (pièce principale sans entrée d'air), règle `fr.ventilation.principles` ; `extract_rate` (somme des débits des bouches sous le débit de `fr.ventilation.extract_rates` pour le nombre de pièces principales, 1 à 5 et plus ; `bathroom_*` va à une salle de bains, sinon à la salle d'eau qui extrait le plus, `other_wet_room_*` aux autres ; WC multiples à partir de `multiple_wc_from`, cuvette posée dans une salle d'eau comprise) et `extract_rate_unknown` (bouche sans débit, `found` nul) ; `air_transfer_missing` (porte entre deux pièces du logement, dont une humide ou principale, sans détalonnage ni grille, `room_id` = pièce humide si elle en touche une ; une ouverture libre laisse passer l'air, une porte vers un garage, une cave, des combles ou une véranda reste étanche). État projeté : une porte démolie ou une pièce effacée ne compte pas. « Aucun écart » ne vaut que sans avertissement : `ventilation_usage_undefined` (pièces sans usage), `ventilation_no_main_room`, `ventilation_no_kitchen`, `ventilation_open_bedroom` (séjour sans chambre : ouvert sur une chambre, il compterait pour deux pièces), `ventilation_rooms_without_lot`, `ventilation_no_dwelling` (toutes les pièces sont dans des lots d'un autre type), `ventilation_room_open` (pièce ouverte, non contrôlée), `thermal_room_unclosed` (contrôlée avec son dernier contour), `rule_missing_for_country` (rien n'est contrôlé sans règle pour le pays), `rule_unverified` par règle appliquée non vérifiée. Lecture seule.
+- Erreurs : `doc_not_found`, `lot_not_found`
+- Story : S19.2
+
+## opening.set_air_transfer
+
+- En bref : entrée `{doc, opening_ids, undercut_mm?, grille?}` ; enregistre le passage de transit d'air de portes dans `ventilation.doors` : détalonnage en mm (0 le retire) et grille de transfert ; une valeur absente reste ; sortie `{}` ; inverse : `ventilation.restore`
+- Erreurs : `doc_not_found`, `opening_not_found`, `invalid_input` (liste vide, détalonnage négatif, fenêtre ou ouverture libre)
+- Story : S19.2
+
+## ventilation.restore
+
+- En bref : entrée `{doc, ventilation}` ; remet les données de ventilation du projet telles quelles ; annulation de `opening.set_air_transfer`
+- Erreurs : `doc_not_found`
+- Story : S19.2
+
 ## elec.link
 
 - En bref : entrée `{doc, control_id, target_ids, link_ids?}` ; relie la commande à chaque point ; une paire déjà reliée reprend sa liaison ; sortie `{link_ids, assembly}` ; `assembly` = montage des points (`simple`, `two_way` ou `impulse`, le plus complet s'ils diffèrent) ; tout ou rien : une cible refusée n'en relie aucune ; inverse : `elec.link_restore`

@@ -270,6 +270,9 @@
   "v76": [
    "levels[].roofs[].windows[].open_deg",
    "levels[].roofs[].windows[].operation"
+  ],
+  "v77": [
+   "ventilation"
   ]
  },
  "exempt": {

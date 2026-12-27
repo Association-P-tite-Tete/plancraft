@@ -1787,6 +1787,19 @@
     "operation": "pivot",
     "open_deg": 30
    }
+  },
+  {
+   "since": 77,
+   "id": "vt",
+   "command": "opening.set_air_transfer",
+   "input": {
+    "doc": "$ref:p.doc",
+    "opening_ids": [
+     "$ref:d.opening_id"
+    ],
+    "undercut_mm": 15,
+    "grille": true
+   }
   }
  ]
 }
