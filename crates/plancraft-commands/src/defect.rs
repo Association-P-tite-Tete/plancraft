@@ -72,12 +72,24 @@ fn restore(ws: &Workspace, doc: &str) -> Result<Inverse, CommandError> {
     ))
 }
 
+/// Noms de fichier connus des photos `ids`, par ressource.
+fn photo_names(
+    ws: &Workspace,
+    doc: &str,
+    ids: &[String],
+) -> Result<BTreeMap<String, String>, CommandError> {
+    let assets = &ws.doc(doc)?.project.assets;
+    let name = |id: &String| Some((id.clone(), assets.get(id)?.name.clone()?));
+    Ok(ids.iter().filter_map(name).collect())
+}
+
 /// Lit, contrôle et range les photos `paths` dans le document ; rend leurs ressources.
 fn add_photos(
     ws: &mut Workspace,
     doc: &str,
     paths: &[String],
     existing: &[String],
+    names: &BTreeMap<String, String>,
 ) -> Result<Vec<String>, CommandError> {
     let max = ws.max_asset_bytes;
     let mut loaded = Vec::new();
@@ -142,7 +154,7 @@ fn add_photos(
         d.project.assets.entry(id.clone()).or_insert(Asset {
             media_type: kind.media_type().to_owned(),
             size,
-            name: None,
+            name: names.get(id).cloned(),
         });
     }
     let mut ids: Vec<String> = existing.to_vec();
@@ -435,6 +447,9 @@ pub struct AddInput {
     /// Photos déjà dans le projet (`asset.add`), jointes avant celles de `photos`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub asset_ids: Vec<String>,
+    /// Nom de fichier des photos de `asset_ids`, par ressource (rejeu).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub asset_names: BTreeMap<String, String>,
     /// Direction de prise de vue en plan, en degrés, sens trigonométrique depuis l'axe +X.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view_dir_deg: Option<f64>,
@@ -453,6 +468,10 @@ pub struct AddOutput {
     /// Mur auquel le désordre est rattaché ; absent : désordre libre.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wall_id: Option<ProjectId>,
+    /// Noms de fichier des photos, gardés pour le rejeu.
+    #[serde(skip)]
+    #[schemars(skip)]
+    names: BTreeMap<String, String>,
 }
 
 /// `defect.add` : pose un repère de désordre numéroté (REQ-01), avec ses photos (REQ-02) et sa
@@ -515,16 +534,24 @@ impl Mutation<Workspace> for DefectAdd {
             view_dir_deg: input.view_dir_deg.map(norm),
         };
         place(p, &mut d, input.position, asked_wall(ws, input.wall_id))?;
-        let photos = add_photos(ws, &input.doc, &input.photos, &input.asset_ids)?;
+        let photos = add_photos(
+            ws,
+            &input.doc,
+            &input.photos,
+            &input.asset_ids,
+            &input.asset_names,
+        )?;
         d.photos = photos.clone();
         let wall_id = d.wall.as_ref().map(|a| a.wall_id);
         ws.doc_mut(&input.doc)?.project.defects.push(d);
+        let names = photo_names(ws, &input.doc, &photos)?;
         Ok(Done {
             output: AddOutput {
                 defect_id: id,
                 number,
                 photos,
                 wall_id,
+                names,
             },
             inverse,
         })
@@ -536,6 +563,9 @@ impl Mutation<Workspace> for DefectAdd {
         if let Some(o) = v.as_object_mut() {
             o.remove("photos");
             o.insert("asset_ids".into(), serde_json::json!(output.photos));
+            if !output.names.is_empty() {
+                o.insert("asset_names".into(), serde_json::json!(output.names));
+            }
             o.insert("defect_id".into(), output.defect_id.to_string().into());
             o.insert("wall_id".into(), serde_json::json!(output.wall_id));
         }
@@ -574,6 +604,9 @@ pub struct UpdateInput {
     /// Photos à ajouter, déjà dans le projet.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub asset_ids: Vec<String>,
+    /// Nom de fichier des photos de `asset_ids`, par ressource (rejeu).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub asset_names: BTreeMap<String, String>,
     /// Photos à retirer du repère (ressources).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub remove_photos: Vec<String>,
@@ -594,6 +627,10 @@ pub struct DefectOutput {
     /// Mur auquel le désordre est rattaché ; absent : désordre libre.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wall_id: Option<ProjectId>,
+    /// Noms de fichier des photos, gardés pour le rejeu.
+    #[serde(skip)]
+    #[schemars(skip)]
+    names: BTreeMap<String, String>,
 }
 
 /// `defect.update` : modifie un désordre ; son numéro ne change pas.
@@ -634,7 +671,13 @@ impl Mutation<Workspace> for DefectUpdate {
             let p = &ws.doc(&input.doc)?.project;
             place(p, &mut placed, at, asked_wall(ws, input.wall_id))?;
         }
-        let added = add_photos(ws, &input.doc, &input.add_photos, &input.asset_ids)?;
+        let added = add_photos(
+            ws,
+            &input.doc,
+            &input.add_photos,
+            &input.asset_ids,
+            &input.asset_names,
+        )?;
         let d = &mut ws.doc_mut(&input.doc)?.project.defects[i];
         *d = placed;
         if let Some(k) = input.kind {
@@ -657,11 +700,13 @@ impl Mutation<Workspace> for DefectUpdate {
         }
         let photos = d.photos.clone();
         let wall_id = d.wall.as_ref().map(|a| a.wall_id);
+        let names = photo_names(ws, &input.doc, &photos)?;
         Ok(Done {
             output: DefectOutput {
                 defect_id: input.defect_id,
                 photos,
                 wall_id,
+                names,
             },
             inverse,
         })
@@ -673,6 +718,9 @@ impl Mutation<Workspace> for DefectUpdate {
         if let Some(o) = v.as_object_mut() {
             if o.remove("add_photos").is_some() {
                 o.insert("asset_ids".into(), serde_json::json!(output.photos));
+                if !output.names.is_empty() {
+                    o.insert("asset_names".into(), serde_json::json!(output.names));
+                }
             }
             if o.contains_key("position") {
                 o.insert("wall_id".into(), serde_json::json!(output.wall_id));
