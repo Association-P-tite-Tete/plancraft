@@ -238,13 +238,15 @@ impl History {
 
     /// Fichiers de l'archive (REQ-08) : `history-base.json`, `history.jsonl`, et sous
     /// `history/blobs/` les ressources citées par l'historique que le projet ne référence plus.
+    /// Les opérations sur le bordereau personnel de l'utilisateur n'y sont pas.
     pub fn to_files(
         &self,
         project: &Project,
         assets: &BTreeMap<String, Arc<Vec<u8>>>,
         env: &dyn Env,
     ) -> Result<BTreeMap<String, Vec<u8>>, CommandError> {
-        let ops = self.ops(env)?;
+        let mut ops = self.ops(env)?;
+        ops.retain(|op| !personal(op));
         let mut files = BTreeMap::new();
         for op in &ops {
             for input in [&op.input, &op.inverse.input] {
@@ -274,7 +276,9 @@ impl History {
             return Ok(Self::new(current.clone()));
         };
         let base = read_project(base).map_err(|e| format!("{HISTORY_BASE_FILE} : {e:?}"))?;
-        let ops = parse_jsonl(jsonl.unwrap_or_default())?;
+        let mut ops = parse_jsonl(jsonl.unwrap_or_default())?;
+        // Fichier d'avant ce tri : les annuler remplacerait le bordereau de qui ouvre le projet.
+        ops.retain(|op| !personal(op));
         let cursor = ops.iter().take_while(|o| !o.undone).count();
         if ops[cursor..].iter().any(|o| !o.undone) {
             return Err(format!(
@@ -291,6 +295,13 @@ impl History {
         h.cursor = cursor;
         Ok(h)
     }
+}
+
+/// Vrai pour une opération sur le bordereau personnel de l'utilisateur : elle ne change pas le
+/// projet, et son entrée comme son inverse contiennent des prix que le fichier, qui se partage,
+/// ne doit pas emporter. Elle s'annule tant que le projet reste ouvert.
+fn personal(op: &Op) -> bool {
+    op.command.starts_with("pricebook.") && op.input["scope"] == "user"
 }
 
 /// Passe à `f` tous les textes et noms de champ de `v` qui peuvent être l'empreinte d'une
