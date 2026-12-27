@@ -663,3 +663,46 @@ fn s15_7_capucine_faitage_nul() {
         assert!(!g.covers([5000.0, 800.0 + width / 4.0]), "{case}");
     }
 }
+
+/// #689 : le pan sud d'un plan en U monte au-dessus de chaque aile, avec un creux entre elles. Une
+/// lucarne ou une fenêtre très large, dont tous les coins sont sur le pan, ne passe pas par-dessus.
+#[test]
+fn rien_par_dessus_le_creux_d_un_pan() {
+    let p = project(ring(&[
+        [100.0, 100.0],
+        [23900.0, 100.0],
+        [23900.0, 11900.0],
+        [16100.0, 11900.0],
+        [16100.0, 3900.0],
+        [7900.0, 3900.0],
+        [7900.0, 11900.0],
+        [100.0, 11900.0],
+    ]));
+    let mut r = by_sides(&p, RoofShape::Hip);
+    let g = compute(&p, &p.levels[0], &r).unwrap();
+    let pan = g.pan(0).unwrap();
+    // Creux : au milieu, le pan s'arrête à 2 m de l'égout ; sur les ailes, à 4 m.
+    assert!(pan.contains([4000.0, 3000.0]) && pan.contains([20000.0, 3000.0]));
+    assert!(pan.contains([12000.0, 1900.0]) && !pan.contains([12000.0, 2100.0]));
+    let window = |x: f64, y: f64, width: f64| RoofWindow {
+        id: id(400),
+        plane: 0,
+        position: [x, y],
+        width,
+        height: 1000.0,
+        operation: Default::default(),
+        open_deg: None,
+        grid: None,
+    };
+    for (x, width, y, fits) in [
+        (12000.0, 16000.0, 700.0, true),
+        (12000.0, 16000.0, 2400.0, false),
+        (4000.0, 1200.0, 2400.0, true),
+    ] {
+        r.windows = vec![window(x, y, width)];
+        r.dormers = vec![dormer(DormerKind::Reverse, 0, [x, y - 500.0], width, 800.0)];
+        let g = compute(&p, &p.levels[0], &r).unwrap();
+        assert_eq!(g.windows.len(), usize::from(fits), "fenêtre {x} {y}");
+        assert_eq!(g.dormers.len(), usize::from(fits), "lucarne {x} {y}");
+    }
+}
