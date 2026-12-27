@@ -80,6 +80,10 @@
           "id": {
             "$ref": "#/$defs/Trade"
           },
+          "partial": {
+            "description": "Métier masqué dont un objet au moins est montré quand même.",
+            "type": "boolean"
+          },
           "visible": {
             "description": "Dessiné dans la vue.",
             "type": "boolean"
@@ -97,6 +101,14 @@
     "properties": {
       "hidden": {
         "description": "Objets masqués un à un.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "shown": {
+        "description": "Objets montrés un à un malgré leur métier masqué.",
         "items": {
           "format": "uuid",
           "type": "string"

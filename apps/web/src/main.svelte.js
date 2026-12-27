@@ -105,7 +105,9 @@ async function start() {
   if (saved) props.backend.raw("web_load_preferences", { json: saved });
   const recent = prefsStore.loadRecent();
   if (recent) props.backend.raw("web_load_recent", { entries: recent });
-  props.strings = props.backend.raw("ui_state").strings;
+  const first = props.backend.raw("ui_state");
+  props.strings = first.strings;
+  props.status = first.status;
   // Langue changée à chaud (S22.2/REQ-02) : textes de la page repris après chaque changement.
   props.backend.listen("refresh", () => {
     const state = props.backend.raw("ui_state");

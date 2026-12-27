@@ -19,23 +19,34 @@ follow.
 | PNG, JPG, TIF, WebP | image under the plan (`underlay.import`) |
 | PDF | its first page under the plan (`underlay.import`) |
 | DXF | lines of the drawing, at the size given by the file (`import.dxf`) |
+| glTF (`.glb`, `.gltf`), OBJ | 3D object in the project library (`import.model`) |
 | `.plancraft` | opens this project instead of the other one |
 
 Dropped with no project open, the file creates a new one.
 
-## Check the scale
+## Set the scale
 
-A DXF carries its dimensions. An image or a PDF is placed at a provisional scale: always check a known
-length with the **{{t:tool-dimension}}** tool.
+A DXF carries its dimensions. An image or a PDF is placed at a provisional scale: the
+**{{t:tool-underlay-scale}}** tool opens by itself to set it.
 
-Setting the scale with the mouse does not exist yet. It is done with the `underlay.calibrate` command,
-from the command line or through an [AI assistant](assistant.md): two points of the image and their
-real distance.
+1. Click one end of a length you know: a dimension of the plan, the façade…
+2. Click the other end. One more click corrects this second point.
+3. Type the real length, for example `8.40 m`, then Enter.
+
+Choose the longest length you know: the click error matters less. To do it again, take the tool from
+**{{t:trade-dimensions}}** (`underlay.scale`), then check another length with **{{t:tool-dimension}}**.
 
 ## Draw over it
 
 Trace the walls by clicking on those of the model ([walls](murs.md)). Type the lengths measured on site
 rather than trusting the line: a scan is often distorted. A closed room is filled and hides the model
 below; draw the outer walls first, then the partitions from the dimensions.
+
+## Add a 3D object
+
+A piece of furniture found as glTF or OBJ is dropped the same way. A form asks for its name, category,
+licence and author, written on the page where you found it. After **{{t:model-import-apply}}**, the
+object follows the pointer: click to place it. It stays in the project library. Only the CC0, CC BY
+and CC BY-SA licences are accepted.
 
 See also: [your first plan](premierplan.md), [exporting](export.md).

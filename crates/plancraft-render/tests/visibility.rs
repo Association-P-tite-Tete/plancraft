@@ -275,3 +275,47 @@ fn s24_22_req09_objet_masque_absent_de_l_image() {
         .for_each(|l| l.objects.retain(|o| o.id != sofa.id));
     assert_eq!(t.image().unwrap(), hidden);
 }
+
+/// Pixels différents entre deux images PNG en base64.
+fn pixels(a: &str, b: &str) -> usize {
+    use base64::Engine;
+    let rgba = |png: &str| {
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(png)
+            .unwrap();
+        plancraft_io::underlay::decode_image(&bytes).unwrap().rgba
+    };
+    let (a, b) = (rgba(a), rgba(b));
+    a.chunks(4).zip(b.chunks(4)).filter(|(x, y)| x != y).count()
+}
+
+/// #647 : cotes masquées puis un texte remontré : les cotes automatiques restent masquées.
+#[test]
+fn t647_un_texte_remontre_sans_les_cotes_automatiques() {
+    let mut t = T::new();
+    let mut text = |point: [f64; 2]| {
+        let input = json!({"view_id": "plan", "text": "Texte", "point": point});
+        t.ok("annotation.text", input)["annotation_id"].clone()
+    };
+    // L'un dans le cadre de l'image, l'autre loin dehors.
+    let (seen, away) = (text([2000.0, 2000.0]), text([90000.0, 90000.0]));
+    let Some(all) = t.image() else { return };
+    t.hide(&["dimensions"]);
+    let none = t.image().unwrap();
+    assert_ne!(all, none);
+    let show = |t: &mut T, id: &Value| {
+        t.ok(
+            "view.visibility.set",
+            json!({"view_id": "plan", "show": [id]}),
+        );
+        t.image().unwrap()
+    };
+    // À quelques pixels d'antialiasing près : le texte lointain étend la scène.
+    let n = pixels(&show(&mut t, &away), &none);
+    assert!(n < 50, "rien d'autre ne revient : {n} pixels");
+    let n = pixels(&show(&mut t, &seen), &none);
+    assert!(
+        (50..5000).contains(&n),
+        "le texte seul revient : {n} pixels"
+    );
+}

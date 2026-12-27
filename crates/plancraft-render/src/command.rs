@@ -578,20 +578,32 @@ fn plan_drawing_framed<'w>(
         scene.items.extend(crate::model::roof_slopes(&shown));
     }
     if !roofs {
-        let masked = masked.trades;
+        // Cotes masquées sauf quelques-unes : seuls ces objets, pas les cotes automatiques.
+        let only: Option<std::collections::BTreeSet<ProjectId>> =
+            masked.partial.contains(&Trade::Dimensions).then(|| {
+                plancraft_commands::visibility::objects(p)
+                    .into_iter()
+                    .filter(|(_, _, t)| *t == Trade::Dimensions)
+                    .map(|(id, ..)| id)
+                    .collect()
+            });
+        let (masked, alone) = (masked.trades, masked.objects);
         let drawn = |t: Trade| !masked.contains(&t);
         if !masked.is_empty() {
             hide_trades(&mut scene, p, &masked);
         }
+        // Repères de coupe et d'élévation masqués un à un : le projet les garde.
+        scene.items.retain(|it| !alone.contains(&it.object_id));
         if drawn(Trade::Dimensions) {
             // Cotes automatiques (S07.1), à l'échelle de la vue.
-            scene
-                .items
-                .extend(crate::dimension::plan_items(p, v.scale, &v.hidden_layers)?);
+            let mut notes = crate::dimension::plan_items(p, v.scale, &v.hidden_layers)?;
             // Textes, repères et légendes (S07.3), taille en mm papier à l'échelle de la vue.
-            scene
-                .items
-                .extend(crate::annotation::plan_items(p, v.scale, &v.hidden_layers));
+            notes.extend(crate::annotation::plan_items(p, v.scale, &v.hidden_layers));
+            notes.retain(|it| !alone.contains(&it.object_id));
+            if let Some(ids) = &only {
+                notes.retain(|it| ids.contains(&it.object_id));
+            }
+            scene.items.extend(notes);
         }
         // Désordres de visite (S21.3).
         scene.items.extend(crate::defect::plan_items(p, v.scale));
@@ -866,6 +878,7 @@ pub fn registry() -> Registry<Workspace> {
         .expect("export.anonymize_preview valide");
     reg.register_query(crate::carrez::CarrezCertificate)
         .expect("carrez.certificate valide");
+    crate::keymap_pdf::register(&mut reg).expect("keymap.cheatsheet valide");
     reg.register_query(crate::export::ViewExport::new(Adapter::Auto))
         .expect("view.export valide");
     #[cfg(not(target_arch = "wasm32"))]

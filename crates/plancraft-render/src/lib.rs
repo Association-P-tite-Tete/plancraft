@@ -30,6 +30,7 @@ pub mod hvac;
 pub mod index;
 pub mod interactive;
 pub mod iptc;
+pub mod keymap_pdf;
 pub mod kitchen;
 pub mod lot;
 mod marker_name;
@@ -231,6 +232,39 @@ impl Image {
 /// dépend de ce qui est à l'écran et non de la taille du projet (REQ-14).
 pub const TILE_MM: f64 = 10_000.0;
 
+/// Clé d'une tuile : plan de dessin, puis colonne et rangée du pavage.
+pub(crate) type TileKey = (usize, i64, i64);
+
+/// Range les éléments d'un niveau en tuiles, dans l'ordre de la scène : chacun va dans la tuile de
+/// son centre. Les fonds (pièces, dalles) et les aplats de murs débordent de leur tuile ; ils ont
+/// leur propre plan de dessin, sinon ils recouvriraient ce que porte la tuile d'avant (#643).
+#[derive(Default)]
+pub(crate) struct Paving {
+    plane: usize,
+    kind: Option<u8>,
+}
+
+impl Paving {
+    /// Tuile de l'élément suivant, d'emprise `b`.
+    pub(crate) fn key(&mut self, item: &Item, b: [f64; 4]) -> TileKey {
+        // Repères superposés (`label…`, S02.4) : dans une tuile dessinée en dernier.
+        if item.category.starts_with("label") {
+            return (usize::MAX, i64::MAX, i64::MAX);
+        }
+        let filled = matches!(item.shape, Shape::Polygon(_));
+        let kind = match scene::plain_category(&item.category) {
+            "wall" if filled => 1,
+            c if filled && room_label::background(c) => 0,
+            _ => 2,
+        };
+        if self.kind.replace(kind).is_some_and(|k| k != kind) {
+            self.plane += 1;
+        }
+        let at = |lo: f64, hi: f64| ((lo + hi) / 2.0 / TILE_MM).floor() as i64;
+        (self.plane, at(b[0], b[2]), at(b[1], b[3]))
+    }
+}
+
 /// Maillage d'une tuile et emprise de ses éléments.
 struct Tile {
     bbox: [f64; 4],
@@ -421,21 +455,13 @@ impl PlanRenderer {
                     .flat_map(|&i| scene.items[i].shape.points().iter()),
             );
             let origin = ghost_origin.unwrap_or([(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0]);
-            // Chaque élément va dans la tuile de son centre, dans l'ordre de la scène.
-            let mut tiles: std::collections::BTreeMap<(i64, i64), ([f64; 4], Mesh)> =
+            let mut paving = Paving::default();
+            let mut tiles: std::collections::BTreeMap<TileKey, ([f64; 4], Mesh)> =
                 std::collections::BTreeMap::new();
             for &i in &indices {
                 let item = &scene.items[i];
                 let ib = item.bbox();
-                // Repères superposés (`label…`, S02.4) : dans une tuile dessinée en dernier.
-                let key = if item.category.starts_with("label") {
-                    (i64::MAX, i64::MAX)
-                } else {
-                    (
-                        (((ib[0] + ib[2]) / 2.0) / TILE_MM).floor() as i64,
-                        (((ib[1] + ib[3]) / 2.0) / TILE_MM).floor() as i64,
-                    )
-                };
+                let key = paving.key(item, ib);
                 let (tb, mesh) = tiles.entry(key).or_insert((
                     [
                         f64::INFINITY,

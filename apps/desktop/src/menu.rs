@@ -1,73 +1,53 @@
 //! Menus de l'application (S14.1/REQ-11) : raccourcis natifs, Cmd sous macOS et Ctrl ailleurs
-//! (`CmdOrCtrl`), libellés dans la langue de l'interface.
+//! (`CmdOrCtrl`), libellés dans la langue de l'interface. Les entrées et leurs raccourcis par défaut
+//! viennent de `plancraft_commands::keymap` (S25.3) ; les menus sont refaits quand un raccourci
+//! change.
 
-use tauri::menu::{Menu, MenuItemBuilder, PredefinedMenuItem, Submenu, SubmenuBuilder};
+use plancraft_commands::keymap::{
+    display, MenuItem, EDIT, FILE, HELP, LANGUAGES, PREFS, THEMES, VIEW,
+};
+use tauri::menu::{IsMenuItem, Menu, MenuItemBuilder, PredefinedMenuItem, Submenu, SubmenuBuilder};
 use tauri::{AppHandle, Runtime};
 
 use crate::Shell;
 
-/// Entrées : identifiant (action), clé du libellé, raccourci.
-pub const FILE: &[(&str, &str, Option<&str>)] = &[
-    ("new", "menu-file-new", Some("CmdOrCtrl+N")),
-    ("open", "menu-file-open", Some("CmdOrCtrl+O")),
-    ("save", "menu-file-save", Some("CmdOrCtrl+S")),
-    ("save_as", "menu-file-save_as", Some("CmdOrCtrl+Shift+S")),
-    ("export", "menu-file-export", Some("CmdOrCtrl+E")),
-    ("print", "menu-file-print", Some("CmdOrCtrl+P")),
-    ("close_tab", "menu-file-close_tab", Some("CmdOrCtrl+W")),
-    ("close", "menu-file-close", None),
-];
-pub const EDIT: &[(&str, &str, Option<&str>)] = &[
-    ("undo", "menu-edit-undo", Some("CmdOrCtrl+Z")),
-    ("redo", "menu-edit-redo", Some("CmdOrCtrl+Shift+Z")),
-];
-pub const VIEW: &[(&str, &str, Option<&str>)] = &[
-    ("fit", "menu-view-fit", Some("CmdOrCtrl+0")),
-    ("zoom_in", "menu-view-zoom_in", Some("CmdOrCtrl+=")),
-    ("zoom_out", "menu-view-zoom_out", Some("CmdOrCtrl+-")),
-    ("compare_variants", "menu-view-compare_variants", None),
-];
-/// Menu Aide : guide embarqué (S25.4 ; F1 est lue par la vue et les panneaux, qui donnent le
-/// contexte), rapports d'incident (S25.10).
-pub const HELP: &[(&str, &str, Option<&str>)] = &[
-    ("help", "menu-help-guide", None),
-    ("crash_reports", "crash-menu", None),
-];
-/// Thèmes du menu Affichage > Thème (S14.7) : action `theme:<thème>`.
-pub const THEMES: &[(&str, &str)] = &[
-    ("theme:light", "theme-light"),
-    ("theme:dark", "theme-dark"),
-    ("theme:system", "theme-system"),
-];
-
-/// Langues du menu Préférences > Langue (S22.2) : action `language:<langue>`, chaque langue
-/// écrite dans sa propre langue.
-pub const LANGUAGES: &[(&str, &str)] = &[
-    ("language:fr", "prefs-language-name-fr"),
-    ("language:en", "prefs-language-name-en"),
-];
+/// Entrée `(action, clé du libellé, _)`, avec son raccourci en vigueur.
+fn item<R: Runtime>(
+    app: &AppHandle<R>,
+    shell: &Shell,
+    (id, key, _): &MenuItem,
+) -> tauri::Result<tauri::menu::MenuItem<R>> {
+    let text = shell.t(key);
+    let shortcut = shell.desktop().menu_shortcut(id).map(str::to_owned);
+    if let Some(s) = shortcut {
+        // Un raccourci que le système ne sait pas lire ne prive pas l'application de ses menus.
+        match MenuItemBuilder::with_id(*id, &text)
+            .accelerator(s)
+            .build(app)
+        {
+            Ok(item) => return Ok(item),
+            Err(e) => eprintln!("plancraft : raccourci de « {id} » : {e}"),
+        }
+    }
+    MenuItemBuilder::with_id(*id, text).build(app)
+}
 
 fn submenu<R: Runtime>(
     app: &AppHandle<R>,
     shell: &Shell,
     title: &str,
-    items: &[(&str, &str, Option<&str>)],
-    quit: bool,
+    items: &[MenuItem],
 ) -> tauri::Result<Submenu<R>> {
     let mut b = SubmenuBuilder::new(app, shell.t(title));
-    for (id, key, accel) in items {
-        let mut item = MenuItemBuilder::with_id(*id, shell.t(key));
-        if let Some(a) = accel {
-            item = item.accelerator(*a);
+    for entry in items {
+        if entry.0 == "quit" {
+            // macOS : Quitter vit dans le menu de l'application.
+            if cfg!(target_os = "macos") {
+                continue;
+            }
+            b = b.separator();
         }
-        b = b.item(&item.build(app)?);
-    }
-    if quit {
-        b = b.separator().item(
-            &MenuItemBuilder::with_id("quit", shell.t("menu-file-quit"))
-                .accelerator("CmdOrCtrl+Q")
-                .build(app)?,
-        );
+        b = b.item(&item(app, shell, entry)?);
     }
     b.build()
 }
@@ -77,12 +57,17 @@ fn submenu<R: Runtime>(
 pub fn context<R: Runtime>(
     app: &AppHandle<R>,
     entries: &[plancraft_desktop::selection::MenuEntry],
+    lang: &str,
 ) -> tauri::Result<Menu<R>> {
     let menu = Menu::new(app)?;
     let item = |e: &plancraft_desktop::selection::MenuEntry| {
         // Le raccourci est rappelé dans le texte : la touche est lue par la vue.
         let text = match &e.shortcut {
-            Some(s) => format!("{}\t{s}", e.label),
+            Some(s) => format!(
+                "{}\t{}",
+                e.label,
+                display(s, lang, cfg!(target_os = "macos"))
+            ),
             None => e.label.clone(),
         };
         MenuItemBuilder::with_id(format!("edit:{}", e.id), text)
@@ -104,40 +89,28 @@ pub fn context<R: Runtime>(
 }
 
 pub fn build<R: Runtime>(app: &AppHandle<R>, shell: &Shell) -> tauri::Result<Menu<R>> {
-    let file = submenu(app, shell, "menu-file", FILE, !cfg!(target_os = "macos"))?;
-    let edit = submenu(app, shell, "menu-edit", EDIT, false)?;
-    let view = submenu(app, shell, "menu-view", VIEW, false)?;
-    let mut themes = SubmenuBuilder::new(app, shell.t("menu-view-theme"));
-    for (id, key) in THEMES {
-        themes = themes.item(&MenuItemBuilder::with_id(*id, shell.t(key)).build(app)?);
-    }
+    let file = submenu(app, shell, "menu-file", FILE)?;
+    let edit = submenu(app, shell, "menu-edit", EDIT)?;
+    let view = submenu(app, shell, "menu-view", VIEW)?;
     view.append(&PredefinedMenuItem::separator(app)?)?;
-    view.append(&themes.build()?)?;
-    let mut languages = SubmenuBuilder::new(app, shell.t("prefs-language-title"));
-    for (id, key) in LANGUAGES {
-        languages = languages.item(&MenuItemBuilder::with_id(*id, shell.t(key)).build(app)?);
-    }
-    // Fenêtre Préférences (S25.2/REQ-13) : Ctrl+, (Cmd+, sous macOS).
-    let prefs = SubmenuBuilder::new(app, shell.t("prefs-title"))
-        .item(
-            &MenuItemBuilder::with_id("prefs", shell.t("prefs-open"))
-                .accelerator("CmdOrCtrl+,")
-                .build(app)?,
-        )
-        .separator()
-        .item(&languages.build()?)
-        .build()?;
+    view.append(&submenu(app, shell, "menu-view-theme", THEMES)?)?;
+    // Fenêtre Préférences (S25.2/REQ-13), puis les langues.
+    let prefs = submenu(app, shell, "prefs-title", PREFS)?;
+    prefs.append(&PredefinedMenuItem::separator(app)?)?;
+    prefs.append(&submenu(app, shell, "prefs-language-title", LANGUAGES)?)?;
     let menu = Menu::new(app)?;
     if cfg!(target_os = "macos") {
         // Menu de l'application (macOS) : Quitter y vit, avec Cmd+Q.
+        let quit = FILE
+            .iter()
+            .filter(|e| e.0 == "quit")
+            .map(|e| item(app, shell, e))
+            .collect::<tauri::Result<Vec<_>>>()?;
+        let quit: Vec<&dyn IsMenuItem<R>> = quit.iter().map(|i| i as _).collect();
         let app_menu = SubmenuBuilder::new(app, shell.t("app-title"))
             .item(&PredefinedMenuItem::hide(app, None)?)
             .separator()
-            .item(
-                &MenuItemBuilder::with_id("quit", shell.t("menu-file-quit"))
-                    .accelerator("CmdOrCtrl+Q")
-                    .build(app)?,
-            )
+            .items(&quit)
             .build()?;
         menu.append(&app_menu)?;
     }
@@ -145,6 +118,6 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, shell: &Shell) -> tauri::Result<Men
     menu.append(&edit)?;
     menu.append(&view)?;
     menu.append(&prefs)?;
-    menu.append(&submenu(app, shell, "menu-help", HELP, false)?)?;
+    menu.append(&submenu(app, shell, "menu-help", HELP)?)?;
     Ok(menu)
 }

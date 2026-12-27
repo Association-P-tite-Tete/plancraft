@@ -8,6 +8,7 @@
     "invalid_scale",
     "layer_not_found",
     "level_not_found",
+    "roof_view_not_saved",
     "style_not_found",
     "view_name_taken",
     "view_not_found"

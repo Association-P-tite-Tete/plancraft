@@ -23,6 +23,16 @@ pub struct OpenAnyInput {
     /// nommé d'après le fichier.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub doc: Option<String>,
+    /// Objet 3D (glTF, OBJ) : nom dans la bibliothèque ; par défaut le nom du fichier.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 1))]
+    pub name: Option<String>,
+    /// Objet 3D : catégorie de la bibliothèque ; par défaut la première.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+    /// Objet 3D : licence du modèle, obligatoire pour l'importer (`license_required` sinon).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub license: Option<crate::imported::LicenseInput>,
 }
 
 /// Ce que `file.open_any` a fait.
@@ -88,7 +98,8 @@ pub fn file_name(path: &str) -> &str {
     path.rsplit(['/', '\\']).next().unwrap_or(path)
 }
 
-fn stem(path: &str) -> String {
+/// Nom du fichier sans son extension : nom donné au projet ou à l'objet importé.
+pub fn stem(path: &str) -> String {
     let name = file_name(path);
     let stem = name.rsplit_once('.').map_or(name, |(s, _)| s);
     if stem.trim().is_empty() {
@@ -197,13 +208,14 @@ fn open_any(
             }
             "underlay.import" => args["level_id"] = level(ws, &doc)?,
             _ => {
-                // Objet de bibliothèque : nom du fichier, première catégorie connue (la
-                // licence reste à donner : `license_required` sinon).
-                args["name"] = json!(stem(&path));
-                args["category"] = json!(crate::imported::categories()
-                    .into_iter()
-                    .next()
-                    .unwrap_or_default());
+                // Objet de bibliothèque : nom du fichier et première catégorie connue, sauf
+                // indication ; sans licence, `import.model` refuse (`license_required`).
+                args["name"] = json!(input.name.unwrap_or_else(|| stem(&path)));
+                let first = || crate::imported::categories().into_iter().next();
+                args["category"] = json!(input.category.or_else(first).unwrap_or_default());
+                if let Some(license) = input.license {
+                    args["license"] = json!(license);
+                }
             }
         }
         let r = run(command, args, ws)?.output;

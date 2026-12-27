@@ -62,6 +62,8 @@ pub struct Shell {
     menu_top: std::sync::atomic::AtomicU32,
     /// Hauteur du bandeau de proposition (S14.13), en pixels logiques × 100.
     band: std::sync::atomic::AtomicU32,
+    /// Un projet est affiché : sinon l'écran d'accueil prend la place de la vue (S25.1/REQ-01).
+    open: AtomicBool,
     /// Agrandissement du texte du système, × 100 (S14.14/REQ-06) ; 0 tant qu'il n'est pas mesuré.
     text_scale: std::sync::atomic::AtomicU32,
     /// Replace la fenêtre enfant de la vue (Linux) quand la disposition change.
@@ -135,48 +137,48 @@ impl Shell {
             *shown = lang;
         }
         *self.strings.lock().unwrap_or_else(|e| e.into_inner()) = strings;
+        self.rebuild_menu();
+        self.refresh();
+    }
+
+    /// Menus refaits : langue ou raccourci changé (S25.3/REQ-07).
+    fn rebuild_menu(&self) {
         if let Some(app) = self.app.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
             if let Ok(menu) = menu::build(app, self) {
                 let _ = app.set_menu(menu);
             }
         }
-        self.refresh();
     }
 
     /// Redessine la vue et prévient les panneaux. Le bandeau de proposition (S14.13) apparaît,
     /// grandit ou disparaît : la vue et les panneaux sont replacés.
     pub fn refresh(&self) {
-        let band = (self.desktop().band_height() * 100.0) as u32;
-        let moved = self.band.swap(band, Ordering::SeqCst) != band;
+        // Notés sous le verrou du cœur : l'ordre des écritures est celui des changements.
+        let moved = {
+            let d = self.desktop();
+            let open = d.doc().is_some();
+            let band = (d.band_height() * 100.0) as u32;
+            let switched = self.open.swap(open, Ordering::SeqCst) != open;
+            self.band.swap(band, Ordering::SeqCst) != band || switched
+        };
         self.dirty.store(true, Ordering::SeqCst);
         if let Some(app) = self.app.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
-            if moved {
-                let handle = app.clone();
-                let _ = app.run_on_main_thread(move || {
-                    let shell = handle.state::<Arc<Shell>>();
+            let handle = app.clone();
+            let _ = app.run_on_main_thread(move || {
+                let shell = handle.state::<Arc<Shell>>();
+                // Relu au moment de l'appliquer : deux rafraîchissements croisés finissent sur le
+                // dernier état.
+                place_home(&handle, shell.open.load(Ordering::SeqCst));
+                if moved {
                     if let Some(w) = handle.get_window(MAIN) {
                         place_panels(&shell, &w);
                         #[cfg(target_os = "linux")]
                         shell.place_view();
                     }
                     shell.dirty.store(true, Ordering::SeqCst);
-                });
-            }
-            self.place_home(app);
+                }
+            });
             let _ = app.emit(REFRESH, ());
-        }
-    }
-
-    /// Écran d'accueil (S25.1/REQ-01) : montré à la place de la vue plan quand aucun projet
-    /// n'est ouvert. Le cœur occupé ailleurs : visibilité reprise au rafraîchissement suivant.
-    fn place_home(&self, app: &tauri::AppHandle) {
-        let Ok(d) = self.desktop.try_lock() else {
-            return;
-        };
-        let open = d.doc().is_some();
-        drop(d);
-        if let Some(w) = app.get_webview(HOME) {
-            let _ = if open { w.hide() } else { w.show() };
         }
     }
 
@@ -293,6 +295,8 @@ struct UiState {
     levels: Option<Value>,
     inspector: Option<plancraft_desktop::inspector::Form>,
     selection_count: usize,
+    /// Empreinte de la sélection : les panneaux ne la relisent que si elle change.
+    selection_key: String,
     /// Variantes du projet (S13.3/REQ-05), pour le sélecteur et la comparaison.
     variants: Option<Value>,
     /// « Remplacer partout » pour la sélection (S14.6).
@@ -318,11 +322,7 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
     // Outil choisi par un assistant (`tool.set`) : la barre de commande le suit (S14.10).
     d.sync_tool();
     let open = d.doc().is_some();
-    let selection_count = if open {
-        d.selection().map(|s| s.object_ids.len()).unwrap_or(0)
-    } else {
-        0
-    };
+    let (selection_count, selection_key) = d.selection_state();
     Ok(UiState {
         lang: d.lang().to_owned(),
         strings: shell.strings(),
@@ -334,6 +334,7 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
             None
         },
         selection_count,
+        selection_key,
         variants: if open { d.variants().ok() } else { None },
         replace: if open {
             d.replace_options().ok().flatten()
@@ -376,6 +377,14 @@ fn ui_apply_proposal(shell: tauri::State<'_, Arc<Shell>>, id: String) -> Result<
 #[tauri::command]
 fn ui_discard_proposal(shell: tauri::State<'_, Arc<Shell>>, id: String) -> Result<Value, UiError> {
     let r = shell.desktop().discard_proposal(&id);
+    shell.refresh();
+    r
+}
+
+/// Importe l'objet 3D déposé avec sa licence, ou y renonce (`null`).
+#[tauri::command]
+fn ui_import_model(shell: tauri::State<'_, Arc<Shell>>, answers: Value) -> Result<Value, UiError> {
+    let r = shell.desktop().import_model(answers);
     shell.refresh();
     r
 }
@@ -431,6 +440,9 @@ fn ui_call(
             d.writes(&command),
         )
     };
+    if command.starts_with("keymap.") && writes && out.is_ok() {
+        shell.rebuild_menu();
+    }
     if writes {
         shell.refresh();
     }
@@ -881,6 +893,14 @@ fn ui_text_scale(app: tauri::AppHandle, shell: tauri::State<'_, Arc<Shell>>, pix
     }
 }
 
+/// Écran d'accueil (S25.1/REQ-01) : montré à la place de la vue plan quand aucun projet n'est
+/// ouvert.
+fn place_home(app: &tauri::AppHandle, open: bool) {
+    if let Some(w) = app.get_webview(HOME) {
+        let _ = if open { w.hide() } else { w.show() };
+    }
+}
+
 /// Place les panneaux autour de la vue.
 fn place_panels(shell: &Shell, window: &tauri::Window) {
     let Some(l) = shell.layout(window) else {
@@ -893,7 +913,7 @@ fn place_panels(shell: &Shell, window: &tauri::Window) {
         ("side", l.side()),
         ("commandbar", l.commandbar()),
         ("status", l.status()),
-        (HOME, l.view_in_window()),
+        (HOME, l.view()),
     ] {
         if let Some(w) = window.get_webview(label) {
             let _ = w.set_position(LogicalPosition::new(r[0], r[1]));
@@ -923,6 +943,7 @@ fn main() {
         app: Mutex::new(None),
         menu_top: Default::default(),
         band: Default::default(),
+        open: Default::default(),
         text_scale: Default::default(),
         #[cfg(target_os = "linux")]
         place_view: Mutex::new(None),
@@ -1003,6 +1024,7 @@ fn main() {
             ui_apply_proposal,
             ui_discard_proposal,
             ui_revise_proposal,
+            ui_import_model,
             ui_key,
             ui_focus_region,
             ui_text_scale
@@ -1082,9 +1104,15 @@ fn main() {
                 let (w, s) = (window.clone(), Arc::downgrade(&shell));
                 *shell.place_view.lock().unwrap_or_else(|e| e.into_inner()) =
                     Some(Box::new(move || {
-                        if let Some(l) = s.upgrade().and_then(|s| s.layout(&w)) {
-                            child.place(rect(l.view_in_window()));
+                        let Some(s) = s.upgrade() else { return };
+                        let Some(l) = s.layout(&w) else { return };
+                        let mut v = l.view_in_window();
+                        // Cette fenêtre enfant passe devant toutes les pages : sans projet, elle
+                        // sort du cadre pour laisser voir l'écran d'accueil.
+                        if !s.open.load(Ordering::SeqCst) {
+                            v[0] = -v[2] - 1.0;
                         }
+                        child.place(rect(v));
                     }));
                 let s = shell.clone();
                 window.on_window_event(move |ev| {
@@ -1116,12 +1144,14 @@ fn main() {
             });
             // Écran d'accueil par-dessus la vue (S25.1), créé après elle pour rester devant ;
             // masqué dès qu'un projet est ouvert.
-            let v = l.view_in_window();
+            let v = l.view();
             window.add_child(
                 WebviewBuilder::new(HOME, WebviewUrl::App(format!("index.html#{HOME}").into())),
                 LogicalPosition::new(v[0], v[1]),
                 LogicalSize::new(v[2], v[3]),
             )?;
+            #[cfg(target_os = "linux")]
+            shell.place_view();
             view::start(shell.clone(), window, target);
 
             // Marque de session posée ; après un arrêt non propre, rapport d'incident et

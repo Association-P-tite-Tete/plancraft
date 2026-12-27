@@ -192,6 +192,7 @@ impl CommandInfo for ViewSave {
     const ERRORS: &'static [&'static str] = &[
         "doc_not_found",
         "view_not_found",
+        "roof_view_not_saved",
         "view_name_taken",
         "level_not_found",
         "layer_not_found",
@@ -213,6 +214,12 @@ impl Mutation<Workspace> for ViewSave {
         let scale = input.scale.as_deref().map(parse_scale).transpose()?;
         let id = input.view_id.unwrap_or_else(|| ws.new_id());
         let p = &mut ws.doc_mut(&input.doc)?.project;
+        // Une vue enregistrée montre un niveau : sans niveau choisi, le plan de toiture affiché
+        // deviendrait en silence le plan de l'étage. Un ancien historique (identifiant imposé) se
+        // rejoue tel quel.
+        if open.shows_roofs(p) && input.level_id.is_none() && input.view_id.is_none() {
+            return Err(CommandError::new("roof_view_not_saved").at("/from_view_id"));
+        }
         check_name(p, &input.name, None)?;
         if p.views.iter().any(|v| v.id == id) {
             return Err(CommandError::new("invalid_input")

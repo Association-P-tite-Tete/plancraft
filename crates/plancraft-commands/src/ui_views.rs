@@ -83,6 +83,9 @@ pub struct ViewTabs {
     /// Objets masqués un à un à l'écran, par vue plan (S24.22).
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub hidden_objects: std::collections::BTreeMap<String, Vec<plancraft_model::ProjectId>>,
+    /// Objets montrés malgré leur métier masqué, par vue plan.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub shown_objects: std::collections::BTreeMap<String, Vec<plancraft_model::ProjectId>>,
     /// Sélection mise de côté par un métier masqué ; propre à la session.
     #[serde(skip)]
     pub set_aside: crate::visibility::SetAside,
@@ -110,6 +113,7 @@ impl ViewTabs {
             },
             hidden_trades: Default::default(),
             hidden_objects: Default::default(),
+            shown_objects: Default::default(),
             set_aside: Default::default(),
         }
     }

@@ -14,6 +14,16 @@ const MARGIN_PX: f64 = 24.0;
 /// Préfixe d'une flèche tapée avec Maj.
 pub(crate) const FINE: &str = "Shift+";
 
+/// Raccourci à plusieurs touches ou touche de fonction libre (F9 et F10 règlent la grille et les
+/// angles).
+pub(crate) fn is_combo(key: &str) -> bool {
+    let bare = key.strip_prefix(FINE).unwrap_or(key);
+    key.starts_with("CmdOrCtrl+")
+        || bare
+            .strip_prefix('F')
+            .is_some_and(|n| n.parse::<u8>().is_ok_and(|n| n != 9 && n != 10))
+}
+
 impl Desktop {
     /// Touche du repère clavier ; faux si elle ne le concerne pas.
     pub(crate) fn keyboard_key(&mut self, key: &str) -> Result<bool, UiError> {
@@ -123,24 +133,21 @@ impl Desktop {
         }
     }
 
-    /// Raccourci d'une lettre d'un outil (S14.9/REQ-04) : celui que le registre déclare, montré par
-    /// la palette dans le mode courant. Un geste commencé, une valeur tapée ou une touche qui a
+    /// Raccourci d'un outil (S14.9/REQ-04, S25.3) : celui que montre la palette dans le mode courant,
+    /// une lettre, une touche de fonction ou Ctrl (Cmd) avec une touche. Un geste commencé, une valeur tapée ou une touche qui a
     /// déjà un sens pour l'outil ou la sélection le font taire.
     pub(crate) fn tool_shortcut(&mut self, key: &str) -> Result<bool, UiError> {
         let mut chars = key.chars();
-        let (Some(c), None) = (chars.next(), chars.next()) else {
-            return Ok(false);
-        };
-        if !c.is_alphabetic()
+        let letter = chars.next().filter(|_| chars.next().is_none());
+        if letter.is_some_and(|c| !c.is_alphabetic() || self.key_taken(c))
             || self.doc.is_none()
             || !self.sheet_state().is_null()
             || self.gesture_started()
-            || self.key_taken(c)
         {
             return Ok(false);
         }
         let mode = self.mode();
-        let Some(id) = palette::by_shortcut(&self.registry, mode, key) else {
+        let Some(id) = palette::by_shortcut(&self.registry, &self.keymap, mode, key) else {
             return Ok(false);
         };
         self.set_tool(&id).map(|_| true)

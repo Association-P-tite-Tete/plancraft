@@ -10,7 +10,8 @@
   import { translator } from "../../desktop/ui/src/lib/i18n.js";
   import InlineText from "../../shared/ui/annotate/InlineText.svelte";
   import { focusedPanel } from "../../shared/ui/help/help.js";
-  import { keptByControl, nextRegion, viewKey } from "../../shared/ui/a11y/keys.js";
+  import { isCombo, keptByControl, nextRegion, shortcutOf, viewKey } from "../../shared/ui/a11y/keys.js";
+  import { DESKTOP_ONLY, pageAction } from "./shortcuts.js";
 
   let { backend, strings, gpu, files, projects = [], onopenstored, ondropfiles, dialog = null, status = null } = $props();
   /** Champ de texte en place (S24.10) : posé au point cliqué de la vue. */
@@ -121,6 +122,17 @@
   // Fenêtre Préférences (S25.2/REQ-13) : Ctrl+, (Cmd+, sur macOS), boîte modale dans la page.
   let prefsOpen = $state(false);
 
+  /** Le projet affiché va être quitté : question s'il a des modifications non enregistrées. */
+  const leave = () => !status?.modified || confirm(t("keymap-browser-unsaved", { name: status.project ?? "" }));
+
+  function menuAction(name) {
+    if (["new", "close"].includes(name) && !leave()) return;
+    if (name === "prefs") prefsOpen = !prefsOpen;
+    else if (name === "help") act("ui_help", { panel: focusedPanel(document.activeElement) });
+    else if (["open", "save", "save_as"].includes(name)) files(name);
+    else act("ui_action", { name });
+  }
+
   function keydown(e) {
     if (e.key === "Alt") return alt(e);
     // F1 (S25.4/REQ-02) : panneau Aide sur l'aide de l'outil actif, sinon du panneau qui a le
@@ -131,28 +143,29 @@
       return;
     }
     const mod = e.ctrlKey || e.metaKey;
-    if (mod && ["e", "p"].includes(e.key.toLowerCase())) {
-      // Exporter (Ctrl+E), Imprimer (Ctrl+P) : le dialogue de PlanCraft, pas celui de la page.
+    const shortcut = shortcutOf(e);
+    // Raccourcis des menus (S25.3), au clavier choisi par l'utilisateur : le dialogue de
+    // PlanCraft, pas celui du navigateur.
+    const action = pageAction(shortcut, status?.shortcuts);
+    if (action) {
       e.preventDefault();
-      act("ui_action", { name: e.key.toLowerCase() === "e" ? "export" : "print" });
-      return;
-    }
-    if (mod && e.key === ",") {
-      e.preventDefault();
-      prefsOpen = !prefsOpen;
+      menuAction(action);
       return;
     }
     if (e.key === "Escape" && prefsOpen) {
       prefsOpen = false;
       return;
     }
-    if (mod && ["z", "y", "s", "o"].includes(e.key.toLowerCase())) {
+    // Raccourci d'un outil avec Ctrl (Cmd) ou une touche de fonction.
+    const combo = isCombo(shortcut) && status?.palette?.some((p) => p.tools.some((x) => x.shortcut === shortcut));
+    if (combo && !typing(document.activeElement) && !document.querySelector('[aria-modal="true"]')) {
       e.preventDefault();
-      const k = e.key.toLowerCase();
-      if (k === "z") act("ui_action", { name: e.shiftKey ? "redo" : "undo" });
-      else if (k === "y") act("ui_action", { name: "redo" });
-      else if (k === "s") files("save");
-      else files("open");
+      act("web_key", { key: shortcut });
+      return;
+    }
+    if (shortcut === "CmdOrCtrl+Y" && !combo) {
+      e.preventDefault();
+      menuAction("redo");
       return;
     }
     const edit = { c: "copy", v: "paste", d: "duplicate" }[e.key.toLowerCase()];
@@ -332,7 +345,7 @@
   ondrop={drop}
 >
   <header class="files" data-region="files">
-    <button type="button" data-file="new" onclick={() => act("ui_action", { name: "new" })}>{t("menu-file-new")}</button>
+    <button type="button" data-file="new" onclick={() => menuAction("new")}>{t("menu-file-new")}</button>
     <button type="button" data-file="open" onclick={() => files("open")}>{t("menu-file-open")}</button>
     <button type="button" data-file="stored" onclick={() => (showStored = !showStored)} aria-expanded={showStored}>
       {t("web-stored")}
@@ -414,6 +427,7 @@
       x={menu.x}
       y={menu.y}
       label={t("inspector-title")}
+      {t}
       onaction={(id) => act("ui_action", { name: `edit:${id}` })}
       onclose={closeMenu}
     />
@@ -422,7 +436,7 @@
   <footer class="status" data-region="status"><App panel="status" /></footer>
   {#if prefsOpen}
     <div class="modal" role="dialog" aria-modal="true" aria-label={t("prefs-title")} data-prefs-modal>
-      <App panel="prefs" />
+      <App panel="prefs" keys={{ note: t("keymap-browser-note"), hidden: DESKTOP_ONLY }} />
       <button type="button" class="close" onclick={() => (prefsOpen = false)}>{t("web-close")}</button>
     </div>
   {/if}

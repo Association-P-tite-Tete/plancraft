@@ -267,6 +267,7 @@ journal-done-titleblock-set-fields = Title block filled in
 journal-done-underlay-calibrate = Underlay scaled
 journal-done-underlay-delete = Underlay deleted
 journal-done-underlay-import = Underlay imported
+journal-done-underlay-scale = Underlay scaled between two points
 journal-done-underlay-update = Underlay changed
 journal-done-variant-create = Option created
 journal-done-variant-delete = Option deleted

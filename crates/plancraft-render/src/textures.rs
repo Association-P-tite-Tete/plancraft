@@ -166,15 +166,15 @@ impl Layer {
     }
 }
 
-/// Largeur divisée par hauteur d'une image, lues dans son en-tête.
+/// Largeur divisée par hauteur d'une image redressée (EXIF), lues dans son en-tête.
 pub fn aspect(bytes: &[u8]) -> Option<f32> {
-    let (w, h) = plancraft_io::underlay::image_size(bytes).ok()?;
+    let (w, h) = plancraft_io::underlay::upright_size(bytes).ok()?;
     (w > 0 && h > 0).then(|| w as f32 / h as f32)
 }
 
-/// Image décodée et ramenée à [`LAYER`] × [`LAYER`] px RGBA (moyenne des pixels couverts).
+/// Image décodée, redressée (EXIF) et ramenée à [`LAYER`] × [`LAYER`] px RGBA (moyenne des pixels couverts).
 pub fn layer_rgba(bytes: &[u8]) -> Option<Vec<u8>> {
-    let r = plancraft_io::underlay::decode_image(bytes).ok()?;
+    let r = plancraft_io::underlay::decode_upright(bytes).ok()?;
     if r.width == 0 || r.height == 0 {
         return None;
     }

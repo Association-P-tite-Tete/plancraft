@@ -84,6 +84,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Imports (`import.*`) | [`import.dxf`](#importdxf), [`import.ifc`](#importifc), [`import.ifc.restore`](#importifcrestore), [`import.model`](#importmodel), [`import.sh3d`](#importsh3d) |
 | Échanges (`io.*`) | [`io.dwg.convert`](#iodwgconvert), [`io.formats.list`](#ioformatslist) |
 | Issue (`issue.*`) | [`issue.create`](#issuecreate), [`issue.list`](#issuelist), [`issue.open`](#issueopen), [`issue.restore`](#issuerestore) |
+| Raccourcis clavier (`keymap.*`) | [`keymap.cheatsheet`](#keymapcheatsheet), [`keymap.get`](#keymapget), [`keymap.reset`](#keymapreset), [`keymap.set`](#keymapset) |
 | Cuisine (`kitchen.*`) | [`kitchen.appliance.delete`](#kitchenappliancedelete), [`kitchen.appliance.place`](#kitchenapplianceplace), [`kitchen.appliance.restore`](#kitchenappliancerestore), [`kitchen.backsplash.create`](#kitchenbacksplashcreate), [`kitchen.backsplash.delete`](#kitchenbacksplashdelete), [`kitchen.cabinet.delete`](#kitchencabinetdelete), [`kitchen.cabinet.place`](#kitchencabinetplace), [`kitchen.cabinet.update`](#kitchencabinetupdate), [`kitchen.check`](#kitchencheck), [`kitchen.cutout.add`](#kitchencutoutadd), [`kitchen.cutout.delete`](#kitchencutoutdelete), [`kitchen.elevations`](#kitchenelevations), [`kitchen.list`](#kitchenlist), [`kitchen.restore`](#kitchenrestore), [`kitchen.run.create`](#kitchenruncreate), [`kitchen.services.sync`](#kitchenservicessync), [`kitchen.worktop.create`](#kitchenworktopcreate), [`kitchen.worktop.delete`](#kitchenworktopdelete), [`kitchen.worktop.restore`](#kitchenworktoprestore), [`kitchen.worktop.update`](#kitchenworktopupdate) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
 | Legend (`legend.*`) | [`legend.create`](#legendcreate) |
@@ -142,7 +143,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Outil actif (`tool.*`) | [`tool.get`](#toolget), [`tool.set`](#toolset) |
 | Visite guidée (`tour.*`) | [`tour.set`](#tourset), [`tour.status`](#tourstatus) |
 | Panneaux de l'interface (`ui.*`) | [`ui.layout.get`](#uilayoutget), [`ui.layout.set`](#uilayoutset), [`ui.panels.list`](#uipanelslist), [`ui.views.close`](#uiviewsclose), [`ui.views.list`](#uiviewslist), [`ui.views.open`](#uiviewsopen), [`ui.views.split`](#uiviewssplit) |
-| Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.detect_lines`](#underlaydetect_lines), [`underlay.import`](#underlayimport), [`underlay.read_dimensions`](#underlayread_dimensions), [`underlay.update`](#underlayupdate) |
+| Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.detect_lines`](#underlaydetect_lines), [`underlay.import`](#underlayimport), [`underlay.read_dimensions`](#underlayread_dimensions), [`underlay.scale`](#underlayscale), [`underlay.update`](#underlayupdate) |
 | Variantes d'aménagement (`variant.*`) | [`variant.compare`](#variantcompare), [`variant.create`](#variantcreate), [`variant.delete`](#variantdelete), [`variant.list`](#variantlist), [`variant.restore`](#variantrestore), [`variant.switch`](#variantswitch) |
 | Ventilation (`ventilation.*`) | [`ventilation.check`](#ventilationcheck), [`ventilation.restore`](#ventilationrestore) |
 | Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.app`](#viewapp), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.pick`](#viewplanpick), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.show_level`](#viewshow_level), [`view.update`](#viewupdate), [`view.visibility.get`](#viewvisibilityget), [`view.visibility.set`](#viewvisibilityset), [`view.zoom`](#viewzoom) |
@@ -4271,7 +4272,8 @@ sortie vectorielle (`elevation.drawing`) ; l'identifiant d'une élévation sert 
 **write** : Crée une façade (direction ou les quatre façades) ou l'élévation intérieure d'un mur.
 
 - En bref : entrée `{doc, kind: "facade"|"interior", direction?: "north"|"east"|"south"|"west"|degrés, all_facades?, wall_id?, side?: "left"|"right", room_id?, wall_offset?, depth?, name?, scale?}` ; sortie `{view_ids}` ; inverse : `elevation.restore`
-- Direction en degrés : azimut depuis le nord (axe `+y`), sens horaire ; `all_facades` crée les quatre façades selon les axes principaux des murs. Intérieure : le mur vu depuis son côté `side` (dans le sens du tracé), bornée par la pièce de ce côté : `room_id` si le mur en borde plusieurs, à défaut celle devant laquelle tombe `wall_offset` (mm depuis le départ du mur, point cliqué par l'outil Élévation), à défaut celle du milieu du mur. Si la pièce choisie n'est plus devant le mur, celle du milieu est montrée, et une note sous le dessin le dit si le mur en borde plusieurs.
+- Direction en degrés : azimut depuis le nord (axe `+y`), sens horaire ; `wall_id` à la place de `direction` : la façade regardée de dehors, du côté du mur sans pièce, sinon de celui d'où l'on croise un nombre pair de murs, sinon de `side` ; `all_facades` crée les quatre façades selon les axes principaux des murs. Intérieure : le mur vu depuis son côté `side` (dans le sens du tracé), bornée par la pièce de ce côté : `room_id` si le mur en borde plusieurs, à défaut celle devant laquelle tombe `wall_offset` (mm depuis le départ du mur, point cliqué par l'outil Élévation), à défaut celle du milieu du mur. Si la pièce choisie n'est plus devant le mur, celle du milieu est montrée, et une note sous le dessin le dit si le mur en borde plusieurs.
+- Façade : un mur et une direction ensemble, ou aucun des deux, ou `room_id` ou `wall_offset` : `invalid_input`.
 - Story : S06.3
 
 Entrée :
@@ -4287,8 +4289,8 @@ Entrée :
 | `name` | texte ou `null` | non | Nom ; par défaut « Façade sud », « Élévation 1 »… |
 | `room_id` | texte ou `null` | non | Élévation intérieure : pièce d'où le mur est regardé, quand il en borde plusieurs de ce côté ; par défaut, celle du milieu du mur. |
 | `scale` | entier ou `null` (min 1, max 100000) | non | Dénominateur de l'échelle (50 par défaut). |
-| `side` | `left`, `right` ou `null` | non | Élévation intérieure : côté du mur d'où il est regardé (`left`, `right`, dans le sens du tracé). |
-| `wall_id` | texte ou `null` | non | Élévation intérieure : mur regardé. |
+| `side` | `left`, `right` ou `null` | non | Élévation intérieure : côté du mur d'où il est regardé (`left`, `right`, dans le sens du tracé). Façade : départage un mur dont ni les pièces ni les autres murs ne disent le dehors. |
+| `wall_id` | texte ou `null` | non | Élévation intérieure : mur regardé. Façade : mur dont la façade montre le dehors, à la place de `direction`. |
 | `wall_offset` | nombre ou `null` | non | Élévation intérieure sans `room_id` : endroit du mur, en mm depuis son départ, devant la pièce voulue (point cliqué par l'outil Élévation). |
 
 Sortie :
@@ -4826,14 +4828,17 @@ Schéma : [`commands/export.usdz.schema.json`](commands/export.usdz.schema.json)
 
 **session** : Ouvre un projet ou importe un fichier selon son format, reconnu par son contenu.
 
-- En bref : entrée `{path, doc?}` ; sortie `{action: "opened" | "imported", format_id, doc, command, already_open?, created?, result}` ; format reconnu par les premiers octets, puis par l'extension pour un fichier texte (`plancraft_io::registry::detect`) ; `.plancraft` → `project.open` (document déjà ouvert depuis ce chemin : rendu tel quel, `already_open: true`) ; DXF, DWG → `import.dxf`, PDF et images → `underlay.import` (niveau actif de la vue plan), glTF, OBJ → `import.model` (nom du fichier, licence à donner : `license_required` sinon) ; sans `doc`, un import crée d'abord un projet vide nommé d'après le fichier (`created: true`) ; `format_unknown` (`name`) si rien ne reconnaît le fichier, `format_not_supported` (`name`, `format_id`) pour un format reconnu sans lecture livrée (IFC, E57, projet JSON) ; annulation : celle de la commande appelée, enregistrée dans l'historique
+- En bref : entrée `{path, doc?, name?, category?, license?}` (les trois derniers : objet 3D, comme `import.model`) ; sortie `{action: "opened" | "imported", format_id, doc, command, already_open?, created?, result}` ; format reconnu par les premiers octets, puis par l'extension pour un fichier texte (`plancraft_io::registry::detect`) ; `.plancraft` → `project.open` (document déjà ouvert depuis ce chemin : rendu tel quel, `already_open: true`) ; DXF, DWG → `import.dxf`, PDF et images → `underlay.import` (niveau actif de la vue plan), glTF, OBJ → `import.model` (nom du fichier, licence à donner : `license_required` sinon) ; sans `doc`, un import crée d'abord un projet vide nommé d'après le fichier (`created: true`) ; `format_unknown` (`name`) si rien ne reconnaît le fichier, `format_not_supported` (`name`, `format_id`) pour un format reconnu sans lecture livrée (IFC, E57, projet JSON) ; annulation : celle de la commande appelée, enregistrée dans l'historique
 - Story : S25.9
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `category` | texte ou `null` | non | Objet 3D : catégorie de la bibliothèque ; par défaut la première. |
 | `doc` | texte ou `null` | non | Projet ouvert où importer. Sans lui, un fichier d'import crée d'abord un projet vide nommé d'après le fichier. |
+| `license` | LicenseInput ou `null` | non | Objet 3D : licence du modèle, obligatoire pour l'importer (`license_required` sinon). |
+| `name` | texte ou `null` | non | Objet 3D (glTF, OBJ) : nom dans la bibliothèque ; par défaut le nom du fichier. |
 | `path` | texte | oui | Chemin du fichier : projet `.plancraft` ou fichier à importer (DXF, DWG, PDF, image, glTF, OBJ). |
 
 Sortie :
@@ -6619,6 +6624,200 @@ Sortie de la commande :
 ```
 
 Schéma : [`commands/issue.restore.schema.json`](commands/issue.restore.schema.json)
+
+## Raccourcis clavier (`keymap.*`)
+
+Raccourcis des outils et des menus (S25.3). Les actions viennent des outils déclarés au registre
+(`tool:<outil>`, contexte `plan`) et de la table des menus de `keymap.rs` (`menu:<entrée>`, contexte
+`global`, qui gêne tous les autres). La vue 3D et les feuilles n'ont pas de raccourci à changer : elles
+n'ont pas de contexte. Un raccourci a une seule écriture : `M`, `F2`, `CmdOrCtrl+Shift+S` ; la touche
+est le caractère produit, pas sa place sur le clavier. Seule la surcharge est enregistrée, sous
+`keymap` dans `preferences/app.json`. À la lecture, les choix de l'utilisateur passent avant les
+raccourcis par défaut, et deux actions qui se gênent n'ont jamais la même touche. `keymap.set` et
+`keymap.reset` ne sont pas offertes aux agents MCP, comme `prefs.set`.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `keymap.cheatsheet` | read | Écrit l'aide-mémoire des raccourcis clavier en PDF A4, une rubrique par métier. |
+| `keymap.get` | read | Lit les raccourcis clavier des outils et des menus : raccourci par défaut et raccourci en vigueur de chaque action. |
+| `keymap.reset` | session | Remet les raccourcis clavier demandés, ou tous, à leur valeur par défaut. |
+| `keymap.set` | session | Donne un autre raccourci clavier à un outil ou à une entrée de menu, ou le retire ; un raccourci déjà pris ou réservé est refusé. |
+
+### `keymap.cheatsheet`
+
+**read** : Écrit l'aide-mémoire des raccourcis clavier en PDF A4, une rubrique par métier.
+
+- En bref : entrée `{path, language?, platform?}` ; sortie `{path, pages}` ; PDF A4 à deux colonnes, une rubrique par métier, puis les menus et les touches fixes ; `platform` : `mac` (Cmd) ou `other` (Ctrl), absent : la machine
+- Erreurs : `invalid_input` (langue non livrée), `write_failed`
+- Story : S25.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `language` | texte ou `null` | non | Langue des textes ; absente : celle de l'interface. |
+| `path` | texte | oui | Fichier `.pdf` écrit. |
+| `platform` | `mac`, `other` ou `null` | non | Clavier montré ; absent : celui de la machine. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `pages` | entier (min 0) | oui |  |
+| `path` | texte | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`, `write_failed`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command keymap.cheatsheet '{"language":"fr","path":"raccourcis.pdf","platform":"other"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "pages": 1,
+  "path": "raccourcis.pdf"
+}
+```
+
+Schéma : [`commands/keymap.cheatsheet.schema.json`](commands/keymap.cheatsheet.schema.json)
+
+### `keymap.get`
+
+**read** : Lit les raccourcis clavier des outils et des menus : raccourci par défaut et raccourci en vigueur de chaque action.
+
+- En bref : entrée `{actions?}` (absentes : toutes) ; sortie `{actions: [{id, context, label_key, group_key, default?, effective?}]}`, outils dans l'ordre du rail puis menus ; `effective` absent : aucun raccourci
+- Erreur : `action_not_found`
+- Story : S25.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `actions` | tableau de texte ou `null` | non | Actions voulues ; absentes : toutes. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `actions` | tableau de Action | oui | Outils dans l'ordre du rail, puis entrées de menu. |
+
+Erreurs : `action_not_found`, `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command keymap.get '{"actions":["tool:wall","menu:undo"]}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "actions": [
+    {
+      "context": "plan",
+      "default": "M",
+      "effective": "M",
+      "group_key": "trade-structure",
+      "id": "tool:wall",
+      "label_key": "tool-wall"
+    },
+    {
+      "context": "global",
+      "default": "CmdOrCtrl+Z",
+      "effective": "CmdOrCtrl+Z",
+      "group_key": "menu-edit",
+      "id": "menu:undo",
+      "label_key": "menu-edit-undo"
+    }
+  ]
+}
+```
+
+Schéma : [`commands/keymap.get.schema.json`](commands/keymap.get.schema.json)
+
+### `keymap.reset`
+
+**session** : Remet les raccourcis clavier demandés, ou tous, à leur valeur par défaut.
+
+- En bref : entrée `{actions?}` (absentes ou vides : toutes) ; sortie `{reset}`, les actions dont la surcharge a été retirée ; rien n'est retiré si la touche par défaut a été donnée à une autre action
+- Erreurs : `action_not_found`, `shortcut_conflict`, `storage_failed`
+- Story : S25.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `actions` | tableau de texte ou `null` | non | Actions à remettre à leur raccourci par défaut ; absentes ou vides : toutes. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `reset` | tableau de texte | oui | Actions dont la surcharge a été retirée. |
+
+Erreurs : `action_not_found`, `command_not_found`, `invalid_input`, `shortcut_conflict`, `storage_failed`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command keymap.reset '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "reset": []
+}
+```
+
+Schéma : [`commands/keymap.reset.schema.json`](commands/keymap.reset.schema.json)
+
+### `keymap.set`
+
+**session** : Donne un autre raccourci clavier à un outil ou à une entrée de menu, ou le retire ; un raccourci déjà pris ou réservé est refusé.
+
+- En bref : entrée `{action, shortcut}` ; sortie `{action, effective}` ; `null` retire le raccourci ; reprendre la valeur par défaut retire la surcharge ; un outil prend une lettre seule, Ctrl (Cmd) avec une lettre, ou une touche de fonction ; un menu prend Ctrl avec une lettre, un chiffre ou un signe, ou une touche de fonction ; R, F1, F6, F9 et F10 ont un rôle fixe ; Alt est refusé, il compose des signes sur certains claviers
+- Erreurs : `action_not_found`, `invalid_input` (pas un raccourci, ou pas pour cette action), `shortcut_conflict` (`action` et `name` : l'action en place), `shortcut_reserved` (système, touches fixes de l'application), `storage_failed`
+- Story : S25.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `action` | texte | oui | Action : `tool:<outil>` ou `menu:<entrée>`, lue par `keymap.get`. |
+| `shortcut` | texte ou `null` | non | Nouveau raccourci (`M`, `F2`, `CmdOrCtrl+Shift+S`) ; `null` : l'action n'en a plus. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `action` | texte | oui |  |
+| `effective` | texte ou `null` | non | Raccourci en vigueur, dans sa forme unique ; `null` : aucun. |
+
+Erreurs : `action_not_found`, `command_not_found`, `invalid_input`, `shortcut_conflict`, `shortcut_reserved`, `storage_failed`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command keymap.set '{"action":"tool:wall","shortcut":"K"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "action": "tool:wall",
+  "effective": "K"
+}
+```
+
+Schéma : [`commands/keymap.set.schema.json`](commands/keymap.set.schema.json)
 
 ## Cuisine (`kitchen.*`)
 
@@ -16454,6 +16653,7 @@ Sortie :
 | `hidden_objects` | objet | non | Objets masqués un à un à l'écran, par vue plan (S24.22). |
 | `hidden_trades` | objet | non | Métiers masqués à l'écran, par vue plan (S24.21) ; identifiants de [`crate::visibility::Trade`], un inconnu est ignoré. |
 | `ratio` | nombre | oui |  |
+| `shown_objects` | objet | non | Objets montrés malgré leur métier masqué, par vue plan. |
 | `split` | booléen | oui |  |
 | `tabs` | tableau de Tab | oui |  |
 
@@ -16591,6 +16791,7 @@ de PDF y est rasterisée à la finesse du zoom.
 | `underlay.detect_lines` | read | Détecte les segments rectilignes d'un calque de fond calé et les regroupe en murs probables (axe, épaisseur), en mm du projet. |
 | `underlay.import` | write | Pose une image (PNG, JPEG, TIFF, WebP) ou une page de PDF comme calque de fond d'un niveau, à décalquer. |
 | `underlay.read_dimensions` | read | Lit les textes de cote d'une page de PDF vectoriel : texte, valeur en mm et position. |
+| `underlay.scale` | write | Met un fond de plan à l'échelle : deux points de la vue et leur distance réelle ; le premier point reste en place. |
 | `underlay.update` | write | Règle l'opacité, le verrou, la visibilité ou la position d'un calque de fond. |
 
 ### `underlay.calibrate`
@@ -16752,6 +16953,53 @@ Sortie :
 Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_underlay_file`, `underlay_not_found`, `underlay_not_vector`.
 
 Schéma : [`commands/underlay.read_dimensions.schema.json`](commands/underlay.read_dimensions.schema.json)
+
+### `underlay.scale`
+
+**write** : Met un fond de plan à l'échelle : deux points de la vue et leur distance réelle ; le premier point reste en place.
+
+- En bref : entrée `{doc, level_id, start, end, distance_mm, underlay_id?}` ; sortie `{underlay_id, mm_per_px}` ; inverse : `underlay.update` avec le calage d'avant
+- Même calage que `underlay.calibrate`, d'après deux points de la vue en mm du projet au lieu de pixels de l'image : `start` garde sa place, la rotation ne change pas
+- Sans `underlay_id` : le calque affiché du dessus sous `start`, en laissant passer un calque verrouillé s'il y en a un autre dessous ; l'historique retient le calque trouvé
+- Erreurs : `no_underlay_here`, `underlay_not_found`, `underlay_locked`, `calibration_points_identical`
+- Story : S12.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `distance_mm` | nombre | oui | Longueur réelle entre les deux points, en mm. |
+| `doc` | texte | oui | Document visé. |
+| `end` | tableau de nombre | oui | Second bout, dans le projet (mm). |
+| `level_id` | texte | oui | Niveau du calque. |
+| `start` | tableau de nombre | oui | Premier bout de la longueur connue, dans le projet (mm). |
+| `underlay_id` | texte ou `null` | non | Calque visé ; absent : le calque affiché du dessus, sous le premier point. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `mm_per_px` | nombre | oui | Échelle obtenue : mm du projet par pixel de l'image. |
+| `underlay_id` | texte | oui |  |
+
+Erreurs : `calibration_points_identical`, `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `no_underlay_here`, `underlay_locked`, `underlay_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command underlay.scale '{"distance_mm":5000,"end":[2000,0],"level_id":"01a24f84-4c00-7000-8000-000000000002","start":[0,0]}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "mm_per_px": 5000.0,
+  "underlay_id": "01a24f84-4c00-7000-8000-000000000004"
+}
+```
+
+Schéma : [`commands/underlay.scale.schema.json`](commands/underlay.scale.schema.json)
 
 ### `underlay.update`
 
@@ -17719,7 +17967,8 @@ Schéma : [`commands/view.restore.schema.json`](commands/view.restore.schema.jso
 - En bref : entrée `{doc, name, from_view_id?, level_id?, layers?, phase?: "existing"|"demolition"|"project"|"overlay", scale?: "1:50", style_id?, bbox?: [xmin, ymin, xmax, ymax], view_id?}` ; sortie `{view_id}` ; inverse : `view.restore`
 - Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Les réglages partent de la vue ouverte `from_view_id` (`plan` par défaut) : niveau affiché, calques non masqués (absent s'il n'y a rien de masqué : tous les calques, même ceux créés ensuite), phase, échelle, style, partie visible ; les champs donnés les remplacent. Nom unique sans tenir compte de la casse.
-- Erreurs : `doc_not_found`, `view_not_found`, `view_name_taken`, `level_not_found`, `layer_not_found`, `style_not_found`, `invalid_scale`, `invalid_input`
+- Plan de toiture affiché : refusé sans `level_id` (`roof_view_not_saved`), une vue enregistrée montre un niveau
+- Erreurs : `doc_not_found`, `view_not_found`, `roof_view_not_saved`, `view_name_taken`, `level_not_found`, `layer_not_found`, `style_not_found`, `invalid_scale`, `invalid_input`
 - Story : S06.6
 
 Entrée :
@@ -17743,7 +17992,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `view_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_scale`, `layer_not_found`, `level_not_found`, `style_not_found`, `view_name_taken`, `view_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_scale`, `layer_not_found`, `level_not_found`, `roof_view_not_saved`, `style_not_found`, `view_name_taken`, `view_not_found`.
 
 Schéma : [`commands/view.save.schema.json`](commands/view.save.schema.json)
 
@@ -17851,7 +18100,7 @@ Schéma : [`commands/view.update.schema.json`](commands/view.update.schema.json)
 
 **read** : Donne les métiers montrés et masqués dans une vue plan, avec le nombre d'objets de chacun au niveau affiché.
 
-- En bref : entrée `{doc, view_id}` ; sortie `{trades: [{id, visible, count}], hidden}`, un état par métier dans l'ordre des boutons : `structure` (murs, ouvertures, planchers, escaliers, toitures), `rooms` (pièces, étiquettes, calepinages), `electricity`, `water` (réseaux, production d'eau chaude), `kitchen_bath` (aménagement : cuisine, bains, mobilier), `dimensions` (cotes, textes, repères de coupe et d'élévation) ; `count` compte les objets du niveau affiché ; `hidden` : objets masqués un à un
+- En bref : entrée `{doc, view_id}` ; sortie `{trades: [{id, visible, partial, count}], hidden, shown}`, un état par métier dans l'ordre des boutons : `structure` (murs, ouvertures, planchers, escaliers, toitures), `rooms` (pièces, étiquettes, calepinages), `electricity`, `water` (réseaux, production d'eau chaude), `kitchen_bath` (aménagement : cuisine, bains, mobilier), `dimensions` (cotes, textes, repères de coupe et d'élévation) ; `count` compte les objets du niveau affiché ; `hidden` : objets masqués un à un ; `shown` : objets montrés un à un alors que leur métier ou leur mur est masqué ; `partial` : le métier n'est montré qu'en partie
 - Erreurs : `doc_not_found`, `view_not_found`
 - Story : S24.21
 
@@ -17867,6 +18116,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `hidden` | tableau de texte | oui | Objets masqués un à un. |
+| `shown` | tableau de texte | non | Objets montrés un à un malgré leur métier masqué. |
 | `trades` | tableau de TradeState | oui | Un état par métier, dans l'ordre des boutons. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
@@ -17923,7 +18173,7 @@ Schéma : [`commands/view.visibility.get.schema.json`](commands/view.visibility.
 
 **session** : Choisit les métiers dessinés dans une vue plan (murs, pièces, électricité, eau, aménagement, cotes), sans changer le projet.
 
-- En bref : entrée `{doc, view_id, trades?, hide?, show?}` ; `trades` est la liste des métiers dessinés, les autres sont masqués ; `hide` et `show` masquent ou montrent des objets un à un (un mur emporte ses ouvertures, niches et doublages ; montrer un objet remontre son métier et son mur) ; sortie `{trades, hidden}` ; hors historique et hors fichier, gardé avec les onglets de vues du projet
+- En bref : entrée `{doc, view_id, trades?, hide?, show?}` ; `trades` est la liste des métiers dessinés, les autres sont masqués ; `hide` et `show` masquent ou montrent des objets un à un (un mur emporte ses ouvertures, niches et doublages ; montrer un objet ne montre que lui, même si son métier ou son mur reste masqué) ; sortie `{trades, hidden}` ; hors historique et hors fichier, gardé avec les onglets de vues du projet
 - Portée : la vue plan à l'écran ; `view.render` et `view.plan.pick` la suivent sur demande (`screen_filters: true`) ; `view.app`, `view.export`, les feuilles, les vues enregistrées et les aperçus de proposition ou de validation montrent toujours tout ; un appareil sanitaire se voit dès que `water` ou `kitchen_bath` est montré ; un calque masqué le reste même si son métier est montré ; terrain et désordres de visite ne sont jamais masqués
 - Un objet masqué ne se choisit plus au clic et quitte la sélection ; il y revient quand il se montre de nouveau, si la sélection n'a pas été changée ni vidée entre-temps ; choisir un outil montre de nouveau son métier
 - Erreurs : `doc_not_found`, `view_not_found`, `object_not_found`, `invalid_input` (métier inconnu) : rien ne change
@@ -17935,7 +18185,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
 | `hide` | tableau de texte ou `null` | non | Objets à masquer un à un ; un mur emporte ses ouvertures, ses niches et ses doublages. |
-| `show` | tableau de texte ou `null` | non | Objets à montrer de nouveau, avec leur métier et le mur qui les porte. |
+| `show` | tableau de texte ou `null` | non | Objets à montrer de nouveau, avec le mur qui les porte ; le reste d'un métier masqué le reste. |
 | `trades` | tableau de `structure`, `rooms`, `electricity`, `water`, `kitchen_bath`, `dimensions` ou `null` | non | Métiers dessinés, les autres sont masqués ; absent : inchangés. |
 | `view_id` | texte | oui | Vue plan visée (`plan`). |
 

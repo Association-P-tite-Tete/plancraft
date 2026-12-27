@@ -56,6 +56,10 @@
   let first = $derived(Math.max(0, Math.floor(scrollTop / rowPx) - OVERSCAN));
   let shown = $derived(list.slice(first, Math.ceil((scrollTop + (height || 800)) / rowPx) + OVERSCAN));
 
+  /** Ce que la vue masque ou montre à part. */
+  let masks = $derived(
+    JSON.stringify([app?.views?.trades?.map((x) => x.visible), app?.views?.hidden, app?.views?.shown]),
+  );
   // Ce qui change l'arbre : document, niveau, historique, filtres de la vue, langue, rangement.
   let stamp = $derived(
     JSON.stringify([
@@ -64,8 +68,7 @@
       group === "category" ? level : null,
       app?.status?.history_len,
       app?.status?.history_applied,
-      app?.views?.trades?.map((x) => x.visible),
-      app?.views?.hidden,
+      masks,
       app?.lang,
       group,
       asked,
@@ -119,9 +122,11 @@
     const wait = setTimeout(() => (asked = text), TYPING_MS);
     return () => clearTimeout(wait);
   });
-  // La sélection change aussi dans la vue : relue à chaque état reçu, sa branche se déplie.
+  // La sélection change aussi dans la vue : relue quand son empreinte ou les filtres changent, et
+  // non à chaque mouvement de la souris ; sa branche se déplie.
+  let selection = $derived(`${doc}|${app?.selection_key}|${masks}`);
   $effect(() => {
-    app;
+    selection;
     untrack(readSelection);
   });
 
@@ -136,7 +141,6 @@
     if (from !== doc) return;
     // Masquer retire un objet de la sélection et le remontrer l'y remet : l'arbre ne bouge pas,
     // ni quand un objet en est retiré.
-    const masks = JSON.stringify([app?.views?.trades?.map((x) => x.visible), app?.views?.hidden]);
     const masked = filters !== null && masks !== filters;
     filters = masks;
     if (JSON.stringify(now) === JSON.stringify(selected)) return;

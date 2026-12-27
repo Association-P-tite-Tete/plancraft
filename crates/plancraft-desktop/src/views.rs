@@ -47,10 +47,14 @@ impl Desktop {
             // Filtres du plan par métier (S24.21/REQ-01).
             o.remove("hidden_trades");
             o.remove("hidden_objects");
+            o.remove("shown_objects");
             let mut visibility = self.visibility_state();
             o.insert("trades".into(), visibility["trades"].take());
             // Objets masqués un à un (S24.22/REQ-09).
             o.insert("hidden".into(), visibility["hidden"].take());
+            if !visibility["shown"].is_null() {
+                o.insert("shown".into(), visibility["shown"].take());
+            }
             o.insert("view3d".into(), self.view3d_state());
         }
         v

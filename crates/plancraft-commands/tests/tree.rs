@@ -298,11 +298,11 @@ fn req09_masquer_un_objet_sans_toucher_au_projet() {
     assert_eq!(of(&tree(&mut ws, &doc, view.clone()), &window), false);
     let sel = ok(&mut ws, "selection.get", json!({"doc": doc}));
     assert_eq!(sel["object_ids"], json!([]));
-    // Remontrer l'ouverture remontre son mur, et son métier s'il était masqué.
+    // Remontrer l'ouverture remontre son mur ; le reste de son métier masqué le reste (#647).
     set(&mut ws, json!({"trades": ["rooms"]}));
     let out = set(&mut ws, json!({"show": [window]}));
     assert_eq!(out["hidden"], json!([]));
-    assert_eq!(out["trades"], json!(["structure", "rooms"]));
+    assert_eq!(out["trades"], json!(["rooms"]));
     assert_eq!(of(&tree(&mut ws, &doc, view.clone()), &window), true);
     let elec = tree(&mut ws, &doc, view);
     assert_eq!(node(&elec, "Électricité")["visible"], false);

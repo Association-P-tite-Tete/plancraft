@@ -1014,6 +1014,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::theme::register(reg)?;
     crate::language::register(reg)?;
     crate::prefs::register(reg)?;
+    crate::keymap::register(reg)?;
     crate::recent::register(reg)?;
     crate::icon::register(reg)?;
     crate::block::register(reg)?;

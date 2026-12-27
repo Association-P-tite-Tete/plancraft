@@ -4,6 +4,7 @@
   // des jetons (REQ-03), outils triés par rang avec icône, nom et raccourci (REQ-04), outil actif
   // en pastille (REQ-06).
   import { untrack } from "svelte";
+  import { shortcutLabel } from "../a11y/keys.js";
   import Icon from "../Icon.svelte";
   import { currentTrade, tradeColor, tradeKey } from "./rail.js";
 
@@ -78,13 +79,13 @@
             <Icon id={tool.icon} size={24} />
             <span class="label">{t(`tool-${tool.id}`)}</span>
             {#if tool.shortcut}
-              <kbd title={t("tool-shortcut", { key: tool.shortcut })}>{tool.shortcut}</kbd>
+              <kbd title={t("tool-shortcut", { key: shortcutLabel(tool.shortcut, t) })}>{shortcutLabel(tool.shortcut, t)}</kbd>
             {/if}
           </button>
           {#if hint === tool.id}
             <div class="hint" role="tooltip" id="hint-{tool.id}" data-hint={tool.id}>
               <strong>{t(`tool-${tool.id}`)}</strong>
-              {#if tool.shortcut}<kbd>{tool.shortcut}</kbd>{/if}
+              {#if tool.shortcut}<kbd>{shortcutLabel(tool.shortcut, t)}</kbd>{/if}
               {#if tool.help}<p>{tool.help}</p>{/if}
             </div>
           {/if}

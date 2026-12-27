@@ -20,7 +20,6 @@ edit-menu-array = Réseau
 edit-menu-array-count = { $count } exemplaires
 edit-menu-delete = Supprimer
 edit-menu-properties = Propriétés
-edit-menu-key-delete = Suppr
 edit-hint-mirror-0 = Premier point de l'axe de symétrie
 edit-hint-mirror-1 = Second point de l'axe
 edit-hint-array-0 = Point de départ du pas

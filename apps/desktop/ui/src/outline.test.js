@@ -110,8 +110,22 @@ describe("panneau Objets", () => {
     await waitFor(() => expect(row(container, "electricity")).toBeTruthy());
     expect(row(container, "B")).toBeNull();
     select(["B"]);
-    await rerender({ state: appState() });
+    await rerender({ state: appState({ selection_key: "b" }) });
     await waitFor(() => expect(row(container, "B")?.getAttribute("aria-selected")).toBe("true"));
+  });
+
+  it("un mouvement de souris ne relit pas la sélection (#646)", async () => {
+    const { container, calls, rerender } = panel(appState({ selection_key: "a" }));
+    await waitFor(() => expect(row(container, "electricity")).toBeTruthy());
+    const reads = () => calls.filter(([c]) => c === "selection.get").length;
+    const before = reads();
+    for (let x = 0; x < 5; x++) {
+      const state = appState({ selection_key: "a" });
+      await rerender({ state: { ...state, status: { ...state.status, cursor: [x, x] } } });
+    }
+    expect(reads()).toBe(before);
+    await rerender({ state: appState({ selection_key: "b" }) });
+    await waitFor(() => expect(reads()).toBe(before + 1));
   });
 
   it("recherche sans résultat, arbre déplié pendant la recherche (REQ-08)", async () => {

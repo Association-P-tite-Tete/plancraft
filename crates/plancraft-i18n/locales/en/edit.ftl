@@ -20,7 +20,6 @@ edit-menu-array = Array
 edit-menu-array-count = { $count } copies
 edit-menu-delete = Delete
 edit-menu-properties = Properties
-edit-menu-key-delete = Del
 edit-hint-mirror-0 = First point of the mirror axis
 edit-hint-mirror-1 = Second point of the axis
 edit-hint-array-0 = Start point of the step

@@ -153,6 +153,14 @@ fn glyphs(face: &skrifa::FontRef<'_>, text: &str) -> (Vec<KrillaGlyph>, f32) {
     (glyphs, total)
 }
 
+/// Largeur de `text` écrit avec les lettres de la police (mm), capitales de `size` mm.
+pub fn printed_width(text: &str, size: f64) -> f64 {
+    let Ok(face) = skrifa::FontRef::new(FONT) else {
+        return 0.0;
+    };
+    f64::from(glyphs(&face, text).1) * size / FONT_CAP
+}
+
 /// Texte sélectionnable posé sur son repère `[début, fin, haut]` (mm papier, y vers le haut),
 /// transparent : ce sont ses traits qui se voient.
 fn draw_text(
@@ -161,6 +169,17 @@ fn draw_text(
     face: &skrifa::FontRef<'_>,
     text: &str,
     anchor: &[Point],
+) {
+    draw_glyphs(surface, font, face, text, anchor, NormalizedF32::ZERO);
+}
+
+fn draw_glyphs(
+    surface: &mut Surface<'_>,
+    font: &Font,
+    face: &skrifa::FontRef<'_>,
+    text: &str,
+    anchor: &[Point],
+    opacity: NormalizedF32,
 ) {
     let [p0, p1, p2] = [anchor[0], anchor[1], anchor[2]];
     let w = (p1[0] - p0[0]).hypot(p1[1] - p0[1]);
@@ -186,7 +205,7 @@ fn draw_text(
         p0[0] as f32,
         p0[1] as f32,
     ));
-    surface.push_opacity(NormalizedF32::ZERO);
+    surface.push_opacity(opacity);
     surface.set_stroke(None);
     surface.set_fill(Some(Fill::default()));
     surface.draw_glyphs(
@@ -203,7 +222,7 @@ fn draw_text(
 
 /// Logo du cartouche en image, réduit à `dpi` points par pouce dans sa zone.
 fn draw_logo(surface: &mut Surface<'_>, bytes: &[u8], rect: [f64; 4], dpi: u32) {
-    let Ok(raster) = plancraft_io::underlay::decode_image(bytes) else {
+    let Ok(raster) = plancraft_io::underlay::decode_upright(bytes) else {
         return;
     };
     let (w, h) = (
@@ -551,13 +570,16 @@ pub struct TextLine {
 pub struct TextPage {
     pub lines: Vec<TextLine>,
     pub rules: Vec<[Point; 2]>,
+    /// Lettres de la police, visibles, au lieu des traits du dessin : page à lire plutôt qu'à
+    /// joindre à des plans. Largeurs : [`printed_width`].
+    pub printed: bool,
 }
 
 /// Format des pages de texte (A4 portrait), en mm.
 pub const TEXT_PAGE: [f64; 2] = [210.0, 297.0];
 
 /// Document PDF de pages de texte A4 (attestations) : texte en traits, doublé du texte
-/// sélectionnable, comme les feuilles ; métadonnées de `options` (titre, auteur, langue, date,
+/// sélectionnable, comme les feuilles, sauf une page [`TextPage::printed`] ; métadonnées de `options` (titre, auteur, langue, date,
 /// PDF/A).
 pub fn text_document(options: &PdfOptions, pages: &[TextPage]) -> Result<Vec<u8>, PdfError> {
     let mut settings = SerializeSettings::default();
@@ -612,12 +634,31 @@ pub fn text_document(options: &PdfOptions, pages: &[TextPage]) -> Result<Vec<u8>
         for r in &tp.rules {
             painter.stroke(&r[..], false, 0.25, [0, 0, 0, 255]);
         }
-        for l in &tp.lines {
+        for l in tp.lines.iter().filter(|_| !tp.printed) {
             for stroke in crate::text::strokes(&l.text, l.at, l.size, l.align) {
                 painter.stroke(&stroke, false, 0.18, [0, 0, 0, 255]);
             }
         }
         for l in &tp.lines {
+            if tp.printed {
+                let w = printed_width(&l.text, l.size);
+                let x = match l.align {
+                    crate::text::Align::Left => l.at[0],
+                    crate::text::Align::Center => l.at[0] - w / 2.0,
+                    crate::text::Align::Right => l.at[0] - w,
+                };
+                let y = l.at[1];
+                let anchor = [[x, y], [x + w, y], [x, y + l.size]];
+                draw_glyphs(
+                    &mut surface,
+                    &font,
+                    &face,
+                    &l.text,
+                    &anchor,
+                    NormalizedF32::ONE,
+                );
+                continue;
+            }
             let anchor = crate::text::anchor_points(&l.text, l.at, l.size, l.align);
             draw_text(&mut surface, &font, &face, &l.text, &anchor);
         }

@@ -29,12 +29,12 @@
 <span class="brand"><Icon id="metier-structure" size={30} /><span class="brand-name">{t("app-title")}</span></span>
 {#if open}<span class="project" data-project-name title={app.status.project}>{app.status.project}</span>{/if}
 <div class="levels" bind:clientWidth={room}>
-  {#if menu || !levels.length}
+  {#if menu && levels.length}
     <select
       data-level
       aria-label={t("app-level")}
       title={t("app-level")}
-      disabled={!open || !levels.length}
+      disabled={!open}
       value={level}
       onchange={(e) => pickLevel(e.currentTarget.value)}
     >

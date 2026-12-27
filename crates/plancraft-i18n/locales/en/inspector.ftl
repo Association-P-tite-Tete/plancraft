@@ -150,6 +150,7 @@ inspector-field-attach = Automatic place
 inspector-field-category = List
 inspector-field-closed = Close the outline
 inspector-field-distance = Offset (mm)
+inspector-field-distance_mm = Real length (mm)
 inspector-field-face = Face
 inspector-field-format = Format
 inspector-field-from = Start (mm)

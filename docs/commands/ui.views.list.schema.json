@@ -136,6 +136,17 @@
         "format": "double",
         "type": "number"
       },
+      "shown_objects": {
+        "additionalProperties": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "description": "Objets montrés malgré leur métier masqué, par vue plan.",
+        "type": "object"
+      },
       "split": {
         "type": "boolean"
       },

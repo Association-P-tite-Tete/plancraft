@@ -239,6 +239,52 @@ fn t514_elevation_de_la_piece_cliquee() {
     assert!(shown.iter().all(Value::is_string));
 }
 
+/// #605 : avec l'outil Façade, un clic sur un mur montre son dehors, même cliqué du côté de la
+/// pièce ; la case « Les quatre façades » les crée toutes.
+#[test]
+fn t605_facade_depuis_le_plan() {
+    let _g = gpu();
+    let dir = Dir::new("facade");
+    let (mut d, doc, level, wall) = app(&dir);
+    d.execute(
+        "wall.create",
+        json!({ "doc": doc, "level_id": level, "points": [[0, 3000], [4000, 3000]], "thickness": 200 }),
+    )
+    .unwrap();
+    frame(&mut d);
+    d.set_tool("facade").unwrap();
+    let shown: Vec<String> = d
+        .command_bar()
+        .unwrap()
+        .fields
+        .iter()
+        .map(|f| f.name.clone())
+        .collect();
+    assert!(shown.contains(&"all_facades".to_owned()), "{shown:?}");
+    assert!(!shown.contains(&"kind".to_owned()), "{shown:?}");
+    click(&mut d, [2000.0, 40.0]);
+    let list = |d: &mut plancraft_desktop::Desktop| {
+        d.execute("elevation.list", json!({ "doc": doc })).unwrap()["elevations"].clone()
+    };
+    let e = list(&mut d)[0].clone();
+    assert_eq!(
+        (&e["kind"], &e["name"]),
+        (&json!("facade"), &json!("Façade sud")),
+        "{wall}"
+    );
+    assert_eq!(e["azimuth"], 180.0);
+    assert_eq!(active(&mut d, &doc)["left"], e["id"]);
+    d.execute(
+        "ui.views.open",
+        json!({ "doc": doc, "view": { "kind": "plan" } }),
+    )
+    .unwrap();
+    d.set_tool("facade").unwrap();
+    d.set_tool_param("all_facades", json!(true)).unwrap();
+    click(&mut d, [2000.0, 3000.0]);
+    assert_eq!(list(&mut d).as_array().unwrap().len(), 5);
+}
+
 /// REQ-11, REQ-12 : la coupe affichée se redessine après une écriture ; supprimée, son
 /// onglet se ferme et le plan revient.
 #[test]

@@ -191,11 +191,7 @@ impl App {
                 d.sync_tool();
                 LANG.with(|l| *l.borrow_mut() = d.lang().to_owned());
                 let open = d.doc().is_some();
-                let selection_count = if open {
-                    d.selection().map(|s| s.object_ids.len()).unwrap_or(0)
-                } else {
-                    0
-                };
+                let (selection_count, selection_key) = d.selection_state();
                 json!({
                     "lang": d.lang(),
                     "strings": d.strings(),
@@ -203,6 +199,7 @@ impl App {
                     "levels": if open { d.levels().ok() } else { None },
                     "inspector": if open { d.inspector().ok().flatten() } else { None },
                     "selection_count": selection_count,
+                    "selection_key": selection_key,
                     "panels": d.panels().unwrap_or_default(),
                     "layout": d.layout().unwrap_or_default(),
                     "views": d.views_state(),
@@ -258,6 +255,7 @@ impl App {
             }
             "ui_apply_proposal" => d.apply_proposal(text(args, "id")?)?,
             "ui_discard_proposal" => d.discard_proposal(text(args, "id")?)?,
+            "ui_import_model" => d.import_model(arg(args, "answers")?.clone())?,
             "ui_revise_proposal" => {
                 d.revise_proposal(
                     text(args, "id")?,

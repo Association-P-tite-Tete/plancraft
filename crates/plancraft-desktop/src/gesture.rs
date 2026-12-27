@@ -88,6 +88,9 @@ pub struct GestureTool {
     /// Champ rempli par une longueur tapée avant le clic d'un geste `point` (S24.8/REQ-04 :
     /// hauteur de pose d'un appareil mural, suspension au plafond).
     pub typed_field: Option<&'static str>,
+    /// Longueur réelle tapée après les deux points d'un segment (`distance_mm`, mise à l'échelle
+    /// d'un fond de plan) : le geste attend la valeur puis Entrée avant d'appeler la commande.
+    pub measured_field: Option<&'static str>,
     /// Rotation de l'objet posé (touche R, S24.9/REQ-03), en degrés.
     pub rotation_deg: f64,
     /// Réglages propres à l'outil, hors entrée de la commande (pente et hauteur de départ de
@@ -105,8 +108,12 @@ impl GestureTool {
         id: &'static str,
         command: &'static str,
         gesture: Gesture,
-        fills: Vec<String>,
+        mut fills: Vec<String>,
     ) -> Self {
+        // Une façade se désigne par son mur, l'endroit cliqué n'y compte pas.
+        if id == "facade" {
+            fills.retain(|f| f != "wall_offset");
+        }
         Self {
             id,
             command,
@@ -125,6 +132,7 @@ impl GestureTool {
             snapped: None,
             close_tolerance: 50.0,
             typed_field: None,
+            measured_field: None,
             rotation_deg: 0.0,
             extra: Map::new(),
             points: Vec::new(),
@@ -157,9 +165,17 @@ impl GestureTool {
     /// Clé de l'indication de la barre de commande : `gesture-hint-point`, `-host`, `-next`,
     /// `-close`.
     pub fn hint(&self) -> &'static str {
+        if self.measured_field.is_some() {
+            return match self.points.len() {
+                0 => "gesture-hint-scale-start",
+                1 => "gesture-hint-scale-end",
+                _ => "gesture-hint-scale-length",
+            };
+        }
         match self.gesture {
             Gesture::Host if self.command == "lining.create" => "gesture-hint-side",
-            Gesture::Host if self.reads_side() => "gesture-hint-elevation",
+            // La façade se montre toujours de dehors : le côté cliqué ne compte pas.
+            Gesture::Host if self.reads_side() && self.id != "facade" => "gesture-hint-elevation",
             Gesture::Host => "gesture-hint-host",
             Gesture::Point | Gesture::Apply => "gesture-hint-point",
             Gesture::Polygon if self.points.len() >= 3 => "gesture-hint-close",
@@ -177,6 +193,9 @@ impl GestureTool {
 
     /// Aperçu (REQ-12) : points saisis puis prochain point ; le rectangle est montré entier.
     pub fn preview(&self) -> Vec<Point> {
+        if self.measured_field.is_some() && self.points.len() == 2 {
+            return self.points.clone();
+        }
         let Some(next) = self.next_point() else {
             return Vec::new();
         };
@@ -192,6 +211,10 @@ impl GestureTool {
 
     /// Longueur du segment en cours (mm), affichée pendant le geste (REQ-12).
     pub fn current_length(&self) -> Option<f64> {
+        // La longueur à l'échelle provisoire n'aide personne.
+        if self.measured_field.is_some() {
+            return None;
+        }
         let last = *self.points.last()?;
         let next = self.next_point()?;
         Some(dist(last, next))
@@ -250,6 +273,16 @@ impl GestureTool {
                 self.cursor = self.snap(p);
                 Step::Pending
             }
+            // Les deux bouts sont donnés : la longueur se tape, un clic de plus déplace le second.
+            Input::Click(p, _) if self.measured_field.is_some() => {
+                self.cursor = self.snap(p);
+                self.points.truncate(1);
+                self.points.push(self.cursor);
+                match self.points.len() {
+                    2 => self.measure(),
+                    _ => Step::Pending,
+                }
+            }
             Input::Click(p, host) => {
                 let p = self.snap(p);
                 self.cursor = p;
@@ -264,6 +297,12 @@ impl GestureTool {
                     }
                     (step, _) => step,
                 }
+            }
+            Input::Char(c) if self.measured_field.is_some() => {
+                if self.points.len() == 2 {
+                    self.typed.push(c);
+                }
+                Step::Pending
             }
             Input::Char(c) => {
                 // Geste `host` : distance tapée le long de l'hôte (S24.4/REQ-04).
@@ -282,6 +321,7 @@ impl GestureTool {
                 }
                 Step::Pending
             }
+            Input::Enter if self.measured_field.is_some() => self.measure(),
             Input::Enter => {
                 if let Some(next) = self.typed_point() {
                     self.typed.clear();
@@ -299,6 +339,26 @@ impl GestureTool {
                 self.typed.clear();
                 Step::Cancelled
             }
+        }
+    }
+
+    /// Segment mesuré : aboutit avec ses deux bouts et sa longueur réelle, tapée ou donnée dans
+    /// la barre.
+    fn measure(&mut self) -> Step {
+        let Some(field) = self.measured_field.filter(|_| self.points.len() == 2) else {
+            return Step::Pending;
+        };
+        let typed = parse_length(&self.typed, self.unit).filter(|v| *v > 0.0);
+        if typed.is_none() && !self.params.contains_key(field) {
+            return Step::Pending;
+        }
+        let step = self.call(self.points.clone(), None);
+        match (step, typed) {
+            (Step::Call(mut m), Some(v)) => {
+                m.insert(field.to_owned(), json!(round(v)));
+                Step::Call(m)
+            }
+            (step, _) => step,
         }
     }
 
@@ -628,6 +688,30 @@ mod tests {
         assert_eq!(m["height"], json!(1100.0));
         assert_eq!(m["point"], json!([10.0, 20.0]));
         assert_eq!(t.typed(), "");
+    }
+
+    #[test]
+    fn longueur_tapee_apres_les_deux_points() {
+        let mut t = tool(Gesture::Segment, &["start", "end"]);
+        t.measured_field = Some("distance_mm");
+        assert_eq!(t.hint(), "gesture-hint-scale-start");
+        t.handle(Input::Char('9'));
+        assert_eq!(t.typed(), "", "rien à taper avant les points");
+        assert_eq!(t.handle(Input::Click([0.0, 0.0], None)), Step::Pending);
+        assert_eq!(t.handle(Input::Click([900.0, 5.0], None)), Step::Pending);
+        // Un clic de plus corrige le second bout.
+        assert_eq!(t.handle(Input::Click([1000.0, 0.0], None)), Step::Pending);
+        assert_eq!(t.handle(Input::Enter), Step::Pending);
+        for c in "5000".chars() {
+            t.handle(Input::Char(c));
+        }
+        let Step::Call(m) = t.handle(Input::Enter) else {
+            panic!("appel")
+        };
+        assert_eq!(
+            Value::Object(m),
+            json!({ "start": [0.0, 0.0], "end": [1000.0, 0.0], "distance_mm": 5000.0 })
+        );
     }
 
     #[test]

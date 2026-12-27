@@ -144,9 +144,34 @@ pub fn nested(schema: &Value, f: &Field) -> Option<Vec<Field>> {
     )
 }
 
+/// Description lisible par tous : sans les renvois aux exigences du projet (« (REQ-02) »,
+/// « (S24.9) »).
+fn readable(description: &str) -> String {
+    let reference = |group: &str| {
+        group.contains("REQ-")
+            || group
+                .strip_prefix('S')
+                .is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()) && r.contains('.'))
+    };
+    let mut out = String::new();
+    let mut rest = description;
+    while let Some(open) = rest.find('(') {
+        let Some(close) = rest[open..].find(')').map(|i| open + i) else {
+            break;
+        };
+        if reference(&rest[open + 1..close]) {
+            out.push_str(rest[..open].trim_end());
+        } else {
+            out.push_str(&rest[..=close]);
+        }
+        rest = &rest[close + 1..];
+    }
+    out + rest
+}
+
 fn field(name: &str, prop: &Value, defs: &Value, value: Option<&Value>) -> Field {
     let prop = resolve(prop, defs);
-    let description = prop["description"].as_str().unwrap_or_default().to_owned();
+    let description = readable(prop["description"].as_str().unwrap_or_default());
     let choices = choices(&prop, defs);
     let types = types(&prop, defs);
     let kind = if !choices.is_empty() {
@@ -370,4 +395,20 @@ pub fn property_input(doc: &str, form: &Form, field: &str, value: Value) -> (Str
         return (form.command.clone(), input);
     }
     (form.command.clone(), update_input(doc, form, field, value))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn descriptions_sans_renvoi_interne() {
+        assert_eq!(
+            readable(
+                "Façade : les quatre façades (REQ-02), selon les axes (en mm). Vrai (S24.9/REQ-01)"
+            ),
+            "Façade : les quatre façades, selon les axes (en mm). Vrai"
+        );
+        assert_eq!(readable("Largeur (en mm"), "Largeur (en mm");
+    }
 }

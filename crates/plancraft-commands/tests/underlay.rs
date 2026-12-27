@@ -512,3 +512,81 @@ fn s12_1_verification_plan_scanne_au_centieme() {
     let len = (w.end[0] - w.start[0]).hypot(w.end[1] - w.start[1]);
     assert!(close(len, 7300.0, 20.0), "{len}");
 }
+
+/// #606 : deux points de la vue et leur longueur réelle mettent le fond affiché à l'échelle ;
+/// l'historique retient le calque trouvé, et l'annulation rend l'échelle d'avant.
+#[test]
+fn t606_mise_a_l_echelle_depuis_la_vue() {
+    let mut t = T::new("scale");
+    let id = t.png(400, 300);
+    let scale = |a: [f64; 2], b: [f64; 2]| json!({"level_id": "", "start": a, "end": b, "distance_mm": 5000});
+    let level = t.level.clone();
+    let with = move |mut v: Value| {
+        v["level_id"] = level.clone().into();
+        v
+    };
+    // Image de 4 × 3 m à l'échelle provisoire : 1 m à l'écran pour 5 m réels.
+    let before = t.underlays()[0].clone();
+    let out = t.ok(
+        "underlay.scale",
+        with(scale([1000.0, 1000.0], [2000.0, 1000.0])),
+    );
+    assert_eq!(out["underlay_id"], json!(id));
+    let u = t.underlays()[0].clone();
+    assert!(close(u.mm_per_px, 50.0, 1e-9) && u.calibrated);
+    let [x, y] = u.to_project(before.to_px([1000.0, 1000.0]));
+    assert!(close(x, 1000.0, 1e-6) && close(y, 1000.0, 1e-6), "{x} {y}");
+    t.ok("history.undo", json!({}));
+    assert_eq!(t.underlays()[0], before);
+    // Hors de l'image, sur un calque verrouillé, deux points confondus.
+    let e = t.err("underlay.scale", with(scale([-500.0, 0.0], [0.0, 0.0])));
+    assert_eq!(e.code, "no_underlay_here");
+    let e = t.err(
+        "underlay.scale",
+        with(scale([1000.0, 1000.0], [1000.0, 1000.0])),
+    );
+    assert_eq!(e.code, "calibration_points_identical");
+    t.ok(
+        "underlay.update",
+        json!({"underlay_id": id, "locked": true}),
+    );
+    let e = t.err(
+        "underlay.scale",
+        with(scale([1000.0, 1000.0], [2000.0, 1000.0])),
+    );
+    assert_eq!(e.code, "underlay_locked");
+    // Un second calque dessus, tourné : il est pris, l'autre ne bouge pas.
+    let top = t.png(200, 100);
+    t.ok(
+        "underlay.update",
+        json!({"underlay_id": top, "rotation_deg": 30}),
+    );
+    let out = t.ok(
+        "underlay.scale",
+        with(scale([500.0, 1000.0], [900.0, 1000.0])),
+    );
+    assert_eq!(out["underlay_id"], json!(top));
+    assert!(
+        close(out["mm_per_px"].as_f64().unwrap(), 125.0, 1e-6),
+        "{out}"
+    );
+}
+
+/// #626 : photo prise téléphone debout (orientation EXIF) : enregistrée à l'endroit, et rétablie
+/// à l'identique sans son fichier.
+#[test]
+fn t626_photo_importee_a_l_endroit() {
+    let mut t = T::new("exif");
+    let jpeg = encode_image(&raster(40, 20), Kind::Jpeg);
+    let mut exif =
+        b"\xff\xe1\x00\x22Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0".to_vec();
+    exif.extend([6, 0, 0, 0, 0, 0, 0]);
+    let photo = [&jpeg[..2], &exif, &jpeg[2..]].concat();
+    t.import("photo.jpg", &photo, json!({}));
+    let u = t.underlays()[0].clone();
+    assert_eq!((u.width_px, u.height_px), (20, 40));
+    std::fs::remove_file(t.dir.join("photo.jpg")).unwrap();
+    t.ok("history.undo", json!({}));
+    t.ok("history.redo", json!({}));
+    assert_eq!(t.underlays()[0], u);
+}

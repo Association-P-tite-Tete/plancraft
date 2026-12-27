@@ -44,6 +44,7 @@ error-stair-not-found = Staircase "{ $stair_id }" does not exist.
 error-image-too-large = Image too large: at most { $max } pixels per side.
 error-render-unavailable = No renderer is available on this machine.
 error-view-name-taken = A view named "{ $name }" already exists.
+error-roof-view-not-saved = The roof plan cannot be saved as a view: show the level to keep first.
 error-layer-name-taken = A layer named "{ $name }" already exists.
 error-layer-not-found = Layer "{ $layer_id }" does not exist.
 error-layer-protected = Layer "{ $layer }" is the default layer of a category: it cannot be deleted.
@@ -90,6 +91,8 @@ error-step-not-allowed = "{ $command }" does not modify the project: a proposal 
 error-underlay-not-found = Underlay “{ $underlay_id }” does not exist.
 error-underlay-locked = Underlay “{ $underlay_id }” is locked: unlock it to calibrate or move it.
 error-calibration-points-identical = The two calibration points are the same: pick two distinct image points.
+error-no-underlay-here = There is no underlay at this point: click the image or PDF to scale.
+error-facade-target = Point to the façade with a wall or a direction, one of the two only, without a room or a place along the wall.
 error-page-not-found = Page { $page } does not exist (the document has { $pages }).
 error-invalid-underlay-file = The underlay file cannot be read: { $detail }.
 error-titleblock-not-found = Title block template "{ $titleblock_id }" does not exist.
@@ -292,3 +295,9 @@ error-invalid-face = Face “{ $face }” does not exist on this object.
 error-climate-zone-unknown = Unknown climate zone: enter a site postal code in metropolitan France.
 error-climate-zone-unknown-department = Unknown climate zone: the rule does not cover department { $department }, only metropolitan France.
 error-climate-zone-unknown-country = Unknown climate zone: the site is in country { $country }, the rule only covers metropolitan France.
+
+# Keyboard shortcuts (S25.3)
+error-action-not-found = The action "{ $action }" does not exist.
+error-shortcut-conflict = The shortcut { $shortcut } is already used by "{ $name }".
+error-shortcut-reserved = The shortcut { $shortcut } is reserved by the system or by PlanCraft.
+error-shortcut-invalid = "{ $shortcut }" cannot be a shortcut here. A tool takes a single letter, Ctrl (Cmd on Mac) with a letter, or a function key. A menu takes Ctrl or Cmd with a letter, a digit or a sign, or a function key.

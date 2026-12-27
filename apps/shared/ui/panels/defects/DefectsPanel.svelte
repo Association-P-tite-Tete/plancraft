@@ -64,7 +64,8 @@
     load(doc);
   });
 
-  // La sélection change aussi dans la vue : relue à chaque état reçu.
+  // La sélection change aussi dans la vue : relue quand son empreinte change.
+  let selection = $derived(app?.selection_key);
   let selections = 0;
   async function readSelection(asked) {
     const turn = ++selections;
@@ -77,7 +78,7 @@
     if (turn === selections) selected = ids;
   }
   $effect(() => {
-    app;
+    selection;
     readSelection(doc);
   });
 
