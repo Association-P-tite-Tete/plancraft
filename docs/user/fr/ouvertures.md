@@ -15,8 +15,8 @@ de droite.
 3. Cliquez pour la poser. Pour une position exacte, tapez avant la distance depuis le bout le plus
    proche, puis Entrée.
 
-Pendant l'aperçu, F change le côté où la porte s'ouvre et G le côté des paumelles. L'outil reste
-actif pour en poser d'autres ; Échap le quitte.
+Une porte ou une fenêtre s'ouvre d'abord vers la pièce. Pendant l'aperçu, F change le côté où elle
+s'ouvre et G le côté des paumelles. L'outil reste actif pour en poser d'autres ; Échap le quitte.
 
 ![Porte et fenêtre posées](/guide/captures/fr/ouvertures.png)
 

@@ -23,7 +23,8 @@ on the right.
 
 1. In **{{t:trade-structure}}**, click **{{t:tool-wall}}**.
 2. Click in the page to place the first corner, then move the mouse to the right.
-3. Type `8000` and press Enter: the wall is exactly 8 m long. Lengths are typed in millimetres.
+3. Type `8000` and press Enter: the wall is exactly 8 m long. Lengths are typed in the
+   project's unit, millimetres at first; `8m` also works, whatever the unit.
 4. Move the mouse down, type `5000`, Enter. Go back to the left, type `8000`, Enter.
    No need to aim exactly: angles settle every 15°, so your walls stay square.
 5. Click the first corner: the outline closes. The room is filled and its area appears in the middle.
@@ -49,8 +50,9 @@ on the right.
 
 ## 6. Keep your work
 
-Click **{{t:menu-file-save}}** (Ctrl+S). The `.plancraft` file holds the whole project: this is the
-file to copy when you back it up somewhere else.
+Click **{{t:menu-file-save}}** (Ctrl+S). The first time, the desktop application asks where to put the
+`.plancraft` file. It holds the whole project: this is the file to copy when you back it up somewhere
+else. In the browser, **{{t:menu-file-save_as}}** gives you this file.
 
 ## What next
 
