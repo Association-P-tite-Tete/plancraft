@@ -73,6 +73,34 @@ pub fn height_over(elevation: f64, w: &Wall, rises: &[WallRise], span: [f64; 2])
         .fold(w.height, f64::max)
 }
 
+/// Hauteur dessinée du mur au droit d'une baie, depuis le plancher : celle de [`height_over`], ou
+/// plus haut le pignon qui le prolonge et la toiture qu'il suit, pris au plus bas des deux bouts de
+/// la baie. `roofs` : toitures du niveau.
+pub fn drawn_height(
+    p: &Project,
+    level: &Level,
+    w: &Wall,
+    roofs: &[RoofGeometry],
+    span: [f64; 2],
+) -> f64 {
+    let gables: Vec<_> = roofs
+        .iter()
+        .flat_map(|g| &g.gables)
+        .filter(|g| g.wall_id == w.id)
+        .collect();
+    let followed = attached_roof(p, level, w.id).filter(|g| wall_roof::covered(w, g));
+    let top = |t: f64| {
+        let gable = gables.iter().map(|g| g.top_at(t));
+        let roof = followed.iter().map(|g| wall_roof::top_at(level, w, g, t));
+        gable.chain(roof).fold(f64::MIN, f64::max) - level.elevation
+    };
+    roofs
+        .iter()
+        .map(|g| height_over(level.elevation, w, &g.rises, span))
+        .fold(w.height, f64::max)
+        .max(top(span[0]).min(top(span[1])))
+}
+
 /// Surface d'une face du mur en mm², contour découpé et prolongements compris (REQ-05).
 pub fn face_area(p: &Project, level: &Level, w: &Wall) -> f64 {
     let own = outline(p, level, w).map_or(w.length() * w.height, |o| wall_roof::area(&o));

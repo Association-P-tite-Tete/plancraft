@@ -66,7 +66,7 @@ tool-drain = Évacuation
 tool-sink = Lavabo
 tool-wc = WC
 tool-shower = Douche
-tool-cabinet = Meuble bas
+tool-cabinet = Meuble de cuisine
 tool-worktop = Plan de travail
 tool-cutout = Découpe
 tool-backsplash = Crédence
@@ -148,3 +148,14 @@ tool-site-electricity = Raccordement électricité
 tool-site-sewer = Assainissement
 tool-site-telecom = Télécoms
 tool-site-gas = Gaz
+
+# Chauffage et ventilation (S24.20)
+tool-hvac-radiator = Radiateur
+tool-hvac-underfloor-heating = Plancher chauffant
+tool-hvac-heat-pump-indoor = Pompe à chaleur, unité intérieure
+tool-hvac-heat-pump-outdoor = Pompe à chaleur, unité extérieure
+tool-hvac-boiler = Chaudière
+tool-hvac-water-tank = Ballon d'eau chaude
+tool-hvac-ventilation-unit = Caisson de VMC
+tool-hvac-extract-vent = Bouche d'extraction
+tool-hvac-air-inlet = Entrée d'air

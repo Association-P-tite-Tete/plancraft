@@ -1,7 +1,7 @@
 ---
 title: Partir d'un plan existant
 help_id: guide.import
-order: 18
+order: 19
 ---
 
 Un scan, une photo de plan, un PDF ou un fichier de dessin se pose sous votre dessin et sert de

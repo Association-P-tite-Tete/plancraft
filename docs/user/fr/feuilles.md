@@ -1,7 +1,7 @@
 ---
 title: Mettre en page
 help_id: guide.sheets
-order: 16
+order: 17
 ---
 
 Une feuille est la page que vous imprimez : votre plan à l'échelle, dans un cadre, avec un cartouche

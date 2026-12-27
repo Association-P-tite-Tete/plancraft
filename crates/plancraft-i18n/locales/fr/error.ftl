@@ -194,10 +194,14 @@ error-roof-opening-overlap = Une lucarne ou une fenêtre de toit occupe déjà c
 error-framing-not-found = La charpente « { $framing_id } » n'existe pas.
 error-worktop-not-found = Le plan de travail « { $worktop_id } » n'existe pas.
 error-cutout-not-found = La découpe « { $cutout_id } » n'existe pas.
-error-cutout-outside-worktop = La découpe sort du plan de travail « { $worktop_id } ».
+error-cutout-outside-worktop = La découpe sort du plan de travail.
+error-cutout-overlap = Il n'y a pas la place : une autre découpe du plan de travail est au même endroit.
+error-worktop-required = Cliquez un plan de travail : la plaque et l'évier s'y posent.
 error-unknown-locale = La locale « { $locale } » n'est pas disponible (langues : { $allowed }).
 error-invalid-value = La valeur « { $value } » est illisible : nombre, date ISO 8601 (AAAA-MM-JJ) ou code de devise ISO 4217 attendu.
 error-host-too-small = L'appareil de { $width } mm ne tient pas dans un meuble de { $host_width } mm.
+error-host-unsuitable = Cet appareil n'entre pas dans ce meuble : un four va dans un meuble bas ou une colonne, un lave-vaisselle dans un meuble bas, un réfrigérateur dans une colonne ou contre un mur.
+error-host-occupied = Ce meuble contient déjà un appareil.
 error-appliance-not-found = L'appareil « { $appliance_id } » n'existe pas.
 error-conflicting-infill = Le remplissage ne peut pas imposer à la fois un espacement et un nombre d'éléments.
 error-railing-not-found = Le garde-corps « { $railing_id } » n'existe pas.
@@ -283,3 +287,8 @@ error-rule-unverified = La règle « { $rule_id } » n'est pas vérifiée sur le
 error-lot-not-concerned = Le lot « { $lot_id } » n'est ni un logement ni un local professionnel : pas de surface privative.
 error-texture-too-large = Image trop grande pour une texture : { $width } × { $height } px, { $size } octets (au plus 4096 px de côté et 16 Mio).
 error-invalid-face = La face « { $face } » n'existe pas sur cet objet.
+
+# Contrôle thermique (S19.4)
+error-climate-zone-unknown = Zone climatique inconnue : renseignez le code postal du chantier, en France métropolitaine.
+error-climate-zone-unknown-department = Zone climatique inconnue : la règle ne couvre pas le département { $department }, seulement la France métropolitaine.
+error-climate-zone-unknown-country = Zone climatique inconnue : le chantier est dans le pays { $country }, la règle ne couvre que la France métropolitaine.

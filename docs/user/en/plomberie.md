@@ -36,4 +36,4 @@ opposite flow directions.
 
 Commands for an assistant: `plumb.fixture.place`, `plumb.pipe.create`, `plumb.pipe.update`.
 
-See also: [electrical](electricite.md), [kitchen](cuisine.md).
+See also: [electrical](electricite.md), [heating and ventilation](chauffage.md), [kitchen](cuisine.md).

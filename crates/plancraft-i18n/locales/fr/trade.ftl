@@ -6,6 +6,7 @@ trade-openings = Ouvertures
 trade-rooms = Pièces et surfaces
 trade-electricity = Électricité
 trade-water = Eau
+trade-hvac = Chauffage et ventilation
 trade-kitchen-bath = Cuisine et bains
 trade-roof = Toiture
 trade-dimensions = Cotation et vues

@@ -35,8 +35,9 @@
         "x-plancraft-mode": "simple"
       },
       "undercut_mm": {
-        "description": "Détalonnage sous le vantail, en mm ; 0 le retire.",
+        "description": "Détalonnage sous le vantail, en mm, 200 au plus ; 0 ou `null` le retire.",
         "format": "double",
+        "maximum": 200.0,
         "minimum": 0.0,
         "type": [
           "number",

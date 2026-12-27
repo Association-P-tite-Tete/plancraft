@@ -10,6 +10,7 @@
 pub mod annotate;
 pub mod commandbar;
 pub mod elec_ui;
+pub mod energy_ui;
 pub mod export;
 pub mod gesture;
 pub mod handles;
@@ -137,6 +138,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "defect-kind-",
     "kitchen-appliance-kind-",
     "kitchen-cabinet-kind-",
+    "schedule-category-",
     "finding-",
     "profile-",
     "checks-",
@@ -157,6 +159,8 @@ pub const UI_PREFIXES: &[&str] = &[
     "site-altitude-",
     // Panneau Aide (S25.4).
     "help-panel-",
+    "energy-",
+    "hvac-type-",
 ];
 
 /// Repères de construction d'un niveau, pour l'accrochage des outils (S24.18).
@@ -428,6 +432,9 @@ pub struct Desktop {
     shift: bool,
     /// Contrôle de l'escalier en aperçu (S24.5/REQ-08) : sortie de `stair.create` et `checks`.
     stair_check: Option<Value>,
+    /// Avertissements de la dernière pose (découpe réduite ou trop près du bord) et son outil,
+    /// montrés dans la barre jusqu'à la pose suivante.
+    pose_note: Option<(String, String)>,
     /// Demande à l'assistant intégré (S14.13), partagée avec le fil qui l'attend.
     ask: Arc<Mutex<proposal::Ask>>,
     /// Aperçu de la proposition montrée.
@@ -571,6 +578,7 @@ impl Desktop {
             lang,
             shift: false,
             stair_check: None,
+            pose_note: None,
             doc: None,
             log: Arc::default(),
             generation: Arc::default(),
@@ -755,7 +763,20 @@ impl Desktop {
     /// de nouveau : rien ne se pose sans se voir (S24.21/REQ-06). Un matériau ne crée pas
     /// d'objet, il ne montre rien.
     fn pose(&mut self, tool: &str, command: &str, input: Value) -> Result<Value, UiError> {
+        self.pose_note = None;
         let out = self.execute(command, input)?;
+        if command.starts_with("kitchen.") {
+            let text: Vec<String> = out["warnings"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|w| {
+                    let key = format!("warning-{}", w["code"].as_str()?.replace('_', "-"));
+                    Some(i18n::translate(&self.lang, &key, w.as_object()?))
+                })
+                .collect();
+            self.pose_note = (!text.is_empty()).then(|| (tool.to_owned(), text.join(" ")));
+        }
         if !command.starts_with("material.") {
             self.reveal_tool(tool)?;
         }
@@ -956,6 +977,10 @@ impl Desktop {
         // Éléments restés dans un doublage : la barre d'état mène au contrôle qui les repose.
         list["off_face"] = json!(self
             .project_of_doc(plancraft_commands::lining_pose::count)
+            .unwrap_or_default());
+        // Ouvertures restées au-dessus de leur mur après le départ de leur lucarne.
+        list["above_wall"] = json!(self
+            .project_of_doc(plancraft_commands::roof_check::count_above_wall)
             .unwrap_or_default());
         Ok(list)
     }
@@ -1514,7 +1539,7 @@ impl Desktop {
         Some(gesture::HostHit {
             id,
             offset: t.clamp(0.0, len),
-            face: None,
+            face: Some(gesture::wall_face(w, &d.project.wall_types, world)),
         })
     }
 
@@ -2496,6 +2521,12 @@ impl Desktop {
             None => (Vec::new(), 0),
         };
         let mut fields = fields;
+        // Au clavier, un mur choisi remplace le clic : son côté se règle alors dans la barre.
+        let by_selection = self.selected_wall().is_some();
+        fields.retain(|f| {
+            !commandbar::settled(&at.tool).contains(&f.name.as_str())
+                || (by_selection && f.name == "side")
+        });
         fields.extend(self.plumb_fields());
         let lengths: Vec<String> = fields
             .iter()
@@ -2515,6 +2546,7 @@ impl Desktop {
             .collect();
         let apply = match &self.tool {
             Tool::Apply(t) => Some(!self.needs_point(t.command)),
+            Tool::Gesture(_) if by_selection => Some(true),
             _ => None,
         };
         let (drawing, typed) = match &self.tool {
@@ -2552,6 +2584,7 @@ impl Desktop {
             Tool::Gesture(t) => Some(t.hint().to_owned()),
             Tool::Link(_) => Some("gesture-hint-elec-link".to_owned()),
             Tool::Annotate(t) => Some(t.hint().to_owned()),
+            Tool::Apply(t) => self.apply_hint(t.command).map(str::to_owned),
             _ => None,
         };
         let defaults = self.wall_defaults(at.command.as_deref());
@@ -2572,8 +2605,9 @@ impl Desktop {
                 (f.name.clone(), text)
             })
             .collect();
-        let note = self.stair_summary();
-        let warning = self.stair_check.as_ref().is_some_and(structure::warns);
+        let posed = self.pose_note.as_ref().filter(|(tool, _)| *tool == at.tool);
+        let note = self.stair_summary().or(posed.map(|(_, text)| text.clone()));
+        let warning = posed.is_some() || self.stair_check.as_ref().is_some_and(structure::warns);
         Some(commandbar::CommandBar {
             icon: declared.map(|(_, t)| t.icon.clone()),
             trade: declared.map(|(_, t)| t.trade.clone()),
@@ -2696,9 +2730,56 @@ impl Desktop {
             .any(|r| r == "center" || r == "point")
     }
 
+    /// L'outil agit sur la sélection : un clic la remplace, Maj+clic y ajoute un objet.
+    pub(crate) fn applies_to_selection(&self) -> bool {
+        matches!(&self.tool, Tool::Apply(t)
+            if t.command != renovation::DEMOLISH && !self.needs_point(t.command))
+    }
+
+    /// Indication d'un outil qui agit sur la sélection : un objet à cliquer, ou plusieurs.
+    fn apply_hint(&self, command: &str) -> Option<&'static str> {
+        let schema = self.registry.input_schema(command).ok()?;
+        let required = schema["required"].as_array()?;
+        let asks = |suffix: &str| {
+            required
+                .iter()
+                .filter_map(Value::as_str)
+                .any(|n| n.ends_with(suffix) && !matches!(n, "level_id" | "view_id"))
+        };
+        if command == renovation::DEMOLISH {
+            return None;
+        }
+        if asks("_ids") {
+            return Some("gesture-hint-apply-many");
+        }
+        asks("_id").then_some("gesture-hint-apply")
+    }
+
+    /// Mur choisi avant un outil qui lit d'ordinaire le mur et son côté dans le clic : au clavier,
+    /// Appliquer le prend.
+    fn selected_wall(&self) -> Option<ProjectId> {
+        let Tool::Gesture(t) = &self.tool else {
+            return None;
+        };
+        if !t.reads_side() {
+            return None;
+        }
+        let ws = self.ws();
+        let d = ws.doc(self.doc.as_deref()?).ok()?;
+        d.selection.iter().copied().find(|id| {
+            let walls = d.project.levels.iter().flat_map(|l| &l.walls);
+            walls.into_iter().any(|w| w.id == *id)
+        })
+    }
+
     /// Exécute l'outil actif sans point (touche Entrée ou bouton Appliquer de la barre).
     pub fn apply_tool(&mut self) -> Result<(), UiError> {
         self.sync_tool();
+        if let (Tool::Gesture(t), Some(wall)) = (&self.tool, self.selected_wall()) {
+            let (id, command, mut params) = (t.id, t.command, t.params.clone());
+            params.insert("wall_id".into(), json!(wall));
+            return self.run_gesture_call(id, command, params, Some(wall));
+        }
         let Tool::Apply(t) = &self.tool else {
             return Err(self.ui_error("tool_not_found", "commandbar-no-tool", json!({})));
         };
@@ -2869,6 +2950,7 @@ impl Desktop {
                 input.insert("level_id".into(), json!(level));
             }
         }
+        energy_ui::on_level(t.command, &mut input, self.active_level());
         for name in &required {
             if input.contains_key(name) {
                 continue;
@@ -2908,17 +2990,28 @@ impl Desktop {
                     ));
                 }
                 None => {
-                    let cat = name.trim_end_matches("_ids").trim_end_matches("_id");
-                    let object = i18n::translate(
-                        &self.lang,
-                        &format!("inspector-category-{cat}"),
-                        &Default::default(),
-                    );
-                    return Err(self.ui_error(
-                        "selection_required",
-                        "commandbar-needs-object",
-                        json!({ "object": object }),
-                    ));
+                    let id = name.strip_suffix("_ids").or(name.strip_suffix("_id"));
+                    return Err(match id {
+                        Some(cat) => self.ui_error(
+                            "selection_required",
+                            "commandbar-needs-object",
+                            json!({ "object": commandbar::object_name(cat, &self.lang) }),
+                        ),
+                        None => {
+                            let about = schema["properties"][name]["description"].as_str();
+                            let field = commandbar::field_name(
+                                t.command,
+                                name,
+                                about.unwrap_or(name),
+                                &self.lang,
+                            );
+                            self.ui_error(
+                                "invalid_input",
+                                "commandbar-needs-field",
+                                json!({ "field": field }),
+                            )
+                        }
+                    });
                 }
             }
         }
@@ -3573,6 +3666,9 @@ impl Desktop {
                 _ => {}
             }
             return Ok(());
+        }
+        if key == "Enter" && self.selected_wall().is_some() {
+            return self.apply_tool();
         }
         if let Tool::Gesture(t) = &mut self.tool {
             // S24.9/REQ-03 : R tourne le sanitaire posé.
@@ -4247,15 +4343,20 @@ impl Desktop {
         let profile = plancraft_commands::mode::profile(mode);
         let defaults = profile.defaults.get(command.as_str());
         let mut fields = inspector::fields(&schema, &object["properties"]);
+        if command == energy_ui::UPDATE {
+            fields = energy_ui::equipment_fields(&schema, fields, &object["properties"]);
+        }
         // Angle ou rayon : pas d'orientation à choisir, `dimension.update` la refuse.
         if command == "dimension.update" && object["properties"]["kind"] != "linear" {
             fields.retain(|f| f.name != "orientation");
         }
         if let Ok(d) = self.ws().doc(&doc) {
             inspector::name_levels(&mut fields, &d.project.levels, &object["level_id"]);
+            inspector::name_floor_types(&mut fields, &d.project.floor_types, &self.lang);
         }
         fields.retain(|f| {
             plancraft_commands::roof_opening::applies(command, &f.name, &object["properties"])
+                && inspector::settable(command, &f.name, &object["properties"])
         });
         let (fields, hidden): (Vec<_>, Vec<_>) = fields.into_iter().partition(|f| {
             plancraft_commands::mode::shows(
@@ -4275,6 +4376,7 @@ impl Desktop {
             command: command.clone(),
             id_field: inspector::id_field(&schema).unwrap_or_default(),
             fields,
+            sections: self.energy_sections(&doc, first.id, mode),
             advanced_hint,
         }))
     }
@@ -4287,12 +4389,14 @@ impl Desktop {
             message: i18n::translate(&self.lang, "inspector-empty", &Default::default()),
             path: None,
         })?;
-        let input = inspector::update_input(&doc, &form, field, value.clone());
-        self.execute(&form.command, input).map_err(|e| {
+        let (command, input) = inspector::property_input(&doc, &form, field, value.clone());
+        // Une section montre et saisit ses longueurs en mm : son refus aussi.
+        let length = |f: &inspector::Field| !field.contains('/') && commandbar::is_length(f);
+        self.execute(&command, input).map_err(|e| {
             // Valeur que le schéma refuse : le nom du réglage et sa borne, pas « /width_mm ».
-            let f = form.fields.iter().find(|f| f.name == field);
+            let f = inspector::field_of(&form, field);
             f.filter(|_| e.code == "invalid_input")
-                .and_then(|f| self.refused(&form.command, f, &value, commandbar::is_length(f)))
+                .and_then(|f| self.refused(&command, f, &value, length(f)))
                 .unwrap_or(e)
         })
     }

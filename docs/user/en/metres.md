@@ -1,7 +1,7 @@
 ---
 title: Takeoff and estimate
 help_id: guide.takeoff
-order: 19
+order: 20
 ---
 
 ## Takeoff

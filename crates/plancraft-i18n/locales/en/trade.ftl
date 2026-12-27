@@ -6,6 +6,7 @@ trade-openings = Openings
 trade-rooms = Rooms and areas
 trade-electricity = Electricity
 trade-water = Water
+trade-hvac = Heating and ventilation
 trade-kitchen-bath = Kitchen and bath
 trade-roof = Roof
 trade-dimensions = Dimensions and views

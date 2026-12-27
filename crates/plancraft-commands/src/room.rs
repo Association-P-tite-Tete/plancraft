@@ -10,7 +10,8 @@
 //! (REQ-02 à REQ-04) ; une nouvelle pièce prend un identifiant **déterministe** tiré du niveau et
 //! de son compteur de pièces, pour que rétablir et rejouer redonnent les mêmes.
 
-use plancraft_geom::rooms::{overlap_area, region_area, room_regions, Region};
+use plancraft_geom::rooms::{overlap_area, region_area, room_boundaries, room_regions, Region};
+use plancraft_geom::slabs::difference;
 use plancraft_model::{
     Level, Project, ProjectId, Room, RoomState, RoomUsage, SlabBasis, Wall, WallType,
 };
@@ -31,6 +32,19 @@ const MERGE_SHARE: f64 = 0.5;
 /// Recouvrement minimal pour apparier deux pièces, en mm².
 const MIN_OVERLAP: f64 = 1.0;
 
+/// Part du tour d'une pièce ouverte dans le dessin que des murs doivent encore border pour qu'elle
+/// existe : un mur manquant sur quatre en laisse les trois quarts ; d'une extension effacée, il ne
+/// reste que le mur commun, ou deux dans un angle.
+pub(crate) const BORDERED: f64 = 0.6;
+
+/// Part de la pièce d'origine qu'un local fermé doit avoir pour reprendre son identité quand le reste
+/// n'existe plus : en dessous, c'est un placard ou un WC, pas la pièce redessinée.
+const HEIR_SHARE: f64 = 0.25;
+
+/// Pas de parcours du tour d'une pièce, et distance à laquelle un mur le borde encore, en mm.
+const BORDER_STEP: f64 = 100.0;
+const NEAR: f64 = 300.0;
+
 fn room_not_found(id: ProjectId) -> CommandError {
     CommandError::new("room_not_found")
         .param("room_id", id.to_string())
@@ -40,6 +54,35 @@ fn room_not_found(id: ProjectId) -> CommandError {
 /// Identifiant de la `n`-ième pièce créée sur le niveau `level` (UUID version 8).
 pub fn room_id(level: ProjectId, n: u32) -> ProjectId {
     plancraft_model::derived_id(level, n, b"room")
+}
+
+/// Emprise des murs d'un niveau.
+pub(crate) fn solids(level: &Level, types: &[WallType]) -> Vec<Region> {
+    let rings = room_boundaries(&level.walls, types);
+    rings.into_iter().map(|r| vec![r]).collect()
+}
+
+/// Part du tour d'une pièce que des murs bordent encore, de 0 à 1.
+pub(crate) fn bordered(r: &Room, solids: &[Region]) -> f64 {
+    let Some(ring) = r.polygon.first() else {
+        return 0.0;
+    };
+    let near = |q: [f64; 2]| {
+        let mut all = solids.iter();
+        all.any(|s| plancraft_geom::label::signed_distance(s, q) >= -NEAR)
+    };
+    let (mut on, mut all) = (0.0, 0.0);
+    for (i, a) in ring.iter().enumerate() {
+        let b = ring[(i + 1) % ring.len()];
+        let d = [b[0] - a[0], b[1] - a[1]];
+        let len = d[0].hypot(d[1]);
+        let n = (len / BORDER_STEP).ceil().max(1.0) as usize;
+        let at = |k: usize| (k as f64 + 0.5) / n as f64;
+        let hits = (0..n).filter(|&k| near([a[0] + d[0] * at(k), a[1] + d[1] * at(k)]));
+        on += len * hits.count() as f64 / n as f64;
+        all += len;
+    }
+    on / all.max(1.0)
 }
 
 /// Bilan d'une détection.
@@ -53,16 +96,148 @@ pub struct DetectOutput {
     pub unclosed: Vec<ProjectId>,
 }
 
+/// Retire du contour d'une pièce ouverte les locaux fermés dessinés dedans, pour que rien ne compte
+/// deux fois. Un local qui couperait la pièce en morceaux la laisse telle quelle.
+fn carve(polygon: &mut Region, regions: &[Region]) {
+    for r in regions {
+        let ov = overlap_area(r, polygon);
+        if ov <= MIN_OVERLAP || ov < region_area(r) * MERGE_SHARE {
+            continue;
+        }
+        let rest = difference(polygon, r);
+        let outer = |i: usize| {
+            (0..rest.len()).filter(|&k| k != i).all(|k| {
+                let other = vec![rest[k].clone()];
+                plancraft_geom::label::signed_distance(&other, rest[i][0]) <= 0.0
+            })
+        };
+        if (0..rest.len()).filter(|&i| outer(i)).count() == 1 {
+            *polygon = rest;
+        }
+    }
+}
+
+/// Nom donné d'office à la pièce numéro `n` d'un niveau.
+fn default_name(language: &str, n: u32) -> String {
+    let mut params = Map::new();
+    params.insert("n".into(), json!(n));
+    crate::i18n::translate(language, "room-default-name", &params)
+}
+
+/// Une donnée du projet cite la pièce `id` : revêtement, faux plafond, calepinage, équipement… Son
+/// état chauffé ne compte pas s'il est celui de `room`, d'où il vient (S19.3/REQ-05).
+fn cited(p: &Project, id: ProjectId, room: ProjectId) -> bool {
+    let mut rest = p.clone();
+    for level in &mut rest.levels {
+        level.rooms.retain(|r| r.id != id);
+    }
+    let heated = &mut rest.thermal.heated_rooms;
+    if heated.get(&id) == heated.get(&room) {
+        heated.remove(&id);
+    }
+    // Un projet illisible compte comme cité : rien ne se perd.
+    serde_json::to_string(&rest).map_or(true, |text| text.contains(&id.to_string()))
+}
+
+/// Pièce redessinée plus petite par étapes : le local fermé, encore sans rien de saisi, a été
+/// découpé dans la pièce ouverte (ils se touchent sans l'épaisseur d'un mur), puis les murs du reste
+/// sont partis. Il reprend l'identité de la pièce et le reste disparaît.
+fn inherit(p: &mut Project, i: usize, out: &mut DetectOutput) {
+    let level = &p.levels[i];
+    if level.rooms.iter().all(|r| r.state == RoomState::Closed) {
+        return;
+    }
+    let (types, language) = (&p.wall_types, p.language.as_str());
+    let walls = solids(level, types);
+    let unnamed = |r: &Room| {
+        r.state == RoomState::Closed
+            && r.color.is_none()
+            && r.ceiling.is_none()
+            && r.label_point.is_none()
+            && r.lot_id.is_none()
+            && (1..=level.room_counter)
+                .find(|n| room_id(level.id, *n) == r.id)
+                .is_some_and(|n| r.name == default_name(language, n))
+    };
+    let mut free: Vec<ProjectId> = level
+        .rooms
+        .iter()
+        .filter(|r| unnamed(r))
+        .map(|r| r.id)
+        .collect();
+    let gone: Vec<Room> = level
+        .rooms
+        .iter()
+        .filter(|r| r.state == RoomState::NotClosed && bordered(r, &walls) < BORDERED)
+        .cloned()
+        .collect();
+    for mut room in gone {
+        let rest = region_area(&room.polygon);
+        let heir = p.levels[i]
+            .rooms
+            .iter()
+            .filter(|r| free.contains(&r.id) && touches(&room.polygon, &r.polygon))
+            // Coupé dans un garage ou une cave, il en a déjà l'usage.
+            .filter(|r| r.usage.is_none() || r.usage == room.usage)
+            .map(|r| (region_area(&r.polygon), r))
+            .filter(|(a, _)| *a >= (a + rest) * HEIR_SHARE)
+            .filter(|(_, r)| !cited(p, r.id, room.id))
+            .max_by(|a, b| a.0.total_cmp(&b.0));
+        let Some((_, heir)) = heir else { continue };
+        let heir_id = heir.id;
+        room.polygon = heir.polygon.clone();
+        room.state = RoomState::Closed;
+        crate::room_label::keep_inside(&mut room);
+        free.retain(|x| *x != heir_id);
+        p.thermal.heated_rooms.remove(&heir_id);
+        let level = &mut p.levels[i];
+        level.rooms.retain(|r| r.id != heir_id);
+        out.created.retain(|x| *x != heir_id);
+        out.updated.retain(|x| *x != heir_id);
+        out.unclosed.retain(|x| *x != room.id);
+        out.updated.push(room.id);
+        if let Some(old) = level.rooms.iter_mut().find(|r| r.id == room.id) {
+            *old = room;
+        }
+    }
+}
+
+/// Deux contours qui partagent un bout de bord, sans mur entre eux.
+fn touches(a: &Region, b: &Region) -> bool {
+    a.iter().any(|ring| {
+        (0..ring.len()).any(|i| {
+            let (p, q) = (ring[i], ring[(i + 1) % ring.len()]);
+            let n = ((q[0] - p[0]).hypot(q[1] - p[1]) / BORDER_STEP).ceil() as usize;
+            (0..n).any(|k| {
+                let t = (k as f64 + 0.5) / n as f64;
+                let at = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+                plancraft_geom::label::signed_distance(b, at).abs() < 1.0
+            })
+        })
+    })
+}
+
 /// Recalcule les pièces d'un niveau en gardant les identifiants (REQ-01 à REQ-05, REQ-11).
 pub fn detect_level(level: &mut Level, types: &[WallType], language: &str) -> DetectOutput {
     let regions = room_regions(&level.walls, types);
     let old = std::mem::take(&mut level.rooms);
+    // Pièce déjà ouverte que ses murs bordent encore : un local fermé dessiné dedans, qui n'en
+    // reprend qu'une petite part, est une autre pièce.
+    let walls = match old.iter().any(|o| o.state == RoomState::NotClosed) {
+        true => solids(level, types),
+        false => Vec::new(),
+    };
+    let still_open: Vec<bool> = old
+        .iter()
+        .map(|o| o.state == RoomState::NotClosed && bordered(o, &walls) >= BORDERED)
+        .collect();
     // Appariement glouton : le plus grand recouvrement d'abord.
     let mut pairs: Vec<(f64, usize, usize)> = Vec::new();
     for (ri, r) in regions.iter().enumerate() {
         for (oi, o) in old.iter().enumerate() {
             let ov = overlap_area(r, &o.polygon);
-            if ov > MIN_OVERLAP {
+            let inner = still_open[oi] && ov < region_area(&o.polygon) * MERGE_SHARE;
+            if ov > MIN_OVERLAP && !inner {
                 pairs.push((ov, ri, oi));
             }
         }
@@ -97,6 +272,9 @@ pub fn detect_level(level: &mut Level, types: &[WallType], language: &str) -> De
                     .fold(0.0, f64::max);
                 if absorbed / area < MERGE_SHARE {
                     room.state = RoomState::NotClosed;
+                    if still_open[oi] {
+                        carve(&mut room.polygon, &regions);
+                    }
                     out.unclosed.push(room.id);
                     level.rooms.push(room);
                 }
@@ -110,11 +288,9 @@ pub fn detect_level(level: &mut Level, types: &[WallType], language: &str) -> De
         level.room_counter += 1;
         let n = level.room_counter;
         let id = room_id(level.id, n);
-        let mut params = Map::new();
-        params.insert("n".into(), json!(n));
         level.rooms.push(Room {
             id,
-            name: crate::i18n::translate(language, "room-default-name", &params),
+            name: default_name(language, n),
             usage: None,
             color: None,
             polygon: region,
@@ -157,8 +333,10 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
         let types = p.wall_types.clone();
         let language = p.language.clone();
         let types_changed = old.is_none_or(|o| o.wall_types != p.wall_types);
+        let heated_before = p.thermal.heated_rooms.clone();
         let mut created = Vec::new();
-        for level in p.levels.iter_mut() {
+        for i in 0..p.levels.len() {
+            let level = &mut p.levels[i];
             let prev = old.and_then(|o| o.levels.iter().find(|l| l.id == level.id));
             let level_slab_empty = level
                 .slabs
@@ -173,7 +351,10 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
             }
             let rooms_before = (level.rooms.clone(), level.room_counter);
             let slabs_before = level.slabs.clone();
-            created.extend(detect_level(level, &types, &language).created);
+            let mut found = detect_level(level, &types, &language);
+            inherit(p, i, &mut found);
+            created.extend(found.created);
+            let level = &mut p.levels[i];
             // Planchers liés au niveau ou aux pièces (S04.1/REQ-01, REQ-10).
             crate::slab::sync_level(level, &types);
             let Some(prev) = prev else {
@@ -204,9 +385,16 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
                 target_doc = Some(name.clone());
             }
         }
+        let freed = p.thermal.heated_rooms != heated_before;
         // Pièce coupée en deux : la nouvelle part garde l'état chauffé ou non (S19.3/REQ-05).
         if let Some(step) = old.and_then(|o| crate::thermal::inherit(name, o, p, &created)) {
             steps.push(step);
+            target_doc = Some(name.clone());
+        }
+        // État chauffé d'un local qui a repris l'identité de sa pièce.
+        if let Some(old) = old.filter(|_| freed) {
+            let before = old.thermal.clone();
+            steps.push(crate::thermal::restore(name.clone(), before));
             target_doc = Some(name.clone());
         }
     }

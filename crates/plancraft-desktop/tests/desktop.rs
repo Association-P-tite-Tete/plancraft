@@ -522,6 +522,7 @@ fn s14_9_rail_et_palette() {
             "rooms",
             "electricity",
             "water",
+            "hvac",
             "kitchen_bath",
             "roof",
             "dimensions",

@@ -1,7 +1,7 @@
 ---
 title: AI assistant
 help_id: guide.assistant
-order: 22
+order: 23
 ---
 
 ## What the assistant does

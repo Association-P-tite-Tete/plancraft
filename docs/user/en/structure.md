@@ -43,14 +43,16 @@ The guardrail follows the clicked line (`railing.create`). The boxing covers a d
 
 ## Lining a wall
 
-A lining adds insulation and a board on one face of a wall. It needs the desktop application, because
-its settings are in the bar below the view.
+A lining adds insulation and a board on one face of a wall.
 
-1. Choose **{{t:tool-lining}}** and click the wall to line.
-2. In the bar, fill in the fixing mode, the wall face, the insulation thickness and the board
-   thickness. The bar scrolls when it is wider than the window.
-3. Click **{{t:commandbar-apply}}** (`lining.create`).
+1. Choose **{{t:tool-lining}}**.
+2. In the bar below the view, change the fixing mode, the insulation (10 cm at first) and the board if
+   you need to.
+3. Click the wall, on the side of the face to line (`lining.create`).
 
-All four values are needed. The area of the room shrinks by the thickness of the lining.
+With the keyboard: choose the wall first, then the tool. The side of the wall is then set in the bar,
+and **{{t:commandbar-apply}}** adds the lining.
+
+The area of the room shrinks by the thickness of the lining.
 
 See also: [walls](murs.md), [roof](toiture.md).

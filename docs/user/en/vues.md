@@ -1,7 +1,7 @@
 ---
 title: Sections, façades and 3D
 help_id: guide.views
-order: 15
+order: 16
 ---
 
 A section or an elevation draws itself from the plan and follows its changes. Showing them, and 3D,
@@ -68,8 +68,8 @@ is, in the Site panel.
 
 ## Show a wall or a façade
 
-- **One wall**: in advanced mode, choose **{{t:tool-elevation}}** and click the wall. A tab shows
-  this wall alone, from the front, with its openings (`elevation.create`).
+- **One wall**: in advanced mode, choose **{{t:tool-elevation}}** and click the wall, on the side
+  to show. A tab shows that side of the wall, from the front, with its openings (`elevation.create`).
 - **A whole façade, roof included**: draw a section outside, in front of the house, from end to end
   and a little wider than the house. Nothing is cut: the view shows the façade. From left to right,
   the line looks towards the top of the plan.

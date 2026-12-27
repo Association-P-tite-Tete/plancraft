@@ -14,7 +14,8 @@ pub const FILE: &[(&str, &str, Option<&str>)] = &[
     ("save_as", "menu-file-save_as", Some("CmdOrCtrl+Shift+S")),
     ("export", "menu-file-export", Some("CmdOrCtrl+E")),
     ("print", "menu-file-print", Some("CmdOrCtrl+P")),
-    ("close", "menu-file-close", Some("CmdOrCtrl+W")),
+    ("close_tab", "menu-file-close_tab", Some("CmdOrCtrl+W")),
+    ("close", "menu-file-close", None),
 ];
 pub const EDIT: &[(&str, &str, Option<&str>)] = &[
     ("undo", "menu-edit-undo", Some("CmdOrCtrl+Z")),

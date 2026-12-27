@@ -123,6 +123,7 @@
           "airflow_m3h": {
             "description": "Débit d'air en m³/h ; `null` l'efface.",
             "format": "double",
+            "maximum": 10000.0,
             "minimum": 0.0,
             "type": [
               "number",

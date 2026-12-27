@@ -149,10 +149,17 @@ impl GestureTool {
         &self.typed
     }
 
+    /// Le clic choisit aussi le côté du mur (doublage, élévation).
+    pub fn reads_side(&self) -> bool {
+        self.gesture == Gesture::Host && self.fills.iter().any(|f| f == "side")
+    }
+
     /// Clé de l'indication de la barre de commande : `gesture-hint-point`, `-host`, `-next`,
     /// `-close`.
     pub fn hint(&self) -> &'static str {
         match self.gesture {
+            Gesture::Host if self.command == "lining.create" => "gesture-hint-side",
+            Gesture::Host if self.reads_side() => "gesture-hint-elevation",
             Gesture::Host => "gesture-hint-host",
             Gesture::Point | Gesture::Apply => "gesture-hint-point",
             Gesture::Polygon if self.points.len() >= 3 => "gesture-hint-close",
@@ -298,7 +305,7 @@ impl GestureTool {
     fn click(&mut self, p: Point, host: Option<HostHit>) -> Step {
         match self.gesture {
             Gesture::Host => match host {
-                Some(h) => self.call(vec![], Some(h)),
+                Some(h) => self.call(vec![p], Some(h)),
                 // S24.14/REQ-04 : pinceau ou pipette hors de toute face.
                 None if self.host == Some("face") => Step::Refused("material-brush-no-face"),
                 None => Step::Refused("gesture-host-missing"),
@@ -434,6 +441,22 @@ pub fn fill(
         (Gesture::Host, [id]) => {
             if let Some(h) = host {
                 out.insert((*id).to_owned(), json!(h.id));
+            }
+        }
+        (Gesture::Host, [id, "side"]) => {
+            if let Some(h) = host {
+                out.insert((*id).to_owned(), json!(h.id));
+                if let Some(face) = h.face {
+                    out.insert("side".into(), json!(face));
+                }
+            }
+        }
+        // Hôte composé et point cliqué (S24.20) : `host: {wall_id}`, `position`.
+        (Gesture::Host, [id, "position"]) if id.starts_with("host.") => {
+            if let (Some(h), Some(p)) = (host, points.first()) {
+                let id = id.trim_start_matches("host.");
+                out.insert("host".into(), json!({ id: h.id }));
+                out.insert("position".into(), json!(p));
             }
         }
         (Gesture::Host, [id, offset]) => {

@@ -19,7 +19,7 @@
 use std::collections::BTreeMap;
 
 use plancraft_geom::roof::WallRise;
-use plancraft_geom::rooms::{overlap_area, region_area, room_boundaries, Region};
+use plancraft_geom::rooms::{overlap_area, region_area, Region};
 use plancraft_geom::slabs::{area, difference, union};
 use plancraft_geom::WallFrame;
 use plancraft_model::{
@@ -32,6 +32,7 @@ use serde_json::Value;
 
 use crate::file::{Nothing, Warning};
 use crate::project::Workspace;
+use crate::room::{bordered, solids, BORDERED};
 use crate::thermal_floor::{FloorKind, ReportFloor, RoofLight};
 use crate::wall::invalid;
 use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry};
@@ -43,10 +44,6 @@ const PROBE: f64 = 50.0;
 /// Vide le plus large entre deux murs accolés, en mm : au-delà, c'est une pièce ou l'extérieur. En
 /// deçà, c'est une lame d'air, même si le tracé en a fait une pièce de quelques centimètres.
 const CAVITY: f64 = 300.0;
-/// Part du tour d'une pièce ouverte dans le dessin que des murs doivent encore border pour qu'elle
-/// existe : un mur manquant sur quatre en laisse les trois quarts ; d'une extension effacée, il ne
-/// reste que le mur commun, ou deux dans un angle.
-const BORDERED: f64 = 0.6;
 /// Jeu en dessous duquel deux murs se touchent, en mm.
 const CONTACT: f64 = 1.0;
 /// Cosinus de l'angle au-delà duquel un mur est en travers, pas accolé (30°).
@@ -787,7 +784,11 @@ fn shared_resistances<'a>(p: &Project, layers: impl Iterator<Item = &'a Layer>) 
     }
     seen.into_iter()
         .filter(|(_, (a, b))| b - a >= SAME_THICKNESS)
-        .map(|(m, _)| warning("thermal_resistance_thickness", &[("material_id", m.into())]))
+        .map(|(m, _)| {
+            let name = crate::description::material_name(p, m);
+            let params = [("material_id", m.to_owned()), ("name", name)];
+            warning("thermal_resistance_thickness", &params)
+        })
         .collect()
 }
 
@@ -812,35 +813,6 @@ fn strip_area(outline: Option<&Region>, w: &Wall, t0: f64, t1: f64) -> f64 {
     };
     let strip = vec![vec![[t0, -HIGH], [t1, -HIGH], [t1, HIGH], [t0, HIGH]]];
     area(rings) - area(&difference(rings, &strip))
-}
-
-/// Emprise des murs d'un niveau.
-fn solids(level: &Level, types: &[WallType]) -> Vec<Region> {
-    let rings = room_boundaries(&level.walls, types);
-    rings.into_iter().map(|r| vec![r]).collect()
-}
-
-/// Part du tour d'une pièce que des murs bordent encore, de 0 à 1.
-fn bordered(r: &Room, solids: &[Region]) -> f64 {
-    let Some(ring) = r.polygon.first() else {
-        return 0.0;
-    };
-    let near = |q: [f64; 2]| {
-        let mut all = solids.iter();
-        all.any(|s| plancraft_geom::label::signed_distance(s, q) >= -CAVITY)
-    };
-    let (mut on, mut all) = (0.0, 0.0);
-    for (i, a) in ring.iter().enumerate() {
-        let b = ring[(i + 1) % ring.len()];
-        let d = [b[0] - a[0], b[1] - a[1]];
-        let len = d[0].hypot(d[1]);
-        let n = (len / SAMPLE_STEP).ceil().max(1.0) as usize;
-        let at = |k: usize| (k as f64 + 0.5) / n as f64;
-        let hits = (0..n).filter(|&k| near([a[0] + d[0] * at(k), a[1] + d[1] * at(k)]));
-        on += len * hits.count() as f64 / n as f64;
-        all += len;
-    }
-    on / all.max(1.0)
 }
 
 /// Projet dans son état projeté, sans les pièces qui n'y existent plus, et les avertissements sur
@@ -1292,6 +1264,18 @@ pub struct SetMaterialOutput {
     pub material_id: String,
 }
 
+/// λ le plus grand qu'accepte `material.set_thermal` : plus petit pour un isolant.
+pub fn lambda_max(p: &Project, material_id: &str) -> f64 {
+    let own = p.materials.iter().find(|m| m.id == material_id);
+    let family = own
+        .map(|m| &m.family)
+        .or(crate::walltype::material(material_id).map(|m| &m.family));
+    match family {
+        Some(f) if f == "insulation" => INSULATION_LAMBDA_MAX,
+        _ => LAMBDA.1,
+    }
+}
+
 pub struct MaterialSetThermal;
 impl CommandInfo for MaterialSetThermal {
     type Input = SetMaterialInput;
@@ -1314,14 +1298,10 @@ impl Mutation<Workspace> for MaterialSetThermal {
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let own = p.materials.iter().find(|m| m.id == input.material_id);
         let library = crate::walltype::material(&input.material_id);
-        let Some(family) = own.map(|m| &m.family).or(library.map(|m| &m.family)) else {
+        if own.is_none() && library.is_none() {
             return Err(invalid(Self::NAME, "/material_id"));
-        };
-        let max = if family == "insulation" {
-            INSULATION_LAMBDA_MAX
-        } else {
-            LAMBDA.1
-        };
+        }
+        let max = lambda_max(p, &input.material_id);
         within(
             Self::NAME,
             input.lambda_w_mk.flatten(),

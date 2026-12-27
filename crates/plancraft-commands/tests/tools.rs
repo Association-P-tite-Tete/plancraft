@@ -230,14 +230,18 @@ fn s24_1_req01_chaque_outil_a_un_geste() {
                     t.id,
                     t.fills
                 );
+            } else if command == "hvac.place" {
+                // S24.20 : hôte composé et point cliqué.
+                assert_eq!(t.fills, ["host.wall_id", "position"], "{}", t.id);
             } else {
-                // Position le long de l'hôte facultative (élévation d'un mur, S24.3/REQ-10).
+                // Position le long de l'hôte, ou côté visé (doublage, élévation d'un mur), facultatifs.
                 // Mur cible d'un autre mur (`to_wall_id`), point de coupe `at` (S03.11).
                 let ids = [format!("{host}_id"), format!("to_{host}_id")];
                 assert!(ids.contains(&t.fills[0]), "{}", t.id);
                 assert!(
                     t.fills.len() == 1
-                        || (t.fills.len() == 2 && ["offset", "at"].contains(&t.fills[1].as_str())),
+                        || (t.fills.len() == 2
+                            && ["offset", "at", "side"].contains(&t.fills[1].as_str())),
                     "{}",
                     t.id
                 );

@@ -194,3 +194,6 @@ panel-decency-hint = Une pièce principale doit atteindre la surface et la haute
 
 # Panneau Terrain (S24.15)
 panel-site-name = Terrain
+
+# Panneau Énergie (S24.20)
+panel-energy-name = Énergie
