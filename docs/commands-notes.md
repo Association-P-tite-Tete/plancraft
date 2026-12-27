@@ -2218,7 +2218,7 @@ sortie vectorielle (`elevation.drawing`) ; l'identifiant d'une élévation sert 
 ## elevation.create
 
 - En bref : entrée `{doc, kind: "facade"|"interior", direction?: "north"|"east"|"south"|"west"|degrés, all_facades?, wall_id?, side?: "left"|"right", depth?, name?, scale?}` ; sortie `{view_ids}` ; inverse : `elevation.restore`
-- Direction en degrés : azimut depuis le nord (axe `+y`), sens horaire ; `wall_id` à la place de `direction` : la façade regardée de dehors, du côté du mur où l'on rencontre le moins de murs (`side` départage) ; `all_facades` crée les quatre façades selon les axes principaux des murs. Intérieure : le mur vu depuis son côté `side` (dans le sens du tracé), bornée par la pièce de ce côté.
+- Direction en degrés : azimut depuis le nord (axe `+y`), sens horaire ; `wall_id` à la place de `direction` : la façade regardée de dehors, du côté du mur sans pièce, sinon de celui d'où l'on croise un nombre pair de murs, sinon de `side` ; `all_facades` crée les quatre façades selon les axes principaux des murs. Intérieure : le mur vu depuis son côté `side` (dans le sens du tracé), bornée par la pièce de ce côté.
 - Un mur et une direction ensemble, ou aucun des deux : `invalid_input`.
 - Story : S06.3
 

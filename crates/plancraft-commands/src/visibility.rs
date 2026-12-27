@@ -220,6 +220,9 @@ pub struct Hidden {
     pub trades: BTreeSet<Trade>,
     /// Objets masqués un à un (S24.22/REQ-09) ; un mur emporte ce qu'il porte.
     pub objects: BTreeSet<ProjectId>,
+    /// Métiers masqués sauf quelques objets : absents de `trades`, leurs autres objets sont dans
+    /// `objects`. Ce qui n'est pas un objet, comme une cote automatique, reste masqué.
+    pub partial: BTreeSet<Trade>,
     /// Objets montrés un à un malgré leur métier masqué.
     shown: BTreeSet<ProjectId>,
 }
@@ -249,6 +252,7 @@ impl Hidden {
                 .filter(|(id, _, t)| split.contains(t) && off.contains(id) && !shown.contains(id))
                 .map(|(id, ..)| *id),
         );
+        self.partial = split;
         self
     }
 
@@ -314,6 +318,7 @@ fn stored(ws: &Workspace, doc: &str, view_id: &str) -> Hidden {
             .flatten()
             .copied()
             .collect(),
+        partial: BTreeSet::new(),
         shown: t
             .shown_objects
             .get(view_id)

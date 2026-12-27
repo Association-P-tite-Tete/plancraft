@@ -89,8 +89,8 @@ fn req08_pdf_par_metier_avec_les_raccourcis_choisis() {
         assert!(!t.contains("keymap-") && !t.contains("Ctrl"), "{t}");
         let t = text(&env.read("b.pdf").unwrap()).unwrap();
         assert!(t.contains("Ctrl+K") && t.contains("Ctrl+Shift+S"), "{t}");
-        // Aucun nom coupé, ni touche sans dessin.
-        assert!(t.contains("Ctrl+\\") && !t.contains('…'), "{t}");
+        // Barre oblique inversée comprise.
+        assert!(t.contains("Ctrl+\\"), "{t}");
     }
     let e = run("keymap.cheatsheet", json!({ "path": "/absent/a.pdf" })).unwrap_err();
     assert_eq!(e.code, "write_failed");

@@ -313,7 +313,8 @@ pub struct CreateInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wall_id: Option<ProjectId>,
     /// Élévation intérieure : côté du mur d'où il est regardé (`left`, `right`, dans le sens
-    /// du tracé). Façade : départage un mur dont aucun côté ne donne plus dehors que l'autre.
+    /// du tracé). Façade : départage un mur dont ni les pièces ni les autres murs ne disent le
+    /// dehors.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub side: Option<WallSide>,
     /// Profondeur de vue en mm ; absente : sans limite (façade) ou jusqu'au mur (intérieure).
@@ -339,8 +340,9 @@ pub struct CreateOutput {
     pub view_ids: Vec<ProjectId>,
 }
 
-/// Azimut de la façade portée par le mur `id` : du côté où l'on rencontre le moins de murs du
-/// niveau en s'éloignant de son milieu ; à égalité, le côté `side`, sinon le gauche.
+/// Azimut de la façade portée par le mur `id`, vers le dehors : le côté sans pièce quand l'autre
+/// en a une ; sinon celui d'où l'on croise un nombre pair de murs du niveau en s'éloignant de son
+/// milieu, comme hors d'un contour fermé ; sinon le côté `side`, le gauche par défaut.
 fn outward(p: &Project, id: ProjectId, side: Option<WallSide>) -> Result<f64, CommandError> {
     let (level, wall) = p
         .levels
@@ -366,11 +368,16 @@ fn outward(p: &Project, id: ProjectId, side: Option<WallSide>) -> Result<f64, Co
             })
             .count()
     };
-    let sign = match met(1.0).cmp(&met(-1.0)) {
-        std::cmp::Ordering::Less => 1.0,
-        std::cmp::Ordering::Greater => -1.0,
-        std::cmp::Ordering::Equal if side == Some(WallSide::Right) => -1.0,
-        std::cmp::Ordering::Equal => 1.0,
+    let room = |side| crate::material::room_facing(p, level, wall, side).is_some();
+    let inside = match (room(WallSide::Left), room(WallSide::Right)) {
+        (left, right) if left != right => [left, right],
+        _ => [met(1.0) % 2 == 1, met(-1.0) % 2 == 1],
+    };
+    let sign = match inside {
+        [false, true] => 1.0,
+        [true, false] => -1.0,
+        _ if side == Some(WallSide::Right) => -1.0,
+        _ => 1.0,
     };
     let azimuth = (n[0] * sign).atan2(n[1] * sign).to_degrees();
     // Au centième de degré : une façade plein nord reste à 0.

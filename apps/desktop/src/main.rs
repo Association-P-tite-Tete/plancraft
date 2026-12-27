@@ -62,6 +62,8 @@ pub struct Shell {
     menu_top: std::sync::atomic::AtomicU32,
     /// Hauteur du bandeau de proposition (S14.13), en pixels logiques × 100.
     band: std::sync::atomic::AtomicU32,
+    /// Un projet est affiché : sinon l'écran d'accueil prend la place de la vue (S25.1/REQ-01).
+    open: AtomicBool,
     /// Agrandissement du texte du système, × 100 (S14.14/REQ-06) ; 0 tant qu'il n'est pas mesuré.
     text_scale: std::sync::atomic::AtomicU32,
     /// Replace la fenêtre enfant de la vue (Linux) quand la disposition change.
@@ -151,28 +153,30 @@ impl Shell {
     /// Redessine la vue et prévient les panneaux. Le bandeau de proposition (S14.13) apparaît,
     /// grandit ou disparaît : la vue et les panneaux sont replacés.
     pub fn refresh(&self) {
-        // Lus ensemble : un cœur occupé un instant ne doit pas laisser l'accueil caché après la
-        // fermeture du projet.
-        let (band, open) = {
+        // Notés sous le verrou du cœur : l'ordre des écritures est celui des changements.
+        let moved = {
             let d = self.desktop();
-            ((d.band_height() * 100.0) as u32, d.doc().is_some())
+            self.open.store(d.doc().is_some(), Ordering::SeqCst);
+            let band = (d.band_height() * 100.0) as u32;
+            self.band.swap(band, Ordering::SeqCst) != band
         };
-        let moved = self.band.swap(band, Ordering::SeqCst) != band;
         self.dirty.store(true, Ordering::SeqCst);
         if let Some(app) = self.app.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
-            if moved {
-                let handle = app.clone();
-                let _ = app.run_on_main_thread(move || {
-                    let shell = handle.state::<Arc<Shell>>();
+            let handle = app.clone();
+            let _ = app.run_on_main_thread(move || {
+                let shell = handle.state::<Arc<Shell>>();
+                // Relu au moment de l'appliquer : deux rafraîchissements croisés finissent sur le
+                // dernier état.
+                place_home(&handle, shell.open.load(Ordering::SeqCst));
+                if moved {
                     if let Some(w) = handle.get_window(MAIN) {
                         place_panels(&shell, &w);
                         #[cfg(target_os = "linux")]
                         shell.place_view();
                     }
                     shell.dirty.store(true, Ordering::SeqCst);
-                });
-            }
-            place_home(app, open);
+                }
+            });
             let _ = app.emit(REFRESH, ());
         }
     }
@@ -938,6 +942,7 @@ fn main() {
         app: Mutex::new(None),
         menu_top: Default::default(),
         band: Default::default(),
+        open: Default::default(),
         text_scale: Default::default(),
         #[cfg(target_os = "linux")]
         place_view: Mutex::new(None),

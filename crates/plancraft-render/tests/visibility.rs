@@ -275,3 +275,31 @@ fn s24_22_req09_objet_masque_absent_de_l_image() {
         .for_each(|l| l.objects.retain(|o| o.id != sofa.id));
     assert_eq!(t.image().unwrap(), hidden);
 }
+
+/// #647 : cotes masquées puis un texte remontré : les cotes automatiques restent masquées.
+#[test]
+fn t647_un_texte_remontre_sans_les_cotes_automatiques() {
+    let mut t = T::new();
+    let level = t.ws.docs[&t.doc].project.levels[0].id.to_string();
+    let text = |t: &mut T, at: [f64; 2]| {
+        let input = json!({"view_id": level, "text": "Texte", "position": at});
+        t.ok("annotation.create", input)["annotation_id"].clone()
+    };
+    t.hide(&["dimensions"]);
+    let Some(none) = t.image() else { return };
+    let first = text(&mut t, [2000.0, 2000.0]);
+    t.hide(&["dimensions"]);
+    assert_eq!(t.image().unwrap(), none);
+    t.ok(
+        "view.visibility.set",
+        json!({"view_id": "plan", "show": [first]}),
+    );
+    let one = t.image().unwrap();
+    assert_ne!(one, none, "le texte se voit");
+    // Le même texte retiré : plus aucune différence, donc aucune cote automatique revenue.
+    t.ok(
+        "view.visibility.set",
+        json!({"view_id": "plan", "hide": [first]}),
+    );
+    assert_eq!(t.image().unwrap(), none);
+}

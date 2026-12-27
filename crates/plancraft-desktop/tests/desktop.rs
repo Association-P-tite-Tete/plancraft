@@ -1380,6 +1380,33 @@ fn t607_un_objet_3d_depose_demande_sa_licence() {
     assert_eq!(d.band_height(), 0.0);
 }
 
+/// #607 : objet déposé depuis l'accueil : la fiche d'abord, puis un projet créé pour lui.
+#[test]
+fn t607_objet_depose_sans_projet() {
+    let _g = gpu();
+    let dir = Dir::new("modele-accueil");
+    let path = dir.0.join("tabouret.obj");
+    std::fs::write(
+        &path,
+        "v 0 0 0\nv 0.4 0 0\nv 0 0.8 0\nv 0 0 0.4\nf 1 2 3\nf 1 2 4\n",
+    )
+    .unwrap();
+    let env = Arc::new(SystemEnv::with_data_dir(dir.0.join("donnees")));
+    let mut d = Desktop::with_adapter(env, "fr", Adapter::Software);
+    assert!(d.doc().is_none());
+    let out = d.open_any(path.to_str().unwrap()).unwrap();
+    assert_eq!(out["action"], "license");
+    let form = d.model_form().unwrap();
+    assert!(d.doc().is_none() && d.band_height() > 0.0);
+    d.import_model(
+        json!({ "name": "Tabouret", "category": form.categories[0].id,
+        "license": { "spdx": "CC0-1.0", "author": "Une artiste", "source_url": "" } }),
+    )
+    .unwrap();
+    assert!(d.doc().is_some() && d.model_form().is_none());
+    assert_eq!(d.status().tool, "place");
+}
+
 /// S25.9/REQ-01 : l'installateur associe `.plancraft` à l'application, avec une icône.
 #[test]
 fn s25_9_installer_declares_the_file_association() {

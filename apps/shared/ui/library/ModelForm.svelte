@@ -69,10 +69,11 @@
 {/if}
 
 <style>
-  .model { display: grid; gap: 6px; padding: 6px 8px; background: var(--paper); border-top: 2px solid var(--selection); }
+  .model { display: grid; gap: 6px; padding: 6px 8px; background: var(--paper); border-top: 2px solid var(--selection); flex: 0 1 auto; min-height: 0; overflow: auto; }
   p { margin: 0; }
   .note { color: var(--muted); font-size: 0.923rem; }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-  label { display: inline-flex; align-items: center; gap: 4px; }
+  label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
+  input, select { max-width: 100%; }
   .main { font-weight: 600; border-color: var(--accent); }
 </style>

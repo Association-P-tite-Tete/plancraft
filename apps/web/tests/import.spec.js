@@ -55,3 +55,16 @@ test("#607 : un objet 3D déposé demande sa licence, puis se pose", async ({ pa
   await page.mouse.click(...at([1000, 1000]));
   await expect.poll(async () => (await ui(page, "history.list")).ops.map((o) => o.command)).toContain("library.place");
 });
+
+test("#607 : un objet 3D déposé sur l'accueil ouvre sa fiche, puis un projet", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await page.goto("./");
+  await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+  await drop(page, "banc.obj", new TextEncoder().encode("v 0 0 0\nv 0.4 0 0\nv 0 0.8 0\nv 0 0 0.4\nf 1 2 3\nf 1 2 4\n"));
+  const form = page.locator("[data-model-form]");
+  await form.locator("[data-model-author]").fill("Une artiste");
+  await form.locator("[data-model-import]").click();
+  await expect(form).toHaveCount(0);
+  await expect(page.locator("[data-home]")).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.plancraft.backend.raw("ui_state").status.tool)).toBe("place");
+});
