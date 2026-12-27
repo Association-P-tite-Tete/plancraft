@@ -4390,11 +4390,13 @@ impl Desktop {
             path: None,
         })?;
         let (command, input) = inspector::property_input(&doc, &form, field, value.clone());
+        // Une section montre et saisit ses longueurs en mm : son refus aussi.
+        let length = |f: &inspector::Field| !field.contains('/') && commandbar::is_length(f);
         self.execute(&command, input).map_err(|e| {
             // Valeur que le schéma refuse : le nom du réglage et sa borne, pas « /width_mm ».
             let f = inspector::field_of(&form, field);
             f.filter(|_| e.code == "invalid_input")
-                .and_then(|f| self.refused(&command, f, &value, commandbar::is_length(f)))
+                .and_then(|f| self.refused(&command, f, &value, length(f)))
                 .unwrap_or(e)
         })
     }

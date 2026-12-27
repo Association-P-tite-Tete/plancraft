@@ -62,3 +62,4 @@ energy-section-room = Chauffage
 energy-section-material = Isolation
 energy-section-opening = Isolation
 energy-section-air = Passage d'air
+energy-material-shared = Vaut pour tous les murs et planchers du projet faits de ce matériau.

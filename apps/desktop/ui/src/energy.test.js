@@ -242,6 +242,34 @@ describe("S24.20 : panneau Énergie", () => {
   });
 });
 
+describe("S24.20 : nombres saisis en anglais", () => {
+  const field = (name, over) => ({
+    name, kind: "number", value: 900, description: name, minimum: null, maximum: null, exclusive_minimum: false, choices: [], editable: true, ...over,
+  });
+  it("une virgule et trois chiffres séparent les milliers ; un petit réglage refuse de deviner", async () => {
+    const b = backend();
+    setBackend(b);
+    const refused = [];
+    const form = {
+      object_id: "o", category: "opening", command: "door.update", id_field: "opening_id", advanced_hint: false, phase: null, sections: [],
+      fields: [field("width"), field("uw", { value: 1.3, maximum: 20 })],
+    };
+    const run = (p) => p.catch((e) => refused.push(e.message));
+    const { container } = render(Inspector, { form, lang: "en", t, run });
+    const type = async (name, value) => {
+      const el = container.querySelector(`[data-field="${name}"] input`);
+      await fireEvent.change(el, { target: { value } });
+      return el.value;
+    };
+    for (const v of ["1,200", "1,200.5", "0,035", "1,25", "Infinity"]) await type("width", v);
+    expect(await type("uw", "1,200")).toBe("1.3");
+    await type("uw", "1,3");
+    const sent = b.calls.filter(([c]) => c === "ui_set_property").map(([, a]) => [a.field, a.value]);
+    expect(sent).toEqual([["width", 1200], ["width", 1200.5], ["width", 0.035], ["width", 1.25], ["uw", 1.3]]);
+    expect(refused).toEqual(["inspector-number-unclear"]);
+  });
+});
+
 describe("S24.20 : sections de l'inspecteur", () => {
   const field = (name, kind, value = null) => ({
     name, kind, value, description: name, minimum: null, maximum: null, exclusive_minimum: false, choices: [], editable: true,

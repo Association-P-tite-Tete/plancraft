@@ -17374,7 +17374,7 @@ Schéma : [`commands/view.export.schema.json`](commands/view.export.schema.json)
 
 **session** : Cadre dans la vue tous les objets du niveau affiché.
 
-- En bref : entrée `{doc, view_id, object_ids?}` ; cadre les objets donnés (murs, pièces : S24.7 ; parcelle : S24.15 ; repères de désordre, avec 2 m autour : S24.19) ou tout le niveau affiché, avec 5 % de marge ; niveau vide : la parcelle, sinon cadre de 10 × 10 m autour de l'origine ; sortie `{view_id, bbox}`
+- En bref : entrée `{doc, view_id, object_ids?}` ; cadre les objets donnés (murs, pièces : S24.7 ; parcelle : S24.15 ; dalles et toitures : S24.20 ; repères de désordre : S24.19, ouvertures et fenêtres de toit : S24.20, avec 2 m autour) ou tout le niveau affiché, avec 5 % de marge ; niveau vide : la parcelle, sinon cadre de 10 × 10 m autour de l'origine ; sortie `{view_id, bbox}`
 - Erreurs : `doc_not_found`, `view_not_found`, `object_not_found`
 - Story : S06.1
 

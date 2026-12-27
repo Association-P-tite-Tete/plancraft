@@ -491,6 +491,15 @@ impl Props {
         ]
     }
 
+    /// Valeurs saisies par l'appelant. Un débit déjà enregistré au-delà du maximum reste : le
+    /// reste de l'équipement doit pouvoir changer.
+    fn check_typed(&self, command: &str, kind: HvacKind) -> Result<(), CommandError> {
+        if self.airflow_m3h.is_some_and(|v| v > AIRFLOW_MAX) {
+            return Err(invalid(command, "/props/airflow_m3h"));
+        }
+        self.check(command, kind)
+    }
+
     /// Garde seulement les caractéristiques que le type admet.
     fn kept_for(&self, kind: HvacKind) -> Self {
         let ok = |p| entry(kind).props.contains(&p);
@@ -504,11 +513,7 @@ impl Props {
     fn check(&self, command: &str, kind: HvacKind) -> Result<(), CommandError> {
         for (prop, v, path) in self.fields() {
             if let Some(v) = v {
-                let max = match prop {
-                    Prop::AirflowM3h => AIRFLOW_MAX,
-                    _ => f64::MAX,
-                };
-                if !entry(kind).props.contains(&prop) || !(0.0..=max).contains(&v) {
+                if !entry(kind).props.contains(&prop) || !v.is_finite() || v < 0.0 {
                     return Err(invalid(command, path));
                 }
             }
@@ -792,6 +797,9 @@ impl Mutation<Workspace> for HvacPlace {
         ws: &mut Workspace,
     ) -> Result<Done<PlaceOutput>, CommandError> {
         check_given(Self::NAME, input.position, input.zone.as_deref())?;
+        if let Some(given) = &input.props {
+            given.check_typed(Self::NAME, input.kind)?;
+        }
         let fresh = ws.new_id();
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let id = input.equipment_id.unwrap_or(fresh);
@@ -914,7 +922,7 @@ impl Mutation<Workspace> for HvacUpdate {
                 airflow_m3h: new.airflow_m3h.flatten(),
                 volume_l: new.volume_l.flatten(),
             };
-            given.check(Self::NAME, kind)?;
+            given.check_typed(Self::NAME, kind)?;
             props.power_w = new.power_w.unwrap_or(props.power_w);
             props.airflow_m3h = new.airflow_m3h.unwrap_or(props.airflow_m3h);
             props.volume_l = new.volume_l.unwrap_or(props.volume_l);

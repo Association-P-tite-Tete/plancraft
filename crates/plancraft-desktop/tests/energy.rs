@@ -319,6 +319,11 @@ fn req05_materiau_d_une_dalle() {
     select(&mut d, &doc, &slab);
     let f = form(&mut d);
     let fields = f["fields"].as_array().unwrap();
+    d.execute(
+        "view.fit",
+        json!({ "doc": doc, "view_id": "plan", "object_ids": [slab] }),
+    )
+    .unwrap();
     let ty = fields.iter().find(|x| x["name"] == "floortype_id").unwrap();
     assert_eq!(ty["kind"], "choice");
     let wool = |d: &mut Desktop, id: &Value| {
@@ -345,6 +350,7 @@ fn req05_materiau_d_une_dalle() {
     let all = f["sections"].as_array().unwrap();
     let s = all.iter().find(|s| s["id"] == id.as_str()).unwrap();
     assert_eq!(s["fields"][0]["value"], 0.035);
+    assert_eq!(s["note"], "energy-material-shared");
     let e = d
         .set_property(&format!("{id}/lambda_w_mk"), json!(35))
         .unwrap_err();
@@ -379,6 +385,8 @@ fn req06_req07_menuiseries_et_portes() {
     );
     let free = place(&mut d, "opening.free.place", 2800.0, json!({}));
 
+    let fit = json!({ "doc": doc, "view_id": "plan", "object_ids": [window] });
+    d.execute("view.fit", fit).unwrap();
     select(&mut d, &doc, &window);
     let f = form(&mut d);
     let s = section(&f, "opening.set_thermal").unwrap();
@@ -409,7 +417,7 @@ fn req06_req07_menuiseries_et_portes() {
     assert_eq!(s["fields"][1]["value"], 10.0);
     // Vidé, le détalonnage s'efface ; 5 000 mm est une erreur d'unité.
     let e = d.set_property("opening.set_air_transfer/undercut_mm", json!(5000));
-    assert!(e.unwrap_err().message.contains("20"));
+    assert!(e.unwrap_err().message.contains("200"));
     d.set_property("opening.set_air_transfer/undercut_mm", Value::Null)
         .unwrap();
     let f = form(&mut d);
@@ -445,6 +453,14 @@ fn req06_fenetre_de_toit() {
         )
         .unwrap()["window_id"]
         .clone();
+    // REQ-11 : le panneau cadre la vue sur chacune de ses lignes.
+    for id in [&light, &roof] {
+        d.execute(
+            "view.fit",
+            json!({ "doc": doc, "view_id": "plan", "object_ids": [id] }),
+        )
+        .unwrap();
+    }
     select(&mut d, &doc, &light);
     d.set_property("opening.set_thermal/uw", json!(1.3))
         .unwrap();

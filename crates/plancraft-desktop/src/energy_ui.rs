@@ -218,6 +218,8 @@ impl Desktop {
                     command: s.command.to_owned(),
                     title: s.title,
                     name: s.name,
+                    // λ appartient au matériau, pas à la dalle ou au mur choisi.
+                    note: s.suffix.is_some().then_some("energy-material-shared"),
                     input,
                     fields,
                 })

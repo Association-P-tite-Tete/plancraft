@@ -62,6 +62,9 @@ pub struct Section {
     /// Nom montré après le titre (matériau d'une couche).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// Clé d'une phrase sous le titre : portée de la saisie.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<&'static str>,
     /// Entrée de la commande, sans le document ni la valeur modifiée.
     pub input: Map<String, Value>,
     pub fields: Vec<Field>,

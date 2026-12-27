@@ -62,3 +62,4 @@ energy-section-room = Heating
 energy-section-material = Insulation
 energy-section-opening = Insulation
 energy-section-air = Air transfer
+energy-material-shared = Applies to every wall and floor of the project made of this material.

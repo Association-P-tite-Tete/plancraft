@@ -65,7 +65,8 @@ export function thermalRows(report, check, names) {
       gaps: line?.gaps ?? [],
       reasons: line?.reasons ?? [],
       rule_ids: line?.rule_id ? [line.rule_id] : [],
-      missing: state === "missing" || (state === "gap" && x.thermal_data_missing) ? lacks(kind, x) : null,
+      // À côté d'un écart ou d'un motif d'examen, la donnée absente reste à dire.
+      missing: state === "missing" || (["gap", "review"].includes(state) && x.thermal_data_missing) ? lacks(kind, x) : null,
       state,
     });
   };

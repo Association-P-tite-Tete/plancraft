@@ -32,6 +32,11 @@
   }
 
   function commit(el, prefix, field, raw, reset) {
+    if (unclear(field, raw)) {
+      const example = String(raw).trim().replace(",", ".");
+      reset(field);
+      return run(Promise.reject(new Error(t("inspector-number-unclear", { value: String(raw).trim(), example }))));
+    }
     let value = raw;
     if (field.kind === "number") value = String(raw).trim() === "" ? null : decimal(raw);
     else if (field.kind === "integer") value = raw === "" ? null : parseInt(raw, 10);
@@ -62,10 +67,16 @@
   // Virgule ou point selon la langue de l'application. Un champ `type="number"` suit celle du
   // navigateur : en anglais, « 1,3 » y devient 13.
   let separator = $derived(lang ? new Intl.NumberFormat(lang).formatToParts(1.5).find((p) => p.type === "decimal").value : ".");
+  // En anglais, « 1,200 » est 1200 : une virgule et trois chiffres séparent les milliers.
+  const THOUSANDS = /^[-+]?[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/;
+  const grouped = (raw) => separator === "." && THOUSANDS.test(String(raw).replace(/\s/g, ""));
   const decimal = (raw) => {
-    const s = String(raw).replace(/\s/g, "").replace(",", ".");
-    return s === "" ? NaN : Number(s);
+    const s = String(raw).replace(/\s/g, "");
+    const n = Number(grouped(raw) ? s.replaceAll(",", "") : s.replace(",", "."));
+    return s === "" || !Number.isFinite(n) ? NaN : n;
   };
+  // Réglage qui n'atteint jamais 1000 (λ, Uw, Sw) : « 1,200 » peut y vouloir dire 1,2 ; à redire.
+  const unclear = (field, raw) => field.kind === "number" && field.maximum !== null && field.maximum < 1000 && grouped(raw);
 
   const choiceIndex = (field) =>
     field.choices.findIndex((c) => JSON.stringify(c.value) === JSON.stringify(field.value));
@@ -138,6 +149,7 @@
   {#each form.sections ?? [] as section (section.id)}
     <form data-command={section.command} data-section={section.id} onsubmit={(e) => e.preventDefault()}>
       <h3>{t(section.title)}{#if section.name}{" : "}{section.name}{/if}</h3>
+      {#if section.note}<p class="note" data-section-note>{t(section.note)}</p>{/if}
       {#each section.fields as field (field.name)}
         {@render control(field, section.command, `${section.id}/`)}
       {/each}
@@ -150,6 +162,7 @@
   .empty, .what { margin: 4px 10px; color: var(--muted); }
   .what { color: var(--ink); font-weight: 600; }
   .hint { margin: 4px 10px; color: var(--muted); font-size: 0.923rem; font-style: italic; }
+  .note { margin: 0; color: var(--muted); font-size: 0.923rem; }
   form { display: grid; gap: 6px; padding: 4px 10px 10px; }
   h3 { margin: 4px 0 0; font-size: 0.923rem; font-weight: 600; }
   .field { display: grid; grid-template-columns: 1fr 1.2fr; align-items: center; gap: 8px; }
