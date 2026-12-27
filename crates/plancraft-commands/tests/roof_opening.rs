@@ -236,6 +236,60 @@ fn pose_sur_le_grand_toit_de_l_exemple() {
     assert_eq!(a.error.unwrap().code, "roof_opening_overlap");
 }
 
+/// Double clic : le second clic au même point ne pose rien, où que le premier ait glissé, bord de
+/// l'emprise compris (la position d'une lucarne est sur le bord de la sienne).
+#[test]
+fn double_clic() {
+    let window = json!({"width_mm": 780, "height_mm": 980});
+    let mut group = window.clone();
+    group["columns"] = json!(2);
+    let cases = [
+        ("dormer.create", dormer("roof")),
+        ("dormer.create", dormer("wall")),
+        ("dormer.create", dormer("hanging")),
+        ("roof_window.place", window),
+        ("roof_window.place", group),
+    ];
+    for (command, params) in cases {
+        for x in [100.0, 700.0, 5000.0, 9950.0] {
+            for y in [50.0, 900.0, 2500.0, 3700.0, 4400.0] {
+                let mut t = T::new();
+                let a = t.aim([x, y], command, params.clone()).unwrap();
+                if a.error.is_some() {
+                    continue;
+                }
+                t.run(command, a.input);
+                let again = t.aim([x, y], command, params.clone()).unwrap();
+                let label = format!("{command} {params} {x} {y} : {:?}", again.input);
+                assert!(again.error.is_some(), "{label}");
+            }
+        }
+    }
+}
+
+/// Un grand groupe, dont le pas de recherche est élargi : refusé quand il est plus haut que le pan ou
+/// que le toit est chargé, posé à côté du point visé quand il tient.
+#[test]
+fn grand_groupe_de_fenetres() {
+    let mut t = T::new();
+    let group = |n: u32, height: u32| json!({"width_mm": 550, "height_mm": height, "columns": n, "rows": n, "gap_mm": 100});
+    let aim = |t: &T, at: [f64; 2], params: Value| t.aim(at, "roof_window.place", params).unwrap();
+    let a = aim(&t, [5000.0, 2500.0], group(10, 700));
+    assert_eq!(a.error.unwrap().code, "opening_out_of_plane");
+    let a = aim(&t, [300.0, 300.0], group(6, 550));
+    assert_eq!(a.error, None);
+    assert_ne!(a.input["position"], json!([300.0, 300.0]));
+    for x in 0..6 {
+        for y in [300.0, 2600.0] {
+            let at = [900.0 + 1600.0 * f64::from(x), y];
+            let a = t.aim(at, "dormer.create", dormer("roof")).unwrap();
+            t.run("dormer.create", a.input);
+        }
+    }
+    let a = aim(&t, [5000.0, 2500.0], group(6, 550));
+    assert_eq!(a.error.unwrap().code, "roof_opening_overlap");
+}
+
 /// Ticket 653 : deux ouvertures du toit ne se recouvrent pas, à la pose, au
 /// déplacement et à l'agrandissement ; se toucher est permis.
 #[test]

@@ -284,7 +284,7 @@ impl Pan {
 
     /// Emprise convexe entièrement sur le pan. Ses sommets ne suffisent pas : large, elle peut
     /// passer par-dessus le creux d'un pan en L ou en U.
-    fn holds(&self, ring: &[Point]) -> bool {
+    pub fn holds(&self, ring: &[Point]) -> bool {
         let mut r = ring.to_vec();
         if signed_area(&r) < 0.0 {
             r.reverse();
@@ -2370,31 +2370,67 @@ impl RoofGeometry {
     }
 }
 
-/// Géométries des fenêtres du groupe posé autour de `w.position` (S15.9), rang par rang depuis le
-/// bas ; `None` si l'une d'elles sort du pan. Une fenêtre seule est un groupe d'un élément.
-pub fn window_group(
-    w: &plancraft_model::RoofWindow,
-    pan: &Pan,
-    e: &OutlineEdge,
-) -> Option<Vec<WindowGeometry>> {
+/// Milieux des fenêtres du groupe posé autour de `w.position` (S15.9), rang par rang depuis le bas.
+fn group_centers(w: &plancraft_model::RoofWindow, pan: &Pan, e: &OutlineEdge) -> Vec<Point> {
     let Some(grid) = w.grid else {
-        return window(w, pan, e).map(|g| vec![g]);
+        return vec![w.position];
     };
     let (dir, inward) = e.frame();
     let cos = pan.slope_deg.to_radians().cos();
     // Rang de l'élément `k` sur `n`, compté depuis le milieu.
     let from_middle = |k: u32, n: u32| f64::from(k) - f64::from(n - 1) / 2.0;
-    let mut out = Vec::new();
-    for row in 0..grid.rows {
-        let u = from_middle(row, grid.rows) * (w.height + grid.gap) * cos;
-        for column in 0..grid.columns {
+    (0..grid.rows)
+        .flat_map(|row| (0..grid.columns).map(move |column| (row, column)))
+        .map(|(row, column)| {
+            let u = from_middle(row, grid.rows) * (w.height + grid.gap) * cos;
             let s = from_middle(column, grid.columns) * (w.width + grid.gap);
-            let mut one = w.clone();
-            one.position = [0, 1].map(|k| w.position[k] + dir[k] * s + inward[k] * u);
-            out.push(window(&one, pan, e)?);
-        }
-    }
-    Some(out)
+            [0, 1].map(|k| w.position[k] + dir[k] * s + inward[k] * u)
+        })
+        .collect()
+}
+
+/// Emprise en plan d'une fenêtre seule, son milieu en `at`.
+fn window_footprint(
+    w: &plancraft_model::RoofWindow,
+    at: Point,
+    pan: &Pan,
+    e: &OutlineEdge,
+) -> Vec<Point> {
+    let (dir, inward) = e.frame();
+    let cos = pan.slope_deg.to_radians().cos();
+    let (hw, hd) = (w.width / 2.0, w.height * cos / 2.0);
+    let corner = |s: f64, u: f64| [0, 1].map(|k| at[k] + dir[k] * s + inward[k] * u);
+    vec![
+        corner(-hw, -hd),
+        corner(hw, -hd),
+        corner(hw, hd),
+        corner(-hw, hd),
+    ]
+}
+
+/// Emprises des fenêtres du groupe, sans leur géométrie ni vérifier qu'elles tiennent sur le pan.
+pub fn window_footprints(
+    w: &plancraft_model::RoofWindow,
+    pan: &Pan,
+    e: &OutlineEdge,
+) -> Vec<Vec<Point>> {
+    let centers = group_centers(w, pan, e).into_iter();
+    centers.map(|q| window_footprint(w, q, pan, e)).collect()
+}
+
+/// Géométries des fenêtres du groupe posé autour de `w.position` (S15.9), rang par rang depuis le
+/// bas ; `None` si l'une d'elles sort du pan. Une fenêtre seule est un groupe d'un élément.
+pub(crate) fn window_group(
+    w: &plancraft_model::RoofWindow,
+    pan: &Pan,
+    e: &OutlineEdge,
+) -> Option<Vec<WindowGeometry>> {
+    let one = |position: Point| {
+        let mut one = w.clone();
+        one.position = position;
+        window(&one, pan, e)
+    };
+    group_centers(w, pan, e).into_iter().map(one).collect()
 }
 
 /// Fenêtre de toit calculée sur son pan ; `None` si elle déborde du pan
@@ -2402,14 +2438,13 @@ pub fn window_group(
 fn window(w: &plancraft_model::RoofWindow, pan: &Pan, e: &OutlineEdge) -> Option<WindowGeometry> {
     let (dir, inward) = e.frame();
     let cos = pan.slope_deg.to_radians().cos();
-    let (hw, hd) = (w.width / 2.0, w.height * cos / 2.0);
     let at = |s: f64, u: f64| {
         [
             w.position[0] + dir[0] * s + inward[0] * u,
             w.position[1] + dir[1] * s + inward[1] * u,
         ]
     };
-    let footprint = vec![at(-hw, -hd), at(hw, -hd), at(hw, hd), at(-hw, hd)];
+    let footprint = window_footprint(w, w.position, pan, e);
     if !pan.holds(&footprint) {
         return None;
     }

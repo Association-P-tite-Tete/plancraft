@@ -278,7 +278,8 @@ pub struct Aim {
 /// à blanc : l'aperçu a exactement les refus de la commande (REQ-06, REQ-07).
 ///
 /// Un objet qui ne tient pas juste au point visé glisse sur le pan jusqu'à la place libre la plus
-/// proche, tant que son emprise couvre encore ce point ; ses dimensions ne changent pas.
+/// proche, tant que son emprise couvre encore ce point ; ses dimensions ne changent pas. Un point
+/// déjà sur une lucarne ou une fenêtre, bord compris, ne fait rien glisser.
 pub fn aim(
     ws: &Workspace,
     doc: &str,
@@ -336,8 +337,11 @@ const DOES_NOT_FIT: &[&str] = &[
 
 /// Pas de la recherche d'une place voisine, en mm.
 const SLIDE_STEP: f64 = 50.0;
+/// Places essayées au plus, à chaque mouvement du pointeur : le pas s'élargit pour un grand groupe.
+const SLIDE_TRIES: f64 = 2500.0;
 
-/// Place libre la plus proche du point visé, à moins d'une emprise ; `None` s'il n'y en a pas.
+/// Place libre la plus proche du point visé, à moins d'une emprise ; `None` s'il n'y en a pas, ou si
+/// le point est déjà sur une lucarne ou une fenêtre (un double clic en poserait deux).
 fn slide(
     project: &Project,
     level_id: ProjectId,
@@ -348,7 +352,7 @@ fn slide(
     let li = project.levels.iter().position(|l| l.id == level_id)?;
     let level = &project.levels[li];
     let fresh = ProjectId::from_u128(0);
-    // Objet posé en un point : ses emprises, ou rien s'il sort du pan.
+    // Objet posé en un point : ses emprises, ou rien s'il est impossible.
     type Place<'a> = Box<dyn Fn([f64; 2]) -> Option<Vec<Vec<[f64; 2]>>> + 'a>;
     let pan_of = |plane: u32| g.pans.iter().find(|x| x.edge == plane as usize);
     let (place, along_only, width, height, plane): (Place, bool, f64, f64, u32) =
@@ -383,27 +387,32 @@ fn slide(
             });
             let (width, height) = (n * (w.width + gap) - gap, m * (w.height + gap) - gap);
             let plane = w.plane;
+            let base = roof::window_footprints(&w, pan, e);
             let place = move |at: [f64; 2]| {
-                let mut w = w.clone();
-                w.position = at;
-                let group = roof::window_group(&w, pan, e)?;
-                Some(group.into_iter().map(|x| x.footprint).collect())
+                let moved = |q: &[f64; 2]| [0, 1].map(|k| q[k] + at[k] - w.position[k]);
+                // Les coins du groupe d'abord : la plupart des places sont hors du pan.
+                let ends = [base.first(), base.last()].into_iter().flatten().flatten();
+                let inside = ends.into_iter().all(|q| pan.contains(moved(q)));
+                inside.then(|| base.iter().map(|o| o.iter().map(moved).collect()).collect())
             };
             (Box::new(place), false, width, height, plane)
         };
     let (dir, inward) = g.outline.get(plane as usize)?.frame();
     let aimed: [f64; 2] = serde_json::from_value(input["position"].clone()).ok()?;
+    let reach = [width / 2.0, if along_only { 0.0 } else { height }];
+    let tries: f64 = reach.iter().map(|r| 2.0 * r / SLIDE_STEP + 1.0).product();
+    let step = SLIDE_STEP * (tries / SLIDE_TRIES).sqrt().max(1.0);
     let steps = |reach: f64| {
-        let n = (reach / SLIDE_STEP).clamp(0.0, 200.0) as i32;
+        let n = (reach / step).floor() as i32;
         -n..=n
     };
-    let mut offsets: Vec<[f64; 2]> = steps(width / 2.0)
-        .flat_map(|s| steps(if along_only { 0.0 } else { height }).map(move |u| [s, u]))
-        .map(|k| k.map(|v| f64::from(v) * SLIDE_STEP))
+    let mut offsets: Vec<[f64; 2]> = steps(reach[0])
+        .flat_map(|s| steps(reach[1]).map(move |u| [s, u]))
+        .map(|k| k.map(|v| f64::from(v) * step))
         .collect();
     offsets.sort_by(|a, b| a[0].hypot(a[1]).total_cmp(&b[0].hypot(b[1])));
     // Le point visé reste dans le rectangle de l'emprise, mesuré dans le repère du pan.
-    let covers = |outlines: &[Vec<[f64; 2]>]| {
+    let covers = |outlines: &[&Vec<[f64; 2]>]| {
         let axis = if along_only {
             &[dir][..]
         } else {
@@ -412,20 +421,59 @@ fn slide(
         axis.iter().all(|a| {
             let at = outlines
                 .iter()
+                .copied()
                 .flatten()
                 .map(|q| (q[0] - aimed[0]) * a[0] + (q[1] - aimed[1]) * a[1]);
             let (lo, hi) = at.fold((f64::MAX, f64::MIN), |r, v| (r.0.min(v), r.1.max(v)));
             lo <= 1e-6 && hi >= -1e-6
         })
     };
+    // Percements déjà faits, par objet, avec leur rectangle.
+    let bounds = |o: &Vec<[f64; 2]>| plancraft_geom::bbox(o).unwrap_or_default();
+    let mut taken: Vec<(ProjectId, Vec<&Vec<[f64; 2]>>)> = Vec::new();
+    for (id, h) in g.holes() {
+        match taken.last_mut().filter(|x| x.0 == id) {
+            Some(x) => x.1.push(h),
+            None => taken.push((id, vec![h])),
+        }
+    }
+    let holes: Vec<_> = (taken.iter().flat_map(|x| &x.1))
+        .map(|h| (bounds(h), *h))
+        .collect();
     let free = |outlines: &[Vec<[f64; 2]>]| {
-        let mut taken = g.holes();
-        !taken.any(|(_, h)| outlines.iter().any(|o| roof::footprints_overlap(o, h)))
+        let all = plancraft_geom::bbox(outlines.iter().flatten()).unwrap_or_default();
+        let apart = |a: &[f64; 4], b: &[f64; 4]| {
+            a[0] >= b[2] || b[0] >= a[2] || a[1] >= b[3] || b[1] >= a[3]
+        };
+        let near = holes.iter().filter(|(b, _)| !apart(b, &all));
+        let near: Vec<_> = near.collect();
+        near.is_empty()
+            || !outlines.iter().any(|o| {
+                let own = bounds(o);
+                let mut hit = near.iter().filter(|(b, _)| !apart(b, &own));
+                hit.any(|(_, h)| roof::footprints_overlap(o, h))
+            })
+    };
+    // Contre la façade, seul compte ce qui prend la place de l'objet visé.
+    let here = along_only.then(|| place(aimed)).flatten();
+    let blocks = |own: &[&Vec<[f64; 2]>]| {
+        let hits = |o: &Vec<[f64; 2]>| own.iter().any(|h| roof::footprints_overlap(o, h));
+        !along_only || here.as_ref().is_some_and(|x| x.iter().any(hits))
+    };
+    if taken.iter().any(|(_, own)| covers(own) && blocks(own)) {
+        return None;
+    }
+    let pan = pan_of(plane)?;
+    // Du moins cher au plus cher : des milliers de places à chaque mouvement.
+    let fits = |o: &[Vec<[f64; 2]>]| {
+        covers(&o.iter().collect::<Vec<_>>())
+            && free(o)
+            && (command == "dormer.create" || o.iter().all(|x| pan.holds(x)))
     };
     offsets.into_iter().find_map(|[s, u]| {
         let at = [0, 1].map(|k| aimed[k] + dir[k] * s + inward[k] * u);
         let at = at.map(|v| (v * 100.0).round() / 100.0);
-        place(at).filter(|o| covers(o) && free(o)).map(|_| at)
+        place(at).filter(|o| fits(o)).map(|_| at)
     })
 }
 
