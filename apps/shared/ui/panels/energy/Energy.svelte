@@ -89,19 +89,17 @@
   const labelOf = (r) => [r.label && t(r.label), r.room, r.boundary && t(`energy-boundary-${dashed(r.boundary)}`)].filter(Boolean).join(" · ");
   const badge = (id) => t(doubtful.has(id) ? "energy-rule-unverified" : "energy-rule-verified");
 
-  // Le contrôle et sa règle passent à la ligne au lieu d'être coupés. Toutes les lignes ont la même
-  // hauteur, celle de la plus longue.
-  let rowHeight = $derived.by(() => {
+  // Le contrôle et sa règle passent à la ligne au lieu d'être coupés. Chaque ligne a la hauteur de
+  // son texte.
+  let heights = $derived.by(() => {
     const free = Math.max(width - 20, 280);
     const [label, state] = narrow ? [Math.max(free - 198, free / 4), free - 16] : [(free - 186) / 3, ((free - 186) * 2) / 3 - 16];
-    let lines = 1;
-    for (const r of rows) {
+    return rows.map((r) => {
       const rules = r.rule_ids.map((id) => `${id} ${badge(id)}`).join(" ");
       const text = `${tab === "thermal" ? says(r) : saysAir(r)} ${rules}`;
       const [a, b] = [textLines(labelOf(r), label), textLines(text, state)];
-      lines = Math.max(lines, narrow ? a + b : Math.max(a, b));
-    }
-    return lines * 16 + 10;
+      return (narrow ? a + b : Math.max(a, b)) * 16 + 10;
+    });
   });
 
   // Flèches, Début et Fin passent d'un onglet à l'autre (modèle « tabs » de l'ARIA).
@@ -185,7 +183,7 @@
     <div class="list">
       <!-- Une liste par onglet : la même garderait un instant les lignes de l'autre tableau. -->
       {#key tab}
-      <VirtualList total={rows.length} {rowHeight} {fetch}>
+      <VirtualList total={rows.length} {heights} {fetch}>
         {#snippet row(r)}
           <button type="button" class="grid {tab}" data-energy-row={r.id} title={t("energy-pick-hint")} onclick={() => pick(r)}>
             <span>{labelOf(r)}</span>

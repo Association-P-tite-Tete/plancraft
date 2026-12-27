@@ -50,6 +50,21 @@ async function notCut(page) {
   await page.locator("section.energy").evaluate((e) => (e.style.width = ""));
 }
 
+/** À 320 px, une ligne courte ne garde pas la hauteur de la plus longue : blanc sous le texte. */
+async function noBlank(page) {
+  await page.locator("section.energy").evaluate((e) => (e.style.width = "320px"));
+  const blanks = () =>
+    page.locator("section.energy").evaluate((e) =>
+      [...e.querySelectorAll("[data-energy-row]")].map((b) => {
+        const line = b.closest(".row").getBoundingClientRect();
+        const texts = [...b.querySelectorAll(":scope > span")].map((s) => s.getBoundingClientRect());
+        return Math.round(line.height - (Math.max(...texts.map((r) => r.bottom)) - Math.min(...texts.map((r) => r.top))));
+      }),
+    );
+  await expect.poll(async () => Math.max(...(await blanks())), { message: "blanc dans une ligne à 320 px" }).toBeLessThanOrEqual(48);
+  await page.locator("section.energy").evaluate((e) => (e.style.width = ""));
+}
+
 test("S24.20 : radiateur, bouche, Uw d'une fenêtre et panneau Énergie", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -116,6 +131,7 @@ test("S24.20 : radiateur, bouche, Uw d'une fenêtre et panneau Énergie", async 
   // Rien n'est coupé, quelle que soit la largeur du panneau, avec deux écarts sur une ligne.
   await twoGaps(page, wall_ids[0]);
   await notCut(page);
+  await noBlank(page);
 
   // REQ-11 : un clic choisit la pièce.
   await page.locator("[data-energy-tab=thermal]").click();
@@ -158,5 +174,6 @@ test("S24.20 : en anglais, « 1,3 » reste 1,3 et rien n'est coupé", async ({ b
   await expect(page.locator(`[data-energy-row="${opening_id}"] [data-energy-u]`)).toHaveText("1.30");
   await twoGaps(page, wall_ids[0]);
   await notCut(page);
+  await noBlank(page);
   await context.close();
 });
