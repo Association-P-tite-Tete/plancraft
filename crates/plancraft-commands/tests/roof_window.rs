@@ -501,6 +501,40 @@ fn s15_14_fenetre_balcon() {
     assert!(high > 800.0, "{high}");
 }
 
+/// #745 : en façade, chaque jour vitré a ses quatre traits, cadre et ouvrant déduits.
+#[test]
+fn facade_vitrages_entoures() {
+    for (extra, panes) in [
+        (json!({"operation": "fixed"}), 1),
+        (json!({"operation": "pivot"}), 1),
+        (json!({"operation": "top_hung"}), 1),
+        (json!({"operation": "glazed_roof", "columns": 3}), 3),
+        (json!({"operation": "balcony"}), 2),
+    ] {
+        let mut t = T::new();
+        t.place(extra.clone()).unwrap();
+        let facade = serde_json::from_value(json!({
+            "id": t.level().id, "name": "Sud", "kind": "facade", "azimuth": 180.0, "scale": 50
+        }))
+        .unwrap();
+        let d = plancraft_geom::elevation::drawing(t.project(), &facade, "fr").unwrap();
+        let z = |k: usize| t.geometry().windows[0].outline[k][2];
+        let (low, high) = (z(0).min(z(2)), z(0).max(z(2)));
+        // Traits entre le bas et le haut du châssis, hors du contour du cadre.
+        let inside = |q: [f64; 2]| q[1] > low + 25.0 && q[1] < high + 10.0;
+        let lines: Vec<_> = d
+            .lines
+            .iter()
+            .filter(|l| inside(l.a) && inside(l.b))
+            .map(|l| ((l.a[0] - l.b[0]).abs(), (l.a[1] - l.b[1]).abs()))
+            .collect();
+        let sides = lines.iter().filter(|(u, v)| *u < 1e-6 && *v > 100.0);
+        let rails = lines.iter().filter(|(u, v)| *v < 1e-6 && *u > 100.0);
+        assert_eq!(sides.count(), 2 * panes, "{extra} : {lines:?}");
+        assert_eq!(rails.count(), 2 * panes, "{extra} : {lines:?}");
+    }
+}
+
 /// S15.14/REQ-08 : un seul rang ; montants et angle refusés là où ils n'ont pas de sens.
 #[test]
 fn s15_14_refus() {

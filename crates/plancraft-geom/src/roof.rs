@@ -3374,11 +3374,12 @@ fn window(w: &plancraft_model::RoofWindow, pan: &Pan, e: &OutlineEdge) -> Option
         }
     };
     let glass = [-20.0 - WINDOW_GLASS, -20.0];
-    // Vitrages et ouvrants : étendue le long de l'égout et dans la pente, déplacement.
-    let pane = |s: [f64; 2], v: [f64; 2], turned: &dyn Fn(P3) -> P3| {
+    // Vitrages : étendue le long de l'égout et dans la pente, dessus de la pièce qui les tient et
+    // déplacement. Le trait suit le jour laissé par cette pièce, qui cache le bord de la vitre.
+    let pane = |s: [f64; 2], v: [f64; 2], top: f64, turned: &dyn Fn(P3) -> P3| {
         let sides = plumb_box([s, v, glass]);
         let sides = sides.map(|f| (WindowPart::Glass, f.map(turned).to_vec()));
-        let edges = ring_edges(&rect(s, v, glass[1]).map(plumb).map(turned));
+        let edges = ring_edges(&rect(s, v, top).map(turned));
         (sides.collect::<Vec<_>>(), edges)
     };
     let mut bays = 1;
@@ -3392,7 +3393,7 @@ fn window(w: &plancraft_model::RoofWindow, pan: &Pan, e: &OutlineEdge) -> Option
         let clear = (2.0 * ia - (n - 1.0) * mullion) / n;
         for k in 0..bays {
             let s = -ia + f64::from(k) * (clear + mullion);
-            let (f, e) = pane([s, s + clear], [-ih, ih], &p3);
+            let (f, e) = pane([s, s + clear], [-ih, ih], 20.0, &p3);
             faces.extend(f);
             edges.extend(e);
         }
@@ -3413,7 +3414,12 @@ fn window(w: &plancraft_model::RoofWindow, pan: &Pan, e: &OutlineEdge) -> Option
                 let b = plumb_box([x, y.map(|v| v + mid), z]);
                 faces.extend(b.map(|f| (WindowPart::Sash, f.map(turned).to_vec())));
             }
-            let (f, e) = pane([sash - ia, ia - sash], [v0 + sash, v1 - sash], &turned);
+            let (f, e) = pane(
+                [sash - ia, ia - sash],
+                [v0 + sash, v1 - sash],
+                15.0,
+                &turned,
+            );
             faces.extend(f);
             edges.extend(e);
             if so.abs() > 1e-9 {
