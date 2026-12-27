@@ -20,6 +20,8 @@ struct SimEnv {
     files: Mutex<BTreeMap<String, Vec<u8>>>,
     data: Mutex<BTreeMap<String, Vec<u8>>>,
     data_broken: AtomicBool,
+    /// Seules les clés qui finissent ainsi sont refusées.
+    refused: Mutex<Option<&'static str>>,
 }
 
 impl SimEnv {
@@ -76,7 +78,9 @@ impl Env for SimEnv {
         Ok(())
     }
     fn data_write(&self, key: &str, bytes: &[u8]) -> Result<(), IoError> {
-        if self.data_broken.load(Ordering::SeqCst) {
+        let refused = *self.refused.lock().unwrap();
+        if self.data_broken.load(Ordering::SeqCst) || refused.is_some_and(|end| key.ends_with(end))
+        {
             return Err(broken(key));
         }
         self.data
@@ -211,6 +215,83 @@ fn req01_arret_non_propre_et_recuperation_plus_recente() {
     assert_eq!(items[0]["name"], "Maison");
     assert_eq!(items[0]["path"], "maison.plancraft");
     assert_eq!(items[0]["newer_than_file"], true);
+}
+
+/// Fiches présentes dans le stockage.
+fn sheets(t: &T) -> usize {
+    let keys = t.env.data_keys();
+    keys.iter().filter(|k| k.starts_with("recoveries/")).count()
+}
+
+/// Arrêt entre la fiche et la récupération, écrites dans cet ordre : la fiche seule n'est pas
+/// proposée, et le démarrage suivant la retire.
+#[test]
+fn fiche_seule_ignoree_puis_retiree() {
+    let mut t = T::new();
+    begin_session(&mut t.ws);
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let doc = t.saved_project();
+    t.modify(&doc, 1);
+    t.env.advance(2000);
+    *t.env.refused.lock().unwrap() = Some("recovery.plancraft");
+    assert_eq!(t.tick()["written"], json!([]));
+    assert_eq!(sheets(&t), 1);
+    *t.env.refused.lock().unwrap() = None;
+    t.restart();
+    let list = |t: &mut T| t.run("recovery.list", json!({}))["items"].clone();
+    assert_eq!(list(&mut t), json!([]));
+    assert!(begin_session(&mut t.ws));
+    assert_eq!(sheets(&t), 0);
+    assert_eq!(list(&mut t), json!([]));
+    // Une fiche avec sa récupération reste.
+    crashed(&mut t);
+    begin_session(&mut t.ws);
+    assert_eq!(sheets(&t), 1);
+    assert_eq!(list(&mut t).as_array().unwrap().len(), 1);
+}
+
+/// Arrêt pendant une réécriture : nom et date proposés sont ceux de la récupération en place.
+#[test]
+fn fiche_neuve_et_recuperation_precedente() {
+    let mut t = T::new();
+    begin_session(&mut t.ws);
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let doc = t.saved_project();
+    t.modify(&doc, 1);
+    t.env.advance(2000);
+    assert_eq!(t.tick()["written"], json!([doc]));
+    let before = t.run("recovery.list", json!({}))["items"][0].clone();
+    t.modify(&doc, 2);
+    t.env.advance(2000);
+    *t.env.refused.lock().unwrap() = Some("recovery.plancraft");
+    assert_eq!(t.tick()["warnings"][0]["code"], "autosave_failed");
+    t.restart();
+    begin_session(&mut t.ws);
+    let items = t.run("recovery.list", json!({}))["items"].clone();
+    assert_eq!(items, json!([before]));
+    assert_eq!(items[0]["name"], "Maison");
+}
+
+/// Fiche refusée : l'échec est signalé, aucune récupération introuvable n'est laissée, et l'essai
+/// suivant écrit les deux.
+#[test]
+fn fiche_refusee_signalee_puis_reessayee() {
+    let mut t = T::new();
+    begin_session(&mut t.ws);
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let doc = t.saved_project();
+    t.modify(&doc, 1);
+    t.env.advance(2000);
+    *t.env.refused.lock().unwrap() = Some(".json");
+    let out = t.tick();
+    assert_eq!(out["written"], json!([]));
+    assert_eq!(out["warnings"][0]["code"], "autosave_failed");
+    let keys = t.env.data_keys();
+    assert!(!keys.iter().any(|k| k.ends_with("recovery.plancraft")));
+    *t.env.refused.lock().unwrap() = None;
+    assert_eq!(t.tick()["written"], json!([doc]));
+    let items = t.run("recovery.list", json!({}))["items"].clone();
+    assert_eq!(items.as_array().unwrap().len(), 1);
 }
 
 #[test]

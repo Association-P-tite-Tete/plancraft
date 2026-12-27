@@ -419,10 +419,11 @@ impl Snapshot {
             // Récupération que l'utilisateur n'a pas reprise : gardée comme archive datée.
             archive_recovery(env, id).map_err(|e| self.failed(e.path, e.detail))?;
         }
-        env.data_write(key, &bytes)
-            .map_err(|e| self.failed(e.path, e.detail))?;
-        crate::recovery::note_recovery(env, id, self.path.as_deref());
-        Ok(())
+        // La fiche d'abord : arrêté entre les deux, une fiche seule est ignorée, alors qu'une
+        // récupération sans fiche ne serait jamais proposée.
+        crate::recovery::note_recovery(env, id, self.path.as_deref())
+            .and_then(|()| env.data_write(key, &bytes))
+            .map_err(|e| self.failed(e.path, e.detail))
     }
 
     /// Note l'écriture dans le document. Enregistré ou fermé pendant ce temps, il n'a plus besoin

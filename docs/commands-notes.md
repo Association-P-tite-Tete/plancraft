@@ -300,7 +300,7 @@ Récupérations écrites par la sauvegarde automatique, proposées au démarrage
 
 ## recovery.list
 
-- En bref : entrée `{}` ; sortie `{items: [{project_id, name, path?, saved_at?, newer_than_file, unreadable?}], unclean_exit}` ; une fiche `recoveries/<project_id>.json` (chemin d'origine) accompagne chaque récupération ; `unclean_exit` : marque de session trouvée au démarrage ; lecture seule
+- En bref : entrée `{}` ; sortie `{items: [{project_id, name, path?, saved_at?, newer_than_file, unreadable?}], unclean_exit}` ; une fiche `recoveries/<project_id>.json` (chemin d'origine) accompagne chaque récupération, écrite avant elle ; sans récupération, elle est ignorée, puis retirée au démarrage ; `unclean_exit` : marque de session trouvée au démarrage ; lecture seule
 - Story : S25.10
 
 ## recovery.open
