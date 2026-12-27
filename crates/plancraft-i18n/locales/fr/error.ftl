@@ -289,3 +289,9 @@ error-rule-unverified = La règle « { $rule_id } » n'est pas vérifiée sur le
 error-lot-not-concerned = Le lot « { $lot_id } » n'est ni un logement ni un local professionnel : pas de surface privative.
 error-texture-too-large = Image trop grande pour une texture : { $width } × { $height } px, { $size } octets (au plus 4096 px de côté et 16 Mio).
 error-invalid-face = La face « { $face } » n'existe pas sur cet objet.
+
+# Raccourcis clavier (S25.3)
+error-action-not-found = L'action « { $action } » n'existe pas.
+error-shortcut-conflict = Le raccourci { $shortcut } sert déjà à « { $name } ».
+error-shortcut-reserved = Le raccourci { $shortcut } est réservé par le système ou par PlanCraft.
+error-shortcut-invalid = « { $shortcut } » ne peut pas servir de raccourci ici : une lettre seule pour un outil, F2 à F12, ou Ctrl (Cmd sur Mac) avec une lettre, un chiffre ou un signe.

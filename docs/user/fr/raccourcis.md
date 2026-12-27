@@ -62,4 +62,17 @@ Les gestes et les touches à connaître pour dessiner plus vite. Sur Mac, Cmd re
 Dans l'application de bureau seulement : Ctrl+N crée un projet, Ctrl+0 cadre tout le plan, Ctrl+Tab passe
 à la vue suivante. Ctrl+W ferme la vue affichée ; quand il ne reste que le plan, il ferme le projet.
 
+## Changer un raccourci
+
+1. Ouvrir **Préférences** (Ctrl+,), onglet **{{t:keymap-title}}**.
+2. Chercher l'outil ou l'entrée de menu, puis cliquer sur sa touche.
+3. Taper le nouveau raccourci. Il sert tout de suite, sans redémarrer.
+
+Échap garde le raccourci actuel, Suppr le retire. Un outil peut prendre une lettre seule ; un menu veut
+Ctrl, ou une touche F2 à F12. Si la touche sert déjà, le nom de l'action qui la tient s'affiche sous la
+ligne. La flèche à droite d'une ligne et **{{t:keymap-reset-all}}** reviennent aux raccourcis d'origine.
+
+**{{t:keymap-cheatsheet}}** écrit une page à imprimer, avec les raccourcis choisis. Elle est aussi dans
+le menu **{{t:menu-help}}** de l'application de bureau.
+
 Dessiner sans souris : voir [utiliser le clavier seul](demarrer.md#utiliser-le-clavier-seul).

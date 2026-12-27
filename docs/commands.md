@@ -84,6 +84,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Imports (`import.*`) | [`import.dxf`](#importdxf), [`import.ifc`](#importifc), [`import.ifc.restore`](#importifcrestore), [`import.model`](#importmodel), [`import.sh3d`](#importsh3d) |
 | Échanges (`io.*`) | [`io.dwg.convert`](#iodwgconvert), [`io.formats.list`](#ioformatslist) |
 | Issue (`issue.*`) | [`issue.create`](#issuecreate), [`issue.list`](#issuelist), [`issue.open`](#issueopen), [`issue.restore`](#issuerestore) |
+| Raccourcis clavier (`keymap.*`) | [`keymap.cheatsheet`](#keymapcheatsheet), [`keymap.get`](#keymapget), [`keymap.reset`](#keymapreset), [`keymap.set`](#keymapset) |
 | Cuisine (`kitchen.*`) | [`kitchen.appliance.delete`](#kitchenappliancedelete), [`kitchen.appliance.place`](#kitchenapplianceplace), [`kitchen.appliance.restore`](#kitchenappliancerestore), [`kitchen.backsplash.create`](#kitchenbacksplashcreate), [`kitchen.backsplash.delete`](#kitchenbacksplashdelete), [`kitchen.cabinet.delete`](#kitchencabinetdelete), [`kitchen.cabinet.place`](#kitchencabinetplace), [`kitchen.cabinet.update`](#kitchencabinetupdate), [`kitchen.check`](#kitchencheck), [`kitchen.cutout.add`](#kitchencutoutadd), [`kitchen.cutout.delete`](#kitchencutoutdelete), [`kitchen.elevations`](#kitchenelevations), [`kitchen.list`](#kitchenlist), [`kitchen.restore`](#kitchenrestore), [`kitchen.run.create`](#kitchenruncreate), [`kitchen.services.sync`](#kitchenservicessync), [`kitchen.worktop.create`](#kitchenworktopcreate), [`kitchen.worktop.delete`](#kitchenworktopdelete), [`kitchen.worktop.restore`](#kitchenworktoprestore), [`kitchen.worktop.update`](#kitchenworktopupdate) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
 | Legend (`legend.*`) | [`legend.create`](#legendcreate) |
@@ -6600,6 +6601,200 @@ Sortie de la commande :
 ```
 
 Schéma : [`commands/issue.restore.schema.json`](commands/issue.restore.schema.json)
+
+## Raccourcis clavier (`keymap.*`)
+
+Raccourcis des outils et des menus (S25.3). Les actions viennent des outils déclarés au registre
+(`tool:<outil>`, contexte `plan`) et de la table des menus de `keymap.rs` (`menu:<entrée>`, contexte
+`global`, qui gêne tous les autres). La vue 3D et les feuilles n'ont pas de raccourci à changer : elles
+n'ont pas de contexte. Un raccourci a une seule écriture : `M`, `F2`, `CmdOrCtrl+Shift+S` ; la touche
+est le caractère produit, pas sa place sur le clavier. Seule la surcharge est enregistrée, sous
+`keymap` dans `preferences/app.json`. À la lecture, les choix de l'utilisateur passent avant les
+raccourcis par défaut, et deux actions qui se gênent n'ont jamais la même touche. `keymap.set` et
+`keymap.reset` ne sont pas offertes aux agents MCP, comme `prefs.set`.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `keymap.cheatsheet` | read | Écrit l'aide-mémoire des raccourcis clavier en PDF A4, une rubrique par métier. |
+| `keymap.get` | read | Lit les raccourcis clavier des outils et des menus : raccourci par défaut et raccourci en vigueur de chaque action. |
+| `keymap.reset` | session | Remet les raccourcis clavier demandés, ou tous, à leur valeur par défaut. |
+| `keymap.set` | session | Donne un autre raccourci clavier à un outil ou à une entrée de menu, ou le retire ; un raccourci déjà pris ou réservé est refusé. |
+
+### `keymap.cheatsheet`
+
+**read** : Écrit l'aide-mémoire des raccourcis clavier en PDF A4, une rubrique par métier.
+
+- En bref : entrée `{path, language?, platform?}` ; sortie `{path, pages}` ; PDF A4 à deux colonnes, une rubrique par métier, puis les menus et les touches fixes ; `platform` : `mac` (Cmd) ou `other` (Ctrl), absent : la machine
+- Erreurs : `invalid_input` (langue non livrée), `write_failed`
+- Story : S25.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `language` | texte ou `null` | non | Langue des textes ; absente : celle de l'interface. |
+| `path` | texte | oui | Fichier `.pdf` écrit. |
+| `platform` | `mac`, `other` ou `null` | non | Clavier montré ; absent : celui de la machine. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `pages` | entier (min 0) | oui |  |
+| `path` | texte | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`, `write_failed`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command keymap.cheatsheet '{"language":"fr","path":"raccourcis.pdf","platform":"other"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "pages": 1,
+  "path": "raccourcis.pdf"
+}
+```
+
+Schéma : [`commands/keymap.cheatsheet.schema.json`](commands/keymap.cheatsheet.schema.json)
+
+### `keymap.get`
+
+**read** : Lit les raccourcis clavier des outils et des menus : raccourci par défaut et raccourci en vigueur de chaque action.
+
+- En bref : entrée `{actions?}` (absentes : toutes) ; sortie `{actions: [{id, context, label_key, group_key, default?, effective?}]}`, outils dans l'ordre du rail puis menus ; `effective` absent : aucun raccourci
+- Erreur : `action_not_found`
+- Story : S25.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `actions` | tableau de texte ou `null` | non | Actions voulues ; absentes : toutes. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `actions` | tableau de Action | oui | Outils dans l'ordre du rail, puis entrées de menu. |
+
+Erreurs : `action_not_found`, `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command keymap.get '{"actions":["tool:wall","menu:undo"]}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "actions": [
+    {
+      "context": "plan",
+      "default": "M",
+      "effective": "M",
+      "group_key": "trade-structure",
+      "id": "tool:wall",
+      "label_key": "tool-wall"
+    },
+    {
+      "context": "global",
+      "default": "CmdOrCtrl+Z",
+      "effective": "CmdOrCtrl+Z",
+      "group_key": "menu-edit",
+      "id": "menu:undo",
+      "label_key": "menu-edit-undo"
+    }
+  ]
+}
+```
+
+Schéma : [`commands/keymap.get.schema.json`](commands/keymap.get.schema.json)
+
+### `keymap.reset`
+
+**session** : Remet les raccourcis clavier demandés, ou tous, à leur valeur par défaut.
+
+- En bref : entrée `{actions?}` (absentes ou vides : toutes) ; sortie `{reset}`, les actions dont la surcharge a été retirée ; rien n'est retiré si la touche par défaut a été donnée à une autre action
+- Erreurs : `action_not_found`, `shortcut_conflict`, `storage_failed`
+- Story : S25.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `actions` | tableau de texte ou `null` | non | Actions à remettre à leur raccourci par défaut ; absentes ou vides : toutes. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `reset` | tableau de texte | oui | Actions dont la surcharge a été retirée. |
+
+Erreurs : `action_not_found`, `command_not_found`, `invalid_input`, `shortcut_conflict`, `storage_failed`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command keymap.reset '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "reset": []
+}
+```
+
+Schéma : [`commands/keymap.reset.schema.json`](commands/keymap.reset.schema.json)
+
+### `keymap.set`
+
+**session** : Donne un autre raccourci clavier à un outil ou à une entrée de menu, ou le retire ; un raccourci déjà pris ou réservé est refusé.
+
+- En bref : entrée `{action, shortcut}` ; sortie `{action, effective}` ; `null` retire le raccourci ; reprendre la valeur par défaut retire la surcharge ; un outil prend une lettre seule, un menu veut Ctrl (Cmd) ou une touche de fonction ; Alt est refusé, il compose des signes sur certains claviers
+- Erreurs : `action_not_found`, `invalid_input` (pas un raccourci, ou pas pour cette action), `shortcut_conflict` (`action` et `name` : l'action en place), `shortcut_reserved` (système, touches fixes de l'application), `storage_failed`
+- Story : S25.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `action` | texte | oui | Action : `tool:<outil>` ou `menu:<entrée>`, lue par `keymap.get`. |
+| `shortcut` | texte ou `null` | non | Nouveau raccourci (`M`, `F2`, `CmdOrCtrl+Shift+S`) ; `null` : l'action n'en a plus. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `action` | texte | oui |  |
+| `effective` | texte ou `null` | non | Raccourci en vigueur, dans sa forme unique ; `null` : aucun. |
+
+Erreurs : `action_not_found`, `command_not_found`, `invalid_input`, `shortcut_conflict`, `shortcut_reserved`, `storage_failed`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command keymap.set '{"action":"tool:wall","shortcut":"K"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "action": "tool:wall",
+  "effective": "K"
+}
+```
+
+Schéma : [`commands/keymap.set.schema.json`](commands/keymap.set.schema.json)
 
 ## Cuisine (`kitchen.*`)
 

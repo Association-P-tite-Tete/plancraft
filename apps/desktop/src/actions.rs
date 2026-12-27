@@ -76,6 +76,7 @@ pub fn run(app: &AppHandle, name: &str) {
             let r = s.desktop().help(None);
             report(app, r);
         }
+        "cheatsheet" => cheatsheet(app),
         "save" => save(app, |_| {}),
         "save_as" => save_as(app, |_| {}),
         // Ctrl+W : l'onglet de la vue ; le projet seulement s'il ne reste que le plan.
@@ -197,6 +198,32 @@ fn save(app: &AppHandle, done: impl FnOnce(bool) + Send + 'static) {
     let ok = r.is_ok();
     report(app, r);
     done(ok);
+}
+
+/// Aide-mémoire des raccourcis (S25.3) : le fichier est demandé, puis montré.
+fn cheatsheet(app: &AppHandle) {
+    let s = shell(app);
+    let app2 = app.clone();
+    app.dialog()
+        .file()
+        .add_filter("PDF", &["pdf"])
+        .set_file_name(format!("{}.pdf", s.t("keymap-cheatsheet-file")))
+        .save_file(move |path| {
+            let Some(mut p) = path.and_then(|p| p.into_path().ok()) else {
+                return;
+            };
+            if p.extension().is_none() {
+                p.set_extension("pdf");
+            }
+            let path = p.to_string_lossy().into_owned();
+            let r = shell(&app2)
+                .desktop()
+                .execute("keymap.cheatsheet", serde_json::json!({ "path": path }));
+            match r {
+                Ok(_) => open_external(&path),
+                Err(e) => show_error(&app2, &e),
+            }
+        });
 }
 
 fn save_as(app: &AppHandle, done: impl FnOnce(bool) + Send + 'static) {

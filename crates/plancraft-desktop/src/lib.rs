@@ -95,6 +95,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "gesture-",
     "prefs-",
     "home-",
+    "keymap-",
     "newproject-",
     "opening-hint-",
     "opening-handle-",
@@ -300,6 +301,16 @@ pub enum Pointer {
     Click([f64; 2]),
 }
 
+/// Raccourci d'une entrée de menu (S25.3).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct MenuShortcut {
+    /// Entrée de menu, sans préfixe.
+    pub action: String,
+    pub shortcut: String,
+    /// Choisi par l'utilisateur : le navigateur ne lui oppose pas ses propres raccourcis.
+    pub changed: bool,
+}
+
 /// Barre d'état.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Status {
@@ -337,6 +348,8 @@ pub struct Status {
     /// Rail des métiers et palettes, générés depuis les outils du registre et filtrés par le
     /// mode (S14.9).
     pub palette: Vec<palette::Trade>,
+    /// Raccourcis en vigueur des menus, pour les coquilles sans menu natif (S25.3).
+    pub shortcuts: Vec<MenuShortcut>,
     /// Barre de commande : outil actif, paramètres, commande (S14.10).
     pub command_bar: Option<commandbar::CommandBar>,
     /// Légende des phases et phase de la vue plan (S14.12) ; absente sans projet.
@@ -398,6 +411,8 @@ pub struct Desktop {
     press: Option<selection::Press>,
     /// Repère déplacé aux flèches, en mm (S14.14) ; absent quand la souris a la main.
     keyboard_cursor: Option<[f64; 2]>,
+    /// Raccourcis en vigueur (S25.3), relus après chaque changement des préférences.
+    keymap: Vec<plancraft_commands::keymap::Action>,
     /// Rectangle de sélection en cours (S24.17).
     marquee: Option<plancraft_render::selection_box::SelectionBox>,
     /// Contours de la sélection au début du glissement d'une poignée (S24.17/REQ-09).
@@ -563,6 +578,7 @@ impl Desktop {
         // Préférences relues avant d'afficher la fenêtre (S25.2/REQ-04, REQ-10).
         plancraft_commands::prefs::apply_startup(&mut workspace);
         let lang = plancraft_commands::language::current(&workspace);
+        let keymap = plancraft_commands::keymap::actions(&registry, &workspace);
         Self {
             registry: Arc::new(registry),
             workspace: Arc::new(Mutex::new(workspace)),
@@ -607,6 +623,7 @@ impl Desktop {
             press: None,
             marquee: None,
             keyboard_cursor: None,
+            keymap,
             ghost: Vec::new(),
             demolition: None,
             snap_suspended: false,
@@ -670,6 +687,7 @@ impl Desktop {
     /// sauvegarde automatique et langue appliquées (S25.2/REQ-04, REQ-12).
     pub fn apply_preferences(&mut self) {
         plancraft_commands::prefs::apply_startup(&mut self.ws());
+        self.sync_keymap();
         self.sync_language();
     }
 
@@ -750,7 +768,40 @@ impl Desktop {
         if matches!(name, "app.language.set" | "prefs.set" | "prefs.reset") && result.is_ok() {
             self.sync_language();
         }
+        // Raccourcis à chaud : palette, clavier et menus (S25.3/REQ-07).
+        if matches!(name, "keymap.set" | "keymap.reset") && result.is_ok() {
+            self.sync_keymap();
+        }
         result.map_err(|e| self.error(&e))
+    }
+
+    fn sync_keymap(&mut self) {
+        let keymap = plancraft_commands::keymap::actions(&self.registry, &self.ws());
+        self.keymap = keymap;
+    }
+
+    /// Raccourci en vigueur de l'entrée de menu `action` (S25.3).
+    pub fn menu_shortcut(&self, action: &str) -> Option<&str> {
+        self.keymap
+            .iter()
+            .find(|a| a.id.strip_prefix(plancraft_commands::keymap::MENU) == Some(action))
+            .and_then(|a| a.effective.as_deref())
+    }
+
+    fn menu_shortcuts(&self) -> Vec<MenuShortcut> {
+        self.keymap
+            .iter()
+            .filter_map(|a| {
+                Some(MenuShortcut {
+                    action: a
+                        .id
+                        .strip_prefix(plancraft_commands::keymap::MENU)?
+                        .to_owned(),
+                    shortcut: a.effective.clone()?,
+                    changed: a.effective != a.default,
+                })
+            })
+            .collect()
     }
 
     /// Accroches de l'outil en main, relues d'après ce qui est montré (S24.21/REQ-05).
@@ -3643,6 +3694,10 @@ impl Desktop {
             }
             return Ok(());
         }
+        // Raccourci à plusieurs touches (S25.3) : seul un outil peut l'avoir pris.
+        if keyboard::is_combo(key) {
+            return self.tool_shortcut(key).map(|_| ());
+        }
         if self.sheet_key(key) || self.walk_key(key)? {
             return Ok(());
         }
@@ -4623,7 +4678,8 @@ impl Desktop {
             history_applied: self.history_applied(),
             mode: self.mode().name(),
             tools: plancraft_commands::mode::profile(self.mode()).tools,
-            palette: palette::palette(&self.registry, self.mode(), &self.lang),
+            palette: palette::palette(&self.registry, &self.keymap, self.mode(), &self.lang),
+            shortcuts: self.menu_shortcuts(),
             theme: plancraft_commands::theme::current(&self.ws()).name(),
             command_bar,
             phases,

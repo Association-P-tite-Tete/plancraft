@@ -62,4 +62,17 @@ The gestures and keys to know to draw faster. On a Mac, Cmd replaces Ctrl.
 In the desktop application only: Ctrl+N creates a project, Ctrl+0 frames the whole plan, Ctrl+Tab goes to
 the next view. Ctrl+W closes the view on screen; once only the plan is left, it closes the project.
 
+## Change a shortcut
+
+1. Open **Preferences** (Ctrl+,), then the **{{t:keymap-title}}** tab.
+2. Search for the tool or the menu entry, then click its key.
+3. Type the new shortcut. It works at once, without a restart.
+
+Escape keeps the current shortcut, Delete removes it. A tool can take a single letter; a menu needs Ctrl,
+or a key from F2 to F12. If the key is already in use, the name of the action that holds it appears below
+the row. The arrow to the right of a row and **{{t:keymap-reset-all}}** go back to the original shortcuts.
+
+**{{t:keymap-cheatsheet}}** writes a page to print, with the shortcuts you chose. It is also in the
+**{{t:menu-help}}** menu of the desktop application.
+
 Drawing without a mouse: see [use the keyboard only](demarrer.md#use-the-keyboard-only).

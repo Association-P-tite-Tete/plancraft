@@ -241,6 +241,20 @@ pub fn store(ws: &Workspace, values: &Map<String, Value>) -> Result<(), CommandE
     write(ws, &all)
 }
 
+/// Range `value` sous une clé hors du schéma (raccourcis, S25.3) ; `None` la retire.
+pub(crate) fn store_raw(
+    ws: &Workspace,
+    key: &str,
+    value: Option<Value>,
+) -> Result<(), CommandError> {
+    let mut all = stored(ws);
+    match value {
+        Some(v) => all.insert(key.to_owned(), v),
+        None => all.remove(key),
+    };
+    write(ws, &all)
+}
+
 /// Toutes les préférences, valeurs par défaut comprises.
 fn all_values(ws: &Workspace) -> (Map<String, Value>, Vec<String>) {
     let stored = stored(ws);

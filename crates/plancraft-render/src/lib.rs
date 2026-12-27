@@ -30,6 +30,7 @@ pub mod hvac;
 pub mod index;
 pub mod interactive;
 pub mod iptc;
+pub mod keymap_pdf;
 pub mod kitchen;
 pub mod lot;
 mod marker_name;

@@ -92,6 +92,7 @@ pub mod io;
 pub mod issue;
 #[cfg(not(target_arch = "wasm32"))]
 mod keychain;
+pub mod keymap;
 pub mod kitchen;
 pub mod kitchen_services;
 pub mod language;

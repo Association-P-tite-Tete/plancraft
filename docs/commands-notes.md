@@ -3774,6 +3774,41 @@ lit les préférences sans régler le poste.
 - Erreurs : `invalid_input`, `storage_failed`
 - Story : S25.2
 
+# Domaine keymap : Raccourcis clavier
+
+Raccourcis des outils et des menus (S25.3). Les actions viennent des outils déclarés au registre
+(`tool:<outil>`, contexte `plan`) et de la table des menus de `keymap.rs` (`menu:<entrée>`, contexte
+`global`, qui gêne tous les autres). La vue 3D et les feuilles n'ont pas de raccourci à changer : elles
+n'ont pas de contexte. Un raccourci a une seule écriture : `M`, `F2`, `CmdOrCtrl+Shift+S` ; la touche
+est le caractère produit, pas sa place sur le clavier. Seule la surcharge est enregistrée, sous
+`keymap` dans `preferences/app.json`. À la lecture, les choix de l'utilisateur passent avant les
+raccourcis par défaut, et deux actions qui se gênent n'ont jamais la même touche. `keymap.set` et
+`keymap.reset` ne sont pas offertes aux agents MCP, comme `prefs.set`.
+
+## keymap.get
+
+- En bref : entrée `{actions?}` (absentes : toutes) ; sortie `{actions: [{id, context, label_key, group_key, default?, effective?}]}`, outils dans l'ordre du rail puis menus ; `effective` absent : aucun raccourci
+- Erreur : `action_not_found`
+- Story : S25.3
+
+## keymap.set
+
+- En bref : entrée `{action, shortcut}` ; sortie `{action, effective}` ; `null` retire le raccourci ; reprendre la valeur par défaut retire la surcharge ; un outil prend une lettre seule, un menu veut Ctrl (Cmd) ou une touche de fonction ; Alt est refusé, il compose des signes sur certains claviers
+- Erreurs : `action_not_found`, `invalid_input` (pas un raccourci, ou pas pour cette action), `shortcut_conflict` (`action` et `name` : l'action en place), `shortcut_reserved` (système, touches fixes de l'application), `storage_failed`
+- Story : S25.3
+
+## keymap.reset
+
+- En bref : entrée `{actions?}` (absentes ou vides : toutes) ; sortie `{reset}`, les actions dont la surcharge a été retirée ; rien n'est retiré si la touche par défaut a été donnée à une autre action
+- Erreurs : `action_not_found`, `shortcut_conflict`, `storage_failed`
+- Story : S25.3
+
+## keymap.cheatsheet
+
+- En bref : entrée `{path, language?, platform?}` ; sortie `{path, pages}` ; PDF A4 à deux colonnes, une rubrique par métier, puis les menus et les touches fixes ; `platform` : `mac` (Cmd) ou `other` (Ctrl), absent : la machine
+- Erreurs : `invalid_input` (langue non livrée), `write_failed`
+- Story : S25.3
+
 # Domaine recent : Projets récents
 
 Projets récents du poste (S25.1), rangés dans `preferences/recent.json` du stockage de

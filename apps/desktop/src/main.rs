@@ -135,12 +135,17 @@ impl Shell {
             *shown = lang;
         }
         *self.strings.lock().unwrap_or_else(|e| e.into_inner()) = strings;
+        self.rebuild_menu();
+        self.refresh();
+    }
+
+    /// Menus refaits : langue ou raccourci changé (S25.3/REQ-07).
+    fn rebuild_menu(&self) {
         if let Some(app) = self.app.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
             if let Ok(menu) = menu::build(app, self) {
                 let _ = app.set_menu(menu);
             }
         }
-        self.refresh();
     }
 
     /// Redessine la vue et prévient les panneaux. Le bandeau de proposition (S14.13) apparaît,
@@ -430,6 +435,9 @@ fn ui_call(
             d.writes(&command),
         )
     };
+    if command.starts_with("keymap.") && writes && out.is_ok() {
+        shell.rebuild_menu();
+    }
     if writes {
         shell.refresh();
     }

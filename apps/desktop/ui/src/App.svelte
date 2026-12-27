@@ -249,6 +249,12 @@
         {t}
         onSet={(key, value) => run(api.setPref(key, value))}
         onReset={(keys) => run(api.resetPrefs(keys))}
+        keymap={{
+          get: () => api.call("keymap.get"),
+          set: (action, shortcut) => api.call("keymap.set", { action, shortcut }),
+          reset: (actions) => api.call("keymap.reset", { actions }),
+          cheatsheet: () => run(api.action("cheatsheet")),
+        }}
       />
     {:else}
       <Side {state} {t} {run} />

@@ -864,6 +864,7 @@ pub fn registry() -> Registry<Workspace> {
         .expect("export.anonymize_preview valide");
     reg.register_query(crate::carrez::CarrezCertificate)
         .expect("carrez.certificate valide");
+    crate::keymap_pdf::register(&mut reg).expect("keymap.cheatsheet valide");
     reg.register_query(crate::export::ViewExport::new(Adapter::Auto))
         .expect("view.export valide");
     #[cfg(not(target_arch = "wasm32"))]

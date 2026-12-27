@@ -75,6 +75,10 @@ impl Env for ExampleEnv {
     fn data_write(&self, _: &str, _: &[u8]) -> Result<(), crate::IoError> {
         Ok(())
     }
+    /// Un fichier demandé est accepté puis oublié, comme un réglage.
+    fn write_file_atomic(&self, _: &str, _: &[u8]) -> Result<(), crate::IoError> {
+        Ok(())
+    }
 }
 
 /// Assistant des exemples (S14.13) : sans fournisseur, il répond par la question de l'exemple.

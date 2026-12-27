@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet les raccourcis clavier demandés, ou tous, à leur valeur par défaut.",
+  "errors": [
+    "action_not_found",
+    "command_not_found",
+    "invalid_input",
+    "shortcut_conflict",
+    "storage_failed"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "actions": {
+        "default": null,
+        "description": "Actions à remettre à leur raccourci par défaut ; absentes ou vides : toutes.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "title": "ResetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "reset": {
+        "description": "Actions dont la surcharge a été retirée.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "reset"
+    ],
+    "title": "ResetOutput",
+    "type": "object"
+  },
+  "title": "keymap.reset"
+}

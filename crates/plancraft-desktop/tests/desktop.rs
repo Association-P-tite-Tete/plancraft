@@ -587,9 +587,11 @@ fn s14_9_rail_et_palette() {
 fn s14_9_palette_de_l_interface_a_jour() {
     use plancraft_commands::mode::Mode;
     let reg = plancraft_render::command::registry();
+    let ws = plancraft_commands::Workspace::new(Arc::new(SystemEnv::default()));
+    let keymap = plancraft_commands::keymap::actions(&reg, &ws);
     let got = serde_json::to_string_pretty(&json!({
-        "advanced": plancraft_desktop::palette::palette(&reg, Mode::Advanced, "fr"),
-        "simple": plancraft_desktop::palette::palette(&reg, Mode::Simple, "fr"),
+        "advanced": plancraft_desktop::palette::palette(&reg, &keymap, Mode::Advanced, "fr"),
+        "simple": plancraft_desktop::palette::palette(&reg, &keymap, Mode::Simple, "fr"),
     }))
     .unwrap()
         + "\n";

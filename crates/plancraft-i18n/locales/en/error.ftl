@@ -289,3 +289,9 @@ error-rule-unverified = Rule "{ $rule_id }" is not verified against the official
 error-lot-not-concerned = Unit "{ $lot_id }" is neither a dwelling nor professional premises: no private floor area.
 error-texture-too-large = Image too large for a texture: { $width } × { $height } px, { $size } bytes (at most 4096 px per side and 16 MiB).
 error-invalid-face = Face “{ $face }” does not exist on this object.
+
+# Keyboard shortcuts (S25.3)
+error-action-not-found = The action "{ $action }" does not exist.
+error-shortcut-conflict = The shortcut { $shortcut } is already used by "{ $name }".
+error-shortcut-reserved = The shortcut { $shortcut } is reserved by the system or by PlanCraft.
+error-shortcut-invalid = "{ $shortcut }" cannot be a shortcut here: use a single letter for a tool, F2 to F12, or Ctrl (Cmd on Mac) with a letter, a digit or a sign.
