@@ -403,6 +403,7 @@ fn s03_1_migration_v2_vers_v3_preferences_et_murs() {
         openings: Vec::new(),
         niches: Vec::new(),
         shape: None,
+        contact: Default::default(),
     });
     let bytes = write_project(&p);
     let text = String::from_utf8(bytes.clone()).unwrap();
@@ -2658,6 +2659,7 @@ fn s03_7_murs_anciens_v64() {
             batter_left: 30.0,
             batter_right: 0.0,
         }),
+        contact: Default::default(),
     });
     let bytes = write_project(&p);
     assert_eq!(read_project(&bytes).unwrap(), p);
@@ -2996,4 +2998,32 @@ fn piece_d_une_elevation_v81() {
     assert_eq!(serde_json::to_value(&e).unwrap(), new);
     let v80 = json!({"levels": []});
     assert_eq!(plancraft_model::v80_to_v81(v80.clone()).unwrap(), v80);
+}
+
+/// #696 : contact d'un mur et isolant d'un faux plafond (format v82), relus à l'identique ; un
+/// fichier v81 n'a rien à réécrire, et sans eux rien de plus n'est écrit.
+#[test]
+fn t696_contact_et_isolant_v82() {
+    use plancraft_model::{DropCeiling, WallContact};
+    let old = json!({
+        "id": "01a24f84-4c00-7000-8000-000000000001", "height": 2400.0, "thickness": 50.0,
+        "polygon": [[[0.0, 0.0], [1000.0, 0.0], [1000.0, 1000.0]]],
+    });
+    let d: DropCeiling = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(d.insulation, 0.0);
+    assert_eq!(serde_json::to_value(&d).unwrap(), old);
+    let mut new = old;
+    new["insulation"] = json!(200.0);
+    let d: DropCeiling = serde_json::from_value(new.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&d).unwrap(), new);
+    for (c, name) in [
+        (WallContact::OpenAir, "open_air"),
+        (WallContact::HeatedBuilding, "heated_building"),
+        (WallContact::UnheatedBuilding, "unheated_building"),
+        (WallContact::Ground, "ground"),
+    ] {
+        assert_eq!(serde_json::to_value(c).unwrap(), json!(name));
+    }
+    let v81 = json!({"levels": []});
+    assert_eq!(plancraft_model::v81_to_v82(v81.clone()).unwrap(), v81);
 }

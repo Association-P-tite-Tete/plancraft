@@ -44,7 +44,17 @@
           },
           {
             "const": "unheated",
-            "description": "Pièce non chauffée.",
+            "description": "Pièce non chauffée, ou bâtiment voisin que `wall.update` dit non chauffé.",
+            "type": "string"
+          },
+          {
+            "const": "heated_building",
+            "description": "Bâtiment voisin que `wall.update` dit chauffé (mur mitoyen) : aucune perte, U absent.",
+            "type": "string"
+          },
+          {
+            "const": "ground",
+            "description": "Terre, dite par `wall.update` (mur enterré) : R des couches seul, U absent.",
             "type": "string"
           }
         ]
@@ -184,6 +194,14 @@
               }
             ],
             "description": "Ce qui borde la paroi du côté froid ; absent sur le sol."
+          },
+          "ceiling_id": {
+            "description": "Faux plafond isolé compté dans cette part (#696).",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "kind": {
             "$ref": "#/$defs/FloorKind"
@@ -345,7 +363,7 @@
             ]
           },
           "r_m2k_w": {
-            "description": "Résistance totale, résistances superficielles comprises.",
+            "description": "Résistance totale, résistances superficielles comprises ; absente, comme U, contre un\nbâtiment chauffé ou la terre.",
             "format": "double",
             "type": [
               "number",
@@ -536,7 +554,7 @@
         "type": "array"
       },
       "warnings": {
-        "description": "Toujours `thermal_indicative` (hors ponts thermiques), `thermal_surface_unverified` tant que\nles résistances superficielles fournies ne sont pas vérifiées ; `thermal_data_missing` (paroi\nou menuiserie sans donnée), `thermal_resistance_thickness` (une résistance donnée sans\népaisseur sert à plusieurs épaisseurs du même matériau), `thermal_room_open` (pièce que des\ndémolitions ouvrent, ou dont presque tous les murs ont disparu : comptée comme l'extérieur), `thermal_room_unclosed` (pièce\ndéjà ouverte dans le dessin : comptée avec son dernier contour).",
+        "description": "Toujours `thermal_indicative` (hors ponts thermiques), `thermal_surface_unverified` tant que\nles résistances superficielles fournies ne sont pas vérifiées ; `thermal_data_missing` (paroi\nou menuiserie sans donnée), `thermal_resistance_thickness` (une résistance donnée sans\népaisseur sert à plusieurs épaisseurs du même matériau), `thermal_room_open` (pièce que des\ndémolitions ouvrent, ou dont presque tous les murs ont disparu : comptée comme l'extérieur), `thermal_room_unclosed` (pièce\ndéjà ouverte dans le dessin : comptée avec son dernier contour), `thermal_ceilings_overlap` (deux faux plafonds isolés d'un\nniveau se recouvrent : un seul isolant y est compté).",
         "items": {
           "$ref": "#/$defs/Warning"
         },

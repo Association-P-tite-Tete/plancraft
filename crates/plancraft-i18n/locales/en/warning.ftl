@@ -52,6 +52,7 @@ warning-thermal-indicative = Indicative report: thermal bridges are not counted.
 warning-thermal-surface-unverified = The surface resistances included in R and U have not yet been checked against the official text.
 warning-thermal-room-open = Room “{ $name }” has lost walls, demolished or deleted: it is counted as outdoors. If it is kept, draw the walls that close it.
 warning-thermal-room-unclosed = Room “{ $name }” is not closed by walls: it is counted with its last outline. Close its walls for a correct report; if it no longer exists, delete it: this outline distorts the report.
+warning-thermal-ceilings-overlap = On level { $level }, two insulated suspended ceilings overlap: only one insulation is counted where they do.
 warning-thermal-resistance-thickness = The resistance of “{ $name }” is given without a thickness and is used for layers of different thicknesses: give the thickness, or give λ.
 warning-ventilation-usage-undefined = Rooms without a usage, not checked: { $rooms }. Choose their usage: the number of main rooms sets the required airflows.
 warning-ventilation-usage-undefined-lot = Unit { $lot }, rooms without a usage, not checked: { $rooms }. Choose their usage: the number of main rooms sets the required airflows.

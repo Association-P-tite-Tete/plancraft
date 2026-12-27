@@ -1621,6 +1621,12 @@
           "format": "uuid",
           "type": "string"
         },
+        "insulation": {
+          "description": "Épaisseur en mm d'isolant (laine minérale) posé sur le faux plafond (#696) ; 0 : aucun.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
         "polygon": {
           "description": "Contour couvert (anneaux remplis pair-impair), en mm dans le repère du niveau ; pour une\npièce, copie de son contour à la dernière modification.",
           "items": {
@@ -7739,6 +7745,10 @@
           "$ref": "#/$defs/WallCategory",
           "description": "Catégorie : mur (défaut) ou cloison (S03.3)."
         },
+        "contact": {
+          "$ref": "#/$defs/WallContact",
+          "description": "Ce que l'utilisateur dit de l'autre côté du mur, là où aucune pièce n'est dessinée (#696)."
+        },
         "end": {
           "description": "Fin de la ligne tracée `[x, y]`.",
           "items": {
@@ -7870,6 +7880,31 @@
         {
           "const": "partition",
           "description": "Cloison de distribution (plaques sur ossature).",
+          "type": "string"
+        }
+      ]
+    },
+    "WallContact": {
+      "description": "Ce qui touche un mur du côté où aucune pièce n'est dessinée (#696) : donné par l'utilisateur,\njamais déduit du dessin. Pour une partie d'un mur, couper le mur d'abord (`wall.split`).",
+      "oneOf": [
+        {
+          "const": "open_air",
+          "description": "L'air extérieur (défaut) : le mur est déperditif.",
+          "type": "string"
+        },
+        {
+          "const": "heated_building",
+          "description": "Un bâtiment voisin chauffé (mur mitoyen) : ni perte comptée, ni exigence contrôlée.",
+          "type": "string"
+        },
+        {
+          "const": "unheated_building",
+          "description": "Un bâtiment voisin non chauffé (garage, grange) : contrôlé comme sur un local non chauffé.",
+          "type": "string"
+        },
+        {
+          "const": "ground",
+          "description": "La terre (mur enterré) : résistance donnée sans U, laissé à l'examen du contrôle.",
           "type": "string"
         }
       ]

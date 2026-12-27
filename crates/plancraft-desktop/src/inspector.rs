@@ -347,6 +347,8 @@ pub fn settable(command: &str, field: &str, object: &Value) -> bool {
         // Adossé, le meuble prend l'orientation du mur.
         ("kitchen.cabinet.update", "rotation_deg") => object["wall"].is_null(),
         ("kitchen.worktop.update", "cabinet_ids") => false,
+        // Dans sa section, avec ce que le choix change au contrôle thermique (#696).
+        ("wall.update", "contact") => false,
         _ => true,
     }
 }
@@ -383,6 +385,13 @@ pub fn property_input(doc: &str, form: &Form, field: &str, value: Value) -> (Str
     if let Some((id, name)) = field.rsplit_once('/') {
         if let Some(s) = form.sections.iter().find(|s| s.id == id) {
             let mut input = s.input.clone();
+            // Un isolant de faux plafond vidé : plus d'isolant (`null` le laisserait inchangé).
+            let none = s.command == "dropceiling.update" && name == "insulation";
+            let value = if none && value.is_null() {
+                0.into()
+            } else {
+                value
+            };
             input.insert("doc".into(), doc.into());
             input.insert(name.to_owned(), value);
             return (s.command.clone(), Value::Object(input));

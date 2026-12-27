@@ -55,6 +55,9 @@ fn find_boxing(p: &Project, id: ProjectId) -> Option<(usize, usize)> {
         .find_map(|(li, l)| l.boxings.iter().position(|b| b.id == id).map(|k| (li, k)))
 }
 
+/// Isolant le plus épais sur un faux plafond, en mm.
+const MAX_INSULATION: f64 = 1000.0;
+
 /// Plafond porteur le plus bas sous le contour couvert, en mm.
 fn structural_min(p: &Project, level: &Level, d: &DropCeiling) -> f64 {
     polygon_of(level, d)
@@ -78,6 +81,9 @@ fn check_ceiling(
     if !pos(d.thickness) {
         return Err(invalid(command, "/thickness"));
     }
+    if !(0.0..=MAX_INSULATION).contains(&d.insulation) {
+        return Err(invalid(command, "/insulation"));
+    }
     if let Some(m) = &d.type_id {
         if !crate::material::exists(p, m) {
             return Err(invalid(command, "/type_id"));
@@ -88,10 +94,11 @@ fn check_ceiling(
         return Err(invalid(command, "/points"));
     }
     let s = structural_min(p, level, d);
-    if d.height + d.thickness > s + 1e-6 {
+    let depth = d.thickness + d.insulation;
+    if d.height + depth > s + 1e-6 {
         return Err(CommandError::new("above_structural_ceiling")
             .param("height", d.height)
-            .param("thickness", d.thickness)
+            .param("thickness", depth)
             .param("structural", s)
             .at("/height"));
     }
@@ -150,6 +157,11 @@ pub struct CreateInput {
     /// Matériau de la sous-face (défaut : plaque de plâtre).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub type_id: Option<String>,
+    /// Épaisseur en mm d'isolant (laine minérale) posé sur le faux plafond, au plus 1000 ; 0 :
+    /// aucun. Il compte dans le rapport et le contrôle thermiques.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 1000.0))]
+    pub insulation: Option<f64>,
     /// Identifiant imposé (rejeu) ; par défaut un nouveau.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ceiling_id: Option<ProjectId>,
@@ -223,6 +235,7 @@ impl Mutation<Workspace> for DropCeilingCreate {
             height: input.height,
             thickness: input.thickness.unwrap_or(DEFAULT_DROP_CEILING_THICKNESS),
             type_id: input.type_id,
+            insulation: input.insulation.unwrap_or(0.0),
         };
         check_ceiling(Self::NAME, p, &p.levels[li], &d)?;
         p.levels[li].drop_ceilings.push(d);
@@ -261,6 +274,11 @@ pub struct UpdateInput {
     pub thickness: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub type_id: Option<String>,
+    /// Épaisseur en mm d'isolant (laine minérale) posé sur le faux plafond, au plus 1000 ; 0 :
+    /// aucun. Il compte dans le rapport et le contrôle thermiques.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 1000.0))]
+    pub insulation: Option<f64>,
     /// Nouveau contour libre (détache le faux plafond de sa pièce).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub points: Option<Vec<[f64; 2]>>,
@@ -293,6 +311,7 @@ impl Mutation<Workspace> for DropCeilingUpdate {
         let mut d = before.clone();
         d.height = input.height.unwrap_or(d.height);
         d.thickness = input.thickness.unwrap_or(d.thickness);
+        d.insulation = input.insulation.unwrap_or(d.insulation);
         if input.type_id.is_some() {
             d.type_id = input.type_id;
         }
@@ -481,6 +500,8 @@ pub struct ListedCeiling {
     pub thickness: f64,
     /// Matériau de la sous-face.
     pub type_id: String,
+    /// Isolant posé dessus, en mm.
+    pub insulation: f64,
     /// Surface couverte en m².
     pub area_m2: f64,
     /// Plafond porteur le plus bas au-dessus, en mm.
@@ -530,6 +551,7 @@ impl Query<Workspace> for DropCeilingList {
                         .type_id
                         .clone()
                         .unwrap_or_else(|| DEFAULT_CEILING_MATERIAL.to_owned()),
+                    insulation: d.insulation,
                     structural_height: structural_min(p, l, d),
                 });
             }

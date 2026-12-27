@@ -1757,3 +1757,233 @@ fn annuler_et_retablir() {
         assert_eq!(t.ws.docs[&t.doc].project, after, "{command}");
     }
 }
+
+/// #696 : ce que l'utilisateur dit de l'autre côté d'un mur, là où aucune pièce n'est dessinée.
+#[test]
+fn mur_mitoyen_ou_enterre() {
+    let mut t = T::new();
+    t.insulate();
+    for (m, v) in [
+        ("concrete_block", json!({"r_m2k_w": 0.23})),
+        ("mineral_wool", json!({"lambda_w_mk": 0.035})),
+        ("plasterboard", json!({"lambda_w_mk": 0.25})),
+    ] {
+        let mut input = v;
+        input["material_id"] = json!(m);
+        t.run("material.set_thermal", input);
+    }
+    let bottom = t.bottom.clone();
+    let living = t.living.clone();
+    t.run(
+        "window.place",
+        json!({"wall_id": bottom, "offset": 500, "width": 1200, "height": 1350, "kind": "double"}),
+    );
+    let mut told = |contact: &str| {
+        t.run(
+            "wall.update",
+            json!({"wall_id": bottom, "contact": contact}),
+        );
+        let r = t.report();
+        let line = runs(&r, &bottom, &living)[0].clone();
+        assert_eq!(
+            r["windows"][0]["boundary"], "exterior",
+            "une fenêtre donne dehors"
+        );
+        assert_eq!(line["thermal_data_missing"], false);
+        assert_eq!(line["r_layers_m2k_w"], 3.71);
+        line
+    };
+    let out = told("open_air");
+    assert_eq!(out["boundary"], "exterior");
+    assert_eq!(out["r_m2k_w"], 3.88);
+    let out = told("heated_building");
+    assert_eq!(out["boundary"], "heated_building");
+    assert!(out["u_w_m2k"].is_null() && out["r_m2k_w"].is_null());
+    let out = told("ground");
+    assert_eq!(out["boundary"], "ground");
+    assert!(out["u_w_m2k"].is_null());
+    let out = told("unheated_building");
+    assert_eq!(out["boundary"], "unheated");
+    assert!(out["other_room_id"].is_null());
+    // Rse remplacée par Rsi : 3,71 + 0,13 + 0,13.
+    assert_eq!(out["r_m2k_w"], 3.97);
+    // Annuler remonte les choix un à un.
+    for want in ["ground", "heated_building", "exterior"] {
+        t.run("history.undo", json!({}));
+        let r = t.report();
+        assert_eq!(runs(&r, &bottom, &living)[0]["boundary"], want);
+    }
+}
+
+/// #696 : une pièce dessinée derrière le mur l'emporte sur ce qui est dit ; un mur coupé garde son
+/// contact des deux côtés, et deux murs qui diffèrent ne se réunissent pas.
+#[test]
+fn contact_piece_dessinee_et_coupe() {
+    let mut t = T::new();
+    let (kitchen, living) = (t.kitchen.clone(), t.living.clone());
+    let (partition, bottom) = (t.partition.clone(), t.bottom.clone());
+    t.run(
+        "room.set_heated",
+        json!({"room_ids": [kitchen], "heated": false}),
+    );
+    for w in [&partition, &bottom] {
+        t.run(
+            "wall.update",
+            json!({"wall_id": w, "contact": "heated_building"}),
+        );
+    }
+    let r = t.report();
+    assert_eq!(runs(&r, &partition, &living)[0]["boundary"], "unheated");
+    let other = t.run("wall.split", json!({"wall_id": bottom, "at": 1500}))["wall_ids"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|w| w.as_str().unwrap().to_owned())
+        .find(|w| *w != bottom)
+        .unwrap();
+    let r = t.report();
+    for w in [&bottom, &other] {
+        assert_eq!(runs(&r, w, &living)[0]["boundary"], "heated_building");
+    }
+    t.run(
+        "wall.update",
+        json!({"wall_id": other, "contact": "open_air"}),
+    );
+    let e = t
+        .exec("wall.join", json!({"wall_ids": [bottom, other]}))
+        .unwrap_err();
+    assert_eq!(e.code, "walls_differ");
+    let listed = t.run("wall.list", json!({}));
+    let contacts: Vec<&Value> = listed["walls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|w| &w["contact"])
+        .filter(|c| !c.is_null())
+        .collect();
+    assert!(!contacts.is_empty() && contacts.iter().all(|c| *c != "open_air"));
+}
+
+/// #696 : l'isolant d'un faux plafond compte là où il est, sous des combles comme sous un plancher
+/// bas ; ailleurs le plancher garde sa ligne.
+#[test]
+fn faux_plafond_isole() {
+    let mut t = T::new();
+    let (living, kitchen) = (t.living.clone(), t.kitchen.clone());
+    let l0 = t.ws.docs[&t.doc].project.levels[0].id.to_string();
+    t.run(
+        "material.set_thermal",
+        json!({"material_id": "mineral_wool", "lambda_w_mk": 0.04}),
+    );
+    // Sous une toiture que rien ne décrit : l'isolant se voit, la donnée manque encore.
+    let made = t.run(
+        "dropceiling.create",
+        json!({"level_id": l0, "points": [[0, 0], [2950, 0], [2950, 2000], [0, 2000]], "height": 2000, "insulation": 200}),
+    );
+    let ceiling = made["ceiling_id"].clone();
+    let lines = |r: &Value, room: &str, kind: &str| -> Vec<Value> {
+        let all = r["floors"].as_array().unwrap().iter();
+        all.filter(|f| f["room_id"] == room && f["kind"] == kind)
+            .cloned()
+            .collect()
+    };
+    let r = t.report();
+    let roof = lines(&r, &living, "roof");
+    assert_eq!(roof.len(), 2, "{roof:?}");
+    assert_eq!(roof[0]["ceiling_id"], ceiling);
+    assert_eq!(roof[0]["area_mm2"], 5.9e6);
+    assert_eq!(roof[0]["layers"][0]["r_m2k_w"], 5.0);
+    assert_eq!(roof[0]["thermal_data_missing"], true);
+    assert!(roof[1]["ceiling_id"].is_null());
+
+    // Des combles au-dessus, sans plancher dessiné : le faux plafond est toute la paroi.
+    let up = t.run(
+        "level.create",
+        json!({"name": "Combles", "kind": "attic", "elevation": 2700, "storey_height": 2700, "floor_thickness": 200}),
+    )["level_id"]
+        .clone();
+    t.run(
+        "wall.create",
+        json!({"level_id": up, "points": [[-100, -100], [5100, -100], [5100, 4100], [-100, 4100]], "closed": true, "thickness": 200}),
+    );
+    let slab = t.run("slab.list", json!({"level_id": up}))["slabs"][0]["slab_id"].clone();
+    let ty = t.run(
+        "floortype.create",
+        json!({"name": "Bois", "layers": [
+            {"material_id": "osb", "thickness": 20, "function": "structure", "load_bearing": true}
+        ]}),
+    )["floortype_id"]
+        .clone();
+    t.run("slab.update", json!({"slab_id": slab, "floortype_id": ty}));
+    t.run(
+        "material.set_thermal",
+        json!({"material_id": "osb", "lambda_w_mk": 0.2}),
+    );
+    let r = t.report();
+    let high = lines(&r, &living, "upper_floor");
+    assert_eq!(high.len(), 2, "{high:?}");
+    assert_eq!(high[0]["r_layers_m2k_w"], 5.1);
+    assert_eq!(high[1]["r_layers_m2k_w"], 0.1);
+    assert_eq!(high[0]["slab_id"], slab);
+
+    // Un second faux plafond isolé qui recouvre le premier : dit, et compté une seule fois.
+    let overlap = |r: &Value| {
+        let w = r["warnings"].as_array().unwrap();
+        w.iter().any(|w| w["code"] == "thermal_ceilings_overlap")
+    };
+    assert!(!overlap(&r));
+    t.run(
+        "dropceiling.create",
+        json!({"level_id": l0, "points": [[1000, 0], [2950, 0], [2950, 3000], [1000, 3000]], "height": 1700, "insulation": 100}),
+    );
+    let both = t.report();
+    assert!(overlap(&both));
+    let sum = |v: &[Value]| {
+        v.iter()
+            .map(|f| f["area_mm2"].as_f64().unwrap())
+            .sum::<f64>()
+    };
+    assert_eq!(sum(&lines(&both, &living, "upper_floor")), sum(&high));
+    t.run("history.undo", json!({}));
+
+    // Épaisseur changée puis annulée ; un isolant qui ne tient pas est refusé.
+    t.run(
+        "dropceiling.update",
+        json!({"ceiling_id": ceiling, "insulation": 0}),
+    );
+    assert_eq!(lines(&t.report(), &living, "upper_floor").len(), 1);
+    t.run("history.undo", json!({}));
+    let list = t.run("dropceiling.list", json!({}));
+    assert_eq!(list["ceilings"][0]["insulation"], 200.0);
+    let e = t
+        .exec(
+            "dropceiling.update",
+            json!({"ceiling_id": ceiling, "insulation": 900}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "above_structural_ceiling");
+    let e = t
+        .exec(
+            "dropceiling.update",
+            json!({"ceiling_id": ceiling, "insulation": -1}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+
+    // Plancher bas au-dessus d'une cave non chauffée : le faux plafond est celui de la cave.
+    t.run(
+        "room.set_heated",
+        json!({"room_ids": [living, kitchen], "heated": false}),
+    );
+    let room = t.run("room.list", json!({"level_id": up}))["rooms"][0]["room_id"].clone();
+    t.run(
+        "room.set_heated",
+        json!({"room_ids": [room], "heated": true}),
+    );
+    let r = t.report();
+    let low = lines(&r, room.as_str().unwrap(), "low_floor");
+    let with: Vec<&Value> = low.iter().filter(|f| f["ceiling_id"] == ceiling).collect();
+    assert_eq!(with.len(), 1, "{low:?}");
+    assert_eq!(with[0]["area_mm2"], 5.9e6);
+    assert_eq!(with[0]["r_layers_m2k_w"], 5.1);
+}

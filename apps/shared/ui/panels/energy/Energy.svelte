@@ -81,6 +81,8 @@
     if (r.reasons.length) {
       parts.push(t("energy-state-review", { reason: r.reasons.map((x) => t(`energy-reason-${dashed(x)}`)).join(" ; ") }));
     }
+    // Mitoyen d'un bâtiment chauffé : aucune exigence ne le vise.
+    if (r.state === "no_rule" && r.boundary === "heated_building") return t("energy-state-party-wall");
     return parts.join(" ") || (r.state === "none" ? "" : t(`energy-state-${dashed(r.state)}`));
   }
   const saysAir = (r) => (r.ok ? t("energy-state-ok") : r.gaps.map(gapText).join(" "));

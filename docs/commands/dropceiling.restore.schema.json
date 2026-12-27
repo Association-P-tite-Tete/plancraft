@@ -24,6 +24,12 @@
             "format": "uuid",
             "type": "string"
           },
+          "insulation": {
+            "description": "Épaisseur en mm d'isolant (laine minérale) posé sur le faux plafond (#696) ; 0 : aucun.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
           "polygon": {
             "description": "Contour couvert (anneaux remplis pair-impair), en mm dans le repère du niveau ; pour une\npièce, copie de son contour à la dernière modification.",
             "items": {

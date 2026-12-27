@@ -46,7 +46,7 @@ function lacks(kind, x) {
  */
 export function thermalRows(report, check, names) {
   const rows = [];
-  const add = (id, label, kind, x, u) => {
+  const add = (id, label, kind, x, u, pick = id) => {
     // Rapports lus de part et d'autre d'une modification : la ligne attend la relecture.
     const at = check?.lines?.[rows.length];
     const line = at?.object_id === id && at.room_id === x.room_id ? at : null;
@@ -55,7 +55,7 @@ export function thermalRows(report, check, names) {
     rows.push({
       key: `${rows.length}|${id}`,
       id,
-      pick: id,
+      pick,
       label,
       level_id: x.level_id,
       room: names[x.room_id] ?? "",
@@ -72,8 +72,9 @@ export function thermalRows(report, check, names) {
   };
   for (const w of report?.walls ?? []) add(w.wall_id, "energy-row-wall", "wall", w, w.u_w_m2k);
   for (const f of report?.floors ?? []) {
-    const id = f.slab_id ?? f.roof_id ?? f.room_id;
-    add(id, `energy-row-${dashed(f.kind)}`, f.kind === "roof" ? "roof" : "floor", f, f.u_w_m2k);
+    const id = f.slab_id ?? f.roof_id ?? f.ceiling_id ?? f.room_id;
+    // Un faux plafond ne se choisit pas dans la vue : sa pièce montre ses réglages.
+    add(id, `energy-row-${dashed(f.kind)}`, f.kind === "roof" ? "roof" : "floor", f, f.u_w_m2k, f.slab_id ?? f.roof_id ?? f.room_id);
   }
   for (const o of report?.windows ?? []) {
     add(o.opening_id, o.roof_id ? "energy-row-roof-window" : `opening-kind-${dashed(o.kind)}`, "window", o, o.uw);

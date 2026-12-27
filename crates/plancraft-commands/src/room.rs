@@ -311,6 +311,7 @@ fn boundaries(walls: &[Wall]) -> Vec<Wall> {
         .map(|w| Wall {
             openings: Vec::new(),
             niches: Vec::new(),
+            contact: Default::default(),
             ..w.clone()
         })
         .collect()
