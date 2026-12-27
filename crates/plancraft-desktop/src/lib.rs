@@ -957,6 +957,10 @@ impl Desktop {
         list["off_face"] = json!(self
             .project_of_doc(plancraft_commands::lining_pose::count)
             .unwrap_or_default());
+        // Ouvertures restées au-dessus de leur mur après le départ de leur lucarne.
+        list["above_wall"] = json!(self
+            .project_of_doc(plancraft_commands::roof_check::count_above_wall)
+            .unwrap_or_default());
         Ok(list)
     }
 

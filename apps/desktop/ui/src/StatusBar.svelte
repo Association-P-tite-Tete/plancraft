@@ -17,6 +17,8 @@
   }
   // Éléments restés dans un doublage : le panneau Conformité les liste et propose de les reposer.
   let offFace = $derived(state.levels?.off_face ?? 0);
+  // Ouvertures plus hautes que leur mur : même panneau.
+  let aboveWall = $derived(state.levels?.above_wall ?? 0);
   async function showChecks() {
     const slot = Object.entries(state.layout?.slots ?? {}).find(([, ids]) => ids.includes("checks"))?.[0];
     await api.call("ui.layout.set", slot ? activate(state.layout, slot, "checks") : open(state.layout, "checks", "right"));
@@ -43,6 +45,11 @@
 {#if offFace}
   <button type="button" class="alert" title={t("status-off-face-hint")} data-off-face-alert onclick={() => run(showChecks())}>
     {t("status-off-face", { count: offFace })}
+  </button>
+{/if}
+{#if aboveWall}
+  <button type="button" class="alert" title={t("status-above-wall-hint")} data-above-wall-alert onclick={() => run(showChecks())}>
+    {t("status-above-wall", { count: aboveWall })}
   </button>
 {/if}
 {#if s.phases?.banner}<strong class="banner" data-phase-banner>{t(s.phases.banner)}</strong>{/if}

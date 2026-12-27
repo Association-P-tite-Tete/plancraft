@@ -687,6 +687,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_query(LayerList)?;
     reg.register_mutation(ObjectSetLayer)?;
     reg.set_guard(guard);
+    reg.set_id_guard(crate::ids::guard);
     Ok(())
 }
 

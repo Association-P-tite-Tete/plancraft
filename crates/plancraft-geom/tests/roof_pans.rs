@@ -706,3 +706,91 @@ fn rien_par_dessus_le_creux_d_un_pan() {
         assert_eq!(g.dormers.len(), usize::from(fits), "lucarne {x} {y}");
     }
 }
+
+/// #717 : coupe à travers une fenêtre de toit : cadre et ouvrant pleins dans le percement, vitrage en
+/// trait fin, ouvrant tourné quand la fenêtre est ouverte.
+#[test]
+fn coupe_a_travers_une_fenetre_de_toit() {
+    use plancraft_geom::elevation::LineKind;
+    use plancraft_model::RoofWindowOperation::{Fixed, Pivot, TopHung};
+    let mut p = project(rect());
+    let mut r = roof(RoofShape::Gable);
+    r.windows = vec![RoofWindow {
+        id: id(400),
+        plane: 0,
+        position: [5000.0, 1500.0],
+        width: 780.0,
+        height: 980.0,
+        operation: Pivot,
+        open_deg: None,
+        grid: None,
+    }];
+    p.levels[0].roofs = vec![r];
+    // Coupe en travers du faîtage, ou d'un pignon à l'autre.
+    let cut = |p: &Project, line: [Point; 2]| {
+        let s = plancraft_model::Section {
+            id: id(500),
+            name: "AA".into(),
+            level_id: p.levels[0].id,
+            line: line.to_vec(),
+            look: plancraft_model::WallSide::Left,
+            depth: None,
+            scale: 50,
+        };
+        plancraft_geom::section::drawing(p, &s, &[], "fr").unwrap()
+    };
+    let across = [[5000.0, -1000.0], [5000.0, 9000.0]];
+    let area = |q: &[Point]| plancraft_geom::signed_area(q).abs();
+    let own = |d: &plancraft_geom::section::SectionDrawing| -> Vec<Vec<Point>> {
+        let mine = d.cuts.iter().filter(|c| c.object_id == id(400));
+        mine.map(|c| c.polygon.clone()).collect()
+    };
+    for (operation, open, pieces) in [
+        (Fixed, None, 2),
+        (Pivot, None, 4),
+        (Pivot, Some(30.0), 4),
+        (TopHung, Some(30.0), 4),
+    ] {
+        let w = &mut p.levels[0].roofs[0].windows[0];
+        (w.operation, w.open_deg) = (operation, open);
+        let d = cut(&p, across);
+        let polys = own(&d);
+        assert_eq!(polys.len(), pieces, "{operation:?} {open:?}");
+        // Cadre 45 × 80 mm, puis ouvrant 50 × 65 mm, tournés ou non.
+        let mut areas: Vec<f64> = polys.iter().map(|q| area(q)).collect();
+        areas.sort_by(f64::total_cmp);
+        let expected: &[f64] = if pieces == 2 {
+            &[3600.0, 3600.0]
+        } else {
+            &[3250.0, 3250.0, 3600.0, 3600.0]
+        };
+        for (a, b) in areas.iter().zip(expected) {
+            assert!((a - b).abs() < 0.1, "{areas:?}");
+        }
+        let lines = |kind| {
+            let mine = d.lines.iter().filter(move |l| l.object_id == Some(id(400)));
+            mine.filter(move |l| l.kind == kind).count()
+        };
+        // Le côté commun au cadre et à l'ouvrant fermé ne se trace qu'une fois.
+        assert!(lines(LineKind::Cut) >= 7 * pieces / 2);
+        assert!(lines(LineKind::Visible) >= 4);
+        // Ouverte : l'ouvrant sort du plan du toit.
+        let top = polys.iter().flatten().map(|q| q[1]).fold(0.0, f64::max);
+        let closed = 1500.0 + 490.0 * 35f64.to_radians().cos();
+        let roof = 2500.0 + 250.0 / 35f64.to_radians().cos() + closed * 35f64.to_radians().tan();
+        assert!((top < roof + 30.0) || open.is_some(), "{top} {roof}");
+    }
+    // Le long de l'égout : montants gauche et droit.
+    let w = &mut p.levels[0].roofs[0].windows[0];
+    (w.operation, w.open_deg) = (Fixed, None);
+    let d = cut(&p, [[-1000.0, 1500.0], [11000.0, 1500.0]]);
+    assert_eq!(own(&d).len(), 2);
+    // À côté de la fenêtre, ou arrêtée avant elle : rien.
+    assert!(own(&cut(&p, [[7000.0, -1000.0], [7000.0, 9000.0]])).is_empty());
+    assert!(own(&cut(&p, [[5000.0, 3000.0], [5000.0, 9000.0]])).is_empty());
+    // Arrêtée au milieu : seulement le bas du cadre.
+    assert_eq!(
+        own(&cut(&p, [[5000.0, -1000.0], [5000.0, 1500.0]])).len(),
+        1
+    );
+}
