@@ -16,7 +16,7 @@ const LAYERS_WITHOUT_ID: std::ops::RangeInclusive<u32> = 13..=64;
 
 /// Dernier témoin écrit avant que l'historique garde signalements, dates de copie et ressource
 /// des modèles importés.
-const BEFORE_EXACT: u32 = 77;
+const BEFORE_EXACT: u32 = 78;
 
 /// Écarts connus après avoir tout annulé, laissés par l'historique tel qu'il a été écrit.
 fn forgive_undone(version: u32, base: &mut Project, empty: &mut Project) {
