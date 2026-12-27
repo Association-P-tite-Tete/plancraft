@@ -23,8 +23,8 @@
 //! complexe mesurée à la verticale, `épaisseur / cos(pente)` (REQ-06). Longueurs en mm (INV-8).
 
 use plancraft_model::{
-    CeilingPlane, DormerKind, DormerPlacement, Level, Project, ProjectId, Roof, RoofEdgeKind,
-    RoofShape, RoofWindowOperation, Wall, WallCategory, WallSide,
+    CeilingPlane, DormerKind, DormerPlacement, Level, PedimentShape, Project, ProjectId, Roof,
+    RoofEdgeKind, RoofShape, RoofWindowOperation, Wall, WallCategory, WallSide,
 };
 
 use crate::roof_skeleton::{self as sk, ArcKind, SkelEdge};
@@ -470,8 +470,12 @@ pub struct DormerGeometry {
     pub faces: Vec<(DormerPart, Vec<P3>)>,
     /// Arêtes vraies des faces, sans les joints entre morceaux d'une façade percée.
     pub edges: Vec<[P3; 2]>,
+    /// Joints entre facettes d'une même surface, absents de `edges`.
+    pub joints: Vec<[P3; 2]>,
     /// Faîtage et arêtiers du toit de la lucarne.
     pub lines: Vec<(sk::ArcKind, [P3; 2])>,
+    /// Bord du toit qui déborde devant la façade, en plan ; vide sans débord.
+    pub overhang: Vec<Point>,
     /// Emprise en plan (convexe, trigonométrique).
     pub footprint: Vec<Point>,
     /// Percements du pan en plus de l'emprise, de l'égout au mur : une baie du mur traverse le pan
@@ -1542,21 +1546,106 @@ fn clip_above(poly: &[Point], bound: f64) -> Vec<Point> {
 /// Pente par défaut du toit d'une lucarne, en degrés.
 pub fn dormer_slope(kind: DormerKind, pan_slope: f64) -> f64 {
     match kind {
-        DormerKind::Gable | DormerKind::Hip => 45.0,
-        DormerKind::Shed => (pan_slope / 3.0).max(5.0),
+        DormerKind::Gable | DormerKind::Hip | DormerKind::HalfHip => 45.0,
+        DormerKind::Pediment => 30.0,
+        DormerKind::Shed | DormerKind::Trapezoid => (pan_slope / 3.0).max(5.0),
         DormerKind::Reverse => 15.0,
+        // Toit courbe, ou pente donnée par les dimensions.
+        DormerKind::Arched | DormerKind::Oculus | DormerKind::Vent => 0.0,
     }
+}
+
+/// Pente des joues d'une lucarne trapèze, en degrés (choix du projet).
+const CHEEK_SLOPE_DEG: f64 = 60.0;
+
+/// Débord par défaut d'une normande devant sa façade, en mm (S15.11/REQ-02).
+pub const FRONT_OVERHANG: f64 = 300.0;
+
+/// Hauteur du fronton au-dessus du toit qu'il cache, et son épaisseur, en mm (choix du projet).
+const PEDIMENT_RISE: f64 = 100.0;
+const PEDIMENT_DEPTH: f64 = 200.0;
+
+/// Ce que la joue inclinée d'une trapèze ajoute de chaque côté, au pied de la façade.
+fn cheek_spread(height: f64) -> f64 {
+    height / CHEEK_SLOPE_DEG.to_radians().tan()
+}
+
+/// Demi-largeur d'une lucarne au pied de sa façade.
+fn foot_half(d: &plancraft_model::Dormer) -> f64 {
+    d.width / 2.0
+        + match d.kind {
+            DormerKind::Trapezoid => cheek_spread(d.height),
+            DormerKind::Oculus => OCULUS_BAND,
+            _ => 0.0,
+        }
+}
+
+/// Largeur de la façade autour de la baie d'un œil-de-bœuf, en mm (choix du projet).
+const OCULUS_BAND: f64 = 100.0;
+
+/// Toit courbe d'une lucarne bombée ou d'un œil-de-bœuf : hauteur de sa naissance au-dessus du
+/// pied de la façade, et profil de droite à gauche au-dessus d'elle.
+fn vault(d: &plancraft_model::Dormer) -> (f64, Vec<Point>) {
+    let w = foot_half(d);
+    if d.kind == DormerKind::Oculus {
+        let h = d.height / 2.0 + OCULUS_BAND;
+        let mut arc = half_ellipse(w, h);
+        arc.push([-w, 0.0]);
+        (h, arc)
+    } else {
+        (d.height, arc_profile(w, d.rise.unwrap_or(d.width / 4.0)))
+    }
+}
+
+/// Demi-ellipse de demi-axes `a` et `b`, de droite à gauche, sans son dernier point : à moins de
+/// [`ARC_TOLERANCE`] de la courbe.
+fn half_ellipse(a: f64, b: f64) -> Vec<Point> {
+    let step = 2.0 * (1.0 - ARC_TOLERANCE / a.max(b)).clamp(-1.0, 1.0).acos();
+    let n = 2 * ((std::f64::consts::FRAC_PI_2 / step).ceil() as usize).clamp(3, 32);
+    (0..n)
+        .map(|k| {
+            let t = std::f64::consts::PI * k as f64 / n as f64;
+            [a * t.cos(), b * t.sin()]
+        })
+        .collect()
+}
+
+/// Demi-croupe d'une normande : hauteur de son bord bas au-dessus de l'égout de la lucarne, et
+/// débord devant la façade. Elle part à mi-hauteur du faîtage, plus haut quand le pan rejoint le
+/// faîtage avant elle.
+fn half_hip(d: &plancraft_model::Dormer, ta: f64, tb: f64) -> (f64, f64) {
+    let out = d.front_overhang.unwrap_or(FRONT_OVERHANG);
+    let r = d.width / 2.0 * tb;
+    let ridge = (d.height + r) / ta;
+    ((r / 2.0).max(r - tb * (0.9 * ridge + out)), out)
+}
+
+/// Écart au plus entre un arc et ses facettes, en mm.
+const ARC_TOLERANCE: f64 = 5.0;
+
+/// Arc de cercle de corde `2 w` et de flèche `rise`, de droite à gauche : points
+/// `[abscisse, hauteur au-dessus de la corde]`, à moins de [`ARC_TOLERANCE`] de l'arc.
+fn arc_profile(w: f64, rise: f64) -> Vec<Point> {
+    let radius = (w * w + rise * rise) / (2.0 * rise);
+    let half = 2.0 * (rise / w).atan();
+    let step = 2.0 * (1.0 - ARC_TOLERANCE / radius).clamp(-1.0, 1.0).acos();
+    // Pair : un point au sommet.
+    let n = 2 * ((half / step).ceil() as usize).clamp(3, 32);
+    (0..=n)
+        .map(|k| {
+            if k == 0 || k == n {
+                return [if k == 0 { w } else { -w }, 0.0];
+            }
+            let a = half * (1.0 - 2.0 * k as f64 / n as f64);
+            [radius * a.sin(), radius * a.cos() - (radius - rise)]
+        })
+        .collect()
 }
 
 /// Emprise d'une lucarne dans le repère du pan : `(s le long de l'égout, u vers le haut du
 /// pan)`, et profondeurs utiles ; `None` si le toit de la lucarne ne rejoint pas le pan.
-fn dormer_shape(
-    kind: DormerKind,
-    width: f64,
-    height: f64,
-    alpha: f64,
-    beta: f64,
-) -> Option<Vec<Point>> {
+fn dormer_shape(d: &plancraft_model::Dormer, alpha: f64, beta: f64) -> Option<Vec<Point>> {
+    let (kind, width, height) = (d.kind, d.width, d.height);
     let (ta, tb) = (alpha.to_radians().tan(), beta.to_radians().tan());
     let w = width / 2.0;
     Some(match kind {
@@ -1571,7 +1660,23 @@ fn dormer_shape(
             let d = height / (ta + tb);
             vec![[-w, 0.0], [w, 0.0], [w, d], [-w, d]]
         }
-        DormerKind::Gable => {
+        DormerKind::Arched | DormerKind::Oculus => {
+            let (spring, crest) = vault(d);
+            let w = foot_half(d);
+            let mut ring = vec![[-w, 0.0], [w, 0.0]];
+            ring.extend(crest.iter().map(|q| [q[0], (spring + q[1]) / ta]));
+            ring
+        }
+        DormerKind::Vent => vec![[-w, 0.0], [w, 0.0], [0.0, height / ta]],
+        DormerKind::Trapezoid => {
+            if ta - tb < 1e-6 {
+                return None;
+            }
+            let d = height / (ta - tb);
+            let foot = w + cheek_spread(height);
+            vec![[-foot, 0.0], [foot, 0.0], [w, d], [-w, d]]
+        }
+        DormerKind::Gable | DormerKind::HalfHip | DormerKind::Pediment => {
             let r = w * tb;
             let de = height / ta;
             let dr = (height + r) / ta;
@@ -1738,7 +1843,8 @@ fn pierce(
         let front =
             kind == DormerPart::Wall && f.iter().all(|q| depth_of([q[0], q[1]]).abs() < 1e-6);
         if !front {
-            g.edges.extend(ring_edges(&f));
+            let ring = ring_edges(&f).into_iter();
+            g.edges.extend(ring.filter(|x| !is_joint(&g.joints, x)));
             g.faces.push((kind, f));
             continue;
         }
@@ -1835,7 +1941,7 @@ fn pierce(
         .flatten()
         .map(|q| depth_of(*q))
         .fold(0.0, f64::min);
-    let w = d.width / 2.0;
+    let w = foot_half(d);
     let mut free = vec![[-w, w]];
     for b in bays.iter().filter(|b| b.below) {
         let back = b.depths[1].min(0.0);
@@ -1933,7 +2039,7 @@ fn aligned_walls<'a>(
     let v = [d.position[0] - e.a[0], d.position[1] - e.a[1]];
     let s = v[0] * dir[0] + v[1] * dir[1];
     let u = v[0] * inward[0] + v[1] * inward[1];
-    let half = d.width / 2.0;
+    let half = foot_half(d);
     let others = level.walls.iter().filter(|w| {
         w.id != main.id
             && along_eave(p, w, e).is_some_and(|(ends, f)| {
@@ -1975,7 +2081,7 @@ fn cross_eave(
         ]
     };
     let origin = local(e.a)[0];
-    let half = d.width / 2.0;
+    let half = foot_half(d);
     let (lo, hi) = (
         (origin + ends[0].min(ends[1])).max(-half),
         (origin + ends[0].max(ends[1])).min(half),
@@ -2021,6 +2127,7 @@ fn rise(
     let base = level.elevation + w.height;
     let foot = pan.top(d.position);
     let half = d.width / 2.0;
+    let spread = foot_half(d) - half;
     let at = |s: f64, u: f64| {
         [
             d.position[0] + dir[0] * s + inward[0] * u,
@@ -2047,10 +2154,52 @@ fn rise(
     let contour = |gap: f64| {
         let (h, z) = (half - gap, top - gap * tb.hypot(1.0));
         let mut ring = vec![[-h, base], [h, base]];
-        if d.kind == DormerKind::Gable {
-            ring.extend([[h, z + gap * tb], [0.0, z + half * tb], [-h, z + gap * tb]]);
-        } else {
-            ring.extend([[h, z], [-h, z]]);
+        match d.kind {
+            DormerKind::Gable | DormerKind::Pediment => {
+                ring.extend([[h, z + gap * tb], [0.0, z + half * tb], [-h, z + gap * tb]]);
+            }
+            DormerKind::HalfHip => {
+                ring.extend([[h, z + gap * tb], [0.0, z + half * tb], [-h, z + gap * tb]]);
+                // Sous la demi-croupe, à l'aplomb de la façade.
+                let (low, out) = half_hip(d, pan.slope_deg.to_radians().tan(), tb);
+                let flip = |r: &[Point]| r.iter().map(|q| [q[0], -q[1]]).collect::<Vec<_>>();
+                ring = flip(&clip_above(&flip(&ring), -(z + low + out * tb)));
+            }
+            DormerKind::Trapezoid => {
+                let f = h + spread;
+                ring = vec![
+                    [-f, base],
+                    [f, base],
+                    [f, foot],
+                    [h, z],
+                    [-h, z],
+                    [-f, foot],
+                ];
+            }
+            DormerKind::Shed | DormerKind::Reverse | DormerKind::Hip => {
+                ring.extend([[h, z], [-h, z]]);
+            }
+            DormerKind::Arched | DormerKind::Oculus => {
+                let (spring, crest) = vault(d);
+                let f = half + spread;
+                let mut whole = vec![[-f, base, 0.0], [f, base, 0.0]];
+                whole.extend(crest.iter().map(|q| [q[0], foot + spring + q[1], 0.0]));
+                // Chaque côté rentré de `gap`, sauf le bas.
+                let sides = ring_edges(&whole);
+                for [a, b] in &sides[1..] {
+                    let v = [b[0] - a[0], b[1] - a[1]];
+                    let len = v[0].hypot(v[1]);
+                    let inside = [-v[1] / len * gap, v[0] / len * gap];
+                    let on = |q: &P3| [q[0] + inside[0], q[1] + inside[1]];
+                    whole = clip_half(&whole, on(a), on(b), true);
+                }
+                ring = whole.iter().map(|q| [q[0], q[1]]).collect();
+            }
+            // L'ouverture reste libre : le mur s'arrête à son pied.
+            DormerKind::Vent => {
+                let z = (foot - gap).max(base + 1.0);
+                ring.extend([[h, z], [-h, z]]);
+            }
         }
         let mut ring: Vec<P3> = ring.iter().map(|q| [t_of(q[0]), q[1], 0.0]).collect();
         ring = clip_half(&ring, [0.0, 0.0], [0.0, 1.0], false);
@@ -2154,12 +2303,20 @@ fn ring_edges(ring: &[P3]) -> Vec<[P3; 2]> {
     (0..n).map(|k| [ring[k], ring[(k + 1) % n]]).collect()
 }
 
+/// Vrai si l'arête `x` est un joint entre deux facettes, dans un sens ou dans l'autre.
+fn is_joint(joints: &[[P3; 2]], x: &[P3; 2]) -> bool {
+    let same = |a: &P3, b: &P3| (0..3).all(|k| (a[k] - b[k]).abs() < 1e-6);
+    joints.iter().any(|j| {
+        (same(&j[0], &x[0]) && same(&j[1], &x[1])) || (same(&j[0], &x[1]) && same(&j[1], &x[0]))
+    })
+}
+
 /// Lucarne calculée sur son pan ; `None` si elle déborde du pan (`dormer_out_of_plane`).
 pub fn dormer(d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> Option<DormerGeometry> {
     let (dir, inward) = e.frame();
     let alpha = pan.slope_deg;
     let beta = d.slope_deg.unwrap_or_else(|| dormer_slope(d.kind, alpha));
-    let local = dormer_shape(d.kind, d.width, d.height, alpha, beta)?;
+    let local = dormer_shape(d, alpha, beta)?;
     let at = |s: f64, u: f64| {
         [
             d.position[0] + dir[0] * s + inward[0] * u,
@@ -2179,8 +2336,233 @@ pub fn dormer(d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> Option
     };
     let mut faces: Vec<(DormerPart, Vec<P3>)> = Vec::new();
     let mut lines: Vec<(sk::ArcKind, [P3; 2])> = Vec::new();
+    // Joints entre facettes d'une même surface courbe : pas des arêtes.
+    let mut joints: Vec<[P3; 2]> = Vec::new();
     let top = zf + h;
+    // Normales extérieures des faces qu'un corps convexe ne suffit pas à orienter.
+    let mut hints: Vec<(usize, P3)> = Vec::new();
+    let mut overhang: Vec<Point> = Vec::new();
     match d.kind {
+        DormerKind::Arched | DormerKind::Oculus => {
+            let (spring, crest) = vault(d);
+            let w = foot_half(d);
+            let spring_z = zf + spring;
+            let mut front = vec![p3(-w, 0.0, zf), p3(w, 0.0, zf)];
+            front.extend(crest.iter().map(|q| p3(q[0], 0.0, spring_z + q[1])));
+            hints.push((faces.len(), [-inward[0], -inward[1], 0.0]));
+            faces.push((DormerPart::Wall, front));
+            for s in [-w, w] {
+                hints.push((faces.len(), [dir[0] * s, dir[1] * s, 0.0]));
+                faces.push((
+                    DormerPart::Wall,
+                    vec![
+                        p3(s, 0.0, zf),
+                        p3(s, 0.0, spring_z),
+                        p3(s, spring / ta, spring_z),
+                    ],
+                ));
+            }
+            // Une bande par facette, de la façade au pan.
+            let back = |q: &Point| p3(q[0], (spring + q[1]) / ta, spring_z + q[1]);
+            for (k, x) in crest.windows(2).enumerate() {
+                let (a, b) = (&x[0], &x[1]);
+                let (s, z) = ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0);
+                hints.push((faces.len(), [dir[0] * s, dir[1] * s, z]));
+                let front = p3(a[0], 0.0, spring_z + a[1]);
+                faces.push((
+                    DormerPart::Roof,
+                    vec![front, p3(b[0], 0.0, spring_z + b[1]), back(b), back(a)],
+                ));
+                if k > 0 {
+                    joints.push([front, back(a)]);
+                }
+            }
+        }
+        DormerKind::Vent => {
+            let ridge = [p3(0.0, 0.0, top), p3(0.0, local[2][1], top)];
+            for s in [-w, w] {
+                hints.push((faces.len(), [0.0, 0.0, 1.0]));
+                faces.push((DormerPart::Roof, vec![p3(s, 0.0, zf), ridge[0], ridge[1]]));
+            }
+            lines.push((sk::ArcKind::Ridge, ridge));
+        }
+        DormerKind::HalfHip => {
+            let r = w * tb;
+            let (de, dr) = (local[2][1], local[3][1]);
+            let (low, out) = half_hip(d, ta, tb);
+            if out > 0.0 {
+                overhang = vec![at(-w, 0.0), at(-w, -out), at(w, -out), at(w, 0.0)];
+            }
+            // Bord bas de la demi-croupe et sommet, sur le faîtage.
+            let half = w - low / tb;
+            let apex = (r - low) / tb - out;
+            // La façade monte jusque sous la demi-croupe.
+            let cut = (low + out * tb).min(r);
+            let mut front = vec![p3(-w, 0.0, zf), p3(w, 0.0, zf), p3(w, 0.0, top)];
+            if cut < r - 1e-6 {
+                let s = w - cut / tb;
+                let edge = [p3(s, 0.0, top + cut), p3(-s, 0.0, top + cut)];
+                // Contre la sous-face de la demi-croupe, qui le cache.
+                joints.push(edge);
+                front.extend(edge);
+            } else {
+                front.push(p3(0.0, 0.0, top + r));
+            }
+            front.push(p3(-w, 0.0, top));
+            hints.push((faces.len(), [-inward[0], -inward[1], 0.0]));
+            faces.push((DormerPart::Wall, front));
+            let ridge = [p3(0.0, apex, top + r), p3(0.0, dr, top + r)];
+            for x in [-1.0, 1.0] {
+                let s = x * w;
+                faces.push((
+                    DormerPart::Wall,
+                    vec![p3(s, 0.0, zf), p3(s, 0.0, top), p3(s, de, top)],
+                ));
+                let corner = p3(x * half, -out, top + low);
+                hints.push((faces.len(), [0.0, 0.0, 1.0]));
+                faces.push((
+                    DormerPart::Roof,
+                    vec![p3(s, -out, top), corner, ridge[0], ridge[1], p3(s, de, top)],
+                ));
+                lines.push((sk::ArcKind::Hip, [corner, ridge[0]]));
+            }
+            hints.push((faces.len(), [0.0, 0.0, 1.0]));
+            faces.push((
+                DormerPart::Roof,
+                vec![
+                    p3(-half, -out, top + low),
+                    p3(half, -out, top + low),
+                    ridge[0],
+                ],
+            ));
+            lines.push((sk::ArcKind::Ridge, ridge));
+        }
+        DormerKind::Trapezoid => {
+            let (foot, dd) = (local[1][0], local[2][1]);
+            let zb = zf + dd * ta;
+            faces.push((
+                DormerPart::Wall,
+                vec![
+                    p3(-foot, 0.0, zf),
+                    p3(foot, 0.0, zf),
+                    p3(w, 0.0, top),
+                    p3(-w, 0.0, top),
+                ],
+            ));
+            for x in [-1.0, 1.0] {
+                faces.push((
+                    DormerPart::Roof,
+                    vec![
+                        p3(x * foot, 0.0, zf),
+                        p3(x * w, 0.0, top),
+                        p3(x * w, dd, zb),
+                    ],
+                ));
+                lines.push((sk::ArcKind::Hip, [p3(x * w, 0.0, top), p3(x * w, dd, zb)]));
+            }
+            faces.push((
+                DormerPart::Roof,
+                vec![
+                    p3(-w, 0.0, top),
+                    p3(w, 0.0, top),
+                    p3(w, dd, zb),
+                    p3(-w, dd, zb),
+                ],
+            ));
+        }
+        DormerKind::Pediment => {
+            let r = w * tb;
+            let (de, dr) = (local[2][1], local[3][1]);
+            let back = PEDIMENT_DEPTH.min(de / 2.0);
+            // Dessus du fronton, de droite à gauche, au-dessus de l'égout de la lucarne.
+            let crest: Vec<Point> = match d.pediment.unwrap_or_default() {
+                PedimentShape::Triangular => vec![[w, 0.0], [0.0, r], [-w, 0.0]],
+                PedimentShape::Segmental if r <= w => arc_profile(w, r),
+                // Versants à plus de 45° : un arc plus haut que le demi-cercle déborderait des
+                // côtés ; le demi-cercle est porté par deux montants, jusqu'au faîtage.
+                PedimentShape::Segmental => {
+                    let half = arc_profile(w, w).into_iter().map(|[s, z]| [s, z + r - w]);
+                    let mut crest = vec![[w, 0.0]];
+                    crest.extend(half);
+                    crest.push([-w, 0.0]);
+                    crest
+                }
+            }
+            .into_iter()
+            .map(|[s, z]| [s, top + PEDIMENT_RISE + z])
+            .collect();
+            let mut front = vec![p3(-w, 0.0, zf), p3(w, 0.0, zf)];
+            front.extend(crest.iter().map(|q| p3(q[0], 0.0, q[1])));
+            hints.push((faces.len(), [-inward[0], -inward[1], 0.0]));
+            faces.push((DormerPart::Wall, front));
+            // Dessus et dos du fronton, au-dessus des versants.
+            let under = |s: f64| top + r - s.abs() * tb;
+            for (k, x) in crest.windows(2).enumerate() {
+                let [a, b] = [x[0], x[1]];
+                let (ds, dz) = (b[0] - a[0], b[1] - a[1]);
+                hints.push((faces.len(), [dir[0] * dz, dir[1] * dz, -ds]));
+                faces.push((
+                    DormerPart::Wall,
+                    vec![
+                        p3(a[0], 0.0, a[1]),
+                        p3(b[0], 0.0, b[1]),
+                        p3(b[0], back, b[1]),
+                        p3(a[0], back, a[1]),
+                    ],
+                ));
+                if ds.abs() > 1e-9 {
+                    hints.push((faces.len(), [inward[0], inward[1], 0.0]));
+                    faces.push((
+                        DormerPart::Wall,
+                        vec![
+                            p3(a[0], back, under(a[0])),
+                            p3(a[0], back, a[1]),
+                            p3(b[0], back, b[1]),
+                            p3(b[0], back, under(b[0])),
+                        ],
+                    ));
+                }
+                if k > 0 {
+                    if d.pediment == Some(PedimentShape::Segmental) {
+                        joints.push([p3(a[0], 0.0, a[1]), p3(a[0], back, a[1])]);
+                    }
+                    joints.push([p3(a[0], back, under(a[0])), p3(a[0], back, a[1])]);
+                }
+            }
+            for s in [-w, w] {
+                let out = [dir[0] * s, dir[1] * s, 0.0];
+                hints.push((faces.len(), out));
+                faces.push((
+                    DormerPart::Wall,
+                    vec![p3(s, 0.0, zf), p3(s, 0.0, top), p3(s, de, top)],
+                ));
+                hints.push((faces.len(), out));
+                faces.push((
+                    DormerPart::Wall,
+                    vec![
+                        p3(s, 0.0, top),
+                        p3(s, 0.0, top + PEDIMENT_RISE),
+                        p3(s, back, top + PEDIMENT_RISE),
+                        p3(s, back, top),
+                    ],
+                ));
+                joints.push([p3(s, 0.0, top), p3(s, back, top)]);
+                hints.push((faces.len(), [0.0, 0.0, 1.0]));
+                faces.push((
+                    DormerPart::Roof,
+                    vec![
+                        p3(s, back, top),
+                        p3(0.0, back, top + r),
+                        p3(0.0, dr, top + r),
+                        p3(s, de, top),
+                    ],
+                ));
+            }
+            lines.push((
+                sk::ArcKind::Ridge,
+                [p3(0.0, back, top + r), p3(0.0, dr, top + r)],
+            ));
+        }
         DormerKind::Shed | DormerKind::Reverse => {
             let dd = local[2][1];
             let zb = zf + dd * ta;
@@ -2285,15 +2667,29 @@ pub fn dormer(d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> Option
         let q = at(s, -2.0);
         [q[0], q[1], z]
     };
-    faces.push((
-        DormerPart::Glass,
-        vec![
+    let glass = match d.kind {
+        DormerKind::Vent => None,
+        // Baie de l'œil-de-bœuf : l'ellipse entière.
+        DormerKind::Oculus => {
+            let mid = zf + OCULUS_BAND + h / 2.0;
+            let upper = half_ellipse(w, h / 2.0);
+            let half = |sign: f64| {
+                upper
+                    .iter()
+                    .map(move |q| (sign * q[0], mid + sign * q[1]))
+                    .collect::<Vec<_>>()
+            };
+            let ring = half(1.0).into_iter().chain(half(-1.0));
+            Some(ring.map(|(s, z)| g(s, z)).collect())
+        }
+        _ => Some(vec![
             g(-0.7 * w, zf + 0.15 * h),
             g(0.7 * w, zf + 0.15 * h),
             g(0.7 * w, zf + 0.9 * h),
             g(-0.7 * w, zf + 0.9 * h),
-        ],
-    ));
+        ]),
+    };
+    faces.extend(glass.map(|f| (DormerPart::Glass, f)));
     // Faces tournées vers l'extérieur (corps convexe) ; vitrage vers l'avant.
     let all: Vec<P3> = faces
         .iter()
@@ -2304,7 +2700,7 @@ pub fn dormer(d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> Option
         .iter()
         .fold([0.0; 3], |s, p| [s[0] + p[0], s[1] + p[1], s[2] + p[2]]);
     let c = c.map(|x| x / all.len().max(1) as f64);
-    for (kind, f) in &mut faces {
+    for (k, (kind, f)) in faces.iter_mut().enumerate() {
         let nv = newell(f);
         let fc = f
             .iter()
@@ -2312,6 +2708,8 @@ pub fn dormer(d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> Option
         let fc = fc.map(|x| x / f.len() as f64);
         let out = if *kind == DormerPart::Glass {
             [-inward[0], -inward[1], 0.0]
+        } else if let Some((_, out)) = hints.iter().find(|(i, _)| *i == k) {
+            *out
         } else {
             [fc[0] - c[0], fc[1] - c[1], fc[2] - c[2]]
         };
@@ -2327,9 +2725,15 @@ pub fn dormer(d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> Option
     Some(DormerGeometry {
         id: d.id,
         plane: d.plane as usize,
-        edges: faces.iter().flat_map(|(_, f)| ring_edges(f)).collect(),
+        edges: faces
+            .iter()
+            .flat_map(|(_, f)| ring_edges(f))
+            .filter(|x| !is_joint(&joints, x))
+            .collect(),
         faces,
+        joints,
         lines,
+        overhang,
         footprint,
         notches: Vec::new(),
         crossings: Vec::new(),

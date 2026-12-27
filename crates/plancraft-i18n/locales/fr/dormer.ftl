@@ -1,11 +1,17 @@
 # Catalogue français (langue source), domaine « dormer ». Format Fluent : clé = texte, variables { $nom }.
 
-dormer-create-summary = Crée une lucarne (jacobine, capucine, rampante ou chien-assis) qui perce un pan de toiture.
+dormer-create-summary = Crée une lucarne (jacobine, capucine, rampante, chien-assis, normande, trapèze, à fronton, bombée, œil-de-bœuf ou outeau) qui perce un pan de toiture.
 dormer-update-summary = Modifie une lucarne : pan, type, position, largeur, hauteur, pente de son toit.
 dormer-delete-summary = Supprime une lucarne ; le pan n'est plus percé.
 dormer-kind-gable = Jacobine
 dormer-kind-shed = Rampante
 dormer-kind-reverse = Chien-assis
+dormer-kind-half-hip = Normande
+dormer-kind-trapezoid = Trapèze
+dormer-kind-pediment = À fronton
+dormer-kind-arched = Bombée
+dormer-kind-oculus = Œil-de-bœuf
+dormer-kind-vent = Outeau
 dormer-kind-hip = Capucine
 dormer-placement-roof = Sur le toit
 dormer-placement-wall = À l'aplomb du mur

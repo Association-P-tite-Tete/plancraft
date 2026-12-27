@@ -569,11 +569,22 @@ fn mur_plus_haut_que_la_lucarne() {
     assert_eq!(walls_m2(&mut t), area);
 }
 
-/// S15.7 : toutes les formes pendantes tiennent leurs métrés à jour, se posent sur
+/// S15.7, S15.11, S15.12 : toutes les formes pendantes tiennent leurs métrés à jour, se posent sur
 /// une maison tournée, suivent leur baie et montent sur une façade en deux murs.
 #[test]
 fn toutes_les_formes_pendantes() {
-    let kinds = ["gable", "shed", "reverse", "hip"];
+    let kinds = [
+        "gable",
+        "shed",
+        "reverse",
+        "hip",
+        "half_hip",
+        "trapezoid",
+        "pediment",
+        "arched",
+        "oculus",
+        "vent",
+    ];
     for kind in kinds {
         let mut t = T::new();
         let bare = walls_m2(&mut t);

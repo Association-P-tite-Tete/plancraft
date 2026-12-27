@@ -2189,6 +2189,9 @@ fn s15_1_toitures_par_pans_v49() {
             slope_deg: None,
             placement: Default::default(),
             opening_id: None,
+            front_overhang: None,
+            pediment: None,
+            rise: None,
         }],
         windows: vec![RoofWindow {
             id: ProjectId::from_u128(203),

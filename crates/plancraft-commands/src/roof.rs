@@ -28,8 +28,8 @@ use plancraft_geom::roof_skeleton::ArcKind;
 use plancraft_geom::transform::Transform;
 use plancraft_geom::Point;
 use plancraft_model::{
-    CeilingPlane, Dormer, DormerKind, DormerPlacement, Level, Opening, OpeningKind, Project,
-    ProjectId, Roof, RoofEdge, RoofEdgeKind, RoofShape, RoofWindow, RoofWindowGrid,
+    CeilingPlane, Dormer, DormerKind, DormerPlacement, Level, Opening, OpeningKind, PedimentShape,
+    Project, ProjectId, Roof, RoofEdge, RoofEdgeKind, RoofShape, RoofWindow, RoofWindowGrid,
     RoofWindowOperation, Wall, WallCategory, WallSide,
 };
 use schemars::JsonSchema;
@@ -1432,7 +1432,9 @@ pub struct DormerCreateInput {
     pub roof_id: ProjectId,
     /// Numéro du côté qui porte le pan percé.
     pub plane_id: u32,
-    /// `gable` (jacobine), `shed` (rampante), `reverse` (chien-assis) ou `hip` (capucine).
+    /// `gable` (jacobine), `shed` (rampante), `reverse` (chien-assis), `hip` (capucine),
+    /// `half_hip` (normande), `trapezoid` (trapèze), `pediment` (à fronton), `arched` (bombée),
+    /// `oculus` (œil-de-bœuf : la baie a la largeur et la hauteur données) ou `vent` (outeau).
     pub kind: DormerKind,
     /// Milieu du pied de la façade, en plan `[x, y]`.
     pub position: [f64; 2],
@@ -1442,8 +1444,9 @@ pub struct DormerCreateInput {
     /// Hauteur de la façade au-dessus du pan, en mm.
     #[schemars(extend("exclusiveMinimum" = 0))]
     pub height_mm: f64,
-    /// Pente du toit de la lucarne, en degrés ; par défaut 45 (jacobine, capucine), un tiers
-    /// du pan (rampante, 5 au moins) ou 15 (chien-assis).
+    /// Pente du toit de la lucarne, en degrés ; par défaut 45 (jacobine, capucine, normande), 30
+    /// (à fronton), un tiers du pan (rampante et trapèze, 5 au moins) ou 15 (chien-assis). Refusée pour
+    /// `arched`, `oculus` et `vent`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(extend("exclusiveMinimum" = 0, "maximum" = 75))]
     pub slope_deg: Option<f64>,
@@ -1452,12 +1455,70 @@ pub struct DormerCreateInput {
     /// façade se met au nu extérieur du mur de façade, qui monte jusqu'à elle.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placement: Option<PlacementChoice>,
+    /// Débord du toit d'une normande devant sa façade, en mm (300 par défaut, 2000 au
+    /// plus).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 2000.0))]
+    pub front_overhang_mm: Option<f64>,
+    /// Fronton d'une lucarne `pediment` : `triangular` (défaut) ou `segmental` (cintré).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pediment: Option<PedimentShape>,
+    /// Flèche du toit d'une lucarne `arched`, en mm : un quart de la largeur par défaut, la moitié
+    /// au plus.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub rise_mm: Option<f64>,
     /// Baie d'une lucarne pendante, créée dans le mur, au milieu de la lucarne.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bay: Option<BayInput>,
     /// Identifiant imposé (rejeu) ; par défaut un nouveau.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dormer_id: Option<ProjectId>,
+}
+
+/// Débord le plus grand d'une normande devant sa façade, en mm.
+const MAX_FRONT_OVERHANG: f64 = 2000.0;
+
+/// Refuse un réglage qui ne concerne pas la forme `kind`, ou hors bornes (S15.11).
+fn check_shape(
+    command: &str,
+    kind: DormerKind,
+    front_overhang: Option<f64>,
+    pediment: Option<PedimentShape>,
+    rise: Option<f64>,
+    slope: Option<f64>,
+) -> Result<(), CommandError> {
+    if front_overhang
+        .is_some_and(|v| kind != DormerKind::HalfHip || !(0.0..=MAX_FRONT_OVERHANG).contains(&v))
+    {
+        return Err(invalid(command, "/front_overhang_mm"));
+    }
+    if pediment.is_some() && kind != DormerKind::Pediment {
+        return Err(invalid(command, "/pediment"));
+    }
+    if rise.is_some() && kind != DormerKind::Arched {
+        return Err(invalid(command, "/rise_mm"));
+    }
+    if slope.is_some() && !sloped(kind) {
+        return Err(invalid(command, "/slope_deg"));
+    }
+    Ok(())
+}
+
+/// Vrai si la forme a une pente à régler ; les toits courbes et l'outeau n'en ont pas (S15.12).
+fn sloped(kind: DormerKind) -> bool {
+    !matches!(
+        kind,
+        DormerKind::Arched | DormerKind::Oculus | DormerKind::Vent
+    )
+}
+
+/// Refuse une flèche nulle ou plus haute que le demi-cercle (S15.12/REQ-08).
+fn check_rise(command: &str, d: &Dormer) -> Result<(), CommandError> {
+    match d.rise {
+        Some(r) if !(r > 0.0 && r <= d.width / 2.0) => Err(invalid(command, "/rise_mm")),
+        _ => Ok(()),
+    }
 }
 
 /// Position demandée pour une lucarne (S15.10/REQ-04).
@@ -1737,6 +1798,14 @@ impl DormerCreateInput {
         let input = self;
         check_size(DormerCreate::NAME, input.width_mm, input.height_mm)?;
         check_slope(input.slope_deg, "/slope_deg")?;
+        check_shape(
+            DormerCreate::NAME,
+            input.kind,
+            input.front_overhang_mm,
+            input.pediment,
+            input.rise_mm,
+            input.slope_deg,
+        )?;
         let placement = input.placement.unwrap_or_default().stored();
         if input.bay.is_some() && placement != DormerPlacement::Hanging {
             return Err(invalid(DormerCreate::NAME, "/bay"));
@@ -1746,7 +1815,7 @@ impl DormerCreateInput {
         if door.and_then(|b| b.sill_mm).is_some_and(|z| z != 0.0) {
             return Err(invalid(DormerCreate::NAME, "/bay/sill_mm"));
         }
-        Ok(Dormer {
+        let d = Dormer {
             id,
             plane: input.plane_id,
             kind: input.kind,
@@ -1756,7 +1825,12 @@ impl DormerCreateInput {
             slope_deg: input.slope_deg,
             placement,
             opening_id: None,
-        })
+            front_overhang: input.front_overhang_mm,
+            pediment: input.pediment,
+            rise: input.rise_mm,
+        };
+        check_rise(DormerCreate::NAME, &d)?;
+        Ok(d)
     }
 }
 
@@ -1850,6 +1924,19 @@ pub struct DormerUpdateInput {
     /// retirée du mur.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placement: Option<PlacementChoice>,
+    /// Débord du toit d'une normande devant sa façade, en mm (300 par défaut, 2000 au
+    /// plus).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 2000.0))]
+    pub front_overhang_mm: Option<f64>,
+    /// Fronton d'une lucarne `pediment` : `triangular` (défaut) ou `segmental` (cintré).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pediment: Option<PedimentShape>,
+    /// Flèche du toit d'une lucarne `arched`, en mm : un quart de la largeur par défaut, la moitié
+    /// au plus.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub rise_mm: Option<f64>,
 }
 
 pub struct DormerUpdate;
@@ -1890,6 +1977,18 @@ impl Mutation<Workspace> for DormerUpdate {
         d.plane = input.plane_id.unwrap_or(d.plane);
         let turned = input.kind.is_some_and(|k| k != d.kind);
         d.kind = input.kind.unwrap_or(d.kind);
+        check_shape(
+            Self::NAME,
+            d.kind,
+            input.front_overhang_mm,
+            input.pediment,
+            input.rise_mm,
+            input.slope_deg.flatten(),
+        )?;
+        // Un réglage propre à l'ancienne forme disparaît avec elle.
+        d.front_overhang = (input.front_overhang_mm.or(d.front_overhang))
+            .filter(|_| d.kind == DormerKind::HalfHip);
+        d.pediment = (input.pediment.or(d.pediment)).filter(|_| d.kind == DormerKind::Pediment);
         d.position = input.position.unwrap_or(d.position);
         d.width = input.width_mm.unwrap_or(d.width);
         d.height = input.height_mm.unwrap_or(d.height);
@@ -1900,7 +1999,10 @@ impl Mutation<Workspace> for DormerUpdate {
             Some(slope) => slope,
             None if slope_reset => None,
             None => d.slope_deg,
-        };
+        }
+        .filter(|_| sloped(d.kind));
+        d.rise = (input.rise_mm.or(d.rise)).filter(|_| d.kind == DormerKind::Arched);
+        check_rise(Self::NAME, &d)?;
         check_size(Self::NAME, d.width, d.height)?;
         d.placement = input.placement.map_or(d.placement, PlacementChoice::stored);
         if input.placement == Some(PlacementChoice::Wall) {

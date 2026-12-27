@@ -2645,15 +2645,17 @@ refusé (`invalid_input`).
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
-| `dormer.create` | write | Crée une lucarne (jacobine, capucine, rampante ou chien-assis) qui perce un pan de toiture. |
+| `dormer.create` | write | Crée une lucarne (jacobine, capucine, rampante, chien-assis, normande, trapèze, à fronton, bombée, œil-de-bœuf ou outeau) qui perce un pan de toiture. |
 | `dormer.delete` | write | Supprime une lucarne ; le pan n'est plus percé. |
 | `dormer.update` | write | Modifie une lucarne : pan, type, position, largeur, hauteur, pente de son toit. |
 
 ### `dormer.create`
 
-**write** : Crée une lucarne (jacobine, capucine, rampante ou chien-assis) qui perce un pan de toiture.
+**write** : Crée une lucarne (jacobine, capucine, rampante, chien-assis, normande, trapèze, à fronton, bombée, œil-de-bœuf ou outeau) qui perce un pan de toiture.
 
-- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse"|"hip", position: [x, y], width_mm, height_mm, slope_deg?, placement?: "roof"|"wall"|"hanging", bay?: {kind: "window"|"door", width_mm, height_mm, sill_mm?, opening_id?}, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse), `hip` capucine (deux versants et une croupe au-dessus de la façade, 45°) ; toutes comptées dans les métrés de couverture ; `placement: "wall"` ramène la façade sur la face extérieure du mur de façade, sans couper l'égout tant qu'aucune baie du mur ne monte dans la lucarne ; sortie `{dormer_id, opening_id?}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse"|"hip"|"half_hip"|"trapezoid"|"pediment"|"arched"|"oculus"|"vent", position: [x, y], width_mm, height_mm, slope_deg?, placement?: "roof"|"wall"|"hanging", front_overhang_mm?, pediment?: "triangular"|"segmental", rise_mm?, bay?: {kind: "window"|"door", width_mm, height_mm, sill_mm?, opening_id?}, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse), `hip` capucine (deux versants et une croupe au-dessus de la façade, 45°), `half_hip` normande (45°, demi-croupe qui déborde de `front_overhang_mm` devant la façade, 300 par défaut), `trapezoid` trapèze (un pan et deux joues à 60°, couvertes), `pediment` à fronton (30°, façade plus haute que le toit, fronton triangulaire ou cintré), `arched` bombée (toit en arc de cercle, flèche `rise_mm` d'un quart de la largeur par défaut, la moitié au plus), `oculus` œil-de-bœuf (baie ronde ou ovale de `width_mm` × `height_mm`, entourée de 100 mm de façade), `vent` outeau (triangle ouvert sans vitrage, sous deux versants) ; le toit de chaque forme compte dans les métrés de couverture ; `front_overhang_mm`, `pediment`, `rise_mm`, et `slope_deg` pour une forme sans pente à régler, sont refusés (`invalid_input`) pour une autre forme ; `placement: "wall"` ramène la façade sur la face extérieure du mur de façade, sans couper l'égout tant qu'aucune baie du mur ne monte dans la lucarne ; sortie `{dormer_id, opening_id?}` ; inverse : `roof.restore`
+- Recouvrement : seules comptent les emprises percées dans le pan. Le débord d'une normande passe au-dessus du pan : une fenêtre de toit peut se poser dessous
+- Fronton `segmental` : arc jusqu'à 45° de pente ; au-delà, demi-cercle porté par deux montants, jamais plus large que la lucarne
 - Erreurs : `doc_not_found`, `roof_not_found`, `dormer_out_of_plane` (emprise hors du pan ou toit qui ne rejoint pas le pan), `roof_opening_overlap` (place déjà prise par une autre lucarne ou fenêtre de toit), `facade_wall_not_found` (aucun mur de façade sous la lucarne pendante ou à l'aplomb du mur), `bay_out_of_dormer` (baie plus large ou plus haute que la lucarne), `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
 - Story : S15.1
 
@@ -2664,13 +2666,16 @@ Entrée :
 | `bay` | BayInput ou `null` | non | Baie d'une lucarne pendante, créée dans le mur, au milieu de la lucarne. |
 | `doc` | texte | oui | Document visé. |
 | `dormer_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `front_overhang_mm` | nombre ou `null` (min 0.0, max 2000.0) | non | Débord du toit d'une normande devant sa façade, en mm (300 par défaut, 2000 au plus). |
 | `height_mm` | nombre | oui | Hauteur de la façade au-dessus du pan, en mm. |
-| `kind` | `gable`, `shed`, `reverse`, `hip` | oui | `gable` (jacobine), `shed` (rampante), `reverse` (chien-assis) ou `hip` (capucine). |
+| `kind` | `gable`, `shed`, `reverse`, `hip`, `half_hip`, `trapezoid`, `pediment`, `arched`, `oculus`, `vent` | oui | `gable` (jacobine), `shed` (rampante), `reverse` (chien-assis), `hip` (capucine), `half_hip` (normande), `trapezoid` (trapèze), `pediment` (à fronton), `arched` (bombée), `oculus` (œil-de-bœuf : la baie a la largeur et la hauteur données) ou `vent` (outeau). |
+| `pediment` | `triangular`, `segmental` ou `null` | non | Fronton d'une lucarne `pediment` : `triangular` (défaut) ou `segmental` (cintré). |
 | `placement` | `roof`, `wall`, `hanging` ou `null` | non | `roof` (défaut) : façade posée sur le pan, à `position`. `wall` : façade ramenée à l'aplomb de la face extérieure du mur, en face de `position`. `hanging` : lucarne pendante, sa façade se met au nu extérieur du mur de façade, qui monte jusqu'à elle. |
 | `plane_id` | entier (min 0) | oui | Numéro du côté qui porte le pan percé. |
 | `position` | tableau de nombre | oui | Milieu du pied de la façade, en plan `[x, y]`. |
+| `rise_mm` | nombre ou `null` | non | Flèche du toit d'une lucarne `arched`, en mm : un quart de la largeur par défaut, la moitié au plus. |
 | `roof_id` | texte | oui |  |
-| `slope_deg` | nombre ou `null` (max 75) | non | Pente du toit de la lucarne, en degrés ; par défaut 45 (jacobine, capucine), un tiers du pan (rampante, 5 au moins) ou 15 (chien-assis). |
+| `slope_deg` | nombre ou `null` (max 75) | non | Pente du toit de la lucarne, en degrés ; par défaut 45 (jacobine, capucine, normande), 30 (à fronton), un tiers du pan (rampante et trapèze, 5 au moins) ou 15 (chien-assis). Refusée pour `arched`, `oculus` et `vent`. |
 | `width_mm` | nombre | oui | Largeur de la façade, en mm. |
 
 Sortie :
@@ -2727,7 +2732,7 @@ Schéma : [`commands/dormer.delete.schema.json`](commands/dormer.delete.schema.j
 
 **write** : Modifie une lucarne : pan, type, position, largeur, hauteur, pente de son toit.
 
-- En bref : entrée `{doc, dormer_id, plane_id?, kind?, position?, width_mm?, height_mm?, slope_deg?, placement?}` ; `placement` prend les mêmes valeurs qu'à la création ; `placement: "roof"` ou `"wall"` retire du mur la baie d'une lucarne pendante ; `slope_deg: null` rend la pente d'office du type, et changer `kind` sans donner `slope_deg` la rend aussi (`slope_reset: true` si une pente réglée est ainsi effacée) ; sortie `{dormer_id, slope_reset?}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, dormer_id, plane_id?, kind?, position?, width_mm?, height_mm?, slope_deg?, placement?, front_overhang_mm?, pediment?, rise_mm?}` ; un changement de `kind` efface les réglages propres à l'ancienne forme ; `placement` prend les mêmes valeurs qu'à la création ; `placement: "roof"` ou `"wall"` retire du mur la baie d'une lucarne pendante ; `slope_deg: null` rend la pente d'office du type, et changer `kind` sans donner `slope_deg` la rend aussi (`slope_reset: true` si une pente réglée est ainsi effacée) ; sortie `{dormer_id, slope_reset?}` ; inverse : `roof.restore`
 - Erreurs : `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `roof_opening_overlap` (place déjà prise par une autre lucarne ou fenêtre de toit), `facade_wall_not_found`, `bay_out_of_dormer`, `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
 - Story : S15.1
 
@@ -2737,11 +2742,14 @@ Entrée :
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
 | `dormer_id` | texte | oui |  |
+| `front_overhang_mm` | nombre ou `null` (min 0.0, max 2000.0) | non | Débord du toit d'une normande devant sa façade, en mm (300 par défaut, 2000 au plus). |
 | `height_mm` | nombre ou `null` | non |  |
-| `kind` | `gable`, `shed`, `reverse`, `hip` ou `null` | non |  |
+| `kind` | `gable`, `shed`, `reverse`, `hip`, `half_hip`, `trapezoid`, `pediment`, `arched`, `oculus`, `vent` ou `null` | non |  |
+| `pediment` | `triangular`, `segmental` ou `null` | non | Fronton d'une lucarne `pediment` : `triangular` (défaut) ou `segmental` (cintré). |
 | `placement` | `roof`, `wall`, `hanging` ou `null` | non | `hanging` : la rend pendante. `roof` : la pose sur le pan ; la baie créée avec elle est retirée du mur. |
 | `plane_id` | entier ou `null` (min 0) | non |  |
 | `position` | tableau de nombre ou `null` | non |  |
+| `rise_mm` | nombre ou `null` | non | Flèche du toit d'une lucarne `arched`, en mm : un quart de la largeur par défaut, la moitié au plus. |
 | `slope_deg` | nombre ou `null` (max 75) | non | Pente du toit de la lucarne, en degrés ; `null` ou vide : pente d'office de son type. Absente : gardée, ou d'office si `kind` change. |
 | `width_mm` | nombre ou `null` | non |  |
 
@@ -12118,6 +12126,48 @@ Sortie de la commande :
       "kind": "reverse",
       "name_key": "dormer-kind-reverse",
       "width_mm": 1000.0
+    },
+    {
+      "height_mm": 1000.0,
+      "icon": "dormer-half-hip",
+      "kind": "half_hip",
+      "name_key": "dormer-kind-half-hip",
+      "width_mm": 1200.0
+    },
+    {
+      "height_mm": 900.0,
+      "icon": "dormer-trapezoid",
+      "kind": "trapezoid",
+      "name_key": "dormer-kind-trapezoid",
+      "width_mm": 1200.0
+    },
+    {
+      "height_mm": 1200.0,
+      "icon": "dormer-pediment",
+      "kind": "pediment",
+      "name_key": "dormer-kind-pediment",
+      "width_mm": 1200.0
+    },
+    {
+      "height_mm": 900.0,
+      "icon": "dormer-arched",
+      "kind": "arched",
+      "name_key": "dormer-kind-arched",
+      "width_mm": 1200.0
+    },
+    {
+      "height_mm": 600.0,
+      "icon": "dormer-oculus",
+      "kind": "oculus",
+      "name_key": "dormer-kind-oculus",
+      "width_mm": 600.0
+    },
+    {
+      "height_mm": 400.0,
+      "icon": "dormer-vent",
+      "kind": "vent",
+      "name_key": "dormer-kind-vent",
+      "width_mm": 600.0
     }
   ],
   "placements": [

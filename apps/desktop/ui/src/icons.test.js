@@ -38,8 +38,8 @@ describe("composant Icône", () => {
     );
   });
 
-  it("charge les 128 icônes du manifeste", () => {
-    expect(ids()).toHaveLength(128);
+  it("charge les 134 icônes du manifeste", () => {
+    expect(ids()).toHaveLength(134);
     for (const id of ids()) expect(markup(id, () => {})).not.toBe(FALLBACK);
   });
 

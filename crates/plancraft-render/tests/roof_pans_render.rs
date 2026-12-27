@@ -221,6 +221,55 @@ fn s15_7_rendus() {
     views(&mut t, "s15-7");
 }
 
+impl T {
+    /// Remplace les lucarnes de la maison en L par `shapes`, de gauche à droite.
+    fn shapes(&mut self, shapes: [Value; 3]) {
+        let (d1, d2, _) = self.dress();
+        for d in [d1, d2] {
+            self.ok("dormer.delete", json!({ "dormer_id": d }));
+        }
+        for (x, shape) in [3300, 5400, 7450].iter().zip(shapes) {
+            let mut v = json!({"roof_id": self.roof, "plane_id": 0, "position": [x, 0], "width_mm": 1200, "height_mm": 900});
+            for (k, x) in shape.as_object().unwrap() {
+                v[k] = x.clone();
+            }
+            self.ok("dormer.create", v);
+        }
+    }
+}
+
+/// S15.11/REQ-04 à REQ-06 : normande, fronton triangulaire et trapèze, puis fronton cintré, dans
+/// les quatre vues.
+#[test]
+fn s15_11_rendus() {
+    let mut t = T::new("hip");
+    t.shapes([
+        json!({"kind": "half_hip"}),
+        json!({"kind": "pediment"}),
+        json!({"kind": "trapezoid"}),
+    ]);
+    views(&mut t, "s15-11");
+    let mut t = T::new("hip");
+    t.shapes([
+        json!({"kind": "half_hip", "front_overhang_mm": 150}),
+        json!({"kind": "pediment", "pediment": "segmental"}),
+        json!({"kind": "trapezoid", "height_mm": 700}),
+    ]);
+    views(&mut t, "s15-11-cintre");
+}
+
+/// S15.12/REQ-01, REQ-03, REQ-06 : bombée, œil-de-bœuf et outeau dans les quatre vues.
+#[test]
+fn s15_12_rendus() {
+    let mut t = T::new("hip");
+    t.shapes([
+        json!({"kind": "oculus", "width_mm": 800, "height_mm": 800}),
+        json!({"kind": "arched"}),
+        json!({"kind": "vent", "width_mm": 800, "height_mm": 500}),
+    ]);
+    views(&mut t, "s15-12");
+}
+
 /// 3D, plan de toiture, façade sud et coupe par la première lucarne, comparés aux références.
 fn views(t: &mut T, name: &str) {
     let cam = Camera3 {

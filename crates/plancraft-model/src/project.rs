@@ -1411,6 +1411,29 @@ pub enum DormerKind {
     Reverse,
     /// Capucine : toit à trois pans, une croupe au-dessus de la façade (S15.7).
     Hip,
+    /// Normande : deux versants et une demi-croupe qui déborde de la façade (S15.11).
+    HalfHip,
+    /// Trapèze : toit à un pan entre deux joues inclinées, couvertes comme lui (S15.11).
+    Trapezoid,
+    /// À fronton : façade maçonnée qui monte plus haut que ses deux versants (S15.11).
+    Pediment,
+    /// Bombée : toit en arc de cercle au-dessus d'une façade verticale (S15.12).
+    Arched,
+    /// Œil-de-bœuf : baie ronde ou ovale, aux dimensions de la lucarne (S15.12).
+    Oculus,
+    /// Outeau : petite ouverture triangulaire sans vitrage, sous deux versants (S15.12).
+    Vent,
+}
+
+/// Fronton d'une lucarne (S15.11).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PedimentShape {
+    /// Triangulaire.
+    #[default]
+    Triangular,
+    /// Cintré : en arc de cercle.
+    Segmental,
 }
 
 /// Pose d'une lucarne (S15.6).
@@ -1440,8 +1463,8 @@ pub struct Dormer {
     /// Hauteur de la façade au-dessus du pan, en mm.
     #[schemars(range(min = 1.0))]
     pub height: f64,
-    /// Pente du toit de la lucarne, en degrés ; absente : 45° (jacobine, capucine), un tiers de
-    /// celle du pan (rampante), 15° (chien-assis).
+    /// Pente du toit de la lucarne, en degrés ; absente : 45° (jacobine, capucine, normande), 30°
+    /// (à fronton), un tiers de celle du pan (rampante, trapèze), 15° (chien-assis). Sans objet pour les autres formes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slope_deg: Option<f64>,
     /// Sur le pan, ou pendante (S15.6).
@@ -1450,6 +1473,17 @@ pub struct Dormer {
     /// Baie du mur créée avec la lucarne pendante (S15.6) : elle la suit et disparaît avec elle.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opening_id: Option<ProjectId>,
+    /// Débord du toit d'une normande devant sa façade, en mm (S15.11) ; absent : 300.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub front_overhang: Option<f64>,
+    /// Forme du fronton (S15.11) ; absente : triangulaire.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pediment: Option<PedimentShape>,
+    /// Flèche du toit d'une lucarne bombée, en mm (S15.12) ; absente : un quart de la largeur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub rise: Option<f64>,
 }
 
 /// Ouverture d'une fenêtre de toit (S15.8).

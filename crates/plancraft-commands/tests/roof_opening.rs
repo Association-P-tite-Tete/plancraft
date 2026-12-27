@@ -91,7 +91,18 @@ fn req03_types() {
             .iter()
             .map(|d| &d["kind"])
             .collect::<Vec<_>>(),
-        ["gable", "hip", "shed", "reverse"]
+        [
+            "gable",
+            "hip",
+            "shed",
+            "reverse",
+            "half_hip",
+            "trapezoid",
+            "pediment",
+            "arched",
+            "oculus",
+            "vent"
+        ]
     );
     assert_eq!(
         list("windows")

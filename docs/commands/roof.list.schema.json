@@ -110,6 +110,15 @@
         "additionalProperties": false,
         "description": "Lucarne (S15.1) : façade verticale parallèle à l'égout du pan, posée sur le pan.",
         "properties": {
+          "front_overhang": {
+            "description": "Débord du toit d'une normande devant sa façade, en mm (S15.11) ; absent : 300.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "height": {
             "description": "Hauteur de la façade au-dessus du pan, en mm.",
             "format": "double",
@@ -131,6 +140,17 @@
               "null"
             ]
           },
+          "pediment": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PedimentShape"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Forme du fronton (S15.11) ; absente : triangulaire."
+          },
           "placement": {
             "$ref": "#/$defs/DormerPlacement",
             "description": "Sur le pan, ou pendante (S15.6)."
@@ -151,8 +171,17 @@
             "minItems": 2,
             "type": "array"
           },
+          "rise": {
+            "description": "Flèche du toit d'une lucarne bombée, en mm (S15.12) ; absente : un quart de la largeur.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "slope_deg": {
-            "description": "Pente du toit de la lucarne, en degrés ; absente : 45° (jacobine, capucine), un tiers de\ncelle du pan (rampante), 15° (chien-assis).",
+            "description": "Pente du toit de la lucarne, en degrés ; absente : 45° (jacobine, capucine, normande), 30°\n(à fronton), un tiers de celle du pan (rampante, trapèze), 15° (chien-assis). Sans objet pour les autres formes.",
             "format": "double",
             "type": [
               "number",
@@ -197,6 +226,36 @@
           {
             "const": "hip",
             "description": "Capucine : toit à trois pans, une croupe au-dessus de la façade (S15.7).",
+            "type": "string"
+          },
+          {
+            "const": "half_hip",
+            "description": "Normande : deux versants et une demi-croupe qui déborde de la façade (S15.11).",
+            "type": "string"
+          },
+          {
+            "const": "trapezoid",
+            "description": "Trapèze : toit à un pan entre deux joues inclinées, couvertes comme lui (S15.11).",
+            "type": "string"
+          },
+          {
+            "const": "pediment",
+            "description": "À fronton : façade maçonnée qui monte plus haut que ses deux versants (S15.11).",
+            "type": "string"
+          },
+          {
+            "const": "arched",
+            "description": "Bombée : toit en arc de cercle au-dessus d'une façade verticale (S15.12).",
+            "type": "string"
+          },
+          {
+            "const": "oculus",
+            "description": "Œil-de-bœuf : baie ronde ou ovale, aux dimensions de la lucarne (S15.12).",
+            "type": "string"
+          },
+          {
+            "const": "vent",
+            "description": "Outeau : petite ouverture triangulaire sans vitrage, sous deux versants (S15.12).",
             "type": "string"
           }
         ]
@@ -791,6 +850,21 @@
           {
             "const": "web",
             "description": "Diagonale de fermette.",
+            "type": "string"
+          }
+        ]
+      },
+      "PedimentShape": {
+        "description": "Fronton d'une lucarne (S15.11).",
+        "oneOf": [
+          {
+            "const": "triangular",
+            "description": "Triangulaire.",
+            "type": "string"
+          },
+          {
+            "const": "segmental",
+            "description": "Cintré : en arc de cercle.",
             "type": "string"
           }
         ]

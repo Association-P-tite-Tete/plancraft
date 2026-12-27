@@ -180,6 +180,60 @@
    "command_hint": "dormer.create"
   },
   {
+   "id": "dormer-half-hip",
+   "style": "calque",
+   "file": "outils/dormer-half-hip.svg",
+   "family": "Structure",
+   "accent": "#8A5A1F",
+   "label_fr": "Lucarne normande",
+   "command_hint": "dormer.create"
+  },
+  {
+   "id": "dormer-trapezoid",
+   "style": "calque",
+   "file": "outils/dormer-trapezoid.svg",
+   "family": "Structure",
+   "accent": "#8A5A1F",
+   "label_fr": "Lucarne trapèze",
+   "command_hint": "dormer.create"
+  },
+  {
+   "id": "dormer-pediment",
+   "style": "calque",
+   "file": "outils/dormer-pediment.svg",
+   "family": "Structure",
+   "accent": "#8A5A1F",
+   "label_fr": "Lucarne à fronton",
+   "command_hint": "dormer.create"
+  },
+  {
+   "id": "dormer-arched",
+   "style": "calque",
+   "file": "outils/dormer-arched.svg",
+   "family": "Structure",
+   "accent": "#8A5A1F",
+   "label_fr": "Lucarne bombée",
+   "command_hint": "dormer.create"
+  },
+  {
+   "id": "dormer-oculus",
+   "style": "calque",
+   "file": "outils/dormer-oculus.svg",
+   "family": "Structure",
+   "accent": "#8A5A1F",
+   "label_fr": "Œil-de-bœuf",
+   "command_hint": "dormer.create"
+  },
+  {
+   "id": "dormer-vent",
+   "style": "calque",
+   "file": "outils/dormer-vent.svg",
+   "family": "Structure",
+   "accent": "#8A5A1F",
+   "label_fr": "Outeau",
+   "command_hint": "dormer.create"
+  },
+  {
    "id": "dormer-on-roof",
    "style": "calque",
    "file": "outils/dormer-on-roof.svg",

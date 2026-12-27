@@ -88,13 +88,15 @@ impl CommandInfo for RoofOpeningTypes {
     const SUMMARY_KEY: &'static str = "roof-opening-types-summary";
     const EXAMPLES: &'static [Example] = &[Example {
         input: "{}",
-        output: r#"{"dormers":[{"height_mm":1000.0,"icon":"dormer-gable","kind":"gable","name_key":"dormer-kind-gable","width_mm":1200.0},{"height_mm":1000.0,"icon":"dormer-hip","kind":"hip","name_key":"dormer-kind-hip","width_mm":1200.0},{"height_mm":900.0,"icon":"dormer-shed","kind":"shed","name_key":"dormer-kind-shed","width_mm":1800.0},{"height_mm":700.0,"icon":"dormer-reverse","kind":"reverse","name_key":"dormer-kind-reverse","width_mm":1000.0}],"placements":[{"icon":"dormer-on-roof","name_key":"dormer-placement-roof","placement":"roof"},{"action_key":"dormer-placement-wall-action","icon":"dormer-on-wall","name_key":"dormer-placement-wall","placement":"wall"},{"icon":"dormer-on-hanging","name_key":"dormer-placement-hanging","placement":"hanging"}],"windows":[{"height_mm":980.0,"icon":"roof-window-pivot","name_key":"roof-window-operation-pivot","operation":"pivot","width_mm":780.0},{"height_mm":980.0,"icon":"roof-window-top-hung","name_key":"roof-window-operation-top-hung","operation":"top_hung","width_mm":780.0},{"height_mm":980.0,"icon":"roof-window-fixed","name_key":"roof-window-operation-fixed","operation":"fixed","width_mm":780.0}]}"#,
+        output: r#"{"dormers":[{"height_mm":1000.0,"icon":"dormer-gable","kind":"gable","name_key":"dormer-kind-gable","width_mm":1200.0},{"height_mm":1000.0,"icon":"dormer-hip","kind":"hip","name_key":"dormer-kind-hip","width_mm":1200.0},{"height_mm":900.0,"icon":"dormer-shed","kind":"shed","name_key":"dormer-kind-shed","width_mm":1800.0},{"height_mm":700.0,"icon":"dormer-reverse","kind":"reverse","name_key":"dormer-kind-reverse","width_mm":1000.0},{"height_mm":1000.0,"icon":"dormer-half-hip","kind":"half_hip","name_key":"dormer-kind-half-hip","width_mm":1200.0},{"height_mm":900.0,"icon":"dormer-trapezoid","kind":"trapezoid","name_key":"dormer-kind-trapezoid","width_mm":1200.0},{"height_mm":1200.0,"icon":"dormer-pediment","kind":"pediment","name_key":"dormer-kind-pediment","width_mm":1200.0},{"height_mm":900.0,"icon":"dormer-arched","kind":"arched","name_key":"dormer-kind-arched","width_mm":1200.0},{"height_mm":600.0,"icon":"dormer-oculus","kind":"oculus","name_key":"dormer-kind-oculus","width_mm":600.0},{"height_mm":400.0,"icon":"dormer-vent","kind":"vent","name_key":"dormer-kind-vent","width_mm":600.0}],"placements":[{"icon":"dormer-on-roof","name_key":"dormer-placement-roof","placement":"roof"},{"action_key":"dormer-placement-wall-action","icon":"dormer-on-wall","name_key":"dormer-placement-wall","placement":"wall"},{"icon":"dormer-on-hanging","name_key":"dormer-placement-hanging","placement":"hanging"}],"windows":[{"height_mm":980.0,"icon":"roof-window-pivot","name_key":"roof-window-operation-pivot","operation":"pivot","width_mm":780.0},{"height_mm":980.0,"icon":"roof-window-top-hung","name_key":"roof-window-operation-top-hung","operation":"top_hung","width_mm":780.0},{"height_mm":980.0,"icon":"roof-window-fixed","name_key":"roof-window-operation-fixed","operation":"fixed","width_mm":780.0}]}"#,
     }];
 }
 
 impl Query<Workspace> for RoofOpeningTypes {
     fn run(&self, _: TypesInput, _: &Workspace) -> Result<TypesOutput, CommandError> {
-        use DormerKind::{Gable, Hip, Reverse, Shed};
+        use DormerKind::{
+            Arched, Gable, HalfHip, Hip, Oculus, Pediment, Reverse, Shed, Trapezoid, Vent,
+        };
         use RoofWindowOperation::{Fixed, Pivot, TopHung};
         Ok(TypesOutput {
             dormers: [
@@ -102,6 +104,12 @@ impl Query<Workspace> for RoofOpeningTypes {
                 (Hip, 1200.0, 1000.0),
                 (Shed, 1800.0, 900.0),
                 (Reverse, 1000.0, 700.0),
+                (HalfHip, 1200.0, 1000.0),
+                (Trapezoid, 1200.0, 900.0),
+                (Pediment, 1200.0, 1200.0),
+                (Arched, 1200.0, 900.0),
+                (Oculus, 600.0, 600.0),
+                (Vent, 600.0, 400.0),
             ]
             .map(|(kind, width_mm, height_mm)| DormerType {
                 kind,
@@ -213,6 +221,9 @@ fn dormer_properties(p: &Project, level: &Level, r: &Roof, d: &Dormer) -> Value 
         "height_mm": d.height,
         "slope_deg": slope,
         "placement": d.placement,
+        "front_overhang_mm": d.front_overhang.unwrap_or(roof::FRONT_OVERHANG),
+        "pediment": d.pediment.unwrap_or_default(),
+        "rise_mm": d.rise.unwrap_or(d.width / 4.0),
     })
 }
 
@@ -240,6 +251,12 @@ pub fn applies(command: &str, field: &str, object: &Value) -> bool {
     match (command, field) {
         ("dormer.update" | "roof_window.update", "plane_id") => false,
         ("roof_window.update", "open_deg") => object["operation"] != "fixed",
+        ("dormer.update", "front_overhang_mm") => object["kind"] == "half_hip",
+        ("dormer.update", "pediment") => object["kind"] == "pediment",
+        ("dormer.update", "rise_mm") => object["kind"] == "arched",
+        ("dormer.update", "slope_deg") => {
+            !["arched", "oculus", "vent"].contains(&object["kind"].as_str().unwrap_or_default())
+        }
         ("roof_window.update", "gap_mm") => !object["gap_mm"].is_null(),
         _ => true,
     }
