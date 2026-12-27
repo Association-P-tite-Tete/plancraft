@@ -50,6 +50,9 @@ Le doublage ajoute de l'isolant et une plaque sur une face de mur.
    plaque.
 3. Cliquez le mur, du côté de la face à doubler (`lining.create`).
 
+Au clavier : choisissez d'abord le mur, puis l'outil. Le côté du mur se règle alors dans la barre, et
+**{{t:commandbar-apply}}** pose le doublage.
+
 La surface de la pièce se réduit de l'épaisseur du doublage.
 
 Voir aussi : [murs](murs.md), [toiture](toiture.md).

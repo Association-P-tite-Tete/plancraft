@@ -149,11 +149,17 @@ impl GestureTool {
         &self.typed
     }
 
+    /// Le clic choisit aussi le côté du mur (doublage, élévation).
+    pub fn reads_side(&self) -> bool {
+        self.gesture == Gesture::Host && self.fills.iter().any(|f| f == "side")
+    }
+
     /// Clé de l'indication de la barre de commande : `gesture-hint-point`, `-host`, `-next`,
     /// `-close`.
     pub fn hint(&self) -> &'static str {
         match self.gesture {
-            Gesture::Host if self.fills.iter().any(|f| f == "side") => "gesture-hint-side",
+            Gesture::Host if self.command == "lining.create" => "gesture-hint-side",
+            Gesture::Host if self.reads_side() => "gesture-hint-elevation",
             Gesture::Host => "gesture-hint-host",
             Gesture::Point | Gesture::Apply => "gesture-hint-point",
             Gesture::Polygon if self.points.len() >= 3 => "gesture-hint-close",

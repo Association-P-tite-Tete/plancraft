@@ -2,6 +2,7 @@
 gesture-hint-point = Click to place
 gesture-hint-host = Choose a wall
 gesture-hint-side = Click the wall face to line
+gesture-hint-elevation = Click the wall, on the side to show
 gesture-hint-apply = Click the object, then Apply
 gesture-hint-apply-many = Click the objects one by one with Shift, then Apply
 gesture-hint-next = Next point

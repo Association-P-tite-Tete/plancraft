@@ -50,6 +50,9 @@ A lining adds insulation and a board on one face of a wall.
    you need to.
 3. Click the wall, on the side of the face to line (`lining.create`).
 
+With the keyboard: choose the wall first, then the tool. The side of the wall is then set in the bar,
+and **{{t:commandbar-apply}}** adds the lining.
+
 The area of the room shrinks by the thickness of the lining.
 
 See also: [walls](murs.md), [roof](toiture.md).

@@ -429,6 +429,9 @@ pub struct Desktop {
     shift: bool,
     /// Contrôle de l'escalier en aperçu (S24.5/REQ-08) : sortie de `stair.create` et `checks`.
     stair_check: Option<Value>,
+    /// Avertissements de la dernière pose (découpe réduite ou trop près du bord) et son outil,
+    /// montrés dans la barre jusqu'à la pose suivante.
+    pose_note: Option<(String, String)>,
     /// Demande à l'assistant intégré (S14.13), partagée avec le fil qui l'attend.
     ask: Arc<Mutex<proposal::Ask>>,
     /// Aperçu de la proposition montrée.
@@ -572,6 +575,7 @@ impl Desktop {
             lang,
             shift: false,
             stair_check: None,
+            pose_note: None,
             doc: None,
             log: Arc::default(),
             generation: Arc::default(),
@@ -756,7 +760,20 @@ impl Desktop {
     /// de nouveau : rien ne se pose sans se voir (S24.21/REQ-06). Un matériau ne crée pas
     /// d'objet, il ne montre rien.
     fn pose(&mut self, tool: &str, command: &str, input: Value) -> Result<Value, UiError> {
+        self.pose_note = None;
         let out = self.execute(command, input)?;
+        if command.starts_with("kitchen.") {
+            let text: Vec<String> = out["warnings"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|w| {
+                    let key = format!("warning-{}", w["code"].as_str()?.replace('_', "-"));
+                    Some(i18n::translate(&self.lang, &key, w.as_object()?))
+                })
+                .collect();
+            self.pose_note = (!text.is_empty()).then(|| (tool.to_owned(), text.join(" ")));
+        }
         if !command.starts_with("material.") {
             self.reveal_tool(tool)?;
         }
@@ -2497,6 +2514,12 @@ impl Desktop {
             None => (Vec::new(), 0),
         };
         let mut fields = fields;
+        // Au clavier, un mur choisi remplace le clic : son côté se règle alors dans la barre.
+        let by_selection = self.selected_wall().is_some();
+        fields.retain(|f| {
+            !commandbar::settled(&at.tool).contains(&f.name.as_str())
+                || (by_selection && f.name == "side")
+        });
         fields.extend(self.plumb_fields());
         let lengths: Vec<String> = fields
             .iter()
@@ -2516,6 +2539,7 @@ impl Desktop {
             .collect();
         let apply = match &self.tool {
             Tool::Apply(t) => Some(!self.needs_point(t.command)),
+            Tool::Gesture(_) if by_selection => Some(true),
             _ => None,
         };
         let (drawing, typed) = match &self.tool {
@@ -2574,8 +2598,9 @@ impl Desktop {
                 (f.name.clone(), text)
             })
             .collect();
-        let note = self.stair_summary();
-        let warning = self.stair_check.as_ref().is_some_and(structure::warns);
+        let posed = self.pose_note.as_ref().filter(|(tool, _)| *tool == at.tool);
+        let note = self.stair_summary().or(posed.map(|(_, text)| text.clone()));
+        let warning = posed.is_some() || self.stair_check.as_ref().is_some_and(structure::warns);
         Some(commandbar::CommandBar {
             icon: declared.map(|(_, t)| t.icon.clone()),
             trade: declared.map(|(_, t)| t.trade.clone()),
@@ -2723,9 +2748,31 @@ impl Desktop {
         asks("_id").then_some("gesture-hint-apply")
     }
 
+    /// Mur choisi avant un outil qui lit d'ordinaire le mur et son côté dans le clic : au clavier,
+    /// Appliquer le prend.
+    fn selected_wall(&self) -> Option<ProjectId> {
+        let Tool::Gesture(t) = &self.tool else {
+            return None;
+        };
+        if !t.reads_side() {
+            return None;
+        }
+        let ws = self.ws();
+        let d = ws.doc(self.doc.as_deref()?).ok()?;
+        d.selection.iter().copied().find(|id| {
+            let walls = d.project.levels.iter().flat_map(|l| &l.walls);
+            walls.into_iter().any(|w| w.id == *id)
+        })
+    }
+
     /// Exécute l'outil actif sans point (touche Entrée ou bouton Appliquer de la barre).
     pub fn apply_tool(&mut self) -> Result<(), UiError> {
         self.sync_tool();
+        if let (Tool::Gesture(t), Some(wall)) = (&self.tool, self.selected_wall()) {
+            let (id, command, mut params) = (t.id, t.command, t.params.clone());
+            params.insert("wall_id".into(), json!(wall));
+            return self.run_gesture_call(id, command, params, Some(wall));
+        }
         let Tool::Apply(t) = &self.tool else {
             return Err(self.ui_error("tool_not_found", "commandbar-no-tool", json!({})));
         };
@@ -3611,6 +3658,9 @@ impl Desktop {
                 _ => {}
             }
             return Ok(());
+        }
+        if key == "Enter" && self.selected_wall().is_some() {
+            return self.apply_tool();
         }
         if let Tool::Gesture(t) = &mut self.tool {
             // S24.9/REQ-03 : R tourne le sanitaire posé.

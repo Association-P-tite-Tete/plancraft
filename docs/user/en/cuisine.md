@@ -31,7 +31,10 @@ To change a unit, click it with the Select tool: its type and sizes are set in
 3. Click where you want it.
 
 The hob and the sink cut the worktop, in the middle of the unit you click. The oven and the
-dishwasher go into the unit. The fridge backs onto the wall.
+dishwasher go into the unit. The fridge backs onto the wall or goes into a tall unit.
+
+When room is short, the hob or the sink is made smaller and the bottom bar says so: use a wider unit
+to keep the usual size. Two cutouts never go in the same place.
 
 ## What goes through the assistant
 

@@ -31,7 +31,10 @@ Pour changer un meuble posé, cliquez-le avec l'outil Sélection : son type et s
 3. Cliquez à l'endroit voulu.
 
 La plaque et l'évier percent le plan de travail, au milieu du meuble cliqué. Le four et le
-lave-vaisselle entrent dans le meuble. Le réfrigérateur se met dos au mur.
+lave-vaisselle entrent dans le meuble. Le réfrigérateur se met dos au mur ou dans une colonne.
+
+Si la place manque, la plaque ou l'évier est réduit et la barre du bas l'indique : prenez un meuble
+plus large pour garder la taille courante. Deux découpes ne se posent jamais au même endroit.
 
 ## Ce qui passe par l'assistant
 

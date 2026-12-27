@@ -33,7 +33,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::file::Nothing;
-use crate::kitchen::{row_of, to_level, RowKind};
+use crate::kitchen::{overlap, row_of, to_level, RowKind};
 use crate::project::Workspace;
 use crate::wall::{invalid, level_not_found};
 use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Registry};
@@ -377,7 +377,8 @@ pub struct Joint {
 /// Avertissement d'un plan de travail.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct WorktopWarning {
-    /// `worktop_too_long`, `cutout_too_close_to_edge` ou `cutout_outside_worktop`.
+    /// `worktop_too_long`, `cutout_too_close_to_edge`, `cutout_outside_worktop` ou
+    /// `cutout_reduced`.
     pub code: &'static str,
     pub worktop_id: ProjectId,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -394,6 +395,16 @@ pub struct WorktopWarning {
     /// Longueur maximale du matériau, en mm.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_length: Option<f64>,
+    /// Découpe réduite faute de place : largeur et profondeur percées, en mm.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub width: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub depth: Option<f64>,
+    /// Largeur et profondeur courantes de cette découpe, en mm.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub usual_width: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub usual_depth: Option<f64>,
 }
 
 impl WorktopWarning {
@@ -406,7 +417,28 @@ impl WorktopWarning {
             min: None,
             length: None,
             max_length: None,
+            width: None,
+            depth: None,
+            usual_width: None,
+            usual_depth: None,
         }
+    }
+
+    /// `cutout_reduced` si la découpe `size` est plus petite que sa taille courante.
+    pub(crate) fn reduced(
+        worktop_id: ProjectId,
+        cutout_id: ProjectId,
+        size: [f64; 2],
+        usual: [f64; 2],
+    ) -> Option<Self> {
+        (0..2).any(|i| size[i] < usual[i] - 0.5).then(|| Self {
+            cutout_id: Some(cutout_id),
+            width: Some(size[0].round()),
+            depth: Some(size[1].round()),
+            usual_width: Some(usual[0]),
+            usual_depth: Some(usual[1]),
+            ..Self::new("cutout_reduced", worktop_id)
+        })
     }
 }
 
@@ -1161,7 +1193,8 @@ pub struct CutoutOutput {
     pub depth: f64,
     /// Coins de la découpe en mm du niveau.
     pub polygon: Vec<[f64; 2]>,
-    /// `cutout_too_close_to_edge` si la découpe est plus près du bord que le minimum réglé.
+    /// `cutout_too_close_to_edge` si la découpe est plus près du bord que le minimum réglé,
+    /// `cutout_reduced` si elle a été réduite pour tenir.
     pub warnings: Vec<WorktopWarning>,
 }
 
@@ -1175,6 +1208,7 @@ impl CommandInfo for CutoutAdd {
         "doc_not_found",
         "worktop_not_found",
         "cutout_outside_worktop",
+        "cutout_overlap",
         "invalid_input",
     ];
 }
@@ -1194,6 +1228,7 @@ impl Mutation<Workspace> for CutoutAdd {
             return Err(invalid(Self::NAME, "/rotation_deg"));
         }
         let fresh = ws.new_id();
+        let replaying = ws.replaying();
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let (li, wi) = find(p, input.worktop_id)?;
         let id = input.cutout_id.unwrap_or(fresh);
@@ -1202,15 +1237,22 @@ impl Mutation<Workspace> for CutoutAdd {
         }
         let level_id = p.levels[li].id;
         let before = p.levels[li].worktops.clone();
+        let usual = cutout_size(input.kind);
         let [width, depth] = fit_cutout(
             &p.levels[li],
             &p.wall_types,
             wi,
             (input.center, input.rotation_deg),
             [input.width, input.depth],
-            cutout_size(input.kind),
+            usual,
         );
-        let (polygon, warnings) = add_cutout(
+        let reduced = WorktopWarning::reduced(
+            input.worktop_id,
+            id,
+            [width, depth],
+            [0, 1].map(|i| [input.width, input.depth][i].unwrap_or(usual[i])),
+        );
+        let (polygon, mut warnings) = add_cutout(
             p,
             (li, wi),
             Cutout {
@@ -1222,7 +1264,9 @@ impl Mutation<Workspace> for CutoutAdd {
                 rotation_deg: 0.0,
             },
             input.rotation_deg,
+            replaying,
         )?;
+        warnings.extend(reduced);
         Ok(Done {
             output: CutoutOutput {
                 cutout_id: id,
@@ -1258,8 +1302,9 @@ fn cutout_size(kind: CutoutKind) -> [f64; 2] {
 }
 
 /// Taille d'une découpe centrée en `at` sur le plan `wi` : les mesures `given` telles quelles, les
-/// autres au plus `usual`, réduites pour garder la distance minimale au bord. Trop peu de place :
-/// la taille courante, que [`add_cutout`] refuse.
+/// autres au plus `usual`, réduites (de moitié au plus) pour garder la distance minimale au bord et
+/// laisser les autres découpes intactes. Trop peu de place : la taille courante, que
+/// [`add_cutout`] refuse.
 pub(crate) fn fit_cutout(
     level: &Level,
     types: &[WallType],
@@ -1268,28 +1313,34 @@ pub(crate) fn fit_cutout(
     given: [Option<f64>; 2],
     usual: [f64; 2],
 ) -> [f64; 2] {
-    /// Pas de réduction et plus petite découpe utile, en mm.
+    /// Pas de réduction et matière gardée entre deux découpes, en mm.
     const STEP: f64 = 10.0;
-    const LEAST: f64 = 200.0;
+    const BETWEEN: f64 = 20.0;
+    let least = usual.map(|v| v / 2.0);
     let size = [0, 1].map(|i| given[i].unwrap_or(usual[i]));
     let w = &level.worktops[wi];
     let outline = geometry(level, types, w).outline;
     let edge = min_cutout_edge(w);
     let rotation_deg = rotation.unwrap_or_else(|| rotation_at(level, w, center));
+    let others: Vec<Vec<Point>> = w.cutouts.iter().map(cutout_rect).collect();
     let holds = |[width, depth]: [f64; 2]| {
-        let rect = cutout_rect(&Cutout {
-            id: ProjectId::nil(),
-            kind: CutoutKind::Other,
-            center,
-            width: width + 2.0 * edge,
-            depth: depth + 2.0 * edge,
-            rotation_deg,
-        });
-        area(&difference(&ring_region(&rect), &outline)) <= 1.0
+        let around = |gap: f64| {
+            cutout_rect(&Cutout {
+                id: ProjectId::nil(),
+                kind: CutoutKind::Other,
+                center,
+                width: width + 2.0 * gap,
+                depth: depth + 2.0 * gap,
+                rotation_deg,
+            })
+        };
+        let apart = around(BETWEEN);
+        area(&difference(&ring_region(&around(edge)), &outline)) <= 1.0
+            && !others.iter().any(|o| overlap(&apart, o, TOUCH))
     };
     let largest = |i: usize, other: f64| {
         let mut v = size[i];
-        while given[i].is_none() && v >= LEAST {
+        while given[i].is_none() && v >= least[i] {
             if holds(if i == 0 { [v, other] } else { [other, v] }) {
                 return Some(v);
             }
@@ -1297,7 +1348,7 @@ pub(crate) fn fit_cutout(
         }
         given[i]
     };
-    let depth = largest(1, given[0].unwrap_or(LEAST.min(size[0])));
+    let depth = largest(1, given[0].unwrap_or(least[0]));
     match depth.and_then(|d| largest(0, d).map(|v| [v, d])) {
         Some(fitted) => fitted,
         None => size,
@@ -1323,13 +1374,15 @@ fn rotation_at(level: &Level, w: &Worktop, center: Point) -> f64 {
 }
 
 /// Perce le plan `wi` du niveau `li` de la découpe `c` (orientation `rotation`, sinon celle du
-/// meuble sous son centre) : `cutout_outside_worktop` si elle sort du plan. Rend ses coins et ses
-/// avertissements.
+/// meuble sous son centre) : `cutout_outside_worktop` si elle sort du plan, `cutout_overlap` si
+/// elle en touche une autre. `replaying` : l'historique d'un ancien projet garde ses découpes
+/// confondues. Rend ses coins et ses avertissements.
 pub(crate) fn add_cutout(
     p: &mut Project,
     (li, wi): (usize, usize),
     mut c: Cutout,
     rotation: Option<f64>,
+    replaying: bool,
 ) -> Result<(Vec<[f64; 2]>, Vec<WorktopWarning>), CommandError> {
     let level = &p.levels[li];
     let w = &level.worktops[wi];
@@ -1340,8 +1393,16 @@ pub(crate) fn add_cutout(
             .param("worktop_id", w.id.to_string())
             .at("/center"));
     }
+    let rect = cutout_rect(&c);
+    if !replaying
+        && w.cutouts
+            .iter()
+            .any(|o| overlap(&rect, &cutout_rect(o), TOUCH))
+    {
+        return Err(CommandError::new("cutout_overlap").at("/center"));
+    }
     let id = c.id;
-    let polygon = ring_out(&cutout_rect(&c));
+    let polygon = ring_out(&rect);
     p.levels[li].worktops[wi].cutouts.push(c);
     let level = &p.levels[li];
     let warnings = geometry(level, &p.wall_types, &level.worktops[wi])

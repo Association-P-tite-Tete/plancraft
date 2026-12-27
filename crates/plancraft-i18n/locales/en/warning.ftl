@@ -22,6 +22,7 @@ warning-framing-not-sized = Framing sections are not sized: they must be checked
 warning-framing-partial = Some bays received no truss (return wing or gable): partial framing.
 warning-cutout-too-close-to-edge = Cutout { $distance } mm from the worktop edge, below the { $min } mm minimum.
 warning-cutout-outside-worktop = A cutout extends beyond the worktop: its cabinets have changed.
+warning-cutout-reduced = Cutout reduced for lack of room: { $width } × { $depth } mm instead of { $usual_width } × { $usual_depth } mm.
 warning-worktop-too-long = Worktop piece of { $length } mm, longer than the material's { $max_length } mm: joint proposed.
 warning-profile-not-rental = The project's regulatory profile is not "rental": the decency check is given for information only.
 warning-local-rules-to-check = National criterion only: local health regulations may be stricter and must be checked.

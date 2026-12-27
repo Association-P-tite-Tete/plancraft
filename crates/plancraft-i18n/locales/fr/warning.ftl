@@ -27,6 +27,7 @@ warning-framing-not-sized = Sections de charpente non dimensionnées : elles doi
 warning-framing-partial = Des travées n'ont pas reçu de fermette (aile en retour ou pignon) : charpente partielle.
 warning-cutout-too-close-to-edge = Découpe à { $distance } mm du bord du plan de travail, sous le minimum de { $min } mm.
 warning-cutout-outside-worktop = Une découpe sort du plan de travail : ses meubles ont changé.
+warning-cutout-reduced = Découpe réduite faute de place : { $width } × { $depth } mm au lieu de { $usual_width } × { $usual_depth } mm.
 warning-worktop-too-long = Morceau de plan de travail de { $length } mm, plus long que les { $max_length } mm du matériau : joint proposé.
 warning-profile-not-rental = Le profil réglementaire du projet n'est pas « location » : le contrôle de décence est donné à titre indicatif.
 warning-local-rules-to-check = Critère national seulement : le règlement sanitaire départemental peut être plus strict, à vérifier.

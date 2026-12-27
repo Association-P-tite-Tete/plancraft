@@ -180,6 +180,15 @@ pub fn fields(schema: &Value, params: &Map<String, Value>, mode: Mode) -> (Vec<F
     (out, hidden)
 }
 
+/// Réglages que l'outil `tool` décide lui-même ou lit dans le clic : hors de la barre.
+pub fn settled(tool: &str) -> &'static [&'static str] {
+    match tool {
+        "elevation" => &["kind", "direction", "all_facades", "side"],
+        "lining" => &["side"],
+        _ => &[],
+    }
+}
+
 /// Sépare un champ composé (`infill.type`) de son objet ; `None` : champ simple.
 pub fn split(name: &str) -> Option<(&str, &str)> {
     name.split_once('.')

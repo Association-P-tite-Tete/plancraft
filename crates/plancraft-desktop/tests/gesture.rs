@@ -399,6 +399,96 @@ fn t603_doublage_sur_la_face_cliquee() {
     assert_eq!(sides, ["left", "right"], "{out}");
 }
 
+/// #603 : l'élévation montre le côté cliqué ; au clavier, un mur choisi puis Appliquer suffit, le
+/// côté se règle alors dans la barre.
+#[test]
+fn t603_elevation_et_doublage_au_clavier() {
+    let _g = gpu();
+    let dir = Dir::new("cote-du-mur");
+    let (mut d, doc, level) = app(&dir);
+    let wall = d
+        .execute(
+            "wall.create",
+            json!({ "doc": doc, "level_id": level, "thickness": 300.0,
+                    "points": [[0.0, 0.0], [4000.0, 0.0]] }),
+        )
+        .unwrap()["wall_ids"][0]
+        .clone();
+    d.execute("view.fit", json!({ "doc": doc })).ok();
+    draw(&mut d);
+    let shown = |d: &Desktop| {
+        let bar = d.status().command_bar.unwrap();
+        (bar.fields.iter().any(|f| f.name == "side"), bar.apply)
+    };
+    d.set_tool("elevation").unwrap();
+    assert_eq!(
+        d.status().command_bar.unwrap().hint.as_deref(),
+        Some("gesture-hint-elevation")
+    );
+    assert_eq!(shown(&d), (false, None));
+    click(&mut d, [2000.0, 100.0]);
+    // L'élévation s'est ouverte : retour au plan.
+    d.execute(
+        "ui.views.open",
+        json!({ "doc": doc, "view": { "kind": "plan" } }),
+    )
+    .unwrap();
+    draw(&mut d);
+    d.set_tool("elevation").unwrap();
+    click(&mut d, [2000.0, -100.0]);
+    let list = d.execute("elevation.list", json!({ "doc": doc })).unwrap();
+    let sides: Vec<&Value> = list["elevations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| &e["side"])
+        .collect();
+    assert_eq!(sides, ["left", "right"], "{list}");
+
+    d.execute("selection.set", json!({ "doc": doc, "object_ids": [wall] }))
+        .unwrap();
+    d.set_tool("lining").unwrap();
+    assert_eq!(shown(&d), (true, Some(true)));
+    let e = d.apply_tool().unwrap_err();
+    assert_eq!(e.message, "Renseignez d'abord : Côté du mur.");
+    d.set_tool_param("side", json!("right")).unwrap();
+    d.key("Enter").unwrap();
+    let out = d.execute("lining.list", json!({ "doc": doc })).unwrap();
+    assert_eq!(out["linings"][0]["side"], "right", "{out}");
+}
+
+/// #610 : la barre dit qu'une plaque a été réduite faute de place, jusqu'à la pose suivante.
+#[test]
+fn t610_plaque_reduite_annoncee() {
+    let _g = gpu();
+    let dir = Dir::new("plaque-reduite");
+    let (mut d, doc, level) = app(&dir);
+    let c = d
+        .execute(
+            "kitchen.cabinet.place",
+            json!({ "doc": doc, "level_id": level, "kind": "base", "width_mm": 600.0, "point": [0.0, 0.0] }),
+        )
+        .unwrap()["cabinet_id"]
+        .clone();
+    d.execute(
+        "kitchen.worktop.create",
+        json!({ "doc": doc, "cabinet_ids": [c] }),
+    )
+    .unwrap();
+    d.execute("view.fit", json!({ "doc": doc })).ok();
+    draw(&mut d);
+    d.set_tool("kitchen").unwrap();
+    click(&mut d, [0.0, 0.0]);
+    let bar = d.status().command_bar.unwrap();
+    assert!(bar.warning);
+    assert_eq!(
+        bar.note.as_deref(),
+        Some("Découpe réduite faute de place : 500 × 490 mm au lieu de 560 × 490 mm.")
+    );
+    d.set_tool("wall").unwrap();
+    assert_eq!(d.status().command_bar.unwrap().note, None);
+}
+
 /// #603, #610 : un outil qui agit sur la sélection la complète par Maj+clic, dit quoi cliquer et
 /// nomme le réglage qui manque ; jamais de clé de traduction à l'écran.
 #[test]
