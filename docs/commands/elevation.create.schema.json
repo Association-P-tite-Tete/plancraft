@@ -135,7 +135,7 @@
             "type": "null"
           }
         ],
-        "description": "Élévation intérieure : côté du mur d'où il est regardé (`left`, `right`, dans le sens\ndu tracé). Façade : départage un mur dont aucun côté ne donne plus dehors que l'autre.",
+        "description": "Élévation intérieure : côté du mur d'où il est regardé (`left`, `right`, dans le sens\ndu tracé). Façade : départage un mur dont ni les pièces ni les autres murs ne disent le\ndehors.",
         "x-plancraft-mode": "simple"
       },
       "wall_id": {

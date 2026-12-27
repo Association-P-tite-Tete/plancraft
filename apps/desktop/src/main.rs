@@ -156,9 +156,10 @@ impl Shell {
         // Notés sous le verrou du cœur : l'ordre des écritures est celui des changements.
         let moved = {
             let d = self.desktop();
-            self.open.store(d.doc().is_some(), Ordering::SeqCst);
+            let open = d.doc().is_some();
             let band = (d.band_height() * 100.0) as u32;
-            self.band.swap(band, Ordering::SeqCst) != band
+            let switched = self.open.swap(open, Ordering::SeqCst) != open;
+            self.band.swap(band, Ordering::SeqCst) != band || switched
         };
         self.dirty.store(true, Ordering::SeqCst);
         if let Some(app) = self.app.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
@@ -912,7 +913,7 @@ fn place_panels(shell: &Shell, window: &tauri::Window) {
         ("side", l.side()),
         ("commandbar", l.commandbar()),
         ("status", l.status()),
-        (HOME, l.view_in_window()),
+        (HOME, l.view()),
     ] {
         if let Some(w) = window.get_webview(label) {
             let _ = w.set_position(LogicalPosition::new(r[0], r[1]));
@@ -1103,9 +1104,15 @@ fn main() {
                 let (w, s) = (window.clone(), Arc::downgrade(&shell));
                 *shell.place_view.lock().unwrap_or_else(|e| e.into_inner()) =
                     Some(Box::new(move || {
-                        if let Some(l) = s.upgrade().and_then(|s| s.layout(&w)) {
-                            child.place(rect(l.view_in_window()));
+                        let Some(s) = s.upgrade() else { return };
+                        let Some(l) = s.layout(&w) else { return };
+                        let mut v = l.view_in_window();
+                        // Cette fenêtre enfant passe devant toutes les pages : sans projet, elle
+                        // sort du cadre pour laisser voir l'écran d'accueil.
+                        if !s.open.load(Ordering::SeqCst) {
+                            v[0] = -v[2] - 1.0;
                         }
+                        child.place(rect(v));
                     }));
                 let s = shell.clone();
                 window.on_window_event(move |ev| {
@@ -1137,12 +1144,14 @@ fn main() {
             });
             // Écran d'accueil par-dessus la vue (S25.1), créé après elle pour rester devant ;
             // masqué dès qu'un projet est ouvert.
-            let v = l.view_in_window();
+            let v = l.view();
             window.add_child(
                 WebviewBuilder::new(HOME, WebviewUrl::App(format!("index.html#{HOME}").into())),
                 LogicalPosition::new(v[0], v[1]),
                 LogicalSize::new(v[2], v[3]),
             )?;
+            #[cfg(target_os = "linux")]
+            shell.place_view();
             view::start(shell.clone(), window, target);
 
             // Marque de session posée ; après un arrêt non propre, rapport d'incident et

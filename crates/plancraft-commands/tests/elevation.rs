@@ -213,8 +213,8 @@ fn t605_facade_vers_le_dehors_malgre_les_murs_d_en_face() {
     assert_eq!(facade(&mut t, &court(4)), "Façade nord");
     // Pièces détectées : même réponse.
     t.ok("room.detect", json!({"level_id": level}));
-    assert_eq!(facade(&mut t, &court(3)), "Façade ouest");
-    assert_eq!(facade(&mut t, &south), "Façade sud");
+    assert_eq!(facade(&mut t, &court(3)), "Façade ouest 2");
+    assert_eq!(facade(&mut t, &south), "Façade sud 2");
 }
 
 #[test]

@@ -592,6 +592,8 @@ fn plan_drawing_framed<'w>(
         if !masked.is_empty() {
             hide_trades(&mut scene, p, &masked);
         }
+        // Repères de coupe et d'élévation masqués un à un : le projet les garde.
+        scene.items.retain(|it| !alone.contains(&it.object_id));
         if drawn(Trade::Dimensions) {
             // Cotes automatiques (S07.1), à l'échelle de la vue.
             let mut notes = crate::dimension::plan_items(p, v.scale, &v.hidden_layers)?;

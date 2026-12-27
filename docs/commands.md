@@ -4252,7 +4252,7 @@ sortie vectorielle (`elevation.drawing`) ; l'identifiant d'une élévation sert 
 **write** : Crée une façade (direction ou les quatre façades) ou l'élévation intérieure d'un mur.
 
 - En bref : entrée `{doc, kind: "facade"|"interior", direction?: "north"|"east"|"south"|"west"|degrés, all_facades?, wall_id?, side?: "left"|"right", depth?, name?, scale?}` ; sortie `{view_ids}` ; inverse : `elevation.restore`
-- Direction en degrés : azimut depuis le nord (axe `+y`), sens horaire ; `wall_id` à la place de `direction` : la façade regardée de dehors, du côté du mur où l'on rencontre le moins de murs (`side` départage) ; `all_facades` crée les quatre façades selon les axes principaux des murs. Intérieure : le mur vu depuis son côté `side` (dans le sens du tracé), bornée par la pièce de ce côté.
+- Direction en degrés : azimut depuis le nord (axe `+y`), sens horaire ; `wall_id` à la place de `direction` : la façade regardée de dehors, du côté du mur sans pièce, sinon de celui d'où l'on croise un nombre pair de murs, sinon de `side` ; `all_facades` crée les quatre façades selon les axes principaux des murs. Intérieure : le mur vu depuis son côté `side` (dans le sens du tracé), bornée par la pièce de ce côté.
 - Un mur et une direction ensemble, ou aucun des deux : `invalid_input`.
 - Story : S06.3
 
@@ -4268,7 +4268,7 @@ Entrée :
 | `kind` | `facade`, `interior` | oui |  |
 | `name` | texte ou `null` | non | Nom ; par défaut « Façade sud », « Élévation 1 »… |
 | `scale` | entier ou `null` (min 1, max 100000) | non | Dénominateur de l'échelle (50 par défaut). |
-| `side` | `left`, `right` ou `null` | non | Élévation intérieure : côté du mur d'où il est regardé (`left`, `right`, dans le sens du tracé). Façade : départage un mur dont aucun côté ne donne plus dehors que l'autre. |
+| `side` | `left`, `right` ou `null` | non | Élévation intérieure : côté du mur d'où il est regardé (`left`, `right`, dans le sens du tracé). Façade : départage un mur dont ni les pièces ni les autres murs ne disent le dehors. |
 | `wall_id` | texte ou `null` | non | Élévation intérieure : mur regardé. Façade : mur dont la façade montre le dehors, à la place de `direction`. |
 
 Sortie :

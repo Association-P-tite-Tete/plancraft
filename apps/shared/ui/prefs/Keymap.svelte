@@ -107,7 +107,7 @@
             <tr><td colspan="3" class="muted note" id="keymap-press-hint">{t("keymap-press-hint")}</td></tr>
           {/if}
           {#if refusal?.id === a.id}
-            <tr><td colspan="3" class="refusal note" role="alert" data-keymap-refusal>{refusal.message}</td></tr>
+            <tr><td colspan="3"><span class="refusal note" role="alert" data-keymap-refusal>{refusal.message}</span></td></tr>
           {/if}
         {/each}
       </tbody>

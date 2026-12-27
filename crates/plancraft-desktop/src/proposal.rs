@@ -30,7 +30,7 @@ const BAND_ASK: f64 = 150.0;
 const BAND_FULL: f64 = 190.0;
 
 /// Hauteur de la fiche d'un objet 3D déposé.
-const BAND_MODEL: f64 = 150.0;
+const BAND_MODEL: f64 = 164.0;
 
 /// Hauteur de la bande du soleil, sous une vue 3D (S24.24).
 const BAND_SUN: f64 = 44.0;

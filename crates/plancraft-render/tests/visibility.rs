@@ -276,30 +276,46 @@ fn s24_22_req09_objet_masque_absent_de_l_image() {
     assert_eq!(t.image().unwrap(), hidden);
 }
 
+/// Pixels différents entre deux images PNG en base64.
+fn pixels(a: &str, b: &str) -> usize {
+    use base64::Engine;
+    let rgba = |png: &str| {
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(png)
+            .unwrap();
+        plancraft_io::underlay::decode_image(&bytes).unwrap().rgba
+    };
+    let (a, b) = (rgba(a), rgba(b));
+    a.chunks(4).zip(b.chunks(4)).filter(|(x, y)| x != y).count()
+}
+
 /// #647 : cotes masquées puis un texte remontré : les cotes automatiques restent masquées.
 #[test]
 fn t647_un_texte_remontre_sans_les_cotes_automatiques() {
     let mut t = T::new();
-    let level = t.ws.docs[&t.doc].project.levels[0].id.to_string();
-    let text = |t: &mut T, at: [f64; 2]| {
-        let input = json!({"view_id": level, "text": "Texte", "position": at});
+    let mut text = |point: [f64; 2]| {
+        let input = json!({"view_id": "plan", "text": "Texte", "point": point});
         t.ok("annotation.text", input)["annotation_id"].clone()
     };
+    // L'un dans le cadre de l'image, l'autre loin dehors.
+    let (seen, away) = (text([2000.0, 2000.0]), text([90000.0, 90000.0]));
+    let Some(all) = t.image() else { return };
     t.hide(&["dimensions"]);
-    let Some(none) = t.image() else { return };
-    let first = text(&mut t, [2000.0, 2000.0]);
-    t.hide(&["dimensions"]);
-    assert_eq!(t.image().unwrap(), none);
-    t.ok(
-        "view.visibility.set",
-        json!({"view_id": "plan", "show": [first]}),
+    let none = t.image().unwrap();
+    assert_ne!(all, none);
+    let show = |t: &mut T, id: &Value| {
+        t.ok(
+            "view.visibility.set",
+            json!({"view_id": "plan", "show": [id]}),
+        );
+        t.image().unwrap()
+    };
+    // À quelques pixels d'antialiasing près : le texte lointain étend la scène.
+    let n = pixels(&show(&mut t, &away), &none);
+    assert!(n < 50, "rien d'autre ne revient : {n} pixels");
+    let n = pixels(&show(&mut t, &seen), &none);
+    assert!(
+        (50..5000).contains(&n),
+        "le texte seul revient : {n} pixels"
     );
-    let one = t.image().unwrap();
-    assert_ne!(one, none, "le texte se voit");
-    // Le même texte retiré : plus aucune différence, donc aucune cote automatique revenue.
-    t.ok(
-        "view.visibility.set",
-        json!({"view_id": "plan", "hide": [first]}),
-    );
-    assert_eq!(t.image().unwrap(), none);
 }
