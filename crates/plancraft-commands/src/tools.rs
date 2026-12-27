@@ -859,7 +859,8 @@ pub const TOOLS: &[ToolSpec] = &[
         ),
         r#"{"kind": "hob"}"#,
     ),
-    // Toiture (S24.23) : lucarne et fenêtre de toit posées d'un clic sur un pan.
+    // Toiture (S24.23) : lucarne et fenêtre de toit posées d'un clic sur un pan ; types et
+    // dimensions de `roof_opening.types` (S15.10).
     with(
         tool("roof", "roof.generate", "roof", "roof", 10, Simple),
         r#"{"shape": "gable"}"#,
@@ -870,20 +871,20 @@ pub const TOOLS: &[ToolSpec] = &[
                 "roof-window",
                 "roof_window.place",
                 "roof",
-                "window",
+                "roof-window",
                 20,
                 Simple,
             ),
             Point,
         ),
-        r#"{"width_mm": 780.0, "height_mm": 980.0}"#,
+        r#"{"operation": "pivot", "width_mm": 780.0, "height_mm": 980.0}"#,
     ),
     with(
         by(
-            tool("dormer", "dormer.create", "roof", "door", 30, Simple),
+            tool("dormer", "dormer.create", "roof", "dormer", 30, Simple),
             Point,
         ),
-        r#"{"kind": "gable", "width_mm": 1000.0, "height_mm": 1100.0}"#,
+        r#"{"kind": "gable", "width_mm": 1200.0, "height_mm": 1000.0}"#,
     ),
     // Cotation et vues : cotes et annotations à la souris (S24.10/REQ-01)
     key(

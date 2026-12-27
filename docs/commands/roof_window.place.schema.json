@@ -64,6 +64,7 @@
       },
       "height_mm": {
         "description": "Hauteur dans la pente, en mm.",
+        "exclusiveMinimum": 0,
         "format": "double",
         "type": "number",
         "x-plancraft-mode": "simple"
@@ -127,6 +128,7 @@
       },
       "width_mm": {
         "description": "Largeur le long de l'égout, en mm.",
+        "exclusiveMinimum": 0,
         "format": "double",
         "type": "number",
         "x-plancraft-mode": "simple"

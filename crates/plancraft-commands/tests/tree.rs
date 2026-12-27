@@ -149,14 +149,8 @@ fn req04_la_toiture_montre_toits_lucarnes_et_fenetres_de_toit() {
         assert_eq!(roofs.len(), 3, "{by}");
         let dormers: Vec<&Value> = roofs.iter().flat_map(children).collect();
         assert!(!dormers.is_empty());
-        for (r, d) in roofs
-            .iter()
-            .flat_map(|r| children(r).iter().map(move |d| (r, d)))
-        {
-            assert_eq!(
-                d["object_id"], r["object_id"],
-                "la lucarne désigne son toit"
-            );
+        for d in dormers {
+            assert_eq!(d["object_id"], d["id"], "la lucarne se choisit seule");
         }
     }
     assert_eq!(
@@ -214,14 +208,20 @@ fn req05_memes_objets_et_memes_comptes_que_project_describe() {
             .iter()
             .filter_map(|n| n["object_id"].as_str().map(str::to_owned))
             .collect();
-        assert_eq!(seen, known, "{by}");
+        // Lucarnes et fenêtres de toit : décrites avec leur toiture, choisies seules (S15.10).
+        assert!(known.is_subset(&seen), "{by}");
+        for id in seen.difference(&known) {
+            let o = ok(&mut ws, "object.get", json!({"doc": doc, "object_id": id}));
+            let category = o["object"]["category"].as_str().unwrap();
+            assert!(["dormer", "roof_window"].contains(&category), "{category}");
+        }
         let ids: BTreeSet<&str> = all.iter().map(|n| n["id"].as_str().unwrap()).collect();
         assert_eq!(ids.len(), all.len(), "{by} : lignes toutes distinctes");
         let parts = all
             .iter()
             .filter(|n| n["object_id"].is_string() && n["object_id"] != n["id"]);
         let total: u64 = t.iter().map(|n| n["count"].as_u64().unwrap()).sum();
-        assert_eq!(total as usize, known.len() + parts.count(), "{by}");
+        assert_eq!(total as usize, seen.len() + parts.count(), "{by}");
         for n in &all {
             let under = flat(children(n));
             let objects = under.iter().filter(|c| c["object_id"].is_string()).count();

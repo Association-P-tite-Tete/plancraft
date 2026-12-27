@@ -282,6 +282,21 @@ impl Pan {
             .sum()
     }
 
+    /// Emprise convexe entièrement sur le pan. Ses sommets ne suffisent pas : large, elle peut
+    /// passer par-dessus le creux d'un pan en L ou en U.
+    fn holds(&self, ring: &[Point]) -> bool {
+        let mut r = ring.to_vec();
+        if signed_area(&r) < 0.0 {
+            r.reverse();
+        }
+        let n = r.len();
+        let around: f64 = (0..n)
+            .map(|k| (r[(k + 1) % n][0] - r[k][0]).hypot(r[(k + 1) % n][1] - r[k][1]))
+            .sum();
+        r.iter().all(|q| self.contains(*q))
+            && signed_area(&r) - self.covered_area(&r) <= 2.0 * EDGE_TOLERANCE * around
+    }
+
     /// Point dans un morceau du pan (bord compris, à [`EDGE_TOLERANCE`] près).
     pub fn contains(&self, q: Point) -> bool {
         self.pieces
@@ -2152,7 +2167,7 @@ pub fn dormer(d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> Option
         ]
     };
     let footprint: Vec<Point> = local.iter().map(|q| at(q[0], q[1])).collect();
-    if !footprint.iter().all(|q| pan.contains(*q)) {
+    if !pan.holds(&footprint) {
         return None;
     }
     let zf = pan.top(d.position);
@@ -2361,7 +2376,7 @@ fn window(w: &plancraft_model::RoofWindow, pan: &Pan, e: &OutlineEdge) -> Option
         ]
     };
     let footprint = vec![at(-hw, -hd), at(hw, -hd), at(hw, hd), at(-hw, hd)];
-    if !footprint.iter().all(|q| pan.contains(*q)) {
+    if !pan.holds(&footprint) {
         return None;
     }
     let outline = footprint

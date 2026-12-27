@@ -31,6 +31,10 @@ In **{{t:trade-roof}}**, choose **{{t:tool-dormer}}** or **{{t:tool-roof-window}
 place you want on a slope (`dormer.create`, `roof_window.place`). For a dormer, the click sets the foot
 of its front. It must fit within the slope: otherwise, click lower or make it smaller.
 
+To change a dormer you have placed, click it with **{{t:tool-select}}**: **{{t:inspector-title}}** shows
+its shapes and dimensions. Another shape starts again from its usual slope; clear the
+**{{t:inspector-field-slope_deg}}** field to return to it.
+
 ## "Check the roof" in the bottom bar
 
 This message appears when a roof is not drawn as you set it: the walls have a shape it cannot follow,

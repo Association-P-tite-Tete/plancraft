@@ -50,6 +50,14 @@
   "output": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
+      "opening_id": {
+        "description": "Lucarne ou fenêtre de toit sous le point.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
       "plane_index": {
         "description": "Numéro du côté qui porte le pan sous le point.",
         "format": "uint32",

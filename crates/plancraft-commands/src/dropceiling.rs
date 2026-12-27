@@ -325,6 +325,24 @@ impl Mutation<Workspace> for DropCeilingUpdate {
     }
 }
 
+/// Étape d'annulation qui remet un faux plafond à sa place `index`.
+pub(crate) fn restore_inverse(
+    doc: &str,
+    level_id: ProjectId,
+    index: usize,
+    ceiling: DropCeiling,
+) -> Inverse {
+    Inverse::new(
+        DropCeilingRestore::NAME,
+        CeilingRestoreInput {
+            doc: doc.to_owned(),
+            level_id,
+            index: Some(index),
+            ceiling,
+        },
+    )
+}
+
 // --- dropceiling.delete ----------------------------------------------------------------------
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]

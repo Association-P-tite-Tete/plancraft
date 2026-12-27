@@ -34,6 +34,10 @@ Dans **{{t:trade-roof}}**, choisissez **{{t:tool-dormer}}** ou **{{t:tool-roof-w
 l'endroit voulu sur un pan (`dormer.create`, `roof_window.place`). Pour une lucarne, le clic donne le
 pied de sa façade. Elle doit tenir dans le pan : sinon, cliquez plus bas ou réduisez-la.
 
+Pour changer une lucarne posée, cliquez-la avec **{{t:tool-select}}** : **{{t:inspector-title}}** montre
+ses formes et ses dimensions. Une autre forme repart de sa pente habituelle ; videz le champ
+**{{t:inspector-field-slope_deg}}** pour y revenir.
+
 ## « Toit à vérifier » dans la barre du bas
 
 Ce message apparaît quand un toit n'est pas dessiné comme vous l'avez réglé : les murs ont une forme

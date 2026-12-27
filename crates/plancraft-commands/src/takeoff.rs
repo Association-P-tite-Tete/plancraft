@@ -436,15 +436,14 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
             id,
         ));
     }
-    // Toit des lucarnes capucines (S15.7/REQ-06) : surface rampante des trois pans, sauf si
-    // le percement, sous le seuil, reste compté dans le pan.
-    let hips = || {
+    // Toit des lucarnes (S15.7/REQ-06) : surface rampante de ses pans, sauf si le percement, sous le
+    // seuil, reste compté dans le pan.
+    let roofed = || {
         r.dormers
             .iter()
-            .filter(|d| d.kind == plancraft_model::DormerKind::Hip)
             .filter_map(|d| g.dormers.iter().find(|x| x.id == d.id))
     };
-    for d in hips().filter(|d| pierced.contains(&d.id)) {
+    for d in roofed().filter(|d| pierced.contains(&d.id)) {
         let area: f64 = d
             .faces
             .iter()
@@ -500,7 +499,7 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
                 .filter(|a| a.kind == kind)
                 .map(|a| len3(&a.a, &a.b))
                 .chain(
-                    hips()
+                    roofed()
                         .flat_map(|d| &d.lines)
                         .filter(|(k, _)| *k == kind)
                         .map(|(_, [a, b])| len3(a, b)),

@@ -28,6 +28,7 @@ pub mod plumb_ui;
 pub mod proposal;
 pub mod renovation;
 pub mod replace;
+pub mod roof_ui;
 pub mod selection;
 pub mod sheet_editor;
 pub mod structure;
@@ -122,11 +123,13 @@ pub const UI_PREFIXES: &[&str] = &[
     "elec-check-finding-",
     "room-usage-",
     "opening-kind-",
-    // Listes de la barre de commande : toit, lucarne, trémie, raccord.
-    "roof-shape-",
+    // Types par petits dessins (S15.10).
     "dormer-kind-",
     "dormer-placement-",
     "roof-window-operation-",
+    "roof-type-",
+    // Listes de la barre de commande : toit, lucarne, trémie, raccord.
+    "roof-shape-",
     "slab-opening-usage-",
     "plumb-connection-",
     "plumb-fixture-kind-",
@@ -413,6 +416,10 @@ pub struct Desktop {
     created: Option<(String, Option<String>)>,
     /// Aperçu coté de l'ouverture proposée par un outil du métier Ouvertures (S24.4).
     opening_preview: Option<openings::Preview>,
+    /// Emprise de la lucarne ou de la fenêtre de toit visée (S15.10).
+    roof_preview: Option<roof_ui::Preview>,
+    /// Pointeur dont la pose sur un toit reste à essayer (S15.10).
+    roof_aim: Option<roof_ui::Pending>,
     /// Fichiers survolés pendant un glisser-déposer (S25.9) : clé du texte de la zone de dépôt.
     dropping: Option<&'static str>,
     /// Page demandée au panneau Aide par F1 (S25.4).
@@ -555,6 +562,8 @@ impl Desktop {
             hover: Vec::new(),
             created: None,
             opening_preview: None,
+            roof_preview: None,
+            roof_aim: None,
             dropping: None,
             help: Default::default(),
             export: Arc::default(),
@@ -928,12 +937,22 @@ impl Desktop {
         for n in notices.as_array_mut().into_iter().flatten() {
             n["selected"] = json!(json!([n["roof_id"]]) == json!(selected));
         }
+        let undrawn = match selected.as_slice() {
+            [id] => self
+                .project_of_doc(|p| plancraft_commands::roof_opening::undrawn(p, *id))
+                .flatten(),
+            _ => None,
+        };
         // Plan de toiture (S24.23) : proposé si le projet a un toit, affiché ou non.
         list["roof"] = json!({
             "available": self.project_of_doc(|p| plancraft_commands::view::covered_level(p).is_some()),
             "shown": self.roof_plan(),
             "notices": notices,
         });
+        // Lucarne ou fenêtre de toit choisie qui ne tient plus dans son pan.
+        if let Some(kind) = undrawn {
+            list["roof"]["undrawn"] = json!(kind);
+        }
         // Éléments restés dans un doublage : la barre d'état mène au contrôle qui les repose.
         list["off_face"] = json!(self
             .project_of_doc(plancraft_commands::lining_pose::count)
@@ -1048,7 +1067,11 @@ impl Desktop {
     /// Toit et pan sous un point du plan, par `roof.pick` : tous les toits dans le plan de
     /// toiture, ceux du niveau affiché sinon. Un toit masqué, seul ou avec son métier, est ignoré
     /// (S24.21/REQ-05) ; le plan de toiture dessine tous les métiers.
-    fn roof_at(&mut self, world: [f64; 2]) -> Option<(ProjectId, u32)> {
+    pub(crate) fn roof_at(&mut self, world: [f64; 2]) -> Option<(ProjectId, u32)> {
+        self.roof_hit(world).map(|h| (h.roof, h.plane))
+    }
+
+    fn roof_hit(&mut self, world: [f64; 2]) -> Option<roof_ui::Hit> {
         let doc = self.doc.clone()?;
         let mut input = json!({ "doc": doc, "point": world });
         let mut hidden = visibility::hidden(&self.ws(), &doc, PLAN_VIEW);
@@ -1062,7 +1085,11 @@ impl Desktop {
         if !hidden.is_empty() && self.project_of_doc(|p| hidden.masked(p).contains(&roof))? {
             return None;
         }
-        Some((roof, hit["plane_index"].as_u64()? as u32))
+        Some(roof_ui::Hit {
+            roof,
+            plane: hit["plane_index"].as_u64()? as u32,
+            opening: serde_json::from_value(hit["opening_id"].clone()).ok(),
+        })
     }
 
     /// Lucarne ou fenêtre de toit (S24.23/REQ-06) : le pan cliqué la porte. Faux hors d'un toit.
@@ -1207,6 +1234,7 @@ impl Desktop {
 
     fn pick_tool(&mut self, name: &str) -> Result<(), UiError> {
         self.opening_preview = None;
+        self.forget_roof_preview();
         self.demolition = None;
         let key = if name.starts_with("place:") {
             "place"
@@ -2586,11 +2614,12 @@ impl Desktop {
     /// Saisie refusée d'un réglage : son nom et ce qui est attendu, en une phrase courte.
     pub(crate) fn refused(
         &self,
+        command: &str,
         f: &inspector::Field,
         value: &Value,
         length: bool,
     ) -> Option<UiError> {
-        commandbar::refusal(f, value, length, self.length_unit(), &self.lang)
+        commandbar::refusal(command, f, value, length, self.length_unit(), &self.lang)
             .map(|(key, params)| self.ui_error("invalid_input", key, params))
     }
 
@@ -2632,12 +2661,13 @@ impl Desktop {
                 params.remove(name);
             }
         }
+        let command = palette::tool(&self.registry, &at.tool).map_or("", |(name, _)| name);
         let out = self
             .execute("tool.set", json!({ "tool": at.tool, "params": params }))
             .map_err(|e| match (&field, &typed) {
-                (Some(f), Some(v)) if e.code == "invalid_input" => {
-                    self.refused(f, v, commandbar::is_length(f)).unwrap_or(e)
-                }
+                (Some(f), Some(v)) if e.code == "invalid_input" => self
+                    .refused(command, f, v, commandbar::is_length(f))
+                    .unwrap_or(e),
                 _ => e,
             })?;
         let params = out["params"].as_object().cloned().unwrap_or_default();
@@ -2651,6 +2681,7 @@ impl Desktop {
         let seen = self.ws().active_tool.clone();
         self.shared_seen = seen;
         self.keep_material();
+        self.refresh_roof_preview();
         Ok(())
     }
 
@@ -3185,6 +3216,10 @@ impl Desktop {
             self.update_opening_preview(Some(px), world);
             return self.place_opening();
         }
+        if matches!(event, Pointer::Click(_)) && self.roof_command().is_some() {
+            self.track_roof(world);
+            return self.place_on_roof();
+        }
         match (&mut self.tool, event) {
             (Tool::Select, Pointer::Click(_)) => {
                 let hit = self.pick_unlocked(px);
@@ -3247,6 +3282,9 @@ impl Desktop {
                 self.update_stair_check();
                 if self.opening_command().is_some() {
                     self.update_opening_preview(Some(px), world);
+                }
+                if self.roof_command().is_some() {
+                    self.track_roof(world);
                 }
             }
             (Tool::Gesture(t), Pointer::Click(_))
@@ -3656,23 +3694,25 @@ impl Desktop {
     }
 
     /// Toiture sous le point (S15.5/REQ-01) quand le clic ne touche qu'une pièce ou rien : la
-    /// toiture couvre les pièces vues de dessus, murs et objets gardent la priorité.
+    /// toiture couvre les pièces vues de dessus, murs et objets gardent la priorité. Une lucarne ou
+    /// une fenêtre de toit sous le point passe avant sa toiture (S15.10/REQ-08).
     fn roof_or(&mut self, world: [f64; 2], hit: Option<ProjectId>) -> Option<ProjectId> {
         let Some(doc) = self.doc.clone() else {
             return hit;
         };
-        let is_room = |ws: &Workspace, id: ProjectId| {
+        let covered = |ws: &Workspace, id: ProjectId| {
             ws.doc(&doc).is_ok_and(|d| {
-                d.project
-                    .levels
-                    .iter()
-                    .any(|l| l.rooms.iter().any(|r| r.id == id))
+                d.project.levels.iter().any(|l| {
+                    l.rooms.iter().any(|r| r.id == id) || l.roofs.iter().any(|r| r.id == id)
+                })
             })
         };
-        if hit.is_some_and(|id| !is_room(&self.ws(), id)) {
+        if hit.is_some_and(|id| !covered(&self.ws(), id)) {
             return hit;
         }
-        self.roof_at(world).map(|(roof, _)| roof).or(hit)
+        self.roof_hit(world)
+            .map(|h| h.opening.unwrap_or(h.roof))
+            .or(hit)
     }
 
     /// Objet sous le pixel, pour un outil : une cote posée renvoie au premier objet qu'elle
@@ -3856,6 +3896,9 @@ impl Desktop {
         if let Some((strokes, rgba)) = self.opening_strokes(frame.view.px_per_mm()) {
             frame.draw_strokes(&strokes, 2.0, rgba);
         }
+        if let Some((strokes, rgba)) = self.roof_strokes() {
+            frame.draw_strokes(&strokes, 2.0, rgba);
+        }
         for o in self.selection_overlay(frame.view.px_per_mm()) {
             frame.draw_strokes(&o.strokes, o.width, o.rgba);
         }
@@ -3939,6 +3982,7 @@ impl Desktop {
         let frame = result?;
         let opening = self
             .opening_strokes(frame.view.px_per_mm())
+            .or_else(|| self.roof_strokes())
             .unwrap_or_else(|| (Vec::new(), [0; 4]));
         let marks = self.selection_overlay(frame.view.px_per_mm());
         // Accroche visée par un outil de cote : traits en pixels de l'écran.
@@ -4055,7 +4099,7 @@ impl Desktop {
             return Vec::new();
         }
         let Some((roof, level)) = self.selected_roof() else {
-            return Vec::new();
+            return self.selected_openings(frame);
         };
         let mut out: Vec<Vec<[f64; 2]>> = {
             let ws = self.ws();
@@ -4210,6 +4254,9 @@ impl Desktop {
         if let Ok(d) = self.ws().doc(&doc) {
             inspector::name_levels(&mut fields, &d.project.levels, &object["level_id"]);
         }
+        fields.retain(|f| {
+            plancraft_commands::roof_opening::applies(command, &f.name, &object["properties"])
+        });
         let (fields, hidden): (Vec<_>, Vec<_>) = fields.into_iter().partition(|f| {
             plancraft_commands::mode::shows(
                 mode,
@@ -4240,8 +4287,14 @@ impl Desktop {
             message: i18n::translate(&self.lang, "inspector-empty", &Default::default()),
             path: None,
         })?;
-        let input = inspector::update_input(&doc, &form, field, value);
-        self.execute(&form.command, input)
+        let input = inspector::update_input(&doc, &form, field, value.clone());
+        self.execute(&form.command, input).map_err(|e| {
+            // Valeur que le schéma refuse : le nom du réglage et sa borne, pas « /width_mm ».
+            let f = form.fields.iter().find(|f| f.name == field);
+            f.filter(|_| e.code == "invalid_input")
+                .and_then(|f| self.refused(&form.command, f, &value, commandbar::is_length(f)))
+                .unwrap_or(e)
+        })
     }
 
     /// Légende des phases du projet affiché et phase de la vue plan (S14.12/REQ-01, REQ-03).

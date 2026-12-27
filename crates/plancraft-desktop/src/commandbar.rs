@@ -241,6 +241,7 @@ fn signed_length(text: &str, unit: LengthUnit) -> Option<f64> {
 /// (« Épaisseur : tapez une longueur, comme 20 cm »). `value` : valeur lue ; `length` : le champ
 /// est une longueur de l'unité du projet. `None` : le champ n'est pas un nombre.
 pub fn refusal(
+    command: &str,
     f: &Field,
     value: &Value,
     length: bool,
@@ -250,11 +251,12 @@ pub fn refusal(
     if !matches!(f.kind, FieldKind::Number | FieldKind::Integer) {
         return None;
     }
-    let key = format!("inspector-field-{}", f.name.replace('.', "-"));
-    let mut name = if i18n::has_key(lang, &key) {
-        i18n::translate(lang, &key, &Map::new())
-    } else {
-        f.description.clone()
+    // Comme l'interface : le nom propre à la commande, sinon le nom commun du champ.
+    let own = format!("inspector-field-{}-{}", command.replace('.', "-"), f.name);
+    let common = format!("inspector-field-{}", f.name.replace('.', "-"));
+    let mut name = match [own, common].iter().find(|k| i18n::has_key(lang, k)) {
+        Some(key) => i18n::translate(lang, key, &Map::new()),
+        None => f.description.clone(),
     };
     // La valeur montrée porte déjà son unité.
     if length {
