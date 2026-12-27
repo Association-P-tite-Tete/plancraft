@@ -21,15 +21,15 @@ Mac est signé et vérifié par Apple.
 | Voir la 3D, les coupes et les élévations | non | oui |
 | Composer une feuille à la souris | non | oui |
 | Exporter le plan, les feuilles et la 3D | oui | oui |
-| Régler un outil avant de poser (barre sous la vue) | non, après coup dans **{{t:panel-inspector-name}}** | oui |
+| Régler un outil avant de poser (barre sous la vue) | oui | oui |
 | Dossier acquéreur | non | oui |
 | Assistant intégré | non | oui |
 
 ## Où sont vos projets
 
 - **Navigateur** : dans ce navigateur, sur cet appareil. Le bouton **{{t:web-stored}}** les liste.
-  Rien n'est envoyé sur un serveur. Effacer les données du navigateur les efface aussi : gardez une
-  copie avec **{{t:menu-file-save_as}}**.
+  Vos projets ne sont pas envoyés sur un serveur. Effacer les données du navigateur les efface
+  aussi : gardez une copie avec **{{t:menu-file-save_as}}**.
 - **Bureau** : dans le fichier `.plancraft` que vous enregistrez, où vous voulez.
 
 ## Passer de l'un à l'autre

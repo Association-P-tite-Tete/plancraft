@@ -1353,10 +1353,15 @@ impl Desktop {
         self.reveal_tool(name)
     }
 
-    fn pick_tool(&mut self, name: &str) -> Result<(), UiError> {
+    /// Efface ce que l'outil quitté montrait sous le pointeur : ouverture, toit, démolition.
+    fn forget_previews(&mut self) {
         self.opening_preview = None;
         self.forget_roof_preview();
         self.demolition = None;
+    }
+
+    fn pick_tool(&mut self, name: &str) -> Result<(), UiError> {
+        self.forget_previews();
         let key = if name.starts_with("place:") {
             "place"
         } else {
@@ -2449,6 +2454,7 @@ impl Desktop {
 
     /// Revient à l'outil de sélection, partagé comme outil actif.
     fn select_tool(&mut self) {
+        self.forget_previews();
         self.tool = Tool::Select;
         self.share_tool(Some(active_tool::SELECT));
     }

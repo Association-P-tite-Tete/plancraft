@@ -304,3 +304,21 @@ fn porte_sur_une_cloison() {
     try_click(&mut d, [2000.0, 1500.0]).unwrap();
     assert_eq!(openings(&mut d, &doc).len(), 1);
 }
+
+/// Échap range l'outil : l'aperçu ne reste pas dessiné sur l'ouverture posée.
+#[test]
+fn echap_efface_l_apercu() {
+    let _g = gpu();
+    let dir = Dir::new("echap");
+    let Some((mut d, doc)) = app(&dir, &[WALL]) else {
+        return;
+    };
+    d.set_tool("window").unwrap();
+    hover(&mut d, [1200.0, 0.0]);
+    try_click(&mut d, [1200.0, 0.0]).unwrap();
+    assert_eq!(openings(&mut d, &doc).len(), 1);
+    assert!(d.opening_preview().is_some());
+    d.key("Escape").unwrap();
+    assert!(d.opening_preview().is_none());
+    assert!(d.opening_strokes(1.0).is_none());
+}
