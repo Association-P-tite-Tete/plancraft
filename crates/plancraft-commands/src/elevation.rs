@@ -368,7 +368,12 @@ fn outward(p: &Project, id: ProjectId, side: Option<WallSide>) -> Result<f64, Co
             })
             .count()
     };
-    let room = |side| crate::material::room_facing(p, level, wall, side).is_some();
+    // Une cloison peut buter au milieu du mur : on regarde aussi de part et d'autre.
+    let room = |side| {
+        [0.5, 0.25, 0.75]
+            .iter()
+            .any(|at| crate::material::room_facing_at(p, level, wall, side, *at).is_some())
+    };
     let inside = match (room(WallSide::Left), room(WallSide::Right)) {
         (left, right) if left != right => [left, right],
         _ => [met(1.0) % 2 == 1, met(-1.0) % 2 == 1],

@@ -56,6 +56,7 @@ Les gestes et les touches à connaître pour dessiner plus vite. Sur Mac, Cmd re
 | Ctrl+Z, Ctrl+Maj+Z | annuler, rétablir |
 | Ctrl+C, Ctrl+V, Ctrl+D | copier, coller, dupliquer |
 | Suppr | supprimer la sélection |
+| R | tourner la sélection |
 | Ctrl+, | préférences |
 | F1 | aide de l'outil ou du panneau |
 
@@ -68,8 +69,9 @@ Dans l'application de bureau seulement : Ctrl+N crée un projet, Ctrl+0 cadre to
 2. Chercher l'outil ou l'entrée de menu, puis cliquer sur sa touche.
 3. Taper le nouveau raccourci. Il sert tout de suite, sans redémarrer.
 
-Échap garde le raccourci actuel, Suppr le retire. Un outil peut prendre une lettre seule ; un menu veut
-Ctrl, ou une touche F2 à F12. Si la touche sert déjà, le nom de l'action qui la tient s'affiche sous la
+Échap garde le raccourci actuel, Suppr le retire. Un outil prend une lettre seule, Ctrl avec une lettre
+ou une touche de fonction. Un menu veut Ctrl ou une touche de fonction. R, F1, F6, F9 et F10 gardent leur
+rôle. Si la touche sert déjà, le nom de l'action qui la tient s'affiche sous la
 ligne. La flèche à droite d'une ligne et **{{t:keymap-reset-all}}** reviennent aux raccourcis d'origine.
 
 **{{t:keymap-cheatsheet}}** écrit une page à imprimer, avec les raccourcis choisis. Elle est aussi dans

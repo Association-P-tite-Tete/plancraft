@@ -3799,7 +3799,7 @@ raccourcis par défaut, et deux actions qui se gênent n'ont jamais la même tou
 
 ## keymap.set
 
-- En bref : entrée `{action, shortcut}` ; sortie `{action, effective}` ; `null` retire le raccourci ; reprendre la valeur par défaut retire la surcharge ; un outil prend une lettre seule, un menu veut Ctrl (Cmd) ou une touche de fonction ; Alt est refusé, il compose des signes sur certains claviers
+- En bref : entrée `{action, shortcut}` ; sortie `{action, effective}` ; `null` retire le raccourci ; reprendre la valeur par défaut retire la surcharge ; un outil prend une lettre seule, Ctrl (Cmd) avec une lettre, ou une touche de fonction ; un menu prend Ctrl avec une lettre, un chiffre ou un signe, ou une touche de fonction ; R, F1, F6, F9 et F10 ont un rôle fixe ; Alt est refusé, il compose des signes sur certains claviers
 - Erreurs : `action_not_found`, `invalid_input` (pas un raccourci, ou pas pour cette action), `shortcut_conflict` (`action` et `name` : l'action en place), `shortcut_reserved` (système, touches fixes de l'application), `storage_failed`
 - Story : S25.3
 

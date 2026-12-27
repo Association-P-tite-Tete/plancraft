@@ -25,7 +25,7 @@
   /** `viewKeys` : la vue de dessin est hors de la page (bureau), un relais prend son focus.
    *  `inlineField` : le champ de texte en place s'ouvre dans la barre de commande ; le navigateur
    *  le pose sur la vue. */
-  let { panel = "side", viewKeys = false, inlineField = true } = $props();
+  let { panel = "side", viewKeys = false, inlineField = true, keys = undefined } = $props();
   let state = $state(null);
   let error = $state(null);
   let root = $state(null);
@@ -250,7 +250,11 @@
         onSet={(key, value) => run(api.setPref(key, value))}
         onReset={(keys) => run(api.resetPrefs(keys))}
         keymap={{
-          get: () => api.call("keymap.get"),
+          note: keys?.note,
+          get: async () => {
+            const { actions } = await api.call("keymap.get");
+            return { actions: actions.filter((a) => !keys?.hidden.has(a.id.replace(/^menu:/, ""))) };
+          },
           set: (action, shortcut) => api.call("keymap.set", { action, shortcut }),
           reset: (actions) => api.call("keymap.reset", { actions }),
           cheatsheet: () => run(api.action("cheatsheet")),

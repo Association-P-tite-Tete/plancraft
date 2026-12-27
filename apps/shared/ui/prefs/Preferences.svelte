@@ -7,7 +7,19 @@
   import Keymap from "./Keymap.svelte";
 
   let { form, t, onSet, onReset, keymap = null } = $props();
+  const TABS = ["settings", "shortcuts"];
   let tab = $state("settings");
+  let tabs = $state();
+
+  /** Flèches, Début et Fin : onglet voisin, choisi en même temps que le focus. */
+  function tabKey(e) {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    const at = step ? (TABS.indexOf(tab) + step + TABS.length) % TABS.length : { Home: 0, End: TABS.length - 1 }[e.key];
+    if (at === undefined) return;
+    e.preventDefault();
+    tab = TABS[at];
+    tabs.children[at].focus();
+  }
 
   const prop = (key) => form?.schema?.properties?.[key] ?? {};
   const kind = (p) => (p.enum ? "enum" : p.type);
@@ -27,12 +39,13 @@
 
 {#if form}
   {#if keymap}
-    <div class="tabs" role="tablist" aria-label={t("prefs-title")}>
-      {#each ["settings", "shortcuts"] as id (id)}
-        <button type="button" role="tab" aria-selected={tab === id} data-prefs-tab={id} onclick={() => (tab = id)}>{t(id === "settings" ? "keymap-settings" : "keymap-title")}</button>
+    <div class="tabs" role="tablist" tabindex="-1" aria-label={t("prefs-title")} bind:this={tabs} onkeydown={tabKey}>
+      {#each TABS as id (id)}
+        <button type="button" role="tab" id={`prefs-tab-${id}`} aria-controls="prefs-panel" tabindex={tab === id ? 0 : -1} aria-selected={tab === id} data-prefs-tab={id} onclick={() => (tab = id)}>{t(id === "settings" ? "keymap-settings" : "keymap-title")}</button>
       {/each}
     </div>
   {/if}
+  <div class="panel" id="prefs-panel" role={keymap ? "tabpanel" : undefined} aria-labelledby={keymap ? `prefs-tab-${tab}` : undefined}>
   {#if tab === "shortcuts"}
     <Keymap {t} {keymap} />
   {:else}
@@ -73,11 +86,13 @@
     {/each}
   </form>
   {/if}
+  </div>
 {/if}
 
 <style>
   /* Fenêtre du bureau : la page ne défile pas (app.css), le formulaire défile lui-même. */
   .prefs { flex: 1 1 auto; min-height: 0; overflow-y: auto; align-content: start; display: grid; gap: var(--space-3, 12px); padding: var(--space-3, 12px); }
+  .panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   .tabs { flex: none; display: flex; gap: 4px; padding: var(--space-2, 8px) var(--space-3, 12px) 0; border-bottom: 1px solid var(--line); }
   .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--ink); padding: 6px 10px; }
   .tabs button[aria-selected="true"] { border-bottom-color: var(--accent); font-weight: 600; }

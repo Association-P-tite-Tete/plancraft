@@ -190,6 +190,40 @@ test("S25.3 REQ-04, REQ-07 : raccourci d'outil et de menu changés dans les Pré
   expect(out.actions[0].effective).toBe("K");
 });
 
+test("S25.3 : fermer au clavier un projet modifié demande avant", async ({ page }) => {
+  await start(page);
+  await page.locator("[data-file=new]").click();
+  await page.keyboard.press("Control+Comma");
+  const modal = page.locator("[data-prefs-modal]");
+  await modal.locator("[data-prefs-tab=shortcuts]").click();
+  await expect(modal.locator("[data-keymap-note]")).toBeVisible();
+  // Entrées sans effet dans une page : absentes.
+  await expect(modal.locator('[data-action="menu:close"]')).toHaveCount(1);
+  await expect(modal.locator('[data-action="menu:quit"]')).toHaveCount(0);
+  await modal.locator('[data-action="menu:close"] [data-keymap-key]').click();
+  await page.keyboard.press("F2");
+  await expect(modal.locator('[data-action="menu:close"] [data-keymap-key]')).toHaveText("F2");
+  await modal.locator(".close").click();
+  await page.evaluate(() => {
+    const p = window.plancraft;
+    const { active } = p.backend.raw("ui_state").levels;
+    return p.backend.call("ui_call", { command: "wall.create", args: { level_id: active, points: [[0, 0], [5000, 0]], thickness: 200 } });
+  });
+  const asked = [];
+  let answer = "dismiss";
+  page.on("dialog", (d) => {
+    asked.push(d.message());
+    return d[answer]();
+  });
+  await page.keyboard.press("F2");
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0]).toContain("Nouveau projet");
+  await expect(page.locator("[data-project]")).toHaveText("Nouveau projet");
+  answer = "accept";
+  await page.keyboard.press("F2");
+  await expect(page.locator("[data-home]")).toBeVisible();
+});
+
 test("S25.1 : écran d'accueil sans projet, récents du navigateur, nouveau projet guidé", async ({ page, browserName }) => {
   await start(page);
   // REQ-01 : sans projet, l'écran d'accueil remplace la vue.

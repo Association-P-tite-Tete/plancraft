@@ -5,7 +5,7 @@
 const YIELDED = new Set(["open", "save", "save_as", "export", "print", "undo", "redo", "prefs"]);
 
 /** Entrées de menu sans effet dans une page : fenêtre, onglet et rapports de l'application. */
-const DESKTOP_ONLY = new Set(["quit", "close_tab", "crash_reports", "compare_variants"]);
+export const DESKTOP_ONLY = new Set(["quit", "close_tab", "crash_reports", "compare_variants"]);
 
 /** Entrée de menu du raccourci `shortcut`, parmi `shortcuts` (`ui_state.status`), ou `null`. */
 export function pageAction(shortcut, shortcuts) {

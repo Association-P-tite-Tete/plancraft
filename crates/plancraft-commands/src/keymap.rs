@@ -86,9 +86,11 @@ pub const FIXED: &[(&str, &str)] = &[
     ("CmdOrCtrl+C", "keymap-fixed-copy"),
     ("CmdOrCtrl+V", "keymap-fixed-paste"),
     ("CmdOrCtrl+D", "keymap-fixed-duplicate"),
+    ("R", "keymap-fixed-rotate"),
     ("Delete", "keymap-fixed-delete"),
     ("Escape", "keymap-fixed-escape"),
-    ("CmdOrCtrl+Tab", "keymap-fixed-next-view"),
+    // Ctrl partout : macOS garde Cmd+Tab.
+    ("Ctrl+Tab", "keymap-fixed-next-view"),
     ("CmdOrCtrl+\\", "keymap-fixed-split"),
     ("F1", "keymap-fixed-help"),
     ("F6", "keymap-fixed-region"),
@@ -104,9 +106,11 @@ const RESERVED: &[&str] = &[
     "CmdOrCtrl+H",
     "CmdOrCtrl+A",
     "CmdOrCtrl+X",
-    "Shift+F6",
+    // macOS : réduire la fenêtre, passer à la suivante.
+    "CmdOrCtrl+M",
+    "CmdOrCtrl+`",
 ];
-/// Touches du tracé, de la sélection et du focus, avec ou sans modificateur.
+/// Touches du tracé, de la sélection, du focus et de l'aide, avec ou sans modificateur.
 const FIXED_KEYS: &[&str] = &[
     "Enter",
     "Escape",
@@ -118,6 +122,10 @@ const FIXED_KEYS: &[&str] = &[
     "ArrowRight",
     "ArrowUp",
     "ArrowDown",
+    "F1",
+    "F6",
+    "F9",
+    "F10",
 ];
 /// Signes admis derrière Ctrl ou Cmd : les menus de chaque système les connaissent.
 const SIGNS: &str = ",-./;'=[]`\\";
@@ -214,7 +222,10 @@ pub fn reserved(shortcut: &str) -> bool {
 }
 
 /// Raccourci (forme unique) que l'action peut prendre : une lettre seule sert les outils, un
-/// menu veut Ctrl, Cmd ou une touche de fonction.
+/// menu veut Ctrl, Cmd ou une touche de fonction. Un chiffre ou un signe avec Ctrl ne va qu'aux
+/// menus : la vue de dessin ne reçoit pas ces touches. `combo_key` (bureau) et `isCombo`
+/// (navigateur) transmettent aux outils les raccourcis admis ici, listés dans
+/// `tests/fixtures/tool_shortcuts.json`.
 fn allowed(shortcut: &str, context: Context) -> bool {
     if shortcut.contains("Alt+") {
         return false;
@@ -224,7 +235,7 @@ fn allowed(shortcut: &str, context: Context) -> bool {
     let letter = key.chars().all(char::is_alphabetic);
     let accent = !key.is_ascii();
     if shortcut.starts_with("CmdOrCtrl+") {
-        return !accent;
+        return !accent && (letter || function || context == Context::Global);
     }
     function || (context == Context::Plan && letter && !shortcut.contains('+'))
 }

@@ -73,9 +73,10 @@ export function shortcutOf(e) {
   return `${mod ? "CmdOrCtrl+" : ""}${shift ? "Shift+" : ""}${letter ? e.key.toUpperCase() : e.key === " " ? "Space" : e.key}`;
 }
 
-/** Un raccourci à plusieurs touches ou une touche de fonction libre : seul un outil peut l'avoir pris. */
+/** Un raccourci à plusieurs touches ou une touche de fonction libre : seul un outil peut l'avoir pris.
+ *  Les mêmes que `combo_key` au bureau, admis par `keymap.set` (`tool_shortcuts.json`). */
 export function isCombo(shortcut) {
-  return !!shortcut && (/^CmdOrCtrl\+(Shift\+)?\p{L}$/u.test(shortcut) || /^(CmdOrCtrl\+)?(Shift\+)?F(2|3|4|5|7|8|11|12)$/.test(shortcut));
+  return !!shortcut && (/^CmdOrCtrl\+(Shift\+)?[A-Z]$/.test(shortcut) || /^(CmdOrCtrl\+)?(Shift\+)?F(2|3|4|5|7|8|11|12)$/.test(shortcut));
 }
 
 const KEY_NAMES = { Shift: "keymap-key-shift", Delete: "keymap-key-delete", Escape: "keymap-key-escape" };
@@ -87,6 +88,10 @@ export function shortcutLabel(shortcut, t = (k) => k, mac = isMac()) {
     .map((k) => (k === "CmdOrCtrl" ? (mac ? "Cmd" : "Ctrl") : KEY_NAMES[k] ? t(KEY_NAMES[k]) : k))
     .join("+");
 }
+
+/** Texte d'une commande, où un raccourci garde son écriture (`CmdOrCtrl+Shift+S`), pour l'utilisateur. */
+export const shortcutText = (text, t, mac = isMac()) =>
+  ["CmdOrCtrl", "Shift"].reduce((s, k) => s.replaceAll(`${k}+`, `${shortcutLabel(k, t, mac)}+`), text);
 
 /** Clavier de l'aide-mémoire. */
 export const platform = () => (isMac() ? "mac" : "other");

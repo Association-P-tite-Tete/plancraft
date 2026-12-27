@@ -442,13 +442,24 @@ pub fn lining_depth(w: &Wall, side: WallSide) -> f64 {
 /// Pièce du niveau vers laquelle donne la face `side` du mur : celle qui contient un point pris
 /// à 50 mm devant la face, au milieu du mur.
 pub fn room_facing(p: &Project, level: &Level, w: &Wall, side: WallSide) -> Option<ProjectId> {
+    room_facing_at(p, level, w, side, 0.5)
+}
+
+/// Comme [`room_facing`], à la part `along` (0 à 1) de la longueur du mur.
+pub fn room_facing_at(
+    p: &Project,
+    level: &Level,
+    w: &Wall,
+    side: WallSide,
+    along: f64,
+) -> Option<ProjectId> {
     let f = plancraft_geom::WallFrame::of(w, &p.wall_types);
     let sgn = match side {
         WallSide::Left => 1.0,
         WallSide::Right => -1.0,
     };
     let at = f.at(
-        w.length() / 2.0,
+        w.length() * along,
         f.face(side) + sgn * (lining_depth(w, side) + 50.0),
     );
     level

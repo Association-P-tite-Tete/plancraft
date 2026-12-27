@@ -312,7 +312,7 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                 let (ctrl, shift, alt) = (st.ctrl, st.shift, st.alt);
                 drop(st);
                 let edit = match &k.logical_key {
-                    Key::Character(c) if ctrl => match c.to_ascii_lowercase().as_str() {
+                    Key::Character(c) if ctrl && !shift => match c.to_ascii_lowercase().as_str() {
                         "c" => Some("copy"),
                         "v" => Some("paste"),
                         "d" => Some("duplicate"),
@@ -385,8 +385,8 @@ fn combo_key(key: &Key, ctrl: bool, alt: bool, shift: bool) -> Option<String> {
     let shift = if shift { "Shift+" } else { "" };
     match key {
         _ if alt => None,
-        Key::Character(c) if ctrl && c.chars().all(char::is_alphabetic) => {
-            Some(format!("CmdOrCtrl+{shift}{}", c.to_uppercase()))
+        Key::Character(c) if ctrl && matches!(c.as_bytes(), [b] if b.is_ascii_alphabetic()) => {
+            Some(format!("CmdOrCtrl+{shift}{}", c.to_ascii_uppercase()))
         }
         Key::F2 | Key::F3 | Key::F4 | Key::F5 | Key::F7 | Key::F8 | Key::F11 | Key::F12 => {
             let ctrl = if ctrl { "CmdOrCtrl+" } else { "" };
@@ -620,6 +620,36 @@ mod tests {
             Some("F2")
         );
         assert_eq!(combo_key(&Key::F9, false, false, false), None);
+    }
+
+    /// Tout raccourci qu'un outil peut prendre est transmis à la vue (S25.3/REQ-07).
+    #[test]
+    fn s25_3_tout_raccourci_accepte_est_transmis() {
+        let listed: Vec<String> = serde_json::from_str(include_str!(
+            "../../../crates/plancraft-commands/tests/fixtures/tool_shortcuts.json"
+        ))
+        .unwrap();
+        let functions = [
+            Key::F2,
+            Key::F3,
+            Key::F4,
+            Key::F5,
+            Key::F7,
+            Key::F8,
+            Key::F11,
+            Key::F12,
+        ];
+        for s in listed {
+            let name = s.rsplit('+').next().unwrap();
+            let lower = name.to_ascii_lowercase();
+            let key = functions
+                .iter()
+                .find(|k| format!("{k:?}") == name)
+                .cloned()
+                .unwrap_or(Key::Character(&lower));
+            let sent = combo_key(&key, s.contains("CmdOrCtrl+"), false, s.contains("Shift+"));
+            assert_eq!(sent.as_deref(), Some(s.as_str()));
+        }
     }
 
     #[test]

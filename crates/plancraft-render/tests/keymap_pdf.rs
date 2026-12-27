@@ -86,7 +86,10 @@ fn req08_pdf_par_metier_avec_les_raccourcis_choisis() {
         for s in ["Structure", "Mur", "Cmd+K", "Cmd+Maj+S", "Suppr"] {
             assert!(t.contains(s), "« {s} » absent :\n{t}");
         }
-        assert!(!t.contains("keymap-") && !t.contains("Ctrl"), "{t}");
+        // Seul Ctrl+Tab garde Ctrl sur Mac : Cmd+Tab appartient au système.
+        assert!(t.contains("Ctrl+Tab"), "{t}");
+        let others = t.replace("Ctrl+Tab", "");
+        assert!(!t.contains("keymap-") && !others.contains("Ctrl"), "{t}");
         let t = text(&env.read("b.pdf").unwrap()).unwrap();
         assert!(t.contains("Ctrl+K") && t.contains("Ctrl+Shift+S"), "{t}");
         // Barre oblique inversée comprise.

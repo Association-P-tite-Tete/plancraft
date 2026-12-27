@@ -299,4 +299,4 @@ error-climate-zone-unknown-country = Unknown climate zone: the site is in countr
 error-action-not-found = The action "{ $action }" does not exist.
 error-shortcut-conflict = The shortcut { $shortcut } is already used by "{ $name }".
 error-shortcut-reserved = The shortcut { $shortcut } is reserved by the system or by PlanCraft.
-error-shortcut-invalid = "{ $shortcut }" cannot be a shortcut here: use a single letter for a tool, F2 to F12, or Ctrl (Cmd on Mac) with a letter, a digit or a sign.
+error-shortcut-invalid = "{ $shortcut }" cannot be a shortcut here. A tool takes a single letter, Ctrl (Cmd on Mac) with a letter, or a function key. A menu takes Ctrl or Cmd with a letter, a digit or a sign, or a function key.

@@ -2,7 +2,9 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, waitFor, fireEvent } from "@testing-library/svelte";
 import Keymap from "../../../shared/ui/prefs/Keymap.svelte";
-import { isCombo, shortcutLabel, shortcutOf } from "../../../shared/ui/a11y/keys.js";
+import Preferences from "../../../shared/ui/prefs/Preferences.svelte";
+import { isCombo, shortcutLabel, shortcutOf, shortcutText } from "../../../shared/ui/a11y/keys.js";
+import TOOL_SHORTCUTS from "../../../../crates/plancraft-commands/tests/fixtures/tool_shortcuts.json";
 import { pageAction } from "../../../web/src/shortcuts.js";
 
 const key = (k, mods = {}) => ({ key: k, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...mods });
@@ -21,7 +23,7 @@ function host() {
       if (shortcut) a.effective = shortcut;
       else delete a.effective;
     }),
-    reset: vi.fn(async () => {}),
+    reset: vi.fn(async (ids) => ids.forEach((id) => (actions.find((x) => x.id === id).effective = actions.find((x) => x.id === id).default))),
     cheatsheet: vi.fn(),
   };
 }
@@ -51,10 +53,21 @@ describe("écriture d'un raccourci", () => {
     for (const s of ["K", "F1", "F9", "CmdOrCtrl+0", null]) expect(isCombo(s)).toBe(false);
   });
 
+  it("tout raccourci qu'un outil peut prendre est transmis (REQ-07)", () => {
+    expect(TOOL_SHORTCUTS.length).toBeGreaterThan(70);
+    for (const s of TOOL_SHORTCUTS) {
+      const k = s.split("+").at(-1);
+      const typed = shortcutOf(key(k, { ctrlKey: s.includes("CmdOrCtrl+"), shiftKey: s.includes("Shift+") }));
+      expect(typed).toBe(s);
+      expect(isCombo(typed)).toBe(true);
+    }
+  });
+
   it("Cmd sur Mac, Ctrl ailleurs (REQ-09)", () => {
     const t = (k) => (k === "keymap-key-shift" ? "Maj" : k);
     expect(shortcutLabel("CmdOrCtrl+Shift+S", t, true)).toBe("Cmd+Maj+S");
     expect(shortcutLabel("CmdOrCtrl+Shift+S", t, false)).toBe("Ctrl+Maj+S");
+    expect(shortcutText("Le raccourci CmdOrCtrl+Shift+S sert déjà", t, true)).toBe("Le raccourci Cmd+Maj+S sert déjà");
   });
 
   it("la page laisse au navigateur ses raccourcis, sauf choix de l'utilisateur", () => {
@@ -112,9 +125,30 @@ describe("tableau des raccourcis", () => {
     const keymap = host();
     const { container, row } = await show(keymap);
     expect(row("tool:wall").querySelector("[data-keymap-reset]")).toBeNull();
-    await fireEvent.click(row("tool:door").querySelector("[data-keymap-reset]"));
+    const undo = row("tool:door").querySelector("[data-keymap-reset]");
+    undo.focus();
+    await fireEvent.click(undo);
     expect(keymap.reset).toHaveBeenLastCalledWith(["tool:door"]);
+    // Le bouton disparaît, le focus reste sur la ligne.
+    await waitFor(() => expect(document.activeElement).toBe(row("tool:door").querySelector("[data-keymap-key]")));
     await fireEvent.click(container.querySelector("[data-keymap-reset-all]"));
     expect(keymap.reset).toHaveBeenLastCalledWith([]);
+  });
+
+  it("les onglets se parcourent aux flèches et désignent leur contenu", async () => {
+    const form = { groups: [], schema: {}, values: {} };
+    const { container } = render(Preferences, { t: (k) => k, form, keymap: { ...host(), note: "Ctrl+N" } });
+    const tab = (id) => container.querySelector(`[data-prefs-tab=${id}]`);
+    tab("settings").focus();
+    await fireEvent.keyDown(tab("settings"), { key: "ArrowRight" });
+    expect(document.activeElement).toBe(tab("shortcuts"));
+    expect(tab("shortcuts").getAttribute("aria-selected")).toBe("true");
+    expect(tab("settings").tabIndex).toBe(-1);
+    const panel = container.querySelector("[role=tabpanel]");
+    expect(panel.id).toBe(tab("shortcuts").getAttribute("aria-controls"));
+    expect(panel.getAttribute("aria-labelledby")).toBe(tab("shortcuts").id);
+    expect(container.querySelector("[data-keymap-note]").textContent).toBe("Ctrl+N");
+    await fireEvent.keyDown(tab("shortcuts"), { key: "Home" });
+    expect(document.activeElement).toBe(tab("settings"));
   });
 });

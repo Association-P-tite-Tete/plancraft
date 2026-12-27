@@ -160,6 +160,13 @@ fn req05_raccourcis_reserves() {
         "Ctrl+C",
         "Escape",
         "F9",
+        "Ctrl+F9",
+        "Shift+F1",
+        "Shift+F10",
+        "Ctrl+Shift+F6",
+        "Cmd+M",
+        "Cmd+`",
+        "R",
     ] {
         let e = b.set("menu:undo", json!(s)).unwrap_err();
         assert_eq!(e.code, "shortcut_reserved", "{s}");
@@ -180,6 +187,8 @@ fn un_texte_qui_n_est_pas_un_raccourci_est_refuse() {
         ("tool:wall", "Shift+M"),
         ("tool:wall", "F13"),
         ("tool:wall", "CmdOrCtrl+é"),
+        ("tool:wall", "CmdOrCtrl+1"),
+        ("tool:wall", "CmdOrCtrl+;"),
         // Une lettre seule fermerait le projet pendant une saisie.
         ("menu:close", "K"),
     ] {
@@ -188,6 +197,7 @@ fn un_texte_qui_n_est_pas_un_raccourci_est_refuse() {
         assert_eq!(e.message_key, "error-shortcut-invalid", "{action} {s}");
     }
     b.set("menu:close", json!("F2")).unwrap();
+    b.set("menu:open", json!("CmdOrCtrl+1")).unwrap();
     b.set("tool:wall", json!("é")).unwrap();
     assert_eq!(b.action("tool:wall")["effective"], "É");
 }
@@ -228,6 +238,7 @@ fn req09_cmd_sur_mac_ctrl_ailleurs() {
     assert_eq!(display("CmdOrCtrl+Shift+S", "fr", true), "Cmd+Maj+S");
     assert_eq!(display("CmdOrCtrl+Shift+S", "fr", false), "Ctrl+Maj+S");
     assert_eq!(display("CmdOrCtrl+Shift+S", "en", false), "Ctrl+Shift+S");
+    assert_eq!(display("Ctrl+Tab", "fr", true), "Ctrl+Tab");
     assert_eq!(
         normalize("shift+ctrl+s").as_deref(),
         Some("CmdOrCtrl+Shift+S")
@@ -280,4 +291,33 @@ fn preferences_abimees() {
     // La surcharge d'un outil d'une autre version est gardée.
     b.set("tool:wall", json!("K")).unwrap();
     assert_eq!(b.stored()["values"]["keymap"]["tool:absent"], "Z");
+}
+
+/// REQ-07 : la liste des raccourcis à plusieurs touches qu'un outil peut prendre est celle que les
+/// deux applications transmettent ; `combo_key` et `isCombo` sont essayés sur le même fichier.
+#[test]
+fn tout_raccourci_accepte_est_dans_la_liste_transmise() {
+    let keys = ('A'..='Z')
+        .chain('0'..='9')
+        .chain(",-./;'=[]`\\é".chars())
+        .map(String::from)
+        .chain((1..=12).map(|n| format!("F{n}")));
+    let mut accepted = Vec::new();
+    for key in keys {
+        for mods in ["", "Shift+", "CmdOrCtrl+", "CmdOrCtrl+Shift+"] {
+            let s = format!("{mods}{key}");
+            // Une lettre seule est une touche de la vue, toujours transmise.
+            if s.chars().count() == 1 {
+                continue;
+            }
+            match Bench::new().set("tool:wall", json!(s)) {
+                Ok(_) => accepted.push(s),
+                Err(e) if e.code == "shortcut_conflict" => accepted.push(s),
+                Err(_) => {}
+            }
+        }
+    }
+    let listed: Vec<String> =
+        serde_json::from_str(include_str!("fixtures/tool_shortcuts.json")).unwrap();
+    assert_eq!(accepted, listed);
 }

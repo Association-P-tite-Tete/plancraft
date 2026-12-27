@@ -11,7 +11,7 @@
   import InlineText from "../../shared/ui/annotate/InlineText.svelte";
   import { focusedPanel } from "../../shared/ui/help/help.js";
   import { isCombo, keptByControl, nextRegion, shortcutOf, viewKey } from "../../shared/ui/a11y/keys.js";
-  import { pageAction } from "./shortcuts.js";
+  import { DESKTOP_ONLY, pageAction } from "./shortcuts.js";
 
   let { backend, strings, gpu, files, projects = [], onopenstored, ondropfiles, dialog = null, status = null } = $props();
   /** Champ de texte en place (S24.10) : posé au point cliqué de la vue. */
@@ -122,7 +122,11 @@
   // Fenêtre Préférences (S25.2/REQ-13) : Ctrl+, (Cmd+, sur macOS), boîte modale dans la page.
   let prefsOpen = $state(false);
 
+  /** Le projet affiché va être quitté : question s'il a des modifications non enregistrées. */
+  const leave = () => !status?.modified || confirm(t("keymap-browser-unsaved", { name: status.project ?? "" }));
+
   function menuAction(name) {
+    if (["new", "close"].includes(name) && !leave()) return;
     if (name === "prefs") prefsOpen = !prefsOpen;
     else if (name === "help") act("ui_help", { panel: focusedPanel(document.activeElement) });
     else if (["open", "save", "save_as"].includes(name)) files(name);
@@ -341,7 +345,7 @@
   ondrop={drop}
 >
   <header class="files" data-region="files">
-    <button type="button" data-file="new" onclick={() => act("ui_action", { name: "new" })}>{t("menu-file-new")}</button>
+    <button type="button" data-file="new" onclick={() => menuAction("new")}>{t("menu-file-new")}</button>
     <button type="button" data-file="open" onclick={() => files("open")}>{t("menu-file-open")}</button>
     <button type="button" data-file="stored" onclick={() => (showStored = !showStored)} aria-expanded={showStored}>
       {t("web-stored")}
@@ -432,7 +436,7 @@
   <footer class="status" data-region="status"><App panel="status" /></footer>
   {#if prefsOpen}
     <div class="modal" role="dialog" aria-modal="true" aria-label={t("prefs-title")} data-prefs-modal>
-      <App panel="prefs" />
+      <App panel="prefs" keys={{ note: t("keymap-browser-note"), hidden: DESKTOP_ONLY }} />
       <button type="button" class="close" onclick={() => (prefsOpen = false)}>{t("web-close")}</button>
     </div>
   {/if}

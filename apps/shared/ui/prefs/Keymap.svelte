@@ -2,10 +2,12 @@
   // Raccourcis clavier (S25.3) : tableau des actions de `keymap.get`, changées par `keymap.set` et
   // `keymap.reset`. Conflits et raccourcis réservés sont décidés par la commande ; son refus
   // s'affiche sous la ligne.
-  import { onMount } from "svelte";
-  import { shortcutLabel, shortcutOf } from "../a11y/keys.js";
+  import { onMount, tick } from "svelte";
+  import { shortcutLabel, shortcutOf, shortcutText } from "../a11y/keys.js";
 
+  /** `keymap.note` : ce que l'hôte ne peut pas suivre (raccourcis gardés par le navigateur). */
   let { t, keymap } = $props();
+  let table = $state();
 
   let actions = $state([]);
   let query = $state("");
@@ -43,9 +45,12 @@
       await work();
       await load();
     } catch (e) {
-      // La commande écrit `CmdOrCtrl` ; le lecteur voit la touche de son clavier.
-      refusal = { id, message: (e?.message ?? String(e)).replaceAll("CmdOrCtrl", label("CmdOrCtrl")) };
+      // La commande écrit `CmdOrCtrl+Shift` ; le lecteur voit les touches de son clavier.
+      refusal = { id, message: shortcutText(e?.message ?? String(e), t) };
     }
+    // Le bouton ↺ disparaît avec la ligne rétablie : le focus reste sur la ligne.
+    await tick();
+    if (id && document.activeElement === document.body) table?.querySelector(`[data-action="${id}"] [data-keymap-key]`)?.focus();
   }
 
   function keydown(e, id) {
@@ -74,7 +79,8 @@
     <button type="button" data-keymap-reset-all onclick={() => change(null, () => keymap.reset([]))}>{t("keymap-reset-all")}</button>
   </div>
   {#if refusal && refusal.id === null}<p class="refusal" role="alert">{refusal.message}</p>{/if}
-  <table>
+  {#if keymap.note}<p class="muted" data-keymap-note>{keymap.note}</p>{/if}
+  <table bind:this={table}>
     <thead>
       <tr><th scope="col">{t("keymap-action")}</th><th scope="col">{t("keymap-context")}</th><th scope="col">{t("keymap-shortcut")}</th></tr>
     </thead>
@@ -119,6 +125,7 @@
 
 <style>
   .keymap { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--space-3, 12px); display: grid; align-content: start; gap: var(--space-3, 12px); }
+  p { margin: 0; }
   .head { display: flex; flex-wrap: wrap; gap: 8px; }
   .head input { flex: 1 1 14rem; min-width: 0; }
   table { width: 100%; border-collapse: collapse; }

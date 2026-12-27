@@ -299,4 +299,4 @@ error-climate-zone-unknown-country = Zone climatique inconnue : le chantier est 
 error-action-not-found = L'action « { $action } » n'existe pas.
 error-shortcut-conflict = Le raccourci { $shortcut } sert déjà à « { $name } ».
 error-shortcut-reserved = Le raccourci { $shortcut } est réservé par le système ou par PlanCraft.
-error-shortcut-invalid = « { $shortcut } » ne peut pas servir de raccourci ici : une lettre seule pour un outil, F2 à F12, ou Ctrl (Cmd sur Mac) avec une lettre, un chiffre ou un signe.
+error-shortcut-invalid = « { $shortcut } » ne peut pas servir de raccourci ici. Un outil prend une lettre seule, Ctrl (Cmd sur Mac) avec une lettre, ou une touche de fonction. Un menu prend Ctrl ou Cmd avec une lettre, un chiffre ou un signe, ou une touche de fonction.

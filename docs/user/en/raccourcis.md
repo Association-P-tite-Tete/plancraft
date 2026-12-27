@@ -56,6 +56,7 @@ The gestures and keys to know to draw faster. On a Mac, Cmd replaces Ctrl.
 | Ctrl+Z, Ctrl+Shift+Z | undo, redo |
 | Ctrl+C, Ctrl+V, Ctrl+D | copy, paste, duplicate |
 | Delete | delete the selection |
+| R | rotate the selection |
 | Ctrl+, | preferences |
 | F1 | help for the tool or the panel |
 
@@ -68,8 +69,9 @@ the next view. Ctrl+W closes the view on screen; once only the plan is left, it 
 2. Search for the tool or the menu entry, then click its key.
 3. Type the new shortcut. It works at once, without a restart.
 
-Escape keeps the current shortcut, Delete removes it. A tool can take a single letter; a menu needs Ctrl,
-or a key from F2 to F12. If the key is already in use, the name of the action that holds it appears below
+Escape keeps the current shortcut, Delete removes it. A tool takes a single letter, Ctrl
+with a letter, or a function key. A menu needs Ctrl or a function key. R, F1, F6, F9 and F10 keep their
+role. If the key is already in use, the name of the action that holds it appears below
 the row. The arrow to the right of a row and **{{t:keymap-reset-all}}** go back to the original shortcuts.
 
 **{{t:keymap-cheatsheet}}** writes a page to print, with the shortcuts you chose. It is also in the

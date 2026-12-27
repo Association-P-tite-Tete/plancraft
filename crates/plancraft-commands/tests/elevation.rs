@@ -217,6 +217,28 @@ fn t605_facade_vers_le_dehors_malgre_les_murs_d_en_face() {
     assert_eq!(facade(&mut t, &south), "Façade sud 2");
 }
 
+/// #605 : une cloison au milieu exact du mur et une clôture en face ne retournent pas la façade.
+#[test]
+fn t605_facade_avec_une_cloison_au_milieu_et_une_cloture() {
+    let mut t = T::new();
+    let level = t.ws.docs[&t.doc].project.levels[0].id.to_string();
+    for points in [
+        json!([[4000, 0], [4000, 6000]]),
+        json!([[-3000, 9000], [11000, 9000]]),
+    ] {
+        t.ok(
+            "wall.create",
+            json!({"level_id": level, "points": points, "thickness": 100}),
+        );
+    }
+    t.ok("room.detect", json!({"level_id": level}));
+    let v = t.ok(
+        "elevation.create",
+        json!({"kind": "facade", "wall_id": t.walls[2]}),
+    );
+    assert_eq!(t.drawing(&v["view_ids"][0])["name"], "Façade nord");
+}
+
 #[test]
 fn req03_interieure_depuis_la_piece() {
     let mut t = T::new();
