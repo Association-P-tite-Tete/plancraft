@@ -1577,15 +1577,7 @@ fn fills(faces: &[Face]) -> Vec<Fill> {
             .filter(|(j, _)| *j != i)
             .filter_map(|(_, (_, o))| o.front_of(f))
             .collect();
-        let pieces = if clips.is_empty() {
-            vec![f.ring.clone()]
-        } else {
-            overlay(
-                std::slice::from_ref(&f.ring),
-                &clips,
-                OverlayRule::Difference,
-            )
-        };
+        let pieces = subtract(&f.ring, clips);
         if pieces.is_empty() {
             continue;
         }
@@ -1598,6 +1590,41 @@ fn fills(faces: &[Face]) -> Vec<Fill> {
         }
     }
     out
+}
+
+/// Contour `ring` moins les contours `clips`, retirés un par un, les plus grands d'abord. Tous à la
+/// fois, des dizaines de côtés confondus à un cheveu près (lucarnes en enfilade, joues et toits de
+/// même pente) font exploser le calcul de leurs croisements (#562).
+fn subtract(ring: &[Point], mut clips: Vec<Vec<Point>>) -> Vec<Vec<Point>> {
+    clips.sort_by(|a, b| signed_area(b).abs().total_cmp(&signed_area(a).abs()));
+    let mut shapes = vec![vec![ring.to_vec()]];
+    for c in clips {
+        let Some([x0, y0, x1, y1]) = crate::bbox(&c) else {
+            continue;
+        };
+        let mut next = Vec::with_capacity(shapes.len());
+        for s in shapes {
+            let apart = crate::bbox(&s[0])
+                .is_none_or(|b| b[0] >= x1 || b[2] <= x0 || b[1] >= y1 || b[3] <= y0);
+            if apart {
+                next.push(s);
+            } else {
+                let left = s.overlay(&vec![c.clone()], OverlayRule::Difference, FillRule::NonZero);
+                next.extend(
+                    left.into_iter()
+                        .filter(|s| crate::rooms::region_area(s) > 1.0),
+                );
+            }
+        }
+        shapes = next;
+        if shapes.is_empty() {
+            break;
+        }
+    }
+    let rings = shapes.into_iter().map(keyhole);
+    rings
+        .filter(|r| r.len() >= 3 && signed_area(r) > 1.0)
+        .collect()
 }
 
 /// Réunion de contours : un contour par morceau, ses trous reliés au bord par une fente nulle

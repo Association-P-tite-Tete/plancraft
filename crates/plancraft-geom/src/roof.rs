@@ -645,6 +645,72 @@ impl RoofGeometry {
         out
     }
 
+    /// Bords du toit d'une lucarne (#728) : noues le long du pan qui la porte, égouts au bas de ses
+    /// pans, rives ailleurs (pignon, bord haut d'un chien-assis). Le faîtage et les arêtiers sont
+    /// dans [`DormerGeometry::lines`].
+    pub fn dormer_borders(&self, d: &DormerGeometry) -> Vec<(sk::ArcKind, [P3; 2])> {
+        const EPS: f64 = 0.5;
+        let faces: Vec<&Vec<P3>> = (d.faces.iter())
+            .filter(|(k, _)| *k == DormerPart::Roof)
+            .map(|(_, f)| f)
+            .collect();
+        let sides = |f: &'_ Vec<P3>| -> Vec<[P3; 2]> {
+            let n = f.len();
+            (0..n).map(|k| [f[k], f[(k + 1) % n]]).collect()
+        };
+        let sub = |a: P3, b: P3| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+        let dot = |a: P3, b: P3| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        let pan = self.pan(d.plane);
+        let on_pan = |q: &P3| pan.is_some_and(|p| (p.top([q[0], q[1]]) - q[2]).abs() < EPS);
+        let mut out = Vec::new();
+        for (i, f) in faces.iter().enumerate() {
+            // Normale unitaire du pan, vers l'extérieur.
+            let mut n = [0.0; 3];
+            for [a, b] in sides(f) {
+                n[0] += a[1] * b[2] - a[2] * b[1];
+                n[1] += a[2] * b[0] - a[0] * b[2];
+                n[2] += a[0] * b[1] - a[1] * b[0];
+            }
+            let n = n.map(|x| x / dot(n, n).sqrt().max(f64::MIN_POSITIVE));
+            for [a, b] in sides(f) {
+                let v = sub(b, a);
+                let len = dot(v, v).sqrt();
+                if len < EPS {
+                    continue;
+                }
+                // Parts du côté qu'aucun autre pan de la lucarne ne prolonge.
+                let mut free = vec![[0.0, 1.0]];
+                for other in (faces.iter().enumerate()).filter(|(j, _)| *j != i) {
+                    for ends in sides(other.1) {
+                        let t = ends.map(|q| dot(sub(q, a), v) / (len * len));
+                        let off = |k: usize| {
+                            let w = sub(ends[k], a);
+                            (dot(w, w) - (t[k] * len).powi(2)).max(0.0).sqrt()
+                        };
+                        if off(0) < EPS && off(1) < EPS {
+                            free = crate::framing::cut(&free, t[0].min(t[1]), t[0].max(t[1]));
+                        }
+                    }
+                }
+                let at = |t: f64| [0, 1, 2].map(|k| a[k] + v[k] * t);
+                // Vers l'intérieur du pan, dans son plan : il monte depuis un égout.
+                let inward_z = n[0] * v[1] - n[1] * v[0];
+                for [t0, t1] in free.into_iter().filter(|[x, y]| (y - x) * len > EPS) {
+                    let ends = [at(t0), at(t1)];
+                    let kind = if ends.iter().all(on_pan) {
+                        sk::ArcKind::Valley
+                    } else if (ends[0][2] - ends[1][2]).abs() < EPS && inward_z > 1e-3 * len {
+                        sk::ArcKind::Eave
+                    } else {
+                        sk::ArcKind::Rake
+                    };
+                    out.push((kind, ends));
+                }
+            }
+        }
+        out
+    }
+
     /// Pan du côté `edge`.
     pub fn pan(&self, edge: usize) -> Option<&Pan> {
         self.pans.iter().find(|p| p.edge == edge)
