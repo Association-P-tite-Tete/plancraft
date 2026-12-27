@@ -18,6 +18,9 @@ Catalogue des objets prêts à poser (story S14.4) : mobilier, sanitaires, cuisi
 - `test/fixture.json` : objet de test sous CC-BY-4.0, chargé seulement avec
   `PLANCRAFT_TEST_COMMANDS` (vérification de la page d'attributions). Il n'est pas publié.
 
+- `realistic/<id>.glb` : modèle maillé montré par `render.realistic` seul (S14.23). Produit par
+  `scripts/library/realistic.py` ; 1 Mio au plus par modèle, 30 Mio en tout.
+
 Noms et mots-clés de recherche : `crates/plancraft-i18n/locales/<langue>/library.ftl`
 (`library-item-<id>`, `library-item-<id>-keywords`, `library-category-*`,
 `library-subcategory-*`).
@@ -27,6 +30,13 @@ Noms et mots-clés de recherche : `crates/plancraft-i18n/locales/<langue>/librar
 Tous les objets publiés sont dessinés par les contributeurs du projet, en volumes simples, sous la
 licence du projet (MIT OR Apache-2.0). Aucun objet ne vient d'un logiciel propriétaire ni d'une
 bibliothèque d'un autre logiciel (règles clean-room, `CONTRIBUTING.md`).
+
+Modèles réalistes : le champ `realistic` du manifeste donne auteur, licence et source de chacun.
+Huit viennent de Poly Haven (CC0-1.0, https://polyhaven.com/license), allégés ; les autres sont
+construits par le script du projet, sans copier de produit du commerce. Leurs matières (bois, tissus,
+terre, béton) sont tirées de textures Poly Haven, CC0-1.0 elles aussi : `rough_linen`,
+`oak_veneer_01`, `stretch_poplin`, `painted_plaster_wall`, `curly_teddy_natural`,
+`concrete_floor_02`, `brown_mud_leaves_01`. Seules CC0-1.0 et la licence du projet sont admises.
 
 Licences admises pour un objet ajouté : CC0-1.0, CC-BY-4.0, MIT OR Apache-2.0. Auteur et source
 sont obligatoires. Un objet sous CC-BY-4.0 utilisé dans un projet est cité dans la page

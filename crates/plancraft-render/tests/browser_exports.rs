@@ -146,6 +146,7 @@ fn req08_liste_du_bureau_complete_dans_le_navigateur() {
             "export.print3d",
             "render.image",
             "render.panorama",
+            "render.realistic",
             "sun.study"
         ]
     );

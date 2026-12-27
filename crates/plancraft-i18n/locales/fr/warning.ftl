@@ -13,6 +13,7 @@ warning-existing-building-only = La règle « { $rule_id } » vise les travaux s
 warning-thermal-existing-insulation = Parois existantes isolées, sous le minimum ou de résistance inconnue, non contrôlées : { $count }. Si leur isolant fait partie des travaux, dessinez-le en doublage neuf ou marquez la paroi neuve.
 warning-thermal-altitude-unknown = Altitude du chantier inconnue : contrôle fait avec les exigences sous { $altitude } m, moins fortes. Renseignez l'altitude du terrain.
 warning-profile-missing = Le projet n'a pas de profil réglementaire : toutes les règles ont été appliquées.
+warning-realistic-model-missing = L'objet « { $item_id } » n'a pas de modèle réaliste lisible : ses volumes simples sont dessinés.
 warning-elec-outside-room = L'appareil électrique { $device_id } n'est dans aucune pièce.
 warning-elec-light-without-control = Le point lumineux { $device_id } n'a aucune commande.
 warning-viewport-clipped = La vue déborde du cadre de la fenêtre « { $viewport_id } » à cette échelle : elle est rognée au cadre.

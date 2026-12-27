@@ -60,6 +60,7 @@ fn item_of(i: &ImportedItem) -> Item {
         license: i.license.spdx.clone(),
         author: i.license.author.clone(),
         source: i.license.source_url.clone(),
+        realistic: None,
     }
 }
 

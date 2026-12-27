@@ -111,3 +111,19 @@ export-option-export-print3d-min-wall-mm = Épaisseur minimale imprimable (mm)
 export-option-view-export-view-id = Façade ou coupe (à la place de la vue)
 export-value-stl = STL
 export-value-3mf = 3MF
+
+# Image réaliste (S06.11)
+export-format-png_realistic = Image réaliste
+export-option-render-realistic-cut-height-mm = Coupe horizontale (mm au-dessus du plancher)
+export-option-render-realistic-lamps = Luminaires allumés
+export-option-render-realistic-surroundings = Pelouse et horizon
+export-option-render-realistic-background = Fond
+export-option-render-realistic-exposure-ev = Exposition (− sombre, + clair)
+export-option-render-realistic-quality = Qualité
+export-option-render-realistic-width-px = Largeur (px)
+export-option-render-realistic-height-px = Hauteur (px)
+export-option-render-realistic-watermark = Mention « Image non contractuelle »
+export-value-sky = Ciel
+export-value-draft = Brouillon (rapide)
+export-value-standard = Standard
+export-value-high = Haute (impression)

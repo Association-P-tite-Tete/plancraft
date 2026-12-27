@@ -889,6 +889,8 @@ pub fn registry() -> Registry<Workspace> {
             .expect("render.image valide");
         reg.register_query(crate::hd::RenderPanorama::new(Adapter::Auto))
             .expect("render.panorama valide");
+        reg.register_query(crate::realistic::RenderRealistic)
+            .expect("render.realistic valide");
         reg.register_query(crate::print3d::Print3d)
             .expect("export.print3d valide");
     }
@@ -913,11 +915,13 @@ pub fn registry() -> Registry<Workspace> {
 
 /// Requêtes du bureau absentes du navigateur (S14.22/REQ-08) : images du moteur 3D avec ombres
 /// (rendus haute définition de S06.5, étude d'ensoleillement de S06.8), sans rendu logiciel, et
-/// maquette imprimable (S12.17), dont le calcul de volumes est natif.
+/// maquette imprimable (S12.17), dont le calcul de volumes est natif. `render.realistic` (S06.11)
+/// occupe tous les cœurs plusieurs minutes : il figerait l'onglet.
 pub const DESKTOP_ONLY: &[&str] = &[
     "export.print3d",
     "render.image",
     "render.panorama",
+    "render.realistic",
     "sun.study",
 ];
 

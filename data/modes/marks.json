@@ -312,6 +312,7 @@
     "recovery.list": "simple",
     "recovery.open": "simple",
     "render.image": "simple",
+    "render.realistic": "simple",
     "render.panorama": "simple",
     "roof.check": "simple",
     "roof.delete": "simple",

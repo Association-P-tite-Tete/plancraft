@@ -8,6 +8,7 @@ warning-existing-building-only = Rule "{ $rule_id }" covers works on an existing
 warning-thermal-existing-insulation = Existing insulated walls or floors, below the minimum or of unknown resistance, not checked: { $count }. If their insulation is part of the works, draw it as a new lining or mark the element as new.
 warning-thermal-altitude-unknown = Site altitude unknown: checked against the requirements below { $altitude } m, which are lower. Enter the ground altitude.
 warning-profile-missing = The project has no regulatory profile: all rules were applied.
+warning-realistic-model-missing = Object "{ $item_id }" has no readable realistic model: its simple volumes are drawn.
 warning-elec-outside-room = Electrical device { $device_id } is not inside any room.
 warning-elec-light-without-control = Light point { $device_id } has no control.
 warning-viewport-clipped = The view overflows the frame of viewport "{ $viewport_id }" at this scale: it is clipped to the frame.

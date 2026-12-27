@@ -98,7 +98,7 @@ impl Part {
         }
     }
 
-    fn new(
+    pub(crate) fn new(
         object_id: ProjectId,
         level_id: ProjectId,
         category: &'static str,
@@ -148,13 +148,13 @@ impl Part {
         [lo, hi]
     }
 
-    fn push(&mut self, a: P3, b: P3, c: P3) {
+    pub(crate) fn push(&mut self, a: P3, b: P3, c: P3) {
         let n = self.positions.len() as u32;
         self.positions.extend([a, b, c]);
         self.triangles.push([n, n + 1, n + 2]);
     }
 
-    fn quad(&mut self, a: P3, b: P3, c: P3, d: P3) {
+    pub(crate) fn quad(&mut self, a: P3, b: P3, c: P3, d: P3) {
         self.push(a, b, c);
         self.push(a, c, d);
     }
@@ -178,7 +178,7 @@ impl Part {
     }
 
     /// Prisme droit d'une région entre les altitudes `z0` et `z1` : dessous, dessus, côtés.
-    fn prism(&mut self, region: &Region, z0: f64, z1: f64) {
+    pub(crate) fn prism(&mut self, region: &Region, z0: f64, z1: f64) {
         if z1 - z0 < 1e-6 || region.is_empty() {
             return;
         }
@@ -1395,7 +1395,7 @@ fn plane_coords(n: P3, q: P3) -> [f64; 2] {
 }
 
 /// Texture et coordonnées d'une finition texturée (S06.9) ; les autres morceaux ne changent pas.
-fn texture_part(p: &Project, level: &Level, part: &mut Part) {
+pub(crate) fn texture_part(p: &Project, level: &Level, part: &mut Part) {
     let Some(Look::Finish(m)) = &part.look else {
         return;
     };

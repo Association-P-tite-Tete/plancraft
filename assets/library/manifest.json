@@ -14,7 +14,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "sofa-3",
@@ -29,7 +34,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "sofa-4",
@@ -44,7 +54,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "sofa-corner",
@@ -59,7 +74,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "sofa-leather-3",
@@ -104,7 +124,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "CC0-1.0",
+    "author": "Vibrant Nordic (Poly Haven)",
+    "source": "https://polyhaven.com/a/modern_arm_chair_01"
+   }
   },
   {
    "id": "armchair-leather",
@@ -119,7 +144,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "armchair-lounge",
@@ -149,7 +179,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "ottoman",
@@ -164,7 +199,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "CC0-1.0",
+    "author": "Caspian Fortune (Poly Haven)",
+    "source": "https://polyhaven.com/a/Ottoman_01"
+   }
   },
   {
    "id": "coffee-table",
@@ -179,7 +219,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "CC0-1.0",
+    "author": "Amin (Poly Haven)",
+    "source": "https://polyhaven.com/a/modern_coffee_table_01"
+   }
   },
   {
    "id": "coffee-table-round",
@@ -194,7 +239,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "CC0-1.0",
+    "author": "Ulan Cabanilla (Poly Haven)",
+    "source": "https://polyhaven.com/a/coffee_table_round_01"
+   }
   },
   {
    "id": "side-table",
@@ -209,7 +259,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "CC0-1.0",
+    "author": "James Ray Cock (Poly Haven)",
+    "source": "https://polyhaven.com/a/side_table_01"
+   }
   },
   {
    "id": "console-table",
@@ -239,7 +294,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "sideboard",
@@ -254,7 +314,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "bookcase",
@@ -269,7 +334,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "bookcase-wide",
@@ -284,7 +354,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "display-cabinet",
@@ -331,7 +406,12 @@
    "elevation": 900,
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "tv",
@@ -346,7 +426,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "piano-upright",
@@ -421,7 +506,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "rug-round",
@@ -436,7 +526,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "plant-large",
@@ -451,7 +546,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "CC0-1.0",
+    "author": "Rico Cilliers (Poly Haven)",
+    "source": "https://polyhaven.com/a/potted_plant_01"
+   }
   },
   {
    "id": "plant-medium",
@@ -466,7 +566,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "CC0-1.0",
+    "author": "Rico Cilliers (Poly Haven)",
+    "source": "https://polyhaven.com/a/potted_plant_02"
+   }
   },
   {
    "id": "plant-small",
@@ -481,7 +586,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "CC0-1.0",
+    "author": "James Ray Cock (Poly Haven)",
+    "source": "https://polyhaven.com/a/potted_plant_04"
+   }
   },
   {
    "id": "radiator",
@@ -497,7 +607,12 @@
    "elevation": 150,
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "radiator-tall",
@@ -544,7 +659,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "wall-art",
@@ -560,7 +680,12 @@
    "elevation": 1300,
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "speaker",
@@ -590,7 +715,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "dining-table-6",
@@ -605,7 +735,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "dining-table-8",
@@ -620,7 +755,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "dining-table-round",
@@ -635,7 +775,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "dining-table-oval",
@@ -650,7 +795,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "chair",
@@ -665,7 +815,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "chair-upholstered",
@@ -680,7 +835,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "chair-armchair",
@@ -710,7 +870,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "bar-stool",
@@ -725,7 +890,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "stool",
@@ -740,7 +910,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "high-table",
@@ -785,7 +960,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "bed-single-wide",
@@ -800,7 +980,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "bed-double",
@@ -815,7 +1000,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "bed-queen",
@@ -830,7 +1020,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "bed-king",
@@ -845,7 +1040,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "bed-kid",
@@ -935,7 +1135,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "dresser",
@@ -950,7 +1155,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "wardrobe-2",
@@ -965,7 +1175,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "wardrobe-3",
@@ -980,7 +1195,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "wardrobe-sliding",
@@ -995,7 +1215,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "dressing",
@@ -1041,7 +1266,12 @@
    "elevation": 1000,
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "bench-bed",
@@ -1071,7 +1301,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "kitchen-base-400",
@@ -1086,7 +1321,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "kitchen-base-450",
@@ -1101,7 +1341,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "kitchen-base-600",
@@ -1116,7 +1361,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "kitchen-base-800",
@@ -1131,7 +1381,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "kitchen-base-900",
@@ -1146,7 +1401,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "kitchen-base-1200",
@@ -1161,7 +1421,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "kitchen-drawers-600",
@@ -1176,7 +1441,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "kitchen-corner",
@@ -1207,7 +1477,12 @@
    "elevation": 1400,
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "kitchen-wall-600",
@@ -1223,7 +1498,12 @@
    "elevation": 1400,
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "kitchen-wall-800",
@@ -1239,7 +1519,12 @@
    "elevation": 1400,
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "kitchen-tall-600",
@@ -1254,7 +1539,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "kitchen-oven-column",
@@ -1269,7 +1559,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "kitchen-sink-cabinet",
@@ -1284,7 +1579,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "kitchen-island",
@@ -1299,7 +1599,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "worktop",
@@ -1330,7 +1635,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "fridge-american",
@@ -1421,7 +1731,12 @@
    "elevation": 870,
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "hob-2",
@@ -1452,7 +1767,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "microwave",
@@ -1484,7 +1804,12 @@
    "elevation": 1550,
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "coffee-machine",
@@ -1515,7 +1840,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "trash-bin",
@@ -1545,7 +1875,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "bathtub-180",
@@ -1560,7 +1895,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "bathtub-160",
@@ -1575,7 +1915,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "bathtub-corner",
@@ -1605,7 +1950,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "shower-80",
@@ -1620,7 +1970,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "shower-90",
@@ -1635,7 +1990,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "shower-120",
@@ -1650,7 +2010,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "shower-140",
@@ -1665,7 +2030,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "shower-walkin",
@@ -1680,7 +2050,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "washbasin",
@@ -1696,7 +2071,12 @@
    "elevation": 650,
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "washbasin-pedestal",
@@ -1711,7 +2091,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "basin-countertop",
@@ -1757,7 +2142,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "vanity-double",
@@ -1772,7 +2162,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "wc",
@@ -1787,7 +2182,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "wc-wall",
@@ -1802,7 +2202,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "bidet",
@@ -1833,7 +2238,12 @@
    "elevation": 300,
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "bathroom-cabinet",
@@ -1910,7 +2320,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "dryer",
@@ -1925,7 +2340,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "laundry-sink",
@@ -2046,7 +2466,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "desk-large",
@@ -2197,7 +2622,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "floor-lamp-arc",
@@ -2228,7 +2658,12 @@
    "elevation": 550,
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "pendant-light",
@@ -2243,7 +2678,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "chandelier",
@@ -2273,7 +2713,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "wall-lamp",
@@ -2410,7 +2855,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "garden-table-round",
@@ -2425,7 +2875,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "garden-chair",
@@ -2440,7 +2895,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "garden-armchair",
@@ -2455,7 +2915,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "garden-sofa",
@@ -2470,7 +2935,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "sun-lounger",
@@ -2485,7 +2955,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "parasol",
@@ -2500,7 +2975,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "parasol-cantilever",
@@ -2740,7 +3220,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "flower-pot",
@@ -2755,7 +3240,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "tree-small",
@@ -2770,7 +3260,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "tree-medium",
@@ -2785,7 +3280,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "tree-large",
@@ -2800,7 +3300,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "conifer",
@@ -2815,7 +3320,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "palm-tree",
@@ -2845,7 +3355,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "shrub-large",
@@ -2860,7 +3375,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "hedge",
@@ -2875,7 +3395,12 @@
    ],
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
-   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   "source": "https://github.com/Association-P-tite-Tete/plancraft",
+   "realistic": {
+    "license": "MIT OR Apache-2.0",
+    "author": "Contributeurs PlanCraft",
+    "source": "https://github.com/Association-P-tite-Tete/plancraft"
+   }
   },
   {
    "id": "flower-bed",

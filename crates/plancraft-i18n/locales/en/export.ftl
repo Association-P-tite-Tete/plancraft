@@ -111,3 +111,19 @@ export-option-export-print3d-min-wall-mm = Smallest printable thickness (mm)
 export-option-view-export-view-id = Elevation or section (instead of the view)
 export-value-stl = STL
 export-value-3mf = 3MF
+
+# Image réaliste (S06.11)
+export-format-png_realistic = Realistic image
+export-option-render-realistic-cut-height-mm = Horizontal cut (mm above the floor)
+export-option-render-realistic-lamps = Lights on
+export-option-render-realistic-surroundings = Lawn and horizon
+export-option-render-realistic-background = Background
+export-option-render-realistic-exposure-ev = Exposure (− darker, + brighter)
+export-option-render-realistic-quality = Quality
+export-option-render-realistic-width-px = Width (px)
+export-option-render-realistic-height-px = Height (px)
+export-option-render-realistic-watermark = “Non-contractual image” label
+export-value-sky = Sky
+export-value-draft = Draft (fast)
+export-value-standard = Standard
+export-value-high = High (print)

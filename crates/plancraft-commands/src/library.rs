@@ -125,6 +125,20 @@ pub struct Item {
     pub author: String,
     /// Origine de l'objet (adresse de la source).
     pub source: String,
+    /// Modèle réaliste montré par `render.realistic` (S14.23) ; absent : volumes simples.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub realistic: Option<Origin3d>,
+}
+
+/// Origine du modèle réaliste d'un objet (S14.23/REQ-01).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Origin3d {
+    /// Licence, expression SPDX : `CC0-1.0` ou celle du projet.
+    pub license: String,
+    pub author: String,
+    /// Adresse de la source.
+    pub source: String,
 }
 
 #[derive(Deserialize)]
@@ -304,6 +318,38 @@ pub fn parse_model(id: &str) -> Result<Model, String> {
 /// Nombre de modèles lus depuis le démarrage (REQ-10).
 pub fn loaded_models() -> usize {
     LOADED.lock().unwrap_or_else(|e| e.into_inner()).len()
+}
+
+/// Poids de chaque modèle réaliste embarqué.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn realistic_files() -> Vec<(&'static str, usize)> {
+    REALISTIC.iter().map(|(id, b)| (*id, b.len())).collect()
+}
+
+/// Modèle réaliste de l'objet `id` (S14.23) : lu au premier rendu qui l'utilise, puis gardé.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn realistic_model(id: &str) -> Option<Arc<plancraft_io::mesh::Model3>> {
+    let mut kept = REALISTIC_LOADED.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(m) = kept.get(id) {
+        return Some(m.clone());
+    }
+    let bytes = REALISTIC.iter().find(|(k, _)| *k == id)?.1;
+    let m = Arc::new(plancraft_io::mesh::read_gltf(bytes, &mut |_| None).ok()?);
+    kept.insert(id.to_owned(), m.clone());
+    Some(m)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+static REALISTIC_LOADED: Mutex<BTreeMap<String, Arc<plancraft_io::mesh::Model3>>> =
+    Mutex::new(BTreeMap::new());
+
+/// Nombre de modèles réalistes lus depuis le démarrage (S14.23/REQ-08).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn loaded_realistic() -> usize {
+    REALISTIC_LOADED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .len()
 }
 
 /// Vignette SVG embarquée de l'objet `id`.
@@ -740,6 +786,9 @@ pub struct ListedItem {
     pub license: String,
     pub author: String,
     pub source: String,
+    /// Origine du modèle réaliste montré par `render.realistic` ; absente : volumes simples.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub realistic: Option<Origin3d>,
     /// Vignette SVG (vue de trois quarts).
     pub thumbnail: String,
 }
@@ -758,6 +807,7 @@ fn listed(i: &Item, lang: &str) -> ListedItem {
         license: i.license.clone(),
         author: i.author.clone(),
         source: i.source.clone(),
+        realistic: i.realistic.clone(),
         thumbnail: thumbnail(&i.id).map_or_else(
             || {
                 crate::imported::entry(&i.id)
