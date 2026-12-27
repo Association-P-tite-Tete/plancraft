@@ -121,6 +121,34 @@ fn touches(p: &Pipe, q: [f64; 3], tol: f64) -> Option<Touch> {
         .then_some(Touch::Interior)
 }
 
+/// Le tronçon `p` descend-il de son bout `e` par une chute, plus raide que 45° ?
+fn falls_from(p: &Pipe, e: End) -> bool {
+    let n = p.points.len();
+    let (a, b) = match e {
+        End::Start => (p.points[0], p.points[1]),
+        End::End => (p.points[n - 1], p.points[n - 2]),
+    };
+    a[2] - b[2] > LEVEL_TOLERANCE && slope(a, b).is_none()
+}
+
+/// Longueur parcourue par l'eau dans le tronçon `p` jusqu'à l'endroit le plus proche de `q`.
+fn distance_along(p: &Pipe, forward: bool, q: [f64; 3]) -> f64 {
+    let (mut run, mut best) = (0.0, (f64::INFINITY, 0.0));
+    for s in p.points.windows(2) {
+        let c = closest_on_segment(q, s[0], s[1]).0;
+        let gap = norm(sub(q, c));
+        if gap < best.0 {
+            best = (gap, run + norm(sub(c, s[0])));
+        }
+        run += norm(sub(s[1], s[0]));
+    }
+    if forward {
+        best.1
+    } else {
+        run - best.1
+    }
+}
+
 /// Appareils dont un raccordement du réseau du tronçon est au point `q` (en plan, REQ-02).
 fn fixtures_at(level: &Level, network: PipeNetwork, q: [f64; 3]) -> Vec<(ProjectId, FixtureKind)> {
     let kind = connection_kind(network);
@@ -184,8 +212,8 @@ impl Graph {
                 let Some(fj) = dir[j] else { continue };
                 let downstream_j = if fj { Touch::End } else { Touch::Start };
                 // Depuis le bout aval de j : i le prolonge et part de `e` ; ailleurs : i s'y
-                // déverse et finit en `e`.
-                let leaves_e = t == downstream_j;
+                // déverse et finit en `e`, sauf une chute, qui descend de `e` et reçoit son eau.
+                let leaves_e = t == downstream_j || falls_from(&pipes[i], e);
                 dir[i] = Some(leaves_e == (e == End::Start));
                 changed = true;
             }
@@ -201,12 +229,14 @@ impl Graph {
                 })
             })
             .collect();
+        let downstream = |i: usize| if forward[i] { End::End } else { End::Start };
         let direct: Vec<BTreeSet<_>> = ends
             .iter()
             .map(|e| e.iter().flatten().copied().collect())
             .collect();
         // Appareils en amont : ceux du bout amont, puis ceux des tronçons qui se déversent dans
-        // le tronçon (leur bout aval le touche).
+        // le tronçon (leur bout aval le touche). Une chute partie du milieu d'un tronçon reçoit
+        // ce qui arrive avant elle.
         let mut upstream: Vec<BTreeSet<_>> = (0..n)
             .map(|i| {
                 let k = usize::from(!forward[i]);
@@ -215,16 +245,28 @@ impl Graph {
             .collect();
         loop {
             let mut changed = false;
-            for &(i, e, j, _) in &contacts {
-                let downstream_i = if forward[i] { End::End } else { End::Start };
-                if e != downstream_i {
+            for &(i, e, j, t) in &contacts {
+                let (from, to) = if e == downstream(i) {
+                    (upstream[i].clone(), j)
+                } else if t == Touch::Interior {
+                    let reach = |a: usize, x: End| {
+                        distance_along(&pipes[j], forward[j], end_point(&pipes[a], x))
+                    };
+                    let limit = reach(i, e) + JOIN_TOLERANCE;
+                    let mut received: BTreeSet<_> =
+                        ends[j][usize::from(!forward[j])].iter().copied().collect();
+                    for &(k, x, into, _) in &contacts {
+                        if into == j && k != i && x == downstream(k) && reach(k, x) <= limit {
+                            received.extend(upstream[k].iter().copied());
+                        }
+                    }
+                    (received, i)
+                } else {
                     continue;
-                }
-                let add: Vec<_> = upstream[i].difference(&upstream[j]).copied().collect();
-                if !add.is_empty() {
-                    upstream[j].extend(add);
-                    changed = true;
-                }
+                };
+                let before = upstream[to].len();
+                upstream[to].extend(from);
+                changed |= upstream[to].len() > before;
             }
             if !changed {
                 break;

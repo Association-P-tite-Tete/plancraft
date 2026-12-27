@@ -494,3 +494,77 @@ fn s09_2_salle_d_eau() {
     assert_eq!(issues[0]["pipe_id"], s["pipe_id"]);
     assert_eq!(issues[0]["kind"], "counter_slope");
 }
+
+/// #516 : une chute qui part du milieu d'un tronçon en reçoit l'eau, sans contre-pente, quel que
+/// soit le sens de saisie. Elle ne reçoit pas les appareils raccordés plus loin en aval.
+#[test]
+fn chute_partie_du_milieu_d_un_troncon() {
+    for reversed in [false, true] {
+        let mut t = T::new();
+        let shower = t.place("shower", [600.0, 1250.0], json!({}));
+        let basin = t.place("basin", [2200.0, 2200.0], json!({}));
+        let (c, h) = t.connection(&shower, "waste");
+        let (l, lh) = t.connection(&basin, "waste");
+        let end = c[0] + 2000.0;
+        t.pipe(
+            "waste",
+            json!([[c[0], c[1], h], [end, c[1], h - 40.0]]),
+            json!({}),
+        );
+        // Raccordement du lavabo, en aval de la chute.
+        let far = c[0] + 1500.0;
+        t.pipe(
+            "waste",
+            json!([
+                [l[0], l[1], lh],
+                [l[0], l[1], h + 20.0],
+                [far, c[1], h - 30.0]
+            ]),
+            json!({}),
+        );
+        let mut points = vec![
+            json!([c[0] + 500.0, c[1], h - 10.0]),
+            json!([c[0] + 500.0, c[1], h - 580.0]),
+        ];
+        if reversed {
+            points.reverse();
+        }
+        let drop = t.pipe("waste", json!(points), json!({}));
+        let kinds: Vec<Value> = t.issues().iter().map(|i| i["kind"].clone()).collect();
+        assert!(!kinds.contains(&json!("counter_slope")), "{kinds:?}");
+        let listed = t.pipes();
+        let row = listed
+            .iter()
+            .find(|p| p["pipe_id"] == drop["pipe_id"])
+            .unwrap();
+        assert_eq!(
+            row["upstream"],
+            json!([shower["fixture_id"]]),
+            "la chute reçoit la douche, pas le lavabo raccordé plus loin"
+        );
+    }
+}
+
+/// #516 : un branchement en pente douce qui remonte vers le milieu d'un tronçon reste en erreur.
+#[test]
+fn branchement_qui_remonte_vers_un_troncon() {
+    let mut t = T::new();
+    let shower = t.place("shower", [600.0, 1250.0], json!({}));
+    let (c, h) = t.connection(&shower, "waste");
+    t.pipe(
+        "waste",
+        json!([[c[0], c[1], h], [c[0] + 2000.0, c[1], h - 40.0]]),
+        json!({}),
+    );
+    t.pipe(
+        "waste",
+        json!([
+            [c[0] + 1000.0, c[1] + 800.0, h - 60.0],
+            [c[0] + 1000.0, c[1], h - 20.0]
+        ]),
+        json!({}),
+    );
+    let issues = t.issues();
+    assert_eq!(issues.len(), 1, "{issues:?}");
+    assert_eq!(issues[0]["kind"], "counter_slope");
+}
