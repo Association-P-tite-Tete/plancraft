@@ -13,7 +13,7 @@
   import { isCombo, keptByControl, nextRegion, shortcutOf, viewKey } from "../../shared/ui/a11y/keys.js";
   import { DESKTOP_ONLY, pageAction } from "./shortcuts.js";
 
-  let { backend, strings, gpu, files, projects = [], onopenstored, ondropfiles, dialog = null, status = null } = $props();
+  let { backend, strings, gpu, files, projects = [], onopenstored, ondropfiles, leave, dialog = null, status = null } = $props();
   /** Champ de texte en place (S24.10) : posé au point cliqué de la vue. */
   let inline = $derived(status?.inline_text);
   let t = $derived(translator(strings));
@@ -122,14 +122,22 @@
   // Fenêtre Préférences (S25.2/REQ-13) : Ctrl+, (Cmd+, sur macOS), boîte modale dans la page.
   let prefsOpen = $state(false);
 
-  /** Le projet affiché va être quitté : question s'il a des modifications non enregistrées. */
-  const leave = () => !status?.modified || confirm(t("keymap-browser-unsaved", { name: status.project ?? "" }));
+  /** Ouvrir ou enregistrer : un échec est dit, le projet affiché n'a pas changé. */
+  async function file(name) {
+    error = null;
+    try {
+      await files(name);
+    } catch (e) {
+      const detail = e?.message ?? String(e);
+      error = name === "open" ? detail : t("web-error-save", { detail });
+    }
+  }
 
   function menuAction(name) {
     if (["new", "close"].includes(name) && !leave()) return;
     if (name === "prefs") prefsOpen = !prefsOpen;
     else if (name === "help") act("ui_help", { panel: focusedPanel(document.activeElement) });
-    else if (["open", "save", "save_as"].includes(name)) files(name);
+    else if (["open", "save", "save_as"].includes(name)) file(name);
     else act("ui_action", { name });
   }
 
@@ -346,12 +354,12 @@
 >
   <header class="files" data-region="files">
     <button type="button" data-file="new" onclick={() => menuAction("new")}>{t("menu-file-new")}</button>
-    <button type="button" data-file="open" onclick={() => files("open")}>{t("menu-file-open")}</button>
+    <button type="button" data-file="open" onclick={() => file("open")}>{t("menu-file-open")}</button>
     <button type="button" data-file="stored" onclick={() => (showStored = !showStored)} aria-expanded={showStored}>
       {t("web-stored")}
     </button>
-    <button type="button" data-file="save" onclick={() => files("save")}>{t("menu-file-save")}</button>
-    <button type="button" data-file="save_as" onclick={() => files("save_as")}>{t("menu-file-save_as")}</button>
+    <button type="button" data-file="save" onclick={() => file("save")}>{t("menu-file-save")}</button>
+    <button type="button" data-file="save_as" onclick={() => file("save_as")}>{t("menu-file-save_as")}</button>
     <button type="button" data-file="export" onclick={() => act("ui_action", { name: "export" })}>{t("menu-file-export")}</button>
     <button type="button" data-file="print" onclick={() => act("ui_action", { name: "print" })}>{t("menu-file-print")}</button>
     <span class="spacer"></span>

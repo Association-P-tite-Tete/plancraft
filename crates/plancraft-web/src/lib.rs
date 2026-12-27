@@ -481,8 +481,18 @@ impl App {
             "web_writes" => json!(d.writes(text(args, "command")?)),
             "web_execute" => d.execute(text(args, "name")?, arg(args, "input")?.clone())?,
             "web_open" => json!({ "doc": d.open(text(args, "path")?)? }),
+            "web_project_id" => json!(d.project_id()),
+            "web_probe" => d.probe(text(args, "path")?)?,
             "web_open_any" => d.open_any(text(args, "path")?)?,
             "web_save" => d.save(opt_text(args, "path"))?,
+            "web_save_copy" => self.save_copy(text(args, "path")?)?,
+            "web_saved" => {
+                let revision = arg(args, "revision")?
+                    .as_u64()
+                    .ok_or_else(|| invalid(BAD_ARGUMENT, "revision"))?;
+                self.saved(text(args, "doc")?, text(args, "path")?, revision);
+                Value::Null
+            }
             "web_close" => {
                 d.close()?;
                 Value::Null
@@ -554,6 +564,42 @@ impl App {
             }
             other => return Err(invalid("web-error-call", other)),
         })
+    }
+
+    /// Écrit le projet affiché dans la mémoire du cœur sans le dire enregistré : la page l'écrit
+    /// ensuite dans un vrai fichier, puis le dit par `web_saved`. Rend la révision écrite.
+    fn save_copy(&mut self, path: &str) -> Result<Value, WebError> {
+        let doc = self.desktop.doc().map(str::to_owned);
+        let ws = self.desktop.shared_workspace();
+        let state = |doc: &str| {
+            let ws = ws.lock().unwrap_or_else(|e| e.into_inner());
+            ws.doc(doc)
+                .ok()
+                .map(|d| (d.path.clone(), d.save_state.saved_revision))
+        };
+        let before = doc.as_deref().and_then(state);
+        self.desktop.save(Some(path))?;
+        let mut ws = ws.lock().unwrap_or_else(|e| e.into_inner());
+        let mut revision = 0;
+        if let (Some(doc), Some((path, saved))) = (doc, before) {
+            if let Ok(d) = ws.doc_mut(&doc) {
+                revision = d.save_state.revision;
+                d.path = path;
+                d.save_state.saved_revision = saved;
+            }
+        }
+        Ok(json!({ "revision": revision }))
+    }
+
+    /// Le document `doc` est écrit dans le fichier `path`, tel qu'il était à `revision` : une
+    /// modification faite depuis reste à enregistrer.
+    fn saved(&mut self, doc: &str, path: &str, revision: u64) {
+        let ws = self.desktop.shared_workspace();
+        let mut ws = ws.lock().unwrap_or_else(|e| e.into_inner());
+        if let Ok(d) = ws.doc_mut(doc) {
+            d.path = Some(path.to_owned());
+            d.save_state.saved_revision = revision;
+        }
     }
 
     /// Actions des boutons et menus qui ne demandent pas de fichier (ouvrir et enregistrer

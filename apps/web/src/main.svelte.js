@@ -7,6 +7,7 @@ import { mount, tick } from "svelte";
 import init, { PlanCraft, openRenderer } from "../pkg/plancraft_web.js";
 import wasmUrl from "../pkg/plancraft_web_bg.wasm?url";
 import { setBackend } from "../../desktop/ui/src/lib/api.js";
+import { translator } from "../../desktop/ui/src/lib/i18n.js";
 import { webBackend } from "./backend.js";
 import { pagePrinter } from "./print.js";
 import { pageTasks } from "./tasks.js";
@@ -56,6 +57,7 @@ async function start() {
     projects: [],
     onopenstored: null,
     ondropfiles: null,
+    leave: null,
     dialog: null,
     status: null,
   });
@@ -66,7 +68,16 @@ async function start() {
     // Récents gardés dès l'enregistrement, sans attendre le rafraîchissement de la page.
     if (props.backend) prefsStore.saveRecent(props.backend.raw("web_recent"));
   };
-  const files = pageFiles(app, () => props.backend, storage, stored);
+  // Le projet affiché va être quitté : question s'il a des modifications non enregistrées.
+  props.leave = () => {
+    const { modified, project } = props.backend.raw("ui_state").status;
+    return !modified || confirm(translator(props.strings)("keymap-browser-unsaved", { name: project ?? "" }));
+  };
+  // Onglet fermé ou rechargé : la question est celle du navigateur, son texte ne se choisit pas.
+  window.addEventListener("beforeunload", (e) => {
+    if (props.backend?.raw("ui_state").status.modified) e.preventDefault();
+  });
+  const files = pageFiles(app, () => props.backend, storage, stored, props.leave);
   const raw = (name, args) => props.backend.raw(name, args);
   const openWorker = () => new Worker(new URL("./export.worker.js", import.meta.url), { type: "module" });
   const printer = pagePrinter(app, raw, { module, openWorker });

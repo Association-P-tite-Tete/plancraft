@@ -224,6 +224,271 @@ test("S25.3 : fermer au clavier un projet modifié demande avant", async ({ page
   await expect(page.locator("[data-home]")).toBeVisible();
 });
 
+/** Projet « Nouveau projet » modifié : un mur de `length` mm. */
+const addWall = (page, length = 5000) =>
+  page.evaluate((x) => {
+    const p = window.plancraft;
+    const { active } = p.backend.raw("ui_state").levels;
+    return p.backend.call("ui_call", { command: "wall.create", args: { level_id: active, points: [[0, 0], [x, 0]], thickness: 200 } });
+  }, length);
+/** Enregistre le projet affiché et rend ses octets, comme un fichier du disque. */
+const saved = (page) =>
+  page.evaluate(() => {
+    const p = window.plancraft;
+    p.backend.raw("web_save", { path: "/essai/p.plancraft" });
+    return [...p.app.file("/essai/p.plancraft")];
+  });
+/** Dépose `bytes` sous le nom `name` et attend la fin de l'ouverture. */
+const drop = (page, name, bytes) =>
+  page.evaluate(([n, b]) => {
+    const dt = new DataTransfer();
+    dt.items.add(new File([new Uint8Array(b)], n));
+    document.querySelector(".web").dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, [name, bytes]);
+const saveNow = (page) => page.evaluate(() => window.plancraft.backend.call("ui_action", { name: "save" }));
+
+test("S14.2 : un projet créé ensuite n'écrase pas le fichier choisi", async ({ page }) => {
+  await start(page);
+  await page.locator("[data-file=new]").click();
+  await page.evaluate(() => {
+    window.written = 0;
+    const file = { createWritable: async () => ({ write: async () => window.written++, close: async () => {} }) };
+    window.showSaveFilePicker = async () => file;
+  });
+  const written = () => page.evaluate(() => window.written);
+  await page.locator("[data-file=save_as]").click();
+  await expect.poll(written).toBe(1);
+  await page.locator("[data-file=save]").click();
+  await expect.poll(written).toBe(2);
+  await page.locator("[data-file=new]").click();
+  // Appel direct, pour attendre la fin de l'enregistrement.
+  await saveNow(page);
+  expect(await written()).toBe(2);
+});
+
+test("S14.2 : deux fichiers du même nom, chacun s'ouvre et s'enregistre à sa place", async ({ page }) => {
+  await start(page);
+  await page.locator("[data-file=new]").click();
+  await addWall(page);
+  const a = await saved(page);
+  await page.locator("[data-file=new]").click();
+  await addWall(page, 3000);
+  await addWall(page, 4000);
+  const b = await saved(page);
+  await page.evaluate(([a, b]) => {
+    window.disk = { a: null, b: null };
+    const file = (key, bytes) => ({
+      getFile: async () => new File([new Uint8Array(bytes)], "p.plancraft"),
+      createWritable: async () => ({ write: async (x) => (window.disk[key] = [...x]), close: async () => {} }),
+    });
+    const files = [file("a", a), file("b", b)];
+    window.showOpenFilePicker = async () => [files.shift()];
+  }, [a, b]);
+  await page.locator("[data-file=open]").click();
+  await expect.poll(() => walls(page)).toBe(1);
+  await page.locator("[data-file=open]").click();
+  await expect.poll(() => walls(page)).toBe(2);
+  await saveNow(page);
+  const disk = await page.evaluate(() => [window.disk.a !== null, window.disk.b !== null]);
+  expect(disk).toEqual([false, true]);
+});
+
+test("S14.2 : fichier abîmé du même nom, le projet affiché reste", async ({ page }) => {
+  await start(page);
+  await page.locator("[data-file=new]").click();
+  await addWall(page);
+  const a = await saved(page);
+  await drop(page, "p.plancraft", a);
+  await expect(page.locator("[data-project]")).toHaveText("Nouveau projet");
+  await addWall(page, 2000);
+  await drop(page, "p.plancraft", a.slice(0, a.length / 2));
+  await expect(page.locator("[data-drop-error]")).toHaveCount(1);
+  expect(await walls(page)).toBe(2);
+});
+
+test("S14.2 : deux « Nouveau projet » gardent chacun leur copie", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "WebKit n'écrit pas dans son stockage privé sous Playwright");
+  await start(page);
+  await page.locator("[data-file=new]").click();
+  await addWall(page);
+  await saveNow(page);
+  await page.locator("[data-file=new]").click();
+  await addWall(page, 3000);
+  await addWall(page, 4000);
+  await saveNow(page);
+  await saveNow(page);
+  const list = () => page.evaluate(() => window.plancraft.storage.list());
+  expect((await list()).sort()).toEqual(["Nouveau projet (2).plancraft", "Nouveau projet.plancraft"]);
+  // Chacun rouvert, enregistré de nouveau : toujours deux copies, au bon contenu.
+  for (const [name, count] of [["Nouveau projet.plancraft", 1], ["Nouveau projet (2).plancraft", 2]]) {
+    await page.locator("[data-file=stored]").click();
+    await page.locator(`[data-stored-project="${name}"]`).click();
+    await expect.poll(() => walls(page)).toBe(count);
+    await saveNow(page);
+    expect(await list()).toHaveLength(2);
+  }
+});
+
+test("S14.2 : ouvrir, déposer ou recharger demande avant de quitter un projet modifié", async ({ page }) => {
+  await start(page);
+  await page.locator("[data-file=new]").click();
+  await addWall(page);
+  const a = await saved(page);
+  await addWall(page, 3000);
+  const doc = () => page.evaluate(() => window.plancraft.backend.raw("ui_state").status.doc);
+  const before = await doc();
+  const asked = [];
+  page.on("dialog", (d) => {
+    asked.push(d.type());
+    return d.dismiss();
+  });
+  // Extension trompeuse : le contenu décide.
+  for (const name of ["p.plancraft", "projet.zip"]) {
+    const n = asked.length;
+    await drop(page, name, a);
+    await expect.poll(() => asked.length).toBe(n + 1);
+    expect(asked.at(-1)).toBe("confirm");
+    expect(await doc()).toBe(before);
+    expect(await walls(page)).toBe(2);
+  }
+  // Onglet rechargé : question du navigateur, le projet reste.
+  await page.evaluate(() => void location.reload());
+  await expect.poll(() => asked.at(-1)).toBe("beforeunload");
+  expect(await walls(page)).toBe(2);
+});
+
+/** Faux disque de la page : `window.disk[nom]` reçoit les octets écrits ; `refuse` fait échouer. */
+const fakeDisk = (page) =>
+  page.evaluate(() => {
+    window.disk = {};
+    window.refuse = false;
+    window.diskFile = (key) => ({
+      createWritable: async () => {
+        if (window.refuse) throw new DOMException("écriture refusée", "NotAllowedError");
+        return { write: async (x) => (window.disk[key] = [...x]), close: async () => {} };
+      },
+    });
+    window.showSaveFilePicker = async () => window.diskFile("a");
+  });
+const modified = (page) => page.evaluate(() => window.plancraft.backend.raw("ui_state").status.modified);
+const diskSize = (page, key = "a") => page.evaluate((k) => window.disk[k]?.length ?? 0, key);
+
+test("S14.2 : « Enregistrer sous » annulé ne change rien, « Enregistrer » écrit toujours dans le fichier", async ({ page }) => {
+  await start(page);
+  await page.locator("[data-file=new]").click();
+  await fakeDisk(page);
+  await addWall(page);
+  await page.locator("[data-file=save_as]").click();
+  await expect.poll(() => modified(page)).toBe(false);
+  const first = await diskSize(page);
+  expect(first).toBeGreaterThan(0);
+
+  await addWall(page, 3000);
+  await page.evaluate(() => {
+    window.showSaveFilePicker = async () => {
+      throw new DOMException("annulé", "AbortError");
+    };
+  });
+  const out = await page.evaluate(() => window.plancraft.backend.call("ui_action", { name: "save_as" }));
+  expect(out).toBe(null);
+  expect(await modified(page)).toBe(true);
+  await page.evaluate(() => (window.disk = {}));
+  await saveNow(page);
+  expect(await diskSize(page)).toBeGreaterThan(0);
+  expect(await modified(page)).toBe(false);
+});
+
+test("S14.2 : sans stockage privé, « Enregistrer » demande un fichier, sinon télécharge", async ({ page }) => {
+  await start(page);
+  await page.locator("[data-file=new]").click();
+  await fakeDisk(page);
+  await page.evaluate(() => {
+    navigator.storage.getDirectory = async () => {
+      throw new DOMException("indisponible", "SecurityError");
+    };
+  });
+  await addWall(page);
+  // Choix annulé : rien d'écrit, rien de marqué.
+  await page.evaluate(() => {
+    window.pick = window.showSaveFilePicker;
+    window.showSaveFilePicker = async () => {
+      throw new DOMException("annulé", "AbortError");
+    };
+  });
+  await saveNow(page);
+  expect(await modified(page)).toBe(true);
+  await page.evaluate(() => (window.showSaveFilePicker = window.pick));
+  await page.locator("[data-file=save]").click();
+  await expect.poll(() => modified(page)).toBe(false);
+  expect(await diskSize(page)).toBeGreaterThan(0);
+  // Sans sélecteur : téléchargement, à chaque projet neuf.
+  await page.locator("[data-file=new]").click();
+  await addWall(page);
+  await page.evaluate(() => (window.showSaveFilePicker = undefined));
+  await Promise.all([page.waitForEvent("download"), page.locator("[data-file=save]").click()]);
+  await expect.poll(() => modified(page)).toBe(false);
+});
+
+test("S14.2 : écriture refusée sur le disque, le projet reste à enregistrer et la page le dit", async ({ page }) => {
+  await start(page);
+  await page.locator("[data-file=new]").click();
+  await fakeDisk(page);
+  await addWall(page);
+  await page.locator("[data-file=save_as]").click();
+  await expect.poll(() => modified(page)).toBe(false);
+  await addWall(page, 3000);
+  await page.evaluate(() => (window.refuse = true));
+  await page.locator("[data-file=save]").click();
+  await expect(page.locator(".error[role=alert]")).toContainText("n'est pas enregistré");
+  expect(await modified(page)).toBe(true);
+  // Autorisation rendue : le même fichier reprend.
+  await page.evaluate(() => {
+    window.refuse = false;
+    window.disk = {};
+  });
+  await page.locator("[data-file=save]").click();
+  await expect.poll(() => modified(page)).toBe(false);
+  expect(await diskSize(page)).toBeGreaterThan(0);
+  await expect(page.locator(".error[role=alert]")).toHaveCount(0);
+});
+
+test("S14.2 : une version plus ancienne n'écrase pas la copie gardée plus récente", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "WebKit n'écrit pas dans son stockage privé sous Playwright");
+  await start(page);
+  await page.locator("[data-file=new]").click();
+  await addWall(page);
+  const old = await saved(page);
+  // Date d'enregistrement à la seconde ou au millième : l'attente la rend différente.
+  await page.waitForTimeout(1100);
+  await addWall(page, 3000);
+  await page.evaluate(() => window.plancraft.backend.raw("web_close"));
+  await drop(page, "Nouveau projet.plancraft", old);
+  await expect.poll(() => walls(page)).toBe(1);
+  await addWall(page, 3000);
+  await saveNow(page);
+  const list = () => page.evaluate(() => window.plancraft.storage.list());
+  expect(await list()).toEqual(["Nouveau projet.plancraft"]);
+  await drop(page, "Nouveau projet.plancraft", old);
+  await expect.poll(() => walls(page)).toBe(1);
+  await saveNow(page);
+  expect((await list()).sort()).toEqual(["Nouveau projet (2).plancraft", "Nouveau projet.plancraft"]);
+});
+
+test("S14.2 : fichier abîmé nommé tel quel, projet rangé sous une autre extension renommé", async ({ page, browserName }) => {
+  await start(page);
+  await page.locator("[data-file=new]").click();
+  await addWall(page);
+  const bytes = await saved(page);
+  await drop(page, "p.plancraft", bytes.slice(0, bytes.length / 2));
+  await expect(page.locator("[data-drop-error]")).toContainText("p.plancraft");
+  await expect(page.locator("[data-drop-error]")).not.toContainText("/p.plancraft");
+  await drop(page, "projet.zip", bytes);
+  await expect.poll(() => page.evaluate(() => window.plancraft.backend.raw("ui_state").status.path)).toBe("/projet.plancraft");
+  if (browserName === "webkit") return;
+  await saveNow(page);
+  expect(await page.evaluate(() => window.plancraft.storage.list())).toEqual(["projet.plancraft"]);
+});
+
 test("S25.1 : écran d'accueil sans projet, récents du navigateur, nouveau projet guidé", async ({ page, browserName }) => {
   await start(page);
   // REQ-01 : sans projet, l'écran d'accueil remplace la vue.

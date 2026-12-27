@@ -10,5 +10,6 @@ web-view = Vue plan
 web-error-argument = Argument absent ou invalide : { $name }
 web-error-call = Appel inconnu : { $name }
 web-error-export = L'export s'est arrêté : { $detail }
+web-error-save = Le projet n'est pas enregistré : { $detail }
 web-error-task = Le calcul s'est arrêté : { $detail }
 web-close = Fermer
