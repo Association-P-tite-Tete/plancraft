@@ -288,6 +288,13 @@
   ],
   "v81": [
    "elevations[].room_id"
+  ],
+  "v82": [
+   "levels[].drop_ceilings[].insulation",
+   "levels[].walls[].contact"
+  ],
+  "v83": [
+   "levels[].appliances[].power_w"
   ]
  },
  "exempt": {
