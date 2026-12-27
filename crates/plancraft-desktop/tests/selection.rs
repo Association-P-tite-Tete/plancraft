@@ -597,3 +597,44 @@ fn surlignage_limite_au_mur_choisi() {
         }
     }
 }
+
+/// #713 : une pièce ouverte se supprime par le menu et la touche Suppr ; fermée, non. Un clic droit
+/// sur elle ne remplace pas un ensemble choisi.
+#[test]
+fn supprimer_une_piece_ouverte() {
+    let _g = gpu();
+    let dir = Dir::new("piece-ouverte");
+    let square = [
+        [[0.0, 0.0], [4000.0, 0.0]],
+        [[4000.0, 0.0], [4000.0, 3000.0]],
+        [[4000.0, 3000.0], [0.0, 3000.0]],
+        [[0.0, 3000.0], [0.0, 0.0]],
+    ];
+    let Some((mut d, doc)) = app(&dir, &square) else {
+        return;
+    };
+    let ids = wall_ids(&mut d);
+    let rooms = |d: &mut Desktop| {
+        let out = d.execute("room.list", json!({ "doc": doc })).unwrap();
+        out["rooms"].as_array().unwrap().len()
+    };
+    let inside = px(&d, [1200.0, 800.0]);
+    let delete = |menu: &[plancraft_desktop::selection::MenuEntry]| {
+        menu.iter().find(|e| e.id == "delete").map(|e| e.enabled)
+    };
+    assert_eq!(rooms(&mut d), 1);
+    assert_eq!(delete(&d.context_menu(inside).unwrap()), Some(false));
+    select(&mut d, &ids[..1]);
+    d.key("Delete").unwrap();
+    d.frame().unwrap();
+    let inside = px(&d, [1200.0, 800.0]);
+    select(&mut d, &ids[1..3]);
+    d.context_menu(inside).unwrap();
+    assert_eq!(selected(&mut d), ids[1..3]);
+    select(&mut d, &[]);
+    assert_eq!(delete(&d.context_menu(inside).unwrap()), Some(true));
+    d.key("Delete").unwrap();
+    assert_eq!((rooms(&mut d), walls(&mut d).len()), (0, 3));
+    d.undo().unwrap();
+    assert_eq!(rooms(&mut d), 1);
+}

@@ -2645,7 +2645,7 @@ refusé (`invalid_input`).
 
 **write** : Crée une lucarne (jacobine, capucine, rampante ou chien-assis) qui perce un pan de toiture.
 
-- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse"|"hip", position: [x, y], width_mm, height_mm, slope_deg?, placement?: "roof"|"wall"|"hanging", bay?: {kind: "window"|"door", width_mm, height_mm, sill_mm?, opening_id?}, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse), `hip` capucine (deux versants et une croupe au-dessus de la façade, 45°, comptée dans les métrés de couverture) ; `placement: "wall"` ramène la façade sur la face extérieure du mur de façade, sans couper l'égout tant qu'aucune baie du mur ne monte dans la lucarne ; sortie `{dormer_id, opening_id?}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse"|"hip", position: [x, y], width_mm, height_mm, slope_deg?, placement?: "roof"|"wall"|"hanging", bay?: {kind: "window"|"door", width_mm, height_mm, sill_mm?, opening_id?}, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse), `hip` capucine (deux versants et une croupe au-dessus de la façade, 45°) ; toutes comptées dans les métrés de couverture ; `placement: "wall"` ramène la façade sur la face extérieure du mur de façade, sans couper l'égout tant qu'aucune baie du mur ne monte dans la lucarne ; sortie `{dormer_id, opening_id?}` ; inverse : `roof.restore`
 - Erreurs : `doc_not_found`, `roof_not_found`, `dormer_out_of_plane` (emprise hors du pan ou toit qui ne rejoint pas le pan), `facade_wall_not_found` (aucun mur de façade sous la lucarne pendante ou à l'aplomb du mur), `bay_out_of_dormer` (baie plus large ou plus haute que la lucarne), `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
 - Story : S15.1
 
@@ -3072,7 +3072,7 @@ Schéma : [`commands/edit.copy.schema.json`](commands/edit.copy.schema.json)
 
 **write** : Supprime un ensemble d'éléments en une seule opération.
 
-- En bref : entrée `{doc, ids}` ; supprime un ensemble en une seule opération par la commande de suppression de chaque élément ; sortie `{deleted}` ; un mur porteur demande confirmation, comme `wall.delete` ; les pièces se suppriment avec leurs murs (`invalid_input`)
+- En bref : entrée `{doc, ids}` ; supprime un ensemble en une seule opération par la commande de suppression de chaque élément ; sortie `{deleted}` ; un mur porteur demande confirmation, comme `wall.delete` ; une pièce encore fermée par ses murs est refusée (`invalid_input`) ; une pièce ouverte, dont les murs ont disparu, se retire avec son calepinage, son état chauffé, ses matériaux et son calque ; son plancher et ses faux plafonds deviennent libres, avec leur dernier contour
 - Erreurs : `object_not_found`, `layer_locked`, `invalid_input`
 - Story : S24.17
 
@@ -3081,7 +3081,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `doc` | texte | oui |  |
-| `ids` | tableau de texte | oui | Éléments à supprimer, de tous les niveaux ; tous sauf les pièces, qui se redétectent. |
+| `ids` | tableau de texte | oui | Éléments à supprimer, de tous les niveaux ; tous sauf les pièces encore fermées, qui se redétectent. |
 
 Sortie :
 
@@ -15215,7 +15215,7 @@ Schéma : [`commands/surface.report.schema.json`](commands/surface.report.schema
 - Règles : `data/takeoff/rules.fr.json`, puis la copie de l'utilisateur dans le stockage de l'application (`takeoff/rules.json`, même forme, champs partiels), puis `rules` de l'appel, catégorie par catégorie
 - Cache par objet : seules les lignes des objets touchés sont recalculées (`recomputed`) ; les finitions sont recalculées à chaque appel
 - Formes de métré (S17.2) : une ligne par forme, nommée (`label`), dans sa catégorie, en m² (surface) ou ml (longueur), plus une ligne m² de surface verticale pour une longueur qui a une hauteur ; unité de la forme, lot de travaux de la forme, sinon de la règle de la catégorie, sinon `other` ; les totaux séparent les ouvrages par nom
-- Toitures (S15.3) : `roofing` (lot `roofing`) : une ligne m² par pan (`kind` `pan`, surface rampante dessus compris débords, lucarnes et fenêtres de toit déduites au-delà de `deduct_openings_over_m2`), une ligne m² par lucarne capucine (S15.7, `kind` `pan`, surface rampante de ses trois pans, seulement si son percement est déduit du pan), une ligne ml par sorte de ligne de toiture (`ridge`, `hip`, `valley`, `rake`, `eave`, longueurs sur la pente ; faîtage et arêtiers des capucines compris) et, si la règle donne `units_per_m2` (produit de couverture choisi), une ligne `element` en u (surface nette × éléments par m², arrondi à l'unité supérieure) ; `flashing` (lot `roofing`) : gouttières `gutter` (ml d'égout) et descentes `downpipe` (u : une par tranche commencée de `downpipe_every_m` mètres de chaque longueur continue d'égout, 12 par défaut ; un tronçon de moins de 3 m coupé par une lucarne se raccorde à son voisin) ; une lucarne qui atteint l'égout interrompt l'égout et la gouttière sur sa largeur ; `framing` (lot `framing`) : bois de charpente S15.2 en ml et en m³ par type et section (`kind` `rafter:63x175`)
+- Toitures (S15.3) : `roofing` (lot `roofing`) : une ligne m² par pan (`kind` `pan`, surface rampante dessus compris débords, lucarnes et fenêtres de toit déduites au-delà de `deduct_openings_over_m2`), une ligne m² par lucarne, de toute forme (`kind` `pan`, surface rampante de son toit, seulement si son percement est déduit du pan), une ligne ml par sorte de ligne de toiture (`ridge`, `hip`, `valley`, `rake`, `eave`, longueurs sur la pente ; faîtage et arêtiers des lucarnes compris, pas leurs noues, rives ni égouts) et, si la règle donne `units_per_m2` (produit de couverture choisi), une ligne `element` en u (surface nette × éléments par m², arrondi à l'unité supérieure) ; `flashing` (lot `roofing`) : gouttières `gutter` (ml d'égout) et descentes `downpipe` (u : une par tranche commencée de `downpipe_every_m` mètres de chaque longueur continue d'égout, 12 par défaut ; un tronçon de moins de 3 m coupé par une lucarne se raccorde à son voisin) ; une lucarne qui atteint l'égout interrompt l'égout et la gouttière sur sa largeur ; `framing` (lot `framing`) : bois de charpente S15.2 en ml et en m³ par type et section (`kind` `rafter:63x175`)
 - Sanitaires et meubles : comptés quand ils existeront dans le modèle (E09, S14.4)
 - Erreurs : `level_not_found`, `invalid_input` (unité inconnue, seuil négatif, `downpipe_every_m` ou `units_per_m2` non positif)
 - Story : S17.1, S17.2, S16.3, S15.3, S15.7

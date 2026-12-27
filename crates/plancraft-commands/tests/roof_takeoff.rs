@@ -369,9 +369,40 @@ fn capucine_dans_les_metres() {
     let high = json!([{"category": "roofing", "deduct_openings_over_m2": 3}]);
     let v = t.totals("roofing", high);
     assert!((get(&v, "pan", "m2") - 141.42).abs() < 0.011);
-    // La jacobine garde ses métrés d'avant : son toit n'est pas compté.
-    t.run("dormer.update", json!({"dormer_id": d, "kind": "gable"}));
+    t.run("dormer.delete", json!({"dormer_id": d}));
     let v = t.totals("roofing", rules);
-    assert!((get(&v, "pan", "m2") - 139.21).abs() < 0.011);
     assert_eq!(get(&v, "ridge", "ml"), ridge);
+}
+
+/// #688 : jacobine, rampante et chien-assis 1200 × 1000 sur un pan à 45° : leur toit s'ajoute quand
+/// leur percement est déduit, avec le faîtage de la jacobine.
+#[test]
+fn toit_de_chaque_lucarne_dans_les_metres() {
+    let mut t = T::new();
+    let roof = t.roof.clone();
+    let rules = json!([{"category": "roofing", "deduct_openings_over_m2": 0.5}]);
+    let ridge = get(&t.totals("roofing", rules.clone()), "ridge", "ml");
+    let d = t.run(
+        "dormer.create",
+        json!({"roof_id": roof, "plane_id": 0, "kind": "gable", "position": [5000, 1000], "width_mm": 1200, "height_mm": 1000}),
+    )["dormer_id"]
+        .clone();
+    let (sin, cos) = 15f64.to_radians().sin_cos();
+    let deep = |tan: f64| 1.2 / (1.0 + tan);
+    // Percement en plan, toit de la lucarne, faîtage.
+    for (kind, hole, own, top) in [
+        ("gable", 1.56, 1.56 * 2f64.sqrt(), 1.6),
+        ("shed", deep(-sin / cos), deep(-sin / cos) / cos, 0.0),
+        ("reverse", deep(sin / cos), deep(sin / cos) / cos, 0.0),
+    ] {
+        t.run("dormer.update", json!({"dormer_id": d, "kind": kind}));
+        let v = t.totals("roofing", rules.clone());
+        let pan = get(&v, "pan", "m2");
+        let expected = 200.0 / 2f64.sqrt() - hole * 2f64.sqrt() + own;
+        assert!((pan - expected).abs() < 0.016, "{kind} : {pan} {expected}");
+        assert!(
+            (get(&v, "ridge", "ml") - ridge - top).abs() < 1e-6,
+            "{kind}"
+        );
+    }
 }

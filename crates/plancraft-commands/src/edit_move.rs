@@ -13,7 +13,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use plancraft_geom::transform::{round, Transform};
-use plancraft_model::{ElecAnchor, Level, Project, ProjectId, SlabBasis, Wall};
+use plancraft_model::{ElecAnchor, Level, Project, ProjectId, RoomState, SlabBasis, Wall};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -234,11 +234,19 @@ pub fn selectable(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
     movable(p, &open)
 }
 
-/// Éléments de `ids` que `edit.delete` accepte : tous sauf les pièces.
+/// Vrai pour une pièce encore fermée par ses murs : elle se redétecterait aussitôt supprimée.
+fn is_closed_room(p: &Project, id: ProjectId) -> bool {
+    p.levels
+        .iter()
+        .flat_map(|l| &l.rooms)
+        .any(|r| r.id == id && r.state == RoomState::Closed)
+}
+
+/// Éléments de `ids` que `edit.delete` accepte : tous sauf les pièces fermées.
 pub fn deletable(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
     ids.iter()
         .copied()
-        .filter(|id| find(p, *id).is_some_and(|f| f.kind != Kind::Room))
+        .filter(|id| find(p, *id).is_some() && !is_closed_room(p, *id))
         .collect()
 }
 
@@ -740,7 +748,8 @@ impl Mutation<Workspace> for EditRotate {
 #[serde(deny_unknown_fields)]
 pub struct DeleteInput {
     pub doc: String,
-    /// Éléments à supprimer, de tous les niveaux ; tous sauf les pièces, qui se redétectent.
+    /// Éléments à supprimer, de tous les niveaux ; tous sauf les pièces encore fermées, qui se
+    /// redétectent.
     pub ids: Vec<ProjectId>,
 }
 
@@ -773,12 +782,10 @@ impl Mutation<Workspace> for EditDelete {
         input: DeleteInput,
         ws: &mut Workspace,
     ) -> Result<Done<DeleteOutput>, CommandError> {
-        let items = resolve(&ws.doc(&input.doc)?.project, &input.ids, Self::NAME)?;
-        for (id, f) in &items {
-            if f.kind == Kind::Room {
-                let i = input.ids.iter().position(|x| x == id).unwrap_or_default();
-                return Err(invalid(Self::NAME, &format!("/ids/{i}")));
-            }
+        let p = &ws.doc(&input.doc)?.project;
+        let items = resolve(p, &input.ids, Self::NAME)?;
+        if let Some(i) = input.ids.iter().position(|id| is_closed_room(p, *id)) {
+            return Err(invalid(Self::NAME, &format!("/ids/{i}")));
         }
         let set: BTreeSet<ProjectId> = items.iter().map(|(id, _)| *id).collect();
         // Une baie, une niche ou un doublage part avec son mur.
@@ -812,6 +819,81 @@ impl Mutation<Workspace> for EditDelete {
             inverse: in_sequence(input.doc, steps),
         })
     }
+}
+
+/// Retire une pièce ouverte, dont les murs ont disparu : son calepinage, son état chauffé, ses
+/// matériaux et son calque partent avec elle ; son plancher et ses faux plafonds gardent leur
+/// contour et deviennent libres.
+fn delete_room(doc: String, id: ProjectId, ws: &mut Workspace) -> Result<Inverse, CommandError> {
+    let mut steps = Vec::new();
+    let laid = |l: &Level| l.floor_layouts.iter().any(|f| f.room_id == id);
+    if ws.doc(&doc)?.project.levels.iter().any(laid) {
+        let i = crate::floor_layout::ClearInput {
+            doc: doc.clone(),
+            room_id: id,
+        };
+        steps.push(crate::floor_layout::LayoutClear.run(i, ws)?.inverse);
+    }
+    let p = &ws.doc(&doc)?.project;
+    if p.thermal.heated_rooms.contains_key(&id) {
+        steps.push(crate::thermal::restore(doc.clone(), p.thermal.clone()));
+    }
+    let f = &p.finishes;
+    if f.rooms.contains_key(&id) || f.faces.contains_key(&id) || f.textures.contains_key(&id) {
+        steps.push(crate::material::restore(ws, &doc)?);
+    }
+    if p.object_layers.contains_key(&id) {
+        steps.push(crate::layer::restore(ws, &doc)?);
+    }
+    let p = &mut ws.doc_mut(&doc)?.project;
+    p.thermal.heated_rooms.remove(&id);
+    p.finishes.rooms.remove(&id);
+    p.finishes.faces.remove(&id);
+    p.finishes.textures.remove(&id);
+    p.object_layers.remove(&id);
+    for l in &mut p.levels {
+        let Some(contour) = l.rooms.iter().find(|r| r.id == id).map(|r| &r.polygon) else {
+            continue;
+        };
+        for (k, c) in l.drop_ceilings.iter_mut().enumerate() {
+            if c.room_id != Some(id) {
+                continue;
+            }
+            steps.push(crate::dropceiling::restore_inverse(
+                &doc,
+                l.id,
+                k,
+                c.clone(),
+            ));
+            c.polygon = contour.clone();
+            c.room_id = None;
+        }
+        let own = SlabBasis::Room { room_id: id };
+        if l.slabs.iter().any(|s| s.basis == own) {
+            steps.push(Inverse::new(
+                crate::slab::SlabRestore::NAME,
+                crate::slab::RestoreInput {
+                    doc: doc.clone(),
+                    level_id: l.id,
+                    slabs: l.slabs.clone(),
+                },
+            ));
+            for s in l.slabs.iter_mut().filter(|s| s.basis == own) {
+                s.basis = SlabBasis::Free;
+            }
+        }
+        steps.push(Inverse::new(
+            crate::room::RoomRestore::NAME,
+            crate::room::RestoreInput {
+                doc: doc.clone(),
+                level_id: l.id,
+                rooms: l.rooms.clone(),
+                room_counter: l.room_counter,
+            },
+        ));
+        l.rooms.retain(|r| r.id != id);
+    }
+    Ok(in_sequence(doc, steps))
 }
 
 /// Supprime l'élément `id` par la commande de sa sorte ; rend son inverse.
@@ -908,6 +990,7 @@ fn delete_one(
             let i = crate::roof::DeleteInput { doc, roof_id: id };
             crate::roof::RoofDelete.run(i, ws)?.inverse
         }
-        Kind::Wall | Kind::Room => unreachable!("traités par edit.delete"),
+        Kind::Room => delete_room(doc, id, ws)?,
+        Kind::Wall => unreachable!("traité par edit.delete"),
     })
 }

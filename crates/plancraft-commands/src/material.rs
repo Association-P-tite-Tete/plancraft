@@ -640,7 +640,7 @@ fn snapshot(p: &Project) -> Vec<(ProjectId, &'static str, Option<String>)> {
         .collect()
 }
 
-fn restore(ws: &Workspace, doc: &str) -> Result<Inverse, CommandError> {
+pub(crate) fn restore(ws: &Workspace, doc: &str) -> Result<Inverse, CommandError> {
     let p = &ws.doc(doc)?.project;
     Ok(Inverse::new(
         MaterialRestore::NAME,

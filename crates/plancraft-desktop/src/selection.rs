@@ -542,7 +542,10 @@ impl Desktop {
             let ids = self.selected_ids();
             // Une pièce sous un ensemble choisi ne le remplace pas.
             let room = self
-                .project_of_doc(|p| deletable(p, &[id]).is_empty())
+                .project_of_doc(|p| {
+                    let mut rooms = p.levels.iter().flat_map(|l| &l.rooms);
+                    rooms.any(|r| r.id == id)
+                })
                 .unwrap_or(false);
             if !ids.contains(&id) && !(room && !ids.is_empty()) {
                 let doc = self.doc_or_err()?;

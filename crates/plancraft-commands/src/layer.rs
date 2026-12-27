@@ -264,6 +264,11 @@ fn restore_inverse(state: RestoreInput) -> Inverse {
     Inverse::new(LayerRestore::NAME, state)
 }
 
+/// Étape d'annulation qui remet les calques et le rangement des objets.
+pub(crate) fn restore(ws: &Workspace, doc: &str) -> Result<Inverse, CommandError> {
+    Ok(restore_inverse(snapshot(ws, doc)?))
+}
+
 fn check_color(color: &Option<String>) -> Result<(), CommandError> {
     match color {
         Some(c)
