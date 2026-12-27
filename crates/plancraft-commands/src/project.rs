@@ -435,6 +435,8 @@ pub struct SaveState {
     /// Instant de la première modification non encore écrite en récupération, en ms :
     /// l'intervalle de sauvegarde court à partir de là.
     pub dirty_since_ms: i64,
+    /// La récupération du stockage vient de ce document (écrite par lui, ou reprise).
+    pub owns_recovery: bool,
 }
 
 impl SaveState {
@@ -665,6 +667,11 @@ impl Workspace {
     /// Environnement de l'hôte (horloge, aléa, fichiers).
     pub fn env(&self) -> &dyn Env {
         self.env.as_ref()
+    }
+
+    /// Environnement partagé, pour écrire sans garder l'espace de travail.
+    pub(crate) fn shared_env(&self) -> Arc<dyn Env> {
+        self.env.clone()
     }
 
     /// Espace de travail vide sur le même environnement : appels à blanc (S24.4/REQ-05).

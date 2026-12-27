@@ -191,13 +191,13 @@
           "source": {
             "text": "Arrêté du 24 mars 1982 relatif à l'aération des logements",
             "article": "art. 3, tableau des débits extraits",
-            "version": "consolidée au 29 janvier 2015 (art. 4 modifié par l'arrêté du 28 octobre 1983)",
-            "url": "https://cegibat.grdf.fr/sites/default/files/assets/Arrete_du_24_mars_1982_version_consolidee_au_20150129.pdf",
-            "consulted_on": "2026-12-19",
-            "consulted_via": "tableau non reproduit dans la copie consolidée GRDF : valeurs reprises des fiches publiques Aldes et MyDATEC, concordantes entre elles"
+            "version": "en vigueur depuis le 27 mars 1982",
+            "url": "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000006830557",
+            "consulted_on": "2026-12-27",
+            "consulted_via": "tableau comparé au texte officiel par l'association, 25 valeurs identiques ; Légifrance refuse les lectures automatiques, et la copie consolidée publiée par GRDF, lue pour le reste de l'article, ne reproduit pas le tableau"
           },
           "status": "verified",
-          "verified_on": "2026-12-19",
+          "verified_on": "2026-12-27",
           "verified_by": "Association P'tite Tête"
         }
       ],
@@ -244,8 +244,8 @@
       "country": "FR",
       "domain": "ventilation",
       "summary": {
-        "fr": "Quand un réglage individuel réduit les débits, le débit total extrait et le débit réduit de la cuisine restent au moins égaux à un minimum fixé par nombre de pièces principales ; avec une ventilation qui module automatiquement (hygroréglable autorisée), un minimum absolu plus bas s'applique.",
-        "en": "When individual controls reduce the flows, the total extracted flow and the reduced kitchen flow stay at least equal to a minimum set by number of main rooms; with ventilation that modulates automatically (approved humidity-controlled systems), a lower absolute minimum applies."
+        "fr": "Quand un réglage individuel réduit les débits, le débit total extrait et le débit réduit de la cuisine restent au moins égaux à un minimum fixé par nombre de pièces principales, de 1 à 7 (au-delà, le texte ne donne pas de valeur) ; avec une ventilation qui module automatiquement (hygroréglable autorisée), un minimum absolu plus bas s'applique.",
+        "en": "When individual controls reduce the flows, the total extracted flow and the reduced kitchen flow stay at least equal to a minimum set by number of main rooms, from 1 to 7 (the text gives no value beyond); with ventilation that modulates automatically (approved humidity-controlled systems), a lower absolute minimum applies."
       },
       "versions": [
         {
@@ -323,15 +323,15 @@
               "value": 30,
               "unit": "m3/h"
             },
-            "total_min_7_plus": {
+            "total_min_7": {
               "value": 135,
               "unit": "m3/h"
             },
-            "kitchen_min_7_plus": {
+            "kitchen_min_7": {
               "value": 45,
               "unit": "m3/h"
             },
-            "modulated_total_min_7_plus": {
+            "modulated_total_min_7": {
               "value": 35,
               "unit": "m3/h"
             }
@@ -341,11 +341,11 @@
             "article": "art. 4 (rédaction de l'arrêté du 28 octobre 1983, JORF du 15 novembre 1983)",
             "version": "consolidée au 29 janvier 2015 (art. 4 modifié par l'arrêté du 28 octobre 1983)",
             "url": "https://cegibat.grdf.fr/sites/default/files/assets/Arrete_du_24_mars_1982_version_consolidee_au_20150129.pdf",
-            "consulted_on": "2026-12-19",
-            "consulted_via": "copie consolidée publiée par GRDF (Légifrance refuse les lectures automatiques)"
+            "consulted_on": "2026-12-27",
+            "consulted_via": "copie consolidée publiée par GRDF, recoupée avec celle des Éditions Législatives (Légifrance refuse les lectures automatiques)"
           },
           "status": "verified",
-          "verified_on": "2026-12-19",
+          "verified_on": "2026-12-27",
           "verified_by": "Association P'tite Tête"
         }
       ],
@@ -369,12 +369,12 @@
           }
         },
         {
-          "name": "7 pièces et plus : total 135, modulé 35",
+          "name": "7 pièces : total 135, modulé 35",
           "date": "2026-12-19",
           "parameters": {
-            "total_min_7_plus": 135,
-            "kitchen_min_7_plus": 45,
-            "modulated_total_min_7_plus": 35
+            "total_min_7": 135,
+            "kitchen_min_7": 45,
+            "modulated_total_min_7": 35
           }
         }
       ]

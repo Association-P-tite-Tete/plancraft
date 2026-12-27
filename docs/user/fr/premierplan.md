@@ -23,8 +23,8 @@ panneaux.
 
 1. Dans **{{t:trade-structure}}**, cliquez **{{t:tool-wall}}**.
 2. Cliquez dans la page pour poser le premier angle, puis éloignez la souris vers la droite.
-3. Tapez `8000` et appuyez sur Entrée : le mur mesure exactement 8 m. Les longueurs se tapent en
-   millimètres.
+3. Tapez `8000` et appuyez sur Entrée : le mur mesure exactement 8 m. Les longueurs se tapent dans
+   l'unité du projet, le millimètre au départ ; `8m` marche aussi, quelle que soit l'unité.
 4. Descendez la souris, tapez `5000`, Entrée. Repartez vers la gauche, tapez `8000`, Entrée.
    Inutile de viser juste : les angles se calent tous les 15°, donc vos murs restent d'équerre.
 5. Cliquez sur le premier angle : le contour se ferme. La pièce se colore et sa surface s'écrit au
@@ -52,8 +52,9 @@ panneaux.
 
 ## 6. Garder votre travail
 
-Cliquez **{{t:menu-file-save}}** (Ctrl+S). Le fichier `.plancraft` contient tout le projet : c'est
-lui qu'il faut copier pour le sauvegarder ailleurs.
+Cliquez **{{t:menu-file-save}}** (Ctrl+S). La première fois, l'application de bureau demande où ranger
+le fichier `.plancraft`. Il contient tout le projet : c'est lui qu'il faut copier pour le sauvegarder
+ailleurs. Dans le navigateur, **{{t:menu-file-save_as}}** vous donne ce fichier.
 
 ## Et ensuite
 

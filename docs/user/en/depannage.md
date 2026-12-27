@@ -42,9 +42,15 @@ Update it, then turn on graphics acceleration in its settings.
 
 ## The application closed without warning
 
+In the desktop application, PlanCraft sets your unsaved changes aside every two minutes, without
+touching your file. The delay is set in the preferences. If this copy cannot be written, the bottom
+bar says so: save the project.
+
 At the next start, the **{{t:recovery-title}}** window offers the changes it kept:
 **{{t:recovery-restore}}** takes them back, **{{t:recovery-compare}}** shows the difference with the
-file, **{{t:recovery-discard}}** moves them to the archives.
+file, **{{t:recovery-discard}}** moves them to the archives, after a confirmation. If you close the
+window without choosing, they are offered again next time. If several projects are offered, take them
+back one at a time: the others come back at the next start.
 
 ## My printed plan is not to scale
 

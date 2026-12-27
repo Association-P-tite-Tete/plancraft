@@ -8,7 +8,7 @@
 //! de ses règles.
 
 use plancraft_commands::opening_handles::PLACE_COMMANDS;
-use plancraft_model::{Project, ProjectId};
+use plancraft_model::{Project, ProjectId, WallSide};
 use plancraft_render::opening_preview::OpeningPreview;
 use plancraft_render::scene::Point;
 use serde_json::{json, Map, Value};
@@ -79,6 +79,22 @@ pub fn key(command: &str, params: &mut Map<String, Value>, key: &str) -> bool {
         _ => return false,
     }
     true
+}
+
+/// Côté qui donne sur une pièce au point `along` (0 à 1) du mur, s'il est le seul : une fenêtre ou
+/// une porte d'entrée s'ouvre vers l'intérieur, quel que soit le sens du tracé du mur.
+pub fn room_side(p: &Project, wall_id: ProjectId, along: f64) -> Option<&'static str> {
+    use plancraft_commands::material::room_facing_at;
+    let (level, w) = p
+        .levels
+        .iter()
+        .find_map(|l| l.walls.iter().find(|w| w.id == wall_id).map(|w| (l, w)))?;
+    let room = |side| room_facing_at(p, level, w, side, along).is_some();
+    match (room(WallSide::Left), room(WallSide::Right)) {
+        (true, false) => Some("left"),
+        (false, true) => Some("right"),
+        _ => None,
+    }
 }
 
 /// Mur visé par l'outil : identifiant, ligne tracée, épaisseur et position du curseur.

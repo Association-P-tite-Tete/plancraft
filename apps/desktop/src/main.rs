@@ -113,6 +113,11 @@ impl Shell {
             .unwrap_or_else(|| key.to_owned())
     }
 
+    /// Texte de l'interface avec ses valeurs (nom, date…).
+    pub fn fill(&self, key: &str, values: &[(&str, &str)]) -> String {
+        fill(&self.t(key), values)
+    }
+
     /// Textes de l'interface dans la langue en cours.
     pub fn strings(&self) -> BTreeMap<String, String> {
         self.strings
@@ -1206,9 +1211,81 @@ fn main() {
     drop(runtime);
 }
 
+/// Met `values` à la place des variables de `text`, que le catalogue écrit `{ $nom }` ou `{$nom}`.
+fn fill(text: &str, values: &[(&str, &str)]) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some((before, after)) = rest.split_once('{') {
+        out.push_str(before);
+        let value = after.split_once('}').and_then(|(name, next)| {
+            let name = name.trim().strip_prefix('$')?;
+            let (_, v) = values.iter().find(|(n, _)| *n == name)?;
+            Some((*v, next))
+        });
+        match value {
+            Some((v, next)) => {
+                out.push_str(v);
+                rest = next;
+            }
+            None => {
+                out.push('{');
+                rest = after;
+            }
+        }
+    }
+    out + rest
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Aucune variable « {$… » ne reste dans un texte affiché : les appels à `t` ne lisent que des
+    /// textes sans variable, ceux à `fill` donnent toutes les valeurs.
+    #[test]
+    fn textes_affiches_sans_variable() {
+        let sources = [
+            include_str!("main.rs"),
+            include_str!("actions.rs"),
+            include_str!("menu.rs"),
+            include_str!("input.rs"),
+        ];
+        let keys = |call: &'static str| {
+            sources
+                .iter()
+                .map(|s| s.split("mod tests {").next().unwrap_or_default())
+                .flat_map(move |s| s.split(call).skip(1))
+                .filter_map(|r| {
+                    let r = r.trim_start().strip_prefix('"')?;
+                    let (key, args) = r.split_once('"')?;
+                    Some((key, args.split_once(';').map_or(args, |(a, _)| a)))
+                })
+                .collect::<Vec<_>>()
+        };
+        let filled = keys(".fill(");
+        assert!(filled.len() >= 4, "{filled:?}");
+        for lang in ["fr", "en"] {
+            let texts = plancraft_commands::i18n::messages(lang).unwrap();
+            for (key, _) in keys(".t(") {
+                let text = texts.get(key).map_or("", String::as_str);
+                assert!(!text.contains('$'), "{lang}, {key} : {text}");
+            }
+            for (key, args) in &filled {
+                let names: Vec<(&str, &str)> = args
+                    .split("(\"")
+                    .skip(1)
+                    .filter_map(|a| Some((a.split_once('"')?.0, "VALEUR")))
+                    .collect();
+                let text = super::fill(&texts[*key], &names);
+                assert!(!text.contains('$'), "{lang}, {key} : {text}");
+                assert!(text.contains("VALEUR"), "{lang}, {key} : {text}");
+            }
+        }
+        assert_eq!(
+            super::fill("{ $a } et {$b}, { $c }", &[("a", "{$b}"), ("b", "2")]),
+            "{$b} et 2, { $c }"
+        );
+    }
 
     #[test]
     fn s14_14_f6_parcourt_toutes_les_zones() {

@@ -19,6 +19,15 @@ met à jour le ticket « Veille réglementaire : règles à revérifier » quand
 
 Les entrées antérieures au 2026-12-19 ont été reconstituées depuis l'historique du dépôt.
 
+## 2026-12-27 — relecteur nommé par l'association (#692)
+Aucune valeur, date ni statut ne change : « Association P'tite Tête » remplace le nom d'une personne, comme dans les autres règles.
+- `fr.surface.habitable`, `fr.surface.habitable_minimum`, `fr.surface.floor_area`, `fr.surface.carrez_tolerance` : `verified_by` et texte de la source.
+- `fr.surface.carrez` : texte de la source seulement.
+
+## 2026-12-27 — ventilation : source de l'article 3, limite de l'article 4
+- `fr.ventilation.extract_rates` : aucune valeur ne change. Source : arrêté du 24 mars 1982, article 3, sur Légifrance, à la place de fiches de fabricants ; les 25 valeurs ont été comparées au texte officiel par l'association. `verified` le 2026-12-27 (Association P'tite Tête).
+- `fr.ventilation.reduced_rates` : la dernière ligne vaut pour 7 pièces principales exactement (`*_min_7`, au lieu de `*_min_7_plus`), comme dans l'article 4 ; au-delà, aucune valeur. Les 21 valeurs ne changent pas. `verified` le 2026-12-27 (Association P'tite Tête).
+
 ## 2026-12-26 — contrôle de l'installation électrique (#350)
 Aucune valeur, source ni statut ne change : ces règles disent maintenant comment elles se contrôlent.
 - `fr.electrical.rooms`, `fr.electrical.dedicated`, `fr.electrical.circuits`, `fr.electrical.installation` : contrôlées par `elec.check`.
@@ -91,8 +100,8 @@ Aucune valeur, source ni statut ne change : ces règles disent maintenant commen
 
 ## 2026-12-11 — S18.2 règles de surfaces et de décence sourcées (#275)
 - `fr.surface.habitable`, `fr.surface.habitable_minimum`, `fr.surface.floor_area`,
-  `fr.surface.carrez_tolerance` (version du 2014-12-22) : `verified` le 2026-12-11 par Cédric
-  Petitcuenot sur le texte officiel.
+  `fr.surface.carrez_tolerance` (version du 2014-12-22) : `verified` le 2026-12-11 par
+  l'association P'tite Tête sur le texte officiel.
 - `fr.surface.carrez`, `fr.surface.footprint`, `fr.decence.main_room` : sources consultées
   ajoutées (`consulted_on`, `consulted_via`), restent `unverified`.
 

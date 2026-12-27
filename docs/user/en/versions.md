@@ -21,14 +21,14 @@ signed and checked by Apple.
 | See 3D, sections and elevations | no | yes |
 | Compose a sheet with the mouse | no | yes |
 | Export the plan, the sheets and 3D | yes | yes |
-| Set a tool before placing (bar below the view) | no, afterwards in **{{t:panel-inspector-name}}** | yes |
+| Set a tool before placing (bar below the view) | yes | yes |
 | Buyer's pack | no | yes |
 | Built-in assistant | no | yes |
 
 ## Where your projects are
 
-- **Browser**: in this browser, on this device. The **{{t:web-stored}}** button lists them. Nothing is
-  sent to a server. Clearing the browser data deletes them too: keep a copy with
+- **Browser**: in this browser, on this device. The **{{t:web-stored}}** button lists them. Your
+  projects are not sent to a server. Clearing the browser data deletes them too: keep a copy with
   **{{t:menu-file-save_as}}**.
 - **Desktop**: in the `.plancraft` file you save, wherever you want.
 
