@@ -37,6 +37,10 @@ const MIN_OVERLAP: f64 = 1.0;
 /// reste que le mur commun, ou deux dans un angle.
 pub(crate) const BORDERED: f64 = 0.6;
 
+/// Part de la pièce d'origine qu'un local fermé doit avoir pour reprendre son identité quand le reste
+/// n'existe plus : en dessous, c'est un placard ou un WC, pas la pièce redessinée.
+const HEIR_SHARE: f64 = 0.25;
+
 /// Pas de parcours du tour d'une pièce, et distance à laquelle un mur le borde encore, en mm.
 const BORDER_STEP: f64 = 100.0;
 const NEAR: f64 = 300.0;
@@ -113,6 +117,85 @@ fn carve(polygon: &mut Region, regions: &[Region]) {
     }
 }
 
+/// Nom donné d'office à la pièce numéro `n` d'un niveau.
+fn default_name(language: &str, n: u32) -> String {
+    let mut params = Map::new();
+    params.insert("n".into(), json!(n));
+    crate::i18n::translate(language, "room-default-name", &params)
+}
+
+/// Pièce redessinée plus petite par étapes : le local fermé, encore sans nom ni usage, a été découpé
+/// dans la pièce ouverte (ils se touchent sans l'épaisseur d'un mur), puis les murs du reste sont
+/// partis. Il reprend l'identité de la pièce et le reste disparaît.
+fn inherit(level: &mut Level, types: &[WallType], language: &str, out: &mut DetectOutput) {
+    if level.rooms.iter().all(|r| r.state == RoomState::Closed) {
+        return;
+    }
+    let walls = solids(level, types);
+    let unnamed = |r: &Room| {
+        r.state == RoomState::Closed
+            && r.usage.is_none()
+            && r.color.is_none()
+            && r.ceiling.is_none()
+            && r.label_point.is_none()
+            && r.lot_id.is_none()
+            && (1..=level.room_counter)
+                .find(|n| room_id(level.id, *n) == r.id)
+                .is_some_and(|n| r.name == default_name(language, n))
+    };
+    let mut free: Vec<ProjectId> = level
+        .rooms
+        .iter()
+        .filter(|r| unnamed(r))
+        .map(|r| r.id)
+        .collect();
+    let gone: Vec<Room> = level
+        .rooms
+        .iter()
+        .filter(|r| r.state == RoomState::NotClosed && bordered(r, &walls) < BORDERED)
+        .cloned()
+        .collect();
+    for mut room in gone {
+        let rest = region_area(&room.polygon);
+        let heir = level
+            .rooms
+            .iter()
+            .filter(|r| free.contains(&r.id) && touches(&room.polygon, &r.polygon))
+            .map(|r| (region_area(&r.polygon), r))
+            .filter(|(a, _)| *a >= (a + rest) * HEIR_SHARE)
+            .max_by(|a, b| a.0.total_cmp(&b.0));
+        let Some((_, heir)) = heir else { continue };
+        let heir_id = heir.id;
+        room.polygon = heir.polygon.clone();
+        room.state = RoomState::Closed;
+        crate::room_label::keep_inside(&mut room);
+        free.retain(|x| *x != heir_id);
+        level.rooms.retain(|r| r.id != heir_id);
+        out.created.retain(|x| *x != heir_id);
+        out.updated.retain(|x| *x != heir_id);
+        out.unclosed.retain(|x| *x != room.id);
+        out.updated.push(room.id);
+        if let Some(old) = level.rooms.iter_mut().find(|r| r.id == room.id) {
+            *old = room;
+        }
+    }
+}
+
+/// Deux contours qui partagent un bout de bord, sans mur entre eux.
+fn touches(a: &Region, b: &Region) -> bool {
+    a.iter().any(|ring| {
+        (0..ring.len()).any(|i| {
+            let (p, q) = (ring[i], ring[(i + 1) % ring.len()]);
+            let n = ((q[0] - p[0]).hypot(q[1] - p[1]) / BORDER_STEP).ceil() as usize;
+            (0..n).any(|k| {
+                let t = (k as f64 + 0.5) / n as f64;
+                let at = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+                plancraft_geom::label::signed_distance(b, at).abs() < 1.0
+            })
+        })
+    })
+}
+
 /// Recalcule les pièces d'un niveau en gardant les identifiants (REQ-01 à REQ-05, REQ-11).
 pub fn detect_level(level: &mut Level, types: &[WallType], language: &str) -> DetectOutput {
     let regions = room_regions(&level.walls, types);
@@ -184,11 +267,9 @@ pub fn detect_level(level: &mut Level, types: &[WallType], language: &str) -> De
         level.room_counter += 1;
         let n = level.room_counter;
         let id = room_id(level.id, n);
-        let mut params = Map::new();
-        params.insert("n".into(), json!(n));
         level.rooms.push(Room {
             id,
-            name: crate::i18n::translate(language, "room-default-name", &params),
+            name: default_name(language, n),
             usage: None,
             color: None,
             polygon: region,
@@ -199,6 +280,7 @@ pub fn detect_level(level: &mut Level, types: &[WallType], language: &str) -> De
         });
         out.created.push(id);
     }
+    inherit(level, types, language, &mut out);
     out
 }
 

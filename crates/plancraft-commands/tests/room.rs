@@ -286,6 +286,55 @@ fn req05_extension_redessinee_plus_petite() {
     assert_eq!(rooms[1]["state"], json!("closed"));
 }
 
+/// Ticket #714 : pièce redessinée par étapes à moins de la moitié (mur droit effacé, nouveau mur, puis
+/// murs du haut et du bas raccourcis) : le local fermé reprend le nom et l'usage, sans reste ouvert.
+#[test]
+fn req05_piece_redessinee_a_moins_de_la_moitie() {
+    for named in [false, true] {
+        let mut t = T::new();
+        let w = t.rect();
+        let l0 = t.l0.clone();
+        let id = t.rooms()[0]["room_id"].clone();
+        t.run(
+            "room.update",
+            json!({"room_id": id, "name": "Séjour", "usage": "living"}),
+        );
+        t.run("wall.delete", json!({"wall_id": w[1]}));
+        t.run(
+            "wall.create",
+            json!({"level_id": l0, "points": [[1900, -100], [1900, 4100]], "thickness": 200}),
+        );
+        let rooms = t.rooms();
+        assert_eq!(rooms.len(), 2);
+        assert_eq!(rooms[0]["state"], "not_closed");
+        if named {
+            // Un local que l'utilisateur a nommé reste lui-même.
+            let other = rooms[1]["room_id"].clone();
+            t.run("room.update", json!({"room_id": other, "name": "Bureau"}));
+        }
+        t.run("wall.update", json!({"wall_id": w[0], "end": [1900, -100]}));
+        t.run(
+            "wall.update",
+            json!({"wall_id": w[2], "start": [1900, 4100]}),
+        );
+        let after = t.rooms();
+        if named {
+            assert_eq!(after.len(), 2);
+            assert_eq!(after[1]["name"], "Bureau");
+            continue;
+        }
+        assert_eq!(after.len(), 1, "{after:?}");
+        assert_eq!(after[0]["room_id"], id);
+        assert_eq!(after[0]["name"], "Séjour");
+        assert_eq!(after[0]["usage"], "living");
+        assert_eq!(after[0]["state"], "closed");
+        assert!(close(region_area(&after[0]["polygon"]), 7_200_000.0));
+        t.run("history.undo", json!({}));
+        t.run("history.undo", json!({}));
+        assert_eq!(t.rooms(), rooms);
+    }
+}
+
 #[test]
 fn req06_req07_nom_usage_couleur() {
     let mut t = T::new();
