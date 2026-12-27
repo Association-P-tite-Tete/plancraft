@@ -65,6 +65,38 @@ async function noBlank(page) {
   await page.locator("section.energy").evaluate((e) => (e.style.width = ""));
 }
 
+/** Élargir ou rétrécir le panneau garde la même ligne en haut de la liste (#742). */
+async function sameRow(page) {
+  const section = page.locator("section.energy");
+  const list = section.locator(".viewport");
+  const first = () =>
+    list.evaluate((v) => {
+      const top = v.getBoundingClientRect().top;
+      const rows = [...v.querySelectorAll(".row")];
+      return Number(rows.find((r) => r.getBoundingClientRect().bottom > top + 0.5)?.dataset.index);
+    });
+  const heights = () => list.evaluate((v) => v.querySelector(".spacer").clientHeight);
+  const wide = (px) => section.evaluate((e, w) => (e.style.width = `${w}px`), px);
+  await list.evaluate((v) => (v.style.maxHeight = "60px"));
+  await wide(320);
+  await expect.poll(first).toBe(0);
+  const tall = await heights();
+  await list.evaluate((v) => {
+    const row = v.querySelector('.row[data-index="3"]');
+    v.scrollTop = row.offsetTop + 10;
+  });
+  await expect.poll(first).toBe(3);
+  await wide(1200);
+  await expect.poll(heights).toBeLessThan(tall);
+  await expect.poll(first, { message: "première ligne après élargissement" }).toBe(3);
+  await wide(320);
+  await expect.poll(heights).toBe(tall);
+  await expect.poll(first, { message: "première ligne après rétrécissement" }).toBe(3);
+  await wide(1200);
+  await list.evaluate((v) => (v.style.maxHeight = ""));
+  await section.evaluate((e) => (e.style.width = ""));
+}
+
 test("S24.20 : radiateur, bouche, Uw d'une fenêtre et panneau Énergie", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -175,5 +207,6 @@ test("S24.20 : en anglais, « 1,3 » reste 1,3 et rien n'est coupé", async ({ b
   await twoGaps(page, wall_ids[0]);
   await notCut(page);
   await noBlank(page);
+  await sameRow(page);
   await context.close();
 });

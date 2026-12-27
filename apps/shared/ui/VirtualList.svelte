@@ -1,4 +1,5 @@
 <script>
+  import { untrack } from "svelte";
   import { rowAt, rowTops } from "./virtual_rows.js";
 
   // Liste virtualisée (S14.1/REQ-13) : seules les lignes visibles (et une marge) sont
@@ -44,6 +45,26 @@
     return () => (cancelled = true);
   });
 
+  // Première ligne visible, et part de cette ligne déjà passée au-dessus.
+  let anchor = { row: 0, part: 0 };
+  function scrolled(y) {
+    scrollTop = y;
+    const row = at(y);
+    anchor = { row, part: (y - top(row)) / (top(row + 1) - top(row) || 1) };
+  }
+
+  // Les hauteurs changent (panneau élargi, texte agrandi) : la même ligne reste en haut (#742).
+  $effect(() => {
+    void [tops, rowHeight];
+    untrack(() => {
+      const { row, part } = anchor;
+      const y = Math.ceil(top(row) + part * (top(row + 1) - top(row)));
+      if (!viewport || Math.abs(y - scrollTop) < 1) return;
+      viewport.scrollTop = y;
+      scrollTop = viewport.scrollTop;
+    });
+  });
+
   // Nouvelle ligne en bas : la liste suit si elle était déjà en bas.
   $effect(() => {
     if (follow && viewport && total > 0) {
@@ -65,7 +86,7 @@
   bind:this={viewport}
   bind:clientHeight={measured}
   style:height={height ? `${height}px` : "100%"}
-  onscroll={(e) => (scrollTop = e.currentTarget.scrollTop)}
+  onscroll={(e) => scrolled(e.currentTarget.scrollTop)}
 >
   <div class="spacer" style:height="{top(total)}px">
     {#each rows as r (r.index)}
@@ -77,7 +98,8 @@
 </div>
 
 <style>
-  .viewport { overflow-y: auto; position: relative; flex: 1; min-height: 0; }
+  /* La liste garde elle-même sa ligne du haut : le navigateur ne doit pas la recaler aussi. */
+  .viewport { overflow-anchor: none; overflow-y: auto; position: relative; flex: 1; min-height: 0; }
   .spacer { position: relative; }
   .row { position: absolute; left: 0; right: 0; display: flex; align-items: center; padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* Texte agrandi : la liste défile en largeur au lieu de couper. */
