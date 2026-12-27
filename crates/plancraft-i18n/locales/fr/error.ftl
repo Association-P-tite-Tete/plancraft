@@ -284,4 +284,4 @@ error-texture-too-large = Image trop grande pour une texture : { $width } × { $
 error-invalid-face = La face « { $face } » n'existe pas sur cet objet.
 
 # Contrôle thermique (S19.4)
-error-climate-zone-unknown = Zone climatique inconnue : renseigne le code postal du chantier (France métropolitaine).
+error-climate-zone-unknown = Zone climatique inconnue : renseignez le code postal du chantier, en France métropolitaine.

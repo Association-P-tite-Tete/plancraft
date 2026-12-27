@@ -284,4 +284,4 @@ error-texture-too-large = Image too large for a texture: { $width } × { $height
 error-invalid-face = Face “{ $face }” does not exist on this object.
 
 # Thermal check (S19.4)
-error-climate-zone-unknown = Unknown climate zone: enter the site postal code (metropolitan France).
+error-climate-zone-unknown = Unknown climate zone: enter a site postal code in metropolitan France.

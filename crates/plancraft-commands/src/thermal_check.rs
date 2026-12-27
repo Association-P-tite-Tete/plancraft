@@ -21,7 +21,7 @@ use plancraft_model::{
     Layer as TypeLayer, LayerFunction, Level, LevelKind, Lining, LotKind, OpeningKind, PhaseState,
     Project, ProjectId, RegulatoryProfile, Room, RoomUsage, Wall,
 };
-use plancraft_rules::{Referential, Resolved};
+use plancraft_rules::{country_of, Referential, Resolved, RuleError};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -43,9 +43,12 @@ pub const ALTITUDE_UNKNOWN: &str = "thermal_altitude_unknown";
 /// type d'une paroi existante ne se distingue pas d'un isolant déjà là.
 pub const EXISTING_INSULATION: &str = "thermal_existing_insulation";
 
-fn rule<'a>(p: &Project, refs: &'a Referential, name: &str) -> Option<Resolved<'a>> {
+fn find<'a>(p: &Project, refs: &'a Referential, name: &str) -> Result<Resolved<'a>, RuleError> {
     refs.find(&p.locale.jurisdiction, "thermal", name, p.reference_date())
-        .ok()
+}
+
+fn rule<'a>(p: &Project, refs: &'a Referential, name: &str) -> Option<Resolved<'a>> {
+    find(p, refs, name).ok()
 }
 
 /// Département d'un code postal français (`21000` → `21`, `20000` → `2A`, `20200` → `2B`).
@@ -148,7 +151,11 @@ impl CommandInfo for ThermalCheck {
         input: r#"{"doc": "doc-1", "postal_code": "21000"}"#,
         output: r#"{"zone": "H1c", "column": "h1", "department": "21", "rule_ids": ["fr.thermal.climate_zone", "fr.thermal.opaque_min_r", "fr.thermal.glazing"], "findings": [], "warnings": [{"code": "rule_unverified", "message_key": "warning-rule-unverified", "params": {"rule_id": "fr.thermal.climate_zone"}}], "data_missing": [], "not_checked": []}"#,
     }];
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "climate_zone_unknown"];
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "climate_zone_unknown",
+        "rule_missing_for_country",
+    ];
 }
 
 fn zone_unknown(department: Option<&str>) -> CommandError {
@@ -188,10 +195,24 @@ pub fn check(
     refs: &Referential,
     postal_code: Option<&str>,
 ) -> Result<CheckOutput, CommandError> {
+    // Pays ou date sans table des zones : l'erreur nomme la règle, le pays et la date.
+    let zones = find(p, refs, "climate_zone").map_err(|e| {
+        let err = CommandError::new(e.code).at("/doc");
+        e.params
+            .into_iter()
+            .fold(err, |err, (k, v)| err.param(&k, v))
+    })?;
+    let address = p.info.site_address.as_ref();
+    // Un code postal à cinq chiffres d'un autre pays n'est pas un département.
+    let abroad = address
+        .and_then(|a| a.country.as_deref())
+        .filter(|c| !c.eq_ignore_ascii_case(country_of(&p.locale.jurisdiction)));
+    if let (None, Some(country)) = (postal_code, abroad) {
+        return Err(zone_unknown(None).param("country", country.to_owned()));
+    }
     let dept = postal_code
-        .or_else(|| p.info.site_address.as_ref()?.postal_code.as_deref())
+        .or_else(|| address?.postal_code.as_deref())
         .and_then(department);
-    let zones = rule(p, refs, "climate_zone").ok_or_else(|| zone_unknown(dept.as_deref()))?;
     let dept = dept.ok_or_else(|| zone_unknown(None))?;
     let zone = zones
         .version

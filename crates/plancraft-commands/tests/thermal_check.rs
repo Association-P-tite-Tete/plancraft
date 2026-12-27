@@ -326,6 +326,24 @@ fn req06_zone_inconnue() {
     let e = t.exec("thermal.check", json!({})).unwrap_err();
     assert_eq!(e.code, "climate_zone_unknown");
     assert_eq!(e.params["department"], "97");
+    // Berlin a aussi des codes à cinq chiffres.
+    let mut t = T::at(None);
+    t.run(
+        "project.set_info",
+        json!({"site_address": {"postal_code": "10115", "city": "Ville", "country": "DE"}}),
+    );
+    let e = t.exec("thermal.check", json!({})).unwrap_err();
+    assert_eq!(e.code, "climate_zone_unknown");
+    assert_eq!(e.params["country"], "DE");
+    // Avant novembre 2007, aucune règle : le code postal n'y est pour rien.
+    let mut t = T::new();
+    t.run(
+        "project.regulatory.set",
+        json!({"reference_date": "2006-01-01"}),
+    );
+    let e = t.exec("thermal.check", json!({})).unwrap_err();
+    assert_eq!(e.code, "rule_missing_for_country");
+    assert_eq!(e.params["id"], "fr.thermal.climate_zone");
 }
 
 /// REQ-05 : fenêtre de moins de 0,5 m² (la règle vise Ug) et fenêtre de 0,5 m² tout juste laissées à
