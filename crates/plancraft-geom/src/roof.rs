@@ -2007,7 +2007,8 @@ fn cross_eave(
 }
 
 /// Prolonge le mur `w` jusqu'à la lucarne pendante `d`, sur sa largeur, baies percées ; `None`
-/// s'il monte déjà aussi haut qu'elle.
+/// s'il monte déjà aussi haut qu'elle. À un coin, il va jusqu'à la face extérieure du mur d'angle.
+/// Un mur plus épais que la lucarne n'est profonde s'arrête derrière elle sous le pan.
 fn rise(
     p: &Project,
     level: &Level,
@@ -2036,13 +2037,55 @@ fn rise(
         .unwrap_or_else(|| dormer_slope(d.kind, pan.slope_deg))
         .to_radians()
         .tan();
+    // Profondeur où le toit de la lucarne rejoint le pan, au plus près de la façade.
+    let thickness = frame.hi - frame.lo;
+    let tp = pan.slope_deg.to_radians().tan();
+    let closing = match d.kind {
+        DormerKind::Shed => tp - tb,
+        DormerKind::Reverse => tp + tb,
+        DormerKind::Gable | DormerKind::Hip => tp,
+    };
+    let depth = if closing * thickness > d.height {
+        d.height / closing
+    } else {
+        thickness
+    };
     // Le toit d'un chien-assis descend vers l'arrière : le mur s'arrête sous lui.
     let top = foot + d.height
         - if d.kind == DormerKind::Reverse {
-            (frame.hi - frame.lo) * tb
+            depth * tb
         } else {
             0.0
         };
+    // Bouts du mur, portés à la face extérieure du mur d'angle quand il finit au coin du toit.
+    let corner = |end: f64| {
+        let t = |q: Point| {
+            (q[0] - frame.origin[0]) * frame.d[0] + (q[1] - frame.origin[1]) * frame.d[1]
+        };
+        let out = |x: &f64| if end > 0.0 { x - end } else { -x };
+        // Façade continuée par un autre mur aligné : c'est lui qui va jusqu'au coin.
+        let continued = |x: f64| {
+            level.walls.iter().filter(|o| o.id != w.id).any(|o| {
+                along_eave(p, o, e).is_some_and(|(_, f)| {
+                    let depth = |q: Point| {
+                        (q[0] - frame.origin[0]) * frame.n[0]
+                            + (q[1] - frame.origin[1]) * frame.n[1]
+                    };
+                    let (lo, hi) = (depth(f.at(0.0, f.lo)), depth(f.at(0.0, f.hi)));
+                    let (a, b) = (t(o.start), t(o.end));
+                    a.max(b).min(end.max(x)) - a.min(b).max(end.min(x)) > 1.0
+                        && lo.max(hi).min(frame.hi) - lo.min(hi).max(frame.lo) > 1.0
+                })
+            })
+        };
+        let near = [t(e.a), t(e.b)];
+        let mut reached = near
+            .iter()
+            .filter(|x| (1.0..=2.0 * thickness).contains(&out(x)) && !continued(**x));
+        // Un simple bout de mur n'est pas rentré : la façade peut continuer dans un autre mur.
+        reached.next().map_or((end, 0.0), |x| (*x, 1.0))
+    };
+    let ((first, k0), (last, k1)) = (corner(0.0), corner(w.length()));
     // Contour rentré de `gap`, limité au mur, trigonométrique dans `(t, z)`.
     let contour = |gap: f64| {
         let (h, z) = (half - gap, top - gap * tb.hypot(1.0));
@@ -2053,8 +2096,13 @@ fn rise(
             ring.extend([[h, z], [-h, z]]);
         }
         let mut ring: Vec<P3> = ring.iter().map(|q| [t_of(q[0]), q[1], 0.0]).collect();
-        ring = clip_half(&ring, [0.0, 0.0], [0.0, 1.0], false);
-        ring = clip_half(&ring, [w.length(), 0.0], [w.length(), 1.0], true);
+        ring = clip_half(
+            &ring,
+            [first + k0 * gap, 0.0],
+            [first + k0 * gap, 1.0],
+            false,
+        );
+        ring = clip_half(&ring, [last - k1 * gap, 0.0], [last - k1 * gap, 1.0], true);
         // Un mur plus haut que l'égout de la lucarne ne la dépasse qu'au-dessus de lui.
         ring = clip_half(&ring, [0.0, base], [1.0, base], true);
         if plan_area3(&ring) < 0.0 {
@@ -2083,6 +2131,28 @@ fn rise(
     }
     let flat = |r: &Vec<P3>| -> Vec<Point> { r.iter().map(|q| [q[0], q[1]]).collect() };
     let outside = frame.n[0] * inward[0] + frame.n[1] * inward[1] < 0.0;
+    // Bande sous la lucarne, puis, dans un mur plus épais, bande qui s'arrête sous le pan.
+    let band = |u0: f64, u1: f64| {
+        let mut f = frame;
+        if outside {
+            (f.lo, f.hi) = (frame.hi - u1, frame.hi - u0);
+        } else {
+            (f.lo, f.hi) = (frame.lo + u0, frame.lo + u1);
+        }
+        f
+    };
+    let mut parts: Vec<(WallFrame, Vec<P3>)> = pieces
+        .iter()
+        .map(|x| (band(0.0, depth), x.clone()))
+        .collect();
+    if depth < thickness {
+        let z = foot + depth * tp - pan.vt - RISE_GAP;
+        let low = pieces
+            .iter()
+            .map(|x| clip_half(x, [0.0, z], [1.0, z], false))
+            .filter(|x| x.iter().any(|q| q[1] > base + 1.0));
+        parts.extend(low.map(|x| (band(depth, thickness), x)));
+    }
     Some(WallRise {
         wall_id: w.id,
         dormer_id: d.id,
@@ -2094,12 +2164,12 @@ fn rise(
         base,
         foot,
         outline: flat(&whole),
-        pieces: pieces
+        pieces: parts
             .iter()
-            .filter(|x| x.len() >= 3)
-            .map(|x| Gable {
+            .filter(|(_, x)| x.len() >= 3)
+            .map(|(f, x)| Gable {
                 wall_id: w.id,
-                frame,
+                frame: *f,
                 outline: flat(x),
                 base,
             })
