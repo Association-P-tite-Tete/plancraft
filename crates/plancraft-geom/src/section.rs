@@ -500,7 +500,7 @@ fn roofs(p: &Project, level: &Level, a: Point, b: Point, frame: &Frame, out: &mu
                 let (Some([a0, a1]), Some([b0, b1])) = (z(q0), z(q1)) else {
                     continue;
                 };
-                let mut poly = vec![[u0, a0], [u1, b0], [u1, b1], [u0, a1]];
+                let mut poly = [[u0, a0], [u1, b0], [u1, b1], [u0, a1]];
                 if u1 < u0 {
                     poly.reverse();
                 }
