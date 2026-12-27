@@ -31,6 +31,7 @@ error-level-name-taken = Un niveau s'appelle déjà « { $name } ».
 error-level-not-empty = Le niveau « { $name } » contient { $objects } objet(s) : confirmez la suppression.
 error-last-level = Le niveau « { $name } » est le seul du projet : il ne peut pas être supprimé.
 error-view-name-taken = Une vue nommée « { $name } » existe déjà.
+error-roof-view-not-saved = Le plan de toiture ne s'enregistre pas comme vue : affichez d'abord le niveau à garder.
 error-view-not-found = La vue « { $view_id } » n'existe pas.
 error-style-not-found = Le style « { $style_id } » n'existe pas.
 error-invalid-scale = Échelle « { $scale } » invalide : écrire 1:50 (de 1:1 à 1:100000).
@@ -47,6 +48,7 @@ error-material-not-found = Le matériau « { $material_id } » n'existe pas.
 error-wall-face-not-found = Aucune face de mur ne correspond : le mur « { $wall_id } » n'existe pas.
 error-lining-not-found = Le doublage « { $lining_id } » n'existe pas.
 error-opening-not-found = L'ouverture « { $opening_id } » n'existe pas.
+error-window-not-found = La fenêtre de toit « { $window_id } » n'existe pas.
 error-opening-out-of-wall = L'ouverture dépasse du mur ({ $length } mm de long).
 error-opening-overlap = L'ouverture chevauche l'ouverture « { $opening_id } » du même mur.
 error-wall-too-thin = Mur trop mince ({ $thickness } mm) : il faut au moins { $minimum } mm pour un galandage.
@@ -64,6 +66,9 @@ error-rule-not-found = La règle « { $id } » n'existe pas.
 error-rule-missing-for-country = Aucune règle « { $id } » pour le pays { $country } à la date du { $date }.
 error-unsupported-schema = Schéma non pris en charge : seul IFC4 est écrit.
 error-lot-not-found = Le lot « { $lot_id } » n'existe pas.
+error-empty-lot = Le lot « { $number } » n'a aucune pièce fermée : impossible de calculer les tantièmes.
+error-no-weighted-area = Toutes les surfaces pondérées sont nulles : aucun tantième à répartir. Donnez un coefficient supérieur à 0.
+error-invalid-coefficient = Le coefficient doit être un nombre entre 0 et 100.
 error-diagnostic-not-found = Le diagnostic « { $diagnostic_id } » n'existe pas.
 error-unknown-diagnostic-type = Le type de diagnostic « { $type } » n'existe pas (amiante, plomb, termites, électricité, gaz, DPE, état des risques, assainissement, mesurage).
 error-shape-not-found = La forme de métré « { $shape_id } » n'existe pas.
@@ -117,6 +122,8 @@ error-step-not-allowed = « { $command } » ne modifie pas le projet : une propo
 error-underlay-not-found = Le calque de fond « { $underlay_id } » n'existe pas.
 error-underlay-locked = Le calque de fond « { $underlay_id } » est verrouillé : déverrouillez-le pour le caler ou le déplacer.
 error-calibration-points-identical = Les deux points de calage sont confondus : choisissez deux points distincts de l'image.
+error-no-underlay-here = Aucun fond de plan sous ce point : cliquez sur l'image ou le PDF à mettre à l'échelle.
+error-facade-target = Désignez la façade par un mur ou par une direction, l'un des deux seulement, sans pièce ni endroit du mur.
 error-page-not-found = La page { $page } n'existe pas (le document en compte { $pages }).
 error-invalid-underlay-file = Le fichier du fond de plan est illisible : { $detail }.
 error-titleblock-not-found = Le modèle de cartouche « { $titleblock_id } » n'existe pas.
@@ -147,7 +154,24 @@ error-pipe-not-found = Le tronçon de réseau « { $pipe_id } » n'existe pas.
 error-object-not-resizable = L'objet « { $item_id } » a une taille fixe.
 error-panel-not-found = Le tableau électrique « { $panel_id } » n'existe pas.
 error-circuit-not-found = Le circuit « { $circuit_id } » n'existe pas.
-error-equipment-not-found = L'équipement de tableau « { $equipment_id } » n'existe pas.
+error-equipment-not-found = L'équipement « { $equipment_id } » (de tableau, de chauffage ou de ventilation) n'existe pas.
+error-invalid-host = Ce support ne convient pas à cet équipement : { $type ->
+    [radiator] { hvac-type-radiator }
+    [underfloor_heating] { hvac-type-underfloor-heating }
+    [heat_pump_indoor] { hvac-type-heat-pump-indoor }
+    [heat_pump_outdoor] { hvac-type-heat-pump-outdoor }
+    [boiler] { hvac-type-boiler }
+    [water_tank] { hvac-type-water-tank }
+    [ventilation_unit] { hvac-type-ventilation-unit }
+    [extract_vent] { hvac-type-extract-vent }
+    [air_inlet] { hvac-type-air-inlet }
+   *[other] { $type }
+} ({ $host ->
+    [wall] sur un mur
+    [floor] au sol
+    [ceiling] au plafond
+   *[other] { $host }
+}).
 error-cabinet-not-found = Le meuble de cuisine « { $cabinet_id } » n'existe pas.
 error-run-too-short = Le linéaire de { $length } mm est trop court : aucun module (le plus étroit fait { $min } mm) ni fileur ne tombe juste.
 error-model-too-complex = Le modèle compte { $triangles } triangles, plus que le maximum réglé ({ $max }).
@@ -157,21 +181,33 @@ error-block-name-taken = Un bloc « { $name } » existe déjà dans la biblioth�
 error-block-not-found = Bloc introuvable : { $block_id }.
 error-blocks-overlap = Des blocs se chevauchent : { $block_ids }.
 error-invalid-block = Fichier de bloc invalide ({ $detail }).
-error-roof-not-found = La toiture « { $roof_id } » n'existe pas.
+error-roof-not-found = { $roof_id ->
+    [none] Ce projet n'a pas de toiture.
+   *[other] La toiture « { $roof_id } » n'existe pas.
+}
 error-no-exterior-walls = Le niveau « { $level_id } » n'a aucun mur extérieur pour porter une toiture.
 error-invalid-slope = La pente d'un pan doit être supérieure à 0° et au plus de 75°.
 error-edge-not-found = La toiture n'a pas de côté numéro { $edge_index }.
 error-dormer-not-found = La lucarne « { $dormer_id } » n'existe pas.
-error-dormer-out-of-plane = La lucarne « { $dormer_id } » sort de son pan de toiture.
-error-opening-out-of-plane = La fenêtre de toit « { $opening_id } » sort de son pan de toiture.
+error-dormer-out-of-plane = Cette lucarne sort de son pan de toiture ou passe par-dessus un creux : changez ses dimensions ou sa pente, ou placez-la ailleurs. Une terrasse rentrante doit rester à l'intérieur des murs extérieurs plus hauts que son sol.
+error-facade-wall-not-found = Aucun mur de façade ne longe l'égout sous la lucarne : posez-la au-dessus d'un mur extérieur.
+error-bay-out-of-dormer = La baie est plus large ou plus haute que cette lucarne.
+error-opening-out-of-plane = Cette fenêtre de toit sort de son pan de toiture ou passe par-dessus un creux : changez ses dimensions ou placez-la ailleurs.
+error-roof-opening-overlap = Une lucarne ou une fenêtre de toit occupe déjà cet endroit.
 error-framing-not-found = La charpente « { $framing_id } » n'existe pas.
 error-worktop-not-found = Le plan de travail « { $worktop_id } » n'existe pas.
 error-cutout-not-found = La découpe « { $cutout_id } » n'existe pas.
-error-cutout-outside-worktop = La découpe sort du plan de travail « { $worktop_id } ».
+error-cutout-outside-worktop = La découpe sort du plan de travail.
+error-cutout-overlap = Il n'y a pas la place : une autre découpe du plan de travail est au même endroit.
+error-worktop-required = Cliquez un plan de travail : la plaque et l'évier s'y posent.
 error-unknown-locale = La locale « { $locale } » n'est pas disponible (langues : { $allowed }).
 error-invalid-value = La valeur « { $value } » est illisible : nombre, date ISO 8601 (AAAA-MM-JJ) ou code de devise ISO 4217 attendu.
 error-host-too-small = L'appareil de { $width } mm ne tient pas dans un meuble de { $host_width } mm.
+error-host-unsuitable = Cet appareil n'entre pas dans ce meuble : un four va dans un meuble bas ou une colonne, un lave-vaisselle dans un meuble bas, un réfrigérateur dans une colonne ou contre un mur.
+error-host-occupied = Ce meuble contient déjà un appareil.
 error-appliance-not-found = L'appareil « { $appliance_id } » n'existe pas.
+error-conflicting-infill = Le remplissage ne peut pas imposer à la fois un espacement et un nombre d'éléments.
+error-railing-not-found = Le garde-corps « { $railing_id } » n'existe pas.
 error-invalid-thickness = Épaisseur de mur impossible ({ $thickness } mm) : chaque extrémité doit garder une épaisseur positive, en pied comme en tête une fois les fruits retranchés.
 error-invalid-format = Format de pose invalide : les dimensions de l'élément doivent être positives ({ $w } × { $h } mm) et le joint positif ou nul ({ $joint } mm).
 error-layout-not-found = La pièce « { $room_id } » n'a pas de calepinage.
@@ -194,6 +230,7 @@ error-tool-duplicate = L'outil « { $id } » est déclaré deux fois (commande �
 error-tool-not-found = Aucun outil « { $tool } » au registre.
 error-tool-gesture-invalid = Le geste « { $gesture } » de l'outil « { $tool } » ne trouve pas ses champs dans la commande « { $command } ».
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
+error-no-roof-above = Aucun pan de toiture ne couvre le mur « { $wall_id } ».
 error-split-out-of-range = Le point de coupe doit être à l'intérieur du mur ({ $length } mm de long), à au moins 1 mm de ses extrémités.
 error-split-through-opening = Le point de coupe traverse l'ouverture ou la niche « { $opening_id } ».
 error-walls-not-aligned = Les deux murs ne sont pas alignés (0,5° et 1 mm de tolérance).
@@ -218,6 +255,7 @@ error-unknown-method = La méthode « { $method } » n'existe pas dans le pack d
 # Codes déclarés sans message jusqu'au contrôle de complétude du registre (S26.5).
 error-anchor-not-found = L'accroche de cote « { $field } » ne désigne aucun objet de la vue.
 error-dimension-not-found = La cote « { $dimension_id } » n'existe pas.
+error-dimension-empty = Rien à mesurer dans ce sens : la cote vaudrait zéro.
 error-unsupported-view = La vue « { $view } » ne s'exporte pas au format { $format }.
 
 # S25.10
@@ -230,7 +268,36 @@ error-format-not-supported = « { $name } » est au format { $format_id }, que P
 
 # S25.2
 error-storage-failed = Les préférences ne peuvent pas être enregistrées dans « { $path } ».
+error-nothing-to-freeze = Aucun prix à figer : aucun code utilisé n'a de prix dans votre bibliothèque.
+
+# Assistant intégré (S14.13)
+error-assistant-not-configured = Aucun assistant n'est réglé : ajoutez la clé d'API d'un fournisseur, ou connectez un agent externe en MCP.
+error-assistant-failed = { $reason ->
+    [auth] Le fournisseur de l'assistant refuse la clé : vérifiez-la dans le réglage de l'assistant. { $detail }
+    [network] Le fournisseur de l'assistant ne répond pas : vérifiez la connexion à Internet. { $detail }
+    [rate_limited] Le fournisseur de l'assistant est surchargé ou votre quota est atteint : réessayez plus tard. { $detail }
+    [refused] L'assistant a refusé cette demande.
+    [too_long] L'assistant n'a pas abouti : demandez une modification plus simple.
+   *[provider] L'assistant n'a pas rendu de réponse utilisable. { $detail }
+}
+error-keychain-unavailable = Le trousseau du système est indisponible, la clé n'est pas enregistrée : { $detail }
 
 # S12.12
 error-invalid-ids = Le fichier IDS n'est pas conforme au schéma IDS 1.0 ({ $detail }).
 error-invalid-ifc = Le fichier IFC est illisible à la ligne { $line } ({ $detail }).
+error-structure-no-room = Aucune pièce fermée ne contient ce point.
+error-rule-unverified = La règle « { $rule_id } » n'est pas vérifiée sur le texte officiel : impossible d'établir l'attestation.
+error-lot-not-concerned = Le lot « { $lot_id } » n'est ni un logement ni un local professionnel : pas de surface privative.
+error-texture-too-large = Image trop grande pour une texture : { $width } × { $height } px, { $size } octets (au plus 4096 px de côté et 16 Mio).
+error-invalid-face = La face « { $face } » n'existe pas sur cet objet.
+
+# Contrôle thermique (S19.4)
+error-climate-zone-unknown = Zone climatique inconnue : renseignez le code postal du chantier, en France métropolitaine.
+error-climate-zone-unknown-department = Zone climatique inconnue : la règle ne couvre pas le département { $department }, seulement la France métropolitaine.
+error-climate-zone-unknown-country = Zone climatique inconnue : le chantier est dans le pays { $country }, la règle ne couvre que la France métropolitaine.
+
+# Raccourcis clavier (S25.3)
+error-action-not-found = L'action « { $action } » n'existe pas.
+error-shortcut-conflict = Le raccourci { $shortcut } sert déjà à « { $name } ».
+error-shortcut-reserved = Le raccourci { $shortcut } est réservé par le système ou par PlanCraft.
+error-shortcut-invalid = « { $shortcut } » ne peut pas servir de raccourci ici. Un outil prend une lettre seule, Ctrl (Cmd sur Mac) avec une lettre, ou une touche de fonction. Un menu prend Ctrl ou Cmd avec une lettre, un chiffre ou un signe, ou une touche de fonction.

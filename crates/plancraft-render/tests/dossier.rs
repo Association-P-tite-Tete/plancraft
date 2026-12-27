@@ -13,6 +13,7 @@ use plancraft_commands::{CommandError, Env, IoError, Registry, Workspace};
 use plancraft_render::command::registry;
 use plancraft_render::hd::{png_with_metadata, AiInvolvement};
 use plancraft_render::Image;
+use plancraft_rules::{Referential, BUILTIN_FILES};
 use serde_json::{json, Value};
 
 /// 2026-12-22 10:00 UTC, aléa compté, fichiers en mémoire.
@@ -48,6 +49,35 @@ impl Env for TestEnv {
             .insert(path.to_owned(), bytes.to_vec());
         Ok(())
     }
+}
+
+/// Référentiel embarqué, règle Carrez remise à « non vérifiée ».
+fn unverified() -> Referential {
+    let mut files: Vec<(String, String)> = BUILTIN_FILES
+        .iter()
+        .map(|(n, t)| (n.to_string(), t.to_string()))
+        .collect();
+    let f = files
+        .iter_mut()
+        .find(|(n, _)| n == "fr/surface.json")
+        .unwrap();
+    let mut v: Value = serde_json::from_str(&f.1).unwrap();
+    for r in v["rules"].as_array_mut().unwrap() {
+        if r["id"] == "fr.surface.carrez" {
+            for ver in r["versions"].as_array_mut().unwrap() {
+                let o = ver.as_object_mut().unwrap();
+                o.insert("status".into(), json!("unverified"));
+                o.remove("verified_on");
+                o.remove("verified_by");
+            }
+        }
+    }
+    f.1 = v.to_string();
+    let refs: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(n, t)| (n.as_str(), t.as_str()))
+        .collect();
+    Referential::from_files(&refs).unwrap()
 }
 
 struct T {
@@ -285,6 +315,7 @@ fn req02_page_de_garde() {
 fn req04_req10_surfaces_par_lot() {
     let mut t = T::new();
     t.complete();
+    t.ws.set_referential(unverified());
     let out = t.ok(
         "dossier.generate",
         json!({"path": "/surfaces.pdf", "sections": ["surfaces"]}),
@@ -323,6 +354,38 @@ fn req04_req10_surfaces_par_lot() {
     if let Some(text) = pdf_text(&t.pdf("/lot3.pdf"), "lot3", None) {
         let s = squash(&text);
         assert!(s.contains("Lot3") && !s.contains("Lot1"), "{text}");
+    }
+}
+
+/// REQ-04 : la surface Carrez du dossier est celle de l'attestation (S05.6) : aucune pour un lot de
+/// stationnement ni pour un lot sous la surface minimale.
+#[test]
+fn req04_carrez_comme_l_attestation() {
+    let mut t = T::new();
+    t.complete();
+    let lots: Vec<String> = t.ws.docs[&t.doc]
+        .project
+        .lots
+        .iter()
+        .map(|l| l.id.to_string())
+        .collect();
+    t.ok("lot.update", json!({"lot_id": lots[1], "kind": "parking"}));
+    let report = t.ok("carrez.report", json!({}));
+    let m2 = |i: usize| report["lots"][i]["total_m2"].as_f64().unwrap();
+    assert!(m2(0) > 8.0 && m2(1) == 0.0);
+    for (i, lot) in lots.iter().enumerate().take(2) {
+        let path = format!("/carrez{i}.pdf");
+        t.ok(
+            "dossier.generate",
+            json!({"path": path, "sections": ["surfaces"], "lot_ids": [lot]}),
+        );
+        if let Some(text) = pdf_text(&t.pdf(&path), &format!("carrez{i}"), None) {
+            let shown = format!("{:.2}", m2(0)).replace('.', ",");
+            // Habitable, Carrez et surface au sol sont égales ici : la valeur trois fois avec
+            // Carrez, deux fois sans.
+            let n = squash(&text).matches(&shown).count();
+            assert_eq!(n, if i == 0 { 3 } else { 2 }, "{text}");
+        }
     }
 }
 

@@ -118,7 +118,7 @@ impl CommandInfo for DimensionRestore {
     type Output = Nothing;
     const NAME: &'static str = "dimension.restore";
     const SUMMARY_KEY: &'static str = "dimension-restore-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found"];
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "layer_locked"];
 }
 impl Mutation<Workspace> for DimensionRestore {
     fn run(&self, input: RestoreInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
@@ -178,7 +178,12 @@ impl CommandInfo for DimensionAuto {
     type Output = AutoOutput;
     const NAME: &'static str = "dimension.auto";
     const SUMMARY_KEY: &'static str = "dimension-auto-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found", "wall_not_found"];
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "view_not_found",
+        "wall_not_found",
+        "layer_locked",
+    ];
 }
 
 impl Mutation<Workspace> for DimensionAuto {
@@ -246,7 +251,12 @@ impl CommandInfo for DimensionAutoStyle {
     type Output = StyleOutput;
     const NAME: &'static str = "dimension.auto_style";
     const SUMMARY_KEY: &'static str = "dimension-auto-style-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found", "invalid_input"];
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "view_not_found",
+        "layer_locked",
+        "invalid_input",
+    ];
 }
 
 impl Mutation<Workspace> for DimensionAutoStyle {

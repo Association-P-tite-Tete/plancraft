@@ -121,6 +121,8 @@ pub struct PlanCraftServer {
     codec: Arc<rmcp::model::RequestStateCodec>,
     /// Prévenu après chaque appel d'outil (application de bureau, S14.1/REQ-14).
     observer: Option<Observer>,
+    /// Appelé avant chaque commande, espace de travail déjà verrouillé.
+    before: Option<Before>,
 }
 
 /// Issue d'un appel d'outil, pour un observateur (journal des commandes de l'application).
@@ -138,6 +140,9 @@ pub enum CallOutcome {
 
 /// Observateur des appels d'outils : nom de l'outil et issue.
 pub type Observer = Arc<dyn Fn(&str, CallOutcome) + Send + Sync>;
+
+/// Préparation d'une commande : son nom et l'espace de travail où elle va s'exécuter.
+pub type Before = Arc<dyn Fn(&str, &mut Workspace) + Send + Sync>;
 
 impl PlanCraftServer {
     /// Serveur sur le registre complet et un espace de travail neuf.
@@ -171,12 +176,19 @@ impl PlanCraftServer {
             task_ttl_ms,
             codec,
             observer: None,
+            before: None,
         }
     }
 
     /// Prévient `observer` après chaque appel d'outil.
     pub fn with_observer(mut self, observer: Observer) -> Self {
         self.observer = Some(observer);
+        self
+    }
+
+    /// Appelle `before` avant chaque commande : l'application y termine un geste en cours.
+    pub fn with_before(mut self, before: Before) -> Self {
+        self.before = Some(before);
         self
     }
 
@@ -205,10 +217,22 @@ impl PlanCraftServer {
         self.workspace.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    /// Espace de travail prêt pour la commande `name`.
+    fn ws_for(&self, name: &str) -> MutexGuard<'_, Workspace> {
+        let mut ws = self.ws();
+        if let Some(before) = &self.before {
+            before(name, &mut ws);
+        }
+        ws
+    }
+
     /// Exécute une commande du registre avec l'origine `mcp`.
     pub fn execute(&self, name: &str, input: Value) -> Result<Value, CommandError> {
         interface_only(name)?;
-        let mut ws = self.ws();
+        if name == ASK {
+            return self.ask_assistant(input, None);
+        }
+        let mut ws = self.ws_for(name);
         self.registry
             .execute_from(name, input, &mut ws, Origin::Mcp)
             .map(|o| o.output)
@@ -222,7 +246,10 @@ impl PlanCraftServer {
         progress: Arc<dyn Progress>,
     ) -> Result<Value, CommandError> {
         interface_only(name)?;
-        let mut ws = self.ws();
+        if name == ASK {
+            return self.ask_assistant(input, Some(progress));
+        }
+        let mut ws = self.ws_for(name);
         ws.set_progress(Some(progress));
         let result = self
             .registry
@@ -230,6 +257,24 @@ impl PlanCraftServer {
             .map(|o| o.output);
         ws.set_progress(None);
         result
+    }
+
+    /// `assistant.ask` (S14.13) : l'échange avec le fournisseur ne bloque ni l'interface ni les
+    /// autres appels.
+    fn ask_assistant(
+        &self,
+        input: Value,
+        progress: Option<Arc<dyn Progress>>,
+    ) -> Result<Value, CommandError> {
+        // Comme les autres commandes : un geste en cours se termine avant la lecture du projet.
+        drop(self.ws_for(ASK));
+        plancraft_commands::assistant::ask_shared(
+            &self.registry,
+            &self.workspace,
+            input,
+            Origin::Mcp,
+            progress,
+        )
     }
 
     /// Erreur structurée du registre, avec son message traduit (REQ-11).
@@ -379,7 +424,7 @@ impl PlanCraftServer {
                 return self.error_result(name, &e).map(Into::into);
             }
         };
-        let mut ws = self.ws();
+        let mut ws = self.ws_for(name);
         let mut answers = Default::default();
         let mut notice = None;
         if let Some(sealed) = request_state {
@@ -1011,11 +1056,18 @@ pub async fn serve_http_with(
     Ok(())
 }
 
+/// Demande à l'assistant intégré, exécutée hors du verrou de l'espace de travail.
+const ASK: &str =
+    <plancraft_commands::assistant::AssistantAsk as plancraft_commands::CommandInfo>::NAME;
+
 /// Refuse une commande réservée à l'interface, comme une commande inconnue (S25.10).
 fn interface_only(name: &str) -> Result<(), CommandError> {
-    // Commandes réservées à l'interface : récupération (S25.10) et réglages du poste (S25.2).
+    // Commandes réservées à l'interface : récupération (S25.10), réglages du poste (S25.2, S25.3) et
+    // clé de l'assistant intégré (S14.13).
     if plancraft_commands::recovery::INTERFACE_ONLY.contains(&name)
         || plancraft_commands::prefs::INTERFACE_ONLY.contains(&name)
+        || plancraft_commands::keymap::INTERFACE_ONLY.contains(&name)
+        || plancraft_commands::assistant::INTERFACE_ONLY.contains(&name)
     {
         return Err(
             CommandError::new(plancraft_commands::codes::COMMAND_NOT_FOUND).param("name", name),

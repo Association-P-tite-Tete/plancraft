@@ -286,6 +286,8 @@ impl Session<Workspace> for ImportSh3d {
                     country: None,
                     language: None,
                     template_id: None,
+                    levels: None,
+                    units: None,
                 },
                 ws,
             )?

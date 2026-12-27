@@ -37,7 +37,8 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
   identifiants les ajoute à l'entrée enregistrée pour que le rejeu les réutilise.
 - Exemples : exécutés en CI sur un espace de travail neuf, avec une horloge et un aléa fixes ;
   une entrée qui vise `doc-1` trouve ouvert un projet neuf « Maison » (`maison.plancraft` dans
-  l'appel CLI). Les identifiants affichés sont donc fixes, ceux d'un vrai appel diffèrent.
+  l'appel CLI), avec l'image, le mur, l'équipement, la toiture ou la fenêtre de toit que
+  l'exemple vise. Les identifiants affichés sont donc fixes, ceux d'un vrai appel diffèrent.
 
 # Domaine command : Registre
 
@@ -61,6 +62,28 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 - En bref : entrée `{doc, steps: [{command, input}]}` ; exécute les étapes dans l'ordre sur le document `doc` (qui remplace celui de chaque étape), hors historique ; sert d'annulation à une commande modifiante suivie de la détection des pièces (inverse de la commande, puis `room.restore`) ; sortie `{steps}`
 - Story : S05.1
 
+
+# Domaine checks : Contrôles réunis
+
+Tous les contrôles du projet dans une seule liste (S24.13) : chaque commande de contrôle se
+déclare par la marque `x-plancraft-check` de son schéma d'entrée (`output` : forme de sa sortie,
+`findings`, `issues` ou `checks` ; `each` : champ d'identifiant itéré sur une catégorie d'objets ;
+`severity` : gravité d'un contrôle en échec). Aujourd'hui : `rules.check`, `stair.check` (pour
+chaque escalier), `plumb.check`, `kitchen.check` (conseils). Un contrôle ajouté plus tard n'a
+qu'à poser la marque.
+
+## checks.run
+
+- En bref : entrée `{doc, sources?: [commande], severity_min?: "advice"|"warning"|"error", level_id?}` ; sortie `{findings: [{source, severity, message_key, params, object_ids, level_id?, rule_id?, rule_status?, value?, limit?, unit?}], failed_checks: [{source, code}], ran: [commande], warnings: [{code, jurisdiction?, source?, rule_ids?, edition?}], rules?: {evaluated, not_evaluated, out_of_profile}}` ; requête
+- Gravités : `error`, `warning`, sinon conseil (`info` des règles, `recommendation` de la cuisine) ; résultats triés des erreurs aux conseils
+- Messages : clé du contrôle (`finding-below-min`…) ou `checks-<domaine>-<code>` (`checks-stair-riser-too-high`, `checks-plumb-counter-slope`…) ; valeurs et limites relayées, aucun seuil dans la commande
+- `rule_status` : statut de la règle citée au référentiel (`verified`, `unverified`)
+- Un contrôle en erreur va dans `failed_checks` ; les autres résultats restent
+- `level_id` : passé aux contrôles qui le prennent, escaliers de ce niveau seulement, résultats d'autres niveaux écartés
+- `warnings` : `no_regulatory_check` quand le projet est sans pays (ses conseils ne sont pas un contrôle réglementaire) ou que le référentiel n'a aucune règle pour sa juridiction ; `nothing_evaluated` quand aucun objet n'a été comparé à une règle, sinon `profile_missing` quand toutes les règles ont servi faute de profil réglementaire ; avec `source`, avertissements repris d'un contrôle qui a quelque chose à contrôler (`elec.check` : `rule_unverified`, `edition_to_determine`, `rule_missing_for_country`), un par code
+- `rules` : règles évaluées, non évaluées et hors profil de `rules.check`, quand il a été exécuté
+- Erreurs : `doc_not_found`, `invalid_input`
+- Story : S24.13
 # Domaine project : Projet
 
 Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`, renvoyé par
@@ -68,9 +91,11 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 
 ## project.new
 
-- En bref : entrée `{name, country?, language?, template_id?}` (pays ISO 3166-1, défaut `FR` ; langue BCP 47, défaut celle du pays) ; sortie `{doc, project_id}` ; projet d'un niveau `RDC` aux unités par défaut du pays ; avec `template_id` (S01.6), niveaux, calques, préférences, bibliothèques et fiche concepteur viennent du gabarit (`maison-individuelle` : RDC et R+1), pays et langue aussi sauf s'ils sont donnés
-- Erreurs : `template_not_found`
-- Story : S01.1, S01.6
+- En bref : entrée `{name, country?, language?, template_id?, levels?, units?}` (pays ISO 3166-1, défaut `FR` ; langue BCP 47, défaut celle du pays) ; sortie `{doc, project_id}` ; projet d'un niveau `RDC` aux unités par défaut du pays ; avec `template_id` (S01.6), niveaux, calques, préférences, bibliothèques et fiche concepteur viennent du gabarit (`maison-individuelle` : RDC et R+1), pays et langue aussi sauf s'ils sont donnés
+- `levels: {count, basement}` (S25.1) : `count` niveaux hors sol, rez-de-chaussée compris (1 à 5), étages ajoutés au-dessus (`R+1`, `R+2`… en français, `Floor 1`… en anglais) ; `basement: true` ajoute une `Cave` sous le rez-de-chaussée ; hauteurs reprises du rez-de-chaussée. `{count: 2, basement: true}` donne Cave, RDC, R+1.
+- `units: {length?, area?}` (S25.1) : unités d'affichage (`millimeter`, `centimeter`, `meter`, `foot_inch` ; `square_meter`, `square_foot`) ; le fichier garde des millimètres (INV-8).
+- Erreurs : `template_not_found`, `invalid_input` (niveaux hors de 1 à 5)
+- Story : S01.1, S01.6, S25.1
 
 ## project.set_info
 
@@ -126,7 +151,8 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 ## project.save
 
 - En bref : entrée `{doc, path?}` (défaut : fichier du document) ; sortie `{path, bytes, warnings}` ; écriture dans un fichier temporaire puis renommage ; la version précédente du fichier devient une archive datée (`archive_failed` en avertissement si impossible) ; la récupération du projet est retirée
-- Story : S01.2
+- S25.1 : l'archive reçoit `thumbnail.png`, vignette du plan (rez-de-chaussée) de 256 × 192 pixels, et le projet passe en tête des projets récents (`recent.list`) ; `project.open` fait de même avec la vignette de l'archive
+- Story : S01.2, S25.1
 
 ## project.close
 
@@ -138,6 +164,15 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 - En bref : lecture pour une IA ; entrée `{doc, detail?: "summary"|"full", level_ids?, categories?, bbox?, limit?, cursor?}` ; sortie `{units: "mm", project, levels: [{id, name, kind, elevation, storey_height, floor_thickness, counts, room_area_mm2}], totals: {objects, room_area_mm2}, objects?: [{id, short_id, category, layer_category, layer_id, level_id, bbox, props}], next_cursor?}` ; catégories `wall`, `partition`, `lining`, `door`, `window`, `opening` (ouvertures libres, S03.6), `niche`, `room`, `slab`, `slab_opening`, `stair`, `electrical` (appareils électriques, S08.1), ou catégories de calque (`opening` retient portes et fenêtres, S01.5) ; `bbox` retient les objets dont l'emprise touche la zone ; `summary` ne donne que les comptes et surfaces ; 500 objets par page par défaut, `next_cursor` à repasser dans `cursor` ; `short_id` = 6 derniers chiffres hexadécimaux de l'identifiant (repères de `view.render`) ; les contours détaillés sont dans `object.get`
 - Erreurs : `doc_not_found`, `level_not_found`, `invalid_input` (catégorie inconnue, curseur invalide)
 - Story : S02.4
+
+## project.tree
+
+- En bref : lecture ; entrée `{doc, group_by: "category"|"room", level_ids?, query?, view_id?, lang?}` ; sortie `{nodes: [{id, label, trade?, count, object_id?, detail?, visible?, children?}]}` ; les objets sont ceux de `project.describe`, plus les lucarnes et fenêtres de toit sous leur toit (`object_id` est alors le toit)
+- `category` : métier puis sorte ; `room` : branche Toiture, puis niveaux, pièces et objets, le reste sous « Hors pièce » ; une porte ou une fenêtre va dans la pièce où elle s'ouvre, un appareil accroché dans la pièce de sa face
+- `label` : nom traduit (`lang`, sinon la langue du projet) suivi de la pièce ; `detail` : circuit (`C8`), taille ; `count` : objets sous la ligne ; `trade` absent d'une branche qui mêle des métiers
+- `query` : chaque mot doit se trouver dans le nom ou la pièce, sans tenir compte des accents ; `view_id` ajoute `visible`, d'après `view.visibility.get`
+- Erreurs : `doc_not_found`, `level_not_found`, `view_not_found`
+- Story : S24.22
 
 # Domaine history : Historique
 
@@ -193,6 +228,7 @@ identifiants que dans l'aperçu.
 
 - En bref : entrée `{doc, title, steps: [{command, input}]}` ; sortie `{proposal_id, results}` (sortie de chaque étape) ; exécute les étapes sur une copie du projet, l'original et son historique ne changent pas ; hors historique
 - Étapes : commandes de nature `write` seulement ; leur champ `doc` est remplacé par la copie (il peut être omis) ; les validations des étapes prennent leur choix par défaut (l'accord porte sur la proposition entière)
+- Origine : une proposition créée par un agent connecté en MCP ou par l'assistant intégré le garde en mémoire ; l'application la montre dans le bandeau de proposition (S14.13)
 - Erreurs : `doc_not_found`, `step_failed` (`step`, `command`, `cause`, `cause_params` ; `cause` vaut `step_not_allowed` pour une commande qui n'est pas `write`) ; rien n'est créé
 - Story : S13.2
 
@@ -209,6 +245,7 @@ identifiants que dans l'aperçu.
 - En bref : entrée `{doc, proposal_id}` (et `confirm?: "ask"|"auto"` en MCP) ; sortie `{applied, conflicts: [{id, category, level_id}]}` ; `applied` : nombre d'opérations d'historique, toutes dans un seul groupe au titre de la proposition (un seul Annuler la retire) ; la proposition appliquée est supprimée
 - Validation : point `apply` (choix `apply` par défaut, ou `decline`) avec l'aperçu de la vue plan du projet proposé ; en MCP, résultat `input_required` (MRTR) ; un refus rend `confirmation_declined` et laisse le projet et la proposition tels quels
 - Projet modifié depuis la création : les étapes sont rejouées sur l'état courant ; `conflicts` liste les objets modifiés à la fois par l'utilisateur et par la proposition ; une étape qui ne passe plus rend `proposal_conflict` (`step`, `command`, `cause`) sans rien modifier
+- Historique : l'origine des opérations est celle de la proposition (`mcp` pour un agent ou l'assistant intégré, S14.13), même quand l'utilisateur valide d'un clic
 - Erreurs : `doc_not_found`, `proposal_not_found`, `proposal_conflict`, `input_required`, `confirmation_declined`
 - Story : S13.2
 
@@ -217,6 +254,28 @@ identifiants que dans l'aperçu.
 - En bref : entrée `{doc, proposal_id}` ; sortie `{}` ; supprime la proposition sans l'appliquer ; hors historique
 - Erreurs : `doc_not_found`, `proposal_not_found`
 - Story : S13.2
+
+# Domaine assistant : Assistant intégré
+
+Assistant intégré à l'application (S14.13) : l'utilisateur écrit une demande, un modèle de langage lit le projet et prépare une proposition (`proposal.create`). Il n'a que les commandes de lecture et `proposal.create` : rien ne change sans `proposal.apply`. Un agent externe n'en a pas besoin, il appelle `proposal.create` lui-même par le serveur MCP.
+
+## assistant.ask
+
+- En bref : entrée `{doc, text, language?}` ; sortie `{proposal_id?}` ou `{question?}` (question de précision) ; ne modifie ni le projet ni l'historique ; commande longue (progression et annulation)
+- Ce que le modèle peut faire : décrire les commandes, exécuter les commandes de lecture qui prennent un document (et les catalogues livrés), créer une proposition. Refusés : écrire directement, lire ou écrire un fichier, le réseau, les commandes longues, `command.sequence`
+- Données envoyées au fournisseur : le texte, la langue, le niveau actif et les réponses des commandes de lecture que le modèle demande
+- L'échange tourne sur une copie de l'espace de travail : l'application et les agents continuent de servir ; 24 allers-retours au plus
+- Erreurs : `doc_not_found`, `assistant_not_configured`, `assistant_failed` (`reason` : `auth`, `network`, `rate_limited`, `refused`, `too_long`, `provider`), `cancelled`
+- Story : S14.13
+
+## assistant.configure
+
+- En bref : entrée `{provider: "anthropic", api_key?, model?}` ; sortie `{provider, model, configured}` ; hors historique, réglage de l'utilisateur
+- Clé : rangée dans le trousseau du système (Windows, macOS, Secret Service sous Linux), jamais dans le projet, les préférences ni un journal ; absente, la clé rangée est gardée ; vide, elle est retirée
+- Modèle : `auto` (défaut) prend le plus récent de la gamme conseillée du fournisseur
+- Exposition : interface et CLI seulement ; absente du serveur MCP, une clé ne passe pas par un agent
+- Erreurs : `invalid_input`, `keychain_unavailable`, `storage_failed`
+- Story : S14.13
 
 # Domaine autosave : Sauvegarde automatique
 
@@ -284,11 +343,15 @@ celui où il a été rangé, sinon le calque par défaut de sa catégorie, cré�
 protégé. La visibilité d'un calque se règle par vue ; le verrou vaut pour tout le projet : toute
 commande qui modifierait, supprimerait ou créerait un objet d'un calque verrouillé est refusée
 avec `layer_locked` (contrôle commun du registre, après la commande et avant le recalcul des
-pièces). Toutes les commandes de calques s'annulent par `layer.restore`.
+pièces). Quand un mur est déplacé, coupé, raccordé, prolongé ou retourné, ce qui y est accroché le
+suit même sous un calque verrouillé ; choisi seul, il reste protégé, et raccourcir le mur au-delà de
+lui est refusé, car il glisserait avec le bout du mur. Une commande acceptée s'annule
+toujours. Toutes les commandes de calques s'annulent par `layer.restore`.
 
 ## layer.create
 
 - En bref : entrée `{doc, name, color?: "#rrggbb", layer_id?}` ; calque visible et déverrouillé ; nom unique sans tenir compte de la casse ; sortie `{layer_id}`
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Erreurs : `doc_not_found`, `layer_name_taken`
 - Story : S01.5
 
@@ -384,6 +447,18 @@ la face gauche (corps à droite dans le sens du tracé) ; `right`, l'inverse.
 - En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, start, end, thickness, height, alignment, length, walltype_id?, category?, outline, layers}]}` ; `category` = `partition` pour une cloison (absent pour un mur) ; `outline` = contour calculé, raccords compris (plusieurs polygones si un mur plus ancien le croise) ; `layers` = couches raccordées `{material_id?, load_bearing, outline}`, une seule pour un mur simple
 - Story : S03.1
 
+## wall.attach_to_roof
+
+- En bref : entrée `{doc, wall_ids, roof_id?}` ; sans `roof_id`, chaque mur suit la toiture qui couvre son tracé (son niveau d'abord, puis les autres) ; sortie `{attached: [{wall_id, roof_id, outline, area_mm2, top_mm}]}`, `outline` en `[t, z]` (t le long du tracé, z altitude absolue) ; inverse : `wall.roof_links.restore`
+- Le mur garde sa hauteur propre dans le modèle ; son haut suit la sous-face des pans le long de son tracé (découpé là où elle est plus basse, élevé là où elle est plus haute), recalculé à chaque lecture (changement de pente ou de hauteur). Hors des pans, le mur garde sa hauteur. Métrés et 3D utilisent ce contour ; les murs sur un pignon sont déjà prolongés par la toiture.
+- Erreurs : `doc_not_found`, `wall_not_found`, `roof_not_found`, `no_roof_above`, `invalid_input`
+- Story : S03.10
+
+## wall.detach_from_roof
+
+- En bref : entrée `{doc, wall_ids}` ; sortie `{detached}` (murs qui suivaient une toiture) ; inverse : `wall.roof_links.restore`
+- Story : S03.10
+
 ## wall.split
 
 - En bref : entrée `{doc, wall_id, at}` ; coupe à `at` mm du départ ; le premier morceau garde l'identifiant, le second en reçoit un neuf ; baies, niches, accroches au-delà de la coupe passent au second morceau (distance diminuée de `at`) ; un doublage ou une zone de revêtement à cheval est coupé en deux ; l'épaisseur variable (S03.7) est partagée au point de coupe ; sortie `{wall_ids: [id, id]}` ; inverse : `wall.edit_restore`
@@ -430,7 +505,7 @@ la face gauche (corps à droite dans le sens du tracé) ; `right`, l'inverse.
 
 ## wall.finish_zone.restore
 
-- En bref : entrée `{doc, level_id, index?, zone}` ; remplace la zone de même identifiant ou la remet au rang donné ; sert d'annulation ; sortie `{}`
+- En bref : entrée `{doc, level_id, index?, zone, textures?}` ; remplace la zone de même identifiant ou la remet au rang donné, avec le placement de son motif s'il est fourni ; sert d'annulation ; sortie `{}`
 - Story : S03.9
 
 ## wall.finish_zone.list
@@ -597,7 +672,7 @@ aux cloisons. Elle s'arrête sur la face d'un mur qu'elle touche sans le couper 
 
 ## partition.create
 
-- En bref : entrée de `wall.create` sans `thickness`, plus `partitiontype_id?` (défaut : « Cloison 72/48 », `0193d2a0-0000-7000-8000-000000000011`, 73 mm) et `snap?` (mm, défaut 50 ; 0 : pas d'accrochage) ; la première et la dernière extrémité d'une ligne ouverte se posent sur la face de mur la plus proche à moins de `snap` ; sortie `{wall_ids}` ; inverse : `wall.delete` des cloisons créées
+- En bref : entrée de `wall.create` sans `thickness`, plus `partitiontype_id?` (défaut : « Cloison 72/48 », `0193d2a0-0000-7000-8000-000000000011`, 73 mm) et `snap?` (mm, défaut 50 ; 0 : pas d'accrochage) ; la première et la dernière extrémité d'une ligne ouverte se posent sur la face de mur la plus proche à moins de `snap`, en glissant le long de la cloison : l'accrochage ne change jamais sa direction ; dans l'alignement d'un mur, elle rejoint son extrémité, sur l'axe ; un mur parallèle n'accroche pas ; sortie `{wall_ids}` ; inverse : `wall.delete` des cloisons créées
 - Erreurs : celles de `wall.create`, plus `walltype_not_found` (type absent du projet)
 - Story : S03.3
 
@@ -609,9 +684,15 @@ rangé dans son mur hôte : il le suit quand le mur bouge et disparaît avec lui
 face du mur : lame d'air (`framed` seulement), isolant (`mineral_wool`), plaque (`plasterboard`).
 Son contour s'arrête sur les murs voisins et les doublages plus anciens (angle intérieur raccordé).
 
+## lining.check
+
+- En bref : entrée `{doc, level_id?}` ; appareils électriques, objets, équipements de chauffage et meubles de cuisine accrochés à un mur mais à plus de 1 mm de sa face finie, doublage compris ; sortie `{issues: [{kind: "off_face", value, object_ids, level_id}]}`, un résultat par niveau ; repris par `checks.run`
+- Deux causes : un projet enregistré quand la pose ignorait les doublages (`project.open` rend alors `poses_off_face`), ou un élément propre à une variante alors que le doublage a changé dans une autre. Seule la variante courante est lue
+- Erreurs : `doc_not_found`, `level_not_found`
+
 ## lining.create
 
-- En bref : entrée `{doc, wall_id, side: "left" | "right", from?, to?, mode: "glued" | "framed", insulation, air_gap?, board, lining_id?, index?}` ; sortie `{lining_id, thickness}` (somme lame d'air + isolant + plaque) ; inverse : `lining.delete`
+- En bref : entrée `{doc, wall_id, side: "left" | "right", from?, to?, mode: "glued" | "framed", insulation, air_gap?, board, lining_id?, index?}` ; sortie `{lining_id, thickness}` (somme lame d'air + isolant + plaque) ; ce qui est adossé au mur se pose devant la plaque, même s'il ne couvre qu'une partie du doublage ; inverse : `lining.delete`
 - Erreurs : `doc_not_found`, `wall_face_not_found` (aucun mur `wall_id`, par exemple supprimé), `invalid_input` (`air_gap` en mode collé, portion hors du mur ou vide, épaisseurs négatives)
 - Story : S03.3
 
@@ -625,6 +706,12 @@ Son contour s'arrête sur les murs voisins et les doublages plus anciens (angle 
 
 - En bref : entrée `{doc, level_id?, wall_id?}` ; sortie `{linings: [{lining_id, host_wall_id, level_id, side, from, to, mode, insulation, air_gap?, board, thickness, outline, layers}]}` ; `outline` = morceaux calculés
 - Story : S03.3
+
+## lining.refit
+
+- En bref : entrée `{doc, level_id?}` ; repose sur la face finie les éléments que `lining.check` signale, le long du mur au même endroit ; les découpes de plan de travail et les appareils portés par un meuble le suivent ; sortie `{moved}` ; une seule annulation remet tout
+- Seule la variante courante change
+- Erreurs : `doc_not_found`, `level_not_found`, `layer_locked` si un des éléments est sur un calque verrouillé
 
 # Domaine room : Pièces
 
@@ -642,7 +729,7 @@ projet. Usages : `living`, `dining`, `kitchen`, `bedroom`, `office`, `bathroom`,
 
 ## room.detect
 
-- En bref : entrée `{doc, level_id}` ; recalcule les pièces du niveau en gardant identifiants, noms et usages ; sortie `{created, updated, unclosed}` ; inverse : `room.restore`
+- En bref : entrée `{doc, level_id}` ; recalcule les pièces du niveau en gardant identifiants, noms et usages ; un petit local fermé dessiné dans une pièce ouverte est une nouvelle pièce, retirée du contour de la grande ; sortie `{created, updated, unclosed}` ; inverse : `room.restore`
 - Story : S05.1
 
 ## room.update
@@ -685,6 +772,7 @@ garde la même hauteur à toutes les échelles. Libellés : clés `label-room-*`
 ## room_label.move
 
 - En bref : entrée `{doc, room_id, point: [x, y] | null}` ; `null` remet la position automatique ; sortie `{room_id}` ; inverse : `room_label.move` avec la position précédente (`null` = automatique)
+- Position automatique : au milieu de la pièce ; au rendu, l'étiquette s'écarte au plus près là où elle ne croise ni cote, ni repère, ni symbole, à défaut là où elle en croise le moins
 - Erreurs : `doc_not_found`, `room_not_found`, `point_outside_room`
 - Story : S05.3
 
@@ -815,9 +903,14 @@ ensuite. Les sorties portent `jurisdiction`, le pack qui a servi la règle. Une 
 
 ## rules.check
 
-- En bref : entrée `{doc, domains?}` ; évalue les contrôles des règles du pays du projet ; sortie `{findings: [{rule_id, jurisdiction, severity, message_key, object_ids, values: {property, value, limit, unit?}}], warnings}`
+- En bref : entrée `{doc, domains?}` ; évalue les contrôles des règles du pays du projet ; sortie `{findings: [{rule_id, jurisdiction, severity, message_key, object_ids, values: {property, value, limit, unit?}}], warnings, evaluated: [{rule_id, status, objects}], not_evaluated: [{rule_id, status, checked_by?}], out_of_profile: [{rule_id, status, profiles, note_key?}]}`
+- Ce qui a été vérifié : `evaluated` liste les règles comparées au projet et le nombre d'objets comparés (`objects: 0` : rien à comparer) ; `not_evaluated` liste les règles en vigueur du profil qui n'ont pas de contrôle ici, avec la commande qui les contrôle à part s'il y en a une (`checked_by`). Avertissement `{code: "nothing_evaluated"}` quand aucun objet n'a été comparé à aucune règle : un `findings` vide ne veut alors rien dire
+- Hors profil : `out_of_profile` liste les règles en vigueur que le profil du projet écarte, avec les profils qu'elles visent ; `note_key` nomme le texte qui dit ce que ce profil laisse sans contrôle (`rental` : l'escalier d'une maison neuve construite pour être louée)
+- Règles françaises évaluées : `fr.stairs.new_dwelling` (largeur entre limons, hauteur de marche, giron ; profil `new_sale`, hors parties communes d'un projet divisé), `fr.safety.window_guard` (fenêtre d'étage à allège basse qui donne sur le vide sans protection), `fr.safety.guardrail_height` (garde-corps d'étage, rampes et clôtures exclues), `fr.decence.main_room` (profil `rental`, mesures de `decency.check`, un écart par logement). Un garde-corps trop bas est une erreur, comme dans `railing.check` ; une fenêtre basse donne un avertissement, car sa protection peut exister sans être dessinée
+- Fenêtre protégée : sur toute sa largeur, un garde-corps d'au moins la hauteur de la règle, à la fenêtre même (200 mm au plus de la face du mur, tolérance de dessin) ou au bord d'un plancher continu devant elle (balcon, terrasse). Un garde-corps au-delà du vide, trop bas ou trop court ne compte pas
+- État projeté : un objet démoli n'est pas contrôlé. Juridiction : celle du profil pays, région comprise
 - Profil réglementaire (S18.9) : règles lues à la date de référence du projet (`project.regulatory.set`), seulement celles du profil du projet ; sans profil, toutes les règles et l'avertissement `{code: "profile_missing"}` (sans `rule_id`) en tête de `warnings`
-- Sévérités : `error`, `warning`, `info`, `advice` (conseil sans valeur réglementaire, seule sévérité du pack sans pays). Projet sans pays (juridiction `ZZ`, `none`) : avertissement `{code: "no_regulatory_check"}` en fin de `warnings` (S23.3)
+- Sévérités : `error`, `warning`, `info`, `advice` (conseil sans valeur réglementaire, seule sévérité du pack sans pays). Projet sans pays (juridiction `ZZ`, `none`) : avertissement `{code: "no_regulatory_check"}` dans `warnings` (S23.3)
 - Story : S18.1, S18.9, S23.1, S23.3
 
 ## rules.explain
@@ -965,6 +1058,21 @@ l'affichage, sur le total exact.
 - En bref : entrée `{doc}` ; sortie `{methods: [{id, label_key, reference, default}]}` : méthodes du pack de la juridiction du projet (celles du parent pour une région qui n'en déclare pas) ; lecture seule
 - Story : S23.4
 
+# Domaine decency : Décence et habitabilité
+
+Contrôle du logement décent, pièce principale par pièce principale, avec la règle de décence du
+pays du projet (référentiel, INV-7) et, s'il y en a, la règle plus stricte d'un pack régional.
+
+## decency.check
+
+- En bref : entrée `{doc, lot_id?, phase?: "projected"|"existing"}` ; sortie `{rule_ids, sources: [{rule_id, jurisdiction, verified}], thresholds?: {min_area, min_ceiling_height, min_volume}, dwellings: [{lot_id?, number?, ok, main_room_id?, rooms: [{room_id, name, ok, criteria: [{key, unit, measured, threshold, ok}]}]}], warnings: [{code, rule_id?, room_id?, name?}]}`
+- Logements : un par lot d'habitation (`dwelling`), ou le projet entier s'il n'est pas divisé ; avec `lot_id`, ce lot seul. Pièces principales possibles : séjour, salle à manger, chambre, bureau et pièces sans usage ; les pièces non fermées sont ignorées et signalées.
+- Critères (`area` en m², `ceiling_height` en mm, `volume` en m³) mesurés sur la partie habitable de la pièce : surface habitable de `surface.report` ; plus basse hauteur sous plafond de la partie à au moins la hauteur minimale de la surface habitable ; volume intégré sous le plafond (rampants compris, pas surface × hauteur maximale). Pièce conforme : surface et hauteur atteintes, ou volume atteint. Seuils compris (marge de 0,001 m² ou m³ et 0,01 mm pour l'arrondi des contours de pièces), les trois critères sur une même pièce. Logement conforme : une pièce principale conforme au moins (`main_room_id`, la plus grande).
+- Règle locale (REQ-03) : pour chaque seuil, la valeur la plus stricte des packs de la juridiction du projet et de ses parents (`sources`).
+- `warnings` : `rule_unverified` (décence ou surface habitable), `rule_missing_for_country` (sans règle : pas de logements), `profile_not_rental` (profil réglementaire autre que `rental`, ou absent ; résultats donnés quand même), `local_rules_to_check` (critère national seul, aucune règle locale dans les packs : règlement sanitaire départemental à vérifier), `individual_leases_not_covered` (colocation à baux individuels : critères propres, non contrôlés) ; par pièce principale possible : `height_assumed` (sans plafond défini, hauteur du niveau retenue : à mesurer sur place) et `room_not_closed` (pièce ignorée).
+- Erreurs : `doc_not_found`, `lot_not_found`
+- Story : S05.4
+
 # Domaine lot : Lots
 
 Un lot regroupe des pièces d'un ou de plusieurs niveaux (appartement en duplex, cave, parking,
@@ -1014,6 +1122,69 @@ aucun calcul réglementaire ici (surface Carrez : S05.6).
 - Surfaces de `surface.report` en état projeté, sans autre calcul : `habitable_mm2` absente sans règle de surface habitable pour le pays ; une pièce non fermée reste listée, hors des totaux.
 - Erreurs : `doc_not_found`, `lot_not_found` (identifiant de `lot_ids` inconnu)
 - Story : S05.5
+
+# Domaine weighting : Pondération des surfaces
+
+Coefficients de pondération d'une division en lots : un par usage de pièce, un de situation par
+lot (étage, orientation, vue). Valeurs indicatives fournies (`data/lots/weighting.json`) sans
+caractère normatif ; le géomètre valide la répartition.
+
+## weighting.set
+
+- En bref : entrée `{doc, room_types?: {usage: coef|null}, lots?: {lot_id: coef|null}}` ; sortie `{weighting: {room_types, lots}}` (coefficients en vigueur : chaque usage fourni ou saisi, chaque lot du projet)
+- `null` remet la valeur fournie (usage) ou 1 (lot). Un usage sans valeur, ou une pièce sans usage, compte pour 1. Coefficient accepté : de 0 à 100.
+- Erreurs : `doc_not_found`, `invalid_coefficient` (chemin `/room_types/<usage>` ou `/lots/<id>`), `lot_not_found`
+- Annulation : `weighting.restore` avec la pondération précédente.
+- Story : S05.8
+
+## weighting.restore
+
+- En bref : entrée `{doc, weighting}` ; remet la pondération du projet (annulation de `weighting.set`).
+- Erreurs : `doc_not_found`, `invalid_coefficient` (mêmes bornes que `weighting.set`, chemin sous `/weighting`)
+- Story : S05.8
+
+# Domaine shares : Tantièmes
+
+Répartition d'une base (1000, 10000…) entre les lots au prorata de leur surface pondérée, pour
+préparer l'état descriptif de division.
+
+## shares.compute
+
+- En bref : entrée `{doc, base}` ; sortie `{lots: [{lot_id, number, name?, rooms: [{room_id, name, usage?, floor_mm2, coefficient, weighted_mm2}], floor_mm2, rooms_weighted_mm2, coefficient, weighted_mm2, shares}], base, total, warnings: [{code, lot_id?, number?, room_id?, name?}]}`
+- Surface pondérée d'un lot : somme, sur ses pièces fermées, de la surface au sol (`surface.report`, état projeté) multipliée par le coefficient de l'usage, puis multipliée par le coefficient de situation du lot. Les parties communes ne reçoivent pas de tantièmes.
+- Arrondi par la méthode des plus forts restes : la somme des tantièmes égale la base ; à reste égal, le plus petit identifiant de lot l'emporte.
+- `total` : somme des tantièmes répartis. `warnings` : `room_not_closed` (pièce d'un lot non fermée, absente du calcul : les tantièmes sont faux tant qu'elle n'est pas refermée), `no_weighted_area` (surfaces pondérées toutes nulles : tantièmes à 0, `total` à 0).
+- Erreurs : `doc_not_found`, `invalid_input` (base nulle), `empty_lot` (lot sans pièce fermée ; paramètres `lot_id`, `number`), `invalid_coefficient` (coefficient enregistré hors bornes)
+- Story : S05.8
+
+## shares.export
+
+- En bref : entrée `{doc, path, format: "xlsx"|"ods"|"csv", base, locale?}` ; sortie `{path, rows, warnings}` (avertissements de `shares.compute`)
+- Une feuille, une ligne par lot : numéro, nom, surface au sol, surface pondérée des pièces, coefficient de situation, surface pondérée (formule ARRONDI), tantièmes ; total des tantièmes en formule SOMME. CSV : mêmes colonnes, sans total. Sous le tableau, une note par pièce non fermée, donc non comptée.
+- Erreurs : `doc_not_found`, `invalid_input`, `empty_lot`, `invalid_coefficient`, `no_weighted_area` (rien à répartir : aucun fichier écrit), `write_failed`
+- Story : S05.8
+# Domaine carrez : Surface privative (loi Carrez)
+
+Surface privative des lots de copropriété, pièce par pièce, avec la règle `<pays>.surface.carrez`
+du référentiel, et attestation PDF par lot.
+
+## carrez.report
+
+- En bref : entrée `{doc, lot_ids?, phase?: "projected"|"existing"}` ; sortie `{rule: {id, verified}, phase, lots: [{lot_id, number, name?, kind, concerned, reason_key?, measured_mm2, total_mm2, total_m2, rooms: [{room_id, name, level_id, level_name, floor_mm2, area_mm2, area_m2, included, reason_key?, deductions: [{reason_key, area_mm2}]}]}], warnings: [{code, rule_id?, room_id?}]}`
+- Base : contour de la pièce au nu intérieur (S05.1) : murs, cloisons et embrasures de portes et fenêtres sont déjà hors du contour. Déductions de la règle : escaliers et trémies d'escalier (`reason.stairs`), gaines (`reason.ducts`), trémies de vide ; puis parties de hauteur sous `min_height` (`reason.height_below_min`).
+- Exclusions : pièce d'usage exclu par la règle (cave, garage : `reason.carrez.excluded_use`), pièce non fermée (`reason.carrez.not_closed`), lot sous `min_lot_area` (`reason.carrez.small_lot`, total 0, `measured_mm2` garde la somme), lot ni logement ni local professionnel (`concerned: false`, `reason.carrez.not_concerned`).
+- `total_m2` et `area_m2` : arrondis au centième de m².
+- `warnings` : `rule_unverified`, `height_assumed` (pièce sans plafond : hauteur du niveau), `room_not_closed`.
+- Erreurs : `doc_not_found`, `lot_not_found`, `rule_missing_for_country`
+- Story : S05.6
+
+## carrez.certificate
+
+- En bref : entrée `{doc, lot_id, surveyor: {name, company?}, survey_date: "AAAA-MM-JJ", output_path, phase?}` ; sortie `{path, pages, bytes, total_m2}`
+- PDF/A-2b A4 : projet, adresse du chantier, lot, règle et texte source, tableau des pièces (au sol, comptée, motif), total, date du mesurage et mesureur, mention de méthode (surfaces tirées du modèle, à confirmer par un mesurage sur place), ligne de signature. Texte en traits doublé du texte sélectionnable.
+- Refusée tant que la règle de surface privative n'est pas vérifiée (`rule_unverified`, paramètre `rule_id`).
+- Erreurs : `doc_not_found`, `lot_not_found`, `lot_not_concerned`, `rule_missing_for_country`, `rule_unverified`, `invalid_input` (date, mesureur vide), `io_error`
+- Story : S05.6
 
 # Domaine planning_area : Surfaces d'urbanisme
 
@@ -1082,6 +1253,8 @@ N, à droite du dessin. Toutes les commandes `site.*` s'annulent par `site.resto
 
 - En bref : entrée `{doc}` ; sortie `{parcel: {id, polygon, area_mm2, perimeter_mm, area_m2, perimeter_m}|null, north_deg, ground_ngf_m, level0_ngf_m}` ; lecture seule
 - `area_m2` et `perimeter_m` arrondis à 0,01 (affichage, REQ-04).
+- `parcel.source` : provenance d'une parcelle importée du cadastre (référence, millésime, contenance), absente pour un contour saisi à la main (S24.15, panneau Terrain).
+- `timezone_manual` : le fuseau diffère de celui déduit du lieu ; le panneau Terrain le redonne à `site.set_location` quand seule la position change.
 - Story : S20.1
 
 ## site.parcel.import_cadastre
@@ -1090,7 +1263,7 @@ N, à droite du dessin. Toutes les commandes `site.*` s'annulent par `site.resto
 - Remplace la parcelle par son contour officiel du plan cadastral (service WFS de la Géoplateforme de l'IGN, données PCI Express sous Licence Ouverte Etalab 2.0). Coordonnées projetées en Lambert-93 (EPSG:2154 ; outre-mer : UTM, EPSG:5490, 2972, 2975, 4471), puis ramenées au repère du plan en mm autour d'une origine arrondie au mètre, enregistrée dans `site.geo` (gardée si le plan est déjà placé dans la même projection).
 - `area_mm2` : surface du contour ; `source.contenance_m2` : contenance cadastrale (surface fiscale), qui peut en différer. `source` donne aussi la référence, le millésime (`vintage`, édition des données publiée par le service, `null` si illisible), la date d'import et la licence.
 - `buildings: true` : emprises des bâtiments existants qui recouvrent la parcelle d'au moins 1 m², enregistrées comme contours de référence (`site.reference_buildings`, nature `hard` ou `light`) et tracées avec la parcelle ; sans l'option, les contours de référence précédents sont retirés.
-- Nord : posé d'après la convergence des méridiens au centre de la parcelle si le nord du projet n'est pas encore réglé (`north_deg` de la sortie), inchangé sinon (`north_deg: null`).
+- Nord : posé d'après la convergence des méridiens au centre de la parcelle si le nord du projet n'est pas encore réglé (`north_deg` de la sortie), inchangé sinon (`north_deg: null`). De même, la position du soleil (`site.set_location`) prend le centre de la parcelle si elle n'est pas encore réglée (S24.15).
 - Service injoignable, délai dépassé ou réponse illisible : `cadastre_unreachable` (`service`), projet inchangé ; parcelle inconnue : `parcel_not_found`. Commande longue (tâche MCP).
 - L'historique enregistre le résultat lu : annuler puis rétablir, ou rejouer l'historique, ne refait aucune requête.
 - Story : S20.2
@@ -1152,7 +1325,7 @@ Hors périmètre : masques lointains (relief, immeubles voisins), apports solair
 ## sun.study
 
 - En bref : entrée `{doc, date, from, to, step_min, camera?, dir, width_px?, height_px?}` ; sortie `{images: [{time, path, azimuth_deg, elevation_deg}]}` ; lecture seule, tâche longue
-- Une image PNG par pas de `from` à `to` compris (heures locales `HH:MM`), vue par la caméra de la vue 3D `camera` (`3d` par défaut), 1280 × 720 pixels par défaut ; 200 images au plus. Fichiers `sun-AAAA-MM-JJ-HHMM.png` dans le dossier `dir`, qui doit exister (sinon `write_failed`). Le réglage de `sun.set` n'est pas modifié.
+- Une image PNG par pas de `from` à `to` compris (heures locales `HH:MM`), vue par la caméra de la vue 3D `camera` (`3d` par défaut), 1280 × 720 pixels par défaut ; 200 images au plus. Fichiers `sun-AAAA-MM-JJ-HHMM.png` dans le dossier `dir`, qui doit exister (sinon `write_failed`). Le réglage de `sun.set` n'est pas modifié. Les images sont écrites une fois toutes calculées : une étude annulée n'en laisse aucune (S24.15).
 - Story : S06.8
 
 # Domaine cadastre : Cadastre
@@ -1211,6 +1384,33 @@ en pointillé sur le niveau juste en dessous.
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S04.2
 
+# Domaine railing : Garde-corps
+
+Garde-corps (`guard`), rampe d'escalier (`handrail`) ou clôture (`fence`) le long d'un tracé
+d'au moins deux points, enregistré sur son niveau. Seuls les paramètres sont gardés : poteaux
+(aux sommets, et à entraxe égal quand `post_spacing_mm` est donné), barreaux et lisses sont
+répartis à chaque lecture. Remplissage `balusters`, `rails` ou `panel` : un entraxe maximal
+(`spacing`, nombre d'intervalles arrondi au-dessus, par travée entre poteaux) ou un nombre
+imposé (`count`, à espacement égal sur tout le tracé), jamais les deux (`conflicting_infill`).
+Le vide contrôlé est l'entraxe moins la section (`bar`, 20 mm par défaut). Attaché à un
+escalier du même niveau (`host_id`), le pied suit la ligne de foulée de la volée et la main
+courante reste parallèle à la pente. `railing.check` lit le référentiel : hauteur minimale
+(`<pays>.safety.guardrail_height`, garde-corps seulement) et vides
+(`<pays>.construction.guardrail_gaps` : petit gabarit pour les barreaux, écart de lisses en zone
+basse quand l'édition en vigueur le prévoit) ; aucune valeur dans le code, et les clôtures ne
+sont pas contrôlées. Métré : catégorie `railing` en ml, poteaux en unités.
+
+## railing.create
+
+- En bref : entrée `{doc, level_id, points, kind, height_mm, infill: {type, spacing?, count?, bar?}, post_spacing_mm?, host_id?, railing_id?}` ; sortie `{railing_id, layout}` (longueur, poteaux, remplissage, entraxe, vide, pied et main courante en 3D) ; inverse : `railing.delete`
+- Erreurs : `doc_not_found`, `level_not_found`, `stair_not_found`, `invalid_path`, `conflicting_infill`, `invalid_input`
+- Story : S03.8
+
+## railing.check
+
+- En bref : entrée `{doc, railing_id?}` ; sortie `{findings, warnings}` comme `rules.check` (`finding-below-min` pour la hauteur, `finding-above-max` pour un vide, avec l'id de la règle) ; `rule_unverified` pour chaque règle non vérifiée utilisée
+- Story : S03.8
+
 # Domaine stair : Escaliers
 
 Escalier droit, quart tournant (gauche ou droite) ou demi-tour entre deux niveaux, enregistré sur
@@ -1262,6 +1462,18 @@ de l'art (`nature: "practice"`), non réglementaires pour une maison individuell
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S04.3
 
+# Domaine structure : Outils du métier Structure
+
+Aides des outils à la souris du métier Structure (S24.5) : reprise du contour d'une pièce fermée
+(Maj+clic des outils Plancher, Trémie et Faux plafond). Le contrôle d'un escalier en aperçu passe par
+`stair.create` et `stair.check` exécutés sur une copie du document, sans commande à part.
+
+## structure.room_outline
+
+- En bref : entrée `{doc, level_id, point: [x, y]}` ; sortie `{room_id, polygon: [[x, y]…]}`, anneau extérieur de la pièce fermée qui contient le point, tel que `room.list` le donne (face intérieure des murs et doublages), sans répéter le premier sommet ; lecture seule
+- Erreurs : `doc_not_found`, `level_not_found`, `structure_no_room` (aucune pièce fermée ne contient le point)
+- Story : S24.5
+
 # Domaine elec : Électricité
 
 Appareils électriques posés en plan (S08.1), un type par ligne de la légende française des
@@ -1303,7 +1515,8 @@ dessiné par le projet ; un bloc de plusieurs postes (`quantity` > 1) est un seu
 Liaisons de commande (S08.2) : une liaison relie une commande à un point qu'elle pilote. Les types
 compatibles sont dans `data/elec/links.json` : commandes = interrupteur, double allumage, à voyant,
 variateur, va-et-vient, permutateur, bouton-poussoir ; points commandés = points lumineux et prise
-commandée. Le montage d'un point se déduit de ses commandes : boutons-poussoirs = télérupteur
+commandée ; une commande de volet ne pilote que la sortie de câble d'un volet, qui n'accepte
+qu'elle. Le montage d'un point se déduit de ses commandes : boutons-poussoirs = télérupteur
 (`impulse`, sans mélange avec d'autres commandes), deux va-et-vient ou plus (permutateurs compris) =
 `two_way`, sinon `simple`. Les liaisons sont au niveau du projet (va-et-vient d'escalier entre deux
 niveaux) ; le plan dessine un trait courbe de la commande vers chaque point quand les deux sont sur
@@ -1319,7 +1532,14 @@ redonnés. Section, calibre et nombre de points maximal proposés viennent de la
 `fr.electrical.circuits` du référentiel (édition 2002/A3 avant le 2025-09-01, série 2024 ensuite),
 NON vérifiée (avertissement `rule_unverified`) ; sans valeur pour l'usage, il faut les donner. Seuls
 les points d'utilisation comptent (points lumineux, prises, sorties spécialisées), selon leur
-quantité ; une commande ne se rattache pas à un circuit pour être comptée. Le schéma unifilaire se
+quantité ; une commande ne se rattache pas à un circuit pour être comptée. Exception, le circuit de
+volets, qui compte un point par volet : la sortie de câble du volet, quel que soit le nombre de
+commandes qui lui sont reliées ; une commande sans liaison compte pour une sortie non reliée du
+circuit, ou à défaut pour un volet non dessiné. `points_uncertain` signale un compte qui repose sur
+des volets non dessinés (sauf une commande seule) : relier chaque commande à la sortie de câble de
+son volet le rend exact. Le schéma écrit « à confirmer » sous ce compte, et `overloaded` ne regarde
+que les volets sûrs (sorties dessinées ou reliées). Le
+schéma unifilaire se
 calcule à la lecture ; l'identifiant du tableau sert de vue (`view.render`, planches). Le plan
 écrit le numéro du circuit près de chaque appareil rattaché, précédé du rang du tableau quand le
 projet en a plusieurs (`2.C3`).
@@ -1329,6 +1549,7 @@ projet en a plusieurs (`2.C3`).
 - En bref : entrée `{doc, level_id, kind, point: [x, y], height?, suspension?, quantity?, wall_id?, rotation_deg?, device_id?}` ; `height` (appareil mural) en mm au-dessus du sol fini, par défaut celle du type ; `suspension` (appareil au plafond) en mm sous le plafond, 0 par défaut ; sortie `{device_id, room_id?, wall_id?, snap, suggested_wall_id?, suggested_point?, point, height, warnings}` ; `snap` = `attached` (collé, à moins de 200 mm ou mur imposé), `suggested` (libre, face proposée entre 200 et 500 mm) ou `free` ; `point` = point posé (sur la face du mur si accroché) ; `height` = hauteur posée (au plafond : plafond au point moins la suspension) ; `warnings` porte `elec_outside_room` si l'appareil n'est dans aucune pièce (il est posé quand même) ; inverse : `elec.restore`
 - Erreurs : `doc_not_found`, `level_not_found`, `wall_not_found` (mur imposé absent du niveau), `invalid_input` (type inconnu, hauteur négative, quantité nulle, `wall_id` ou `height` pour un appareil au plafond, `suspension` pour un appareil mural ou plus grande que la hauteur du plafond au point)
 - Story : S08.1
+- Interface (S24.8) : un outil `point` par type d'appareil de `data/elec/devices.json` (`outlet`, `switch`, `light`, puis `elec-<type>`) ; un clic à moins de 200 mm d'un mur passe ce `wall_id`, entre 200 et 500 mm l'aperçu montre l'accroche proposée en tireté ; une longueur tapée avant le clic donne `height` (mural) ou `suspension` (plafond)
 
 ## elec.update
 
@@ -1354,11 +1575,96 @@ projet en a plusieurs (`2.C3`).
 - Erreurs : `doc_not_found`
 - Story : S08.1, S08.2, S08.3, S23.5
 
+## hvac.place
+
+- En bref : entrée `{doc, type, host: {wall_id?, level_id?, surface?: wall|floor|ceiling}, position?: [x, y], elevation?, rotation_deg?, size?: [l, p, h], zone?: [[x, y]…], props?: {power_w?, airflow_m3h?, volume_l?}, equipment_id?}` ; 9 types : `radiator`, `underfloor_heating` (zone au sol : `zone`, sans `position`), `heat_pump_indoor`, `heat_pump_outdoor`, `boiler`, `water_tank`, `ventilation_unit`, `extract_vent`, `air_inlet` ; avec `wall_id`, l'équipement s'accroche à la face du mur la plus proche de `position`, regarde vers la pièce et suit le mur quand il bouge ; avec `level_id`, il se pose au sol ou au plafond (premier support du type qui n'est pas un mur, ou `surface`), ou au mur le plus proche avec `surface: wall` ; `elevation` = dessous au-dessus du sol fini, par défaut celle du type au mur, 0 au sol, calculée sous le plafond ; taille par défaut celle du catalogue `data/hvac/types.json` ; un plancher chauffant refuse `position` et `size` ; sa zone ne se croise pas et son dernier point ne répète pas le premier ; taille limitée à 20 m, coordonnées données à 20 000 km ; sortie `{equipment_id, room_id?, level_id, mount, wall_id?, point, elevation}` ; inverse : `hvac.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `wall_not_found`, `invalid_host` (support que le type n'admet pas : entrée d'air au sol ou au plafond, plancher chauffant au mur ; ou aucun mur sur le niveau), `invalid_input` (type inconnu, hôte vide, `position` absente, zone de moins de 3 points ou d'aire nulle, taille nulle, `elevation` au plafond, caractéristique que le type n'admet pas)
+- Story : S19.1
+
+## hvac.update
+
+- En bref : entrée `{doc, equipment_id, type?, host?, position?, elevation?, rotation_deg?, size?, zone?, props?}` ; repose l'équipement avec les mêmes règles que `hvac.place`, en gardant ce qui n'est pas donné (même mur ou même support, hauteur, taille si le type ne change pas) ; un nouveau type laisse tomber les caractéristiques qu'il n'admet pas ; `props` ne change que les caractéristiques données, `null` en efface une ; sans `host` ni `position`, un équipement mural garde sa place, et décroché de son mur il reste libre jusqu'à ce qu'un `host` soit donné ; un hôte sur un autre niveau y déplace l'équipement ; sortie comme `hvac.place` ; inverse : `hvac.restore`
+- Erreurs : `doc_not_found`, `equipment_not_found`, `level_not_found`, `wall_not_found`, `invalid_host`, `invalid_input`
+- Story : S19.1
+
+## hvac.delete
+
+- En bref : entrée `{doc, equipment_id}` ; sortie `{}` ; inverse : `hvac.restore`
+- Erreurs : `doc_not_found`, `equipment_not_found`
+- Story : S19.1
+
+## hvac.restore
+
+- En bref : entrée `{doc, levels: [{level_id, equipment}]}` ; remet les équipements de chauffage et de ventilation des niveaux tels quels ; annulation commune des commandes `hvac.*` et du suivi des murs
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S19.1
+
+## hvac.list
+
+- En bref : entrée `{doc, level_id?, room_id?, type?}` ; sortie `{equipment: [{equipment_id, level_id, type, mount, room_id?, wall_id?, point, rotation_deg, elevation, size, zone?, area_m2?, power_w?, airflow_m3h?, volume_l?}], types: [{type, mounts, size, wall_elevation, props, label}]}` ; équipements par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `room_id` = pièce qui contient l'équipement (devant sa face au mur, centre de la zone d'un plancher chauffant) ; `types` = catalogue des types proposés, avec leurs supports admis (le premier sert par défaut) et leurs caractéristiques
+- Erreurs : `doc_not_found`
+- Story : S19.1
+
+## thermal.report
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, side, room_id, other_room_id?, boundary, behind_wall_ids, from, to, area_mm2, layers: [{material_id?, thickness_mm, r_m2k_w?}], r_layers_m2k_w?, r_m2k_w?, u_w_m2k?, orientation_deg, thermal_data_missing}], windows: [{opening_id, wall_id?, roof_id?, kind?, level_id, room_id, area_mm2, boundary, orientation_deg, uw?, sw?, thermal_data_missing}], floors: [{kind, slab_id?, roof_id?, level_id, room_id, other_room_id?, boundary?, area_mm2, layers, r_layers_m2k_w?, r_m2k_w?, u_w_m2k?, thermal_data_missing}], rooms: [{room_id, level_id, heated}], warnings}` ; `floors` : planchers et toitures d'une pièce chauffée, `kind` parmi `low_floor` (sur local non chauffé ou sur vide), `ground_floor` (niveau le plus bas : sol ou vide sanitaire, sans U), `upper_floor` (sous combles ou local non chauffé), `flat_roof`, `roof` (toiture sans couches connues : donnée manquante) ; chaque mur est parcouru par pas de 100 mm : une portion est déperditive quand un côté est une pièce chauffée et l'autre l'extérieur (`exterior`) ou une pièce non chauffée (`unheated`) ; `side` = face côté chauffé ; couches de l'extérieur (face droite) vers l'intérieur, doublages compris ; R d'une couche = R fourni, sinon épaisseur / λ ; `r_m2k_w` = somme + résistances superficielles de `data/thermal/surface_resistances.json` (flux horizontal ; vers un local non chauffé, Rse = Rsi) ; `area_mm2` = longueur × hauteur du mur moins la part des baies dans la portion ; là où un autre mur touche celui-ci, la portion suit ce qui borde le mur juste à côté ; un mur accolé (parallèle à 30° près, à 300 mm au plus) est traversé : la paroi est découpée de face, chaque ligne garde les murs qui y sont pleins (`wall_id` le plus proche de la pièce, `behind_wall_ids` les autres), avec leurs couches et la lame d'air ; une menuiserie compte là où aucun mur plus froid ne la cache ; une fenêtre de toit au-dessus d'une pièce chauffée (au moins un tiers de sa surface) est listée avec `roof_id`, sans `wall_id` ni `kind`, et déduite de la toiture ; un plancher non saisi garde sa ligne, sans `slab_id` ni couches ; `orientation_deg` = azimut de la face froide depuis le nord (`site.north_deg`, nord en haut sinon), sens horaire ; `warnings` porte toujours `thermal_indicative` (ponts thermiques non comptés), `thermal_surface_unverified` tant que les résistances superficielles fournies ne sont pas vérifiées, `thermal_resistance_thickness` pour un matériau dont le R, donné sans épaisseur, sert à plusieurs épaisseurs, `thermal_room_open` pour une pièce que des démolitions ouvrent, ou déjà ouverte et dont les murs ne bordent plus 60 % du tour (extension effacée) : comptée comme l'extérieur, `thermal_room_unclosed` pour une autre pièce, chauffée ou non, déjà ouverte dans le dessin, ou d'un niveau importé sans murs (comptée avec son dernier contour), et `thermal_data_missing` pour une paroi dont une couche n'a ni λ ni R (mur sans type compris) et pour une menuiserie sans Uw. L'isolant d'un faux plafond n'est pas compté.
+- Erreurs : `doc_not_found`
+- Story : S19.3
+
+## thermal.check
+
+- En bref : entrée `{doc, postal_code?}` ; sortie `{zone, column, department, zone_rule_id, rule_ids, findings: [{rule_id, object_id, key, found, required}], warnings, data_missing, not_checked: [{object_id, reason}], lines: [{object_id, room_id, state, rule_id?, gaps: [{key, found, required}], reasons}]}` ; `lines` donne un état par ligne de `thermal.report`, dans son ordre (murs, planchers, menuiseries) : `gap`, `missing` (donnée manquante), `review` (voir `reasons`), `ok` (comparée et suffisante), `existing` (existante, non comparée) ou `no_rule` ; département tiré du code postal donné, sinon de l'adresse du chantier (`info.site_address` ; 20000-20199 : 2A, 20200 et plus : 2B), zone par `fr.thermal.climate_zone`, colonne d'exigences `h1`, `h2` ou `h3` (H3 au-dessus de l'altitude de la règle, d'après `site.ground_ngf` : `h2`). Seuls les éléments neufs de la phase projetée sont contrôlés : mur ou plancher neuf qui a une couche isolante, mur existant qui reçoit un doublage isolant neuf ou un mur isolé neuf accolé, ouverture neuve. Un isolant ajouté en changeant le type d'une paroi existante ne se voit pas : le dessiner en doublage neuf ou marquer la paroi neuve (`phase.set`). R des couches (sans arrondi ni résistances superficielles ; `found` est arrondi vers le bas) sous le minimum de `fr.thermal.opaque_min_r` : `wall_r` (mur vers l'extérieur ou un local non chauffé), `low_floor_r` (plancher bas), `attic_floor_r` (combles), `flat_roof_r` (toiture-terrasse). Menuiseries (`fr.thermal.glazing`) : `window_uw` (fenêtre de plus de la petite surface, ou porte-fenêtre, au-dessus de `window_uw_max`), `door_ud` (entrée d'une maison individuelle au-dessus de `entrance_door_ud_max` : porte d'une pièce Entrée ; Ud donné comme `uw` par `opening.set_thermal`), `window_sw` (baie à volet dont Sw, protection déployée, dépasse `mobile_protection_sw_max`). `data_missing` : éléments travaillés sans λ, R ou Uw, et toitures (leurs couches ne sont pas dans le modèle). `not_checked` : éléments laissés à l'examen, `reason` parmi `small_window` (la règle vise Ug), `area_at_threshold`, `altitude_at_threshold`, `ground_floor` (terre-plein ou vide sanitaire), `upper_floor` (local non chauffé autre que des combles), `solar_protection` (volet sans Sw), `roof_window` (la règle fournie ne dit pas si elle vise les fenêtres de toit), `unheated_side` (menuiserie vers un local non chauffé), `door` (autre porte extérieure, ou porte d'un immeuble), `no_insulation` (mur ou plancher neuf sans couche isolante : la règle vise les travaux d'isolation), `professional_sw` (Sw d'une baie d'un lot professionnel). `warnings` porte `rule_unverified` par règle appliquée non vérifiée, `existing_building_only` pour un projet au profil neuf, `thermal_altitude_unknown` en H3 sans altitude (exigences de basse altitude appliquées), `thermal_existing_insulation` (parois existantes isolées, sous le minimum ou de résistance inconnue, non contrôlées, `count`), `rule_missing_for_country` quand le pays n'a pas la règle des parois ou des menuiseries, et reprend de `thermal.report` `thermal_room_open`, `thermal_room_unclosed` et `thermal_resistance_thickness` : « aucun écart » ne vaut que sans eux. Lecture seule.
+- Erreurs : `doc_not_found`, `climate_zone_unknown` (`postal_code` donné, sinon adresse du chantier : pas d'adresse de chantier, adresse d'un autre pays que le projet, ou code postal hors métropole), `rule_missing_for_country` (pays ou date sans table des zones)
+- Story : S19.4
+
+## thermal.restore
+
+- En bref : entrée `{doc, thermal}` ; remet les données thermiques du projet telles quelles ; annulation commune de `material.set_thermal`, `opening.set_thermal` et `room.set_heated`
+- Erreurs : `doc_not_found`
+- Story : S19.3
+
+## material.set_thermal
+
+- En bref : entrée `{doc, material_id, lambda_w_mk?, r_m2k_w?, r_thickness_mm?}` ; enregistre la conductivité λ (W/(m·K)) ou la résistance fournie R (m²·K/W, qui prime) d'un matériau de la bibliothèque ou du projet, dans `thermal.materials` ; avec `r_thickness_mm`, R ne vaut que pour une couche de cette épaisseur, une autre prend λ ; une valeur absente reste, `null` l'efface ; sortie `{material_id}` ; inverse : `thermal.restore`
+- Erreurs : `doc_not_found`, `invalid_input` (matériau inconnu, λ hors de 0,001 à 500 ou de plus de 1 pour un isolant, R hors de 0,001 à 100, épaisseur nulle ou négative)
+- Story : S19.3
+
+## opening.set_thermal
+
+- En bref : entrée `{doc, opening_ids, uw?, sw?}` ; enregistre Uw (W/(m²·K)) et Sw (0 à 1) des ouvertures et fenêtres de toit données, dans `thermal.openings` ; une valeur absente reste, `null` l'efface ; Sw d'une fenêtre avec volet ou store : valeur protection déployée ; sortie `{}` ; inverse : `thermal.restore`
+- Erreurs : `doc_not_found`, `opening_not_found`, `invalid_input` (liste vide, Uw hors de 0,05 à 20, Sw hors de 0..1)
+- Story : S19.3
+
+## room.set_heated
+
+- En bref : entrée `{doc, room_ids, heated}` ; enregistre l'état chauffé des pièces dans `thermal.heated_rooms` ; une pièce sans état donné est chauffée, sauf usage garage, cave, combles ou véranda ou, sans usage, dans un niveau de cave, de sous-sol ou de combles ; une pièce coupée en deux garde son état (donné, ou par son usage) ; sortie `{}` ; inverse : `thermal.restore`
+- Erreurs : `doc_not_found`, `room_not_found`, `invalid_input`
+- Story : S19.3
+
+## ventilation.check
+
+- En bref : entrée `{doc, lot_id?}` ; sortie `{rule_ids, findings: [{rule_id, room_id, key, found, required, opening_id?}], warnings, dwellings: [{lot_id?, main_rooms}], rooms: [{room_id, required_m3h?, provided_m3h?, ok, rule_id}]}` ; logement = le lot donné, sinon chaque lot de type logement qui a des pièces, contrôlé à part, sinon les pièces hors lot ; pièces principales = séjour, salle à manger, chambre, bureau ; pièces humides = cuisine, salle de bains, salle d'eau, WC ; bouches d'extraction (`extract_vent`) et entrées d'air (`air_inlet`) rattachées à la pièce où elles sont posées (S19.1). Écarts (`key`) : `extract_missing` (pièce humide sans bouche ; dans un logement d'une pièce principale, une salle de bains contiguë à un WC dont la bouche extrait 15 m³/h passe) et `air_inlet_missing` (pièce principale sans entrée d'air), règle `fr.ventilation.principles` ; `extract_rate` (somme des débits des bouches sous le débit de `fr.ventilation.extract_rates` pour le nombre de pièces principales, 1 à 5 et plus ; `bathroom_*` va à une salle de bains, sinon à la salle d'eau qui extrait le plus, `other_wet_room_*` aux autres ; WC multiples à partir de `multiple_wc_from`, cuvette posée dans une salle d'eau comprise) et `extract_rate_unknown` (bouche sans débit, `found` nul) ; `air_transfer_missing` (porte entre deux pièces du logement, dont une humide ou principale, sans détalonnage ni grille, `room_id` = pièce humide si elle en touche une ; une ouverture libre laisse passer l'air, une porte vers un garage, une cave, des combles ou une véranda reste étanche). État projeté : une porte démolie ou une pièce effacée ne compte pas. « Aucun écart » ne vaut que sans avertissement : `ventilation_usage_undefined` (pièces sans usage), `ventilation_no_main_room`, `ventilation_no_kitchen`, `ventilation_open_bedroom` (séjour sans chambre : ouvert sur une chambre, il compterait pour deux pièces), `ventilation_rooms_without_lot`, `ventilation_no_dwelling` (toutes les pièces sont dans des lots d'un autre type), `ventilation_room_open` (pièce ouverte, non contrôlée), `thermal_room_unclosed` (contrôlée avec son dernier contour), `rule_missing_for_country` (rien n'est contrôlé sans règle pour le pays), `rule_unverified` par règle appliquée non vérifiée. Lecture seule.
+- Erreurs : `doc_not_found`, `lot_not_found`
+- Story : S19.2
+
+## opening.set_air_transfer
+
+- En bref : entrée `{doc, opening_ids, undercut_mm?, grille?}` ; enregistre le passage de transit d'air de portes dans `ventilation.doors` : détalonnage en mm (200 au plus ; 0 ou `null` le retire) et grille de transfert ; une valeur absente reste ; sortie `{}` ; inverse : `ventilation.restore`
+- Erreurs : `doc_not_found`, `opening_not_found`, `invalid_input` (liste vide, détalonnage négatif ou de plus de 200 mm, fenêtre ou ouverture libre)
+- Story : S19.2
+
+## ventilation.restore
+
+- En bref : entrée `{doc, ventilation}` ; remet les données de ventilation du projet telles quelles ; annulation de `opening.set_air_transfer`
+- Erreurs : `doc_not_found`
+- Story : S19.2
+
 ## elec.link
 
 - En bref : entrée `{doc, control_id, target_ids, link_ids?}` ; relie la commande à chaque point ; une paire déjà reliée reprend sa liaison ; sortie `{link_ids, assembly}` ; `assembly` = montage des points (`simple`, `two_way` ou `impulse`, le plus complet s'ils diffèrent) ; tout ou rien : une cible refusée n'en relie aucune ; inverse : `elec.link_restore`
-- Erreurs : `doc_not_found`, `device_not_found`, `elec_link_incompatible` (l'appareil ne commande pas, la cible n'est pas commandable, ou bouton-poussoir mêlé à d'autres commandes sur un même point), `invalid_input`
+- Erreurs : `doc_not_found`, `device_not_found`, `elec_link_incompatible` (l'appareil ne commande pas, la cible n'est pas commandable, bouton-poussoir mêlé à d'autres commandes sur un même point, ou commande de volet vers autre chose qu'une sortie de câble), `invalid_input`
 - Story : S08.2
+- Interface (S24.8) : outil Liaison `elec-link` (raccourci L) : la commande cliquée, puis ses points, Entrée appelle `elec.link` une fois ; refusée, la commande reste choisie ; les liaisons du niveau sont tracées en arcs tant que l'outil est actif
 
 ## elec.unlink
 
@@ -1416,8 +1722,8 @@ projet en a plusieurs (`2.C3`).
 
 ## elec.panel.diagram
 
-- En bref : entrée `{doc, panel_id}` ; sortie `{view_id, paper_mm: [largeur, hauteur], diagram: {lines: [{a, b, object_id?}], texts: [{at, text, height_mm}], bbox}}` ; schéma unifilaire en mm papier (y vers le haut) : arrivée, rail, un groupe par différentiel puis les circuits sans différentiel, puis les autres équipements ; par circuit : disjoncteur, numéro, calibre, section, usage (ou libellé), points sur maximum ; `object_id` = équipement ou circuit dessiné ; `view_id` = identifiant du tableau, à passer à `view.render` ou à une planche
-- Erreurs : `doc_not_found`, `panel_not_found`
+- En bref : entrée `{doc, panel_id, width_mm?}` ; sortie `{view_id, paper_mm: [largeur, hauteur], diagram: {lines: [{a, b, object_id?}], texts: [{at, text, height_mm}], bbox}}` ; schéma unifilaire en mm papier (y vers le haut) : arrivée, rail, un groupe par différentiel puis les circuits sans différentiel, puis les autres équipements ; `width_mm` = largeur du schéma (400 par défaut, le cadre d'une A3 ; une fenêtre de feuille impose la sienne si le schéma n'y tient pas) ; au-delà, la suite passe à la rangée suivante, reliée à gauche ; par circuit : disjoncteur, numéro, calibre, section, usage (ou libellé), points sur maximum ; `object_id` = équipement ou circuit dessiné ; `view_id` = identifiant du tableau, à passer à `view.render` ou à une planche
+- Erreurs : `doc_not_found`, `panel_not_found`, `invalid_input` (largeur nulle ou négative)
 - Story : S08.3
 
 ## elec.circuit.create
@@ -1452,15 +1758,48 @@ projet en a plusieurs (`2.C3`).
 
 ## elec.circuit.list
 
-- En bref : entrée `{doc, panel_id?}` ; sortie `{circuits: [{circuit_id, panel_id, number, usage, section_mm2, breaker_a, rcd_id?, label?, devices, points, max_points?, overloaded}], unassigned, warnings}` ; `points` = points d'utilisation rattachés (quantité comprise) ; `overloaded` = plus de points que le maximum de la règle pour l'usage et la section ; `unassigned` = points d'utilisation sans circuit ; `warnings` porte `rule_unverified`, ou `rule_missing_for_country` sans règle pour le pays
+- En bref : entrée `{doc, panel_id?}` ; sortie `{circuits: [{circuit_id, panel_id, number, usage, section_mm2, breaker_a, rcd_id?, label?, devices, points, max_points?, overloaded, points_uncertain?}], unassigned, warnings}` ; `points` = points d'utilisation rattachés (quantité comprise) ; `overloaded` = plus de points que le maximum de la règle pour l'usage et la section ; `unassigned` = points d'utilisation sans circuit ; `warnings` porte `rule_unverified`, ou `rule_missing_for_country` sans règle pour le pays
 - Erreurs : `doc_not_found`, `panel_not_found`
 - Story : S08.3
+
+## elec.route.list
+
+- En bref : entrée `{doc, panel_id?, circuit_id?}` ; sortie `{indicative: true, routes: [{family, panel_id, circuit_id?, device_id?, points: [[x, y, z]…], length_mm}], total_mm}` ; `family` parmi `supply` (arrivée), `lighting`, `sockets`, `special`, `control` (commande vers son point lumineux), `network` (communication) ; `z` = altitude absolue en mm
+- Tracé de principe calculé à la lecture : du raccordement électrique du terrain (`site.feature.place`) au tableau, puis du tableau au plafond du niveau de chaque appareil, le long des axes du mur du tableau, et à la verticale de l'appareil. Le parcours évite les trémies et le dehors quand un détour à angle droit le permet. Une commande liée (`elec.link`) rejoint son point lumineux ; une commande de volet déjà sur le circuit de son volet n'ajoute rien ; RJ45 et télévision partent du coffret de communication, à défaut du tableau. Sans raccordement, pas de tracé d'arrivée. Ni structure, ni regroupements : il ne remplace pas l'étude d'un électricien
+- Erreurs : `doc_not_found`, `panel_not_found`, `circuit_not_found`
+- Story : S08.7
 
 ## elec.bom
 
 - En bref : entrée `{doc, group_by?: "room"|"circuit"|"project", cable_factor?}` (défaut `project`, 1,3) ; lecture seule ; sortie `{devices: [{type, range?, qty, group?: {room_id?, circuit_id?, circuit_number?}, device_ids}], protections: [{kind, rating_a?, rcd_type?, sensitivity_ma?, qty}], cables: [{section_mm2, length_mm}], circuit_cables: [{circuit_id, panel_id, number, section_mm2, length_mm}], cable_factor}` ; `qty` compte les postes (un bloc de N prises compte N) ; `protections` = disjoncteurs des circuits par calibre et équipements des tableaux (`rcd` par type, sensibilité et calibre) ; câble d'un circuit = chaînage tableau puis appareils dans l'ordre du circuit, distance de Manhattan en plan plus l'écart d'altitude des niveaux, majorée de `cable_factor`, arrondie au mm ; `range` (gamme) absente tant que le modèle n'en porte pas
 - Erreurs : `doc_not_found`, `invalid_input` (`cable_factor` inférieur à 1)
 - Story : S08.5
+
+## elec.check
+
+- En bref : entrée `{doc, level_id?}` ; lecture seule, projet dans son état projeté ; sortie `{checked, edition, date, rule_ids, findings: [{rule_id, key, severity, found, required, name, message_key, level_id?, room_id?, circuit_id?, device_id?, panel_id?, lot_id?, object_ids}], warnings}` ; règles `<pays>.electrical.rooms`, `.dedicated`, `.circuits`, `.installation` dans la version en vigueur à la date de référence du projet ; `checked` = un appareil ou un tableau est dessiné ; `edition` = version de la source des règles par pièce ; `name` = pièce, circuit, tableau ou logement visé
+- Clés par pièce : `sockets`, `worktop_sockets` (prises de cuisine dont l'axe est entre 1 000 et 1 800 mm), `lights`, `controls` (une commande posée ailleurs compte si elle est liée à un point lumineux de la pièce) ; par appareil : `dedicated_circuit` (une prise 32 A dans une cuisine compte comme point de cuisson) ; par cuisine : `kitchen_circuit` (prises sur un circuit « Prises plan de travail » réservé à la cuisine, contrôlé dès qu'une prise est rattachée ; dans un séjour ouvert, prises au-dessus du plan de travail et prises au-delà du minimum du séjour, en `warning`) ; par circuit : `points_per_circuit`, `section`, `breaker`, `rcd_type` ; par différentiel de 30 mA au plus : `circuits_per_rcd` ; par logement qui a un tableau (lot d'habitation, ou projet entier sans lots) : `cooking_circuits`, `appliance_circuits`, `rcd_count`, `lighting_circuits`
+- Séjour où des meubles de cuisine sont posés : surface diminuée de celle que la règle déduit, et prises de la cuisine ajoutées. Salle à manger comparée à la formule du séjour, en `warning`. Pièce d'un appareil mural cherchée devant le doublage de son mur. Blocs de prises comptés selon l'édition
+- `severity` : `warning` quand la règle demande une vérification sur place ou de la clause, `error` sinon ; rien de dessiné (ni appareil ni tableau) : un seul `not_drawn`, `advice`
+- Conseils (`advice`) sur ce qui échappe au contrôle : `usage_undefined` (pièce sans usage, seul le minimum commun est exigé), `panel_not_drawn` (logement équipé sans tableau), `unassigned_points` (points d'utilisation sur aucun circuit, `found` rattachés sur `required`), `shutter_points` (compte incertain d'un circuit de volets, `points_uncertain` de `elec.circuit.list`) ; si ce compte incertain dépasse le maximum, `shutter_points_max` en `warning`
+- `warnings` : `rule_unverified` par règle non vérifiée, `rule_missing_for_country` par règle absente, `edition_to_determine` quand le projet n'a pas de date de référence (l'édition suit sa date de création)
+- Limites : volumes de la salle d'eau, prise de la hotte et prises de communication non contrôlés ; ne remplace pas l'avis d'un électricien
+- Reprise par `checks.run` et le panneau Conformité
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S08.4
+
+## elec.autoplace
+
+- En bref : entrée `{doc, room_ids?, kinds?: ["socket"|"light"|"switch"]}` (défaut : toutes les pièces, toutes les sortes) ; pose ce qui manque pour atteindre les minimums que contrôle `elec.check` ; sortie `{placed: [{device_id, room_id, type}], warnings}`
+- Les appareils existants sont comptés, jamais déplacés ; le projet est lu dans son état projeté (rien sur un mur démoli)
+- Prises : réparties le long des murs de la pièce, à 200 mm au moins d'un angle, hors baies, hors débattement des portes et hors des meubles, objets et appareils posés contre le mur à la hauteur de la prise, 500 mm entre appareils (200 mm si la place manque) ; en cuisine, celles du plan de travail d'abord, à 1 100 mm du sol, au-dessus des meubles bas (les autres aussi quand les meubles prennent le bas des murs) ; en salle d'eau, le plus loin possible des objets posés (les volumes ne sont pas contrôlés)
+- Point lumineux : au plafond, au milieu de la pièce
+- Commandes : à 150 mm de chaque porte, côté poignée ; dans une circulation, une commande sert les portes à moins de 2 m ; deux commandes : va-et-vient, au-delà : permutateurs. Elles ne sont pas reliées aux lampes : `elec.link`
+- Avertissements : `insufficient_wall_space` (`room_id`, `room`), `room_usage_undefined` (`rooms`, pièces limitées au minimum commun), `bathroom_zones_unchecked` (`rooms`, salles d'eau qui reçoivent un appareil), `rule_unverified`, `rule_missing_for_country`
+- `device_ids` : identifiants imposés à l'enregistrement, pour un rejeu exact ; refusés s'ils sont répétés ou déjà pris ; annulation en une étape
+- Pour montrer la pose avant de la faire : `proposal.create` avec `elec.autoplace` pour étape ; c'est ce que fait le bouton « Compléter l'électricité »
+- Erreurs : `doc_not_found`, `room_not_found` (`/room_ids/i`), `invalid_input` (`/device_ids/i`)
+- Story : S08.6
 
 # Domaine object : Objets
 
@@ -1599,6 +1938,7 @@ entre de plus de 1 mm dans un mur est posé quand même, avec l'avertissement
 - En bref : entrée `{doc, level_id, kind, point: [x, y], rotation_deg?, width?, depth?, height?, wall_id?, fixture_id?}` ; dimensions en mm, par défaut celles du type ; sortie `{fixture_id, item_id, point, rotation_deg, size, room_id?, wall_id?, connections: [{kind, point, height}], warnings}` ; inverse : `object.restore`
 - Erreurs : `doc_not_found`, `level_not_found`, `wall_not_found`, `invalid_input` (type inconnu, dimension nulle)
 - Story : S09.1
+- Interface (S24.9) : un outil `point` par type de `data/plumbing/fixtures.json` (`sink`, `wc`, `shower`, puis `plumb-<type>`) ; l'aperçu montre l'emprise de l'appareil, R la tourne de 90° (`rotation_deg`) ; un clic près d'un mur passe ce `wall_id`, dos au mur
 
 ## plumb.fixture.update
 
@@ -1649,6 +1989,7 @@ du niveau, ou du niveau au-dessus).
 - En bref : entrée `{doc, level_id, network, points: [[x, y, z]…], diameter_mm?, material?, pipe_id?}` ; au moins deux points distincts ; une évacuation sans diamètre reçoit le minimum du référentiel pour les appareils en amont ; sortie `{pipe_id, points, connected_to: [fixture_id], diameter_mm?, slope_pct?: [pente|null], crossings?: [{segment, kind: "wall"|"floor", element_id?, point}], warnings?}` ; inverse : `plumb.pipe.restore`
 - Erreurs : `doc_not_found`, `level_not_found`, `invalid_input`
 - Story : S09.2
+- Interface (S24.9) : outil Réseau `plumb-network` (raccourci E, polyligne) : réseau, diamètre (en mm), pente et hauteur de départ dans la barre ; la pente et la hauteur, réglages de l'outil seul, donnent le `z` de chaque point ; le curseur s'accroche aux raccords des sanitaires à moins de 100 mm et en prend la hauteur ; Entrée appelle la commande une fois ; les défauts de `plumb.check` sont tracés sur le plan
 
 ## plumb.pipe.update
 
@@ -1712,7 +2053,7 @@ façades générés.
 
 ## kitchen.cabinet.update
 
-- En bref : entrée `{doc, cabinet_id, kind?, width_mm?, height?, depth?, elevation?, fronts?, wall_id?, side?, offset?, point?, rotation_deg?}` ; un nouveau type sans `fronts` prend les façades du type ; une nouvelle position se pose comme avec `kitchen.cabinet.place` ; sortie comme `kitchen.cabinet.place` ; inverse : `kitchen.restore`
+- En bref : entrée `{doc, cabinet_id, kind?, width_mm?, height?, depth?, elevation?, fronts?, wall_id?, side?, offset?, point?, rotation_deg?}` ; un nouveau type sans `fronts` prend les façades du type ; une nouvelle position se pose comme avec `kitchen.cabinet.place` ; découpes et appareils suivent leur meuble ; sortie comme `kitchen.cabinet.place` ; inverse : `kitchen.restore`
 - Erreurs : `doc_not_found`, `cabinet_not_found`, `wall_not_found`, `invalid_input`
 - Story : S10.1
 
@@ -1756,9 +2097,10 @@ règle réglementaire. Plan : contour et découpes (catégorie `worktop`, cuve d
 plaque), joints en tireté (`worktop_joint`), crédence ; 3D : dalle percée posée sur les meubles,
 crédence du dessus du plan à sa hauteur.
 
-Avertissements des plans : `{code, worktop_id, cutout_id?, distance?, min?, length?, max_length?}`
-avec `code` = `worktop_too_long`, `cutout_too_close_to_edge` (découpe plus près du bord que le
-minimum) ou `cutout_outside_worktop` (découpe sortie du plan après un changement de meubles).
+Avertissements des plans : `{code, worktop_id, cutout_id?, distance?, min?, length?, max_length?,
+width?, depth?, usual_width?, usual_depth?}` avec `code` = `worktop_too_long`, `cutout_too_close_to_edge` (découpe plus près du bord que le
+minimum), `cutout_outside_worktop` (découpe sortie du plan après un changement de meubles) ou, à la
+pose seulement, `cutout_reduced` (découpe plus petite que sa taille courante, faute de place).
 
 ## kitchen.worktop.create
 
@@ -1787,9 +2129,9 @@ minimum) ou `cutout_outside_worktop` (découpe sortie du plan après un changeme
 
 ## kitchen.cutout.add
 
-- En bref : entrée `{doc, worktop_id, kind: "sink"|"hob"|"other", center: [x, y], width, depth, rotation_deg?, cutout_id?}` ; `width` le long du plan, `depth` en travers ; orientation par défaut celle du meuble sous le centre ; sortie `{cutout_id, polygon, warnings}` ; `warnings` = `cutout_too_close_to_edge` (`distance`, `min`) ; inverse : `kitchen.worktop.restore`
-- Erreurs : `doc_not_found`, `worktop_not_found`, `cutout_outside_worktop`, `invalid_input`
-- Bureau : outil « Découpe », un clic sur le plan de travail pose la découpe (taille dans la barre de commande)
+- En bref : entrée `{doc, worktop_id, kind: "sink"|"hob"|"other", center: [x, y], width?, depth?, rotation_deg?, cutout_id?}` ; `width` le long du plan, `depth` en travers ; une mesure absente prend la valeur du type (évier 780 × 480, plaque 560 × 490, autre 500 × 400), réduite de moitié au plus pour tenir dans le plan à la distance minimale du bord et à 20 mm des autres découpes ; orientation par défaut celle du meuble sous le centre ; sortie `{cutout_id, width, depth, polygon, warnings}` ; `warnings` = `cutout_too_close_to_edge` (`distance`, `min`), `cutout_reduced` (`width`, `depth`, `usual_width`, `usual_depth`) ; inverse : `kitchen.worktop.restore`
+- Erreurs : `doc_not_found`, `worktop_not_found`, `cutout_outside_worktop`, `cutout_overlap` (une autre découpe est au même endroit), `invalid_input`
+- Bureau : outil « Découpe », un clic sur le plan de travail pose la découpe, à la largeur disponible ou à la taille tapée dans la barre de commande
 - Story : S10.2
 
 ## kitchen.cutout.delete
@@ -1823,8 +2165,9 @@ repère du type (hotte en tireté) ; 3D : pavé, façade seule pour un appareil 
 
 ## kitchen.appliance.place
 
-- En bref : entrée `{doc, kind, host_cabinet_id? | worktop_id? | level_id?, point?, rotation_deg?, width?, depth?, height?, elevation?, appliance_id?, cutout_id?}` ; un seul hôte : meuble (encastrement), plan de travail (`point` = centre, sinon au-dessus du meuble sous évier ou du premier meuble où la découpe tient) ou niveau (pose libre, `point` obligatoire) ; sortie `{appliance_id, cutout_id?, point, rotation_deg, elevation, warnings}` ; `warnings` = avertissements de la découpe ; inverse : `kitchen.appliance.restore`
-- Erreurs : `doc_not_found`, `level_not_found`, `cabinet_not_found`, `worktop_not_found`, `host_too_small` (meuble plus étroit que l'appareil, ou fileur), `cutout_outside_worktop`, `invalid_input`
+- En bref : entrée `{doc, kind, host_cabinet_id? | worktop_id? | level_id?, point?, attach?, rotation_deg?, width?, depth?, height?, elevation?, appliance_id?, cutout_id?}` ; un seul hôte : meuble (encastrement), plan de travail (`point` = centre, sinon au-dessus du meuble sous évier ou du premier meuble où la découpe tient) ou niveau (pose libre, `point` obligatoire) ; `attach: true` avec `level_id` et `point` cherche l'hôte à cet endroit : plan de travail pour une plaque ou un évier (centré sur le meuble visé, réduit à la largeur du meuble et à la place libre), meuble qui convient et encore libre pour les autres (four : meuble bas ou colonne ; lave-vaisselle : meuble bas ; réfrigérateur : colonne ; micro-ondes : tout meuble), sinon mur proche ; sortie `{appliance_id, cutout_id?, point, rotation_deg, elevation, warnings}` ; `warnings` = avertissements de la découpe, dont `cutout_reduced` (une plaque de 600 au bout d'un plan peut passer à 536) ; inverse : `kitchen.appliance.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `cabinet_not_found`, `worktop_not_found`, `host_too_small` (meuble plus étroit que l'appareil, ou fileur), `worktop_required` (`attach` : pas de plan de travail sous le point), `host_unsuitable` (`attach` : le meuble visé ne reçoit pas cet appareil), `host_occupied` (`attach` : il en contient déjà un ; une colonne en empile de différents), `cutout_outside_worktop`, `cutout_overlap`, `invalid_input`
+- Interface : outil « Électroménager », type choisi dans la barre de commande, un clic pose (`attach: true`)
 - Story : S10.3
 
 ## kitchen.appliance.delete
@@ -1847,13 +2190,13 @@ repère du type (hotte en tireté) ; 3D : pavé, façade seule pour un appareil 
 
 ## kitchen.elevations
 
-- En bref : entrée `{doc, level_id, ids?}` ; crée une élévation intérieure (S06.3) par mur et côté portant des meubles de cuisine accrochés, nommée « Élévation cuisine n », avec la cotation automatique (S07.1) ; une élévation déjà présente pour ce mur et ce côté est gardée ; sortie `{view_ids, created}` ; annulation : élévations et cotations d'avant. Toute élévation intérieure dessine la cuisine posée contre le mur regardé (meubles, plans de travail, crédences, appareils) et y reporte les prises, sorties de câble et raccordements d'eau, par-dessus les meubles ; sa cotation ajoute les largeurs de modules (`module_widths`, sous le sol pour la rangée basse et les colonnes, au-dessus des meubles hauts), les hauteurs du plan de travail, de la crédence et des meubles hauts (`fitting_heights`) et la hauteur de chaque point de service depuis le sol (`service_height`). Calculés à la lecture : ils suivent chaque déplacement.
+- En bref : entrée `{doc, level_id, ids?}` ; crée une élévation intérieure (S06.3) par mur et côté portant des meubles de cuisine accrochés, et par pièce si ce mur en borde plusieurs qui en ont (`room_id` de l'élévation), nommée « Élévation cuisine n », avec la cotation automatique (S07.1) ; une élévation qui montre déjà cette pièce sur ce mur est gardée, une élévation dont la pièce a disparu prend celle d'un mur resté sans élévation ; sortie `{view_ids, created}` ; annulation : élévations et cotations d'avant. Toute élévation intérieure dessine la cuisine posée contre le mur regardé (meubles, plans de travail, crédences, appareils) et y reporte les prises, sorties de câble et raccordements d'eau, par-dessus les meubles ; sa cotation ajoute les largeurs de modules (`module_widths`, sous le sol pour la rangée basse et les colonnes, au-dessus des meubles hauts), les hauteurs du plan de travail, de la crédence et des meubles hauts (`fitting_heights`) et la hauteur de chaque point de service depuis le sol (`service_height`). Calculés à la lecture : ils suivent chaque déplacement.
 - Erreurs : `doc_not_found`, `level_not_found`, `invalid_input`
 - Story : S10.4
 
 ## kitchen.services.sync
 
-- En bref : entrée `{doc, level_id, create?, worktop_outlets?, ids?}` ; compare les besoins des appareils (`needs` de `data/kitchen/appliances.json`) aux appareils électriques (S08.1) et sanitaires (S09.1) du niveau à moins de `services.match_distance` (1000 mm) de l'appareil ; un point couvre un besoin (un bloc de n prises en couvre n) ; une prise commandée couvre un besoin de prise, une prise 32 A un besoin de plaque. Avec `create: true`, crée les points manquants : point électrique au dos de l'appareil, accroché au mur proche, à la hauteur du besoin (`elec.place`) ; appareil sanitaire du type demandé à la place et à la taille de l'appareil (`plumb.fixture.place`) ; et, avec `worktop_outlets: n`, des prises à `services.worktop_outlet_height` (1100 mm) réparties le long des bords des plans de travail contre les murs, jusqu'à n prises (les prises déjà au-dessus du plan comptent). Sortie `{missing: [{appliance_id, appliance_kind, need: {kind: "electrical", device, height}|{kind: "water", fixture}}], created, conflicts: [{kind: "behind_wall_cabinet"|"in_cutout", object_id, obstacle_id, cutout_id?}]}` : besoins restés sans point après la commande ; point derrière un meuble haut (dans son emprise et sa hauteur) ou dans une découpe (dans son rectangle, à `services.cutout_band` près de la hauteur du plan). Une seule entrée d'historique ; les appareils existants ne sont jamais modifiés. Le nombre réglementaire de prises est contrôlé par S08.4.
+- En bref : entrée `{doc, level_id, create?, worktop_outlets?, ids?}` ; compare les besoins des appareils (`needs` de `data/kitchen/appliances.json`) aux appareils électriques (S08.1) et sanitaires (S09.1) du niveau à moins de `services.match_distance` (1000 mm) de l'appareil ; un point couvre un besoin (un bloc de n prises en couvre n) ; une prise commandée couvre un besoin de prise, une prise 32 A un besoin de plaque. Avec `create: true`, crée les points manquants : point électrique au dos de l'appareil, accroché au mur proche, à la hauteur du besoin (`elec.place`) ; appareil sanitaire du type demandé à la place, à l'orientation et à la taille de l'appareil, accroché au mur de son dos (`plumb.fixture.place`) ; aucun mur pour un appareil en îlot ; et, avec `worktop_outlets: n`, des prises à `services.worktop_outlet_height` (1100 mm) réparties le long des bords des plans de travail contre les murs, jusqu'à n prises (les prises déjà au-dessus du plan comptent). Sortie `{missing: [{appliance_id, appliance_kind, need: {kind: "electrical", device, height}|{kind: "water", fixture}}], created, conflicts: [{kind: "behind_wall_cabinet"|"in_cutout", object_id, obstacle_id, cutout_id?}]}` : besoins restés sans point après la commande ; point derrière un meuble haut (dans son emprise et sa hauteur) ou dans une découpe (dans son rectangle, à `services.cutout_band` près de la hauteur du plan). Une seule entrée d'historique ; les appareils existants ne sont jamais modifiés. Le nombre réglementaire de prises est contrôlé par S08.4.
 - Erreurs : `doc_not_found`, `level_not_found`, `invalid_input` (`worktop_outlets` sans `create`)
 - Story : S10.4
 
@@ -1886,13 +2229,14 @@ sortie vectorielle (`elevation.drawing`) ; l'identifiant d'une élévation sert 
 
 ## elevation.create
 
-- En bref : entrée `{doc, kind: "facade"|"interior", direction?: "north"|"east"|"south"|"west"|degrés, all_facades?, wall_id?, side?: "left"|"right", depth?, name?, scale?}` ; sortie `{view_ids}` ; inverse : `elevation.restore`
-- Direction en degrés : azimut depuis le nord (axe `+y`), sens horaire ; `all_facades` crée les quatre façades selon les axes principaux des murs. Intérieure : le mur vu depuis son côté `side` (dans le sens du tracé), bornée par la pièce de ce côté.
+- En bref : entrée `{doc, kind: "facade"|"interior", direction?: "north"|"east"|"south"|"west"|degrés, all_facades?, wall_id?, side?: "left"|"right", room_id?, wall_offset?, depth?, name?, scale?}` ; sortie `{view_ids}` ; inverse : `elevation.restore`
+- Direction en degrés : azimut depuis le nord (axe `+y`), sens horaire ; `wall_id` à la place de `direction` : la façade regardée de dehors, du côté du mur sans pièce, sinon de celui d'où l'on croise un nombre pair de murs, sinon de `side` ; `all_facades` crée les quatre façades selon les axes principaux des murs. Intérieure : le mur vu depuis son côté `side` (dans le sens du tracé), bornée par la pièce de ce côté : `room_id` si le mur en borde plusieurs, à défaut celle devant laquelle tombe `wall_offset` (mm depuis le départ du mur, point cliqué par l'outil Élévation), à défaut celle du milieu du mur. Si la pièce choisie n'est plus devant le mur, celle du milieu est montrée, et une note sous le dessin le dit si le mur en borde plusieurs.
+- Façade : un mur et une direction ensemble, ou aucun des deux, ou `room_id` ou `wall_offset` : `invalid_input`.
 - Story : S06.3
 
 ## elevation.update
 
-- En bref : entrée `{doc, view_id, depth?: mm|null, name?, scale?}` ; sortie `{view_id}` ; inverse : `elevation.restore`
+- En bref : entrée `{doc, view_id, depth?: mm|null, name?, scale?, room_id?: pièce|null}` ; sortie `{view_id}` ; inverse : `elevation.restore`
 - Story : S06.3
 
 ## elevation.delete
@@ -1907,12 +2251,15 @@ sortie vectorielle (`elevation.drawing`) ; l'identifiant d'une élévation sert 
 
 ## elevation.list
 
-- En bref : entrée `{doc}` ; sortie `{elevations: [{id, name, kind, azimuth?, wall_id?, side?, depth?, scale}]}`
+- En bref : entrée `{doc}` ; sortie `{elevations: [{id, name, kind, azimuth?, wall_id?, side?, room_id?, depth?, scale}]}`
 - Story : S06.3
 
 ## elevation.drawing
 
 - En bref : entrée `{doc, view_id}` ; sortie `{view_id, name, scale, paper_mm: [largeur, hauteur], drawing: {lines: [{a, b, kind: "visible"|"cut"|"level", object_id?}], texts: [{at, text, height_mm}], bbox}}`
+- Murs alignés : pas de trait vertical entre deux faces d'un même plan qui portent le même matériau de parement ; le trait reste au décroché de hauteur, au changement de plan ou de matériau
+- Façade : altitude de chaque niveau, puis hauteurs d'égout et de faîtage de chaque toiture ; ce qui est sous le sol fini ne se dessine pas, sauf si une porte y est vue (tirets, sans couleur)
+- Au rendu (image, feuille, PDF, DXF), chaque surface de façade prend la couleur de son matériau, à défaut une couleur par famille : mur, toiture, vitrage, porte
 - Story : S06.3
 
 # Domaine section : Coupes
@@ -1999,8 +2346,8 @@ cartouche : S11.2.
 
 ## sheet.list
 
-- En bref : entrée `{doc}` ; sortie `{sheets: [{sheet_id, number, name, format, orientation, size_mm: [largeur, hauteur], margins_mm, frame_mm: [xmin, ymin, xmax, ymax], viewports: [{viewport_id, view_id, kind: "plan"|"elevation"|"section"|"missing", view_name?, rect_mm, scale?, scale_override?, center?, center_fixed, window?, clipped}]}]}`
-- `scale` : échelle effective ; `window` : partie du dessin visible dans le cadre ; `clipped` : le dessin déborde du cadre et y est rogné ; `missing` : l'élévation ou la coupe posée a été supprimée (cadre vide).
+- En bref : entrée `{doc}` ; sortie `{sheets: [{sheet_id, number, name, format, orientation, size_mm: [largeur, hauteur], margins_mm, frame_mm: [xmin, ymin, xmax, ymax], viewports: [{viewport_id, view_id, kind: "plan"|"elevation"|"section"|"missing", view_name?, rect_mm, scale?, scale_override?, center?, center_fixed, window?, clipped, hidden_names?}]}]}`
+- `scale` : échelle effective ; `window` : partie du dessin visible dans le cadre ; `clipped` : le dessin déborde du cadre et y est rogné ; `hidden_names` : noms de repères de coupe ou d'élévation trop grands pour le cadre, non dessinés ; `missing` : l'élévation ou la coupe posée a été supprimée (cadre vide).
 - Story : S11.1
 
 ## sheet.table.move
@@ -2020,20 +2367,22 @@ feuille. Échelles proposées 1:5, 1:10, 1:20, 1:50, 1:100, 1:200, 1:500, et tou
 libre ; sans échelle, celle de la vue. Sans centre réglé, la fenêtre centre l'emprise des objets du
 niveau de la vue (limitée à son cadrage enregistré), ou le dessin entier d'une élévation ou d'une
 coupe, recalculé quand le modèle change. Le dessin est rogné au cadre ; s'il déborde, l'avertissement
-`viewport_clipped` le signale. Le dessin d'une feuille utilise le style standard ; la vue 3D
+`viewport_clipped` le signale. Un nom de repère de coupe ou d'élévation trop grand pour la fenêtre
+n'est pas dessiné : l'avertissement `marker_name_hidden` donne son nom. Le dessin d'une feuille utilise le style standard ; la vue 3D
 arrivera avec S06.2.
 
 ## viewport.add
 
-- En bref : entrée `{doc, sheet_id, view_id, rect_mm: [x, y, largeur, hauteur], scale?: "1:50"|50, center?: [x, y], viewport_id?}` ; sortie `{viewport_id, warnings}` ; inverse : `sheet.restore`
+- En bref : entrée `{doc, sheet_id, view_id, rect_mm: [x, y, largeur, hauteur], scale?: "1:50"|50, center?: [x, y], networks?: ["electrical"|"plumbing"], viewport_id?}` ; sortie `{viewport_id, warnings}` ; inverse : `sheet.restore`
 - Cadre vide ou hors de la feuille : `invalid_input`.
-- La vue garde son style ; son nom et son échelle s'écrivent centrés en bas du cadre. Un plan de métier (`electricite`, `plomberie`, `toiture`) laisse de côté les repères de coupe et d'élévation.
+- `networks` (S08.7) : réseaux dessinés par-dessus la vue, le bâtiment en gris. Sur une coupe ou une élévation, `plumbing` ajoute les conduites et `electrical` le cheminement de principe (`elec.route.list`), à leur altitude ; sur un plan, `electrical` ajoute le cheminement du niveau. Une mention sous l'échelle nomme chaque réseau.
+- La vue garde son style ; son nom et son échelle s'écrivent centrés en bas du cadre. Un plan de métier (`electricite`, `plomberie`, `toiture`) laisse de côté les repères de coupe et d'élévation. Le style `toiture` écrit la pente de chaque pan, en degrés et en pourcentage, à côté d'une flèche dans le sens de l'écoulement.
 - Story : S11.1
 
 ## viewport.update
 
-- En bref : entrée `{doc, viewport_id, rect_mm?, scale?: "1:50"|50|null, center?: [x, y]|null}` ; sortie `{viewport_id, warnings}` ; inverse : `sheet.restore`
-- `null` rend l'échelle de la vue ou le centrage automatique.
+- En bref : entrée `{doc, viewport_id, rect_mm?, scale?: "1:50"|50|null, center?: [x, y]|null, networks?}` ; sortie `{viewport_id, warnings}` ; inverse : `sheet.restore`
+- `null` rend l'échelle de la vue ou le centrage automatique ; `networks` vide : aucun réseau.
 - Story : S11.1
 
 ## viewport.delete
@@ -2079,7 +2428,7 @@ ligne de rappel.
 
 ## dimension.anchor_at
 
-- En bref : entrée `{doc, view_id, point, tolerance_mm}` ; sortie `{anchor?: {object_id, ref}, point}` : accroche d'objet la plus proche du point dans la tolérance (extrémités, coins et milieu des murs ; bords et milieu des ouvertures), au point exact de l'objet ; au-delà, pas d'`anchor` et le point donné revient tel quel (point libre). Élévation : points libres seulement. L'interface convertit sa tolérance de 10 px écran en mm selon le zoom. Lecture seule
+- En bref : entrée `{doc, view_id, point, tolerance_mm, screen_filters?}` ; sortie `{anchor?: {object_id, ref}, point}` : accroche d'objet la plus proche du point dans la tolérance (extrémités, coins et milieu des murs ; bords et milieu des ouvertures), au point exact de l'objet ; au-delà, pas d'`anchor` et le point donné revient tel quel (point libre). `screen_filters: true` ignore les objets masqués à l'écran (S24.21). Élévation : points libres seulement. L'interface convertit sa tolérance de 10 px écran en mm selon le zoom. Lecture seule
 - Outils du métier Cotation (S24.10) : `dimension` (linéaire, Tab change l'orientation), `dimension-angular` (deux murs non parallèles), `dimension-radius` (trois points), `annotation-text` (champ de texte en place), `annotation-leader` (cible puis texte), `level-mark` ; geste `anchors`. Le décalage d'une cote posée à la souris est la distance du troisième clic, ramenée en mm papier à l'échelle de la vue
 - Story : S24.10
 
@@ -2093,6 +2442,8 @@ ligne de rappel.
 ## dimension.update
 
 - En bref : entrée `{doc, dimension_id, offset_mm?, override_text?: texte|null, orientation?}` ; sortie `{dimension_id}` ; inverse : `dimension.restore`
+- Une orientation qui mesurerait zéro est refusée (`dimension_empty`) : la cote ne se verrait plus
+- Calque des cotes verrouillé : poser, modifier, supprimer une cote ou un repère et régler la cotation automatique sont refusés (`layer_locked`) ; une cote part quand même avec le mur qu'elle mesure. De même, calque des textes verrouillé, pour les textes, repères fléchés et légendes
 - Story : S07.2
 
 ## dimension.delete
@@ -2134,13 +2485,21 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 ## view.plan.set
 
-- En bref : entrée `{doc, view_id, level_id?, cut_height?, style_id?, scale?: "1:50", grid?, viewport?: [largeur, hauteur]}` ; sortie `{view_id}` ; inverse : `view.plan.set` aux valeurs précédentes
-- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `style_not_found`, `invalid_scale`
-- Story : S06.1
+- En bref : entrée `{doc, view_id, level_id?, cut_height?, style_id?, scale?: "1:50", grid?, viewport?: [largeur, hauteur], roof_plan?}` ; sortie `{view_id, roof_plan}` ; inverse : `view.plan.set` aux valeurs précédentes
+- `roof_plan: true` (S24.23) remplace le niveau par le plan de toiture : tous les toits vus de dessus, du plus bas au plus haut, avec leurs pentes, sur les murs qu'ils couvrent en gris ; la vue se cadre sur les toits. Donner `level_id` ou `roof_plan: false` revient au niveau et à son cadrage. `level.list` ne change pas : la toiture n'est pas un niveau. `view.render` avec `level_id` ou `object_ids` rend le niveau, même dans ce plan
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `roof_not_found` (projet sans toiture), `style_not_found`, `invalid_scale`
+- Story : S06.1, S24.23
+
+## view.show_level
+
+- En bref : entrée `{doc, view_id, level_id?}` ; montre le niveau `level_id`, ou le plan de toiture (S24.23) sans `level_id` ; sortie `{view_id, roof_plan}` ; sans annulation : ni le projet, ni son historique, ni les opérations à rétablir ne changent
+- C'est la commande du choix de niveau de l'application ; `view.plan.set` règle le même niveau comme une opération annulable, avec le style, l'échelle et la hauteur de coupe
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `roof_not_found` (projet sans toiture)
+- Story : S24.6, S24.23
 
 ## view.get
 
-- En bref : entrée `{doc, view_id}` ; sortie `{view_id, level_id, cut_height, style_id, scale, grid, center, zoom, viewport, visible, grid_step}` ; sans niveau choisi, `level_id` est celui le plus proche de l'altitude 0 ; `visible` = emprise `[xmin, ymin, xmax, ymax]` à l'écran, `grid_step` = pas de grille en mm
+- En bref : entrée `{doc, view_id}` ; sortie `{view_id, level_id, cut_height, style_id, scale, grid, center, zoom, viewport, visible, grid_step, roof_plan}` ; dans le plan de toiture, `level_id` est le niveau que couvre le toit le plus haut ; sans niveau choisi, `level_id` est celui le plus proche de l'altitude 0 ; `visible` = emprise `[xmin, ymin, xmax, ymax]` à l'écran, `grid_step` = pas de grille en mm
 - Story : S06.1
 
 ## view.zoom
@@ -2155,15 +2514,15 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 ## view.fit
 
-- En bref : entrée `{doc, view_id, object_ids?}` ; cadre les objets donnés ou tout le niveau affiché, avec 5 % de marge ; niveau vide : cadre de 10 × 10 m autour de l'origine ; sortie `{view_id, bbox}`
+- En bref : entrée `{doc, view_id, object_ids?}` ; cadre les objets donnés (murs, pièces : S24.7 ; parcelle : S24.15 ; dalles et toitures : S24.20 ; repères de désordre : S24.19, ouvertures et fenêtres de toit : S24.20, avec 2 m autour) ou tout le niveau affiché, avec 5 % de marge ; niveau vide : la parcelle, sinon cadre de 10 × 10 m autour de l'origine ; sortie `{view_id, bbox}`
 - Erreurs : `doc_not_found`, `view_not_found`, `object_not_found`
 - Story : S06.1
 
 ## view.render
 
-- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view` peut être l'identifiant d'une élévation (S06.3) ou d'une coupe (S06.4) : dessin cadré en entier, sans grille ; `view` peut aussi être l'identifiant d'une feuille (S11.1) : toute la feuille au 1:1 en mm papier (`scale` `1:1`, `bbox` `[0, 0, largeur, hauteur]`), image aux proportions du papier, grand côté de 2048 pixels par défaut ; `view: "3d"` rend la vue 3D (S06.2) en perspective avec ombres, `scale: "perspective"`, depuis la caméra de la vue ou, avec `object_ids` ou `bbox`, cadrée automatiquement dessus ; `level_id` n'y montre que ce niveau ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
-- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_unavailable` (aucun adaptateur graphique, même logiciel)
-- Story : S02.4, S06.2 (vue `3d`)
+- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?, screen_filters?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view` peut être l'identifiant d'une élévation (S06.3) ou d'une coupe (S06.4) : dessin cadré en entier, sans grille ; `screen_filters: true` ne dessine que les métiers montrés à l'écran (S24.21), tous sinon ; `view` peut aussi être l'identifiant d'une feuille (S11.1) : toute la feuille au 1:1 en mm papier (`scale` `1:1`, `bbox` `[0, 0, largeur, hauteur]`), image aux proportions du papier, grand côté de 2048 pixels par défaut ; `view: "3d"` rend la vue 3D (S06.2) en perspective avec ombres, `scale: "perspective"`, depuis la caméra de la vue ou, avec `object_ids` ou `bbox`, cadrée automatiquement dessus ; `level_id` n'y montre que ce niveau ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU ; dans le navigateur, images 2D dessinées par le rendu logiciel du cœur (mêmes maillages, même échantillonnage), vue `3d` pas encore disponible (`render_unavailable`)
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_too_large` (navigateur, plus de 8192 pixels de côté), `render_unavailable` (aucun adaptateur graphique, même logiciel)
+- Story : S02.4, S06.2 (vue `3d`), S14.22 (navigateur)
 
 ## view.app
 
@@ -2173,7 +2532,7 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 ## view.plan.pick
 
-- En bref : entrée `{doc, view?: "plan"|view_id, level_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; sortie `{object_id?, category?, point}` : l'objet sous le pixel d'une image de `view.render` rendue avec les mêmes `view`, `level_id` et taille (même cadrage), à 4 pixels près, le plus récent dessiné en cas de recouvrement (un mur passe devant la pièce qu'il borde) ; `category` = catégorie dessinée (`wall`, `opening`, `room`…) ; `point` = point cliqué en mm ; rien hors des objets ; sans GPU ; enregistrée avec le rendu
+- En bref : entrée `{doc, view?: "plan"|view_id, level_id?, pixel: [x, y], viewport?: [largeur, hauteur], screen_filters?}` (1 024 × 768 par défaut, comme `view.render`) ; sortie `{object_id?, category?, point}` : l'objet sous le pixel d'une image de `view.render` rendue avec les mêmes `view`, `level_id`, `screen_filters` et taille (même cadrage), à 4 pixels près, le plus récent dessiné en cas de recouvrement (un mur passe devant la pièce qu'il borde) ; `category` = catégorie dessinée (`wall`, `opening`, `room`…) ; `point` = point cliqué en mm ; rien hors des objets ; sans GPU ; enregistrée avec le rendu
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `image_too_large`
 - Story : S02.8
 
@@ -2184,14 +2543,17 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 - SVG : tracés vectoriels en mm du projet, taille physique = étendue ÷ échelle (`scale` imposée ou celle de la vue ; elle fixe aussi la taille des annotations) ; un groupe nommé par catégorie (`walls`, `dimensions`, `labels`, `rooms`…, avec son nom traduit en `<title>`) ; textes en vrais textes (police DejaVu Sans déclarée), éditables ; calques de fond non repris
 - PNG : `width_px` et `height_px`, un seul : l'autre aux proportions du dessin, aucun : grand côté de 2048 pixels (3D : 16:9) ; 16 384 pixels de côté au plus, rendus par tuiles au-delà de la taille de texture du GPU ; fond blanc par défaut (ciel en 3D), `transparent` : canal alpha
 - Commande longue : servie en tâche aux clients MCP qui le demandent
-- Erreurs : `unsupported_view` (3D en SVG), `image_too_large` (chemin `/width_px` ou `/height_px`), `invalid_input` (`view_id` manquant), `view_not_found`, `level_not_found`, `invalid_scale`, `render_unavailable`, `io_error`
-- Story : S12.10
+- Navigateur (S14.22) : fichier écrit dans la mémoire de la page puis proposé au téléchargement ; PNG dessiné par le rendu logiciel, 8192 pixels de côté au plus ; PNG de la vue 3D pas encore disponible (`render_unavailable`)
+- Erreurs : `unsupported_view` (3D en SVG), `image_too_large` (chemin `/width_px` ou `/height_px`), `render_too_large` (navigateur, plus de 8192 pixels de côté, chemin `/width_px`), `invalid_input` (`view_id` manquant), `view_not_found`, `level_not_found`, `invalid_scale`, `render_unavailable`, `io_error`
+- Story : S12.10, S14.22
 
 ## view.save
 
 - En bref : entrée `{doc, name, from_view_id?, level_id?, layers?, phase?: "existing"|"demolition"|"project"|"overlay", scale?: "1:50", style_id?, bbox?: [xmin, ymin, xmax, ymax], view_id?}` ; sortie `{view_id}` ; inverse : `view.restore`
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Les réglages partent de la vue ouverte `from_view_id` (`plan` par défaut) : niveau affiché, calques non masqués (absent s'il n'y a rien de masqué : tous les calques, même ceux créés ensuite), phase, échelle, style, partie visible ; les champs donnés les remplacent. Nom unique sans tenir compte de la casse.
-- Erreurs : `doc_not_found`, `view_not_found`, `view_name_taken`, `level_not_found`, `layer_not_found`, `style_not_found`, `invalid_scale`, `invalid_input`
+- Plan de toiture affiché : refusé sans `level_id` (`roof_view_not_saved`), une vue enregistrée montre un niveau
+- Erreurs : `doc_not_found`, `view_not_found`, `roof_view_not_saved`, `view_name_taken`, `level_not_found`, `layer_not_found`, `style_not_found`, `invalid_scale`, `invalid_input`
 - Story : S06.6
 
 ## view.update
@@ -2226,6 +2588,20 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`
 - Story : S01.8
 
+## view.visibility.get
+
+- En bref : entrée `{doc, view_id}` ; sortie `{trades: [{id, visible, partial, count}], hidden, shown}`, un état par métier dans l'ordre des boutons : `structure` (murs, ouvertures, planchers, escaliers, toitures), `rooms` (pièces, étiquettes, calepinages), `electricity`, `water` (réseaux, production d'eau chaude), `kitchen_bath` (aménagement : cuisine, bains, mobilier), `dimensions` (cotes, textes, repères de coupe et d'élévation) ; `count` compte les objets du niveau affiché ; `hidden` : objets masqués un à un ; `shown` : objets montrés un à un alors que leur métier ou leur mur est masqué ; `partial` : le métier n'est montré qu'en partie
+- Erreurs : `doc_not_found`, `view_not_found`
+- Story : S24.21
+
+## view.visibility.set
+
+- En bref : entrée `{doc, view_id, trades?, hide?, show?}` ; `trades` est la liste des métiers dessinés, les autres sont masqués ; `hide` et `show` masquent ou montrent des objets un à un (un mur emporte ses ouvertures, niches et doublages ; montrer un objet ne montre que lui, même si son métier ou son mur reste masqué) ; sortie `{trades, hidden}` ; hors historique et hors fichier, gardé avec les onglets de vues du projet
+- Portée : la vue plan à l'écran ; `view.render` et `view.plan.pick` la suivent sur demande (`screen_filters: true`) ; `view.app`, `view.export`, les feuilles, les vues enregistrées et les aperçus de proposition ou de validation montrent toujours tout ; un appareil sanitaire se voit dès que `water` ou `kitchen_bath` est montré ; un calque masqué le reste même si son métier est montré ; terrain et désordres de visite ne sont jamais masqués
+- Un objet masqué ne se choisit plus au clic et quitte la sélection ; il y revient quand il se montre de nouveau, si la sélection n'a pas été changée ni vidée entre-temps ; choisir un outil montre de nouveau son métier
+- Erreurs : `doc_not_found`, `view_not_found`, `object_not_found`, `invalid_input` (métier inconnu) : rien ne change
+- Story : S24.21, S24.22
+
 ## view.3d.set_camera
 
 - En bref : vue 3D (S06.2), état d'affichage hors historique ; entrée `{doc, view_id?: "3d", position: [x, y, z], target: [x, y, z], fov_deg?}` en mm, z altitude absolue, angle de champ vertical de 10 à 120° (50 par défaut) ; sortie `{view_id}`. Chaque document ouvert a une vue 3D `3d` ; sans caméra posée, elle cadre tout le projet visible depuis le sud-ouest, en surplomb.
@@ -2234,9 +2610,11 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 ## view.3d.mode
 
-- En bref : entrée `{doc, view_id?, mode?: "orbit"|"walk", eye_height?: mm, visible_levels?: [id] | null}` ; sortie `{view_id}` ; passer en `walk` pose l'œil au point visé, à `eye_height` (1 600 par défaut) au-dessus du plancher du niveau affiché le plus proche de l'altitude 0, regard gardé ; en visite, changer `eye_height` garde le plancher ; `visible_levels: null` remontre tous les niveaux
-- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`
-- Story : S06.2
+- En bref : entrée `{doc, view_id?, mode?: "orbit"|"walk", eye_height?: mm, visible_levels?: [id] | null, show_roof?, cut_height_mm?: mm | null, shadows?, sun_preview?: "AAAA-MM-JJTHH:MM" | null}` ; sortie `{view_id}` ; passer en `walk` pose l'œil à `eye_height` (1 600 par défaut) au-dessus du plancher du niveau affiché le plus proche de l'altitude 0, dans sa plus grande pièce : au point visé s'il y est, sinon au milieu ; le regard est horizontal, gardé s'il est dégagé, sinon tourné du côté le plus ouvert de la pièce ; sans pièce, au point visé ; en visite, changer `eye_height` garde le plancher ; `visible_levels: null` remontre tous les niveaux ; revenir à `orbit` reprend la caméra d'avant la visite
+- `show_roof: false` ne dessine plus toitures, lucarnes, fenêtres de toit ni pointes de pignon ; `cut_height_mm` (altitude) retire ce qui la dépasse, murs et planchers coupés remplis, sans recalculer la maison ; `shadows: false` éteint les ombres ; `sun_preview` montre le soleil d'un instant sans rien écrire (`sun.set` l'enregistre). La caméra ne bouge pas, même automatique
+- Affichage de la vue, hors historique : `view.render`, `view.export`, `render.image` et `view.3d.pick` le suivent ; `sun.study` garde ses propres heures et ses ombres
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `location_missing` (aperçu du soleil sans lieu), `invalid_input` : rien ne change
+- Story : S06.2, S24.24
 
 ## view.3d.orbit
 
@@ -2250,12 +2628,12 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 ## view.3d.get
 
-- En bref : entrée `{doc, view_id?}` ; sortie `{view_id, mode, position, target, fov_deg, auto, eye_height, visible_levels?}` ; `auto` : caméra du cadrage automatique (aucune posée)
-- Story : S06.2
+- En bref : entrée `{doc, view_id?}` ; sortie `{view_id, mode, position, target, fov_deg, auto, eye_height, visible_levels?, show_roof, cut_height_mm?, height_range, shadows, sun_preview?}` ; `auto` : caméra du cadrage automatique (aucune posée), sur tout le projet même quand des niveaux sont masqués ; `height_range` : altitudes basse et haute du projet, faîtages compris
+- Story : S06.2, S24.24
 
 ## view.3d.pick
 
-- En bref : entrée `{doc, view_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; lance un rayon depuis la caméra de la vue ; sortie `{object_id?, part?, point?}` : l'objet visible le plus proche (le même identifiant que dans la vue plan), la partie touchée (`wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`) et le point en mm ; rien sur le ciel ou le sol ; un plafond ne se touche que par en dessous. Sans GPU ; enregistrée avec le rendu (`plancraft_render::command::registry`).
+- En bref : entrée `{doc, view_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; lance un rayon depuis la caméra de la vue ; sortie `{object_id?, part?, point?, face?: {object_id, face?}}` : l'objet visible le plus proche (le même identifiant que dans la vue plan ; sur une zone de revêtement mural, partie `finish_zone`, celui de son mur), la partie touchée (`wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`) et le point en mm ; `face` : la face à passer à `material.pick` ou `material.apply` (le sol de la pièce au-dessus d'un plancher, le mur porteur d'un doublage) ; rien sur le ciel ou le sol ; un plafond ne se touche que par en dessous. Sans GPU ; enregistrée avec le rendu (`plancraft_render::command::registry`).
 - Erreurs : `doc_not_found`, `view_not_found`
 - Story : S06.2
 
@@ -2296,6 +2674,7 @@ rouge sur aplat clair, conservé en noir). L'état des lieux se dessine sans cod
 
 - En bref : entrée `{doc, object_ids}` ; sortie `{demolished, deleted}` ; un objet existant est marqué démoli, un objet neuf est supprimé (un plancher lié au niveau ou à une pièce ne se supprime pas : `phase_not_applicable`) ; inverse : `phase.replace`, ou `phase.rollback` quand des objets ont été supprimés
 - Story : S16.2
+- Outil Démolir de l'application (`renovation-demolish`, S24.19) : n'envoie que les éléments existants de la sélection ; un élément neuf visé seul est refusé sans appel, pour ne pas le supprimer par mégarde ; touche X, curseur hachuré à côté du pointeur
 
 ## phase.restore
 
@@ -2331,9 +2710,17 @@ l'archive tant que le projet la référence.
 - Erreurs : `doc_not_found`, `asset_too_large` (200 Mio par défaut), `unsupported_media_type`, `asset_not_found`, `file_not_found`, `io_error`
 - Story : S01.2
 
+## asset.thumbnail
+
+- En bref : lecture (S24.19) ; entrée `{doc, asset_id, size_px?: 64|128|256}` (128 par défaut) ; sortie `{asset_id, png_base64, width, height}` : image réduite, grand côté à `size_px` au plus, proportions gardées, redressée d'après l'orientation notée par l'appareil photo ; une image plus petite garde sa taille
+- Sert les vignettes du panneau Désordres, au bureau et dans le navigateur
+- Erreurs : `asset_not_found`, `unsupported_image` (PDF, modèle 3D ou image illisible), `invalid_input` (`size_px`)
+- Story : S24.19
+
 ## asset.remove
 
 - En bref : entrée `{doc, asset_id}` ; sortie `{}` ; inverse : `asset.add` avec `blob`
+- Refus `asset_in_use` si un élément du projet s'en sert : texture, photo, fond de plan, capture d'un signalement, dans toutes les variantes
 - Story : S01.2
 
 # Domaine io : Échanges
@@ -2374,6 +2761,7 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 
 - En bref : entrée `{doc, title, description?, object_ids?, comment?, author?, snapshot_asset_id?}` ; sortie `{issue_id, ifc_guids}` ; inverse : `issue.restore`
 - Remarque de type `Issue`, statut `Open`, un point de vue : caméra de la vue 3D du document, objets `object_ids` (la sélection du document par défaut) désignés par leur GlobalId IFC (celui de `export.ifc`), capture facultative (ressource PNG ou JPEG déjà chargée)
+- `issue` : signalement complet tel qu'il a été créé, noté dans l'historique ; rétablir le rend à l'identique, date et identifiants compris
 - Story : S12.11
 
 ## issue.list
@@ -2402,7 +2790,10 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 
 ## bcf.import
 
-- En bref : entrée `{doc, path}` ; sortie `{topics, linked, warnings: [{code: object_not_found, issue_id, ifc_guid}]}` ; inverse : `issue.restore`
+- En bref : entrée `{doc, path? | issues?}` ; sortie `{topics, linked, warnings: [{code: object_not_found, issue_id, ifc_guid}]}` ; inverse : `issue.restore`, suivi du retrait des captures que l'import a ajoutées
+- `issues` (rejeu, à la place de `path`) : remarques telles qu'elles ont été lues. L'historique les note au lieu du chemin, et le fichier n'est pas relu. Une capture citée doit être une ressource du projet (`asset_not_found`), PNG ou JPEG (`unsupported_image`)
+- Titre vide ou date qui n'est pas au format ISO 8601 : `invalid_bcf`. Une capture qui manque dans le fichier, ou qui n'est ni PNG ni JPEG, est ignorée et la remarque reste
+- Annuler retire les remarques et les captures du projet, pas de son historique : tant qu'il est enregistré avec le projet, le fichier garde les remarques, leurs auteurs et leurs captures
 - Sujets, commentaires, points de vue (caméra perspective ou orthogonale, sélection) et captures (PNG, JPEG : ressources du projet). Un sujet de même GUID qu'une remarque existante la remplace. GlobalId sans objet dans le projet : remarque gardée, avertissement (REQ-05)
 - Ignorés : lignes, plans de coupe, images posées, couleurs, documents joints, extraits de modèle
 - BCF 2.1 et autres versions : `unsupported_version` (structure différente) ; archive ou XML illisible : `invalid_bcf`
@@ -2463,7 +2854,7 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 
 ## file.open_any
 
-- En bref : entrée `{path, doc?}` ; sortie `{action: "opened" | "imported", format_id, doc, command, already_open?, created?, result}` ; format reconnu par les premiers octets, puis par l'extension pour un fichier texte (`plancraft_io::registry::detect`) ; `.plancraft` → `project.open` (document déjà ouvert depuis ce chemin : rendu tel quel, `already_open: true`) ; DXF, DWG → `import.dxf`, PDF et images → `underlay.import` (niveau actif de la vue plan), glTF, OBJ → `import.model` (nom du fichier, licence à donner : `license_required` sinon) ; sans `doc`, un import crée d'abord un projet vide nommé d'après le fichier (`created: true`) ; `format_unknown` (`name`) si rien ne reconnaît le fichier, `format_not_supported` (`name`, `format_id`) pour un format reconnu sans lecture livrée (IFC, E57, projet JSON) ; annulation : celle de la commande appelée, enregistrée dans l'historique
+- En bref : entrée `{path, doc?, name?, category?, license?}` (les trois derniers : objet 3D, comme `import.model`) ; sortie `{action: "opened" | "imported", format_id, doc, command, already_open?, created?, result}` ; format reconnu par les premiers octets, puis par l'extension pour un fichier texte (`plancraft_io::registry::detect`) ; `.plancraft` → `project.open` (document déjà ouvert depuis ce chemin : rendu tel quel, `already_open: true`) ; DXF, DWG → `import.dxf`, PDF et images → `underlay.import` (niveau actif de la vue plan), glTF, OBJ → `import.model` (nom du fichier, licence à donner : `license_required` sinon) ; sans `doc`, un import crée d'abord un projet vide nommé d'après le fichier (`created: true`) ; `format_unknown` (`name`) si rien ne reconnaît le fichier, `format_not_supported` (`name`, `format_id`) pour un format reconnu sans lecture livrée (IFC, E57, projet JSON) ; annulation : celle de la commande appelée, enregistrée dans l'historique
 - Story : S25.9
 
 # Domaine import : Imports
@@ -2542,6 +2933,14 @@ de PDF y est rasterisée à la finesse du zoom.
 - Erreurs : `calibration_points_identical`, `underlay_not_found`, `underlay_locked`
 - Story : S12.1
 
+## underlay.scale
+
+- En bref : entrée `{doc, level_id, start, end, distance_mm, underlay_id?}` ; sortie `{underlay_id, mm_per_px}` ; inverse : `underlay.update` avec le calage d'avant
+- Même calage que `underlay.calibrate`, d'après deux points de la vue en mm du projet au lieu de pixels de l'image : `start` garde sa place, la rotation ne change pas
+- Sans `underlay_id` : le calque affiché du dessus sous `start`, en laissant passer un calque verrouillé s'il y en a un autre dessous ; l'historique retient le calque trouvé
+- Erreurs : `no_underlay_here`, `underlay_not_found`, `underlay_locked`, `calibration_points_identical`
+- Story : S12.1
+
 ## underlay.update
 
 - En bref : entrée `{doc, underlay_id, opacity?, locked?, visible?, offset?, mm_per_px?, rotation_deg?, layers?}` ; sortie `{underlay_id}` ; inverse : `underlay.update` avec les valeurs d'avant
@@ -2552,7 +2951,8 @@ de PDF y est rasterisée à la finesse du zoom.
 ## underlay.delete
 
 - En bref : entrée `{doc, underlay_id}` ; sortie `{}` ; inverse : `underlay.import` avec la ressource et le placement d'avant (fond vectoriel : `import.dxf`, calques masqués compris)
-- La ressource sort du projet si plus aucun calque ne s'en sert
+- La ressource sort du projet si plus rien ne s'en sert (autre fond, texture, photo) ; `keep_asset` la garde dans tous les cas (annulation d'un import fait depuis une ressource déjà là)
+- Annuler rend d'abord la ressource, avec son nom d'origine (`command.sequence`)
 - Story : S12.1
 
 ## underlay.detect_lines
@@ -2710,6 +3110,7 @@ de PDF y est rasterisée à la finesse du zoom.
 ## annotation.text
 
 - En bref : entrée `{doc, view_id, point, text, size_mm?, align?, rotation_deg?, annotation_id?}` ; sortie `{annotation_id}` ; inverse : `annotation.restore` (supprime)
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Vue : vue plan (le texte est rangé sur son niveau actif), identifiant d'élévation ou de coupe
 - Plusieurs lignes séparées par `\n` ; `point` est sur la ligne de base de la première, les suivantes dessous
 - `size_mm` : hauteur des capitales en mm papier (2,5 par défaut, de 0,5 à 100), la même au 1:50 et au 1:100
@@ -2721,6 +3122,7 @@ de PDF y est rasterisée à la finesse du zoom.
 ## annotation.leader
 
 - En bref : entrée `{doc, view_id, target: {point?, object_id?}, text_point, text, size_mm?, annotation_id?}` ; sortie `{annotation_id}` ; inverse : `annotation.restore` (supprime)
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - `target.object_id` : la pointe se pose au centre de l'emprise de l'objet (ou sur `target.point`) et suit l'objet quand il bouge ; objet supprimé, elle reste au dernier point enregistré
 - Trait du texte à la pointe, pointe pleine, texte du côté opposé à la pointe
 - Erreurs : `object_not_found` (chemin `/target/object_id`), `view_not_found`, `invalid_input` (ni point ni objet)
@@ -2730,8 +3132,8 @@ de PDF y est rasterisée à la finesse du zoom.
 
 - En bref : entrée `{doc, view_id, point, count?, categories?, size_mm?, legend_id?}` ; sortie `{legend_id, entries}` ; inverse : `annotation.restore` (supprime)
 - Légende vivante : une ligne par type de symbole présent dans la vue (symbole, libellé dans la langue du projet, nombre si `count`), recalculée à chaque rendu ; rien de dessiné sans symbole
-- Catégories : `electrical` (appareils électriques du niveau), `plumbing` (réseaux d'eau et d'évacuation présents, trait de leur couleur)
-- `view_id` peut être une feuille : la légende réunit alors les plans posés sur elle
+- Catégories : `electrical` (appareils électriques du niveau), `plumbing` (réseaux d'eau et d'évacuation présents, trait de leur couleur), `materials` (parements des façades : un carré de couleur par matériau vu, avec `color`)
+- `view_id` peut être une feuille : la légende réunit alors les plans et les façades posés sur elle
 - `point` : coin haut gauche du cadre, en mm de la vue, ou en mm papier sur une feuille
 - Erreurs : `view_not_found`, `invalid_input` (catégorie inconnue)
 - Story : S07.3
@@ -2767,18 +3169,22 @@ de PDF y est rasterisée à la finesse du zoom.
 ## material.list
 
 - En bref : entrée `{doc, family?}` ; sortie `{materials, families}` ; requête
-- Bibliothèque fournie (`data/materials.json`, créée par le projet, CC0-1.0, couleurs unies) puis matériaux du projet ; chacun avec nom traduit (`name_key` pour la bibliothèque), famille, couleur, texture, échelle de texture, rugosité, hachure, licence et origine (`builtin` ou `project`)
+- Bibliothèque fournie (`data/materials.json`, créée par le projet, CC0-1.0) puis matériaux du projet ; chacun avec nom traduit (`name_key` pour la bibliothèque), famille, couleur, texture, rugosité, hachure, licence et origine (`builtin` ou `project`)
+- `texture` (S06.9) : `{texture_id, source, side_mm, family?, license}` ; `source` = `builtin` (image de `assets/textures`, 27 textures CC0 dessinées par le projet : carrelage, parquet, brique, pierre, enduit, béton, bois, moquette, tuiles et ardoise de couverture) ou `asset` (ressource du projet) ; `side_mm` = côté du motif ; absente : couleur unie
 - `families` : familles présentes, nommées dans la langue du projet
-- Story : S06.7
+- Story : S06.7, S06.9
 
 ## material.create
 
-- En bref : entrée `{doc, name, family, color, texture_asset?, texture_scale_mm?, roughness?, hatch?, license?, material_id?}` ; sortie `{material_id}` ; inverse : `material.restore` (supprime)
-- Texture : ressource du projet ajoutée par `asset.add` ; elle ne peut plus être retirée tant qu'un matériau l'utilise (`asset_in_use`)
+- En bref : entrée `{doc, name, family, color, texture_asset?, texture_path?, texture_scale_mm?, roughness?, hatch?, license?, material_id?}` ; sortie `{material_id, texture_asset?}` ; inverse : `material.restore` (supprime), plus le retrait de la ressource créée
+- Texture : ressource du projet déjà ajoutée par `asset.add` (`texture_asset`), ou image PNG ou JPEG lue sur l'hôte (`texture_path`, S06.9) enregistrée comme ressource du projet (`texture_asset` en sortie) ; une seule des deux ; la ressource ne peut plus être retirée tant qu'un matériau l'utilise (`asset_in_use`)
+- Image : au plus 4096 px de côté et 16 Mio, sinon `texture_too_large` (`width`, `height`, `size`) ; autre format : `unsupported_image`
+- `texture_scale_mm` : côté du motif (1000 mm par défaut)
+- Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Licence obligatoire avec une texture : identifiant SPDX CC0-1.0 ou CC-BY-* (sans NC ni ND) et auteur ; sinon `license_required`
-- Identifiant `prj-…` par défaut
-- Erreurs : `license_required`, `asset_not_found`, `invalid_input` (couleur `#rrggbb`, rugosité de 0 à 1, hachure inconnue)
-- Story : S06.7
+- Identifiant `prj-…` par défaut ; le rejeu reprend l'image depuis l'historique (`blob`)
+- Erreurs : `license_required`, `asset_not_found`, `texture_too_large`, `unsupported_image`, `file_not_found`, `io_error`, `invalid_input` (couleur `#rrggbb`, rugosité de 0 à 1, hachure inconnue, deux sources de texture)
+- Story : S06.7, S06.9
 
 ## material.apply
 
@@ -2793,10 +3199,11 @@ de PDF y est rasterisée à la finesse du zoom.
 
 ## material.pick
 
-- En bref : entrée `{doc, object_id, face?}` ; sortie `{material_id, source}` ; requête
+- En bref : entrée `{doc, object_id, face?}` ; sortie `{material_id, source, textures?: [{face, material_id, side_mm, scale_mm?, rotation_deg, offset_mm}]}` ; requête
 - Pipette : matériau effectif de la face (ou de l'objet sans face) et cible dont il vient (`face`, `object`, `room`, `level`, `project`) ; sans finition, `construction` et le matériau de la couche extérieure (plaque de plâtre d'un doublage, couche du plancher) s'il est connu
+- `textures` (S06.9) : faces de l'objet dont la finition a un motif, avec son placement ; la face `covering` désigne la couverture d'une toiture
 - Erreurs : `object_not_found`, `invalid_input` (face inconnue pour l'objet)
-- Story : S06.7
+- Story : S06.7, S06.9
 
 ## material.areas
 
@@ -2805,10 +3212,20 @@ de PDF y est rasterisée à la finesse du zoom.
 - Erreurs : `level_not_found`
 - Story : S06.7
 
+## material.texture.set
+
+- En bref : entrée `{doc, object_id, face, scale_mm?, rotation_deg?, offset_mm?: [u, v], reset?}` ; sortie `{object_id, face, texture: {scale_mm?, rotation_deg, offset_mm}}` ; inverse : `material.restore` (réglage précédent)
+- Placement du motif de la texture sur une face nommée (comme `material.apply` : `left`/`right` d'un mur, `floor`/`ceiling` d'une pièce, `top`/`bottom` d'un plancher ; `covering` : toute la couverture d'une toiture, lucarnes comprises, ou une zone de revêtement mural) ; enregistré dans `project.json` (`finishes.textures`), même sans finition posée
+- `scale_mm` : le motif se répète tous les `scale_mm` mm (`null` : côté du motif du matériau) ; `rotation_deg` ramené entre 0 et 360 ; `offset_mm` : origine du motif sur la face ; champs absents gardés ; `reset` repart du placement par défaut
+- Coordonnées sur la face, en mm : le long du mur depuis son départ (d'une zone de revêtement : depuis son bord, sans rupture d'un mur au suivant) et en hauteur depuis le niveau (couper ou joindre un mur garde le motif en place ; la façade d'une lucarne continue celui du mur) ; en plan (x, y) pour un sol, un plafond ou un plancher ; pour une toiture, dans le plan de chaque pan, le long de l'égout puis en montant la pente
+- Vue 3D : texture filtrée avec mipmaps ; image non carrée : la largeur du motif est celle réglée, la hauteur suit ses proportions ; sans texture utilisable (image illisible, GPU sans tableau de textures assez grand), couleur de base du matériau
+- Erreurs : `object_not_found`, `invalid_face`, `invalid_input` (échelle ≤ 0, nombres non finis)
+- Story : S06.9
+
 ## material.restore
 
 - En bref : entrée `{doc, materials, finishes}` ; sortie `{}` ; inverse d'elle-même
-- Inverse des commandes `material.create` et `material.apply`
+- Inverse des commandes `material.create`, `material.apply` et `material.texture.set`
 - Story : S06.7
 
 ## takeoff.compute
@@ -2821,10 +3238,10 @@ de PDF y est rasterisée à la finesse du zoom.
 - Règles : `data/takeoff/rules.fr.json`, puis la copie de l'utilisateur dans le stockage de l'application (`takeoff/rules.json`, même forme, champs partiels), puis `rules` de l'appel, catégorie par catégorie
 - Cache par objet : seules les lignes des objets touchés sont recalculées (`recomputed`) ; les finitions sont recalculées à chaque appel
 - Formes de métré (S17.2) : une ligne par forme, nommée (`label`), dans sa catégorie, en m² (surface) ou ml (longueur), plus une ligne m² de surface verticale pour une longueur qui a une hauteur ; unité de la forme, lot de travaux de la forme, sinon de la règle de la catégorie, sinon `other` ; les totaux séparent les ouvrages par nom
-- Toitures (S15.3) : `roofing` (lot `roofing`) : une ligne m² par pan (`kind` `pan`, surface rampante dessus compris débords, lucarnes et fenêtres de toit déduites au-delà de `deduct_openings_over_m2`), une ligne ml par sorte de ligne de toiture (`ridge`, `hip`, `valley`, `rake`, `eave`, longueurs sur la pente) et, si la règle donne `units_per_m2` (produit de couverture choisi), une ligne `element` en u (surface nette × éléments par m², arrondi à l'unité supérieure) ; `flashing` (lot `roofing`) : gouttières `gutter` (ml d'égout) et descentes `downpipe` (u : une par tranche commencée de `downpipe_every_m` mètres de chaque égout, 12 par défaut) ; `framing` (lot `framing`) : bois de charpente S15.2 en ml et en m³ par type et section (`kind` `rafter:63x175`)
+- Toitures (S15.3) : `roofing` (lot `roofing`) : une ligne m² par pan (`kind` `pan`, surface rampante dessus compris débords, lucarnes et fenêtres de toit déduites au-delà de `deduct_openings_over_m2`), une ligne m² par lucarne, de toute forme (`kind` `pan`, surface rampante de son toit, seulement si son percement est déduit du pan), une ligne ml par sorte de ligne de toiture (`ridge`, `hip`, `valley`, `rake`, `eave`, longueurs sur la pente ; lucarnes comprises : `valley` compte aussi leur raccord avec le pan, `rake` le bord haut d'un chien-assis) et, si la règle donne `units_per_m2` (produit de couverture choisi), une ligne `element` en u (surface nette × éléments par m², arrondi à l'unité supérieure) ; `flashing` (lot `roofing`) : gouttières `gutter` (ml d'égout) et descentes `downpipe` (u : une par tranche commencée de `downpipe_every_m` mètres de chaque longueur continue d'égout, 12 par défaut ; un tronçon de moins de 3 m coupé par une lucarne se raccorde à son voisin) ; une lucarne qui atteint l'égout interrompt l'égout et la gouttière sur sa largeur ; `framing` (lot `framing`) : bois de charpente S15.2 en ml et en m³ par type et section (`kind` `rafter:63x175`)
 - Sanitaires et meubles : comptés quand ils existeront dans le modèle (E09, S14.4)
 - Erreurs : `level_not_found`, `invalid_input` (unité inconnue, seuil négatif, `downpipe_every_m` ou `units_per_m2` non positif)
-- Story : S17.1, S17.2, S16.3, S15.3
+- Story : S17.1, S17.2, S16.3, S15.3, S15.7
 
 ## takeoff.rules
 
@@ -2871,7 +3288,7 @@ de PDF y est rasterisée à la finesse du zoom.
 
 - En bref : entrée `{doc, category, name?, columns?: [{prop, label?}], sort?: [{prop, descending?}], group?, level_ids?, numbering?: {pattern}}` ; sortie `{schedule_id}` ; annulation : supprime la nomenclature et les repères posés
 - Colonnes absentes : colonnes par défaut de la catégorie ; libellé absent : nom de la propriété dans la langue du projet, avec l'unité des longueurs (`Largeur (cm)`) et des surfaces
-- Numérotation : `{level}` (0 pour le premier niveau hors sol, négatif en dessous), `{n}` ou `{n:02}` (compteur sur 2 chiffres, par niveau si `{level}` est présent) ; `P{level}{n:02}` donne `P001` ; les repères sont posés sur les objets qui n'en ont pas
+- Numérotation : `{level}` (0 pour le premier niveau hors sol, négatif en dessous), `{n}` ou `{n:02}` (compteur sur 2 chiffres, par niveau si `{level}` est présent) ; `P{level}{n:02}` donne `P001` ; les repères sont posés sur les objets qui n'en ont pas ; en plan, un repère s'écarte de 70 cm au plus pour ne pas croiser un trait
 - Erreurs : `unknown_category`, `unknown_column` (colonne ou clé de tri), `level_not_found`, `invalid_input` (modèle sans compteur, nom vide)
 - Story : S17.3
 
@@ -2928,19 +3345,32 @@ de PDF y est rasterisée à la finesse du zoom.
 ## pricebook.set
 
 - En bref : entrée `{doc?, scope: "user"|"project", code, label?, unit?, unit_price_cents?, vat_rate?, category?, material_id?, kind?}` ; sortie `{code, price}` ; annulation : bordereau précédent (`pricebook.restore`)
+- `copied_on` : date de copie imposée (`AAAA-MM-JJ`), notée dans l'historique pour que rétablir garde celle d'origine
 - Deux bordereaux : la bibliothèque de l'utilisateur (`scope: "user"`, stockage de l'application `pricebook/prices.json`, hors du fichier projet, commune à tous les projets) et les prix copiés dans le projet (`scope: "project"`, `doc` requis, champ `prices` du format, avec la date de copie `copied_on`)
 - Un nouveau prix demande `label`, `unit` (`m2`, `ml`, `m3`, `u`), `unit_price_cents` (centimes HT) et `vat_rate` (pour cent, au centième) ; en portée `project`, un code seul copie le prix de la bibliothèque, daté du jour, et les champs donnés le modifient
 - `category` lie le prix aux lignes de métré de cette catégorie, `material_id` et `kind` le restreignent ; l'unité doit être celle de la règle de métré de la catégorie (`unit_mismatch`)
 - Aucune règle fiscale codée : le taux de TVA est celui saisi
+- En portée `user`, l'opération n'est pas enregistrée dans le fichier du projet : elle s'annule tant qu'il reste ouvert
 - Erreurs : `invalid_input` (champ manquant, taux hors de 0 à 100, `doc` absent en portée projet), `unit_mismatch`, `io_error`
 - Story : S17.4
+
+## pricebook.freeze
+
+- En bref : entrée `{doc, codes?}` ; sortie `{frozen: [{code, unit_price_cents, copied_on}], skipped: [code]}` ; annulation : bordereau du projet précédent (`pricebook.restore`), une seule opération
+- Copie dans le projet, datés du jour, les prix de la bibliothèque de l'utilisateur ; sans `codes`, ceux des codes cités par les lignes de `estimate.build` ; un prix déjà figé est remplacé par celui de la bibliothèque
+- `skipped` : codes sans prix dans la bibliothèque, laissés tels quels
+- Les prix ne se figent que sur demande : bouton « Figer les prix » du panneau Métrés (S24.12)
+- Erreurs : `nothing_to_freeze` (aucun code à copier, projet inchangé), `doc_not_found`
+- Story : S24.12
 
 ## pricebook.import
 
 - En bref : entrée `{doc?, scope, path?, content?}` (fichier de l'hôte ou texte, l'un des deux) ; sortie `{created, updated, rejected: [{line, code}]}` ; annulation : bordereau précédent
 - CSV avec en-tête, séparateur `;`, `,` ou tabulation (celui de l'en-tête), guillemets doubles ; colonnes `code`, `label`, `unit`, `unit_price`, `vat_rate`, et facultatives `category`, `material_id`, `kind` (noms français admis : libellé, unité, prix_ht, tva, catégorie…)
+- En portée `user`, l'opération n'est pas enregistrée dans le fichier du projet, qui n'emporte donc pas les prix personnels : elle s'annule tant que le projet reste ouvert, plus après réouverture. De même pour `pricebook.set`
 - Prix en euros, virgule ou point décimal, deux décimales au plus, `€` et espaces ignorés ; unités `m²`/`m³` admises
-- Crée ou met à jour les prix par code ; en portée `project`, chaque prix importé est daté du jour
+- Crée ou met à jour les prix par code ; en portée `project`, chaque prix importé est daté du jour, ou de `copied_on` (rejeu)
+- Le rejeu ne relit pas le fichier : l'historique note son texte (`content`) à la place de `path`
 - Lignes refusées, numérotées dans le fichier (en-tête = 1) : `invalid_row`, `invalid_code`, `duplicate_code`, `invalid_label`, `invalid_unit`, `invalid_price`, `invalid_vat_rate`, `unit_mismatch`
 - Erreurs : `invalid_csv` (fichier vide, colonne requise absente, non UTF-8), `io_error`, `invalid_input`
 - Story : S17.4
@@ -3007,7 +3437,7 @@ identifiant du projet sont communs. 10 variantes au plus, principale comprise.
 
 ## variant.switch
 
-- En bref : entrée `{doc, variant_id}` ; sortie `{variant_id}` ; inverse : `variant.switch` vers la variante d'avant
+- En bref : entrée `{doc, variant_id, back?}` ; sortie `{variant_id}` ; inverse : `variant.switch` vers la variante d'avant, avec `back` : suivi des variantes et ordre des éléments remis à l'identique (rien n'y est gardé des variantes que la bascule ne touche pas)
 - La variante devient celle qui est montrée et éditée ; les pièces et planchers sont recalculés si ses murs diffèrent
 - Story : S13.3
 
@@ -3019,7 +3449,7 @@ identifiant du projet sont communs. 10 variantes au plus, principale comprise.
 
 ## variant.restore
 
-- En bref : entrée `{doc, variant, index, activate}` ; sortie `{variant_id}` ; inverse : `variant.delete`
+- En bref : entrée `{doc, variant, index, activate, back?}` ; sortie `{variant_id}` ; inverse : `variant.delete`
 - Annulation de `variant.delete` : remet la variante avec ses différences, à son rang, et la remet courante si elle l'était
 - Story : S13.3
 
@@ -3070,7 +3500,7 @@ Contrôles qui portent sur le modèle entier.
 
 ## import.model
 
-- En bref : entrée `{doc, name, category, license: {spdx, author, source_url?}}` et une source : `path` ou `asset_id` ; sortie `{library_item_id, size_mm: [x, y, z], triangles, asset_id}` ; inverse : `library.imported.delete` ; tâche longue par MCP
+- En bref : entrée `{doc, name, category, license: {spdx, author, source_url?}}` et une source : `path` ou `asset_id` ; sortie `{library_item_id, size_mm: [x, y, z], triangles, asset_id}` ; inverse : `library.imported.delete`, puis `asset.remove` si l'import a ajouté la ressource ; tâche longue par MCP
 - Formats : glTF 2.0 (`.glb`, ou `.gltf` avec tampons et images embarqués ou voisins) et OBJ (`.mtl` et textures voisins), reconnus par leur contenu. Les noms de fichiers voisins sont relatifs au fichier, sans remontée (`..`) ni chemin absolu
 - Unités : mètres, axe vertical +y (convention glTF, supposée pour l'OBJ). Transformations des nœuds appliquées, primitives non triangulaires ignorées
 - Normalisation : origine au centre de l'emprise en plan, au sol ; le maillage normalisé est gardé en ressource `.glb` du projet (`model/gltf-binary`), matériaux PBR et textures de couleur compris
@@ -3114,6 +3544,7 @@ Contrôles qui portent sur le modèle entier.
 - En bref : entrée `{doc, object_ids, mode?}` (`mode` : `replace` par défaut, `add`, `remove`, `toggle` : ajoute ou retire selon le cas, comme Maj+clic) ; sortie `{object_ids, selection: [{id, category, level_id, update_command?}]}`
 - Sélection du document tenue par la session (hors historique) : l'interface, la CLI et un client MCP connecté voient la même
 - `update_command` : commande `*.update` dont le schéma construit l'inspecteur de l'objet (absente pour une catégorie sans modification)
+- Un repère de désordre se sélectionne aussi (catégorie `defect`, S24.19)
 - Erreur : `object_not_found` (pointeur `/object_ids/<i>`, rien n'est changé)
 - Story : S14.1
 
@@ -3238,7 +3669,8 @@ tel qu'au registre.
 
 - En bref : entrée `{doc, view: {kind, id?}, pane?}` ; sortie `{tab_id, title}` ; hors historique (affichage)
 - Une vue déjà ouverte est activée sans second onglet ; `pane: "right"` l'ouvre dans la moitié droite et partage la zone de dessin
-- Erreurs : `view_not_found` (vue absente du projet, onglets inchangés) ; `invalid_input` (`/view/id` manquant pour une coupe, une élévation ou une feuille)
+- Erreurs : `view_not_found` (vue absente du projet, onglets inchangés) ; `invalid_input` (`/view/id` manquant pour une coupe, une élévation, une feuille ou un plan de masse)
+- `site_plan` : plan de masse (S20.3) ; le panneau Terrain ouvre ainsi celui qu'il vient de créer (S24.15)
 - Les outils Coupe et Élévation de l'application ouvrent la vue créée par cette commande (REQ-09, REQ-10)
 - Story : S24.3
 
@@ -3277,11 +3709,12 @@ cuisine d'une sélection, à leurs positions relatives au point d'insertion, ave
 
 ## block.place
 
-- En bref : entrée `{doc, block_id, level_id, point: [x, y], rotation_deg?, object_ids?, item_ids?}` ; sortie `{object_ids, item_ids?, warnings}` ; inverse : `command.sequence` qui retire les éléments posés puis les objets importés ajoutés
+- En bref : entrée `{doc, block_id, level_id, point: [x, y], rotation_deg?, object_ids?, item_ids?, block?}` ; sortie `{object_ids, item_ids?, warnings}` ; inverse : `command.sequence` qui retire les éléments posés, puis les objets importés et les ressources ajoutés
 - Chaque élément est posé par sa commande (`library.place`, `elec.place`, `kitchen.cabinet.place`) avec un nouvel identifiant : les éléments posés sont des copies indépendantes du bloc. `point` reçoit le point d'insertion ; `rotation_deg` tourne le bloc autour de lui
 - Éléments muraux (REQ-05) : ils s'accrochent au mur le plus proche comme une pose à la main ; sans mur assez proche, avertissement `block_no_host` (`object_id`, `kind` : `object`, `elec` ou `cabinet`) et élément posé libre. Les avertissements des poses (`elec_outside_room`, `cabinet_conflict`) suivent
 - Objets importés (REQ-06) : un objet du projet au même maillage est repris, sinon l'objet entre dans la bibliothèque du projet avec sa ressource ; `item_ids` donne l'identifiant d'origine et celui du projet
-- `object_ids`, `item_ids` : identifiants imposés (rejeu) ; le rejeu relit le bloc dans la bibliothèque de l'utilisateur
+- `object_ids`, `item_ids` : identifiants imposés (rejeu) ; `block` : le bloc posé, noté dans l'historique. Le rejeu ne relit pas la bibliothèque : un bloc modifié ou supprimé depuis revient tel qu'il a été posé. Une opération enregistrée avant ce champ relit la bibliothèque
+- Un bloc, lu dans la bibliothèque ou donné par `block`, est contrôlé contre son format : champ hors format ou maillage dont l'empreinte ne correspond pas, `invalid_block`
 - Erreurs : `doc_not_found`, `level_not_found`, `block_not_found`, `invalid_block`, `item_not_found` (article du catalogue absent de cette version), `invalid_input`
 - Story : S14.5
 
@@ -3332,7 +3765,7 @@ lit les préférences sans régler le poste.
 
 ## prefs.schema
 
-- En bref : entrée `{}` ; sortie `{schema, groups: [{id, label_key, keys}]}` ; 15 préférences, chacune avec `default` et `x-plancraft-label` (clé `prefs-<clé>`) ; groupes Général, Unités, Apparence, Sauvegarde, Dessin, Fichiers
+- En bref : entrée `{}` ; sortie `{schema, groups: [{id, label_key, keys}]}` ; 16 préférences (dont `country`, pays des nouveaux projets, S25.1), chacune avec `default` et `x-plancraft-label` (clé `prefs-<clé>`) ; groupes Général, Unités, Apparence, Sauvegarde, Dessin, Fichiers
 - Story : S25.2
 
 ## prefs.get
@@ -3352,6 +3785,63 @@ lit les préférences sans régler le poste.
 - En bref : entrée `{keys?}` (absentes ou vides : toutes) ; remet les clés à leur valeur par défaut ; sortie `{values, defaults}`
 - Erreurs : `invalid_input`, `storage_failed`
 - Story : S25.2
+
+# Domaine keymap : Raccourcis clavier
+
+Raccourcis des outils et des menus (S25.3). Les actions viennent des outils déclarés au registre
+(`tool:<outil>`, contexte `plan`) et de la table des menus de `keymap.rs` (`menu:<entrée>`, contexte
+`global`, qui gêne tous les autres). La vue 3D et les feuilles n'ont pas de raccourci à changer : elles
+n'ont pas de contexte. Un raccourci a une seule écriture : `M`, `F2`, `CmdOrCtrl+Shift+S` ; la touche
+est le caractère produit, pas sa place sur le clavier. Seule la surcharge est enregistrée, sous
+`keymap` dans `preferences/app.json`. À la lecture, les choix de l'utilisateur passent avant les
+raccourcis par défaut, et deux actions qui se gênent n'ont jamais la même touche. `keymap.set` et
+`keymap.reset` ne sont pas offertes aux agents MCP, comme `prefs.set`.
+
+## keymap.get
+
+- En bref : entrée `{actions?}` (absentes : toutes) ; sortie `{actions: [{id, context, label_key, group_key, default?, effective?}]}`, outils dans l'ordre du rail puis menus ; `effective` absent : aucun raccourci
+- Erreur : `action_not_found`
+- Story : S25.3
+
+## keymap.set
+
+- En bref : entrée `{action, shortcut}` ; sortie `{action, effective}` ; `null` retire le raccourci ; reprendre la valeur par défaut retire la surcharge ; un outil prend une lettre seule, Ctrl (Cmd) avec une lettre, ou une touche de fonction ; un menu prend Ctrl avec une lettre, un chiffre ou un signe, ou une touche de fonction ; R, F1, F6, F9 et F10 ont un rôle fixe ; Alt est refusé, il compose des signes sur certains claviers
+- Erreurs : `action_not_found`, `invalid_input` (pas un raccourci, ou pas pour cette action), `shortcut_conflict` (`action` et `name` : l'action en place), `shortcut_reserved` (système, touches fixes de l'application), `storage_failed`
+- Story : S25.3
+
+## keymap.reset
+
+- En bref : entrée `{actions?}` (absentes ou vides : toutes) ; sortie `{reset}`, les actions dont la surcharge a été retirée ; rien n'est retiré si la touche par défaut a été donnée à une autre action
+- Erreurs : `action_not_found`, `shortcut_conflict`, `storage_failed`
+- Story : S25.3
+
+## keymap.cheatsheet
+
+- En bref : entrée `{path, language?, platform?}` ; sortie `{path, pages}` ; PDF A4 à deux colonnes, une rubrique par métier, puis les menus et les touches fixes ; `platform` : `mac` (Cmd) ou `other` (Ctrl), absent : la machine
+- Erreurs : `invalid_input` (langue non livrée), `write_failed`
+- Story : S25.3
+
+# Domaine recent : Projets récents
+
+Projets récents du poste (S25.1), rangés dans `preferences/recent.json` du stockage de
+l'application (`{version: 1, items: [{path, name, opened_at}]}`), jamais dans le projet : un chemin
+récent est une donnée personnelle locale. `project.open` et `project.save` mettent le projet en
+tête, sans doublon ; au-delà de 20, le plus ancien sort. La vignette de chaque récent
+(`thumbnail.png` de l'archive, 256 × 192 pixels) est copiée sous `preferences/recent/`. Dans le
+navigateur, la page garde ces entrées dans le stockage local de l'origine et un récent existe s'il
+est parmi les projets gardés. La préférence `files.recent_max` (S25.2) règle seulement la longueur
+du menu Fichier > Récents ; l'écran d'accueil montre les 20.
+
+## recent.list
+
+- En bref : entrée `{}` ; sortie `{items: [{path, name, opened_at, exists, thumbnail?}]}`, au plus 20, du plus récent au plus ancien ; `exists: false` quand le fichier n'est plus à son chemin ; `thumbnail` = PNG en base64
+- Story : S25.1
+
+## recent.forget
+
+- En bref : entrée `{path}` ; sortie `{removed}` ; retire le chemin, sa vignette et les réglages d'affichage gardés pour lui (onglets, filtres du plan) ; préférence du poste, offerte à l'interface et à la CLI mais pas aux agents MCP (`command_not_found`)
+- Erreurs : `invalid_input` (chemin vide), `storage_failed`
+- Story : S25.1
 
 # Domaine theme : Thème et jetons de design
 
@@ -3388,7 +3878,7 @@ immobiles) : faîtages, arêtiers et noues en découlent.
 
 ## roof.generate
 
-- En bref : entrée `{doc, level_id, shape: "gable"|"hip", pitch_deg? | pitch_pct?, ridge_direction_deg?, eave_overhang?, verge_overhang?, thickness?, base_height?, roof_id?}` (défauts : 35°, égout 400, rive 200, complexe 250 mm, base = haut du plus haut mur extérieur) ; contour non rectangulaire : toiture sur le rectangle englobant orienté et avertissement `roof_simplified` ; deux pans : faîtage parallèle au plus grand côté sauf direction donnée, murs pignons prolongés jusqu'à la sous-face ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, level_id, shape: "gable"|"hip", pitch_deg? | pitch_pct?, ridge_direction_deg?, eave_overhang?, verge_overhang?, thickness?, base_height?, roof_id?}` (défauts : 35°, égout 400, rive 200, complexe 250 mm, base = haut du plus haut mur extérieur) ; contour non rectangulaire : toiture sur le rectangle englobant orienté et avertissement `roof_simplified`, avec `roof_sides_ignored` si des réglages par côté ne s'appliquent pas ; deux pans : faîtage parallèle au plus grand côté sauf direction donnée, murs pignons prolongés jusqu'à la sous-face ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
 - La pente se donne en degrés ou en pourcentage, jamais les deux ; l'épaisseur se mesure perpendiculairement au pan ; la sous-face passe par la face extérieure des murs à la hauteur de base
 - Erreurs : `doc_not_found`, `level_not_found`, `no_exterior_walls`, `invalid_input` (pente hors de 1 à 80°, deux pentes, débord négatif, épaisseur sous 1 mm, hauteur de base non positive)
 - Bureau : outil « Toiture » de la palette Structure, sur le niveau actif (forme, pente et débords dans la barre de commande)
@@ -3400,6 +3890,12 @@ immobiles) : faîtages, arêtiers et noues en découlent.
 - Erreurs : `doc_not_found`, `roof_not_found`, `no_exterior_walls`, `invalid_input`
 - Story : S15.4
 
+## roof.check
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{kind, value?, object_ids, dormer_id?, level_id}]}` ; `opening_above_wall` : ouverture qui dépasse de `value` mm le haut de son mur (`object_ids` : l'ouverture), coffre extérieur et linteau comptés comme à la pose ; le haut du mur compte son pignon, la toiture qu'il suit et la lucarne pendante qui le prolonge ; `dormer_wall_missing` : lucarne pendante `dormer_id` sans mur de façade sous elle (`object_ids` : la toiture) ; repris par `checks.run`
+- L'ouverture n'est jamais supprimée : la lucarne ne l'a pas créée
+- Erreurs : `doc_not_found`, `level_not_found`
+
 ## roof.delete
 
 - En bref : entrée `{doc, roof_id}` ; sortie `{}` ; les murs pignons reprennent leur hauteur ; inverse : `roof.restore`
@@ -3408,14 +3904,14 @@ immobiles) : faîtages, arêtiers et noues en découlent.
 
 ## roof.restore
 
-- En bref : entrée `{doc, level_id, roofs}` ; remet les toitures du niveau telles quelles (annulation commune des commandes `roof.*`) ; sortie `{}`
+- En bref : entrée `{doc, level_id, roofs, walls?: [{wall_id, openings}]}` ; remet les toitures du niveau telles quelles, et les ouvertures des murs données dans `walls` (annulation commune des commandes `roof.*`) ; sortie `{}`
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S15.4
 
 ## roof.list
 
 - En bref : entrée `{doc, level_id?}` ; sortie `{roofs: [{roof_id, level_id, roof, computed?, error?}]}` ; `computed` = `{rectangle, edges: [{segment, kind, slope_deg, eave_overhang, verge_overhang}], pans: [{plane_id, slope_deg, pieces: [{outline, heights}]}], lines: [{kind, a, b}], dormers: [{id, footprint}], windows: [{id, footprint}], ridge, eave_z, vertical_thickness, gables: [{wall_id, base, top}], ceiling_planes, warnings}` ; `error` = `no_exterior_walls` quand les murs extérieurs ont disparu
-- `lines.kind` : `ridge` (faîtage), `hip` (arêtier), `valley` (noue), `rake` (rive), `eave` (égout) ; avertissements `dormer_out_of_plane` et `opening_out_of_plane` quand une lucarne ou une fenêtre sort de son pan après un changement (elle n'est plus dessinée)
+- `lines.kind` : `ridge` (faîtage), `hip` (arêtier), `valley` (noue), `rake` (rive), `eave` (égout) ; avertissements `dormer_out_of_plane` et `opening_out_of_plane` quand une lucarne ou une fenêtre sort de son pan après un changement (elle n'est plus dessinée) ; `dormer_wall_missing` quand une lucarne pendante n'a plus de mur de façade sous elle (elle reste dessinée), `terrace_below_level` quand le sol d'une terrasse rentrante est à 1,80 m ou plus sous le haut du mur de façade : elle descend au plancher d'un étage plein
 - `ceiling_planes` se passe tel quel à `ceiling.set` (`planes`) pour dériver le plafond rampant des combles de la sous-face (S04.4)
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S15.4, S15.1
@@ -3438,16 +3934,32 @@ immobiles) : faîtages, arêtiers et noues en découlent.
 Lucarnes posées sur un pan de toiture, qu'elles percent (S15.1). La position est le milieu du pied
 de la façade, en plan ; la façade est verticale, parallèle à l'égout du pan.
 
+Lucarne pendante, à cheval sur l'égout : quand une fenêtre ou une porte du mur de façade monte dans
+la lucarne, elle en est la baie. La façade de la lucarne est percée à son droit, et la lucarne n'a
+plus de vitrage propre dès que la baie y monte de 5 cm. Le débord, l'égout, la gouttière et la
+sablière s'arrêtent de part et d'autre du mur qui porte la baie ; ce mur doit monter au moins
+jusqu'au haut de celle-ci. Si la lucarne est en retrait, le pan continue entre le mur et elle.
+
+`placement: "hanging"` fait tout cela en une commande (S15.6) : la façade se met au nu extérieur du
+mur de façade et y reste si le mur bouge ; le mur monte jusqu'à la lucarne sur la largeur de
+celle-ci, sans que sa hauteur enregistrée change ; il est compté dans les métrés de mur. La baie
+(`bay`) est une vraie ouverture du mur : elle se règle par `opening.update`, suit la lucarne et
+disparaît avec elle. Quand le mur bouge, la lucarne suit sa baie. Une façade en plusieurs murs
+alignés à 10 mm près monte tout entière jusqu'à la lucarne. Une porte (`kind: "door"`) part du plancher : `sill_mm` y est
+refusé (`invalid_input`).
+
 ## dormer.create
 
-- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse", position: [x, y], width_mm, height_mm, slope_deg?, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse) ; sortie `{dormer_id}` ; inverse : `roof.restore`
-- Erreurs : `doc_not_found`, `roof_not_found`, `dormer_out_of_plane` (emprise hors du pan ou toit qui ne rejoint pas le pan), `invalid_slope`, `no_exterior_walls`, `invalid_input`
+- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse"|"hip"|"half_hip"|"trapezoid"|"pediment"|"arched"|"oculus"|"vent", position: [x, y], width_mm, height_mm, slope_deg?, placement?: "roof"|"wall"|"hanging"|"recessed", depth_mm?, floor_mm?, guard_height_mm?, front_overhang_mm?, pediment?: "triangular"|"segmental", rise_mm?, bay?: {kind: "window"|"door", width_mm, height_mm, sill_mm?, opening_id?}, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse), `hip` capucine (deux versants et une croupe au-dessus de la façade, 45°), `half_hip` normande (45°, demi-croupe qui déborde de `front_overhang_mm` devant la façade, 300 par défaut), `trapezoid` trapèze (un pan et deux joues à 60°, couvertes), `pediment` à fronton (30°, façade plus haute que le toit, fronton triangulaire ou cintré), `arched` bombée (toit en arc de cercle, flèche `rise_mm` d'un quart de la largeur par défaut, la moitié au plus), `oculus` œil-de-bœuf (baie ronde ou ovale de `width_mm` × `height_mm`, entourée de 100 mm de façade), `vent` outeau (triangle ouvert sans vitrage, sous deux versants) ; le toit de chaque forme compte dans les métrés de couverture ; `front_overhang_mm`, `pediment`, `rise_mm`, et `slope_deg` pour une forme sans pente à régler, sont refusés (`invalid_input`) pour une autre forme ; `placement: "wall"` ramène la façade sur la face extérieure du mur de façade, sans couper l'égout tant qu'aucune baie du mur ne monte dans la lucarne ; `placement: "recessed"` creuse une terrasse dans le pan, de `position` (milieu de son bord bas) vers le haut : `width_mm` × `depth_mm` (1500 par défaut), sol à `floor_mm` du plancher du niveau (0 par défaut), garde-corps de `guard_height_mm` au-dessus du sol (0 ou absent : aucun, hauteur non contrôlée), à l'intérieur des murs extérieurs plus hauts que ce sol (sinon `dormer_out_of_plane`), façade au fond percée de `bay` ; `kind` et `height_mm` sont alors sans effet, `rise_mm` est refusé et s'efface, et la pièce sous la terrasse garde sa surface au sol ; sortie `{dormer_id, opening_id?}` ; inverse : `roof.restore`
+- Recouvrement : seules comptent les emprises percées dans le pan. Le débord d'une normande passe au-dessus du pan : une fenêtre de toit peut se poser dessous
+- Fronton `segmental` : arc jusqu'à 45° de pente ; au-delà, demi-cercle porté par deux montants, jamais plus large que la lucarne
+- Erreurs : `doc_not_found`, `roof_not_found`, `dormer_out_of_plane` (emprise hors du pan ou toit qui ne rejoint pas le pan), `roof_opening_overlap` (place déjà prise par une autre lucarne ou fenêtre de toit), `facade_wall_not_found` (aucun mur de façade sous la lucarne pendante ou à l'aplomb du mur), `bay_out_of_dormer` (baie plus large ou plus haute que la lucarne), `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
 - Story : S15.1
 
 ## dormer.update
 
-- En bref : entrée `{doc, dormer_id, plane_id?, kind?, position?, width_mm?, height_mm?, slope_deg?}` ; sortie `{dormer_id}` ; inverse : `roof.restore`
-- Erreurs : `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
+- En bref : entrée `{doc, dormer_id, plane_id?, kind?, position?, width_mm?, height_mm?, slope_deg?, placement?, front_overhang_mm?, pediment?, rise_mm?, depth_mm?, floor_mm?, guard_height_mm?}` ; un changement de `kind` efface les réglages propres à l'ancienne forme ; `placement` prend les mêmes valeurs qu'à la création ; `placement: "roof"` ou `"wall"` retire du mur la baie d'une lucarne pendante ; `slope_deg: null` rend la pente d'office du type, et changer `kind` sans donner `slope_deg` la rend aussi (`slope_reset: true` si une pente réglée est ainsi effacée) ; sortie `{dormer_id, slope_reset?}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `roof_opening_overlap` (place déjà prise par une autre lucarne ou fenêtre de toit), `facade_wall_not_found`, `bay_out_of_dormer`, `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
 - Story : S15.1
 
 ## dormer.delete
@@ -3469,7 +3981,7 @@ Traditionnelle : sablière sur chaque mur d'égout, faîtière, arêtiers et nou
 même nom, pannes intermédiaires pour que la portée horizontale des chevrons ne dépasse pas
 `purlin_span_mm` (3 000 par défaut), chevrons à l'entraxe (le premier et le dernier au nu des
 rives, d'où 18 chevrons par pan de 10 m à 600), interrompus au droit des lucarnes et fenêtres de
-toit, avec deux chevêtres par trémie. Fermettes : en W, perpendiculaires au faîtage principal,
+toit, avec deux chevêtres par trémie (un seul, en haut, si elle atteint l'égout). Fermettes : en W, perpendiculaires au faîtage principal,
 arbalétriers sous la sous-face (débords compris), entrait entre les faces extérieures des murs,
 quatre diagonales ; une travée dont le profil n'est pas un toit à deux versants (aile en retour,
 pignon) n'en reçoit pas et la charpente est signalée `framing_partial`.
@@ -3504,9 +4016,16 @@ Fenêtres posées dans la pente d'un pan, qu'elles percent (S15.1).
 
 ## roof_window.place
 
-- En bref : entrée `{doc, roof_id, plane_id, position: [x, y], width_mm, height_mm, window_id?}` ; `position` = centre en plan, largeur le long de l'égout, hauteur dans la pente (emprise en plan : hauteur × cos de la pente) ; sortie `{window_id}` ; inverse : `roof.restore`
-- Erreurs : `doc_not_found`, `roof_not_found`, `opening_out_of_plane`, `no_exterior_walls`, `invalid_input`
-- Story : S15.1
+- En bref : entrée `{doc, roof_id, plane_id, position: [x, y], width_mm, height_mm, operation?, open_deg?, columns?, rows?, gap_mm?, mullion_mm?, window_id?}` ; `operation` = `fixed` (défaut), `pivot` (à rotation, axe à mi-hauteur), `top_hung` (à projection, axe en haut), `glazed_roof` (verrière fixe d'un seul tenant : `columns` = ses travées, d'environ 750 mm par défaut, séparées par des montants de `mullion_mm`, 50 par défaut, qui prennent moins de la moitié de la largeur) ou `balcony` (fenêtre balcon : partie haute à projection, partie basse, 40 % de la hauteur, verticale quand la fenêtre est ouverte ; garde-corps non contrôlé) ; ces deux dernières refusent `rows` > 1, et `mullion_mm` ne vaut que pour une verrière ; `open_deg` = ouvrant dessiné ouvert, de 0 à 45°, refusé sur une fenêtre fixe ; `columns` et `rows` (1 à 10) = fenêtres identiques côte à côte et superposées, séparées de `gap_mm` (100 par défaut, 10 000 au plus, refusé sur une fenêtre seule) et traitées comme un seul objet ; `position` = centre en plan, du groupe entier s'il y en a un, largeur le long de l'égout, hauteur dans la pente (emprise en plan : hauteur × cos de la pente) ; sortie `{window_id}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `roof_not_found`, `opening_out_of_plane`, `roof_opening_overlap` (place déjà prise par une autre lucarne ou fenêtre de toit), `no_exterior_walls`, `invalid_input`
+- Story : S15.1, S15.8, S15.9
+
+## roof_window.update
+
+- En bref : entrée `{doc, window_id, plane_id?, position?, width_mm?, height_mm?, operation?, open_deg?, columns?, rows?, gap_mm?, mullion_mm?}` (champs de `roof_window.place`, absents : inchangés) ; `open_deg: 0` ou `operation: "fixed"` referme la fenêtre ; sortie `{window_id}` ; inverse : `roof.restore`
+- L'angle d'ouverture sert au dessin : ni les surfaces ni les métrés n'en dépendent
+- Erreurs : `doc_not_found`, `window_not_found`, `opening_out_of_plane`, `roof_opening_overlap` (place déjà prise par une autre lucarne ou fenêtre de toit), `no_exterior_walls`, `invalid_input`
+- Story : S15.8, S15.9
 
 ## roof_window.delete
 
@@ -3514,9 +4033,18 @@ Fenêtres posées dans la pente d'un pan, qu'elles percent (S15.1).
 - Erreurs : `doc_not_found`, `opening_not_found`
 - Story : S15.1
 
+# Domaine roof_opening : Lucarnes et fenêtres de toit
+
+## roof_opening.types
+
+- En bref : entrée `{}` ; sortie `{dormers: [{kind, name_key, icon, width_mm, height_mm}], placements: [{placement, name_key, icon, action_key?}], windows: [{operation, name_key, icon, width_mm, height_mm}]}` ; `name_key` = clé de traduction, `icon` = dessin du manifeste des icônes, dimensions de départ en mm ; `placement` : `roof` (sur le toit), `wall` (à l'aplomb du mur) ou `hanging` (pendante) ; `action_key` : nom de l'action qui amène une lucarne posée à cette position, qui ne se garde pas (`wall`)
+- Les outils Lucarne et Fenêtre de toit lisent cette liste : un type ajouté ici apparaît dans l'interface
+- Erreurs : aucune
+- Story : S15.10
+
 ## roof.pick
 
-- En bref : entrée `{doc, level_id, point: [x, y]}` ; sortie `{roof_id?, plane_index?}` : toiture et pan sous le point vu de dessus, débords compris (la dernière toiture posée l'emporte) ; rien hors des toitures
+- En bref : entrée `{doc, level_id?, point: [x, y]}` ; sortie `{roof_id?, plane_index?, opening_id?}` : toiture, pan, et lucarne ou fenêtre de toit s'il y en a une, sous le point vu de dessus, débords compris (la dernière toiture posée l'emporte) ; sans `level_id`, la toiture la plus haute de tout le projet (S24.23) ; rien hors des toitures
 - L'application de bureau s'en sert pour sélectionner une toiture d'un clic en vue plan, quand le clic ne touche qu'une pièce ou rien (murs et objets gardent la priorité)
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S15.5
@@ -3561,7 +4089,7 @@ nouveaux identifiants sont enregistrés dans l'historique).
 
 ## edit.copy
 
-- En bref : entrée `{doc, ids}` ; remplit le presse-papiers de session ; sortie `{count, kinds}`
+- En bref : entrée `{doc, ids}` ; remplit le presse-papiers de session ; sortie `{count, kinds}` ; murs et leurs parties, objets, appareils électriques, équipements de chauffage et de ventilation (S19.1)
 - Erreurs : `doc_not_found`, `element_not_found`, `invalid_input` (niveaux différents, baie sans son mur)
 - Story : S01.9
 
@@ -3583,7 +4111,7 @@ nouveaux identifiants sont enregistrés dans l'historique).
 
 ## edit.mirror
 
-- En bref : entrée `{doc, ids, axis: [[x, y], [x, y]], copy?}` ; sur place (défaut) ou en copie ; les murs gardent leur côté extérieur, les portes changent de côté de charnière ; sortie `{created, changed, detached}`
+- En bref : entrée `{doc, ids, axis: [[x, y], [x, y]], copy?}` ; sur place (défaut) ou en copie ; les murs gardent leur côté extérieur, les portes changent de côté de charnière ; sur place, les découpes et appareils de cuisine passent de l'autre côté de leur meuble ; sur place, la toiture d'une maison retournée en entier est retournée avec elle ; sortie `{created, changed, detached}`
 - Erreurs : `degenerate_axis` (deux points confondus)
 - Story : S01.9
 
@@ -3595,19 +4123,19 @@ nouveaux identifiants sont enregistrés dans l'historique).
 
 ## edit.move
 
-- En bref : entrée `{doc, ids, vector: [dx, dy], level_id?}` (mm) ; déplace un ensemble en une seule opération ; sortie `{moved, detached}` ; un mur emporte ses baies, ses niches et ses doublages, et ce qui lui est accroché ; une baie ou une niche seule glisse le long de son mur ; un élément accroché garde son accroche s'il glisse le long du mur, sinon il est détaché (`detached`) ; `level_id` change de niveau les murs, objets et appareils
+- En bref : entrée `{doc, ids, vector: [dx, dy], level_id?}` (mm) ; déplace un ensemble en une seule opération ; sortie `{moved, detached}` ; un mur emporte ses baies, ses niches et ses doublages, et ce qui lui est accroché ; une baie ou une niche seule glisse le long de son mur ; un élément accroché garde son accroche s'il glisse le long du mur, sinon il est détaché (`detached`) ; un meuble de cuisine emporte ses appareils et leurs découpes ; la toiture suit les murs, et les lucarnes et fenêtres de toit gardent leur place quand tous les murs qu'elle couvre bougent ensemble ; si l'un de ces appareils est sur un calque verrouillé, le déplacement est refusé (`layer_locked`) ; `level_id` change de niveau les murs, objets, appareils et équipements de chauffage et de ventilation
 - Erreurs : `object_not_found`, `layer_locked`, `opening_out_of_wall` (baie sortie de son mur), `invalid_input` (pièce, toiture, plan de travail ou dalle du niveau, qui ne se déplacent pas seuls)
 - Story : S24.17
 
 ## edit.rotate
 
-- En bref : entrée `{doc, ids, center: [x, y], angle_deg}` (sens trigonométrique) ; tourne un ensemble en une seule opération ; sortie `{rotated, detached}`
+- En bref : entrée `{doc, ids, center: [x, y], angle_deg}` (sens trigonométrique) ; tourne un ensemble en une seule opération ; la toiture d'une maison tournée en entier tourne avec elle : réglages par côté, faîtage, lucarnes et fenêtres de toit ; un faîtage automatique peut devenir fixe pour garder son sens (maison carrée) : `roof.update` avec `reset: ["ridge_direction"]` le rend automatique ; sortie `{rotated, detached}`
 - Erreurs : `object_not_found`, `layer_locked`, `invalid_input` (élément qui ne tourne pas seul : baie, niche, pièce)
 - Story : S24.17
 
 ## edit.delete
 
-- En bref : entrée `{doc, ids}` ; supprime un ensemble en une seule opération par la commande de suppression de chaque élément ; sortie `{deleted}` ; un mur porteur demande confirmation, comme `wall.delete` ; les pièces se suppriment avec leurs murs (`invalid_input`)
+- En bref : entrée `{doc, ids}` ; supprime un ensemble en une seule opération par la commande de suppression de chaque élément ; sortie `{deleted}` ; un mur porteur demande confirmation, comme `wall.delete` ; une pièce encore fermée par ses murs est refusée (`invalid_input`) ; une pièce ouverte, dont les murs ont disparu, se retire avec son calepinage, son état chauffé, ses matériaux et son calque ; son plancher et ses faux plafonds deviennent libres, avec leur dernier contour
 - Erreurs : `object_not_found`, `layer_locked`, `invalid_input`
 - Story : S24.17
 
@@ -3625,17 +4153,24 @@ les feuilles (catégories `defect`, `defect_mark`, calque PDF « Désordres »).
 
 ## defect.add
 
-- En bref : entrée `{doc, level_id, position: [x, y], kind, severity: 1|2|3, comment?, photos?: [chemin], asset_ids?: [ressource], view_dir_deg?, defect_id?}` ; sortie `{defect_id, number, photos}`
+- En bref : entrée `{doc, level_id, position: [x, y], kind, severity: 1|2|3, wall_id?, comment?, photos?: [chemin], asset_ids?: [ressource], asset_names?: {ressource: nom}, view_dir_deg?, defect_id?}` ; sortie `{defect_id, number, photos, wall_id?}`
 - `kind` : `crack`, `damp`, `alignment`, `mould`, `wood`, `equipment`, `other` ; numéro = plus grand du projet + 1
-- Photos PNG, JPEG, WebP ou TIFF ; le rejeu désigne les photos par leur ressource (`asset_ids`), sans relire les fichiers
+- Photos PNG, JPEG, WebP ou TIFF ; le rejeu désigne les photos par leur ressource (`asset_ids`), avec leur nom de fichier (`asset_names`), sans relire les fichiers
+- Chaque photo est décodée à l'ajout, par fichier ou par ressource : une image que le décodeur ne lit pas (PNG coupé, par exemple) est refusée au lieu de manquer au rapport de visite ; un JPEG coupé après son en-tête reste lisible, sa fin en gris. Rétablir et rejouer ne refont pas ce contrôle (S24.19)
 - `view_dir_deg` : degrés, sens trigonométrique depuis l'axe +X, ramenés dans `[0, 360)` ; flèche dessinée depuis le repère
-- Erreurs : `unsupported_image` (`/photos/i`), `level_not_found`, `asset_not_found`, `asset_too_large`, `file_not_found`, `invalid_input` (gravité hors 1 à 3)
+- Erreurs : `unsupported_image` (`/photos/i`, `/asset_ids/i`), `level_not_found`, `asset_not_found`, `asset_too_large`, `file_not_found`, `invalid_input` (gravité hors 1 à 3)
+- `wall_id` (S24.19) : mur auquel le désordre est rattaché ; absent, le mur dont l'épaisseur est à moins de 200 mm du point ; `null`, aucun. La position donnée n'est pas déplacée. Erreurs : `wall_not_found` ; `invalid_input` (`/wall_id`) si le point est au-delà des bouts du mur
+- Un désordre rattaché suit son mur : déplacé, tourné ou retourné (la direction de prise de vue tourne aussi, même quand le mur pivote parce que `wall.offset` décale son voisin), changé de niveau, épaissi (il reste à la même distance de la face) ; étiré, il garde sa distance au départ du mur, comme les ouvertures, et reste au bout d'un mur devenu plus court ; coupé, il va au morceau qui le porte ; réuni, au mur gardé ; mur supprimé, il reste noté à sa place, libre. L'annulation rend l'état d'avant
+- Copier un mur ne copie pas ses désordres : ils restent sur le mur d'origine
+- Un désordre d'un projet au format v69 ou antérieur reste libre et garde sa position ; `defect.update` avec `wall_id` ou `position` le rattache. Rejouer une opération enregistrée avant le rattachement donne un désordre libre
 - Annulation : `defect.restore`
+- Outil Désordre de l'application (`defect-add`, S24.19) : un clic pose le repère au point visé, sans accrochage, rattaché au mur cliqué, puis le sélectionne
 - Story : S21.3
 
 ## defect.update
 
-- En bref : entrée `{doc, defect_id, position?, kind?, severity?, comment?, add_photos?, asset_ids?, remove_photos?, view_dir_deg?}` ; sortie `{defect_id, photos}`
+- En bref : entrée `{doc, defect_id, position?, wall_id?, kind?, severity?, comment?, add_photos?, asset_ids?, asset_names?, remove_photos?, view_dir_deg?}` ; sortie `{defect_id, photos, wall_id?}`
+- `wall_id` comme dans `defect.add` ; absent, une nouvelle `position` choisit le mur le plus proche, sinon rien ne change ; `null` détache
 - `comment` vide efface le commentaire, `view_dir_deg: null` efface la direction ; le numéro ne change pas
 - Erreurs : `defect_not_found`, `unsupported_image`, `invalid_input`
 - Story : S21.3
@@ -3648,7 +4183,8 @@ les feuilles (catégories `defect`, `defect_mark`, calque PDF « Désordres »).
 
 ## defect.list
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{defects: [{defect_id, number, level_id, position, kind, kind_label, severity, comment?, photos: [{asset_id, media_type, name?}], view_dir_deg?}]}` par numéro ; ce que l'interface montre au clic d'un repère
+- En bref : entrée `{doc, level_id?}` ; sortie `{defects: [{defect_id, number, level_id, position, wall_id?, room_id?, room_name?, kind, kind_label, severity, comment?, photos: [{asset_id, media_type, name?}], view_dir_deg?}]}` par numéro ; ce que l'interface montre au clic d'un repère
+- `room_id`, `room_name` (S24.19) : pièce calculée d'après la position ; un repère sur un mur va à la pièce la plus proche à moins de 500 mm
 - Story : S21.3
 
 ## defect.restore
@@ -3787,11 +4323,19 @@ Il est produit par le script `scripts/samples/make_sample.json` (`plancraft-cli 
 `cargo test -p plancraft-cli --test sample` le rejoue et le compare au fichier fourni
 (`PLANCRAFT_UPDATE_SAMPLE=1` pour le régénérer après un changement de format).
 
+Un second exemple, `assets/samples/maison-de-ville.plancraft`, est une maison de ville à rénover :
+cave, rez-de-chaussée et étage, murs existants doublés, trois escaliers, toiture avec lucarnes,
+mobilier, cuisine, eau et évacuations, tableau et circuits, chauffage réversible, trois planches A0.
+C'est le projet à ouvrir par défaut pour développer et essayer une fonction sur un cas complet. Il
+est produit par `scripts/samples/make_maison_de_ville.json` et gardé à jour par le même test. Les
+projets du banc de performance (`plancraft-bench`) restent distincts.
+
 ## sample.open
 
-- En bref : entrée `{language?}` ; sortie `{doc, project_id}` ; ouvre une copie sans chemin de fichier
+- En bref : entrée `{language?, sample?}` ; sortie `{doc, project_id}` ; ouvre une copie sans chemin de fichier
 - La copie reçoit un identifiant de projet et des dates propres ; son historique est vide
 - Enregistrer la copie demande un chemin (`project.save` sans `path` : `path_required`) : le fichier fourni reste intact
+- `sample` : `single_storey` (par défaut, maison de plain-pied) ou `townhouse` (maison de ville)
 - Sans exemple dans la langue demandée, l'exemple français est ouvert
 - Annulation : `project.close`
 - Erreur : `sample_unavailable` (exemple illisible)

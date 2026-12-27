@@ -174,10 +174,12 @@ pub fn drawing(
         }
         for o in &occluders {
             faces.push(Face {
+                surface: None,
                 pts: o.iter().map(|q| [q[0], q[1], 0.0]).collect(),
             });
         }
         let clip = Clip {
+            fills: false,
             u: Some([ua.min(ub), ua.max(ub)]),
             z: None,
             depth: s.depth,
@@ -467,6 +469,69 @@ fn roofs(p: &Project, level: &Level, a: Point, b: Point, frame: &Frame, out: &mu
                 });
             }
         }
+        for w in &g.windows {
+            roof_window(w, a, b, frame, out);
+        }
+        // Murs prolongés jusqu'à leur lucarne (S15.6), autour de leurs baies.
+        let mut raised: Vec<(ProjectId, f64, Vec<Point>)> = Vec::new();
+        for piece in g.rises.iter().flat_map(|r| &r.pieces) {
+            let f = &piece.frame;
+            let ts = || piece.outline.iter().map(|q| q[0]);
+            let (t0, t1) = (
+                ts().fold(f64::INFINITY, f64::min),
+                ts().fold(f64::NEG_INFINITY, f64::max),
+            );
+            let body = f.rect(t0, t1, f.lo, f.hi);
+            for iv in inside_intervals(a, b, std::slice::from_ref(&body)) {
+                let [q0, q1] = iv.map(|t| lerp2(a, b, t));
+                let [u0, u1] = [q0, q1].map(|q| dot(q, frame.r));
+                if (u1 - u0).abs() < MIN_PART {
+                    continue;
+                }
+                let z = |q: Point| piece.heights_at(dot(sub(q, f.origin), f.d).clamp(t0, t1));
+                let (Some([a0, a1]), Some([b0, b1])) = (z(q0), z(q1)) else {
+                    continue;
+                };
+                let mut poly = vec![[u0, a0], [u1, b0], [u1, b1], [u0, a1]];
+                if u1 < u0 {
+                    poly.reverse();
+                }
+                raised.push((piece.wall_id, piece.base, poly.clone()));
+                out.polygon_part(poly, (u1 - u0).abs(), piece.wall_id);
+            }
+        }
+        // Un seul contour pour le mur et son prolongement : ni trait entre les morceaux, ni trait
+        // au haut du mur.
+        for r in &g.rises {
+            let polys: Vec<Vec<Point>> = raised
+                .iter()
+                .filter(|(id, base, _)| *id == r.wall_id && *base == r.base)
+                .map(|x| x.2.clone())
+                .collect();
+            let mut lines = Vec::new();
+            for ring in union_rings(&polys) {
+                ring_lines(&ring, r.wall_id, &mut lines);
+            }
+            let on_base = |l: &Line| {
+                l.object_id == Some(r.wall_id)
+                    && l.kind == LineKind::Cut
+                    && [l.a, l.b].iter().all(|q| (q[1] - r.base).abs() < 0.1)
+            };
+            let within = |l: &Line, m: &Line| {
+                let (x0, x1) = (m.a[0].min(m.b[0]), m.a[0].max(m.b[0]));
+                [l.a, l.b]
+                    .iter()
+                    .all(|q| q[0] >= x0 - 0.1 && q[0] <= x1 + 0.1)
+            };
+            let joints: Vec<Line> = lines.iter().filter(|l| on_base(l)).cloned().collect();
+            let before = out.lines.len();
+            out.lines
+                .retain(|l| !(on_base(l) && joints.iter().any(|m| within(l, m))));
+            if out.lines.len() < before {
+                lines.retain(|l| !on_base(l));
+            }
+            out.lines.extend(lines);
+        }
         for gb in &g.gables {
             let f = &gb.frame;
             let Some(w) = level.walls.iter().find(|w| w.id == gb.wall_id) else {
@@ -502,6 +567,115 @@ fn roofs(p: &Project, level: &Level, a: Point, b: Point, frame: &Frame, out: &mu
             }
         }
     }
+}
+
+/// Fenêtre de toit coupée (S15.8) : cadre et ouvrant pleins, d'un trait fort ; vitrage en trait fin,
+/// comme celui d'une fenêtre de mur.
+fn roof_window(w: &crate::roof::WindowGeometry, a: Point, b: Point, frame: &Frame, out: &mut Cut) {
+    use crate::roof::WindowPart;
+    let mut solids: Vec<(WindowPart, Vec<Point>)> = Vec::new();
+    // Chaque pièce est une boîte : six faces à la suite.
+    for faces in w.faces.chunks(6) {
+        let sides: Vec<&[[f64; 3]]> = faces.iter().map(|(_, f)| f.as_slice()).collect();
+        let polygon = cut_convex(&sides, a, b, frame);
+        if polygon.len() >= 3 {
+            solids.push((faces[0].0, polygon));
+        }
+    }
+    for part in [WindowPart::Frame, WindowPart::Sash] {
+        let polys: Vec<Vec<Point>> = solids
+            .iter()
+            .filter(|(k, _)| *k == part)
+            .map(|x| x.1.clone())
+            .collect();
+        for ring in union_rings(&polys) {
+            ring_lines(&ring, w.id, &mut out.lines);
+        }
+        for polygon in polys {
+            let thickness = narrowest(&polygon);
+            out.polygon_part(polygon, thickness, w.id);
+        }
+    }
+    for (_, polygon) in solids.iter().filter(|(k, _)| *k == WindowPart::Glass) {
+        let n = polygon.len();
+        out.lines.extend((0..n).map(|k| Line {
+            a: polygon[k],
+            b: polygon[(k + 1) % n],
+            kind: LineKind::Visible,
+            object_id: Some(w.id),
+        }));
+    }
+}
+
+/// Coupe d'un solide convexe, donné par ses faces, entre les bouts `a` et `b` du plan de coupe :
+/// polygone `[u, z]` trigonométrique, vide si le plan passe à côté.
+fn cut_convex(faces: &[&[[f64; 3]]], a: Point, b: Point, frame: &Frame) -> Vec<Point> {
+    let ab = sub(b, a);
+    let len = ab[0].hypot(ab[1]);
+    if len < 1e-9 {
+        return Vec::new();
+    }
+    let along = |q: Point| dot(sub(q, a), ab) / len;
+    let side = |q: &[f64; 3]| (ab[0] * (q[1] - a[1]) - ab[1] * (q[0] - a[0])) / len;
+    // Points `[distance depuis a, z]` des arêtes traversées.
+    let mut hits: Vec<Point> = Vec::new();
+    for f in faces {
+        for k in 0..f.len() {
+            let (p0, p1) = (&f[k], &f[(k + 1) % f.len()]);
+            let (s0, s1) = (side(p0), side(p1));
+            if (s0 > 0.0) != (s1 > 0.0) {
+                let r = s0 / (s0 - s1);
+                let at = |i: usize| p0[i] + (p1[i] - p0[i]) * r;
+                hits.push([along([at(0), at(1)]), at(2)]);
+            }
+        }
+    }
+    let mut ring = crate::roof::convex_hull(&hits);
+    // Ligne de coupe qui s'arrête dans la fenêtre.
+    for (bound, sign) in [(0.0, 1.0), (len, -1.0)] {
+        let inside = |q: &Point| (q[0] - bound) * sign;
+        let n = ring.len();
+        let mut kept = Vec::with_capacity(n + 1);
+        for k in 0..n {
+            let (p, q) = (ring[k], ring[(k + 1) % n]);
+            let (d0, d1) = (inside(&p), inside(&q));
+            if d0 >= 0.0 {
+                kept.push(p);
+            }
+            if (d0 >= 0.0) != (d1 >= 0.0) {
+                kept.push(lerp2(p, q, d0 / (d0 - d1)));
+            }
+        }
+        ring = kept;
+    }
+    if narrowest(&ring) < MIN_PART {
+        return Vec::new();
+    }
+    let u = |t: f64| dot(lerp2(a, b, t / len), frame.r);
+    let mut out: Vec<Point> = ring.iter().map(|q| [u(q[0]), q[1]]).collect();
+    if crate::signed_area(&out) < 0.0 {
+        out.reverse();
+    }
+    out
+}
+
+/// Plus petite largeur d'un polygone convexe, mesurée d'un côté au sommet opposé ; nulle sans
+/// surface.
+fn narrowest(ring: &[Point]) -> f64 {
+    let n = ring.len();
+    if n < 3 {
+        return 0.0;
+    }
+    (0..n)
+        .filter_map(|k| {
+            let (p, q) = (ring[k], ring[(k + 1) % n]);
+            let e = sub(q, p);
+            let l = e[0].hypot(e[1]);
+            let far = |x: &Point| (cross(e, sub(*x, p)) / l).abs();
+            (l > 1e-6).then(|| ring.iter().map(far).fold(0.0, f64::max))
+        })
+        .reduce(f64::min)
+        .unwrap_or(0.0)
 }
 
 /// Murs coupés d'un niveau : couches, ouvertures percées, vitrage des fenêtres.
@@ -893,6 +1067,7 @@ fn prism(
             continue;
         }
         faces.push(Face {
+            surface: None,
             pts: vec![
                 frame.p3(a, z0),
                 frame.p3(b, z0),

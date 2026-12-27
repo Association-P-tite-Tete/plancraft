@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Écrit l'attestation de surface privative d'un lot en PDF : bien, tableau des pièces, total, date du mesurage, mesureur et mention de méthode. Refusée si la règle n'est pas vérifiée.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "io_error",
+    "lot_not_concerned",
+    "lot_not_found",
+    "rule_missing_for_country",
+    "rule_unverified"
+  ],
+  "input": {
+    "$defs": {
+      "ReportPhase": {
+        "description": "Phase du rapport (REQ-13).",
+        "oneOf": [
+          {
+            "const": "existing",
+            "description": "État des lieux : existant, démolis compris, sans le neuf.",
+            "type": "string"
+          },
+          {
+            "const": "projected",
+            "description": "État projeté : existant conservé et neuf, sans les démolis ni les provisoires.",
+            "type": "string"
+          }
+        ]
+      },
+      "Surveyor": {
+        "additionalProperties": false,
+        "description": "Mesureur qui signe l'attestation.",
+        "properties": {
+          "company": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "lot_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "output_path": {
+        "description": "Fichier `.pdf` écrit.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "phase": {
+        "$ref": "#/$defs/ReportPhase",
+        "default": "projected",
+        "description": "État mesuré : projeté (par défaut) ou existant.",
+        "x-plancraft-mode": "simple"
+      },
+      "survey_date": {
+        "description": "Date du mesurage `AAAA-MM-JJ`.",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "surveyor": {
+        "$ref": "#/$defs/Surveyor",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "lot_id",
+      "surveyor",
+      "survey_date",
+      "output_path"
+    ],
+    "title": "CertificateInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "bytes": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "pages": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "path": {
+        "type": "string"
+      },
+      "total_m2": {
+        "description": "Surface Carrez attestée, en m² à deux décimales.",
+        "format": "double",
+        "type": "number"
+      }
+    },
+    "required": [
+      "path",
+      "pages",
+      "bytes",
+      "total_m2"
+    ],
+    "title": "CertificateOutput",
+    "type": "object"
+  },
+  "title": "carrez.certificate"
+}

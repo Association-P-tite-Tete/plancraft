@@ -7,21 +7,110 @@
     "invalid_input",
     "no_exterior_walls",
     "opening_out_of_plane",
-    "roof_not_found"
+    "roof_not_found",
+    "roof_opening_overlap"
   ],
   "input": {
+    "$defs": {
+      "RoofWindowOperation": {
+        "description": "Ouverture d'une fenêtre de toit (S15.8).",
+        "oneOf": [
+          {
+            "const": "fixed",
+            "description": "Fixe : ne s'ouvre pas.",
+            "type": "string"
+          },
+          {
+            "const": "pivot",
+            "description": "À rotation : l'ouvrant tourne autour de son axe à mi-hauteur.",
+            "type": "string"
+          },
+          {
+            "const": "top_hung",
+            "description": "À projection : l'ouvrant tourne autour de son bord haut.",
+            "type": "string"
+          },
+          {
+            "const": "glazed_roof",
+            "description": "Verrière : un seul vitrage fixe, en travées séparées par des montants (S15.14).",
+            "type": "string"
+          },
+          {
+            "const": "balcony",
+            "description": "Fenêtre balcon : partie haute à projection, partie basse relevée en garde-corps (S15.14).",
+            "type": "string"
+          }
+        ]
+      }
+    },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
+      "columns": {
+        "description": "Fenêtres identiques côte à côte le long de l'égout, de 1 (défaut) à 10. Pour une verrière,\nses travées : par défaut, d'environ 750 mm.",
+        "format": "uint32",
+        "maximum": 10,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "doc": {
         "description": "Document visé.",
         "type": "string",
         "x-plancraft-mode": "simple"
       },
+      "gap_mm": {
+        "description": "Écart entre deux cadres du groupe, dans le plan du pan, de 0 à 10 000 mm ; 100 par défaut.\nRefusé sur une fenêtre seule.",
+        "format": "double",
+        "maximum": 10000.0,
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "height_mm": {
         "description": "Hauteur dans la pente, en mm.",
+        "exclusiveMinimum": 0,
         "format": "double",
         "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "mullion_mm": {
+        "description": "Largeur des montants d'une verrière, en mm ; 50 par défaut.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "open_deg": {
+        "description": "Angle de l'ouvrant dessiné ouvert, de 0 à 45° ; refusé sur une fenêtre fixe ou une verrière.\nLa partie basse d'une fenêtre balcon ouverte est verticale.",
+        "format": "double",
+        "maximum": 45.0,
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "operation": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/RoofWindowOperation"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "`fixed` (défaut), `pivot` (à rotation), `top_hung` (à projection), `glazed_roof` (verrière\nfixe d'un seul tenant) ou `balcony` (fenêtre balcon : partie haute à projection, partie\nbasse relevable).",
         "x-plancraft-mode": "simple"
       },
       "plane_id": {
@@ -47,8 +136,20 @@
         "type": "string",
         "x-plancraft-mode": "simple"
       },
+      "rows": {
+        "description": "Fenêtres identiques superposées dans la pente, de 1 (défaut) à 10 ; 1 seul rang pour une\nverrière ou une fenêtre balcon.",
+        "format": "uint32",
+        "maximum": 10,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "width_mm": {
         "description": "Largeur le long de l'égout, en mm.",
+        "exclusiveMinimum": 0,
         "format": "double",
         "type": "number",
         "x-plancraft-mode": "simple"

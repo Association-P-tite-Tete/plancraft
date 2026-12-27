@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Compare la hauteur et les vides des garde-corps aux règles du référentiel.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "railing_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "railing_id": {
+        "description": "Garde-corps à contrôler ; absent : tous.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "CheckInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Finding": {
+        "description": "Écart relevé par un contrôle (REQ-07).",
+        "properties": {
+          "jurisdiction": {
+            "description": "Juridiction du pack qui a servi la règle (S23.1).",
+            "type": "string"
+          },
+          "message_key": {
+            "description": "`finding-below-min`, `finding-above-max` ou le message propre au contrôle.",
+            "type": "string"
+          },
+          "object_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "severity": {
+            "$ref": "#/$defs/Severity"
+          },
+          "values": {
+            "description": "`{property, value, limit, unit?}`."
+          }
+        },
+        "required": [
+          "rule_id",
+          "jurisdiction",
+          "severity",
+          "message_key",
+          "object_ids",
+          "values"
+        ],
+        "type": "object"
+      },
+      "RuleWarning": {
+        "description": "Avertissement attaché à un résultat calculé avec une règle.",
+        "properties": {
+          "code": {
+            "description": "`rule_unverified`, `translation_missing` ou `profile_missing` (S18.9) ;\n`diameter_to_verify` (contrôle des évacuations, dimensionnement sans minimum universel).",
+            "type": "string"
+          },
+          "rule_id": {
+            "description": "Règle visée ; vide pour un avertissement qui ne vise aucune règle (`profile_missing`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "Severity": {
+        "description": "Gravité d'un écart.",
+        "oneOf": [
+          {
+            "enum": [
+              "error",
+              "warning",
+              "info"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "advice",
+            "description": "Conseil sans valeur réglementaire : seule sévérité du pack « sans pays » (S23.3/REQ-02).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Résultat des contrôles d'un projet.",
+    "properties": {
+      "findings": {
+        "items": {
+          "$ref": "#/$defs/Finding"
+        },
+        "type": "array"
+      },
+      "warnings": {
+        "description": "`rule_unverified` pour chaque règle non vérifiée utilisée (REQ-05).",
+        "items": {
+          "$ref": "#/$defs/RuleWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "findings",
+      "warnings"
+    ],
+    "title": "CheckReport",
+    "type": "object"
+  },
+  "title": "railing.check"
+}

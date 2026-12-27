@@ -24,3 +24,9 @@ opening-handle-swing = Flip the opening side
 opening-handle-hinge = Flip the hand
 opening-hint-keys = Click a wall, or type a distance then Enter · F swing · G hand
 opening-hint-place = Click a wall, or type a distance from the nearest end then press Enter.
+
+# Thermal properties (S19.3)
+opening-set-thermal-summary = Records the Uw coefficient and Sw solar factor of windows or French windows.
+
+# Air transfer path (S19.2)
+opening-set-air-transfer-summary = Records the air transfer path of interior doors: undercut in mm or transfer grille.

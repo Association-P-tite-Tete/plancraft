@@ -23,6 +23,8 @@ fn sample() -> Project {
         Timestamp(format_utc_millis(1_796_651_100_000)),
     );
     p.levels.push(Level {
+        roof_attachments: Vec::new(),
+        railings: Vec::new(),
         id: id(3),
         name: "Étage".into(),
         elevation: 2700.0,
@@ -48,10 +50,13 @@ fn sample() -> Project {
         wall_finish_zones: Vec::new(),
         drop_ceilings: Vec::new(),
         boxings: Vec::new(),
+        hvac: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
     p.levels.push(Level {
+        roof_attachments: Vec::new(),
+        railings: Vec::new(),
         id: id(4),
         name: "Cave".into(),
         elevation: -2400.25,
@@ -77,6 +82,7 @@ fn sample() -> Project {
         wall_finish_zones: Vec::new(),
         drop_ceilings: Vec::new(),
         boxings: Vec::new(),
+        hvac: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -179,6 +185,8 @@ fn req05_aller_retour_par_proprietes() {
         for i in 0..(next() % 6) {
             let f = f64::from_bits(0x3ff0_0000_0000_0000 | (next() >> 12)) * 1000.0;
             p.levels.push(Level {
+                roof_attachments: Vec::new(),
+                railings: Vec::new(),
                 id: id(u128::from(next())),
                 name: format!("N{i}"),
                 elevation: f - 3000.0,
@@ -204,6 +212,7 @@ fn req05_aller_retour_par_proprietes() {
                 wall_finish_zones: Vec::new(),
                 drop_ceilings: Vec::new(),
                 boxings: Vec::new(),
+                hvac: Vec::new(),
                 electrical_devices: Vec::new(),
                 objects: Vec::new(),
             });
@@ -637,6 +646,7 @@ fn s06_3_elevations_et_migration() {
         azimuth: Some(180.0),
         wall_id: None,
         side: None,
+        room_id: None,
         depth: Some(1000.0),
         scale: 50,
     });
@@ -1109,6 +1119,7 @@ fn s11_1_feuilles_et_migration() {
             rect_mm: [20.0, 20.0, 200.0, 150.0],
             scale: Some(50),
             center: None,
+            networks: Vec::new(),
         }],
         titleblock: None,
         revisions: Vec::new(),
@@ -1972,6 +1983,127 @@ fn s13_1_fond_cale_v46() {
     assert_eq!(u[2]["calibrated"], true);
 }
 
+/// S05.8 : pondération des surfaces (format v69) relue à l'identique ; absente si vide.
+#[test]
+fn s05_8_ponderation_v69() {
+    use plancraft_model::{ProjectId, RoomUsage};
+    let mut p = sample();
+    assert!(serde_json::from_slice::<Value>(&write_project(&p))
+        .unwrap()
+        .get("weighting")
+        .is_none());
+    p.weighting.room_types.insert(RoomUsage::Cellar, 0.4);
+    p.weighting.lots.insert(ProjectId::from_u128(77), 1.05);
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["weighting"]["room_types"]["cellar"], 0.4);
+    let v68 = json!({"levels": []});
+    assert_eq!(plancraft_model::v68_to_v69(v68.clone()).unwrap(), v68);
+}
+
+/// S24.19 : désordre rattaché à un mur, champs facultatifs ; un désordre v69 reste libre.
+#[test]
+fn s24_19_desordre_rattache_v70() {
+    let v69 = json!({
+        "id": "01a24f84-4c00-7000-8000-000000000003", "number": 1,
+        "level_id": "01a24f84-4c00-7000-8000-000000000002", "position": [1000.0, 30.0],
+        "kind": "crack", "severity": 2
+    });
+    let mut d: plancraft_model::Defect = serde_json::from_value(v69.clone()).unwrap();
+    assert_eq!((&d.wall, d.wall_gap), (&None, 0.0));
+    assert_eq!(serde_json::to_value(&d).unwrap(), v69);
+    d.wall = Some(plancraft_model::ElecAnchor {
+        wall_id: d.level_id,
+        offset: 1000.0,
+        side: plancraft_model::WallSide::Left,
+    });
+    d.wall_gap = -70.0;
+    let v = serde_json::to_value(&d).unwrap();
+    assert_eq!(
+        (&v["wall"]["side"], &v["wall_gap"]),
+        (&json!("left"), &json!(-70.0))
+    );
+    assert_eq!(
+        serde_json::from_value::<plancraft_model::Defect>(v).unwrap(),
+        d
+    );
+    let project = json!({ "levels": [], "defects": [v69] });
+    assert_eq!(
+        plancraft_model::v69_to_v70(project.clone()).unwrap(),
+        project
+    );
+}
+
+/// S19.3 : données thermiques, champ facultatif ; un fichier v74 n'a rien à réécrire.
+#[test]
+fn s19_3_thermique_v75() {
+    let v74 = json!({"levels": []});
+    assert_eq!(plancraft_model::v74_to_v75(v74.clone()).unwrap(), v74);
+    let mut p = sample();
+    assert!(
+        serde_json::to_value(&p).unwrap().get("thermal").is_none(),
+        "vide omis"
+    );
+    p.thermal.materials.insert(
+        "mineral_wool".into(),
+        plancraft_model::MaterialThermal {
+            lambda_w_mk: Some(0.035),
+            r_m2k_w: None,
+            r_thickness_mm: None,
+        },
+    );
+    p.thermal.heated_rooms.insert(id(90), false);
+    p.thermal.openings.insert(
+        id(91),
+        plancraft_model::OpeningThermal {
+            uw: Some(1.3),
+            sw: Some(0.4),
+        },
+    );
+    let v = serde_json::to_value(&p).unwrap();
+    assert_eq!(
+        v["thermal"]["materials"]["mineral_wool"]["lambda_w_mk"],
+        0.035
+    );
+    let back: Project = serde_json::from_value(v).unwrap();
+    assert_eq!(back, p);
+}
+
+/// S19.1 : équipements de chauffage et de ventilation, champ facultatif ; un fichier v72 n'a
+/// rien à réécrire.
+#[test]
+fn s19_1_cvc_v73() {
+    let v72 = json!({"levels": [{"walls": []}]});
+    assert_eq!(plancraft_model::v72_to_v73(v72.clone()).unwrap(), v72);
+    let mut p = sample();
+    assert!(
+        serde_json::to_value(&p).unwrap()["levels"][0]
+            .get("hvac")
+            .is_none(),
+        "vide omis"
+    );
+    p.levels[0].hvac.push(plancraft_model::HvacEquipment {
+        id: id(80),
+        kind: plancraft_model::HvacKind::Radiator,
+        mount: plancraft_model::HvacMount::Floor,
+        point: [1000.0, 500.0],
+        rotation_deg: 90.0,
+        elevation: 0.0,
+        size: [800.0, 100.0, 600.0],
+        wall: None,
+        zone: Vec::new(),
+        power_w: Some(1500.0),
+        airflow_m3h: None,
+        volume_l: None,
+    });
+    let v = serde_json::to_value(&p).unwrap();
+    assert_eq!(v["levels"][0]["hvac"][0]["kind"], "radiator");
+    assert_eq!(v["levels"][0]["hvac"][0]["power_w"], 1500.0);
+    let back: Project = serde_json::from_value(v).unwrap();
+    assert_eq!(back, p);
+}
+
 /// S13.3 : variantes d'aménagement, champ facultatif ; un fichier v46 n'a rien à réécrire.
 #[test]
 fn s13_3_variantes_v47() {
@@ -2056,6 +2188,12 @@ fn s15_1_toitures_par_pans_v49() {
             width: 1200.0,
             height: 1000.0,
             slope_deg: None,
+            placement: Default::default(),
+            opening_id: None,
+            front_overhang: None,
+            pediment: None,
+            rise: None,
+            recess: None,
         }],
         windows: vec![RoofWindow {
             id: ProjectId::from_u128(203),
@@ -2063,6 +2201,10 @@ fn s15_1_toitures_par_pans_v49() {
             position: [4000.0, 6000.0],
             width: 780.0,
             height: 980.0,
+            operation: Default::default(),
+            open_deg: None,
+            grid: None,
+            mullion: None,
         }],
         ..simple
     };
@@ -2414,6 +2556,8 @@ fn s21_3_desordres_v61() {
         number: 1,
         level_id: p.levels[0].id,
         position: [1200.0, 800.0],
+        wall: None,
+        wall_gap: 0.0,
         kind: plancraft_model::DefectKind::Crack,
         severity: 2,
         comment: Some("Fissure verticale".into()),
@@ -2543,4 +2687,313 @@ fn s06_8_ensoleillement_v65() {
     let v: Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(v["site"]["location"]["timezone"], "Europe/Paris");
     assert_eq!(v["site"]["sun"]["datetime"], "2026-06-21T14:00");
+}
+
+#[test]
+fn s08_7_reseaux_sur_les_vues_v68() {
+    use plancraft_model::ViewNetwork;
+    let v67 = json!({"sheets": [{"viewports": [{"scale": 50}]}]});
+    assert_eq!(plancraft_model::v67_to_v68(v67.clone()).unwrap(), v67);
+    let vp = |networks: Vec<ViewNetwork>| plancraft_model::Viewport {
+        id: id(1),
+        view_id: id(2),
+        rect_mm: [0.0, 0.0, 10.0, 10.0],
+        scale: None,
+        center: None,
+        networks,
+    };
+    // Sans réseau, rien n'est écrit : le fichier est celui d'avant.
+    let v = serde_json::to_value(vp(Vec::new())).unwrap();
+    assert!(v.get("networks").is_none());
+    let both = vp(vec![ViewNetwork::Electrical, ViewNetwork::Plumbing]);
+    let v = serde_json::to_value(&both).unwrap();
+    assert_eq!(v["networks"], json!(["electrical", "plumbing"]));
+    assert_eq!(
+        serde_json::from_value::<plancraft_model::Viewport>(v).unwrap(),
+        both
+    );
+}
+
+/// S03.10 : murs attachés à une toiture, champ de niveau facultatif ; un fichier v65 n'a rien à
+/// réécrire.
+#[test]
+fn s03_10_murs_sous_toiture_v66() {
+    let v65 = json!({"levels": [{"walls": []}]});
+    assert_eq!(plancraft_model::v65_to_v66(v65.clone()).unwrap(), v65);
+    let mut p = sample();
+    assert!(serde_json::to_value(&p).unwrap()["levels"][0]
+        .get("roof_attachments")
+        .is_none());
+    p.levels[0]
+        .roof_attachments
+        .push(plancraft_model::RoofAttachment {
+            wall_id: id(95),
+            roof_id: id(96),
+        });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+}
+
+/// S03.8 : garde-corps des niveaux, champ facultatif ; un fichier v66 n'a rien à réécrire.
+#[test]
+fn s03_8_garde_corps_v67() {
+    let v66 = json!({"levels": [{"walls": []}]});
+    assert_eq!(plancraft_model::v66_to_v67(v66.clone()).unwrap(), v66);
+    let mut p = sample();
+    assert!(serde_json::to_value(&p).unwrap()["levels"][0]
+        .get("railings")
+        .is_none());
+    p.levels[0].railings.push(plancraft_model::Railing {
+        id: id(90),
+        points: vec![[0.0, 0.0], [3000.0, 0.0]],
+        kind: plancraft_model::RailingKind::Guard,
+        height: 1000.0,
+        infill: plancraft_model::RailingInfill {
+            kind: plancraft_model::InfillKind::Balusters,
+            spacing: Some(110.0),
+            count: None,
+            bar: None,
+        },
+        post_spacing: Some(1200.0),
+        host_id: None,
+    });
+    let v = serde_json::to_value(&p).unwrap();
+    assert_eq!(v["levels"][0]["railings"][0]["infill"]["type"], "balusters");
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+}
+
+/// S06.9 : placement des textures par face (format v71), relu à l'identique ; valeurs par
+/// défaut omises ; un fichier v70 n'a rien à réécrire.
+#[test]
+fn s06_9_textures_v71() {
+    use plancraft_model::{ProjectId, TextureTransform};
+    let mut p = sample();
+    let mut faces = std::collections::BTreeMap::new();
+    faces.insert(
+        "floor".to_owned(),
+        TextureTransform {
+            scale_mm: Some(1200.0),
+            rotation_deg: 90.0,
+            offset_mm: [0.0, 0.0],
+        },
+    );
+    p.finishes.textures.insert(ProjectId::from_u128(501), faces);
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let t = &v["finishes"]["textures"][ProjectId::from_u128(501).to_string()]["floor"];
+    assert_eq!(t["scale_mm"], 1200.0);
+    assert!(t.get("offset_mm").is_none(), "décalage nul omis");
+    let v70 = json!({"levels": []});
+    assert_eq!(plancraft_model::v70_to_v71(v70.clone()).unwrap(), v70);
+}
+
+/// S15.7 : lucarne capucine (format v72), relue à l'identique ; un fichier v71 n'a rien à
+/// réécrire.
+#[test]
+fn s15_7_capucine_v72() {
+    use plancraft_model::DormerKind;
+    let kind = serde_json::to_value(DormerKind::Hip).unwrap();
+    assert_eq!(kind, "hip");
+    assert_eq!(
+        serde_json::from_value::<DormerKind>(kind).unwrap(),
+        DormerKind::Hip
+    );
+    let v71 = json!({"levels": []});
+    assert_eq!(plancraft_model::v71_to_v72(v71.clone()).unwrap(), v71);
+}
+
+/// S15.6 : pose et baie d'une lucarne pendante (format v74), relues à l'identique ; un fichier v73
+/// n'a rien à réécrire, et une lucarne posée sur le toit n'écrit rien de plus.
+#[test]
+fn s15_6_lucarne_pendante_v74() {
+    use plancraft_model::{Dormer, DormerPlacement};
+    let old = json!({
+        "id": "01a24f84-4c00-7000-8000-000000000001", "plane": 0, "kind": "gable",
+        "position": [1000.0, 0.0], "width": 1200.0, "height": 900.0,
+    });
+    let d: Dormer = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!((d.placement, d.opening_id), (DormerPlacement::Roof, None));
+    assert_eq!(serde_json::to_value(&d).unwrap(), old);
+    let mut new = old;
+    new["placement"] = json!("hanging");
+    new["opening_id"] = json!("01a24f84-4c00-7000-8000-000000000002");
+    let d: Dormer = serde_json::from_value(new.clone()).unwrap();
+    assert_eq!(d.placement, DormerPlacement::Hanging);
+    assert_eq!(serde_json::to_value(&d).unwrap(), new);
+    let v73 = json!({"levels": []});
+    assert_eq!(plancraft_model::v73_to_v74(v73.clone()).unwrap(), v73);
+}
+
+/// S15.8 : ouverture d'une fenêtre de toit (format v76), relue à l'identique ; un fichier v75 n'a
+/// rien à réécrire, et une fenêtre fixe et fermée n'écrit rien de plus.
+#[test]
+fn s15_8_ouverture_v76() {
+    use plancraft_model::{RoofWindow, RoofWindowOperation};
+    let old = json!({
+        "id": "01a24f84-4c00-7000-8000-000000000001", "plane": 0,
+        "position": [1000.0, 1000.0], "width": 780.0, "height": 980.0,
+    });
+    let w: RoofWindow = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(
+        (w.operation, w.open_deg),
+        (RoofWindowOperation::Fixed, None)
+    );
+    assert_eq!(serde_json::to_value(&w).unwrap(), old);
+    for operation in ["pivot", "top_hung"] {
+        let mut new = old.clone();
+        new["operation"] = json!(operation);
+        new["open_deg"] = json!(30.0);
+        let w: RoofWindow = serde_json::from_value(new.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&w).unwrap(), new);
+    }
+    let v75 = json!({"levels": []});
+    assert_eq!(plancraft_model::v75_to_v76(v75.clone()).unwrap(), v75);
+}
+
+/// S19.2 : passages de transit d'air des portes, omis quand vides.
+#[test]
+fn s19_2_ventilation_v77() {
+    let v76 = json!({"levels": []});
+    assert_eq!(plancraft_model::v76_to_v77(v76.clone()).unwrap(), v76);
+    let mut p = sample();
+    assert!(serde_json::to_value(&p)
+        .unwrap()
+        .get("ventilation")
+        .is_none());
+    p.ventilation.doors.insert(
+        id(92),
+        plancraft_model::AirTransfer {
+            undercut_mm: Some(15.0),
+            grille: false,
+        },
+    );
+    let v = serde_json::to_value(&p).unwrap();
+    let d = &v["ventilation"]["doors"][id(92).to_string()];
+    assert_eq!(d["undercut_mm"], 15.0);
+    assert!(d.get("grille").is_none());
+    let back: Project = serde_json::from_value(v).unwrap();
+    assert_eq!(back, p);
+}
+
+/// S15.9 : groupe de fenêtres de toit (format v78), relu à l'identique ; un fichier v77 n'a rien à
+/// réécrire, et une fenêtre seule n'écrit rien de plus.
+#[test]
+fn s15_9_groupe_v78() {
+    use plancraft_model::RoofWindow;
+    let old = json!({
+        "id": "01a24f84-4c00-7000-8000-000000000001", "plane": 0,
+        "position": [1000.0, 1000.0], "width": 780.0, "height": 980.0,
+    });
+    let w: RoofWindow = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(w.grid, None);
+    assert_eq!(serde_json::to_value(&w).unwrap(), old);
+    let mut new = old.clone();
+    new["grid"] = json!({"columns": 2, "rows": 3, "gap": 120.0});
+    let w: RoofWindow = serde_json::from_value(new.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&w).unwrap(), new);
+    new["grid"]["other"] = json!(1);
+    assert!(serde_json::from_value::<RoofWindow>(new).is_err());
+    let v77 = json!({"levels": []});
+    assert_eq!(plancraft_model::v77_to_v78(v77.clone()).unwrap(), v77);
+}
+
+/// S15.11 et S15.12 : six formes de lucarne (format v79), relues à l'identique ; un fichier v78 n'a
+/// rien à réécrire, et une lucarne d'avant n'écrit rien de plus.
+#[test]
+fn s15_11_formes_de_lucarne_v79() {
+    use plancraft_model::{Dormer, DormerKind, PedimentShape};
+    let old = json!({
+        "id": "01a24f84-4c00-7000-8000-000000000001", "plane": 0, "kind": "gable",
+        "position": [1000.0, 1000.0], "width": 1200.0, "height": 900.0,
+    });
+    let d: Dormer = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!((d.front_overhang, d.pediment, d.rise), (None, None, None));
+    assert_eq!(serde_json::to_value(&d).unwrap(), old);
+    for (kind, name) in [
+        (DormerKind::HalfHip, "half_hip"),
+        (DormerKind::Trapezoid, "trapezoid"),
+        (DormerKind::Pediment, "pediment"),
+        (DormerKind::Arched, "arched"),
+        (DormerKind::Oculus, "oculus"),
+        (DormerKind::Vent, "vent"),
+    ] {
+        let mut new = old.clone();
+        new["kind"] = json!(name);
+        new["front_overhang"] = json!(200.0);
+        new["pediment"] = json!("segmental");
+        new["rise"] = json!(100.0);
+        let d: Dormer = serde_json::from_value(new.clone()).unwrap();
+        assert_eq!((d.kind, d.pediment), (kind, Some(PedimentShape::Segmental)));
+        assert_eq!(serde_json::to_value(&d).unwrap(), new);
+    }
+    let v78 = json!({"levels": []});
+    assert_eq!(plancraft_model::v78_to_v79(v78.clone()).unwrap(), v78);
+}
+
+/// S15.13 et S15.14 : terrasse rentrante, verrière et fenêtre balcon (format v80), relues à
+/// l'identique ; un fichier v79 n'a rien à réécrire.
+#[test]
+fn s15_13_terrasse_et_verriere_v80() {
+    use plancraft_model::{Dormer, DormerPlacement, RoofWindow, RoofWindowOperation};
+    let old = json!({
+        "id": "01a24f84-4c00-7000-8000-000000000001", "plane": 0, "kind": "gable",
+        "position": [1000.0, 1000.0], "width": 1200.0, "height": 900.0,
+    });
+    let d: Dormer = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(d.recess, None);
+    assert_eq!(serde_json::to_value(&d).unwrap(), old);
+    let mut new = old.clone();
+    new["placement"] = json!("recessed");
+    new["recess"] = json!({
+        "depth": 1500.0, "floor": 300.0, "guard_height": 1000.0,
+        "bay": {"width": 900.0, "height": 2000.0, "sill": 100.0},
+    });
+    let d: Dormer = serde_json::from_value(new.clone()).unwrap();
+    assert_eq!(d.placement, DormerPlacement::Recessed);
+    assert_eq!(serde_json::to_value(&d).unwrap(), new);
+    new["recess"]["other"] = json!(1);
+    assert!(serde_json::from_value::<Dormer>(new).is_err());
+
+    let old = json!({
+        "id": "01a24f84-4c00-7000-8000-000000000001", "plane": 0,
+        "position": [1000.0, 1000.0], "width": 780.0, "height": 980.0,
+    });
+    let w: RoofWindow = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(w.mullion, None);
+    assert_eq!(serde_json::to_value(&w).unwrap(), old);
+    for (operation, name) in [
+        (RoofWindowOperation::GlazedRoof, "glazed_roof"),
+        (RoofWindowOperation::Balcony, "balcony"),
+    ] {
+        let mut new = old.clone();
+        new["operation"] = json!(name);
+        new["mullion"] = json!(60.0);
+        let w: RoofWindow = serde_json::from_value(new.clone()).unwrap();
+        assert_eq!(w.operation, operation);
+        assert_eq!(serde_json::to_value(&w).unwrap(), new);
+    }
+    let v79 = json!({"levels": []});
+    assert_eq!(plancraft_model::v79_to_v80(v79.clone()).unwrap(), v79);
+}
+
+/// #514 : pièce d'une élévation intérieure (format v81), relue à l'identique ; un fichier v80 n'a
+/// rien à réécrire, et une élévation sans pièce n'écrit rien de plus.
+#[test]
+fn piece_d_une_elevation_v81() {
+    use plancraft_model::Elevation;
+    let old = json!({
+        "id": "01a24f84-4c00-7000-8000-000000000001", "name": "Mur nord", "kind": "interior",
+        "wall_id": "01a24f84-4c00-7000-8000-000000000002", "side": "left", "scale": 50,
+    });
+    let e: Elevation = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(e.room_id, None);
+    assert_eq!(serde_json::to_value(&e).unwrap(), old);
+    let mut new = old;
+    new["room_id"] = json!("01a24f84-4c00-7000-8000-000000000003");
+    let e: Elevation = serde_json::from_value(new.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&e).unwrap(), new);
+    let v80 = json!({"levels": []});
+    assert_eq!(plancraft_model::v80_to_v81(v80.clone()).unwrap(), v80);
 }

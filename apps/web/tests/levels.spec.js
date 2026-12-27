@@ -5,6 +5,8 @@ test("S24.6 : ajouter un niveau au-dessus, masquer un calque, annuler", async ({
   page.on("pageerror", (e) => console.log("erreur de la page :", e.message));
   await page.goto("./");
   await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+  // L'application démarre sur l'écran d'accueil (S25.1).
+  await page.locator("[data-file=new]").click();
   await page.locator("[data-panels-menu]").click();
   await page.locator("[data-panel-open=levels]").click();
   const panel = page.locator("[data-levels-panel]");

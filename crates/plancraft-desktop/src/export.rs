@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use plancraft_commands::{i18n, CommandError, Env, Origin, Progress};
+use plancraft_model::write_archive;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
@@ -21,6 +22,9 @@ const HIDDEN: &[&str] = &["doc", "path", "sheet_ids"];
 const VIEW_ID: &str = "view_id";
 /// Champ des feuilles exportées (REQ-03).
 pub const SHEETS: &str = "sheet_ids";
+/// Rapport de visite (S21.3), lancé par le panneau Désordres (S24.19).
+pub const VISIT_REPORT: &str = "visit_report";
+const VISIT_COMMAND: &str = "visit.report";
 /// Dossier des options retenues par projet, dans le stockage de l'application (REQ-11).
 const MEMORY_DIR: &str = "export";
 
@@ -103,10 +107,24 @@ pub struct ExportSheet {
     pub name: String,
 }
 
+impl ExportDialog {
+    /// Format ou document `id`, avec le nom de fichier proposé sans extension : celui du projet,
+    /// suivi du nom du document pour ne pas proposer d'écraser le dossier de plans.
+    pub fn target(&self, id: &str) -> Option<(&ExportFormat, String)> {
+        let format = self.formats.iter().find(|f| f.id == id);
+        format.map(|f| (f, self.file_stem.clone())).or_else(|| {
+            let f = self.documents.iter().find(|f| f.id == id)?;
+            Some((f, format!("{} - {}", self.file_stem, f.name)))
+        })
+    }
+}
+
 /// Contenu du dialogue : formats, feuilles, choix retenus, nom de fichier proposé.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ExportDialog {
     pub formats: Vec<ExportFormat>,
+    /// Documents lancés par un panneau, hors de la liste du dialogue : rapport de visite (S24.19).
+    pub documents: Vec<ExportFormat>,
     pub sheets: Vec<ExportSheet>,
     /// Format retenu au dernier export réussi de ce projet (REQ-11).
     pub format: Option<String>,
@@ -162,8 +180,21 @@ pub struct ExportJob {
     status: Mutex<ExportStatus>,
     cancel: AtomicBool,
     lang: Mutex<String>,
+    /// L'export tourne dans une autre instance du cœur (S14.22/REQ-11).
+    detached: AtomicBool,
     /// Pause après chaque étape publiée (essais de l'annulation), en millisecondes.
     throttle_ms: std::sync::atomic::AtomicU64,
+}
+
+/// Export confié à une autre instance du cœur (S14.22/REQ-11) : une page n'a qu'un fil, le worker
+/// qui calcule reçoit la commande, son entrée et une copie du projet.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DetachedExport {
+    pub command: String,
+    pub input: Value,
+    /// Projet au format `.plancraft`, sans son historique.
+    #[serde(skip)]
+    pub project: Vec<u8>,
 }
 
 impl ExportJob {
@@ -254,6 +285,10 @@ fn remembered(env: &dyn Env, project_id: &str) -> Remembered {
 }
 
 fn remember(env: &dyn Env, project_id: &str, req: &ExportRequest) {
+    // Un document de panneau ne change pas le format proposé par le dialogue.
+    if req.format == VISIT_REPORT {
+        return;
+    }
     let mut r = remembered(env, project_id);
     r.format = Some(req.format.clone());
     r.options
@@ -263,9 +298,42 @@ fn remember(env: &dyn Env, project_id: &str, req: &ExportRequest) {
     }
 }
 
+/// Largeur proposée d'une image HD de la vue 3D, en pixels (S24.24/REQ-09).
+const HD_WIDTH: u32 = 3840;
+/// Format d'une image de vue.
+const VIEW_IMAGE: &str = "png_view";
+
 impl Desktop {
-    /// Identifiant du projet affiché (clé des options retenues).
-    fn project_id(&self) -> Option<String> {
+    /// Prépare le dialogue Exporter pour une image de la vue 3D affichée, avec sa caméra
+    /// (S24.24/REQ-09) ; la taille choisie la dernière fois est gardée.
+    pub fn prepare_hd_image(&mut self) -> Result<(), UiError> {
+        self.doc_or_err()?;
+        let Some(id) = self.project_id() else {
+            return Ok(());
+        };
+        let kept = remembered(self.env.as_ref(), &id)
+            .options
+            .remove(VIEW_IMAGE);
+        let mut options = kept
+            .and_then(|v| v.as_object().cloned())
+            .unwrap_or_default();
+        if options.get("view") != Some(&json!("3d")) {
+            options = Map::from_iter([("width_px".to_owned(), json!(HD_WIDTH))]);
+        }
+        // La vue affichée, avec ses niveaux : pas ceux du dernier export (S24.24/REQ-09).
+        options.remove("level_id");
+        options.remove(VIEW_ID);
+        options.insert("view".into(), json!("3d"));
+        let request = json!({ "format": VIEW_IMAGE, "options": options, "path": "" });
+        if let Ok(req) = serde_json::from_value(request) {
+            remember(self.env.as_ref(), &id, &req);
+        }
+        Ok(())
+    }
+
+    /// Identifiant du projet affiché, le même d'un enregistrement à l'autre (clé des options
+    /// retenues).
+    pub fn project_id(&self) -> Option<String> {
         let doc = self.doc.as_ref()?;
         Some(self.ws().doc(doc).ok()?.project.id.to_string())
     }
@@ -317,11 +385,16 @@ impl Desktop {
             let Some(command) = f["export_command"].as_str() else {
                 continue;
             };
-            // REQ-01 : seulement les commandes de cette application (navigateur sans S14.22).
+            // REQ-01 : seulement les commandes de cette application (S14.22 : DESKTOP_ONLY).
             let Ok(schema) = self.registry.input_schema(command) else {
                 continue;
             };
             let id = f["id"].as_str().unwrap_or_default().to_owned();
+            // Le DWG passe par un convertisseur installé sur l'ordinateur (S12.4) : jamais dans
+            // le navigateur.
+            if cfg!(target_arch = "wasm32") && id == "dwg" {
+                continue;
+            }
             let fixed = f["export_input"].as_object().cloned().unwrap_or_default();
             let kept = memory.options.get(&id).and_then(Value::as_object);
             let options = self.export_options(command, schema, &fixed, kept, &choices);
@@ -348,10 +421,35 @@ impl Desktop {
         Ok(ExportDialog {
             format: memory.format.filter(|m| formats.iter().any(|f| &f.id == m)),
             can_print: self.registry.input_schema("export.pdf").is_ok(),
+            documents: self.export_documents(),
             formats,
             sheets,
             file_stem,
         })
+    }
+
+    /// Documents d'un panneau (S24.19/REQ-11) : même dialogue d'enregistrement, même progression
+    /// et même annulation qu'un export, sans figurer parmi les formats proposés.
+    fn export_documents(&self) -> Vec<ExportFormat> {
+        let Ok(schema) = self.registry.input_schema(VISIT_COMMAND) else {
+            return Vec::new();
+        };
+        vec![ExportFormat {
+            id: VISIT_REPORT.into(),
+            name: label(&self.lang, "defect-panel-report", VISIT_REPORT),
+            extensions: vec![".pdf".into()],
+            command: VISIT_COMMAND.into(),
+            sheets: false,
+            long_running: self.registry.is_long_running(VISIT_COMMAND),
+            fixed: Map::new(),
+            options: self.export_options(
+                VISIT_COMMAND,
+                schema,
+                &Map::new(),
+                None,
+                &Choices::default(),
+            ),
+        }]
     }
 
     /// Façades et coupes du projet, dans l'ordre de leurs listes.
@@ -418,12 +516,13 @@ impl Desktop {
                         f.choices
                             .iter()
                             // Façade et coupe : choisies par leur nom (`view_id`) ; pas de vue 3D
-                            // en dessin vectoriel.
+                            // en dessin vectoriel, ni dans le navigateur (S14.22).
                             .filter(|c| {
                                 f.name != "view"
                                     || !matches!(c.value.as_str(), Some("elevation" | "section"))
                                         && (c.value != "3d"
-                                            || fixed.get("format") != Some(&json!("svg")))
+                                            || !cfg!(target_arch = "wasm32")
+                                                && fixed.get("format") != Some(&json!("svg")))
                             })
                             .map(|c| {
                                 let v = c
@@ -481,10 +580,11 @@ impl Desktop {
     /// format, feuilles cochées, document et chemin.
     fn export_input(&mut self, req: &ExportRequest) -> Result<(ExportFormat, Value), UiError> {
         let doc = self.doc_or_err()?;
-        let format = self
-            .export_dialog()?
+        let dialog = self.export_dialog()?;
+        let format = dialog
             .formats
             .into_iter()
+            .chain(dialog.documents)
             .find(|f| f.id == req.format)
             .ok_or_else(|| {
                 self.ui_error(
@@ -523,24 +623,115 @@ impl Desktop {
         Ok((format, Value::Object(input)))
     }
 
-    /// Lance l'export (REQ-04, REQ-05) : une tâche longue tourne sur une copie de l'espace de
-    /// travail, hors du fil de l'interface (REQ-06) ; dans le navigateur, sans fils, l'export
-    /// se fait tout de suite. L'état se lit par [`Desktop::export_status`].
-    pub fn export_start(&mut self, req: ExportRequest) -> Result<ExportStatus, UiError> {
+    /// Contrôle la demande et marque l'export en cours.
+    fn export_begin(
+        &mut self,
+        req: &ExportRequest,
+        detached: bool,
+    ) -> Result<(ExportFormat, Value), UiError> {
         if self.export.status().state == ExportState::Running {
             return Err(self.ui_error("export_running", "export-dialog-running", json!({})));
         }
-        let (format, input) = self.export_input(&req)?;
-        let job = self.export.clone();
+        let (format, input) = self.export_input(req)?;
+        let _ = self.settle_sun();
+        let job = &self.export;
         job.cancel.store(false, Ordering::SeqCst);
+        job.detached.store(detached, Ordering::SeqCst);
         *job.lang.lock().unwrap_or_else(|e| e.into_inner()) = self.lang.clone();
         *job.status() = ExportStatus {
             state: ExportState::Running,
             format: Some(req.format.clone()),
             path: Some(req.path.clone()),
-            cancellable: format.long_running,
+            cancellable: detached || format.long_running,
             ..Default::default()
         };
+        Ok((format, input))
+    }
+
+    /// Prépare l'export pour une autre instance du cœur (S14.22/REQ-11). L'hôte lui passe la
+    /// tâche ([`Desktop::export_run_detached`]), rend ici sa progression
+    /// ([`Desktop::export_report`]) et sa fin ([`Desktop::export_finish`]).
+    pub fn export_detach(&mut self, req: &ExportRequest) -> Result<DetachedExport, UiError> {
+        let doc = self.doc_or_err()?;
+        let (format, input) = self.export_begin(req, true)?;
+        let ws = self.ws();
+        let project = ws
+            .doc(&doc)
+            .map(|d| {
+                let app = concat!("PlanCraft ", env!("CARGO_PKG_VERSION"));
+                write_archive(&d.project, &d.assets, &Default::default(), app, ws.now())
+            })
+            .map_err(|e| translated(&self.lang, &e))?;
+        drop(ws);
+        Ok(DetachedExport {
+            command: format.command,
+            input,
+            project,
+        })
+    }
+
+    /// Exécute, dans l'instance de calcul, la tâche préparée par [`Desktop::export_detach`] sur
+    /// la copie du projet rangée sous `project` ; rend la sortie de la commande.
+    pub fn export_run_detached(
+        &mut self,
+        task: DetachedExport,
+        project: &str,
+        progress: Arc<dyn Progress>,
+    ) -> Result<Value, UiError> {
+        let opened = self.execute("project.open", json!({ "path": project }))?;
+        let mut input = task.input;
+        input["doc"] = opened["doc"].clone();
+        self.ws().set_progress(Some(progress));
+        let out = self.execute(&task.command, input);
+        self.ws().set_progress(None);
+        out
+    }
+
+    /// Progression reçue de l'instance de calcul ; `message` est déjà traduit.
+    pub fn export_report(&self, percent: u8, message: &str) {
+        let mut s = self.export.status();
+        if s.state == ExportState::Running {
+            s.percent = percent.min(100);
+            s.message = message.to_owned();
+        }
+    }
+
+    /// Fin de l'export confié à l'instance de calcul. Sans effet sur un export déjà annulé.
+    pub fn export_finish(
+        &mut self,
+        req: &ExportRequest,
+        result: Result<Value, UiError>,
+    ) -> ExportStatus {
+        if self.export.status().state != ExportState::Running {
+            return self.export_status();
+        }
+        if result.is_ok() {
+            if let Some(id) = self.project_id() {
+                remember(self.env.as_ref(), &id, req);
+            }
+        }
+        let mut s = self.export.status();
+        s.cancellable = false;
+        match result {
+            Ok(out) => {
+                s.state = ExportState::Done;
+                s.percent = 100;
+                s.output = out;
+            }
+            Err(e) => {
+                s.state = ExportState::Failed;
+                s.error = Some(e);
+            }
+        }
+        s.clone()
+    }
+
+    /// Lance l'export (REQ-04, REQ-05) : une tâche longue tourne sur une copie de l'espace de
+    /// travail, hors du fil de l'interface (REQ-06) ; dans le navigateur, sans fils, l'export
+    /// se fait tout de suite. L'état se lit par [`Desktop::export_status`].
+    pub fn export_start(&mut self, req: ExportRequest) -> Result<ExportStatus, UiError> {
+        let (format, input) = self.export_begin(&req, false)?;
+        let job = self.export.clone();
         let mut ws = self.ws().clone();
         ws.set_progress(Some(job.clone() as Arc<dyn Progress>));
         let registry = self.registry.clone();
@@ -599,10 +790,19 @@ impl Desktop {
         self.export.status().clone()
     }
 
-    /// Demande l'arrêt de l'export en cours (REQ-07).
+    /// Demande l'arrêt de l'export en cours (REQ-07). Un export confié à une autre instance est
+    /// annulé tout de suite : l'hôte arrête cette instance, qui n'a rien écrit ici.
     pub fn export_cancel(&self) {
-        if self.export.status().state == ExportState::Running {
-            self.export.cancel.store(true, Ordering::SeqCst);
+        let mut s = self.export.status();
+        if s.state != ExportState::Running {
+            return;
+        }
+        self.export.cancel.store(true, Ordering::SeqCst);
+        if self.export.detached.load(Ordering::SeqCst) {
+            let e = CommandError::new(plancraft_commands::codes::CANCELLED);
+            s.state = ExportState::Cancelled;
+            s.cancellable = false;
+            s.error = Some(translated(&self.lang, &e));
         }
     }
 

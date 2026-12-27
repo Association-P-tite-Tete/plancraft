@@ -155,6 +155,9 @@ pub fn leader_items(p: &Project, key: ProjectId, l: &LeaderAnnotation, scale: u3
 
 /// Symbole d'une entrée de légende, ramené dans une case de côté `side` centrée sur `center`.
 fn legend_symbol(p: &Project, e: &LegendEntry, center: Point, side: f64) -> Vec<Vec<Point>> {
+    if e.category == "materials" {
+        return Vec::new();
+    }
     if e.category == "plumbing" {
         let h = side / 2.0;
         return vec![vec![[center[0] - h, center[1]], [center[0] + h, center[1]]]];
@@ -248,6 +251,24 @@ pub fn legend_items(p: &Project, key: ProjectId, g: &Legend, scale: u32) -> Vec<
     let mut y = top - m - h - 0.6 * h;
     for e in &entries {
         let center = [x + m + LEGEND_SYMBOL * h / 2.0, y - LEGEND_ROW * h / 2.0];
+        // Parement : case pleine de sa couleur, cernée.
+        if let Some(color) = &e.color {
+            let (w, hh) = (LEGEND_SYMBOL * h / 2.0, LEGEND_SYMBOL * h / 3.0);
+            let ring = vec![
+                [center[0] - w, center[1] - hh],
+                [center[0] + w, center[1] - hh],
+                [center[0] + w, center[1] + hh],
+                [center[0] - w, center[1] + hh],
+            ];
+            let mut closed = ring.clone();
+            closed.push(ring[0]);
+            let fill = crate::mesh::cladding_category(color);
+            out.push(Item {
+                stroke: false,
+                ..item(key, g.id, &fill, Shape::Polygon(ring))
+            });
+            out.push(item(key, g.id, CATEGORY, Shape::Polyline(closed)));
+        }
         let category = legend_category(e, sheet);
         for s in legend_symbol(p, e, center, LEGEND_SYMBOL * h) {
             out.push(item(key, g.id, &category, Shape::Polyline(s)));

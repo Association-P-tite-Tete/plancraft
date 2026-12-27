@@ -8,6 +8,7 @@
     "invalid_input",
     "level_not_found",
     "object_not_found",
+    "render_too_large",
     "render_unavailable",
     "view_not_found"
   ],
@@ -69,6 +70,12 @@
           "array",
           "null"
         ],
+        "x-plancraft-mode": "simple"
+      },
+      "screen_filters": {
+        "default": false,
+        "description": "Vue plan : ne dessine que les métiers et les objets montrés à l'écran\n(`view.visibility.set`) ; sans ce choix, tout est dessiné.",
+        "type": "boolean",
         "x-plancraft-mode": "simple"
       },
       "view": {

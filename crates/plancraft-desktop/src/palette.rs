@@ -1,6 +1,7 @@
 //! Rail des métiers et palettes d'outils (S14.9), générés depuis les outils déclarés au
 //! registre : aucun outil n'existe seulement dans l'interface (REQ-08).
 
+use plancraft_commands::keymap::{self, Action};
 use plancraft_commands::mode::Mode;
 use plancraft_commands::tools::{trade_icon, Gesture, Tool, ToolSpec, TRADES};
 use plancraft_commands::{Registry, Workspace};
@@ -85,7 +86,7 @@ pub fn shown(level: Mode, mode: Mode) -> bool {
 
 /// Rail du mode `mode` : métiers dans l'ordre des jetons, ceux sans outil montré omis (REQ-03) ;
 /// outils triés par rang (REQ-04). Filtrer ne réordonne pas : un outil garde sa place relative.
-pub fn palette(reg: &Registry<Workspace>, mode: Mode, lang: &str) -> Vec<Trade> {
+pub fn palette(reg: &Registry<Workspace>, keymap: &[Action], mode: Mode, lang: &str) -> Vec<Trade> {
     TRADES
         .iter()
         .filter_map(|&trade| {
@@ -98,7 +99,7 @@ pub fn palette(reg: &Registry<Workspace>, mode: Mode, lang: &str) -> Vec<Trade> 
                     icon: t.icon.clone(),
                     rank: t.rank,
                     level: t.level.name(),
-                    shortcut: t.shortcut.clone(),
+                    shortcut: shortcut(keymap, &t.id).map(str::to_owned),
                     available: interactive(&t.id),
                     help_id: plancraft_commands::help::help_id_of(&t.id, trade),
                     help: plancraft_commands::help::summary_of(&t.id, trade, lang),
@@ -112,6 +113,30 @@ pub fn palette(reg: &Registry<Workspace>, mode: Mode, lang: &str) -> Vec<Trade> 
             })
         })
         .collect()
+}
+
+/// Raccourci en vigueur de l'outil `id` (S25.3).
+fn shortcut<'a>(keymap: &'a [Action], id: &str) -> Option<&'a str> {
+    keymap
+        .iter()
+        .find(|a| a.id.strip_prefix(keymap::TOOL) == Some(id))
+        .and_then(|a| a.effective.as_deref())
+}
+
+/// Outil dont le raccourci en vigueur est `key` (majuscule ou minuscule), parmi ceux que le mode
+/// montre et que l'application conduit.
+pub fn by_shortcut(
+    reg: &Registry<Workspace>,
+    keymap: &[Action],
+    mode: Mode,
+    key: &str,
+) -> Option<String> {
+    let key = keymap::normalize(key)?;
+    reg.tools()
+        .find(|(_, t)| {
+            shortcut(keymap, &t.id) == Some(&key) && shown(t.level, mode) && interactive(&t.id)
+        })
+        .map(|(_, t)| t.id.clone())
 }
 
 /// Peut-on prendre l'outil `id` dans le mode `mode` ? Code d'erreur sinon : `tool_hidden`

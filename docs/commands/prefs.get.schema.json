@@ -12,6 +12,7 @@
           "autosave.enabled",
           "autosave.interval_s",
           "autosave.keep_archives",
+          "country",
           "files.default_dir",
           "files.recent_max",
           "grid.step_mm",

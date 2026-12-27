@@ -8,6 +8,19 @@ use gtk::glib::thread_guard::ThreadGuard;
 use gtk::prelude::*;
 use raw_window_handle::{RawDisplayHandle, RawWindowHandle, XlibDisplayHandle, XlibWindowHandle};
 
+/// Flèches de la vue : quand aucun panneau n'a le foyer, GTK s'en sert pour passer au panneau
+/// suivant, qui prend alors le clavier avant que la vue ait lu la touche. Le saut est arrêté, pas
+/// la touche. Tab garde son rôle, passer aux panneaux.
+pub fn keep_arrows(window: &tauri::Window) -> tauri::Result<()> {
+    use gtk::DirectionType::{Down, Left, Right, Up};
+    window.gtk_window()?.connect_move_focus(|w, to| {
+        if matches!(to, Left | Right | Up | Down) && w.focused_widget().is_none() {
+            w.stop_signal_emission_by_name("move-focus");
+        }
+    });
+    Ok(())
+}
+
 pub struct ChildView {
     window: ThreadGuard<gdk::Window>,
     pub xid: u64,

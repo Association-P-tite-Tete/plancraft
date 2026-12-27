@@ -12,9 +12,9 @@ use lyon::path::Path;
 use lyon::tessellation::{
     BuffersBuilder, FillOptions, FillRule, FillTessellator, FillVertex, VertexBuffers,
 };
-use plancraft_commands::material::{lining_depth, Holder};
+use plancraft_commands::material::{lining_depth, Holder, COVERING};
 use plancraft_commands::view3d::View3d;
-use plancraft_geom::roof::DormerPart;
+use plancraft_geom::roof::{DormerPart, WindowPart};
 use plancraft_geom::rooms::Region;
 use plancraft_geom::slabs::{difference, ring_region, union};
 use plancraft_geom::view3d::{self as v3, P3};
@@ -42,7 +42,7 @@ pub struct Part {
     /// Objet du modèle ; nul pour le sol (non sélectionnable).
     pub object_id: ProjectId,
     pub level_id: ProjectId,
-    /// `wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`,
+    /// `wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `railing`, `stair`, `ceiling`,
     /// `floor` (sol fini d'une pièce), `roof` (pan de toiture), `finish` (pellicule de finition d'une face), `furniture`
     /// (objet de bibliothèque), `ground`.
     pub category: &'static str,
@@ -58,8 +58,13 @@ pub struct Part {
     pub look: Option<Look>,
     pub positions: Vec<P3>,
     pub triangles: Vec<[u32; 3]>,
-    /// Coordonnées de texture par sommet (objet importé texturé) ; vide : aucune.
+    /// Coordonnées de texture par sommet (objet importé texturé, ou finition texturée en nombre
+    /// de motifs, S06.9) ; vide : aucune.
     pub uvs: Vec<[f32; 2]>,
+    /// Réglage qui place le motif (S06.9), quand ce n'est pas celui de l'objet du morceau.
+    pub motif: Option<Motif>,
+    /// Texture de la finition (S06.9) ; absente : couleur seule.
+    pub texture: Option<plancraft_commands::material::TextureInfo>,
 }
 
 /// Matériau d'origine d'un morceau (S12.5/REQ-11).
@@ -71,7 +76,28 @@ pub enum Look {
     Imported { asset_id: String, material: usize },
 }
 
+/// Réglage de motif suivi par un morceau (S06.9) : une lucarne prend la matière du toit ou de la
+/// façade, donc aussi son réglage.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Motif {
+    /// Objet et face réglés.
+    pub object_id: ProjectId,
+    pub face: &'static str,
+    /// Mur dont le motif suit le tracé ; absent : chaque face dans son propre plan.
+    pub wall: Option<ProjectId>,
+    /// Origine du motif le long de ce mur, en mm depuis son départ.
+    pub origin: f64,
+}
+
 impl Part {
+    /// Couleur et matériau d'une finition, s'il y en a une.
+    fn finished(&mut self, finish: Option<([u8; 4], Look)>) {
+        if let Some((rgba, look)) = finish {
+            self.rgba = Some(rgba);
+            self.look = Some(look);
+        }
+    }
+
     fn new(
         object_id: ProjectId,
         level_id: ProjectId,
@@ -90,6 +116,8 @@ impl Part {
             positions: Vec::new(),
             triangles: Vec::new(),
             uvs: Vec::new(),
+            motif: None,
+            texture: None,
         }
     }
 
@@ -276,17 +304,32 @@ fn merge(boxes: &[[P3; 2]]) -> Option<[P3; 2]> {
 pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
     let mut parts = Vec::new();
     for level in p.levels.iter().filter(|l| view.shows(l.id)) {
+        let first = parts.len();
         walls(p, level, &mut parts);
         slabs(p, level, &mut parts);
         stairs(p, level, &mut parts);
+        railings(p, level, &mut parts);
         ceilings(p, level, &mut parts);
         floors(p, level, &mut parts);
         objects(level, &mut parts);
         cabinets(level, &mut parts);
-        roofs(p, level, &mut parts);
+        if view.show_roof {
+            roofs(p, level, &mut parts);
+            roof_walls(p, level, &mut parts);
+            // Murs prolongés jusqu'à leur lucarne pendante (S15.6).
+            for r in plancraft_geom::roof::level_rises(p, level) {
+                for piece in &r.pieces {
+                    gable_parts(p, level, piece, &mut parts);
+                }
+            }
+        }
         worktops(p, level, &mut parts);
         appliances(p, level, &mut parts);
+        hvac(p, level, &mut parts);
         drop_ceilings(p, level, &mut parts);
+        for part in &mut parts[first..] {
+            texture_part(p, level, part);
+        }
     }
     parts.retain(|part| !part.is_empty());
     let boxes: Vec<[P3; 2]> = parts.iter().map(Part::bbox).collect();
@@ -305,6 +348,12 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         .min_by(|a, b| a.elevation.abs().total_cmp(&b.elevation.abs()))
         .map_or(0.0, |l| l.elevation)
         - 2.0;
+    // Caves montrées seules : le terrain passerait au-dessus d'elles et les cacherait. Le haut de
+    // ce qui est dessiné en décide, pas l'altitude du niveau : celui d'un toit bas peut être sous
+    // zéro. Un escalier ou un mur de cave arrive à l'épaisseur du plancher près. Une cave descend
+    // aussi nettement : une dalle seule reste posée sur le terrain.
+    let buried =
+        !boxes.is_empty() && hi[2] < ground_z + CELLAR_TOP && lo[2] < ground_z - CELLAR_DEPTH;
     let m = GROUND_MARGIN.max(2.0 * radius);
     let mut ground = Part::new(ProjectId::nil(), ProjectId::nil(), "ground", None);
     ground.surface(
@@ -317,13 +366,21 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         |_| ground_z,
         false,
     );
-    parts.push(ground);
+    if !buried {
+        parts.push(ground);
+    }
     Scene3d {
         parts,
         center,
         radius,
     }
 }
+
+/// Dépassement permis à une cave au-dessus du terrain, en mm.
+const CELLAR_TOP: f64 = 300.0;
+
+/// Profondeur à partir de laquelle ce qui est dessiné est une cave, en mm.
+const CELLAR_DEPTH: f64 = 1000.0;
 
 /// Murs (couches à leur matériau), percés de leurs baies à leur hauteur ; doublages ;
 /// menuiseries.
@@ -401,7 +458,10 @@ fn wall_parts(
             let rgba = plancraft_commands::material::color(p, &z.material_id)
                 .as_deref()
                 .and_then(plancraft_commands::phase::parse_color);
-            for seg in z.segments.iter().filter(|s| s.wall_id == w.id) {
+            for (k, seg) in z.segments.iter().enumerate() {
+                if seg.wall_id != w.id {
+                    continue;
+                }
                 let sgn = match seg.side {
                     WallSide::Left => 1.0,
                     WallSide::Right => -1.0,
@@ -417,6 +477,12 @@ fn wall_parts(
                 let mut part = Part::new(z.id, level.id, "finish_zone", None);
                 part.rgba = rgba;
                 part.look = Some(Look::Finish(z.material_id.clone()));
+                part.motif = Some(Motif {
+                    object_id: z.id,
+                    face: COVERING,
+                    wall: Some(w.id),
+                    origin: plancraft_commands::finish_zone::motif_origin(level, z, k),
+                });
                 pierced(
                     &mut part,
                     &region,
@@ -664,6 +730,127 @@ fn stairs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
                 level.elevation,
                 level.elevation + (k as f64 + 1.0) * c.riser_height,
             );
+        }
+        parts.push(part);
+    }
+}
+
+/// Section des poteaux et de la main courante d'un garde-corps, en mm.
+const RAILING_POST: f64 = 50.0;
+
+/// Barre à section rectangulaire de `a` à `b` (pente possible) : largeur horizontale `w`, hauteur
+/// verticale `h` sous la ligne `a`-`b`.
+fn railing_bar(part: &mut Part, a: P3, b: P3, w: f64, h: f64) {
+    let l = (b[0] - a[0]).hypot(b[1] - a[1]);
+    if l < 1e-9 {
+        return;
+    }
+    let n = [-(b[1] - a[1]) / l * w / 2.0, (b[0] - a[0]) / l * w / 2.0];
+    let c = |p: P3, s: f64, dz: f64| [p[0] + s * n[0], p[1] + s * n[1], p[2] + dz];
+    let (a0, a1, a2, a3) = (
+        c(a, -1.0, -h),
+        c(a, 1.0, -h),
+        c(a, 1.0, 0.0),
+        c(a, -1.0, 0.0),
+    );
+    let (b0, b1, b2, b3) = (
+        c(b, -1.0, -h),
+        c(b, 1.0, -h),
+        c(b, 1.0, 0.0),
+        c(b, -1.0, 0.0),
+    );
+    part.quad(a3, a2, b2, b3);
+    part.quad(a0, b0, b1, a1);
+    part.quad(a1, b1, b2, a2);
+    part.quad(a0, a3, b3, b0);
+    part.quad(a0, a1, a2, a3);
+    part.quad(b0, b3, b2, b1);
+}
+
+/// Garde-corps (S03.8/REQ-02) : poteaux, main courante, et barreaux, lisses ou panneau ; le pied
+/// suit le sol ou la volée de l'escalier porteur (REQ-05).
+fn railings(p: &Project, level: &Level, parts: &mut Vec<Part>) {
+    use plancraft_geom::railing as g;
+    use plancraft_model::InfillKind;
+    for r in &level.railings {
+        let lay = plancraft_commands::railing::layout(p, level, r);
+        // Abscisses des sommets et altitude du pied à une abscisse.
+        let mut at = vec![0.0];
+        for w in r.points.windows(2) {
+            at.push(at.last().unwrap() + (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]));
+        }
+        let z_at = |s: f64| {
+            let k = at
+                .iter()
+                .rposition(|&a| a <= s)
+                .unwrap_or(0)
+                .min(at.len() - 2);
+            let t = ((s - at[k]) / (at[k + 1] - at[k]).max(1e-9)).clamp(0.0, 1.0);
+            lay.base[k][2] + t * (lay.base[k + 1][2] - lay.base[k][2])
+        };
+        let p3 = |s: f64, dz: f64| {
+            let q = g::point_at(&r.points, s);
+            [q[0], q[1], z_at(s) + dz]
+        };
+        let bar = r
+            .infill
+            .bar
+            .unwrap_or(plancraft_commands::railing::DEFAULT_BAR);
+        let mut part = Part::new(r.id, level.id, "railing", None);
+        let posts = g::posts(&r.points, r.post_spacing);
+        for &s in &posts {
+            let b = p3(s, 0.0);
+            let half = RAILING_POST / 2.0;
+            let ring = vec![
+                [b[0] - half, b[1] - half],
+                [b[0] + half, b[1] - half],
+                [b[0] + half, b[1] + half],
+                [b[0] - half, b[1] + half],
+            ];
+            part.prism(&ring_region(&ring), b[2], b[2] + r.height);
+        }
+        for k in 0..at.len() - 1 {
+            let (s0, s1) = (at[k], at[k + 1]);
+            railing_bar(
+                &mut part,
+                p3(s0, r.height),
+                p3(s1, r.height),
+                RAILING_POST,
+                RAILING_POST,
+            );
+            match r.infill.kind {
+                InfillKind::Rails => {
+                    let (zs, _) = g::spread(r.height, r.infill.spacing, r.infill.count);
+                    for z in zs {
+                        railing_bar(
+                            &mut part,
+                            p3(s0, z + bar / 2.0),
+                            p3(s1, z + bar / 2.0),
+                            bar,
+                            bar,
+                        );
+                    }
+                }
+                InfillKind::Panel => {
+                    let top = r.height - RAILING_POST;
+                    railing_bar(&mut part, p3(s0, top), p3(s1, top), bar, top);
+                }
+                InfillKind::Balusters => {}
+            }
+        }
+        if r.infill.kind == InfillKind::Balusters {
+            let (xs, _) = g::balusters(&r.points, &posts, r.infill.spacing, r.infill.count);
+            for s in xs {
+                let b = p3(s, 0.0);
+                let half = bar / 2.0;
+                let ring = vec![
+                    [b[0] - half, b[1] - half],
+                    [b[0] + half, b[1] - half],
+                    [b[0] + half, b[1] + half],
+                    [b[0] - half, b[1] + half],
+                ];
+                part.prism(&ring_region(&ring), b[2], b[2] + r.height - RAILING_POST);
+            }
         }
         parts.push(part);
     }
@@ -1149,6 +1336,127 @@ fn appliances(_p: &Project, level: &Level, parts: &mut Vec<Part>) {
     }
 }
 
+/// Coordonnées d'un sommet sur le plan de sa face, en mm (S06.9/REQ-03) : le long du mur depuis
+/// son départ et en hauteur depuis le pied du niveau ; en plan (x, y) pour un sol, un plafond
+/// (rampant compris, projeté) ou un plancher.
+pub fn face_coords(
+    level: &Level,
+    part: &Part,
+    q: P3,
+    types: &[plancraft_model::WallType],
+) -> [f64; 2] {
+    if matches!(part.face, Some("left" | "right")) {
+        if let Some(w) = level.walls.iter().find(|w| w.id == part.object_id) {
+            let f = WallFrame::of(w, types);
+            return wall_coords(level, &f, q);
+        }
+    }
+    [q[0], q[1]]
+}
+
+/// Coordonnées, en mm, d'un point sur la face d'un mur : le long du mur et en hauteur.
+fn wall_coords(level: &Level, f: &WallFrame, q: P3) -> [f64; 2] {
+    let u = (q[0] - f.origin[0]) * f.d[0] + (q[1] - f.origin[1]) * f.d[1];
+    [u, q[2] - level.elevation]
+}
+
+/// Coordonnées de texture d'une face : décalage, rotation puis côté du motif (S06.9/REQ-04,
+/// REQ-05). En nombre de motifs : 1 = un motif.
+pub fn texture_uv(c: [f64; 2], t: &plancraft_model::TextureTransform, side_mm: f64) -> [f32; 2] {
+    let side = t.scale_mm.unwrap_or(side_mm).max(1.0);
+    let (x, y) = (c[0] - t.offset_mm[0], c[1] - t.offset_mm[1]);
+    let (s, k) = (-t.rotation_deg).to_radians().sin_cos();
+    [
+        ((x * k - y * s) / side) as f32,
+        ((x * s + y * k) / side) as f32,
+    ]
+}
+
+/// Motif retourné autour de ses propres lignes, quand le tracé du mur va de droite à gauche pour
+/// qui regarde la face : l'image se lit à l'endroit et le motif ne bouge pas (#624).
+fn readable([u, v]: [f32; 2], leftward: bool) -> [f32; 2] {
+    [if leftward { -u } else { u }, v]
+}
+
+/// Coordonnées, en mm, d'un point sur le plan d'un triangle de normale `n` : horizontale du plan
+/// puis montée dans la pente, pour que les rangs de tuiles suivent l'égout (S06.9/REQ-03).
+fn plane_coords(n: P3, q: P3) -> [f64; 2] {
+    let flat = n[0].hypot(n[1]);
+    if flat < 1e-6 {
+        return [q[0], q[1]];
+    }
+    let h = [-n[1] / flat, n[0] / flat];
+    // Montée du plan : vers le haut, quel que soit le sens de la normale.
+    let up = [-n[0] * n[2] / flat, -n[1] * n[2] / flat, flat];
+    [
+        q[0] * h[0] + q[1] * h[1],
+        q[0] * up[0] + q[1] * up[1] + q[2] * up[2],
+    ]
+}
+
+/// Texture et coordonnées d'une finition texturée (S06.9) ; les autres morceaux ne changent pas.
+fn texture_part(p: &Project, level: &Level, part: &mut Part) {
+    let Some(Look::Finish(m)) = &part.look else {
+        return;
+    };
+    // Toitures, lucarnes et zones de revêtement : chaque face dans son propre plan.
+    let sloped = part.face.is_none() && matches!(part.category, "roof" | "wall" | "finish_zone");
+    let own = part.face.or(sloped.then_some(COVERING)).map(|face| Motif {
+        object_id: part.object_id,
+        face,
+        wall: None,
+        origin: 0.0,
+    });
+    let Some(motif) = part.motif.or(own) else {
+        return;
+    };
+    let Some(tex) = plancraft_commands::material::texture(p, m) else {
+        return;
+    };
+    let t = plancraft_commands::material::texture_transform(p, motif.object_id, motif.face);
+    // Le motif d'une façade de lucarne ou d'une zone suit le mur, repéré depuis son départ
+    // ou depuis le bord de la zone.
+    let wall = level
+        .walls
+        .iter()
+        .find(|w| motif.wall == Some(w.id))
+        .map(|w| WallFrame::of(w, &p.wall_types));
+    part.uvs = if sloped {
+        let mut uvs = vec![[0.0; 2]; part.positions.len()];
+        for k in 0..part.triangles.len() {
+            let [a, b, c] = part.triangle(k);
+            let n = v3::normalize(v3::cross(v3::sub(b, a), v3::sub(c, a)));
+            for (i, q) in part.triangles[k].into_iter().zip([a, b, c]) {
+                let mut leftward = false;
+                let c = match &wall {
+                    Some(f)
+                        if (n[0] * f.d[0] + n[1] * f.d[1]).abs() < 0.01 && n[2].abs() < 0.01 =>
+                    {
+                        // Face à gauche du tracé : sa normale est à gauche de la direction.
+                        leftward = f.d[0] * n[1] - f.d[1] * n[0] > 0.0;
+                        let [u, v] = wall_coords(level, f, q);
+                        [u - motif.origin, v]
+                    }
+                    // Jouées et tableaux : rangs à la même hauteur que sur la façade.
+                    Some(_) => plane_coords(n, [q[0], q[1], q[2] - level.elevation]),
+                    None => plane_coords(n, q),
+                };
+                uvs[i as usize] = readable(texture_uv(c, &t, tex.side_mm), leftward);
+            }
+        }
+        uvs
+    } else {
+        part.positions
+            .iter()
+            .map(|q| {
+                let c = face_coords(level, part, *q, &p.wall_types);
+                readable(texture_uv(c, &t, tex.side_mm), part.face == Some("left"))
+            })
+            .collect()
+    };
+    part.texture = Some(tex);
+}
+
 /// Couleur de la finition d'une face, si elle en a une (S06.7).
 fn finish_rgba(p: &Project, h: Holder<'_>, face: &str) -> Option<([u8; 4], Look)> {
     let m = plancraft_commands::material::finish(p, h, face)?;
@@ -1156,6 +1464,76 @@ fn finish_rgba(p: &Project, h: Holder<'_>, face: &str) -> Option<([u8; 4], Look)
         .as_deref()
         .and_then(plancraft_commands::phase::parse_color)
         .map(|c| (c, Look::Finish(m)))
+}
+
+/// Finition affectée à un objet sans face (toiture, lucarne).
+fn object_finish(p: &Project, level: &Level, id: ProjectId) -> Option<([u8; 4], Look)> {
+    finish_rgba(p, Holder::Other(id, level.id), "")
+}
+
+/// Finition extérieure du mur de façade que prolonge une lucarne d'emprise `footprint`.
+fn facade_finish(
+    p: &Project,
+    level: &Level,
+    footprint: &[Point],
+    e: &plancraft_geom::roof::OutlineEdge,
+) -> Option<(([u8; 4], Look), Motif)> {
+    let (w, side) = plancraft_geom::roof::facade_wall(level, footprint, e)?;
+    let face = match side {
+        WallSide::Left => "left",
+        WallSide::Right => "right",
+    };
+    let motif = Motif {
+        object_id: w.id,
+        face,
+        wall: Some(w.id),
+        origin: 0.0,
+    };
+    Some((finish_rgba(p, Holder::Wall(level, w), face)?, motif))
+}
+
+/// Partie d'un mur au-dessus de son haut, sous le rampant : les couches du mur, et la pellicule de finition
+/// de chaque face comme sur le reste du mur.
+fn gable_parts(
+    p: &Project,
+    level: &Level,
+    gable: &plancraft_geom::roof::Gable,
+    parts: &mut Vec<Part>,
+) {
+    let Some(w) = level.walls.iter().find(|w| w.id == gable.wall_id) else {
+        return;
+    };
+    // Une épaisseur par couche, avec son matériau, comme sous le haut du mur (#567).
+    for band in w.bands(&p.wall_types) {
+        let mut layer = gable.clone();
+        layer.frame.lo = band.lo;
+        layer.frame.hi = band.hi;
+        let mut part = Part::new(w.id, level.id, "wall", band.material_id);
+        for face in layer.faces() {
+            polygon(&mut part, &face);
+        }
+        parts.push(part);
+    }
+    for (side, face, sgn) in [
+        (WallSide::Left, "left", 1.0),
+        (WallSide::Right, "right", -1.0),
+    ] {
+        let Some(finish) = finish_rgba(p, Holder::Wall(level, w), face) else {
+            continue;
+        };
+        let o1 = gable.frame.face(side) + sgn * (lining_depth(w, side) + FINISH_GAP);
+        let o2 = o1 + sgn * FINISH_FILM;
+        let mut film = gable.clone();
+        film.frame.lo = o1.min(o2);
+        film.frame.hi = o1.max(o2);
+        let mut part = Part::new(w.id, level.id, "finish", None);
+        part.finished(Some(finish));
+        part.face = Some(face);
+        for f in film.faces() {
+            polygon(&mut part, &f);
+        }
+        parts.push(part);
+    }
 }
 
 /// Toitures (S15.4/REQ-09) : chaque pan en dalle inclinée de l'épaisseur du complexe ; murs
@@ -1175,7 +1553,9 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             }
             parts.push(part);
         }
+        let covering = object_finish(p, level, g.roof_id);
         let mut part = Part::new(g.roof_id, level.id, "roof", None);
+        part.finished(covering.clone());
         for (_, face) in g.faces() {
             polygon(&mut part, &face);
         }
@@ -1186,10 +1566,34 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             let mut walls = Part::new(d.id, level.id, "wall", None);
             let mut roof = Part::new(d.id, level.id, "roof", None);
             let mut glass = Part::new(d.id, level.id, "glass", None);
+            // Terrasse rentrante (S15.13).
+            let mut floor = Part::new(d.id, level.id, "slab", None);
+            let mut rail = Part::new(d.id, level.id, "railing", None);
+            // Sans finition propre, la lucarne prend celle de la façade et de la couverture.
+            if let Some(own) = object_finish(p, level, d.id) {
+                walls.finished(Some(own));
+            } else if let Some((f, m)) = facade_finish(p, level, &d.footprint, &g.outline[d.plane])
+            {
+                walls.finished(Some(f));
+                walls.motif = Some(m);
+            }
+            roof.motif = Some(Motif {
+                object_id: g.roof_id,
+                face: COVERING,
+                wall: None,
+                origin: 0.0,
+            });
+            roof.finished(covering.clone());
             for (kind, face) in &d.faces {
                 match kind {
                     DormerPart::Wall => polygon(&mut walls, face),
                     DormerPart::Roof => polygon(&mut roof, face),
+                    DormerPart::Rail => polygon(&mut rail, face),
+                    // 2 mm au-dessus du plancher du niveau, souvent à la même hauteur.
+                    DormerPart::Floor => {
+                        let up: Vec<P3> = face.iter().map(|q| [q[0], q[1], q[2] + 2.0]).collect();
+                        polygon(&mut floor, &up);
+                    }
                     DormerPart::Glass => {
                         polygon(&mut glass, face);
                         let back: Vec<P3> = face.iter().rev().copied().collect();
@@ -1198,28 +1602,68 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
                 }
             }
             parts.extend([walls, roof, glass]);
+            for part in [floor, rail] {
+                if !part.positions.is_empty() {
+                    parts.push(part);
+                }
+            }
         }
-        // Fenêtres de toit (S15.1/REQ-06) : vitrage un peu sous le dessus du pan.
-        for w in &g.windows {
-            let mut glass = Part::new(w.id, level.id, "glass", None);
-            let face: Vec<P3> = w
-                .outline
-                .iter()
-                .map(|q| [q[0], q[1], q[2] - 20.0])
-                .collect();
-            polygon(&mut glass, &face);
-            let back: Vec<P3> = face.iter().rev().copied().collect();
-            polygon(&mut glass, &back);
-            parts.push(glass);
+        // Fenêtres de toit (S15.8/REQ-04) : cadre, ouvrant et vitrage.
+        // Les fenêtres d'un groupe (S15.9) ne font qu'un objet.
+        for group in g.windows.chunk_by(|a, b| a.id == b.id) {
+            let mut frame = Part::new(group[0].id, level.id, "frame", None);
+            let mut glass = Part::new(group[0].id, level.id, "glass", None);
+            for (part, face) in group.iter().flat_map(|w| &w.faces) {
+                match part {
+                    WindowPart::Glass => polygon(&mut glass, face),
+                    WindowPart::Frame | WindowPart::Sash => polygon(&mut frame, face),
+                }
+            }
+            parts.extend([frame, glass]);
         }
         for gable in &g.gables {
-            let mut part = Part::new(gable.wall_id, level.id, "wall", None);
-            for face in gable.faces() {
-                polygon(&mut part, &face);
-            }
-            parts.push(part);
+            gable_parts(p, level, gable, parts);
         }
     }
+}
+
+/// Murs qui suivent la toiture (S03.10) : leurs morceaux sont arasés à la sous-face des pans,
+/// et la partie qui monte au-dessus de leur haut propre est ajoutée (hors pignons déjà prolongés
+/// par la toiture).
+fn roof_walls(p: &Project, level: &Level, parts: &mut Vec<Part>) {
+    let mut extra = Vec::new();
+    for a in &level.roof_attachments {
+        let Some(w) = level.walls.iter().find(|w| w.id == a.wall_id) else {
+            continue;
+        };
+        let Some(g) = plancraft_commands::wall_roof::attached_roof(p, level, w.id) else {
+            continue;
+        };
+        if !plancraft_geom::wall_roof::covered(w, &g) {
+            continue;
+        }
+        for part in parts.iter_mut().filter(|q| q.object_id == w.id) {
+            for v in &mut part.positions {
+                if let Some(z) = g.underside_at([v[0], v[1]]) {
+                    v[2] = v[2].min(z);
+                }
+            }
+        }
+        if g.gables.iter().any(|gb| gb.wall_id == w.id) {
+            continue;
+        }
+        let outline = plancraft_geom::wall_roof::outline(level, w, &g);
+        for ring in plancraft_geom::wall_roof::above(level, w, &outline) {
+            let gable = plancraft_geom::roof::Gable {
+                wall_id: w.id,
+                frame: plancraft_geom::WallFrame::of(w, &p.wall_types),
+                outline: ring,
+                base: level.elevation + w.height,
+            };
+            gable_parts(p, level, &gable, &mut extra);
+        }
+    }
+    parts.extend(extra);
 }
 
 /// Faces d'une poutre d'axe `a → b`, de largeur horizontale `w` et de hauteur `h`, sommets dans
@@ -1260,6 +1704,19 @@ fn beam(a: P3, b: P3, w: f64, h: f64) -> Vec<Vec<P3>> {
     out
 }
 
+/// Équipements de chauffage et de ventilation (S19.1/REQ-04) : leur volume, prisme de leur
+/// emprise entre le dessous et le dessus ; un plancher chauffant, noyé dans la dalle, n'a pas de
+/// volume propre.
+fn hvac(p: &Project, level: &Level, parts: &mut Vec<Part>) {
+    for e in level.hvac.iter().filter(|e| e.zone.is_empty()) {
+        let foot = plancraft_commands::hvac::footprint(level, &p.wall_types, e);
+        let z0 = level.elevation + e.elevation;
+        let mut part = Part::new(e.id, level.id, "hvac", None);
+        part.prism(&ring_region(&foot), z0, z0 + e.size[2]);
+        parts.push(part);
+    }
+}
+
 /// Polygone plan convexe en éventail, dans l'ordre de ses sommets.
 fn polygon(part: &mut Part, pts: &[P3]) {
     for k in 1..pts.len().saturating_sub(1) {
@@ -1290,10 +1747,11 @@ pub fn color(part: &Part) -> [f32; 4] {
         "frame" => [0.36, 0.36, 0.38],
         "glass" => [0.60, 0.76, 0.88],
         "door" => [0.78, 0.66, 0.50],
-        "guardrail" => [0.40, 0.40, 0.42],
+        "guardrail" | "railing" => [0.40, 0.40, 0.42],
         "roof" => [0.62, 0.33, 0.24],
         "framing" => [0.80, 0.64, 0.42],
         "ground" => [0.69, 0.76, 0.60],
+        "hvac" => [0.94, 0.94, 0.95],
         _ => [0.8, 0.8, 0.8],
     };
     [rgb[0], rgb[1], rgb[2], 1.0]

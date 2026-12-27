@@ -81,6 +81,10 @@ pub fn track_base(before: &Workspace, after: &Workspace) -> BTreeMap<String, Pro
         let switched = prev.is_none_or(|p| {
             p.variants.active != doc.project.variants.active || p.id != doc.project.id
         });
+        // Annuler une bascule remet le suivi lui-même.
+        if switched && after.undoing() {
+            continue;
+        }
         let base = if switched {
             doc.project.clone()
         } else {
@@ -263,6 +267,9 @@ pub struct SwitchInput {
     pub doc: String,
     /// Variante à montrer et éditer (identifiant du projet : la principale).
     pub variant_id: ProjectId,
+    /// Ce qu'il faut remettre pour revenir exactement à l'état d'avant (annulation d'une bascule).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub back: Option<Box<model::Back>>,
 }
 
 pub struct VariantSwitch;
@@ -271,8 +278,22 @@ impl CommandInfo for VariantSwitch {
     type Output = VariantOutput;
     const NAME: &'static str = "variant.switch";
     const SUMMARY_KEY: &'static str = "variant-switch-summary";
-    const ERRORS: &'static [&'static str] =
-        &["doc_not_found", "variant_not_found", "invalid_project"];
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "variant_not_found",
+        "invalid_input",
+        "invalid_project",
+    ];
+}
+
+/// Bascule sur `id` et y remet `back`.
+fn go_back(p: &mut Project, id: ProjectId, back: &model::Back) -> Result<(), CommandError> {
+    if model::switch_back(p, id, back).map_err(broken)? {
+        return Ok(());
+    }
+    Err(CommandError::new("invalid_input")
+        .param("reason", "unknown_variants")
+        .at("/back"))
 }
 
 impl Mutation<Workspace> for VariantSwitch {
@@ -285,8 +306,12 @@ impl Mutation<Workspace> for VariantSwitch {
         if !model::exists(p, input.variant_id) {
             return Err(variant_not_found(input.variant_id));
         }
-        let previous = model::active(p);
-        model::switch(p, input.variant_id).map_err(broken)?;
+        let before = p.clone();
+        match &input.back {
+            Some(b) => go_back(p, input.variant_id, b)?,
+            None => model::switch(p, input.variant_id).map_err(broken)?,
+        }
+        let back = model::back(&before, p.clone()).map_err(broken)?;
         Ok(Done {
             output: VariantOutput {
                 variant_id: input.variant_id,
@@ -295,7 +320,8 @@ impl Mutation<Workspace> for VariantSwitch {
                 VariantSwitch::NAME,
                 SwitchInput {
                     doc: input.doc,
-                    variant_id: previous,
+                    variant_id: model::active(&before),
+                    back: Some(Box::new(back)),
                 },
             ),
         })
@@ -341,8 +367,11 @@ impl Mutation<Workspace> for VariantDelete {
         }
         // Variante courante : bascule d'abord sur la principale (REQ-07).
         let was_active = model::active(p) == id;
+        let mut back = None;
         if was_active {
+            let before = p.clone();
             model::switch(p, p.id).map_err(broken)?;
+            back = Some(Box::new(model::back(&before, p.clone()).map_err(broken)?));
         }
         let index = p
             .variants
@@ -360,6 +389,7 @@ impl Mutation<Workspace> for VariantDelete {
                     variant,
                     index: index as u64,
                     activate: was_active,
+                    back,
                 },
             ),
         })
@@ -380,6 +410,9 @@ pub struct RestoreInput {
     /// La remettre courante.
     #[serde(default)]
     pub activate: bool,
+    /// Ce qu'il faut remettre pour revenir exactement à l'état d'avant, quand elle était courante.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub back: Option<Box<model::Back>>,
 }
 
 pub struct VariantRestore;
@@ -407,7 +440,10 @@ impl Mutation<Workspace> for VariantRestore {
         let index = (input.index as usize).min(p.variants.list.len());
         p.variants.list.insert(index, input.variant);
         if input.activate {
-            model::switch(p, id).map_err(broken)?;
+            match &input.back {
+                Some(b) => go_back(p, id, b)?,
+                None => model::switch(p, id).map_err(broken)?,
+            }
         }
         Ok(Done {
             output: VariantOutput { variant_id: id },

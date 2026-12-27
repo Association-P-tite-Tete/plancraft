@@ -197,6 +197,26 @@ fn req03_req04_accrochage_et_raccord_sans_couper_le_mur() {
     assert_eq!(t.listed(&off[0])["start"], json!([4000.0, 130.0]));
 }
 
+/// #535 : une cloison dans l'alignement d'une autre part de son axe et reste droite.
+#[test]
+fn cloison_alignee_reste_droite() {
+    let mut t = T::new();
+    let l0 = t.l0.clone();
+    t.run(
+        "wall.create",
+        json!({"level_id": l0, "closed": true, "thickness": 300,
+               "points": [[0, 0], [8000, 0], [8000, 5000], [0, 5000]]}),
+    );
+    t.partition(json!({"points": [[4000, 4700], [4000, 4200]]}))
+        .unwrap();
+    let next = t
+        .partition(json!({"points": [[4000, 4200], [4000, 300]]}))
+        .unwrap();
+    let w = t.listed(&next[0]);
+    assert_eq!(w["start"], json!([4000.0, 4200.0]));
+    assert_eq!(w["end"][0], json!(4000.0));
+}
+
 #[test]
 fn cloison_annulable_et_modifiable_comme_un_mur() {
     let mut t = T::new();

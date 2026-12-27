@@ -87,6 +87,21 @@ pub fn compute(p: &Project, t: Target, fixed: &Dimensions) -> Dimensions {
     )
 }
 
+/// Vrai si la cote `id` de la vue `view` a quelque chose à mesurer.
+fn drawn(p: &Project, view: ProjectId, id: ProjectId) -> bool {
+    let target = match place(p, view) {
+        Some(Place::Plan(_)) => Target::Plan {
+            level: view,
+            scale: 50,
+        },
+        _ => Target::Elevation(view),
+    };
+    compute(p, target, &Dimensions::default())
+        .dimensions
+        .iter()
+        .any(|d| d.id == Some(id))
+}
+
 /// Après chaque commande modifiante : retire les cotes et repères dont un objet accroché a
 /// disparu ; étape d'annulation qui remet la cotation d'avant la commande.
 pub fn prune(before: &Workspace, after: &mut Workspace) -> Vec<(String, Inverse)> {
@@ -231,6 +246,8 @@ impl CommandInfo for DimensionCreate {
         "doc_not_found",
         "view_not_found",
         "anchor_not_found",
+        "dimension_empty",
+        "layer_locked",
         "invalid_input",
     ];
 }
@@ -296,6 +313,13 @@ impl Mutation<Workspace> for DimensionCreate {
             .find(|d| d.id == Some(id))
             .map(|d| d.value)
             .ok_or_else(|| {
+                // Même refus que `dimension.update`.
+                if matches!(
+                    input.orientation,
+                    Some(DimensionOrientation::Horizontal | DimensionOrientation::Vertical)
+                ) {
+                    return CommandError::new("dimension_empty").at("/orientation");
+                }
                 invalid(
                     name,
                     "/anchors",
@@ -353,8 +377,13 @@ impl CommandInfo for DimensionUpdate {
     type Output = DimensionOutput;
     const NAME: &'static str = "dimension.update";
     const SUMMARY_KEY: &'static str = "dimension-update-summary";
-    const ERRORS: &'static [&'static str] =
-        &["doc_not_found", "dimension_not_found", "invalid_input"];
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "dimension_not_found",
+        "dimension_empty",
+        "layer_locked",
+        "invalid_input",
+    ];
 }
 
 impl Mutation<Workspace> for DimensionUpdate {
@@ -375,13 +404,16 @@ impl Mutation<Workspace> for DimensionUpdate {
             }
         }
         let inverse = restore(ws, &input.doc)?;
+        let replaying = ws.replaying();
+        let id = input.dimension_id;
         let p = &mut ws.doc_mut(&input.doc)?.project;
-        let d = p
+        let (view, d) = p
             .dimensions
-            .values_mut()
-            .flat_map(|vd| vd.manual.iter_mut())
-            .find(|d| d.id == input.dimension_id)
-            .ok_or_else(|| dimension_not_found(input.dimension_id))?;
+            .iter_mut()
+            .flat_map(|(view, vd)| vd.manual.iter_mut().map(|d| (*view, d)))
+            .find(|(_, d)| d.id == id)
+            .ok_or_else(|| dimension_not_found(id))?;
+        let turned = input.orientation.is_some_and(|o| o != d.orientation);
         if let Some(o) = input.orientation {
             if d.kind != ManualDimensionKind::Linear {
                 return Err(invalid(name, "/orientation", "cote linéaire seulement"));
@@ -394,10 +426,12 @@ impl Mutation<Workspace> for DimensionUpdate {
         if let Some(t) = input.override_text {
             d.override_text = t;
         }
+        // Une cote qui mesure zéro ne se dessine plus et ne se sélectionne plus.
+        if turned && !replaying && !drawn(p, view, id) {
+            return Err(CommandError::new("dimension_empty").at("/orientation"));
+        }
         Ok(Done {
-            output: DimensionOutput {
-                dimension_id: input.dimension_id,
-            },
+            output: DimensionOutput { dimension_id: id },
             inverse,
         })
     }
@@ -420,7 +454,8 @@ impl CommandInfo for DimensionDelete {
     type Output = Nothing;
     const NAME: &'static str = "dimension.delete";
     const SUMMARY_KEY: &'static str = "dimension-delete-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "dimension_not_found"];
+    const ERRORS: &'static [&'static str] =
+        &["doc_not_found", "dimension_not_found", "layer_locked"];
 }
 
 impl Mutation<Workspace> for DimensionDelete {
@@ -492,6 +527,7 @@ impl CommandInfo for LevelMarkCreate {
         "doc_not_found",
         "view_not_found",
         "anchor_not_found",
+        "layer_locked",
         "invalid_input",
     ];
 }

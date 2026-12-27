@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Met un fond de plan à l'échelle : deux points de la vue et leur distance réelle ; le premier point reste en place.",
+  "errors": [
+    "calibration_points_identical",
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found",
+    "no_underlay_here",
+    "underlay_locked",
+    "underlay_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "distance_mm": {
+        "description": "Longueur réelle entre les deux points, en mm.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "end": {
+        "description": "Second bout, dans le projet (mm).",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "description": "Niveau du calque.",
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "start": {
+        "description": "Premier bout de la longueur connue, dans le projet (mm).",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "underlay_id": {
+        "description": "Calque visé ; absent : le calque affiché du dessus, sous le premier point.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "level_id",
+      "start",
+      "end",
+      "distance_mm"
+    ],
+    "title": "ScaleInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "mm_per_px": {
+        "description": "Échelle obtenue : mm du projet par pixel de l'image.",
+        "format": "double",
+        "type": "number"
+      },
+      "underlay_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "underlay_id",
+      "mm_per_px"
+    ],
+    "title": "CalibrateOutput",
+    "type": "object"
+  },
+  "title": "underlay.scale"
+}

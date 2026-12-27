@@ -237,24 +237,27 @@ impl History {
     }
 
     /// Fichiers de l'archive (REQ-08) : `history-base.json`, `history.jsonl`, et sous
-    /// `history/blobs/` les ressources citées par l'historique (champ `blob`) que le projet
-    /// ne référence plus.
+    /// `history/blobs/` les ressources citées par l'historique que le projet ne référence plus.
+    /// Les opérations sur le bordereau personnel de l'utilisateur n'y sont pas.
     pub fn to_files(
         &self,
         project: &Project,
         assets: &BTreeMap<String, Arc<Vec<u8>>>,
         env: &dyn Env,
     ) -> Result<BTreeMap<String, Vec<u8>>, CommandError> {
-        let ops = self.ops(env)?;
+        let mut ops = self.ops(env)?;
+        ops.retain(|op| !personal(op));
         let mut files = BTreeMap::new();
         for op in &ops {
             for input in [&op.input, &op.inverse.input] {
-                let Some(id) = input.get("blob").and_then(Value::as_str) else {
-                    continue;
-                };
-                if let (false, Some(bytes)) = (project.assets.contains_key(id), assets.get(id)) {
-                    files.insert(format!("{HISTORY_BLOBS_DIR}{id}"), bytes.to_vec());
-                }
+                cited(input, &mut |id| {
+                    if let (Some(bytes), false) = (assets.get(id), project.assets.contains_key(id))
+                    {
+                        files
+                            .entry(format!("{HISTORY_BLOBS_DIR}{id}"))
+                            .or_insert_with(|| bytes.to_vec());
+                    }
+                });
             }
         }
         files.insert(HISTORY_BASE_FILE.to_owned(), write_project(&self.base));
@@ -273,7 +276,9 @@ impl History {
             return Ok(Self::new(current.clone()));
         };
         let base = read_project(base).map_err(|e| format!("{HISTORY_BASE_FILE} : {e:?}"))?;
-        let ops = parse_jsonl(jsonl.unwrap_or_default())?;
+        let mut ops = parse_jsonl(jsonl.unwrap_or_default())?;
+        // Fichier d'avant ce tri : les annuler remplacerait le bordereau de qui ouvre le projet.
+        ops.retain(|op| !personal(op));
         let cursor = ops.iter().take_while(|o| !o.undone).count();
         if ops[cursor..].iter().any(|o| !o.undone) {
             return Err(format!(
@@ -292,6 +297,32 @@ impl History {
     }
 }
 
+/// Vrai pour une opération sur le bordereau personnel de l'utilisateur : elle ne change pas le
+/// projet, et son entrée comme son inverse contiennent des prix que le fichier, qui se partage,
+/// ne doit pas emporter. Elle s'annule tant que le projet reste ouvert.
+fn personal(op: &Op) -> bool {
+    op.command.starts_with("pricebook.") && op.input["scope"] == "user"
+}
+
+/// Passe à `f` tous les textes et noms de champ de `v` qui peuvent être l'empreinte d'une
+/// ressource (SHA-256), où qu'ils soient : une commande la cite sous le nom qu'elle veut.
+fn cited(v: &Value, f: &mut impl FnMut(&str)) {
+    let mut check = |s: &str| {
+        if s.len() == 64 {
+            f(s);
+        }
+    };
+    match v {
+        Value::String(s) => check(s),
+        Value::Array(a) => a.iter().for_each(|v| cited(v, f)),
+        Value::Object(m) => {
+            m.keys().for_each(|k| check(k));
+            m.values().for_each(|v| cited(v, f));
+        }
+        _ => {}
+    }
+}
+
 fn to_jsonl(ops: &[Op]) -> Vec<u8> {
     let mut out = Vec::new();
     for op in ops {
@@ -307,10 +338,27 @@ fn parse_jsonl(bytes: &[u8]) -> Result<Vec<Op>, String> {
         .enumerate()
         .filter(|(_, line)| !line.iter().all(u8::is_ascii_whitespace))
         .map(|(i, line)| {
-            serde_json::from_slice(line)
-                .map_err(|e| format!("{HISTORY_FILE}, ligne {} : {e}", i + 1))
+            let mut op: Op = serde_json::from_slice(line)
+                .map_err(|e| format!("{HISTORY_FILE}, ligne {} : {e}", i + 1))?;
+            upgrade_input(&op.command, &mut op.input);
+            Ok(op)
         })
         .collect()
+}
+
+/// Entrée enregistrée sous la forme d'une version passée de la commande, remise à la forme
+/// courante (S26.4/REQ-09). À compléter quand une commande renomme ou retire un champ d'entrée :
+/// le rejeu et le rétablissement des anciens projets en dépendent.
+fn upgrade_input(command: &str, input: &mut Value) {
+    let Some(o) = input.as_object_mut() else {
+        return;
+    };
+    // Avant S11.8, un indice de révision visait une seule feuille : `sheet_id`.
+    if command == "sheet.revision.add" && !o.contains_key("sheet_ids") {
+        if let Some(id) = o.remove("sheet_id") {
+            o.insert("sheet_ids".into(), json!([id]));
+        }
+    }
 }
 
 fn read_chunk(env: &dyn Env, chunk: &Chunk) -> Result<Vec<Op>, CommandError> {
@@ -627,6 +675,8 @@ fn replay(
         })?;
         ops.truncate(i + 1);
     }
+    let current = serde_json::to_value(&src.project).unwrap_or(Value::Null);
+    recover_generated_ids(&mut ops, &current);
     let base = src.history.base().clone();
     let assets = src.assets.clone();
     let mut copy = Document::new(base);
@@ -652,6 +702,60 @@ fn replay(
         );
     }
     Ok(json!({ "doc": new_doc }))
+}
+
+/// Commandes qui, avant S26.4, n'enregistraient pas l'identifiant qu'elles créent : commande,
+/// champ de l'identifiant, liste du projet qui porte l'objet, champ qui le reconnaît.
+const UNRECORDED_IDS: &[(&str, &str, &str, &str)] = &[
+    ("layer.create", "layer_id", "layers", "name"),
+    ("material.create", "material_id", "materials", "name"),
+    ("view.save", "view_id", "views", "name"),
+    ("annotation.text", "annotation_id", "texts", "text"),
+    ("annotation.leader", "annotation_id", "leaders", "text"),
+];
+
+/// Cherche, sous `value`, un tableau `list` dont un élément a `key == wanted` ; rend son `id`.
+fn find_id(value: &Value, list: &str, key: &str, wanted: &Value) -> Option<Value> {
+    match value {
+        Value::Object(o) => {
+            if let Some(Value::Array(items)) = o.get(list) {
+                if let Some(id) = items
+                    .iter()
+                    .find(|i| i.get(key) == Some(wanted))
+                    .and_then(|i| i.get("id"))
+                {
+                    return Some(id.clone());
+                }
+            }
+            o.values().find_map(|v| find_id(v, list, key, wanted))
+        }
+        Value::Array(a) => a.iter().find_map(|v| find_id(v, list, key, wanted)),
+        _ => None,
+    }
+}
+
+/// Historiques enregistrés avant S26.4 : retrouve l'identifiant que la commande a créé, dans les
+/// états notés par les opérations suivantes (leurs inverses) ou dans le projet courant, pour que
+/// le rejeu le réutilise et que les opérations qui y renvoient le retrouvent.
+fn recover_generated_ids(ops: &mut [Op], current: &Value) {
+    for i in 0..ops.len() {
+        let Some(&(_, field, list, key)) = UNRECORDED_IDS
+            .iter()
+            .find(|(c, f, _, _)| ops[i].command == *c && ops[i].input.get(*f).is_none())
+        else {
+            continue;
+        };
+        let Some(wanted) = ops[i].input.get(key).cloned() else {
+            continue;
+        };
+        let found = ops[i + 1..]
+            .iter()
+            .find_map(|o| find_id(&o.inverse.input, list, key, &wanted))
+            .or_else(|| find_id(current, list, key, &wanted));
+        if let (Some(id), Value::Object(input)) = (found, &mut ops[i].input) {
+            input.insert(field.to_owned(), id);
+        }
+    }
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -697,9 +801,15 @@ impl Session<Workspace> for HistoryEndGroup {
 }
 
 pub(crate) fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
-    reg.register_meta::<HistoryUndo>(Kind::Session, undo)?;
-    reg.register_meta::<HistoryRedo>(Kind::Session, redo)?;
-    reg.register_meta::<HistoryReplay>(Kind::Session, replay)?;
+    reg.register_meta::<HistoryUndo>(Kind::Session, |reg, input, ws| {
+        ws.as_undo(|ws| undo(reg, input, ws))
+    })?;
+    reg.register_meta::<HistoryRedo>(Kind::Session, |reg, input, ws| {
+        ws.as_replay(|ws| redo(reg, input, ws))
+    })?;
+    reg.register_meta::<HistoryReplay>(Kind::Session, |reg, input, ws| {
+        ws.as_replay(|ws| replay(reg, input, ws))
+    })?;
     reg.register_query(HistoryList)?;
     reg.register_session(HistoryBeginGroup)?;
     reg.register_session(HistoryEndGroup)?;

@@ -372,6 +372,20 @@ fn sum(
     )
 }
 
+/// Surface Carrez d'un lot, la même que celle de l'attestation (`carrez.report`, S05.6) ; `None`
+/// pour un lot non concerné ou sous la surface minimale de la règle.
+fn lot_carrez(p: &Project, ws: &Workspace, lot: ProjectId) -> Option<f64> {
+    let r = plancraft_commands::carrez::report_with(
+        p,
+        ws.referential(),
+        Some(&[lot]),
+        ReportPhase::Projected,
+    )
+    .ok()?;
+    let l = r.lots.first()?;
+    (l.concerned && l.reason_key.is_none()).then_some(l.total_mm2)
+}
+
 /// Tableau des surfaces par lot (REQ-04) et avertissements des règles (REQ-10).
 fn surfaces(
     p: &Project,
@@ -434,7 +448,7 @@ fn surfaces(
         rows.push(SurfaceRow {
             label,
             habitable_mm2: sum(habitable.as_ref(), &mine, |x| x.habitable_mm2),
-            carrez_mm2: sum(carrez.as_ref(), &mine, |x| x.habitable_mm2),
+            carrez_mm2: carrez.as_ref().and_then(|_| lot_carrez(p, ws, lot.id)),
             floor_mm2: floor(&mine),
         });
     }

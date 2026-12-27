@@ -14,6 +14,15 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
+      "block": {
+        "additionalProperties": true,
+        "description": "Bloc tel qu'il était à la pose (rejeu), au format de `block.json` : la bibliothèque n'est\npas relue.",
+        "type": [
+          "object",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "block_id": {
         "format": "uuid",
         "type": "string",

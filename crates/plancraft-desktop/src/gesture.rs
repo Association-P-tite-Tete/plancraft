@@ -9,7 +9,7 @@
 
 use plancraft_commands::tools::Gesture;
 use plancraft_model::snap::SnapSettings;
-use plancraft_model::{LengthUnit, ProjectId};
+use plancraft_model::{LengthUnit, ProjectId, Wall, WallSide, WallType};
 use plancraft_render::scene::Point;
 use plancraft_render::snap::{GuideLine, SnapInput, SnapKind};
 use plancraft_render::tools::{parse_length, snap, SnapTarget};
@@ -21,6 +21,9 @@ use serde_json::{json, Map, Value};
 pub struct HostHit {
     pub id: ProjectId,
     pub offset: f64,
+    /// Face nommée de l'hôte `face` (S24.14) : `left`, `right`, `floor`… ; absente : l'objet
+    /// entier.
+    pub face: Option<&'static str>,
 }
 
 /// Évènement passé au moteur, en coordonnées du projet (mm).
@@ -46,7 +49,7 @@ pub enum Step {
     /// Le geste est abandonné (Échap), sans appel.
     Cancelled,
     /// Refus sans appel, clé de traduction du message (`gesture-host-missing`,
-    /// `gesture-polygon-invalid`).
+    /// `gesture-polygon-invalid`, `material-brush-no-face`).
     Refused(&'static str),
 }
 
@@ -71,6 +74,8 @@ pub struct GestureTool {
     pub snap_tolerance: f64,
     /// Réglages d'accrochage du projet (S24.18) ; `None` : accrochage historique.
     pub snap_settings: Option<SnapSettings>,
+    /// Point donné par le repère clavier : il tombe où on l'a mené, sans angle imposé.
+    pub free_angle: bool,
     /// Repères de construction du niveau (S24.18).
     pub guides: Vec<GuideLine>,
     /// Alt maintenu : accrochages suspendus (S24.18/REQ-07).
@@ -80,6 +85,17 @@ pub struct GestureTool {
     /// Distance (mm) sous laquelle un clic sur le premier point ferme un contour, ou un clic sur
     /// le dernier point termine une polyligne (double-clic).
     pub close_tolerance: f64,
+    /// Champ rempli par une longueur tapée avant le clic d'un geste `point` (S24.8/REQ-04 :
+    /// hauteur de pose d'un appareil mural, suspension au plafond).
+    pub typed_field: Option<&'static str>,
+    /// Longueur réelle tapée après les deux points d'un segment (`distance_mm`, mise à l'échelle
+    /// d'un fond de plan) : le geste attend la valeur puis Entrée avant d'appeler la commande.
+    pub measured_field: Option<&'static str>,
+    /// Rotation de l'objet posé (touche R, S24.9/REQ-03), en degrés.
+    pub rotation_deg: f64,
+    /// Réglages propres à l'outil, hors entrée de la commande (pente et hauteur de départ de
+    /// l'outil Réseau, S24.9/REQ-07).
+    pub extra: Map<String, Value>,
     points: Vec<Point>,
     cursor: Point,
     typed: String,
@@ -92,8 +108,12 @@ impl GestureTool {
         id: &'static str,
         command: &'static str,
         gesture: Gesture,
-        fills: Vec<String>,
+        mut fills: Vec<String>,
     ) -> Self {
+        // Une façade se désigne par son mur, l'endroit cliqué n'y compte pas.
+        if id == "facade" {
+            fills.retain(|f| f != "wall_offset");
+        }
         Self {
             id,
             command,
@@ -106,10 +126,15 @@ impl GestureTool {
             snap_targets: Vec::new(),
             snap_tolerance: 50.0,
             snap_settings: None,
+            free_angle: false,
             guides: Vec::new(),
             suspended: false,
             snapped: None,
             close_tolerance: 50.0,
+            typed_field: None,
+            measured_field: None,
+            rotation_deg: 0.0,
+            extra: Map::new(),
             points: Vec::new(),
             cursor: [0.0, 0.0],
             typed: String::new(),
@@ -122,15 +147,35 @@ impl GestureTool {
         &self.points
     }
 
+    /// Une valeur tapée avant le clic remplit [`Self::typed_field`] (geste `point`).
+    pub fn takes_value(&self) -> bool {
+        self.gesture == Gesture::Point && self.typed_field.is_some()
+    }
+
     /// Longueur en cours de saisie.
     pub fn typed(&self) -> &str {
         &self.typed
     }
 
+    /// Le clic choisit aussi le côté du mur (doublage, élévation).
+    pub fn reads_side(&self) -> bool {
+        self.gesture == Gesture::Host && self.fills.iter().any(|f| f == "side")
+    }
+
     /// Clé de l'indication de la barre de commande : `gesture-hint-point`, `-host`, `-next`,
     /// `-close`.
     pub fn hint(&self) -> &'static str {
+        if self.measured_field.is_some() {
+            return match self.points.len() {
+                0 => "gesture-hint-scale-start",
+                1 => "gesture-hint-scale-end",
+                _ => "gesture-hint-scale-length",
+            };
+        }
         match self.gesture {
+            Gesture::Host if self.command == "lining.create" => "gesture-hint-side",
+            // La façade se montre toujours de dehors : le côté cliqué ne compte pas.
+            Gesture::Host if self.reads_side() && self.id != "facade" => "gesture-hint-elevation",
             Gesture::Host => "gesture-hint-host",
             Gesture::Point | Gesture::Apply => "gesture-hint-point",
             Gesture::Polygon if self.points.len() >= 3 => "gesture-hint-close",
@@ -148,6 +193,9 @@ impl GestureTool {
 
     /// Aperçu (REQ-12) : points saisis puis prochain point ; le rectangle est montré entier.
     pub fn preview(&self) -> Vec<Point> {
+        if self.measured_field.is_some() && self.points.len() == 2 {
+            return self.points.clone();
+        }
         let Some(next) = self.next_point() else {
             return Vec::new();
         };
@@ -163,6 +211,10 @@ impl GestureTool {
 
     /// Longueur du segment en cours (mm), affichée pendant le geste (REQ-12).
     pub fn current_length(&self) -> Option<f64> {
+        // La longueur à l'échelle provisoire n'aide personne.
+        if self.measured_field.is_some() {
+            return None;
+        }
         let last = *self.points.last()?;
         let next = self.next_point()?;
         Some(dist(last, next))
@@ -189,10 +241,12 @@ impl GestureTool {
             self.snapped = None;
             return snap(p, &self.snap_targets, self.snap_tolerance);
         };
+        let mut settings = settings.clone();
+        settings.modes.angle &= !self.free_angle;
         let out = plancraft_render::snap::snap(
             p,
             &SnapInput {
-                settings,
+                settings: &settings,
                 targets: &self.snap_targets,
                 guides: &self.guides,
                 tolerance: self.snap_tolerance,
@@ -207,23 +261,53 @@ impl GestureTool {
     /// Traite un évènement.
     pub fn handle(&mut self, input: Input) -> Step {
         if self.pending {
-            // Appel précédent refusé par la commande : le geste reprend là où il était.
+            // Appel précédent refusé par la commande : le geste reprend là où il était. Un geste
+            // d'un seul point repart de zéro : le clic suivant donne un autre point.
             self.pending = false;
+            if self.gesture == Gesture::Point {
+                self.points.clear();
+            }
         }
         match input {
             Input::Move(p) => {
                 self.cursor = self.snap(p);
                 Step::Pending
             }
+            // Les deux bouts sont donnés : la longueur se tape, un clic de plus déplace le second.
+            Input::Click(p, _) if self.measured_field.is_some() => {
+                self.cursor = self.snap(p);
+                self.points.truncate(1);
+                self.points.push(self.cursor);
+                match self.points.len() {
+                    2 => self.measure(),
+                    _ => Step::Pending,
+                }
+            }
             Input::Click(p, host) => {
                 let p = self.snap(p);
                 self.cursor = p;
-                self.typed.clear();
-                self.click(p, host)
+                let typed = std::mem::take(&mut self.typed);
+                let step = self.click(p, host);
+                match (step, self.typed_field) {
+                    (Step::Call(mut m), Some(field)) if self.gesture == Gesture::Point => {
+                        if let Some(v) = parse_length(&typed, self.unit) {
+                            m.insert(field.to_owned(), json!(round(v)));
+                        }
+                        Step::Call(m)
+                    }
+                    (step, _) => step,
+                }
+            }
+            Input::Char(c) if self.measured_field.is_some() => {
+                if self.points.len() == 2 {
+                    self.typed.push(c);
+                }
+                Step::Pending
             }
             Input::Char(c) => {
                 // Geste `host` : distance tapée le long de l'hôte (S24.4/REQ-04).
-                if self.gesture == Gesture::Host
+                if self.takes_value()
+                    || self.gesture == Gesture::Host
                     || (!self.points.is_empty() && self.gesture.draws())
                 {
                     self.typed.push(c);
@@ -237,6 +321,7 @@ impl GestureTool {
                 }
                 Step::Pending
             }
+            Input::Enter if self.measured_field.is_some() => self.measure(),
             Input::Enter => {
                 if let Some(next) = self.typed_point() {
                     self.typed.clear();
@@ -257,10 +342,32 @@ impl GestureTool {
         }
     }
 
+    /// Segment mesuré : aboutit avec ses deux bouts et sa longueur réelle, tapée ou donnée dans
+    /// la barre.
+    fn measure(&mut self) -> Step {
+        let Some(field) = self.measured_field.filter(|_| self.points.len() == 2) else {
+            return Step::Pending;
+        };
+        let typed = parse_length(&self.typed, self.unit).filter(|v| *v > 0.0);
+        if typed.is_none() && !self.params.contains_key(field) {
+            return Step::Pending;
+        }
+        let step = self.call(self.points.clone(), None);
+        match (step, typed) {
+            (Step::Call(mut m), Some(v)) => {
+                m.insert(field.to_owned(), json!(round(v)));
+                Step::Call(m)
+            }
+            (step, _) => step,
+        }
+    }
+
     fn click(&mut self, p: Point, host: Option<HostHit>) -> Step {
         match self.gesture {
             Gesture::Host => match host {
-                Some(h) => self.call(vec![], Some(h)),
+                Some(h) => self.call(vec![p], Some(h)),
+                // S24.14/REQ-04 : pinceau ou pipette hors de toute face.
+                None if self.host == Some("face") => Step::Refused("material-brush-no-face"),
                 None => Step::Refused("gesture-host-missing"),
             },
             Gesture::Polygon
@@ -349,6 +456,21 @@ impl GestureTool {
     }
 }
 
+/// Côté du mur sous le point `p` (S24.14) : `left` ou `right`, de part et d'autre du milieu du
+/// corps, doublages compris, et non de la ligne tracée (mur aligné sur une face).
+pub fn wall_face(w: &Wall, types: &[WallType], p: Point) -> &'static str {
+    use plancraft_commands::material::lining_depth;
+    let f = plancraft_geom::WallFrame::of(w, types);
+    let o = (p[0] - f.origin[0]) * f.n[0] + (p[1] - f.origin[1]) * f.n[1];
+    let hi = f.hi + lining_depth(w, WallSide::Left);
+    let lo = f.lo - lining_depth(w, WallSide::Right);
+    if o >= (hi + lo) / 2.0 {
+        "left"
+    } else {
+        "right"
+    }
+}
+
 /// Champs d'entrée remplis par le geste, d'après les noms lus dans le schéma (`fills`).
 pub fn fill(
     fills: &[String],
@@ -359,9 +481,51 @@ pub fn fill(
     let mut out = Map::new();
     let names: Vec<&str> = fills.iter().map(String::as_str).collect();
     match (gesture, names.as_slice()) {
+        (Gesture::Host, ["target"]) => {
+            if let Some(h) = host {
+                let target = match h.face {
+                    Some(face) => json!({ "kind": "face", "id": h.id, "face": face }),
+                    None => json!({ "kind": "object", "id": h.id }),
+                };
+                out.insert("target".into(), target);
+            }
+        }
+        (Gesture::Host, ["object_id", "face"]) => {
+            if let Some(h) = host {
+                out.insert("object_id".into(), json!(h.id));
+                if let Some(face) = h.face {
+                    out.insert("face".into(), json!(face));
+                }
+            }
+        }
         (Gesture::Host, [id]) => {
             if let Some(h) = host {
                 out.insert((*id).to_owned(), json!(h.id));
+            }
+        }
+        (Gesture::Host, [id, "side"]) => {
+            if let Some(h) = host {
+                out.insert((*id).to_owned(), json!(h.id));
+                if let Some(face) = h.face {
+                    out.insert("side".into(), json!(face));
+                }
+            }
+        }
+        (Gesture::Host, [id, "side", offset]) => {
+            if let Some(h) = host {
+                out.insert((*id).to_owned(), json!(h.id));
+                if let Some(face) = h.face {
+                    out.insert("side".into(), json!(face));
+                }
+                out.insert((*offset).to_owned(), json!(round(h.offset)));
+            }
+        }
+        // Hôte composé et point cliqué (S24.20) : `host: {wall_id}`, `position`.
+        (Gesture::Host, [id, "position"]) if id.starts_with("host.") => {
+            if let (Some(h), Some(p)) = (host, points.first()) {
+                let id = id.trim_start_matches("host.");
+                out.insert("host".into(), json!({ id: h.id }));
+                out.insert("position".into(), json!(p));
             }
         }
         (Gesture::Host, [id, offset]) => {
@@ -508,6 +672,45 @@ mod tests {
         assert_eq!(
             m["polygon"],
             json!([[0.0, 0.0], [3000.0, 0.0], [3000.0, 2000.0], [0.0, 2000.0]])
+        );
+    }
+
+    #[test]
+    fn hauteur_tapee_avant_le_clic() {
+        let mut t = tool(Gesture::Point, &["point"]);
+        t.typed_field = Some("height");
+        for c in "1100".chars() {
+            assert_eq!(t.handle(Input::Char(c)), Step::Pending);
+        }
+        let Step::Call(m) = t.handle(Input::Click([10.0, 20.0], None)) else {
+            panic!("appel")
+        };
+        assert_eq!(m["height"], json!(1100.0));
+        assert_eq!(m["point"], json!([10.0, 20.0]));
+        assert_eq!(t.typed(), "");
+    }
+
+    #[test]
+    fn longueur_tapee_apres_les_deux_points() {
+        let mut t = tool(Gesture::Segment, &["start", "end"]);
+        t.measured_field = Some("distance_mm");
+        assert_eq!(t.hint(), "gesture-hint-scale-start");
+        t.handle(Input::Char('9'));
+        assert_eq!(t.typed(), "", "rien à taper avant les points");
+        assert_eq!(t.handle(Input::Click([0.0, 0.0], None)), Step::Pending);
+        assert_eq!(t.handle(Input::Click([900.0, 5.0], None)), Step::Pending);
+        // Un clic de plus corrige le second bout.
+        assert_eq!(t.handle(Input::Click([1000.0, 0.0], None)), Step::Pending);
+        assert_eq!(t.handle(Input::Enter), Step::Pending);
+        for c in "5000".chars() {
+            t.handle(Input::Char(c));
+        }
+        let Step::Call(m) = t.handle(Input::Enter) else {
+            panic!("appel")
+        };
+        assert_eq!(
+            Value::Object(m),
+            json!({ "start": [0.0, 0.0], "end": [1000.0, 0.0], "distance_mm": 5000.0 })
         );
     }
 

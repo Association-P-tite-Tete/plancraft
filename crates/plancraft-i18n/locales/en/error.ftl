@@ -13,6 +13,7 @@ error-material-not-found = Material "{ $material_id }" does not exist.
 error-wall-face-not-found = No wall face matches: wall "{ $wall_id }" does not exist.
 error-lining-not-found = Lining "{ $lining_id }" does not exist.
 error-opening-not-found = Opening "{ $opening_id }" does not exist.
+error-window-not-found = Roof window "{ $window_id }" does not exist.
 error-opening-out-of-wall = The opening extends past the wall ({ $length } mm long).
 error-opening-overlap = The opening overlaps opening "{ $opening_id }" of the same wall.
 error-wall-too-thin = Wall too thin ({ $thickness } mm): a pocket door needs at least { $minimum } mm.
@@ -30,6 +31,9 @@ error-rule-not-found = Rule "{ $id }" does not exist.
 error-rule-missing-for-country = No rule "{ $id }" for country { $country } on { $date }.
 error-unsupported-schema = Unsupported schema: only IFC4 is written.
 error-lot-not-found = Lot "{ $lot_id }" does not exist.
+error-empty-lot = Lot "{ $number }" has no closed room: shares cannot be computed.
+error-no-weighted-area = Every weighted area is zero: there are no shares to split. Enter a coefficient above 0.
+error-invalid-coefficient = The coefficient must be a number between 0 and 100.
 error-diagnostic-not-found = Diagnostic "{ $diagnostic_id }" does not exist.
 error-unknown-diagnostic-type = Diagnostic type "{ $type }" does not exist (asbestos, lead, termites, electrical, gas, dpe, risks, sanitation, measurement).
 error-shape-not-found = Takeoff shape "{ $shape_id }" does not exist.
@@ -40,6 +44,7 @@ error-stair-not-found = Staircase "{ $stair_id }" does not exist.
 error-image-too-large = Image too large: at most { $max } pixels per side.
 error-render-unavailable = No renderer is available on this machine.
 error-view-name-taken = A view named "{ $name }" already exists.
+error-roof-view-not-saved = The roof plan cannot be saved as a view: show the level to keep first.
 error-layer-name-taken = A layer named "{ $name }" already exists.
 error-layer-not-found = Layer "{ $layer_id }" does not exist.
 error-layer-protected = Layer "{ $layer }" is the default layer of a category: it cannot be deleted.
@@ -86,6 +91,8 @@ error-step-not-allowed = "{ $command }" does not modify the project: a proposal 
 error-underlay-not-found = Underlay “{ $underlay_id }” does not exist.
 error-underlay-locked = Underlay “{ $underlay_id }” is locked: unlock it to calibrate or move it.
 error-calibration-points-identical = The two calibration points are the same: pick two distinct image points.
+error-no-underlay-here = There is no underlay at this point: click the image or PDF to scale.
+error-facade-target = Point to the façade with a wall or a direction, one of the two only, without a room or a place along the wall.
 error-page-not-found = Page { $page } does not exist (the document has { $pages }).
 error-invalid-underlay-file = The underlay file cannot be read: { $detail }.
 error-titleblock-not-found = Title block template "{ $titleblock_id }" does not exist.
@@ -117,7 +124,24 @@ error-pipe-not-found = Network run "{ $pipe_id }" does not exist.
 error-object-not-resizable = Object "{ $item_id }" has a fixed size.
 error-panel-not-found = Electrical panel "{ $panel_id }" does not exist.
 error-circuit-not-found = Circuit "{ $circuit_id }" does not exist.
-error-equipment-not-found = Panel equipment "{ $equipment_id }" does not exist.
+error-equipment-not-found = Equipment "{ $equipment_id }" (panel, heating or ventilation) does not exist.
+error-invalid-host = This item cannot be placed there: { $type ->
+    [radiator] { hvac-type-radiator }
+    [underfloor_heating] { hvac-type-underfloor-heating }
+    [heat_pump_indoor] { hvac-type-heat-pump-indoor }
+    [heat_pump_outdoor] { hvac-type-heat-pump-outdoor }
+    [boiler] { hvac-type-boiler }
+    [water_tank] { hvac-type-water-tank }
+    [ventilation_unit] { hvac-type-ventilation-unit }
+    [extract_vent] { hvac-type-extract-vent }
+    [air_inlet] { hvac-type-air-inlet }
+   *[other] { $type }
+} ({ $host ->
+    [wall] on a wall
+    [floor] on the floor
+    [ceiling] on the ceiling
+   *[other] { $host }
+}).
 error-cabinet-not-found = Kitchen cabinet "{ $cabinet_id }" does not exist.
 error-run-too-short = The { $length } mm run is too short: no module (the narrowest is { $min } mm) or filler fits.
 error-model-too-complex = The model has { $triangles } triangles, more than the configured maximum ({ $max }).
@@ -127,17 +151,25 @@ error-block-name-taken = A block named "{ $name }" already exists in the library
 error-block-not-found = Block not found: { $block_id }.
 error-blocks-overlap = Some blocks overlap: { $block_ids }.
 error-invalid-block = Invalid block file ({ $detail }).
-error-roof-not-found = Roof "{ $roof_id }" does not exist.
+error-roof-not-found = { $roof_id ->
+    [none] This project has no roof.
+   *[other] Roof "{ $roof_id }" does not exist.
+}
 error-no-exterior-walls = Level "{ $level_id }" has no exterior wall to carry a roof.
 error-invalid-slope = A roof plane slope must be above 0° and at most 75°.
 error-edge-not-found = The roof has no side number { $edge_index }.
 error-dormer-not-found = Dormer "{ $dormer_id }" does not exist.
-error-dormer-out-of-plane = Dormer "{ $dormer_id }" goes beyond its roof plane.
-error-opening-out-of-plane = Roof window "{ $opening_id }" goes beyond its roof plane.
+error-dormer-out-of-plane = This dormer goes beyond its roof plane or spans a notch in it: change its size or its slope, or place it elsewhere. A recessed terrace must stay inside the outer walls that rise above its floor.
+error-facade-wall-not-found = No outside wall runs along the eave under the dormer: place it above an outside wall.
+error-bay-out-of-dormer = The bay is wider or taller than this dormer.
+error-opening-out-of-plane = This roof window goes beyond its roof plane or spans a notch in it: change its size or place it elsewhere.
+error-roof-opening-overlap = A dormer or a roof window already takes up this place.
 error-framing-not-found = Framing "{ $framing_id }" does not exist.
 error-worktop-not-found = Worktop "{ $worktop_id }" does not exist.
 error-cutout-not-found = Cutout "{ $cutout_id }" does not exist.
-error-cutout-outside-worktop = The cutout extends beyond worktop "{ $worktop_id }".
+error-cutout-outside-worktop = The cutout extends beyond the worktop.
+error-cutout-overlap = There is no room: another worktop cutout is at the same place.
+error-worktop-required = Click a worktop: the hob and the sink sit on it.
 error-archive-not-found = Archive "{ $archive_id }" does not exist.
 error-asset-in-use = Asset "{ $asset_id }" is still in use.
 error-asset-not-found = Asset "{ $asset_id }" does not exist in this project.
@@ -170,7 +202,11 @@ error-unknown-locale = Locale "{ $locale }" is not available (languages: { $allo
 error-invalid-value = Value "{ $value }" cannot be read: expected a number, an ISO 8601 date (YYYY-MM-DD) or an ISO 4217 currency code.
 error-op-not-found = Operation "{ $op_id }" is not in the history: nothing was undone.
 error-host-too-small = The { $width } mm appliance does not fit in a { $host_width } mm cabinet.
+error-host-unsuitable = This appliance does not go in this cabinet: an oven goes in a base or tall cabinet, a dishwasher in a base cabinet, a fridge in a tall cabinet or against a wall.
+error-host-occupied = This cabinet already holds an appliance.
 error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
+error-conflicting-infill = The infill cannot set both a spacing and a number of elements.
+error-railing-not-found = Guardrail “{ $railing_id }” does not exist.
 error-invalid-thickness = Impossible wall thickness ({ $thickness } mm): each end must keep a positive thickness, at the foot and at the top once the batters are taken off.
 error-invalid-format = Invalid layout format: the piece dimensions must be positive ({ $w } × { $h } mm) and the joint zero or more ({ $joint } mm).
 error-layout-not-found = Room "{ $room_id }" has no floor layout.
@@ -193,6 +229,7 @@ error-tool-duplicate = Tool “{ $id }” is declared twice (command “{ $comma
 error-tool-not-found = No tool “{ $tool }” in the registry.
 error-tool-gesture-invalid = The “{ $gesture }” gesture of tool “{ $tool }” does not find its fields in command “{ $command }”.
 error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.
+error-no-roof-above = No roof plane covers wall “{ $wall_id }”.
 error-split-out-of-range = The cut point must lie inside the wall ({ $length } mm long), at least 1 mm from its ends.
 error-split-through-opening = The cut point goes through opening or niche "{ $opening_id }".
 error-walls-not-aligned = The two walls are not aligned (0.5° and 1 mm tolerance).
@@ -218,6 +255,7 @@ error-unknown-method = Method "{ $method }" does not exist in the project's pack
 
 error-anchor-not-found = Dimension anchor “{ $field }” points to no object of the view.
 error-dimension-not-found = Dimension “{ $dimension_id }” does not exist.
+error-dimension-empty = Nothing to measure in this direction: the dimension would be zero.
 error-unsupported-view = View “{ $view }” cannot be exported as { $format }.
 
 # S25.10
@@ -230,7 +268,36 @@ error-format-not-supported = "{ $name }" is in the { $format_id } format, which 
 
 # S25.2
 error-storage-failed = The preferences cannot be saved to "{ $path }".
+error-nothing-to-freeze = Nothing to freeze: no code in use has a price in your library.
+
+# Built-in assistant (S14.13)
+error-assistant-not-configured = No assistant is set up: add a provider's API key, or connect an external agent over MCP.
+error-assistant-failed = { $reason ->
+    [auth] The assistant's provider rejects the key: check it in the assistant settings. { $detail }
+    [network] The assistant's provider does not answer: check the Internet connection. { $detail }
+    [rate_limited] The assistant's provider is overloaded or your quota is used up: try again later. { $detail }
+    [refused] The assistant refused this request.
+    [too_long] The assistant did not finish: ask for a simpler change.
+   *[provider] The assistant returned no usable answer. { $detail }
+}
+error-keychain-unavailable = The system keychain is unavailable, the key is not saved: { $detail }
 
 # S12.12
 error-invalid-ids = The IDS file does not conform to the IDS 1.0 schema ({ $detail }).
 error-invalid-ifc = The IFC file cannot be read at line { $line } ({ $detail }).
+error-structure-no-room = No closed room contains this point.
+error-rule-unverified = Rule "{ $rule_id }" is not verified against the official text: the certificate cannot be issued.
+error-lot-not-concerned = Unit "{ $lot_id }" is neither a dwelling nor professional premises: no private floor area.
+error-texture-too-large = Image too large for a texture: { $width } × { $height } px, { $size } bytes (at most 4096 px per side and 16 MiB).
+error-invalid-face = Face “{ $face }” does not exist on this object.
+
+# Thermal check (S19.4)
+error-climate-zone-unknown = Unknown climate zone: enter a site postal code in metropolitan France.
+error-climate-zone-unknown-department = Unknown climate zone: the rule does not cover department { $department }, only metropolitan France.
+error-climate-zone-unknown-country = Unknown climate zone: the site is in country { $country }, the rule only covers metropolitan France.
+
+# Keyboard shortcuts (S25.3)
+error-action-not-found = The action "{ $action }" does not exist.
+error-shortcut-conflict = The shortcut { $shortcut } is already used by "{ $name }".
+error-shortcut-reserved = The shortcut { $shortcut } is reserved by the system or by PlanCraft.
+error-shortcut-invalid = "{ $shortcut }" cannot be a shortcut here. A tool takes a single letter, Ctrl (Cmd on Mac) with a letter, or a function key. A menu takes Ctrl or Cmd with a letter, a digit or a sign, or a function key.

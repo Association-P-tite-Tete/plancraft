@@ -9,10 +9,35 @@
   ],
   "input": {
     "$defs": {
+      "Arch": {
+        "additionalProperties": false,
+        "description": "Haut cintré d'une ouverture (S03.6) : arc de cercle passant par les deux bords du tableau à la\nhauteur `height - rise` et par le sommet à `height`.",
+        "properties": {
+          "rise": {
+            "description": "Flèche en mm : hauteur de l'arc au-dessus des naissances (au plus la demi-largeur).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "rise"
+        ],
+        "type": "object"
+      },
       "Dormer": {
         "additionalProperties": false,
         "description": "Lucarne (S15.1) : façade verticale parallèle à l'égout du pan, posée sur le pan.",
         "properties": {
+          "front_overhang": {
+            "description": "Débord du toit d'une normande devant sa façade, en mm (S15.11) ; absent : 300.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "height": {
             "description": "Hauteur de la façade au-dessus du pan, en mm.",
             "format": "double",
@@ -25,6 +50,29 @@
           },
           "kind": {
             "$ref": "#/$defs/DormerKind"
+          },
+          "opening_id": {
+            "description": "Baie du mur créée avec la lucarne pendante (S15.6) : elle la suit et disparaît avec elle.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pediment": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PedimentShape"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Forme du fronton (S15.11) ; absente : triangulaire."
+          },
+          "placement": {
+            "$ref": "#/$defs/DormerPlacement",
+            "description": "Sur le pan, pendante (S15.6) ou rentrante (S15.13)."
           },
           "plane": {
             "description": "Pan percé : rang du côté de la toiture qui le porte.",
@@ -42,8 +90,28 @@
             "minItems": 2,
             "type": "array"
           },
+          "recess": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Recess"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Terrasse d'une lucarne rentrante (S15.13)."
+          },
+          "rise": {
+            "description": "Flèche du toit d'une lucarne bombée, en mm (S15.12) ; absente : un quart de la largeur.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "slope_deg": {
-            "description": "Pente du toit de la lucarne, en degrés ; absente : 45° (jacobine), un tiers de celle du\npan (rampante), 15° (chien-assis).",
+            "description": "Pente du toit de la lucarne, en degrés ; absente : 45° (jacobine, capucine, normande), 30°\n(à fronton), un tiers de celle du pan (rampante, trapèze), 15° (chien-assis). Sans objet pour les autres formes.",
             "format": "double",
             "type": [
               "number",
@@ -83,6 +151,61 @@
           {
             "const": "reverse",
             "description": "Chien-assis : toit à un pan en pente inverse de celle du toit.",
+            "type": "string"
+          },
+          {
+            "const": "hip",
+            "description": "Capucine : toit à trois pans, une croupe au-dessus de la façade (S15.7).",
+            "type": "string"
+          },
+          {
+            "const": "half_hip",
+            "description": "Normande : deux versants et une demi-croupe qui déborde de la façade (S15.11).",
+            "type": "string"
+          },
+          {
+            "const": "trapezoid",
+            "description": "Trapèze : toit à un pan entre deux joues inclinées, couvertes comme lui (S15.11).",
+            "type": "string"
+          },
+          {
+            "const": "pediment",
+            "description": "À fronton : façade maçonnée qui monte plus haut que ses deux versants (S15.11).",
+            "type": "string"
+          },
+          {
+            "const": "arched",
+            "description": "Bombée : toit en arc de cercle au-dessus d'une façade verticale (S15.12).",
+            "type": "string"
+          },
+          {
+            "const": "oculus",
+            "description": "Œil-de-bœuf : baie ronde ou ovale, aux dimensions de la lucarne (S15.12).",
+            "type": "string"
+          },
+          {
+            "const": "vent",
+            "description": "Outeau : petite ouverture triangulaire sans vitrage, sous deux versants (S15.12).",
+            "type": "string"
+          }
+        ]
+      },
+      "DormerPlacement": {
+        "description": "Pose d'une lucarne (S15.6).",
+        "oneOf": [
+          {
+            "const": "roof",
+            "description": "Posée sur le pan, à sa position.",
+            "type": "string"
+          },
+          {
+            "const": "hanging",
+            "description": "Pendante : façade au nu extérieur du mur de façade, qui monte jusqu'à elle.",
+            "type": "string"
+          },
+          {
+            "const": "recessed",
+            "description": "Rentrante : terrasse creusée dans le pan, façade au fond (S15.13). La forme et la hauteur\nde la lucarne sont sans effet.",
             "type": "string"
           }
         ]
@@ -257,6 +380,292 @@
           }
         ]
       },
+      "HingeSide": {
+        "description": "Extrémité du tableau côté paumelles (ou côté logement d'une porte à galandage).",
+        "oneOf": [
+          {
+            "const": "start",
+            "description": "Bord du tableau le plus proche du départ du mur.",
+            "type": "string"
+          },
+          {
+            "const": "end",
+            "description": "Bord le plus proche de la fin du mur.",
+            "type": "string"
+          }
+        ]
+      },
+      "Lintel": {
+        "additionalProperties": false,
+        "description": "Linteau au-dessus d'une ouverture (S03.6/REQ-04), sur toute l'épaisseur du mur.",
+        "properties": {
+          "bearing": {
+            "description": "Appui en mm de chaque côté du tableau.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "height": {
+            "description": "Hauteur du linteau en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "height",
+          "bearing"
+        ],
+        "type": "object"
+      },
+      "Opening": {
+        "additionalProperties": false,
+        "description": "Ouverture percée dans un mur (S03.4).",
+        "properties": {
+          "arch": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Arch"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Haut cintré (S03.6/REQ-02) ; absent : rectangulaire."
+          },
+          "frame": {
+            "description": "Épaisseur d'huisserie en mm, de chaque côté du tableau (0 : sans huisserie).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "height": {
+            "description": "Hauteur de tableau en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "hinge_side": {
+            "$ref": "#/$defs/HingeSide",
+            "description": "Côté des paumelles (ou du logement d'une porte à galandage)."
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/OpeningKind"
+          },
+          "lintel": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Lintel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Linteau dessiné en coupe et en élévation (S03.6/REQ-04)."
+          },
+          "offset": {
+            "description": "Distance en mm entre le départ de la ligne tracée du mur et le bord du tableau.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "opens_to": {
+            "$ref": "#/$defs/WallSide",
+            "description": "Face vers laquelle la porte s'ouvre ou contre laquelle elle coulisse, dans le sens du tracé."
+          },
+          "setting": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/WindowSetting"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Position de la menuiserie dans le mur (fenêtres ; absent : en tableau)."
+          },
+          "shutter": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Shutter"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Volet roulant (fenêtres)."
+          },
+          "sill": {
+            "description": "Hauteur d'allège en mm depuis le plancher fini du niveau (fenêtres ; 0 pour une porte).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "width": {
+            "description": "Largeur de tableau en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "offset",
+          "width",
+          "height",
+          "opens_to"
+        ],
+        "type": "object"
+      },
+      "OpeningKind": {
+        "description": "Type d'ouverture : portes (S03.4) et fenêtres (S03.5).",
+        "oneOf": [
+          {
+            "const": "swing",
+            "description": "Porte battante à un vantail.",
+            "type": "string"
+          },
+          {
+            "const": "double_swing",
+            "description": "Porte battante à deux vantaux égaux.",
+            "type": "string"
+          },
+          {
+            "const": "sliding_surface",
+            "description": "Porte coulissante en applique, le vantail glisse le long d'une face du mur.",
+            "type": "string"
+          },
+          {
+            "const": "pocket",
+            "description": "Porte à galandage, le vantail rentre dans un logement du mur.",
+            "type": "string"
+          },
+          {
+            "const": "single",
+            "description": "Fenêtre à un vantail (S03.5).",
+            "type": "string"
+          },
+          {
+            "const": "double",
+            "description": "Fenêtre à deux vantaux.",
+            "type": "string"
+          },
+          {
+            "const": "tilt_turn",
+            "description": "Fenêtre oscillo-battante (un vantail).",
+            "type": "string"
+          },
+          {
+            "const": "sliding",
+            "description": "Fenêtre coulissante (deux vantaux).",
+            "type": "string"
+          },
+          {
+            "const": "fixed",
+            "description": "Châssis fixe.",
+            "type": "string"
+          },
+          {
+            "const": "french_door",
+            "description": "Porte-fenêtre à deux vantaux, allège nulle.",
+            "type": "string"
+          },
+          {
+            "const": "free",
+            "description": "Ouverture libre, sans menuiserie (S03.6) : passage, baie de mur porteur, trémie murale.",
+            "type": "string"
+          }
+        ]
+      },
+      "PedimentShape": {
+        "description": "Fronton d'une lucarne (S15.11).",
+        "oneOf": [
+          {
+            "const": "triangular",
+            "description": "Triangulaire.",
+            "type": "string"
+          },
+          {
+            "const": "segmental",
+            "description": "Cintré : en arc de cercle.",
+            "type": "string"
+          }
+        ]
+      },
+      "Recess": {
+        "additionalProperties": false,
+        "description": "Terrasse d'une lucarne rentrante (S15.13) : elle part de la position de la lucarne, côté\négout, et monte vers le haut du pan.",
+        "properties": {
+          "bay": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RecessBay"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Baie de la façade du fond, au milieu ; absente : un vitrage simple."
+          },
+          "depth": {
+            "description": "Profondeur en plan, en mm.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "floor": {
+            "description": "Dessus du sol au-dessus du plancher du niveau, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "guard_height": {
+            "description": "Hauteur du garde-corps au-dessus du sol, en mm ; absente : pas de garde-corps.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "depth"
+        ],
+        "type": "object"
+      },
+      "RecessBay": {
+        "additionalProperties": false,
+        "description": "Baie de la façade du fond d'une lucarne rentrante, en mm (S15.13).",
+        "properties": {
+          "height": {
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "sill": {
+            "description": "Allège depuis le sol de la terrasse ; 0 pour une porte-fenêtre.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "width": {
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "width",
+          "height"
+        ],
+        "type": "object"
+      },
       "Roof": {
         "additionalProperties": false,
         "description": "Toiture simple d'un niveau (S15.4) : elle couvre le contour extérieur des murs du niveau\n(ou son rectangle englobant orienté s'il n'est pas rectangulaire). Longueurs en mm.",
@@ -429,6 +838,17 @@
         "additionalProperties": false,
         "description": "Fenêtre de toit (S15.1) : châssis dans le plan du pan.",
         "properties": {
+          "grid": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RoofWindowGrid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fenêtres identiques groupées autour de `position` ; absent : une seule (S15.9). Pour une\nverrière, les colonnes sont ses travées."
+          },
           "height": {
             "description": "Hauteur dans la pente, en mm.",
             "format": "double",
@@ -438,6 +858,29 @@
           "id": {
             "format": "uuid",
             "type": "string"
+          },
+          "mullion": {
+            "description": "Largeur des montants d'une verrière, en mm (S15.14) ; absente : 50.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "open_deg": {
+            "description": "Angle de l'ouvrant dessiné ouvert, en degrés ; absent : fermé (S15.8).",
+            "format": "double",
+            "maximum": 45.0,
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "operation": {
+            "$ref": "#/$defs/RoofWindowOperation",
+            "description": "Façon de s'ouvrir (S15.8)."
           },
           "plane": {
             "description": "Pan percé : rang du côté de la toiture qui le porte.",
@@ -471,6 +914,118 @@
         ],
         "type": "object"
       },
+      "RoofWindowGrid": {
+        "additionalProperties": false,
+        "description": "Groupe de fenêtres de toit identiques et alignées (S15.9).",
+        "properties": {
+          "columns": {
+            "description": "Fenêtres côte à côte, le long de l'égout.",
+            "format": "uint32",
+            "maximum": 10,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "gap": {
+            "description": "Écart entre deux cadres, mesuré dans le plan du pan, en mm.",
+            "format": "double",
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "rows": {
+            "description": "Fenêtres superposées, dans la pente.",
+            "format": "uint32",
+            "maximum": 10,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "columns",
+          "rows",
+          "gap"
+        ],
+        "type": "object"
+      },
+      "RoofWindowOperation": {
+        "description": "Ouverture d'une fenêtre de toit (S15.8).",
+        "oneOf": [
+          {
+            "const": "fixed",
+            "description": "Fixe : ne s'ouvre pas.",
+            "type": "string"
+          },
+          {
+            "const": "pivot",
+            "description": "À rotation : l'ouvrant tourne autour de son axe à mi-hauteur.",
+            "type": "string"
+          },
+          {
+            "const": "top_hung",
+            "description": "À projection : l'ouvrant tourne autour de son bord haut.",
+            "type": "string"
+          },
+          {
+            "const": "glazed_roof",
+            "description": "Verrière : un seul vitrage fixe, en travées séparées par des montants (S15.14).",
+            "type": "string"
+          },
+          {
+            "const": "balcony",
+            "description": "Fenêtre balcon : partie haute à projection, partie basse relevée en garde-corps (S15.14).",
+            "type": "string"
+          }
+        ]
+      },
+      "Shutter": {
+        "additionalProperties": false,
+        "description": "Volet roulant d'une fenêtre (S03.5/REQ-07).",
+        "properties": {
+          "box": {
+            "$ref": "#/$defs/ShutterBox"
+          },
+          "box_height": {
+            "description": "Hauteur du coffre en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "kind": {
+            "$ref": "#/$defs/ShutterKind",
+            "default": "roller"
+          }
+        },
+        "required": [
+          "box",
+          "box_height"
+        ],
+        "type": "object"
+      },
+      "ShutterBox": {
+        "description": "Position du coffre de volet roulant.",
+        "oneOf": [
+          {
+            "const": "inside",
+            "description": "Coffre intérieur, pris dans la hauteur de la baie.",
+            "type": "string"
+          },
+          {
+            "const": "outside",
+            "description": "Coffre extérieur, au-dessus du linteau.",
+            "type": "string"
+          }
+        ]
+      },
+      "ShutterKind": {
+        "description": "Type de volet.",
+        "oneOf": [
+          {
+            "const": "roller",
+            "description": "Volet roulant à coffre.",
+            "type": "string"
+          }
+        ]
+      },
       "TimberSection": {
         "additionalProperties": false,
         "description": "Section d'une pièce de bois, en mm : largeur (épaisseur vue de dessus) et hauteur.",
@@ -491,6 +1046,55 @@
           "height"
         ],
         "type": "object"
+      },
+      "WallOpenings": {
+        "additionalProperties": false,
+        "description": "Ouvertures d'un mur, telles quelles.",
+        "properties": {
+          "openings": {
+            "items": {
+              "$ref": "#/$defs/Opening"
+            },
+            "type": "array"
+          },
+          "wall_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wall_id",
+          "openings"
+        ],
+        "type": "object"
+      },
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      },
+      "WindowSetting": {
+        "description": "Position de la menuiserie d'une fenêtre dans l'épaisseur du mur (S03.5/REQ-09). L'intérieur\nest la face gauche du tracé, l'extérieur la face droite.",
+        "oneOf": [
+          {
+            "const": "inner",
+            "description": "Au nu intérieur.",
+            "type": "string"
+          },
+          {
+            "const": "outer",
+            "description": "Au nu extérieur.",
+            "type": "string"
+          },
+          {
+            "const": "middle",
+            "description": "En tableau, au milieu de l'épaisseur.",
+            "type": "string"
+          }
+        ]
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -510,6 +1114,14 @@
         "description": "Toitures du niveau, telles quelles.",
         "items": {
           "$ref": "#/$defs/Roof"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "walls": {
+        "description": "Ouvertures des murs changées avec la toiture (baies des lucarnes pendantes, S15.6).",
+        "items": {
+          "$ref": "#/$defs/WallOpenings"
         },
         "type": "array",
         "x-plancraft-mode": "simple"

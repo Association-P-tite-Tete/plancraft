@@ -12,11 +12,66 @@
     "level_not_found"
   ],
   "input": {
+    "$defs": {
+      "LicenseInput": {
+        "additionalProperties": false,
+        "description": "Licence déclarée d'un modèle importé (INV-4).",
+        "properties": {
+          "author": {
+            "default": "",
+            "description": "Auteur (obligatoire).",
+            "type": "string"
+          },
+          "source_url": {
+            "default": "",
+            "description": "Adresse d'origine du modèle.",
+            "type": "string"
+          },
+          "spdx": {
+            "description": "Identifiant SPDX d'une licence libre : `CC0-1.0` ou `CC-BY-*` (sans NC ni ND).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spdx"
+        ],
+        "type": "object"
+      }
+    },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
+      "category": {
+        "description": "Objet 3D : catégorie de la bibliothèque ; par défaut la première.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "doc": {
         "description": "Projet ouvert où importer. Sans lui, un fichier d'import crée d'abord un projet vide\nnommé d'après le fichier.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "license": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/LicenseInput"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Objet 3D : licence du modèle, obligatoire pour l'importer (`license_required` sinon).",
+        "x-plancraft-mode": "simple"
+      },
+      "name": {
+        "description": "Objet 3D (glTF, OBJ) : nom dans la bibliothèque ; par défaut le nom du fichier.",
+        "minLength": 1,
         "type": [
           "string",
           "null"

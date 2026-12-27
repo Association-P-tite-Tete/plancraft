@@ -116,6 +116,7 @@ impl Mutation<Workspace> for LiningCreate {
             Some(id) => id,
             None => ws.new_id(),
         };
+        let undoing = ws.undoing();
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let (li, wi) = locate(p, input.wall_id).ok_or_else(|| face_not_found(input.wall_id))?;
         if find(p, id).is_some() {
@@ -123,14 +124,17 @@ impl Mutation<Workspace> for LiningCreate {
         }
         let w = &mut p.levels[li].walls[wi];
         let len = w.length();
-        for (v, field) in [(input.from, "/from"), (input.to, "/to")] {
-            if v.is_some_and(|v| !(v.is_finite() && (0.0..=len).contains(&v))) {
-                return Err(invalid(Self::NAME, field));
+        // À l'annulation, le mur a pu être raccourci depuis la pose du doublage.
+        if !undoing {
+            for (v, field) in [(input.from, "/from"), (input.to, "/to")] {
+                if v.is_some_and(|v| !(v.is_finite() && (0.0..=len).contains(&v))) {
+                    return Err(invalid(Self::NAME, field));
+                }
             }
-        }
-        let (a, b) = (input.from.unwrap_or(0.0), input.to.unwrap_or(len));
-        if b - a < plancraft_geom::TOLERANCE {
-            return Err(invalid(Self::NAME, "/to"));
+            let (a, b) = (input.from.unwrap_or(0.0), input.to.unwrap_or(len));
+            if b - a < plancraft_geom::TOLERANCE {
+                return Err(invalid(Self::NAME, "/to"));
+            }
         }
         let lining = Lining {
             id,
@@ -326,5 +330,6 @@ impl Query<Workspace> for LiningList {
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(LiningCreate)?;
     reg.register_mutation(LiningDelete)?;
-    reg.register_query(LiningList)
+    reg.register_query(LiningList)?;
+    crate::lining_pose::register(reg)
 }

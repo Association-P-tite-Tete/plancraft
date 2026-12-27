@@ -43,7 +43,8 @@ pub struct OpenInput {
 pub struct OpenOutput {
     /// Identifiant du document ouvert, à redonner à chaque commande sur ce projet.
     pub doc: String,
-    /// Avertissements : une entrée `asset_missing` par ressource absente (S01.2/REQ-08).
+    /// Avertissements : une entrée `asset_missing` par ressource absente (S01.2/REQ-08), `poses_off_face`
+    /// si des éléments adossés à un mur ne sont pas sur sa face finie (`lining.check`).
     pub warnings: Vec<Warning>,
 }
 
@@ -67,7 +68,14 @@ impl Session<Workspace> for ProjectOpen {
             .env()
             .read_file(&input.path)
             .map_err(|e| e.into_command_error())?;
-        let (mut document, mut warnings, saved_at) = load_document(&bytes, &input.path)?;
+        let (mut document, mut warnings, saved_at, thumbnail) = load_document(&bytes, &input.path)?;
+        // S25.1/REQ-03 : le projet ouvert passe en tête des récents, avec sa vignette.
+        crate::recent::touch(
+            ws,
+            &input.path,
+            &document.project.name,
+            thumbnail.as_deref(),
+        );
         document.path = Some(input.path);
         // S01.7/REQ-03 : récupération plus récente que le fichier (arrêt brutal).
         if let Some(at) = crate::autosave::recovery_newer_than(ws, &document.project, &saved_at) {
@@ -85,12 +93,13 @@ impl Session<Workspace> for ProjectOpen {
     }
 }
 
+/// Document lu d'une archive : document, avertissements, date d'enregistrement, vignette.
+pub(crate) type Loaded = (Document, Vec<Warning>, Timestamp, Option<Vec<u8>>);
+
 /// Lit une archive `.plancraft` en document (sans chemin) : projet, ressources, historique,
-/// avertissements et date d'enregistrement. `label` nomme la source dans les erreurs.
-pub(crate) fn load_document(
-    bytes: &[u8],
-    label: &str,
-) -> Result<(Document, Vec<Warning>, Timestamp), CommandError> {
+/// avertissements, date d'enregistrement et vignette (S25.1). `label` nomme la source dans les
+/// erreurs.
+pub(crate) fn load_document(bytes: &[u8], label: &str) -> Result<Loaded, CommandError> {
     let corrupted = |detail: String| {
         CommandError::new("file_corrupted")
             .param("path", label.to_owned())
@@ -100,7 +109,7 @@ pub(crate) fn load_document(
         ArchiveError::Corrupted(detail) => corrupted(detail),
         ArchiveError::Format(f) => format_error(f),
     })?;
-    let warnings = opened
+    let mut warnings: Vec<Warning> = opened
         .missing_assets
         .iter()
         .map(|id| {
@@ -116,6 +125,7 @@ pub(crate) fn load_document(
             }
         })
         .collect();
+    warnings.extend(crate::lining_pose::warning(&opened.project));
     let history = History::from_files(
         &opened.project,
         opened.extra.get(HISTORY_BASE_FILE).map(Vec::as_slice),
@@ -123,7 +133,9 @@ pub(crate) fn load_document(
     )
     .map_err(corrupted)?;
     let mut assets = opened.assets;
-    for (path, bytes) in opened.extra {
+    let mut extra = opened.extra;
+    let thumbnail = extra.remove(crate::preview::THUMBNAIL_FILE);
+    for (path, bytes) in extra {
         if let Some(id) = path.strip_prefix(HISTORY_BLOBS_DIR) {
             if sha256_hex(&bytes) != id {
                 return Err(corrupted(format!("{path} : empreinte fausse")));
@@ -137,7 +149,7 @@ pub(crate) fn load_document(
     document.assets = assets;
     document.history = Arc::new(history);
     crate::imported::cache(&document);
-    Ok((document, warnings, opened.manifest.saved_at))
+    Ok((document, warnings, opened.manifest.saved_at, thumbnail))
 }
 
 // --- project.save ----------------------------------------------------------------------------
@@ -179,7 +191,11 @@ impl Session<Workspace> for ProjectSave {
             .path
             .or_else(|| d.path.clone())
             .ok_or_else(|| CommandError::new("path_required").at("/path"))?;
-        let extra = d.history.to_files(&d.project, &d.assets, ws.env())?;
+        let mut extra = d.history.to_files(&d.project, &d.assets, ws.env())?;
+        // S25.1/REQ-06 : vignette du plan, montrée par l'écran d'accueil.
+        let thumbnail = crate::preview::thumbnail(&d.project);
+        extra.insert(crate::preview::THUMBNAIL_FILE.to_owned(), thumbnail.clone());
+        let name = d.project.name.clone();
         let archive = write_archive(&d.project, &d.assets, &extra, APPLICATION, now);
         let project_id = d.project.id;
         // S01.7/REQ-05 : la version précédente du fichier devient une archive datée.
@@ -191,6 +207,7 @@ impl Session<Workspace> for ProjectSave {
             .write_file_atomic(&path, &archive)
             .map_err(|e| e.into_command_error())?;
         crate::autosave::forget_recovery(ws, project_id);
+        crate::recent::touch(ws, &path, &name, Some(&thumbnail));
         let d = ws.doc_mut(&input.doc)?;
         d.path = Some(path.clone());
         d.save_state.saved_revision = d.save_state.revision;
@@ -377,6 +394,41 @@ impl Mutation<Workspace> for AssetAdd {
     }
 }
 
+/// Vrai si un élément du projet, dans une de ses variantes, se sert de la ressource `id`.
+pub(crate) fn asset_used(p: &plancraft_model::Project, id: &str) -> bool {
+    fn cites(v: &serde_json::Value, id: &str) -> bool {
+        match v {
+            serde_json::Value::String(s) => s == id,
+            serde_json::Value::Array(a) => a.iter().any(|v| cites(v, id)),
+            serde_json::Value::Object(m) => m.iter().any(|(k, v)| k == id || cites(v, id)),
+            _ => false,
+        }
+    }
+    let Ok(serde_json::Value::Object(mut m)) = serde_json::to_value(p) else {
+        return true;
+    };
+    m.remove("assets");
+    m.values().any(|v| cites(v, id))
+}
+
+/// Étape d'annulation `inverse` d'un import, suivie du retrait des ressources `added` qu'il a
+/// ajoutées au projet.
+pub(crate) fn and_remove(doc: &str, inverse: Inverse, added: Vec<String>) -> Inverse {
+    if added.is_empty() {
+        return inverse;
+    }
+    let mut steps = vec![inverse];
+    steps.extend(added.into_iter().map(|asset_id| {
+        let doc = doc.to_owned();
+        Inverse::new(AssetRemove::NAME, RemoveInput { doc, asset_id })
+    }));
+    let doc = doc.to_owned();
+    Inverse::new(
+        crate::room::CommandSequence::NAME,
+        crate::room::SequenceInput { doc, steps },
+    )
+}
+
 // --- asset.remove ----------------------------------------------------------------------------
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -398,17 +450,27 @@ impl CommandInfo for AssetRemove {
 }
 impl Mutation<Workspace> for AssetRemove {
     fn run(&self, input: RemoveInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
+        let undoing = ws.undoing();
         let d = ws.doc_mut(&input.doc)?;
-        // asset_in_use : texture d'un matériau du projet (S06.7) ou photo d'un désordre (S21.3).
-        if d.project
-            .materials
-            .iter()
-            .any(|m| m.texture_asset.as_deref() == Some(input.asset_id.as_str()))
-            || d.project
-                .defects
-                .iter()
-                .any(|x| x.photos.contains(&input.asset_id))
-        {
+        // Historique d'avant : la ressource a déjà pu partir avec un fond de plan. L'annulation
+        // de son ajout n'a alors plus rien à faire.
+        if undoing && !d.project.assets.contains_key(&input.asset_id) {
+            let asset = AddInput {
+                doc: input.doc,
+                path: None,
+                base64: None,
+                blob: Some(input.asset_id),
+                media_type: "image/png".into(),
+                name: None,
+            };
+            return Ok(Done {
+                output: Nothing {},
+                inverse: Inverse::new(AssetAdd::NAME, asset),
+            });
+        }
+        // asset_in_use : texture d'un matériau du projet (S06.7), photo d'un désordre (S21.3),
+        // fond de plan, capture d'un signalement…
+        if !undoing && asset_used(&d.project, &input.asset_id) {
             return Err(CommandError::new("asset_in_use")
                 .param("asset_id", input.asset_id.clone())
                 .at("/asset_id"));
@@ -441,5 +503,6 @@ pub(crate) fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError
     reg.register_session(ProjectClose)?;
     reg.register_mutation(AssetAdd)?;
     reg.register_mutation(AssetRemove)?;
+    crate::asset_thumbnail::register(reg)?;
     crate::open_any::register(reg)
 }

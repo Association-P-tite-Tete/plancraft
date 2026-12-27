@@ -480,3 +480,108 @@ fn req11_hauteurs_en_elevation() {
         assert_eq!(d["line"][0][0], d["line"][1][0]);
     }
 }
+
+/// Cotes en mètres au centimètre, comme sur une feuille.
+fn in_metres(t: &mut T) {
+    t.ok("dimension.auto", only(true, true, true, false));
+    t.ok(
+        "dimension.auto_style",
+        json!({"view_id": "plan", "unit": "m", "precision": 0.01}),
+    );
+}
+
+/// Valeurs d'une chaîne, dans l'ordre de la façade, par rangée de cotes.
+fn rows(l: &Value, kind: &str) -> Vec<Vec<f64>> {
+    let mut rows: Vec<([f64; 2], Vec<f64>)> = Vec::new();
+    for d in dims(l, kind) {
+        let end = |k: usize| {
+            let p = &d["line"][k];
+            [p[0].as_f64().unwrap(), p[1].as_f64().unwrap()]
+        };
+        let value = d["value"].as_f64().unwrap();
+        match rows.last_mut() {
+            Some((last, row)) if (last[0] - end(0)[0]).hypot(last[1] - end(0)[1]) < 1e-3 => {
+                *last = end(1);
+                row.push(value);
+            }
+            _ => rows.push((end(1), vec![value])),
+        }
+    }
+    rows.into_iter().map(|(_, r)| r).collect()
+}
+
+/// #545 : des murs tracés à la souris sont faux de quelques millimètres ; leurs angles ne
+/// font qu'une borne de cote.
+#[test]
+fn murs_traces_a_la_souris_sans_cote_parasite() {
+    let mut t = T::new();
+    let walls = t.walls(json!([[0, 0], [10000, 4], [10007, 8003], [-5, 7996]]));
+    t.window(&walls[0], 4000.0);
+    t.window(&walls[2], 4000.0);
+    in_metres(&mut t);
+    let l = t.list("plan");
+    let all = l["dimensions"]["dimensions"].as_array().unwrap();
+    for d in all {
+        assert!(d["value"].as_f64().unwrap() > 100.0, "{d}");
+    }
+    assert!(dims(&l, "exterior_steps").is_empty(), "aucun décrochement");
+    // Quatre façades, dont deux à une fenêtre : trumeau, fenêtre, trumeau.
+    let overall = rows(&l, "exterior_overall");
+    let openings = rows(&l, "exterior_openings");
+    assert_eq!(overall.len(), 4);
+    assert_eq!(openings.len(), 2);
+    for row in &openings {
+        assert_eq!(row.len(), 3, "{row:?}");
+        // La somme de la chaîne est exactement une des longueurs hors tout.
+        let sum: f64 = row.iter().sum();
+        assert!(
+            overall.iter().any(|o| (o[0] - sum).abs() < 1e-6),
+            "{sum} {overall:?}"
+        );
+    }
+}
+
+/// #545 : même chose pour un décrochement ; ses bornes ne se dédoublent pas.
+#[test]
+fn decrochement_trace_a_la_souris() {
+    let mut t = T::new();
+    t.walls(json!([
+        [0, 0],
+        [6000, 5],
+        [6006, 3002],
+        [10003, 2997],
+        [9998, 8004],
+        [-4, 7999]
+    ]));
+    in_metres(&mut t);
+    let l = t.list("plan");
+    for d in l["dimensions"]["dimensions"].as_array().unwrap() {
+        assert!(d["value"].as_f64().unwrap() > 100.0, "{d}");
+    }
+    let steps = rows(&l, "exterior_steps");
+    assert_eq!(steps.len(), 2, "{steps:?}");
+    assert!(steps.iter().all(|r| r.len() == 2), "{steps:?}");
+}
+
+/// Un vrai décrochement de 5 cm reste coté.
+#[test]
+fn petit_decrochement_reel_cote() {
+    let mut t = T::new();
+    t.walls(json!([
+        [0, 0],
+        [6000, 0],
+        [6000, 3000],
+        [6050, 3000],
+        [6050, 8000],
+        [0, 8000]
+    ]));
+    in_metres(&mut t);
+    let l = t.list("plan");
+    let steps = rows(&l, "exterior_steps");
+    assert!(
+        steps
+            .iter()
+            .any(|r| r.iter().any(|v| (v - 50.0).abs() < 1e-6)),
+        "{steps:?}"
+    );
+}

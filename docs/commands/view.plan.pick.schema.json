@@ -38,6 +38,12 @@
         "type": "array",
         "x-plancraft-mode": "simple"
       },
+      "screen_filters": {
+        "default": false,
+        "description": "Image rendue avec les métiers montrés à l'écran seulement, comme `view.render`.",
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
       "view": {
         "default": "plan",
         "description": "Vue plan visée (`plan` par défaut), comme `view.render`.",

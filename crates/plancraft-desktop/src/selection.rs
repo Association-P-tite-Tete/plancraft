@@ -10,7 +10,7 @@ use plancraft_commands::edit_move::{copyable, deletable, movable, rotatable, sel
 use plancraft_geom::transform::Transform;
 use plancraft_model::{Project, ProjectId};
 use plancraft_render::selection_box::SelectionBox;
-use plancraft_render::tools::{snap, wall_snap_targets};
+use plancraft_render::tools::snap;
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 
@@ -32,6 +32,8 @@ const COPY_OFFSET: [f64; 2] = [500.0, -500.0];
 /// Nombres d'exemplaires proposés par le menu Réseau.
 const ARRAY_COUNTS: [u32; 5] = [2, 3, 4, 5, 10];
 
+/// Préfixe des actions Marquer comme existant ou neuf (S24.19).
+const MARK_ACTION: &str = "phase:";
 /// Outils ouverts par le menu contextuel : axe d'une symétrie, pas d'un réseau.
 const MIRROR_TOOL: &str = "edit-mirror";
 const ARRAY_TOOL: &str = "edit-array";
@@ -112,6 +114,24 @@ fn blank(kind: HandleKind, role: &str, point: [f64; 2], command: &str, field: &s
     }
 }
 
+/// Désordres parmi `ids`.
+fn defects(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
+    let found = p.defects.iter().map(|d| d.id);
+    found.filter(|id| ids.contains(id)).collect()
+}
+
+/// Cotes et repères d'altitude posés parmi `ids`, supprimés par `dimension.delete`.
+fn dimensions(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
+    p.dimensions
+        .values()
+        .flat_map(|vd| {
+            let marks = vd.level_marks.iter().map(|m| m.id);
+            vd.manual.iter().map(|d| d.id).chain(marks)
+        })
+        .filter(|id| ids.contains(id))
+        .collect()
+}
+
 fn object(v: Value) -> Map<String, Value> {
     v.as_object().cloned().unwrap_or_default()
 }
@@ -178,13 +198,13 @@ fn motion(d: &Drag) -> Option<Transform> {
 }
 
 impl Desktop {
-    fn project_of_doc<T>(&self, read: impl FnOnce(&Project) -> T) -> Option<T> {
+    pub(crate) fn project_of_doc<T>(&self, read: impl FnOnce(&Project) -> T) -> Option<T> {
         let doc = self.doc.as_ref()?;
         let ws = self.ws();
         ws.doc(doc).ok().map(|d| read(&d.project))
     }
 
-    fn px_per_mm(&self) -> f64 {
+    pub(crate) fn px_per_mm(&self) -> f64 {
         self.view().map(|v| v.px_per_mm()).unwrap_or(1.0).max(1e-9)
     }
 
@@ -216,6 +236,7 @@ impl Desktop {
     /// Bouton gauche enfoncé au pixel `px` : saisit une poignée, ou commence un rectangle de
     /// sélection si le pointeur s'éloigne ensuite.
     pub fn press(&mut self, px: [f64; 2]) -> Result<(), UiError> {
+        self.hide_keyboard_cursor();
         self.press = Some(Press::Pending(px));
         self.marquee = None;
         if self.drag.is_some() || !matches!(self.tool, Tool::Select) || self.elsewhere(px) {
@@ -275,9 +296,7 @@ impl Desktop {
         let (true, false, Some(level)) = (stretch, self.snap_suspended, self.active_level()) else {
             return world;
         };
-        let targets = self
-            .project_of_doc(|p| wall_snap_targets(p, level))
-            .unwrap_or_default();
+        let targets = self.snap_targets(level);
         snap(world, &targets, crate::SNAP_PX / self.px_per_mm())
     }
 
@@ -304,11 +323,14 @@ impl Desktop {
     }
 
     /// Bouton gauche relâché : un clic, la fin d'un rectangle ou d'un glissement de poignée.
-    /// `shift` : ajoute à la sélection ou en retire (REQ-03).
+    /// `shift` : ajoute à la sélection ou en retire (REQ-03) ; avec un outil de structure, reprend
+    /// un contour (S24.5/REQ-02).
     pub fn release(&mut self, px: [f64; 2], shift: bool) -> Result<(), UiError> {
         let Some(press) = self.press.take() else {
             return Ok(());
         };
+        // Maj+clic avec un outil de structure : reprise d'un contour (S24.5).
+        self.shift = shift;
         let marquee = self.marquee.take();
         let near = |from: [f64; 2]| (px[0] - from[0]).hypot(px[1] - from[1]) <= DRAG_SLOP_PX;
         match press {
@@ -327,7 +349,8 @@ impl Desktop {
                 if !near(from) {
                     return Ok(());
                 }
-                if shift && matches!(self.tool, Tool::Select) && self.drag.is_none() {
+                let picks = matches!(self.tool, Tool::Select) || self.applies_to_selection();
+                if shift && picks && self.drag.is_none() {
                     return self.toggle_at(px);
                 }
                 self.pointer(Pointer::Click(px))
@@ -381,7 +404,7 @@ impl Desktop {
     /// Élément sous le pixel, toiture comprise ; rien s'il est sur un calque verrouillé (REQ-04).
     pub(crate) fn pick_unlocked(&mut self, px: [f64; 2]) -> Option<ProjectId> {
         let world = self.to_world(px)?;
-        let hit = self.pick(px);
+        let hit = self.pick_drawn(px);
         let id = self.roof_or(world, hit)?;
         let locked = self
             .project_of_doc(|p| {
@@ -432,6 +455,9 @@ impl Desktop {
                 rgba: selection_rgba(),
             });
         }
+        out.extend(self.demolition.clone());
+        out.extend(self.demolish_cursor(px_per_mm));
+        out.extend(self.keyboard_overlay(px_per_mm));
         out.retain(|o| !o.strokes.is_empty());
         out
     }
@@ -517,7 +543,10 @@ impl Desktop {
             let ids = self.selected_ids();
             // Une pièce sous un ensemble choisi ne le remplace pas.
             let room = self
-                .project_of_doc(|p| deletable(p, &[id]).is_empty())
+                .project_of_doc(|p| {
+                    let mut rooms = p.levels.iter().flat_map(|l| &l.rooms);
+                    rooms.any(|r| r.id == id)
+                })
                 .unwrap_or(false);
             if !ids.contains(&id) && !(room && !ids.is_empty()) {
                 let doc = self.doc_or_err()?;
@@ -531,11 +560,14 @@ impl Desktop {
         if ids.is_empty() {
             return Ok(Vec::new());
         }
-        let (copy, delete) = self
+        let (copy, delete, phased) = self
             .project_of_doc(|p| {
                 (
                     !copyable(p, &ids).is_empty(),
-                    !deletable(p, &ids).is_empty(),
+                    !deletable(p, &ids).is_empty()
+                        || !defects(p, &ids).is_empty()
+                        || !dimensions(p, &ids).is_empty(),
+                    !crate::renovation::phased(p, &ids).is_empty(),
                 )
             })
             .unwrap_or_default();
@@ -549,6 +581,14 @@ impl Desktop {
             enabled,
             children: Vec::new(),
         };
+        // Marquer comme existant ou comme neuf (S24.19/REQ-06).
+        let mark = |created: &str| MenuEntry {
+            id: format!("{MARK_ACTION}{created}"),
+            label: translate(&format!("renovation-mark-{created}"), json!({})),
+            shortcut: None,
+            enabled: phased,
+            children: Vec::new(),
+        };
         let mut array = entry("array", None, copy);
         array.children = ARRAY_COUNTS
             .iter()
@@ -560,21 +600,26 @@ impl Desktop {
                 children: Vec::new(),
             })
             .collect();
-        let suppr = translate("edit-menu-key-delete", json!({}));
         Ok(vec![
-            entry("duplicate", Some("Ctrl+D"), copy),
+            entry("duplicate", Some("CmdOrCtrl+D"), copy),
             entry("mirror", None, copy),
             array,
-            entry("delete", Some(&suppr), delete),
+            entry("delete", Some("Delete"), delete),
+            mark("existing"),
+            mark("new"),
             entry("properties", None, true),
         ])
     }
 
     /// Action du menu contextuel ou d'un raccourci : `copy` (Ctrl+C), `paste` (Ctrl+V),
-    /// `duplicate` (Ctrl+D), `delete` (Suppr), `mirror`, `array:<n>`, `properties`.
+    /// `duplicate` (Ctrl+D), `delete` (Suppr), `mirror`, `array:<n>`, `properties`,
+    /// `phase:existing`, `phase:new`.
     pub fn edit_action(&mut self, action: &str) -> Result<(), UiError> {
         let doc = self.doc_or_err()?;
         let ids = self.selected_ids();
+        if !matches!(action, "paste" | "copy" | "properties") {
+            self.show_edited(&ids)?;
+        }
         let copied = || {
             self.project_of_doc(|p| copyable(p, &ids))
                 .unwrap_or_default()
@@ -599,12 +644,26 @@ impl Desktop {
                 }
             }
             "delete" => {
-                let ids = self
-                    .project_of_doc(|p| deletable(p, &ids))
+                let (ids, defects, dimensions) = self
+                    .project_of_doc(|p| (deletable(p, &ids), defects(p, &ids), dimensions(p, &ids)))
                     .unwrap_or_default();
-                if !ids.is_empty() {
-                    self.execute("edit.delete", json!({ "doc": doc, "ids": ids }))?;
+                if defects.is_empty() && dimensions.is_empty() {
+                    if !ids.is_empty() {
+                        self.execute("edit.delete", json!({ "doc": doc, "ids": ids }))?;
+                    }
+                    return Ok(());
                 }
+                // Un désordre (S24.19) ou une cote a sa propre commande : groupées, elles
+                // s'annulent en une fois (S24.17/REQ-14).
+                let label = plancraft_commands::i18n::translate(
+                    &self.lang,
+                    "edit-menu-delete",
+                    &Map::new(),
+                );
+                self.execute("history.begin_group", json!({ "doc": doc, "label": label }))?;
+                let done = self.delete_all(&doc, &ids, &defects, &dimensions);
+                self.execute("history.end_group", json!({ "doc": doc }))?;
+                done?;
             }
             "mirror" => {
                 let ids = copied();
@@ -620,6 +679,7 @@ impl Desktop {
                 show_inspector(&mut layout);
                 self.execute("ui.layout.set", layout)?;
             }
+            a if a.starts_with(MARK_ACTION) => self.mark_phase(&a[MARK_ACTION.len()..])?,
             a => {
                 let Some(count) = a.strip_prefix("array:").and_then(|n| n.parse::<u32>().ok())
                 else {
@@ -633,6 +693,30 @@ impl Desktop {
                     json!({ "ids": ids, "kind": "linear", "count": count }),
                 );
             }
+        }
+        Ok(())
+    }
+
+    /// Supprime les cotes `dimensions`, les désordres `defects`, puis les éléments `ids` ;
+    /// s'arrête au premier refus. Les cotes d'abord : celles d'un mur supprimé partent avec lui.
+    fn delete_all(
+        &mut self,
+        doc: &str,
+        ids: &[ProjectId],
+        defects: &[ProjectId],
+        dimensions: &[ProjectId],
+    ) -> Result<(), UiError> {
+        for id in dimensions {
+            self.execute(
+                "dimension.delete",
+                json!({ "doc": doc, "dimension_id": id }),
+            )?;
+        }
+        for id in defects {
+            self.execute("defect.delete", json!({ "doc": doc, "defect_id": id }))?;
+        }
+        if !ids.is_empty() {
+            self.execute("edit.delete", json!({ "doc": doc, "ids": ids }))?;
         }
         Ok(())
     }
@@ -675,7 +759,29 @@ impl Desktop {
             input["level_id"] = json!(level);
         }
         let out = self.execute("edit.paste", input)?;
+        let created: Vec<ProjectId> =
+            serde_json::from_value(out["created"].clone()).unwrap_or_default();
+        self.show_edited(&created)?;
         self.select_created(doc, &out)
+    }
+
+    /// Le plan de toiture ne dessine pas certains des objets `ids` : montre leur niveau avant de
+    /// les modifier (S24.23).
+    fn show_edited(&mut self, ids: &[ProjectId]) -> Result<(), UiError> {
+        if !self.roof_plan() {
+            return Ok(());
+        }
+        let level = self.project_of_doc(|p| {
+            let roof = |id| p.levels.iter().any(|l| l.roofs.iter().any(|r| r.id == id));
+            plancraft_commands::visibility::objects(p)
+                .iter()
+                .find(|(id, level, _)| level.is_some() && ids.contains(id) && !roof(*id))
+                .and_then(|(_, level, _)| *level)
+        });
+        match level.flatten() {
+            Some(level) => self.set_level(level),
+            None => Ok(()),
+        }
     }
 
     /// Sélectionne les éléments créés par une copie.

@@ -1,13 +1,15 @@
 <script>
   // Panneau Niveaux et calques (S24.6) : deux onglets. Niveaux : liste du plus haut au plus bas,
   // niveau actif, ajout au-dessus ou en dessous, édition en place (double-clic, Entrée valide,
-  // Échap annule), suppression confirmée, niveau fantôme. Calques : couleur, nombre d'objets,
+  // Échap annule), suppression confirmée, niveau fantôme ; en tête, le plan de toiture si le projet
+  // a un toit (S24.23). Calques : couleur, nombre d'objets,
   // visibilité dans la vue plan, verrou, sélection rangée sur un calque. Chaque action est une
   // commande du registre (`call`, soit `ui_call`), donc annulable (INV-1, INV-3) ; aucune
   // logique propre au panneau en dehors de `levels.js`.
+  import Icon from "../Icon.svelte";
   import { sortDesc, propose, parseLength, parseElevation, meters, neighbours, ghostChoice, visibleIn } from "./levels.js";
 
-  let { call, setLevel = () => {}, t, lang = "fr", active = null, stamp = null } = $props();
+  let { call, setLevel = () => {}, t, lang = "fr", active = null, roof = null, stamp = null } = $props();
 
   const VIEW = "plan";
   const KINDS = ["cellar", "basement", "ground_floor", "storey", "attic"];
@@ -185,8 +187,17 @@
         </tr>
       </thead>
       <tbody>
+        {#if roof?.available}
+          <tr class:active={roof.shown}>
+            <td colspan="7">
+              <button type="button" class="cell roof" data-pick="roof" title={t("levels-roof-title")} aria-pressed={roof.shown} onclick={() => setLevel("roof")}>
+                <Icon id="metier-roof" size={20} /> {t("levels-roof")}
+              </button>
+            </td>
+          </tr>
+        {/if}
         {#each shown as l (l.level_id)}
-          <tr data-level={l.level_id} data-level-name={l.name} class:active={l.level_id === active}>
+          <tr data-level={l.level_id} data-level-name={l.name} class:active={!roof?.shown && l.level_id === active}>
             {#each ["name", "kind", "elevation", "storey_height", "clear_height", "floor_thickness"] as f (f)}
               <td data-field={f}>
                 {#if editing?.id === l.level_id && editing.field === f}
@@ -302,19 +313,20 @@
 </section>
 
 <style>
-  .levels-panel { display: grid; gap: 6px; padding: 6px; font-size: 12px; }
+  .roof { display: inline-flex; align-items: center; gap: 6px; }
+  .levels-panel { display: grid; gap: 6px; padding: 6px; font-size: 0.923rem; }
   .tabs { display: flex; gap: 4px; }
   .tabs button[aria-selected="true"] { border-bottom: 2px solid var(--accent); }
   table { border-collapse: collapse; width: 100%; }
   th, td { padding: 2px 4px; text-align: left; white-space: nowrap; }
   tr.active { background: var(--accent-soft, rgba(0, 0, 0, 0.06)); }
   .cell { border: none; background: none; padding: 0; text-align: left; cursor: default; }
-  input.invalid { outline: 2px solid var(--danger, #c00); }
+  input.invalid { outline: 2px solid var(--warn); }
   .row, .add { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .layers { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
   .layers li { display: grid; grid-template-columns: 12px 1fr auto auto auto auto; gap: 6px; align-items: center; }
   .swatch { width: 12px; height: 12px; border: 1px solid var(--line); }
   .count { color: var(--muted); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .error { color: var(--danger, #c00); }
+  .error { color: var(--warn); }
 </style>

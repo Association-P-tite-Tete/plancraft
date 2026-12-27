@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Retire un chemin des projets récents du poste.",
+  "errors": [
+    "command_not_found",
+    "invalid_input",
+    "storage_failed"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "path": {
+        "description": "Chemin à retirer des récents.",
+        "minLength": 1,
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "path"
+    ],
+    "title": "ForgetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "removed": {
+        "description": "Le chemin était dans les récents.",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "removed"
+    ],
+    "title": "ForgetOutput",
+    "type": "object"
+  },
+  "title": "recent.forget"
+}

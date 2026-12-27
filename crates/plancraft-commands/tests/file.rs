@@ -108,7 +108,9 @@ fn req01_req02_req03_enregistrement() {
             "history-base.json".into(),
             "history.jsonl".into(),
             "manifest.json".into(),
-            "project.json".into()
+            "project.json".into(),
+            // Vignette du plan pour l'écran d'accueil (S25.1/REQ-06).
+            "thumbnail.png".into()
         ]
     );
     let mut z = zip::ZipArchive::new(Cursor::new(std::fs::read(&path).unwrap())).unwrap();
@@ -120,7 +122,7 @@ fn req01_req02_req03_enregistrement() {
     let m: Value = serde_json::from_str(&m).unwrap();
     assert!(m["application"].as_str().unwrap().starts_with("PlanCraft "));
     assert_eq!(m["saved_at"], "2026-12-07T13:45:00Z");
-    assert_eq!(m["files"].as_array().unwrap().len(), 4);
+    assert_eq!(m["files"].as_array().unwrap().len(), 5);
 }
 
 #[test]

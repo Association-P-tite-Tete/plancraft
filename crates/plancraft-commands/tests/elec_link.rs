@@ -296,3 +296,58 @@ fn enregistrement_et_rejeu() {
         id.as_str().unwrap()
     );
 }
+
+/// #577 : une commande de volet ne pilote que la sortie de câble d'un volet, et réciproquement ;
+/// un changement de type ne défait pas cette règle.
+#[test]
+fn commande_de_volet() {
+    let mut t = T::new();
+    let control = t.place("shutter_control", [1000.0, 0.0]);
+    let switch = t.place("switch", [2000.0, 0.0]);
+    let lamp = t.place("ceiling_light", [3000.0, 600.0]);
+    let motor = t.place("cable_outlet", [4000.0, 0.0]);
+    for (c, target) in [(&control, &lamp), (&switch, &motor)] {
+        let e = t
+            .exec(
+                "elec.link",
+                json!({"control_id": c, "target_ids": [target]}),
+            )
+            .unwrap_err();
+        assert_eq!(e.code, "elec_link_incompatible");
+    }
+    let out = t.run(
+        "elec.link",
+        json!({"control_id": control, "target_ids": [motor]}),
+    );
+    assert_eq!(out["assembly"], "simple");
+    for (device, kind) in [(&control, "switch"), (&motor, "switched_socket")] {
+        let e = t
+            .exec("elec.update", json!({"device_id": device, "kind": kind}))
+            .unwrap_err();
+        assert_eq!(e.code, "elec_link_incompatible");
+    }
+    // Volet et commande sur le même circuit : pas de parcours en plus pour la liaison.
+    let level = t.l0.clone();
+    let panel = t.run(
+        "elec.panel.create",
+        json!({"level_id": level, "point": [0.0, 600.0]}),
+    )["panel_id"]
+        .clone();
+    let circuit = t.run(
+        "elec.circuit.create",
+        json!({"panel_id": panel, "usage": "shutters", "section_mm2": 1.5, "breaker_a": 16}),
+    )["circuit_id"]
+        .clone();
+    let count = |t: &mut T, devices: Value| {
+        t.run(
+            "elec.circuit.assign",
+            json!({"circuit_id": circuit, "device_ids": devices}),
+        );
+        t.run("elec.route.list", json!({}))["routes"]
+            .as_array()
+            .unwrap()
+            .len()
+    };
+    assert_eq!(count(&mut t, json!([motor])), 2);
+    assert_eq!(count(&mut t, json!([control])), 2);
+}

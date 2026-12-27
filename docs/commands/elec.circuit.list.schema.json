@@ -111,7 +111,7 @@
             "type": "integer"
           },
           "overloaded": {
-            "description": "Plus de points que le maximum (REQ-11).",
+            "description": "Plus de points que le maximum (REQ-11) ; pour des volets, seuls les points sûrs comptent.",
             "type": "boolean"
           },
           "panel_id": {
@@ -119,10 +119,14 @@
             "type": "string"
           },
           "points": {
-            "description": "Points d'utilisation (un par socle ou par point, REQ-11).",
+            "description": "Points d'utilisation (un par socle ou par point, REQ-11) ; sur un circuit de volets qui n'en a\naucun, un par commande de volet.",
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
+          },
+          "points_uncertain": {
+            "description": "Circuit de volets dont le compte n'est pas sûr : des commandes ne sont pas reliées à la\nsortie de câble de leur volet (`elec.link`).",
+            "type": "boolean"
           },
           "rcd_id": {
             "format": "uuid",

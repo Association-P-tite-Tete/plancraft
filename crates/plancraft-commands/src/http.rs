@@ -1,15 +1,20 @@
 //! Client HTTP des services publics en ligne (S20.2), hors navigateur.
 //!
-//! Requêtes GET en `https` seulement, sans clé d'API ni cookie ; mandataire pris dans
+//! [`get`] : requêtes GET en `https` seulement, sans clé d'API ni cookie ; mandataire pris dans
 //! l'environnement (`HTTPS_PROXY`, `ALL_PROXY`), certificats du système. Délai global de 30 s.
+//! [`send`] : fournisseur de l'assistant intégré, avec la clé de l'utilisateur (S14.13).
 
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use crate::project::IoError;
+use crate::project::{HttpRequest, HttpResponse, IoError};
 
 /// Délai maximal d'une requête, réponse comprise.
 const TIMEOUT: Duration = Duration::from_secs(30);
+/// Délai maximal d'une requête à un assistant : un modèle peut réfléchir plusieurs minutes.
+const SEND_TIMEOUT: Duration = Duration::from_secs(600);
+/// Attentes avant de renvoyer une requête à un service surchargé.
+const RETRY: [Duration; 2] = [Duration::from_secs(2), Duration::from_secs(8)];
 /// Taille maximale d'une réponse lue (16 Mio).
 const MAX_BODY: u64 = 16 * 1024 * 1024;
 
@@ -59,4 +64,51 @@ pub fn get(url: &str) -> Result<Vec<u8>, IoError> {
         .limit(MAX_BODY)
         .read_to_vec()
         .map_err(|e| error(url, e.to_string()))
+}
+
+/// Envoie `request` (S14.13) ; un service surchargé (429, 5xx) est rappelé deux fois.
+pub fn send(request: &HttpRequest) -> Result<HttpResponse, IoError> {
+    let mut waits = RETRY.iter();
+    loop {
+        let resp = send_once(request)?;
+        let busy = resp.status == 429 || resp.status >= 500;
+        match waits.next().filter(|_| busy) {
+            Some(wait) => std::thread::sleep(*wait),
+            None => return Ok(resp),
+        }
+    }
+}
+
+fn send_once(request: &HttpRequest) -> Result<HttpResponse, IoError> {
+    let fail = |e: ureq::Error| error(&request.url, e.to_string());
+    let result = match &request.body {
+        Some(body) => {
+            let mut r = agent().post(&request.url);
+            for (k, v) in &request.headers {
+                r = r.header(*k, v);
+            }
+            r.config()
+                .timeout_global(Some(SEND_TIMEOUT))
+                .http_status_as_error(false)
+                .build()
+                .send(body.as_slice())
+        }
+        None => {
+            let mut r = agent().get(&request.url);
+            for (k, v) in &request.headers {
+                r = r.header(*k, v);
+            }
+            r.config().http_status_as_error(false).build().call()
+        }
+    };
+    let mut resp = result.map_err(fail)?;
+    Ok(HttpResponse {
+        status: resp.status().as_u16(),
+        body: resp
+            .body_mut()
+            .with_config()
+            .limit(MAX_BODY)
+            .read_to_vec()
+            .map_err(fail)?,
+    })
 }

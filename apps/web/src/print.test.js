@@ -64,6 +64,59 @@ describe("export dans le navigateur", () => {
   });
 });
 
+describe("export dans un worker (S14.22/REQ-11)", () => {
+  function setup() {
+    const calls = [];
+    const raw = (name, args) => {
+      calls.push([name, args]);
+      if (name === "ui_export_dialog") return DIALOG;
+      if (name === "ui_state") return { lang: "fr" };
+      if (name === "web_export_detach")
+        return { task: { command: "export.pdf" }, project: "/p", data: ["data:a"], status: { state: "running", cancellable: true } };
+      if (name === "web_export_finish") return { state: args.error ? "failed" : "done" };
+      return null;
+    };
+    const worker = { postMessage: vi.fn(), terminate: vi.fn() };
+    const app = { takeFile: () => new Uint8Array([1]), file: () => new Uint8Array([2]) };
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const printer = pagePrinter(app, raw, { openWorker: () => worker, module: {} });
+    return { calls, worker, printer, click, names: () => calls.map((c) => c[0]) };
+  }
+
+  it("rend la main tout de suite, suit la progression puis télécharge", () => {
+    const { worker, printer, click, calls } = setup();
+    expect(printer.exportFile({ format: "pdf", options: {} }).state).toBe("running");
+    expect(worker.postMessage.mock.calls[0][0]).toMatchObject({ lang: "fr", path: "/export/Maison.pdf" });
+    expect(worker.postMessage.mock.calls[0][0].files).toHaveLength(2);
+    worker.onmessage({ data: { percent: 40, message: "Pages" } });
+    expect(calls).toContainEqual(["web_export_progress", { percent: 40, message: "Pages" }]);
+    expect(click).not.toHaveBeenCalled();
+    worker.onmessage({ data: { output: { pages: 2 }, bytes: new Uint8Array([3]) } });
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(worker.terminate).toHaveBeenCalled();
+  });
+
+  it("arrête le worker à l'annulation et ignore ce qui arrive ensuite", () => {
+    const { worker, printer, click, names } = setup();
+    printer.exportFile({ format: "pdf", options: {} });
+    printer.cancelExport();
+    expect(worker.terminate).toHaveBeenCalled();
+    expect(names()).toContain("ui_export_cancel");
+    worker.onmessage({ data: { output: {}, bytes: new Uint8Array([3]) } });
+    expect(names()).not.toContain("web_export_finish");
+    expect(click).not.toHaveBeenCalled();
+  });
+
+  it("rend l'erreur du worker sans rien télécharger", () => {
+    const { worker, printer, click, calls } = setup();
+    printer.exportFile({ format: "pdf", options: {} });
+    worker.onerror({ message: "mémoire" });
+    expect(calls.at(-1)[0]).toBe("web_export_finish");
+    expect(calls.at(-1)[1].error).toBe("mémoire");
+    expect(click).not.toHaveBeenCalled();
+  });
+});
+
 describe("impression dans le navigateur", () => {
   it("produit le PDF des feuilles cochées et l'imprime depuis un cadre (REQ-10)", () => {
     const core = fakeCore();

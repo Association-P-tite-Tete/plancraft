@@ -29,10 +29,43 @@ const TEXT_GAP: f64 = 0.4;
 const SQUARE_COS: f64 = 0.99;
 /// Écart sous lequel deux points d'une chaîne sont confondus, en mm.
 const MERGE_MM: f64 = 1.0;
+/// Écart (mm) sous lequel deux angles de façade ne font qu'une borne : défaut d'équerre de murs
+/// tracés à la souris, pas un décrochement.
+const CORNER_MM: f64 = 20.0;
 /// Pas de déplacement d'un texte qui en chevauche un autre, en hauteurs de texte.
 const STEP: f64 = 1.5;
 /// Nombre maximal de déplacements essayés pour un texte.
 const MAX_STEPS: usize = 400;
+
+/// Texte de hauteur de capitale `h` coupé entre ses mots, et dans un mot trop long, en lignes de
+/// largeur `width` au plus.
+pub fn wrap_text(text: &str, h: f64, width: f64) -> Vec<String> {
+    let fits = |s: &str| text_width(s, h) <= width;
+    let mut out: Vec<String> = Vec::new();
+    for w in text.split_whitespace() {
+        if let Some(l) = out.last_mut() {
+            let joined = format!("{l} {w}");
+            if fits(&joined) {
+                *l = joined;
+                continue;
+            }
+        }
+        let mut row = String::new();
+        for c in w.chars() {
+            row.push(c);
+            if !fits(&row) && row.chars().count() > 1 {
+                // Coupe au trait d'union s'il y en a un, sinon à la lettre qui dépasse.
+                let cut = row[..row.len() - c.len_utf8()]
+                    .rfind('-')
+                    .map_or(row.len() - c.len_utf8(), |i| i + 1);
+                let rest = row.split_off(cut);
+                out.push(std::mem::replace(&mut row, rest));
+            }
+        }
+        out.push(row);
+    }
+    out
+}
 
 /// Largeur d'un texte de hauteur de capitale `h` dans la police à traits.
 pub fn text_width(text: &str, h: f64) -> f64 {
@@ -648,10 +681,12 @@ fn exterior_chains(
             at: p,
             object,
         };
-        let corners: Vec<Stop> = facing
-            .iter()
-            .flat_map(|e| [stop(e.a, None), stop(e.b, None)])
-            .collect();
+        let corners = merge_corners(
+            facing
+                .iter()
+                .flat_map(|e| [stop(e.a, None), stop(e.b, None)])
+                .collect(),
+        );
         let (smin, smax) = vertices
             .iter()
             .fold((None::<Point>, None::<Point>), |(lo, hi), v| {
@@ -664,7 +699,15 @@ fn exterior_chains(
         let (Some(vmin), Some(vmax)) = (smin, smax) else {
             continue;
         };
-        let ends = [stop(vmin, None), stop(vmax, None)];
+        // Bout du bâtiment à un défaut d'équerre près de l'angle de la façade : c'est cet angle.
+        let end = |v: Point, corner: Option<&Stop>| {
+            let e = stop(v, None);
+            match corner {
+                Some(c) if (c.s - e.s).abs() < CORNER_MM => *c,
+                _ => e,
+            }
+        };
+        let ends = [end(vmin, corners.first()), end(vmax, corners.last())];
         let mut chains: Vec<(DimensionKind, Vec<Stop>, Vec<ProjectId>)> = Vec::new();
         // Chaîne des ouvertures.
         let side_openings: Vec<&FaceOpening> = exterior
@@ -768,6 +811,26 @@ fn exterior_chains(
             out,
         );
     }
+}
+
+/// Angles d'une façade, triés, ceux à moins de [`CORNER_MM`] réunis ; le premier et le dernier
+/// restent.
+fn merge_corners(mut corners: Vec<Stop>) -> Vec<Stop> {
+    corners.sort_by(|a, b| a.s.total_cmp(&b.s));
+    let last = corners.last().copied();
+    let mut out: Vec<Stop> = Vec::new();
+    for c in corners {
+        if out.last().is_none_or(|p| c.s - p.s >= CORNER_MM) {
+            out.push(c);
+        }
+    }
+    if let Some(l) = last {
+        if out.len() > 1 {
+            out.pop_if(|p| l.s - p.s < CORNER_MM);
+            out.push(l);
+        }
+    }
+    out
 }
 
 /// Nombre de points distincts d'une chaîne.

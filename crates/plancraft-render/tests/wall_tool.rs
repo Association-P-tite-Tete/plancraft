@@ -111,3 +111,46 @@ fn req22_un_seul_appel_par_trace() {
     assert_eq!(ws.docs[&doc].project.levels[0].walls.len(), 3);
     assert_eq!(ws.docs[&doc].project.levels[0].walls[2].end, [0.0, 4000.0]);
 }
+
+/// Réglages d'accrochage du projet (S24.18/REQ-05, REQ-07) : la souris trace droit, le contour se
+/// ferme sur son premier point, une face arrête le tracé, Alt rend le curseur brut.
+#[test]
+fn angles_contraints_a_la_souris() {
+    let mut t = tool();
+    t.snap_settings = Some(plancraft_model::snap::SnapSettings::default());
+    t.handle(ToolEvent::Click([0.0, 0.0]));
+    // Presque horizontal, longueur tapée : mur horizontal.
+    t.handle(ToolEvent::Move([5000.0, 90.0]));
+    for c in "8000".chars() {
+        t.handle(ToolEvent::Char(c));
+    }
+    t.handle(ToolEvent::Enter);
+    assert_eq!(t.points()[1], [8000.0, 0.0]);
+    t.handle(ToolEvent::Move([8100.0, -3000.0]));
+    for c in "5000".chars() {
+        t.handle(ToolEvent::Char(c));
+    }
+    t.handle(ToolEvent::Enter);
+    assert_eq!(t.points()[2], [8000.0, -5000.0]);
+    // Le premier point reste une cible : le contour se ferme.
+    let call = t.handle(ToolEvent::Click([20.0, -20.0])).unwrap();
+    assert_eq!(call.input["closed"], true);
+
+    // Une face à portée arrête le tracé contraint à 45°.
+    t.snap_targets = vec![plancraft_render::tools::SnapTarget::Segment(
+        [3000.0, -9000.0],
+        [3000.0, 9000.0],
+    )];
+    t.handle(ToolEvent::Click([0.0, 0.0]));
+    t.handle(ToolEvent::Move([2980.0, 2950.0]));
+    let end = *t.preview().last().unwrap();
+    assert!(
+        (end[0] - 3000.0).abs() < 1e-6 && (end[1] - 3000.0).abs() < 1e-6,
+        "{end:?}"
+    );
+
+    // Alt maintenu : point brut.
+    t.suspended = true;
+    t.handle(ToolEvent::Move([2980.0, 2950.0]));
+    assert_eq!(*t.preview().last().unwrap(), [2980.0, 2950.0]);
+}

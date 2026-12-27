@@ -1,0 +1,303 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Règle les coefficients de pondération par usage de pièce et les coefficients de situation par lot (étage, orientation, vue). Valeurs indicatives sans caractère normatif.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_coefficient",
+    "invalid_input",
+    "lot_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "lots": {
+        "additionalProperties": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "description": "Coefficient de situation par lot ; `null` : revient à 1.",
+        "type": [
+          "object",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "room_types": {
+        "additionalProperties": false,
+        "description": "Coefficient par usage de pièce ; `null` : revient à la valeur fournie.",
+        "properties": {
+          "attic": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "bathroom": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "bedroom": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cellar": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "dining": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "dressing": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "entrance": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "garage": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "hallway": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "kitchen": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "laundry": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "living": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "office": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "other": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "shower_room": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "storage": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "technical_room": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "veranda": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "wc": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": [
+          "object",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "SetInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "WeightingOutput": {
+        "description": "Coefficients en vigueur : chaque usage de pièce (fourni ou du projet) et chaque lot du projet.",
+        "properties": {
+          "lots": {
+            "additionalProperties": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "object"
+          },
+          "room_types": {
+            "additionalProperties": false,
+            "properties": {
+              "attic": {
+                "format": "double",
+                "type": "number"
+              },
+              "bathroom": {
+                "format": "double",
+                "type": "number"
+              },
+              "bedroom": {
+                "format": "double",
+                "type": "number"
+              },
+              "cellar": {
+                "format": "double",
+                "type": "number"
+              },
+              "dining": {
+                "format": "double",
+                "type": "number"
+              },
+              "dressing": {
+                "format": "double",
+                "type": "number"
+              },
+              "entrance": {
+                "format": "double",
+                "type": "number"
+              },
+              "garage": {
+                "format": "double",
+                "type": "number"
+              },
+              "hallway": {
+                "format": "double",
+                "type": "number"
+              },
+              "kitchen": {
+                "format": "double",
+                "type": "number"
+              },
+              "laundry": {
+                "format": "double",
+                "type": "number"
+              },
+              "living": {
+                "format": "double",
+                "type": "number"
+              },
+              "office": {
+                "format": "double",
+                "type": "number"
+              },
+              "other": {
+                "format": "double",
+                "type": "number"
+              },
+              "shower_room": {
+                "format": "double",
+                "type": "number"
+              },
+              "storage": {
+                "format": "double",
+                "type": "number"
+              },
+              "technical_room": {
+                "format": "double",
+                "type": "number"
+              },
+              "veranda": {
+                "format": "double",
+                "type": "number"
+              },
+              "wc": {
+                "format": "double",
+                "type": "number"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "room_types",
+          "lots"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "weighting": {
+        "$ref": "#/$defs/WeightingOutput"
+      }
+    },
+    "required": [
+      "weighting"
+    ],
+    "title": "SetOutput",
+    "type": "object"
+  },
+  "title": "weighting.set"
+}

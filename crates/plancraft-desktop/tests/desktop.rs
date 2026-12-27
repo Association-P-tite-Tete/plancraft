@@ -34,8 +34,12 @@ impl Drop for Dir {
 }
 
 fn app(dir: &Dir) -> Desktop {
+    app_in(dir, "fr")
+}
+
+fn app_in(dir: &Dir, lang: &str) -> Desktop {
     let env = Arc::new(SystemEnv::with_data_dir(dir.0.join("donnees")));
-    let mut d = Desktop::with_adapter(env, "fr", Adapter::Software);
+    let mut d = Desktop::with_adapter(env, lang, Adapter::Software);
     d.resize(800, 600);
     d
 }
@@ -406,7 +410,7 @@ fn s14_3_mode_simple_dans_l_interface() {
     assert_eq!(st.mode, "simple");
     assert_eq!(st.tools, vec!["select", "wall", "partition", "place"]);
     assert_eq!(st.tool, "wall", "outil visible gardé");
-    assert!(d.strings().contains_key("mode-toggle"));
+    assert!(d.strings().contains_key("mode-advanced"));
 
     // REQ-04 / REQ-09 : l'alignement est masqué, le repère signale sa valeur particulière.
     let form = d.inspector().unwrap().unwrap();
@@ -518,15 +522,26 @@ fn s14_9_rail_et_palette() {
             "rooms",
             "electricity",
             "water",
+            "hvac",
             "kitchen_bath",
+            "roof",
             "dimensions",
-            "layout"
+            "layout",
+            "site"
         ]
     );
     assert_eq!(rail[0].icon, "metier-structure");
     // REQ-04 : outils triés par rang.
     let elec: Vec<&str> = rail[3].tools.iter().map(|t| t.id.as_str()).collect();
-    assert_eq!(elec, ["outlet", "switch", "light", "panel", "circuit"]);
+    assert_eq!(
+        elec[..6],
+        ["outlet", "switch", "light", "panel", "elec-link", "circuit"]
+    );
+    // S24.8/REQ-01 : puis un outil par type d'appareil.
+    assert!(
+        elec[6..].iter().all(|id| id.starts_with("elec-")),
+        "{elec:?}"
+    );
     assert!(rail[3].tools.windows(2).all(|w| w[0].rank <= w[1].rank));
 
     // REQ-05 : mode simple, outils avancés masqués, Mur et Cloison à la même place.
@@ -573,9 +588,11 @@ fn s14_9_rail_et_palette() {
 fn s14_9_palette_de_l_interface_a_jour() {
     use plancraft_commands::mode::Mode;
     let reg = plancraft_render::command::registry();
+    let ws = plancraft_commands::Workspace::new(Arc::new(SystemEnv::default()));
+    let keymap = plancraft_commands::keymap::actions(&reg, &ws);
     let got = serde_json::to_string_pretty(&json!({
-        "advanced": plancraft_desktop::palette::palette(&reg, Mode::Advanced, "fr"),
-        "simple": plancraft_desktop::palette::palette(&reg, Mode::Simple, "fr"),
+        "advanced": plancraft_desktop::palette::palette(&reg, &keymap, Mode::Advanced, "fr"),
+        "simple": plancraft_desktop::palette::palette(&reg, &keymap, Mode::Simple, "fr"),
     }))
     .unwrap()
         + "\n";
@@ -721,6 +738,105 @@ fn s14_10_barre_de_commande() {
         d.execute("tool.get", json!({})).unwrap()["tool"],
         json!("select")
     );
+}
+
+/// Champ vide : valeur par défaut dans l'unité du projet, celle où le nombre tapé est lu ; ni nom ni
+/// infobulle ne parlent de mm dans un projet en cm.
+#[test]
+fn barre_unite_des_champs_vides() {
+    let _g = gpu();
+    let cases = [
+        ("mm", "millimeter", ["200 mm", "50 mm"], 20.0),
+        ("cm", "centimeter", ["20,0 cm", "5,0 cm"], 200.0),
+    ];
+    for (unit, name, [thickness, snap], typed_mm) in cases {
+        let dir = Dir::new(&format!("barre-unite-{unit}"));
+        let mut d = app(&dir);
+        d.create_project(json!({ "name": "Unités", "units": { "length": name } }))
+            .unwrap();
+        d.set_tool("wall").unwrap();
+        let bar = d.status().command_bar.unwrap();
+        assert_eq!(bar.placeholders["thickness"], thickness);
+        assert!(bar.placeholders["height"].ends_with(unit), "{unit}");
+        d.set_tool_param("thickness", json!("20")).unwrap();
+        let bar = d.status().command_bar.unwrap();
+        let field = bar.fields.iter().find(|f| f.name == "thickness").unwrap();
+        assert_eq!(field.value, json!(typed_mm), "20 {unit}");
+        assert!(!bar.placeholders.contains_key("thickness"));
+        d.set_tool_param("thickness", Value::Null).unwrap();
+
+        d.set_tool("partition").unwrap();
+        let bar = d.status().command_bar.unwrap();
+        assert_eq!(bar.placeholders["snap"], snap);
+        assert!(bar.help.values().all(|h| !h.contains("en mm")), "{unit}");
+        assert!(bar.help["snap"].contains(snap), "{}", bar.help["snap"]);
+
+        // Une section et une taille sur le papier gardent leur unité.
+        d.set_tool("circuit").unwrap();
+        let bar = d.status().command_bar.unwrap();
+        assert_eq!(bar.placeholders["section_mm2"], "mm²");
+        d.set_tool_param("section_mm2", json!("2,5")).unwrap();
+        let bar = d.status().command_bar.unwrap();
+        let section = bar.fields.iter().find(|f| f.name == "section_mm2").unwrap();
+        assert_eq!(section.value, json!(2.5));
+    }
+}
+
+/// Une saisie refusée dit le réglage et ce qui est attendu, sans nom interne.
+#[test]
+fn barre_saisie_refusee_en_clair() {
+    let _g = gpu();
+    let cases = [
+        (
+            "fr",
+            [
+                "Épaisseur : une longueur, comme 20 cm.",
+                "Épaisseur : plus de 0 cm.",
+                "Section du fil (mm²) : un nombre, comme 10.",
+                "Rangées de modules : un nombre entier, comme 3.",
+                "Pente (%) : un nombre, comme 10.",
+                "Hauteur de départ : une longueur, comme 20 cm.",
+            ],
+        ),
+        (
+            "en",
+            [
+                "Thickness: a length, such as 20 cm.",
+                "Thickness: more than 0 cm.",
+                "Wire size (mm²): a number, such as 10.",
+                "Module rows: a whole number, such as 3.",
+                "Slope (%): a number, such as 10.",
+                "Start height: a length, such as 20 cm.",
+            ],
+        ),
+    ];
+    for (lang, want) in cases {
+        let dir = Dir::new(&format!("barre-refus-{lang}"));
+        let mut d = app_in(&dir, lang);
+        d.create_project(json!({ "name": "Refus", "units": { "length": "centimeter" } }))
+            .unwrap();
+        let mut refuse = |tool: &str, field: &str, text: &str| {
+            d.set_tool(tool).unwrap();
+            let e = d.set_tool_param(field, json!(text)).unwrap_err();
+            assert_eq!(e.code, "invalid_input");
+            e.message
+        };
+        let got = [
+            refuse("wall", "thickness", "abc"),
+            refuse("wall", "thickness", "0"),
+            refuse("circuit", "section_mm2", "gros"),
+            refuse("panel", "rows", "1,5"),
+            refuse("plumb-network", "slope_pct", "abc"),
+            refuse("plumb-network", "start_z", "abc"),
+        ];
+        assert_eq!(got, want);
+        // La hauteur de départ se lit dans l'unité du projet, comme les autres longueurs.
+        d.set_tool_param("start_z", json!("25")).unwrap();
+        let bar = d.command_bar().unwrap();
+        let z = bar.fields.iter().find(|f| f.name == "start_z").unwrap();
+        assert_eq!(z.value, json!(250.0));
+        assert!(bar.lengths.contains(&z.name) && bar.display.contains_key(&z.name));
+    }
 }
 
 /// Barre de commande de l'outil Cloison en français et en anglais, pour les tests de l'interface
@@ -1101,10 +1217,7 @@ fn s14_11_journal_survol_et_retour_cible() {
     assert!(rows
         .iter()
         .all(|r| r.command == "wall.create" && r.origin == "user"));
-    assert_eq!(
-        rows[0].summary,
-        "Trace des murs droits suivant une ligne de points"
-    );
+    assert_eq!(rows[0].summary, "Mur créé");
     // REQ-06 : survol de la deuxième opération → son mur est surligné.
     let hovered = d.hover_op(Some(&rows[1].op_id));
     assert!(hovered.iter().any(|h| h.to_string() == ids[1]));
@@ -1210,12 +1323,89 @@ fn s25_9_open_any_opens_once_and_imports_into_the_shown_project() {
     assert_eq!(results[1]["command"], "underlay.import");
     assert!(results.iter().all(|r| r["doc"] == doc.as_str()));
     assert_eq!(d.doc(), Some(doc.as_str()));
+    // #606 : l'image est à une échelle provisoire, l'outil qui la règle s'ouvre.
+    assert_eq!(d.status().tool, "underlay-scale");
     // REQ-09 : format inconnu, message traduit qui nomme le fichier.
     let junk = dir.0.join("bruit.bin");
     std::fs::write(&junk, [0u8, 159, 3, 250, 7, 1, 0, 200]).unwrap();
     let e = d.open_any(junk.to_str().unwrap()).unwrap_err();
     assert_eq!(e.code, "format_unknown");
     assert!(e.message.contains("bruit.bin"), "{}", e.message);
+}
+
+/// #607 : un objet 3D déposé attend sa licence dans une fiche ; importé, il suit le pointeur.
+#[test]
+fn t607_un_objet_3d_depose_demande_sa_licence() {
+    let dir = Dir::new("objet-3d");
+    let mut d = app(&dir);
+    d.new_project("Maison").unwrap();
+    let mut files = Vec::new();
+    for name in ["Tabouret haut.obj", "Banc.obj"] {
+        let path = dir.0.join(name);
+        std::fs::write(
+            &path,
+            "v 0 0 0\nv 0.4 0 0\nv 0 0.8 0\nv 0 0 0.4\nf 1 2 3\nf 1 2 4\n",
+        )
+        .unwrap();
+        files.push(path.to_str().unwrap().to_owned());
+    }
+    for f in &files {
+        assert_eq!(d.open_any(f).unwrap()["action"], "license");
+    }
+    let form = d.proposal_state().model.unwrap();
+    assert_eq!((form.name.as_str(), form.waiting), ("Tabouret haut", 1));
+    assert!(d.band_height() > 0.0);
+    assert!(
+        form.categories.iter().all(|c| !c.name.contains('-')),
+        "{:?}",
+        form.categories
+    );
+    // Sans auteur : refusé en clair, la fiche reste.
+    let answers = |author: &str, spdx: &str| {
+        json!({ "name": "Tabouret", "category": form.categories[0].id,
+                "license": { "spdx": spdx, "author": author, "source_url": "" } })
+    };
+    let e = d.import_model(answers("", "CC0-1.0")).unwrap_err();
+    assert_eq!(e.code, "license_required");
+    assert_eq!(d.model_form().unwrap().name, "Tabouret haut");
+    for spdx in form.licenses {
+        assert!(plancraft_commands::material::license_allowed(spdx));
+    }
+    let out = d.import_model(answers("Une artiste", "CC-BY-4.0")).unwrap();
+    assert_eq!(out["command"], "import.model");
+    assert_eq!(d.status().tool, "place");
+    // La suivante, abandonnée.
+    assert_eq!(d.model_form().unwrap().name, "Banc");
+    d.import_model(Value::Null).unwrap();
+    assert!(d.model_form().is_none());
+    assert_eq!(d.band_height(), 0.0);
+}
+
+/// #607 : objet déposé depuis l'accueil : la fiche d'abord, puis un projet créé pour lui.
+#[test]
+fn t607_objet_depose_sans_projet() {
+    let _g = gpu();
+    let dir = Dir::new("modele-accueil");
+    let path = dir.0.join("tabouret.obj");
+    std::fs::write(
+        &path,
+        "v 0 0 0\nv 0.4 0 0\nv 0 0.8 0\nv 0 0 0.4\nf 1 2 3\nf 1 2 4\n",
+    )
+    .unwrap();
+    let env = Arc::new(SystemEnv::with_data_dir(dir.0.join("donnees")));
+    let mut d = Desktop::with_adapter(env, "fr", Adapter::Software);
+    assert!(d.doc().is_none());
+    let out = d.open_any(path.to_str().unwrap()).unwrap();
+    assert_eq!(out["action"], "license");
+    let form = d.model_form().unwrap();
+    assert!(d.doc().is_none() && d.band_height() > 0.0);
+    d.import_model(
+        json!({ "name": "Tabouret", "category": form.categories[0].id,
+        "license": { "spdx": "CC0-1.0", "author": "Une artiste", "source_url": "" } }),
+    )
+    .unwrap();
+    assert!(d.doc().is_some() && d.model_form().is_none());
+    assert_eq!(d.status().tool, "place");
 }
 
 /// S25.9/REQ-01 : l'installateur associe `.plancraft` à l'application, avec une icône.
@@ -1320,6 +1510,103 @@ fn s25_2_preferences_au_demarrage() {
     assert_eq!(s["keep_archives"], 3);
 }
 
+/// S25.1 : écran d'accueil (récents, gabarits, valeurs par défaut) et nouveau projet guidé.
+#[test]
+fn s25_1_accueil_et_nouveau_projet() {
+    let _g = gpu();
+    let dir = Dir::new("accueil");
+    let mut d = app(&dir);
+
+    // REQ-01 : sans projet, l'écran d'accueil remplace la vue plan.
+    assert!(d.status().project.is_none());
+    let home = d.home().unwrap();
+    assert_eq!(home["open"], false);
+    assert_eq!(home["recent"], json!([]));
+
+    // REQ-10 : assistant prérempli depuis les préférences.
+    d.set_pref("country", json!("BE")).unwrap();
+    d.set_pref("units.length", json!("cm")).unwrap();
+    let home = d.home().unwrap();
+    assert_eq!(home["defaults"]["country"], "BE");
+    assert_eq!(home["defaults"]["units"]["length"], "centimeter");
+    let countries = home["countries"].as_array().unwrap();
+    assert!(countries.contains(&json!("BE")) && countries.contains(&json!("FR")));
+
+    // REQ-12 : nom vide refusé, aucun projet créé.
+    let e = d.create_project(json!({ "name": "  " })).unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+    assert!(d.doc().is_none());
+
+    // REQ-09, REQ-11 : création avec niveaux et cave, profil pays posé dans un groupe.
+    d.create_project(json!({
+        "name": "Essai",
+        "country": "BE",
+        "template_id": "",
+        "units": home["defaults"]["units"],
+        "levels": { "count": 2, "basement": true },
+    }))
+    .unwrap();
+    assert_eq!(d.status().project.as_deref(), Some("Essai"));
+    let levels = d.levels().unwrap();
+    assert_eq!(levels["levels"].as_array().unwrap().len(), 3);
+    let locale = d.ui_call("project.get_locale", json!({})).unwrap();
+    assert_eq!(locale["locale"]["jurisdiction"], "BE");
+    // Une seule annulation : projet fermé, retour à l'accueil.
+    d.undo().unwrap();
+    assert!(d.doc().is_none());
+    assert_eq!(d.home().unwrap()["open"], false);
+
+    // Pays couvert par un pack (FR) : profil posé par project.set_locale dans un groupe, que la
+    // même annulation unique défait en fermant le projet.
+    d.create_project(json!({ "name": "Essai FR", "country": "FR" }))
+        .unwrap();
+    let ops = d.ui_call("history.list", json!({})).unwrap();
+    assert_eq!(ops["ops"][0]["command"], "project.set_locale");
+    assert_eq!(ops["ops"][0]["group"]["label"], "project.new");
+    d.undo().unwrap();
+    assert!(d.doc().is_none());
+
+    // REQ-07 : gabarits fournis et de l'utilisateur.
+    d.create_project(json!({ "name": "Modèle" })).unwrap();
+    d.ui_call("template.save", json!({ "name": "Mon modèle" }))
+        .unwrap();
+    let home = d.home().unwrap();
+    let sources: Vec<&str> = home["templates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["source"].as_str().unwrap())
+        .collect();
+    assert!(
+        sources.contains(&"builtin") && sources.contains(&"user"),
+        "{sources:?}"
+    );
+    // Une autre opération après la création : annuler ne ferme plus le projet tant qu'elle
+    // n'est pas annulée.
+    d.set_tool("wall").unwrap();
+    d.pointer(Pointer::Click([200.0, 300.0])).unwrap();
+    d.pointer(Pointer::Click([600.0, 300.0])).unwrap();
+    d.key("Enter").unwrap();
+    d.undo().unwrap();
+    assert!(d.doc().is_some());
+
+    // REQ-02, REQ-04, REQ-05 : enregistré, puis fichier disparu et oublié.
+    let path = dir
+        .0
+        .join("modele.plancraft")
+        .to_string_lossy()
+        .into_owned();
+    d.save(Some(&path)).unwrap();
+    let recent = d.home().unwrap()["recent"].clone();
+    assert_eq!(recent[0]["path"], json!(path));
+    assert_eq!(recent[0]["exists"], true);
+    assert!(recent[0]["thumbnail"].is_string());
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(d.home().unwrap()["recent"][0]["exists"], false);
+    assert_eq!(d.forget_recent(&path).unwrap()["removed"], true);
+    assert_eq!(d.home().unwrap()["recent"], json!([]));
+}
+
 /// S03.11 : outils Scinder, Joindre, Prolonger et Décaler de la palette Structure.
 #[test]
 fn s03_11_outils_d_edition_des_murs() {
@@ -1392,4 +1679,32 @@ fn s03_11_outils_d_edition_des_murs() {
     let w = walls(&mut d);
     let m = w.iter().find(|w| w["wall_id"] == json!(main)).unwrap();
     assert_eq!(m["start"], json!([0.0, 500.0]));
+}
+
+/// S24.25/REQ-08 : chaque commande qui modifie le projet a son résumé d'action faite, dans
+/// chaque langue, et aucun résumé ne vise une commande disparue.
+#[test]
+fn s24_25_req08_un_resume_par_action() {
+    use plancraft_desktop::journal::{done_key, DONE};
+    use std::collections::BTreeSet;
+    let registry = plancraft_render::command::registry();
+    let mut ws = plancraft_commands::Workspace::new(Arc::new(SystemEnv::default()));
+    let expected: BTreeSet<String> = registry
+        .names()
+        .into_iter()
+        .filter(|name| {
+            let input = json!({ "name": name });
+            let d = registry.execute("command.describe", input, &mut ws);
+            d.unwrap().output["kind"] == "write"
+        })
+        .map(done_key)
+        .collect();
+    for lang in plancraft_i18n::languages() {
+        let texts: BTreeSet<String> = plancraft_i18n::keys(lang)
+            .into_iter()
+            .filter(|k| k.starts_with(DONE))
+            .map(str::to_owned)
+            .collect();
+        assert_eq!(texts, expected, "{lang}");
+    }
 }

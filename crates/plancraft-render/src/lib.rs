@@ -9,17 +9,15 @@
 #![cfg_attr(target_arch = "wasm32", allow(dead_code, unused_imports))]
 
 pub mod annotation;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod app;
+pub mod carrez;
 pub mod command;
 pub mod defect;
 pub mod dimension;
 pub mod dossier;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod dxf;
 pub mod elec;
 pub mod elevation;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod export;
 pub mod export3d;
 pub mod gpu;
@@ -28,23 +26,27 @@ pub mod grid;
 pub mod hatch;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod hd;
+pub mod hvac;
 pub mod index;
 pub mod interactive;
 pub mod iptc;
+pub mod keymap_pdf;
 pub mod kitchen;
 pub mod lot;
+mod marker_name;
 pub mod material;
 pub mod mesh;
 pub mod model;
 pub mod model3d;
+pub mod network;
 pub mod object;
 pub mod opening_preview;
 pub mod pdf;
 pub mod phase;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod print3d;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod proposal;
+pub mod roof_plan;
 pub mod room_label;
 pub mod scene;
 pub mod schedule;
@@ -54,22 +56,87 @@ pub mod sheet;
 pub mod site;
 pub mod siteplan;
 pub mod snap;
+pub mod soft;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod sun_study;
 pub mod sunlight;
 pub mod svg;
 pub mod takeoff;
 pub mod text;
+pub mod textures;
 pub mod titleblock;
 pub mod tools;
 pub mod underlay;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod variant;
 pub mod view3d;
 pub mod visit;
 
 use plancraft_commands::view::{ghost_style, grid_step, style, PlanView, Style, GRID_MIN_PX};
 use plancraft_model::ProjectId;
+
+/// Rendu d'une vue 2D en image : le GPU au bureau, le rendu logiciel dans le navigateur
+/// (S14.22), derrière les mêmes commandes.
+pub trait Raster2d {
+    /// Image de la vue, avec niveau fantôme et calques de fond.
+    fn render_full(
+        &mut self,
+        scene: &Scene,
+        view: &PlanView,
+        level: Option<ProjectId>,
+        ghost: Option<ProjectId>,
+        underlays: &[UnderlayLayer<'_>],
+    ) -> Image;
+    /// Côté maximal d'une tuile d'un grand export, en pixels.
+    fn tile_side(&self) -> u32;
+    /// Fond des prochaines images (`None` : fond habituel).
+    fn set_background(&mut self, rgba: Option<[f64; 4]>);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Raster2d for PlanRenderer {
+    fn render_full(
+        &mut self,
+        scene: &Scene,
+        view: &PlanView,
+        level: Option<ProjectId>,
+        ghost: Option<ProjectId>,
+        underlays: &[UnderlayLayer<'_>],
+    ) -> Image {
+        PlanRenderer::render_full(self, scene, view, level, ghost, underlays)
+    }
+    fn tile_side(&self) -> u32 {
+        self.gpu.max_texture_side()
+    }
+    fn set_background(&mut self, rgba: Option<[f64; 4]>) {
+        self.gpu.set_background(rgba);
+    }
+}
+
+impl Raster2d for soft::SoftRenderer {
+    fn render_full(
+        &mut self,
+        scene: &Scene,
+        view: &PlanView,
+        level: Option<ProjectId>,
+        ghost: Option<ProjectId>,
+        underlays: &[UnderlayLayer<'_>],
+    ) -> Image {
+        soft::SoftRenderer::render_full(self, scene, view, level, ghost, underlays)
+    }
+    fn tile_side(&self) -> u32 {
+        soft::SOFT_TILE
+    }
+    fn set_background(&mut self, rgba: Option<[f64; 4]>) {
+        soft::SoftRenderer::set_background(self, rgba);
+    }
+}
+
+/// Rendu des images 2D des commandes : GPU au bureau, logiciel dans le navigateur.
+#[cfg(not(target_arch = "wasm32"))]
+pub type Renderer2d = PlanRenderer;
+/// Rendu des images 2D des commandes : GPU au bureau, logiciel dans le navigateur.
+#[cfg(target_arch = "wasm32")]
+pub type Renderer2d = soft::SoftRenderer;
 
 pub use gpu::{Adapter, Camera, Gpu, GpuMesh, GpuQuad, GpuTexture, RenderError};
 pub use index::SpatialIndex;
@@ -165,6 +232,39 @@ impl Image {
 /// dépend de ce qui est à l'écran et non de la taille du projet (REQ-14).
 pub const TILE_MM: f64 = 10_000.0;
 
+/// Clé d'une tuile : plan de dessin, puis colonne et rangée du pavage.
+pub(crate) type TileKey = (usize, i64, i64);
+
+/// Range les éléments d'un niveau en tuiles, dans l'ordre de la scène : chacun va dans la tuile de
+/// son centre. Les fonds (pièces, dalles) et les aplats de murs débordent de leur tuile ; ils ont
+/// leur propre plan de dessin, sinon ils recouvriraient ce que porte la tuile d'avant (#643).
+#[derive(Default)]
+pub(crate) struct Paving {
+    plane: usize,
+    kind: Option<u8>,
+}
+
+impl Paving {
+    /// Tuile de l'élément suivant, d'emprise `b`.
+    pub(crate) fn key(&mut self, item: &Item, b: [f64; 4]) -> TileKey {
+        // Repères superposés (`label…`, S02.4) : dans une tuile dessinée en dernier.
+        if item.category.starts_with("label") {
+            return (usize::MAX, i64::MAX, i64::MAX);
+        }
+        let filled = matches!(item.shape, Shape::Polygon(_));
+        let kind = match scene::plain_category(&item.category) {
+            "wall" if filled => 1,
+            c if filled && room_label::background(c) => 0,
+            _ => 2,
+        };
+        if self.kind.replace(kind).is_some_and(|k| k != kind) {
+            self.plane += 1;
+        }
+        let at = |lo: f64, hi: f64| ((lo + hi) / 2.0 / TILE_MM).floor() as i64;
+        (self.plane, at(b[0], b[2]), at(b[1], b[3]))
+    }
+}
+
 /// Maillage d'une tuile et emprise de ses éléments.
 struct Tile {
     bbox: [f64; 4],
@@ -184,22 +284,43 @@ struct CacheKey {
     level: Option<ProjectId>,
     scale: u32,
     style: String,
-    /// Empreinte des éléments du niveau : nombre et versions.
+    /// Empreinte des éléments du niveau : nombre, versions et apparence.
     fingerprint: (usize, u64, u64),
 }
 
+/// La version d'un élément ne suit souvent que ses points : sa catégorie et son contour, qui
+/// choisissent le trait, comptent aussi (un meuble rehaussé passe en tireté sans bouger).
 fn fingerprint(scene: &Scene, level: Option<ProjectId>) -> (usize, u64, u64) {
     let mut n = 0;
     let (mut sum, mut mix) = (0u64, 0u64);
     for (i, item) in scene.items.iter().enumerate() {
         if Some(item.level_id) == level {
             n += 1;
-            sum = sum.wrapping_add(item.version);
-            mix =
-                mix.rotate_left(7) ^ (item.version.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ i as u64);
+            let look = model::fingerprint_str(&item.category).rotate_left(u32::from(item.stroke));
+            let version = item.version ^ look;
+            sum = sum.wrapping_add(version);
+            mix = mix.rotate_left(7) ^ (version.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ i as u64);
         }
     }
     (n, sum, mix)
+}
+
+/// Ce dont dépend l'image d'un plan, avec ses calques de fond : même clé, mêmes fonds, même image.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(PartialEq)]
+struct ImageKey {
+    view: PlanView,
+    level: (Option<ProjectId>, (usize, u64, u64)),
+    ghost: Option<(ProjectId, (usize, u64, u64))>,
+    looks: std::collections::BTreeMap<String, scene::PhaseLook>,
+}
+
+/// Dernière image d'un plan, avec ce qu'elle montre.
+#[cfg(not(target_arch = "wasm32"))]
+struct Still {
+    key: ImageKey,
+    underlays: Vec<plancraft_model::Underlay>,
+    image: Image,
 }
 
 /// Côté maximal d'une texture de calque de fond, en pixels (mémoire bornée).
@@ -222,6 +343,12 @@ pub struct PlanRenderer {
     pub underlay_textures: Vec<[u32; 2]>,
     /// Scène 3D en cache (S06.2).
     cache3d: Option<view3d::Cached3d>,
+    /// Dernière image du plan à l'écran (#674).
+    #[cfg(not(target_arch = "wasm32"))]
+    still: Option<Still>,
+    /// Nombre d'images du plan à l'écran dessinées, hors reprises (tests du cache).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub stills: usize,
     /// Nombre de scènes 3D construites (tests du cache, S06.2/REQ-02).
     pub scenes_3d: usize,
 }
@@ -234,6 +361,10 @@ impl PlanRenderer {
         self.cache = None;
         self.ghost_cache = None;
         self.cache3d = None;
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.still = None;
+        }
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -247,6 +378,8 @@ impl PlanRenderer {
             textures: std::collections::HashMap::new(),
             underlay_textures: Vec::new(),
             cache3d: None,
+            still: None,
+            stills: 0,
             scenes_3d: 0,
         })
     }
@@ -322,21 +455,13 @@ impl PlanRenderer {
                     .flat_map(|&i| scene.items[i].shape.points().iter()),
             );
             let origin = ghost_origin.unwrap_or([(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0]);
-            // Chaque élément va dans la tuile de son centre, dans l'ordre de la scène.
-            let mut tiles: std::collections::BTreeMap<(i64, i64), ([f64; 4], Mesh)> =
+            let mut paving = Paving::default();
+            let mut tiles: std::collections::BTreeMap<TileKey, ([f64; 4], Mesh)> =
                 std::collections::BTreeMap::new();
             for &i in &indices {
                 let item = &scene.items[i];
                 let ib = item.bbox();
-                // Repères superposés (`label…`, S02.4) : dans une tuile dessinée en dernier.
-                let key = if item.category.starts_with("label") {
-                    (i64::MAX, i64::MAX)
-                } else {
-                    (
-                        (((ib[0] + ib[2]) / 2.0) / TILE_MM).floor() as i64,
-                        (((ib[1] + ib[3]) / 2.0) / TILE_MM).floor() as i64,
-                    )
-                };
+                let key = paving.key(item, ib);
                 let (tb, mesh) = tiles.entry(key).or_insert((
                     [
                         f64::INFINITY,
@@ -463,6 +588,43 @@ impl PlanRenderer {
             underlays,
             |gpu, quads, meshes, camera, [w, h]| gpu.render_layers(quads, meshes, camera, w, h),
         )
+    }
+
+    /// Comme [`Self::render_full`], en reprenant la dernière image quand rien de ce qu'elle montre
+    /// n'a changé : à l'écran, le plan est redemandé à chaque pas du soleil et à chaque survol
+    /// (#674).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn render_still(
+        &mut self,
+        scene: &Scene,
+        view: &PlanView,
+        level: Option<ProjectId>,
+        ghost: Option<ProjectId>,
+        underlays: &[UnderlayLayer<'_>],
+    ) -> Image {
+        let key = ImageKey {
+            view: view.clone(),
+            level: (level, fingerprint(scene, level)),
+            ghost: ghost.map(|g| (g, fingerprint(scene, Some(g)))),
+            looks: scene.phase_looks.clone(),
+        };
+        // Les fonds se comparent sans copie : leurs traits se comptent en dizaines de milliers.
+        let same = |old: &[plancraft_model::Underlay]| {
+            old.len() == underlays.len() && old.iter().zip(underlays).all(|(a, b)| a == b.underlay)
+        };
+        if let Some(s) = &self.still {
+            if s.key == key && same(&s.underlays) {
+                return s.image.clone();
+            }
+        }
+        let image = self.render_full(scene, view, level, ghost, underlays);
+        self.stills += 1;
+        self.still = Some(Still {
+            key,
+            underlays: underlays.iter().map(|u| u.underlay.clone()).collect(),
+            image: image.clone(),
+        });
+        image
     }
 
     /// Ouvre le rendu pour un canevas du navigateur (S14.2) : WebGPU, sinon WebGL2.

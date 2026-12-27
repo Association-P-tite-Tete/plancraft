@@ -19,6 +19,30 @@ met à jour le ticket « Veille réglementaire : règles à revérifier » quand
 
 Les entrées antérieures au 2026-12-19 ont été reconstituées depuis l'historique du dépôt.
 
+## 2026-12-26 — contrôle de l'installation électrique (#350)
+Aucune valeur, source ni statut ne change : ces règles disent maintenant comment elles se contrôlent.
+- `fr.electrical.rooms`, `fr.electrical.dedicated`, `fr.electrical.circuits`, `fr.electrical.installation` : contrôlées par `elec.check`.
+- `fr.electrical.rooms`, `fr.electrical.dedicated`, `fr.electrical.circuits`, `fr.electrical.installation` : texte de la source, « relevé interne » à la place d'un prénom, car il s'affiche dans le panneau Conformité ; valeurs et statuts inchangés.
+
+## 2026-12-23 — contrôles de `rules.check` (#585)
+Aucune valeur, source ni statut ne change : ces règles disent maintenant comment elles se contrôlent.
+- `fr.stairs.new_dwelling` : contrôles de largeur, hauteur de marche et giron ; limitée au profil `new_sale` (l'accessibilité des maisons individuelles neuves ne vise pas celle que le propriétaire construit pour son propre usage : CCH, ancien art. R. 111-18-4, d'après les fiches publiques de la DREAL Occitanie et de la DDT du Haut-Rhin, lues le 2026-12-23). Les maisons construites pour être louées sont aussi visées, mais le profil `rental` couvre surtout l'ancien : elles ne sont pas contrôlées, et `rules.check` comme le panneau Conformité le disent (`profile_notes`).
+- `fr.safety.guardrail_height` : contrôle des étages, en erreur comme dans `railing.check`.
+- `fr.safety.window_guard` : contrôle des étages, en avertissement (la protection peut exister sans être dessinée).
+- `fr.decence.main_room` : contrôlée par `decency.check`, limitée au profil `rental` (décret n° 2002-120 : logements loués).
+- `fr.stairs.blondel`, `fr.stairs.riser_height`, `fr.stairs.headroom`, `zz.stairs.blondel`, `zz.stairs.riser_height`, `zz.stairs.headroom` : contrôlées par `stair.check`.
+- `fr.construction.guardrail_gaps` : contrôlée par `railing.check`.
+- `fr.plumbing.waste_slope` : contrôlée par `plumb.check`.
+
+## 2026-12-23 — S05.4 décence, règle validée (#578)
+- `fr.decence.main_room` : valeurs inchangées (9 m² et 2,20 m, ou 20 m³, seuils compris) ; passe de `unverified` à `verified` le 2026-12-23 (Association P'tite Tête) pour le critère dimensionnel national (décret n° 2002-120, art. 4 ; surface et volume habitables : CCH, art. R. 156-1). Résumé complété : règlement sanitaire départemental et colocation à baux individuels hors de la règle.
+
+## 2026-12-23 — S05.4 décence, texte relu sans changement de valeur (#355)
+- `fr.decence.main_room` : valeurs inchangées ; source précisée (décret n° 2002-120, art. 4, version consolidée en vigueur au 1er avril 2026, consultée le 2026-12-19) ; reste `unverified` jusqu'à sa relecture.
+
+## 2026-12-22 — S05.6 surface Carrez, relecture sur le texte (#360)
+- `fr.surface.carrez` : valeurs inchangées ; début de vigueur corrigé du 23 au 29 mai 1997 ; passe de `unverified` à `verified` le 2026-12-19 (décret n° 67-223, art. 4-1 et 4-2, lus dans les copies publiées par la CLCV et Juridoc, date d'après l'index de Légifrance, consultés le 2026-12-19).
+
 ## 2026-12-19 — S18.11 exigences thermiques de l'existant, relecture (#379)
 - `fr.thermal.opaque_min_r`, `fr.thermal.glazing`, `fr.thermal.climate_zone` : ajoutées : versions 2007-2017 des parois opaques, Ug strict, protections solaires et Sw du non-résidentiel séparés, fenêtres de toit et coffres (arrêté du 3 mai 2007, art. 3 à 13, Légifrance, 2026-12-19) ; `fr.thermal.opaque_min_r` et `fr.thermal.glazing` `verified` le 2026-12-19 (Association P'tite Tête) ; `fr.thermal.climate_zone` reste `unverified` (correspondances à recouper).
 

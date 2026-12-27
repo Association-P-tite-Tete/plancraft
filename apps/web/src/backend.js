@@ -3,6 +3,8 @@
 // passe à `app.call`, prévient les panneaux après chaque changement et redemande l'image de la
 // vue. Ouvrir et enregistrer passent par la page (`files`), le reste par le cœur.
 
+import { SIDE_DROP } from "../../desktop/ui/src/lib/api.js";
+import { platform } from "../../shared/ui/a11y/keys.js";
 import { isGuideUrl } from "../../shared/ui/help/help.js";
 
 /** Appels sans effet sur l'état : ni rafraîchissement des panneaux, ni nouvelle image. */
@@ -13,9 +15,15 @@ const READS = new Set([
   "ui_library",
   "ui_blocks",
   "ui_prefs",
+  "ui_home",
   "ui_export_dialog",
   "ui_export_status",
   "ui_export_cancel",
+  "ui_task_start",
+  "ui_task_status",
+  "ui_task_cancel",
+  "web_probe",
+  "web_project_id",
 ]);
 
 /** Actions des boutons qui demandent un fichier : traitées par la page. */
@@ -26,8 +34,10 @@ const DIALOGS = new Set(["export", "print"]);
 
 /**
  * @param {{ call(name: string, args: string): string }} app cœur WebAssembly
- * @param {{ redraw(): void, file(action: string): Promise<unknown>, dialog?(name: string | null): void,
- *   exportFile?(request: object): object, print?(sheetIds: string[] | null): unknown }} page
+ * @param {{ redraw(): void, file(action: string): Promise<unknown>, openRecent?(path: string): Promise<unknown>,
+ *   dialog?(name: string | null): void, exportFile?(request: object): object, cancelExport?(): void,
+ *   print?(sheetIds: string[] | null): unknown, startTask?(command: string, args: object): object,
+ *   cancelTask?(): void, download?(path: string): void }} page
  */
 export function webBackend(app, page) {
   const listeners = new Set();
@@ -58,6 +68,12 @@ export function webBackend(app, page) {
   }
 
   async function call(name, args) {
+    // Récent du navigateur (S25.1/REQ-13) : projet gardé dans le stockage de l'origine.
+    if (name === "ui_open_recent" && page.openRecent) {
+      const out = await page.openRecent(args.path);
+      changed();
+      return out;
+    }
     // Lien vers le guide en ligne (S25.4) : la page l'ouvre dans un nouvel onglet.
     if (name === "ui_open_url") {
       if (isGuideUrl(args?.url)) globalThis.open?.(args.url, "_blank", "noopener");
@@ -68,11 +84,26 @@ export function webBackend(app, page) {
       page.dialog?.(args.name);
       return null;
     }
+    // Aide-mémoire des raccourcis (S25.3) : calculé dans la page, puis téléchargé.
+    if (name === "ui_action" && args?.name === "cheatsheet") {
+      const file = raw("ui_state").strings["keymap-cheatsheet-file"];
+      return call("ui_call", { command: "keymap.cheatsheet", args: { path: `/${file}.pdf`, platform: platform() } });
+    }
     if (name === "ui_close_dialog") {
       page.dialog?.(null);
       return null;
     }
     if (name === "ui_export") return page.exportFile(args.request);
+    if (name === "ui_export_cancel" && page.cancelExport) {
+      page.cancelExport();
+      return null;
+    }
+    // Tâche longue d'un panneau (S24.15), calculée dans un worker par la page.
+    if (name === "ui_task_start" && page.startTask) return page.startTask(args.command, args.args ?? {});
+    if (name === "ui_task_cancel" && page.cancelTask) {
+      page.cancelTask();
+      return null;
+    }
     if (name === "ui_print") {
       page.print(args?.sheetIds ?? null);
       return null;
@@ -86,7 +117,11 @@ export function webBackend(app, page) {
     // panneaux, sinon un panneau qui relit sur rafraîchissement bouclerait.
     const writes = name === "ui_call" ? raw("web_writes", { command: args?.command }) : !READS.has(name);
     try {
-      return raw(name, args);
+      const out = raw(name, args);
+      // Fichier écrit par un panneau (métrés, tantièmes, dossier) : le navigateur n'a pas de
+      // disque, la page le propose au téléchargement comme un export du menu.
+      if (name === "ui_call" && page.download) for (const path of raw("web_written")) page.download(path);
+      return out;
     } finally {
       if (writes) changed();
     }
@@ -96,7 +131,9 @@ export function webBackend(app, page) {
     call,
     raw,
     changed,
-    listen: async (_name, handler) => {
+    listen: async (name, handler) => {
+      // La page reçoit les dépôts elle-même (évènement `drop` du navigateur).
+      if (name === SIDE_DROP) return () => {};
       listeners.add(handler);
       return () => listeners.delete(handler);
     },

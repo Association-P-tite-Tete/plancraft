@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Lit les raccourcis clavier des outils et des menus : raccourci par défaut et raccourci en vigueur de chaque action.",
+  "errors": [
+    "action_not_found",
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "actions": {
+        "default": null,
+        "description": "Actions voulues ; absentes : toutes.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "title": "GetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Action": {
+        "description": "Une action et ses raccourcis.",
+        "properties": {
+          "context": {
+            "$ref": "#/$defs/Context"
+          },
+          "default": {
+            "description": "Raccourci déclaré par l'outil ou le menu.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effective": {
+            "description": "Raccourci en vigueur ; absent : aucun.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "group_key": {
+            "description": "Clé du titre de la rubrique : métier de l'outil ou menu.",
+            "type": "string"
+          },
+          "id": {
+            "description": "`tool:<outil>` ou `menu:<entrée>`.",
+            "type": "string"
+          },
+          "label_key": {
+            "description": "Clé du nom traduit.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "context",
+          "label_key",
+          "group_key"
+        ],
+        "type": "object"
+      },
+      "Context": {
+        "description": "Où un raccourci agit. Un raccourci `global` gêne ceux de tous les contextes.",
+        "oneOf": [
+          {
+            "const": "global",
+            "description": "Toute l'application (menus).",
+            "type": "string"
+          },
+          {
+            "const": "plan",
+            "description": "Vue de dessin (outils).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "actions": {
+        "description": "Outils dans l'ordre du rail, puis entrées de menu.",
+        "items": {
+          "$ref": "#/$defs/Action"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "actions"
+    ],
+    "title": "GetOutput",
+    "type": "object"
+  },
+  "title": "keymap.get"
+}

@@ -91,17 +91,15 @@
             "type": "number"
           },
           "texture": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "texture_scale_mm": {
-            "format": "double",
-            "type": [
-              "number",
-              "null"
-            ]
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TextureInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Texture du matériau (S06.9) ; absente : couleur unie."
           }
         },
         "required": [
@@ -137,6 +135,55 @@
           "author"
         ],
         "type": "object"
+      },
+      "TextureInfo": {
+        "description": "Texture d'un matériau (S06.9/REQ-01).",
+        "properties": {
+          "family": {
+            "description": "Famille de la texture fournie (`tile`, `parquet`, `brick`, `stone`, `render`,\n`concrete`, `wood`, `carpet`).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "license": {
+            "$ref": "#/$defs/MaterialLicense"
+          },
+          "side_mm": {
+            "description": "Côté du motif, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "source": {
+            "$ref": "#/$defs/TextureSource"
+          },
+          "texture_id": {
+            "description": "Identifiant de la texture fournie, ou de la ressource du projet.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "texture_id",
+          "source",
+          "side_mm",
+          "license"
+        ],
+        "type": "object"
+      },
+      "TextureSource": {
+        "description": "D'où vient l'image d'une texture.",
+        "oneOf": [
+          {
+            "const": "builtin",
+            "description": "Bibliothèque fournie (`assets/textures`).",
+            "type": "string"
+          },
+          {
+            "const": "asset",
+            "description": "Ressource du projet (`assets`).",
+            "type": "string"
+          }
+        ]
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",

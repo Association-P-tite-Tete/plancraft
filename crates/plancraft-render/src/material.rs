@@ -20,6 +20,14 @@ pub struct FaceHit {
     pub face: Option<&'static str>,
 }
 
+/// Faces nommées que rend [`face_at`] ou que la vue plan désigne.
+const FACES: [&str; 6] = ["left", "right", "floor", "ceiling", "top", "bottom"];
+
+/// Nom de face connu égal à `name`.
+pub fn face_name(name: &str) -> Option<&'static str> {
+    FACES.into_iter().find(|f| *f == name)
+}
+
 /// Seuil de cosinus entre la normale touchée et celle d'une face nommée.
 const ALIGNED: f64 = 0.7;
 

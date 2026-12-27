@@ -20,6 +20,7 @@ prefs-group-drawing = Drawing
 prefs-group-files = Files
 prefs-language = Interface language
 prefs-mode = Interface mode
+prefs-country = Country of new projects
 prefs-units-length = Length unit for new projects
 prefs-units-area = Area unit for new projects
 prefs-theme = Theme

@@ -87,7 +87,11 @@ fn all_files() -> Vec<String> {
     let mut out = Vec::new();
     walk(&corpus(), &corpus(), &mut out);
     out.retain(|p| {
-        !matches!(p.as_str(), "LICENSES.md" | "expected.json") && !p.starts_with("tools/")
+        // `format/` : témoins du format de projet (S26.4), produits par le projet et déclarés en
+        // bloc dans leur propre section de LICENSES.md.
+        !matches!(p.as_str(), "LICENSES.md" | "expected.json")
+            && !p.starts_with("tools/")
+            && !p.starts_with("format/")
     });
     out.sort();
     out

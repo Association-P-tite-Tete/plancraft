@@ -142,15 +142,14 @@
   .bar { display: flex; gap: 4px; padding: 4px 8px; }
   .bar input { flex: 1 1 auto; min-width: 0; }
   .bar select { flex: 0 1 45%; min-width: 0; }
-  .empty { color: var(--muted); padding: 0 8px; font-size: 12px; }
+  .empty { color: var(--muted); padding: 0 8px; font-size: 0.923rem; }
   .grid {
     list-style: none; margin: 0; padding: 4px 8px; display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 4px;
+    grid-template-columns: repeat(auto-fill, minmax(max(76px, 5.85rem), 1fr)); gap: 4px;
   }
   .grid button {
     width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px;
-    padding: 4px; font-size: 11px; line-height: 1.2;
+    padding: 4px; font-size: 0.846rem; line-height: 1.2;
   }
-  .grid span { overflow: hidden; text-overflow: ellipsis; display: -webkit-box;
-    -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; text-align: center; }
+  .grid span { text-align: center; overflow-wrap: anywhere; }
 </style>

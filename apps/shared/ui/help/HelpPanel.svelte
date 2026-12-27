@@ -95,14 +95,16 @@
 </section>
 
 <style>
-  .help { display: flex; flex-direction: column; gap: 6px; padding: 6px 10px; font-size: 13px; }
+  .help { display: flex; flex-direction: column; gap: 6px; padding: 6px 10px; font-size: 1rem; }
   header { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
   header form { flex: 1 1 120px; }
   header input { width: 100%; }
   article :global(img) { max-width: 100%; height: auto; }
-  article :global(.help-online) { margin-top: 12px; font-size: 12px; }
+  article :global(.help-online) { margin-top: 12px; font-size: 0.923rem; }
+  /* Cible d'au moins 24 px (WCAG 2.2, 2.5.8). */
+  article :global(li > a:only-child) { display: inline-block; min-height: 24px; min-width: 24px; line-height: 24px; }
   .results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   .results button { border: none; background: none; padding: 0; color: var(--accent); font-weight: 600; text-align: left; }
   .results p, .none { margin: 2px 0 0; color: var(--muted); }
-  .error { color: var(--danger, #b00020); }
+  .error { color: var(--warn); }
 </style>

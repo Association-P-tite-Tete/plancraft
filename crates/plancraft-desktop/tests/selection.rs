@@ -221,6 +221,33 @@ fn req04_calque_verrouille_ignore() {
     assert!(selected(&mut d).is_empty());
 }
 
+/// Suppr sur une cote dont le calque est verrouillé : le refus dit pourquoi, comme pour un mur.
+#[test]
+fn supprimer_une_cote_verrouillee() {
+    let _g = gpu();
+    let dir = Dir::new("cote-verrou");
+    let Some((mut d, doc)) = app(&dir, &WALLS) else {
+        return;
+    };
+    let cote = json!({ "doc": doc, "view_id": "plan", "kind": "linear",
+                       "anchors": [{ "point": [0, 0] }, { "point": [1500, 0] }] });
+    let id = d.execute("dimension.create", cote).unwrap()["dimension_id"].clone();
+    let layers = d.execute("layer.list", json!({ "doc": doc })).unwrap();
+    let layers = layers["layers"].as_array().unwrap();
+    let layer = &layers.iter().find(|l| l["name"] == "Cotes").unwrap()["layer_id"];
+    d.execute(
+        "layer.update",
+        json!({ "doc": doc, "layer_id": layer, "locked": true }),
+    )
+    .unwrap();
+    d.execute("selection.set", json!({ "doc": doc, "object_ids": [id] }))
+        .unwrap();
+    assert_eq!(d.key("Delete").unwrap_err().code, "layer_locked");
+    let found = json!({ "doc": doc, "view_id": "plan" });
+    let list = d.execute("dimension.list", found).unwrap();
+    assert_eq!(list["manual"]["dimensions"][0]["id"], id);
+}
+
 #[test]
 fn req05_req09_req12_deplacer_par_la_poignee() {
     let _g = gpu();
@@ -387,9 +414,17 @@ fn req11_menu_contextuel() {
     let labels: Vec<&str> = menu.iter().map(|e| e.label.as_str()).collect();
     assert_eq!(
         labels,
-        ["Dupliquer", "Symétrie", "Réseau", "Supprimer", "Propriétés"]
+        [
+            "Dupliquer",
+            "Symétrie",
+            "Réseau",
+            "Supprimer",
+            "Marquer comme existant",
+            "Marquer comme neuf",
+            "Propriétés"
+        ]
     );
-    assert_eq!(menu[0].shortcut.as_deref(), Some("Ctrl+D"));
+    assert_eq!(menu[0].shortcut.as_deref(), Some("CmdOrCtrl+D"));
     assert!(menu.iter().all(|e| e.enabled));
     assert_eq!(menu[2].children[1].id, "array:3");
     // Symétrie : deux clics donnent l'axe.
@@ -469,4 +504,137 @@ fn req14_suppr_retire_tout_en_une_operation() {
     assert!(near(&walls(&mut d)[0]["start"], [10.0, 0.0], 0.0));
     d.key("r").unwrap();
     assert_eq!(last_op(&mut d).0, "edit.rotate");
+}
+
+/// S24.22 : un objet choisi à un autre niveau (arbre par pièce) n'a pas de poignées sur ce plan.
+#[test]
+fn s24_22_pas_de_poignee_d_un_autre_niveau() {
+    let _g = gpu();
+    let dir = Dir::new("autre-niveau");
+    let Some((mut d, doc)) = app(&dir, &WALLS[..1]) else {
+        return;
+    };
+    let here = d.levels().unwrap()["active"].clone();
+    let up = d
+        .execute(
+            "level.create",
+            json!({ "doc": doc, "name": "Étage", "kind": "storey", "storey_height": 2700, "floor_thickness": 200 }),
+        )
+        .unwrap()["level_id"]
+        .clone();
+    let wall = d
+        .execute(
+            "wall.create",
+            json!({ "doc": doc, "level_id": up, "points": WALLS[1], "thickness": 200 }),
+        )
+        .unwrap()["wall_ids"][0]
+        .clone();
+    d.set_level(serde_json::from_value(here).unwrap()).unwrap();
+    d.execute("selection.set", json!({ "doc": doc, "object_ids": [wall] }))
+        .unwrap();
+    assert!(d.selection_handles().is_empty());
+    d.set_level(serde_json::from_value(up).unwrap()).unwrap();
+    assert!(!d.selection_handles().is_empty());
+}
+
+/// #648 : le surlignage d'un mur reste sur le mur ; les cotes automatiques qui le mesurent, avec
+/// leurs lignes d'attache, n'en font pas partie.
+#[test]
+fn surlignage_limite_au_mur_choisi() {
+    let _g = gpu();
+    let dir = Dir::new("surlignage");
+    let env = Arc::new(SystemEnv::with_data_dir(dir.0.join("donnees")));
+    let mut d = Desktop::with_adapter(env, "fr", Adapter::Software);
+    d.resize(800, 600);
+    d.open(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/samples/maison-de-ville.plancraft"
+    ))
+    .unwrap();
+    if d.frame().is_err() {
+        return;
+    }
+    let walls: Vec<_> = {
+        let level = d.levels().unwrap()["active"].clone();
+        let ws = d.shared_workspace();
+        let ws = ws.lock().unwrap();
+        let p = &ws.doc(d.doc().unwrap()).unwrap().project;
+        let l = p.levels.iter().find(|l| json!(l.id) == level).unwrap();
+        l.walls
+            .iter()
+            .map(|w| (w.id, w.start, w.end, w.thickness))
+            .collect()
+    };
+    // Un repère d'altitude, dessiné comme une cote, se surligne quand il est choisi.
+    let input = json!({ "doc": d.doc().unwrap(), "view_id": "plan", "point": [1000, 1000] });
+    let out = d.execute("level_mark.create", input).unwrap();
+    let mark = serde_json::from_value(out["mark_id"].clone()).unwrap();
+    let mut renderer = plancraft_render::PlanRenderer::new(Adapter::Software).unwrap();
+    let ws = d.shared_workspace();
+    let frame = plancraft_render::interactive::plan_frame(
+        &mut renderer,
+        &ws.lock().unwrap(),
+        d.doc().unwrap(),
+        "plan",
+        [800, 600],
+    )
+    .unwrap();
+    assert!(!frame.outlines(&[mark]).is_empty(), "repère choisi");
+    for (id, a, b, t) in walls {
+        let lines = frame.outlines(&[id]);
+        assert!(!lines.is_empty(), "{id}");
+        // Un raccord d'angle peut dépasser du bout du mur, d'une épaisseur de mur voisin.
+        let m = 2.0 * t.max(300.0);
+        for [x, y] in lines.into_iter().flatten() {
+            assert!(
+                x >= a[0].min(b[0]) - m && x <= a[0].max(b[0]) + m,
+                "{id} : x {x}"
+            );
+            assert!(
+                y >= a[1].min(b[1]) - m && y <= a[1].max(b[1]) + m,
+                "{id} : y {y}"
+            );
+        }
+    }
+}
+
+/// #713 : une pièce ouverte se supprime par le menu et la touche Suppr ; fermée, non. Un clic droit
+/// sur elle ne remplace pas un ensemble choisi.
+#[test]
+fn supprimer_une_piece_ouverte() {
+    let _g = gpu();
+    let dir = Dir::new("piece-ouverte");
+    let square = [
+        [[0.0, 0.0], [4000.0, 0.0]],
+        [[4000.0, 0.0], [4000.0, 3000.0]],
+        [[4000.0, 3000.0], [0.0, 3000.0]],
+        [[0.0, 3000.0], [0.0, 0.0]],
+    ];
+    let Some((mut d, doc)) = app(&dir, &square) else {
+        return;
+    };
+    let ids = wall_ids(&mut d);
+    let rooms = |d: &mut Desktop| {
+        let out = d.execute("room.list", json!({ "doc": doc })).unwrap();
+        out["rooms"].as_array().unwrap().len()
+    };
+    let inside = px(&d, [1200.0, 800.0]);
+    let delete = |menu: &[plancraft_desktop::selection::MenuEntry]| {
+        menu.iter().find(|e| e.id == "delete").map(|e| e.enabled)
+    };
+    assert_eq!(rooms(&mut d), 1);
+    assert_eq!(delete(&d.context_menu(inside).unwrap()), Some(false));
+    select(&mut d, &ids[..1]);
+    d.key("Delete").unwrap();
+    d.frame().unwrap();
+    let inside = px(&d, [1200.0, 800.0]);
+    select(&mut d, &ids[1..3]);
+    d.context_menu(inside).unwrap();
+    assert_eq!(selected(&mut d), ids[1..3]);
+    select(&mut d, &[]);
+    assert_eq!(delete(&d.context_menu(inside).unwrap()), Some(true));
+    d.key("Delete").unwrap();
+    assert_eq!((rooms(&mut d), walls(&mut d).len()), (0, 3));
+    d.undo().unwrap();
+    assert_eq!(rooms(&mut d), 1);
 }

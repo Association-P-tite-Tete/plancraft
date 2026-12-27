@@ -268,6 +268,8 @@ fn aller_retour_par_proprietes() {
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
                 roofs: Vec::new(),
+                railings: Vec::new(),
+                roof_attachments: Vec::new(),
                 sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
@@ -275,6 +277,7 @@ fn aller_retour_par_proprietes() {
                 wall_finish_zones: Vec::new(),
                 drop_ceilings: Vec::new(),
                 boxings: Vec::new(),
+                hvac: Vec::new(),
             });
         }
         let opened =
@@ -308,6 +311,8 @@ fn req13_cache_par_contenu() {
             pipes: Vec::new(),
             cabinets: Vec::new(),
             roofs: Vec::new(),
+            railings: Vec::new(),
+            roof_attachments: Vec::new(),
             sketch_blocks: Vec::new(),
             worktops: Vec::new(),
             appliances: Vec::new(),
@@ -315,6 +320,7 @@ fn req13_cache_par_contenu() {
             wall_finish_zones: Vec::new(),
             drop_ceilings: Vec::new(),
             boxings: Vec::new(),
+            hvac: Vec::new(),
         });
     }
     // Résultat dérivé fictif par niveau (en attendant les maillages des murs).

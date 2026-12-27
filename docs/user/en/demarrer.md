@@ -20,8 +20,12 @@ or an AI assistant.
 
 ## Find your way
 
-- The toolbar at the top holds the drawing tools; **{{t:tool-select}}** goes back to selection.
-- The view in the middle shows the current level; **{{t:menu-view-fit}}** frames the whole plan.
+- The left column sorts the tools by trade: click a trade, then a tool in the list beside it.
+  **{{t:tool-select}}**, in the dark bar below the view, goes back to selection.
+- A tool with a shortcut shows its letter in the palette: type it in the view to pick the tool.
+  A letter typed while drawing or entering a value does not change the tool.
+- The view in the middle shows the current level; **{{t:menu-view-fit}}**, above it on the right,
+  frames the whole plan.
 - The right panel shows the properties of the selected object and the log.
 - Every action can be undone with **{{t:menu-edit-undo}}** (Ctrl+Z), including the assistant's
   (`history.undo`).
@@ -36,9 +40,20 @@ or an AI assistant.
 - Ctrl+C, Ctrl+V and Ctrl+D copy, paste and duplicate; Delete removes (`edit.delete`).
 - Right-click opens the selection menu: duplicate, mirror, array, delete, properties.
 
+## Use the keyboard only
+
+- F6 moves to the next area of the window (tools, view, command bar, panels), Shift+F6 to the
+  previous one; Tab goes from button to button.
+- In the view, the arrow keys move a marker on the grid (ten times finer with Shift), Space
+  clicks, Enter finishes the drawing. Escape drops it, except for a wall or a
+  partition: the segments already placed are kept.
+- The **{{t:panel-outline-name}}** panel arranges the objects in a tree: arrow keys to browse
+  and expand, Enter to select, Shift+Enter to add to the selection, M to hide.
+
 ## Set up the application
 
 Ctrl+, opens the preferences: language, units of new projects, theme, automatic backup. Simple
 mode hides advanced settings (`mode.set`).
 
-Next pages: [walls](murs.md), then [openings](ouvertures.md).
+Next page: [your first plan](premierplan.md), step by step. See also: [walls](murs.md),
+[shortcuts](raccourcis.md), [browser or desktop](versions.md).

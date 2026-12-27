@@ -1,5 +1,5 @@
 //! Bordereau de prix unitaires (S17.4) : `pricebook.set`, `pricebook.import`, `pricebook.list`,
-//! `pricebook.restore`.
+//! `pricebook.restore` ; `pricebook.freeze` fige en une opération les prix utilisés (S24.12).
 //!
 //! Deux bordereaux : la bibliothèque de l'utilisateur, dans le stockage de l'application
 //! ([`USER_PRICES_KEY`], hors du fichier projet, REQ-02), et la copie datée du projet
@@ -13,6 +13,7 @@
 use plancraft_model::{Price, PriceUnit};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::project::Workspace;
 use crate::template::present;
@@ -206,6 +207,9 @@ pub struct SetInput {
     )]
     #[schemars(with = "Option<String>")]
     pub kind: Option<Option<String>>,
+    /// Date de copie imposée, `AAAA-MM-JJ` (rejeu) ; par défaut aujourd'hui.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copied_on: Option<String>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -213,6 +217,30 @@ pub struct SetOutput {
     pub code: String,
     /// Prix enregistré.
     pub price: Price,
+}
+
+/// Jour de copie dans un projet : celui du rejeu, sinon aujourd'hui.
+fn copy_day(ws: &Workspace, given: Option<&str>, name: &str) -> Result<String, CommandError> {
+    let Some(day) = given else {
+        return Ok(ws.now().0[..10].to_owned());
+    };
+    let digits = |c: &u8, i: usize| match i {
+        4 | 7 => *c == b'-',
+        _ => c.is_ascii_digit(),
+    };
+    if day.len() != 10 || !day.bytes().enumerate().all(|(i, c)| digits(&c, i)) {
+        return Err(crate::wall::invalid(name, "/copied_on"));
+    }
+    Ok(day.to_owned())
+}
+
+/// Entrée notée dans l'historique : rétablir garde la date de copie.
+fn with_day(input: &Value, day: Option<&str>) -> Value {
+    let mut v = input.clone();
+    if let Some(day) = day {
+        v["copied_on"] = day.into();
+    }
+    v
 }
 
 pub struct PricebookSet;
@@ -232,7 +260,7 @@ impl Mutation<Workspace> for PricebookSet {
     fn run(&self, input: SetInput, ws: &mut Workspace) -> Result<Done<SetOutput>, CommandError> {
         let mut prices = read(ws, input.scope, input.doc.as_deref(), Self::NAME)?;
         let code = input.code.trim().to_owned();
-        let today = ws.now().0[..10].to_owned();
+        let today = copy_day(ws, input.copied_on.as_deref(), Self::NAME)?;
         let existing = prices.iter().position(|p| p.code == code);
         // Base : le prix du bordereau, sinon (portée projet) celui de la bibliothèque.
         let base = match existing {
@@ -307,6 +335,10 @@ impl Mutation<Workspace> for PricebookSet {
             inverse,
         })
     }
+
+    fn recorded_input(&self, input: &Value, output: &SetOutput) -> Value {
+        with_day(input, output.price.copied_on.as_deref())
+    }
 }
 
 // --- pricebook.import ------------------------------------------------------------------------
@@ -324,6 +356,9 @@ pub struct ImportInput {
     /// Texte CSV, à la place de `path`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content: Option<String>,
+    /// Date de copie imposée, `AAAA-MM-JJ` (rejeu) ; par défaut aujourd'hui.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copied_on: Option<String>,
 }
 
 /// Ligne refusée d'un import (REQ-09).
@@ -341,6 +376,14 @@ pub struct ImportOutput {
     pub created: usize,
     pub updated: usize,
     pub rejected: Vec<Rejected>,
+    /// Date de copie, gardée pour le rejeu.
+    #[serde(skip)]
+    #[schemars(skip)]
+    copied_on: Option<String>,
+    /// Texte lu, gardé pour le rejeu.
+    #[serde(skip)]
+    #[schemars(skip)]
+    text: String,
 }
 
 fn invalid_csv(detail: &str) -> CommandError {
@@ -555,7 +598,7 @@ impl Mutation<Workspace> for PricebookImport {
         };
         let mut prices = read(ws, input.scope, input.doc.as_deref(), Self::NAME)?;
         let (read_prices, rejected) = parse_csv(ws, &text)?;
-        let today = ws.now().0[..10].to_owned();
+        let today = copy_day(ws, input.copied_on.as_deref(), Self::NAME)?;
         let (mut created, mut updated) = (0, 0);
         for mut p in read_prices {
             if input.scope == Scope::Project {
@@ -578,9 +621,21 @@ impl Mutation<Workspace> for PricebookImport {
                 created,
                 updated,
                 rejected,
+                copied_on: (input.scope == Scope::Project).then_some(today),
+                text,
             },
             inverse,
         })
+    }
+
+    /// Rejeu sans relire le fichier : son texte est noté à la place de son chemin.
+    fn recorded_input(&self, input: &Value, output: &ImportOutput) -> Value {
+        let mut v = with_day(input, output.copied_on.as_deref());
+        if let Some(o) = v.as_object_mut() {
+            o.remove("path");
+            o.insert("content".into(), output.text.clone().into());
+        }
+        v
     }
 }
 
@@ -669,6 +724,127 @@ impl Mutation<Workspace> for PricebookRestore {
 }
 
 /// Prix d'un bordereau par code.
+// --- pricebook.freeze ------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FreezeInput {
+    /// Document visé.
+    pub doc: String,
+    /// Codes à figer ; absents : tous les codes des lignes de `estimate.build`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub codes: Option<Vec<String>>,
+    /// Réservé à l'historique : prix déjà copiés, rejoués sans relire la bibliothèque.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved: Option<Vec<Price>>,
+}
+
+/// Prix copié dans le projet.
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct Frozen {
+    pub code: String,
+    pub unit_price_cents: i64,
+    /// Date de copie (`AAAA-MM-JJ`).
+    pub copied_on: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct FreezeOutput {
+    pub frozen: Vec<Frozen>,
+    /// Codes sans prix dans la bibliothèque de l'utilisateur, laissés tels quels.
+    pub skipped: Vec<String>,
+    #[serde(skip)]
+    #[schemars(skip)]
+    resolved: Vec<Price>,
+}
+
+/// Fige les prix (S24.12/REQ-07, REQ-08, REQ-10) : copie dans le projet, datés du jour, les prix
+/// de la bibliothèque de l'utilisateur des codes utilisés par l'estimation, en une seule
+/// opération annulable. Les prix ne se figent que sur demande (décision du 2026-12-14).
+pub struct PricebookFreeze;
+impl CommandInfo for PricebookFreeze {
+    type Input = FreezeInput;
+    type Output = FreezeOutput;
+    const NAME: &'static str = "pricebook.freeze";
+    const SUMMARY_KEY: &'static str = "pricebook-freeze-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "nothing_to_freeze", "io_error"];
+}
+impl Mutation<Workspace> for PricebookFreeze {
+    fn run(
+        &self,
+        input: FreezeInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<FreezeOutput>, CommandError> {
+        let mut prices = ws.doc(&input.doc)?.project.prices.clone();
+        let replayed = input.resolved.is_some();
+        let library = input.resolved.unwrap_or_else(|| user_prices(ws));
+        let codes: Vec<String> = match input.codes {
+            _ if replayed => library.iter().map(|p| p.code.clone()).collect(),
+            Some(codes) => codes.iter().map(|c| c.trim().to_owned()).collect(),
+            None => {
+                let built = crate::estimate::EstimateBuild.run(
+                    crate::estimate::BuildInput {
+                        doc: input.doc.clone(),
+                        margin_pct: None,
+                        overrides: Vec::new(),
+                        group_by: Vec::new(),
+                    },
+                    ws,
+                )?;
+                built.lines.into_iter().filter_map(|l| l.code).collect()
+            }
+        };
+        let mut seen = std::collections::BTreeSet::new();
+        let today = ws.now().0[..10].to_owned();
+        let mut frozen = Vec::new();
+        let mut resolved = Vec::new();
+        let mut skipped = Vec::new();
+        for code in codes {
+            if !seen.insert(code.clone()) {
+                continue;
+            }
+            let Some(user) = by_code(&library, &code) else {
+                skipped.push(code);
+                continue;
+            };
+            let mut price = user.clone();
+            let copied_on = match price.copied_on.take() {
+                Some(day) if replayed => day,
+                _ => today.clone(),
+            };
+            price.copied_on = Some(copied_on.clone());
+            frozen.push(Frozen {
+                code: code.clone(),
+                unit_price_cents: price.unit_price_cents,
+                copied_on,
+            });
+            resolved.push(price.clone());
+            match prices.iter().position(|p| p.code == code) {
+                Some(i) => prices[i] = price,
+                None => prices.push(price),
+            }
+        }
+        if frozen.is_empty() {
+            return Err(CommandError::new("nothing_to_freeze").param("skipped", skipped.join(", ")));
+        }
+        let inverse = write(ws, Scope::Project, Some(input.doc), prices)?;
+        Ok(Done {
+            output: FreezeOutput {
+                frozen,
+                skipped,
+                resolved,
+            },
+            inverse,
+        })
+    }
+
+    fn recorded_input(&self, input: &Value, output: &FreezeOutput) -> Value {
+        let mut v = input.clone();
+        v["resolved"] = serde_json::to_value(&output.resolved).unwrap_or(Value::Null);
+        v
+    }
+}
+
 pub fn by_code<'a>(prices: &'a [Price], code: &str) -> Option<&'a Price> {
     prices.iter().find(|p| p.code == code)
 }
@@ -677,5 +853,6 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(PricebookSet)?;
     reg.register_mutation(PricebookImport)?;
     reg.register_query(PricebookList)?;
-    reg.register_mutation(PricebookRestore)
+    reg.register_mutation(PricebookRestore)?;
+    reg.register_mutation(PricebookFreeze)
 }

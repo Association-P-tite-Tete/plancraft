@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Règle l'assistant intégré : fournisseur, modèle et clé d'API, rangée dans le trousseau du système.",
+  "errors": [
+    "command_not_found",
+    "invalid_input",
+    "keychain_unavailable",
+    "storage_failed"
+  ],
+  "input": {
+    "$defs": {
+      "ProviderId": {
+        "description": "Fournisseur livré.",
+        "oneOf": [
+          {
+            "const": "anthropic",
+            "description": "Anthropic (modèles Claude), avec la clé d'API de l'utilisateur.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Entrée de `assistant.configure`. Sans `Debug` : elle porte la clé.",
+    "properties": {
+      "api_key": {
+        "description": "Clé d'API de l'utilisateur, rangée au trousseau du système. Absente : la clé déjà rangée\nest gardée ; vide : elle est retirée du trousseau.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "model": {
+        "description": "Modèle du fournisseur ; `auto` (défaut) : le plus récent de sa gamme conseillée.",
+        "minLength": 1,
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "provider": {
+        "$ref": "#/$defs/ProviderId",
+        "description": "Fournisseur du modèle.",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "provider"
+    ],
+    "title": "ConfigureInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "configured": {
+        "description": "Une clé est rangée au trousseau : `assistant.ask` peut servir.",
+        "type": "boolean"
+      },
+      "model": {
+        "type": "string"
+      },
+      "provider": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "provider",
+      "model",
+      "configured"
+    ],
+    "title": "ConfigureOutput",
+    "type": "object"
+  },
+  "title": "assistant.configure"
+}

@@ -37,6 +37,14 @@
         ],
         "x-plancraft-mode": "simple"
       },
+      "copied_on": {
+        "description": "Date de copie imposée, `AAAA-MM-JJ` (rejeu) ; par défaut aujourd'hui.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "doc": {
         "description": "Document visé, requis en portée `project`.",
         "type": [

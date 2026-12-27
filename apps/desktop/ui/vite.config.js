@@ -10,5 +10,5 @@ export default defineConfig({
   build: { outDir: "dist", emptyOutDir: true, target: "es2022" },
   server: { fs: { allow: ["..", "../../shared", "../../../assets", "../../../design"] } },
   resolve: process.env.VITEST ? { conditions: ["browser"] } : undefined,
-  test: { environment: "jsdom", include: ["src/**/*.test.js"], setupFiles: ["src/test-setup.js"] },
+  test: { environment: "jsdom", include: ["src/**/*.test.js"], setupFiles: ["src/test-setup.js"], css: { include: [/Preferences/, /VariantCompare/] } },
 });

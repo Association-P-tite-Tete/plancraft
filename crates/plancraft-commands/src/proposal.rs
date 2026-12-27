@@ -47,11 +47,28 @@ fn empty_object() -> Value {
     json!({})
 }
 
+/// D'où vient une proposition (S14.13/REQ-12).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ProposalSource {
+    /// Interface ou ligne de commande.
+    User,
+    /// Agent externe, par le serveur MCP.
+    Agent,
+    /// Assistant intégré (`assistant.ask`).
+    Assistant,
+}
+
 /// Proposition en attente : étapes enregistrées, projet de départ et projet proposé.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Proposal {
     pub id: String,
     pub title: String,
+    /// Origine : une proposition d'un agent ou de l'assistant garde l'origine `mcp` dans
+    /// l'historique, même appliquée par un clic de l'utilisateur (S14.13/REQ-04).
+    pub source: ProposalSource,
+    /// Demande de l'utilisateur à l'assistant intégré.
+    pub request: Option<String>,
     /// Étapes telles qu'enregistrées (identifiants générés compris), à rejouer à l'application.
     pub steps: Vec<ProposalStep>,
     /// Projet au moment de la création : sert à voir s'il a changé depuis (REQ-08).
@@ -165,7 +182,10 @@ pub fn proposed_workspace(
     Ok(out)
 }
 
-fn parse<T: serde::de::DeserializeOwned>(name: &str, input: Value) -> Result<T, CommandError> {
+pub(crate) fn parse<T: serde::de::DeserializeOwned>(
+    name: &str,
+    input: Value,
+) -> Result<T, CommandError> {
     // L'entrée a déjà été validée par le schéma.
     serde_json::from_value(input).map_err(|e| {
         CommandError::new(crate::codes::INVALID_INPUT)
@@ -176,7 +196,7 @@ fn parse<T: serde::de::DeserializeOwned>(name: &str, input: Value) -> Result<T, 
 }
 
 /// Entrée visant `doc` : champ `doc` remplacé, ou ajouté s'il manque.
-fn aimed(input: &Value, doc: &str) -> Value {
+pub(crate) fn aimed(input: &Value, doc: &str) -> Value {
     let mut v = input.clone();
     if let Some(obj) = v.as_object_mut() {
         obj.insert("doc".into(), Value::String(doc.to_owned()));
@@ -230,6 +250,7 @@ fn create(
     reg: &Registry<Workspace>,
     input: Value,
     ws: &mut Workspace,
+    origin: Option<Origin>,
 ) -> Result<Value, CommandError> {
     let CreateInput { doc, title, steps } = parse(ProposalCreate::NAME, input)?;
     let original = ws.doc(&doc)?;
@@ -272,6 +293,11 @@ fn create(
     let proposal = Proposal {
         id: id.clone(),
         title,
+        source: match origin {
+            Some(Origin::Mcp) => ProposalSource::Agent,
+            Some(Origin::Ui | Origin::Cli) | None => ProposalSource::User,
+        },
+        request: None,
         steps: recorded,
         base,
         project: copy.project,
@@ -281,6 +307,67 @@ fn create(
         .proposals
         .insert(id.clone(), Arc::new(proposal));
     Ok(json!({ "proposal_id": id, "results": results }))
+}
+
+/// Note l'origine d'une proposition et la demande qui l'a produite (S14.13).
+pub fn credit(
+    ws: &mut Workspace,
+    doc: &str,
+    id: &str,
+    source: ProposalSource,
+    request: Option<String>,
+) -> Result<(), CommandError> {
+    let p = ws
+        .doc_mut(doc)?
+        .proposals
+        .get_mut(id)
+        .ok_or_else(|| proposal_not_found(id))?;
+    let p = Arc::make_mut(p);
+    p.source = source;
+    p.request = request;
+    Ok(())
+}
+
+/// Recrée la proposition `id` avec les étapes `steps` (paramètre modifié dans l'interface,
+/// S14.13/REQ-05) par `proposal.create`, sur le projet courant ; titre et origine gardés. Rend
+/// le nouvel identifiant ; une étape refusée laisse la proposition d'avant.
+pub fn recreate(
+    reg: &Registry<Workspace>,
+    ws: &mut Workspace,
+    doc: &str,
+    id: &str,
+    steps: Vec<ProposalStep>,
+) -> Result<String, CommandError> {
+    let old = proposal(ws, doc, id)?.clone();
+    let out = reg.execute(
+        ProposalCreate::NAME,
+        json!({"doc": doc, "title": old.title, "steps": steps}),
+        ws,
+    )?;
+    let new = out.output["proposal_id"]
+        .as_str()
+        .expect("proposal.create rend proposal_id")
+        .to_owned();
+    credit(ws, doc, &new, old.source, old.request.clone())?;
+    ws.doc_mut(doc)?.proposals.remove(id);
+    Ok(new)
+}
+
+/// Objets que la proposition touche ou cite et que le projet a changés ou perdus depuis sa
+/// création (S14.13/REQ-09).
+pub fn conflicting(p: &Proposal, current: &Project) -> BTreeSet<ProjectId> {
+    fn cited(v: &Value, out: &mut BTreeSet<ProjectId>) {
+        match v {
+            Value::String(s) => out.extend(s.parse::<ProjectId>()),
+            Value::Array(a) => a.iter().for_each(|x| cited(x, out)),
+            Value::Object(m) => m.values().for_each(|x| cited(x, out)),
+            _ => {}
+        }
+    }
+    let mut theirs = diff(&p.base, &p.project).ids();
+    p.steps.iter().for_each(|s| cited(&s.input, &mut theirs));
+    let mine = diff(&p.base, current).ids();
+    theirs.intersection(&mine).copied().collect()
 }
 
 // --- proposal.apply --------------------------------------------------------------------------
@@ -376,6 +463,10 @@ fn apply(
         // Refus (REQ-06) : rien ne change, la proposition reste pour être modifiée.
         return Err(CommandError::new(crate::confirm::DECLINED).param("point", APPLY_POINT.id));
     }
+    let origin = origin.map(|o| match p.source {
+        ProposalSource::Agent | ProposalSource::Assistant => Origin::Mcp,
+        ProposalSource::User => o,
+    });
     let current = ws.doc(&doc)?.project.clone();
     // Projet changé depuis la création (REQ-08) : objets touchés des deux côtés.
     let conflicts: Vec<Conflict> = if current == p.base {
@@ -464,7 +555,7 @@ impl Session<Workspace> for ProposalDiscard {
 }
 
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
-    reg.register_meta::<ProposalCreate>(Kind::Session, create)?;
+    reg.register_meta_from::<ProposalCreate>(Kind::Session, create)?;
     reg.register_meta_from::<ProposalApply>(Kind::Session, apply)?;
     reg.register_session(ProposalDiscard)
 }

@@ -60,7 +60,7 @@
         "type": "string"
       },
       "warnings": {
-        "description": "Avertissements : une entrée `asset_missing` par ressource absente (S01.2/REQ-08).",
+        "description": "Avertissements : une entrée `asset_missing` par ressource absente (S01.2/REQ-08), `poses_off_face`\nsi des éléments adossés à un mur ne sont pas sur sa face finie (`lining.check`).",
         "items": {
           "$ref": "#/$defs/Warning"
         },

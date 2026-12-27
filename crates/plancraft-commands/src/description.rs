@@ -23,13 +23,14 @@ use crate::project::Workspace;
 use crate::{CommandError, CommandInfo, Done, Mutation, Query, Registry};
 
 /// Catégories d'objets décrites comme équipements, dans l'ordre du texte.
-const EQUIPMENT: [&str; 6] = [
+const EQUIPMENT: [&str; 7] = [
     "plumbing",
     "furniture",
     "cabinet",
     "worktop",
     "appliance",
     "electrical",
+    "hvac",
 ];
 
 fn tr(lang: &str, key: &str, args: Value) -> String {
@@ -50,7 +51,8 @@ fn fingerprint(s: &str) -> String {
     format!("{h:016x}")
 }
 
-fn material_name(p: &Project, id: &str) -> String {
+/// Nom affiché du matériau `id`, sinon l'identifiant.
+pub fn material_name(p: &Project, id: &str) -> String {
     crate::material::all(p)
         .into_iter()
         .find(|m| m.material_id == id)

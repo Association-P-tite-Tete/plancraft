@@ -1,6 +1,6 @@
 //! Vue plan : état d'affichage, caméra 2D et styles (S06.1).
 //!
-//! `view.plan.set` (modifiante, annulable), `view.zoom`, `view.pan`, `view.fit` (session : état
+//! `view.plan.set` (modifiante, annulable), `view.show_level`, `view.zoom`, `view.pan`, `view.fit` (session : état
 //! d'affichage, hors historique) et `view.get` (lecture). Le rendu lui-même est dans
 //! `plancraft-render`, qui lit cet état sans le modifier.
 //!
@@ -30,6 +30,8 @@ pub const DEFAULT_VIEW: &str = "plan";
 pub const DEFAULT_CUT_HEIGHT: f64 = 1000.0;
 /// Étendue cadrée quand le niveau ne contient aucun objet : 10 m × 10 m autour de l'origine.
 pub const EMPTY_EXTENT: BBox = [-1000.0, -1000.0, 9000.0, 9000.0];
+/// Abords cadrés autour d'un repère de désordre par `view.fit`, en mm de chaque côté.
+const DEFECT_SURROUND: f64 = 2000.0;
 /// Marge laissée autour des objets par `view.fit`, en fraction de la fenêtre.
 const FIT_MARGIN: f64 = 0.05;
 
@@ -64,6 +66,12 @@ pub struct PlanView {
     /// Phase montrée (E16), reprise d'une vue enregistrée (S06.6) ; absente : tous les objets.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phase: Option<ViewPhase>,
+    /// Plan de toiture (S24.23) : tous les toits vus de dessus, à la place d'un niveau.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub roof_plan: bool,
+    /// Centre et zoom du niveau quitté pour le plan de toiture (S24.23/REQ-07).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level_frame: Option<([f64; 2], f64)>,
 }
 
 /// Choix du niveau fantôme (S01.8).
@@ -98,11 +106,56 @@ impl Default for PlanView {
             ghost: None,
             hidden_layers: Vec::new(),
             phase: None,
+            roof_plan: false,
+            level_frame: None,
         }
     }
 }
 
+/// Niveau qui porte le toit le plus haut (S24.23) : celui dont dépend un plan de toiture.
+pub fn covered_level(p: &Project) -> Option<ProjectId> {
+    p.levels
+        .iter()
+        .filter(|l| !l.roofs.is_empty())
+        .max_by(|a, b| a.top().total_cmp(&b.top()))
+        .map(|l| l.id)
+}
+
+/// Emprise de tous les toits vus de dessus, débords compris (S24.23).
+fn roofs_extent(p: &Project) -> Option<BBox> {
+    let outlines: Vec<Vec<[f64; 2]>> = p
+        .levels
+        .iter()
+        .flat_map(|l| plancraft_geom::roof::level_roofs(p, l))
+        .map(|g| g.eave_outline())
+        .collect();
+    plancraft_geom::bbox(outlines.iter().flatten())
+}
+
 impl PlanView {
+    /// Le plan de toiture est affiché : choisi, et le projet a encore un toit.
+    pub fn shows_roofs(&self, p: &Project) -> bool {
+        self.roof_plan && covered_level(p).is_some()
+    }
+
+    /// Passe au plan de toiture, cadré sur les toits, ou revient au niveau et à son cadrage
+    /// (S24.23/REQ-07).
+    pub(crate) fn set_roof_plan(&mut self, on: bool, p: &Project) {
+        if on == self.roof_plan {
+            return;
+        }
+        self.roof_plan = on;
+        if on {
+            self.level_frame = Some((self.center, self.zoom));
+            if let Some(b) = roofs_extent(p) {
+                self.fit(b);
+            }
+        } else if let Some((center, zoom)) = self.level_frame.take() {
+            self.center = center;
+            self.zoom = zoom;
+        }
+    }
+
     /// Pixels d'écran par millimètre du projet.
     pub fn px_per_mm(&self) -> f64 {
         self.zoom * PX_PER_MM / f64::from(self.scale)
@@ -162,6 +215,9 @@ impl PlanView {
     /// Niveau fantôme effectif (REQ-01, REQ-02) : le niveau choisi s'il existe et diffère du
     /// niveau actif, sinon le voisin demandé (immédiatement inférieur ou supérieur).
     pub fn ghost_level(&self, p: &Project) -> Option<ProjectId> {
+        if self.shows_roofs(p) {
+            return None;
+        }
         let active = self.active_level(p)?;
         let elevation = p.levels.iter().find(|l| l.id == active)?.elevation;
         match self.ghost? {
@@ -182,6 +238,11 @@ impl PlanView {
     }
 
     pub fn active_level(&self, p: &Project) -> Option<ProjectId> {
+        if self.roof_plan {
+            if let Some(id) = covered_level(p) {
+                return Some(id);
+            }
+        }
         if let Some(id) = self
             .level_id
             .filter(|id| p.levels.iter().any(|l| l.id == *id))
@@ -262,17 +323,77 @@ pub fn level_extent(p: &Project, level: ProjectId) -> Option<BBox> {
     plancraft_geom::bbox(rects.iter().flatten())
 }
 
-/// Emprise des objets désignés, ou l'identifiant du premier objet introuvable.
+/// Emprise de la parcelle, en mm (S24.15).
+fn parcel_extent(p: &Project) -> Option<BBox> {
+    plancraft_geom::bbox(p.site.parcel.iter().flat_map(|s| &s.polygon))
+}
+
+/// Place en plan d'un objet du rapport thermique qui n'est ni un mur ni une pièce.
+fn energy_extent(p: &Project, id: ProjectId) -> Option<Vec<[f64; 2]>> {
+    let around = |[x, y]: [f64; 2]| {
+        let r = DEFECT_SURROUND;
+        vec![[x - r, y - r], [x + r, y + r]]
+    };
+    for l in &p.levels {
+        for w in &l.walls {
+            if let Some(o) = w.openings.iter().find(|o| o.id == id) {
+                let [a, b] = o.span();
+                let t = (a + b) / 2.0 / w.length().max(1.0);
+                let at = |i: usize| w.start[i] + (w.end[i] - w.start[i]) * t;
+                return Some(around([at(0), at(1)]));
+            }
+        }
+        if let Some(s) = l.slabs.iter().find(|s| s.id == id) {
+            return s.polygon.first().cloned();
+        }
+        if let Some(w) = l.roofs.iter().flat_map(|r| &r.windows).find(|w| w.id == id) {
+            return Some(around(w.position));
+        }
+        if l.roofs.iter().any(|r| r.id == id) {
+            let all = plancraft_geom::roof::level_roofs(p, l);
+            return all
+                .iter()
+                .find(|g| g.roof_id == id)
+                .map(|g| g.eave_outline());
+        }
+    }
+    None
+}
+
+/// Emprise des objets désignés (murs, ouvertures, dalles, toitures, fenêtres de toit, pièces,
+/// parcelle), ou l'identifiant du premier objet introuvable.
 pub fn objects_extent(p: &Project, ids: &[ProjectId]) -> Result<Option<BBox>, ProjectId> {
     let mut rects = Vec::new();
     for id in ids {
-        let w = p
+        if let Some(w) = p.levels.iter().flat_map(|l| &l.walls).find(|w| w.id == *id) {
+            rects.push(plancraft_geom::wall_rectangle_typed(w, &p.wall_types));
+            continue;
+        }
+        // Repère de désordre (S24.19/REQ-10) : ses abords.
+        if let Some(d) = p.defects.iter().find(|d| d.id == *id) {
+            let [x, y] = d.position;
+            let r = DEFECT_SURROUND;
+            rects.push(vec![[x - r, y - r], [x + r, y + r]]);
+            continue;
+        }
+        if let Some(s) = p.site.parcel.iter().find(|s| s.id == *id) {
+            rects.push(s.polygon.clone());
+            continue;
+        }
+        // Lignes du panneau Énergie (S24.20/REQ-11) : abords d'une ouverture ou d'une fenêtre de
+        // toit, contour d'une dalle ou d'une toiture.
+        if let Some(ring) = energy_extent(p, *id) {
+            rects.push(ring);
+            continue;
+        }
+        // Pièce (S24.7/REQ-03) : son contour extérieur.
+        let r = p
             .levels
             .iter()
-            .flat_map(|l| &l.walls)
-            .find(|w| w.id == *id)
+            .flat_map(|l| &l.rooms)
+            .find(|r| r.id == *id)
             .ok_or(*id)?;
-        rects.push(plancraft_geom::wall_rectangle_typed(w, &p.wall_types));
+        rects.push(r.polygon.first().cloned().unwrap_or_default());
     }
     Ok(plancraft_geom::bbox(rects.iter().flatten()))
 }
@@ -385,9 +506,9 @@ const CIRCUIT_BLUE: [u8; 4] = [20, 70, 170, 255];
 const TEMPORARY_BLUE: [u8; 4] = [0, 122, 204, 255];
 /// Réseaux de plomberie (S09.2/REQ-09) : eau froide en bleu continu, eau chaude en rouge
 /// tireté, évacuation en brun épais.
-const PIPE_COLD: [u8; 4] = [0, 90, 200, 255];
-const PIPE_HOT: [u8; 4] = [200, 30, 30, 255];
-const PIPE_WASTE: [u8; 4] = [120, 80, 40, 255];
+pub const PIPE_COLD: [u8; 4] = [0, 90, 200, 255];
+pub const PIPE_HOT: [u8; 4] = [200, 30, 30, 255];
+pub const PIPE_WASTE: [u8; 4] = [120, 80, 40, 255];
 
 /// Meubles de cuisine (S10.1) : meubles posés au sol en trait continu, meubles hauts en tireté.
 const CABINET_GREY: [u8; 4] = [60, 60, 60, 255];
@@ -429,6 +550,8 @@ fn pipe_styles(grey: Option<[u8; 4]>) -> [(&'static str, CategoryStyle); 3] {
 
 /// Repères de désordres (S21.3).
 const DEFECT_RED: [u8; 4] = [200, 30, 30, 255];
+/// Équipements de chauffage et de ventilation (S19.1) : rouge brique.
+const HVAC_RED: [u8; 4] = [178, 52, 40, 255];
 
 /// Formes de métré (S17.2) : trait orange, aplat orange clair.
 const TAKEOFF: [u8; 4] = [214, 104, 0, 255];
@@ -470,6 +593,7 @@ pub fn styles() -> Vec<Style> {
             ),
             ("opening", solid(0.25, BLACK, None)),
             ("electrical", solid(0.25, BLACK, None)),
+            ("hvac", solid(0.25, HVAC_RED, None)),
             ("circuit_mark", solid(0.18, CIRCUIT_BLUE, None)),
             ("diagram", solid(0.25, BLACK, None)),
             ("furniture", solid(0.18, [90, 90, 90, 255], None)),
@@ -490,6 +614,8 @@ pub fn styles() -> Vec<Style> {
             // Élévations (S06.3) : arêtes vues, parties coupées, traits de niveau, repères.
             ("elevation", solid(0.25, BLACK, None)),
             ("elevation_cut", solid(0.7, BLACK, None)),
+            // Parement d'une façade : la couleur du matériau suit le nom de la catégorie.
+            ("cladding", solid(0.0, WHITE, Some(WHITE))),
             ("level_mark", LEVEL_MARK),
             ("elevation_marker", solid(0.35, BLACK, None)),
             // Coupes (S06.4) : parties coupées (fond blanc sous les hachures, aplat sombre pour
@@ -600,6 +726,7 @@ pub fn styles() -> Vec<Style> {
             ),
             ("opening", solid(0.18, LIGHT_GREY, None)),
             ("electrical", solid(0.35, BLACK, None)),
+            ("hvac", solid(0.18, LIGHT_GREY, None)),
             ("circuit_mark", solid(0.25, CIRCUIT_BLUE, None)),
             ("diagram", solid(0.25, BLACK, None)),
             ("furniture", solid(0.18, LIGHT_GREY, None)),
@@ -715,11 +842,44 @@ pub fn styles() -> Vec<Style> {
     toiture.id = "toiture";
     toiture.name = "Toiture";
     toiture.categories.insert("roof", solid(0.35, BLACK, None));
+    toiture
+        .categories
+        .insert("roof_slope", solid(0.25, BLACK, None));
     // Appareils électriques en couleur dans le seul style électricité : les styles repris
     // au-dessus les gardent grisés.
     electricite_seule
         .categories
         .extend(ELEC_FAMILIES.map(|(family, color)| (family, solid(0.35, color, None))));
+    // Cheminement de principe (S08.7) : tirets de la couleur des appareils desservis.
+    electricite_seule.categories.extend(
+        [
+            ("route_supply", "electrical_board", 0.7),
+            ("route_light", "electrical_light", 0.3),
+            ("route_socket", "electrical_socket", 0.3),
+            ("route_special", "electrical_special", 0.3),
+            ("route_control", "electrical_light", 0.15),
+            ("route_network", "electrical_network", 0.3),
+        ]
+        .map(|(route, family, stroke_mm)| {
+            let color = ELEC_FAMILIES
+                .iter()
+                .find(|(f, _)| *f == family)
+                .map_or(BLACK, |(_, c)| *c);
+            let dash = Dash::Dashed {
+                on_mm: 2.5,
+                off_mm: 1.0,
+            };
+            (
+                route,
+                CategoryStyle {
+                    stroke_mm,
+                    color,
+                    dash,
+                    fill: None,
+                },
+            )
+        }),
+    );
     let electricite = electricite_seule;
     vec![standard, electricite, plomberie, lots, takeoff, toiture]
 }
@@ -801,6 +961,10 @@ pub struct PlanSetInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(length(min = 2, max = 2))]
     pub viewport: Option<Vec<u32>>,
+    /// Plan de toiture : tous les toits vus de dessus, quel que soit leur niveau. Choisir un
+    /// niveau en sort.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roof_plan: Option<bool>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -808,16 +972,24 @@ pub struct ViewOutput {
     pub view_id: String,
 }
 
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct PlanSetOutput {
+    pub view_id: String,
+    /// Le plan de toiture est affiché.
+    pub roof_plan: bool,
+}
+
 pub struct ViewPlanSet;
 impl CommandInfo for ViewPlanSet {
     type Input = PlanSetInput;
-    type Output = ViewOutput;
+    type Output = PlanSetOutput;
     const NAME: &'static str = "view.plan.set";
     const SUMMARY_KEY: &'static str = "view-plan-set-summary";
     const ERRORS: &'static [&'static str] = &[
         "doc_not_found",
         "view_not_found",
         "level_not_found",
+        "roof_not_found",
         "style_not_found",
         "invalid_scale",
     ];
@@ -827,19 +999,9 @@ impl Mutation<Workspace> for ViewPlanSet {
         &self,
         input: PlanSetInput,
         ws: &mut Workspace,
-    ) -> Result<Done<ViewOutput>, CommandError> {
+    ) -> Result<Done<PlanSetOutput>, CommandError> {
         if let Some(id) = input.level_id {
-            if !ws
-                .doc(&input.doc)?
-                .project
-                .levels
-                .iter()
-                .any(|l| l.id == id)
-            {
-                return Err(CommandError::new("level_not_found")
-                    .param("level_id", id.to_string())
-                    .at("/level_id"));
-            }
+            check_level(&ws.doc(&input.doc)?.project, id)?;
         }
         if let Some(s) = &input.style_id {
             if style(s).is_none() {
@@ -850,10 +1012,16 @@ impl Mutation<Workspace> for ViewPlanSet {
         }
         let scale = input.scale.as_deref().map(parse_scale).transpose()?;
         let project = ws.doc(&input.doc)?.project.clone();
+        if input.roof_plan == Some(true) && covered_level(&project).is_none() {
+            return Err(crate::roof::no_roof("/roof_plan"));
+        }
         let v = view_mut(ws, &input.doc, &input.view_id)?;
         let before = v.clone();
         // L'inverse remet le niveau effectivement affiché (le repli par défaut compris).
         let before_level = before.level_id.or_else(|| before.active_level(&project));
+        if let Some(on) = input.roof_plan.or(input.level_id.map(|_| false)) {
+            v.set_roof_plan(on, &project);
+        }
         if input.level_id.is_some() {
             v.level_id = input.level_id;
         }
@@ -873,8 +1041,9 @@ impl Mutation<Workspace> for ViewPlanSet {
             v.viewport = [vp[0].max(1), vp[1].max(1)];
         }
         Ok(Done {
-            output: ViewOutput {
+            output: PlanSetOutput {
                 view_id: input.view_id.clone(),
+                roof_plan: v.roof_plan,
             },
             inverse: Inverse::new(
                 Self::NAME,
@@ -887,10 +1056,78 @@ impl Mutation<Workspace> for ViewPlanSet {
                     scale: Some(format!("1:{}", before.scale)),
                     grid: Some(before.grid),
                     viewport: Some(before.viewport.to_vec()),
+                    roof_plan: Some(before.roof_plan),
                 },
             ),
         })
     }
+}
+
+// --- view.show_level -------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ShowLevelInput {
+    /// Document visé.
+    pub doc: String,
+    /// Vue visée.
+    pub view_id: String,
+    /// Niveau à montrer ; absent : le plan de toiture.
+    #[serde(default)]
+    pub level_id: Option<ProjectId>,
+}
+
+/// Change ce que montre la vue plan sans toucher au projet : ni opération d'historique, ni
+/// projet modifié, ni opérations à rétablir perdues.
+pub struct ViewShowLevel;
+impl CommandInfo for ViewShowLevel {
+    type Input = ShowLevelInput;
+    type Output = PlanSetOutput;
+    const NAME: &'static str = "view.show_level";
+    const SUMMARY_KEY: &'static str = "view-show-level-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "view_not_found",
+        "level_not_found",
+        "roof_not_found",
+    ];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "view_id": "plan", "level_id": "01a24f84-4c00-7000-8000-000000000002"}"#,
+        output: r#"{"view_id": "plan", "roof_plan": false}"#,
+    }];
+}
+impl Session<Workspace> for ViewShowLevel {
+    fn run(
+        &self,
+        input: ShowLevelInput,
+        ws: &mut Workspace,
+    ) -> Result<PlanSetOutput, CommandError> {
+        let p = ws.doc(&input.doc)?.project.clone();
+        match input.level_id {
+            Some(id) => check_level(&p, id)?,
+            None if covered_level(&p).is_none() => return Err(crate::roof::no_roof("")),
+            None => {}
+        }
+        let v = view_mut(ws, &input.doc, &input.view_id)?;
+        v.set_roof_plan(input.level_id.is_none(), &p);
+        if input.level_id.is_some() {
+            v.level_id = input.level_id;
+        }
+        Ok(PlanSetOutput {
+            view_id: input.view_id,
+            roof_plan: v.roof_plan,
+        })
+    }
+}
+
+/// Le niveau `id` existe dans le projet.
+fn check_level(p: &Project, id: ProjectId) -> Result<(), CommandError> {
+    if p.levels.iter().any(|l| l.id == id) {
+        return Ok(());
+    }
+    Err(CommandError::new("level_not_found")
+        .param("level_id", id.to_string())
+        .at("/level_id"))
 }
 
 // --- view.get --------------------------------------------------------------------------------
@@ -933,6 +1170,9 @@ pub struct GetOutput {
     /// Phase montrée (S06.6, E16).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub phase: Option<ViewPhase>,
+    /// Le plan de toiture est affiché ; `level_id` est alors le niveau que couvre le toit le plus
+    /// haut.
+    pub roof_plan: bool,
 }
 
 /// Écart minimal entre deux lignes de grille, en pixels.
@@ -965,6 +1205,7 @@ impl Query<Workspace> for ViewGet {
             ghost_level_id: v.ghost_level(p),
             hidden_layers: v.hidden_layers.clone(),
             phase: v.phase,
+            roof_plan: v.shows_roofs(p),
             view_id: input.view_id,
         })
     }
@@ -1068,8 +1309,8 @@ pub struct FitInput {
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct FitOutput {
     pub view_id: String,
-    /// Rectangle cadré `[xmin, ymin, xmax, ymax]` en mm ; 10 m × 10 m depuis l'origine si le
-    /// niveau est vide.
+    /// Rectangle cadré `[xmin, ymin, xmax, ymax]` en mm ; niveau vide : la parcelle, à
+    /// défaut 10 m × 10 m depuis l'origine.
     pub bbox: BBox,
 }
 
@@ -1093,9 +1334,10 @@ impl Session<Workspace> for ViewFit {
                     .param("object_id", id.to_string())
                     .at(format!("/object_ids/{i}"))
             })?,
+            None if v.shows_roofs(&p) => roofs_extent(&p),
             None => v.active_level(&p).and_then(|l| level_extent(&p, l)),
         };
-        let bbox = chosen.unwrap_or(EMPTY_EXTENT);
+        let bbox = chosen.or_else(|| parcel_extent(&p)).unwrap_or(EMPTY_EXTENT);
         v.fit(bbox);
         Ok(FitOutput {
             view_id: input.view_id,
@@ -1106,6 +1348,7 @@ impl Session<Workspace> for ViewFit {
 
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(ViewPlanSet)?;
+    reg.register_session(ViewShowLevel)?;
     reg.register_query(ViewGet)?;
     reg.register_session(ViewZoom)?;
     reg.register_session(ViewPan)?;

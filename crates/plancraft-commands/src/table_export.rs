@@ -32,7 +32,7 @@ pub enum TableFormat {
 }
 
 /// Langue des libellés : celle demandée, sinon celle des documents du projet (`fr`, `en`).
-fn language(p: &Project, locale: Option<&str>) -> String {
+pub(crate) fn language(p: &Project, locale: Option<&str>) -> String {
     let l = locale.unwrap_or(&p.language);
     l.split(['-', '_'])
         .next()
@@ -119,7 +119,7 @@ fn write_failed(path: &str, detail: String) -> CommandError {
         .at("/path")
 }
 
-fn write(ws: &Workspace, path: &str, bytes: &[u8]) -> Result<(), CommandError> {
+pub(crate) fn write(ws: &Workspace, path: &str, bytes: &[u8]) -> Result<(), CommandError> {
     ws.env()
         .write_file_atomic(path, bytes)
         .map_err(|e| write_failed(path, e.detail))

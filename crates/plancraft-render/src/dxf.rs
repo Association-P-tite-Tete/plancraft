@@ -145,6 +145,7 @@ fn view(ws: &Workspace, input: &ExportDxfInput) -> Result<View, CommandError> {
         width: None,
         height: None,
         labels: false,
+        screen_filters: false,
     };
     let d = plan_drawing_scaled(ws, &ri, [1000, 1000], None)?;
     Ok(View {
@@ -278,7 +279,8 @@ fn drawing(v: &View, language: &str) -> Drawing {
                 let name = layer(&mut out, key, base);
                 last_layer = Some(name.clone());
                 let cat = v.style.category(base);
-                if let (Shape::Polygon(poly), Some(fill)) = (shape, cat.fill) {
+                let fill = crate::mesh::cladding_fill(&it.category).or(cat.fill);
+                if let (Shape::Polygon(poly), Some(fill)) = (shape, fill) {
                     entities.push(Entity::Hatch {
                         layer: name.clone(),
                         boundary: poly.clone(),

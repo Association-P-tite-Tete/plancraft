@@ -953,6 +953,7 @@ pub struct CreateInput {
     /// Document visé.
     pub doc: String,
     /// `rooms`, `doors`, `windows`, `electrical`, `plumbing` ou `furniture`.
+    #[schemars(extend("x-plancraft-choices" = ["rooms", "doors", "windows", "electrical", "plumbing", "furniture"]))]
     pub category: String,
     /// Titre ; par défaut le nom de la catégorie.
     #[serde(default, skip_serializing_if = "Option::is_none")]

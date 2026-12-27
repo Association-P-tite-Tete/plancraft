@@ -5,7 +5,7 @@
 //! toujours à jour du modèle (REQ-08). L'identifiant d'une élévation sert d'identifiant de vue
 //! (`view.render`).
 
-use plancraft_geom::elevation::{self, Drawing, ElevationError};
+use plancraft_geom::elevation::{self, Drawing, ElevationError, Line, LineKind, SurfaceKind};
 use plancraft_model::{Elevation, ElevationKind, Project, ProjectId, WallSide};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -131,7 +131,176 @@ pub fn drawing(p: &Project, e: &Elevation) -> Result<Drawing, CommandError> {
             .param("elevation_id", e.id.to_string()),
     })?;
     crate::kitchen_services::overlay(p, e, &mut d);
+    if room_lost(p, e) && rooms_facing(p, e) > 1 {
+        room_note(p, e, &mut d);
+    }
+    if e.kind == ElevationKind::Facade && !d.lines.is_empty() {
+        roof_marks(p, e, &mut d);
+    }
     Ok(d)
+}
+
+/// La pièce `room` borde le mur et le côté de l'élévation intérieure `e`.
+fn faces(p: &Project, e: &Elevation, room: ProjectId) -> bool {
+    let (Some(wall), Some(side)) = (e.wall_id, e.side) else {
+        return false;
+    };
+    p.levels
+        .iter()
+        .find_map(|l| l.walls.iter().find(|w| w.id == wall).map(|w| (l, w)))
+        .is_some_and(|(l, w)| elevation::room_on_wall(p, l, w, side, room).is_some())
+}
+
+/// Nombre de pièces que borde le mur de l'élévation intérieure `e` du côté regardé.
+fn rooms_facing(p: &Project, e: &Elevation) -> usize {
+    p.levels
+        .iter()
+        .flat_map(|l| &l.rooms)
+        .filter(|r| faces(p, e, r.id))
+        .count()
+}
+
+/// L'élévation a une pièce qui n'est plus devant son mur : elle montre celle du milieu du mur.
+pub(crate) fn room_lost(p: &Project, e: &Elevation) -> bool {
+    e.room_id.is_some_and(|r| !faces(p, e, r))
+}
+
+/// Dit sous le dessin que la pièce montrée n'est pas celle choisie ; inutile quand le mur n'en
+/// borde plus qu'une.
+fn room_note(p: &Project, e: &Elevation, d: &mut Drawing) {
+    let text = crate::i18n::translate(
+        &crate::notes::language(p),
+        "elevation-room-lost",
+        &serde_json::Map::new(),
+    );
+    let k = f64::from(e.scale);
+    let row = 1.5 * elevation::TEXT_MM * k;
+    let [u0, z0, u1, _] = d.bbox;
+    let rows = plancraft_geom::dimension::wrap_text(&text, elevation::TEXT_MM, (u1 - u0) / k);
+    for (i, text) in rows.into_iter().enumerate() {
+        let z = z0 - row * (i as f64 + 1.0);
+        d.texts.push(elevation::Text {
+            at: [u0, z],
+            text,
+            height_mm: elevation::TEXT_MM,
+        });
+        d.bbox[1] = z;
+    }
+}
+
+/// Hauteurs d'égout et de faîtage d'une façade, à gauche du dessin avec celles des niveaux.
+fn roof_marks(p: &Project, e: &Elevation, d: &mut Drawing) {
+    let language = crate::notes::language(p);
+    let mut marks: Vec<(&str, f64)> = Vec::new();
+    for (eave, ridge) in elevation::roof_heights(p) {
+        if ridge - eave < 1.0 {
+            marks.push(("elevation-roof-flat", ridge));
+        } else {
+            marks.push(("elevation-roof-eave", eave));
+            marks.push(("elevation-roof-ridge", ridge));
+        }
+    }
+    marks.sort_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(b.0)));
+    marks.dedup_by(|a, b| a.0 == b.0 && (a.1 - b.1).abs() < 10.0);
+    let u0 = d.bbox[0];
+    let gap = 1.5 * elevation::TEXT_MM * f64::from(e.scale);
+    for (key, z) in marks {
+        d.lines.push(Line {
+            a: [u0, z],
+            b: [u0 + elevation::LEVEL_OVERHANG, z],
+            kind: LineKind::Level,
+            object_id: None,
+        });
+        // Un texte trop proche d'un autre monte au-dessus de lui.
+        let mut at = z;
+        let mut taken: Vec<f64> = d.texts.iter().map(|t| t.at[1]).collect();
+        taken.sort_by(f64::total_cmp);
+        for t in taken {
+            if (at - t).abs() < gap {
+                at = t + gap;
+            }
+        }
+        let altitude = elevation::altitude(z, &p.language);
+        let params = serde_json::Map::from_iter([("altitude".to_owned(), altitude.into())]);
+        d.texts.push(elevation::Text {
+            at: [u0, at],
+            text: crate::i18n::translate(&language, key, &params),
+            height_mm: elevation::TEXT_MM,
+        });
+    }
+}
+
+/// Parement d'une façade : morceaux vus d'un même matériau, avec sa couleur et son nom.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Cladding {
+    /// Matériau, ou `wall`, `roof`, `glass`, `door` quand l'objet n'en a pas.
+    pub key: String,
+    pub label: String,
+    /// `#rrggbb`.
+    pub color: String,
+    /// Contours `[u, z]` en mm du dessin.
+    pub polygons: Vec<Vec<[f64; 2]>>,
+}
+
+/// Couleurs des surfaces sans matériau choisi.
+const CLADDING_DEFAULTS: [(&str, &str); 4] = [
+    ("wall", "#f3efe6"),
+    ("roof", "#c4c4c4"),
+    ("glass", "#b9d6e6"),
+    ("door", "#d8cbb8"),
+];
+
+/// Parements d'une façade, un par matériau : murs, toitures, vitrages, portes. Vide pour une
+/// élévation intérieure.
+pub fn claddings(p: &Project, d: &Drawing) -> Vec<Cladding> {
+    let materials = crate::material::all(p);
+    let mut out: Vec<Cladding> = Vec::new();
+    for f in &d.fills {
+        let id = f.surface.object_id;
+        let holder = crate::material::holder(p, id);
+        let (fallback, material) = match f.surface.kind {
+            SurfaceKind::Wall(side) => {
+                let face = match side {
+                    WallSide::Left => "left",
+                    WallSide::Right => "right",
+                };
+                let m = holder.and_then(|h| crate::material::effective(p, h, Some(face)).0);
+                ("wall", m)
+            }
+            SurfaceKind::Roof => ("roof", p.finishes.objects.get(&id).cloned()),
+            SurfaceKind::Door => ("door", p.finishes.objects.get(&id).cloned()),
+            SurfaceKind::Glass => ("glass", None),
+        };
+        let found = material.and_then(|m| materials.iter().find(|x| x.material_id == m));
+        let key = found.map_or(fallback, |m| m.material_id.as_str());
+        if let Some(c) = out.iter_mut().find(|c| c.key == key) {
+            c.polygons.extend(f.polygons.iter().cloned());
+            continue;
+        }
+        let default = CLADDING_DEFAULTS.iter().find(|(k, _)| *k == fallback);
+        out.push(Cladding {
+            key: key.to_owned(),
+            label: found.map_or_else(
+                || {
+                    crate::i18n::translate(
+                        &crate::notes::language(p),
+                        &format!("elevation-cladding-{fallback}"),
+                        &serde_json::Map::new(),
+                    )
+                },
+                |m| m.name.clone(),
+            ),
+            color: found.map_or_else(
+                || default.map_or("#ffffff", |(_, c)| c).to_owned(),
+                |m| m.color.clone(),
+            ),
+            polygons: f.polygons.clone(),
+        });
+    }
+    for c in &mut out {
+        c.polygons = elevation::union(&c.polygons);
+    }
+    out
 }
 
 // --- elevation.restore (inverse commun) --------------------------------------------------------
@@ -190,13 +359,23 @@ pub struct CreateInput {
     /// Façade : les quatre façades, selon les axes principaux du bâtiment (REQ-02).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub all_facades: bool,
-    /// Élévation intérieure : mur regardé.
+    /// Élévation intérieure : mur regardé. Façade : mur dont la façade montre le dehors, à la
+    /// place de `direction`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wall_id: Option<ProjectId>,
     /// Élévation intérieure : côté du mur d'où il est regardé (`left`, `right`, dans le sens
-    /// du tracé).
+    /// du tracé). Façade : départage un mur dont ni les pièces ni les autres murs ne disent le
+    /// dehors.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub side: Option<WallSide>,
+    /// Élévation intérieure : pièce d'où le mur est regardé, quand il en borde plusieurs de ce
+    /// côté ; par défaut, celle du milieu du mur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room_id: Option<ProjectId>,
+    /// Élévation intérieure sans `room_id` : endroit du mur, en mm depuis son départ, devant la
+    /// pièce voulue (point cliqué par l'outil Élévation).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_offset: Option<f64>,
     /// Profondeur de vue en mm ; absente : sans limite (façade) ou jusqu'au mur (intérieure).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(extend("exclusiveMinimum" = 0))]
@@ -220,6 +399,55 @@ pub struct CreateOutput {
     pub view_ids: Vec<ProjectId>,
 }
 
+/// Azimut de la façade portée par le mur `id`, vers le dehors : le côté sans pièce quand l'autre
+/// en a une ; sinon celui d'où l'on croise un nombre pair de murs du niveau en s'éloignant de son
+/// milieu, comme hors d'un contour fermé ; sinon le côté `side`, le gauche par défaut.
+fn outward(p: &Project, id: ProjectId, side: Option<WallSide>) -> Result<f64, CommandError> {
+    let (level, wall) = p
+        .levels
+        .iter()
+        .find_map(|l| l.walls.iter().find(|w| w.id == id).map(|w| (l, w)))
+        .ok_or_else(|| wall_not_found(id))?;
+    let n = plancraft_geom::WallFrame::of(wall, &p.wall_types).n;
+    let mid = [0, 1].map(|k| (wall.start[k] + wall.end[k]) / 2.0);
+    let met = |sign: f64| {
+        let (dx, dy) = (n[0] * sign, n[1] * sign);
+        level
+            .walls
+            .iter()
+            .filter(|w| w.id != id)
+            .filter(|w| {
+                // Le mur coupe la demi-droite : ses bouts de part et d'autre, devant le milieu.
+                let place = |q: [f64; 2]| {
+                    let (x, y) = (q[0] - mid[0], q[1] - mid[1]);
+                    (dx * x + dy * y, dx * y - dy * x)
+                };
+                let ((ta, ca), (tb, cb)) = (place(w.start), place(w.end));
+                (ca > 0.0) != (cb > 0.0) && ta + (tb - ta) * ca / (ca - cb) > 0.0
+            })
+            .count()
+    };
+    // Une cloison peut buter au milieu du mur : on regarde aussi de part et d'autre.
+    let room = |side| {
+        [0.5, 0.25, 0.75]
+            .iter()
+            .any(|at| crate::material::room_facing_at(p, level, wall, side, *at).is_some())
+    };
+    let inside = match (room(WallSide::Left), room(WallSide::Right)) {
+        (left, right) if left != right => [left, right],
+        _ => [met(1.0) % 2 == 1, met(-1.0) % 2 == 1],
+    };
+    let sign = match inside {
+        [false, true] => 1.0,
+        [true, false] => -1.0,
+        _ if side == Some(WallSide::Right) => -1.0,
+        _ => 1.0,
+    };
+    let azimuth = (n[0] * sign).atan2(n[1] * sign).to_degrees();
+    // Au centième de degré : une façade plein nord reste à 0.
+    Ok(((azimuth * 100.0).round() / 100.0).rem_euclid(360.0))
+}
+
 /// Élévation à créer : azimut, mur, côté, nom par défaut.
 type Def = (Option<f64>, Option<ProjectId>, Option<WallSide>, String);
 
@@ -230,6 +458,16 @@ impl CommandInfo for ElevationCreate {
     const NAME: &'static str = "elevation.create";
     const SUMMARY_KEY: &'static str = "elevation-create-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found", "wall_not_found", "invalid_input"];
+}
+
+/// Façade désignée par un mur et une direction, ou par aucun des deux.
+fn facade_target(at: &str) -> CommandError {
+    let mut e = CommandError::new("invalid_input")
+        .param("command", ElevationCreate::NAME)
+        .param("field", at)
+        .at(at);
+    e.message_key = "error-facade-target".into();
+    e
 }
 
 impl Mutation<Workspace> for ElevationCreate {
@@ -243,17 +481,24 @@ impl Mutation<Workspace> for ElevationCreate {
         let scale = input.scale.unwrap_or(DEFAULT_SCALE);
         // Définitions : (azimut, mur, côté, nom par défaut).
         let mut defs: Vec<Def> = Vec::new();
+        let mut room_id = None;
         match input.kind {
             ElevationKind::Facade => {
-                if input.wall_id.is_some() || input.side.is_some() {
-                    return Err(invalid(name, "/wall_id", "façade : pas de mur ni de côté"));
+                if input.wall_id.is_some() && input.direction.is_some() {
+                    return Err(facade_target("/wall_id"));
+                }
+                if input.room_id.is_some() {
+                    return Err(facade_target("/room_id"));
+                }
+                if input.wall_offset.is_some() {
+                    return Err(facade_target("/wall_offset"));
                 }
                 let azimuths: Vec<f64> = if input.all_facades {
                     elevation::main_axes(p).to_vec()
+                } else if let Some(wall) = input.wall_id {
+                    vec![outward(p, wall, input.side)?]
                 } else {
-                    let d = input.direction.ok_or_else(|| {
-                        invalid(name, "/direction", "direction ou all_facades attendu")
-                    })?;
+                    let d = input.direction.ok_or_else(|| facade_target("/direction"))?;
                     vec![d.azimuth()]
                 };
                 for az in azimuths {
@@ -274,8 +519,18 @@ impl Mutation<Workspace> for ElevationCreate {
                 let side = input
                     .side
                     .ok_or_else(|| invalid(name, "/side", "côté attendu"))?;
-                if !p.levels.iter().flat_map(|l| &l.walls).any(|w| w.id == wall) {
-                    return Err(wall_not_found(wall));
+                let (level, w) = p
+                    .levels
+                    .iter()
+                    .find_map(|l| l.walls.iter().find(|w| w.id == wall).map(|w| (l, w)))
+                    .ok_or_else(|| wall_not_found(wall))?;
+                room_id = input
+                    .room_id
+                    .or_else(|| elevation::room_at_offset(p, level, w, side, input.wall_offset?));
+                if let Some(room) = input.room_id {
+                    if elevation::room_on_wall(p, level, w, side, room).is_none() {
+                        return Err(crate::wall::invalid(name, "/room_id"));
+                    }
                 }
                 let base = if is_fr(p) { "Élévation" } else { "Elevation" };
                 let n = p
@@ -320,6 +575,7 @@ impl Mutation<Workspace> for ElevationCreate {
                 azimuth,
                 wall_id,
                 side,
+                room_id,
                 depth: input.depth,
                 scale,
             });
@@ -361,6 +617,14 @@ pub struct UpdateInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 1, max = 100000))]
     pub scale: Option<u32>,
+    /// Élévation intérieure : pièce d'où le mur est regardé ; `null` : celle du milieu du mur.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::template::present"
+    )]
+    #[schemars(with = "Option<ProjectId>")]
+    pub room_id: Option<Option<ProjectId>>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -402,6 +666,12 @@ impl Mutation<Workspace> for ElevationUpdate {
                 ));
             }
         }
+        if let Some(Some(room)) = input.room_id {
+            let e = find(p, input.view_id)?;
+            if !faces(p, e, room) {
+                return Err(crate::wall::invalid(Self::NAME, "/room_id"));
+            }
+        }
         let before = p.elevations.clone();
         let e = p
             .elevations
@@ -416,6 +686,9 @@ impl Mutation<Workspace> for ElevationUpdate {
         }
         if let Some(s) = input.scale {
             e.scale = s;
+        }
+        if let Some(r) = input.room_id {
+            e.room_id = r;
         }
         Ok(Done {
             output: ViewOutput {

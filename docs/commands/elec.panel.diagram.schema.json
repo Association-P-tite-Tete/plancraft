@@ -19,6 +19,16 @@
         "format": "uuid",
         "type": "string",
         "x-plancraft-mode": "simple"
+      },
+      "width_mm": {
+        "default": null,
+        "description": "Largeur du schéma en mm papier : les circuits passent à la rangée suivante au-delà ; par\ndéfaut 400, le cadre d'une feuille A3 en paysage. Une rangée porte au moins un circuit.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [

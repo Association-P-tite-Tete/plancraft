@@ -14,4 +14,5 @@ Closes #
 ## Vérifications
 - [ ] `cargo fmt`, `clippy`, `test` verts
 - [ ] Commande(s) documentée(s) dans `docs/commands.md`
+- [ ] Si `SCHEMA_VERSION` change : témoin de format ajouté (`tests/corpus/format/vNN.plancraft`, `dev corpus-format`, renommé avec la migration si la version est renumérotée)
 - [ ] **Clean-room** : aucun code, texte, icône, objet ou fichier interne d'un logiciel propriétaire ; sources publiques citées

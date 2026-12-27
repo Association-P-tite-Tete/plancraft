@@ -17,7 +17,7 @@
         "x-plancraft-mode": "simple"
       },
       "ids": {
-        "description": "Éléments à supprimer, de tous les niveaux ; tous sauf les pièces, qui se redétectent.",
+        "description": "Éléments à supprimer, de tous les niveaux ; tous sauf les pièces encore fermées, qui se\nredétectent.",
         "items": {
           "format": "uuid",
           "type": "string"

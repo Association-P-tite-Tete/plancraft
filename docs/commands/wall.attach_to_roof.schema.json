@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Attache des murs à la toiture : leur haut suit la sous-face des pans (découpé ou élevé jusqu'aux rampants).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "no_roof_above",
+    "roof_not_found",
+    "wall_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "roof_id": {
+        "description": "Toiture à suivre ; absente : celle qui couvre chaque mur.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "wall_ids": {
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "wall_ids"
+    ],
+    "title": "AttachInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "AttachedWall": {
+        "properties": {
+          "area_mm2": {
+            "description": "Surface d'une face en mm².",
+            "format": "double",
+            "type": "number"
+          },
+          "outline": {
+            "description": "Contour du mur dans son plan `[t, z]` (t le long du tracé, z altitude absolue), mm.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "roof_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "top_mm": {
+            "description": "Altitude du point le plus haut du mur.",
+            "format": "double",
+            "type": "number"
+          },
+          "wall_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wall_id",
+          "roof_id",
+          "outline",
+          "area_mm2",
+          "top_mm"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "attached": {
+        "items": {
+          "$ref": "#/$defs/AttachedWall"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "attached"
+    ],
+    "title": "AttachOutput",
+    "type": "object"
+  },
+  "title": "wall.attach_to_roof"
+}

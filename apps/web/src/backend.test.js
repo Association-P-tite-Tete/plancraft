@@ -53,6 +53,16 @@ describe("pont des panneaux", () => {
     });
   });
 
+  it("fait télécharger le fichier écrit par un panneau (#604)", async () => {
+    const app = {
+      call: (name) => JSON.stringify({ ui_call: { path: "metres.xlsx" }, web_written: ["metres.xlsx"] }[name] ?? null),
+    };
+    const page = { redraw() {}, file() {}, download: vi.fn() };
+    const out = await webBackend(app, page).call("ui_call", { command: "takeoff.export", args: {} });
+    expect(out).toEqual({ path: "metres.xlsx" });
+    expect(page.download.mock.calls).toEqual([["metres.xlsx"]]);
+  });
+
   it("confie ouvrir et enregistrer à la page", async () => {
     const app = fakeApp();
     const page = { redraw: vi.fn(), file: vi.fn(async () => ({ path: "a.plancraft" })) };

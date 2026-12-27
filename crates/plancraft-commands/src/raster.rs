@@ -18,16 +18,25 @@ pub struct Shape {
 
 /// Image RGBA 8 bits, fond transparent.
 pub struct Canvas {
+    /// Largeur, en pixels.
     pub size: usize,
+    /// Hauteur, en pixels (égale à la largeur pour une vignette carrée).
+    pub height: usize,
     /// Couleurs prémultipliées, en flottants.
     px: Vec<[f32; 4]>,
 }
 
 impl Canvas {
     pub fn new(size: usize) -> Self {
+        Self::sized(size, size)
+    }
+
+    /// Image de `width` × `height` pixels (vignette de projet, S25.1).
+    pub fn sized(width: usize, height: usize) -> Self {
         Self {
-            size,
-            px: vec![[0.0; 4]; size * size],
+            size: width,
+            height,
+            px: vec![[0.0; 4]; width * height],
         }
     }
 
@@ -59,7 +68,8 @@ impl Canvas {
     /// Couverture (0 à SS²) de chaque pixel par l'union des polygones (pair-impair chacun).
     fn mask(&self, polys: &[Vec<[f64; 2]>]) -> Vec<u8> {
         let n = self.size * SS;
-        let mut hit = vec![false; n * n];
+        let rows = self.height * SS;
+        let mut hit = vec![false; n * rows];
         for poly in polys {
             if poly.len() < 3 {
                 continue;
@@ -70,7 +80,7 @@ impl Canvas {
                 y1 = y1.max(p[1]);
             }
             let r0 = ((y0 * SS as f64).floor().max(0.0)) as usize;
-            let r1 = ((y1 * SS as f64).ceil().max(0.0) as usize).min(n);
+            let r1 = ((y1 * SS as f64).ceil().max(0.0) as usize).min(rows);
             let mut xs = Vec::new();
             for r in r0..r1 {
                 let y = (r as f64 + 0.5) / SS as f64;
@@ -92,7 +102,7 @@ impl Canvas {
                 }
             }
         }
-        let mut cov = vec![0u8; self.size * self.size];
+        let mut cov = vec![0u8; self.size * self.height];
         for (i, h) in hit.iter().enumerate() {
             if *h {
                 let (r, c) = (i / n, i % n);
@@ -138,8 +148,7 @@ impl Canvas {
     pub fn png(&self) -> Vec<u8> {
         let mut out = Vec::new();
         {
-            let side = self.size as u32;
-            let mut enc = png::Encoder::new(&mut out, side, side);
+            let mut enc = png::Encoder::new(&mut out, self.size as u32, self.height as u32);
             enc.set_color(png::ColorType::Rgba);
             enc.set_depth(png::BitDepth::Eight);
             let mut w = enc.write_header().expect("en-tête PNG");

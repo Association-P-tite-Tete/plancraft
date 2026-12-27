@@ -9,6 +9,37 @@
   ],
   "input": {
     "$defs": {
+      "TextureTransform": {
+        "additionalProperties": false,
+        "description": "Placement du motif de texture sur une face (S06.9/REQ-04, REQ-05). Les coordonnées de\ntexture sont en mm monde sur le plan de la face ; le motif est tourné de `rotation_deg`,\ndécalé de `offset_mm`, puis répété tous les `scale_mm` (absent : côté du motif du matériau).",
+        "properties": {
+          "offset_mm": {
+            "description": "Décalage du motif `[u, v]`, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "rotation_deg": {
+            "description": "Rotation du motif, en degrés (sens trigonométrique sur la face).",
+            "format": "double",
+            "type": "number"
+          },
+          "scale_mm": {
+            "description": "Côté du motif, en mm ; absent : celui du matériau.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "WallFinishZone": {
         "additionalProperties": false,
         "description": "Zone de revêtement mural (S03.9) : un matériau posé par-dessus la finition du mur, entre deux\nhauteurs, sur un ou plusieurs murs contigus.",
@@ -108,6 +139,17 @@
       "level_id": {
         "format": "uuid",
         "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "textures": {
+        "additionalProperties": {
+          "$ref": "#/$defs/TextureTransform"
+        },
+        "description": "Placement du motif de la zone (S06.9) ; absent : inchangé.",
+        "type": [
+          "object",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       },
       "zone": {

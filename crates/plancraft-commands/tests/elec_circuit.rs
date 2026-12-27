@@ -333,6 +333,272 @@ fn req07_schema() {
     assert_eq!(e.code, "panel_not_found");
 }
 
+/// Textes du schéma : `(texte, [xmin, ymin, xmax, ymax])`.
+fn diagram_texts(d: &Value) -> Vec<(String, [f64; 4])> {
+    d["texts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| {
+            let (s, h) = (
+                t["text"].as_str().unwrap(),
+                t["height_mm"].as_f64().unwrap(),
+            );
+            let (x, y) = (t["at"][0].as_f64().unwrap(), t["at"][1].as_f64().unwrap());
+            let w = plancraft_geom::dimension::text_width(s, h);
+            (s.to_owned(), [x, y, x + w, y + h])
+        })
+        .collect()
+}
+
+/// Ni texte sur un autre, ni trait dans un texte.
+fn assert_readable(d: &Value) {
+    let texts = diagram_texts(d);
+    for (k, (name, a)) in texts.iter().enumerate() {
+        for (other, b) in &texts[..k] {
+            let apart = a[0] >= b[2] || b[0] >= a[2] || a[1] >= b[3] || b[1] >= a[3];
+            assert!(apart, "{name} sur {other}");
+        }
+        for l in d["lines"].as_array().unwrap() {
+            let at = |p: &str, k: usize| l[p][k].as_f64().unwrap();
+            let (x0, x1) = (at("a", 0).min(at("b", 0)), at("a", 0).max(at("b", 0)));
+            let (y0, y1) = (at("a", 1).min(at("b", 1)), at("a", 1).max(at("b", 1)));
+            let apart = x0 >= a[2] || x1 <= a[0] || y0 >= a[3] || y1 <= a[1];
+            assert!(apart, "trait dans {name}");
+        }
+    }
+}
+
+/// #565, #577 : un point par volet, dessiné ou non, quel que soit le nombre de commandes ; le
+/// compte est dit incertain tant qu'il repose sur des volets non dessinés.
+#[test]
+fn volets_comptes_une_fois() {
+    let mut t = T::new();
+    let panel = t.panel();
+    let controls: Vec<Value> = (1..=3)
+        .map(|k| t.place("shutter_control", [1000.0 * f64::from(k), 0.0]))
+        .collect();
+    let motors: Vec<Value> = (1..=3)
+        .map(|k| t.place("cable_outlet", [1000.0 * f64::from(k), 3000.0]))
+        .collect();
+    let (a, b, c) = (&controls[0], &controls[1], &controls[2]);
+    let (m, n, o) = (&motors[0], &motors[1], &motors[2]);
+    let points = |t: &mut T, usage: &str, devices: Value| {
+        let c = t.circuit(
+            &panel,
+            json!({"usage": usage, "section_mm2": 1.5, "breaker_a": 16}),
+        )["circuit_id"]
+            .clone();
+        t.run(
+            "elec.circuit.assign",
+            json!({"circuit_id": c, "device_ids": devices}),
+        );
+        let list = t.circuits();
+        let row = list["circuits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["circuit_id"] == c)
+            .unwrap();
+        let out = (row["points"].clone(), row["points_uncertain"] == true);
+        t.run("elec.circuit.delete", json!({"circuit_id": c}));
+        out
+    };
+    let sure = |n: u32| (json!(n), false);
+    let unsure = |n: u32| (json!(n), true);
+    // Sans liaison : une commande seule vaut son volet ; plusieurs, le compte est à confirmer.
+    assert_eq!(points(&mut t, "shutters", json!([a])), sure(1));
+    assert_eq!(points(&mut t, "shutters", json!([a, b])), unsure(2));
+    assert_eq!(points(&mut t, "shutters", json!([a, m])), sure(1));
+    assert_eq!(points(&mut t, "shutters", json!([a, m, n])), sure(2));
+    // Trois volets dont un seul a sa sortie de câble.
+    assert_eq!(points(&mut t, "shutters", json!([a, b, c, m])), unsure(3));
+    assert_eq!(points(&mut t, "lighting", json!([a, b])), sure(0));
+    // Le schéma le dit ; seules les sorties dessinées peuvent dépasser le maximum.
+    let many: Vec<Value> = (0..9)
+        .map(|k| t.place("shutter_control", [500.0 * f64::from(k), 6000.0]))
+        .collect();
+    let circuit = t.circuit(
+        &panel,
+        json!({"usage": "shutters", "section_mm2": 1.5, "breaker_a": 16}),
+    )["circuit_id"]
+        .clone();
+    t.run(
+        "elec.circuit.assign",
+        json!({"circuit_id": circuit, "device_ids": many}),
+    );
+    let row = t.circuits()["circuits"][0].clone();
+    assert_eq!(row["points"], 9, "{row}");
+    assert_eq!(row["overloaded"], false);
+    let marks = |t: &mut T| {
+        let d = t.run("elec.panel.diagram", json!({"panel_id": panel}));
+        let texts = diagram_texts(&d["diagram"]);
+        texts.iter().filter(|(s, _)| s == "à confirmer").count()
+    };
+    assert_eq!(marks(&mut t), 1);
+    t.run("elec.circuit.delete", json!({"circuit_id": circuit}));
+    // Deux commandes pour le même volet, et une commande générale.
+    let link = |t: &mut T, control: &Value, targets: Value| {
+        t.run(
+            "elec.link",
+            json!({"control_id": control, "target_ids": targets}),
+        );
+    };
+    link(&mut t, a, json!([m]));
+    link(&mut t, b, json!([m]));
+    assert_eq!(points(&mut t, "shutters", json!([a, b, m])), sure(1));
+    // Le volet compte aussi quand seule sa commande est sur le circuit, une seule fois.
+    assert_eq!(points(&mut t, "shutters", json!([a, b])), sure(1));
+    // Une commande sans liaison à côté d'un volet relié : compte à confirmer.
+    assert_eq!(points(&mut t, "shutters", json!([a, c, m])), unsure(2));
+    link(&mut t, c, json!([m, n, o]));
+    assert_eq!(
+        points(&mut t, "shutters", json!([a, b, c, m, n, o])),
+        sure(3)
+    );
+}
+
+/// #537 : 24 circuits sur 4 différentiels tiennent sur une feuille A3 à l'échelle 1:1, sans texte
+/// qui se chevauche.
+#[test]
+fn schema_de_24_circuits_sur_une_feuille_a3() {
+    let mut t = T::new();
+    let panel = t.panel();
+    let usages = ["worktop_sockets", "washing_machine", "heating", "shutters"];
+    for k in 0..4 {
+        let rcd = t.run(
+            "elec.panel.add_device",
+            json!({"panel_id": panel, "kind": "rcd", "rcd_type": "AC"}),
+        )["equipment_id"]
+            .clone();
+        for j in 0..6 {
+            t.circuit(
+                &panel,
+                json!({"usage": usages[(k + j) % 4], "rcd_id": rcd, "section_mm2": 2.5, "breaker_a": 20,
+                    "label": if j == 0 { json!("Électroménager de l'arrière-cuisine") } else { Value::Null }}),
+            );
+        }
+    }
+    for kind in ["surge", "contactor", "comm"] {
+        t.run(
+            "elec.panel.add_device",
+            json!({"panel_id": panel, "kind": kind}),
+        );
+    }
+    let out = t.run("elec.panel.diagram", json!({"panel_id": panel}));
+    let (w, h) = (
+        out["paper_mm"][0].as_f64().unwrap(),
+        out["paper_mm"][1].as_f64().unwrap(),
+    );
+    // Intérieur du cadre d'une A3 en paysage, marges de 10 mm.
+    assert!(w <= 400.0 && h <= 277.0, "{w} × {h}");
+    let texts = diagram_texts(&out["diagram"]);
+    for n in 1..=24 {
+        assert!(texts.iter().any(|(s, _)| *s == format!("C{n}")), "C{n}");
+    }
+    assert_readable(&out["diagram"]);
+}
+
+/// #537 : un différentiel de plus d'une rangée se poursuit à la rangée suivante.
+#[test]
+fn schema_d_un_groupe_plus_long_qu_une_rangee() {
+    let mut t = T::new();
+    let panel = t.panel();
+    let mut rcds = Vec::new();
+    for count in [15, 1, 1] {
+        let rcd = t.run(
+            "elec.panel.add_device",
+            json!({"panel_id": panel, "kind": "rcd", "rcd_type": "AC"}),
+        )["equipment_id"]
+            .clone();
+        for _ in 0..count {
+            t.circuit(&panel, json!({"usage": "sockets", "rcd_id": rcd}));
+        }
+        rcds.push(rcd);
+    }
+    let out = t.run("elec.panel.diagram", json!({"panel_id": panel}));
+    assert!(out["paper_mm"][0].as_f64().unwrap() <= 400.0);
+    assert_readable(&out["diagram"]);
+    let texts = diagram_texts(&out["diagram"]);
+    let mut heights: Vec<i64> = texts
+        .iter()
+        .filter(|(s, _)| s.starts_with('C'))
+        .map(|(_, b)| b[1].round() as i64)
+        .collect();
+    heights.sort_unstable();
+    heights.dedup();
+    assert_eq!(heights.len(), 3, "trois rangées de circuits");
+    // Le différentiel coupé n'est dessiné qu'une fois.
+    assert_eq!(
+        texts.iter().filter(|(s, _)| s.starts_with("ID ")).count(),
+        3
+    );
+}
+
+/// #550 : la largeur se demande ; un nom de tableau très long passe à la ligne.
+#[test]
+fn schema_a_la_largeur_demandee() {
+    let mut t = T::new();
+    let panel = t.panel();
+    let rcd = t.run(
+        "elec.panel.add_device",
+        json!({"panel_id": panel, "kind": "rcd", "rcd_type": "AC"}),
+    )["equipment_id"]
+        .clone();
+    for _ in 0..14 {
+        t.circuit(&panel, json!({"usage": "sockets", "rcd_id": rcd}));
+    }
+    let name = "Tableau de répartition du logement principal et de la dépendance ".repeat(4);
+    t.run(
+        "elec.panel.update",
+        json!({"panel_id": panel, "name": name.trim()}),
+    );
+    let mut heights = Vec::new();
+    // A4 en portrait, A3 par défaut, A2, et une largeur plus petite qu'une colonne.
+    for (width, limit) in [
+        (Some(190.0), 190.0),
+        (None, 400.0),
+        (Some(574.0), 574.0),
+        (Some(5.0), 48.0),
+    ] {
+        let mut input = json!({"panel_id": panel});
+        if let Some(w) = width {
+            input["width_mm"] = json!(w);
+        }
+        let out = t.run("elec.panel.diagram", input);
+        let w = out["paper_mm"][0].as_f64().unwrap();
+        assert!(w <= limit, "{width:?} : {w}");
+        assert_readable(&out["diagram"]);
+        heights.push(out["paper_mm"][1].as_f64().unwrap());
+    }
+    assert!(
+        heights[0] > heights[1] && heights[1] > heights[2],
+        "{heights:?}"
+    );
+    // Un différentiel par circuit : son libellé ne dépasse pas en bout de rangée.
+    let panel = t.panel();
+    for _ in 0..12 {
+        let rcd = t.run(
+            "elec.panel.add_device",
+            json!({"panel_id": panel, "kind": "rcd", "rcd_type": "AC"}),
+        )["equipment_id"]
+            .clone();
+        t.circuit(&panel, json!({"usage": "sockets", "rcd_id": rcd}));
+    }
+    let out = t.run("elec.panel.diagram", json!({"panel_id": panel}));
+    assert!(out["paper_mm"][0].as_f64().unwrap() <= 400.0);
+    assert_readable(&out["diagram"]);
+    for bad in [0.0, -10.0] {
+        let e = t
+            .exec(
+                "elec.panel.diagram",
+                json!({"panel_id": panel, "width_mm": bad}),
+            )
+            .unwrap_err();
+        assert_eq!(e.code, "invalid_input");
+    }
+}
+
 /// REQ-09 : circuit de plaque de cuisson : section et calibre de la règle FR ; prises en
 /// 1,5 mm² : 16 A ; sans valeur pour l'usage : il faut les donner.
 #[test]
@@ -402,4 +668,46 @@ fn req11_charge() {
     assert_eq!(listed["overloaded"], true);
     t.run("elec.circuit.unassign", json!({"device_ids": [s[8]]}));
     assert_eq!(t.circuits()["circuits"][0]["overloaded"], false);
+}
+
+/// #577 : un maximum de volets n'est dépassé que par des volets sûrs. Les règles françaises n'en
+/// donnent pas ; le maximum des prises (8) en tient lieu ici.
+#[test]
+fn volets_surs_seuls_au_dela_du_maximum() {
+    let mut t = T::new();
+    let panel = t.panel();
+    let circuit = t.circuit(
+        &panel,
+        json!({"usage": "shutters", "section_mm2": 1.5, "breaker_a": 16}),
+    )["circuit_id"]
+        .clone();
+    let base = plancraft_rules::Referential::builtin()
+        .find("FR", "electrical", "circuits", "2010-01-01")
+        .unwrap();
+    let mut version = base.version.clone();
+    let max = version.parameters["sockets_max_points"].clone();
+    version.parameters.insert("shutters_max_points".into(), max);
+    let r = plancraft_rules::Resolved {
+        rule: base.rule,
+        version: &version,
+        jurisdiction: base.jurisdiction,
+    };
+    let row = |t: &T| {
+        let p = &t.ws.docs[&t.doc].project;
+        let l = plancraft_commands::elec_circuit::listed(p, &p.electrical_panels[0], Some(&r));
+        (l[0].points, l[0].overloaded, l[0].points_uncertain)
+    };
+    let assign = |t: &mut T, kind: &str, y: f64| {
+        let ids: Vec<Value> = (0..9)
+            .map(|k| t.place(kind, [400.0 * f64::from(k), y]))
+            .collect();
+        t.run(
+            "elec.circuit.assign",
+            json!({"circuit_id": circuit, "device_ids": ids}),
+        );
+    };
+    assign(&mut t, "shutter_control", 3000.0);
+    assert_eq!(row(&t), (9, false, true));
+    assign(&mut t, "cable_outlet", 4000.0);
+    assert_eq!(row(&t), (9, true, false));
 }

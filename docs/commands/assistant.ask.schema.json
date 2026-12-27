@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Demande une modification à l'assistant intégré : rend une proposition à valider ou une question, sans jamais changer le projet.",
+  "errors": [
+    "assistant_failed",
+    "assistant_not_configured",
+    "cancelled",
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "keychain_unavailable"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "language": {
+        "description": "Langue de la réponse, BCP 47 ; par défaut celle de l'interface.",
+        "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "text": {
+        "description": "Demande de l'utilisateur, en une phrase (« ajoute une cloison entre la cuisine et le\nséjour »).",
+        "minLength": 1,
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "text"
+    ],
+    "title": "AskInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Une proposition à valider, ou une question de l'assistant.",
+    "properties": {
+      "proposal_id": {
+        "description": "Proposition créée (`proposal.preview`, `proposal.apply`, `proposal.discard`).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "question": {
+        "description": "Précision demandée par l'assistant, ou raison pour laquelle il ne propose rien.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "title": "AskOutput",
+    "type": "object"
+  },
+  "title": "assistant.ask"
+}

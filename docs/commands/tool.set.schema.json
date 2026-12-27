@@ -41,7 +41,7 @@
         "oneOf": [
           {
             "const": "point",
-            "description": "Un clic : le point cliqué (`point`, `center` ou `origin`).",
+            "description": "Un clic : le point cliqué (`point`, `center`, `origin` ou `position`).",
             "type": "string"
           },
           {
