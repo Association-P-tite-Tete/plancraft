@@ -256,3 +256,32 @@ fn projet_complet_sans_code_affiche() {
         assert!(kinds.filter(|l| l["kind"] == "swing").count() > 0);
     }
 }
+
+/// Un prix saisi avant #743 porte « Porte · swing », ou le nom dans la langue du jour : la ligne
+/// montre le nom courant. Un libellé choisi par l'utilisateur reste tel quel.
+#[test]
+fn libelle_de_prix_rempli_par_l_application() {
+    let mut t = T::new();
+    let doc = t.ok("sample.open", json!({ "sample": "townhouse" }))["doc"].clone();
+    for (label, shown) in [
+        ("Porte · swing", None),
+        ("Door · swing", None),
+        ("Porte battante", None),
+        ("Swing door", None),
+        ("Porte chêne", Some("Porte chêne")),
+    ] {
+        t.ok(
+            "pricebook.set",
+            json!({"doc": doc, "scope": "project", "code": "DOOR-SWING", "label": label, "unit": "u",
+                "unit_price_cents": 25000, "vat_rate": 10, "category": "door", "kind": "swing"}),
+        );
+        for (lang, name) in [("fr", "Porte battante"), ("en", "Swing door")] {
+            let e = t.ok("estimate.build", json!({ "doc": doc, "locale": lang }));
+            let lines = e["lines"].as_array().unwrap();
+            let line = lines.iter().find(|l| l["kind"] == "swing").unwrap();
+            assert_eq!(line["code"], "DOOR-SWING");
+            assert_eq!(line["name"], name);
+            assert_eq!(line["price_label"].as_str(), shown, "{label} {lang}");
+        }
+    }
+}

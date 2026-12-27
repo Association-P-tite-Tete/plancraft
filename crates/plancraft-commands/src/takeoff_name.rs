@@ -149,6 +149,17 @@ impl<'a> Namer<'a> {
         }
     }
 
+    /// Libellé de prix que l'application a rempli seule pour cet ouvrage : son nom dans cette
+    /// langue ou, avant #743, la catégorie suivie du code de la sorte (« Porte · swing »).
+    pub fn filled(&self, label: &str, item: Item<'_>) -> bool {
+        let coded = |kind| {
+            let category = item.category.replace('_', "-");
+            self.get(&format!("takeoff-category-{category}"))
+                .is_some_and(|c| label == format!("{c} · {kind}"))
+        };
+        label == self.name(item) || item.kind.is_some_and(coded)
+    }
+
     /// Nom de l'ouvrage : celui saisi pour une forme de métré, sinon composé.
     pub fn name(&self, item: Item<'_>) -> String {
         let dimensions = match (item.label, item.category) {

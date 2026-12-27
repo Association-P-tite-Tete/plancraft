@@ -206,6 +206,7 @@
             ]
           },
           "price_label": {
+            "description": "Libellé donné au prix ; absent s'il est celui que l'application avait rempli : `name` le\nremplace, dans la langue demandée.",
             "type": [
               "string",
               "null"

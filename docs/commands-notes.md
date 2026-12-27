@@ -3400,7 +3400,7 @@ de PDF y est rasterisée à la finesse du zoom.
 ## estimate.build
 
 - En bref : entrée `{doc, margin_pct?, overrides?: [{line_id?|trade?, margin_pct?, code?}], group_by?: ["lot"|"phase"|"trade"], locale?}` ; sortie `{lines, totals: {ht_cents, vat_by_rate: [{vat_rate, base_ht_cents, vat_cents}], ttc_cents}, groups?, warnings}` ; requête
-- Une ligne par ligne de métré (`takeoff.compute`, lu sans rien changer) : `line_id`, nom lisible (`name`, langue `locale`), code et libellé du prix, provenance (`project` puis `user`), quantité, unité, prix unitaire, marge, total HT (`total_ht_cents`), taux de TVA, lot de travaux, phase, lot
+- Une ligne par ligne de métré (`takeoff.compute`, lu sans rien changer) : `line_id`, nom lisible (`name`, langue `locale`), code et libellé du prix (`price_label`, absent quand c'est celui que l'application avait rempli : `name` s'affiche), provenance (`project` puis `user`), quantité, unité, prix unitaire, marge, total HT (`total_ht_cents`), taux de TVA, lot de travaux, phase, lot
 - Prix d'une ligne : celui de `overrides[].code` pour la ligne, sinon le prix de la catégorie de la ligne le plus précis (matériau, sorte), d'abord parmi les prix du projet, puis dans la bibliothèque
 - Marge en pour cent : globale (`margin_pct`, 0 par défaut), remplacée par celle du lot de travaux (`overrides[].trade`) puis par celle de la ligne (`overrides[].line_id`) ; coefficient sur le déboursé : total = quantité × prix × (1 + marge)
 - Calcul en entiers : quantité au millième, centimes, marge au centième de pour cent ; chaque total de ligne arrondi au centime (moitié vers le haut) ; TVA par taux sur la somme HT du groupe, arrondie au centime ; TTC = HT + TVA
