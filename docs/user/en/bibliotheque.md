@@ -1,7 +1,7 @@
 ---
 title: Furniture and objects
 help_id: guide.library
-order: 14
+order: 15
 ---
 
 The library holds more than 200 pieces of furniture, lights and outdoor objects, all free to use. It

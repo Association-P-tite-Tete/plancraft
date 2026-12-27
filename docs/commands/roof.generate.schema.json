@@ -137,7 +137,7 @@
         "type": "string"
       },
       "warnings": {
-        "description": "`roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant\norienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ;\n`dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas\ndessinée.",
+        "description": "`roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant\norienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ;\n`dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas\ndessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle.",
         "items": {
           "type": "string"
         },

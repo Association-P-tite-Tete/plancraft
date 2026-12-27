@@ -328,7 +328,40 @@ fn parcel_extent(p: &Project) -> Option<BBox> {
     plancraft_geom::bbox(p.site.parcel.iter().flat_map(|s| &s.polygon))
 }
 
-/// Emprise des objets désignés (murs, pièces, parcelle), ou l'identifiant du premier objet introuvable.
+/// Place en plan d'un objet du rapport thermique qui n'est ni un mur ni une pièce.
+fn energy_extent(p: &Project, id: ProjectId) -> Option<Vec<[f64; 2]>> {
+    let around = |[x, y]: [f64; 2]| {
+        let r = DEFECT_SURROUND;
+        vec![[x - r, y - r], [x + r, y + r]]
+    };
+    for l in &p.levels {
+        for w in &l.walls {
+            if let Some(o) = w.openings.iter().find(|o| o.id == id) {
+                let [a, b] = o.span();
+                let t = (a + b) / 2.0 / w.length().max(1.0);
+                let at = |i: usize| w.start[i] + (w.end[i] - w.start[i]) * t;
+                return Some(around([at(0), at(1)]));
+            }
+        }
+        if let Some(s) = l.slabs.iter().find(|s| s.id == id) {
+            return s.polygon.first().cloned();
+        }
+        if let Some(w) = l.roofs.iter().flat_map(|r| &r.windows).find(|w| w.id == id) {
+            return Some(around(w.position));
+        }
+        if l.roofs.iter().any(|r| r.id == id) {
+            let all = plancraft_geom::roof::level_roofs(p, l);
+            return all
+                .iter()
+                .find(|g| g.roof_id == id)
+                .map(|g| g.eave_outline());
+        }
+    }
+    None
+}
+
+/// Emprise des objets désignés (murs, ouvertures, dalles, toitures, fenêtres de toit, pièces,
+/// parcelle), ou l'identifiant du premier objet introuvable.
 pub fn objects_extent(p: &Project, ids: &[ProjectId]) -> Result<Option<BBox>, ProjectId> {
     let mut rects = Vec::new();
     for id in ids {
@@ -345,6 +378,12 @@ pub fn objects_extent(p: &Project, ids: &[ProjectId]) -> Result<Option<BBox>, Pr
         }
         if let Some(s) = p.site.parcel.iter().find(|s| s.id == *id) {
             rects.push(s.polygon.clone());
+            continue;
+        }
+        // Lignes du panneau Énergie (S24.20/REQ-11) : abords d'une ouverture ou d'une fenêtre de
+        // toit, contour d'une dalle ou d'une toiture.
+        if let Some(ring) = energy_extent(p, *id) {
+            rects.push(ring);
             continue;
         }
         // Pièce (S24.7/REQ-03) : son contour extérieur.

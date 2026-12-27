@@ -830,6 +830,102 @@
       ]
     },
     {
+      "icon": "metier-hvac",
+      "id": "hvac",
+      "tools": [
+        {
+          "available": true,
+          "command": "hvac.place",
+          "help": "Posez les équipements de chauffage et de ventilation, saisissez l'isolation, puis lisez les contrôles dans le panneau Énergie.",
+          "help_id": "guide.hvac",
+          "icon": "hvac-radiator",
+          "id": "hvac-radiator",
+          "level": "simple",
+          "rank": 10
+        },
+        {
+          "available": true,
+          "command": "hvac.place",
+          "help": "Posez les équipements de chauffage et de ventilation, saisissez l'isolation, puis lisez les contrôles dans le panneau Énergie.",
+          "help_id": "guide.hvac",
+          "icon": "hvac-underfloor-heating",
+          "id": "hvac-underfloor-heating",
+          "level": "simple",
+          "rank": 20
+        },
+        {
+          "available": true,
+          "command": "hvac.place",
+          "help": "Posez les équipements de chauffage et de ventilation, saisissez l'isolation, puis lisez les contrôles dans le panneau Énergie.",
+          "help_id": "guide.hvac",
+          "icon": "hvac-heat-pump-indoor",
+          "id": "hvac-heat-pump-indoor",
+          "level": "simple",
+          "rank": 30
+        },
+        {
+          "available": true,
+          "command": "hvac.place",
+          "help": "Posez les équipements de chauffage et de ventilation, saisissez l'isolation, puis lisez les contrôles dans le panneau Énergie.",
+          "help_id": "guide.hvac",
+          "icon": "hvac-heat-pump-outdoor",
+          "id": "hvac-heat-pump-outdoor",
+          "level": "simple",
+          "rank": 40
+        },
+        {
+          "available": true,
+          "command": "hvac.place",
+          "help": "Posez les équipements de chauffage et de ventilation, saisissez l'isolation, puis lisez les contrôles dans le panneau Énergie.",
+          "help_id": "guide.hvac",
+          "icon": "hvac-boiler",
+          "id": "hvac-boiler",
+          "level": "simple",
+          "rank": 50
+        },
+        {
+          "available": true,
+          "command": "hvac.place",
+          "help": "Posez les équipements de chauffage et de ventilation, saisissez l'isolation, puis lisez les contrôles dans le panneau Énergie.",
+          "help_id": "guide.hvac",
+          "icon": "hvac-water-tank",
+          "id": "hvac-water-tank",
+          "level": "simple",
+          "rank": 60
+        },
+        {
+          "available": true,
+          "command": "hvac.place",
+          "help": "Posez les équipements de chauffage et de ventilation, saisissez l'isolation, puis lisez les contrôles dans le panneau Énergie.",
+          "help_id": "guide.hvac",
+          "icon": "hvac-ventilation-unit",
+          "id": "hvac-ventilation-unit",
+          "level": "simple",
+          "rank": 70
+        },
+        {
+          "available": true,
+          "command": "hvac.place",
+          "help": "Posez les équipements de chauffage et de ventilation, saisissez l'isolation, puis lisez les contrôles dans le panneau Énergie.",
+          "help_id": "guide.hvac",
+          "icon": "hvac-extract-vent",
+          "id": "hvac-extract-vent",
+          "level": "simple",
+          "rank": 80
+        },
+        {
+          "available": true,
+          "command": "hvac.place",
+          "help": "Posez les équipements de chauffage et de ventilation, saisissez l'isolation, puis lisez les contrôles dans le panneau Énergie.",
+          "help_id": "guide.hvac",
+          "icon": "hvac-air-inlet",
+          "id": "hvac-air-inlet",
+          "level": "simple",
+          "rank": 90
+        }
+      ]
+    },
+    {
       "icon": "metier-kitchen",
       "id": "kitchen_bath",
       "tools": [
@@ -1425,6 +1521,102 @@
           "id": "shower",
           "level": "simple",
           "rank": 50
+        }
+      ]
+    },
+    {
+      "icon": "metier-hvac",
+      "id": "hvac",
+      "tools": [
+        {
+          "available": true,
+          "command": "hvac.place",
+          "help": "Posez les équipements de chauffage et de ventilation, saisissez l'isolation, puis lisez les contrôles dans le panneau Énergie.",
+          "help_id": "guide.hvac",
+          "icon": "hvac-radiator",
+          "id": "hvac-radiator",
+          "level": "simple",
+          "rank": 10
+        },
+        {
+          "available": true,
+          "command": "hvac.place",
+          "help": "Posez les équipements de chauffage et de ventilation, saisissez l'isolation, puis lisez les contrôles dans le panneau Énergie.",
+          "help_id": "guide.hvac",
+          "icon": "hvac-underfloor-heating",
+          "id": "hvac-underfloor-heating",
+          "level": "simple",
+          "rank": 20
+        },
+        {
+          "available": true,
+          "command": "hvac.place",
+          "help": "Posez les équipements de chauffage et de ventilation, saisissez l'isolation, puis lisez les contrôles dans le panneau Énergie.",
+          "help_id": "guide.hvac",
+          "icon": "hvac-heat-pump-indoor",
+          "id": "hvac-heat-pump-indoor",
+          "level": "simple",
+          "rank": 30
+        },
+        {
+          "available": true,
+          "command": "hvac.place",
+          "help": "Posez les équipements de chauffage et de ventilation, saisissez l'isolation, puis lisez les contrôles dans le panneau Énergie.",
+          "help_id": "guide.hvac",
+          "icon": "hvac-heat-pump-outdoor",
+          "id": "hvac-heat-pump-outdoor",
+          "level": "simple",
+          "rank": 40
+        },
+        {
+          "available": true,
+          "command": "hvac.place",
+          "help": "Posez les équipements de chauffage et de ventilation, saisissez l'isolation, puis lisez les contrôles dans le panneau Énergie.",
+          "help_id": "guide.hvac",
+          "icon": "hvac-boiler",
+          "id": "hvac-boiler",
+          "level": "simple",
+          "rank": 50
+        },
+        {
+          "available": true,
+          "command": "hvac.place",
+          "help": "Posez les équipements de chauffage et de ventilation, saisissez l'isolation, puis lisez les contrôles dans le panneau Énergie.",
+          "help_id": "guide.hvac",
+          "icon": "hvac-water-tank",
+          "id": "hvac-water-tank",
+          "level": "simple",
+          "rank": 60
+        },
+        {
+          "available": true,
+          "command": "hvac.place",
+          "help": "Posez les équipements de chauffage et de ventilation, saisissez l'isolation, puis lisez les contrôles dans le panneau Énergie.",
+          "help_id": "guide.hvac",
+          "icon": "hvac-ventilation-unit",
+          "id": "hvac-ventilation-unit",
+          "level": "simple",
+          "rank": 70
+        },
+        {
+          "available": true,
+          "command": "hvac.place",
+          "help": "Posez les équipements de chauffage et de ventilation, saisissez l'isolation, puis lisez les contrôles dans le panneau Énergie.",
+          "help_id": "guide.hvac",
+          "icon": "hvac-extract-vent",
+          "id": "hvac-extract-vent",
+          "level": "simple",
+          "rank": 80
+        },
+        {
+          "available": true,
+          "command": "hvac.place",
+          "help": "Posez les équipements de chauffage et de ventilation, saisissez l'isolation, puis lisez les contrôles dans le panneau Énergie.",
+          "help_id": "guide.hvac",
+          "icon": "hvac-air-inlet",
+          "id": "hvac-air-inlet",
+          "level": "simple",
+          "rank": 90
         }
       ]
     },

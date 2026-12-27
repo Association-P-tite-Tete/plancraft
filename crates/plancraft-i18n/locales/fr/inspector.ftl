@@ -4,6 +4,7 @@
 inspector-title = Propriétés
 inspector-empty = Aucun objet sélectionné.
 inspector-readonly = Cet objet n'a pas de propriété modifiable ici.
+inspector-number-unclear = « { $value } » se lit de deux façons ici. Écrivez { $example }, avec un point.
 inspector-first-only = Ces réglages ne changent que le premier objet sélectionné.
 inspector-selected = { $count } objet(s) sélectionné(s)
 inspector-category-wall = Mur
@@ -194,3 +195,21 @@ inspector-value-portrait = Portrait
 inspector-value-landscape = Paysage
 inspector-field-operation = Type d'ouverture
 inspector-field-placement = Pose
+
+# Chauffage, ventilation et thermique (S24.20)
+inspector-field-type = Type
+inspector-field-props-power_w = Puissance (W)
+inspector-field-props-airflow_m3h = Débit d'air (m³/h)
+inspector-field-props-volume_l = Volume (L)
+inspector-field-heated = Pièce chauffée
+inspector-field-lambda_w_mk = λ, conductivité (W/(m.K))
+inspector-field-r_m2k_w = R, résistance (m².K/W)
+inspector-field-r_thickness_mm = Épaisseur donnée pour R (mm)
+inspector-field-uw = Uw ou Ud (W/(m².K))
+inspector-field-sw = Sw, facteur solaire (0 à 1, volet fermé)
+inspector-field-undercut_mm = Détalonnage (mm)
+inspector-field-grille = Grille de transfert
+inspector-field-size = Taille (mm)
+inspector-field-host = Support
+inspector-field-props = Caractéristiques
+inspector-field-zone = Contour

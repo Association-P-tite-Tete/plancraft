@@ -283,7 +283,7 @@ fn t647_un_texte_remontre_sans_les_cotes_automatiques() {
     let level = t.ws.docs[&t.doc].project.levels[0].id.to_string();
     let text = |t: &mut T, at: [f64; 2]| {
         let input = json!({"view_id": level, "text": "Texte", "position": at});
-        t.ok("annotation.create", input)["annotation_id"].clone()
+        t.ok("annotation.text", input)["annotation_id"].clone()
     };
     t.hide(&["dimensions"]);
     let Some(none) = t.image() else { return };

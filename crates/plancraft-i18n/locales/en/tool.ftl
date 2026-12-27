@@ -150,3 +150,14 @@ tool-site-electricity = Electricity connection
 tool-site-sewer = Sewer
 tool-site-telecom = Telecoms
 tool-site-gas = Gas
+
+# Heating and ventilation (S24.20)
+tool-hvac-radiator = Radiator
+tool-hvac-underfloor-heating = Underfloor heating
+tool-hvac-heat-pump-indoor = Heat pump, indoor unit
+tool-hvac-heat-pump-outdoor = Heat pump, outdoor unit
+tool-hvac-boiler = Boiler
+tool-hvac-water-tank = Hot water tank
+tool-hvac-ventilation-unit = Ventilation unit
+tool-hvac-extract-vent = Extract vent
+tool-hvac-air-inlet = Air inlet

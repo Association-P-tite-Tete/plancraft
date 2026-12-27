@@ -77,6 +77,7 @@ fn req01_req09_req10_parcours() {
             "kitchen.check",
             "lining.check",
             "plumb.check",
+            "roof.check",
             "rules.check",
             "stair.check"
         ]

@@ -67,7 +67,7 @@
     background: var(--paper);
     color: var(--ink);
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-medium);
   }
   button[aria-checked="true"] {
     border-color: var(--selection);

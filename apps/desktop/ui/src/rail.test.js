@@ -28,7 +28,7 @@ describe("rail des métiers (S14.9)", () => {
     const { container } = mount();
     await waitFor(() => expect(container.querySelector("[data-trade]")).toBeTruthy());
     expect(ids(container.querySelectorAll("[data-trade]"), "data-trade")).toEqual([
-      "structure", "openings", "rooms", "electricity", "water", "kitchen_bath", "roof", "dimensions", "layout", "site",
+      "structure", "openings", "rooms", "electricity", "water", "hvac", "kitchen_bath", "roof", "dimensions", "layout", "site",
     ]);
     expect(container.querySelector("[data-trade=structure] [data-icon=metier-structure] svg")).toBeTruthy();
   });

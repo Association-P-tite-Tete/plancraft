@@ -397,6 +397,9 @@ pub struct Host {
     pub surface: Option<HvacMount>,
 }
 
+/// Débit d'air au-delà duquel la saisie est une erreur d'unité, en m³/h.
+const AIRFLOW_MAX: f64 = 10_000.0;
+
 /// Caractéristiques d'un équipement (REQ-03), selon son type.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -405,7 +408,7 @@ pub struct Props {
     #[schemars(range(min = 0.0))]
     pub power_w: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(range(min = 0.0))]
+    #[schemars(range(min = 0.0, max = 10000.0))]
     pub airflow_m3h: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.0))]
@@ -430,7 +433,7 @@ pub struct PropsPatch {
         skip_serializing_if = "Option::is_none",
         deserialize_with = "crate::template::present"
     )]
-    #[schemars(with = "Option<f64>", range(min = 0.0))]
+    #[schemars(with = "Option<f64>", range(min = 0.0, max = 10000.0))]
     pub airflow_m3h: Option<Option<f64>>,
     /// Volume en litres ; `null` l'efface.
     #[serde(
@@ -486,6 +489,15 @@ impl Props {
             (Prop::AirflowM3h, self.airflow_m3h, "/props/airflow_m3h"),
             (Prop::VolumeL, self.volume_l, "/props/volume_l"),
         ]
+    }
+
+    /// Valeurs saisies par l'appelant. Un débit déjà enregistré au-delà du maximum reste : le
+    /// reste de l'équipement doit pouvoir changer.
+    fn check_typed(&self, command: &str, kind: HvacKind) -> Result<(), CommandError> {
+        if self.airflow_m3h.is_some_and(|v| v > AIRFLOW_MAX) {
+            return Err(invalid(command, "/props/airflow_m3h"));
+        }
+        self.check(command, kind)
     }
 
     /// Garde seulement les caractéristiques que le type admet.
@@ -785,6 +797,9 @@ impl Mutation<Workspace> for HvacPlace {
         ws: &mut Workspace,
     ) -> Result<Done<PlaceOutput>, CommandError> {
         check_given(Self::NAME, input.position, input.zone.as_deref())?;
+        if let Some(given) = &input.props {
+            given.check_typed(Self::NAME, input.kind)?;
+        }
         let fresh = ws.new_id();
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let id = input.equipment_id.unwrap_or(fresh);
@@ -907,7 +922,7 @@ impl Mutation<Workspace> for HvacUpdate {
                 airflow_m3h: new.airflow_m3h.flatten(),
                 volume_l: new.volume_l.flatten(),
             };
-            given.check(Self::NAME, kind)?;
+            given.check_typed(Self::NAME, kind)?;
             props.power_w = new.power_w.unwrap_or(props.power_w);
             props.airflow_m3h = new.airflow_m3h.unwrap_or(props.airflow_m3h);
             props.volume_l = new.volume_l.unwrap_or(props.volume_l);

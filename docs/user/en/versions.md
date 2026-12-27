@@ -1,7 +1,7 @@
 ---
 title: Browser or desktop application
 help_id: guide.versions
-order: 24
+order: 25
 ---
 
 PlanCraft has two versions: one opens in the browser, with nothing to install, the other is a desktop

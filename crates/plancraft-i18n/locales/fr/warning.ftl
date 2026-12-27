@@ -9,6 +9,9 @@ warning-room-not-closed = Pièce non fermée : ses limites ne ferment plus l'esp
 warning-floor-step = Ressaut de { $height } mm entre deux pièces voisines.
 warning-rule-unverified = La règle « { $rule_id } » n'est pas encore vérifiée sur le texte officiel.
 warning-translation-missing = Le résumé de la règle « { $rule_id } » n'est pas traduit : il est affiché dans la langue du pays.
+warning-existing-building-only = La règle « { $rule_id } » vise les travaux sur un bâtiment existant ; le projet est déclaré neuf.
+warning-thermal-existing-insulation = Parois existantes isolées, sous le minimum ou de résistance inconnue, non contrôlées : { $count }. Si leur isolant fait partie des travaux, dessinez-le en doublage neuf ou marquez la paroi neuve.
+warning-thermal-altitude-unknown = Altitude du chantier inconnue : contrôle fait avec les exigences sous { $altitude } m, moins fortes. Renseignez l'altitude du terrain.
 warning-profile-missing = Le projet n'a pas de profil réglementaire : toutes les règles ont été appliquées.
 warning-elec-outside-room = L'appareil électrique { $device_id } n'est dans aucune pièce.
 warning-elec-light-without-control = Le point lumineux { $device_id } n'a aucune commande.
@@ -22,6 +25,7 @@ warning-fixture-overlaps-wall = L'appareil sanitaire { $fixture_id } chevauche l
 warning-block-no-host = L'élément mural { $object_id } du bloc n'a pas de mur proche : il est posé sans accroche.
 warning-roof-simplified = Le contour des murs n'est pas un rectangle : la toiture couvre son rectangle englobant.
 warning-dormer-out-of-plane = Une lucarne sort de son pan depuis le dernier changement : elle n'est pas dessinée.
+warning-dormer-wall-missing = Une lucarne pendante n'a plus de mur de façade sous elle depuis le dernier changement.
 warning-opening-out-of-plane = Une fenêtre de toit sort de son pan depuis le dernier changement : elle n'est pas dessinée.
 warning-framing-not-sized = Sections de charpente non dimensionnées : elles doivent être validées par un professionnel.
 warning-framing-partial = Des travées n'ont pas reçu de fermette (aile en retour ou pignon) : charpente partielle.
@@ -47,23 +51,15 @@ warning-thermal-indicative = Rapport indicatif : les ponts thermiques ne sont pa
 warning-thermal-surface-unverified = Les résistances superficielles comprises dans R et U n'ont pas encore été vérifiées sur le texte officiel.
 warning-thermal-room-open = La pièce « { $name } » n'a plus tous ses murs, après une démolition ou un effacement : elle est comptée comme l'extérieur. Si elle est conservée, dessinez les murs qui la ferment.
 warning-thermal-room-unclosed = La pièce « { $name } » n'est pas fermée par des murs : elle est comptée avec son dernier contour. Fermez ses murs pour un bilan juste ; si elle n'existe plus, supprimez-la : ce contour fausse le bilan.
-warning-thermal-resistance-thickness = La résistance de « { $material_id } » est donnée sans épaisseur et sert à des couches d'épaisseurs différentes : précisez l'épaisseur, ou donnez λ.
-warning-ventilation-usage-undefined = { $lot ->
-        [none] Pièces
-       *[other] Lot { $lot }, pièces
-    } sans usage, non contrôlées : { $rooms }. Choisissez leur usage : le nombre de pièces principales fixe les débits exigés.
-warning-ventilation-no-main-room = { $lot ->
-        [none] Aucune pièce principale
-       *[other] Lot { $lot } : aucune pièce principale
-    } (séjour, chambre, bureau) : les débits exigés sont ceux d'un logement d'une pièce. Vérifiez l'usage des pièces.
-warning-ventilation-no-kitchen = { $lot ->
-        [none] Aucune cuisine
-       *[other] Lot { $lot } : aucune cuisine
-    } : son extraction n'est pas contrôlée. Une cuisine ouverte sur le séjour doit aussi avoir une sortie d'air.
-warning-ventilation-open-bedroom = { $lot ->
-        [none] Aucune chambre
-       *[other] Lot { $lot } : aucune chambre
-    } : { $rooms } compte pour une pièce principale. Un séjour ouvert sur une chambre compte pour deux, avec des débits plus élevés.
+warning-thermal-resistance-thickness = La résistance de « { $name } » est donnée sans épaisseur et sert à des couches d'épaisseurs différentes : précisez l'épaisseur, ou donnez λ.
+warning-ventilation-usage-undefined = Pièces sans usage, non contrôlées : { $rooms }. Choisissez leur usage : le nombre de pièces principales fixe les débits exigés.
+warning-ventilation-usage-undefined-lot = Lot { $lot }, pièces sans usage, non contrôlées : { $rooms }. Choisissez leur usage : le nombre de pièces principales fixe les débits exigés.
+warning-ventilation-no-main-room = Aucune pièce principale (séjour, chambre, bureau) : les débits exigés sont ceux d'un logement d'une pièce. Vérifiez l'usage des pièces.
+warning-ventilation-no-main-room-lot = Lot { $lot }, aucune pièce principale (séjour, chambre, bureau) : les débits exigés sont ceux d'un logement d'une pièce. Vérifiez l'usage des pièces.
+warning-ventilation-no-kitchen = Aucune cuisine : son extraction n'est pas contrôlée. Une cuisine ouverte sur le séjour doit aussi avoir une sortie d'air.
+warning-ventilation-no-kitchen-lot = Lot { $lot }, aucune cuisine : son extraction n'est pas contrôlée. Une cuisine ouverte sur le séjour doit aussi avoir une sortie d'air.
+warning-ventilation-open-bedroom = Aucune chambre : { $rooms } compte pour une pièce principale. Un séjour ouvert sur une chambre compte pour deux, avec des débits plus élevés.
+warning-ventilation-open-bedroom-lot = Lot { $lot }, aucune chambre : { $rooms } compte pour une pièce principale. Un séjour ouvert sur une chambre compte pour deux, avec des débits plus élevés.
 warning-ventilation-rooms-without-lot = Pièces hors lot, non contrôlées : { $rooms }. Rattachez-les à leur logement.
 warning-ventilation-no-dwelling = Aucun logement à contrôler : toutes les pièces sont dans des lots d'un autre type.
 warning-ventilation-room-open = La pièce « { $name } » n'a plus tous ses murs : sa ventilation n'est pas contrôlée. Si elle est conservée, dessinez les murs qui la ferment.

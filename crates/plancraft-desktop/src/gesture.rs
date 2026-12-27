@@ -361,7 +361,7 @@ impl GestureTool {
     fn click(&mut self, p: Point, host: Option<HostHit>) -> Step {
         match self.gesture {
             Gesture::Host => match host {
-                Some(h) => self.call(vec![], Some(h)),
+                Some(h) => self.call(vec![p], Some(h)),
                 // S24.14/REQ-04 : pinceau ou pipette hors de toute face.
                 None if self.host == Some("face") => Step::Refused("material-brush-no-face"),
                 None => Step::Refused("gesture-host-missing"),
@@ -505,6 +505,14 @@ pub fn fill(
                 if let Some(face) = h.face {
                     out.insert("side".into(), json!(face));
                 }
+            }
+        }
+        // Hôte composé et point cliqué (S24.20) : `host: {wall_id}`, `position`.
+        (Gesture::Host, [id, "position"]) if id.starts_with("host.") => {
+            if let (Some(h), Some(p)) = (host, points.first()) {
+                let id = id.trim_start_matches("host.");
+                out.insert("host".into(), json!({ id: h.id }));
+                out.insert("position".into(), json!(p));
             }
         }
         (Gesture::Host, [id, offset]) => {

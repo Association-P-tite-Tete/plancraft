@@ -347,7 +347,7 @@ fn baie_reglable() {
     let wall = t.wall().id;
     t.run(
         "window.place",
-        json!({"wall_id": wall, "offset": 4450, "width": 900, "height": 2900, "sill": 300, "kind": "single"}),
+        json!({"wall_id": wall, "kind": "single", "offset": 4450, "width": 900, "height": 2900, "sill": 300}),
     );
     assert_eq!(glass(&t), 0);
 }
@@ -805,4 +805,320 @@ fn toiture_verrouillee_annulable() {
     assert_ne!(t.level().roofs, before.levels[0].roofs, "lucarne en place");
     t.run("history.undo", json!({}));
     assert!(*t.project() == before, "annulation inexacte");
+}
+
+/// Résultats de `roof.check` : code, dépassement et objets.
+fn issues(t: &mut T) -> Vec<(String, Value, Value)> {
+    let out = t.run("roof.check", json!({}));
+    let list = out["issues"].as_array().unwrap().iter();
+    list.map(|i| {
+        let kind = i["kind"].as_str().unwrap().to_owned();
+        (kind, i["value"].clone(), i["object_ids"].clone())
+    })
+    .collect()
+}
+
+/// Fenêtre posée à la main dans le mur prolongé (#698) : elle reste quand la lucarne ou la toiture
+/// disparaît, et le contrôle du projet la signale, avec son dépassement.
+#[test]
+fn fenetre_sans_sa_lucarne_signalee() {
+    let mut t = T::new();
+    let d = t.create(json!({})).unwrap()["dormer_id"].clone();
+    let wall = t.wall().id;
+    let o = t.run(
+        "window.place",
+        json!({"wall_id": wall, "kind": "single", "offset": 4450, "width": 900, "height": 2900, "sill": 300}),
+    )["opening_id"]
+        .clone();
+    assert_eq!(issues(&mut t), []);
+    let roof = t.roof.clone();
+    let lost = [("opening_above_wall".to_owned(), json!(700.0), json!([o]))];
+    for (name, input) in [
+        ("dormer.delete", json!({"dormer_id": d})),
+        (
+            "dormer.update",
+            json!({"dormer_id": d, "placement": "roof"}),
+        ),
+        ("roof.delete", json!({"roof_id": roof})),
+    ] {
+        t.run(name, input);
+        assert_eq!(t.wall().openings.len(), 1, "{name}");
+        assert_eq!(issues(&mut t), lost, "{name}");
+        let all = t.run("checks.run", json!({}));
+        let mut found = all["findings"].as_array().unwrap().iter();
+        let f = found.find(|f| f["source"] == "roof.check").unwrap();
+        assert_eq!(f["message_key"], "checks-roof-opening-above-wall");
+        assert_eq!(f["severity"], "warning");
+        t.run("history.undo", json!({}));
+        assert_eq!(issues(&mut t), [], "{name}");
+    }
+}
+
+/// Combles à murs de 1 m : une porte sous le pignon, ou dans un refend qui suit le toit, est dans le
+/// mur dessiné et n'est pas signalée ; au bout du pignon, ou dans un refend détaché, elle l'est.
+#[test]
+fn porte_sous_le_rampant_saine() {
+    let mut t = T::empty();
+    let l0 = t.level().id;
+    let points = json!([[100, 100], [9900, 100], [9900, 9900], [100, 9900]]);
+    t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": points, "closed": true, "thickness": 200, "height": 1000}),
+    );
+    t.run(
+        "roof.generate",
+        json!({"level_id": l0, "shape": "gable", "pitch_deg": 45, "ridge_direction_deg": 0, "eave_overhang": 400, "thickness": 250, "verge_overhang": 0}),
+    );
+    let gable = t.level().walls[1].id;
+    let inner = t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": [[5000, 200], [5000, 9800]], "thickness": 100, "height": 1000}),
+    )["wall_ids"][0]
+        .clone();
+    let door = |w: Value, offset: f64| json!({"wall_id": w, "kind": "swing", "offset": offset, "width": 830, "height": 2040});
+    t.run("door.place", door(json!(gable), 4400.0));
+    assert_eq!(issues(&mut t), []);
+    let o = t.run("door.place", door(inner.clone(), 4400.0))["opening_id"].clone();
+    let over = |v: f64, o: &Value| ("opening_above_wall".to_owned(), json!(v), json!([o]));
+    assert_eq!(issues(&mut t), [over(1040.0, &o)]);
+    t.run("wall.attach_to_roof", json!({"wall_ids": [inner]}));
+    assert_eq!(issues(&mut t), []);
+    let low = t.run("door.place", door(json!(gable), 100.0))["opening_id"].clone();
+    let found = issues(&mut t);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].2, json!([low]));
+    // Le bas du rampant décide, pas son haut : la porte dépasse à un seul de ses bouts.
+    let v = found[0].1.as_f64().unwrap();
+    assert!(v > 0.0 && v < 1040.0, "{v}");
+}
+
+/// Coffre de volet posé au-dessus d'une fenêtre à ras du mur : compté comme à la pose. Porte plus
+/// haute que son mur, sans lucarne ni toiture : signalée aussi.
+#[test]
+fn coffre_et_porte_trop_hauts_signales() {
+    let mut t = T::new();
+    let d = t.create(json!({})).unwrap()["dormer_id"].clone();
+    let w = t.wall().id;
+    let o = t.run(
+        "window.place",
+        json!({"wall_id": w, "kind": "single", "offset": 4450, "width": 900, "height": 2200, "sill": 300, "shutter": {"kind": "roller", "box": "outside", "box_height": 250}}),
+    )["opening_id"]
+        .clone();
+    assert_eq!(issues(&mut t), []);
+    t.run("dormer.delete", json!({"dormer_id": d}));
+    let kind = "opening_above_wall".to_owned();
+    assert_eq!(issues(&mut t), [(kind.clone(), json!(250.0), json!([o]))]);
+    t.run("opening.delete", json!({"opening_id": o}));
+    let o = t.run(
+        "door.place",
+        json!({"wall_id": w, "kind": "swing", "offset": 4450, "width": 900, "height": 2600}),
+    )["opening_id"]
+        .clone();
+    assert_eq!(issues(&mut t), [(kind, json!(100.0), json!([o]))]);
+}
+
+/// Porche creusé dans la façade sous une lucarne pendante sans baie (#701) : le toit couvre le
+/// porche, la lucarne reste dessinée, et la toiture comme le contrôle disent que le mur manque.
+#[test]
+fn mur_de_facade_manquant_signale() {
+    let mut t = T::new();
+    let d = t.create(json!({})).unwrap()["dormer_id"].clone();
+    let (roof, l0, south) = (t.roof.clone(), t.level().id, t.wall().id);
+    let codes = |t: &mut T| {
+        let out = t.run("roof.list", json!({}));
+        out["roofs"][0]["computed"]["warnings"].clone()
+    };
+    assert_eq!(codes(&mut t), json!([]));
+    assert_eq!(issues(&mut t), []);
+    t.run("wall.delete", json!({"wall_id": south}));
+    t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": [[100, 100], [3000, 100], [3000, 2000], [7000, 2000], [7000, 100], [9900, 100]], "thickness": 200, "height": 2500}),
+    );
+    assert_eq!(t.geometry().dormers.len(), 1);
+    assert!(t.geometry().rises.is_empty());
+    let has = |w: Value| {
+        w.as_array()
+            .unwrap()
+            .contains(&json!("dormer_wall_missing"))
+    };
+    assert!(has(codes(&mut t)));
+    let missing = ("dormer_wall_missing".to_owned(), Value::Null, json!([roof]));
+    assert_eq!(issues(&mut t), [missing]);
+    let update = json!({"dormer_id": d, "placement": "roof"});
+    t.run("dormer.update", update);
+    assert!(!has(codes(&mut t)));
+    assert_eq!(issues(&mut t), []);
+}
+
+/// Identifiant imposé déjà pris par un objet d'une autre sorte (#700) : refusé partout, sans rien
+/// changer ; l'annulation et le rétablissement gardent les identifiants d'origine.
+#[test]
+fn identifiant_deja_pris() {
+    let mut t = T::new();
+    let (wall, l0, roof) = (t.wall().id, t.level().id, t.roof.clone());
+    let before = t.project().clone();
+    let refused = |t: &mut T, name: &str, input: Value, path: &str| {
+        let e = t.exec(name, input).unwrap_err();
+        assert_eq!(e.code, "invalid_input", "{name} {path}");
+        assert_eq!(e.path, path, "{name} {e:?}");
+        assert_eq!(t.project(), &before, "{name}");
+    };
+    let dormer = json!({"roof_id": roof, "plane_id": 0, "kind": "gable", "position": [5000, 300], "width_mm": 1200, "height_mm": 900, "placement": "hanging", "bay": T::bay()["bay"]});
+    let mut v = dormer.clone();
+    v["dormer_id"] = json!(wall);
+    refused(&mut t, "dormer.create", v, "/dormer_id");
+    let mut v = dormer.clone();
+    v["bay"]["opening_id"] = json!(wall);
+    refused(&mut t, "dormer.create", v, "/bay/opening_id");
+    let points = json!([[3000, 200], [3000, 9800], [6000, 9800]]);
+    let walls = json!({"level_id": l0, "points": points, "thickness": 200});
+    let free = "01900000-0000-7000-8000-000000000001";
+    for ids in [json!([free, roof]), json!([free, free])] {
+        let mut v = walls.clone();
+        v["wall_ids"] = ids;
+        refused(&mut t, "wall.create", v, "/wall_ids/1");
+    }
+    refused(
+        &mut t,
+        "elec.place",
+        json!({"level_id": l0, "kind": "socket", "point": [5000, 250], "device_id": wall}),
+        "/device_id",
+    );
+    // Dans une séquence, à toutes les écritures d'un identifiant, et pour une variante.
+    let id = roof.as_str().unwrap();
+    for written in [
+        id.to_owned(),
+        id.to_uppercase(),
+        id.replace('-', ""),
+        format!("urn:uuid:{id}"),
+        format!("{{{id}}}"),
+    ] {
+        let mut v = walls.clone();
+        v["wall_ids"] = json!([free, written]);
+        refused(&mut t, "wall.create", v.clone(), "/wall_ids/1");
+        v["doc"] = json!(t.doc);
+        refused(
+            &mut t,
+            "command.sequence",
+            json!({"steps": [{"command": "wall.create", "input": v}]}),
+            "/steps/0/input/wall_ids/1",
+        );
+    }
+    refused(
+        &mut t,
+        "variant.create",
+        json!({"name": "B", "variant_id": wall}),
+        "/variant_id",
+    );
+    // Un objet supprimé puis recréé sous son identifiant dans la même séquence est légitime.
+    let mut v = walls.clone();
+    v["points"] = json!([[3000, 200], [3000, 9800]]);
+    v["wall_ids"] = json!([free]);
+    v["doc"] = json!(t.doc);
+    let gone = json!({"doc": t.doc, "wall_id": free});
+    let steps = json!({"steps": [
+        {"command": "wall.create", "input": v},
+        {"command": "wall.delete", "input": gone},
+        {"command": "wall.create", "input": v},
+        {"command": "wall.delete", "input": gone},
+    ]});
+    t.run("command.sequence", steps);
+    // Libre : accepté, annulé, rétabli.
+    let mut v = dormer;
+    v["dormer_id"] = json!(free);
+    t.run("dormer.create", v);
+    let after = t.project().clone();
+    t.run("history.undo", json!({}));
+    t.run("history.redo", json!({}));
+    assert_eq!(t.level(), &after.levels[0]);
+    // Modifier un objet existant n'est pas une création.
+    t.run("wall.update", json!({"wall_id": wall, "height": 2600}));
+}
+
+/// Toit raide, mur épais et lucarne basse (#699) : le mur prolongé reste sous le pan derrière la
+/// lucarne, et garde toute sa hauteur en façade.
+#[test]
+fn mur_epais_sous_le_pan() {
+    for (kind, turned) in [
+        ("gable", false),
+        ("shed", true),
+        ("reverse", false),
+        ("hip", true),
+    ] {
+        let mut t = T::empty();
+        let l0 = t.level().id;
+        let mut points = vec![[200, 200], [9800, 200], [9800, 9800], [200, 9800]];
+        if turned {
+            points.reverse();
+        }
+        t.run("wall.create", json!({"level_id": l0, "points": points, "closed": true, "thickness": 400, "height": 2500}));
+        t.roof = t.run("roof.generate", json!({"level_id": l0, "shape": "gable", "pitch_deg": 60, "ridge_direction_deg": 0, "eave_overhang": 400, "thickness": 250}))["roof_id"].clone();
+        t.create(json!({"kind": kind, "height_mm": 500})).unwrap();
+        let g = t.geometry();
+        let pan = g.pan(0).unwrap();
+        let r = &g.rises[0];
+        let mut front = false;
+        for piece in &r.pieces {
+            for q in &piece.outline {
+                for o in [piece.frame.lo, piece.frame.hi] {
+                    let at = piece.frame.at(q[0], o);
+                    // Sous la lucarne, le mur peut dépasser le pan ; derrière elle, il est dessous.
+                    if at[1] * 3.0_f64.sqrt() > 500.0 + 1.0 && kind != "shed" {
+                        let under = pan.top(at) - pan.vt;
+                        assert!(q[1] <= under, "{kind} {at:?} : {} contre {under}", q[1]);
+                    }
+                    front |= at[1].abs() < 0.1 && q[1] > r.foot + 300.0;
+                }
+            }
+        }
+        assert!(front, "{kind}");
+        // Les bandes ne se recouvrent pas et tiennent dans le mur.
+        let depth = r.pieces.iter().map(|x| x.frame.hi - x.frame.lo);
+        assert!(depth.clone().all(|e| e > 1.0 && e <= 400.0 + 1e-6));
+    }
+}
+
+/// Lucarne au ras d'un coin (#699) : le prolongement va jusqu'à la face extérieure du mur d'angle.
+#[test]
+fn prolongement_jusqu_au_coin() {
+    for (x, corner) in [(600.0, 0.0), (9400.0, 10_000.0)] {
+        let mut t = T::new();
+        t.create(json!({"position": [x, 300.0]})).unwrap();
+        let g = t.geometry();
+        let r = &g.rises[0];
+        let start = t.wall().start[0];
+        let ends = r.span().map(|s| s + start);
+        assert!(ends.iter().any(|e| (e - corner).abs() < 0.1), "{ends:?}");
+        assert!((ends[1] - ends[0] - 1200.0).abs() < 0.1, "{ends:?}");
+    }
+}
+
+/// Façade en deux murs alignés près du coin (#699) : celui du bout va seul jusqu'au coin, et rien
+/// n'est compté deux fois.
+#[test]
+fn facade_coupee_pres_du_coin() {
+    let area = |cut: Option<f64>| {
+        let mut t = T::empty();
+        let l0 = t.level().id;
+        let mut points = vec![[100.0, 100.0]];
+        points.extend(cut.map(|x| [x, 100.0]));
+        points.extend([[9900.0, 100.0], [9900.0, 9900.0], [100.0, 9900.0]]);
+        t.run("wall.create", json!({"level_id": l0, "points": points, "closed": true, "thickness": 200, "height": 2500}));
+        t.roof = t.run("roof.generate", json!({"level_id": l0, "shape": "gable", "pitch_deg": 45, "ridge_direction_deg": 0, "eave_overhang": 400, "thickness": 250, "verge_overhang": 0}))["roof_id"].clone();
+        t.create(json!({"position": [9400, 300]})).unwrap();
+        let g = t.geometry();
+        let pieces = g.rises.iter().flat_map(|r| &r.pieces);
+        pieces
+            .map(|x| plancraft_geom::wall_roof::area(&x.outline))
+            .sum::<f64>()
+    };
+    let whole = area(None);
+    for cut in [9700.0, 9600.0, 9300.0] {
+        let split = area(Some(cut));
+        assert!(
+            (split - whole).abs() < whole * 0.01,
+            "{cut} : {split} contre {whole}"
+        );
+    }
 }

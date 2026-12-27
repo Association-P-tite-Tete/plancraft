@@ -846,3 +846,28 @@ fn coordonnees_lointaines() {
     );
     assert_eq!(t.item(&far)["airflow_m3h"], 75.0);
 }
+
+/// S24.20 : un débit de plus de 10 000 m³/h est une erreur d'unité à la saisie ; celui d'un ancien
+/// projet reste, et le reste de l'équipement se modifie.
+#[test]
+fn debit_hors_bornes() {
+    let mut t = T::new();
+    let l0 = t.ws.docs[&t.doc].project.levels[0].id;
+    let place = |v: f64| json!({"type": "ventilation_unit", "host": {"level_id": l0}, "position": [4000, 1000], "props": {"airflow_m3h": v}});
+    let e = t.exec("hvac.place", place(20000.0)).unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+    let id = t.run("hvac.place", place(135.0))["equipment_id"].clone();
+    let p = &mut t.ws.docs.get_mut(&t.doc).unwrap().project;
+    let mut all = p.levels.iter_mut().flat_map(|l| &mut l.hvac);
+    all.next().unwrap().airflow_m3h = Some(20000.0);
+    t.run(
+        "hvac.update",
+        json!({"equipment_id": id, "props": {"power_w": 40}, "position": [3000, 1000]}),
+    );
+    assert_eq!(t.item(&id)["airflow_m3h"], 20000.0);
+    let more = json!({"equipment_id": id, "props": {"airflow_m3h": 30000}});
+    assert_eq!(
+        t.exec("hvac.update", more).unwrap_err().code,
+        "invalid_input"
+    );
+}

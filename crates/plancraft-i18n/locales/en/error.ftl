@@ -290,6 +290,11 @@ error-lot-not-concerned = Unit "{ $lot_id }" is neither a dwelling nor professio
 error-texture-too-large = Image too large for a texture: { $width } × { $height } px, { $size } bytes (at most 4096 px per side and 16 MiB).
 error-invalid-face = Face “{ $face }” does not exist on this object.
 
+# Thermal check (S19.4)
+error-climate-zone-unknown = Unknown climate zone: enter a site postal code in metropolitan France.
+error-climate-zone-unknown-department = Unknown climate zone: the rule does not cover department { $department }, only metropolitan France.
+error-climate-zone-unknown-country = Unknown climate zone: the site is in country { $country }, the rule only covers metropolitan France.
+
 # Keyboard shortcuts (S25.3)
 error-action-not-found = The action "{ $action }" does not exist.
 error-shortcut-conflict = The shortcut { $shortcut } is already used by "{ $name }".

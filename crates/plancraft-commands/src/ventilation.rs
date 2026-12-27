@@ -66,7 +66,7 @@ fn is_bath(u: Option<RoomUsage>) -> bool {
 }
 
 /// Une porte à vantail : ni fenêtre, ni ouverture libre (S03.6), que l'air traverse toujours.
-fn is_door(kind: OpeningKind) -> bool {
+pub fn is_door(kind: OpeningKind) -> bool {
     !kind.is_window() && !kind.is_free()
 }
 
@@ -118,11 +118,29 @@ pub struct Finding {
     pub opening_id: Option<ProjectId>,
 }
 
+/// Bilan d'une pièce principale ou de service (S24.20/REQ-10).
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct RoomAirflow {
+    pub room_id: ProjectId,
+    /// Débit à extraire en m³/h ; absent quand aucune règle n'en exige.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub required_m3h: Option<f64>,
+    /// Somme des débits des bouches posées, en m³/h ; absente quand une bouche n'a pas de débit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub provided_m3h: Option<f64>,
+    /// Aucun écart relevé dans la pièce.
+    pub ok: bool,
+    /// Règle du premier écart, sinon celle du débit, sinon celle du principe.
+    pub rule_id: String,
+}
+
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct CheckOutput {
     /// Règles appliquées.
     pub rule_ids: Vec<String>,
     pub findings: Vec<Finding>,
+    /// Pièces principales et de service, avec leur débit exigé et posé.
+    pub rooms: Vec<RoomAirflow>,
     /// `rule_unverified` (règle appliquée non vérifiée), `rule_missing_for_country` ; ce que le
     /// contrôle n'a pas pu lire : `ventilation_usage_undefined` (pièces sans usage),
     /// `ventilation_no_main_room`, `ventilation_no_kitchen`, `ventilation_open_bedroom` (séjour sans
@@ -152,7 +170,7 @@ impl CommandInfo for VentilationCheck {
     const SUMMARY_KEY: &'static str = "ventilation-check-summary";
     const EXAMPLES: &'static [crate::Example] = &[crate::Example {
         input: r#"{"doc": "doc-1"}"#,
-        output: r#"{"rule_ids": [], "findings": [], "warnings": [], "dwellings": []}"#,
+        output: r#"{"rule_ids": [], "findings": [], "rooms": [], "warnings": [], "dwellings": []}"#,
     }];
     const ERRORS: &'static [&'static str] = &["doc_not_found", "lot_not_found"];
 }
@@ -205,9 +223,9 @@ fn suffix(n: usize) -> String {
     }
 }
 
-/// Règle « domaine ventilation » appliquée : la note une fois, avec sa mention si elle n'est pas
+/// Règle appliquée : la note une fois, avec sa mention si elle n'est pas
 /// vérifiée.
-fn apply(r: &Resolved<'_>, ids: &mut Vec<String>, warnings: &mut Vec<Warning>) {
+pub(crate) fn apply(r: &Resolved<'_>, ids: &mut Vec<String>, warnings: &mut Vec<Warning>) {
     if ids.contains(&r.rule.id) {
         return;
     }
@@ -218,6 +236,14 @@ fn apply(r: &Resolved<'_>, ids: &mut Vec<String>, warnings: &mut Vec<Warning>) {
             &[("rule_id", r.rule.id.clone())],
         ));
     }
+}
+
+/// Règle absente du pays du projet : ce qu'elle contrôlerait ne l'est pas.
+pub(crate) fn rule_missing(p: &Project, domain: &str, name: &str) -> Warning {
+    let id = format!("{}.{domain}.{name}", p.locale.jurisdiction.to_lowercase());
+    let mut w = warning("rule_missing_for_country", &[("rule_id", id)]);
+    w.message_key = "warning-elec-rule-missing".into();
+    w
 }
 
 /// Logement contrôlé : un lot, ou les pièces du projet qui ne sont dans aucun lot.
@@ -302,7 +328,13 @@ fn open_rooms(p: &Project, lot: Option<ProjectId>, open: Vec<Warning>) -> Vec<Wa
 fn doubts(p: &Project, d: &Dwelling<'_>, main_rooms: usize, warnings: &mut Vec<Warning>) {
     let lot = d.lot.map_or("none".to_owned(), |l| l.number.clone());
     let mut warn = |code: &str, rooms: String| {
-        warnings.push(warning(code, &[("lot", lot.clone()), ("rooms", rooms)]));
+        let mut w = warning(code, &[("lot", lot.clone()), ("rooms", rooms)]);
+        // Un texte par cas plutôt qu'une variante Fluent : l'interface reçoit les textes sans leurs
+        // valeurs et ne saurait pas choisir.
+        if d.lot.is_some() {
+            w.message_key.push_str("-lot");
+        }
+        warnings.push(w);
     };
     let has = |u: RoomUsage| d.rooms.iter().any(|r| r.usage == Some(u));
     let unset = names(p, d.rooms.iter().filter(|r| r.usage.is_none()));
@@ -378,6 +410,7 @@ pub fn check(p: &Project, refs: &Referential, lot: Option<ProjectId>) -> CheckOu
     let mut out = CheckOutput {
         rule_ids: Vec::new(),
         findings: Vec::new(),
+        rooms: Vec::new(),
         warnings: Vec::new(),
         dwellings: Vec::new(),
     };
@@ -394,15 +427,7 @@ pub fn check(p: &Project, refs: &Referential, lot: Option<ProjectId>) -> CheckOu
     for (r, name) in [(&principles, "principles"), (&rates, "extract_rates")] {
         match r {
             Some(r) => apply(r, &mut out.rule_ids, &mut out.warnings),
-            None => {
-                let id = format!(
-                    "{}.ventilation.{name}",
-                    p.locale.jurisdiction.to_lowercase()
-                );
-                let mut w = warning("rule_missing_for_country", &[("rule_id", id)]);
-                w.message_key = "warning-elec-rule-missing".into();
-                out.warnings.push(w);
-            }
+            None => out.warnings.push(rule_missing(p, "ventilation", name)),
         }
     }
     if principles.is_none() && rates.is_none() {
@@ -425,12 +450,32 @@ pub fn check(p: &Project, refs: &Referential, lot: Option<ProjectId>) -> CheckOu
             outlets(r, &d.rooms, &vents, &shared, &mut out.findings);
             transfers(p, r, &d.rooms, &mut out.findings);
         }
+        let mut required = BTreeMap::new();
         if let Some(r) = &rates {
             let from = principles
                 .as_ref()
                 .and_then(|x| x.number("multiple_wc_from"));
             let multiple = toilets(p, &d.rooms) as f64 >= from.unwrap_or(2.0);
-            airflows(r, &d.rooms, &vents, main_rooms, multiple, &mut out.findings);
+            required = airflows(r, &d.rooms, &vents, main_rooms, multiple, &mut out.findings);
+        }
+        for room in &d.rooms {
+            if !is_wet(room.usage) && !is_main(room.usage) {
+                continue;
+            }
+            let gap = out.findings.iter().find(|f| f.room_id == room.id);
+            let rate = required.get(&room.id).copied();
+            let of_rate = rates.as_ref().filter(|_| rate.is_some());
+            let rule = of_rate.or(principles.as_ref()).or(rates.as_ref());
+            let rule_id = gap
+                .map(|f| f.rule_id.clone())
+                .or(rule.map(|r| r.rule.id.clone()));
+            out.rooms.push(RoomAirflow {
+                room_id: room.id,
+                required_m3h: rate,
+                provided_m3h: vents.get(&room.id).unwrap_or(&NO_VENTS).rate,
+                ok: gap.is_none(),
+                rule_id: rule_id.unwrap_or_default(),
+            });
         }
     }
     // Des lots de logement existent : une pièce à vivre ou humide restée hors lot n'est pas lue.
@@ -506,7 +551,7 @@ fn outlets(
     }
 }
 
-/// Débits extraits comparés à ceux du logement (REQ-04).
+/// Débits extraits comparés à ceux du logement (REQ-04) ; rend le débit exigé de chaque pièce.
 fn airflows(
     r: &Resolved<'_>,
     rooms: &[&Room],
@@ -514,7 +559,8 @@ fn airflows(
     main_rooms: usize,
     multiple_wc: bool,
     out: &mut Vec<Finding>,
-) {
+) -> BTreeMap<ProjectId, f64> {
+    let mut all = BTreeMap::new();
     let s = suffix(main_rooms);
     // Le débit de salle de bains va à une salle de bains avant une salle d'eau, puis à celle qui
     // extrait le plus : l'ordre des pièces ne change rien.
@@ -542,6 +588,7 @@ fn airflows(
         let Some(required) = r.number(&format!("{name}_{s}")) else {
             continue;
         };
+        all.insert(room.id, required);
         let v = vents.get(&room.id).unwrap_or(&NO_VENTS);
         if v.extracts == 0 {
             continue;
@@ -554,6 +601,7 @@ fn airflows(
             _ => {}
         }
     }
+    all
 }
 
 /// Portes intérieures sans passage de transit d'air (REQ-05).
@@ -671,6 +719,9 @@ impl Mutation<Workspace> for VentilationRestore {
 
 // --- opening.set_air_transfer ----------------------------------------------------------------
 
+/// Détalonnage au-delà duquel la saisie est une erreur d'unité, en mm.
+const UNDERCUT_MAX: f64 = 200.0;
+
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SetTransferInput {
@@ -679,10 +730,14 @@ pub struct SetTransferInput {
     /// Portes visées.
     #[schemars(length(min = 1))]
     pub opening_ids: Vec<ProjectId>,
-    /// Détalonnage sous le vantail, en mm ; 0 le retire.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(range(min = 0.0))]
-    pub undercut_mm: Option<f64>,
+    /// Détalonnage sous le vantail, en mm, 200 au plus ; 0 ou `null` le retire.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::template::present"
+    )]
+    #[schemars(with = "Option<f64>", range(min = 0.0, max = 200.0))]
+    pub undercut_mm: Option<Option<f64>>,
     /// Grille de transfert.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grille: Option<bool>,
@@ -712,7 +767,8 @@ impl Mutation<Workspace> for OpeningSetAirTransfer {
         if input.opening_ids.is_empty() {
             return Err(invalid(Self::NAME, "/opening_ids"));
         }
-        if input.undercut_mm.is_some_and(|u| !u.is_finite() || u < 0.0) {
+        let undercut = input.undercut_mm.flatten();
+        if undercut.is_some_and(|u| !(0.0..=UNDERCUT_MAX).contains(&u)) {
             return Err(invalid(Self::NAME, "/undercut_mm"));
         }
         for (i, id) in input.opening_ids.iter().enumerate() {
@@ -737,8 +793,8 @@ impl Mutation<Workspace> for OpeningSetAirTransfer {
         let before = p.ventilation.clone();
         for id in &input.opening_ids {
             let e = p.ventilation.doors.entry(*id).or_default();
-            if let Some(u) = input.undercut_mm {
-                e.undercut_mm = (u > 0.0).then_some(u);
+            if input.undercut_mm.is_some() {
+                e.undercut_mm = undercut.filter(|u| *u > 0.0);
             }
             if let Some(g) = input.grille {
                 e.grille = g;

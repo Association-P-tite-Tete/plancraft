@@ -290,6 +290,11 @@ error-lot-not-concerned = Le lot « { $lot_id } » n'est ni un logement ni un lo
 error-texture-too-large = Image trop grande pour une texture : { $width } × { $height } px, { $size } octets (au plus 4096 px de côté et 16 Mio).
 error-invalid-face = La face « { $face } » n'existe pas sur cet objet.
 
+# Contrôle thermique (S19.4)
+error-climate-zone-unknown = Zone climatique inconnue : renseignez le code postal du chantier, en France métropolitaine.
+error-climate-zone-unknown-department = Zone climatique inconnue : la règle ne couvre pas le département { $department }, seulement la France métropolitaine.
+error-climate-zone-unknown-country = Zone climatique inconnue : le chantier est dans le pays { $country }, la règle ne couvre que la France métropolitaine.
+
 # Raccourcis clavier (S25.3)
 error-action-not-found = L'action « { $action } » n'existe pas.
 error-shortcut-conflict = Le raccourci { $shortcut } sert déjà à « { $name } ».

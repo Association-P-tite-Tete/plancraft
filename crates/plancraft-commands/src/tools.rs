@@ -21,6 +21,7 @@ pub const TRADES: &[&str] = &[
     "rooms",
     "electricity",
     "water",
+    "hvac",
     "kitchen_bath",
     "roof",
     "dimensions",
@@ -36,6 +37,7 @@ pub fn trade_icon(trade: &str) -> Option<&'static str> {
         "rooms" => "metier-rooms",
         "electricity" => "metier-outlet",
         "water" => "metier-drop",
+        "hvac" => "metier-hvac",
         "kitchen_bath" => "metier-kitchen",
         "roof" => "metier-roof",
         "dimensions" => "metier-dims",
@@ -112,7 +114,11 @@ pub fn fills(gesture: Gesture, host: Option<&str>, schema: &Value) -> Result<Vec
             if has(&target) {
                 return Ok(vec![target]);
             }
+            // Hôte composé (S24.20) : `host: {wall_id}` et le point cliqué dans `position`.
             let id = format!("{host}_id");
+            if has("host") && has("position") && !has(&id) {
+                return Ok(vec![format!("host.{id}"), "position".to_owned()]);
+            }
             // Position le long de l'hôte, ou côté visé (doublage, élévation), facultatifs.
             has(&id).then(|| {
                 let mut v = vec![id];
@@ -129,7 +135,7 @@ pub fn fills(gesture: Gesture, host: Option<&str>, schema: &Value) -> Result<Vec
             &["origin", "direction_deg"],
         ]),
         Gesture::Polyline => first(&[&["points"]]),
-        Gesture::Polygon | Gesture::Rectangle => first(&[&["polygon"], &["points"]]),
+        Gesture::Polygon | Gesture::Rectangle => first(&[&["polygon"], &["points"], &["zone"]]),
         Gesture::Anchors => first(&[
             &["anchors"],
             &["target", "text_point"],
@@ -240,6 +246,29 @@ const fn elec(id: &'static str, defaults: &'static str, icon: &'static str, rank
         ),
         defaults,
     )
+}
+
+/// Outil d'un type d'équipement de chauffage ou de ventilation (S24.20/REQ-01) : `hvac.place`
+/// avec son type. Le geste suit le premier support du type dans `data/hvac/types.json` : un mur
+/// à viser, un point au sol ou au plafond, le contour d'un plancher chauffant.
+const fn hvac(
+    id: &'static str,
+    defaults: &'static str,
+    icon: &'static str,
+    rank: u32,
+    gesture: Gesture,
+) -> ToolSpec {
+    let mut t = with(
+        by(
+            tool(id, "hvac.place", "hvac", icon, rank, Mode::Simple),
+            gesture,
+        ),
+        defaults,
+    );
+    if matches!(gesture, Gesture::Host) {
+        t.host = Some("wall");
+    }
+    t
 }
 
 use Gesture::{Anchors, Point, Polygon, Polyline, Segment};
@@ -808,6 +837,70 @@ pub const TOOLS: &[ToolSpec] = &[
         r#"{"kind": "outdoor_tap"}"#,
         "drop",
         109,
+    ),
+    // Un outil par type de data/hvac/types.json (S24.20/REQ-01).
+    hvac(
+        "hvac-radiator",
+        r#"{"type": "radiator"}"#,
+        "hvac-radiator",
+        10,
+        Gesture::Host,
+    ),
+    hvac(
+        "hvac-underfloor-heating",
+        r#"{"type": "underfloor_heating"}"#,
+        "hvac-underfloor-heating",
+        20,
+        Polygon,
+    ),
+    hvac(
+        "hvac-heat-pump-indoor",
+        r#"{"type": "heat_pump_indoor"}"#,
+        "hvac-heat-pump-indoor",
+        30,
+        Gesture::Host,
+    ),
+    hvac(
+        "hvac-heat-pump-outdoor",
+        r#"{"type": "heat_pump_outdoor"}"#,
+        "hvac-heat-pump-outdoor",
+        40,
+        Point,
+    ),
+    hvac(
+        "hvac-boiler",
+        r#"{"type": "boiler"}"#,
+        "hvac-boiler",
+        50,
+        Gesture::Host,
+    ),
+    hvac(
+        "hvac-water-tank",
+        r#"{"type": "water_tank"}"#,
+        "hvac-water-tank",
+        60,
+        Point,
+    ),
+    hvac(
+        "hvac-ventilation-unit",
+        r#"{"type": "ventilation_unit"}"#,
+        "hvac-ventilation-unit",
+        70,
+        Point,
+    ),
+    hvac(
+        "hvac-extract-vent",
+        r#"{"type": "extract_vent"}"#,
+        "hvac-extract-vent",
+        80,
+        Point,
+    ),
+    hvac(
+        "hvac-air-inlet",
+        r#"{"type": "air_inlet"}"#,
+        "hvac-air-inlet",
+        90,
+        Gesture::Host,
     ),
     // Cuisine et bains
     with(

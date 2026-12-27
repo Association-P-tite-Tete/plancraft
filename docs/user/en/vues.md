@@ -1,7 +1,7 @@
 ---
 title: Sections, façades and 3D
 help_id: guide.views
-order: 15
+order: 16
 ---
 
 A section or an elevation draws itself from the plan and follows its changes. Showing them, and 3D,

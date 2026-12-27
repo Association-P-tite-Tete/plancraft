@@ -11,7 +11,7 @@ const read = (path) => readFileSync(resolve(root, path), "utf8");
 const PREFIXES = [...read("crates/plancraft-desktop/src/lib.rs").match(/pub const UI_PREFIXES[^=]*= &\[([\s\S]*?)\n\];/)[1].matchAll(/^\s*"([^"]+)",/gm)].map((m) => m[1]);
 const catalogue = (lang) =>
   Object.fromEntries(
-    ["inspector", "opening", "elec", "plumb", "room", "kitchen", "lot", "defect", "roof", "dormer", "slab", "tool"].flatMap((domain) =>
+    ["inspector", "opening", "elec", "plumb", "room", "kitchen", "lot", "defect", "roof", "dormer", "slab", "tool", "hvac"].flatMap((domain) =>
       [...read(`crates/plancraft-i18n/locales/${lang}/${domain}.ftl`).matchAll(/^([a-z][\w-]*) = (.*)$/gm)].map((m) => [m[1], m[2]]),
     ).filter(([key]) => PREFIXES.some((p) => key.startsWith(p))),
   );
@@ -24,7 +24,7 @@ function choices(input, p) {
 /** Commandes des outils : leurs champs sont les réglages de la barre de commande. */
 const TOOLS = [...new Set([...read("crates/plancraft-commands/src/tools.rs").matchAll(/"([a-z_]+(?:\.[a-z_]+)+)"/g)].map((m) => m[1]))]
   .filter((c) => existsSync(resolve(root, `docs/commands/${c}.schema.json`)));
-const COMMANDS = ["wall.update", "opening.update", "elec.update", "plumb.fixture.update", "room.update", "stair.update", "plumb.pipe.update", "dimension.update"];
+const COMMANDS = ["hvac.update", "wall.update", "opening.update", "elec.update", "plumb.fixture.update", "room.update", "stair.update", "plumb.pipe.update", "dimension.update"];
 
 describe.each(["fr", "en"])("libellés de l'inspecteur (%s)", (lang) => {
   const strings = catalogue(lang);

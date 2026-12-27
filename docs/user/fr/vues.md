@@ -1,7 +1,7 @@
 ---
 title: Coupes, façades et 3D
 help_id: guide.views
-order: 15
+order: 16
 ---
 
 Une coupe ou une élévation se dessine toute seule depuis le plan et se met à jour quand le plan

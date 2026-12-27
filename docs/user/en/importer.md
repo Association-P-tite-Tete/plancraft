@@ -1,7 +1,7 @@
 ---
 title: Starting from an existing plan
 help_id: guide.import
-order: 18
+order: 19
 ---
 
 A scan, a photo of a plan, a PDF or a drawing file goes under your drawing and serves as a model to

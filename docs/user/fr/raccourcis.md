@@ -1,7 +1,7 @@
 ---
 title: Raccourcis clavier et souris
 help_id: guide.shortcuts
-order: 25
+order: 26
 ---
 
 Les gestes et les touches à connaître pour dessiner plus vite. Sur Mac, Cmd remplace Ctrl.

@@ -120,6 +120,19 @@ describe("inspecteur", () => {
     const none = render(App, { panel: "status" });
     await waitFor(() => expect(none.container.querySelector("[data-saved]")).toBeTruthy());
     expect(none.container.querySelector("[data-off-face-alert]")).toBeNull();
+    expect(none.container.querySelector("[data-above-wall-alert]")).toBeNull();
+  });
+
+  it("signale les ouvertures plus hautes que leur mur et mène au panneau Conformité", async () => {
+    const s = appState();
+    s.levels.above_wall = 1;
+    const b = fakeBackend(s);
+    setBackend(b);
+    const bar = render(App, { panel: "status" });
+    await waitFor(() => expect(bar.container.querySelector("[data-above-wall-alert]")).toBeTruthy());
+    await fireEvent.click(bar.container.querySelector("[data-above-wall-alert]"));
+    const layout = () => b.calls.find(([, x]) => x?.command === "ui.layout.set")?.[1].args;
+    await waitFor(() => expect(JSON.stringify(layout())).toContain('"checks"'));
   });
 
   it("sans sélection, l'inspecteur le dit (REQ-07)", async () => {

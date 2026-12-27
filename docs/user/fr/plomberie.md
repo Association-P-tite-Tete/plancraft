@@ -36,4 +36,4 @@ d'écoulement contraires.
 
 Commandes pour un assistant : `plumb.fixture.place`, `plumb.pipe.create`, `plumb.pipe.update`.
 
-Voir aussi : [électricité](electricite.md), [cuisine](cuisine.md).
+Voir aussi : [électricité](electricite.md), [chauffage et ventilation](chauffage.md), [cuisine](cuisine.md).

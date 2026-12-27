@@ -4,6 +4,9 @@ warning-room-not-closed = Room not closed: its boundaries no longer enclose the 
 warning-floor-step = { $height } mm step between two neighbouring rooms.
 warning-rule-unverified = Rule "{ $rule_id }" has not yet been checked against the official text.
 warning-translation-missing = The summary of rule "{ $rule_id }" is not translated: it is shown in the country's language.
+warning-existing-building-only = Rule "{ $rule_id }" covers works on an existing building; the project is declared as new.
+warning-thermal-existing-insulation = Existing insulated walls or floors, below the minimum or of unknown resistance, not checked: { $count }. If their insulation is part of the works, draw it as a new lining or mark the element as new.
+warning-thermal-altitude-unknown = Site altitude unknown: checked against the requirements below { $altitude } m, which are lower. Enter the ground altitude.
 warning-profile-missing = The project has no regulatory profile: all rules were applied.
 warning-elec-outside-room = Electrical device { $device_id } is not inside any room.
 warning-elec-light-without-control = Light point { $device_id } has no control.
@@ -17,6 +20,7 @@ warning-fixture-overlaps-wall = Plumbing fixture { $fixture_id } overlaps wall {
 warning-block-no-host = Wall-mounted element { $object_id } of the block has no wall nearby: it is placed unattached.
 warning-roof-simplified = The wall outline is not a rectangle: the roof covers its bounding rectangle.
 warning-dormer-out-of-plane = A dormer goes beyond its plane since the last change: it is not drawn.
+warning-dormer-wall-missing = A wall dormer has had no front wall under it since the last change.
 warning-opening-out-of-plane = A roof window goes beyond its plane since the last change: it is not drawn.
 warning-framing-not-sized = Framing sections are not sized: they must be checked by a professional.
 warning-framing-partial = Some bays received no truss (return wing or gable): partial framing.
@@ -47,23 +51,15 @@ warning-thermal-indicative = Indicative report: thermal bridges are not counted.
 warning-thermal-surface-unverified = The surface resistances included in R and U have not yet been checked against the official text.
 warning-thermal-room-open = Room “{ $name }” has lost walls, demolished or deleted: it is counted as outdoors. If it is kept, draw the walls that close it.
 warning-thermal-room-unclosed = Room “{ $name }” is not closed by walls: it is counted with its last outline. Close its walls for a correct report; if it no longer exists, delete it: this outline distorts the report.
-warning-thermal-resistance-thickness = The resistance of “{ $material_id }” is given without a thickness and is used for layers of different thicknesses: give the thickness, or give λ.
-warning-ventilation-usage-undefined = { $lot ->
-        [none] Rooms
-       *[other] Unit { $lot }, rooms
-    } without a usage, not checked: { $rooms }. Choose their usage: the number of main rooms sets the required airflows.
-warning-ventilation-no-main-room = { $lot ->
-        [none] No main room
-       *[other] Unit { $lot }: no main room
-    } (living room, bedroom, office): the required airflows are those of a one-room dwelling. Check the usage of the rooms.
-warning-ventilation-no-kitchen = { $lot ->
-        [none] No kitchen
-       *[other] Unit { $lot }: no kitchen
-    }: its extraction is not checked. A kitchen open onto the living room also needs an air outlet.
-warning-ventilation-open-bedroom = { $lot ->
-        [none] No bedroom
-       *[other] Unit { $lot }: no bedroom
-    }: { $rooms } counts as one main room. A living room open onto a bedroom counts as two, with higher airflows.
+warning-thermal-resistance-thickness = The resistance of “{ $name }” is given without a thickness and is used for layers of different thicknesses: give the thickness, or give λ.
+warning-ventilation-usage-undefined = Rooms without a usage, not checked: { $rooms }. Choose their usage: the number of main rooms sets the required airflows.
+warning-ventilation-usage-undefined-lot = Unit { $lot }, rooms without a usage, not checked: { $rooms }. Choose their usage: the number of main rooms sets the required airflows.
+warning-ventilation-no-main-room = No main room (living room, bedroom, office): the required airflows are those of a one-room dwelling. Check the usage of the rooms.
+warning-ventilation-no-main-room-lot = Unit { $lot }, no main room (living room, bedroom, office): the required airflows are those of a one-room dwelling. Check the usage of the rooms.
+warning-ventilation-no-kitchen = No kitchen: its extraction is not checked. A kitchen open onto the living room also needs an air outlet.
+warning-ventilation-no-kitchen-lot = Unit { $lot }, no kitchen: its extraction is not checked. A kitchen open onto the living room also needs an air outlet.
+warning-ventilation-open-bedroom = No bedroom: { $rooms } counts as one main room. A living room open onto a bedroom counts as two, with higher airflows.
+warning-ventilation-open-bedroom-lot = Unit { $lot }, no bedroom: { $rooms } counts as one main room. A living room open onto a bedroom counts as two, with higher airflows.
 warning-ventilation-rooms-without-lot = Rooms outside any unit, not checked: { $rooms }. Assign them to their dwelling.
 warning-ventilation-no-dwelling = No dwelling to check: every room belongs to a unit of another type.
 warning-ventilation-room-open = Room “{ $name }” no longer has all its walls: its ventilation is not checked. If it is kept, draw the walls that close it.
