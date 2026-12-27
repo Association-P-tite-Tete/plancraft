@@ -824,6 +824,7 @@ fn req07_vues_maison_en_l() {
             azimuth: Some(180.0),
             wall_id: None,
             side: None,
+            room_id: None,
             depth: None,
             scale: 50,
         },
@@ -1330,6 +1331,7 @@ fn facade_en_enfilade_de_lucarnes() {
         azimuth: Some(270.0),
         wall_id: None,
         side: None,
+        room_id: None,
         depth: None,
         scale: 50,
     };

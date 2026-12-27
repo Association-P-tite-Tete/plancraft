@@ -59,7 +59,11 @@ pub fn elevation_place(p: &Project, level: &Level, e: &Elevation) -> Option<(Poi
                 WallSide::Right => ([-left[0], -left[1]], bands[0].lo),
             };
             let mid = [(w.start[0] + w.end[0]) / 2.0, (w.start[1] + w.end[1]) / 2.0];
-            let face = [mid[0] + left[0] * off, mid[1] + left[1] * off];
+            // Devant la partie du mur que borde la pièce de l'élévation, à défaut au milieu.
+            let face = e
+                .room_id
+                .and_then(|id| crate::elevation::room_on_wall(p, level, w, e.side?, id))
+                .unwrap_or([mid[0] + left[0] * off, mid[1] + left[1] * off]);
             Some((
                 [face[0] + n[0] * INTERIOR_GAP, face[1] + n[1] * INTERIOR_GAP],
                 n,

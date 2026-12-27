@@ -183,7 +183,7 @@ pub fn fields(schema: &Value, params: &Map<String, Value>, mode: Mode) -> (Vec<F
 /// Réglages que l'outil `tool` décide lui-même ou lit dans le clic : hors de la barre.
 pub fn settled(tool: &str) -> &'static [&'static str] {
     match tool {
-        "elevation" => &["kind", "direction", "all_facades", "side"],
+        "elevation" => &["kind", "direction", "all_facades", "side", "wall_offset"],
         "lining" => &["side"],
         _ => &[],
     }

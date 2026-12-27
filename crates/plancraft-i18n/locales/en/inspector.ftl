@@ -103,6 +103,7 @@ inspector-field-shutter = Roller shutter
 inspector-field-suspension = Drop below ceiling (mm)
 inspector-field-thickness_end = Thickness at end (mm)
 inspector-field-wall_id = Host wall
+inspector-field-wall_offset = Place along the wall (mm)
 inspector-value-start = Wall start
 inspector-value-end = Wall end
 inspector-value-hinge = Hinge side

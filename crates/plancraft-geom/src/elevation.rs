@@ -301,6 +301,106 @@ impl InteriorView {
     }
 }
 
+/// Distance devant la face d'un mur où l'on cherche la pièce qu'il borde, en mm.
+const ROOM_PROBE: f64 = 100.0;
+
+/// Pièce que borde la face `side` du mur `w` à `offset` mm de son départ ; en face d'une cloison,
+/// la plus proche à [`BESIDE_PARTITION`] près.
+pub fn room_at_offset(
+    p: &Project,
+    level: &Level,
+    w: &Wall,
+    side: WallSide,
+    offset: f64,
+) -> Option<ProjectId> {
+    let len = w.length();
+    if len <= 0.0 {
+        return None;
+    }
+    let dir = [(w.end[0] - w.start[0]) / len, (w.end[1] - w.start[1]) / len];
+    let left = [-dir[1], dir[0]];
+    let bands = w.bands(&p.wall_types);
+    let probe = match side {
+        WallSide::Left => bands[bands.len() - 1].hi + ROOM_PROBE,
+        WallSide::Right => bands[0].lo - ROOM_PROBE,
+    };
+    let steps = (BESIDE_PARTITION / PARTITION_STEP) as i32;
+    (0..=steps)
+        .flat_map(|k| [k, -k])
+        .map(|k| offset + f64::from(k) * PARTITION_STEP)
+        .find_map(|s| {
+            let q = [
+                w.start[0] + dir[0] * s + left[0] * probe,
+                w.start[1] + dir[1] * s + left[1] * probe,
+            ];
+            let inside = |r: &&plancraft_model::Room| {
+                r.polygon.first().is_some_and(|ring| contains(ring, q))
+            };
+            level.rooms.iter().find(inside).map(|r| r.id)
+        })
+}
+
+/// Écart de part et d'autre d'un point du mur où l'on cherche une pièce, et son pas, en mm.
+const BESIDE_PARTITION: f64 = 300.0;
+const PARTITION_STEP: f64 = 25.0;
+
+/// Milieu, sur la face `side` du mur `w`, de la plus longue partie de cette face que borde la
+/// pièce `room_id` ; `None` si elle ne la borde pas.
+pub fn room_on_wall(
+    p: &Project,
+    level: &Level,
+    w: &Wall,
+    side: WallSide,
+    room_id: ProjectId,
+) -> Option<Point> {
+    let ring = level
+        .rooms
+        .iter()
+        .find(|r| r.id == room_id)?
+        .polygon
+        .first()?;
+    let len = w.length();
+    if len <= 0.0 {
+        return None;
+    }
+    let dir = [(w.end[0] - w.start[0]) / len, (w.end[1] - w.start[1]) / len];
+    let left = [-dir[1], dir[0]];
+    let bands = w.bands(&p.wall_types);
+    let (face, probe) = match side {
+        WallSide::Left => {
+            let hi = bands[bands.len() - 1].hi;
+            (hi, hi + ROOM_PROBE)
+        }
+        WallSide::Right => (bands[0].lo, bands[0].lo - ROOM_PROBE),
+    };
+    let at = |s: f64, off: f64| {
+        [
+            w.start[0] + dir[0] * s + left[0] * off,
+            w.start[1] + dir[1] * s + left[1] * off,
+        ]
+    };
+    // Abscisses où la ligne, juste devant la face, passe le contour de la pièce.
+    let mut cuts = vec![0.0, len];
+    for i in 0..ring.len() {
+        let local = |q: Point| {
+            let d = [q[0] - w.start[0], q[1] - w.start[1]];
+            [dot(d, dir), dot(d, left) - probe]
+        };
+        let (a, b) = (local(ring[i]), local(ring[(i + 1) % ring.len()]));
+        if (a[1] > 0.0) != (b[1] > 0.0) {
+            let s = a[0] + (b[0] - a[0]) * a[1] / (a[1] - b[1]);
+            if s > 0.0 && s < len {
+                cuts.push(s);
+            }
+        }
+    }
+    cuts.sort_by(f64::total_cmp);
+    cuts.windows(2)
+        .filter(|c| c[1] - c[0] > 1.0 && contains(ring, at((c[0] + c[1]) / 2.0, probe)))
+        .max_by(|a, b| (a[1] - a[0]).total_cmp(&(b[1] - b[0])))
+        .map(|c| at((c[0] + c[1]) / 2.0, face))
+}
+
 /// Repère de l'élévation intérieure `e` (erreur pour une façade).
 pub fn interior_view(p: &Project, e: &Elevation) -> Result<InteriorView, ElevationError> {
     let (wall_id, side) = match (e.kind, e.wall_id, e.side) {
@@ -326,12 +426,19 @@ pub fn interior_view(p: &Project, e: &Elevation) -> Result<InteriorView, Elevati
     let mid = [(w.start[0] + w.end[0]) / 2.0, (w.start[1] + w.end[1]) / 2.0];
     let face_mid = [mid[0] + left[0] * face_off, mid[1] + left[1] * face_off];
     let face_depth = dot(face_mid, frame.d);
-    // Pièce du côté regardé : elle borne le dessin en largeur et place le plan de vue.
-    let probe = [face_mid[0] + n[0] * 100.0, face_mid[1] + n[1] * 100.0];
-    let room = level
-        .rooms
-        .iter()
-        .find(|r| r.polygon.first().is_some_and(|ring| contains(ring, probe)));
+    // Pièce du côté regardé, celle de l'élévation ou à défaut celle du milieu du mur : elle borne
+    // le dessin en largeur et place le plan de vue.
+    let probe = [
+        face_mid[0] + n[0] * ROOM_PROBE,
+        face_mid[1] + n[1] * ROOM_PROBE,
+    ];
+    let chosen = e
+        .room_id
+        .filter(|id| room_on_wall(p, level, w, side, *id).is_some());
+    let room = level.rooms.iter().find(|r| match chosen {
+        Some(id) => r.id == id,
+        None => r.polygon.first().is_some_and(|ring| contains(ring, probe)),
+    });
     let (u_range, front) = match room.and_then(|r| r.polygon.first()) {
         Some(ring) => {
             let us = ring.iter().map(|q| dot(*q, frame.r));

@@ -62,7 +62,7 @@
             "type": "number"
           },
           "key": {
-            "description": "`sockets`, `worktop_sockets`, `lights`, `controls`, `dedicated_circuit`,\n`cooking_circuits`, `appliance_circuits`, `kitchen_circuit`, `points_per_circuit`,\n`section`, `breaker`, `rcd_count`, `circuits_per_rcd`, `rcd_type`, `lighting_circuits`,\n`not_drawn`, `usage_undefined`, `panel_not_drawn`, `unassigned_points`.",
+            "description": "`sockets`, `worktop_sockets`, `lights`, `controls`, `dedicated_circuit`,\n`cooking_circuits`, `appliance_circuits`, `kitchen_circuit`, `points_per_circuit`,\n`section`, `breaker`, `rcd_count`, `circuits_per_rcd`, `rcd_type`, `lighting_circuits`,\n`not_drawn`, `usage_undefined`, `panel_not_drawn`, `unassigned_points`,\n`shutter_points`, `shutter_points_max`.",
             "type": "string"
           },
           "level_id": {

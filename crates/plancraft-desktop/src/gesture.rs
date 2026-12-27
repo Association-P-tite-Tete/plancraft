@@ -451,6 +451,15 @@ pub fn fill(
                 }
             }
         }
+        (Gesture::Host, [id, "side", offset]) => {
+            if let Some(h) = host {
+                out.insert((*id).to_owned(), json!(h.id));
+                if let Some(face) = h.face {
+                    out.insert("side".into(), json!(face));
+                }
+                out.insert((*offset).to_owned(), json!(round(h.offset)));
+            }
+        }
         // Hôte composé et point cliqué (S24.20) : `host: {wall_id}`, `position`.
         (Gesture::Host, [id, "position"]) if id.starts_with("host.") => {
             if let (Some(h), Some(p)) = (host, points.first()) {

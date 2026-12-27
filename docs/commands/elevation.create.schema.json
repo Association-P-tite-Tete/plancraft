@@ -115,6 +115,15 @@
         ],
         "x-plancraft-mode": "simple"
       },
+      "room_id": {
+        "description": "Élévation intérieure : pièce d'où le mur est regardé, quand il en borde plusieurs de ce\ncôté ; par défaut, celle du milieu du mur.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "scale": {
         "description": "Dénominateur de l'échelle (50 par défaut).",
         "format": "uint32",
@@ -143,6 +152,15 @@
         "format": "uuid",
         "type": [
           "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "wall_offset": {
+        "description": "Élévation intérieure sans `room_id` : endroit du mur, en mm depuis son départ, devant la\npièce voulue (point cliqué par l'outil Élévation).",
+        "format": "double",
+        "type": [
+          "number",
           "null"
         ],
         "x-plancraft-mode": "simple"

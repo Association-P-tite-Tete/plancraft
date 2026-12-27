@@ -7,7 +7,7 @@ elec-delete-summary = Deletes an electrical device.
 elec-restore-summary = Puts back the electrical devices of a level as they were (undo).
 elec-list-summary = Lists electrical devices by room, with kind, height and circuit.
 # Control links (S08.2)
-elec-link-summary = Links a control (switch, two-way switch, intermediate switch, push button, dimmer) to the light points or switched sockets it drives; two-way switches on the same point form a two-way circuit, push buttons an impulse-relay circuit.
+elec-link-summary = Links a control (switch, two-way switch, intermediate switch, push button, dimmer) to the light points or switched sockets it drives, or a shutter control to the cable outlets of its shutters; two-way switches on the same point form a two-way circuit, push buttons an impulse-relay circuit.
 elec-unlink-summary = Removes a control link.
 elec-link-restore-summary = Puts back the control links of the project as they were (undo).
 elec-assembly-simple = Simple control
@@ -78,6 +78,8 @@ elec-check-finding-dedicated-circuit = An appliance in { $name } must be alone o
 elec-check-finding-cooking-circuits = Cooking circuits, { $name }: { $value }, usual minimum { $limit }.
 elec-check-finding-appliance-circuits = Dedicated circuits for large appliances, { $name }: { $value }, usual minimum { $limit }.
 elec-check-finding-kitchen-circuit = Sockets of { $name } on a “Worktop sockets” circuit reserved for the kitchen: { $value }, minimum { $limit }.
+elec-check-finding-shutter-points = Circuit { $name }: { $value } shutters counted, to be confirmed. A control that is not linked counts as one more shutter. With the Link tool, link each control to the cable outlet of its shutter, and a master control to every outlet.
+elec-check-finding-shutter-points-max = Circuit { $name }: { $value } shutters counted, to be confirmed, maximum { $limit }. A control that is not linked counts as one more shutter. With the Link tool, link each control to the cable outlet of its shutter, and a master control to every outlet.
 elec-check-finding-points-per-circuit = Circuit { $name }: { $value } outlets, maximum { $limit }.
 elec-check-finding-section = Circuit { $name }: { $value } mm² conductors, minimum { $limit } mm² for this use.
 elec-check-finding-breaker = Circuit { $name }: { $value } A breaker, maximum { $limit } A.
@@ -115,6 +117,7 @@ elec-diagram-circuit = C{ $number }
 elec-diagram-breaker = { $rating } A
 elec-diagram-section = { $section } mm²
 elec-diagram-points = { $points } pts
+elec-diagram-points-uncertain = to confirm
 elec-diagram-points-max = { $points }/{ $max } pts
 
 # Routing (S08.7)

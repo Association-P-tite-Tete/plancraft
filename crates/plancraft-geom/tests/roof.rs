@@ -359,6 +359,7 @@ fn facade(az: f64) -> plancraft_model::Elevation {
         azimuth: Some(az),
         wall_id: None,
         side: None,
+        room_id: None,
         depth: None,
         scale: 50,
     }

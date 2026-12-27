@@ -828,10 +828,11 @@ impl Mutation<Workspace> for ElecUpdate {
         if kind_changed {
             // S08.2 : le nouveau type doit pouvoir tenir les liaisons de l'appareil.
             for k in p.electrical_links.iter() {
+                let kind = |id| crate::elec_link::device(p, id).map(|x| x.kind);
                 let ok = if k.control_id == d.id {
-                    crate::elec_link::role(d.kind).is_some()
+                    kind(k.target_id).is_none_or(|t| crate::elec_link::drives(d.kind, t))
                 } else if k.target_id == d.id {
-                    crate::elec_link::is_target(d.kind)
+                    kind(k.control_id).is_none_or(|c| crate::elec_link::drives(c, d.kind))
                 } else {
                     true
                 };

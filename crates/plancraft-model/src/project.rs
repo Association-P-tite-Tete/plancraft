@@ -3652,6 +3652,10 @@ pub struct Elevation {
     /// Élévation intérieure : côté du mur d'où il est regardé, dans le sens du tracé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub side: Option<WallSide>,
+    /// Élévation intérieure : pièce d'où le mur est regardé, quand il en borde plusieurs du même
+    /// côté. Absente, ou si elle ne borde plus ce mur : la pièce au milieu du mur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room_id: Option<ProjectId>,
     /// Profondeur de vue en mm depuis le plan de vue ; absente : sans limite (REQ-09).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(extend("exclusiveMinimum" = 0))]

@@ -369,15 +369,20 @@ fn assert_readable(d: &Value) {
     }
 }
 
-/// #565 : une commande de volet compte pour un point sur un circuit de volets tant qu'aucun
-/// point d'utilisation n'y est relié, jamais sur un autre circuit.
+/// #565, #577 : un point par volet, dessiné ou non, quel que soit le nombre de commandes ; le
+/// compte est dit incertain tant qu'il repose sur des volets non dessinés.
 #[test]
-fn commandes_de_volet_comptees_sur_leur_circuit() {
+fn volets_comptes_une_fois() {
     let mut t = T::new();
     let panel = t.panel();
-    let a = t.place("shutter_control", [1000.0, 0.0]);
-    let b = t.place("shutter_control", [2000.0, 0.0]);
-    let motor = t.place("cable_outlet", [3000.0, 0.0]);
+    let controls: Vec<Value> = (1..=3)
+        .map(|k| t.place("shutter_control", [1000.0 * f64::from(k), 0.0]))
+        .collect();
+    let motors: Vec<Value> = (1..=3)
+        .map(|k| t.place("cable_outlet", [1000.0 * f64::from(k), 3000.0]))
+        .collect();
+    let (a, b, c) = (&controls[0], &controls[1], &controls[2]);
+    let (m, n, o) = (&motors[0], &motors[1], &motors[2]);
     let points = |t: &mut T, usage: &str, devices: Value| {
         let c = t.circuit(
             &panel,
@@ -394,14 +399,63 @@ fn commandes_de_volet_comptees_sur_leur_circuit() {
             .unwrap()
             .iter()
             .find(|r| r["circuit_id"] == c)
-            .unwrap()["points"]
-            .clone();
+            .unwrap();
+        let out = (row["points"].clone(), row["points_uncertain"] == true);
         t.run("elec.circuit.delete", json!({"circuit_id": c}));
-        row
+        out
     };
-    assert_eq!(points(&mut t, "shutters", json!([a, b])), 2);
-    assert_eq!(points(&mut t, "shutters", json!([a, b, motor])), 1);
-    assert_eq!(points(&mut t, "lighting", json!([a, b])), 0);
+    let sure = |n: u32| (json!(n), false);
+    let unsure = |n: u32| (json!(n), true);
+    // Sans liaison : une commande seule vaut son volet ; plusieurs, le compte est à confirmer.
+    assert_eq!(points(&mut t, "shutters", json!([a])), sure(1));
+    assert_eq!(points(&mut t, "shutters", json!([a, b])), unsure(2));
+    assert_eq!(points(&mut t, "shutters", json!([a, m])), sure(1));
+    assert_eq!(points(&mut t, "shutters", json!([a, m, n])), sure(2));
+    // Trois volets dont un seul a sa sortie de câble.
+    assert_eq!(points(&mut t, "shutters", json!([a, b, c, m])), unsure(3));
+    assert_eq!(points(&mut t, "lighting", json!([a, b])), sure(0));
+    // Le schéma le dit ; seules les sorties dessinées peuvent dépasser le maximum.
+    let many: Vec<Value> = (0..9)
+        .map(|k| t.place("shutter_control", [500.0 * f64::from(k), 6000.0]))
+        .collect();
+    let circuit = t.circuit(
+        &panel,
+        json!({"usage": "shutters", "section_mm2": 1.5, "breaker_a": 16}),
+    )["circuit_id"]
+        .clone();
+    t.run(
+        "elec.circuit.assign",
+        json!({"circuit_id": circuit, "device_ids": many}),
+    );
+    let row = t.circuits()["circuits"][0].clone();
+    assert_eq!(row["points"], 9, "{row}");
+    assert_eq!(row["overloaded"], false);
+    let marks = |t: &mut T| {
+        let d = t.run("elec.panel.diagram", json!({"panel_id": panel}));
+        let texts = diagram_texts(&d["diagram"]);
+        texts.iter().filter(|(s, _)| s == "à confirmer").count()
+    };
+    assert_eq!(marks(&mut t), 1);
+    t.run("elec.circuit.delete", json!({"circuit_id": circuit}));
+    // Deux commandes pour le même volet, et une commande générale.
+    let link = |t: &mut T, control: &Value, targets: Value| {
+        t.run(
+            "elec.link",
+            json!({"control_id": control, "target_ids": targets}),
+        );
+    };
+    link(&mut t, a, json!([m]));
+    link(&mut t, b, json!([m]));
+    assert_eq!(points(&mut t, "shutters", json!([a, b, m])), sure(1));
+    // Le volet compte aussi quand seule sa commande est sur le circuit, une seule fois.
+    assert_eq!(points(&mut t, "shutters", json!([a, b])), sure(1));
+    // Une commande sans liaison à côté d'un volet relié : compte à confirmer.
+    assert_eq!(points(&mut t, "shutters", json!([a, c, m])), unsure(2));
+    link(&mut t, c, json!([m, n, o]));
+    assert_eq!(
+        points(&mut t, "shutters", json!([a, b, c, m, n, o])),
+        sure(3)
+    );
 }
 
 /// #537 : 24 circuits sur 4 différentiels tiennent sur une feuille A3 à l'échelle 1:1, sans texte
@@ -614,4 +668,46 @@ fn req11_charge() {
     assert_eq!(listed["overloaded"], true);
     t.run("elec.circuit.unassign", json!({"device_ids": [s[8]]}));
     assert_eq!(t.circuits()["circuits"][0]["overloaded"], false);
+}
+
+/// #577 : un maximum de volets n'est dépassé que par des volets sûrs. Les règles françaises n'en
+/// donnent pas ; le maximum des prises (8) en tient lieu ici.
+#[test]
+fn volets_surs_seuls_au_dela_du_maximum() {
+    let mut t = T::new();
+    let panel = t.panel();
+    let circuit = t.circuit(
+        &panel,
+        json!({"usage": "shutters", "section_mm2": 1.5, "breaker_a": 16}),
+    )["circuit_id"]
+        .clone();
+    let base = plancraft_rules::Referential::builtin()
+        .find("FR", "electrical", "circuits", "2010-01-01")
+        .unwrap();
+    let mut version = base.version.clone();
+    let max = version.parameters["sockets_max_points"].clone();
+    version.parameters.insert("shutters_max_points".into(), max);
+    let r = plancraft_rules::Resolved {
+        rule: base.rule,
+        version: &version,
+        jurisdiction: base.jurisdiction,
+    };
+    let row = |t: &T| {
+        let p = &t.ws.docs[&t.doc].project;
+        let l = plancraft_commands::elec_circuit::listed(p, &p.electrical_panels[0], Some(&r));
+        (l[0].points, l[0].overloaded, l[0].points_uncertain)
+    };
+    let assign = |t: &mut T, kind: &str, y: f64| {
+        let ids: Vec<Value> = (0..9)
+            .map(|k| t.place(kind, [400.0 * f64::from(k), y]))
+            .collect();
+        t.run(
+            "elec.circuit.assign",
+            json!({"circuit_id": circuit, "device_ids": ids}),
+        );
+    };
+    assign(&mut t, "shutter_control", 3000.0);
+    assert_eq!(row(&t), (9, false, true));
+    assign(&mut t, "cable_outlet", 4000.0);
+    assert_eq!(row(&t), (9, true, false));
 }
