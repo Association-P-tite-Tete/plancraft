@@ -51,7 +51,8 @@ fn fingerprint(s: &str) -> String {
     format!("{h:016x}")
 }
 
-fn material_name(p: &Project, id: &str) -> String {
+/// Nom affiché du matériau `id`, sinon l'identifiant.
+pub fn material_name(p: &Project, id: &str) -> String {
     crate::material::all(p)
         .into_iter()
         .find(|m| m.material_id == id)

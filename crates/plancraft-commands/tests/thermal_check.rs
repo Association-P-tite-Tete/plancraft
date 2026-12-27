@@ -779,3 +779,90 @@ fn req05_local_non_chauffe_et_professionnel() {
     );
     assert_eq!(reasons(&t.check(), &win), ["professional_sw"]);
 }
+
+/// S24.20/REQ-09 : une entrée par ligne du rapport, dans son ordre. Un mur qui donne dehors et sur
+/// un local non chauffé porte l'écart sur sa seule portion fautive ; une ligne comparée, une ligne
+/// existante et une donnée manquante ne se confondent pas.
+#[test]
+fn une_entree_par_ligne_du_rapport() {
+    let mut t = T::new();
+    let win = t.window(0, json!({}));
+    let lines = |t: &mut T| {
+        let report = t.run("thermal.report", json!({}));
+        let out = t.check();
+        let mut want = Vec::new();
+        for (list, ids) in [
+            ("walls", &["wall_id"][..]),
+            ("floors", &["slab_id", "roof_id", "room_id"]),
+            ("windows", &["opening_id"]),
+        ] {
+            for x in report[list].as_array().unwrap() {
+                let id = ids.iter().find_map(|k| x.get(k)).unwrap();
+                want.push((id.clone(), x["room_id"].clone(), x["boundary"].clone()));
+            }
+        }
+        let got = out["lines"].as_array().unwrap().clone();
+        assert_eq!(got.len(), want.len());
+        got.into_iter()
+            .zip(want)
+            .map(|(l, (id, room, boundary))| {
+                assert_eq!((&l["object_id"], &l["room_id"]), (&id, &room));
+                (l, boundary)
+            })
+            .collect::<Vec<_>>()
+    };
+    let of = |all: &[(Value, Value)], id: &str| -> Vec<(Value, Value)> {
+        let mine = all.iter().filter(|(l, _)| l["object_id"] == id);
+        mine.map(|(l, b)| (b.clone(), l["state"].clone())).collect()
+    };
+    let all = lines(&mut t);
+    assert_eq!(of(&all, &win), [(json!("exterior"), json!("missing"))]);
+    let south = t.outer[0].clone();
+    assert!(of(&all, &south).iter().all(|(_, s)| s == "ok"), "{all:?}");
+    let wall = all.iter().find(|(l, _)| l["object_id"] == south.as_str());
+    assert_eq!(wall.unwrap().0["rule_id"], "fr.thermal.opaque_min_r");
+
+    // R 2,4 + 0,28 : assez vers un local non chauffé, pas assez dehors. Un garage couvre la moitié de
+    // la façade sud.
+    t.wool(0.05);
+    let l0 = t.ws.docs[&t.doc].project.levels[0].id;
+    t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": [[100, -100], [100, -3000], [1900, -3000], [1900, -100]], "thickness": 100}),
+    );
+    let garage: Vec<String> = t.ws.docs[&t.doc].project.levels[0]
+        .rooms
+        .iter()
+        .filter(|r| r.polygon[0].iter().all(|p| p[1] < 0.0))
+        .map(|r| r.id.to_string())
+        .collect();
+    assert_eq!(garage.len(), 1);
+    t.run(
+        "room.set_heated",
+        json!({"room_ids": garage, "heated": false}),
+    );
+    let mixed = of(&lines(&mut t), &south);
+    assert!(
+        mixed.contains(&(json!("exterior"), json!("gap"))),
+        "{mixed:?}"
+    );
+    assert!(
+        mixed.contains(&(json!("unheated"), json!("ok"))),
+        "{mixed:?}"
+    );
+    assert!(
+        !mixed.contains(&(json!("unheated"), json!("gap"))),
+        "{mixed:?}"
+    );
+
+    t.existing();
+    let all = lines(&mut t);
+    let walls = all
+        .iter()
+        .filter(|(l, _)| t.outer.iter().any(|w| l["object_id"] == w.as_str()));
+    assert!(walls.clone().count() > 0);
+    assert!(
+        walls.clone().all(|(l, _)| l["state"] == "existing"),
+        "{all:?}"
+    );
+}

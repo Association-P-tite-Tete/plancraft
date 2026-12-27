@@ -17,6 +17,8 @@
 //! Ce que le modèle ou la règle ne permet pas de trancher n'est jamais passé sous silence : il sort
 //! dans `data_missing` ou, avec son motif, dans `not_checked`.
 
+use std::cell::RefCell;
+
 use plancraft_model::{
     Layer as TypeLayer, LayerFunction, Level, LevelKind, LotKind, OpeningKind, PhaseState, Project,
     ProjectId, RegulatoryProfile, Room, RoomUsage, Wall,
@@ -121,6 +123,88 @@ pub struct Finding {
     pub required: f64,
 }
 
+/// État d'une ligne du rapport thermique au regard des exigences.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LineState {
+    /// Au moins une valeur ne tient pas l'exigence.
+    Gap,
+    /// Une donnée manque pour comparer (λ, R ou Uw).
+    Missing,
+    /// Laissée à l'examen, voir `reasons`.
+    Review,
+    /// Comparée, et suffisante.
+    Ok,
+    /// Existante, non comparée : la règle vise les travaux.
+    Existing,
+    /// Aucune exigence connue pour cette ligne.
+    NoRule,
+}
+
+/// Valeur d'une ligne qui ne tient pas l'exigence.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct LineGap {
+    /// Comme `key` dans `findings`.
+    pub key: String,
+    pub found: f64,
+    pub required: f64,
+}
+
+/// Résultat d'une ligne de `thermal.report` (S24.20/REQ-09) : un mur qui donne dehors et sur un
+/// garage a une ligne par portion, chacune avec son exigence.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct CheckedLine {
+    /// Mur, plancher, toiture ou ouverture ; la pièce, pour un plancher non dessiné.
+    pub object_id: ProjectId,
+    pub room_id: ProjectId,
+    pub state: LineState,
+    /// Règle qui vise ce genre de paroi ou de menuiserie.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rule_id: Option<String>,
+    pub gaps: Vec<LineGap>,
+    /// Motifs d'examen, même à côté d'un écart.
+    pub reasons: Vec<Reason>,
+}
+
+/// Ligne en cours de contrôle.
+struct Line {
+    out: CheckedLine,
+    missing: bool,
+    compared: bool,
+    existing: bool,
+}
+
+impl Line {
+    fn new(object_id: ProjectId, room_id: ProjectId, rule: Option<&Resolved<'_>>) -> Line {
+        Line {
+            out: CheckedLine {
+                object_id,
+                room_id,
+                state: LineState::NoRule,
+                rule_id: rule.map(|r| r.rule.id.clone()),
+                gaps: Vec::new(),
+                reasons: Vec::new(),
+            },
+            missing: false,
+            compared: false,
+            existing: false,
+        }
+    }
+
+    fn done(mut self) -> CheckedLine {
+        self.out.state = match () {
+            () if self.out.rule_id.is_none() => LineState::NoRule,
+            () if !self.out.gaps.is_empty() => LineState::Gap,
+            () if self.missing => LineState::Missing,
+            () if !self.out.reasons.is_empty() => LineState::Review,
+            () if self.compared => LineState::Ok,
+            () if self.existing => LineState::Existing,
+            () => LineState::NoRule,
+        };
+        self.out
+    }
+}
+
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct CheckOutput {
     /// Zone climatique du département (`H1a`…`H3`).
@@ -128,6 +212,8 @@ pub struct CheckOutput {
     /// Colonne d'exigences appliquée : `h1`, `h2` ou `h3`.
     pub column: String,
     pub department: String,
+    /// Règle qui donne la zone.
+    pub zone_rule_id: String,
     pub rule_ids: Vec<String>,
     pub findings: Vec<Finding>,
     /// `rule_unverified` pour chaque règle appliquée non vérifiée ; `existing_building_only` pour un
@@ -141,6 +227,8 @@ pub struct CheckOutput {
     pub data_missing: Vec<ProjectId>,
     /// Éléments travaillés que la règle laisse à l'examen, avec le motif.
     pub not_checked: Vec<NotChecked>,
+    /// Une entrée par ligne de `thermal.report`, dans le même ordre : murs, planchers, menuiseries.
+    pub lines: Vec<CheckedLine>,
 }
 
 pub struct ThermalCheck;
@@ -151,7 +239,7 @@ impl CommandInfo for ThermalCheck {
     const SUMMARY_KEY: &'static str = "thermal-check-summary";
     const EXAMPLES: &'static [crate::Example] = &[crate::Example {
         input: r#"{"doc": "doc-1", "postal_code": "21000"}"#,
-        output: r#"{"zone": "H1c", "column": "h1", "department": "21", "rule_ids": ["fr.thermal.climate_zone", "fr.thermal.opaque_min_r", "fr.thermal.glazing"], "findings": [], "warnings": [{"code": "rule_unverified", "message_key": "warning-rule-unverified", "params": {"rule_id": "fr.thermal.climate_zone"}}], "data_missing": [], "not_checked": []}"#,
+        output: r#"{"zone": "H1c", "column": "h1", "department": "21", "zone_rule_id": "fr.thermal.climate_zone", "rule_ids": ["fr.thermal.climate_zone", "fr.thermal.opaque_min_r", "fr.thermal.glazing"], "findings": [], "warnings": [{"code": "rule_unverified", "message_key": "warning-rule-unverified", "params": {"rule_id": "fr.thermal.climate_zone"}}], "data_missing": [], "not_checked": [], "lines": []}"#,
     }];
     const ERRORS: &'static [&'static str] = &[
         "doc_not_found",
@@ -161,9 +249,13 @@ impl CommandInfo for ThermalCheck {
 }
 
 fn zone_unknown(department: Option<&str>) -> CommandError {
-    let e = CommandError::new("climate_zone_unknown").at("/doc");
+    let mut e = CommandError::new("climate_zone_unknown").at("/doc");
     match department {
-        Some(d) => e.param("department", d.to_owned()),
+        // Code postal déjà saisi : le redemander n'aiderait pas.
+        Some(d) => {
+            e.message_key.push_str("-department");
+            e.param("department", d.to_owned())
+        }
         None => e,
     }
 }
@@ -210,7 +302,9 @@ pub fn check(
         .and_then(|a| a.country.as_deref())
         .filter(|c| !c.eq_ignore_ascii_case(country_of(&p.locale.jurisdiction)));
     if let (None, Some(country)) = (postal_code, abroad) {
-        return Err(zone_unknown(None).param("country", country.to_owned()));
+        let mut e = zone_unknown(None).param("country", country.to_owned());
+        e.message_key.push_str("-country");
+        return Err(e);
     }
     let dept = postal_code
         .or_else(|| address?.postal_code.as_deref())
@@ -253,6 +347,29 @@ pub fn check(
     }
     let at_altitude = zone == "H3" && altitude.is_some_and(|z| (z - h3_altitude).abs() < 1e-6);
     let thermal = report(p, None);
+    // Une ligne de contrôle par ligne du rapport.
+    let (first_floor, first_window) = (
+        thermal.walls.len(),
+        thermal.walls.len() + thermal.floors.len(),
+    );
+    let lines = {
+        let (o, g) = (opaque.as_ref(), glazing.as_ref());
+        let walls = thermal
+            .walls
+            .iter()
+            .map(|w| Line::new(w.wall_id, w.room_id, o));
+        let floors = thermal.floors.iter().map(|f| {
+            let id = f.slab_id.or(f.roof_id).unwrap_or(f.room_id);
+            Line::new(id, f.room_id, o)
+        });
+        let windows = thermal
+            .windows
+            .iter()
+            .map(|w| Line::new(w.opening_id, w.room_id, g));
+        RefCell::new(walls.chain(floors).chain(windows).collect::<Vec<Line>>())
+    };
+    let mark = |i: usize, set: &dyn Fn(&mut Line)| set(&mut lines.borrow_mut()[i]);
+    let review = |i: usize, reason: Reason| mark(i, &|l| push_once(&mut l.out.reasons, reason));
 
     if let Some(r) = &opaque {
         apply(r, &mut rule_ids, &mut warnings);
@@ -264,36 +381,51 @@ pub fn check(
             warnings.push(warning(EXISTING_BUILDING_ONLY, &params));
         }
         // Compare le R d'un élément au minimum de sa catégorie.
-        let mut compare = |id: ProjectId, element: &str, key: &str, found: Option<f64>| {
-            let min = |column: &str| r.number(&format!("{element}_{column}"));
-            let Some(required) = min(column) else {
-                return;
+        let mut compare =
+            |i: usize, id: ProjectId, element: &str, key: &str, found: Option<f64>| {
+                let min = |column: &str| r.number(&format!("{element}_{column}"));
+                let Some(required) = min(column) else {
+                    return;
+                };
+                if at_altitude && min("h2") != min("h3") {
+                    review(i, Reason::AltitudeAtThreshold);
+                    push_once(
+                        &mut not_checked,
+                        NotChecked {
+                            object_id: id,
+                            reason: Reason::AltitudeAtThreshold,
+                        },
+                    );
+                    return;
+                }
+                match found {
+                    None => {
+                        mark(i, &|l| l.missing = true);
+                        push_once(&mut data_missing, id);
+                    }
+                    Some(found) if found + R_SLACK < required => {
+                        let found = floor2(found);
+                        mark(i, &|l| {
+                            l.out.gaps.push(LineGap {
+                                key: key.into(),
+                                found,
+                                required,
+                            });
+                        });
+                        push_once(
+                            &mut findings,
+                            Finding {
+                                rule_id: r.rule.id.clone(),
+                                object_id: id,
+                                key: key.into(),
+                                found,
+                                required,
+                            },
+                        );
+                    }
+                    Some(_) => mark(i, &|l| l.compared = true),
+                }
             };
-            if at_altitude && min("h2") != min("h3") {
-                push_once(
-                    &mut not_checked,
-                    NotChecked {
-                        object_id: id,
-                        reason: Reason::AltitudeAtThreshold,
-                    },
-                );
-                return;
-            }
-            match found {
-                None => push_once(&mut data_missing, id),
-                Some(found) if found + R_SLACK < required => push_once(
-                    &mut findings,
-                    Finding {
-                        rule_id: r.rule.id.clone(),
-                        object_id: id,
-                        key: key.into(),
-                        found: floor2(found),
-                        required,
-                    },
-                ),
-                _ => {}
-            }
-        };
         // Parois existantes isolées sous le minimum : rien ne dit si cet isolant fait partie des
         // travaux.
         let mut existing: Vec<ProjectId> = Vec::new();
@@ -310,8 +442,14 @@ pub fn check(
         };
         // Élément neuf sans isolant : rien ne dit s'il fallait l'isoler.
         let mut plain: Vec<(ProjectId, bool)> = Vec::new();
-        let mut bare = |id, found: Option<f64>| push_once(&mut plain, (id, found.is_some()));
-        for w in &thermal.walls {
+        let mut bare = |i: usize, id, found: Option<f64>| {
+            match found {
+                Some(_) => review(i, Reason::NoInsulation),
+                None => mark(i, &|l| l.missing = true),
+            }
+            push_once(&mut plain, (id, found.is_some()));
+        };
+        for (i, w) in thermal.walls.iter().enumerate() {
             // La règle vise une paroi qu'on isole : une plaque, une cloison ou un muret sans isolant
             // n'en font pas partie. Sur le mur vu de la pièce, un doublage compte là où il est.
             let new_lining = |x: &Wall| {
@@ -344,11 +482,14 @@ pub fn check(
                 .iter()
                 .any(|x| is_new(p, x.id) && has_insulation(x) || new_lining(x));
             if worked {
-                compare(w.wall_id, element, "wall_r", found);
+                compare(i, w.wall_id, element, "wall_r", found);
             } else if parts.iter().all(|x| is_new(p, x.id)) {
-                bare(w.wall_id, found);
-            } else if parts.iter().any(|x| has_insulation(x)) {
-                keep(w.wall_id, element, found);
+                bare(i, w.wall_id, found);
+            } else {
+                mark(i, &|l| l.existing = true);
+                if parts.iter().any(|x| has_insulation(x)) {
+                    keep(w.wall_id, element, found);
+                }
             }
         }
         // Une pièce sans usage prend celui de son niveau, comme dans le rapport.
@@ -365,11 +506,14 @@ pub fn check(
             })
         };
         let mut left = Vec::new();
-        for f in &thermal.floors {
+        for (i, f) in thermal.floors.iter().enumerate() {
+            let i = first_floor + i;
             let Some(id) = f.slab_id.or(f.roof_id) else {
+                mark(i, &|l| l.missing = true);
                 continue;
             };
             let worked = is_new(p, id);
+            mark(i, &|l| l.existing = !worked);
             let slab = p.levels.iter().flat_map(|l| &l.slabs).find(|s| s.id == id);
             let has_insulation = slab.and_then(|s| s.floortype_id).is_some_and(|ty| {
                 p.floor_types
@@ -387,19 +531,21 @@ pub fn check(
                 FloorKind::Roof => ("roof_pitched", "roof_r"),
                 FloorKind::GroundFloor | FloorKind::UpperFloor if !worked => continue,
                 FloorKind::GroundFloor => {
+                    review(i, Reason::GroundFloor);
                     left.push((id, Reason::GroundFloor));
                     continue;
                 }
                 FloorKind::UpperFloor => {
+                    review(i, Reason::UpperFloor);
                     left.push((id, Reason::UpperFloor));
                     continue;
                 }
             };
             let found = exact(f.r_layers_m2k_w, &f.layers);
             if worked && !has_insulation {
-                bare(id, found);
+                bare(i, id, found);
             } else if worked {
-                compare(id, element, key, found);
+                compare(i, id, element, key, found);
             } else {
                 keep(id, element, found);
             }
@@ -439,10 +585,12 @@ pub fn check(
         // Immeuble : l'exigence de porte ne vise que l'entrée d'une maison individuelle.
         let of_kind = |k: LotKind| p.lots.iter().filter(|x| x.kind == k).count();
         let collective = of_kind(LotKind::Dwelling) > 1 || of_kind(LotKind::CommonPart) > 0;
-        for win in &thermal.windows {
+        for (i, win) in thermal.windows.iter().enumerate() {
+            let i = first_window + i;
             if let Some(roof) = win.roof_id {
                 if is_new(p, win.opening_id) || is_new(p, roof) {
                     let reason = Reason::RoofWindow;
+                    review(i, reason);
                     push_once(
                         &mut not_checked,
                         NotChecked {
@@ -450,13 +598,17 @@ pub fn check(
                             reason,
                         },
                     );
+                } else {
+                    mark(i, &|l| l.existing = true);
                 }
                 continue;
             }
             if !is_new(p, win.opening_id) {
+                mark(i, &|l| l.existing = true);
                 continue;
             }
             if win.boundary != Boundary::Exterior {
+                review(i, Reason::UnheatedSide);
                 not_checked.push(NotChecked {
                     object_id: win.opening_id,
                     reason: Reason::UnheatedSide,
@@ -479,6 +631,7 @@ pub fn check(
                     } else {
                         Reason::AreaAtThreshold
                     };
+                    review(i, reason);
                     not_checked.push(NotChecked {
                         object_id: o.id,
                         reason,
@@ -489,6 +642,7 @@ pub fn check(
             } else {
                 let hall = room(win.room_id).is_some_and(|x| x.usage == Some(RoomUsage::Entrance));
                 if collective || professional(win.room_id) || !hall {
+                    review(i, Reason::Door);
                     not_checked.push(NotChecked {
                         object_id: o.id,
                         reason: Reason::Door,
@@ -498,38 +652,50 @@ pub fn check(
                 ("door_ud", r.number("entrance_door_ud_max"))
             };
             if glazed && professional(win.room_id) && r.number("nonres_window_sw_max").is_some() {
+                review(i, Reason::ProfessionalSw);
                 not_checked.push(NotChecked {
                     object_id: o.id,
                     reason: Reason::ProfessionalSw,
                 });
             }
             let Some(required) = limit else { continue };
-            match win.uw {
-                None => data_missing.push(win.opening_id),
-                Some(found) if found > required + 1e-9 => findings.push(Finding {
+            // Écart d'une valeur trop forte, sur la menuiserie et sur sa ligne.
+            let mut over = |key: &str, found: f64, required: f64| {
+                mark(i, &|l| {
+                    l.out.gaps.push(LineGap {
+                        key: key.into(),
+                        found,
+                        required,
+                    });
+                });
+                findings.push(Finding {
                     rule_id: r.rule.id.clone(),
                     object_id: win.opening_id,
                     key: key.into(),
                     found,
                     required,
-                }),
-                _ => {}
+                });
+            };
+            match win.uw {
+                None => {
+                    mark(i, &|l| l.missing = true);
+                    data_missing.push(win.opening_id);
+                }
+                Some(found) if found > required + 1e-9 => over(key, found, required),
+                Some(_) => mark(i, &|l| l.compared = true),
             }
             if glazed && o.shutter.is_some() {
                 match (r.number("mobile_protection_sw_max"), win.sw) {
                     (Some(required), Some(found)) if found > required + 1e-9 => {
-                        findings.push(Finding {
-                            rule_id: r.rule.id.clone(),
-                            object_id: win.opening_id,
-                            key: "window_sw".into(),
-                            found,
-                            required,
+                        over("window_sw", found, required);
+                    }
+                    (Some(_), None) => {
+                        review(i, Reason::SolarProtection);
+                        not_checked.push(NotChecked {
+                            object_id: o.id,
+                            reason: Reason::SolarProtection,
                         });
                     }
-                    (Some(_), None) => not_checked.push(NotChecked {
-                        object_id: o.id,
-                        reason: Reason::SolarProtection,
-                    }),
                     _ => {}
                 }
             }
@@ -557,11 +723,13 @@ pub fn check(
         zone,
         column: column.into(),
         department: dept,
+        zone_rule_id: zones.rule.id.clone(),
         rule_ids,
         findings,
         warnings,
         data_missing,
         not_checked,
+        lines: lines.into_inner().into_iter().map(Line::done).collect(),
     })
 }
 

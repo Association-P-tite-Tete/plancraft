@@ -36,6 +36,51 @@
   "kind": "read",
   "output": {
     "$defs": {
+      "CheckedLine": {
+        "description": "Résultat d'une ligne de `thermal.report` (S24.20/REQ-09) : un mur qui donne dehors et sur un\ngarage a une ligne par portion, chacune avec son exigence.",
+        "properties": {
+          "gaps": {
+            "items": {
+              "$ref": "#/$defs/LineGap"
+            },
+            "type": "array"
+          },
+          "object_id": {
+            "description": "Mur, plancher, toiture ou ouverture ; la pièce, pour un plancher non dessiné.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "reasons": {
+            "description": "Motifs d'examen, même à côté d'un écart.",
+            "items": {
+              "$ref": "#/$defs/Reason"
+            },
+            "type": "array"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "rule_id": {
+            "description": "Règle qui vise ce genre de paroi ou de menuiserie.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/$defs/LineState"
+          }
+        },
+        "required": [
+          "object_id",
+          "room_id",
+          "state",
+          "gaps",
+          "reasons"
+        ],
+        "type": "object"
+      },
       "Finding": {
         "description": "Écart d'un élément travaillé.",
         "properties": {
@@ -68,6 +113,64 @@
           "required"
         ],
         "type": "object"
+      },
+      "LineGap": {
+        "description": "Valeur d'une ligne qui ne tient pas l'exigence.",
+        "properties": {
+          "found": {
+            "format": "double",
+            "type": "number"
+          },
+          "key": {
+            "description": "Comme `key` dans `findings`.",
+            "type": "string"
+          },
+          "required": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "key",
+          "found",
+          "required"
+        ],
+        "type": "object"
+      },
+      "LineState": {
+        "description": "État d'une ligne du rapport thermique au regard des exigences.",
+        "oneOf": [
+          {
+            "const": "gap",
+            "description": "Au moins une valeur ne tient pas l'exigence.",
+            "type": "string"
+          },
+          {
+            "const": "missing",
+            "description": "Une donnée manque pour comparer (λ, R ou Uw).",
+            "type": "string"
+          },
+          {
+            "const": "review",
+            "description": "Laissée à l'examen, voir `reasons`.",
+            "type": "string"
+          },
+          {
+            "const": "ok",
+            "description": "Comparée, et suffisante.",
+            "type": "string"
+          },
+          {
+            "const": "existing",
+            "description": "Existante, non comparée : la règle vise les travaux.",
+            "type": "string"
+          },
+          {
+            "const": "no_rule",
+            "description": "Aucune exigence connue pour cette ligne.",
+            "type": "string"
+          }
+        ]
       },
       "NotChecked": {
         "description": "Élément travaillé que le contrôle laisse à l'examen.",
@@ -191,6 +294,13 @@
         },
         "type": "array"
       },
+      "lines": {
+        "description": "Une entrée par ligne de `thermal.report`, dans le même ordre : murs, planchers, menuiseries.",
+        "items": {
+          "$ref": "#/$defs/CheckedLine"
+        },
+        "type": "array"
+      },
       "not_checked": {
         "description": "Éléments travaillés que la règle laisse à l'examen, avec le motif.",
         "items": {
@@ -214,17 +324,23 @@
       "zone": {
         "description": "Zone climatique du département (`H1a`…`H3`).",
         "type": "string"
+      },
+      "zone_rule_id": {
+        "description": "Règle qui donne la zone.",
+        "type": "string"
       }
     },
     "required": [
       "zone",
       "column",
       "department",
+      "zone_rule_id",
       "rule_ids",
       "findings",
       "warnings",
       "data_missing",
-      "not_checked"
+      "not_checked",
+      "lines"
     ],
     "title": "CheckOutput",
     "type": "object"

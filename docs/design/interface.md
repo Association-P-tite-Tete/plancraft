@@ -25,9 +25,10 @@ Dessin original (clean-room) : les pictogrammes viennent des conventions de dess
 
 ## 2. Métiers
 
-Dix métiers forment le rail principal, dans cet ordre : Structure, Ouvertures, Pièces et surfaces,
-Électricité, Eau, Cuisine et bains, Toiture, Cotation et vues, Mise en page, Terrain. Mobilier
-s'ajoute quand son épique arrive. Couleurs : voir `assets/icons/README.md`.
+Onze métiers forment le rail principal, dans cet ordre : Structure, Ouvertures, Pièces et surfaces,
+Électricité, Eau, Chauffage et ventilation, Cuisine et bains, Toiture, Cotation et vues, Mise en
+page, Terrain. Mobilier s'ajoute quand son épique arrive. Couleurs : voir
+`assets/icons/README.md`.
 
 Au-dessus du plan, six filtres montrent ou masquent les métiers à l'écran (S24.21) : Murs, Pièces,
 Électricité, Eau, Aménagement, Cotes, dans les couleurs du rail. Les feuilles et les exports les

@@ -1,7 +1,7 @@
 ---
 title: Cuisine
 help_id: guide.kitchen
-order: 13
+order: 14
 ---
 
 Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez l'évier et les appareils.

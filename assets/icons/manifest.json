@@ -387,6 +387,87 @@
    "command_hint": "water.drain.place"
   },
   {
+   "id": "hvac-radiator",
+   "style": "calque",
+   "file": "outils/hvac-radiator.svg",
+   "family": "Chauffage et ventilation",
+   "accent": "#B23428",
+   "label_fr": "Radiateur",
+   "command_hint": "hvac.place"
+  },
+  {
+   "id": "hvac-underfloor-heating",
+   "style": "calque",
+   "file": "outils/hvac-underfloor-heating.svg",
+   "family": "Chauffage et ventilation",
+   "accent": "#B23428",
+   "label_fr": "Plancher chauffant",
+   "command_hint": "hvac.place"
+  },
+  {
+   "id": "hvac-heat-pump-indoor",
+   "style": "calque",
+   "file": "outils/hvac-heat-pump-indoor.svg",
+   "family": "Chauffage et ventilation",
+   "accent": "#B23428",
+   "label_fr": "Pompe à chaleur, unité intérieure",
+   "command_hint": "hvac.place"
+  },
+  {
+   "id": "hvac-heat-pump-outdoor",
+   "style": "calque",
+   "file": "outils/hvac-heat-pump-outdoor.svg",
+   "family": "Chauffage et ventilation",
+   "accent": "#B23428",
+   "label_fr": "Pompe à chaleur, unité extérieure",
+   "command_hint": "hvac.place"
+  },
+  {
+   "id": "hvac-boiler",
+   "style": "calque",
+   "file": "outils/hvac-boiler.svg",
+   "family": "Chauffage et ventilation",
+   "accent": "#B23428",
+   "label_fr": "Chaudière",
+   "command_hint": "hvac.place"
+  },
+  {
+   "id": "hvac-water-tank",
+   "style": "calque",
+   "file": "outils/hvac-water-tank.svg",
+   "family": "Chauffage et ventilation",
+   "accent": "#B23428",
+   "label_fr": "Ballon d'eau chaude",
+   "command_hint": "hvac.place"
+  },
+  {
+   "id": "hvac-ventilation-unit",
+   "style": "calque",
+   "file": "outils/hvac-ventilation-unit.svg",
+   "family": "Chauffage et ventilation",
+   "accent": "#B23428",
+   "label_fr": "Caisson de VMC",
+   "command_hint": "hvac.place"
+  },
+  {
+   "id": "hvac-extract-vent",
+   "style": "calque",
+   "file": "outils/hvac-extract-vent.svg",
+   "family": "Chauffage et ventilation",
+   "accent": "#B23428",
+   "label_fr": "Bouche d'extraction",
+   "command_hint": "hvac.place"
+  },
+  {
+   "id": "hvac-air-inlet",
+   "style": "calque",
+   "file": "outils/hvac-air-inlet.svg",
+   "family": "Chauffage et ventilation",
+   "accent": "#B23428",
+   "label_fr": "Entrée d'air",
+   "command_hint": "hvac.place"
+  },
+  {
    "id": "sink",
    "style": "calque",
    "file": "outils/sink.svg",
@@ -850,6 +931,14 @@
    "family": "Métiers",
    "accent": "#0B6BCB",
    "label_fr": "Eau"
+  },
+  {
+   "id": "metier-hvac",
+   "style": "pastille",
+   "file": "metiers/hvac.svg",
+   "family": "Métiers",
+   "accent": "#B23428",
+   "label_fr": "Chauffage et ventilation"
   },
   {
    "id": "metier-kitchen",

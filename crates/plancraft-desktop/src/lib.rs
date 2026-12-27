@@ -10,6 +10,7 @@
 pub mod annotate;
 pub mod commandbar;
 pub mod elec_ui;
+pub mod energy_ui;
 pub mod export;
 pub mod gesture;
 pub mod handles;
@@ -158,6 +159,8 @@ pub const UI_PREFIXES: &[&str] = &[
     "site-altitude-",
     // Panneau Aide (S25.4).
     "help-panel-",
+    "energy-",
+    "hvac-type-",
 ];
 
 /// Repères de construction d'un niveau, pour l'accrochage des outils (S24.18).
@@ -2947,6 +2950,7 @@ impl Desktop {
                 input.insert("level_id".into(), json!(level));
             }
         }
+        energy_ui::on_level(t.command, &mut input, self.active_level());
         for name in &required {
             if input.contains_key(name) {
                 continue;
@@ -4339,12 +4343,16 @@ impl Desktop {
         let profile = plancraft_commands::mode::profile(mode);
         let defaults = profile.defaults.get(command.as_str());
         let mut fields = inspector::fields(&schema, &object["properties"]);
+        if command == energy_ui::UPDATE {
+            fields = energy_ui::equipment_fields(&schema, fields, &object["properties"]);
+        }
         // Angle ou rayon : pas d'orientation à choisir, `dimension.update` la refuse.
         if command == "dimension.update" && object["properties"]["kind"] != "linear" {
             fields.retain(|f| f.name != "orientation");
         }
         if let Ok(d) = self.ws().doc(&doc) {
             inspector::name_levels(&mut fields, &d.project.levels, &object["level_id"]);
+            inspector::name_floor_types(&mut fields, &d.project.floor_types, &self.lang);
         }
         fields.retain(|f| {
             plancraft_commands::roof_opening::applies(command, &f.name, &object["properties"])
@@ -4368,6 +4376,7 @@ impl Desktop {
             command: command.clone(),
             id_field: inspector::id_field(&schema).unwrap_or_default(),
             fields,
+            sections: self.energy_sections(&doc, first.id, mode),
             advanced_hint,
         }))
     }
@@ -4380,12 +4389,14 @@ impl Desktop {
             message: i18n::translate(&self.lang, "inspector-empty", &Default::default()),
             path: None,
         })?;
-        let input = inspector::update_input(&doc, &form, field, value.clone());
-        self.execute(&form.command, input).map_err(|e| {
+        let (command, input) = inspector::property_input(&doc, &form, field, value.clone());
+        // Une section montre et saisit ses longueurs en mm : son refus aussi.
+        let length = |f: &inspector::Field| !field.contains('/') && commandbar::is_length(f);
+        self.execute(&command, input).map_err(|e| {
             // Valeur que le schéma refuse : le nom du réglage et sa borne, pas « /width_mm ».
-            let f = form.fields.iter().find(|f| f.name == field);
+            let f = inspector::field_of(&form, field);
             f.filter(|_| e.code == "invalid_input")
-                .and_then(|f| self.refused(&form.command, f, &value, commandbar::is_length(f)))
+                .and_then(|f| self.refused(&command, f, &value, length(f)))
                 .unwrap_or(e)
         })
     }

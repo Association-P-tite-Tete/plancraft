@@ -180,6 +180,7 @@
         "properties": {
           "airflow_m3h": {
             "format": "double",
+            "maximum": 10000.0,
             "minimum": 0.0,
             "type": [
               "number",

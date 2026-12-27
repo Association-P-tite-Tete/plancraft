@@ -27,7 +27,7 @@ fn list(input: Value) -> Result<Value, String> {
 fn req08_liste_complete() {
     let out = list(json!({})).unwrap();
     let icons = out["icons"].as_array().unwrap();
-    assert_eq!(icons.len(), 128);
+    assert_eq!(icons.len(), 138);
     let door = icons.iter().find(|i| i["id"] == "door").unwrap();
     assert_eq!(
         door,
@@ -46,7 +46,7 @@ fn req08_liste_complete() {
 #[test]
 fn req08_filtre_par_style_et_famille() {
     let out = list(json!({"style": "pastille"})).unwrap();
-    assert_eq!(out["icons"].as_array().unwrap().len(), 11);
+    assert_eq!(out["icons"].as_array().unwrap().len(), 12);
     let out = list(json!({"style": "volume"})).unwrap();
     assert_eq!(out["icons"].as_array().unwrap().len(), 15);
     let out = list(json!({"family": "Eau"})).unwrap();

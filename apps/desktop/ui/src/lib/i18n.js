@@ -25,6 +25,7 @@ const KINDS = {
   opening: "opening-kind-",
   elec: "elec-kind-",
   plumb: "plumb-fixture-kind-",
+  hvac: "hvac-type-",
   room: "room-usage-",
   sketch: "room-usage-",
   lot: "lot-kind-",

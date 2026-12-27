@@ -194,3 +194,6 @@ panel-decency-hint = One main room must reach the area and the height, or the vo
 
 # Site panel (S24.15)
 panel-site-name = Site
+
+# Energy panel (S24.20)
+panel-energy-name = Energy

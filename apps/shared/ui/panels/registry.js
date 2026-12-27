@@ -16,6 +16,7 @@ export const PANELS = {
   outline: () => import("../outline/OutlinePanel.svelte"),
   help: () => import("../help/HelpPanel.svelte"),
   elec: () => import("./elec/ElecPanel.svelte"),
+  energy: () => import("./energy/Energy.svelte"),
   takeoff: () => import("../../../desktop/ui/src/panels/TakeoffPanel.svelte"),
   checks: () => import("../../../desktop/ui/src/panels/ChecksPanel.svelte"),
   materials: () => import("../../../desktop/ui/src/panels/MaterialsPanel.svelte"),

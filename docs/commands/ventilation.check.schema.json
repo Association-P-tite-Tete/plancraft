@@ -102,6 +102,45 @@
         ],
         "type": "object"
       },
+      "RoomAirflow": {
+        "description": "Bilan d'une pièce principale ou de service (S24.20/REQ-10).",
+        "properties": {
+          "ok": {
+            "description": "Aucun écart relevé dans la pièce.",
+            "type": "boolean"
+          },
+          "provided_m3h": {
+            "description": "Somme des débits des bouches posées, en m³/h ; absente quand une bouche n'a pas de débit.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "required_m3h": {
+            "description": "Débit à extraire en m³/h ; absent quand aucune règle n'en exige.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "rule_id": {
+            "description": "Règle du premier écart, sinon celle du débit, sinon celle du principe.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room_id",
+          "ok",
+          "rule_id"
+        ],
+        "type": "object"
+      },
       "Warning": {
         "description": "Avertissement non bloquant (ex. `asset_missing`), traduisible comme une erreur.",
         "properties": {
@@ -139,6 +178,13 @@
         },
         "type": "array"
       },
+      "rooms": {
+        "description": "Pièces principales et de service, avec leur débit exigé et posé.",
+        "items": {
+          "$ref": "#/$defs/RoomAirflow"
+        },
+        "type": "array"
+      },
       "rule_ids": {
         "description": "Règles appliquées.",
         "items": {
@@ -157,6 +203,7 @@
     "required": [
       "rule_ids",
       "findings",
+      "rooms",
       "warnings",
       "dwellings"
     ],
