@@ -450,6 +450,23 @@ fn piece_ouverte_retiree() {
     let l0 = t.l0.clone();
     t.run("floor.layout.set", json!({"room_id": room, "material_id": "tile", "tile": {"w": 600, "h": 600}, "joint": 3, "pattern": "straight"}));
     t.run("slab.create", json!({"level_id": l0, "room_id": room}));
+    t.run(
+        "dropceiling.create",
+        json!({"level_id": l0, "room_id": room, "height": 2300}),
+    );
+    t.run(
+        "room.set_heated",
+        json!({"room_ids": [room], "heated": false}),
+    );
+    t.run(
+        "material.apply",
+        json!({"target": {"kind": "room", "id": room}, "material_id": "tile"}),
+    );
+    let layer = t.run("layer.create", json!({"name": "Pièces à part"}))["layer_id"].clone();
+    t.run(
+        "object.set_layer",
+        json!({"object_ids": [room], "layer_id": layer}),
+    );
     // Fermée : refusée, seule ou avec ses murs.
     let e = t.exec("edit.delete", json!({"ids": [room]})).unwrap_err();
     assert_eq!(
@@ -471,6 +488,16 @@ fn piece_ouverte_retiree() {
     let slab = l["slabs"].as_array().unwrap().last().unwrap().clone();
     assert_eq!(slab["basis"]["kind"], "free");
     assert_eq!(slab["polygon"][0].as_array().unwrap().len(), 4);
+    // Rien ne garde l'identifiant de la pièce : faux plafond libre, réglages retirés.
+    assert_eq!(
+        l["drop_ceilings"][0]["polygon"][0]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
+    let left = serde_json::to_string(&t.ws.docs[&t.doc].project).unwrap();
+    assert!(!left.contains(&room));
     assert_eq!(t.ops(), n + 1);
     t.undo();
     assert_eq!(t.state(), before);

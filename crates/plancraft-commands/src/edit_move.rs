@@ -821,8 +821,9 @@ impl Mutation<Workspace> for EditDelete {
     }
 }
 
-/// Retire une pièce ouverte, dont les murs ont disparu : son calepinage part avec elle, son plancher
-/// garde son contour et devient libre.
+/// Retire une pièce ouverte, dont les murs ont disparu : son calepinage, son état chauffé, ses
+/// matériaux et son calque partent avec elle ; son plancher et ses faux plafonds gardent leur
+/// contour et deviennent libres.
 fn delete_room(doc: String, id: ProjectId, ws: &mut Workspace) -> Result<Inverse, CommandError> {
     let mut steps = Vec::new();
     let laid = |l: &Level| l.floor_layouts.iter().any(|f| f.room_id == id);
@@ -833,10 +834,39 @@ fn delete_room(doc: String, id: ProjectId, ws: &mut Workspace) -> Result<Inverse
         };
         steps.push(crate::floor_layout::LayoutClear.run(i, ws)?.inverse);
     }
+    let p = &ws.doc(&doc)?.project;
+    if p.thermal.heated_rooms.contains_key(&id) {
+        steps.push(crate::thermal::restore(doc.clone(), p.thermal.clone()));
+    }
+    let f = &p.finishes;
+    if f.rooms.contains_key(&id) || f.faces.contains_key(&id) || f.textures.contains_key(&id) {
+        steps.push(crate::material::restore(ws, &doc)?);
+    }
+    if p.object_layers.contains_key(&id) {
+        steps.push(crate::layer::restore(ws, &doc)?);
+    }
     let p = &mut ws.doc_mut(&doc)?.project;
+    p.thermal.heated_rooms.remove(&id);
+    p.finishes.rooms.remove(&id);
+    p.finishes.faces.remove(&id);
+    p.finishes.textures.remove(&id);
+    p.object_layers.remove(&id);
     for l in &mut p.levels {
-        if !l.rooms.iter().any(|r| r.id == id) {
+        let Some(contour) = l.rooms.iter().find(|r| r.id == id).map(|r| &r.polygon) else {
             continue;
+        };
+        for (k, c) in l.drop_ceilings.iter_mut().enumerate() {
+            if c.room_id != Some(id) {
+                continue;
+            }
+            steps.push(crate::dropceiling::restore_inverse(
+                &doc,
+                l.id,
+                k,
+                c.clone(),
+            ));
+            c.polygon = contour.clone();
+            c.room_id = None;
         }
         let own = SlabBasis::Room { room_id: id };
         if l.slabs.iter().any(|s| s.basis == own) {
