@@ -40,6 +40,8 @@ Open the **{{t:panel-energy-name}}** panel:
   unheated room, and the gap to the rule for new work. The postcode of the site is required;
 - **{{t:energy-tab-ventilation}}** compares the required and installed airflow, room by room.
 
+![Energy panel](/guide/captures/en/chauffage.png)
+
 Each row gives its state and the rule that covers it: "{{t:energy-state-ok}}", the gap to close, the
 value to enter, the reason a professional should review it, or "{{t:energy-state-existing}}". A wall that
 faces both the outside and a garage has one row for each part.
