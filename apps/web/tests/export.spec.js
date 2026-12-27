@@ -110,16 +110,24 @@ test("S14.22 REQ-11 : un export long montre sa progression et s'annule sans rien
 
   // Relancé jusqu'au bout : la page reste vivante pendant le calcul et le fichier est complet.
   const seen = page.evaluate(async () => {
+    const { app, backend } = window.plancraft;
+    // L'avancement se lit à l'arrivée de chaque message du worker, pas une fois par image : sur une
+    // machine chargée, tous les messages peuvent arriver entre deux images.
     const percents = new Set();
+    const call = app.call.bind(app);
+    app.call = (name, args) => {
+      const out = call(name, args);
+      if (name === "web_export_progress") percents.add(JSON.parse(call("ui_export_status", "{}")).percent);
+      return out;
+    };
     let frames = 0;
     let state = "running";
     while (state !== "done" && state !== "failed") {
       await new Promise((r) => requestAnimationFrame(r));
       frames += 1;
-      const s = window.plancraft.backend.raw("ui_export_status");
-      state = s.state;
-      if (state === "running") percents.add(s.percent);
+      state = backend.raw("ui_export_status").state;
     }
+    delete app.call;
     return { frames, state, percents: [...percents] };
   });
   const [download] = await Promise.all([
