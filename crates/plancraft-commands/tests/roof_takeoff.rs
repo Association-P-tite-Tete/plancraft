@@ -309,7 +309,8 @@ fn lucarne_a_cheval_sur_l_egout() {
     assert_eq!(get(&v, "gutter", "ml"), 18.8);
     assert_eq!(get(&v, "downpipe", "u"), 3.0);
     let v = t.totals("roofing", json!([]));
-    assert_eq!(get(&v, "eave", "ml"), 18.8);
+    // Égout de la toiture coupé, plus les deux de la lucarne : 900 mm de haut sur un pan à 45°.
+    assert_eq!(get(&v, "eave", "ml"), 18.8 + 2.0 * 0.9);
     // 1,2 m × 370 mm de débord en moins, sur la pente.
     let less = 1.2 * 0.37 * 2f64.sqrt();
     assert!((pan - get(&v, "pan", "m2") - less).abs() < 0.011);
@@ -481,4 +482,134 @@ fn s15_13_dans_les_metres() {
         json!({"dormer_id": d, "guard_height_mm": 0}),
     );
     assert!(t.totals("railing", json!([])).is_empty());
+}
+
+/// #728 : lignes du toit de chaque lucarne calculées à la main sur un pan à 45°, en mètres :
+/// faîtage, arêtiers, noues (le long du pan), rives, égouts. Une arête qui avance et monte d'autant
+/// qu'elle s'écarte mesure √3 fois son écart ; pentes propres de 45°, 15° (rampante, chien-assis,
+/// trapèze), 30° (à fronton) et 60° (joues du trapèze). Pendante, la lucarne coupe 1,20 m d'égout.
+#[test]
+fn bords_du_toit_des_lucarnes_dans_les_metres() {
+    const NAMES: [&str; 5] = ["ridge", "hip", "valley", "rake", "eave"];
+    let r2 = 2f64.sqrt();
+    let r3 = 3f64.sqrt();
+    let (sin15, cos15) = 15f64.to_radians().sin_cos();
+    let tan15 = sin15 / cos15;
+    // Longueur d'un quart de tour de rayon 1 projeté sur le pan à 45° : √(cos² + 2 sin²) intégré.
+    let onto_pan = |angle: f64| {
+        let n = 1000;
+        let step = angle / f64::from(n);
+        let at = |k: i32| (1.0 + ((f64::from(k) + 0.5) * step).sin().powi(2)).sqrt();
+        (0..n).map(at).sum::<f64>() * step
+    };
+    let arch = 0.8f64.asin();
+    let bay = json!({"kind": "window", "width_mm": 900, "height_mm": 2900, "sill_mm": 300});
+    let hanging = json!({"position": [5000, 300], "placement": "hanging", "bay": bay});
+    let on_roof = json!({});
+    let gable = [1.6, 0.0, 1.2 * r3, 1.2 * r2, 2.0];
+    let shed = |h: f64| [0.0, 0.0, 1.2, 2.0 * h / (1.0 - tan15) / cos15, 1.2];
+    let back = 2.0 / (1.0 + tan15) / cos15;
+    let deep = 0.9 / (1.0 - tan15);
+    let cheek = 0.9 / r3;
+    let trapezoid = [
+        0.0,
+        2.0 * (deep / cos15),
+        2.0 * (cheek * cheek + 2.0 * deep * deep).sqrt() + 1.2,
+        2.0 * cheek.hypot(0.9),
+        1.2,
+    ];
+    let pediment = [
+        1.0 + 0.6 / r3,
+        0.0,
+        2.0 * (0.36 + 2.0 * 0.12f64).sqrt(),
+        2.0 * 0.6 / (r3 / 2.0),
+        2.0,
+    ];
+    let cases = [
+        ("gable", 1200, 1000, &on_roof, gable),
+        ("shed", 1200, 1000, &on_roof, shed(1.0)),
+        (
+            "reverse",
+            1200,
+            1000,
+            &on_roof,
+            [0.0, 0.0, 1.2, back + 1.2, 0.0],
+        ),
+        (
+            "hip",
+            1200,
+            1000,
+            &on_roof,
+            [1.0, 1.2 * r3, 1.2 * r3, 0.0, 3.2],
+        ),
+        (
+            "half_hip",
+            1200,
+            1000,
+            &on_roof,
+            [1.6, 0.6 * r3, 1.2 * r3, 0.6 * r2, 2.6 + 0.6],
+        ),
+        ("trapezoid", 1200, 900, &on_roof, trapezoid),
+        ("pediment", 1200, 1200, &on_roof, pediment),
+        (
+            "arched",
+            1200,
+            900,
+            &on_roof,
+            [0.0, 0.0, 1.5 * onto_pan(arch), 1.5 * arch, 1.8],
+        ),
+        (
+            "oculus",
+            600,
+            600,
+            &on_roof,
+            [
+                0.0,
+                0.0,
+                0.8 * onto_pan(std::f64::consts::FRAC_PI_2),
+                0.4 * std::f64::consts::PI,
+                0.8,
+            ],
+        ),
+        (
+            "vent",
+            600,
+            400,
+            &on_roof,
+            [0.4, 0.0, 2.0 * (0.09 + 0.32f64).sqrt(), 1.0, 0.0],
+        ),
+        (
+            "gable",
+            1200,
+            900,
+            &hanging,
+            [1.5, 0.0, 1.2 * r3, 1.2 * r2, 1.8 - 1.2],
+        ),
+        ("shed", 1200, 900, &hanging, {
+            let mut x = shed(0.9);
+            x[4] -= 1.2;
+            x
+        }),
+    ];
+    for (kind, width, height, extra, expected) in cases {
+        let mut t = T::new();
+        let roof = t.roof.clone();
+        let read = |t: &mut T| {
+            let v = t.totals("roofing", json!([]));
+            NAMES.map(|k| v.iter().find(|x| x.0 == k).map_or(0.0, |x| x.2))
+        };
+        let before = read(&mut t);
+        let mut input = json!({"roof_id": roof, "plane_id": 0, "kind": kind, "position": [5000, 1000], "width_mm": width, "height_mm": height});
+        for (k, v) in extra.as_object().unwrap() {
+            input[k] = v.clone();
+        }
+        t.run("dormer.create", input);
+        let after = read(&mut t);
+        for k in 0..NAMES.len() {
+            // Deux quantités arrondies au centième, arcs en facettes à 5 mm près.
+            let (got, want) = (after[k] - before[k], expected[k]);
+            let label = format!("{kind} {extra} {} : {got} {want}", NAMES[k]);
+            assert!((got - want).abs() < 0.0151, "{label}");
+        }
+    }
 }

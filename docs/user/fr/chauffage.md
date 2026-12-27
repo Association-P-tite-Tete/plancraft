@@ -42,6 +42,8 @@ Ouvrez le panneau **{{t:panel-energy-name}}** :
   chantier ;
 - **{{t:energy-tab-ventilation}}** compare, pièce par pièce, le débit exigé et le débit posé.
 
+![Panneau Énergie](/guide/captures/fr/chauffage.png)
+
 Chaque ligne dit son état et la règle qui la vise : « {{t:energy-state-ok}} », l'écart à combler, la
 donnée à saisir, le motif d'un examen par un professionnel, ou « {{t:energy-state-existing}} ». Un mur
 qui donne à la fois dehors et sur un garage a une ligne pour chaque portion.
