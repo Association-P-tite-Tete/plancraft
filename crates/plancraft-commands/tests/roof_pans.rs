@@ -307,6 +307,72 @@ fn s15_7_capucine() {
     assert_eq!(stored(&t), before);
 }
 
+/// S15.11/REQ-02, REQ-05, REQ-08 : débord et fronton enregistrés, refusés pour une autre forme,
+/// effacés avec la forme ; hors du pan refusée.
+#[test]
+fn s15_11_reglages_propres_a_une_forme() {
+    let mut t = T::new();
+    t.house();
+    let id = t.generate(json!({}))["roof_id"].clone();
+    let input = |kind: &str| json!({"roof_id": id, "plane_id": 0, "kind": kind, "position": [5000, 800], "width_mm": 1200, "height_mm": 1000});
+    for (kind, key, value) in [
+        ("gable", "front_overhang_mm", json!(200)),
+        ("half_hip", "front_overhang_mm", json!(-1)),
+        ("half_hip", "front_overhang_mm", json!(2001)),
+        ("half_hip", "pediment", json!("segmental")),
+        // S15.12/REQ-08 : flèche au plus du demi-cercle ; pas de pente pour un toit courbe.
+        ("arched", "rise_mm", json!(700)),
+        ("arched", "rise_mm", json!(0)),
+        ("gable", "rise_mm", json!(200)),
+        ("oculus", "slope_deg", json!(30)),
+    ] {
+        let mut v = input(kind);
+        v[key] = value;
+        assert_eq!(
+            code(t.exec("dormer.create", v).unwrap_err()),
+            "invalid_input",
+            "{kind} {key}"
+        );
+    }
+    let mut v = input("trapezoid");
+    v["width_mm"] = json!(9800);
+    assert_eq!(
+        code(t.exec("dormer.create", v).unwrap_err()),
+        "dormer_out_of_plane"
+    );
+    let mut v = input("half_hip");
+    v["front_overhang_mm"] = json!(200);
+    let d = t.run("dormer.create", v)["dormer_id"].clone();
+    let stored = |t: &T| {
+        let d = &t.ws.docs[&t.doc].project.levels[0].roofs[0].dormers[0];
+        (d.front_overhang, d.pediment)
+    };
+    assert_eq!(stored(&t), (Some(200.0), None));
+    t.run(
+        "dormer.update",
+        json!({"dormer_id": d, "kind": "pediment", "pediment": "segmental"}),
+    );
+    assert_eq!(
+        stored(&t),
+        (None, Some(plancraft_model::PedimentShape::Segmental))
+    );
+    t.run("history.undo", json!({}));
+    assert_eq!(stored(&t), (Some(200.0), None));
+    // Bombée : la flèche suit la forme ; trop haute pour une nouvelle largeur, elle est refusée.
+    let rise = |t: &T| t.ws.docs[&t.doc].project.levels[0].roofs[0].dormers[0].rise;
+    t.run(
+        "dormer.update",
+        json!({"dormer_id": d, "kind": "arched", "rise_mm": 600}),
+    );
+    assert_eq!((rise(&t), stored(&t)), (Some(600.0), (None, None)));
+    let e = t
+        .exec("dormer.update", json!({"dormer_id": d, "width_mm": 1000}))
+        .unwrap_err();
+    assert_eq!(code(e), "invalid_input");
+    t.run("dormer.update", json!({"dormer_id": d, "kind": "gable"}));
+    assert_eq!(rise(&t), None);
+}
+
 /// REQ-06 : fenêtre de toit 780 × 980 sur le pan nord ; hors du pan refusée ; retrait.
 #[test]
 fn req06_fenetre_de_toit() {

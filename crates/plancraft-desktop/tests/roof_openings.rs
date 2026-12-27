@@ -139,8 +139,9 @@ fn req04_aplomb() {
     );
 }
 
-/// REQ-05, REQ-07 : une fenêtre de toit au clic ; au bord du toit et hors du toit, un message
-/// traduit et rien de posé.
+/// REQ-05, REQ-07 : une fenêtre de toit au clic ; sur une autre, trop grande pour le pan et hors du
+/// toit, un message traduit et rien de posé. Au bord du pan, la lucarne glisse à la place voisine
+/// (ticket 652).
 #[test]
 fn req05_req07_fenetre_et_refus() {
     let _g = gpu();
@@ -153,7 +154,10 @@ fn req05_req07_fenetre_et_refus() {
     let list = placed(&mut d, &doc, "windows");
     assert_eq!(list.len(), 1);
     assert_eq!(list[0]["operation"], "pivot");
-    let e = click(&mut d, [5000.0, 4950.0]).unwrap_err();
+    let e = click(&mut d, [5000.0, 2500.0]).unwrap_err();
+    assert_eq!(e.code, "roof_opening_overlap");
+    d.set_tool_param("height_mm", json!(9000)).unwrap();
+    let e = click(&mut d, [5000.0, 2500.0]).unwrap_err();
     assert_eq!(e.code, "opening_out_of_plane");
     assert!(!e.message.contains("opening_out_of_plane"), "{}", e.message);
     let e = click(&mut d, [15_000.0, 5000.0]).unwrap_err();
@@ -161,8 +165,9 @@ fn req05_req07_fenetre_et_refus() {
     assert_eq!(e.message, "Cliquez sur un pan de toiture.");
     assert_eq!(placed(&mut d, &doc, "windows").len(), 1);
     d.set_tool("dormer").unwrap();
-    let e = click(&mut d, [200.0, 2500.0]).unwrap_err();
-    assert_eq!(e.code, "dormer_out_of_plane");
+    click(&mut d, [200.0, 2500.0]).unwrap();
+    let list = placed(&mut d, &doc, "dormers");
+    assert!(list[0]["position"][0].as_f64().unwrap() > 200.0, "{list:?}");
 }
 
 /// REQ-08, REQ-09 : un clic sur une lucarne la choisit, pas sa toiture ; son type et ses dimensions

@@ -160,6 +160,7 @@ error-dormer-out-of-plane = This dormer goes beyond its roof plane or spans a no
 error-facade-wall-not-found = No outside wall runs along the eave under the dormer: place it above an outside wall.
 error-bay-out-of-dormer = The bay is wider or taller than this dormer.
 error-opening-out-of-plane = This roof window goes beyond its roof plane or spans a notch in it: change its size or place it elsewhere.
+error-roof-opening-overlap = A dormer or a roof window already takes up this place.
 error-framing-not-found = Framing "{ $framing_id }" does not exist.
 error-worktop-not-found = Worktop "{ $worktop_id }" does not exist.
 error-cutout-not-found = Cutout "{ $cutout_id }" does not exist.

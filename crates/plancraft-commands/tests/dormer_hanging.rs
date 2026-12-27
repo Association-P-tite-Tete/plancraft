@@ -569,6 +569,87 @@ fn mur_plus_haut_que_la_lucarne() {
     assert_eq!(walls_m2(&mut t), area);
 }
 
+/// S15.7, S15.11, S15.12 : toutes les formes pendantes tiennent leurs métrés à jour, se posent sur
+/// une maison tournée, suivent leur baie et montent sur une façade en deux murs.
+#[test]
+fn toutes_les_formes_pendantes() {
+    let kinds = [
+        "gable",
+        "shed",
+        "reverse",
+        "hip",
+        "half_hip",
+        "trapezoid",
+        "pediment",
+        "arched",
+        "oculus",
+        "vent",
+    ];
+    for kind in kinds {
+        let mut t = T::new();
+        let bare = walls_m2(&mut t);
+        let d = t.create(json!({"kind": kind})).unwrap()["dormer_id"].clone();
+        let raised = walls_m2(&mut t);
+        assert!(raised > bare, "{kind}");
+        let g = t.geometry();
+        let whole = g.eave_runs();
+        // L'égout est coupé sur toute la largeur du mur prolongé, pied élargi compris.
+        let span = g.rises[0].span();
+        let run: f64 = whole[0].iter().sum();
+        assert!(
+            (10_000.0 - run - (span[1] - span[0])).abs() < 0.1,
+            "{kind} {run} {span:?}"
+        );
+        // Coupé tout près du bord de la lucarne, où seul un pied élargi dépasse sa largeur.
+        let wall = t.wall().id;
+        t.run("wall.split", json!({"wall_id": wall, "at": span[0] + 50.0}));
+        let g = t.geometry();
+        assert_eq!(g.rises.len(), 2, "{kind}");
+        for (a, b) in whole.iter().flatten().zip(g.eave_runs().iter().flatten()) {
+            assert!((a - b).abs() < 0.1, "{kind} {a} {b}");
+        }
+        assert!((walls_m2(&mut t) - raised).abs() < 0.021, "{kind}");
+        t.run("dormer.delete", json!({"dormer_id": d}));
+        assert!((walls_m2(&mut t) - bare).abs() < 0.011, "{kind}");
+        // Baie qui suit : la façade reste couverte par le même prolongement.
+        let mut t = T::new();
+        t.create(json!({"kind": kind, "bay": {"kind": "window", "width_mm": 600, "height_mm": 2100, "sill_mm": 300}}))
+            .unwrap_or_else(|e| panic!("{kind} {e:?}"));
+        let span = t.geometry().rises[0].span();
+        let all: Vec<_> = t.level().walls.iter().map(|w| w.id).collect();
+        t.run("edit.move", json!({"ids": all, "vector": [1500, 0]}));
+        let moved = t.geometry().rises[0].span();
+        // Abscisses le long du mur, qui a bougé avec elle.
+        assert!(
+            (moved[0] - span[0]).abs() < 0.01 && (moved[1] - span[1]).abs() < 0.01,
+            "{kind}"
+        );
+        // Maison tournée de 30°.
+        let (sin, cos) = 30.0_f64.to_radians().sin_cos();
+        let turn = |x: f64, y: f64| [cos * x - sin * y, sin * x + cos * y];
+        let mut t = T::empty();
+        let l0 = t.level().id;
+        let points = [
+            [100.0, 100.0],
+            [9900.0, 100.0],
+            [9900.0, 9900.0],
+            [100.0, 9900.0],
+        ]
+        .map(|[x, y]| turn(x, y));
+        t.run("wall.create", json!({"level_id": l0, "points": points, "closed": true, "thickness": 200, "height": 2500}));
+        t.roof = t.run("roof.generate", json!({"level_id": l0, "shape": "hip", "pitch_deg": 45, "eave_overhang": 0, "thickness": 250}))["roof_id"].clone();
+        for placement in ["hanging", "wall"] {
+            let extra =
+                json!({"kind": kind, "position": turn(5000.0, 0.0), "placement": placement});
+            let out = t
+                .create(extra)
+                .unwrap_or_else(|e| panic!("{kind} {placement} {e:?}"));
+            assert_eq!(t.geometry().dormers.len(), 1, "{kind} {placement}");
+            t.run("dormer.delete", json!({"dormer_id": out["dormer_id"]}));
+        }
+    }
+}
+
 /// Façade déplacée par `wall.update`, plus épaisse ou plus haute : la lucarne reste au nu, et
 /// l'annulation remet tout, même si la baie dépasse le mur.
 #[test]
@@ -1040,11 +1121,20 @@ fn identifiant_deja_pris() {
 /// lucarne, et garde toute sa hauteur en façade.
 #[test]
 fn mur_epais_sous_le_pan() {
-    for (kind, turned) in [
-        ("gable", false),
-        ("shed", true),
-        ("reverse", false),
-        ("hip", true),
+    let tan = |deg: f64| f64::to_radians(deg).tan();
+    // Montée du pan, depuis la façade, au bout de laquelle le toit de la lucarne le rejoint.
+    let mono = 500.0 * tan(60.0) / (tan(60.0) - tan(20.0));
+    for (kind, turned, reach) in [
+        ("gable", false, 500.0),
+        ("shed", true, mono),
+        ("reverse", false, 500.0),
+        ("hip", true, 500.0),
+        ("half_hip", false, 500.0),
+        ("trapezoid", true, mono),
+        ("pediment", false, 500.0),
+        ("arched", true, 500.0),
+        // Naissance du cintre : la moitié de la baie et 100 mm de façade.
+        ("oculus", false, 350.0),
     ] {
         let mut t = T::empty();
         let l0 = t.level().id;
@@ -1064,7 +1154,7 @@ fn mur_epais_sous_le_pan() {
                 for o in [piece.frame.lo, piece.frame.hi] {
                     let at = piece.frame.at(q[0], o);
                     // Sous la lucarne, le mur peut dépasser le pan ; derrière elle, il est dessous.
-                    if at[1] * 3.0_f64.sqrt() > 500.0 + 1.0 && kind != "shed" {
+                    if at[1] * 3.0_f64.sqrt() > reach + 1.0 {
                         let under = pan.top(at) - pan.vt;
                         assert!(q[1] <= under, "{kind} {at:?} : {} contre {under}", q[1]);
                     }
@@ -1076,6 +1166,29 @@ fn mur_epais_sous_le_pan() {
         // Les bandes ne se recouvrent pas et tiennent dans le mur.
         let depth = r.pieces.iter().map(|x| x.frame.hi - x.frame.lo);
         assert!(depth.clone().all(|e| e > 1.0 && e <= 400.0 + 1e-6));
+        // La coupe au milieu de la lucarne montre la même limite.
+        let section = plancraft_model::Section {
+            id: plancraft_model::ProjectId::from_u128(9),
+            name: "AA".into(),
+            level_id: l0,
+            line: vec![[5000.0, -1000.0], [5000.0, 5000.0]],
+            look: plancraft_model::WallSide::Left,
+            depth: None,
+            scale: 50,
+        };
+        let project = &t.ws.docs[&t.doc].project;
+        let drawing = plancraft_geom::section::drawing(project, &section, &[], "fr").unwrap();
+        let wall = drawing.cuts.iter().filter(|c| c.object_id == r.wall_id);
+        let mut top = 0.0_f64;
+        for q in wall.flat_map(|c| &c.polygon) {
+            let y = q[0] - 1000.0;
+            top = top.max(q[1]);
+            if (0.0..=400.1).contains(&y) && y * tan(60.0) > reach + 1.0 {
+                let under = pan.top([5000.0, y]) - pan.vt;
+                assert!(q[1] <= under, "coupe {kind} {y} : {} contre {under}", q[1]);
+            }
+        }
+        assert!(top > r.foot + 200.0, "coupe {kind} : {top}");
     }
 }
 

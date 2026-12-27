@@ -194,6 +194,11 @@ inspector-value-portrait = Portrait
 inspector-value-landscape = Landscape
 inspector-field-operation = Opening type
 inspector-field-placement = Placement
+inspector-field-front_overhang_mm = Overhang at the front (mm)
+inspector-field-pediment = Pediment
+inspector-value-triangular = Triangular
+inspector-value-segmental = Curved
+inspector-field-rise_mm = Arch height (mm)
 
 # Heating, ventilation and thermal (S24.20)
 inspector-field-type = Type

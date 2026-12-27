@@ -28,7 +28,12 @@ test("REQ-02, REQ-05, REQ-10, REQ-11 : dessin choisi au clavier, lucarne posée 
   await start(page);
   await page.evaluate(() => window.plancraft.backend.call("ui_set_tool", { name: "dormer" }));
   const shapes = page.locator("[data-type-group=kind] [role=radio]");
-  await expect(shapes).toHaveCount(4);
+  const kinds = await page.evaluate(() => {
+    const p = window.plancraft;
+    return JSON.parse(p.app.call("web_execute", JSON.stringify({ name: "roof_opening.types", input: {} }))).dormers.length;
+  });
+  expect(kinds).toBe(10);
+  await expect(shapes).toHaveCount(kinds);
   await expect(page.getByRole("radio", { name: "Jacobine" })).toHaveAttribute("aria-checked", "true");
   await page.getByRole("radio", { name: "Jacobine" }).focus();
   await page.keyboard.press("ArrowRight");

@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 use crate::describe::{bbox_of, props, ObjectRef};
-use crate::roof::PlacementChoice;
+use crate::roof::{DormerCreateInput, PlacementChoice, WindowPlaceInput};
 use crate::{CommandError, CommandInfo, Document, Example, Mutation, Query, Registry, Workspace};
 
 /// Commandes de pose sur un pan que [`aim`] sait essayer.
@@ -88,13 +88,15 @@ impl CommandInfo for RoofOpeningTypes {
     const SUMMARY_KEY: &'static str = "roof-opening-types-summary";
     const EXAMPLES: &'static [Example] = &[Example {
         input: "{}",
-        output: r#"{"dormers":[{"height_mm":1000.0,"icon":"dormer-gable","kind":"gable","name_key":"dormer-kind-gable","width_mm":1200.0},{"height_mm":1000.0,"icon":"dormer-hip","kind":"hip","name_key":"dormer-kind-hip","width_mm":1200.0},{"height_mm":900.0,"icon":"dormer-shed","kind":"shed","name_key":"dormer-kind-shed","width_mm":1800.0},{"height_mm":700.0,"icon":"dormer-reverse","kind":"reverse","name_key":"dormer-kind-reverse","width_mm":1000.0}],"placements":[{"icon":"dormer-on-roof","name_key":"dormer-placement-roof","placement":"roof"},{"action_key":"dormer-placement-wall-action","icon":"dormer-on-wall","name_key":"dormer-placement-wall","placement":"wall"},{"icon":"dormer-on-hanging","name_key":"dormer-placement-hanging","placement":"hanging"}],"windows":[{"height_mm":980.0,"icon":"roof-window-pivot","name_key":"roof-window-operation-pivot","operation":"pivot","width_mm":780.0},{"height_mm":980.0,"icon":"roof-window-top-hung","name_key":"roof-window-operation-top-hung","operation":"top_hung","width_mm":780.0},{"height_mm":980.0,"icon":"roof-window-fixed","name_key":"roof-window-operation-fixed","operation":"fixed","width_mm":780.0}]}"#,
+        output: r#"{"dormers":[{"height_mm":1000.0,"icon":"dormer-gable","kind":"gable","name_key":"dormer-kind-gable","width_mm":1200.0},{"height_mm":1000.0,"icon":"dormer-hip","kind":"hip","name_key":"dormer-kind-hip","width_mm":1200.0},{"height_mm":900.0,"icon":"dormer-shed","kind":"shed","name_key":"dormer-kind-shed","width_mm":1800.0},{"height_mm":700.0,"icon":"dormer-reverse","kind":"reverse","name_key":"dormer-kind-reverse","width_mm":1000.0},{"height_mm":1000.0,"icon":"dormer-half-hip","kind":"half_hip","name_key":"dormer-kind-half-hip","width_mm":1200.0},{"height_mm":900.0,"icon":"dormer-trapezoid","kind":"trapezoid","name_key":"dormer-kind-trapezoid","width_mm":1200.0},{"height_mm":1200.0,"icon":"dormer-pediment","kind":"pediment","name_key":"dormer-kind-pediment","width_mm":1200.0},{"height_mm":900.0,"icon":"dormer-arched","kind":"arched","name_key":"dormer-kind-arched","width_mm":1200.0},{"height_mm":600.0,"icon":"dormer-oculus","kind":"oculus","name_key":"dormer-kind-oculus","width_mm":600.0},{"height_mm":400.0,"icon":"dormer-vent","kind":"vent","name_key":"dormer-kind-vent","width_mm":600.0}],"placements":[{"icon":"dormer-on-roof","name_key":"dormer-placement-roof","placement":"roof"},{"action_key":"dormer-placement-wall-action","icon":"dormer-on-wall","name_key":"dormer-placement-wall","placement":"wall"},{"icon":"dormer-on-hanging","name_key":"dormer-placement-hanging","placement":"hanging"}],"windows":[{"height_mm":980.0,"icon":"roof-window-pivot","name_key":"roof-window-operation-pivot","operation":"pivot","width_mm":780.0},{"height_mm":980.0,"icon":"roof-window-top-hung","name_key":"roof-window-operation-top-hung","operation":"top_hung","width_mm":780.0},{"height_mm":980.0,"icon":"roof-window-fixed","name_key":"roof-window-operation-fixed","operation":"fixed","width_mm":780.0}]}"#,
     }];
 }
 
 impl Query<Workspace> for RoofOpeningTypes {
     fn run(&self, _: TypesInput, _: &Workspace) -> Result<TypesOutput, CommandError> {
-        use DormerKind::{Gable, Hip, Reverse, Shed};
+        use DormerKind::{
+            Arched, Gable, HalfHip, Hip, Oculus, Pediment, Reverse, Shed, Trapezoid, Vent,
+        };
         use RoofWindowOperation::{Fixed, Pivot, TopHung};
         Ok(TypesOutput {
             dormers: [
@@ -102,6 +104,12 @@ impl Query<Workspace> for RoofOpeningTypes {
                 (Hip, 1200.0, 1000.0),
                 (Shed, 1800.0, 900.0),
                 (Reverse, 1000.0, 700.0),
+                (HalfHip, 1200.0, 1000.0),
+                (Trapezoid, 1200.0, 900.0),
+                (Pediment, 1200.0, 1200.0),
+                (Arched, 1200.0, 900.0),
+                (Oculus, 600.0, 600.0),
+                (Vent, 600.0, 400.0),
             ]
             .map(|(kind, width_mm, height_mm)| DormerType {
                 kind,
@@ -213,6 +221,9 @@ fn dormer_properties(p: &Project, level: &Level, r: &Roof, d: &Dormer) -> Value 
         "height_mm": d.height,
         "slope_deg": slope,
         "placement": d.placement,
+        "front_overhang_mm": d.front_overhang.unwrap_or(roof::FRONT_OVERHANG),
+        "pediment": d.pediment.unwrap_or_default(),
+        "rise_mm": d.rise.unwrap_or(d.width / 4.0),
     })
 }
 
@@ -240,6 +251,12 @@ pub fn applies(command: &str, field: &str, object: &Value) -> bool {
     match (command, field) {
         ("dormer.update" | "roof_window.update", "plane_id") => false,
         ("roof_window.update", "open_deg") => object["operation"] != "fixed",
+        ("dormer.update", "front_overhang_mm") => object["kind"] == "half_hip",
+        ("dormer.update", "pediment") => object["kind"] == "pediment",
+        ("dormer.update", "rise_mm") => object["kind"] == "arched",
+        ("dormer.update", "slope_deg") => {
+            !["arched", "oculus", "vent"].contains(&object["kind"].as_str().unwrap_or_default())
+        }
         ("roof_window.update", "gap_mm") => !object["gap_mm"].is_null(),
         _ => true,
     }
@@ -276,11 +293,16 @@ pub struct Aim {
 /// Vise le pan `plane` de la toiture `roof_id`, sous `point`, avec les réglages `params` de l'outil, champs de la
 /// commande ; `None` si ce pan n'existe pas. La pose est essayée
 /// à blanc : l'aperçu a exactement les refus de la commande (REQ-06, REQ-07).
+///
+/// Un objet qui ne tient pas juste au point visé glisse sur le pan jusqu'à la place libre la plus
+/// proche, tant que son emprise couvre encore ce point ; ses dimensions ne changent pas. Un point
+/// déjà sur une lucarne ou une fenêtre, ou à moins de `near` mm d'elle, ne fait rien glisser : un
+/// double clic qui tremble de quelques pixels en poserait deux.
 pub fn aim(
     ws: &Workspace,
     doc: &str,
     (roof_id, plane): (ProjectId, u32),
-    point: [f64; 2],
+    (point, near): ([f64; 2], f64),
     command: &str,
     params: &Map<String, Value>,
 ) -> Option<Aim> {
@@ -299,8 +321,21 @@ pub fn aim(
     input.insert("roof_id".into(), json!(roof_id));
     input.insert("plane_id".into(), json!(plane));
     input.insert("position".into(), json!(position));
-    let input = Value::Object(input);
-    let (outlines, error) = match try_place(ws, command, &input) {
+    let mut input = Value::Object(input);
+    let mut tried = try_place(ws, command, &input);
+    if tried
+        .as_ref()
+        .is_err_and(|e| DOES_NOT_FIT.contains(&&*e.code))
+    {
+        if let Some(free) = slide((project, level.id), g, command, &input, near) {
+            let mut moved = input.clone();
+            moved["position"] = json!(free);
+            if let Ok(o) = try_place(ws, command, &moved) {
+                (input, tried) = (moved, Ok(o));
+            }
+        }
+    }
+    let (outlines, error) = match tried {
         Ok(o) => (o, None),
         Err(e) => (vec![rectangle(g, edge, position, command, params)], Some(e)),
     };
@@ -308,6 +343,161 @@ pub fn aim(
         input,
         outlines,
         error,
+    })
+}
+
+/// Refus de place, qu'un déplacement peut lever.
+const DOES_NOT_FIT: &[&str] = &[
+    "dormer_out_of_plane",
+    "opening_out_of_plane",
+    "roof_opening_overlap",
+];
+
+/// Pas de la recherche d'une place voisine, en mm.
+const SLIDE_STEP: f64 = 50.0;
+/// Écart, en mm, dû à l'arrondi des positions au centième.
+const ROUNDING: f64 = 0.02;
+/// Places essayées au plus, à chaque mouvement du pointeur : le pas s'élargit pour un grand groupe.
+const SLIDE_TRIES: f64 = 2500.0;
+
+/// Place libre la plus proche du point visé, à moins d'une emprise ; `None` s'il n'y en a pas, ou si
+/// le point est déjà sur une lucarne ou une fenêtre, à `near` mm près (un double clic en poserait
+/// deux).
+fn slide(
+    (project, level_id): (&Project, ProjectId),
+    g: &RoofGeometry,
+    command: &str,
+    input: &Value,
+    near: f64,
+) -> Option<[f64; 2]> {
+    let li = project.levels.iter().position(|l| l.id == level_id)?;
+    let level = &project.levels[li];
+    let fresh = ProjectId::from_u128(0);
+    // Objet posé en un point : ses emprises, ou rien s'il est impossible.
+    type Place<'a> = Box<dyn Fn([f64; 2]) -> Option<Vec<Vec<[f64; 2]>>> + 'a>;
+    let pan_of = |plane: u32| g.pans.iter().find(|x| x.edge == plane as usize);
+    let (place, along_only, width, height, plane): (Place, bool, f64, f64, u32) =
+        if command == "dormer.create" {
+            let i: DormerCreateInput = serde_json::from_value(input.clone()).ok()?;
+            let d = i.draft(fresh).ok()?;
+            let pan = pan_of(d.plane)?;
+            let e = g.outline.get(pan.edge)?;
+            let choice = i.placement.unwrap_or_default();
+            let snapped = matches!(choice, PlacementChoice::Wall | PlacementChoice::Hanging);
+            let (width, plane) = (d.width, d.plane);
+            // Profondeur la plus longue d'une lucarne : sa hauteur et son toit jusqu'au pan.
+            let slope = pan.slope_deg.to_radians().tan().max(0.05);
+            let reach = (d.height + d.width) / slope;
+            let place = move |at: [f64; 2]| {
+                let mut d = d.clone();
+                d.position = at;
+                if snapped {
+                    d = roof::hanging(project, level, &d, pan, e)?.0;
+                }
+                let g = roof::dormer(&d, pan, e)?;
+                Some(g.openings().cloned().collect())
+            };
+            (Box::new(place), snapped, width, reach, plane)
+        } else {
+            let i: WindowPlaceInput = serde_json::from_value(input.clone()).ok()?;
+            let w = i.draft(fresh);
+            let pan = pan_of(w.plane)?;
+            let e = g.outline.get(pan.edge)?;
+            let (n, m, gap) = w.grid.map_or((1.0, 1.0, 0.0), |g| {
+                (f64::from(g.columns), f64::from(g.rows), g.gap)
+            });
+            let (width, height) = (n * (w.width + gap) - gap, m * (w.height + gap) - gap);
+            let plane = w.plane;
+            let base = roof::window_footprints(&w, pan, e);
+            let place = move |at: [f64; 2]| {
+                let moved = |q: &[f64; 2]| [0, 1].map(|k| q[k] + at[k] - w.position[k]);
+                // Les coins du groupe d'abord : la plupart des places sont hors du pan.
+                let ends = [base.first(), base.last()].into_iter().flatten().flatten();
+                let inside = ends.into_iter().all(|q| pan.contains(moved(q)));
+                inside.then(|| base.iter().map(|o| o.iter().map(moved).collect()).collect())
+            };
+            (Box::new(place), false, width, height, plane)
+        };
+    let (dir, inward) = g.outline.get(plane as usize)?.frame();
+    let aimed: [f64; 2] = serde_json::from_value(input["position"].clone()).ok()?;
+    let reach = [width / 2.0, if along_only { 0.0 } else { height }];
+    let tries: f64 = reach.iter().map(|r| 2.0 * r / SLIDE_STEP + 1.0).product();
+    let step = SLIDE_STEP * (tries / SLIDE_TRIES).sqrt().max(1.0);
+    let steps = |reach: f64| {
+        let n = (reach / step).floor() as i32;
+        -n..=n
+    };
+    let mut offsets: Vec<[f64; 2]> = steps(reach[0])
+        .flat_map(|s| steps(reach[1]).map(move |u| [s, u]))
+        .map(|k| k.map(|v| f64::from(v) * step))
+        .collect();
+    offsets.sort_by(|a, b| a[0].hypot(a[1]).total_cmp(&b[0].hypot(b[1])));
+    // Le point visé reste dans le rectangle de l'emprise, à `margin` près, dans le repère du pan.
+    let covers = |outlines: &[&Vec<[f64; 2]>], margin: f64| {
+        let axis = if along_only {
+            &[dir][..]
+        } else {
+            &[dir, inward][..]
+        };
+        axis.iter().all(|a| {
+            let at = outlines
+                .iter()
+                .copied()
+                .flatten()
+                .map(|q| (q[0] - aimed[0]) * a[0] + (q[1] - aimed[1]) * a[1]);
+            let (lo, hi) = at.fold((f64::MAX, f64::MIN), |r, v| (r.0.min(v), r.1.max(v)));
+            lo <= margin && hi >= -margin
+        })
+    };
+    // Percements déjà faits, par objet, avec leur rectangle.
+    let bounds = |o: &Vec<[f64; 2]>| plancraft_geom::bbox(o).unwrap_or_default();
+    let mut taken: Vec<(ProjectId, Vec<&Vec<[f64; 2]>>)> = Vec::new();
+    for (id, h) in g.holes() {
+        match taken.last_mut().filter(|x| x.0 == id) {
+            Some(x) => x.1.push(h),
+            None => taken.push((id, vec![h])),
+        }
+    }
+    let holes: Vec<_> = (taken.iter().flat_map(|x| &x.1))
+        .map(|h| (bounds(h), *h))
+        .collect();
+    let free = |outlines: &[Vec<[f64; 2]>]| {
+        let all = plancraft_geom::bbox(outlines.iter().flatten()).unwrap_or_default();
+        let apart = |a: &[f64; 4], b: &[f64; 4]| {
+            a[0] >= b[2] || b[0] >= a[2] || a[1] >= b[3] || b[1] >= a[3]
+        };
+        let near = holes.iter().filter(|(b, _)| !apart(b, &all));
+        let near: Vec<_> = near.collect();
+        near.is_empty()
+            || !outlines.iter().any(|o| {
+                let own = bounds(o);
+                let mut hit = near.iter().filter(|(b, _)| !apart(b, &own));
+                hit.any(|(_, h)| roof::footprints_overlap(o, h))
+            })
+    };
+    // Contre la façade, seul compte ce qui prend la place de l'objet visé.
+    let here = along_only.then(|| place(aimed)).flatten();
+    let blocks = |own: &[&Vec<[f64; 2]>]| {
+        let hits = |o: &Vec<[f64; 2]>| own.iter().any(|h| roof::footprints_overlap(o, h));
+        !along_only || here.as_ref().is_some_and(|x| x.iter().any(hits))
+    };
+    if taken
+        .iter()
+        .any(|(_, own)| covers(own, near.max(ROUNDING)) && blocks(own))
+    {
+        return None;
+    }
+    let pan = pan_of(plane)?;
+    // Du moins cher au plus cher : des milliers de places à chaque mouvement.
+    let fits = |o: &[Vec<[f64; 2]>]| {
+        covers(&o.iter().collect::<Vec<_>>(), ROUNDING)
+            && free(o)
+            && (command == "dormer.create" || o.iter().all(|x| pan.holds(x)))
+    };
+    offsets.into_iter().find_map(|[s, u]| {
+        let at = [0, 1].map(|k| aimed[k] + dir[k] * s + inward[k] * u);
+        let at = at.map(|v| (v * 100.0).round() / 100.0);
+        place(at).filter(|o| fits(o)).map(|_| at)
     })
 }
 

@@ -1818,6 +1818,60 @@
     "columns": 2,
     "gap_mm": 120
    }
+  },
+  {
+   "since": 79,
+   "id": "nrm",
+   "command": "dormer.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "plane_id": 0,
+    "position": [
+     5300,
+     300
+    ],
+    "kind": "half_hip",
+    "width_mm": 800,
+    "height_mm": 500,
+    "front_overhang_mm": 200
+   }
+  },
+  {
+   "since": 79,
+   "id": "frt",
+   "command": "dormer.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "plane_id": 2,
+    "position": [
+     5150,
+     5600
+    ],
+    "kind": "pediment",
+    "width_mm": 600,
+    "height_mm": 400,
+    "pediment": "segmental"
+   }
+  },
+  {
+   "since": 79,
+   "id": "bmb",
+   "command": "dormer.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "plane_id": 0,
+    "position": [
+     7500,
+     300
+    ],
+    "kind": "arched",
+    "width_mm": 700,
+    "height_mm": 400,
+    "rise_mm": 100
+   }
   }
  ]
 }

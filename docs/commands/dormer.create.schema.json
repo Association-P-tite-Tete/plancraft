@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Crée une lucarne (jacobine, capucine, rampante ou chien-assis) qui perce un pan de toiture.",
+  "description": "Crée une lucarne (jacobine, capucine, rampante, chien-assis, normande, trapèze, à fronton, bombée, œil-de-bœuf ou outeau) qui perce un pan de toiture.",
   "errors": [
     "bay_out_of_dormer",
     "command_not_found",
@@ -12,7 +12,8 @@
     "no_exterior_walls",
     "opening_out_of_wall",
     "opening_overlap",
-    "roof_not_found"
+    "roof_not_found",
+    "roof_opening_overlap"
   ],
   "input": {
     "$defs": {
@@ -98,6 +99,51 @@
             "const": "hip",
             "description": "Capucine : toit à trois pans, une croupe au-dessus de la façade (S15.7).",
             "type": "string"
+          },
+          {
+            "const": "half_hip",
+            "description": "Normande : deux versants et une demi-croupe qui déborde de la façade (S15.11).",
+            "type": "string"
+          },
+          {
+            "const": "trapezoid",
+            "description": "Trapèze : toit à un pan entre deux joues inclinées, couvertes comme lui (S15.11).",
+            "type": "string"
+          },
+          {
+            "const": "pediment",
+            "description": "À fronton : façade maçonnée qui monte plus haut que ses deux versants (S15.11).",
+            "type": "string"
+          },
+          {
+            "const": "arched",
+            "description": "Bombée : toit en arc de cercle au-dessus d'une façade verticale (S15.12).",
+            "type": "string"
+          },
+          {
+            "const": "oculus",
+            "description": "Œil-de-bœuf : baie ronde ou ovale, aux dimensions de la lucarne (S15.12).",
+            "type": "string"
+          },
+          {
+            "const": "vent",
+            "description": "Outeau : petite ouverture triangulaire sans vitrage, sous deux versants (S15.12).",
+            "type": "string"
+          }
+        ]
+      },
+      "PedimentShape": {
+        "description": "Fronton d'une lucarne (S15.11).",
+        "oneOf": [
+          {
+            "const": "triangular",
+            "description": "Triangulaire.",
+            "type": "string"
+          },
+          {
+            "const": "segmental",
+            "description": "Cintré : en arc de cercle.",
+            "type": "string"
           }
         ]
       },
@@ -151,6 +197,17 @@
         ],
         "x-plancraft-mode": "simple"
       },
+      "front_overhang_mm": {
+        "description": "Débord du toit d'une normande devant sa façade, en mm (300 par défaut, 2000 au\nplus).",
+        "format": "double",
+        "maximum": 2000.0,
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "height_mm": {
         "description": "Hauteur de la façade au-dessus du pan, en mm.",
         "exclusiveMinimum": 0,
@@ -160,7 +217,19 @@
       },
       "kind": {
         "$ref": "#/$defs/DormerKind",
-        "description": "`gable` (jacobine), `shed` (rampante), `reverse` (chien-assis) ou `hip` (capucine).",
+        "description": "`gable` (jacobine), `shed` (rampante), `reverse` (chien-assis), `hip` (capucine),\n`half_hip` (normande), `trapezoid` (trapèze), `pediment` (à fronton), `arched` (bombée),\n`oculus` (œil-de-bœuf : la baie a la largeur et la hauteur données) ou `vent` (outeau).",
+        "x-plancraft-mode": "simple"
+      },
+      "pediment": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/PedimentShape"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Fronton d'une lucarne `pediment` : `triangular` (défaut) ou `segmental` (cintré).",
         "x-plancraft-mode": "simple"
       },
       "placement": {
@@ -193,13 +262,23 @@
         "type": "array",
         "x-plancraft-mode": "simple"
       },
+      "rise_mm": {
+        "description": "Flèche du toit d'une lucarne `arched`, en mm : un quart de la largeur par défaut, la moitié\nau plus.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "roof_id": {
         "format": "uuid",
         "type": "string",
         "x-plancraft-mode": "simple"
       },
       "slope_deg": {
-        "description": "Pente du toit de la lucarne, en degrés ; par défaut 45 (jacobine, capucine), un tiers\ndu pan (rampante, 5 au moins) ou 15 (chien-assis).",
+        "description": "Pente du toit de la lucarne, en degrés ; par défaut 45 (jacobine, capucine, normande), 30\n(à fronton), un tiers du pan (rampante et trapèze, 5 au moins) ou 15 (chien-assis). Refusée pour\n`arched`, `oculus` et `vent`.",
         "exclusiveMinimum": 0,
         "format": "double",
         "maximum": 75,

@@ -6,7 +6,12 @@ use crate::Project;
 
 /// Version courante du schéma de `project.json`. Tout champ ajouté l'incrémente, avec une
 /// migration testée dans [`MIGRATIONS`] (INV-9).
-pub const SCHEMA_VERSION: u32 = 78;
+pub const SCHEMA_VERSION: u32 = 79;
+
+/// Version 78 → 79 (S15.11, S15.12) : formes de lucarne normande, trapèze, à fronton, bombée, œil-de-bœuf et outeau, débord devant la façade, fronton et flèche ; un fichier v78 n'a rien à réécrire.
+pub fn v78_to_v79(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
 
 /// Version 77 → 78 (S15.9) : groupe de fenêtres de toit (`grid`), facultatif ; un fichier v77 n'a rien à réécrire.
 pub fn v77_to_v78(value: Value) -> Result<Value, FormatError> {
@@ -525,7 +530,7 @@ pub const MIGRATIONS: &[Migration] = &[
     v50_to_v51, v51_to_v52, v52_to_v53, v53_to_v54, v54_to_v55, v55_to_v56, v56_to_v57, v57_to_v58,
     v58_to_v59, v59_to_v60, v60_to_v61, v61_to_v62, v62_to_v63, v63_to_v64, v64_to_v65, v65_to_v66,
     v66_to_v67, v67_to_v68, v68_to_v69, v69_to_v70, v70_to_v71, v71_to_v72, v72_to_v73, v73_to_v74,
-    v74_to_v75, v75_to_v76, v76_to_v77, v77_to_v78,
+    v74_to_v75, v75_to_v76, v76_to_v77, v77_to_v78, v78_to_v79,
 ];
 
 /// Version 1 → 2 (S01.4) : chaque niveau reçoit un type et une épaisseur de plancher, et

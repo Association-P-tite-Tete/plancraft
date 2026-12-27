@@ -194,6 +194,11 @@ inspector-value-portrait = Portrait
 inspector-value-landscape = Paysage
 inspector-field-operation = Type d'ouverture
 inspector-field-placement = Pose
+inspector-field-front_overhang_mm = Débord devant la façade (mm)
+inspector-field-pediment = Fronton
+inspector-value-triangular = Triangulaire
+inspector-value-segmental = Cintré
+inspector-field-rise_mm = Hauteur de l'arc (mm)
 
 # Chauffage, ventilation et thermique (S24.20)
 inspector-field-type = Type

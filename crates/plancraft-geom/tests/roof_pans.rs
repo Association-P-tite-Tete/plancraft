@@ -227,6 +227,9 @@ fn dormer(kind: DormerKind, plane: u32, at: Point, w: f64, h: f64) -> Dormer {
         slope_deg: None,
         placement: Default::default(),
         opening_id: None,
+        front_overhang: None,
+        pediment: None,
+        rise: None,
     }
 }
 
@@ -239,6 +242,12 @@ fn req05_lucarnes() {
         DormerKind::Shed,
         DormerKind::Reverse,
         DormerKind::Hip,
+        DormerKind::HalfHip,
+        DormerKind::Trapezoid,
+        DormerKind::Pediment,
+        DormerKind::Arched,
+        DormerKind::Oculus,
+        DormerKind::Vent,
     ] {
         let mut r = roof(RoofShape::Gable);
         r.dormers
@@ -347,6 +356,323 @@ fn s15_7_capucine() {
             assert!(*n == 2 || (*n == 1 && on(a) && on(b)), "{n} {a:?} {b:?}");
         }
     }
+}
+
+/// Une lucarne posée à [5000, 800] sur le pan sud, et la toiture qui la porte.
+fn placed(x: Dormer) -> (RoofGeometry, plancraft_geom::roof::DormerGeometry) {
+    let p = project(rect());
+    let mut r = roof(RoofShape::Gable);
+    r.dormers.push(x);
+    let g = compute(&p, &p.levels[0], &r).unwrap();
+    let d = g.dormers[0].clone();
+    (g, d)
+}
+
+fn faces_of(
+    d: &plancraft_geom::roof::DormerGeometry,
+    part: plancraft_geom::roof::DormerPart,
+) -> Vec<Vec<[f64; 3]>> {
+    let of = d.faces.iter().filter(|(k, _)| *k == part);
+    of.map(|(_, f)| f.clone()).collect()
+}
+
+/// Normale d'une face, de longueur double de son aire.
+fn normal(f: &[[f64; 3]]) -> [f64; 3] {
+    let mut n = [0.0; 3];
+    for k in 0..f.len() {
+        let (a, b) = (f[k], f[(k + 1) % f.len()]);
+        n[0] += a[1] * b[2] - a[2] * b[1];
+        n[1] += a[2] * b[0] - a[0] * b[2];
+        n[2] += a[0] * b[1] - a[1] * b[0];
+    }
+    n
+}
+
+/// Toutes les faces sont planes et ont une aire.
+fn assert_planar(d: &plancraft_geom::roof::DormerGeometry) {
+    for (_, f) in &d.faces {
+        let n = normal(f);
+        let len = n.iter().map(|v| v * v).sum::<f64>().sqrt();
+        assert!(len > 1.0, "{f:?}");
+        for q in f {
+            let off: f64 = (0..3).map(|k| (q[k] - f[0][k]) * n[k] / len).sum();
+            assert!(off.abs() < 1e-6, "{f:?}");
+        }
+    }
+}
+
+/// S15.11/REQ-01, REQ-02 : normande 1200 × 1000 : demi-croupe à mi-hauteur du faîtage, 300 mm
+/// devant la façade par défaut ; pignon tronqué sous elle.
+#[test]
+fn s15_11_normande() {
+    use plancraft_geom::roof::DormerPart;
+    for (given, out, corners) in [
+        (None, 300.0, 5),
+        (Some(200.0), 200.0, 6),
+        (Some(0.0), 0.0, 6),
+    ] {
+        let mut x = dormer(DormerKind::HalfHip, 0, [5000.0, 800.0], 1200.0, 1000.0);
+        x.front_overhang = given;
+        let (g, d) = placed(x);
+        assert_planar(&d);
+        let eave = g.top_at([5000.0, 800.0]).unwrap() + 1000.0;
+        let roofs = faces_of(&d, DormerPart::Roof);
+        assert_eq!(roofs.len(), 3);
+        for f in &roofs {
+            let n = normal(f);
+            assert!((n[0].hypot(n[1]).atan2(n[2]).to_degrees() - 45.0).abs() < 1e-6);
+        }
+        // Bord avant : de l'égout de la lucarne à mi-hauteur du faîtage (600 / 2).
+        let front = roofs
+            .iter()
+            .flatten()
+            .map(|q| q[1])
+            .fold(f64::INFINITY, f64::min);
+        assert!((front - (800.0 - out)).abs() < 1e-6, "{front}");
+        let hip = roofs.iter().find(|f| f.len() == 3).unwrap();
+        let low = hip.iter().map(|q| q[2]).fold(f64::INFINITY, f64::min);
+        assert!((low - eave - 300.0).abs() < 1e-6);
+        assert_eq!(d.overhang.is_empty(), out == 0.0);
+        // Façade : tronquée là où la demi-croupe la couvre, jamais au-dessus du toit.
+        let facade = faces_of(&d, DormerPart::Wall)
+            .into_iter()
+            .find(|f| f.iter().all(|q| (q[1] - 800.0).abs() < 1e-6))
+            .unwrap();
+        assert_eq!(facade.len(), corners);
+        let top = facade
+            .iter()
+            .map(|q| q[2])
+            .fold(f64::NEG_INFINITY, f64::max);
+        assert!((top - eave - (300.0 + out)).abs() < 1e-6, "{top}");
+        // Le percement s'arrête à la façade.
+        assert!(d.footprint.iter().all(|q| q[1] >= 800.0 - 1e-6));
+    }
+    // Faîtage court : la demi-croupe remonte, sans dépasser le pan.
+    let mut x = dormer(DormerKind::HalfHip, 0, [5000.0, 800.0], 1200.0, 50.0);
+    x.front_overhang = Some(0.0);
+    x.slope_deg = Some(12.0);
+    let (_, d) = placed(x);
+    assert_planar(&d);
+    let ridge = d
+        .lines
+        .iter()
+        .find(|(k, _)| *k == ArcKind::Ridge)
+        .unwrap()
+        .1;
+    assert!(ridge[1][1] > ridge[0][1]);
+}
+
+/// S15.11/REQ-03 : trapèze 1200 × 900 : joues inclinées à 60°, couvertes comme le toit, plus
+/// larges que la façade à son pied ; vues de dessus, elles ferment juste le percement.
+#[test]
+fn s15_11_trapeze() {
+    use plancraft_geom::roof::DormerPart;
+    let (g, d) = placed(dormer(
+        DormerKind::Trapezoid,
+        0,
+        [5000.0, 800.0],
+        1200.0,
+        900.0,
+    ));
+    assert_planar(&d);
+    let roofs = faces_of(&d, DormerPart::Roof);
+    assert_eq!((roofs.len(), faces_of(&d, DormerPart::Wall).len()), (3, 1));
+    let cheeks: Vec<_> = roofs.iter().filter(|f| f.len() == 3).collect();
+    assert_eq!(cheeks.len(), 2);
+    let spread = 900.0 / 60f64.to_radians().tan();
+    let xs = d.footprint.iter().map(|q| q[0]);
+    assert!((xs.fold(f64::NEG_INFINITY, f64::max) - 5600.0 - spread).abs() < 1e-6);
+    for f in &cheeks {
+        // En façade, la joue descend à 60°.
+        let at: Vec<_> = f.iter().filter(|q| (q[1] - 800.0).abs() < 1e-6).collect();
+        let slope = (at[0][2] - at[1][2])
+            .atan2(at[0][0] - at[1][0])
+            .to_degrees();
+        assert!(
+            [60.0, 120.0].iter().any(|t| (slope.abs() - t).abs() < 1e-6),
+            "{slope}"
+        );
+        assert!(normal(f)[2] > 0.0);
+    }
+    let plan: f64 = roofs.iter().map(|f| normal(f)[2] / 2.0).sum();
+    let hole = plancraft_geom::signed_area(&d.footprint);
+    assert!((plan - hole).abs() < 1.0, "{plan} contre {hole}");
+    for q in roofs.iter().flatten().filter(|q| q[1] > 801.0) {
+        assert!((g.top_at([q[0], q[1]]).unwrap() - q[2]).abs() < 1e-6);
+    }
+}
+
+/// S15.11/REQ-04, REQ-05 : fronton triangulaire par défaut, puis cintré ; la façade monte de
+/// 100 mm au-dessus du toit et l'arc reste à moins de 5 mm du cercle.
+#[test]
+fn s15_11_fronton() {
+    use plancraft_geom::roof::DormerPart;
+    use plancraft_model::PedimentShape;
+    let r = 600.0 * 30f64.to_radians().tan();
+    for shape in [
+        None,
+        Some(PedimentShape::Triangular),
+        Some(PedimentShape::Segmental),
+    ] {
+        let mut x = dormer(DormerKind::Pediment, 0, [5000.0, 800.0], 1200.0, 1200.0);
+        x.pediment = shape;
+        let (g, d) = placed(x);
+        assert_planar(&d);
+        let eave = g.top_at([5000.0, 800.0]).unwrap() + 1200.0;
+        let facade = faces_of(&d, DormerPart::Wall)
+            .into_iter()
+            .find(|f| f.iter().all(|q| (q[1] - 800.0).abs() < 1e-6))
+            .unwrap();
+        let top = facade
+            .iter()
+            .map(|q| q[2])
+            .fold(f64::NEG_INFINITY, f64::max);
+        assert!((top - eave - r - 100.0).abs() < 1e-6, "{top}");
+        assert_eq!(faces_of(&d, DormerPart::Roof).len(), 2);
+        if shape != Some(PedimentShape::Segmental) {
+            assert_eq!(facade.len(), 5);
+            continue;
+        }
+        // Cercle qui passe par les deux bouts de la corde et par le sommet.
+        let radius = (600.0 * 600.0 + r * r) / (2.0 * r);
+        let centre = [5000.0, top - radius];
+        let arc: Vec<_> = facade.iter().filter(|q| q[2] > eave + 1.0).collect();
+        assert!(arc.len() >= 7);
+        for q in &arc {
+            assert!(((q[0] - centre[0]).hypot(q[2] - centre[1]) - radius).abs() < 1e-6);
+        }
+        // Aucun trait vertical entre deux facettes du dos.
+        let inner = d.edges.iter().filter(|[a, b]| {
+            (a[0] - b[0]).abs() < 1e-6
+                && (a[0] - 5000.0).abs() < 599.0
+                && [a, b].iter().all(|q| (801.0..1100.0).contains(&q[1]))
+                && a[2] > eave
+        });
+        assert_eq!(inner.count(), 0);
+    }
+}
+
+/// S15.11/REQ-04 : fronton cintré à plus de 45° : il monte jusqu'au faîtage sans dépasser la largeur
+/// de la lucarne, et toutes ses faces regardent dehors.
+#[test]
+fn s15_11_fronton_cintre_raide() {
+    use plancraft_geom::roof::DormerPart;
+    for slope in [45.0, 46.0, 60.0] {
+        let mut x = dormer(DormerKind::Pediment, 0, [5000.0, 800.0], 1200.0, 1000.0);
+        x.pediment = Some(plancraft_model::PedimentShape::Segmental);
+        x.slope_deg = Some(slope);
+        let (g, d) = placed(x);
+        assert_planar(&d);
+        let all = || d.faces.iter().flat_map(|(_, f)| f);
+        assert!(
+            all().all(|q| (q[0] - 5000.0).abs() < 600.0 + 1e-6),
+            "{slope}"
+        );
+        let eave = g.top_at([5000.0, 800.0]).unwrap() + 1000.0;
+        let top = all().map(|q| q[2]).fold(f64::MIN, f64::max);
+        let ridge = 600.0 * f64::to_radians(slope).tan();
+        assert!((top - eave - ridge - 100.0).abs() < 1e-6, "{slope} {top}");
+        // Dessus du fronton : vers le haut ou vers son côté ; dos : vers le toit.
+        for f in faces_of(&d, DormerPart::Wall) {
+            if f.iter().any(|q| q[2] < eave + 99.0) {
+                continue;
+            }
+            let mut n = [0.0; 3];
+            for k in 0..f.len() {
+                let (a, b) = (f[k], f[(k + 1) % f.len()]);
+                n[0] += a[1] * b[2] - a[2] * b[1];
+                n[1] += a[2] * b[0] - a[0] * b[2];
+                n[2] += a[0] * b[1] - a[1] * b[0];
+            }
+            let middle = f.iter().map(|q| q[0] - 5000.0).sum::<f64>();
+            assert!(
+                n[1] > 0.0 || n[2] >= -1e-6 && n[0] * middle >= -1e-6,
+                "{slope} {f:?}"
+            );
+        }
+    }
+}
+
+/// S15.12/REQ-01, REQ-02, REQ-05 : bombée 1200 × 900 : flèche de 300 mm par défaut, facettes à
+/// moins de 5 mm de l'arc, même large ; le toit ferme le percement, sans trait entre facettes.
+#[test]
+fn s15_12_bombee() {
+    use plancraft_geom::roof::DormerPart;
+    for (width, given, rise) in [
+        (1200.0, None, 300.0),
+        (1200.0, Some(200.0), 200.0),
+        (2000.0, Some(1000.0), 1000.0),
+    ] {
+        let mut x = dormer(DormerKind::Arched, 0, [5000.0, 800.0], width, 900.0);
+        x.rise = given;
+        let (g, d) = placed(x);
+        assert_planar(&d);
+        let eave = g.top_at([5000.0, 800.0]).unwrap() + 900.0;
+        let front: Vec<_> = faces_of(&d, DormerPart::Wall)[0]
+            .iter()
+            .map(|q| [q[0] - 5000.0, q[2] - eave])
+            .filter(|q| q[1] > -1e-6)
+            .collect();
+        let top = front.iter().map(|q| q[1]).fold(0.0, f64::max);
+        assert!((top - rise).abs() < 1e-6, "{top}");
+        // Écart mesuré au milieu de chaque facette.
+        let half = width / 2.0;
+        let radius = (half * half + rise * rise) / (2.0 * rise);
+        for w in front.windows(2) {
+            let mid = [(w[0][0] + w[1][0]) / 2.0, (w[0][1] + w[1][1]) / 2.0];
+            let gap = radius - mid[0].hypot(mid[1] - (rise - radius));
+            assert!((0.0..=5.0).contains(&gap), "{gap}");
+        }
+        let roofs = faces_of(&d, DormerPart::Roof);
+        assert_eq!(roofs.len(), front.len() - 1);
+        let plan: f64 = roofs.iter().map(|f| normal(f)[2] / 2.0).sum();
+        let hole = plancraft_geom::signed_area(&d.footprint);
+        assert!((plan - hole).abs() < 1.0, "{plan} contre {hole}");
+        // Traits qui partent de la façade vers le pan : les deux naissances seulement, chacune
+        // commune au toit et à la jouée.
+        let runs = d.edges.iter().filter(|[a, b]| {
+            (a[1] - b[1]).abs() > 1.0 && (a[2] - b[2]).abs() < 1e-6 && (a[0] - b[0]).abs() < 1e-6
+        });
+        assert_eq!(runs.count(), 4);
+    }
+}
+
+/// S15.12/REQ-03, REQ-04 : œil-de-bœuf rond puis ovale, aux dimensions données ; outeau ouvert,
+/// sans façade ni vitrage.
+#[test]
+fn s15_12_oeil_de_boeuf_et_outeau() {
+    use plancraft_geom::roof::DormerPart;
+    for (w, h) in [(600.0, 600.0), (800.0, 500.0)] {
+        let (_, d) = placed(dormer(DormerKind::Oculus, 0, [5000.0, 800.0], w, h));
+        assert_planar(&d);
+        let glass = &faces_of(&d, DormerPart::Glass)[0];
+        let size = |k: usize| {
+            let v = glass.iter().map(|q| q[k]);
+            v.clone().fold(f64::NEG_INFINITY, f64::max) - v.fold(f64::INFINITY, f64::min)
+        };
+        assert!((size(0) - w).abs() < 1e-6 && (size(2) - h).abs() < 1e-6);
+        let area = normal(glass).iter().map(|v| v * v).sum::<f64>().sqrt() / 2.0;
+        let ellipse = std::f64::consts::PI * w * h / 4.0;
+        assert!(area < ellipse && area > 0.97 * ellipse, "{area}");
+        // La façade entoure la baie.
+        let front = &faces_of(&d, DormerPart::Wall)[0];
+        for q in glass {
+            let p: Vec<_> = front.iter().map(|x| [x[0], x[2]]).collect();
+            let inside = (0..p.len()).all(|k| {
+                let (a, b) = (p[k], p[(k + 1) % p.len()]);
+                (b[0] - a[0]) * (q[2] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) > 0.0
+            });
+            assert!(inside, "{q:?}");
+        }
+    }
+    let (g, d) = placed(dormer(DormerKind::Vent, 0, [5000.0, 800.0], 600.0, 400.0));
+    assert_planar(&d);
+    assert!(d.faces.iter().all(|(k, _)| *k == DormerPart::Roof));
+    assert_eq!((d.faces.len(), d.footprint.len()), (2, 3));
+    assert!(!g.covers([5000.0, 900.0]));
+    let ridge = d.lines[0].1;
+    assert!((ridge[0][2] - g.top_at([5000.0, 800.0]).unwrap() - 400.0).abs() < 1e-6);
+    assert!((ridge[1][2] - g.top_at([ridge[1][0], ridge[1][1]]).unwrap()).abs() < 1e-6);
 }
 
 /// REQ-06 : fenêtre de toit 780 × 980 sur le pan nord : pan percé de 780 × 980 · cos α en plan.
@@ -705,6 +1031,70 @@ fn rien_par_dessus_le_creux_d_un_pan() {
         assert_eq!(g.windows.len(), usize::from(fits), "fenêtre {x} {y}");
         assert_eq!(g.dormers.len(), usize::from(fits), "lucarne {x} {y}");
     }
+}
+
+/// S15.7/REQ-04 : quelle que soit la forme, le pan est percé d'exactement
+/// l'aire de l'emprise, y compris aux dimensions qui rapprochent deux sommets.
+#[test]
+fn percement_exact_toutes_formes() {
+    let p = project(rect());
+    let plan = |f: &plancraft_geom::roof::RoofFacet| {
+        let ring: Vec<Point> = f.pts.iter().map(|q| [q[0], q[1]]).collect();
+        plancraft_geom::signed_area(&ring).abs()
+    };
+    let mut seen = std::collections::BTreeMap::new();
+    for kind in [
+        DormerKind::Gable,
+        DormerKind::Shed,
+        DormerKind::Reverse,
+        DormerKind::Hip,
+        DormerKind::HalfHip,
+        DormerKind::Trapezoid,
+        DormerKind::Pediment,
+        DormerKind::Arched,
+        DormerKind::Oculus,
+        DormerKind::Vent,
+    ] {
+        for pitch in [
+            35.0_f64,
+            45.0,
+            60.0,
+            1.8_f64.atan().to_degrees(),
+            70.0,
+            75.0,
+        ] {
+            for slope in [None, Some(10.0), Some(30.0), Some(45.0), Some(60.0)] {
+                for width in [600.0, 1000.0, 1200.0, 1500.0] {
+                    for height in [300.0, 500.0, 600.0, 750.0, 1000.0, 1500.0] {
+                        let mut r = roof(RoofShape::Gable);
+                        r.pitch_deg = pitch;
+                        let mut x = dormer(kind, 0, [5000.0, 800.0], width, height);
+                        x.slope_deg = slope;
+                        r.dormers.push(x);
+                        let g = compute(&p, &p.levels[0], &r).unwrap();
+                        let Some(d) = g.dormers.first() else { continue };
+                        *seen.entry(format!("{kind:?}")).or_insert(0) += 1;
+                        let hole: f64 = d
+                            .openings()
+                            .map(|x| plancraft_geom::signed_area(x).abs())
+                            .sum();
+                        let gone = g.surface.iter().map(plan).sum::<f64>()
+                            - g.facets.iter().map(plan).sum::<f64>();
+                        assert!(
+                            (gone - hole).abs() < 1.0,
+                            "{kind:?} pente {pitch}, {slope:?}, {width} × {height} : \
+                             {gone} contre {hole}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+    // Chaque forme a vraiment été essayée.
+    assert!(
+        seen.len() == 10 && seen.values().all(|n| *n > 100),
+        "{seen:?}"
+    );
 }
 
 /// #717 : coupe à travers une fenêtre de toit : cadre et ouvrant pleins dans le percement, vitrage en

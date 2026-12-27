@@ -12,7 +12,8 @@
     "invalid_slope",
     "no_exterior_walls",
     "opening_out_of_wall",
-    "opening_overlap"
+    "opening_overlap",
+    "roof_opening_overlap"
   ],
   "input": {
     "$defs": {
@@ -37,6 +38,51 @@
           {
             "const": "hip",
             "description": "Capucine : toit à trois pans, une croupe au-dessus de la façade (S15.7).",
+            "type": "string"
+          },
+          {
+            "const": "half_hip",
+            "description": "Normande : deux versants et une demi-croupe qui déborde de la façade (S15.11).",
+            "type": "string"
+          },
+          {
+            "const": "trapezoid",
+            "description": "Trapèze : toit à un pan entre deux joues inclinées, couvertes comme lui (S15.11).",
+            "type": "string"
+          },
+          {
+            "const": "pediment",
+            "description": "À fronton : façade maçonnée qui monte plus haut que ses deux versants (S15.11).",
+            "type": "string"
+          },
+          {
+            "const": "arched",
+            "description": "Bombée : toit en arc de cercle au-dessus d'une façade verticale (S15.12).",
+            "type": "string"
+          },
+          {
+            "const": "oculus",
+            "description": "Œil-de-bœuf : baie ronde ou ovale, aux dimensions de la lucarne (S15.12).",
+            "type": "string"
+          },
+          {
+            "const": "vent",
+            "description": "Outeau : petite ouverture triangulaire sans vitrage, sous deux versants (S15.12).",
+            "type": "string"
+          }
+        ]
+      },
+      "PedimentShape": {
+        "description": "Fronton d'une lucarne (S15.11).",
+        "oneOf": [
+          {
+            "const": "triangular",
+            "description": "Triangulaire.",
+            "type": "string"
+          },
+          {
+            "const": "segmental",
+            "description": "Cintré : en arc de cercle.",
             "type": "string"
           }
         ]
@@ -75,6 +121,17 @@
         "type": "string",
         "x-plancraft-mode": "simple"
       },
+      "front_overhang_mm": {
+        "description": "Débord du toit d'une normande devant sa façade, en mm (300 par défaut, 2000 au\nplus).",
+        "format": "double",
+        "maximum": 2000.0,
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "height_mm": {
         "exclusiveMinimum": 0,
         "format": "double",
@@ -93,6 +150,18 @@
             "type": "null"
           }
         ],
+        "x-plancraft-mode": "simple"
+      },
+      "pediment": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/PedimentShape"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Fronton d'une lucarne `pediment` : `triangular` (défaut) ou `segmental` (cintré).",
         "x-plancraft-mode": "simple"
       },
       "placement": {
@@ -125,6 +194,16 @@
         "minItems": 2,
         "type": [
           "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "rise_mm": {
+        "description": "Flèche du toit d'une lucarne `arched`, en mm : un quart de la largeur par défaut, la moitié\nau plus.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
           "null"
         ],
         "x-plancraft-mode": "simple"

@@ -276,6 +276,11 @@
   ],
   "v78": [
    "levels[].roofs[].windows[].grid"
+  ],
+  "v79": [
+   "levels[].roofs[].dormers[].front_overhang",
+   "levels[].roofs[].dormers[].pediment",
+   "levels[].roofs[].dormers[].rise"
   ]
  },
  "exempt": {

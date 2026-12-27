@@ -436,7 +436,7 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
             id,
         ));
     }
-    // Toit des lucarnes (S15.7/REQ-06) : surface rampante de ses pans, sauf si le percement, sous le
+    // Toit des lucarnes (S15.7/REQ-06, S15.11/REQ-06, S15.12/REQ-06) : surface développée de ses pans, sauf si le percement, sous le
     // seuil, reste compté dans le pan.
     let roofed = || {
         r.dormers

@@ -406,3 +406,44 @@ fn toit_de_chaque_lucarne_dans_les_metres() {
         );
     }
 }
+
+/// S15.11/REQ-06 : surfaces de couverture calculées à la main sur un pan à 45°. Normande
+/// 1200 × 1000 : 2 × (1,3 + 1,9) / 2 × 0,6 m en plan, à 45°. Trapèze 1200 × 900 : un pan de
+/// 1,2 × 1,2294 m en plan à 15° et deux joues de 0,6445 m². À fronton 1200 × 1200 :
+/// 2 × (1,0 + 1,3464) / 2 × 0,6 m en plan, à 30°.
+/// S15.12/REQ-06, surface développée : bombée 1200 × 900, flèche 300, arc de rayon 750 : 1,526 m² ;
+/// œil-de-bœuf de 600, demi-cercle de rayon 400 : 0,823 m² ; outeau 600 × 400 : 2 × 0,5 × 0,4 / 2.
+#[test]
+fn s15_11_s15_12_dans_les_metres() {
+    for (kind, height, area) in [
+        ("half_hip", 1000, 2.72),
+        ("trapezoid", 900, 2.82),
+        ("pediment", 1200, 1.63),
+        ("arched", 900, 1.526),
+        ("oculus", 600, 0.823),
+        ("vent", 400, 0.2),
+    ] {
+        let mut t = T::new();
+        let roof = t.roof.clone();
+        let width = if matches!(kind, "oculus" | "vent") {
+            600
+        } else {
+            1200
+        };
+        t.run(
+            "dormer.create",
+            json!({"roof_id": roof, "plane_id": 0, "kind": kind, "position": [5000, 1000], "width_mm": width, "height_mm": height}),
+        );
+        let out = t.run("takeoff.compute", json!({"categories": ["roofing"]}));
+        let own: Vec<f64> = out["lines"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|l| l["line_id"].as_str().unwrap().contains("dormer"))
+            .map(|l| l["quantity"].as_f64().unwrap())
+            .collect();
+        // Facettes à 5 mm près de l'arc, quantités arrondies au centième.
+        assert_eq!(own.len(), 1, "{kind}");
+        assert!((own[0] - area).abs() < 0.011, "{kind} {own:?}");
+    }
+}

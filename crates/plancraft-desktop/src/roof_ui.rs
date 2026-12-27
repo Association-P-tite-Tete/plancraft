@@ -109,8 +109,10 @@ impl Desktop {
             return None;
         };
         let doc = self.doc.clone()?;
+        // Avant de prendre le projet : l'échelle de la vue le lit aussi.
+        let near = crate::SNAP_PX / self.px_per_mm();
         let ws = self.ws();
-        aim(&ws, &doc, on, cursor, command, &t.params)
+        aim(&ws, &doc, on, (cursor, near), command, &t.params)
     }
 
     /// Réglage changé pendant la visée (type, dimensions) : l'emprise suit.

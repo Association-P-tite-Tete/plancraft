@@ -7,7 +7,8 @@
     "invalid_input",
     "no_exterior_walls",
     "opening_out_of_plane",
-    "roof_not_found"
+    "roof_not_found",
+    "roof_opening_overlap"
   ],
   "input": {
     "$defs": {
