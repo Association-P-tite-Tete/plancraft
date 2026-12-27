@@ -14,6 +14,7 @@ use plancraft_model::{
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::file::Nothing;
 use crate::project::Workspace;
@@ -109,6 +110,9 @@ pub struct CreateInput {
     /// Capture : ressource du projet déjà chargée (`asset.add`), PNG ou JPEG.
     #[serde(default)]
     pub snapshot_asset_id: Option<String>,
+    /// Signalement tel qu'il a été créé (rejeu) : identifiants, date et caméra compris.
+    #[serde(default)]
+    pub issue: Option<Box<Issue>>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -116,6 +120,10 @@ pub struct CreateOutput {
     pub issue_id: ProjectId,
     /// GlobalId IFC des objets liés.
     pub ifc_guids: Vec<String>,
+    /// Signalement créé, gardé pour le rejeu.
+    #[serde(skip)]
+    #[schemars(skip)]
+    recorded: Box<Issue>,
 }
 
 pub struct IssueCreate;
@@ -150,10 +158,14 @@ impl Mutation<Workspace> for IssueCreate {
         let now = ws.now().0;
         let (issue_id, vp_id, c_id) = (ws.new_id(), ws.new_id(), ws.new_id());
         let d = ws.doc(&input.doc)?;
-        let ids = input
-            .object_ids
-            .clone()
-            .unwrap_or_else(|| d.selection.clone());
+        // Rejeu : ni la sélection du moment, ni des objets supprimés depuis ne comptent.
+        let ids = match &input.issue {
+            Some(_) => Vec::new(),
+            None => input
+                .object_ids
+                .clone()
+                .unwrap_or_else(|| d.selection.clone()),
+        };
         for (k, id) in ids.iter().enumerate() {
             if crate::describe::find_object(&d.project, *id).is_none() {
                 return Err(CommandError::new("object_not_found")
@@ -187,7 +199,7 @@ impl Mutation<Workspace> for IssueCreate {
             .filter(|a| !a.trim().is_empty())
             .unwrap_or_else(|| "PlanCraft".to_owned());
         let guids: Vec<String> = ids.iter().map(|id| ifc_guid(*id)).collect();
-        let issue = Issue {
+        let made = Issue {
             id: issue_id,
             title: input.title.trim().to_owned(),
             topic_type: DEFAULT_TYPE.into(),
@@ -215,20 +227,39 @@ impl Mutation<Workspace> for IssueCreate {
             viewpoints: vec![IssueViewpoint {
                 id: vp_id,
                 camera,
-                ifc_guids: guids.clone(),
+                ifc_guids: guids,
                 snapshot_asset_id: input.snapshot_asset_id,
             }],
         };
+        let issue = input.issue.unwrap_or_else(|| Box::new(made));
         let p = &mut ws.doc_mut(&input.doc)?.project;
+        if p.issues.iter().any(|i| i.id == issue.id) {
+            return Err(CommandError::new(codes::INVALID_INPUT)
+                .param("command", Self::NAME)
+                .param("field", "/issue/id")
+                .at("/issue/id"));
+        }
         let before = p.issues.clone();
-        p.issues.push(issue);
+        p.issues.push((*issue).clone());
         Ok(Done {
             output: CreateOutput {
-                issue_id,
-                ifc_guids: guids,
+                issue_id: issue.id,
+                ifc_guids: issue
+                    .viewpoints
+                    .iter()
+                    .flat_map(|v| v.ifc_guids.clone())
+                    .collect(),
+                recorded: issue,
             },
             inverse: restore(&input.doc, before),
         })
+    }
+
+    /// Rejeu à l'identique : la date, les identifiants et la caméra ne se recalculent pas.
+    fn recorded_input(&self, input: &Value, output: &CreateOutput) -> Value {
+        let mut v = input.clone();
+        v["issue"] = serde_json::to_value(&output.recorded).expect("signalement sérialisable");
+        v
     }
 }
 

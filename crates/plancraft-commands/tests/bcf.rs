@@ -308,6 +308,27 @@ fn req07_annulation() {
     assert_eq!(t.ws.docs[&t.doc].project.issues.len(), 3);
 }
 
+/// Rétablir rend le signalement d'origine : mêmes identifiants, même date (#712).
+#[test]
+fn signalement_retabli_a_l_identique() {
+    let mut t = T::new();
+    let out = t.ok("issue.create", json!({"title": "Fissure"}));
+    let made = t.ws.docs[&t.doc].project.issues.clone();
+    assert_eq!(out["issue_id"], json!(made[0].id));
+    t.ok("history.undo", json!({}));
+    assert!(t.ws.docs[&t.doc].project.issues.is_empty());
+    t.ok("history.redo", json!({}));
+    assert_eq!(t.ws.docs[&t.doc].project.issues, made);
+    // Le même signalement ne se crée pas deux fois.
+    let e = t
+        .run(
+            "issue.create",
+            json!({"title": "Fissure", "issue": made[0]}),
+        )
+        .unwrap_err();
+    assert_eq!(e.path, "/issue/id");
+}
+
 #[test]
 fn versions_et_fichiers_refuses() {
     let mut t = T::new();

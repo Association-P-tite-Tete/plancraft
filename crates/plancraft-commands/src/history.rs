@@ -237,8 +237,7 @@ impl History {
     }
 
     /// Fichiers de l'archive (REQ-08) : `history-base.json`, `history.jsonl`, et sous
-    /// `history/blobs/` les ressources citées par l'historique (champ `blob`) que le projet
-    /// ne référence plus.
+    /// `history/blobs/` les ressources citées par l'historique que le projet ne référence plus.
     pub fn to_files(
         &self,
         project: &Project,
@@ -249,12 +248,14 @@ impl History {
         let mut files = BTreeMap::new();
         for op in &ops {
             for input in [&op.input, &op.inverse.input] {
-                let Some(id) = input.get("blob").and_then(Value::as_str) else {
-                    continue;
-                };
-                if let (false, Some(bytes)) = (project.assets.contains_key(id), assets.get(id)) {
-                    files.insert(format!("{HISTORY_BLOBS_DIR}{id}"), bytes.to_vec());
-                }
+                cited(input, &mut |id| {
+                    if let (Some(bytes), false) = (assets.get(id), project.assets.contains_key(id))
+                    {
+                        files
+                            .entry(format!("{HISTORY_BLOBS_DIR}{id}"))
+                            .or_insert_with(|| bytes.to_vec());
+                    }
+                });
             }
         }
         files.insert(HISTORY_BASE_FILE.to_owned(), write_project(&self.base));
@@ -289,6 +290,25 @@ impl History {
         h.ops = ops;
         h.cursor = cursor;
         Ok(h)
+    }
+}
+
+/// Passe à `f` tous les textes et noms de champ de `v` qui peuvent être l'empreinte d'une
+/// ressource (SHA-256), où qu'ils soient : une commande la cite sous le nom qu'elle veut.
+fn cited(v: &Value, f: &mut impl FnMut(&str)) {
+    let mut check = |s: &str| {
+        if s.len() == 64 {
+            f(s);
+        }
+    };
+    match v {
+        Value::String(s) => check(s),
+        Value::Array(a) => a.iter().for_each(|v| cited(v, f)),
+        Value::Object(m) => {
+            m.keys().for_each(|k| check(k));
+            m.values().for_each(|v| cited(v, f));
+        }
+        _ => {}
     }
 }
 
