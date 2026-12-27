@@ -998,6 +998,16 @@
         },
         {
           "available": true,
+          "command": "underlay.scale",
+          "help": "Une cote écrit une longueur sur le plan.",
+          "help_id": "guide.dimensions",
+          "icon": "scan",
+          "id": "underlay-scale",
+          "level": "simple",
+          "rank": 22
+        },
+        {
+          "available": true,
           "command": "section.create",
           "help": "Une coupe ou une élévation se dessine toute seule depuis le plan et se met à jour quand le plan change.",
           "help_id": "guide.views",
@@ -1015,6 +1025,16 @@
           "id": "elevation",
           "level": "advanced",
           "rank": 40
+        },
+        {
+          "available": true,
+          "command": "elevation.create",
+          "help": "Une cote écrit une longueur sur le plan.",
+          "help_id": "guide.dimensions",
+          "icon": "elevation",
+          "id": "facade",
+          "level": "advanced",
+          "rank": 42
         }
       ]
     },
@@ -1533,6 +1553,16 @@
           "id": "measure",
           "level": "simple",
           "rank": 20
+        },
+        {
+          "available": true,
+          "command": "underlay.scale",
+          "help": "Une cote écrit une longueur sur le plan.",
+          "help_id": "guide.dimensions",
+          "icon": "scan",
+          "id": "underlay-scale",
+          "level": "simple",
+          "rank": 22
         }
       ]
     },

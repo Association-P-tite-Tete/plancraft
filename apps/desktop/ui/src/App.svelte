@@ -12,6 +12,7 @@
   import Rail from "../../../shared/ui/rail/Rail.svelte";
   import CommandBar from "../../../shared/ui/commandbar/CommandBar.svelte";
   import ProposalBand from "../../../shared/ui/proposal/ProposalBand.svelte";
+  import ModelForm from "../../../shared/ui/library/ModelForm.svelte";
   import VariantCompare from "../../../shared/ui/variant/VariantCompare.svelte";
   import ViewKeys from "../../../shared/ui/a11y/ViewKeys.svelte";
   import ExportDialog from "../../../shared/ui/export/ExportDialog.svelte";
@@ -163,6 +164,9 @@
           call={(command, args) => run(api.call(command, args))}
           locate={() => showPanel("site")}
         />
+      {/key}
+      {#key state.proposal?.model?.path}
+        <ModelForm form={state.proposal?.model} {t} send={then(api.importModel)} />
       {/key}
       <ProposalBand
         band={state.proposal}

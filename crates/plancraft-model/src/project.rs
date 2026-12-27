@@ -1733,6 +1733,23 @@ impl Underlay {
         ]
     }
 
+    /// Pixel `[u, v]` de l'image au point `at` du projet (mm) : inverse de [`Self::to_project`].
+    pub fn to_px(&self, at: [f64; 2]) -> [f64; 2] {
+        let (s, c) = self.rotation_deg.to_radians().sin_cos();
+        let (x, y) = (at[0] - self.offset[0], at[1] - self.offset[1]);
+        [
+            (c * x + s * y) / self.mm_per_px,
+            (s * x - c * y) / self.mm_per_px,
+        ]
+    }
+
+    /// Le point `at` du projet (mm) est sur l'image.
+    pub fn covers(&self, at: [f64; 2]) -> bool {
+        let [u, v] = self.to_px(at);
+        (0.0..=f64::from(self.width_px)).contains(&u)
+            && (0.0..=f64::from(self.height_px)).contains(&v)
+    }
+
     /// Coins de l'image dans le projet : haut gauche, haut droit, bas droit, bas gauche.
     pub fn corners(&self) -> [[f64; 2]; 4] {
         let (w, h) = (f64::from(self.width_px), f64::from(self.height_px));

@@ -380,6 +380,14 @@ fn ui_discard_proposal(shell: tauri::State<'_, Arc<Shell>>, id: String) -> Resul
     r
 }
 
+/// Importe l'objet 3D déposé avec sa licence, ou y renonce (`null`).
+#[tauri::command]
+fn ui_import_model(shell: tauri::State<'_, Arc<Shell>>, answers: Value) -> Result<Value, UiError> {
+    let r = shell.desktop().import_model(answers);
+    shell.refresh();
+    r
+}
+
 /// Change un paramètre d'une commande proposée (S14.13/REQ-05).
 #[tauri::command]
 fn ui_revise_proposal(
@@ -1003,6 +1011,7 @@ fn main() {
             ui_apply_proposal,
             ui_discard_proposal,
             ui_revise_proposal,
+            ui_import_model,
             ui_key,
             ui_focus_region,
             ui_text_scale

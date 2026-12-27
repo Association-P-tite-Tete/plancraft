@@ -1320,12 +1320,62 @@ fn s25_9_open_any_opens_once_and_imports_into_the_shown_project() {
     assert_eq!(results[1]["command"], "underlay.import");
     assert!(results.iter().all(|r| r["doc"] == doc.as_str()));
     assert_eq!(d.doc(), Some(doc.as_str()));
+    // #606 : l'image est à une échelle provisoire, l'outil qui la règle s'ouvre.
+    assert_eq!(d.status().tool, "underlay-scale");
     // REQ-09 : format inconnu, message traduit qui nomme le fichier.
     let junk = dir.0.join("bruit.bin");
     std::fs::write(&junk, [0u8, 159, 3, 250, 7, 1, 0, 200]).unwrap();
     let e = d.open_any(junk.to_str().unwrap()).unwrap_err();
     assert_eq!(e.code, "format_unknown");
     assert!(e.message.contains("bruit.bin"), "{}", e.message);
+}
+
+/// #607 : un objet 3D déposé attend sa licence dans une fiche ; importé, il suit le pointeur.
+#[test]
+fn t607_un_objet_3d_depose_demande_sa_licence() {
+    let dir = Dir::new("objet-3d");
+    let mut d = app(&dir);
+    d.new_project("Maison").unwrap();
+    let mut files = Vec::new();
+    for name in ["Tabouret haut.obj", "Banc.obj"] {
+        let path = dir.0.join(name);
+        std::fs::write(
+            &path,
+            "v 0 0 0\nv 0.4 0 0\nv 0 0.8 0\nv 0 0 0.4\nf 1 2 3\nf 1 2 4\n",
+        )
+        .unwrap();
+        files.push(path.to_str().unwrap().to_owned());
+    }
+    for f in &files {
+        assert_eq!(d.open_any(f).unwrap()["action"], "license");
+    }
+    let form = d.proposal_state().model.unwrap();
+    assert_eq!((form.name.as_str(), form.waiting), ("Tabouret haut", 1));
+    assert!(d.band_height() > 0.0);
+    assert!(
+        form.categories.iter().all(|c| !c.name.contains('-')),
+        "{:?}",
+        form.categories
+    );
+    // Sans auteur : refusé en clair, la fiche reste.
+    let answers = |author: &str, spdx: &str| {
+        json!({ "name": "Tabouret", "category": form.categories[0].id,
+                "license": { "spdx": spdx, "author": author, "source_url": "" } })
+    };
+    let e = d.import_model(answers("", "CC0-1.0")).unwrap_err();
+    assert_eq!(e.code, "license_required");
+    assert_eq!(d.model_form().unwrap().name, "Tabouret haut");
+    for spdx in form.licenses {
+        assert!(plancraft_commands::material::license_allowed(spdx));
+    }
+    let out = d.import_model(answers("Une artiste", "CC-BY-4.0")).unwrap();
+    assert_eq!(out["command"], "import.model");
+    assert_eq!(d.status().tool, "place");
+    // La suivante, abandonnée.
+    assert_eq!(d.model_form().unwrap().name, "Banc");
+    d.import_model(Value::Null).unwrap();
+    assert!(d.model_form().is_none());
+    assert_eq!(d.band_height(), 0.0);
 }
 
 /// S25.9/REQ-01 : l'installateur associe `.plancraft` à l'application, avec une icône.

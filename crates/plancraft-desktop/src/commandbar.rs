@@ -184,6 +184,7 @@ pub fn fields(schema: &Value, params: &Map<String, Value>, mode: Mode) -> (Vec<F
 pub fn settled(tool: &str) -> &'static [&'static str] {
     match tool {
         "elevation" => &["kind", "direction", "all_facades", "side"],
+        "facade" => &["kind", "direction", "side"],
         "lining" => &["side"],
         _ => &[],
     }

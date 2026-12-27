@@ -155,6 +155,30 @@ fn req02_quatre_facades() {
         .is_empty());
 }
 
+/// #605 : la façade se désigne par un mur ou par une direction, pas les deux, et l'un des deux.
+#[test]
+fn t605_facade_par_un_mur_ou_une_direction() {
+    let mut t = T::new();
+    // Mur sud, tracé vers l'est : la façade regarde vers le sud, dehors.
+    let v = t.ok(
+        "elevation.create",
+        json!({"kind": "facade", "wall_id": t.walls[0]}),
+    );
+    assert_eq!(t.drawing(&v["view_ids"][0])["name"], "Façade sud");
+    for (input, path) in [
+        (
+            json!({"kind": "facade", "wall_id": t.walls[0], "direction": "north"}),
+            "/wall_id",
+        ),
+        (json!({"kind": "facade"}), "/direction"),
+    ] {
+        let e = t.run("elevation.create", input).unwrap_err();
+        assert_eq!(e.code, "invalid_input");
+        assert_eq!(e.message_key, "error-facade-target");
+        assert_eq!(e.path, path);
+    }
+}
+
 #[test]
 fn req03_interieure_depuis_la_piece() {
     let mut t = T::new();

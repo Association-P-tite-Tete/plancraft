@@ -98,7 +98,7 @@ impl Conversation for ExampleAssistant {
 }
 
 /// Espace de travail neuf des exemples ; une entrée qui vise le document `doc-1` le trouve
-/// ouvert : projet « Maison » créé par `project.new`, avec une image, un mur, un radiateur, une
+/// ouvert : projet « Maison » créé par `project.new`, avec une image, un calque, un mur, un radiateur, une
 /// toiture ou une fenêtre de toit si l'exemple en vise un.
 pub fn example_workspace(
     reg: &Registry<Workspace>,
@@ -118,6 +118,23 @@ pub fn example_workspace(
             reg.execute_from(
                 "asset.add",
                 json!({ "doc": EXAMPLE_DOC, "media_type": "image/png", "base64": EXAMPLE_IMAGE }),
+                &mut ws,
+                Origin::Cli,
+            )?;
+        }
+        // Un calque à mettre à l'échelle : la même image, 4 m de côté, posée à l'origine.
+        if input.get("distance_mm").is_some() {
+            let level_id = ws.docs[EXAMPLE_DOC].project.levels[0].id;
+            let asset = reg.execute_from(
+                "asset.add",
+                json!({ "doc": EXAMPLE_DOC, "media_type": "image/png", "base64": EXAMPLE_IMAGE }),
+                &mut ws,
+                Origin::Cli,
+            )?;
+            reg.execute_from(
+                "underlay.import",
+                json!({ "doc": EXAMPLE_DOC, "level_id": level_id, "mm_per_px": 2000,
+                    "asset_id": asset.output["asset_id"] }),
                 &mut ws,
                 Origin::Cli,
             )?;

@@ -446,6 +446,7 @@
     "underlay.detect_lines": "simple",
     "underlay.import": "simple",
     "underlay.read_dimensions": "simple",
+    "underlay.scale": "simple",
     "underlay.update": "simple",
     "variant.compare": "simple",
     "variant.create": "simple",

@@ -267,6 +267,7 @@ journal-done-titleblock-set-fields = Cartouche rempli
 journal-done-underlay-calibrate = Fond de plan mis à l'échelle
 journal-done-underlay-delete = Fond de plan supprimé
 journal-done-underlay-import = Fond de plan importé
+journal-done-underlay-scale = Fond de plan mis à l'échelle entre deux points
 journal-done-underlay-update = Fond de plan modifié
 journal-done-variant-create = Variante créée
 journal-done-variant-delete = Variante supprimée

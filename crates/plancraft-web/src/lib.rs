@@ -258,6 +258,7 @@ impl App {
             }
             "ui_apply_proposal" => d.apply_proposal(text(args, "id")?)?,
             "ui_discard_proposal" => d.discard_proposal(text(args, "id")?)?,
+            "ui_import_model" => d.import_model(arg(args, "answers")?.clone())?,
             "ui_revise_proposal" => {
                 d.revise_proposal(
                     text(args, "id")?,

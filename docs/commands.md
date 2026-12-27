@@ -142,7 +142,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Outil actif (`tool.*`) | [`tool.get`](#toolget), [`tool.set`](#toolset) |
 | Visite guidée (`tour.*`) | [`tour.set`](#tourset), [`tour.status`](#tourstatus) |
 | Panneaux de l'interface (`ui.*`) | [`ui.layout.get`](#uilayoutget), [`ui.layout.set`](#uilayoutset), [`ui.panels.list`](#uipanelslist), [`ui.views.close`](#uiviewsclose), [`ui.views.list`](#uiviewslist), [`ui.views.open`](#uiviewsopen), [`ui.views.split`](#uiviewssplit) |
-| Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.detect_lines`](#underlaydetect_lines), [`underlay.import`](#underlayimport), [`underlay.read_dimensions`](#underlayread_dimensions), [`underlay.update`](#underlayupdate) |
+| Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.detect_lines`](#underlaydetect_lines), [`underlay.import`](#underlayimport), [`underlay.read_dimensions`](#underlayread_dimensions), [`underlay.scale`](#underlayscale), [`underlay.update`](#underlayupdate) |
 | Variantes d'aménagement (`variant.*`) | [`variant.compare`](#variantcompare), [`variant.create`](#variantcreate), [`variant.delete`](#variantdelete), [`variant.list`](#variantlist), [`variant.restore`](#variantrestore), [`variant.switch`](#variantswitch) |
 | Ventilation (`ventilation.*`) | [`ventilation.check`](#ventilationcheck), [`ventilation.restore`](#ventilationrestore) |
 | Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.app`](#viewapp), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.pick`](#viewplanpick), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.show_level`](#viewshow_level), [`view.update`](#viewupdate), [`view.visibility.get`](#viewvisibilityget), [`view.visibility.set`](#viewvisibilityset), [`view.zoom`](#viewzoom) |
@@ -4251,7 +4251,8 @@ sortie vectorielle (`elevation.drawing`) ; l'identifiant d'une élévation sert 
 **write** : Crée une façade (direction ou les quatre façades) ou l'élévation intérieure d'un mur.
 
 - En bref : entrée `{doc, kind: "facade"|"interior", direction?: "north"|"east"|"south"|"west"|degrés, all_facades?, wall_id?, side?: "left"|"right", depth?, name?, scale?}` ; sortie `{view_ids}` ; inverse : `elevation.restore`
-- Direction en degrés : azimut depuis le nord (axe `+y`), sens horaire ; `all_facades` crée les quatre façades selon les axes principaux des murs. Intérieure : le mur vu depuis son côté `side` (dans le sens du tracé), bornée par la pièce de ce côté.
+- Direction en degrés : azimut depuis le nord (axe `+y`), sens horaire ; `wall_id` à la place de `direction` : la façade regardée de dehors, du côté du mur où l'on rencontre le moins de murs (`side` départage) ; `all_facades` crée les quatre façades selon les axes principaux des murs. Intérieure : le mur vu depuis son côté `side` (dans le sens du tracé), bornée par la pièce de ce côté.
+- Un mur et une direction ensemble, ou aucun des deux : `invalid_input`.
 - Story : S06.3
 
 Entrée :
@@ -4266,8 +4267,8 @@ Entrée :
 | `kind` | `facade`, `interior` | oui |  |
 | `name` | texte ou `null` | non | Nom ; par défaut « Façade sud », « Élévation 1 »… |
 | `scale` | entier ou `null` (min 1, max 100000) | non | Dénominateur de l'échelle (50 par défaut). |
-| `side` | `left`, `right` ou `null` | non | Élévation intérieure : côté du mur d'où il est regardé (`left`, `right`, dans le sens du tracé). |
-| `wall_id` | texte ou `null` | non | Élévation intérieure : mur regardé. |
+| `side` | `left`, `right` ou `null` | non | Élévation intérieure : côté du mur d'où il est regardé (`left`, `right`, dans le sens du tracé). Façade : départage un mur dont aucun côté ne donne plus dehors que l'autre. |
+| `wall_id` | texte ou `null` | non | Élévation intérieure : mur regardé. Façade : mur dont la façade montre le dehors, à la place de `direction`. |
 
 Sortie :
 
@@ -4803,14 +4804,17 @@ Schéma : [`commands/export.usdz.schema.json`](commands/export.usdz.schema.json)
 
 **session** : Ouvre un projet ou importe un fichier selon son format, reconnu par son contenu.
 
-- En bref : entrée `{path, doc?}` ; sortie `{action: "opened" | "imported", format_id, doc, command, already_open?, created?, result}` ; format reconnu par les premiers octets, puis par l'extension pour un fichier texte (`plancraft_io::registry::detect`) ; `.plancraft` → `project.open` (document déjà ouvert depuis ce chemin : rendu tel quel, `already_open: true`) ; DXF, DWG → `import.dxf`, PDF et images → `underlay.import` (niveau actif de la vue plan), glTF, OBJ → `import.model` (nom du fichier, licence à donner : `license_required` sinon) ; sans `doc`, un import crée d'abord un projet vide nommé d'après le fichier (`created: true`) ; `format_unknown` (`name`) si rien ne reconnaît le fichier, `format_not_supported` (`name`, `format_id`) pour un format reconnu sans lecture livrée (IFC, E57, projet JSON) ; annulation : celle de la commande appelée, enregistrée dans l'historique
+- En bref : entrée `{path, doc?, name?, category?, license?}` (les trois derniers : objet 3D, comme `import.model`) ; sortie `{action: "opened" | "imported", format_id, doc, command, already_open?, created?, result}` ; format reconnu par les premiers octets, puis par l'extension pour un fichier texte (`plancraft_io::registry::detect`) ; `.plancraft` → `project.open` (document déjà ouvert depuis ce chemin : rendu tel quel, `already_open: true`) ; DXF, DWG → `import.dxf`, PDF et images → `underlay.import` (niveau actif de la vue plan), glTF, OBJ → `import.model` (nom du fichier, licence à donner : `license_required` sinon) ; sans `doc`, un import crée d'abord un projet vide nommé d'après le fichier (`created: true`) ; `format_unknown` (`name`) si rien ne reconnaît le fichier, `format_not_supported` (`name`, `format_id`) pour un format reconnu sans lecture livrée (IFC, E57, projet JSON) ; annulation : celle de la commande appelée, enregistrée dans l'historique
 - Story : S25.9
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `category` | texte ou `null` | non | Objet 3D : catégorie de la bibliothèque ; par défaut la première. |
 | `doc` | texte ou `null` | non | Projet ouvert où importer. Sans lui, un fichier d'import crée d'abord un projet vide nommé d'après le fichier. |
+| `license` | LicenseInput ou `null` | non | Objet 3D : licence du modèle, obligatoire pour l'importer (`license_required` sinon). |
+| `name` | texte ou `null` | non | Objet 3D (glTF, OBJ) : nom dans la bibliothèque ; par défaut le nom du fichier. |
 | `path` | texte | oui | Chemin du fichier : projet `.plancraft` ou fichier à importer (DXF, DWG, PDF, image, glTF, OBJ). |
 
 Sortie :
@@ -16384,6 +16388,7 @@ de PDF y est rasterisée à la finesse du zoom.
 | `underlay.detect_lines` | read | Détecte les segments rectilignes d'un calque de fond calé et les regroupe en murs probables (axe, épaisseur), en mm du projet. |
 | `underlay.import` | write | Pose une image (PNG, JPEG, TIFF, WebP) ou une page de PDF comme calque de fond d'un niveau, à décalquer. |
 | `underlay.read_dimensions` | read | Lit les textes de cote d'une page de PDF vectoriel : texte, valeur en mm et position. |
+| `underlay.scale` | write | Met un fond de plan à l'échelle : deux points de la vue et leur distance réelle ; le premier point reste en place. |
 | `underlay.update` | write | Règle l'opacité, le verrou, la visibilité ou la position d'un calque de fond. |
 
 ### `underlay.calibrate`
@@ -16545,6 +16550,53 @@ Sortie :
 Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_underlay_file`, `underlay_not_found`, `underlay_not_vector`.
 
 Schéma : [`commands/underlay.read_dimensions.schema.json`](commands/underlay.read_dimensions.schema.json)
+
+### `underlay.scale`
+
+**write** : Met un fond de plan à l'échelle : deux points de la vue et leur distance réelle ; le premier point reste en place.
+
+- En bref : entrée `{doc, level_id, start, end, distance_mm, underlay_id?}` ; sortie `{underlay_id, mm_per_px}` ; inverse : `underlay.update` avec le calage d'avant
+- Même calage que `underlay.calibrate`, d'après deux points de la vue en mm du projet au lieu de pixels de l'image : `start` garde sa place, la rotation ne change pas
+- Sans `underlay_id` : le calque affiché du dessus sous `start`, en laissant passer un calque verrouillé s'il y en a un autre dessous ; l'historique retient le calque trouvé
+- Erreurs : `no_underlay_here`, `underlay_not_found`, `underlay_locked`, `calibration_points_identical`
+- Story : S12.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `distance_mm` | nombre | oui | Longueur réelle entre les deux points, en mm. |
+| `doc` | texte | oui | Document visé. |
+| `end` | tableau de nombre | oui | Second bout, dans le projet (mm). |
+| `level_id` | texte | oui | Niveau du calque. |
+| `start` | tableau de nombre | oui | Premier bout de la longueur connue, dans le projet (mm). |
+| `underlay_id` | texte ou `null` | non | Calque visé ; absent : le calque affiché du dessus, sous le premier point. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `mm_per_px` | nombre | oui | Échelle obtenue : mm du projet par pixel de l'image. |
+| `underlay_id` | texte | oui |  |
+
+Erreurs : `calibration_points_identical`, `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `no_underlay_here`, `underlay_locked`, `underlay_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command underlay.scale '{"distance_mm":5000,"end":[2000,0],"level_id":"01a24f84-4c00-7000-8000-000000000002","start":[0,0]}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "mm_per_px": 5000.0,
+  "underlay_id": "01a24f84-4c00-7000-8000-000000000004"
+}
+```
+
+Schéma : [`commands/underlay.scale.schema.json`](commands/underlay.scale.schema.json)
 
 ### `underlay.update`
 

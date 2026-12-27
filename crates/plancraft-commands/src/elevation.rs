@@ -308,11 +308,12 @@ pub struct CreateInput {
     /// Façade : les quatre façades, selon les axes principaux du bâtiment (REQ-02).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub all_facades: bool,
-    /// Élévation intérieure : mur regardé.
+    /// Élévation intérieure : mur regardé. Façade : mur dont la façade montre le dehors, à la
+    /// place de `direction`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wall_id: Option<ProjectId>,
     /// Élévation intérieure : côté du mur d'où il est regardé (`left`, `right`, dans le sens
-    /// du tracé).
+    /// du tracé). Façade : départage un mur dont aucun côté ne donne plus dehors que l'autre.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub side: Option<WallSide>,
     /// Profondeur de vue en mm ; absente : sans limite (façade) ou jusqu'au mur (intérieure).
@@ -338,6 +339,44 @@ pub struct CreateOutput {
     pub view_ids: Vec<ProjectId>,
 }
 
+/// Azimut de la façade portée par le mur `id` : du côté où l'on rencontre le moins de murs du
+/// niveau en s'éloignant de son milieu ; à égalité, le côté `side`, sinon le gauche.
+fn outward(p: &Project, id: ProjectId, side: Option<WallSide>) -> Result<f64, CommandError> {
+    let (level, wall) = p
+        .levels
+        .iter()
+        .find_map(|l| l.walls.iter().find(|w| w.id == id).map(|w| (l, w)))
+        .ok_or_else(|| wall_not_found(id))?;
+    let n = plancraft_geom::WallFrame::of(wall, &p.wall_types).n;
+    let mid = [0, 1].map(|k| (wall.start[k] + wall.end[k]) / 2.0);
+    let met = |sign: f64| {
+        let (dx, dy) = (n[0] * sign, n[1] * sign);
+        level
+            .walls
+            .iter()
+            .filter(|w| w.id != id)
+            .filter(|w| {
+                // Le mur coupe la demi-droite : ses bouts de part et d'autre, devant le milieu.
+                let place = |q: [f64; 2]| {
+                    let (x, y) = (q[0] - mid[0], q[1] - mid[1]);
+                    (dx * x + dy * y, dx * y - dy * x)
+                };
+                let ((ta, ca), (tb, cb)) = (place(w.start), place(w.end));
+                (ca > 0.0) != (cb > 0.0) && ta + (tb - ta) * ca / (ca - cb) > 0.0
+            })
+            .count()
+    };
+    let sign = match met(1.0).cmp(&met(-1.0)) {
+        std::cmp::Ordering::Less => 1.0,
+        std::cmp::Ordering::Greater => -1.0,
+        std::cmp::Ordering::Equal if side == Some(WallSide::Right) => -1.0,
+        std::cmp::Ordering::Equal => 1.0,
+    };
+    let azimuth = (n[0] * sign).atan2(n[1] * sign).to_degrees();
+    // Au centième de degré : une façade plein nord reste à 0.
+    Ok(((azimuth * 100.0).round() / 100.0).rem_euclid(360.0))
+}
+
 /// Élévation à créer : azimut, mur, côté, nom par défaut.
 type Def = (Option<f64>, Option<ProjectId>, Option<WallSide>, String);
 
@@ -348,6 +387,16 @@ impl CommandInfo for ElevationCreate {
     const NAME: &'static str = "elevation.create";
     const SUMMARY_KEY: &'static str = "elevation-create-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found", "wall_not_found", "invalid_input"];
+}
+
+/// Façade désignée par un mur et une direction, ou par aucun des deux.
+fn facade_target(at: &str) -> CommandError {
+    let mut e = CommandError::new("invalid_input")
+        .param("command", ElevationCreate::NAME)
+        .param("field", at)
+        .at(at);
+    e.message_key = "error-facade-target".into();
+    e
 }
 
 impl Mutation<Workspace> for ElevationCreate {
@@ -363,15 +412,15 @@ impl Mutation<Workspace> for ElevationCreate {
         let mut defs: Vec<Def> = Vec::new();
         match input.kind {
             ElevationKind::Facade => {
-                if input.wall_id.is_some() || input.side.is_some() {
-                    return Err(invalid(name, "/wall_id", "façade : pas de mur ni de côté"));
+                if input.wall_id.is_some() && input.direction.is_some() {
+                    return Err(facade_target("/wall_id"));
                 }
                 let azimuths: Vec<f64> = if input.all_facades {
                     elevation::main_axes(p).to_vec()
+                } else if let Some(wall) = input.wall_id {
+                    vec![outward(p, wall, input.side)?]
                 } else {
-                    let d = input.direction.ok_or_else(|| {
-                        invalid(name, "/direction", "direction ou all_facades attendu")
-                    })?;
+                    let d = input.direction.ok_or_else(|| facade_target("/direction"))?;
                     vec![d.azimuth()]
                 };
                 for az in azimuths {

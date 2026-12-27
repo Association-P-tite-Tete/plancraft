@@ -21,6 +21,7 @@ pub mod keyboard;
 pub mod lang;
 pub mod layout;
 pub mod log;
+pub mod model_import;
 pub mod openings;
 pub mod palette;
 pub mod phase;
@@ -107,6 +108,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "recovery-",
     "crash-",
     "drop-",
+    "model-import-",
     "diagnostic-type-",
     "diagnostic-status-",
     "diagnostic-usage-",
@@ -434,6 +436,8 @@ pub struct Desktop {
     pose_note: Option<(String, String)>,
     /// Demande à l'assistant intégré (S14.13), partagée avec le fil qui l'attend.
     ask: Arc<Mutex<proposal::Ask>>,
+    /// Objets 3D déposés qui attendent leur licence, dans l'ordre du dépôt.
+    models: std::collections::VecDeque<String>,
     /// Aperçu de la proposition montrée.
     outline: Option<proposal::Cached>,
     /// Proposition dont la validation a échoué et objets en conflit (S14.13/REQ-09).
@@ -511,6 +515,9 @@ pub struct OverlayIssue {
 
 /// Outil Pinceau (S24.14).
 const BRUSH: &str = "brush";
+
+/// Mise à l'échelle d'un fond de plan : deux clics, puis la longueur réelle.
+const UNDERLAY_SCALE: &str = "underlay.scale";
 
 /// Matériau `m` donné au Pinceau `at` activé sans matériau ; `null` (retrait) est gardé.
 fn fill_brush(at: &mut ActiveTool, m: String) {
@@ -604,6 +611,7 @@ impl Desktop {
             demolition: None,
             snap_suspended: false,
             ask: Arc::default(),
+            models: Default::default(),
             outline: None,
             conflicts: None,
             annotation_view: PLAN_VIEW.to_owned(),
@@ -863,8 +871,17 @@ impl Desktop {
     /// Ouvre ou importe un fichier par `file.open_any` (S25.9/REQ-05, REQ-07, REQ-08) : un
     /// projet est affiché (le même s'il l'est déjà, REQ-04), un import va dans le projet
     /// affiché, ou dans un projet créé pour lui.
+    ///
+    /// Un objet 3D attend sa licence dans une fiche : `{"action": "license"}`, rien n'est importé.
     pub fn open_any(&mut self, path: &str) -> Result<Value, UiError> {
-        let mut input = json!({ "path": path });
+        if self.queue_model(path) {
+            return Ok(json!({ "action": "license" }));
+        }
+        self.open_file(json!({ "path": path }))
+    }
+
+    /// `file.open_any` avec l'entrée `input`, dans le projet affiché.
+    pub(crate) fn open_file(&mut self, mut input: Value) -> Result<Value, UiError> {
         if let Some(doc) = &self.doc {
             input["doc"] = doc.clone().into();
         }
@@ -873,7 +890,19 @@ impl Desktop {
         if self.doc.as_deref() != Some(doc.as_str()) {
             self.show(&doc)?;
         }
+        // Image ou PDF : posé à une échelle provisoire, d'où l'outil qui la règle tout de suite.
+        if out["command"] == "underlay.import" {
+            self.fit_plan();
+            let _ = self.set_tool("underlay-scale");
+        }
         Ok(out)
+    }
+
+    /// Plan entier dans la vue.
+    fn fit_plan(&mut self) {
+        if let Some(doc) = self.doc.clone() {
+            let _ = self.execute("view.fit", json!({ "doc": doc, "view_id": PLAN_VIEW }));
+        }
     }
 
     fn show(&mut self, doc: &str) -> Result<String, UiError> {
@@ -1440,6 +1469,9 @@ impl Desktop {
         if command == elec_ui::PLACE {
             t.typed_field = elec_ui::kind(&t.params).map(elec_ui::typed_field);
         }
+        if command == UNDERLAY_SCALE {
+            t.measured_field = Some("distance_mm");
+        }
         // S24.5/REQ-07 : escalier du niveau actif au niveau immédiatement supérieur.
         if command == "stair.create" {
             if let Some(level) = self.active_level() {
@@ -1494,8 +1526,10 @@ impl Desktop {
             t.snap_settings = Some(d.project.snap.clone());
             t.guides = level_guides(&d.project, level);
         }
-        // Un désordre se pose au point cliqué, jamais ramené sur l'axe d'un mur (S24.19/REQ-07).
-        t.suspended = self.snap_suspended || t.command == renovation::DEFECT;
+        // Un désordre se pose au point cliqué, jamais ramené sur l'axe d'un mur (S24.19/REQ-07) ;
+        // les bouts d'une cote d'un fond de plan suivent l'image, pas le dessin.
+        t.suspended =
+            self.snap_suspended || t.command == renovation::DEFECT || t.command == UNDERLAY_SCALE;
     }
 
     /// Hôte de la catégorie `host` sous le pixel `px` : identifiant et position le long de son
@@ -1841,6 +1875,12 @@ impl Desktop {
             self.stair_check = None;
             if let Tool::Gesture(t) = &mut self.tool {
                 t.done();
+            }
+            // Fond mis à l'échelle : l'outil a fini, la vue montre le plan à sa vraie taille.
+            if command == UNDERLAY_SCALE {
+                self.select_tool();
+                self.fit_plan();
+                return Ok(());
             }
             if selection::is_edit_tool(id) {
                 // Symétrie ou réseau du menu contextuel (S24.17) : un seul appel.
@@ -2518,7 +2558,7 @@ impl Desktop {
         let by_selection = self.selected_wall().is_some();
         fields.retain(|f| {
             !commandbar::settled(&at.tool).contains(&f.name.as_str())
-                || (by_selection && f.name == "side")
+                || (by_selection && f.name == "side" && at.tool != "facade")
         });
         fields.extend(self.plumb_fields());
         let lengths: Vec<String> = fields

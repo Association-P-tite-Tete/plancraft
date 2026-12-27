@@ -29,6 +29,9 @@ const POINTS_MAX: usize = 4;
 const BAND_ASK: f64 = 150.0;
 const BAND_FULL: f64 = 190.0;
 
+/// Hauteur de la fiche d'un objet 3D déposé.
+const BAND_MODEL: f64 = 150.0;
+
 /// Hauteur de la bande du soleil, sous une vue 3D (S24.24).
 const BAND_SUN: f64 = 44.0;
 
@@ -115,6 +118,8 @@ pub struct BandState {
     /// navigateur n'a pas.
     pub available: bool,
     pub proposal: Option<Card>,
+    /// Objet 3D déposé qui attend sa licence.
+    pub model: Option<crate::model_import::ModelForm>,
 }
 
 /// Unité du bandeau et de l'aperçu : le mètre pour un projet métrique (REQ-02), quelle que soit
@@ -309,6 +314,7 @@ impl Desktop {
         let here = self.doc.as_deref() == Some(ask.doc.as_str());
         BandState {
             height: band_height(proposal.is_some(), open),
+            model: self.model_form(),
             open,
             busy: ask.busy,
             question: ask.question.clone().filter(|_| here),
@@ -327,7 +333,12 @@ impl Desktop {
         } else {
             0.0
         };
-        band_height(self.pending().is_some(), open) + sun
+        let model = if self.model_form().is_some() {
+            BAND_MODEL
+        } else {
+            0.0
+        };
+        band_height(self.pending().is_some(), open) + sun + model
     }
 
     /// Ouvre ou ferme le champ de demande ; fermé, la question et l'erreur sont oubliées.
