@@ -729,7 +729,7 @@ projet. Usages : `living`, `dining`, `kitchen`, `bedroom`, `office`, `bathroom`,
 
 ## room.detect
 
-- En bref : entrée `{doc, level_id}` ; recalcule les pièces du niveau en gardant identifiants, noms et usages ; sortie `{created, updated, unclosed}` ; inverse : `room.restore`
+- En bref : entrée `{doc, level_id}` ; recalcule les pièces du niveau en gardant identifiants, noms et usages ; un petit local fermé dessiné dans une pièce ouverte est une nouvelle pièce, retirée du contour de la grande ; sortie `{created, updated, unclosed}` ; inverse : `room.restore`
 - Story : S05.1
 
 ## room.update
@@ -1604,6 +1604,12 @@ projet en a plusieurs (`2.C3`).
 - En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, side, room_id, other_room_id?, boundary, behind_wall_ids, from, to, area_mm2, layers: [{material_id?, thickness_mm, r_m2k_w?}], r_layers_m2k_w?, r_m2k_w?, u_w_m2k?, orientation_deg, thermal_data_missing}], windows: [{opening_id, wall_id?, roof_id?, kind?, level_id, room_id, area_mm2, boundary, orientation_deg, uw?, sw?, thermal_data_missing}], floors: [{kind, slab_id?, roof_id?, level_id, room_id, other_room_id?, boundary?, area_mm2, layers, r_layers_m2k_w?, r_m2k_w?, u_w_m2k?, thermal_data_missing}], rooms: [{room_id, level_id, heated}], warnings}` ; `floors` : planchers et toitures d'une pièce chauffée, `kind` parmi `low_floor` (sur local non chauffé ou sur vide), `ground_floor` (niveau le plus bas : sol ou vide sanitaire, sans U), `upper_floor` (sous combles ou local non chauffé), `flat_roof`, `roof` (toiture sans couches connues : donnée manquante) ; chaque mur est parcouru par pas de 100 mm : une portion est déperditive quand un côté est une pièce chauffée et l'autre l'extérieur (`exterior`) ou une pièce non chauffée (`unheated`) ; `side` = face côté chauffé ; couches de l'extérieur (face droite) vers l'intérieur, doublages compris ; R d'une couche = R fourni, sinon épaisseur / λ ; `r_m2k_w` = somme + résistances superficielles de `data/thermal/surface_resistances.json` (flux horizontal ; vers un local non chauffé, Rse = Rsi) ; `area_mm2` = longueur × hauteur du mur moins la part des baies dans la portion ; là où un autre mur touche celui-ci, la portion suit ce qui borde le mur juste à côté ; un mur accolé (parallèle à 30° près, à 300 mm au plus) est traversé : la paroi est découpée de face, chaque ligne garde les murs qui y sont pleins (`wall_id` le plus proche de la pièce, `behind_wall_ids` les autres), avec leurs couches et la lame d'air ; une menuiserie compte là où aucun mur plus froid ne la cache ; une fenêtre de toit au-dessus d'une pièce chauffée (au moins un tiers de sa surface) est listée avec `roof_id`, sans `wall_id` ni `kind`, et déduite de la toiture ; un plancher non saisi garde sa ligne, sans `slab_id` ni couches ; `orientation_deg` = azimut de la face froide depuis le nord (`site.north_deg`, nord en haut sinon), sens horaire ; `warnings` porte toujours `thermal_indicative` (ponts thermiques non comptés), `thermal_surface_unverified` tant que les résistances superficielles fournies ne sont pas vérifiées, `thermal_resistance_thickness` pour un matériau dont le R, donné sans épaisseur, sert à plusieurs épaisseurs, `thermal_room_open` pour une pièce que des démolitions ouvrent, ou déjà ouverte et dont les murs ne bordent plus 60 % du tour (extension effacée) : comptée comme l'extérieur, `thermal_room_unclosed` pour une autre pièce, chauffée ou non, déjà ouverte dans le dessin, ou d'un niveau importé sans murs (comptée avec son dernier contour), et `thermal_data_missing` pour une paroi dont une couche n'a ni λ ni R (mur sans type compris) et pour une menuiserie sans Uw. L'isolant d'un faux plafond n'est pas compté.
 - Erreurs : `doc_not_found`
 - Story : S19.3
+
+## thermal.check
+
+- En bref : entrée `{doc, postal_code?}` ; sortie `{zone, column, department, rule_ids, findings: [{rule_id, object_id, key, found, required}], warnings, data_missing, not_checked: [{object_id, reason}]}` ; département tiré du code postal donné, sinon de l'adresse du chantier (`info.site_address` ; 20000-20199 : 2A, 20200 et plus : 2B), zone par `fr.thermal.climate_zone`, colonne d'exigences `h1`, `h2` ou `h3` (H3 au-dessus de l'altitude de la règle, d'après `site.ground_ngf` : `h2`). Seuls les éléments neufs de la phase projetée sont contrôlés : mur ou plancher neuf qui a une couche isolante, mur existant qui reçoit un doublage isolant neuf ou un mur isolé neuf accolé, ouverture neuve. Un isolant ajouté en changeant le type d'une paroi existante ne se voit pas : le dessiner en doublage neuf ou marquer la paroi neuve (`phase.set`). R des couches (sans arrondi ni résistances superficielles ; `found` est arrondi vers le bas) sous le minimum de `fr.thermal.opaque_min_r` : `wall_r` (mur vers l'extérieur ou un local non chauffé), `low_floor_r` (plancher bas), `attic_floor_r` (combles), `flat_roof_r` (toiture-terrasse). Menuiseries (`fr.thermal.glazing`) : `window_uw` (fenêtre de plus de la petite surface, ou porte-fenêtre, au-dessus de `window_uw_max`), `door_ud` (entrée d'une maison individuelle au-dessus de `entrance_door_ud_max` : porte d'une pièce Entrée ; Ud donné comme `uw` par `opening.set_thermal`), `window_sw` (baie à volet dont Sw, protection déployée, dépasse `mobile_protection_sw_max`). `data_missing` : éléments travaillés sans λ, R ou Uw, et toitures (leurs couches ne sont pas dans le modèle). `not_checked` : éléments laissés à l'examen, `reason` parmi `small_window` (la règle vise Ug), `area_at_threshold`, `altitude_at_threshold`, `ground_floor` (terre-plein ou vide sanitaire), `upper_floor` (local non chauffé autre que des combles), `solar_protection` (volet sans Sw), `roof_window` (la règle fournie ne dit pas si elle vise les fenêtres de toit), `unheated_side` (menuiserie vers un local non chauffé), `door` (autre porte extérieure, ou porte d'un immeuble), `no_insulation` (mur ou plancher neuf sans couche isolante : la règle vise les travaux d'isolation), `professional_sw` (Sw d'une baie d'un lot professionnel). `warnings` porte `rule_unverified` par règle appliquée non vérifiée, `existing_building_only` pour un projet au profil neuf, `thermal_altitude_unknown` en H3 sans altitude (exigences de basse altitude appliquées), `thermal_existing_insulation` (parois existantes isolées, sous le minimum ou de résistance inconnue, non contrôlées, `count`), `rule_missing_for_country` quand le pays n'a pas la règle des parois ou des menuiseries, et reprend de `thermal.report` `thermal_room_open`, `thermal_room_unclosed` et `thermal_resistance_thickness` : « aucun écart » ne vaut que sans eux. Lecture seule.
+- Erreurs : `doc_not_found`, `climate_zone_unknown` (`postal_code` donné, sinon adresse du chantier : pas d'adresse de chantier, adresse d'un autre pays que le projet, ou code postal hors métropole), `rule_missing_for_country` (pays ou date sans table des zones)
+- Story : S19.4
 
 ## thermal.restore
 
@@ -2774,7 +2780,10 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 
 ## bcf.import
 
-- En bref : entrée `{doc, path}` ; sortie `{topics, linked, warnings: [{code: object_not_found, issue_id, ifc_guid}]}` ; inverse : `issue.restore`
+- En bref : entrée `{doc, path? | issues?}` ; sortie `{topics, linked, warnings: [{code: object_not_found, issue_id, ifc_guid}]}` ; inverse : `issue.restore`, suivi du retrait des captures que l'import a ajoutées
+- `issues` (rejeu, à la place de `path`) : remarques telles qu'elles ont été lues. L'historique les note au lieu du chemin, et le fichier n'est pas relu. Une capture citée doit être une ressource du projet (`asset_not_found`), PNG ou JPEG (`unsupported_image`)
+- Titre vide ou date qui n'est pas au format ISO 8601 : `invalid_bcf`. Une capture qui manque dans le fichier, ou qui n'est ni PNG ni JPEG, est ignorée et la remarque reste
+- Annuler retire les remarques et les captures du projet, pas de son historique : tant qu'il est enregistré avec le projet, le fichier garde les remarques, leurs auteurs et leurs captures
 - Sujets, commentaires, points de vue (caméra perspective ou orthogonale, sélection) et captures (PNG, JPEG : ressources du projet). Un sujet de même GUID qu'une remarque existante la remplace. GlobalId sans objet dans le projet : remarque gardée, avertissement (REQ-05)
 - Ignorés : lignes, plans de coupe, images posées, couleurs, documents joints, extraits de modèle
 - BCF 2.1 et autres versions : `unsupported_version` (structure différente) ; archive ou XML illisible : `invalid_bcf`
@@ -3323,6 +3332,7 @@ de PDF y est rasterisée à la finesse du zoom.
 - Un nouveau prix demande `label`, `unit` (`m2`, `ml`, `m3`, `u`), `unit_price_cents` (centimes HT) et `vat_rate` (pour cent, au centième) ; en portée `project`, un code seul copie le prix de la bibliothèque, daté du jour, et les champs donnés le modifient
 - `category` lie le prix aux lignes de métré de cette catégorie, `material_id` et `kind` le restreignent ; l'unité doit être celle de la règle de métré de la catégorie (`unit_mismatch`)
 - Aucune règle fiscale codée : le taux de TVA est celui saisi
+- En portée `user`, l'opération n'est pas enregistrée dans le fichier du projet : elle s'annule tant qu'il reste ouvert
 - Erreurs : `invalid_input` (champ manquant, taux hors de 0 à 100, `doc` absent en portée projet), `unit_mismatch`, `io_error`
 - Story : S17.4
 
@@ -3339,8 +3349,10 @@ de PDF y est rasterisée à la finesse du zoom.
 
 - En bref : entrée `{doc?, scope, path?, content?}` (fichier de l'hôte ou texte, l'un des deux) ; sortie `{created, updated, rejected: [{line, code}]}` ; annulation : bordereau précédent
 - CSV avec en-tête, séparateur `;`, `,` ou tabulation (celui de l'en-tête), guillemets doubles ; colonnes `code`, `label`, `unit`, `unit_price`, `vat_rate`, et facultatives `category`, `material_id`, `kind` (noms français admis : libellé, unité, prix_ht, tva, catégorie…)
+- En portée `user`, l'opération n'est pas enregistrée dans le fichier du projet, qui n'emporte donc pas les prix personnels : elle s'annule tant que le projet reste ouvert, plus après réouverture. De même pour `pricebook.set`
 - Prix en euros, virgule ou point décimal, deux décimales au plus, `€` et espaces ignorés ; unités `m²`/`m³` admises
 - Crée ou met à jour les prix par code ; en portée `project`, chaque prix importé est daté du jour, ou de `copied_on` (rejeu)
+- Le rejeu ne relit pas le fichier : l'historique note son texte (`content`) à la place de `path`
 - Lignes refusées, numérotées dans le fichier (en-tête = 1) : `invalid_row`, `invalid_code`, `duplicate_code`, `invalid_label`, `invalid_unit`, `invalid_price`, `invalid_vat_rate`, `unit_mismatch`
 - Erreurs : `invalid_csv` (fichier vide, colonne requise absente, non UTF-8), `io_error`, `invalid_input`
 - Story : S17.4
@@ -3679,11 +3691,12 @@ cuisine d'une sélection, à leurs positions relatives au point d'insertion, ave
 
 ## block.place
 
-- En bref : entrée `{doc, block_id, level_id, point: [x, y], rotation_deg?, object_ids?, item_ids?}` ; sortie `{object_ids, item_ids?, warnings}` ; inverse : `command.sequence` qui retire les éléments posés puis les objets importés ajoutés
+- En bref : entrée `{doc, block_id, level_id, point: [x, y], rotation_deg?, object_ids?, item_ids?, block?}` ; sortie `{object_ids, item_ids?, warnings}` ; inverse : `command.sequence` qui retire les éléments posés, puis les objets importés et les ressources ajoutés
 - Chaque élément est posé par sa commande (`library.place`, `elec.place`, `kitchen.cabinet.place`) avec un nouvel identifiant : les éléments posés sont des copies indépendantes du bloc. `point` reçoit le point d'insertion ; `rotation_deg` tourne le bloc autour de lui
 - Éléments muraux (REQ-05) : ils s'accrochent au mur le plus proche comme une pose à la main ; sans mur assez proche, avertissement `block_no_host` (`object_id`, `kind` : `object`, `elec` ou `cabinet`) et élément posé libre. Les avertissements des poses (`elec_outside_room`, `cabinet_conflict`) suivent
 - Objets importés (REQ-06) : un objet du projet au même maillage est repris, sinon l'objet entre dans la bibliothèque du projet avec sa ressource ; `item_ids` donne l'identifiant d'origine et celui du projet
-- `object_ids`, `item_ids` : identifiants imposés (rejeu) ; le rejeu relit le bloc dans la bibliothèque de l'utilisateur
+- `object_ids`, `item_ids` : identifiants imposés (rejeu) ; `block` : le bloc posé, noté dans l'historique. Le rejeu ne relit pas la bibliothèque : un bloc modifié ou supprimé depuis revient tel qu'il a été posé. Une opération enregistrée avant ce champ relit la bibliothèque
+- Un bloc, lu dans la bibliothèque ou donné par `block`, est contrôlé contre son format : champ hors format ou maillage dont l'empreinte ne correspond pas, `invalid_block`
 - Erreurs : `doc_not_found`, `level_not_found`, `block_not_found`, `invalid_block`, `item_not_found` (article du catalogue absent de cette version), `invalid_input`
 - Story : S14.5
 
@@ -4085,9 +4098,9 @@ les feuilles (catégories `defect`, `defect_mark`, calque PDF « Désordres »).
 
 ## defect.add
 
-- En bref : entrée `{doc, level_id, position: [x, y], kind, severity: 1|2|3, wall_id?, comment?, photos?: [chemin], asset_ids?: [ressource], view_dir_deg?, defect_id?}` ; sortie `{defect_id, number, photos, wall_id?}`
+- En bref : entrée `{doc, level_id, position: [x, y], kind, severity: 1|2|3, wall_id?, comment?, photos?: [chemin], asset_ids?: [ressource], asset_names?: {ressource: nom}, view_dir_deg?, defect_id?}` ; sortie `{defect_id, number, photos, wall_id?}`
 - `kind` : `crack`, `damp`, `alignment`, `mould`, `wood`, `equipment`, `other` ; numéro = plus grand du projet + 1
-- Photos PNG, JPEG, WebP ou TIFF ; le rejeu désigne les photos par leur ressource (`asset_ids`), sans relire les fichiers
+- Photos PNG, JPEG, WebP ou TIFF ; le rejeu désigne les photos par leur ressource (`asset_ids`), avec leur nom de fichier (`asset_names`), sans relire les fichiers
 - Chaque photo est décodée à l'ajout, par fichier ou par ressource : une image que le décodeur ne lit pas (PNG coupé, par exemple) est refusée au lieu de manquer au rapport de visite ; un JPEG coupé après son en-tête reste lisible, sa fin en gris. Rétablir et rejouer ne refont pas ce contrôle (S24.19)
 - `view_dir_deg` : degrés, sens trigonométrique depuis l'axe +X, ramenés dans `[0, 360)` ; flèche dessinée depuis le repère
 - Erreurs : `unsupported_image` (`/photos/i`, `/asset_ids/i`), `level_not_found`, `asset_not_found`, `asset_too_large`, `file_not_found`, `invalid_input` (gravité hors 1 à 3)
@@ -4101,7 +4114,7 @@ les feuilles (catégories `defect`, `defect_mark`, calque PDF « Désordres »).
 
 ## defect.update
 
-- En bref : entrée `{doc, defect_id, position?, wall_id?, kind?, severity?, comment?, add_photos?, asset_ids?, remove_photos?, view_dir_deg?}` ; sortie `{defect_id, photos, wall_id?}`
+- En bref : entrée `{doc, defect_id, position?, wall_id?, kind?, severity?, comment?, add_photos?, asset_ids?, asset_names?, remove_photos?, view_dir_deg?}` ; sortie `{defect_id, photos, wall_id?}`
 - `wall_id` comme dans `defect.add` ; absent, une nouvelle `position` choisit le mur le plus proche, sinon rien ne change ; `null` détache
 - `comment` vide efface le commentaire, `view_dir_deg: null` efface la direction ; le numéro ne change pas
 - Erreurs : `defect_not_found`, `unsupported_image`, `invalid_input`

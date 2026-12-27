@@ -38,5 +38,5 @@
 
 <style>
   .roof-types { display: grid; gap: 10px; padding: 4px 10px 10px; }
-  .action { display: flex; align-items: center; gap: 6px; margin-top: 6px; border: 1px solid var(--line); border-radius: 6px; }
+  .action { display: flex; align-items: center; gap: 6px; margin-top: 6px; border: 1px solid var(--line); border-radius: var(--radius-medium); }
 </style>

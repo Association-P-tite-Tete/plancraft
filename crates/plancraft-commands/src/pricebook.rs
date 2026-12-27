@@ -380,6 +380,10 @@ pub struct ImportOutput {
     #[serde(skip)]
     #[schemars(skip)]
     copied_on: Option<String>,
+    /// Texte lu, gardé pour le rejeu.
+    #[serde(skip)]
+    #[schemars(skip)]
+    text: String,
 }
 
 fn invalid_csv(detail: &str) -> CommandError {
@@ -618,13 +622,20 @@ impl Mutation<Workspace> for PricebookImport {
                 updated,
                 rejected,
                 copied_on: (input.scope == Scope::Project).then_some(today),
+                text,
             },
             inverse,
         })
     }
 
+    /// Rejeu sans relire le fichier : son texte est noté à la place de son chemin.
     fn recorded_input(&self, input: &Value, output: &ImportOutput) -> Value {
-        with_day(input, output.copied_on.as_deref())
+        let mut v = with_day(input, output.copied_on.as_deref());
+        if let Some(o) = v.as_object_mut() {
+            o.remove("path");
+            o.insert("content".into(), output.text.clone().into());
+        }
+        v
     }
 }
 

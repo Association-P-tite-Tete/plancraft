@@ -505,24 +505,14 @@ impl Mutation<Workspace> for ImportModel {
             doc: input.doc.clone(),
             library_item_id: id.clone(),
         };
-        let mut inverse = Inverse::new(LibraryImportedDelete::NAME, delete);
+        let inverse = Inverse::new(LibraryImportedDelete::NAME, delete);
         // Ressource ajoutée par l'import : elle repart avec lui.
-        if !known {
-            let remove = crate::file::RemoveInput {
-                doc: input.doc.clone(),
-                asset_id: asset_id.clone(),
-            };
-            inverse = Inverse::new(
-                crate::room::CommandSequence::NAME,
-                crate::room::SequenceInput {
-                    doc: input.doc,
-                    steps: vec![
-                        inverse,
-                        Inverse::new(crate::file::AssetRemove::NAME, remove),
-                    ],
-                },
-            );
-        }
+        let added = if known {
+            vec![]
+        } else {
+            vec![asset_id.clone()]
+        };
+        let inverse = crate::file::and_remove(&input.doc, inverse, added);
         Ok(Done {
             output: ImportOutput {
                 library_item_id: id.clone(),
