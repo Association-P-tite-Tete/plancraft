@@ -15,11 +15,13 @@
 use std::collections::BTreeMap;
 
 use plancraft_geom::dimension::{ChainStop, DimensionKind, ElevationChain};
-use plancraft_geom::elevation::{interior_view, Drawing, InteriorView, Line, LineKind, Solid};
+use plancraft_geom::elevation::{
+    interior_view, room_on_wall, Drawing, InteriorView, Line, LineKind, Solid,
+};
 use plancraft_geom::Point;
 use plancraft_model::{
     Appliance, ApplianceKind, ElecKind, Elevation, ElevationKind, Level, Project, ProjectId,
-    ViewDimensions, WallSide,
+    ViewDimensions, WallSide, WallType,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -125,7 +127,19 @@ fn against(v: &InteriorView, ring: &[Point]) -> bool {
         .iter()
         .map(|q| v.depth(*q))
         .fold(f64::INFINITY, f64::min);
-    (-TOUCH..=AGAINST_FACE).contains(&near)
+    // Le même mur peut porter les meubles d'une autre pièce, hors du dessin.
+    (-TOUCH..=AGAINST_FACE).contains(&near) && in_width(v, ring)
+}
+
+/// Contour au moins en partie dans la largeur dessinée.
+fn in_width(v: &InteriorView, ring: &[Point]) -> bool {
+    let (u0, u1) = ring
+        .iter()
+        .map(|q| v.u(*q))
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), u| {
+            (a.min(u), b.max(u))
+        });
+    u1 > TOUCH && u0 < v.u_range[1] - v.u_range[0] - TOUCH
 }
 
 fn content<'a>(p: &'a Project, e: &Elevation) -> Option<Content<'a>> {
@@ -150,7 +164,8 @@ fn content<'a>(p: &'a Project, e: &Elevation) -> Option<Content<'a>> {
         .collect();
     let mut services = Vec::new();
     for d in &level.electrical_devices {
-        if (-TOUCH..=AGAINST_FACE).contains(&view.depth(d.point)) && d.height < 1e6 {
+        let near = (-TOUCH..=AGAINST_FACE).contains(&view.depth(d.point));
+        if near && in_width(&view, &[d.point]) && d.height < 1e6 {
             services.push(Service {
                 id: d.id,
                 point: d.point,
@@ -164,7 +179,8 @@ fn content<'a>(p: &'a Project, e: &Elevation) -> Option<Content<'a>> {
             continue;
         }
         for c in crate::plumbing::connections(o) {
-            if (-TOUCH..=AGAINST_FACE + 100.0).contains(&view.depth(c.point)) {
+            let near = (-TOUCH..=AGAINST_FACE + 100.0).contains(&view.depth(c.point));
+            if near && in_width(&view, &[c.point]) {
                 services.push(Service {
                     id: o.id,
                     point: c.point,
@@ -446,15 +462,15 @@ pub struct ElevationsInput {
     /// Document visé.
     pub doc: String,
     pub level_id: ProjectId,
-    /// Identifiants imposés des élévations créées (rejeu) ; par défaut de nouveaux.
+    /// Identifiants imposés des élévations créées (rejeu) ; ceux qui manquent sont nouveaux.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ids: Option<Vec<ProjectId>>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct ElevationsOutput {
-    /// Élévations des murs de cuisine, dans l'ordre des murs du niveau : créées, ou déjà
-    /// présentes pour ce mur et ce côté.
+    /// Élévations des murs de cuisine, une par pièce qui y a des meubles, dans l'ordre des murs du
+    /// niveau : créées, ou déjà présentes pour ce mur, ce côté et cette pièce.
     pub view_ids: Vec<ProjectId>,
     /// Élévations créées par la commande.
     pub created: Vec<ProjectId>,
@@ -469,22 +485,86 @@ impl CommandInfo for KitchenElevations {
     const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found", "invalid_input"];
 }
 
-/// Murs et côtés portant des meubles de cuisine, dans l'ordre des murs du niveau.
-fn kitchen_walls(level: &Level) -> Vec<(ProjectId, WallSide)> {
-    let mut out = Vec::new();
+/// Mur portant des meubles de cuisine, vu de la pièce où ils sont.
+struct KitchenWall {
+    wall_id: ProjectId,
+    side: WallSide,
+    /// Pièce des meubles, si elle borde ce mur.
+    room_id: Option<ProjectId>,
+    /// Pièce montrée par l'élévation.
+    shown: Option<ProjectId>,
+}
+
+/// Élévation intérieure à créer pour un mur de cuisine.
+fn wall_elevation(id: ProjectId, name: String, w: &KitchenWall) -> Elevation {
+    Elevation {
+        id,
+        name,
+        kind: ElevationKind::Interior,
+        azimuth: None,
+        wall_id: Some(w.wall_id),
+        side: Some(w.side),
+        room_id: w.room_id,
+        depth: None,
+        scale: crate::elevation::DEFAULT_SCALE,
+    }
+}
+
+/// Murs, côtés et pièces portant des meubles de cuisine, dans l'ordre des murs du niveau puis de
+/// ses pièces.
+fn kitchen_walls(p: &Project, level: &Level) -> Vec<KitchenWall> {
+    let mut out: Vec<KitchenWall> = Vec::new();
     for w in &level.walls {
         for side in [WallSide::Left, WallSide::Right] {
-            let carries = level.cabinets.iter().any(|c| {
-                c.wall
-                    .as_ref()
-                    .is_some_and(|a| a.wall_id == w.id && a.side == side)
-            });
-            if carries {
-                out.push((w.id, side));
+            // Rang de la pièce de chaque meuble du mur ; hors pièce en dernier.
+            let mut rooms: Vec<usize> = level
+                .cabinets
+                .iter()
+                .filter(|c| {
+                    c.wall
+                        .as_ref()
+                        .is_some_and(|a| a.wall_id == w.id && a.side == side)
+                })
+                .map(|c| {
+                    let f = cabinet_footprint(c);
+                    let mid = [(f[0][0] + f[2][0]) / 2.0, (f[0][1] + f[2][1]) / 2.0];
+                    level
+                        .rooms
+                        .iter()
+                        .position(|r| plancraft_geom::ceiling::contains(&r.polygon, mid))
+                        .unwrap_or(usize::MAX)
+                })
+                .collect();
+            rooms.sort_unstable();
+            rooms.dedup();
+            for i in rooms {
+                let room_id = level
+                    .rooms
+                    .get(i)
+                    .map(|r| r.id)
+                    .filter(|id| room_on_wall(p, level, w, side, *id).is_some());
+                let mut k = KitchenWall {
+                    wall_id: w.id,
+                    side,
+                    room_id,
+                    shown: None,
+                };
+                k.shown = shown_room(p, &wall_elevation(w.id, String::new(), &k));
+                let known = |x: &KitchenWall| {
+                    x.wall_id == k.wall_id && x.side == k.side && x.shown == k.shown
+                };
+                if !out.iter().any(known) {
+                    out.push(k);
+                }
             }
         }
     }
     out
+}
+
+/// Pièce montrée par l'élévation intérieure `e`.
+fn shown_room(p: &Project, e: &Elevation) -> Option<ProjectId> {
+    interior_view(p, e).ok()?.room_id
 }
 
 impl Mutation<Workspace> for KitchenElevations {
@@ -499,55 +579,67 @@ impl Mutation<Workspace> for KitchenElevations {
             .iter()
             .find(|l| l.id == input.level_id)
             .ok_or_else(|| level_not_found(input.level_id))?;
-        let walls = kitchen_walls(level);
-        // Élévation déjà présente pour le mur et le côté, ou à créer.
-        let existing: Vec<Option<ProjectId>> = walls
+        let walls = kitchen_walls(p, level);
+        // Élévation déjà présente pour le mur, le côté et la pièce, ou à créer.
+        let on = |e: &Elevation, k: &KitchenWall| {
+            e.kind == ElevationKind::Interior
+                && e.wall_id == Some(k.wall_id)
+                && e.side == Some(k.side)
+        };
+        let lost = |e: &Elevation| crate::elevation::room_lost(p, e);
+        let mut existing: Vec<Option<ProjectId>> = walls
             .iter()
-            .map(|(w, s)| {
+            .map(|k| {
                 p.elevations
                     .iter()
-                    .find(|e| {
-                        e.kind == ElevationKind::Interior
-                            && e.wall_id == Some(*w)
-                            && e.side == Some(*s)
-                    })
+                    .find(|e| on(e, k) && !lost(e) && shown_room(p, e) == k.shown)
                     .map(|e| e.id)
             })
             .collect();
-        let missing = existing.iter().filter(|e| e.is_none()).count();
-        if let Some(ids) = &input.ids {
-            if ids.len() != missing {
-                return Err(invalid(Self::NAME, "/ids"));
+        // Élévation dont la pièce a disparu (pièces réunies puis recoupées) : elle prend celle d'un
+        // mur resté sans élévation, au lieu d'un doublon.
+        let mut moved: Vec<(ProjectId, Option<ProjectId>)> = Vec::new();
+        for (k, found) in walls.iter().zip(&mut existing) {
+            if found.is_none() {
+                let free = |e: &&Elevation| {
+                    on(e, k) && lost(e) && !moved.iter().any(|(id, _)| *id == e.id)
+                };
+                if let Some(e) = p.elevations.iter().find(free) {
+                    *found = Some(e.id);
+                    moved.push((e.id, k.room_id));
+                }
             }
         }
-        let mut fresh = match &input.ids {
-            Some(ids) => ids.clone(),
-            None => (0..missing).map(|_| ws.new_id()).collect(),
+        let missing = existing.iter().filter(|e| e.is_none()).count();
+        // Un ancien historique n'a qu'un identifiant par mur : les autres élévations en reçoivent
+        // un nouveau.
+        let mut fresh = input.ids.clone().unwrap_or_default();
+        if fresh.len() > missing {
+            return Err(invalid(Self::NAME, "/ids"));
         }
-        .into_iter();
+        while fresh.len() < missing {
+            fresh.push(ws.new_id());
+        }
+        let mut fresh = fresh.into_iter();
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let before_elevations = p.elevations.clone();
         let before_dimensions = p.dimensions.clone();
         let lang = p.language.clone();
+        for e in &mut p.elevations {
+            if let Some((_, room)) = moved.iter().find(|(id, _)| *id == e.id) {
+                e.room_id = *room;
+            }
+        }
         let mut view_ids = Vec::new();
         let mut created = Vec::new();
-        for ((wall_id, side), found) in walls.into_iter().zip(existing) {
+        for (wall, found) in walls.into_iter().zip(existing) {
             if let Some(id) = found {
                 view_ids.push(id);
                 continue;
             }
             let id = fresh.next().expect("un identifiant par élévation créée");
             let name = free_name(p, &lang);
-            p.elevations.push(Elevation {
-                id,
-                name,
-                kind: ElevationKind::Interior,
-                azimuth: None,
-                wall_id: Some(wall_id),
-                side: Some(side),
-                depth: None,
-                scale: crate::elevation::DEFAULT_SCALE,
-            });
+            p.elevations.push(wall_elevation(id, name, &wall));
             p.dimensions.entry(id).or_insert_with(|| ViewDimensions {
                 auto: Some(Default::default()),
                 ..Default::default()
@@ -829,6 +921,22 @@ fn back_of(a: &Appliance) -> Point {
     crate::appliance::to_level_a(a, [0.0, -a.depth / 2.0])
 }
 
+/// Mur au dos de l'appareil, à la distance d'accroche : près d'un angle, ce n'est pas toujours le
+/// plus proche de son centre. `None` pour un appareil en îlot.
+fn wall_behind(level: &Level, types: &[WallType], a: &Appliance) -> Option<ProjectId> {
+    let near = |id| crate::elec::nearest_face(level, types, a.point, Some(id));
+    let walls = level.walls.iter().filter_map(|w| {
+        let (dist, _, foot) = near(w.id)?;
+        // Pied de la perpendiculaire dans le repère de l'appareil : derrière lui, à son aplomb.
+        let front = crate::object::front(a.rotation_deg);
+        let v = [a.point[0] - foot[0], a.point[1] - foot[1]];
+        let behind = v[0] * front[0] + v[1] * front[1];
+        let gap = (behind - a.depth / 2.0).abs();
+        (gap <= crate::object::SNAP_ATTACH_DISTANCE && behind > 0.99 * dist).then_some((gap, w.id))
+    });
+    walls.min_by(|x, y| x.0.total_cmp(&y.0)).map(|x| x.1)
+}
+
 /// Positions des prises de plan de travail à ajouter : réparties le long des bords contre les
 /// murs, à la hauteur réglée (REQ-06).
 fn outlet_points(p: &Project, level: &Level, wanted: u32) -> Vec<Point> {
@@ -898,6 +1006,7 @@ impl Mutation<Workspace> for KitchenServicesSync {
             Fixture {
                 appliance: Appliance,
                 fixture: crate::plumbing::FixtureKind,
+                wall_id: Option<ProjectId>,
             },
         }
         let mut todo = Vec::new();
@@ -917,6 +1026,7 @@ impl Mutation<Workspace> for KitchenServicesSync {
                     Need::Water { fixture } => Create::Fixture {
                         appliance: a.clone(),
                         fixture,
+                        wall_id: wall_behind(level, &p.wall_types, a),
                     },
                 });
             }
@@ -962,7 +1072,11 @@ impl Mutation<Workspace> for KitchenServicesSync {
                     created.push(done.output.device_id);
                     inverses.push(done.inverse);
                 }
-                Create::Fixture { appliance, fixture } => {
+                Create::Fixture {
+                    appliance,
+                    fixture,
+                    wall_id,
+                } => {
                     let done = crate::plumbing::PlumbFixturePlace.run(
                         crate::plumbing::PlaceInput {
                             doc: input.doc.clone(),
@@ -973,11 +1087,21 @@ impl Mutation<Workspace> for KitchenServicesSync {
                             width: Some(appliance.width),
                             depth: Some(appliance.depth),
                             height: Some(appliance.height),
-                            wall_id: None,
+                            wall_id,
                             fixture_id: forced,
                         },
                         ws,
                     )?;
+                    // Sans mur au dos, la pose a pu s'accrocher à un mur voisin.
+                    if wall_id.is_none() {
+                        let p = &mut ws.doc_mut(&input.doc)?.project;
+                        let mut objects = p.levels.iter_mut().flat_map(|l| &mut l.objects);
+                        if let Some(o) = objects.find(|o| o.id == done.output.fixture_id) {
+                            o.point = appliance.point;
+                            o.rotation_deg = appliance.rotation_deg.rem_euclid(360.0);
+                            o.wall = None;
+                        }
+                    }
                     created.push(done.output.fixture_id);
                     inverses.push(done.inverse);
                 }

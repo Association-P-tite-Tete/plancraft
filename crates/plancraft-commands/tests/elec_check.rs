@@ -521,6 +521,8 @@ fn req07_messages_traduits() {
         "usage_undefined",
         "panel_not_drawn",
         "unassigned_points",
+        "shutter_points",
+        "shutter_points_max",
         "sockets",
         "worktop_sockets",
         "lights",
@@ -765,6 +767,37 @@ fn tableau_ou_circuits_absents() {
         json!({"circuit_id": circuit, "device_ids": [b]}),
     );
     assert!(find(&t.check(), "unassigned_points").is_empty());
+}
+
+/// #577 : un conseil quand le compte des volets d'un circuit n'est pas sûr, plus rien une fois les
+/// commandes reliées.
+#[test]
+fn compte_de_volets_incertain() {
+    let mut t = T::new();
+    t.room(0.0, 3000.0, 3000.0, "bedroom");
+    let a = t.place("shutter_control", [1000.0, 1500.0]);
+    let b = t.place("shutter_control", [2000.0, 1500.0]);
+    let motor = t.place("cable_outlet", [1500.0, 1000.0]);
+    let panel = t.panel();
+    t.circuit(
+        &panel,
+        "shutters",
+        json!({"section_mm2": 1.5, "breaker_a": 16}),
+        &[a.clone(), b.clone(), motor.clone()],
+    );
+    let c = t.check();
+    let f = find(&c, "shutter_points");
+    assert_eq!(f.len(), 1, "{c}");
+    assert_eq!(f[0]["severity"], "advice");
+    assert_eq!(f[0]["found"], 2.0);
+    for control in [&a, &b] {
+        t.run(
+            "elec.link",
+            json!({"control_id": control, "target_ids": [motor]}),
+        );
+    }
+    let c = t.check();
+    assert!(find(&c, "shutter_points").is_empty(), "{c}");
 }
 
 /// Cuisine ouverte : ses prises aussi vont sur un circuit réservé, à vérifier.

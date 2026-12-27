@@ -1,7 +1,7 @@
 //! Liaisons de commande (S08.2) : `elec.link`, `elec.unlink`, `elec.link_restore`.
 //!
 //! Une liaison relie une commande (interrupteur, va-et-vient, permutateur, bouton-poussoir…) à un
-//! point commandé (point lumineux, prise commandée). Les types compatibles viennent de
+//! point commandé (point lumineux, prise commandée, sortie de câble d'un volet). Les types compatibles viennent de
 //! `data/elec/links.json`. Le montage d'un point se déduit de ses commandes à chaque lecture
 //! ([`assembly`]) : boutons-poussoirs = télérupteur (`impulse`), deux commandes va-et-vient ou
 //! plus = `two_way`, sinon `simple`. Les liaisons vivent au niveau du projet (un va-et-vient
@@ -27,6 +27,8 @@ pub enum Role {
     TwoWay,
     /// Bouton-poussoir (télérupteur).
     PushButton,
+    /// Commande de volet : seulement vers la sortie de câble d'un volet.
+    Shutter,
 }
 
 /// Montage d'un point commandé (REQ-03, REQ-04).
@@ -53,6 +55,9 @@ struct ControlEntry {
 struct TargetEntry {
     kind: ElecKind,
     light: bool,
+    /// Commandé par une commande de volet, et par elle seule.
+    #[serde(default)]
+    shutter: bool,
 }
 
 #[derive(Deserialize)]
@@ -78,9 +83,15 @@ pub fn role(kind: ElecKind) -> Option<Role> {
         .map(|c| c.role)
 }
 
-/// Le type `kind` peut-il être commandé ?
-pub fn is_target(kind: ElecKind) -> bool {
-    table().targets.iter().any(|t| t.kind == kind)
+/// Une commande du type `control` peut-elle piloter un appareil du type `target` (REQ-05) ?
+pub fn drives(control: ElecKind, target: ElecKind) -> bool {
+    let Some(role) = role(control) else {
+        return false;
+    };
+    table()
+        .targets
+        .iter()
+        .any(|t| t.kind == target && t.shutter == (role == Role::Shutter))
 }
 
 /// Le type `kind` est-il un point lumineux (REQ-07) ?
@@ -158,9 +169,11 @@ pub fn drop_links_of(links: &mut Vec<ElecLink>, id: ProjectId) -> bool {
 pub struct LinkInput {
     /// Document visé.
     pub doc: String,
-    /// Commande (interrupteur, va-et-vient, permutateur, bouton-poussoir, variateur…).
+    /// Commande (interrupteur, va-et-vient, permutateur, bouton-poussoir, variateur, commande de
+    /// volet…).
     pub control_id: ProjectId,
-    /// Points commandés (points lumineux, prises commandées).
+    /// Points commandés (points lumineux, prises commandées ; pour une commande de volet, sorties
+    /// de câble des volets).
     #[schemars(length(min = 1))]
     pub target_ids: Vec<ProjectId>,
     /// Identifiants imposés des liaisons créées, dans l'ordre de `target_ids` (rejeu).
@@ -225,7 +238,7 @@ impl Mutation<Workspace> for ElecLinkCmd {
             let Some(r) = control_role else {
                 return Err(incompatible(control, target, "/control_id"));
             };
-            if !is_target(target) || target_id == input.control_id {
+            if !drives(control, target) || target_id == input.control_id {
                 return Err(incompatible(control, target, &at));
             }
             let mixed = links

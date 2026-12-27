@@ -233,6 +233,9 @@ fn s24_1_req01_chaque_outil_a_un_geste() {
             } else if command == "hvac.place" {
                 // S24.20 : hôte composé et point cliqué.
                 assert_eq!(t.fills, ["host.wall_id", "position"], "{}", t.id);
+            } else if command == "elevation.create" {
+                // Côté et endroit visés : un mur peut border plusieurs pièces.
+                assert_eq!(t.fills, ["wall_id", "side", "wall_offset"], "{}", t.id);
             } else {
                 // Position le long de l'hôte, ou côté visé (doublage, élévation d'un mur), facultatifs.
                 // Mur cible d'un autre mur (`to_wall_id`), point de coupe `at` (S03.11).

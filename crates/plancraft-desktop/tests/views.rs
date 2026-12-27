@@ -191,6 +191,54 @@ fn req10_elevation_depuis_le_plan() {
     assert_eq!(active(&mut d, &doc)["left"], e["id"]);
 }
 
+/// #514 : sur un mur qui borde deux pièces du même côté, l'élévation montre celle où l'on clique.
+#[test]
+fn t514_elevation_de_la_piece_cliquee() {
+    let _g = gpu();
+    let dir = Dir::new("elevation-piece");
+    let (mut d, doc, level, _) = app(&dir);
+    let walls = d
+        .execute(
+            "wall.create",
+            json!({ "doc": doc, "level_id": level, "thickness": 200.0, "closed": true,
+                    "points": [[0.0, 3000.0], [6000.0, 3000.0], [6000.0, 7000.0], [0.0, 7000.0]] }),
+        )
+        .unwrap()["wall_ids"]
+        .clone();
+    d.execute(
+        "wall.create",
+        json!({ "doc": doc, "level_id": level, "thickness": 100.0,
+                "points": [[4500.0, 3000.0], [4500.0, 7000.0]] }),
+    )
+    .unwrap();
+    let rooms = d
+        .execute("room.list", json!({ "doc": doc, "level_id": level }))
+        .unwrap();
+    let mut shown = Vec::new();
+    for x in [1000.0, 5200.0] {
+        d.execute(
+            "ui.views.open",
+            json!({ "doc": doc, "view": { "kind": "plan" } }),
+        )
+        .unwrap();
+        d.execute("view.fit", json!({ "doc": doc })).ok();
+        frame(&mut d);
+        d.set_tool("elevation").unwrap();
+        click(&mut d, [x, 3060.0]);
+        let out = d.execute("elevation.list", json!({ "doc": doc })).unwrap();
+        let e = out["elevations"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
+            .clone();
+        assert_eq!(e["wall_id"], walls[0], "{out}");
+        shown.push(e["room_id"].clone());
+    }
+    assert_ne!(shown[0], shown[1], "{rooms}");
+    assert!(shown.iter().all(Value::is_string));
+}
+
 /// REQ-11, REQ-12 : la coupe affichée se redessine après une écriture ; supprimée, son
 /// onglet se ferme et le plan revient.
 #[test]

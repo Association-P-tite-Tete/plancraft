@@ -204,22 +204,65 @@ fn max_points(r: &Resolved<'_>, c: &ElecCircuit) -> Option<u32> {
     r.number(&key).map(|v| v as u32)
 }
 
-/// Points du circuit : un par socle ou par point (un bloc de N prises compte N). Sur un circuit de
-/// volets sans aucun point d'utilisation, chaque commande de volet tient lieu du moteur qu'elle
-/// alimente.
+/// Points du circuit : un par socle ou par point (un bloc de N prises compte N), et un par volet
+/// sur un circuit de volets ([`shutter_points`]).
 pub fn points(p: &Project, c: &ElecCircuit) -> u32 {
-    let count = |counted: fn(ElecKind) -> bool| -> u32 {
-        c.devices
-            .iter()
-            .filter_map(|id| device(p, *id))
-            .filter(|d| counted(d.kind))
-            .map(|d| d.quantity)
-            .sum()
-    };
-    match count(is_point) {
-        0 if c.usage == CircuitUsage::Shutters => count(|k| k == ElecKind::ShutterControl),
-        n => n,
+    if c.usage == CircuitUsage::Shutters {
+        return shutter_points(p, c).0;
     }
+    c.devices
+        .iter()
+        .filter_map(|id| device(p, *id))
+        .filter(|d| is_point(d.kind))
+        .map(|d| d.quantity)
+        .sum()
+}
+
+/// Points d'un circuit de volets : le compte, et la part sûre (sorties de câble dessinées ou
+/// reliées), égale au compte quand il est sûr.
+///
+/// Une commande reliée à des sorties de câble (`elec.link`) ne compte pas : ce sont elles qui
+/// comptent, une fois chacune, même posées sur aucun circuit. Chaque commande non reliée est
+/// supposée piloter une sortie non reliée du circuit, ou à défaut un volet non dessiné. Le compte
+/// n'est pas sûr quand il repose sur un volet non dessiné, sauf pour une commande seule.
+pub fn shutter_points(p: &Project, c: &ElecCircuit) -> (u32, u32) {
+    let targets = |id: ProjectId| -> Vec<ProjectId> {
+        crate::elec_link::live_links(p)
+            .filter(|k| k.control_id == id)
+            .map(|k| k.target_id)
+            .collect()
+    };
+    let (mut known, mut unlinked_outlets, mut unlinked_controls) = (0, 0, 0);
+    let mut elsewhere: Vec<ProjectId> = Vec::new();
+    for d in c.devices.iter().filter_map(|id| device(p, *id)) {
+        if d.kind == ElecKind::ShutterControl {
+            let driven = targets(d.id);
+            if driven.is_empty() {
+                unlinked_controls += d.quantity;
+            }
+            for id in driven {
+                if circuit_of(p, id).is_none() && !elsewhere.contains(&id) {
+                    known += device(p, id).map_or(0, |x| x.quantity);
+                    elsewhere.push(id);
+                }
+            }
+        } else if is_point(d.kind) {
+            let linked = crate::elec_link::live_links(p).any(|k| k.target_id == d.id);
+            if linked || d.kind != ElecKind::CableOutlet {
+                known += d.quantity;
+            } else {
+                unlinked_outlets += d.quantity;
+            }
+        }
+    }
+    let count = known + unlinked_outlets.max(unlinked_controls);
+    let alone = known + unlinked_outlets == 0 && unlinked_controls == 1;
+    let sure = if alone {
+        count
+    } else {
+        known + unlinked_outlets
+    };
+    (count, sure)
 }
 
 // --- Annulation ------------------------------------------------------------------------------
@@ -1008,8 +1051,12 @@ pub struct ListedCircuit {
     /// Maximum du référentiel pour ce circuit.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_points: Option<u32>,
-    /// Plus de points que le maximum (REQ-11).
+    /// Plus de points que le maximum (REQ-11) ; pour des volets, seuls les points sûrs comptent.
     pub overloaded: bool,
+    /// Circuit de volets dont le compte n'est pas sûr : des commandes ne sont pas reliées à la
+    /// sortie de câble de leur volet (`elec.link`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub points_uncertain: bool,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -1036,7 +1083,13 @@ pub fn listed(p: &Project, panel: &ElecPanel, r: Option<&Resolved<'_>>) -> Vec<L
         .circuits
         .iter()
         .map(|c| {
-            let points = points(p, c);
+            let (points, sure) = match c.usage {
+                CircuitUsage::Shutters => shutter_points(p, c),
+                _ => {
+                    let n = points(p, c);
+                    (n, n)
+                }
+            };
             let max = r.and_then(|r| max_points(r, c));
             ListedCircuit {
                 circuit_id: c.id,
@@ -1055,7 +1108,8 @@ pub fn listed(p: &Project, panel: &ElecPanel, r: Option<&Resolved<'_>>) -> Vec<L
                     .collect(),
                 points,
                 max_points: max,
-                overloaded: max.is_some_and(|m| points > m),
+                overloaded: max.is_some_and(|m| sure > m),
+                points_uncertain: points != sure,
             }
         })
         .collect()
@@ -1315,6 +1369,9 @@ impl Pen {
                 &[("points", l.points.to_string())],
             ),
         });
+        if l.points_uncertain {
+            texts.push(t(lang, "elec-diagram-points-uncertain", &[]));
+        }
         self.lines(cx - DIAGRAM_COLUMN_MM / 2.0 + 1.0, sub_y - 22.0, texts)
     }
 

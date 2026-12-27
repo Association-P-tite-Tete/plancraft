@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Crée une élévation intérieure cotée par mur portant des meubles de cuisine (les élévations déjà présentes sont gardées).",
+  "description": "Crée une élévation intérieure cotée par mur portant des meubles de cuisine, et par pièce si le mur en borde plusieurs (les élévations déjà présentes sont gardées).",
   "errors": [
     "command_not_found",
     "doc_not_found",
@@ -17,7 +17,7 @@
         "x-plancraft-mode": "simple"
       },
       "ids": {
-        "description": "Identifiants imposés des élévations créées (rejeu) ; par défaut de nouveaux.",
+        "description": "Identifiants imposés des élévations créées (rejeu) ; ceux qui manquent sont nouveaux.",
         "items": {
           "format": "uuid",
           "type": "string"
@@ -55,7 +55,7 @@
         "type": "array"
       },
       "view_ids": {
-        "description": "Élévations des murs de cuisine, dans l'ordre des murs du niveau : créées, ou déjà\nprésentes pour ce mur et ce côté.",
+        "description": "Élévations des murs de cuisine, une par pièce qui y a des meubles, dans l'ordre des murs du\nniveau : créées, ou déjà présentes pour ce mur, ce côté et cette pièce.",
         "items": {
           "format": "uuid",
           "type": "string"
