@@ -261,6 +261,15 @@
    "command_hint": "dormer.create"
   },
   {
+   "id": "dormer-on-recessed",
+   "style": "calque",
+   "file": "outils/dormer-on-recessed.svg",
+   "family": "Structure",
+   "accent": "#8A5A1F",
+   "label_fr": "Lucarne rentrante, terrasse dans le toit",
+   "command_hint": "dormer.create"
+  },
+  {
    "id": "roof-window",
    "style": "calque",
    "file": "outils/roof-window.svg",
@@ -276,6 +285,24 @@
    "family": "Structure",
    "accent": "#8A5A1F",
    "label_fr": "Fenêtre de toit fixe",
+   "command_hint": "roof_window.place"
+  },
+  {
+   "id": "roof-window-glazed-roof",
+   "style": "calque",
+   "file": "outils/roof-window-glazed-roof.svg",
+   "family": "Structure",
+   "accent": "#8A5A1F",
+   "label_fr": "Verrière de toit",
+   "command_hint": "roof_window.place"
+  },
+  {
+   "id": "roof-window-balcony",
+   "style": "calque",
+   "file": "outils/roof-window-balcony.svg",
+   "family": "Structure",
+   "accent": "#8A5A1F",
+   "label_fr": "Fenêtre balcon",
    "command_hint": "roof_window.place"
   },
   {

@@ -2192,6 +2192,7 @@ fn s15_1_toitures_par_pans_v49() {
             front_overhang: None,
             pediment: None,
             rise: None,
+            recess: None,
         }],
         windows: vec![RoofWindow {
             id: ProjectId::from_u128(203),
@@ -2202,6 +2203,7 @@ fn s15_1_toitures_par_pans_v49() {
             operation: Default::default(),
             open_deg: None,
             grid: None,
+            mullion: None,
         }],
         ..simple
     };
@@ -2927,4 +2929,50 @@ fn s15_11_formes_de_lucarne_v79() {
     }
     let v78 = json!({"levels": []});
     assert_eq!(plancraft_model::v78_to_v79(v78.clone()).unwrap(), v78);
+}
+
+/// S15.13 et S15.14 : terrasse rentrante, verrière et fenêtre balcon (format v80), relues à
+/// l'identique ; un fichier v79 n'a rien à réécrire.
+#[test]
+fn s15_13_terrasse_et_verriere_v80() {
+    use plancraft_model::{Dormer, DormerPlacement, RoofWindow, RoofWindowOperation};
+    let old = json!({
+        "id": "01a24f84-4c00-7000-8000-000000000001", "plane": 0, "kind": "gable",
+        "position": [1000.0, 1000.0], "width": 1200.0, "height": 900.0,
+    });
+    let d: Dormer = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(d.recess, None);
+    assert_eq!(serde_json::to_value(&d).unwrap(), old);
+    let mut new = old.clone();
+    new["placement"] = json!("recessed");
+    new["recess"] = json!({
+        "depth": 1500.0, "floor": 300.0, "guard_height": 1000.0,
+        "bay": {"width": 900.0, "height": 2000.0, "sill": 100.0},
+    });
+    let d: Dormer = serde_json::from_value(new.clone()).unwrap();
+    assert_eq!(d.placement, DormerPlacement::Recessed);
+    assert_eq!(serde_json::to_value(&d).unwrap(), new);
+    new["recess"]["other"] = json!(1);
+    assert!(serde_json::from_value::<Dormer>(new).is_err());
+
+    let old = json!({
+        "id": "01a24f84-4c00-7000-8000-000000000001", "plane": 0,
+        "position": [1000.0, 1000.0], "width": 780.0, "height": 980.0,
+    });
+    let w: RoofWindow = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(w.mullion, None);
+    assert_eq!(serde_json::to_value(&w).unwrap(), old);
+    for (operation, name) in [
+        (RoofWindowOperation::GlazedRoof, "glazed_roof"),
+        (RoofWindowOperation::Balcony, "balcony"),
+    ] {
+        let mut new = old.clone();
+        new["operation"] = json!(name);
+        new["mullion"] = json!(60.0);
+        let w: RoofWindow = serde_json::from_value(new.clone()).unwrap();
+        assert_eq!(w.operation, operation);
+        assert_eq!(serde_json::to_value(&w).unwrap(), new);
+    }
+    let v79 = json!({"levels": []});
+    assert_eq!(plancraft_model::v79_to_v80(v79.clone()).unwrap(), v79);
 }

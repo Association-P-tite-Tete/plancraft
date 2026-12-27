@@ -7,7 +7,8 @@
 use std::collections::{BTreeSet, HashMap};
 
 use plancraft_model::{
-    ElecKind, HvacKind, LengthUnit, Level, PipeNetwork, Project, ProjectId, WallSide,
+    ElecKind, HvacKind, LengthUnit, Level, PipeNetwork, Project, ProjectId, RoofWindowOperation,
+    WallSide,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -370,7 +371,9 @@ fn entries(
         }
         for w in &r.windows {
             let mut label = t.get("tree-roof-window");
-            if let Some(g) = w.grid {
+            // Les travées d'une verrière ne sont pas des fenêtres.
+            let glazed = w.operation == RoofWindowOperation::GlazedRoof;
+            if let Some(g) = w.grid.filter(|_| !glazed) {
                 label.push_str(&format!(" ×{}", g.columns * g.rows));
             }
             child(w.id, label, w.width, w.height);

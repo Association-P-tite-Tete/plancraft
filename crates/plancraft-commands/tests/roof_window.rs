@@ -1,4 +1,4 @@
-//! Tests de la story S15.8 : fenêtres de toit à rotation et à projection (tableau « Vérification »).
+//! Tests des stories S15.8, S15.9 et S15.14 : fenêtres de toit à rotation et à projection (tableau « Vérification »).
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
@@ -391,6 +391,167 @@ fn s15_9_req07_req08_refus() {
         assert_eq!(t.place(v).unwrap_err().code, "invalid_input");
     }
     assert_eq!(t.project(), &before);
+}
+
+/// Surface de couverture nette, toute ouverture déduite.
+fn covering(t: &mut T) -> f64 {
+    let out = t.run(
+        "takeoff.compute",
+        json!({"categories": ["roofing"], "rules": [{"category": "roofing", "deduct_openings_over_m2": 0.0}]}),
+    );
+    let lines = out["lines"].as_array().unwrap();
+    let pans = lines.iter().filter(|l| l["kind"] == "pan");
+    pans.map(|l| l["quantity"].as_f64().unwrap()).sum()
+}
+
+fn parts(t: &T, part: WindowPart) -> Vec<Vec<[f64; 3]>> {
+    let g = t.geometry();
+    let faces = g.windows.iter().flat_map(|w| w.faces.clone());
+    faces.filter(|(p, _)| *p == part).map(|(_, f)| f).collect()
+}
+
+/// S15.14/REQ-01 à REQ-03, REQ-06 : verrière 3000 × 1800 à quatre travées : un seul vitrage, un seul
+/// percement de 5,4 m², trois montants intermédiaires de 50 puis 80 mm.
+#[test]
+fn s15_14_verriere() {
+    let mut t = T::new();
+    let before = covering(&mut t);
+    let id = t
+        .place(json!({"operation": "glazed_roof", "width_mm": 3000, "height_mm": 1800, "position": [5000, 2300]}))
+        .unwrap()["window_id"]
+        .clone();
+    // Travées d'environ 750 mm par défaut.
+    assert_eq!(t.window().grid.unwrap().columns, 4);
+    let g = t.geometry();
+    assert_eq!(g.windows.len(), 1);
+    assert_eq!(g.windows[0].symbol().len(), 3);
+    assert!((before - covering(&mut t) - 5.4).abs() < 0.011);
+    // Quatre côtés de cadre et trois montants, à six faces chacun ; quatre vitrages.
+    let count = |t: &T| {
+        (
+            parts(t, WindowPart::Frame).len() / 6,
+            parts(t, WindowPart::Glass).len() / 6,
+            parts(t, WindowPart::Sash).len(),
+        )
+    };
+    assert_eq!(count(&t), (7, 4, 0));
+    let gap = |t: &T| {
+        let glass = parts(t, WindowPart::Glass);
+        let x = |k: usize| glass[6 * k..6 * k + 6].iter().flatten().map(|q| q[0]);
+        x(1).fold(f64::INFINITY, f64::min) - x(0).fold(f64::NEG_INFINITY, f64::max)
+    };
+    assert!((gap(&t) - 50.0).abs() < 1e-6);
+    t.run(
+        "roof_window.update",
+        json!({"window_id": id, "mullion_mm": 80}),
+    );
+    assert!((gap(&t) - 80.0).abs() < 1e-6);
+    let out = t.run("takeoff.compute", json!({"categories": ["roof_window"]}));
+    let lines = out["lines"].as_array().unwrap();
+    assert_eq!(lines.len(), 1);
+    assert_eq!(
+        (&lines[0]["kind"], &lines[0]["quantity"]),
+        (&json!("glazed_roof"), &json!(1.0))
+    );
+    // Des travées ne deviennent pas des fenêtres.
+    t.run(
+        "roof_window.update",
+        json!({"window_id": id, "operation": "fixed"}),
+    );
+    assert_eq!((t.window().grid, t.window().mullion), (None, None));
+    assert_eq!(t.geometry().windows.len(), 1);
+}
+
+/// S15.14/REQ-04, REQ-05 : fenêtre balcon : deux vitrages dans le plan du pan ; ouverte, la partie
+/// basse est verticale et la partie haute tournée autour de son bord haut.
+#[test]
+fn s15_14_fenetre_balcon() {
+    let mut t = T::new();
+    let id = t
+        .place(json!({"operation": "balcony", "width_mm": 940, "height_mm": 2500}))
+        .unwrap()["window_id"]
+        .clone();
+    let glass = parts(&t, WindowPart::Glass);
+    assert_eq!(glass.len(), 12);
+    let g = t.geometry();
+    let above = |q: &[f64; 3]| q[2] - g.pans[0].top([q[0], q[1]]);
+    assert!(glass.iter().flatten().all(|q| above(q) < 0.0));
+    let bottom = |f: &[Vec<[f64; 3]>]| {
+        let y = f.iter().flatten().map(|q| q[1]);
+        y.fold(f64::INFINITY, f64::min)
+    };
+    let closed = bottom(&glass);
+    t.run(
+        "roof_window.update",
+        json!({"window_id": id, "open_deg": 40}),
+    );
+    let open = parts(&t, WindowPart::Glass);
+    // Vitrage bas : 12 mm d'épaisseur en plan, donc vertical, contre le bas du châssis.
+    let low: Vec<f64> = open[..6].iter().flatten().map(|q| q[1]).collect();
+    let (y0, y1) = (
+        low.iter().copied().fold(f64::INFINITY, f64::min),
+        low.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+    );
+    assert!((y1 - y0 - 12.0).abs() < 1e-6, "{y0} {y1}");
+    assert!((y0 - closed).abs() < 100.0);
+    // Il dépasse du pan ; la partie haute aussi, sauf près de son axe.
+    let top = open[..6].iter().flatten().map(above).fold(0.0, f64::max);
+    assert!(top > 500.0, "{top}");
+    let high = open[6..].iter().flatten().map(above).fold(0.0, f64::max);
+    assert!(high > 800.0, "{high}");
+}
+
+/// S15.14/REQ-08 : un seul rang ; montants et angle refusés là où ils n'ont pas de sens.
+#[test]
+fn s15_14_refus() {
+    let mut t = T::new();
+    for (extra, path) in [
+        (json!({"operation": "glazed_roof", "rows": 2}), "/rows"),
+        (
+            json!({"operation": "glazed_roof", "columns": 3, "gap_mm": 100}),
+            "/gap_mm",
+        ),
+        (json!({"operation": "balcony", "rows": 2}), "/rows"),
+        // Dix travées et leurs montants de 50 mm ne tiennent pas dans cette largeur.
+        (
+            json!({"operation": "glazed_roof", "columns": 10, "width_mm": 500}),
+            "/columns",
+        ),
+        (
+            json!({"operation": "pivot", "mullion_mm": 50}),
+            "/mullion_mm",
+        ),
+        (
+            json!({"operation": "glazed_roof", "columns": 4, "mullion_mm": 300}),
+            "/mullion_mm",
+        ),
+        (
+            json!({"operation": "glazed_roof", "open_deg": 20}),
+            "/open_deg",
+        ),
+    ] {
+        let e = t.place(extra.clone()).unwrap_err();
+        assert_eq!(
+            (e.code.as_str(), e.path.as_str()),
+            ("invalid_input", path),
+            "{extra}"
+        );
+    }
+    assert!(t.level().roofs[0].windows.is_empty());
+    // Un angle nul veut dire fermée ; une fenêtre ouverte qui devient verrière se referme.
+    t.place(json!({"operation": "glazed_roof", "open_deg": 0}))
+        .unwrap();
+    assert_eq!(t.window().open_deg, None);
+    let mut t = T::new();
+    let id = t
+        .place(json!({"operation": "pivot", "open_deg": 30}))
+        .unwrap()["window_id"]
+        .clone();
+    t.run(
+        "roof_window.update",
+        json!({"window_id": id, "operation": "glazed_roof"}),
+    );
+    assert_eq!(t.window().open_deg, None);
 }
 
 /// Pose, réglages, murs déplacés, puis suppression : chaque état se remet à l'identique, une

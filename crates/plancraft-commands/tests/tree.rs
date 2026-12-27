@@ -167,8 +167,8 @@ fn groupe_de_fenetres_de_toit() {
     let level = p.levels.iter().find(|l| l.name == "Étage").unwrap();
     let roof = level.roofs[0].id;
     let mut names = Vec::new();
-    for columns in [1, 2] {
-        let w = json!({"doc": doc, "roof_id": roof, "plane_id": 0, "position": [6000, 1200], "width_mm": 300, "height_mm": 300, "columns": columns});
+    for (columns, operation) in [(1, "pivot"), (2, "pivot"), (2, "glazed_roof")] {
+        let w = json!({"doc": doc, "roof_id": roof, "plane_id": 0, "position": [6000, 1200], "width_mm": 300, "height_mm": 300, "columns": columns, "operation": operation});
         let id = ok(&mut ws, "roof_window.place", w)["window_id"].clone();
         let t = tree(&mut ws, &doc, json!({"group_by": "category"}));
         let n = flat(&t).into_iter().find(|n| n["id"] == id).unwrap();
@@ -179,7 +179,8 @@ fn groupe_de_fenetres_de_toit() {
             json!({"doc": doc, "window_id": id}),
         );
     }
-    assert_eq!(names, ["Fenêtre de toit", "Fenêtre de toit ×2"]);
+    let one = "Fenêtre de toit";
+    assert_eq!(names, [one, "Fenêtre de toit ×2", one]);
 }
 
 #[test]

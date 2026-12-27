@@ -148,6 +148,11 @@
             "const": "hanging",
             "description": "Pendante : la façade prolonge le mur, l'égout est interrompu.",
             "type": "string"
+          },
+          {
+            "const": "recessed",
+            "description": "Rentrante : terrasse creusée dans le toit, façade au fond (S15.13).",
+            "type": "string"
           }
         ]
       },
@@ -167,6 +172,16 @@
           {
             "const": "top_hung",
             "description": "À projection : l'ouvrant tourne autour de son bord haut.",
+            "type": "string"
+          },
+          {
+            "const": "glazed_roof",
+            "description": "Verrière : un seul vitrage fixe, en travées séparées par des montants (S15.14).",
+            "type": "string"
+          },
+          {
+            "const": "balcony",
+            "description": "Fenêtre balcon : partie haute à projection, partie basse relevée en garde-corps (S15.14).",
             "type": "string"
           }
         ]

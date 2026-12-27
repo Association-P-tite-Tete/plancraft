@@ -379,9 +379,9 @@ pub(crate) fn roof_items(p: &Project, level: &plancraft_model::Level) -> Vec<Ite
         for (_, [a, b]) in g.dormers.iter().flat_map(|d| &d.lines) {
             push(vec![[a[0], a[1]], [b[0], b[1]]]);
         }
-        // Débord d'une normande devant sa façade (S15.11).
-        for d in g.dormers.iter().filter(|d| !d.overhang.is_empty()) {
-            push(d.overhang.clone());
+        // Débord d'une normande (S15.11), garde-corps et baie d'une terrasse (S15.13).
+        for line in g.dormers.iter().flat_map(|d| &d.symbol) {
+            push(line.clone());
         }
     }
     out

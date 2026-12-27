@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Crée une lucarne (jacobine, capucine, rampante, chien-assis, normande, trapèze, à fronton, bombée, œil-de-bœuf ou outeau) qui perce un pan de toiture.",
+  "description": "Crée une lucarne (jacobine, capucine, rampante, chien-assis, normande, trapèze, à fronton, bombée, œil-de-bœuf ou outeau) ou une terrasse rentrante, qui perce un pan de toiture.",
   "errors": [
     "bay_out_of_dormer",
     "command_not_found",
@@ -164,6 +164,11 @@
             "const": "hanging",
             "description": "Pendante : la façade prolonge le mur, l'égout est interrompu.",
             "type": "string"
+          },
+          {
+            "const": "recessed",
+            "description": "Rentrante : terrasse creusée dans le toit, façade au fond (S15.13).",
+            "type": "string"
           }
         ]
       }
@@ -180,7 +185,17 @@
             "type": "null"
           }
         ],
-        "description": "Baie d'une lucarne pendante, créée dans le mur, au milieu de la lucarne.",
+        "description": "Baie d'une lucarne pendante, créée dans le mur, ou de la façade du fond d'une rentrante ; au\nmilieu de la lucarne.",
+        "x-plancraft-mode": "simple"
+      },
+      "depth_mm": {
+        "description": "Profondeur en plan de la terrasse d'une lucarne `recessed`, en mm (1500 par défaut).",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       },
       "doc": {
@@ -197,10 +212,30 @@
         ],
         "x-plancraft-mode": "simple"
       },
+      "floor_mm": {
+        "description": "Sol de la terrasse au-dessus du plancher du niveau, en mm (0 par défaut).",
+        "format": "double",
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "front_overhang_mm": {
         "description": "Débord du toit d'une normande devant sa façade, en mm (300 par défaut, 2000 au\nplus).",
         "format": "double",
         "maximum": 2000.0,
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "guard_height_mm": {
+        "description": "Hauteur du garde-corps au-dessus du sol de la terrasse, en mm ; 0 ou absente : aucun.",
+        "format": "double",
         "minimum": 0.0,
         "type": [
           "number",
@@ -241,7 +276,7 @@
             "type": "null"
           }
         ],
-        "description": "`roof` (défaut) : façade posée sur le pan, à `position`. `wall` : façade ramenée à\nl'aplomb de la face extérieure du mur, en face de `position`. `hanging` : lucarne pendante, sa\nfaçade se met au nu extérieur du mur de façade, qui monte jusqu'à elle.",
+        "description": "`roof` (défaut) : façade posée sur le pan, à `position`. `wall` : façade ramenée à\nl'aplomb de la face extérieure du mur, en face de `position`. `hanging` : lucarne pendante, sa\nfaçade se met au nu extérieur du mur de façade, qui monte jusqu'à elle. `recessed` :\nterrasse creusée dans le pan depuis `position`, façade au fond ; `kind` et `height_mm`\nsont alors sans effet.",
         "x-plancraft-mode": "simple"
       },
       "plane_id": {

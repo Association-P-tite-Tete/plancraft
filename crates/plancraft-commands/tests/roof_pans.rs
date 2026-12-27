@@ -373,6 +373,68 @@ fn s15_11_reglages_propres_a_une_forme() {
     assert_eq!(rise(&t), None);
 }
 
+/// S15.13 : terrasse creusée : réglages enregistrés, refusés pour une autre pose, effacés avec elle ;
+/// trop profonde ou baie trop haute refusée.
+#[test]
+fn s15_13_terrasse() {
+    let mut t = T::new();
+    t.house();
+    let id = t.generate(json!({}))["roof_id"].clone();
+    let with = |extra: Value| {
+        let mut v = json!({"roof_id": id, "plane_id": 0, "kind": "gable", "position": [5000, 800], "width_mm": 2000, "height_mm": 1000, "placement": "recessed"});
+        for (k, x) in extra.as_object().unwrap() {
+            v[k] = x.clone();
+        }
+        v
+    };
+    let door = |w: f64, h: f64| json!({"kind": "door", "width_mm": w, "height_mm": h});
+    for (extra, want) in [
+        (json!({"depth_mm": 6000}), "dormer_out_of_plane"),
+        (json!({"bay": door(1600.0, 4500.0)}), "dormer_out_of_plane"),
+        (json!({"bay": door(2100.0, 2100.0)}), "bay_out_of_dormer"),
+        (json!({"depth_mm": 0}), "invalid_input"),
+        (json!({"floor_mm": -1}), "invalid_input"),
+        (
+            json!({"placement": "roof", "depth_mm": 1500}),
+            "invalid_input",
+        ),
+        (
+            json!({"placement": "hanging", "guard_height_mm": 1000}),
+            "invalid_input",
+        ),
+    ] {
+        let e = t.exec("dormer.create", with(extra.clone())).unwrap_err();
+        assert_eq!(code(e), want, "{extra}");
+    }
+    let d = t.run(
+        "dormer.create",
+        with(json!({"floor_mm": 150, "guard_height_mm": 1000, "bay": door(1600.0, 2100.0)})),
+    )["dormer_id"]
+        .clone();
+    let stored = |t: &T| {
+        t.ws.docs[&t.doc].project.levels[0].roofs[0].dormers[0]
+            .recess
+            .clone()
+    };
+    let first = stored(&t).unwrap();
+    assert_eq!((first.depth, first.floor), (1500.0, 150.0));
+    assert_eq!(first.bay.as_ref().unwrap().width, 1600.0);
+    // Une vraie ouverture du mur n'est pas créée.
+    let walls = &t.ws.docs[&t.doc].project.levels[0].walls;
+    assert!(walls.iter().all(|w| w.openings.is_empty()));
+    t.run("dormer.update", json!({"dormer_id": d, "depth_mm": 1800}));
+    let deeper = stored(&t).unwrap();
+    assert_eq!((deeper.depth, deeper.bay), (1800.0, first.bay.clone()));
+    t.run(
+        "dormer.update",
+        json!({"dormer_id": d, "placement": "roof"}),
+    );
+    assert_eq!(stored(&t), None);
+    t.run("history.undo", json!({}));
+    t.run("history.undo", json!({}));
+    assert_eq!(stored(&t), Some(first));
+}
+
 /// REQ-06 : fenêtre de toit 780 × 980 sur le pan nord ; hors du pan refusée ; retrait.
 #[test]
 fn req06_fenetre_de_toit() {

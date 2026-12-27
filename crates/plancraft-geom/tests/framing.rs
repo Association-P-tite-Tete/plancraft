@@ -193,6 +193,7 @@ fn req05_volume() {
 fn req06_chevetres() {
     let mut r = roof(RoofShape::Gable);
     r.windows.push(RoofWindow {
+        mullion: None,
         id: id(400),
         plane: 0,
         position: [5000.0, 2000.0],
@@ -226,6 +227,7 @@ fn s15_9_chevetres_du_groupe() {
     for (gap, expected) in [(100.0, 2), (1500.0, 4)] {
         let mut r = roof(RoofShape::Gable);
         r.windows.push(RoofWindow {
+            mullion: None,
             id: id(400),
             plane: 0,
             position: [5000.0, 2000.0],

@@ -436,11 +436,12 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
             id,
         ));
     }
-    // Toit des lucarnes (S15.7/REQ-06, S15.11/REQ-06, S15.12/REQ-06) : surface développée de ses pans, sauf si le percement, sous le
-    // seuil, reste compté dans le pan.
+    // Toit des lucarnes (S15.7/REQ-06, S15.11/REQ-06, S15.12/REQ-06) : surface développée
+    // de ses pans, sauf si le percement, sous le seuil, reste compté dans le pan.
     let roofed = || {
         r.dormers
             .iter()
+            .filter(|d| d.recess.is_none())
             .filter_map(|d| g.dormers.iter().find(|x| x.id == d.id))
     };
     for d in roofed().filter(|d| pierced.contains(&d.id)) {
@@ -517,6 +518,43 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
                 "ml",
                 id,
             ));
+        }
+    }
+    // Terrasses creusées dans le toit (S15.13/REQ-07) : sol, deux joues et garde-corps.
+    for d in g.dormers.iter() {
+        let Some(x) = r.dormers.iter().find(|x| x.id == d.id) else {
+            continue;
+        };
+        let Some(terrace) = &x.recess else {
+            continue;
+        };
+        let floor = d
+            .faces
+            .iter()
+            .find(|(k, _)| *k == plancraft_geom::roof::DormerPart::Floor);
+        let pan = g.pans.iter().find(|pan| pan.edge == d.plane);
+        let (Some((_, floor)), Some(pan)) = (floor, pan) else {
+            continue;
+        };
+        // Les joues montent du sol à la sous-face du pan, sur toute la profondeur.
+        let rises = floor.iter().map(|q| pan.top([q[0], q[1]]) - pan.vt - q[2]);
+        let cheeks = rises.sum::<f64>() / 2.0 * terrace.depth;
+        for (kind, mm2) in [("floor", face_area(floor)), ("cheek", cheeks)] {
+            out.extend(roof_line(
+                c,
+                level,
+                "roof_terrace",
+                kind,
+                kind.to_owned(),
+                mm2 / 1e6,
+                "m2",
+                d.id,
+            ));
+        }
+        if terrace.guard_height.is_some() {
+            let ml = x.width / 1000.0;
+            let kind = "terrace".to_owned();
+            out.extend(roof_line(c, level, "railing", "", kind, ml, "ml", d.id));
         }
     }
     // Fenêtres de toit (S15.8/REQ-08), par type et par dimensions ; chaque fenêtre d'un groupe

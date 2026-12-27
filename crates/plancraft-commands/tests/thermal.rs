@@ -955,6 +955,16 @@ fn req04_fenetre_de_toit() {
     let got = floor_kinds(&r, &living)[1].1;
     assert!((got - (11.8 - 2.0 * plan)).abs() < 0.011, "{got}");
 
+    // Une verrière en deux travées reste un seul châssis (S15.14).
+    t.run(
+        "roof_window.update",
+        json!({"window_id": window, "operation": "glazed_roof", "open_deg": 0}),
+    );
+    let r = t.report();
+    assert!(near(&find(&r).unwrap()["area_mm2"], 780.0 * 1180.0));
+    let got = floor_kinds(&r, &living)[1].1;
+    assert!((got - (11.8 - plan)).abs() < 0.011, "{got}");
+
     // Un niveau de combles non chauffé s'intercale : la fenêtre n'éclaire plus le séjour.
     t.run(
         "room.set_heated",

@@ -270,6 +270,50 @@ fn s15_12_rendus() {
     views(&mut t, "s15-12");
 }
 
+/// S15.13/REQ-04, REQ-06 : terrasse creusée, sa porte-fenêtre et son garde-corps dans les quatre
+/// vues.
+#[test]
+fn s15_13_rendus() {
+    let mut t = T::new("gable");
+    let roof = t.roof.clone();
+    t.ok("roof.update", json!({"roof_id": roof, "pitch_deg": 50}));
+    t.ok(
+        "dormer.create",
+        json!({"roof_id": roof, "plane_id": 0, "kind": "gable", "position": [5400, 300], "width_mm": 2400, "height_mm": 1000,
+            "placement": "recessed", "depth_mm": 1600, "floor_mm": 2650, "guard_height_mm": 1000,
+            "bay": {"kind": "door", "width_mm": 1600, "height_mm": 2000}}),
+    );
+    views(&mut t, "s15-13");
+}
+
+/// S15.14/REQ-04 à REQ-06 : verrière de quatre travées, fenêtre balcon fermée puis ouverte, dans les
+/// quatre vues.
+#[test]
+fn s15_14_rendus() {
+    let mut t = T::new("gable");
+    let roof = t.roof.clone();
+    for (x, mut v) in [
+        (
+            2300,
+            json!({"operation": "glazed_roof", "width_mm": 3000, "height_mm": 1800}),
+        ),
+        (
+            5400,
+            json!({"operation": "balcony", "width_mm": 940, "height_mm": 2500, "open_deg": 35}),
+        ),
+        (
+            7600,
+            json!({"operation": "balcony", "width_mm": 940, "height_mm": 2500}),
+        ),
+    ] {
+        v["roof_id"] = json!(roof);
+        v["plane_id"] = json!(0);
+        v["position"] = json!([x, 1800]);
+        t.ok("roof_window.place", v);
+    }
+    views(&mut t, "s15-14");
+}
+
 /// 3D, plan de toiture, façade sud et coupe par la première lucarne, comparés aux références.
 fn views(t: &mut T, name: &str) {
     let cam = Camera3 {

@@ -2645,15 +2645,15 @@ refusé (`invalid_input`).
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
-| `dormer.create` | write | Crée une lucarne (jacobine, capucine, rampante, chien-assis, normande, trapèze, à fronton, bombée, œil-de-bœuf ou outeau) qui perce un pan de toiture. |
+| `dormer.create` | write | Crée une lucarne (jacobine, capucine, rampante, chien-assis, normande, trapèze, à fronton, bombée, œil-de-bœuf ou outeau) ou une terrasse rentrante, qui perce un pan de toiture. |
 | `dormer.delete` | write | Supprime une lucarne ; le pan n'est plus percé. |
 | `dormer.update` | write | Modifie une lucarne : pan, type, position, largeur, hauteur, pente de son toit. |
 
 ### `dormer.create`
 
-**write** : Crée une lucarne (jacobine, capucine, rampante, chien-assis, normande, trapèze, à fronton, bombée, œil-de-bœuf ou outeau) qui perce un pan de toiture.
+**write** : Crée une lucarne (jacobine, capucine, rampante, chien-assis, normande, trapèze, à fronton, bombée, œil-de-bœuf ou outeau) ou une terrasse rentrante, qui perce un pan de toiture.
 
-- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse"|"hip"|"half_hip"|"trapezoid"|"pediment"|"arched"|"oculus"|"vent", position: [x, y], width_mm, height_mm, slope_deg?, placement?: "roof"|"wall"|"hanging", front_overhang_mm?, pediment?: "triangular"|"segmental", rise_mm?, bay?: {kind: "window"|"door", width_mm, height_mm, sill_mm?, opening_id?}, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse), `hip` capucine (deux versants et une croupe au-dessus de la façade, 45°), `half_hip` normande (45°, demi-croupe qui déborde de `front_overhang_mm` devant la façade, 300 par défaut), `trapezoid` trapèze (un pan et deux joues à 60°, couvertes), `pediment` à fronton (30°, façade plus haute que le toit, fronton triangulaire ou cintré), `arched` bombée (toit en arc de cercle, flèche `rise_mm` d'un quart de la largeur par défaut, la moitié au plus), `oculus` œil-de-bœuf (baie ronde ou ovale de `width_mm` × `height_mm`, entourée de 100 mm de façade), `vent` outeau (triangle ouvert sans vitrage, sous deux versants) ; le toit de chaque forme compte dans les métrés de couverture ; `front_overhang_mm`, `pediment`, `rise_mm`, et `slope_deg` pour une forme sans pente à régler, sont refusés (`invalid_input`) pour une autre forme ; `placement: "wall"` ramène la façade sur la face extérieure du mur de façade, sans couper l'égout tant qu'aucune baie du mur ne monte dans la lucarne ; sortie `{dormer_id, opening_id?}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse"|"hip"|"half_hip"|"trapezoid"|"pediment"|"arched"|"oculus"|"vent", position: [x, y], width_mm, height_mm, slope_deg?, placement?: "roof"|"wall"|"hanging"|"recessed", depth_mm?, floor_mm?, guard_height_mm?, front_overhang_mm?, pediment?: "triangular"|"segmental", rise_mm?, bay?: {kind: "window"|"door", width_mm, height_mm, sill_mm?, opening_id?}, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse), `hip` capucine (deux versants et une croupe au-dessus de la façade, 45°), `half_hip` normande (45°, demi-croupe qui déborde de `front_overhang_mm` devant la façade, 300 par défaut), `trapezoid` trapèze (un pan et deux joues à 60°, couvertes), `pediment` à fronton (30°, façade plus haute que le toit, fronton triangulaire ou cintré), `arched` bombée (toit en arc de cercle, flèche `rise_mm` d'un quart de la largeur par défaut, la moitié au plus), `oculus` œil-de-bœuf (baie ronde ou ovale de `width_mm` × `height_mm`, entourée de 100 mm de façade), `vent` outeau (triangle ouvert sans vitrage, sous deux versants) ; le toit de chaque forme compte dans les métrés de couverture ; `front_overhang_mm`, `pediment`, `rise_mm`, et `slope_deg` pour une forme sans pente à régler, sont refusés (`invalid_input`) pour une autre forme ; `placement: "wall"` ramène la façade sur la face extérieure du mur de façade, sans couper l'égout tant qu'aucune baie du mur ne monte dans la lucarne ; `placement: "recessed"` creuse une terrasse dans le pan, de `position` (milieu de son bord bas) vers le haut : `width_mm` × `depth_mm` (1500 par défaut), sol à `floor_mm` du plancher du niveau (0 par défaut), garde-corps de `guard_height_mm` au-dessus du sol (0 ou absent : aucun, hauteur non contrôlée), à l'intérieur des murs extérieurs plus hauts que ce sol (sinon `dormer_out_of_plane`), façade au fond percée de `bay` ; `kind` et `height_mm` sont alors sans effet, `rise_mm` est refusé et s'efface, et la pièce sous la terrasse garde sa surface au sol ; sortie `{dormer_id, opening_id?}` ; inverse : `roof.restore`
 - Recouvrement : seules comptent les emprises percées dans le pan. Le débord d'une normande passe au-dessus du pan : une fenêtre de toit peut se poser dessous
 - Fronton `segmental` : arc jusqu'à 45° de pente ; au-delà, demi-cercle porté par deux montants, jamais plus large que la lucarne
 - Erreurs : `doc_not_found`, `roof_not_found`, `dormer_out_of_plane` (emprise hors du pan ou toit qui ne rejoint pas le pan), `roof_opening_overlap` (place déjà prise par une autre lucarne ou fenêtre de toit), `facade_wall_not_found` (aucun mur de façade sous la lucarne pendante ou à l'aplomb du mur), `bay_out_of_dormer` (baie plus large ou plus haute que la lucarne), `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
@@ -2663,14 +2663,17 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `bay` | BayInput ou `null` | non | Baie d'une lucarne pendante, créée dans le mur, au milieu de la lucarne. |
+| `bay` | BayInput ou `null` | non | Baie d'une lucarne pendante, créée dans le mur, ou de la façade du fond d'une rentrante ; au milieu de la lucarne. |
+| `depth_mm` | nombre ou `null` | non | Profondeur en plan de la terrasse d'une lucarne `recessed`, en mm (1500 par défaut). |
 | `doc` | texte | oui | Document visé. |
 | `dormer_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `floor_mm` | nombre ou `null` (min 0.0) | non | Sol de la terrasse au-dessus du plancher du niveau, en mm (0 par défaut). |
 | `front_overhang_mm` | nombre ou `null` (min 0.0, max 2000.0) | non | Débord du toit d'une normande devant sa façade, en mm (300 par défaut, 2000 au plus). |
+| `guard_height_mm` | nombre ou `null` (min 0.0) | non | Hauteur du garde-corps au-dessus du sol de la terrasse, en mm ; 0 ou absente : aucun. |
 | `height_mm` | nombre | oui | Hauteur de la façade au-dessus du pan, en mm. |
 | `kind` | `gable`, `shed`, `reverse`, `hip`, `half_hip`, `trapezoid`, `pediment`, `arched`, `oculus`, `vent` | oui | `gable` (jacobine), `shed` (rampante), `reverse` (chien-assis), `hip` (capucine), `half_hip` (normande), `trapezoid` (trapèze), `pediment` (à fronton), `arched` (bombée), `oculus` (œil-de-bœuf : la baie a la largeur et la hauteur données) ou `vent` (outeau). |
 | `pediment` | `triangular`, `segmental` ou `null` | non | Fronton d'une lucarne `pediment` : `triangular` (défaut) ou `segmental` (cintré). |
-| `placement` | `roof`, `wall`, `hanging` ou `null` | non | `roof` (défaut) : façade posée sur le pan, à `position`. `wall` : façade ramenée à l'aplomb de la face extérieure du mur, en face de `position`. `hanging` : lucarne pendante, sa façade se met au nu extérieur du mur de façade, qui monte jusqu'à elle. |
+| `placement` | `roof`, `wall`, `hanging`, `recessed` ou `null` | non | `roof` (défaut) : façade posée sur le pan, à `position`. `wall` : façade ramenée à l'aplomb de la face extérieure du mur, en face de `position`. `hanging` : lucarne pendante, sa façade se met au nu extérieur du mur de façade, qui monte jusqu'à elle. `recessed` : terrasse creusée dans le pan depuis `position`, façade au fond ; `kind` et `height_mm` sont alors sans effet. |
 | `plane_id` | entier (min 0) | oui | Numéro du côté qui porte le pan percé. |
 | `position` | tableau de nombre | oui | Milieu du pied de la façade, en plan `[x, y]`. |
 | `rise_mm` | nombre ou `null` | non | Flèche du toit d'une lucarne `arched`, en mm : un quart de la largeur par défaut, la moitié au plus. |
@@ -2732,7 +2735,7 @@ Schéma : [`commands/dormer.delete.schema.json`](commands/dormer.delete.schema.j
 
 **write** : Modifie une lucarne : pan, type, position, largeur, hauteur, pente de son toit.
 
-- En bref : entrée `{doc, dormer_id, plane_id?, kind?, position?, width_mm?, height_mm?, slope_deg?, placement?, front_overhang_mm?, pediment?, rise_mm?}` ; un changement de `kind` efface les réglages propres à l'ancienne forme ; `placement` prend les mêmes valeurs qu'à la création ; `placement: "roof"` ou `"wall"` retire du mur la baie d'une lucarne pendante ; `slope_deg: null` rend la pente d'office du type, et changer `kind` sans donner `slope_deg` la rend aussi (`slope_reset: true` si une pente réglée est ainsi effacée) ; sortie `{dormer_id, slope_reset?}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, dormer_id, plane_id?, kind?, position?, width_mm?, height_mm?, slope_deg?, placement?, front_overhang_mm?, pediment?, rise_mm?, depth_mm?, floor_mm?, guard_height_mm?}` ; un changement de `kind` efface les réglages propres à l'ancienne forme ; `placement` prend les mêmes valeurs qu'à la création ; `placement: "roof"` ou `"wall"` retire du mur la baie d'une lucarne pendante ; `slope_deg: null` rend la pente d'office du type, et changer `kind` sans donner `slope_deg` la rend aussi (`slope_reset: true` si une pente réglée est ainsi effacée) ; sortie `{dormer_id, slope_reset?}` ; inverse : `roof.restore`
 - Erreurs : `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `roof_opening_overlap` (place déjà prise par une autre lucarne ou fenêtre de toit), `facade_wall_not_found`, `bay_out_of_dormer`, `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
 - Story : S15.1
 
@@ -2740,13 +2743,16 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `depth_mm` | nombre ou `null` | non | Profondeur en plan de la terrasse d'une lucarne `recessed`, en mm (1500 par défaut). |
 | `doc` | texte | oui | Document visé. |
 | `dormer_id` | texte | oui |  |
+| `floor_mm` | nombre ou `null` (min 0.0) | non | Sol de la terrasse au-dessus du plancher du niveau, en mm (0 par défaut). |
 | `front_overhang_mm` | nombre ou `null` (min 0.0, max 2000.0) | non | Débord du toit d'une normande devant sa façade, en mm (300 par défaut, 2000 au plus). |
+| `guard_height_mm` | nombre ou `null` (min 0.0) | non | Hauteur du garde-corps au-dessus du sol de la terrasse, en mm ; 0 ou absente : aucun. |
 | `height_mm` | nombre ou `null` | non |  |
 | `kind` | `gable`, `shed`, `reverse`, `hip`, `half_hip`, `trapezoid`, `pediment`, `arched`, `oculus`, `vent` ou `null` | non |  |
 | `pediment` | `triangular`, `segmental` ou `null` | non | Fronton d'une lucarne `pediment` : `triangular` (défaut) ou `segmental` (cintré). |
-| `placement` | `roof`, `wall`, `hanging` ou `null` | non | `hanging` : la rend pendante. `roof` : la pose sur le pan ; la baie créée avec elle est retirée du mur. |
+| `placement` | `roof`, `wall`, `hanging`, `recessed` ou `null` | non | `hanging` : la rend pendante. `recessed` : la creuse en terrasse. `roof` : la pose sur le pan. Une lucarne qui n'est plus pendante perd la baie créée avec elle dans le mur. |
 | `plane_id` | entier ou `null` (min 0) | non |  |
 | `position` | tableau de nombre ou `null` | non |  |
 | `rise_mm` | nombre ou `null` | non | Flèche du toit d'une lucarne `arched`, en mm : un quart de la largeur par défaut, la moitié au plus. |
@@ -11874,7 +11880,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `roof_id` | texte | oui |  |
-| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle. |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ; `terrace_below_level` : terrasse rentrante au plancher d'un étage plein. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `edge_not_found`, `invalid_input`, `no_exterior_walls`, `roof_not_found`.
 
@@ -11911,7 +11917,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `roof_id` | texte | oui |  |
-| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle. |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ; `terrace_below_level` : terrasse rentrante au plancher d'un étage plein. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `no_exterior_walls`.
 
@@ -11950,7 +11956,7 @@ Schéma : [`commands/roof.handles.schema.json`](commands/roof.handles.schema.jso
 **read** : Liste les toitures avec leurs pans, leur faîtage, leurs pignons et les plans de plafond rampant dérivés de leur sous-face.
 
 - En bref : entrée `{doc, level_id?}` ; sortie `{roofs: [{roof_id, level_id, roof, computed?, error?}]}` ; `computed` = `{rectangle, edges: [{segment, kind, slope_deg, eave_overhang, verge_overhang}], pans: [{plane_id, slope_deg, pieces: [{outline, heights}]}], lines: [{kind, a, b}], dormers: [{id, footprint}], windows: [{id, footprint}], ridge, eave_z, vertical_thickness, gables: [{wall_id, base, top}], ceiling_planes, warnings}` ; `error` = `no_exterior_walls` quand les murs extérieurs ont disparu
-- `lines.kind` : `ridge` (faîtage), `hip` (arêtier), `valley` (noue), `rake` (rive), `eave` (égout) ; avertissements `dormer_out_of_plane` et `opening_out_of_plane` quand une lucarne ou une fenêtre sort de son pan après un changement (elle n'est plus dessinée) ; `dormer_wall_missing` quand une lucarne pendante n'a plus de mur de façade sous elle (elle reste dessinée)
+- `lines.kind` : `ridge` (faîtage), `hip` (arêtier), `valley` (noue), `rake` (rive), `eave` (égout) ; avertissements `dormer_out_of_plane` et `opening_out_of_plane` quand une lucarne ou une fenêtre sort de son pan après un changement (elle n'est plus dessinée) ; `dormer_wall_missing` quand une lucarne pendante n'a plus de mur de façade sous elle (elle reste dessinée), `terrace_below_level` quand le sol d'une terrasse rentrante est à 1,80 m ou plus sous le haut du mur de façade : elle descend au plancher d'un étage plein
 - `ceiling_planes` se passe tel quel à `ceiling.set` (`planes`) pour dériver le plafond rampant des combles de la sous-face (S04.4)
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S15.4, S15.1
@@ -12038,7 +12044,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `roof_id` | texte | oui |  |
-| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle. |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ; `terrace_below_level` : terrasse rentrante au plancher d'un étage plein. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `edge_not_found`, `invalid_input`, `invalid_slope`, `no_exterior_walls`, `roof_not_found`.
 
@@ -12098,7 +12104,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `roof_id` | texte | oui |  |
-| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle. |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ; `terrace_below_level` : terrasse rentrante au plancher d'un étage plein. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `no_exterior_walls`, `roof_not_found`.
 
@@ -12231,6 +12237,11 @@ Sortie de la commande :
       "icon": "dormer-on-hanging",
       "name_key": "dormer-placement-hanging",
       "placement": "hanging"
+    },
+    {
+      "icon": "dormer-on-recessed",
+      "name_key": "dormer-placement-recessed",
+      "placement": "recessed"
     }
   ],
   "windows": [
@@ -12254,6 +12265,20 @@ Sortie de la commande :
       "name_key": "roof-window-operation-fixed",
       "operation": "fixed",
       "width_mm": 780.0
+    },
+    {
+      "height_mm": 1800.0,
+      "icon": "roof-window-glazed-roof",
+      "name_key": "roof-window-operation-glazed-roof",
+      "operation": "glazed_roof",
+      "width_mm": 3000.0
+    },
+    {
+      "height_mm": 2500.0,
+      "icon": "roof-window-balcony",
+      "name_key": "roof-window-operation-balcony",
+      "operation": "balcony",
+      "width_mm": 940.0
     }
   ]
 }
@@ -12298,7 +12323,7 @@ Schéma : [`commands/roof_window.delete.schema.json`](commands/roof_window.delet
 
 **write** : Perce un pan de toiture d'une fenêtre de toit aux dimensions données.
 
-- En bref : entrée `{doc, roof_id, plane_id, position: [x, y], width_mm, height_mm, operation?, open_deg?, columns?, rows?, gap_mm?, window_id?}` ; `operation` = `fixed` (défaut), `pivot` (à rotation, axe à mi-hauteur) ou `top_hung` (à projection, axe en haut) ; `open_deg` = ouvrant dessiné ouvert, de 0 à 45°, refusé sur une fenêtre fixe ; `columns` et `rows` (1 à 10) = fenêtres identiques côte à côte et superposées, séparées de `gap_mm` (100 par défaut, 10 000 au plus, refusé sur une fenêtre seule) et traitées comme un seul objet ; `position` = centre en plan, du groupe entier s'il y en a un, largeur le long de l'égout, hauteur dans la pente (emprise en plan : hauteur × cos de la pente) ; sortie `{window_id}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, roof_id, plane_id, position: [x, y], width_mm, height_mm, operation?, open_deg?, columns?, rows?, gap_mm?, mullion_mm?, window_id?}` ; `operation` = `fixed` (défaut), `pivot` (à rotation, axe à mi-hauteur), `top_hung` (à projection, axe en haut), `glazed_roof` (verrière fixe d'un seul tenant : `columns` = ses travées, d'environ 750 mm par défaut, séparées par des montants de `mullion_mm`, 50 par défaut, qui prennent moins de la moitié de la largeur) ou `balcony` (fenêtre balcon : partie haute à projection, partie basse, 40 % de la hauteur, verticale quand la fenêtre est ouverte ; garde-corps non contrôlé) ; ces deux dernières refusent `rows` > 1, et `mullion_mm` ne vaut que pour une verrière ; `open_deg` = ouvrant dessiné ouvert, de 0 à 45°, refusé sur une fenêtre fixe ; `columns` et `rows` (1 à 10) = fenêtres identiques côte à côte et superposées, séparées de `gap_mm` (100 par défaut, 10 000 au plus, refusé sur une fenêtre seule) et traitées comme un seul objet ; `position` = centre en plan, du groupe entier s'il y en a un, largeur le long de l'égout, hauteur dans la pente (emprise en plan : hauteur × cos de la pente) ; sortie `{window_id}` ; inverse : `roof.restore`
 - Erreurs : `doc_not_found`, `roof_not_found`, `opening_out_of_plane`, `roof_opening_overlap` (place déjà prise par une autre lucarne ou fenêtre de toit), `no_exterior_walls`, `invalid_input`
 - Story : S15.1, S15.8, S15.9
 
@@ -12306,16 +12331,17 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `columns` | entier ou `null` (min 1, max 10) | non | Fenêtres identiques côte à côte le long de l'égout, de 1 (défaut) à 10. |
+| `columns` | entier ou `null` (min 1, max 10) | non | Fenêtres identiques côte à côte le long de l'égout, de 1 (défaut) à 10. Pour une verrière, ses travées : par défaut, d'environ 750 mm. |
 | `doc` | texte | oui | Document visé. |
 | `gap_mm` | nombre ou `null` (min 0.0, max 10000.0) | non | Écart entre deux cadres du groupe, dans le plan du pan, de 0 à 10 000 mm ; 100 par défaut. Refusé sur une fenêtre seule. |
 | `height_mm` | nombre | oui | Hauteur dans la pente, en mm. |
-| `open_deg` | nombre ou `null` (min 0.0, max 45.0) | non | Angle de l'ouvrant dessiné ouvert, de 0 à 45° ; refusé sur une fenêtre fixe. |
-| `operation` | `fixed`, `pivot`, `top_hung` ou `null` | non | `fixed` (défaut), `pivot` (à rotation) ou `top_hung` (à projection). |
+| `mullion_mm` | nombre ou `null` | non | Largeur des montants d'une verrière, en mm ; 50 par défaut. |
+| `open_deg` | nombre ou `null` (min 0.0, max 45.0) | non | Angle de l'ouvrant dessiné ouvert, de 0 à 45° ; refusé sur une fenêtre fixe ou une verrière. La partie basse d'une fenêtre balcon ouverte est verticale. |
+| `operation` | `fixed`, `pivot`, `top_hung`, `glazed_roof`, `balcony` ou `null` | non | `fixed` (défaut), `pivot` (à rotation), `top_hung` (à projection), `glazed_roof` (verrière fixe d'un seul tenant) ou `balcony` (fenêtre balcon : partie haute à projection, partie basse relevable). |
 | `plane_id` | entier (min 0) | oui | Numéro du côté qui porte le pan percé. |
 | `position` | tableau de nombre | oui | Centre de la fenêtre, en plan `[x, y]`. |
 | `roof_id` | texte | oui |  |
-| `rows` | entier ou `null` (min 1, max 10) | non | Fenêtres identiques superposées dans la pente, de 1 (défaut) à 10. |
+| `rows` | entier ou `null` (min 1, max 10) | non | Fenêtres identiques superposées dans la pente, de 1 (défaut) à 10 ; 1 seul rang pour une verrière ou une fenêtre balcon. |
 | `width_mm` | nombre | oui | Largeur le long de l'égout, en mm. |
 | `window_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
 
@@ -12333,7 +12359,7 @@ Schéma : [`commands/roof_window.place.schema.json`](commands/roof_window.place.
 
 **write** : Modifie une fenêtre de toit : pan, position, dimensions, type et angle d'ouverture.
 
-- En bref : entrée `{doc, window_id, plane_id?, position?, width_mm?, height_mm?, operation?, open_deg?, columns?, rows?, gap_mm?}` (champs de `roof_window.place`, absents : inchangés) ; `open_deg: 0` ou `operation: "fixed"` referme la fenêtre ; sortie `{window_id}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, window_id, plane_id?, position?, width_mm?, height_mm?, operation?, open_deg?, columns?, rows?, gap_mm?, mullion_mm?}` (champs de `roof_window.place`, absents : inchangés) ; `open_deg: 0` ou `operation: "fixed"` referme la fenêtre ; sortie `{window_id}` ; inverse : `roof.restore`
 - L'angle d'ouverture sert au dessin : ni les surfaces ni les métrés n'en dépendent
 - Erreurs : `doc_not_found`, `window_not_found`, `opening_out_of_plane`, `roof_opening_overlap` (place déjà prise par une autre lucarne ou fenêtre de toit), `no_exterior_walls`, `invalid_input`
 - Story : S15.8, S15.9
@@ -12342,15 +12368,16 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `columns` | entier ou `null` (min 1, max 10) | non | Fenêtres identiques côte à côte le long de l'égout, de 1 (défaut) à 10. |
+| `columns` | entier ou `null` (min 1, max 10) | non | Fenêtres identiques côte à côte le long de l'égout, de 1 (défaut) à 10. Pour une verrière, ses travées : par défaut, d'environ 750 mm. |
 | `doc` | texte | oui | Document visé. |
 | `gap_mm` | nombre ou `null` (min 0.0, max 10000.0) | non | Écart entre deux cadres du groupe, dans le plan du pan, de 0 à 10 000 mm ; 100 par défaut. Refusé sur une fenêtre seule. |
 | `height_mm` | nombre ou `null` | non | Hauteur dans la pente, en mm. |
-| `open_deg` | nombre ou `null` (min 0.0, max 45.0) | non | Angle de l'ouvrant dessiné ouvert, de 0 à 45° ; refusé sur une fenêtre fixe. |
-| `operation` | `fixed`, `pivot`, `top_hung` ou `null` | non | `fixed` (défaut), `pivot` (à rotation) ou `top_hung` (à projection). |
+| `mullion_mm` | nombre ou `null` | non | Largeur des montants d'une verrière, en mm ; 50 par défaut. |
+| `open_deg` | nombre ou `null` (min 0.0, max 45.0) | non | Angle de l'ouvrant dessiné ouvert, de 0 à 45° ; refusé sur une fenêtre fixe ou une verrière. La partie basse d'une fenêtre balcon ouverte est verticale. |
+| `operation` | `fixed`, `pivot`, `top_hung`, `glazed_roof`, `balcony` ou `null` | non | `fixed` (défaut), `pivot` (à rotation), `top_hung` (à projection), `glazed_roof` (verrière fixe d'un seul tenant) ou `balcony` (fenêtre balcon : partie haute à projection, partie basse relevable). |
 | `plane_id` | entier ou `null` (min 0) | non | Numéro du côté qui porte le pan percé. |
 | `position` | tableau de nombre ou `null` | non | Centre de la fenêtre, en plan `[x, y]`. |
-| `rows` | entier ou `null` (min 1, max 10) | non | Fenêtres identiques superposées dans la pente, de 1 (défaut) à 10. |
+| `rows` | entier ou `null` (min 1, max 10) | non | Fenêtres identiques superposées dans la pente, de 1 (défaut) à 10 ; 1 seul rang pour une verrière ou une fenêtre balcon. |
 | `width_mm` | nombre ou `null` | non | Largeur le long de l'égout, en mm. |
 | `window_id` | texte | oui |  |
 

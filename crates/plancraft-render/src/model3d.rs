@@ -1548,6 +1548,9 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             let mut walls = Part::new(d.id, level.id, "wall", None);
             let mut roof = Part::new(d.id, level.id, "roof", None);
             let mut glass = Part::new(d.id, level.id, "glass", None);
+            // Terrasse rentrante (S15.13).
+            let mut floor = Part::new(d.id, level.id, "slab", None);
+            let mut rail = Part::new(d.id, level.id, "railing", None);
             // Sans finition propre, la lucarne prend celle de la façade et de la couverture.
             if let Some(own) = object_finish(p, level, d.id) {
                 walls.finished(Some(own));
@@ -1567,6 +1570,12 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
                 match kind {
                     DormerPart::Wall => polygon(&mut walls, face),
                     DormerPart::Roof => polygon(&mut roof, face),
+                    DormerPart::Rail => polygon(&mut rail, face),
+                    // 2 mm au-dessus du plancher du niveau, souvent à la même hauteur.
+                    DormerPart::Floor => {
+                        let up: Vec<P3> = face.iter().map(|q| [q[0], q[1], q[2] + 2.0]).collect();
+                        polygon(&mut floor, &up);
+                    }
                     DormerPart::Glass => {
                         polygon(&mut glass, face);
                         let back: Vec<P3> = face.iter().rev().copied().collect();
@@ -1575,6 +1584,11 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
                 }
             }
             parts.extend([walls, roof, glass]);
+            for part in [floor, rail] {
+                if !part.positions.is_empty() {
+                    parts.push(part);
+                }
+            }
         }
         // Fenêtres de toit (S15.8/REQ-04) : cadre, ouvrant et vitrage.
         // Les fenêtres d'un groupe (S15.9) ne font qu'un objet.

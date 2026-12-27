@@ -50,3 +50,17 @@ test("REQ-02, REQ-05, REQ-10, REQ-11 : dessin choisi au clavier, lucarne posée 
   await expect.poll(async () => (await roof(page)).dormers?.length ?? 0).toBe(1);
   expect((await roof(page)).dormers[0]).toMatchObject({ kind: "hip", placement: "hanging" });
 });
+
+test("S15.13 : terrasse visée au bord du toit, creusée à l'intérieur du mur", async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => window.plancraft.backend.call("ui_set_tool", { name: "dormer" }));
+  await page.getByRole("radio", { name: "Rentrante" }).click();
+  await expect(page.getByRole("radio", { name: "Rentrante" })).toHaveAttribute("aria-checked", "true");
+  const plan = await planFrame(page);
+  await hover(page, plan, [5000, 50]);
+  await click(page, plan, [5000, 50]);
+  await expect.poll(async () => (await roof(page)).dormers?.length ?? 0).toBe(1);
+  const [d] = (await roof(page)).dormers;
+  expect(d.placement).toBe("recessed");
+  expect(d.position[1]).toBeCloseTo(200, 0);
+});

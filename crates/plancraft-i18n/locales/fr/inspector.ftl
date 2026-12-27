@@ -199,6 +199,10 @@ inspector-field-pediment = Fronton
 inspector-value-triangular = Triangulaire
 inspector-value-segmental = Cintré
 inspector-field-rise_mm = Hauteur de l'arc (mm)
+inspector-field-depth_mm = Profondeur (mm)
+inspector-field-floor_mm = Sol de la terrasse (mm)
+inspector-field-guard_height_mm = Garde-corps (mm)
+inspector-field-mullion_mm = Largeur des montants (mm)
 
 # Chauffage, ventilation et thermique (S24.20)
 inspector-field-type = Type
