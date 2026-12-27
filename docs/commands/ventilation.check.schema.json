@@ -118,7 +118,7 @@
             ]
           },
           "required_m3h": {
-            "description": "Débit à extraire en m³/h ; absent quand aucune règle n'en exige.",
+            "description": "Débit à extraire en m³/h ; absent quand aucune règle n'en exige, ou quand la sortie est\ncommune avec un WC contigu (comptée au WC).",
             "format": "double",
             "type": [
               "number",
@@ -193,7 +193,7 @@
         "type": "array"
       },
       "warnings": {
-        "description": "`rule_unverified` (règle appliquée non vérifiée), `rule_missing_for_country` ; ce que le\ncontrôle n'a pas pu lire : `ventilation_usage_undefined` (pièces sans usage),\n`ventilation_no_main_room`, `ventilation_no_kitchen`, `ventilation_open_bedroom` (séjour sans\nchambre : ouvert sur une chambre, il compterait pour deux pièces),\n`ventilation_rooms_without_lot`, `ventilation_no_dwelling` (toutes les pièces sont dans des\nlots d'un autre type), `ventilation_room_open` (pièce ouverte, non contrôlée) et\n`thermal_room_unclosed` (contrôlée avec son dernier contour).",
+        "description": "`rule_unverified` (règle appliquée non vérifiée), `rule_missing_for_country` ; ce que le\ncontrôle n'a pas pu lire : `ventilation_usage_undefined` (pièces sans usage),\n`ventilation_no_main_room`, `ventilation_no_kitchen`, `ventilation_open_bedroom` (séjour sans\nchambre : ouvert sur une chambre, il compterait pour deux pièces),\n`ventilation_no_shower` (salle d'eau sans baignoire ni douche posée, au débit plus bas),\n`ventilation_rooms_without_lot`, `ventilation_no_dwelling` (toutes les pièces sont dans des\nlots d'un autre type), `ventilation_room_open` (pièce ouverte, non contrôlée) et\n`thermal_room_unclosed` (contrôlée avec son dernier contour).",
         "items": {
           "$ref": "#/$defs/Warning"
         },
