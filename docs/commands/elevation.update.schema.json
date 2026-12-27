@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Modifie la profondeur, le nom ou l'échelle d'une élévation.",
+  "description": "Modifie la profondeur, le nom, l'échelle ou la pièce d'une élévation.",
   "errors": [
     "command_not_found",
     "doc_not_found",
@@ -27,6 +27,15 @@
       },
       "name": {
         "minLength": 1,
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "room_id": {
+        "description": "Élévation intérieure : pièce d'où le mur est regardé ; `null` : celle du milieu du mur.",
+        "format": "uuid",
         "type": [
           "string",
           "null"

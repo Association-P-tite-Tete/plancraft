@@ -360,6 +360,7 @@ pub fn routes(p: &Project) -> Vec<Route> {
 }
 
 /// Commandes liées : de chaque commande à l'appareil commandé, sous le plafond de la commande.
+/// Une commande de volet sur le même circuit que son volet est déjà desservie : rien de plus.
 fn controls(p: &Project, out: &mut Vec<Route>) {
     for link in crate::elec_link::live_links(p) {
         let served = p.electrical_panels.iter().find_map(|x| {
@@ -367,7 +368,7 @@ fn controls(p: &Project, out: &mut Vec<Route>) {
                 .circuits
                 .iter()
                 .find(|c| c.devices.contains(&link.target_id))?;
-            Some((x.id, c.id))
+            Some((x.id, c))
         });
         let (Some((panel, circuit)), Some((level, control)), Some((above, target))) = (
             served,
@@ -376,6 +377,9 @@ fn controls(p: &Project, out: &mut Vec<Route>) {
         ) else {
             continue;
         };
+        if control.kind == ElecKind::ShutterControl && circuit.devices.contains(&control.id) {
+            continue;
+        }
         let from = [
             control.point[0],
             control.point[1],
@@ -390,7 +394,7 @@ fn controls(p: &Project, out: &mut Vec<Route>) {
         out.push(route(
             RouteFamily::Control,
             panel,
-            Some(circuit),
+            Some(circuit.id),
             Some(control.id),
             under_ceiling(p, above, from, to, dir, 0.0),
         ));

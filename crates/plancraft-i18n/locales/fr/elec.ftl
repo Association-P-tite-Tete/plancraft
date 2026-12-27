@@ -7,7 +7,7 @@ elec-delete-summary = Supprime un appareil électrique.
 elec-restore-summary = Remet les appareils électriques d'un niveau tels qu'ils étaient (annulation).
 elec-list-summary = Liste les appareils électriques par pièce, avec type, hauteur et circuit.
 # Liaisons de commande (S08.2)
-elec-link-summary = Relie une commande (interrupteur, va-et-vient, permutateur, bouton-poussoir, variateur) aux points lumineux ou prises commandées qu'elle pilote ; des va-et-vient sur un même point forment un montage va-et-vient, des boutons-poussoirs un montage télérupteur.
+elec-link-summary = Relie une commande (interrupteur, va-et-vient, permutateur, bouton-poussoir, variateur) aux points lumineux ou prises commandées qu'elle pilote, ou une commande de volet aux sorties de câble de ses volets ; des va-et-vient sur un même point forment un montage va-et-vient, des boutons-poussoirs un montage télérupteur.
 elec-unlink-summary = Retire une liaison de commande.
 elec-link-restore-summary = Remet les liaisons de commande du projet telles qu'elles étaient (annulation).
 elec-assembly-simple = Commande simple
@@ -78,6 +78,8 @@ elec-check-finding-dedicated-circuit = Un appareil de { $name } doit être seul 
 elec-check-finding-cooking-circuits = Circuits de cuisson, { $name } : { $value }, minimum courant { $limit }.
 elec-check-finding-appliance-circuits = Circuits spécialisés pour les gros appareils, { $name } : { $value }, minimum courant { $limit }.
 elec-check-finding-kitchen-circuit = Prises de { $name } sur un circuit « Prises plan de travail » réservé à la cuisine : { $value }, minimum { $limit }.
+elec-check-finding-shutter-points = Circuit { $name } : { $value } volets comptés, à confirmer. Une commande non reliée compte pour un volet de plus. Avec l'outil Liaison, reliez chaque commande à la sortie de câble de son volet, et une commande générale à toutes les sorties.
+elec-check-finding-shutter-points-max = Circuit { $name } : { $value } volets comptés, à confirmer, maximum { $limit }. Une commande non reliée compte pour un volet de plus. Avec l'outil Liaison, reliez chaque commande à la sortie de câble de son volet, et une commande générale à toutes les sorties.
 elec-check-finding-points-per-circuit = Circuit { $name } : { $value } points, maximum { $limit }.
 elec-check-finding-section = Circuit { $name } : conducteurs de { $value } mm², minimum { $limit } mm² pour cet usage.
 elec-check-finding-breaker = Circuit { $name } : disjoncteur de { $value } A, maximum { $limit } A.
@@ -115,6 +117,7 @@ elec-diagram-circuit = C{ $number }
 elec-diagram-breaker = { $rating } A
 elec-diagram-section = { $section } mm²
 elec-diagram-points = { $points } pts
+elec-diagram-points-uncertain = à confirmer
 elec-diagram-points-max = { $points }/{ $max } pts
 
 # Cheminement (S08.7)

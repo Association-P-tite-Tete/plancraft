@@ -646,6 +646,7 @@ fn s06_3_elevations_et_migration() {
         azimuth: Some(180.0),
         wall_id: None,
         side: None,
+        room_id: None,
         depth: Some(1000.0),
         scale: 50,
     });
@@ -2975,4 +2976,24 @@ fn s15_13_terrasse_et_verriere_v80() {
     }
     let v79 = json!({"levels": []});
     assert_eq!(plancraft_model::v79_to_v80(v79.clone()).unwrap(), v79);
+}
+
+/// #514 : pièce d'une élévation intérieure (format v81), relue à l'identique ; un fichier v80 n'a
+/// rien à réécrire, et une élévation sans pièce n'écrit rien de plus.
+#[test]
+fn piece_d_une_elevation_v81() {
+    use plancraft_model::Elevation;
+    let old = json!({
+        "id": "01a24f84-4c00-7000-8000-000000000001", "name": "Mur nord", "kind": "interior",
+        "wall_id": "01a24f84-4c00-7000-8000-000000000002", "side": "left", "scale": 50,
+    });
+    let e: Elevation = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(e.room_id, None);
+    assert_eq!(serde_json::to_value(&e).unwrap(), old);
+    let mut new = old;
+    new["room_id"] = json!("01a24f84-4c00-7000-8000-000000000003");
+    let e: Elevation = serde_json::from_value(new.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&e).unwrap(), new);
+    let v80 = json!({"levels": []});
+    assert_eq!(plancraft_model::v80_to_v81(v80.clone()).unwrap(), v80);
 }

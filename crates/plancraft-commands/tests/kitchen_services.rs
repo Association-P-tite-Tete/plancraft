@@ -316,6 +316,43 @@ fn req05_creation_des_points() {
     assert_eq!(fixtures["fixtures"], json!([]), "{fixtures}");
 }
 
+/// Lave-vaisselle près d'un angle (#517) : son point d'eau est contre le mur de son dos, à sa place et
+/// à son orientation, dans les quatre sens ; en îlot, il n'est accroché à aucun mur.
+#[test]
+fn point_d_eau_dans_un_angle() {
+    // Centre, orientation, mur au dos ; appareil de 600 × 570 mm, un autre mur à 15 mm ou moins.
+    let cases = [
+        ([3185.0, 300.0], 90.0, Some(1)),
+        ([3185.0, 2215.0], 90.0, Some(1)),
+        ([300.0, 285.0], 0.0, Some(0)),
+        ([285.0, 285.0], 270.0, Some(3)),
+        ([300.0, 2215.0], 180.0, Some(2)),
+        ([1700.0, 350.0], 180.0, None),
+    ];
+    for (point, rotation, wall) in cases {
+        let mut t = T::new();
+        let l0 = t.l0.clone();
+        t.run(
+            "kitchen.appliance.place",
+            json!({"level_id": l0, "kind": "dishwasher", "point": point, "rotation_deg": rotation}),
+        );
+        let out = t.sync(json!({"create": true}));
+        assert_eq!(out["missing"], json!([]), "{out}");
+        let list = t.run("plumb.fixture.list", json!({}));
+        let f = &list["fixtures"][0];
+        let id = f["fixture_id"].as_str().unwrap();
+        let level = &t.ws.docs[&t.doc].project.levels[0];
+        let o = level.objects.iter().find(|o| o.id.to_string() == id);
+        let o = o.unwrap().clone();
+        assert_eq!((o.point, o.rotation_deg), (point, rotation), "{o:?}");
+        let on = o.wall.map(|a| a.wall_id.to_string());
+        assert_eq!(on, wall.map(|k: usize| t.walls[k].clone()), "{point:?}");
+        t.run("history.undo", json!({}));
+        t.run("history.redo", json!({}));
+        assert_eq!(t.run("plumb.fixture.list", json!({})), list);
+    }
+}
+
 /// REQ-06 : quatre prises au-dessus du plan de travail ; celles déjà posées comptent.
 #[test]
 fn req06_prises_de_plan() {
@@ -395,4 +432,96 @@ fn req08_conflits() {
         && c["obstacle_id"] == wt
         && c["cutout_id"].is_string()));
     assert!(!c.iter().any(|c| c["object_id"] == ok));
+}
+
+/// #514 : un mur qui borde deux pièces du même côté a une élévation par pièce meublée, chacune
+/// avec ses meubles seulement ; elle suit sa pièce quand le mur est coupé.
+#[test]
+fn elevation_par_piece_d_un_mur_commun() {
+    let mut t = T::new();
+    let l0 = t.l0.clone();
+    // Cloison à x = 2 000 : le milieu du mur du bas (x = 1 735) est dans la pièce de gauche.
+    let bottom = t.walls[0].clone();
+    t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": [[2000, -100], [2000, 2600]], "thickness": 100}),
+    );
+    let rooms = t.run("room.list", json!({"level_id": l0}));
+    assert_eq!(rooms["rooms"].as_array().unwrap().len(), 2, "{rooms}");
+    let right = t.on_wall(0, "base", 600.0, 2500.0);
+    // Une pièce qui ne borde pas ce côté du mur est refusée.
+    let e = t
+        .exec(
+            "elevation.create",
+            json!({"kind": "interior", "wall_id": bottom, "side": "right", "room_id": rooms["rooms"][0]["room_id"]}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+    let out = t.elevations();
+    let views = out["view_ids"].as_array().unwrap().clone();
+    assert_eq!(views.len(), 1, "{out}");
+    assert!(!t.lines_of(&views[0], &right).is_empty());
+    let left = t.on_wall(0, "base", 600.0, 600.0);
+    let out = t.elevations();
+    assert_eq!(out["view_ids"].as_array().unwrap().len(), 2, "{out}");
+    assert_eq!(out["created"].as_array().unwrap().len(), 1);
+    let other = out["created"][0].clone();
+    assert!(t.lines_of(&other, &right).is_empty());
+    assert!(!t.lines_of(&other, &left).is_empty());
+    assert!(t.lines_of(&views[0], &left).is_empty());
+    assert_eq!(values(&t.dims(&other), "module_widths"), vec![600.0]);
+    assert_eq!(t.elevations()["created"], json!([]));
+    // Mur coupé au droit de la cloison : chaque élévation garde sa pièce.
+    t.run("wall.split", json!({"wall_id": bottom, "at": 2100}));
+    assert!(!t.lines_of(&views[0], &right).is_empty());
+    assert!(!t.lines_of(&other, &left).is_empty());
+    assert_eq!(t.elevations()["created"], json!([]));
+}
+
+/// #514 : pièces réunies puis recoupées : l'élévation dit que sa pièce a disparu, et
+/// `kitchen.elevations` la répare au lieu d'en créer un doublon.
+#[test]
+fn elevation_dont_la_piece_a_disparu() {
+    let mut t = T::new();
+    let l0 = t.l0.clone();
+    let partition =
+        json!({"level_id": l0, "points": [[2000, -100], [2000, 2600]], "thickness": 100});
+    let wall = t.run("wall.create", partition.clone())["wall_ids"][0].clone();
+    let right = t.on_wall(0, "base", 600.0, 2500.0);
+    let view = t.elevations()["view_ids"][0].clone();
+    let note = |t: &mut T| {
+        let d = t.run("elevation.drawing", json!({"view_id": view}));
+        !d["drawing"]["texts"].as_array().unwrap().is_empty()
+    };
+    assert!(!note(&mut t));
+    t.run("wall.delete", json!({"wall_id": wall}));
+    // Une seule pièce devant le mur : rien à dire.
+    assert!(!note(&mut t));
+    t.run("wall.create", partition);
+    if t.lines_of(&view, &right).is_empty() {
+        assert!(note(&mut t));
+    }
+    let out = t.elevations();
+    assert_eq!(out["view_ids"], json!([view]), "{out}");
+    assert_eq!(out["created"], json!([]));
+    assert!(!note(&mut t));
+    assert!(!t.lines_of(&view, &right).is_empty());
+}
+
+/// #514 : un ancien historique n'a qu'un identifiant par mur ; la seconde élévation en reçoit un.
+#[test]
+fn ancien_historique_un_identifiant_par_mur() {
+    let mut t = T::new();
+    let l0 = t.l0.clone();
+    t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": [[2000, -100], [2000, 2600]], "thickness": 100}),
+    );
+    t.on_wall(0, "base", 600.0, 600.0);
+    t.on_wall(0, "base", 600.0, 2500.0);
+    let id = "01a24f84-4c00-7000-8000-00000000abcd";
+    let out = t.run("kitchen.elevations", json!({"level_id": l0, "ids": [id]}));
+    let views = out["view_ids"].as_array().unwrap();
+    assert_eq!(views.len(), 2, "{out}");
+    assert_eq!(views[0], id);
 }

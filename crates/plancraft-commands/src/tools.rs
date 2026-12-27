@@ -124,6 +124,10 @@ pub fn fills(gesture: Gesture, host: Option<&str>, schema: &Value) -> Result<Vec
                 let mut v = vec![id];
                 if let Some(f) = ["offset", "at", "side"].into_iter().find(|f| has(f)) {
                     v.push(f.to_owned());
+                    // Côté d'un mur qui peut border plusieurs pièces : aussi l'endroit visé.
+                    if f == "side" && has("wall_offset") {
+                        v.push("wall_offset".to_owned());
+                    }
                 }
                 v
             })
