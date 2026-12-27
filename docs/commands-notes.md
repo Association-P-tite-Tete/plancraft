@@ -3878,13 +3878,13 @@ refusé (`invalid_input`).
 
 ## dormer.create
 
-- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse"|"hip", position: [x, y], width_mm, height_mm, slope_deg?, placement?: "roof"|"hanging", bay?: {kind: "window"|"door", width_mm, height_mm, sill_mm?, opening_id?}, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse), `hip` capucine (deux versants et une croupe au-dessus de la façade, 45°, comptée dans les métrés de couverture) ; sortie `{dormer_id, opening_id?}` ; inverse : `roof.restore`
-- Erreurs : `doc_not_found`, `roof_not_found`, `dormer_out_of_plane` (emprise hors du pan ou toit qui ne rejoint pas le pan), `facade_wall_not_found` (aucun mur de façade sous la lucarne pendante), `bay_out_of_dormer` (baie plus large ou plus haute que la lucarne), `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
+- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse"|"hip", position: [x, y], width_mm, height_mm, slope_deg?, placement?: "roof"|"wall"|"hanging", bay?: {kind: "window"|"door", width_mm, height_mm, sill_mm?, opening_id?}, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse), `hip` capucine (deux versants et une croupe au-dessus de la façade, 45°, comptée dans les métrés de couverture) ; `placement: "wall"` ramène la façade sur la face extérieure du mur de façade, sans couper l'égout tant qu'aucune baie du mur ne monte dans la lucarne ; sortie `{dormer_id, opening_id?}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `roof_not_found`, `dormer_out_of_plane` (emprise hors du pan ou toit qui ne rejoint pas le pan), `facade_wall_not_found` (aucun mur de façade sous la lucarne pendante ou à l'aplomb du mur), `bay_out_of_dormer` (baie plus large ou plus haute que la lucarne), `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
 - Story : S15.1
 
 ## dormer.update
 
-- En bref : entrée `{doc, dormer_id, plane_id?, kind?, position?, width_mm?, height_mm?, slope_deg?, placement?}` ; `placement: "roof"` retire du mur la baie d'une lucarne pendante ; sortie `{dormer_id}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, dormer_id, plane_id?, kind?, position?, width_mm?, height_mm?, slope_deg?, placement?}` ; `placement` prend les mêmes valeurs qu'à la création ; `placement: "roof"` ou `"wall"` retire du mur la baie d'une lucarne pendante ; `slope_deg: null` rend la pente d'office du type, et changer `kind` sans donner `slope_deg` la rend aussi (`slope_reset: true` si une pente réglée est ainsi effacée) ; sortie `{dormer_id, slope_reset?}` ; inverse : `roof.restore`
 - Erreurs : `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `facade_wall_not_found`, `bay_out_of_dormer`, `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
 - Story : S15.1
 
@@ -3959,9 +3959,18 @@ Fenêtres posées dans la pente d'un pan, qu'elles percent (S15.1).
 - Erreurs : `doc_not_found`, `opening_not_found`
 - Story : S15.1
 
+# Domaine roof_opening : Lucarnes et fenêtres de toit
+
+## roof_opening.types
+
+- En bref : entrée `{}` ; sortie `{dormers: [{kind, name_key, icon, width_mm, height_mm}], placements: [{placement, name_key, icon, action_key?}], windows: [{operation, name_key, icon, width_mm, height_mm}]}` ; `name_key` = clé de traduction, `icon` = dessin du manifeste des icônes, dimensions de départ en mm ; `placement` : `roof` (sur le toit), `wall` (à l'aplomb du mur) ou `hanging` (pendante) ; `action_key` : nom de l'action qui amène une lucarne posée à cette position, qui ne se garde pas (`wall`)
+- Les outils Lucarne et Fenêtre de toit lisent cette liste : un type ajouté ici apparaît dans l'interface
+- Erreurs : aucune
+- Story : S15.10
+
 ## roof.pick
 
-- En bref : entrée `{doc, level_id?, point: [x, y]}` ; sortie `{roof_id?, plane_index?}` : toiture et pan sous le point vu de dessus, débords compris (la dernière toiture posée l'emporte) ; sans `level_id`, la toiture la plus haute de tout le projet (S24.23) ; rien hors des toitures
+- En bref : entrée `{doc, level_id?, point: [x, y]}` ; sortie `{roof_id?, plane_index?, opening_id?}` : toiture, pan, et lucarne ou fenêtre de toit s'il y en a une, sous le point vu de dessus, débords compris (la dernière toiture posée l'emporte) ; sans `level_id`, la toiture la plus haute de tout le projet (S24.23) ; rien hors des toitures
 - L'application de bureau s'en sert pour sélectionner une toiture d'un clic en vue plan, quand le clic ne touche qu'une pièce ou rien (murs et objets gardent la priorité)
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S15.5

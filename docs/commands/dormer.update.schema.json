@@ -41,17 +41,22 @@
           }
         ]
       },
-      "DormerPlacement": {
-        "description": "Pose d'une lucarne (S15.6).",
+      "PlacementChoice": {
+        "description": "Position demandée pour une lucarne (S15.10/REQ-04).",
         "oneOf": [
           {
             "const": "roof",
-            "description": "Posée sur le pan, à sa position.",
+            "description": "Sur le toit, à la position donnée.",
+            "type": "string"
+          },
+          {
+            "const": "wall",
+            "description": "À l'aplomb du mur : façade au nu extérieur du mur qui porte le pan, au-dessus de l'égout.",
             "type": "string"
           },
           {
             "const": "hanging",
-            "description": "Pendante : façade au nu extérieur du mur de façade, qui monte jusqu'à elle.",
+            "description": "Pendante : la façade prolonge le mur, l'égout est interrompu.",
             "type": "string"
           }
         ]
@@ -71,6 +76,7 @@
         "x-plancraft-mode": "simple"
       },
       "height_mm": {
+        "exclusiveMinimum": 0,
         "format": "double",
         "type": [
           "number",
@@ -92,7 +98,7 @@
       "placement": {
         "anyOf": [
           {
-            "$ref": "#/$defs/DormerPlacement"
+            "$ref": "#/$defs/PlacementChoice"
           },
           {
             "type": "null"
@@ -124,7 +130,10 @@
         "x-plancraft-mode": "simple"
       },
       "slope_deg": {
+        "description": "Pente du toit de la lucarne, en degrés ; `null` ou vide : pente d'office de son type. Absente :\ngardée, ou d'office si `kind` change.",
+        "exclusiveMinimum": 0,
         "format": "double",
+        "maximum": 75,
         "type": [
           "number",
           "null"
@@ -132,6 +141,7 @@
         "x-plancraft-mode": "simple"
       },
       "width_mm": {
+        "exclusiveMinimum": 0,
         "format": "double",
         "type": [
           "number",
@@ -163,6 +173,10 @@
           "string",
           "null"
         ]
+      },
+      "slope_reset": {
+        "description": "Vrai si la pente réglée à la main a été remise d'office, le type ayant changé.",
+        "type": "boolean"
       }
     },
     "required": [

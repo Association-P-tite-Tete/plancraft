@@ -1001,6 +1001,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::pipe::register(reg)?;
     crate::kitchen::register(reg)?;
     crate::roof::register(reg)?;
+    crate::roof_opening::register(reg)?;
     crate::framing::register(reg)?;
     crate::imported::register_commands(reg)?;
     crate::mode::register(reg)?;

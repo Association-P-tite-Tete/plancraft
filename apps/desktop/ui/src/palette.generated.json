@@ -904,7 +904,7 @@
           "command": "roof_window.place",
           "help": "L'outil Toit couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
           "help_id": "guide.roof",
-          "icon": "window",
+          "icon": "roof-window",
           "id": "roof-window",
           "level": "simple",
           "rank": 20
@@ -914,7 +914,7 @@
           "command": "dormer.create",
           "help": "L'outil Toit couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
           "help_id": "guide.roof",
-          "icon": "door",
+          "icon": "dormer",
           "id": "dormer",
           "level": "simple",
           "rank": 30
@@ -1483,7 +1483,7 @@
           "command": "roof_window.place",
           "help": "L'outil Toit couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
           "help_id": "guide.roof",
-          "icon": "window",
+          "icon": "roof-window",
           "id": "roof-window",
           "level": "simple",
           "rank": 20
@@ -1493,7 +1493,7 @@
           "command": "dormer.create",
           "help": "L'outil Toit couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
           "help_id": "guide.roof",
-          "icon": "door",
+          "icon": "dormer",
           "id": "dormer",
           "level": "simple",
           "rank": 30

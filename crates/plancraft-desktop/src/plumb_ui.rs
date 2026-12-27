@@ -330,7 +330,7 @@ impl crate::Desktop {
             Some(v) => match v.as_f64() {
                 Some(v) => Some(v),
                 None => {
-                    let refused = self.refused(&field, &v, commandbar::is_length(&field));
+                    let refused = self.refused("", &field, &v, commandbar::is_length(&field));
                     return Err(refused.unwrap_or_else(|| {
                         self.ui_error(
                             "invalid_input",

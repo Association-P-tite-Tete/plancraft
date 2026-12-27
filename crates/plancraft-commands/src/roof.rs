@@ -1437,23 +1437,50 @@ pub struct DormerCreateInput {
     /// Milieu du pied de la façade, en plan `[x, y]`.
     pub position: [f64; 2],
     /// Largeur de la façade, en mm.
+    #[schemars(extend("exclusiveMinimum" = 0))]
     pub width_mm: f64,
     /// Hauteur de la façade au-dessus du pan, en mm.
+    #[schemars(extend("exclusiveMinimum" = 0))]
     pub height_mm: f64,
     /// Pente du toit de la lucarne, en degrés ; par défaut 45 (jacobine, capucine), un tiers
     /// du pan (rampante, 5 au moins) ou 15 (chien-assis).
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0, "maximum" = 75))]
     pub slope_deg: Option<f64>,
-    /// `roof` (défaut) : façade posée sur le pan, à `position`. `hanging` : lucarne pendante, sa
+    /// `roof` (défaut) : façade posée sur le pan, à `position`. `wall` : façade ramenée à
+    /// l'aplomb de la face extérieure du mur, en face de `position`. `hanging` : lucarne pendante, sa
     /// façade se met au nu extérieur du mur de façade, qui monte jusqu'à elle.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub placement: Option<DormerPlacement>,
+    pub placement: Option<PlacementChoice>,
     /// Baie d'une lucarne pendante, créée dans le mur, au milieu de la lucarne.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bay: Option<BayInput>,
     /// Identifiant imposé (rejeu) ; par défaut un nouveau.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dormer_id: Option<ProjectId>,
+}
+
+/// Position demandée pour une lucarne (S15.10/REQ-04).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PlacementChoice {
+    /// Sur le toit, à la position donnée.
+    #[default]
+    Roof,
+    /// À l'aplomb du mur : façade au nu extérieur du mur qui porte le pan, au-dessus de l'égout.
+    Wall,
+    /// Pendante : la façade prolonge le mur, l'égout est interrompu.
+    Hanging,
+}
+
+impl PlacementChoice {
+    /// Pose enregistrée : l'aplomb du mur est une position sur le toit comme une autre.
+    fn stored(self) -> DormerPlacement {
+        match self {
+            Self::Roof | Self::Wall => DormerPlacement::Roof,
+            Self::Hanging => DormerPlacement::Hanging,
+        }
+    }
 }
 
 /// Nature de la baie d'une lucarne pendante.
@@ -1494,6 +1521,9 @@ pub struct DormerOutput {
     /// Baie créée dans le mur avec une lucarne pendante.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub opening_id: Option<ProjectId>,
+    /// Vrai si la pente réglée à la main a été remise d'office, le type ayant changé.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub slope_reset: bool,
 }
 
 pub struct DormerCreate;
@@ -1558,7 +1588,8 @@ struct Facade {
     at: f64,
 }
 
-/// Ramène la lucarne pendante `d` au nu de son mur de façade (S15.6/REQ-01, REQ-09).
+/// Ramène la lucarne `d`, pendante ou à l'aplomb du mur, au nu de son mur de façade (S15.6/REQ-01,
+/// REQ-09 ; S15.10/REQ-04).
 fn hang(p: &Project, li: usize, ri: usize, d: &mut Dormer) -> Result<Facade, CommandError> {
     let level = &p.levels[li];
     let g = geometry(p, level, &level.roofs[ri])?;
@@ -1674,7 +1705,8 @@ impl Mutation<Workspace> for DormerCreate {
     ) -> Result<Done<DormerOutput>, CommandError> {
         check_size(Self::NAME, input.width_mm, input.height_mm)?;
         check_slope(input.slope_deg, "/slope_deg")?;
-        let placement = input.placement.unwrap_or_default();
+        let choice = input.placement.unwrap_or_default();
+        let placement = choice.stored();
         if input.bay.is_some() && placement != DormerPlacement::Hanging {
             return Err(invalid(Self::NAME, "/bay"));
         }
@@ -1708,6 +1740,9 @@ impl Mutation<Workspace> for DormerCreate {
             placement,
             opening_id: fresh_bay,
         };
+        if choice == PlacementChoice::Wall {
+            hang(p, li, ri, &mut d)?;
+        }
         let facade = match placement {
             DormerPlacement::Hanging => Some(hang(p, li, ri, &mut d)?),
             DormerPlacement::Roof => None,
@@ -1723,6 +1758,7 @@ impl Mutation<Workspace> for DormerCreate {
             output: DormerOutput {
                 dormer_id: id,
                 opening_id: fresh_bay,
+                slope_reset: false,
             },
             inverse,
         })
@@ -1751,15 +1787,24 @@ pub struct DormerUpdateInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub position: Option<[f64; 2]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
     pub width_mm: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
     pub height_mm: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub slope_deg: Option<f64>,
+    /// Pente du toit de la lucarne, en degrés ; `null` ou vide : pente d'office de son type. Absente :
+    /// gardée, ou d'office si `kind` change.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::template::present"
+    )]
+    #[schemars(with = "Option<f64>", extend("exclusiveMinimum" = 0, "maximum" = 75))]
+    pub slope_deg: Option<Option<f64>>,
     /// `hanging` : la rend pendante. `roof` : la pose sur le pan ; la baie créée avec elle est
     /// retirée du mur.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub placement: Option<DormerPlacement>,
+    pub placement: Option<PlacementChoice>,
 }
 
 pub struct DormerUpdate;
@@ -1788,19 +1833,32 @@ impl Mutation<Workspace> for DormerUpdate {
         input: DormerUpdateInput,
         ws: &mut Workspace,
     ) -> Result<Done<DormerOutput>, CommandError> {
-        check_slope(input.slope_deg, "/slope_deg")?;
+        check_slope(input.slope_deg.flatten(), "/slope_deg")?;
+        // Un historique d'avant cette règle gardait la pente : son rejeu aussi.
+        let replaying = ws.replaying();
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let (li, ri, di) =
             find_dormer(p, input.dormer_id).ok_or_else(|| dormer_not_found(input.dormer_id))?;
         let mut d = p.levels[li].roofs[ri].dormers[di].clone();
         d.plane = input.plane_id.unwrap_or(d.plane);
+        let turned = input.kind.is_some_and(|k| k != d.kind);
         d.kind = input.kind.unwrap_or(d.kind);
         d.position = input.position.unwrap_or(d.position);
         d.width = input.width_mm.unwrap_or(d.width);
         d.height = input.height_mm.unwrap_or(d.height);
-        d.slope_deg = input.slope_deg.or(d.slope_deg);
+        // La pente réglée valait pour l'ancien type : un autre repart de la sienne.
+        let slope_reset =
+            turned && !replaying && input.slope_deg.is_none() && d.slope_deg.is_some();
+        d.slope_deg = match input.slope_deg {
+            Some(slope) => slope,
+            None if slope_reset => None,
+            None => d.slope_deg,
+        };
         check_size(Self::NAME, d.width, d.height)?;
-        d.placement = input.placement.unwrap_or(d.placement);
+        d.placement = input.placement.map_or(d.placement, PlacementChoice::stored);
+        if input.placement == Some(PlacementChoice::Wall) {
+            hang(p, li, ri, &mut d)?;
+        }
         let bay = d.opening_id.and_then(|id| crate::opening::find(p, id));
         let bay = bay.filter(|(bl, _, _)| *bl == li);
         let inverse = if d.placement == DormerPlacement::Roof {
@@ -1836,9 +1894,18 @@ impl Mutation<Workspace> for DormerUpdate {
             output: DormerOutput {
                 dormer_id: input.dormer_id,
                 opening_id: None,
+                slope_reset,
             },
             inverse,
         })
+    }
+
+    fn recorded_input(&self, input: &Value, output: &DormerOutput) -> Value {
+        let mut v = input.clone();
+        if output.slope_reset {
+            v["slope_deg"] = Value::Null;
+        }
+        v
     }
 }
 
@@ -1893,8 +1960,10 @@ pub struct WindowPlaceInput {
     /// Centre de la fenêtre, en plan `[x, y]`.
     pub position: [f64; 2],
     /// Largeur le long de l'égout, en mm.
+    #[schemars(extend("exclusiveMinimum" = 0))]
     pub width_mm: f64,
     /// Hauteur dans la pente, en mm.
+    #[schemars(extend("exclusiveMinimum" = 0))]
     pub height_mm: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     /// `fixed` (défaut), `pivot` (à rotation) ou `top_hung` (à projection).
@@ -2068,9 +2137,11 @@ pub struct WindowUpdateInput {
     pub position: Option<[f64; 2]>,
     /// Largeur le long de l'égout, en mm.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
     pub width_mm: Option<f64>,
     /// Hauteur dans la pente, en mm.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
     pub height_mm: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     /// `fixed` (défaut), `pivot` (à rotation) ou `top_hung` (à projection).
@@ -2211,6 +2282,9 @@ pub struct PickOutput {
     /// Numéro du côté qui porte le pan sous le point.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub plane_index: Option<u32>,
+    /// Lucarne ou fenêtre de toit sous le point.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opening_id: Option<ProjectId>,
 }
 
 pub struct RoofPick;
@@ -2247,7 +2321,14 @@ impl Query<Workspace> for RoofPick {
                 .max_by(|a, b| a.0.total_cmp(&b.0))
                 .map(|(_, roof, pan)| (roof, pan)),
         };
+        let opening = hit.and_then(|(roof, _)| {
+            let level = (p.levels.iter()).find(|l| l.roofs.iter().any(|r| r.id == roof))?;
+            let roofs = plancraft_geom::roof::level_roofs(p, level);
+            let g = roofs.iter().find(|g| g.roof_id == roof)?;
+            crate::roof_opening::at(g, input.point)
+        });
         Ok(PickOutput {
+            opening_id: opening,
             roof_id: hit.map(|h| h.0),
             plane_index: hit.map(|h| h.1 as u32),
         })
@@ -2468,4 +2549,51 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_query(RoofList)?;
     reg.register_query(RoofPick)?;
     reg.register_query(RoofHandles)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    /// Une opération enregistrée avant la remise d'office de la pente la gardait : rejouée, elle la
+    /// garde toujours.
+    #[test]
+    fn rejeu_d_un_ancien_changement_de_type() {
+        let reg = crate::registry();
+        let env = std::sync::Arc::new(crate::SystemEnv::with_data_dir(std::env::temp_dir()));
+        let mut ws = Workspace::new(env);
+        let run = |ws: &mut Workspace, name: &str, input: Value| {
+            let out = reg.execute(name, input, ws);
+            out.unwrap_or_else(|e| panic!("{name} : {e:?}")).output
+        };
+        let doc = run(&mut ws, "project.new", json!({ "name": "Toit" }))["doc"].clone();
+        let level = ws.doc(doc.as_str().unwrap()).unwrap().project.levels[0].id;
+        run(
+            &mut ws,
+            "wall.create",
+            json!({ "doc": doc, "level_id": level, "points": [[0, 0], [9000, 0], [9000, 9000], [0, 9000]], "closed": true, "thickness": 200, "height": 2500 }),
+        );
+        let roof = run(
+            &mut ws,
+            "roof.generate",
+            json!({ "doc": doc, "level_id": level, "shape": "gable", "pitch_deg": 45, "ridge_direction_deg": 0 }),
+        )["roof_id"]
+            .clone();
+        let pick = json!({ "doc": doc, "point": [4500, 1200] });
+        let plane = run(&mut ws, "roof.pick", pick)["plane_index"].clone();
+        let dormer = run(
+            &mut ws,
+            "dormer.create",
+            json!({ "doc": doc, "roof_id": roof, "plane_id": plane, "kind": "hip", "position": [4500, 1200], "width_mm": 1200, "height_mm": 900, "slope_deg": 40 }),
+        )["dormer_id"]
+            .clone();
+        let input = json!({ "doc": doc, "dormer_id": dormer, "kind": "gable" });
+        let old: DormerUpdateInput = serde_json::from_value(input).unwrap();
+        let done = ws.as_replay(|ws| DormerUpdate.run(old, ws)).unwrap();
+        assert!(!done.output.slope_reset);
+        let p = &ws.doc(doc.as_str().unwrap()).unwrap().project;
+        assert_eq!(p.levels[0].roofs[0].dormers[0].slope_deg, Some(40.0));
+    }
 }

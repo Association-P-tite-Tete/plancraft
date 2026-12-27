@@ -12,6 +12,12 @@
   let { form, selected = 0, phases = null, t, run } = $props();
   let look = $derived(form?.phase ? phases?.states?.find((s) => s.state === form.phase) : null);
 
+  // Nom propre à la commande, là où le nom commun dirait autre chose (comme la barre de commande).
+  const fieldName = (f) => {
+    const common = label(t, `inspector-field-${f.name}`, f.description || f.name);
+    return label(t, `inspector-field-${String(form.command).replaceAll(".", "-")}-${f.name}`, common);
+  };
+
   /** Enregistre `value`, puis remet dans la saisie `el` la valeur du projet : après un refus, celle
    *  d'avant. Une nouvelle saisie commencée entre-temps reste. */
   async function save(el, field, value, reset) {
@@ -67,7 +73,7 @@
   <form data-command={form.command} onsubmit={(e) => e.preventDefault()}>
     {#each form.fields as field (field.name)}
       <label class="field" data-field={field.name} title={field.description}>
-        <span class="name">{label(t, `inspector-field-${field.name}`, field.description || field.name)}</span>
+        <span class="name">{fieldName(field)}</span>
         {#if field.kind === "number" || field.kind === "integer"}
           <input
             type="number"

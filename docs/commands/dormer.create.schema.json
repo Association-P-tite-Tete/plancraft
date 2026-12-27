@@ -101,17 +101,22 @@
           }
         ]
       },
-      "DormerPlacement": {
-        "description": "Pose d'une lucarne (S15.6).",
+      "PlacementChoice": {
+        "description": "Position demandée pour une lucarne (S15.10/REQ-04).",
         "oneOf": [
           {
             "const": "roof",
-            "description": "Posée sur le pan, à sa position.",
+            "description": "Sur le toit, à la position donnée.",
+            "type": "string"
+          },
+          {
+            "const": "wall",
+            "description": "À l'aplomb du mur : façade au nu extérieur du mur qui porte le pan, au-dessus de l'égout.",
             "type": "string"
           },
           {
             "const": "hanging",
-            "description": "Pendante : façade au nu extérieur du mur de façade, qui monte jusqu'à elle.",
+            "description": "Pendante : la façade prolonge le mur, l'égout est interrompu.",
             "type": "string"
           }
         ]
@@ -148,6 +153,7 @@
       },
       "height_mm": {
         "description": "Hauteur de la façade au-dessus du pan, en mm.",
+        "exclusiveMinimum": 0,
         "format": "double",
         "type": "number",
         "x-plancraft-mode": "simple"
@@ -160,13 +166,13 @@
       "placement": {
         "anyOf": [
           {
-            "$ref": "#/$defs/DormerPlacement"
+            "$ref": "#/$defs/PlacementChoice"
           },
           {
             "type": "null"
           }
         ],
-        "description": "`roof` (défaut) : façade posée sur le pan, à `position`. `hanging` : lucarne pendante, sa\nfaçade se met au nu extérieur du mur de façade, qui monte jusqu'à elle.",
+        "description": "`roof` (défaut) : façade posée sur le pan, à `position`. `wall` : façade ramenée à\nl'aplomb de la face extérieure du mur, en face de `position`. `hanging` : lucarne pendante, sa\nfaçade se met au nu extérieur du mur de façade, qui monte jusqu'à elle.",
         "x-plancraft-mode": "simple"
       },
       "plane_id": {
@@ -194,7 +200,9 @@
       },
       "slope_deg": {
         "description": "Pente du toit de la lucarne, en degrés ; par défaut 45 (jacobine, capucine), un tiers\ndu pan (rampante, 5 au moins) ou 15 (chien-assis).",
+        "exclusiveMinimum": 0,
         "format": "double",
+        "maximum": 75,
         "type": [
           "number",
           "null"
@@ -203,6 +211,7 @@
       },
       "width_mm": {
         "description": "Largeur de la façade, en mm.",
+        "exclusiveMinimum": 0,
         "format": "double",
         "type": "number",
         "x-plancraft-mode": "simple"
@@ -236,6 +245,10 @@
           "string",
           "null"
         ]
+      },
+      "slope_reset": {
+        "description": "Vrai si la pente réglée à la main a été remise d'office, le type ayant changé.",
+        "type": "boolean"
       }
     },
     "required": [

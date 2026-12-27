@@ -39,7 +39,7 @@ pub struct Node {
     pub trade: Option<Trade>,
     /// Nombre d'objets sous cette ligne, elle-même non comprise.
     pub count: usize,
-    /// Objet que la ligne désigne (`selection.set`) ; le toit pour une lucarne.
+    /// Objet que la ligne désigne (`selection.set`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub object_id: Option<ProjectId>,
     /// Complément court : circuit d'un appareil, taille d'une ouverture.
@@ -354,7 +354,7 @@ fn entries(
                 label,
                 trade: Some(Trade::Structure),
                 count: 0,
-                object_id: Some(r.id),
+                object_id: Some(id),
                 detail: Some(size(w, h)),
                 visible: None,
                 children: Vec::new(),

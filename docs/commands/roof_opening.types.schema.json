@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les types de lucarnes et de fenêtres de toit posables, avec leurs dimensions de départ.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "title": "TypesInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "DormerKind": {
+        "description": "Forme d'une lucarne (S15.1).",
+        "oneOf": [
+          {
+            "const": "gable",
+            "description": "Jacobine : toit à deux pans, faîtage perpendiculaire à l'égout, pignon en façade.",
+            "type": "string"
+          },
+          {
+            "const": "shed",
+            "description": "Rampante : toit à un pan dans le sens du pan, moins pentu.",
+            "type": "string"
+          },
+          {
+            "const": "reverse",
+            "description": "Chien-assis : toit à un pan en pente inverse de celle du toit.",
+            "type": "string"
+          },
+          {
+            "const": "hip",
+            "description": "Capucine : toit à trois pans, une croupe au-dessus de la façade (S15.7).",
+            "type": "string"
+          }
+        ]
+      },
+      "DormerPlacementType": {
+        "description": "Position proposée pour une lucarne.",
+        "properties": {
+          "action_key": {
+            "description": "Clé du nom de l'action qui la donne à une lucarne posée. Présente pour une position qui ne\nse garde pas : la lucarne y est amenée une fois, puis reste posée sur le toit.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": "string"
+          },
+          "name_key": {
+            "type": "string"
+          },
+          "placement": {
+            "$ref": "#/$defs/PlacementChoice"
+          }
+        },
+        "required": [
+          "placement",
+          "name_key",
+          "icon"
+        ],
+        "type": "object"
+      },
+      "DormerType": {
+        "description": "Forme de lucarne posable.",
+        "properties": {
+          "height_mm": {
+            "format": "double",
+            "type": "number"
+          },
+          "icon": {
+            "description": "Dessin du manifeste des icônes.",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/DormerKind",
+            "description": "`kind` de `dormer.create`."
+          },
+          "name_key": {
+            "description": "Clé de traduction du nom.",
+            "type": "string"
+          },
+          "width_mm": {
+            "description": "Dimensions de départ, en mm, modifiables avant et après la pose.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "name_key",
+          "icon",
+          "width_mm",
+          "height_mm"
+        ],
+        "type": "object"
+      },
+      "PlacementChoice": {
+        "description": "Position demandée pour une lucarne (S15.10/REQ-04).",
+        "oneOf": [
+          {
+            "const": "roof",
+            "description": "Sur le toit, à la position donnée.",
+            "type": "string"
+          },
+          {
+            "const": "wall",
+            "description": "À l'aplomb du mur : façade au nu extérieur du mur qui porte le pan, au-dessus de l'égout.",
+            "type": "string"
+          },
+          {
+            "const": "hanging",
+            "description": "Pendante : la façade prolonge le mur, l'égout est interrompu.",
+            "type": "string"
+          }
+        ]
+      },
+      "RoofWindowOperation": {
+        "description": "Ouverture d'une fenêtre de toit (S15.8).",
+        "oneOf": [
+          {
+            "const": "fixed",
+            "description": "Fixe : ne s'ouvre pas.",
+            "type": "string"
+          },
+          {
+            "const": "pivot",
+            "description": "À rotation : l'ouvrant tourne autour de son axe à mi-hauteur.",
+            "type": "string"
+          },
+          {
+            "const": "top_hung",
+            "description": "À projection : l'ouvrant tourne autour de son bord haut.",
+            "type": "string"
+          }
+        ]
+      },
+      "WindowType": {
+        "description": "Fenêtre de toit posable.",
+        "properties": {
+          "height_mm": {
+            "format": "double",
+            "type": "number"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "name_key": {
+            "type": "string"
+          },
+          "operation": {
+            "$ref": "#/$defs/RoofWindowOperation",
+            "description": "`operation` de `roof_window.place`."
+          },
+          "width_mm": {
+            "description": "Dimensions de départ, en mm, modifiables avant et après la pose.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "operation",
+          "name_key",
+          "icon",
+          "width_mm",
+          "height_mm"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "dormers": {
+        "description": "Formes de lucarne, les plus courantes d'abord.",
+        "items": {
+          "$ref": "#/$defs/DormerType"
+        },
+        "type": "array"
+      },
+      "placements": {
+        "items": {
+          "$ref": "#/$defs/DormerPlacementType"
+        },
+        "type": "array"
+      },
+      "windows": {
+        "items": {
+          "$ref": "#/$defs/WindowType"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "dormers",
+      "placements",
+      "windows"
+    ],
+    "title": "TypesOutput",
+    "type": "object"
+  },
+  "title": "roof_opening.types"
+}

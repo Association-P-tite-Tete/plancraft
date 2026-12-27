@@ -321,6 +321,7 @@
     "roof.plane.update",
     "roof.restore",
     "roof.update",
+    "roof_opening.types",
     "roof_window.delete",
     "roof_window.place",
     "roof_window.update",

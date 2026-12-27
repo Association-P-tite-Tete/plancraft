@@ -64,7 +64,7 @@ pub struct ObjectRef {
     pub full: Value,
 }
 
-fn bbox_of<'a>(points: impl IntoIterator<Item = &'a [f64; 2]>, pad: f64) -> BBox {
+pub(crate) fn bbox_of<'a>(points: impl IntoIterator<Item = &'a [f64; 2]>, pad: f64) -> BBox {
     let mut b = [
         f64::INFINITY,
         f64::INFINITY,
@@ -99,7 +99,7 @@ fn without(v: Value, keys: &[&str]) -> Value {
     }
 }
 
-fn props(v: &Value, keys: &[&str]) -> Map<String, Value> {
+pub(crate) fn props(v: &Value, keys: &[&str]) -> Map<String, Value> {
     keys.iter()
         .filter_map(|k| v.get(*k).map(|x| ((*k).to_owned(), x.clone())))
         .collect()
@@ -424,7 +424,8 @@ fn room_area(r: &plancraft_model::Room) -> f64 {
     }
 }
 
-/// Objet d'identifiant `id`, où qu'il soit : élément d'un niveau, ou repère de désordre
+/// Objet d'identifiant `id`, où qu'il soit : élément d'un niveau, lucarne ou fenêtre de toit
+/// (S15.10/REQ-08), que [`level_objects`] décrit avec leur toiture, repère de désordre
 /// (S24.19/REQ-10), cote ou repère d'altitude posés en plan, qui ne sont pas des éléments du
 /// bâtiment et ne figurent pas dans [`level_objects`].
 pub fn find_object(p: &Project, id: ProjectId) -> Option<ObjectRef> {
@@ -432,6 +433,7 @@ pub fn find_object(p: &Project, id: ProjectId) -> Option<ObjectRef> {
         .iter()
         .flat_map(|l| level_objects(p, l))
         .find(|o| o.id == id)
+        .or_else(|| crate::roof_opening::object(p, id))
         .or_else(|| p.defects.iter().find(|d| d.id == id).map(defect_object))
         .or_else(|| dimension_object(p, id))
 }

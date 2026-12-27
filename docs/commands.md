@@ -113,6 +113,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Rendus haute définition (`render.*`) | [`render.image`](#renderimage), [`render.panorama`](#renderpanorama) |
 | Revision_table (`revision_table.*`) | [`revision_table.place`](#revision_tableplace) |
 | Toitures (`roof.*`) | [`roof.delete`](#roofdelete), [`roof.edge.set`](#roofedgeset), [`roof.generate`](#roofgenerate), [`roof.handles`](#roofhandles), [`roof.list`](#rooflist), [`roof.pick`](#roofpick), [`roof.plane.update`](#roofplaneupdate), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
+| Lucarnes et fenêtres de toit (`roof_opening.*`) | [`roof_opening.types`](#roof_openingtypes) |
 | Fenêtres de toit (`roof_window.*`) | [`roof_window.delete`](#roof_windowdelete), [`roof_window.place`](#roof_windowplace), [`roof_window.update`](#roof_windowupdate) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.set_heated`](#roomset_heated), [`room.update`](#roomupdate) |
 | Étiquettes de pièces (`room_label.*`) | [`room_label.list`](#room_labellist), [`room_label.move`](#room_labelmove), [`room_label.restore`](#room_labelrestore), [`room_label.style`](#room_labelstyle) |
@@ -2644,8 +2645,8 @@ refusé (`invalid_input`).
 
 **write** : Crée une lucarne (jacobine, capucine, rampante ou chien-assis) qui perce un pan de toiture.
 
-- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse"|"hip", position: [x, y], width_mm, height_mm, slope_deg?, placement?: "roof"|"hanging", bay?: {kind: "window"|"door", width_mm, height_mm, sill_mm?, opening_id?}, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse), `hip` capucine (deux versants et une croupe au-dessus de la façade, 45°, comptée dans les métrés de couverture) ; sortie `{dormer_id, opening_id?}` ; inverse : `roof.restore`
-- Erreurs : `doc_not_found`, `roof_not_found`, `dormer_out_of_plane` (emprise hors du pan ou toit qui ne rejoint pas le pan), `facade_wall_not_found` (aucun mur de façade sous la lucarne pendante), `bay_out_of_dormer` (baie plus large ou plus haute que la lucarne), `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
+- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse"|"hip", position: [x, y], width_mm, height_mm, slope_deg?, placement?: "roof"|"wall"|"hanging", bay?: {kind: "window"|"door", width_mm, height_mm, sill_mm?, opening_id?}, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse), `hip` capucine (deux versants et une croupe au-dessus de la façade, 45°, comptée dans les métrés de couverture) ; `placement: "wall"` ramène la façade sur la face extérieure du mur de façade, sans couper l'égout tant qu'aucune baie du mur ne monte dans la lucarne ; sortie `{dormer_id, opening_id?}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `roof_not_found`, `dormer_out_of_plane` (emprise hors du pan ou toit qui ne rejoint pas le pan), `facade_wall_not_found` (aucun mur de façade sous la lucarne pendante ou à l'aplomb du mur), `bay_out_of_dormer` (baie plus large ou plus haute que la lucarne), `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
 - Story : S15.1
 
 Entrée :
@@ -2657,11 +2658,11 @@ Entrée :
 | `dormer_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
 | `height_mm` | nombre | oui | Hauteur de la façade au-dessus du pan, en mm. |
 | `kind` | `gable`, `shed`, `reverse`, `hip` | oui | `gable` (jacobine), `shed` (rampante), `reverse` (chien-assis) ou `hip` (capucine). |
-| `placement` | `roof`, `hanging` ou `null` | non | `roof` (défaut) : façade posée sur le pan, à `position`. `hanging` : lucarne pendante, sa façade se met au nu extérieur du mur de façade, qui monte jusqu'à elle. |
+| `placement` | `roof`, `wall`, `hanging` ou `null` | non | `roof` (défaut) : façade posée sur le pan, à `position`. `wall` : façade ramenée à l'aplomb de la face extérieure du mur, en face de `position`. `hanging` : lucarne pendante, sa façade se met au nu extérieur du mur de façade, qui monte jusqu'à elle. |
 | `plane_id` | entier (min 0) | oui | Numéro du côté qui porte le pan percé. |
 | `position` | tableau de nombre | oui | Milieu du pied de la façade, en plan `[x, y]`. |
 | `roof_id` | texte | oui |  |
-| `slope_deg` | nombre ou `null` | non | Pente du toit de la lucarne, en degrés ; par défaut 45 (jacobine, capucine), un tiers du pan (rampante, 5 au moins) ou 15 (chien-assis). |
+| `slope_deg` | nombre ou `null` (max 75) | non | Pente du toit de la lucarne, en degrés ; par défaut 45 (jacobine, capucine), un tiers du pan (rampante, 5 au moins) ou 15 (chien-assis). |
 | `width_mm` | nombre | oui | Largeur de la façade, en mm. |
 
 Sortie :
@@ -2670,6 +2671,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `dormer_id` | texte | oui |  |
 | `opening_id` | texte ou `null` | non | Baie créée dans le mur avec une lucarne pendante. |
+| `slope_reset` | booléen | non | Vrai si la pente réglée à la main a été remise d'office, le type ayant changé. |
 
 Erreurs : `bay_out_of_dormer`, `command_not_found`, `doc_not_found`, `dormer_out_of_plane`, `facade_wall_not_found`, `invalid_input`, `invalid_slope`, `no_exterior_walls`, `opening_out_of_wall`, `opening_overlap`, `roof_not_found`.
 
@@ -2717,7 +2719,7 @@ Schéma : [`commands/dormer.delete.schema.json`](commands/dormer.delete.schema.j
 
 **write** : Modifie une lucarne : pan, type, position, largeur, hauteur, pente de son toit.
 
-- En bref : entrée `{doc, dormer_id, plane_id?, kind?, position?, width_mm?, height_mm?, slope_deg?, placement?}` ; `placement: "roof"` retire du mur la baie d'une lucarne pendante ; sortie `{dormer_id}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, dormer_id, plane_id?, kind?, position?, width_mm?, height_mm?, slope_deg?, placement?}` ; `placement` prend les mêmes valeurs qu'à la création ; `placement: "roof"` ou `"wall"` retire du mur la baie d'une lucarne pendante ; `slope_deg: null` rend la pente d'office du type, et changer `kind` sans donner `slope_deg` la rend aussi (`slope_reset: true` si une pente réglée est ainsi effacée) ; sortie `{dormer_id, slope_reset?}` ; inverse : `roof.restore`
 - Erreurs : `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `facade_wall_not_found`, `bay_out_of_dormer`, `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
 - Story : S15.1
 
@@ -2729,10 +2731,10 @@ Entrée :
 | `dormer_id` | texte | oui |  |
 | `height_mm` | nombre ou `null` | non |  |
 | `kind` | `gable`, `shed`, `reverse`, `hip` ou `null` | non |  |
-| `placement` | `roof`, `hanging` ou `null` | non | `hanging` : la rend pendante. `roof` : la pose sur le pan ; la baie créée avec elle est retirée du mur. |
+| `placement` | `roof`, `wall`, `hanging` ou `null` | non | `hanging` : la rend pendante. `roof` : la pose sur le pan ; la baie créée avec elle est retirée du mur. |
 | `plane_id` | entier ou `null` (min 0) | non |  |
 | `position` | tableau de nombre ou `null` | non |  |
-| `slope_deg` | nombre ou `null` | non |  |
+| `slope_deg` | nombre ou `null` (max 75) | non | Pente du toit de la lucarne, en degrés ; `null` ou vide : pente d'office de son type. Absente : gardée, ou d'office si `kind` change. |
 | `width_mm` | nombre ou `null` | non |  |
 
 Sortie :
@@ -2741,6 +2743,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `dormer_id` | texte | oui |  |
 | `opening_id` | texte ou `null` | non | Baie créée dans le mur avec une lucarne pendante. |
+| `slope_reset` | booléen | non | Vrai si la pente réglée à la main a été remise d'office, le type ayant changé. |
 
 Erreurs : `bay_out_of_dormer`, `command_not_found`, `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `facade_wall_not_found`, `invalid_input`, `invalid_slope`, `no_exterior_walls`, `opening_out_of_wall`, `opening_overlap`.
 
@@ -11909,7 +11912,7 @@ Schéma : [`commands/roof.list.schema.json`](commands/roof.list.schema.json)
 
 **read** : Renvoie la toiture et le pan sous un point du plan d'un niveau, ou de tout le projet.
 
-- En bref : entrée `{doc, level_id?, point: [x, y]}` ; sortie `{roof_id?, plane_index?}` : toiture et pan sous le point vu de dessus, débords compris (la dernière toiture posée l'emporte) ; sans `level_id`, la toiture la plus haute de tout le projet (S24.23) ; rien hors des toitures
+- En bref : entrée `{doc, level_id?, point: [x, y]}` ; sortie `{roof_id?, plane_index?, opening_id?}` : toiture, pan, et lucarne ou fenêtre de toit s'il y en a une, sous le point vu de dessus, débords compris (la dernière toiture posée l'emporte) ; sans `level_id`, la toiture la plus haute de tout le projet (S24.23) ; rien hors des toitures
 - L'application de bureau s'en sert pour sélectionner une toiture d'un clic en vue plan, quand le clic ne touche qu'une pièce ou rien (murs et objets gardent la priorité)
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S15.5
@@ -11926,6 +11929,7 @@ Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `opening_id` | texte ou `null` | non | Lucarne ou fenêtre de toit sous le point. |
 | `plane_index` | entier ou `null` (min 0) | non | Numéro du côté qui porte le pan sous le point. |
 | `roof_id` | texte ou `null` | non | Toiture sous le point, absente s'il n'y en a pas. |
 
@@ -12035,6 +12039,121 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `no_exterior_walls`, `roof_not_found`.
 
 Schéma : [`commands/roof.update.schema.json`](commands/roof.update.schema.json)
+
+## Lucarnes et fenêtres de toit (`roof_opening.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `roof_opening.types` | read | Liste les types de lucarnes et de fenêtres de toit posables, avec leurs dimensions de départ. |
+
+### `roof_opening.types`
+
+**read** : Liste les types de lucarnes et de fenêtres de toit posables, avec leurs dimensions de départ.
+
+- En bref : entrée `{}` ; sortie `{dormers: [{kind, name_key, icon, width_mm, height_mm}], placements: [{placement, name_key, icon, action_key?}], windows: [{operation, name_key, icon, width_mm, height_mm}]}` ; `name_key` = clé de traduction, `icon` = dessin du manifeste des icônes, dimensions de départ en mm ; `placement` : `roof` (sur le toit), `wall` (à l'aplomb du mur) ou `hanging` (pendante) ; `action_key` : nom de l'action qui amène une lucarne posée à cette position, qui ne se garde pas (`wall`)
+- Les outils Lucarne et Fenêtre de toit lisent cette liste : un type ajouté ici apparaît dans l'interface
+- Erreurs : aucune
+- Story : S15.10
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `dormers` | tableau de DormerType | oui | Formes de lucarne, les plus courantes d'abord. |
+| `placements` | tableau de DormerPlacementType | oui |  |
+| `windows` | tableau de WindowType | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command roof_opening.types '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "dormers": [
+    {
+      "height_mm": 1000.0,
+      "icon": "dormer-gable",
+      "kind": "gable",
+      "name_key": "dormer-kind-gable",
+      "width_mm": 1200.0
+    },
+    {
+      "height_mm": 1000.0,
+      "icon": "dormer-hip",
+      "kind": "hip",
+      "name_key": "dormer-kind-hip",
+      "width_mm": 1200.0
+    },
+    {
+      "height_mm": 900.0,
+      "icon": "dormer-shed",
+      "kind": "shed",
+      "name_key": "dormer-kind-shed",
+      "width_mm": 1800.0
+    },
+    {
+      "height_mm": 700.0,
+      "icon": "dormer-reverse",
+      "kind": "reverse",
+      "name_key": "dormer-kind-reverse",
+      "width_mm": 1000.0
+    }
+  ],
+  "placements": [
+    {
+      "icon": "dormer-on-roof",
+      "name_key": "dormer-placement-roof",
+      "placement": "roof"
+    },
+    {
+      "action_key": "dormer-placement-wall-action",
+      "icon": "dormer-on-wall",
+      "name_key": "dormer-placement-wall",
+      "placement": "wall"
+    },
+    {
+      "icon": "dormer-on-hanging",
+      "name_key": "dormer-placement-hanging",
+      "placement": "hanging"
+    }
+  ],
+  "windows": [
+    {
+      "height_mm": 980.0,
+      "icon": "roof-window-pivot",
+      "name_key": "roof-window-operation-pivot",
+      "operation": "pivot",
+      "width_mm": 780.0
+    },
+    {
+      "height_mm": 980.0,
+      "icon": "roof-window-top-hung",
+      "name_key": "roof-window-operation-top-hung",
+      "operation": "top_hung",
+      "width_mm": 780.0
+    },
+    {
+      "height_mm": 980.0,
+      "icon": "roof-window-fixed",
+      "name_key": "roof-window-operation-fixed",
+      "operation": "fixed",
+      "width_mm": 780.0
+    }
+  ]
+}
+```
+
+Schéma : [`commands/roof_opening.types.schema.json`](commands/roof_opening.types.schema.json)
 
 ## Fenêtres de toit (`roof_window.*`)
 
@@ -13194,7 +13313,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
 | `mode` | `replace`, `add`, `remove`, `toggle` | non | `replace` (par défaut), `add`, `remove` ou `toggle`. |
-| `object_ids` | tableau de texte | oui | Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils) ou repères de désordre, cotes et repères d'altitude posés en plan. |
+| `object_ids` | tableau de texte | oui | Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils), lucarnes, fenêtres de toit, repères de désordre, cotes et repères d'altitude posés en plan. |
 
 Sortie :
 
