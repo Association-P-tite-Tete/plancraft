@@ -9,6 +9,7 @@
     "invalid_bcf",
     "invalid_input",
     "io_error",
+    "unsupported_image",
     "unsupported_version"
   ],
   "input": {
@@ -243,7 +244,7 @@
       },
       "issues": {
         "default": null,
-        "description": "Remarques déjà lues (rejeu) : le fichier n'est pas relu.",
+        "description": "Remarques déjà lues, à la place de `path` (rejeu). Leurs captures sont des ressources\ngardées avec le projet.",
         "items": {
           "$ref": "#/$defs/Issue"
         },
@@ -254,23 +255,17 @@
         "x-plancraft-mode": "simple"
       },
       "path": {
+        "default": null,
         "description": "Fichier `.bcf` lu (BCF 3.0).",
-        "type": "string",
-        "x-plancraft-mode": "simple"
-      },
-      "snapshots": {
-        "additionalProperties": {
-          "type": "string"
-        },
-        "default": {},
-        "description": "Captures de `issues`, ressources gardées avec le projet : type de média par ressource.",
-        "type": "object",
+        "type": [
+          "string",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       }
     },
     "required": [
-      "doc",
-      "path"
+      "doc"
     ],
     "title": "ImportInput",
     "type": "object",

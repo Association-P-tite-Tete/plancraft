@@ -12,10 +12,10 @@
 
 use std::collections::BTreeMap;
 use std::io::{Cursor, Write};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use plancraft_model::{
-    Asset, Cabinet, ElecDevice, ImportedItem, PlacedObject, ProjectId, Timestamp,
+    sha256_hex, Asset, Cabinet, ElecDevice, ImportedItem, PlacedObject, ProjectId, Timestamp,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -126,6 +126,30 @@ pub fn read_block_file(bytes: &[u8]) -> Result<(), CommandError> {
     read_archive(bytes, "/path").map(|_| ())
 }
 
+/// Contrôle un bloc, lu d'une archive ou donné à `block.place` : ce qu'il pose doit tenir dans
+/// le format du projet, sinon le projet s'enregistre et ne s'ouvre plus.
+fn check_block(block: &Block, at: &str) -> Result<(), CommandError> {
+    static SCHEMA: OnceLock<jsonschema::Validator> = OnceLock::new();
+    if block.format != FORMAT {
+        return Err(invalid_block("format", at));
+    }
+    if block.version > VERSION {
+        return Err(invalid_block("version", at));
+    }
+    if block.name.trim().is_empty() || block.count() == 0 {
+        return Err(invalid_block("empty", at));
+    }
+    let schema = SCHEMA.get_or_init(|| {
+        jsonschema::draft202012::new(&crate::schema::<Block>()).expect("schéma du bloc")
+    });
+    let value = serde_json::to_value(block).expect("bloc sérialisable");
+    let first = schema.iter_errors(&value).next();
+    first.map_or(Ok(()), |e| {
+        let detail = format!("{} : {e}", e.instance_path().as_str());
+        Err(invalid_block(detail, at))
+    })
+}
+
 /// Lit et contrôle une archive de bloc.
 fn read_archive(bytes: &[u8], at: &str) -> Result<Stored, CommandError> {
     let mut z = ZipArchive::new(Cursor::new(bytes)).map_err(|_| invalid_block("not_zip", at))?;
@@ -140,15 +164,7 @@ fn read_archive(bytes: &[u8], at: &str) -> Result<Stored, CommandError> {
             .map_err(|_| invalid_block("block_json_unreadable", at))?;
         serde_json::from_slice(&s).map_err(|e| invalid_block(e.to_string(), at))?
     };
-    if block.format != FORMAT {
-        return Err(invalid_block("format", at));
-    }
-    if block.version > VERSION {
-        return Err(invalid_block("version", at));
-    }
-    if block.name.trim().is_empty() || block.count() == 0 {
-        return Err(invalid_block("empty", at));
-    }
+    check_block(&block, at)?;
     let mut assets = BTreeMap::new();
     for item in &block.imported_items {
         let mut f = z
@@ -157,6 +173,10 @@ fn read_archive(bytes: &[u8], at: &str) -> Result<Stored, CommandError> {
         let declared = f.size();
         let b = plancraft_model::read_zip_entry(&mut f, declared, &mut budget)
             .map_err(|_| invalid_block("asset_unreadable", at))?;
+        // Empreinte différente : le projet qui recevrait cette ressource ne se rouvrirait pas.
+        if sha256_hex(&b) != item.asset_id {
+            return Err(invalid_block("asset_hash", at));
+        }
         assets.insert(item.asset_id.clone(), b);
     }
     Ok(Stored { block, assets })
@@ -564,6 +584,7 @@ impl Mutation<Workspace> for BlockPlace {
         let Stored { mut block, assets } = match input.block.clone() {
             None => load(ws, input.block_id, "/block_id")?,
             Some(block) => {
+                check_block(&block, "/block")?;
                 let kept = &ws.doc(&doc)?.assets;
                 let mut assets = BTreeMap::new();
                 for item in &block.imported_items {

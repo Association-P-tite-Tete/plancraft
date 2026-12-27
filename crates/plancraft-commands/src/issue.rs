@@ -514,13 +514,12 @@ impl Query<Workspace> for BcfExport {
 pub struct ImportInput {
     pub doc: String,
     /// Fichier `.bcf` lu (BCF 3.0).
-    pub path: String,
-    /// Remarques déjà lues (rejeu) : le fichier n'est pas relu.
+    #[serde(default)]
+    pub path: Option<String>,
+    /// Remarques déjà lues, à la place de `path` (rejeu). Leurs captures sont des ressources
+    /// gardées avec le projet.
     #[serde(default)]
     pub issues: Option<Vec<Issue>>,
-    /// Captures de `issues`, ressources gardées avec le projet : type de média par ressource.
-    #[serde(default)]
-    pub snapshots: BTreeMap<String, String>,
 }
 
 /// Avertissement d'import.
@@ -539,13 +538,70 @@ pub struct ImportOutput {
     /// Liens résolus vers des objets du projet.
     pub linked: usize,
     pub warnings: Vec<ImportWarning>,
-    /// Remarques lues et leurs captures, gardées pour le rejeu.
+    /// Remarques lues, gardées pour le rejeu.
     #[serde(skip)]
     #[schemars(skip)]
     issues: Vec<Issue>,
-    #[serde(skip)]
-    #[schemars(skip)]
-    snapshots: BTreeMap<String, String>,
+}
+
+/// Remarques déjà lues, avec leurs captures prises dans les ressources `kept` du projet.
+fn kept_archive(
+    kept: &BTreeMap<String, std::sync::Arc<Vec<u8>>>,
+    issues: Vec<Issue>,
+) -> Result<bcf::Archive, CommandError> {
+    let mut snapshots = BTreeMap::new();
+    for (i, issue) in issues.iter().enumerate() {
+        for id in issue
+            .viewpoints
+            .iter()
+            .filter_map(|v| v.snapshot_asset_id.as_ref())
+        {
+            let at = format!("/issues/{i}/viewpoints");
+            let bytes = kept.get(id).ok_or_else(|| {
+                CommandError::new("asset_not_found")
+                    .param("asset_id", id.clone())
+                    .at(at.clone())
+            })?;
+            let media_type = bcf::media_type(bytes).ok_or_else(|| {
+                CommandError::new("unsupported_image")
+                    .param("path", id.clone())
+                    .at(at.clone())
+            })?;
+            let shot = Snapshot {
+                media_type: media_type.to_owned(),
+                bytes: bytes.to_vec(),
+            };
+            snapshots.insert(id.clone(), shot);
+        }
+    }
+    Ok(bcf::Archive { issues, snapshots })
+}
+
+/// Titre et dates des remarques et de leurs commentaires.
+fn check_issues(issues: &[Issue]) -> Result<(), CommandError> {
+    let bad = |i: usize, what: &str| {
+        CommandError::new("invalid_bcf")
+            .param("detail", format!("{what}:{}", issues[i].id))
+            .at(format!("/issues/{i}"))
+    };
+    for (i, issue) in issues.iter().enumerate() {
+        if issue.title.trim().is_empty() {
+            return Err(bad(i, "title"));
+        }
+        let mut dates = [Some(&issue.created_at), issue.modified_at.as_ref()]
+            .into_iter()
+            .flatten()
+            .chain(issue.comments.iter().map(|c| &c.date));
+        if !dates.all(|d| is_date_time(d)) {
+            return Err(bad(i, "date"));
+        }
+    }
+    Ok(())
+}
+
+/// Date et heure ISO 8601, avec ou sans fuseau.
+fn is_date_time(s: &str) -> bool {
+    s.parse::<jiff::Timestamp>().is_ok() || s.parse::<jiff::civil::DateTime>().is_ok()
 }
 
 /// Lit le fichier BCF `path`.
@@ -578,6 +634,7 @@ impl CommandInfo for BcfImport {
         "io_error",
         "file_not_found",
         "asset_not_found",
+        "unsupported_image",
     ];
 }
 impl Mutation<Workspace> for BcfImport {
@@ -586,26 +643,21 @@ impl Mutation<Workspace> for BcfImport {
         input: ImportInput,
         ws: &mut Workspace,
     ) -> Result<Done<ImportOutput>, CommandError> {
-        // Rejeu : les captures viennent des ressources gardées avec le projet.
-        let (issues, shots) = match input.issues {
-            None => {
-                let a = read_bcf(ws, &input.path)?;
-                let shots = a.snapshots.into_iter();
-                let shots = shots.map(|(id, s)| (id, s.media_type, std::sync::Arc::new(s.bytes)));
-                (a.issues, shots.collect::<Vec<_>>())
-            }
-            Some(issues) => {
-                let d = ws.doc(&input.doc)?;
-                let shot = |(id, media_type): (String, String)| match d.assets.get(&id) {
-                    Some(b) => Ok((id, media_type, b.clone())),
-                    None => Err(CommandError::new("asset_not_found")
-                        .param("asset_id", id)
-                        .at("/snapshots")),
-                };
-                let shots = input.snapshots.into_iter().map(shot);
-                (issues, shots.collect::<Result<_, _>>()?)
+        let archive = match (input.path, input.issues) {
+            (Some(path), None) => read_bcf(ws, &path)?,
+            // Rejeu : les captures viennent des ressources gardées avec le projet.
+            (None, Some(issues)) => kept_archive(&ws.doc(&input.doc)?.assets, issues)?,
+            _ => {
+                return Err(
+                    crate::wall::invalid(Self::NAME, "/path").param("detail", "one_of:path,issues")
+                )
             }
         };
+        // Une remarque de l'historique a pu être lue avant ce contrôle : le rejeu la garde.
+        if !ws.replaying() {
+            check_issues(&archive.issues)?;
+        }
+        let issues = archive.issues;
         let d = ws.doc_mut(&input.doc)?;
         let mut linked = 0;
         let mut warnings = Vec::new();
@@ -618,18 +670,15 @@ impl Mutation<Workspace> for BcfImport {
                 ifc_guid: g,
             }));
         }
-        let snapshots = shots
-            .iter()
-            .map(|(id, m, _)| (id.clone(), m.clone()))
-            .collect();
         let mut added = Vec::new();
-        for (id, media_type, bytes) in shots {
-            let size = bytes.len() as u64;
-            d.assets.entry(id.clone()).or_insert(bytes);
+        for (id, s) in archive.snapshots {
+            let size = s.bytes.len() as u64;
+            let bytes = || std::sync::Arc::new(s.bytes);
+            d.assets.entry(id.clone()).or_insert_with(bytes);
             d.project.assets.entry(id.clone()).or_insert_with(|| {
                 added.push(id);
                 Asset {
-                    media_type,
+                    media_type: s.media_type,
                     size,
                     name: None,
                 }
@@ -649,7 +698,6 @@ impl Mutation<Workspace> for BcfImport {
                 linked,
                 warnings,
                 issues,
-                snapshots,
             },
             // Annuler retire aussi les captures que l'import a ajoutées.
             inverse: crate::file::and_remove(&input.doc, restore(&input.doc, before), added),
@@ -659,8 +707,11 @@ impl Mutation<Workspace> for BcfImport {
     /// Rejeu sans relire le fichier : remarques et captures telles qu'elles ont été lues.
     fn recorded_input(&self, input: &Value, output: &ImportOutput) -> Value {
         let mut v = input.clone();
-        v["issues"] = serde_json::to_value(&output.issues).expect("remarques sérialisables");
-        v["snapshots"] = serde_json::to_value(&output.snapshots).expect("captures sérialisables");
+        if let Some(o) = v.as_object_mut() {
+            o.remove("path");
+            let issues = serde_json::to_value(&output.issues).expect("remarques sérialisables");
+            o.insert("issues".into(), issues);
+        }
         v
     }
 }
