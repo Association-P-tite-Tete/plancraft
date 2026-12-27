@@ -23,14 +23,14 @@
 //! réglages par côté, faîtage, lucarnes et fenêtres de toit sont remis au même endroit de la maison
 //! ([`follow_walls`]).
 
-use plancraft_geom::roof::{compute, default_edges, exterior_walls, RoofError, RoofGeometry};
+use plancraft_geom::roof::{compute, default_edges, RoofError, RoofGeometry};
 use plancraft_geom::roof_skeleton::ArcKind;
 use plancraft_geom::transform::Transform;
 use plancraft_geom::Point;
 use plancraft_model::{
     CeilingPlane, Dormer, DormerKind, DormerPlacement, Level, Opening, OpeningKind, Project,
     ProjectId, Roof, RoofEdge, RoofEdgeKind, RoofShape, RoofWindow, RoofWindowGrid,
-    RoofWindowOperation, WallSide,
+    RoofWindowOperation, Wall, WallCategory, WallSide,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -274,29 +274,110 @@ fn sides_after(before: &[Point], after: &[Point], t: &Transform) -> Option<Vec<u
     (distinct.len() == n).then_some(to)
 }
 
-/// Direction de `v`, en degrés dans `[0, 180)`.
+/// Direction de `v`, en degrés dans `[0, 180)`, au millième.
 fn line_deg(v: [f64; 2]) -> f64 {
-    let a = v[1].atan2(v[0]).to_degrees();
-    ((a * 1e6).round() / 1e6).rem_euclid(180.0)
+    let a = v[1].atan2(v[0]).to_degrees().rem_euclid(180.0);
+    let a = (a * 1e3).round() / 1e3;
+    if a >= 180.0 || a == 0.0 {
+        0.0
+    } else {
+        a
+    }
 }
 
-/// Mouvement d'un bloc des murs sous la toiture `g0` du niveau `prev` ; `None` si l'un d'eux a bougé
-/// autrement ou si aucun n'a bougé.
-fn rigid_motion(prev: &Level, level: &Level, g0: &RoofGeometry) -> Option<Transform> {
-    let ring: Vec<Vec<Point>> = vec![g0.outline.iter().map(|e| e.a).collect()];
-    let mut segments = Vec::new();
-    for w in exterior_walls(prev) {
-        let mid = [0, 1].map(|k| (w.start[k] + w.end[k]) / 2.0);
-        if plancraft_geom::ceiling::contains(&ring, mid) {
-            let x = level.walls.iter().find(|x| x.id == w.id)?;
-            segments.push(([w.start, w.end], [x.start, x.end]));
-        }
+/// Écart, en mm, entre la face d'un mur et le contour de la toiture qu'il porte.
+const ON_OUTLINE: f64 = 2.0;
+
+/// Murs qui dessinent le contour `ring` : une de leurs faces est dessus. Un refend, une cloison ou
+/// un muret détaché n'en sont pas.
+fn walls_on<'a>(p: &Project, level: &'a Level, ring: &[Point]) -> Vec<&'a Wall> {
+    let n = ring.len();
+    let on = |q: Point, d: Point| {
+        (0..n).any(|k| {
+            let (a, b) = (ring[k], ring[(k + 1) % n]);
+            let l = (b[0] - a[0]).hypot(b[1] - a[1]);
+            if l < 1.0 {
+                return false;
+            }
+            let e = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+            let v = [q[0] - a[0], q[1] - a[1]];
+            let s = v[0] * e[0] + v[1] * e[1];
+            (e[0] * d[1] - e[1] * d[0]).abs() < 0.01
+                && (0.0..=l).contains(&s)
+                && (v[1] * e[0] - v[0] * e[1]).abs() <= ON_OUTLINE
+        })
+    };
+    let walls = level.walls.iter();
+    walls
+        .filter(|w| w.category == WallCategory::Wall && w.length() > 0.0)
+        .filter(|w| {
+            let f = plancraft_geom::WallFrame::of(w, &p.wall_types);
+            [f.lo, f.hi]
+                .iter()
+                .any(|o| on(f.at(w.length() / 2.0, *o), f.d))
+        })
+        .collect()
+}
+
+/// Mouvement d'un bloc des murs qui portent la toiture `r0`, calculée en `g0`, du niveau `prev` ;
+/// `None` si l'un d'eux a bougé autrement, si aucun n'a bougé, ou si rien ne dit lequel de
+/// plusieurs mouvements a été fait (deux pignons égaux sans baie).
+fn rigid_motion(
+    p0: &Project,
+    prev: &Level,
+    r0: &Roof,
+    level: &Level,
+    g0: &RoofGeometry,
+) -> Option<Transform> {
+    let house: Vec<Point> = default_edges(p0, prev, r0)
+        .map(|sides| sides.into_iter().map(|(a, _)| a).collect())
+        .unwrap_or_default();
+    let mut walls = walls_on(p0, prev, &house);
+    // Murs séparés : le contour de la toiture est leur rectangle englobant.
+    if walls.len() < 3 {
+        let ring: Vec<Point> = g0.outline.iter().map(|e| e.a).collect();
+        walls = walls_on(p0, prev, &ring);
     }
+    let pairs: Vec<(&Wall, &Wall)> = walls
+        .into_iter()
+        .map(|w| Some((w, level.walls.iter().find(|x| x.id == w.id)?)))
+        .collect::<Option<_>>()?;
+    let segments: Vec<_> = pairs
+        .iter()
+        .map(|(a, b)| ([a.start, a.end], [b.start, b.end]))
+        .collect();
     let still = |(a, b): &([Point; 2], [Point; 2])| a == b || *a == [b[1], b[0]];
     if segments.iter().all(still) {
         return None;
     }
-    Transform::between(&segments, RIGID_TOLERANCE)
+    let mut fits = Transform::between(&segments, RIGID_TOLERANCE);
+    if fits.len() > 1 {
+        // Les baies départagent les mouvements qui portent les murs au même endroit.
+        let center = |w: &Wall, o: &Opening| {
+            let t = (o.offset + o.width / 2.0) / w.length();
+            [0, 1].map(|k| w.start[k] + (w.end[k] - w.start[k]) * t)
+        };
+        let bays: Vec<(Point, Point)> = pairs
+            .iter()
+            .flat_map(|(a, b)| {
+                a.openings.iter().filter_map(|o| {
+                    let to = b.openings.iter().find(|x| x.id == o.id)?;
+                    Some((center(a, o), center(b, to)))
+                })
+            })
+            .collect();
+        fits.retain(|t| {
+            bays.iter().all(|(a, b)| {
+                let q = t.point(*a);
+                (q[0] - b[0]).hypot(q[1] - b[1]) <= RIGID_TOLERANCE
+            })
+        });
+    }
+    match fits.as_slice() {
+        [one] => Some(*one),
+        // Le cas courant : un simple déplacement.
+        several => several.iter().find(|t| t.is_translation()).copied(),
+    }
 }
 
 /// Toiture `r` (`old` avant la commande) après le mouvement `t` de toute la maison : côtés réglés,
@@ -351,10 +432,25 @@ fn carry(
     }
     let ring = |g: &RoofGeometry| g.outline.iter().map(|e| e.a).collect::<Vec<Point>>();
     let to = sides_after(&ring(g0), &ring(&g1), t);
+    // Contours différents (un muret resté en place agrandit le rectangle couvert) : le côté qui
+    // regarde du même côté de la maison.
+    let facing = |plane: u32| {
+        let (_, n) = g0.outline.get(plane as usize)?.frame();
+        let n = t.vector(n);
+        let mut same = g1.outline.iter().enumerate().filter(|(_, e)| {
+            let (_, m) = e.frame();
+            n[0] * m[0] + n[1] * m[1] > 0.99
+        });
+        same.next()
+            .filter(|_| same.next().is_none())
+            .map(|(j, _)| j)
+    };
     let side = |plane: u32| {
-        to.as_ref()
-            .and_then(|to| to.get(plane as usize))
-            .map_or(plane, |&j| j as u32)
+        let j = match &to {
+            Some(to) => to.get(plane as usize).copied(),
+            None => facing(plane),
+        };
+        j.map_or(plane, |j| j as u32)
     };
     for d in &mut r.dormers {
         if old.dormers.contains(d) {
@@ -455,15 +551,21 @@ pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, I
             if prev.walls == level.walls && old.wall_types == p.wall_types {
                 continue;
             }
+            // Sans mur déplacé, l'ancienne toiture n'a pas à être recalculée.
+            let displaced = prev.walls.iter().any(|w| {
+                let now = level.walls.iter().find(|x| x.id == w.id);
+                now.is_some_and(|x| (x.start, x.end) != (w.start, w.end))
+            });
             let mut roofs = level.roofs.clone();
             for r in &mut roofs {
                 let Some(r0) = prev.roofs.iter().find(|x| x.id == r.id) else {
                     continue;
                 };
                 let (was, now) = ((old, prev, r0), (p, level, r));
-                let moved = compute(old, prev, r0)
-                    .ok()
-                    .and_then(|g0| Some((rigid_motion(prev, level, &g0)?, g0)));
+                let moved = displaced
+                    .then(|| compute(old, prev, r0).ok())
+                    .flatten()
+                    .and_then(|g0| Some((rigid_motion(old, prev, r0, level, &g0)?, g0)));
                 match moved {
                     Some((t, g0)) => carry(was, now, &g0, &t),
                     None => follow_bays(was, now),

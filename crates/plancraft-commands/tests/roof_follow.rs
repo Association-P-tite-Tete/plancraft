@@ -302,3 +302,143 @@ fn facade_retournee_seule() {
     );
     assert_eq!(t.level().roofs[0].dormers[0].position[1], -300.0);
 }
+
+/// Mur intérieur porteur, cloison ou muret détaché oublié dans la sélection : la maison emporte
+/// quand même ses lucarnes et ses fenêtres, avec ou sans réglage par côté.
+#[test]
+fn mur_oublie_dans_la_selection() {
+    let inner = json!({"points": [[7000, 0], [7000, 8000]], "thickness": 200, "height": 2500});
+    let garden = json!({"points": [[2000, 9000], [9000, 9000]], "thickness": 200, "height": 1200});
+    for by_sides in [false, true] {
+        for left in [&inner, &garden] {
+            let mut t = T::new(RECT, json!({}));
+            let house = t.walls();
+            let mut wall = left.clone();
+            wall["level_id"] = json!(t.level().id);
+            t.run("wall.create", wall);
+            if by_sides {
+                let roof = t.roof.clone();
+                t.run(
+                    "roof.plane.update",
+                    json!({"roof_id": roof, "plane_id": 0, "slope_deg": 40}),
+                );
+            }
+            let count = t.furnish();
+            let d0 = t.level().roofs[0].dormers.clone();
+            for (name, input, motion) in [
+                (
+                    "edit.rotate",
+                    json!({"center": [6000, 4000], "angle_deg": 90}),
+                    Transform::rotation([6000.0, 4000.0], 90.0),
+                ),
+                (
+                    "edit.move",
+                    json!({"vector": [300, -80]}),
+                    Transform::translation([300.0, -80.0]),
+                ),
+            ] {
+                let label = format!("{name} {by_sides} {left}");
+                let mut input = input;
+                input["ids"] = json!(house);
+                t.run(name, input);
+                let (g, d) = (t.geometry(), &t.level().roofs[0].dormers);
+                for (a, b) in d0.iter().zip(d) {
+                    let q = motion.point(a.position);
+                    let gap = (q[0] - b.position[0]).hypot(q[1] - b.position[1]);
+                    assert!(gap < 0.1, "{label} : {gap} mm");
+                }
+                assert_eq!(
+                    (g.dormers.len(), g.windows.len()),
+                    (count, count),
+                    "{label}"
+                );
+                t.run("history.undo", json!({}));
+            }
+        }
+    }
+}
+
+/// Deux pignons égaux seuls : une baie dit s'ils ont été retournés ; sans elle, un déplacement est
+/// suivi, et une symétrie qui pourrait être un demi-tour ne déplace rien au hasard.
+#[test]
+fn deux_pignons_seuls() {
+    let build = |bay: bool| {
+        let mut t = T::new(RECT, json!({"ridge_direction_deg": 0}));
+        let walls = t.walls();
+        for w in [walls[0], walls[2]] {
+            t.run("wall.delete", json!({"wall_id": w}));
+        }
+        if bay {
+            t.run("window.place", json!({"wall_id": walls[1], "kind": "single", "offset": 1000, "width": 900, "height": 1200, "sill": 900}));
+        }
+        let count = t.furnish();
+        assert_eq!(count, 2);
+        t
+    };
+    let mirror = Transform::mirror([20e3, 0.0], [20e3, 1e3]).unwrap();
+    for (bay, name, input, motion) in [
+        (
+            false,
+            "edit.move",
+            json!({"vector": [700, 300]}),
+            Some(Transform::translation([700.0, 300.0])),
+        ),
+        (
+            true,
+            "edit.mirror",
+            json!({"axis": [[20000, 0], [20000, 1000]]}),
+            Some(mirror),
+        ),
+        (
+            true,
+            "edit.rotate",
+            json!({"center": [6000, 9000], "angle_deg": 180}),
+            Some(Transform::rotation([6000.0, 9000.0], 180.0)),
+        ),
+        (
+            false,
+            "edit.mirror",
+            json!({"axis": [[20000, 0], [20000, 1000]]}),
+            None,
+        ),
+    ] {
+        let mut t = build(bay);
+        let before = t.level().roofs.clone();
+        let label = format!("{name} {bay}");
+        let mut input = input;
+        input["ids"] = json!(t.walls());
+        t.run(name, input);
+        let Some(motion) = motion else {
+            assert_eq!(t.level().roofs, before, "{label}");
+            continue;
+        };
+        for (a, b) in before[0].dormers.iter().zip(&t.level().roofs[0].dormers) {
+            let q = motion.point(a.position);
+            let gap = (q[0] - b.position[0]).hypot(q[1] - b.position[1]);
+            assert!(gap < 0.1, "{label} : {gap} mm");
+        }
+        assert_eq!(t.geometry().dormers.len(), 2, "{label}");
+    }
+}
+
+/// Le faîtage fixé par une rotation est un angle propre, dans `[0, 180)`.
+#[test]
+fn faitage_propre() {
+    for (from, turn, to) in [
+        (90, 90.0, 0.0),
+        (0, 180.0, 0.0),
+        (90, -90.0, 0.0),
+        (30, 17.3, 47.3),
+        (120, 100.0, 40.0),
+    ] {
+        let mut t = T::new(RECT, json!({"ridge_direction_deg": from}));
+        let ids = t.walls();
+        t.run(
+            "edit.rotate",
+            json!({"ids": ids, "center": [3000, 1000], "angle_deg": turn}),
+        );
+        let d = t.level().roofs[0].ridge_direction_deg.unwrap();
+        assert_eq!(d, to);
+        assert!(d.is_sign_positive());
+    }
+}

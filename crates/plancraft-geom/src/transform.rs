@@ -76,17 +76,21 @@ impl Transform {
         })
     }
 
-    /// Isométrie qui porte chaque segment `avant` sur son segment `après`, à `tolerance` mm près ;
-    /// `None` s'ils n'ont pas bougé d'un bloc. Un segment peut changer de sens : une symétrie
+    /// Isométries qui portent chaque segment `avant` sur son segment `après`, à `tolerance` mm
+    /// près ; aucune s'ils n'ont pas bougé d'un bloc, deux s'ils sont parallèles et de même
+    /// milieu le long de leur direction. Un segment peut changer de sens : une symétrie
     /// retourne les murs ([`Transform::wall`]).
-    pub fn between(segments: &[([Point; 2], [Point; 2])], tolerance: f64) -> Option<Self> {
+    pub fn between(segments: &[([Point; 2], [Point; 2])], tolerance: f64) -> Vec<Self> {
         let length = |[a, b]: [Point; 2]| (b[0] - a[0]).hypot(b[1] - a[1]);
         // Le plus long segment donne l'angle le plus juste.
-        let &(from, to) = segments
+        let longest = segments
             .iter()
-            .max_by(|x, y| length(x.0).total_cmp(&length(y.0)))?;
+            .max_by(|x, y| length(x.0).total_cmp(&length(y.0)));
+        let Some(&(from, to)) = longest else {
+            return Vec::new();
+        };
         if length(from) < 1.0 || length(to) < 1.0 {
-            return None;
+            return Vec::new();
         }
         let unit = |s: [Point; 2]| {
             let l = length(s);
@@ -111,12 +115,19 @@ impl Transform {
                 t.t = [b[0] - a[0], b[1] - a[1]];
                 t
             })
-            .find(|t| {
+            .filter(|t| {
                 segments.iter().all(|([a, b], [c, d])| {
                     let (a, b) = (t.point_raw(*a), t.point_raw(*b));
                     (near(a, *c) && near(b, *d)) || (near(a, *d) && near(b, *c))
                 })
             })
+            .collect()
+    }
+
+    /// Simple déplacement, sans rotation ni symétrie.
+    pub fn is_translation(&self) -> bool {
+        let [[a, b], [c, d]] = self.m;
+        [a - 1.0, b, c, d - 1.0].iter().all(|x| x.abs() < 1e-6)
     }
 
     /// Composition : `self` puis `then`.

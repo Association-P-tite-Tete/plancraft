@@ -3249,7 +3249,7 @@ Schéma : [`commands/edit.restore.schema.json`](commands/edit.restore.schema.jso
 
 **write** : Tourne un ensemble d'éléments d'un niveau autour d'un point, en une seule opération.
 
-- En bref : entrée `{doc, ids, center: [x, y], angle_deg}` (sens trigonométrique) ; tourne un ensemble en une seule opération ; la toiture d'une maison tournée en entier tourne avec elle : réglages par côté, faîtage, lucarnes et fenêtres de toit ; sortie `{rotated, detached}`
+- En bref : entrée `{doc, ids, center: [x, y], angle_deg}` (sens trigonométrique) ; tourne un ensemble en une seule opération ; la toiture d'une maison tournée en entier tourne avec elle : réglages par côté, faîtage, lucarnes et fenêtres de toit ; un faîtage automatique peut devenir fixe pour garder son sens (maison carrée) : `roof.update` avec `reset: ["ridge_direction"]` le rend automatique ; sortie `{rotated, detached}`
 - Erreurs : `object_not_found`, `layer_locked`, `invalid_input` (élément qui ne tourne pas seul : baie, niche, pièce)
 - Story : S24.17
 
