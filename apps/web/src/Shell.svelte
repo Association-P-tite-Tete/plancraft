@@ -13,7 +13,7 @@
   import { isCombo, keptByControl, nextRegion, shortcutOf, viewKey } from "../../shared/ui/a11y/keys.js";
   import { DESKTOP_ONLY, pageAction } from "./shortcuts.js";
 
-  let { backend, strings, gpu, files, projects = [], onopenstored, ondropfiles, dialog = null, status = null } = $props();
+  let { backend, strings, gpu, files, projects = [], onopenstored, ondropfiles, leave, dialog = null, status = null } = $props();
   /** Champ de texte en place (S24.10) : posé au point cliqué de la vue. */
   let inline = $derived(status?.inline_text);
   let t = $derived(translator(strings));
@@ -121,9 +121,6 @@
 
   // Fenêtre Préférences (S25.2/REQ-13) : Ctrl+, (Cmd+, sur macOS), boîte modale dans la page.
   let prefsOpen = $state(false);
-
-  /** Le projet affiché va être quitté : question s'il a des modifications non enregistrées. */
-  const leave = () => !status?.modified || confirm(t("keymap-browser-unsaved", { name: status.project ?? "" }));
 
   function menuAction(name) {
     if (["new", "close"].includes(name) && !leave()) return;

@@ -224,6 +224,139 @@ test("S25.3 : fermer au clavier un projet modifié demande avant", async ({ page
   await expect(page.locator("[data-home]")).toBeVisible();
 });
 
+/** Projet « Nouveau projet » modifié : un mur de `length` mm. */
+const addWall = (page, length = 5000) =>
+  page.evaluate((x) => {
+    const p = window.plancraft;
+    const { active } = p.backend.raw("ui_state").levels;
+    return p.backend.call("ui_call", { command: "wall.create", args: { level_id: active, points: [[0, 0], [x, 0]], thickness: 200 } });
+  }, length);
+/** Enregistre le projet affiché et rend ses octets, comme un fichier du disque. */
+const saved = (page) =>
+  page.evaluate(() => {
+    const p = window.plancraft;
+    p.backend.raw("web_save", { path: "/essai/p.plancraft" });
+    return [...p.app.file("/essai/p.plancraft")];
+  });
+/** Dépose `bytes` sous le nom `name` et attend la fin de l'ouverture. */
+const drop = (page, name, bytes) =>
+  page.evaluate(([n, b]) => {
+    const dt = new DataTransfer();
+    dt.items.add(new File([new Uint8Array(b)], n));
+    document.querySelector(".web").dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, [name, bytes]);
+const saveNow = (page) => page.evaluate(() => window.plancraft.backend.call("ui_action", { name: "save" }));
+
+test("S14.2 : un projet créé ensuite n'écrase pas le fichier choisi", async ({ page }) => {
+  await start(page);
+  await page.locator("[data-file=new]").click();
+  await page.evaluate(() => {
+    window.written = 0;
+    const file = { createWritable: async () => ({ write: async () => window.written++, close: async () => {} }) };
+    window.showSaveFilePicker = async () => file;
+  });
+  const written = () => page.evaluate(() => window.written);
+  await page.locator("[data-file=save_as]").click();
+  await expect.poll(written).toBe(1);
+  await page.locator("[data-file=save]").click();
+  await expect.poll(written).toBe(2);
+  await page.locator("[data-file=new]").click();
+  // Appel direct, pour attendre la fin de l'enregistrement.
+  await saveNow(page);
+  expect(await written()).toBe(2);
+});
+
+test("S14.2 : deux fichiers du même nom, chacun s'ouvre et s'enregistre à sa place", async ({ page }) => {
+  await start(page);
+  await page.locator("[data-file=new]").click();
+  await addWall(page);
+  const a = await saved(page);
+  await page.locator("[data-file=new]").click();
+  await addWall(page, 3000);
+  await addWall(page, 4000);
+  const b = await saved(page);
+  await page.evaluate(([a, b]) => {
+    window.disk = { a: null, b: null };
+    const file = (key, bytes) => ({
+      getFile: async () => new File([new Uint8Array(bytes)], "p.plancraft"),
+      createWritable: async () => ({ write: async (x) => (window.disk[key] = [...x]), close: async () => {} }),
+    });
+    const files = [file("a", a), file("b", b)];
+    window.showOpenFilePicker = async () => [files.shift()];
+  }, [a, b]);
+  await page.locator("[data-file=open]").click();
+  await expect.poll(() => walls(page)).toBe(1);
+  await page.locator("[data-file=open]").click();
+  await expect.poll(() => walls(page)).toBe(2);
+  await saveNow(page);
+  const disk = await page.evaluate(() => [window.disk.a !== null, window.disk.b !== null]);
+  expect(disk).toEqual([false, true]);
+});
+
+test("S14.2 : fichier abîmé du même nom, le projet affiché reste", async ({ page }) => {
+  await start(page);
+  await page.locator("[data-file=new]").click();
+  await addWall(page);
+  const a = await saved(page);
+  await drop(page, "p.plancraft", a);
+  await expect(page.locator("[data-project]")).toHaveText("Nouveau projet");
+  await addWall(page, 2000);
+  await drop(page, "p.plancraft", a.slice(0, a.length / 2));
+  await expect(page.locator("[data-drop-error]")).toHaveCount(1);
+  expect(await walls(page)).toBe(2);
+});
+
+test("S14.2 : deux « Nouveau projet » gardent chacun leur copie", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "WebKit n'écrit pas dans son stockage privé sous Playwright");
+  await start(page);
+  await page.locator("[data-file=new]").click();
+  await addWall(page);
+  await saveNow(page);
+  await page.locator("[data-file=new]").click();
+  await addWall(page, 3000);
+  await addWall(page, 4000);
+  await saveNow(page);
+  await saveNow(page);
+  const list = () => page.evaluate(() => window.plancraft.storage.list());
+  expect((await list()).sort()).toEqual(["Nouveau projet (2).plancraft", "Nouveau projet.plancraft"]);
+  // Chacun rouvert, enregistré de nouveau : toujours deux copies, au bon contenu.
+  for (const [name, count] of [["Nouveau projet.plancraft", 1], ["Nouveau projet (2).plancraft", 2]]) {
+    await page.locator("[data-file=stored]").click();
+    await page.locator(`[data-stored-project="${name}"]`).click();
+    await expect.poll(() => walls(page)).toBe(count);
+    await saveNow(page);
+    expect(await list()).toHaveLength(2);
+  }
+});
+
+test("S14.2 : ouvrir, déposer ou recharger demande avant de quitter un projet modifié", async ({ page }) => {
+  await start(page);
+  await page.locator("[data-file=new]").click();
+  await addWall(page);
+  const a = await saved(page);
+  await addWall(page, 3000);
+  const doc = () => page.evaluate(() => window.plancraft.backend.raw("ui_state").status.doc);
+  const before = await doc();
+  const asked = [];
+  page.on("dialog", (d) => {
+    asked.push(d.type());
+    return d.dismiss();
+  });
+  // Extension trompeuse : le contenu décide.
+  for (const name of ["p.plancraft", "projet.zip"]) {
+    const n = asked.length;
+    await drop(page, name, a);
+    await expect.poll(() => asked.length).toBe(n + 1);
+    expect(asked.at(-1)).toBe("confirm");
+    expect(await doc()).toBe(before);
+    expect(await walls(page)).toBe(2);
+  }
+  // Onglet rechargé : question du navigateur, le projet reste.
+  await page.evaluate(() => void location.reload());
+  await expect.poll(() => asked.at(-1)).toBe("beforeunload");
+  expect(await walls(page)).toBe(2);
+});
+
 test("S25.1 : écran d'accueil sans projet, récents du navigateur, nouveau projet guidé", async ({ page, browserName }) => {
   await start(page);
   // REQ-01 : sans projet, l'écran d'accueil remplace la vue.
