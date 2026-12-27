@@ -36,6 +36,9 @@ use crate::{CommandError, CommandInfo, Query, Registry};
 /// bâtiment existant.
 pub const EXISTING_BUILDING_ONLY: &str = "existing_building_only";
 
+/// Avertissement d'un chantier en H3 sans altitude : les exigences y dépendent de l'altitude.
+pub const ALTITUDE_UNKNOWN: &str = "thermal_altitude_unknown";
+
 fn rule<'a>(p: &Project, refs: &'a Referential, name: &str) -> Option<Resolved<'a>> {
     refs.find(&p.locale.jurisdiction, "thermal", name, p.reference_date())
         .ok()
@@ -113,7 +116,8 @@ pub struct CheckOutput {
     pub rule_ids: Vec<String>,
     pub findings: Vec<Finding>,
     /// `rule_unverified` pour chaque règle appliquée non vérifiée ; `existing_building_only` pour un
-    /// projet au profil neuf ; `rule_missing_for_country` (parois ou menuiseries non contrôlées,
+    /// projet au profil neuf ; `thermal_altitude_unknown` en H3 sans altitude du chantier
+    /// (exigences de basse altitude appliquées) ; `rule_missing_for_country` (parois ou menuiseries non contrôlées,
     /// faute de règle) ; `thermal_room_open` et `thermal_room_unclosed` (pièces ouvertes) et
     /// `thermal_resistance_thickness`, comme dans `thermal.report`.
     pub warnings: Vec<Warning>,
@@ -192,6 +196,14 @@ pub fn check(
         _ if altitude.is_some_and(|z| z > h3_altitude) => "h2",
         _ => "h3",
     };
+    // Sans altitude, la colonne la moins exigeante s'applique : le dire.
+    let by_altitude = opaque
+        .as_ref()
+        .is_some_and(|r| r.number("h3_altitude_m").is_some());
+    if zone == "H3" && altitude.is_none() && by_altitude {
+        let params = [("altitude", format!("{h3_altitude}"))];
+        warnings.push(warning(ALTITUDE_UNKNOWN, &params));
+    }
     let at_altitude = zone == "H3" && altitude.is_some_and(|z| (z - h3_altitude).abs() < 1e-6);
     let thermal = report(p, None);
 

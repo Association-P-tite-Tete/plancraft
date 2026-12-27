@@ -397,6 +397,12 @@ fn req03_altitude_en_h3() {
     let mut t = T::at(Some("20200"));
     t.wool(0.05); // R 2,68 : conforme à 2,2 (H3), sous 3,2 (H2).
     assert_eq!(t.findings(), Vec::<Value>::new());
+    // Altitude inconnue : l'exigence la plus faible ne s'applique pas sans le dire.
+    let unknown = |out: &Value| {
+        let all = out["warnings"].as_array().unwrap();
+        all.iter().any(|w| w["code"] == "thermal_altitude_unknown")
+    };
+    assert!(unknown(&t.check()));
     let doc = t.doc.clone();
     let mut at = |z: f64| {
         t.ws.docs.get_mut(&doc).unwrap().project.site.ground_ngf = Some(z * 1000.0);
@@ -404,6 +410,7 @@ fn req03_altitude_en_h3() {
     };
     let out = at(900.0);
     assert_eq!(out["column"], "h2");
+    assert!(!unknown(&out));
     assert_eq!(out["findings"].as_array().unwrap().len(), 4);
     let out = at(800.0);
     assert_eq!(out["findings"], json!([]));
