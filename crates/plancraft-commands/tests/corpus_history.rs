@@ -14,6 +14,10 @@ use serde_json::{json, Value};
 /// la première commande qui cite un de ces calques.
 const LAYERS_WITHOUT_ID: std::ops::RangeInclusive<u32> = 13..=64;
 
+/// Dernier témoin écrit avant que l'historique garde signalements, dates de copie et ressource
+/// des modèles importés.
+const BEFORE_EXACT: u32 = 77;
+
 /// Écarts connus après avoir tout annulé, laissés par l'historique tel qu'il a été écrit.
 fn forgive_undone(version: u32, base: &mut Project, empty: &mut Project) {
     // Vues prédéfinies réglées par la migration, sans opération dans l'historique.
@@ -21,7 +25,7 @@ fn forgive_undone(version: u32, base: &mut Project, empty: &mut Project) {
         base.views = empty.views.clone();
     }
     // L'annulation de `import.model` n'enlevait pas la ressource du modèle.
-    if (42..=76).contains(&version) {
+    if (42..=BEFORE_EXACT).contains(&version) {
         assert!(empty.assets.len() <= 1, "v{version}");
         empty.assets = base.assets.clone();
     }
@@ -30,7 +34,7 @@ fn forgive_undone(version: u32, base: &mut Project, empty: &mut Project) {
 /// Écarts connus après avoir tout rétabli.
 fn forgive_redone(version: u32, file: &mut Project, redone: &mut Project) {
     // Identifiants et dates des signalements, date de copie des prix : pas notés jusque-là.
-    if version <= 76 {
+    if version <= BEFORE_EXACT {
         assert_eq!(file.issues.len(), redone.issues.len(), "v{version}");
         for (a, b) in file.issues.iter().zip(&mut redone.issues) {
             b.id = a.id;
