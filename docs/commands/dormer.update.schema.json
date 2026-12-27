@@ -104,6 +104,11 @@
             "const": "hanging",
             "description": "Pendante : la façade prolonge le mur, l'égout est interrompu.",
             "type": "string"
+          },
+          {
+            "const": "recessed",
+            "description": "Rentrante : terrasse creusée dans le toit, façade au fond (S15.13).",
+            "type": "string"
           }
         ]
       }
@@ -111,6 +116,16 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
+      "depth_mm": {
+        "description": "Profondeur en plan de la terrasse d'une lucarne `recessed`, en mm (1500 par défaut).",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "doc": {
         "description": "Document visé.",
         "type": "string",
@@ -121,10 +136,30 @@
         "type": "string",
         "x-plancraft-mode": "simple"
       },
+      "floor_mm": {
+        "description": "Sol de la terrasse au-dessus du plancher du niveau, en mm (0 par défaut).",
+        "format": "double",
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "front_overhang_mm": {
         "description": "Débord du toit d'une normande devant sa façade, en mm (300 par défaut, 2000 au\nplus).",
         "format": "double",
         "maximum": 2000.0,
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "guard_height_mm": {
+        "description": "Hauteur du garde-corps au-dessus du sol de la terrasse, en mm ; 0 ou absente : aucun.",
+        "format": "double",
         "minimum": 0.0,
         "type": [
           "number",
@@ -173,7 +208,7 @@
             "type": "null"
           }
         ],
-        "description": "`hanging` : la rend pendante. `roof` : la pose sur le pan ; la baie créée avec elle est\nretirée du mur.",
+        "description": "`hanging` : la rend pendante. `recessed` : la creuse en terrasse. `roof` : la pose sur le\npan. Une lucarne qui n'est plus pendante perd la baie créée avec elle dans le mur.",
         "x-plancraft-mode": "simple"
       },
       "plane_id": {

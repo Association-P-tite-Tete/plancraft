@@ -1872,6 +1872,63 @@
     "height_mm": 400,
     "rise_mm": 100
    }
+  },
+  {
+   "since": 80,
+   "id": "ter",
+   "command": "dormer.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "plane_id": 2,
+    "kind": "gable",
+    "position": [
+     7400,
+     5500
+    ],
+    "width_mm": 700,
+    "height_mm": 500,
+    "placement": "recessed",
+    "depth_mm": 500,
+    "floor_mm": 2550,
+    "guard_height_mm": 1000
+   }
+  },
+  {
+   "since": 80,
+   "id": "ver",
+   "command": "roof_window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "plane_id": 0,
+    "position": [
+     6500,
+     2200
+    ],
+    "width_mm": 1500,
+    "height_mm": 700,
+    "operation": "glazed_roof",
+    "columns": 3,
+    "mullion_mm": 60
+   }
+  },
+  {
+   "since": 80,
+   "id": "bal",
+   "command": "roof_window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "plane_id": 2,
+    "position": [
+     3000,
+     4000
+    ],
+    "width_mm": 700,
+    "height_mm": 900,
+    "operation": "balcony"
+   }
   }
  ]
 }

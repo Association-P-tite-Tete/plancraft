@@ -30,6 +30,18 @@ struct T {
 impl T {
     /// Maison 10 × 10 m (faces extérieures), deux pans à 45°, débord de 400 mm.
     fn new() -> Self {
+        Self::turned(0.0)
+    }
+    /// La même maison, tournée autour de l'origine.
+    fn turned(angle: f64) -> Self {
+        let (s, c) = f64::to_radians(angle).sin_cos();
+        let points = [
+            [100.0, 100.0],
+            [9900.0, 100.0],
+            [9900.0, 9900.0],
+            [100.0, 9900.0],
+        ]
+        .map(|[x, y]: [f64; 2]| [x * c - y * s, x * s + y * c]);
         let reg = registry();
         let ws = Workspace::new(Arc::new(TestEnv(AtomicU64::new(1))));
         let mut t = Self {
@@ -46,11 +58,11 @@ impl T {
         let level = t.level;
         t.run(
             "wall.create",
-            json!({"doc": t.doc, "level_id": level, "points": [[100, 100], [9900, 100], [9900, 9900], [100, 9900]], "closed": true, "thickness": 200, "height": 2500}),
+            json!({"doc": t.doc, "level_id": level, "points": points, "closed": true, "thickness": 200, "height": 2500}),
         );
         t.run(
             "roof.generate",
-            json!({"doc": t.doc, "level_id": level, "shape": "gable", "pitch_deg": 45, "ridge_direction_deg": 0, "eave_overhang": 400, "thickness": 250}),
+            json!({"doc": t.doc, "level_id": level, "shape": "gable", "pitch_deg": 45, "ridge_direction_deg": angle, "eave_overhang": 400, "thickness": 250}),
         );
         t
     }
@@ -109,7 +121,7 @@ fn req03_types() {
             .iter()
             .map(|d| &d["operation"])
             .collect::<Vec<_>>(),
-        ["pivot", "top_hung", "fixed"]
+        ["pivot", "top_hung", "fixed", "glazed_roof", "balcony"]
     );
     let manifest: Value =
         serde_json::from_str(include_str!("../../../assets/icons/manifest.json")).unwrap();
@@ -501,4 +513,111 @@ fn req08_pente_office_au_changement_de_type() {
         t.ws.docs[&copy].project.levels[0].roofs,
         t.ws.docs[&t.doc].project.levels[0].roofs
     );
+}
+
+/// S15.13 : une terrasse dont le sol est sous le haut des murs glisse à leur face intérieure, le long
+/// de l'égout comme du pignon ; posée à cheval sur un mur, elle est refusée. Au-dessus des murs de
+/// façade, l'égout ne la retient plus. Au plancher d'un étage plein, un avertissement.
+#[test]
+fn s15_13_terrasse_a_l_interieur_des_murs() {
+    let terrace = |floor: f64| json!({"kind": "gable", "width_mm": 2000, "height_mm": 1000, "placement": "recessed", "depth_mm": 1500, "floor_mm": floor});
+    let mut t = T::new();
+    for x in [-150.0, 0.0, 900.0, 5000.0, 9100.0, 10100.0] {
+        for y in [-250.0, -100.0, 0.0, 150.0, 199.0, 300.0] {
+            let Some(a) = t.aim([x, y], "dormer.create", terrace(0.0)) else {
+                continue;
+            };
+            let label = format!("{x} {y} : {a:?}");
+            assert_eq!(a.error, None, "{label}");
+            for q in a.outlines.iter().flatten() {
+                assert!((199.99..=9800.01).contains(&q[0]), "{label}");
+                assert!((199.99..=9800.01).contains(&q[1]), "{label}");
+            }
+        }
+    }
+    let mut at = t.aim([5000.0, 300.0], "dormer.create", terrace(0.0));
+    let mut input = at.take().unwrap().input;
+    assert_eq!(input["position"], json!([5000.0, 300.0]));
+    let mut refused = |t: &mut T, position: Value, floor: f64| {
+        input["position"] = position;
+        input["floor_mm"] = json!(floor);
+        let r = t.reg.execute("dormer.create", input.clone(), &mut t.ws);
+        r.err().map(|e| e.code)
+    };
+    let out = Some("dormer_out_of_plane".to_owned());
+    for (position, floor, want) in [
+        (json!([5000, -100]), 0.0, out.clone()),
+        (json!([5000, 100]), 2499.0, out.clone()),
+        (json!([1100, 1500]), 0.0, out.clone()),
+        // Le mur pignon monte jusqu'au toit.
+        (json!([1100, 1500]), 2600.0, out),
+        (json!([5000, 100]), 2500.0, None),
+    ] {
+        let label = format!("{position} {floor}");
+        assert_eq!(refused(&mut t, position, floor), want, "{label}");
+    }
+    let warnings = |t: &mut T| {
+        let doc = t.doc.clone();
+        t.run("roof.list", json!({"doc": doc}))["roofs"][0]["computed"]["warnings"].clone()
+    };
+    assert_eq!(warnings(&mut t), json!([]));
+    let id = t.ws.docs[&t.doc].project.levels[0].roofs[0].dormers[0].id;
+    let doc = t.doc.clone();
+    for (floor, want) in [(701, json!([])), (0, json!(["terrace_below_level"]))] {
+        t.run(
+            "dormer.update",
+            json!({"doc": doc, "dormer_id": id, "position": [5000, 300], "floor_mm": floor}),
+        );
+        assert_eq!(warnings(&mut t), want, "{floor}");
+    }
+}
+
+/// S15.13 : une bombée devenue rentrante perd sa flèche, qui ne sert plus ; la donner est refusé.
+#[test]
+fn s15_13_bombee_rentrante() {
+    let mut t = T::new();
+    let doc = t.doc.clone();
+    let mut params = json!({"kind": "arched", "width_mm": 1200, "height_mm": 900, "rise_mm": 600});
+    let a = t.aim([5000.0, 1500.0], "dormer.create", params.clone());
+    let id = t.run("dormer.create", a.unwrap().input)["dormer_id"].clone();
+    t.run(
+        "dormer.update",
+        json!({"doc": doc, "dormer_id": id, "placement": "recessed", "width_mm": 1000, "depth_mm": 1000}),
+    );
+    let rise = |t: &T| t.ws.docs[&t.doc].project.levels[0].roofs[0].dormers[0].rise;
+    assert_eq!(rise(&t), None);
+    let update = json!({"doc": doc, "dormer_id": id, "rise_mm": 300});
+    let e = t
+        .reg
+        .execute("dormer.update", update, &mut t.ws)
+        .unwrap_err();
+    assert_eq!(
+        (e.code.as_str(), e.path.as_str()),
+        ("invalid_input", "/rise_mm")
+    );
+    params["placement"] = json!("recessed");
+    let a = t.aim([2000.0, 1500.0], "dormer.create", params).unwrap();
+    assert_eq!(a.error.unwrap().code, "invalid_input");
+}
+
+/// S15.13 : au coin d'un pignon, une terrasse se pose aussi sur une maison tournée, dont les
+/// positions arrondies au centième ne tombent plus exactement sur la face des murs.
+#[test]
+fn s15_13_coin_de_pignon_d_une_maison_tournee() {
+    let terrace = json!({"kind": "gable", "width_mm": 2000, "height_mm": 1000, "placement": "recessed", "depth_mm": 1500, "floor_mm": 0});
+    for angle in [0.0, 7.0, 33.0, 90.0, 121.7] {
+        let (s, c) = f64::to_radians(angle).sin_cos();
+        let turn = |[x, y]: [f64; 2]| [x * c - y * s, x * s + y * c];
+        let t = T::turned(angle);
+        for x in [
+            -150.0, 0.0, 60.0, 190.0, 900.0, 9100.0, 9810.0, 9990.0, 10100.0,
+        ] {
+            for y in [-250.0, -100.0, 0.0, 150.0, 199.0, 300.0] {
+                let Some(a) = t.aim(turn([x, y]), "dormer.create", terrace.clone()) else {
+                    continue;
+                };
+                assert_eq!(a.error, None, "{angle}° {x} {y} : {:?}", a.input);
+            }
+        }
+    }
 }

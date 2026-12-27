@@ -29,8 +29,8 @@ use plancraft_geom::transform::Transform;
 use plancraft_geom::Point;
 use plancraft_model::{
     CeilingPlane, Dormer, DormerKind, DormerPlacement, Level, Opening, OpeningKind, PedimentShape,
-    Project, ProjectId, Roof, RoofEdge, RoofEdgeKind, RoofShape, RoofWindow, RoofWindowGrid,
-    RoofWindowOperation, Wall, WallCategory, WallSide,
+    Project, ProjectId, Recess, RecessBay, Roof, RoofEdge, RoofEdgeKind, RoofShape, RoofWindow,
+    RoofWindowGrid, RoofWindowOperation, Wall, WallCategory, WallSide,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -131,7 +131,8 @@ pub(crate) fn geometry(p: &Project, level: &Level, r: &Roof) -> Result<RoofGeome
 /// Avertissements d'une toiture calculée : `roof_simplified` si elle est posée sur le rectangle
 /// englobant (S15.4/REQ-08), avec `roof_sides_ignored` si elle avait des réglages par côté ;
 /// lucarnes et fenêtres écartées (hors de leur pan après un changement des murs ou des pans) ;
-/// `dormer_wall_missing` : lucarne pendante dessinée sans mur de façade sous elle.
+/// `dormer_wall_missing` : lucarne pendante dessinée sans mur de façade sous elle ;
+/// `terrace_below_level` si une terrasse descend derrière un mur plus haut qu'une personne.
 fn warnings(p: &Project, level: &Level, g: &RoofGeometry, r: &Roof) -> Vec<String> {
     let mut w: Vec<String> = Vec::new();
     if g.simplified {
@@ -150,8 +151,24 @@ fn warnings(p: &Project, level: &Level, g: &RoofGeometry, r: &Roof) -> Vec<Strin
     if !crate::roof_check::without_wall(p, level, g, r).is_empty() {
         w.push("dormer_wall_missing".into());
     }
+    let drawn = |d: &&Dormer| g.dormers.iter().any(|x| x.id == d.id);
+    let mut terraces = r.dormers.iter().filter(drawn);
+    if terraces.any(|d| {
+        d.recess.as_ref().is_some_and(|t| {
+            let sunk = level.elevation + t.floor + DEEP_TERRACE;
+            let walls = plancraft_geom::roof::outer_walls(p, level, &g.outline);
+            let mut front = walls.iter().filter(|x| x.edge == d.plane as usize);
+            front.any(|x| x.top >= sunk)
+        })
+    }) {
+        w.push("terrace_below_level".into());
+    }
     w
 }
+
+/// Mur de façade au-dessus du sol d'une terrasse à partir duquel elle est au plancher d'un étage
+/// plein, et non sous les combles, en mm (choix du projet, sans valeur réglementaire).
+const DEEP_TERRACE: f64 = 1800.0;
 
 /// Toiture dont le dessin s'écarte des réglages, à signaler dans l'interface.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -591,7 +608,8 @@ pub struct RoofOutput {
     /// `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant
     /// orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ;
     /// `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas
-    /// dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle.
+    /// dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ;
+    /// `terrace_below_level` : terrasse rentrante au plancher d'un étage plein.
     pub warnings: Vec<String>,
 }
 
@@ -1005,7 +1023,7 @@ pub struct RoofComputed {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub framing: Option<ListedFraming>,
     /// `roof_simplified`, `roof_sides_ignored`, `dormer_out_of_plane`, `opening_out_of_plane`,
-    /// `dormer_wall_missing`.
+    /// `dormer_wall_missing`, `terrace_below_level`.
     pub warnings: Vec<String>,
 }
 
@@ -1457,7 +1475,9 @@ pub struct DormerCreateInput {
     pub slope_deg: Option<f64>,
     /// `roof` (défaut) : façade posée sur le pan, à `position`. `wall` : façade ramenée à
     /// l'aplomb de la face extérieure du mur, en face de `position`. `hanging` : lucarne pendante, sa
-    /// façade se met au nu extérieur du mur de façade, qui monte jusqu'à elle.
+    /// façade se met au nu extérieur du mur de façade, qui monte jusqu'à elle. `recessed` :
+    /// terrasse creusée dans le pan depuis `position`, façade au fond ; `kind` et `height_mm`
+    /// sont alors sans effet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placement: Option<PlacementChoice>,
     /// Débord du toit d'une normande devant sa façade, en mm (300 par défaut, 2000 au
@@ -1473,7 +1493,20 @@ pub struct DormerCreateInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(extend("exclusiveMinimum" = 0))]
     pub rise_mm: Option<f64>,
-    /// Baie d'une lucarne pendante, créée dans le mur, au milieu de la lucarne.
+    /// Profondeur en plan de la terrasse d'une lucarne `recessed`, en mm (1500 par défaut).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub depth_mm: Option<f64>,
+    /// Sol de la terrasse au-dessus du plancher du niveau, en mm (0 par défaut).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub floor_mm: Option<f64>,
+    /// Hauteur du garde-corps au-dessus du sol de la terrasse, en mm ; 0 ou absente : aucun.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub guard_height_mm: Option<f64>,
+    /// Baie d'une lucarne pendante, créée dans le mur, ou de la façade du fond d'une rentrante ; au
+    /// milieu de la lucarne.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bay: Option<BayInput>,
     /// Identifiant imposé (rejeu) ; par défaut un nouveau.
@@ -1510,6 +1543,82 @@ fn check_shape(
     Ok(())
 }
 
+/// Terrasse d'une lucarne rentrante : `before` avec les réglages donnés (S15.13).
+fn terrace(
+    command: &str,
+    before: Option<Recess>,
+    [depth, floor, guard]: [Option<f64>; 3],
+) -> Result<Recess, CommandError> {
+    let mut r = before.unwrap_or(Recess {
+        depth: DEFAULT_TERRACE_DEPTH,
+        floor: 0.0,
+        guard_height: None,
+        bay: None,
+    });
+    r.depth = depth.unwrap_or(r.depth);
+    r.floor = floor.unwrap_or(r.floor);
+    if let Some(h) = guard {
+        r.guard_height = Some(h).filter(|h| *h != 0.0);
+    }
+    for (ok, path) in [
+        (r.depth > 0.0 && r.depth.is_finite(), "/depth_mm"),
+        (r.floor >= 0.0 && r.floor.is_finite(), "/floor_mm"),
+        (
+            r.guard_height.is_none_or(|h| h > 0.0 && h.is_finite()),
+            "/guard_height_mm",
+        ),
+    ] {
+        if !ok {
+            return Err(invalid(command, path));
+        }
+    }
+    Ok(r)
+}
+
+/// Profondeur par défaut d'une terrasse creusée dans le toit, en mm.
+pub(crate) const DEFAULT_TERRACE_DEPTH: f64 = 1500.0;
+
+/// Refuse les réglages d'une terrasse pour une lucarne qui n'est pas rentrante.
+fn no_terrace(command: &str, given: [Option<f64>; 3]) -> Result<(), CommandError> {
+    let paths = ["/depth_mm", "/floor_mm", "/guard_height_mm"];
+    match given.iter().zip(paths).find(|(v, _)| v.is_some()) {
+        Some((_, path)) => Err(invalid(command, path)),
+        None => Ok(()),
+    }
+}
+
+/// Baie de la façade du fond d'une rentrante : au plus aussi large qu'elle.
+fn recess_bay(command: &str, d: &Dormer, b: &BayInput) -> Result<RecessBay, CommandError> {
+    let sill = match b.kind {
+        BayKind::Door => 0.0,
+        BayKind::Window => b.sill_mm.unwrap_or(crate::opening::DEFAULT_SILL),
+    };
+    for (ok, path) in [
+        (b.width_mm > 0.0 && b.width_mm.is_finite(), "/bay/width_mm"),
+        (
+            b.height_mm > 0.0 && b.height_mm.is_finite(),
+            "/bay/height_mm",
+        ),
+        (sill >= 0.0 && sill.is_finite(), "/bay/sill_mm"),
+        // Pas une ouverture du mur : aucun identifiant à elle.
+        (b.opening_id.is_none(), "/bay/opening_id"),
+    ] {
+        if !ok {
+            return Err(invalid(command, path));
+        }
+    }
+    if b.width_mm > d.width {
+        return Err(CommandError::new("bay_out_of_dormer")
+            .param("dormer_id", d.id.to_string())
+            .at("/bay"));
+    }
+    Ok(RecessBay {
+        width: b.width_mm,
+        height: b.height_mm,
+        sill,
+    })
+}
+
 /// Vrai si la forme a une pente à régler ; les toits courbes et l'outeau n'en ont pas (S15.12).
 fn sloped(kind: DormerKind) -> bool {
     !matches!(
@@ -1537,6 +1646,8 @@ pub enum PlacementChoice {
     Wall,
     /// Pendante : la façade prolonge le mur, l'égout est interrompu.
     Hanging,
+    /// Rentrante : terrasse creusée dans le toit, façade au fond (S15.13).
+    Recessed,
 }
 
 impl PlacementChoice {
@@ -1545,6 +1656,7 @@ impl PlacementChoice {
         match self {
             Self::Roof | Self::Wall => DormerPlacement::Roof,
             Self::Hanging => DormerPlacement::Hanging,
+            Self::Recessed => DormerPlacement::Recessed,
         }
     }
 }
@@ -1812,7 +1924,7 @@ impl DormerCreateInput {
             input.slope_deg,
         )?;
         let placement = input.placement.unwrap_or_default().stored();
-        if input.bay.is_some() && placement != DormerPlacement::Hanging {
+        if input.bay.is_some() && placement == DormerPlacement::Roof {
             return Err(invalid(DormerCreate::NAME, "/bay"));
         }
         // Une porte-fenêtre part du plancher : une allège serait ignorée sans le dire.
@@ -1820,7 +1932,7 @@ impl DormerCreateInput {
         if door.and_then(|b| b.sill_mm).is_some_and(|z| z != 0.0) {
             return Err(invalid(DormerCreate::NAME, "/bay/sill_mm"));
         }
-        let d = Dormer {
+        let mut d = Dormer {
             id,
             plane: input.plane_id,
             kind: input.kind,
@@ -1833,7 +1945,22 @@ impl DormerCreateInput {
             front_overhang: input.front_overhang_mm,
             pediment: input.pediment,
             rise: input.rise_mm,
+            recess: None,
         };
+        let given = [input.depth_mm, input.floor_mm, input.guard_height_mm];
+        if placement == DormerPlacement::Recessed {
+            let mut r = terrace(DormerCreate::NAME, None, given)?;
+            let bay = input.bay.as_ref();
+            r.bay = bay
+                .map(|b| recess_bay(DormerCreate::NAME, &d, b))
+                .transpose()?;
+            d.recess = Some(r);
+        } else {
+            no_terrace(DormerCreate::NAME, given)?;
+        }
+        if d.recess.is_some() && d.rise.is_some() {
+            return Err(invalid(DormerCreate::NAME, "/rise_mm"));
+        }
         check_rise(DormerCreate::NAME, &d)?;
         Ok(d)
     }
@@ -1852,6 +1979,7 @@ impl Mutation<Workspace> for DormerCreate {
         let fresh_bay = input
             .bay
             .as_ref()
+            .filter(|_| placement == DormerPlacement::Hanging)
             .map(|b| b.opening_id.unwrap_or_else(|| ws.new_id()));
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let (li, ri) = find(p, input.roof_id).ok_or_else(|| roof_not_found(input.roof_id))?;
@@ -1869,7 +1997,7 @@ impl Mutation<Workspace> for DormerCreate {
         }
         let facade = match placement {
             DormerPlacement::Hanging => Some(hang(p, li, ri, &mut d)?),
-            DormerPlacement::Roof => None,
+            DormerPlacement::Roof | DormerPlacement::Recessed => None,
         };
         let inverse = match (facade, input.bay, fresh_bay) {
             (Some(f), Some(b), Some(bay_id)) => {
@@ -1925,8 +2053,8 @@ pub struct DormerUpdateInput {
     )]
     #[schemars(with = "Option<f64>", extend("exclusiveMinimum" = 0, "maximum" = 75))]
     pub slope_deg: Option<Option<f64>>,
-    /// `hanging` : la rend pendante. `roof` : la pose sur le pan ; la baie créée avec elle est
-    /// retirée du mur.
+    /// `hanging` : la rend pendante. `recessed` : la creuse en terrasse. `roof` : la pose sur le
+    /// pan. Une lucarne qui n'est plus pendante perd la baie créée avec elle dans le mur.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placement: Option<PlacementChoice>,
     /// Débord du toit d'une normande devant sa façade, en mm (300 par défaut, 2000 au
@@ -1942,6 +2070,18 @@ pub struct DormerUpdateInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(extend("exclusiveMinimum" = 0))]
     pub rise_mm: Option<f64>,
+    /// Profondeur en plan de la terrasse d'une lucarne `recessed`, en mm (1500 par défaut).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub depth_mm: Option<f64>,
+    /// Sol de la terrasse au-dessus du plancher du niveau, en mm (0 par défaut).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub floor_mm: Option<f64>,
+    /// Hauteur du garde-corps au-dessus du sol de la terrasse, en mm ; 0 ou absente : aucun.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub guard_height_mm: Option<f64>,
 }
 
 pub struct DormerUpdate;
@@ -2006,16 +2146,35 @@ impl Mutation<Workspace> for DormerUpdate {
             None => d.slope_deg,
         }
         .filter(|_| sloped(d.kind));
-        d.rise = (input.rise_mm.or(d.rise)).filter(|_| d.kind == DormerKind::Arched);
+        d.placement = input.placement.map_or(d.placement, PlacementChoice::stored);
+        // La flèche ne sert pas à une terrasse : elle s'efface avec le toit bombé.
+        let recessed = d.placement == DormerPlacement::Recessed;
+        if recessed && input.rise_mm.is_some() {
+            return Err(invalid(Self::NAME, "/rise_mm"));
+        }
+        d.rise = (input.rise_mm.or(d.rise)).filter(|_| d.kind == DormerKind::Arched && !recessed);
         check_rise(Self::NAME, &d)?;
         check_size(Self::NAME, d.width, d.height)?;
-        d.placement = input.placement.map_or(d.placement, PlacementChoice::stored);
         if input.placement == Some(PlacementChoice::Wall) {
             hang(p, li, ri, &mut d)?;
         }
+        let given = [input.depth_mm, input.floor_mm, input.guard_height_mm];
+        d.recess = if d.placement == DormerPlacement::Recessed {
+            Some(terrace(Self::NAME, d.recess.take(), given)?)
+        } else {
+            no_terrace(Self::NAME, given)?;
+            None
+        };
+        if d.recess
+            .as_ref()
+            .and_then(|r| r.bay.as_ref())
+            .is_some_and(|b| b.width > d.width)
+        {
+            return Err(CommandError::new("bay_out_of_dormer").param("dormer_id", d.id.to_string()));
+        }
         let bay = d.opening_id.and_then(|id| crate::opening::find(p, id));
         let bay = bay.filter(|(bl, _, _)| *bl == li);
-        let inverse = if d.placement == DormerPlacement::Roof {
+        let inverse = if d.placement != DormerPlacement::Hanging {
             let bays = bay_walls(&p.levels[li], std::iter::once(&d));
             let inverse = restore_with_walls(input.doc, &p.levels[li], &bays);
             let gone = d.clone();
@@ -2120,18 +2279,23 @@ pub struct WindowPlaceInput {
     #[schemars(extend("exclusiveMinimum" = 0))]
     pub height_mm: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    /// `fixed` (défaut), `pivot` (à rotation) ou `top_hung` (à projection).
+    /// `fixed` (défaut), `pivot` (à rotation), `top_hung` (à projection), `glazed_roof` (verrière
+    /// fixe d'un seul tenant) ou `balcony` (fenêtre balcon : partie haute à projection, partie
+    /// basse relevable).
     pub operation: Option<RoofWindowOperation>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    /// Angle de l'ouvrant dessiné ouvert, de 0 à 45° ; refusé sur une fenêtre fixe.
+    /// Angle de l'ouvrant dessiné ouvert, de 0 à 45° ; refusé sur une fenêtre fixe ou une verrière.
+    /// La partie basse d'une fenêtre balcon ouverte est verticale.
     #[schemars(range(min = 0.0, max = 45.0))]
     pub open_deg: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    /// Fenêtres identiques côte à côte le long de l'égout, de 1 (défaut) à 10.
+    /// Fenêtres identiques côte à côte le long de l'égout, de 1 (défaut) à 10. Pour une verrière,
+    /// ses travées : par défaut, d'environ 750 mm.
     #[schemars(range(min = 1, max = 10))]
     pub columns: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    /// Fenêtres identiques superposées dans la pente, de 1 (défaut) à 10.
+    /// Fenêtres identiques superposées dans la pente, de 1 (défaut) à 10 ; 1 seul rang pour une
+    /// verrière ou une fenêtre balcon.
     #[schemars(range(min = 1, max = 10))]
     pub rows: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2139,6 +2303,10 @@ pub struct WindowPlaceInput {
     /// Refusé sur une fenêtre seule.
     #[schemars(range(min = 0.0, max = 10000.0))]
     pub gap_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Largeur des montants d'une verrière, en mm ; 50 par défaut.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub mullion_mm: Option<f64>,
     /// Identifiant imposé (rejeu) ; par défaut un nouveau.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub window_id: Option<ProjectId>,
@@ -2184,13 +2352,49 @@ fn grid(
     }
 }
 
-/// Un écart donné à une fenêtre seule est refusé plutôt que perdu.
+/// Vrai si la fenêtre a un ouvrant.
+fn opens(operation: RoofWindowOperation) -> bool {
+    !matches!(
+        operation,
+        RoofWindowOperation::Fixed | RoofWindowOperation::GlazedRoof
+    )
+}
+
+/// Réglages propres à une verrière ou à une fenêtre balcon (S15.14) : montants qui tiennent dans
+/// la largeur, un seul rang.
+fn check_glazing(command: &str, w: &RoofWindow) -> Result<(), CommandError> {
+    let glazed = w.operation == RoofWindowOperation::GlazedRoof;
+    if glazed || w.mullion.is_some() {
+        let columns = w.grid.map_or(1, |g| g.columns);
+        let m = w.mullion.unwrap_or(plancraft_geom::roof::WINDOW_MULLION);
+        let fits = m * f64::from(columns) < w.width / 2.0;
+        if !(glazed && m > 0.0 && (fits || columns == 1 && w.mullion.is_none())) {
+            let path = w.mullion.map_or("/columns", |_| "/mullion_mm");
+            return Err(invalid(command, path));
+        }
+    }
+    let one_row = glazed || w.operation == RoofWindowOperation::Balcony;
+    if one_row && w.grid.is_some_and(|g| g.rows > 1) {
+        return Err(invalid(command, "/rows"));
+    }
+    Ok(())
+}
+
+/// Un écart donné à une fenêtre seule ou à une verrière, d'un seul tenant, est refusé plutôt que
+/// perdu.
 fn check_gap(command: &str, w: &RoofWindow, gap_mm: Option<f64>) -> Result<(), CommandError> {
-    let group = w.grid.is_some_and(|g| (g.columns, g.rows) != (1, 1));
+    let group = w.grid.is_some_and(|g| (g.columns, g.rows) != (1, 1))
+        && w.operation != RoofWindowOperation::GlazedRoof;
     if gap_mm.is_some() && !group {
         return Err(invalid(command, "/gap_mm"));
     }
     Ok(())
+}
+
+/// Travées par défaut d'une verrière, d'environ 750 mm ; `None` pour une autre fenêtre.
+fn default_bays(operation: RoofWindowOperation, width: f64) -> Option<u32> {
+    (operation == RoofWindowOperation::GlazedRoof)
+        .then(|| (width / 750.0).round().clamp(1.0, f64::from(MAX_WINDOWS)) as u32)
 }
 
 /// Pose la fenêtre `w` (nouvelle ou modifiée) sur la toiture `(li, ri)` ; refusée si elle sort de
@@ -2205,7 +2409,7 @@ fn put_window(
 ) -> Result<Inverse, CommandError> {
     check_size(command, w.width, w.height)?;
     if let Some(a) = w.open_deg {
-        let fixed = w.operation == RoofWindowOperation::Fixed;
+        let fixed = !opens(w.operation);
         if !(0.0..=MAX_OPEN_DEG).contains(&a) || (fixed && a > 0.0) {
             return Err(invalid(command, "/open_deg"));
         }
@@ -2220,6 +2424,7 @@ fn put_window(
             return Err(invalid(command, "/gap_mm"));
         }
     }
+    check_glazing(command, &w)?;
     // Seule : rien à noter.
     w.grid = w.grid.filter(|g| (g.columns, g.rows) != (1, 1));
     // Fermée : rien à noter.
@@ -2243,15 +2448,22 @@ impl WindowPlaceInput {
     /// Fenêtre demandée, avant tout contrôle.
     pub(crate) fn draft(&self, id: ProjectId) -> RoofWindow {
         let input = self;
+        let operation = input.operation.unwrap_or_default();
         RoofWindow {
             id,
             plane: input.plane_id,
             position: input.position,
             width: input.width_mm,
             height: input.height_mm,
-            operation: input.operation.unwrap_or_default(),
+            operation,
             open_deg: input.open_deg,
-            grid: Some(grid(None, input.columns, input.rows, input.gap_mm)),
+            grid: Some(grid(
+                None,
+                input.columns.or(default_bays(operation, input.width_mm)),
+                input.rows,
+                input.gap_mm,
+            )),
+            mullion: input.mullion_mm,
         }
     }
 }
@@ -2307,18 +2519,23 @@ pub struct WindowUpdateInput {
     #[schemars(extend("exclusiveMinimum" = 0))]
     pub height_mm: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    /// `fixed` (défaut), `pivot` (à rotation) ou `top_hung` (à projection).
+    /// `fixed` (défaut), `pivot` (à rotation), `top_hung` (à projection), `glazed_roof` (verrière
+    /// fixe d'un seul tenant) ou `balcony` (fenêtre balcon : partie haute à projection, partie
+    /// basse relevable).
     pub operation: Option<RoofWindowOperation>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    /// Angle de l'ouvrant dessiné ouvert, de 0 à 45° ; refusé sur une fenêtre fixe.
+    /// Angle de l'ouvrant dessiné ouvert, de 0 à 45° ; refusé sur une fenêtre fixe ou une verrière.
+    /// La partie basse d'une fenêtre balcon ouverte est verticale.
     #[schemars(range(min = 0.0, max = 45.0))]
     pub open_deg: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    /// Fenêtres identiques côte à côte le long de l'égout, de 1 (défaut) à 10.
+    /// Fenêtres identiques côte à côte le long de l'égout, de 1 (défaut) à 10. Pour une verrière,
+    /// ses travées : par défaut, d'environ 750 mm.
     #[schemars(range(min = 1, max = 10))]
     pub columns: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    /// Fenêtres identiques superposées dans la pente, de 1 (défaut) à 10.
+    /// Fenêtres identiques superposées dans la pente, de 1 (défaut) à 10 ; 1 seul rang pour une
+    /// verrière ou une fenêtre balcon.
     #[schemars(range(min = 1, max = 10))]
     pub rows: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2326,6 +2543,10 @@ pub struct WindowUpdateInput {
     /// Refusé sur une fenêtre seule.
     #[schemars(range(min = 0.0, max = 10000.0))]
     pub gap_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Largeur des montants d'une verrière, en mm ; 50 par défaut.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub mullion_mm: Option<f64>,
 }
 
 pub struct RoofWindowUpdate;
@@ -2366,13 +2587,20 @@ impl Mutation<Workspace> for RoofWindowUpdate {
         w.position = input.position.unwrap_or(w.position);
         w.width = input.width_mm.unwrap_or(w.width);
         w.height = input.height_mm.unwrap_or(w.height);
+        let was_glazed = w.operation == RoofWindowOperation::GlazedRoof;
         w.operation = input.operation.unwrap_or(w.operation);
         // Une fenêtre qui devient fixe se referme.
-        let kept = w
-            .open_deg
-            .filter(|_| w.operation != RoofWindowOperation::Fixed);
-        w.open_deg = input.open_deg.or(kept);
-        w.grid = Some(grid(w.grid, input.columns, input.rows, input.gap_mm));
+        w.open_deg = input.open_deg.or(w.open_deg.filter(|_| opens(w.operation)));
+        let glazed = w.operation == RoofWindowOperation::GlazedRoof;
+        let mut columns = input.columns;
+        if glazed != was_glazed {
+            // Des travées ne deviennent pas des fenêtres, ni l'inverse.
+            w.grid = None;
+            w.mullion = None;
+            columns = columns.or(default_bays(w.operation, w.width));
+        }
+        w.mullion = input.mullion_mm.or(w.mullion);
+        w.grid = Some(grid(w.grid, columns, input.rows, input.gap_mm));
         check_gap(Self::NAME, &w, input.gap_mm)?;
         let inverse = put_window((Self::NAME, strict), p, input.doc, li, ri, w)?;
         Ok(Done {

@@ -281,6 +281,10 @@
    "levels[].roofs[].dormers[].front_overhang",
    "levels[].roofs[].dormers[].pediment",
    "levels[].roofs[].dormers[].rise"
+  ],
+  "v80": [
+   "levels[].roofs[].dormers[].recess",
+   "levels[].roofs[].windows[].mullion"
   ]
  },
  "exempt": {

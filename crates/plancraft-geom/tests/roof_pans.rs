@@ -230,6 +230,7 @@ fn dormer(kind: DormerKind, plane: u32, at: Point, w: f64, h: f64) -> Dormer {
         front_overhang: None,
         pediment: None,
         rise: None,
+        recess: None,
     }
 }
 
@@ -432,7 +433,7 @@ fn s15_11_normande() {
         let hip = roofs.iter().find(|f| f.len() == 3).unwrap();
         let low = hip.iter().map(|q| q[2]).fold(f64::INFINITY, f64::min);
         assert!((low - eave - 300.0).abs() < 1e-6);
-        assert_eq!(d.overhang.is_empty(), out == 0.0);
+        assert_eq!(d.symbol.is_empty(), out == 0.0);
         // Façade : tronquée là où la demi-croupe la couvre, jamais au-dessus du toit.
         let facade = faces_of(&d, DormerPart::Wall)
             .into_iter()
@@ -675,6 +676,97 @@ fn s15_12_oeil_de_boeuf_et_outeau() {
     assert!((ridge[1][2] - g.top_at([ridge[1][0], ridge[1][1]]).unwrap()).abs() < 1e-6);
 }
 
+/// S15.13/REQ-01 à REQ-05, REQ-08 : terrasse 2000 × 1500 : pan ouvert sur cette emprise, creux
+/// fermé de tous côtés, sol et lisse aux hauteurs demandées.
+#[test]
+fn s15_13_terrasse() {
+    use plancraft_geom::roof::DormerPart;
+    use plancraft_model::{DormerPlacement, Recess, RecessBay};
+    let terrace = |recess: Recess| {
+        let mut x = dormer(DormerKind::Gable, 0, [5000.0, 800.0], 2000.0, 1000.0);
+        x.placement = DormerPlacement::Recessed;
+        x.recess = Some(recess);
+        x
+    };
+    let recess = Recess {
+        depth: 1500.0,
+        floor: 150.0,
+        guard_height: Some(1000.0),
+        bay: Some(RecessBay {
+            width: 1600.0,
+            height: 2100.0,
+            sill: 0.0,
+        }),
+    };
+    let (g, d) = placed(terrace(recess.clone()));
+    assert_planar(&d);
+    assert!((plancraft_geom::signed_area(&d.footprint) - 3e6).abs() < 1e-3);
+    for (q, open) in [
+        ([4010.0, 810.0], true),
+        ([5990.0, 2290.0], true),
+        ([3990.0, 1500.0], false),
+        ([5000.0, 790.0], false),
+        ([5000.0, 2310.0], false),
+    ] {
+        assert_eq!(!g.covers(q), open, "{q:?}");
+    }
+    let floor = &faces_of(&d, DormerPart::Floor)[0];
+    assert!(floor.iter().all(|q| (q[2] - 150.0).abs() < 1e-6));
+    let rail = faces_of(&d, DormerPart::Rail);
+    let top = rail
+        .iter()
+        .flatten()
+        .map(|q| q[2])
+        .fold(f64::NEG_INFINITY, f64::max);
+    assert!((top - 1150.0).abs() < 1e-6, "{top}");
+    // Creux étanche : les faces tournées vers la terrasse ont pour somme d'aires orientées celle
+    // de l'ouverture du pan, changée de signe.
+    let mut sum = [0.0; 3];
+    for (k, f) in &d.faces {
+        if *k != DormerPart::Rail {
+            for (s, n) in sum.iter_mut().zip(normal(f)) {
+                *s += n / 2.0;
+            }
+        }
+    }
+    let tan = 35f64.to_radians().tan();
+    for (got, want) in sum.iter().zip([0.0, -3e6 * tan, 3e6]) {
+        assert!((got - want).abs() < 1.0, "{sum:?}");
+    }
+    // Rien ne dépasse du pan.
+    for (_, f) in d.faces.iter().filter(|(k, _)| *k != DormerPart::Rail) {
+        for q in f {
+            assert!(q[2] <= g.top_at([q[0], q[1]]).unwrap() + 1e-6);
+        }
+    }
+    // Sans garde-corps ; puis trop profonde, baie plus haute que la façade, sol au-dessus du pan.
+    let (_, bare) = placed(terrace(Recess {
+        guard_height: None,
+        ..recess.clone()
+    }));
+    assert!(faces_of(&bare, DormerPart::Rail).is_empty());
+    let p = project(rect());
+    let mut tall = recess.clone();
+    tall.bay.as_mut().unwrap().height = 4500.0;
+    for bad in [
+        Recess {
+            depth: 6000.0,
+            ..recess.clone()
+        },
+        tall,
+        Recess {
+            floor: 3800.0,
+            bay: None,
+            ..recess
+        },
+    ] {
+        let mut r = roof(RoofShape::Gable);
+        r.dormers.push(terrace(bad.clone()));
+        let g = compute(&p, &p.levels[0], &r).unwrap();
+        assert!(g.dormers.is_empty(), "{bad:?}");
+    }
+}
+
 /// REQ-06 : fenêtre de toit 780 × 980 sur le pan nord : pan percé de 780 × 980 · cos α en plan.
 #[test]
 fn req06_fenetre_de_toit() {
@@ -689,6 +781,7 @@ fn req06_fenetre_de_toit() {
         operation: Default::default(),
         open_deg: None,
         grid: None,
+        mullion: None,
     });
     let g = compute(&p, &p.levels[0], &r).unwrap();
     assert_eq!(g.windows.len(), 1);
@@ -1019,6 +1112,7 @@ fn rien_par_dessus_le_creux_d_un_pan() {
         operation: Default::default(),
         open_deg: None,
         grid: None,
+        mullion: None,
     };
     for (x, width, y, fits) in [
         (12000.0, 16000.0, 700.0, true),
@@ -1102,7 +1196,7 @@ fn percement_exact_toutes_formes() {
 #[test]
 fn coupe_a_travers_une_fenetre_de_toit() {
     use plancraft_geom::elevation::LineKind;
-    use plancraft_model::RoofWindowOperation::{Fixed, Pivot, TopHung};
+    use plancraft_model::RoofWindowOperation::{Balcony, Fixed, GlazedRoof, Pivot, TopHung};
     let mut p = project(rect());
     let mut r = roof(RoofShape::Gable);
     r.windows = vec![RoofWindow {
@@ -1114,6 +1208,7 @@ fn coupe_a_travers_une_fenetre_de_toit() {
         operation: Pivot,
         open_deg: None,
         grid: None,
+        mullion: None,
     }];
     p.levels[0].roofs = vec![r];
     // Coupe en travers du faîtage, ou d'un pignon à l'autre.
@@ -1175,6 +1270,28 @@ fn coupe_a_travers_une_fenetre_de_toit() {
     (w.operation, w.open_deg) = (Fixed, None);
     let d = cut(&p, [[-1000.0, 1500.0], [11000.0, 1500.0]]);
     assert_eq!(own(&d).len(), 2);
+    // Verrière de trois travées (S15.14) : deux montants de plus, et trois vitrages.
+    let w = &mut p.levels[0].roofs[0].windows[0];
+    let grid = plancraft_model::RoofWindowGrid {
+        columns: 3,
+        rows: 1,
+        gap: 0.0,
+    };
+    (w.operation, w.grid) = (GlazedRoof, Some(grid));
+    let d = cut(&p, [[-1000.0, 1500.0], [11000.0, 1500.0]]);
+    assert_eq!(own(&d).len(), 4);
+    let glass = |l: &&plancraft_geom::elevation::Line| l.object_id == Some(id(400));
+    let glass = d.lines.iter().filter(glass);
+    assert_eq!(glass.filter(|l| l.kind == LineKind::Visible).count(), 12);
+    // Fenêtre balcon : le cadre et ses deux ouvrants, l'un sur l'autre, fermés ou ouverts.
+    let w = &mut p.levels[0].roofs[0].windows[0];
+    (w.operation, w.grid) = (Balcony, None);
+    for open in [None, Some(40.0)] {
+        p.levels[0].roofs[0].windows[0].open_deg = open;
+        assert_eq!(own(&cut(&p, across)).len(), 6, "{open:?}");
+    }
+    let w = &mut p.levels[0].roofs[0].windows[0];
+    (w.operation, w.open_deg) = (Fixed, None);
     // À côté de la fenêtre, ou arrêtée avant elle : rien.
     assert!(own(&cut(&p, [[7000.0, -1000.0], [7000.0, 9000.0]])).is_empty());
     assert!(own(&cut(&p, [[5000.0, 3000.0], [5000.0, 9000.0]])).is_empty());

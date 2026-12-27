@@ -458,6 +458,10 @@ pub enum DormerPart {
     Roof,
     /// Vitrage de la façade.
     Glass,
+    /// Sol d'une terrasse rentrante (S15.13).
+    Floor,
+    /// Garde-corps d'une terrasse rentrante.
+    Rail,
 }
 
 /// Lucarne calculée : faces planes convexes (sens trigonométrique vu de l'extérieur) et emprise
@@ -474,8 +478,9 @@ pub struct DormerGeometry {
     pub joints: Vec<[P3; 2]>,
     /// Faîtage et arêtiers du toit de la lucarne.
     pub lines: Vec<(sk::ArcKind, [P3; 2])>,
-    /// Bord du toit qui déborde devant la façade, en plan ; vide sans débord.
-    pub overhang: Vec<Point>,
+    /// Traits en plan de plus que l'emprise et les arêtes du toit : débord devant la façade,
+    /// garde-corps et baie d'une terrasse.
+    pub symbol: Vec<Vec<Point>>,
     /// Emprise en plan (convexe, trigonométrique).
     pub footprint: Vec<Point>,
     /// Percements du pan en plus de l'emprise, de l'égout au mur : une baie du mur traverse le pan
@@ -508,6 +513,8 @@ pub struct WindowGeometry {
     pub outline: Vec<P3>,
     pub footprint: Vec<Point>,
     pub operation: RoofWindowOperation,
+    /// Travées d'une verrière ; 1 pour une autre fenêtre.
+    pub bays: u32,
     /// Angle d'ouverture dessiné, en degrés ; absent : fermée.
     pub open_deg: Option<f64>,
     /// Faces du cadre, de l'ouvrant (absent d'une fenêtre fixe) et du vitrage, sommets dans le
@@ -530,9 +537,12 @@ pub enum WindowPart {
 
 impl WindowGeometry {
     /// Symbole en plan, en plus du contour (S15.8/REQ-07) : l'axe à mi-hauteur pour une rotation ;
-    /// deux traits des coins hauts, où est l'axe, au milieu du bas pour une projection.
+    /// deux traits des coins hauts, où est l'axe, au milieu du bas pour une projection ; les
+    /// montants d'une verrière ; la traverse d'une fenêtre balcon et sa partie haute à projection.
     pub fn symbol(&self) -> Vec<[Point; 2]> {
-        let mid = |a: Point, b: Point| [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+        let along =
+            |a: Point, b: Point, t: f64| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        let mid = |a: Point, b: Point| along(a, b, 0.5);
         // Bas gauche, bas droit, haut droit, haut gauche.
         let q = |k: usize| [self.outline[k][0], self.outline[k][1]];
         match self.operation {
@@ -541,6 +551,18 @@ impl WindowGeometry {
             RoofWindowOperation::TopHung => {
                 let low = mid(q(0), q(1));
                 vec![[q(3), low], [q(2), low]]
+            }
+            RoofWindowOperation::GlazedRoof => (1..self.bays)
+                .map(|k| {
+                    let t = f64::from(k) / f64::from(self.bays);
+                    [along(q(0), q(1), t), along(q(3), q(2), t)]
+                })
+                .collect(),
+            RoofWindowOperation::Balcony => {
+                let t = BALCONY_LOWER;
+                let bar = [along(q(0), q(3), t), along(q(1), q(2), t)];
+                let low = mid(bar[0], bar[1]);
+                vec![bar, [q(3), low], [q(2), low]]
             }
         }
     }
@@ -1214,6 +1236,10 @@ fn compute_exact(
             .find(|x| x.edge == d.plane as usize)
             .and_then(|pan| {
                 let e = &outline[pan.edge];
+                if d.placement == DormerPlacement::Recessed {
+                    let walls = outer_walls(p, level, &outline);
+                    return recess(d, level.elevation, pan, e, &walls);
+                }
                 // Une lucarne pendante suit son mur, où qu'il soit.
                 let hung = (d.placement == DormerPlacement::Hanging)
                     .then(|| hanging(p, level, d, pan, e))
@@ -2418,7 +2444,7 @@ pub fn dormer(d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> Option
     let top = zf + h;
     // Normales extérieures des faces qu'un corps convexe ne suffit pas à orienter.
     let mut hints: Vec<(usize, P3)> = Vec::new();
-    let mut overhang: Vec<Point> = Vec::new();
+    let mut symbol: Vec<Vec<Point>> = Vec::new();
     match d.kind {
         DormerKind::Arched | DormerKind::Oculus => {
             let (spring, crest) = vault(d);
@@ -2468,7 +2494,7 @@ pub fn dormer(d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> Option
             let (de, dr) = (local[2][1], local[3][1]);
             let (low, out) = half_hip(d, ta, tb);
             if out > 0.0 {
-                overhang = vec![at(-w, 0.0), at(-w, -out), at(w, -out), at(w, 0.0)];
+                symbol.push(vec![at(-w, 0.0), at(-w, -out), at(w, -out), at(w, 0.0)]);
             }
             // Bord bas de la demi-croupe et sommet, sur le faîtage.
             let half = w - low / tb;
@@ -2810,7 +2836,293 @@ pub fn dormer(d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> Option
         faces,
         joints,
         lines,
-        overhang,
+        symbol,
+        footprint,
+        notches: Vec::new(),
+        crossings: Vec::new(),
+    })
+}
+
+/// Épaisseur des montants et de la lisse d'un garde-corps de terrasse, et écart au plus entre
+/// deux montants, en mm (choix du projet, sans valeur réglementaire).
+const GUARD_RAIL: f64 = 40.0;
+const GUARD_BAR: f64 = 20.0;
+const GUARD_SPACING: f64 = 120.0;
+
+/// Retrait du vitrage dans la façade du fond d'une terrasse, en mm.
+const RECESS_REVEAL: f64 = 60.0;
+
+/// Mur extérieur d'un niveau, vu d'une terrasse creusée dans le toit (S15.13).
+#[derive(Debug, Clone)]
+pub struct OuterWall {
+    /// Côté du contour porteur que longe le mur.
+    pub edge: usize,
+    /// Bande en plan, du bord du débord à la face intérieure du mur.
+    band: Vec<Point>,
+    /// Haut du mur, en mm ; un mur pignon monte jusqu'au toit.
+    pub top: f64,
+}
+
+/// Murs du niveau le long du contour porteur `outline`.
+pub fn outer_walls(p: &Project, level: &Level, outline: &[OutlineEdge]) -> Vec<OuterWall> {
+    let mut out = Vec::new();
+    for (edge, e) in outline.iter().enumerate() {
+        let (dir, inward) = e.frame();
+        for w in &level.walls {
+            let Some((ends, f)) = along_eave(p, w, e) else {
+                continue;
+            };
+            let depth = |q: Point| (q[0] - e.a[0]) * inward[0] + (q[1] - e.a[1]) * inward[1];
+            let len = w.length();
+            let sides = [
+                f.at(0.0, f.lo),
+                f.at(len, f.lo),
+                f.at(0.0, f.hi),
+                f.at(len, f.hi),
+            ];
+            let sides = sides.map(depth);
+            let outer = sides.iter().copied().fold(f64::MAX, f64::min);
+            let inner = sides.iter().copied().fold(f64::MIN, f64::max);
+            // Loin du contour : un mur intérieur, ou d'une autre aile.
+            let length = (e.b[0] - e.a[0]).hypot(e.b[1] - e.a[1]);
+            let (mut a, mut b) = (
+                ends[0].min(ends[1]).max(0.0),
+                ends[0].max(ends[1]).min(length),
+            );
+            if outer.abs() > w.thickness || b - a <= 1e-6 {
+                continue;
+            }
+            let at = |s: f64, u: f64| {
+                [
+                    e.a[0] + dir[0] * s + inward[0] * u,
+                    e.a[1] + dir[1] * s + inward[1] * u,
+                ]
+            };
+            // Jusqu'au bout du débord dans un angle sortant, où les deux murs se rejoignent.
+            let n = outline.len();
+            let (prev, next) = (&outline[(edge + n - 1) % n], &outline[(edge + 1) % n]);
+            let turns = |f: Point, g: Point| f[0] * g[1] - f[1] * g[0] > 1e-6;
+            if a <= w.thickness && turns(prev.frame().0, dir) {
+                a = -prev.offset.max(0.0) - 1.0;
+            }
+            if b >= length - w.thickness && turns(dir, next.frame().0) {
+                b = length + next.offset.max(0.0) + 1.0;
+            }
+            let out_edge = outer.min(-e.offset) - 1.0;
+            out.push(OuterWall {
+                edge,
+                band: vec![at(a, out_edge), at(b, out_edge), at(b, inner), at(a, inner)],
+                top: if e.inclined() {
+                    level.elevation + w.height
+                } else {
+                    f64::INFINITY
+                },
+            });
+        }
+    }
+    out
+}
+
+impl OuterWall {
+    /// Point visé ramené à la face intérieure du mur, s'il tombe sur lui ou devant lui.
+    pub fn inside(&self, q: Point) -> Point {
+        if !crate::elevation::contains(&self.band, q) {
+            return q;
+        }
+        let [a, b] = [self.band[3], self.band[2]];
+        let v = [b[0] - a[0], b[1] - a[1]];
+        let t = ((q[0] - a[0]) * v[0] + (q[1] - a[1]) * v[1]) / (v[0] * v[0] + v[1] * v[1]);
+        [a[0] + v[0] * t, a[1] + v[1] * t]
+    }
+}
+
+/// Terrasse creusée dans le pan (S15.13), le plancher du niveau étant à `ground` ; `None` si elle
+/// sort du pan, si son sol passe au-dessus de la sous-face, si la façade du fond est plus basse que
+/// sa baie (REQ-08), ou si elle entame un mur extérieur plus haut que son sol.
+pub fn recess(
+    d: &plancraft_model::Dormer,
+    ground: f64,
+    pan: &Pan,
+    e: &OutlineEdge,
+    walls: &[OuterWall],
+) -> Option<DormerGeometry> {
+    let r = d.recess.as_ref()?;
+    let (dir, inward) = e.frame();
+    let at = |s: f64, u: f64| {
+        [
+            d.position[0] + dir[0] * s + inward[0] * u,
+            d.position[1] + dir[1] * s + inward[1] * u,
+        ]
+    };
+    let p3 = |s: f64, u: f64, z: f64| {
+        let q = at(s, u);
+        [q[0], q[1], z]
+    };
+    let (w, depth) = (d.width / 2.0, r.depth);
+    let footprint = vec![at(-w, 0.0), at(w, 0.0), at(w, depth), at(-w, depth)];
+    let floor = ground + r.floor;
+    // Façades et joues s'arrêtent sous le pan : l'épaisseur du toit ferme le haut du creux.
+    let under = |u: f64| pan.top(at(0.0, u)) - pan.vt;
+    let (z0, z1) = (under(0.0), under(depth));
+    if !footprint.iter().all(|q| pan.contains(*q)) || floor > z0 {
+        return None;
+    }
+    let mut tall = walls.iter().filter(|w| w.top > floor + 1e-6);
+    if tall.any(|w| footprints_overlap(&footprint, &w.band)) {
+        return None;
+    }
+    // Baie de la façade du fond : `[gauche, droite]`, `[bas, haut]`.
+    let ([s0, s1], [b0, b1]) = match &r.bay {
+        Some(b) => {
+            let half = b.width / 2.0;
+            let low = floor + b.sill;
+            if low + b.height > z1 || half > w {
+                return None;
+            }
+            ([-half, half], [low, low + b.height])
+        }
+        None => {
+            let h = z1 - floor;
+            ([-0.7 * w, 0.7 * w], [floor + 0.15 * h, floor + 0.9 * h])
+        }
+    };
+    let mut faces: Vec<(DormerPart, Vec<P3>)> = Vec::new();
+    let mut edges = Vec::new();
+    // Façade du fond autour de la baie : deux trumeaux, allège et linteau.
+    let whole = [[-w, w], [floor, z1]];
+    for [[a, b], [lo, hi]] in [
+        [[-w, s0], whole[1]],
+        [[s1, w], whole[1]],
+        [[s0, s1], [floor, b0]],
+        [[s0, s1], [b1, z1]],
+    ] {
+        if b - a > 1e-6 && hi - lo > 1e-6 {
+            faces.push((
+                DormerPart::Wall,
+                vec![
+                    p3(a, depth, lo),
+                    p3(b, depth, lo),
+                    p3(b, depth, hi),
+                    p3(a, depth, hi),
+                ],
+            ));
+        }
+    }
+    let ring = |[a, b]: [f64; 2], [lo, hi]: [f64; 2], u: f64| {
+        vec![p3(a, u, lo), p3(b, u, lo), p3(b, u, hi), p3(a, u, hi)]
+    };
+    edges.extend(ring_edges(&ring(whole[0], whole[1], depth)));
+    edges.extend(ring_edges(&ring([s0, s1], [b0, b1], depth)));
+    // Tableaux, tournés vers le vide de la baie, et vitrage au fond.
+    let back = depth + RECESS_REVEAL;
+    for [[a, za], [b, zb]] in [
+        [[s0, b0], [s0, b1]],
+        [[s0, b1], [s1, b1]],
+        [[s1, b1], [s1, b0]],
+        [[s1, b0], [s0, b0]],
+    ] {
+        faces.push((
+            DormerPart::Wall,
+            vec![
+                p3(a, depth, za),
+                p3(b, depth, zb),
+                p3(b, back, zb),
+                p3(a, back, za),
+            ],
+        ));
+    }
+    let pane = ring([s0, s1], [b0, b1], back);
+    edges.extend(ring_edges(&pane));
+    faces.push((DormerPart::Glass, pane));
+    if s1 - s0 >= 1000.0 {
+        edges.push([p3(0.0, back, b0), p3(0.0, back, b1)]);
+    }
+    // Joues, sol, et relevé sous l'égout du creux, tournés vers la terrasse.
+    let left = vec![
+        p3(-w, depth, floor),
+        p3(-w, depth, z1),
+        p3(-w, 0.0, z0),
+        p3(-w, 0.0, floor),
+    ];
+    let right = vec![
+        p3(w, 0.0, floor),
+        p3(w, 0.0, z0),
+        p3(w, depth, z1),
+        p3(w, depth, floor),
+    ];
+    let ground_face = vec![
+        p3(-w, 0.0, floor),
+        p3(w, 0.0, floor),
+        p3(w, depth, floor),
+        p3(-w, depth, floor),
+    ];
+    for f in [&left, &right, &ground_face] {
+        edges.extend(ring_edges(f));
+    }
+    faces.push((DormerPart::Wall, left));
+    faces.push((DormerPart::Wall, right));
+    faces.push((DormerPart::Floor, ground_face));
+    edges.push([p3(-w, 0.0, z0), p3(w, 0.0, z0)]);
+    // Bord du pan ouvert.
+    let rim = |s: f64, u: f64| p3(s, u, pan.top(at(s, u)));
+    edges.extend(ring_edges(&[
+        rim(-w, 0.0),
+        rim(w, 0.0),
+        rim(w, depth),
+        rim(-w, depth),
+    ]));
+    if z0 - floor > 1e-6 {
+        faces.push((
+            DormerPart::Wall,
+            vec![
+                p3(-w, 0.0, floor),
+                p3(-w, 0.0, z0),
+                p3(w, 0.0, z0),
+                p3(w, 0.0, floor),
+            ],
+        ));
+    }
+    let mut symbol = vec![vec![
+        at(s0, depth),
+        at(s0, back),
+        at(s1, back),
+        at(s1, depth),
+    ]];
+    // Garde-corps à l'avant : lisse à la hauteur demandée, montants verticaux.
+    if let Some(h) = r.guard_height {
+        let top = floor + h;
+        let rail = |x: [f64; 2], t: f64, z: [f64; 2]| {
+            let y = [GUARD_RAIL - t / 2.0, GUARD_RAIL + t / 2.0];
+            box_faces([x, y, z]).map(|f| f.map(|q| p3(q[0], q[1], q[2])).to_vec())
+        };
+        let under = (top - GUARD_RAIL).max(floor);
+        let mut boxes = vec![rail([-w, w], GUARD_RAIL, [under, top])];
+        let n = ((d.width - GUARD_BAR) / GUARD_SPACING).ceil().max(1.0) as usize;
+        if under - floor > 1e-6 {
+            for k in 0..=n {
+                let s = -w + (d.width - GUARD_BAR) * k as f64 / n as f64;
+                boxes.push(rail([s, s + GUARD_BAR], GUARD_BAR, [floor, under]));
+            }
+        }
+        for f in boxes.into_iter().flatten() {
+            edges.extend(ring_edges(&f));
+            faces.push((DormerPart::Rail, f));
+        }
+        symbol.push(vec![at(-w, GUARD_RAIL), at(w, GUARD_RAIL)]);
+    }
+    let footprint = if signed_area(&footprint) < 0.0 {
+        footprint.into_iter().rev().collect()
+    } else {
+        footprint
+    };
+    Some(DormerGeometry {
+        id: d.id,
+        plane: d.plane as usize,
+        faces,
+        edges,
+        joints: Vec::new(),
+        lines: Vec::new(),
+        symbol,
         footprint,
         notches: Vec::new(),
         crossings: Vec::new(),
@@ -2852,8 +3164,12 @@ impl RoofGeometry {
 }
 
 /// Milieux des fenêtres du groupe posé autour de `w.position` (S15.9), rang par rang depuis le bas.
+/// Les colonnes d'une verrière sont les travées d'un seul vitrage (S15.14/REQ-03).
 fn group_centers(w: &plancraft_model::RoofWindow, pan: &Pan, e: &OutlineEdge) -> Vec<Point> {
-    let Some(grid) = w.grid else {
+    let grid = w
+        .grid
+        .filter(|_| w.operation != RoofWindowOperation::GlazedRoof);
+    let Some(grid) = grid else {
         return vec![w.position];
     };
     let (dir, inward) = e.frame();
@@ -2945,22 +3261,6 @@ fn window(w: &plancraft_model::RoofWindow, pan: &Pan, e: &OutlineEdge) -> Option
     let (a, h) = (w.width / 2.0, w.height / 2.0);
     let member = |full: f64| full.min(w.width / 8.0).min(w.height / 8.0);
     let (frame, sash) = (member(WINDOW_FRAME), member(WINDOW_SASH));
-    let fixed = w.operation == RoofWindowOperation::Fixed;
-    // Rotation de l'ouvrant : le bas s'écarte vers l'extérieur.
-    let axis = if w.operation == RoofWindowOperation::TopHung {
-        h - frame
-    } else {
-        0.0
-    };
-    let (so, co) = if fixed {
-        (0.0, 1.0)
-    } else {
-        w.open_deg.unwrap_or(0.0).to_radians().sin_cos()
-    };
-    let turned = |[s, v, n]: P3| {
-        let r = v - axis;
-        [s, axis + r * co + n * so, n * co - r * so]
-    };
     let mut faces = Vec::new();
     let mut edges = Vec::new();
     // Quatre pièces d'un cadre de demi-dimensions `(a, h)`, de largeur `m`, entre `n0` et `n1`.
@@ -2975,24 +3275,72 @@ fn window(w: &plancraft_model::RoofWindow, pan: &Pan, e: &OutlineEdge) -> Option
     for b in ring(a, h, frame, [-60.0, 20.0]) {
         faces.extend(box_faces(b).map(|f| (WindowPart::Frame, f.map(p3).to_vec())));
     }
-    let (mut ga, mut gh) = (a - frame, h - frame);
-    if !fixed {
-        for b in ring(ga, gh, sash, [-50.0, 15.0]) {
-            faces.extend(
-                box_faces(b).map(|f| (WindowPart::Sash, f.map(|q| p3(turned(q))).to_vec())),
-            );
+    let (ia, ih) = (a - frame, h - frame);
+    let rect = |[s0, s1]: [f64; 2], [v0, v1]: [f64; 2], n: f64| {
+        [[s0, v0, n], [s1, v0, n], [s1, v1, n], [s0, v1, n]]
+    };
+    edges.extend(ring_edges(&rect([-a, a], [-h, h], 20.0).map(p3)));
+    let angle = w.open_deg.unwrap_or(0.0).to_radians();
+    // Bas de la partie haute d'une fenêtre balcon.
+    let bar = -ih + 2.0 * ih * BALCONY_LOWER;
+    // Ouvrants : étendue dans la pente, axe de rotation et angle, positif quand le bas s'écarte
+    // vers l'extérieur.
+    let leaves = match w.operation {
+        RoofWindowOperation::Fixed | RoofWindowOperation::GlazedRoof => Vec::new(),
+        RoofWindowOperation::Pivot => vec![([-ih, ih], 0.0, angle)],
+        RoofWindowOperation::TopHung => vec![([-ih, ih], ih, angle)],
+        RoofWindowOperation::Balcony => {
+            // Ouverte, la partie basse se relève à la verticale autour de son bord bas.
+            let upright = std::f64::consts::FRAC_PI_2 - pan.slope_deg.to_radians();
+            let lower = if angle > 0.0 { -upright } else { 0.0 };
+            vec![([-ih, bar], -ih, lower), ([bar, ih], ih, angle)]
         }
-        (ga, gh) = (ga - sash, gh - sash);
-    }
-    let pane = [[-ga, ga], [-gh, gh], [-20.0 - WINDOW_GLASS, -20.0]];
-    faces.extend(box_faces(pane).map(|f| (WindowPart::Glass, f.map(|q| p3(turned(q))).to_vec())));
-    let rect = |a: f64, h: f64, n: f64| [[-a, -h, n], [a, -h, n], [a, h, n], [-a, h, n]];
-    edges.extend(ring_edges(&rect(a, h, 20.0).map(p3)));
-    edges.extend(ring_edges(&rect(ga, gh, -20.0).map(|q| p3(turned(q)))));
-    if so > 1e-9 {
-        edges.extend(ring_edges(
-            &rect(a - frame, h - frame, 15.0).map(|q| p3(turned(q))),
-        ));
+    };
+    let glass = [-20.0 - WINDOW_GLASS, -20.0];
+    // Vitrages et ouvrants : étendue le long de l'égout et dans la pente, déplacement.
+    let pane = |s: [f64; 2], v: [f64; 2], turned: &dyn Fn(P3) -> P3| {
+        let sides = box_faces([s, v, glass]).map(|f| (WindowPart::Glass, f.map(turned).to_vec()));
+        (sides, ring_edges(&rect(s, v, glass[1]).map(turned)))
+    };
+    let mut bays = 1;
+    if leaves.is_empty() {
+        // Vitrage fixe, en travées entre les montants d'une verrière.
+        let mullion = w.mullion.unwrap_or(WINDOW_MULLION);
+        if w.operation == RoofWindowOperation::GlazedRoof {
+            bays = w.grid.map_or(1, |g| g.columns.max(1));
+        }
+        let n = f64::from(bays);
+        let clear = (2.0 * ia - (n - 1.0) * mullion) / n;
+        for k in 0..bays {
+            let s = -ia + f64::from(k) * (clear + mullion);
+            let (f, e) = pane([s, s + clear], [-ih, ih], &p3);
+            faces.extend(f);
+            edges.extend(e);
+        }
+        for k in 1..bays {
+            let s = -ia + f64::from(k) * (clear + mullion);
+            let post = box_faces([[s - mullion, s], [-ih, ih], [-60.0, 20.0]]);
+            faces.extend(post.map(|f| (WindowPart::Frame, f.map(p3).to_vec())));
+        }
+    } else {
+        for ([v0, v1], axis, angle) in leaves {
+            let (so, co) = angle.sin_cos();
+            let turned = |[s, v, n]: P3| {
+                let r = v - axis;
+                p3([s, axis + r * co + n * so, n * co - r * so])
+            };
+            let (mid, half) = ((v0 + v1) / 2.0, (v1 - v0) / 2.0);
+            for [x, y, z] in ring(ia, half, sash, [-50.0, 15.0]) {
+                let b = box_faces([x, y.map(|v| v + mid), z]);
+                faces.extend(b.map(|f| (WindowPart::Sash, f.map(turned).to_vec())));
+            }
+            let (f, e) = pane([sash - ia, ia - sash], [v0 + sash, v1 - sash], &turned);
+            faces.extend(f);
+            edges.extend(e);
+            if so.abs() > 1e-9 {
+                edges.extend(ring_edges(&rect([-ia, ia], [v0, v1], 15.0).map(turned)));
+            }
+        }
     }
     Some(WindowGeometry {
         id: w.id,
@@ -3000,6 +3348,7 @@ fn window(w: &plancraft_model::RoofWindow, pan: &Pan, e: &OutlineEdge) -> Option
         outline,
         footprint,
         operation: w.operation,
+        bays,
         open_deg: w.open_deg,
         faces,
         edges,
@@ -3010,6 +3359,12 @@ fn window(w: &plancraft_model::RoofWindow, pan: &Pan, e: &OutlineEdge) -> Option
 const WINDOW_FRAME: f64 = 45.0;
 const WINDOW_SASH: f64 = 50.0;
 const WINDOW_GLASS: f64 = 12.0;
+
+/// Largeur par défaut des montants d'une verrière, en mm (S15.14/REQ-02).
+pub const WINDOW_MULLION: f64 = 50.0;
+
+/// Part de la partie basse d'une fenêtre balcon (choix du projet).
+const BALCONY_LOWER: f64 = 0.4;
 
 /// Faces d'une boîte `[x, y, z]` donnée par ses intervalles, vers l'extérieur.
 fn box_faces([x, y, z]: [[f64; 2]; 3]) -> [[P3; 4]; 6] {
