@@ -720,42 +720,27 @@ impl T {
     }
 }
 
-/// REQ-05 : Ud 2,0 ne vise que l'entrée d'une maison individuelle : seule porte extérieure, ou porte
-/// de la pièce Entrée ; une autre porte est laissée à l'examen.
+/// REQ-05 : Ud 2,0 ne vise que l'entrée d'une maison individuelle, donc la porte de la pièce Entrée ;
+/// une autre porte, même seule, est laissée à l'examen.
 #[test]
 fn req05_porte_d_entree() {
     let mut t = T::new();
-    let (south, north) = (t.outer[0].clone(), t.outer[2].clone());
+    let south = t.outer[0].clone();
     let front = t.door(&south, 500.0, 2.01);
+    let out = t.check();
+    assert_eq!(out["findings"], json!([]));
+    assert_eq!(reasons(&out, &front), ["door"]);
+    let hall = t.run("thermal.report", json!({}))["windows"][0]["room_id"].clone();
+    t.run("room.update", json!({"room_id": hall, "usage": "entrance"}));
     let f = t.findings();
     assert_eq!(f.len(), 1, "{f:?}");
+    assert_eq!(f[0]["object_id"], front);
     assert_eq!(f[0]["key"], "door_ud");
     t.run(
         "opening.set_thermal",
         json!({"opening_ids": [front], "uw": 2.0}),
     );
     assert_eq!(t.findings(), Vec::<Value>::new());
-    t.run(
-        "opening.set_thermal",
-        json!({"opening_ids": [front], "uw": 2.5}),
-    );
-    let back = t.door(&north, 500.0, 2.5);
-    let out = t.check();
-    assert_eq!(out["findings"], json!([]));
-    assert_eq!(reasons(&out, &front), ["door"]);
-    assert_eq!(reasons(&out, &back), ["door"]);
-    let rooms = t.run("room.list", json!({}))["rooms"].clone();
-    let hall = t.run("thermal.report", json!({}))["windows"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|w| w["opening_id"] == front)
-        .unwrap()["room_id"]
-        .clone();
-    assert!(!rooms.as_array().unwrap().is_empty());
-    t.run("room.update", json!({"room_id": hall, "usage": "entrance"}));
-    let f = t.findings();
-    assert!(f.iter().any(|x| x["object_id"] == front), "{f:?}");
 }
 
 /// REQ-05 : menuiserie neuve vers un local non chauffé, et baie d'un local professionnel : laissées

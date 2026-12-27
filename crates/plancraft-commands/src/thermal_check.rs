@@ -11,7 +11,7 @@
 //! superficielles) est comparé au minimum de `fr.thermal.opaque_min_r` pour un mur extérieur, un mur
 //! sur local non chauffé, un plancher bas, un plancher de combles ou une toiture-terrasse. Les
 //! menuiseries : Uw d'une fenêtre de plus de la petite surface de la règle ou d'une porte-fenêtre,
-//! Ud de la porte d'entrée d'une maison (seule porte extérieure, ou porte d'une pièce Entrée ; donné comme Uw par `opening.set_thermal`), et Sw d'une baie neuve munie d'un
+//! Ud de la porte d'entrée d'une maison (porte d'une pièce Entrée ; donné comme Uw par `opening.set_thermal`), et Sw d'une baie neuve munie d'un
 //! volet (protection déployée).
 //!
 //! Ce que le modèle ou la règle ne permet pas de trancher n'est jamais passé sous silence : il sort
@@ -439,19 +439,17 @@ pub fn check(
         // Immeuble : l'exigence de porte ne vise que l'entrée d'une maison individuelle.
         let of_kind = |k: LotKind| p.lots.iter().filter(|x| x.kind == k).count();
         let collective = of_kind(LotKind::Dwelling) > 1 || of_kind(LotKind::CommonPart) > 0;
-        let is_door = |k: OpeningKind| !k.is_window() && k != OpeningKind::FrenchDoor;
-        let doors = thermal
-            .windows
-            .iter()
-            .filter(|x| x.boundary == Boundary::Exterior && x.kind.is_some_and(is_door))
-            .count();
         for win in &thermal.windows {
             if let Some(roof) = win.roof_id {
                 if is_new(p, win.opening_id) || is_new(p, roof) {
-                    not_checked.push(NotChecked {
-                        object_id: win.opening_id,
-                        reason: Reason::RoofWindow,
-                    });
+                    let reason = Reason::RoofWindow;
+                    push_once(
+                        &mut not_checked,
+                        NotChecked {
+                            object_id: win.opening_id,
+                            reason,
+                        },
+                    );
                 }
                 continue;
             }
@@ -490,7 +488,7 @@ pub fn check(
                 ("window_uw", r.number("window_uw_max"))
             } else {
                 let hall = room(win.room_id).is_some_and(|x| x.usage == Some(RoomUsage::Entrance));
-                if collective || professional(win.room_id) || !(hall || doors == 1) {
+                if collective || professional(win.room_id) || !hall {
                     not_checked.push(NotChecked {
                         object_id: o.id,
                         reason: Reason::Door,
