@@ -3340,7 +3340,8 @@ dessiné par le projet ; un bloc de plusieurs postes (`quantity` > 1) est un seu
 Liaisons de commande (S08.2) : une liaison relie une commande à un point qu'elle pilote. Les types
 compatibles sont dans `data/elec/links.json` : commandes = interrupteur, double allumage, à voyant,
 variateur, va-et-vient, permutateur, bouton-poussoir ; points commandés = points lumineux et prise
-commandée. Le montage d'un point se déduit de ses commandes : boutons-poussoirs = télérupteur
+commandée ; une commande de volet ne pilote que la sortie de câble d'un volet, qui n'accepte
+qu'elle. Le montage d'un point se déduit de ses commandes : boutons-poussoirs = télérupteur
 (`impulse`, sans mélange avec d'autres commandes), deux va-et-vient ou plus (permutateurs compris) =
 `two_way`, sinon `simple`. Les liaisons sont au niveau du projet (va-et-vient d'escalier entre deux
 niveaux) ; le plan dessine un trait courbe de la commande vers chaque point quand les deux sont sur
@@ -3356,8 +3357,13 @@ redonnés. Section, calibre et nombre de points maximal proposés viennent de la
 `fr.electrical.circuits` du référentiel (édition 2002/A3 avant le 2025-09-01, série 2024 ensuite),
 NON vérifiée (avertissement `rule_unverified`) ; sans valeur pour l'usage, il faut les donner. Seuls
 les points d'utilisation comptent (points lumineux, prises, sorties spécialisées), selon leur
-quantité ; une commande ne se rattache pas à un circuit pour être comptée, sauf une commande de
-volet sur un circuit de volets sans aucun point d'utilisation : elle compte alors pour le moteur. Le
+quantité ; une commande ne se rattache pas à un circuit pour être comptée. Exception, le circuit de
+volets, qui compte un point par volet : la sortie de câble du volet, quel que soit le nombre de
+commandes qui lui sont reliées ; une commande sans liaison compte pour une sortie non reliée du
+circuit, ou à défaut pour un volet non dessiné. `points_uncertain` signale un compte qui repose sur
+des volets non dessinés (sauf une commande seule) : relier chaque commande à la sortie de câble de
+son volet le rend exact. Le schéma écrit « à confirmer » sous ce compte, et `overloaded` ne regarde
+que les volets sûrs (sorties dessinées ou reliées). Le
 schéma unifilaire se
 calcule à la lecture ; l'identifiant du tableau sert de vue (`view.render`, planches). Le plan
 écrit le numéro du circuit près de chaque appareil rattaché, précédé du rang du tableau quand le
@@ -3375,7 +3381,7 @@ projet en a plusieurs (`2.C3`).
 | `elec.circuit.unassign` | write | Détache des appareils de leur circuit. |
 | `elec.circuit.update` | write | Modifie un circuit : usage, section, calibre, différentiel, repère. |
 | `elec.delete` | write | Supprime un appareil électrique. |
-| `elec.link` | write | Relie une commande (interrupteur, va-et-vient, permutateur, bouton-poussoir, variateur) aux points lumineux ou prises commandées qu'elle pilote ; des va-et-vient sur un même point forment un montage va-et-vient, des boutons-poussoirs un montage télérupteur. |
+| `elec.link` | write | Relie une commande (interrupteur, va-et-vient, permutateur, bouton-poussoir, variateur) aux points lumineux ou prises commandées qu'elle pilote, ou une commande de volet aux sorties de câble de ses volets ; des va-et-vient sur un même point forment un montage va-et-vient, des boutons-poussoirs un montage télérupteur. |
 | `elec.link_restore` | write | Remet les liaisons de commande du projet telles qu'elles étaient (annulation). |
 | `elec.list` | read | Liste les appareils électriques par pièce, avec type, hauteur et circuit. |
 | `elec.panel.add_device` | write | Ajoute un équipement au tableau : interrupteur différentiel, parafoudre, protection de recharge de véhicule, contacteur jour/nuit, coffret de communication. |
@@ -3506,7 +3512,7 @@ Schéma : [`commands/elec.bom.schema.json`](commands/elec.bom.schema.json)
 - Clés par pièce : `sockets`, `worktop_sockets` (prises de cuisine dont l'axe est entre 1 000 et 1 800 mm), `lights`, `controls` (une commande posée ailleurs compte si elle est liée à un point lumineux de la pièce) ; par appareil : `dedicated_circuit` (une prise 32 A dans une cuisine compte comme point de cuisson) ; par cuisine : `kitchen_circuit` (prises sur un circuit « Prises plan de travail » réservé à la cuisine, contrôlé dès qu'une prise est rattachée ; dans un séjour ouvert, prises au-dessus du plan de travail et prises au-delà du minimum du séjour, en `warning`) ; par circuit : `points_per_circuit`, `section`, `breaker`, `rcd_type` ; par différentiel de 30 mA au plus : `circuits_per_rcd` ; par logement qui a un tableau (lot d'habitation, ou projet entier sans lots) : `cooking_circuits`, `appliance_circuits`, `rcd_count`, `lighting_circuits`
 - Séjour où des meubles de cuisine sont posés : surface diminuée de celle que la règle déduit, et prises de la cuisine ajoutées. Salle à manger comparée à la formule du séjour, en `warning`. Pièce d'un appareil mural cherchée devant le doublage de son mur. Blocs de prises comptés selon l'édition
 - `severity` : `warning` quand la règle demande une vérification sur place ou de la clause, `error` sinon ; rien de dessiné (ni appareil ni tableau) : un seul `not_drawn`, `advice`
-- Conseils (`advice`) sur ce qui échappe au contrôle : `usage_undefined` (pièce sans usage, seul le minimum commun est exigé), `panel_not_drawn` (logement équipé sans tableau), `unassigned_points` (points d'utilisation sur aucun circuit, `found` rattachés sur `required`)
+- Conseils (`advice`) sur ce qui échappe au contrôle : `usage_undefined` (pièce sans usage, seul le minimum commun est exigé), `panel_not_drawn` (logement équipé sans tableau), `unassigned_points` (points d'utilisation sur aucun circuit, `found` rattachés sur `required`), `shutter_points` (compte incertain d'un circuit de volets, `points_uncertain` de `elec.circuit.list`) ; si ce compte incertain dépasse le maximum, `shutter_points_max` en `warning`
 - `warnings` : `rule_unverified` par règle non vérifiée, `rule_missing_for_country` par règle absente, `edition_to_determine` quand le projet n'a pas de date de référence (l'édition suit sa date de création)
 - Limites : volumes de la salle d'eau, prise de la hotte et prises de communication non contrôlés ; ne remplace pas l'avis d'un électricien
 - Reprise par `checks.run` et le panneau Conformité
@@ -3670,7 +3676,7 @@ Schéma : [`commands/elec.circuit.delete.schema.json`](commands/elec.circuit.del
 
 **read** : Liste les circuits avec leurs points comparés au maximum du référentiel, et les points rattachés à aucun circuit.
 
-- En bref : entrée `{doc, panel_id?}` ; sortie `{circuits: [{circuit_id, panel_id, number, usage, section_mm2, breaker_a, rcd_id?, label?, devices, points, max_points?, overloaded}], unassigned, warnings}` ; `points` = points d'utilisation rattachés (quantité comprise) ; `overloaded` = plus de points que le maximum de la règle pour l'usage et la section ; `unassigned` = points d'utilisation sans circuit ; `warnings` porte `rule_unverified`, ou `rule_missing_for_country` sans règle pour le pays
+- En bref : entrée `{doc, panel_id?}` ; sortie `{circuits: [{circuit_id, panel_id, number, usage, section_mm2, breaker_a, rcd_id?, label?, devices, points, max_points?, overloaded, points_uncertain?}], unassigned, warnings}` ; `points` = points d'utilisation rattachés (quantité comprise) ; `overloaded` = plus de points que le maximum de la règle pour l'usage et la section ; `unassigned` = points d'utilisation sans circuit ; `warnings` porte `rule_unverified`, ou `rule_missing_for_country` sans règle pour le pays
 - Erreurs : `doc_not_found`, `panel_not_found`
 - Story : S08.3
 
@@ -3775,10 +3781,10 @@ Schéma : [`commands/elec.delete.schema.json`](commands/elec.delete.schema.json)
 
 ### `elec.link`
 
-**write** : Relie une commande (interrupteur, va-et-vient, permutateur, bouton-poussoir, variateur) aux points lumineux ou prises commandées qu'elle pilote ; des va-et-vient sur un même point forment un montage va-et-vient, des boutons-poussoirs un montage télérupteur.
+**write** : Relie une commande (interrupteur, va-et-vient, permutateur, bouton-poussoir, variateur) aux points lumineux ou prises commandées qu'elle pilote, ou une commande de volet aux sorties de câble de ses volets ; des va-et-vient sur un même point forment un montage va-et-vient, des boutons-poussoirs un montage télérupteur.
 
 - En bref : entrée `{doc, control_id, target_ids, link_ids?}` ; relie la commande à chaque point ; une paire déjà reliée reprend sa liaison ; sortie `{link_ids, assembly}` ; `assembly` = montage des points (`simple`, `two_way` ou `impulse`, le plus complet s'ils diffèrent) ; tout ou rien : une cible refusée n'en relie aucune ; inverse : `elec.link_restore`
-- Erreurs : `doc_not_found`, `device_not_found`, `elec_link_incompatible` (l'appareil ne commande pas, la cible n'est pas commandable, ou bouton-poussoir mêlé à d'autres commandes sur un même point), `invalid_input`
+- Erreurs : `doc_not_found`, `device_not_found`, `elec_link_incompatible` (l'appareil ne commande pas, la cible n'est pas commandable, bouton-poussoir mêlé à d'autres commandes sur un même point, ou commande de volet vers autre chose qu'une sortie de câble), `invalid_input`
 - Story : S08.2
 - Interface (S24.8) : outil Liaison `elec-link` (raccourci L) : la commande cliquée, puis ses points, Entrée appelle `elec.link` une fois ; refusée, la commande reste choisie ; les liaisons du niveau sont tracées en arcs tant que l'outil est actif
 
@@ -3786,10 +3792,10 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `control_id` | texte | oui | Commande (interrupteur, va-et-vient, permutateur, bouton-poussoir, variateur…). |
+| `control_id` | texte | oui | Commande (interrupteur, va-et-vient, permutateur, bouton-poussoir, variateur, commande de volet…). |
 | `doc` | texte | oui | Document visé. |
 | `link_ids` | tableau de texte ou `null` | non | Identifiants imposés des liaisons créées, dans l'ordre de `target_ids` (rejeu). |
-| `target_ids` | tableau de texte | oui | Points commandés (points lumineux, prises commandées). |
+| `target_ids` | tableau de texte | oui | Points commandés (points lumineux, prises commandées ; pour une commande de volet, sorties de câble des volets). |
 
 Sortie :
 
@@ -4139,7 +4145,7 @@ Schéma : [`commands/elec.restore.schema.json`](commands/elec.restore.schema.jso
 **read** : Donne le cheminement électrique de principe : de l'arrivée au tableau, puis du tableau à chaque appareil de circuit, avec les longueurs.
 
 - En bref : entrée `{doc, panel_id?, circuit_id?}` ; sortie `{indicative: true, routes: [{family, panel_id, circuit_id?, device_id?, points: [[x, y, z]…], length_mm}], total_mm}` ; `family` parmi `supply` (arrivée), `lighting`, `sockets`, `special`, `control` (commande vers son point lumineux), `network` (communication) ; `z` = altitude absolue en mm
-- Tracé de principe calculé à la lecture : du raccordement électrique du terrain (`site.feature.place`) au tableau, puis du tableau au plafond du niveau de chaque appareil, le long des axes du mur du tableau, et à la verticale de l'appareil. Le parcours évite les trémies et le dehors quand un détour à angle droit le permet. Une commande liée (`elec.link`) rejoint son point lumineux ; RJ45 et télévision partent du coffret de communication, à défaut du tableau. Sans raccordement, pas de tracé d'arrivée. Ni structure, ni regroupements : il ne remplace pas l'étude d'un électricien
+- Tracé de principe calculé à la lecture : du raccordement électrique du terrain (`site.feature.place`) au tableau, puis du tableau au plafond du niveau de chaque appareil, le long des axes du mur du tableau, et à la verticale de l'appareil. Le parcours évite les trémies et le dehors quand un détour à angle droit le permet. Une commande liée (`elec.link`) rejoint son point lumineux ; une commande de volet déjà sur le circuit de son volet n'ajoute rien ; RJ45 et télévision partent du coffret de communication, à défaut du tableau. Sans raccordement, pas de tracé d'arrivée. Ni structure, ni regroupements : il ne remplace pas l'étude d'un électricien
 - Erreurs : `doc_not_found`, `panel_not_found`, `circuit_not_found`
 - Story : S08.7
 
@@ -4258,14 +4264,14 @@ sortie vectorielle (`elevation.drawing`) ; l'identifiant d'une élévation sert 
 | `elevation.drawing` | read | Renvoie le dessin vectoriel d'une élévation, arêtes cachées retirées. |
 | `elevation.list` | read | Liste les élévations du projet. |
 | `elevation.restore` | write | Remet les élévations du projet (annulation des commandes d'élévation). |
-| `elevation.update` | write | Modifie la profondeur, le nom ou l'échelle d'une élévation. |
+| `elevation.update` | write | Modifie la profondeur, le nom, l'échelle ou la pièce d'une élévation. |
 
 ### `elevation.create`
 
 **write** : Crée une façade (direction ou les quatre façades) ou l'élévation intérieure d'un mur.
 
-- En bref : entrée `{doc, kind: "facade"|"interior", direction?: "north"|"east"|"south"|"west"|degrés, all_facades?, wall_id?, side?: "left"|"right", depth?, name?, scale?}` ; sortie `{view_ids}` ; inverse : `elevation.restore`
-- Direction en degrés : azimut depuis le nord (axe `+y`), sens horaire ; `all_facades` crée les quatre façades selon les axes principaux des murs. Intérieure : le mur vu depuis son côté `side` (dans le sens du tracé), bornée par la pièce de ce côté.
+- En bref : entrée `{doc, kind: "facade"|"interior", direction?: "north"|"east"|"south"|"west"|degrés, all_facades?, wall_id?, side?: "left"|"right", room_id?, wall_offset?, depth?, name?, scale?}` ; sortie `{view_ids}` ; inverse : `elevation.restore`
+- Direction en degrés : azimut depuis le nord (axe `+y`), sens horaire ; `all_facades` crée les quatre façades selon les axes principaux des murs. Intérieure : le mur vu depuis son côté `side` (dans le sens du tracé), bornée par la pièce de ce côté : `room_id` si le mur en borde plusieurs, à défaut celle devant laquelle tombe `wall_offset` (mm depuis le départ du mur, point cliqué par l'outil Élévation), à défaut celle du milieu du mur. Si la pièce choisie n'est plus devant le mur, celle du milieu est montrée, et une note sous le dessin le dit si le mur en borde plusieurs.
 - Story : S06.3
 
 Entrée :
@@ -4279,9 +4285,11 @@ Entrée :
 | `ids` | tableau de texte ou `null` | non | Identifiants imposés (rejeu) ; par défaut de nouveaux. |
 | `kind` | `facade`, `interior` | oui |  |
 | `name` | texte ou `null` | non | Nom ; par défaut « Façade sud », « Élévation 1 »… |
+| `room_id` | texte ou `null` | non | Élévation intérieure : pièce d'où le mur est regardé, quand il en borde plusieurs de ce côté ; par défaut, celle du milieu du mur. |
 | `scale` | entier ou `null` (min 1, max 100000) | non | Dénominateur de l'échelle (50 par défaut). |
 | `side` | `left`, `right` ou `null` | non | Élévation intérieure : côté du mur d'où il est regardé (`left`, `right`, dans le sens du tracé). |
 | `wall_id` | texte ou `null` | non | Élévation intérieure : mur regardé. |
+| `wall_offset` | nombre ou `null` | non | Élévation intérieure sans `room_id` : endroit du mur, en mm depuis son départ, devant la pièce voulue (point cliqué par l'outil Élévation). |
 
 Sortie :
 
@@ -4350,7 +4358,7 @@ Schéma : [`commands/elevation.drawing.schema.json`](commands/elevation.drawing.
 
 **read** : Liste les élévations du projet.
 
-- En bref : entrée `{doc}` ; sortie `{elevations: [{id, name, kind, azimuth?, wall_id?, side?, depth?, scale}]}`
+- En bref : entrée `{doc}` ; sortie `{elevations: [{id, name, kind, azimuth?, wall_id?, side?, room_id?, depth?, scale}]}`
 - Story : S06.3
 
 Entrée :
@@ -4393,9 +4401,9 @@ Schéma : [`commands/elevation.restore.schema.json`](commands/elevation.restore.
 
 ### `elevation.update`
 
-**write** : Modifie la profondeur, le nom ou l'échelle d'une élévation.
+**write** : Modifie la profondeur, le nom, l'échelle ou la pièce d'une élévation.
 
-- En bref : entrée `{doc, view_id, depth?: mm|null, name?, scale?}` ; sortie `{view_id}` ; inverse : `elevation.restore`
+- En bref : entrée `{doc, view_id, depth?: mm|null, name?, scale?, room_id?: pièce|null}` ; sortie `{view_id}` ; inverse : `elevation.restore`
 - Story : S06.3
 
 Entrée :
@@ -4405,6 +4413,7 @@ Entrée :
 | `depth` | nombre ou `null` | non | Profondeur de vue en mm ; `null` : sans limite. |
 | `doc` | texte | oui | Document visé. |
 | `name` | texte ou `null` | non |  |
+| `room_id` | texte ou `null` | non | Élévation intérieure : pièce d'où le mur est regardé ; `null` : celle du milieu du mur. |
 | `scale` | entier ou `null` (min 1, max 100000) | non | Dénominateur de l'échelle. |
 | `view_id` | texte | oui | Élévation visée. |
 
@@ -6643,7 +6652,7 @@ façades générés.
 | `kitchen.check` | read | Contrôle l'ergonomie de la cuisine : passages devant les meubles, triangle évier, plaque, réfrigérateur et portes qui se heurtent. Recommandations, pas des règles. |
 | `kitchen.cutout.add` | write | Perce un plan de travail pour un évier, une plaque ou un autre encastré ; signale une découpe trop près du bord. |
 | `kitchen.cutout.delete` | write | Retire une découpe d'un plan de travail. |
-| `kitchen.elevations` | write | Crée une élévation intérieure cotée par mur portant des meubles de cuisine (les élévations déjà présentes sont gardées). |
+| `kitchen.elevations` | write | Crée une élévation intérieure cotée par mur portant des meubles de cuisine, et par pièce si le mur en borde plusieurs (les élévations déjà présentes sont gardées). |
 | `kitchen.list` | read | Liste les meubles de cuisine avec leur type, leurs dimensions, leurs façades et leurs conflits, ainsi que les largeurs standard et les styles. |
 | `kitchen.restore` | write | Rétablit les meubles de cuisine d'un niveau (annulation). |
 | `kitchen.run.create` | write | Remplit une face de mur de modules standard entre deux bornes, avec un fileur pour le reste. |
@@ -7004,9 +7013,9 @@ Schéma : [`commands/kitchen.cutout.delete.schema.json`](commands/kitchen.cutout
 
 ### `kitchen.elevations`
 
-**write** : Crée une élévation intérieure cotée par mur portant des meubles de cuisine (les élévations déjà présentes sont gardées).
+**write** : Crée une élévation intérieure cotée par mur portant des meubles de cuisine, et par pièce si le mur en borde plusieurs (les élévations déjà présentes sont gardées).
 
-- En bref : entrée `{doc, level_id, ids?}` ; crée une élévation intérieure (S06.3) par mur et côté portant des meubles de cuisine accrochés, nommée « Élévation cuisine n », avec la cotation automatique (S07.1) ; une élévation déjà présente pour ce mur et ce côté est gardée ; sortie `{view_ids, created}` ; annulation : élévations et cotations d'avant. Toute élévation intérieure dessine la cuisine posée contre le mur regardé (meubles, plans de travail, crédences, appareils) et y reporte les prises, sorties de câble et raccordements d'eau, par-dessus les meubles ; sa cotation ajoute les largeurs de modules (`module_widths`, sous le sol pour la rangée basse et les colonnes, au-dessus des meubles hauts), les hauteurs du plan de travail, de la crédence et des meubles hauts (`fitting_heights`) et la hauteur de chaque point de service depuis le sol (`service_height`). Calculés à la lecture : ils suivent chaque déplacement.
+- En bref : entrée `{doc, level_id, ids?}` ; crée une élévation intérieure (S06.3) par mur et côté portant des meubles de cuisine accrochés, et par pièce si ce mur en borde plusieurs qui en ont (`room_id` de l'élévation), nommée « Élévation cuisine n », avec la cotation automatique (S07.1) ; une élévation qui montre déjà cette pièce sur ce mur est gardée, une élévation dont la pièce a disparu prend celle d'un mur resté sans élévation ; sortie `{view_ids, created}` ; annulation : élévations et cotations d'avant. Toute élévation intérieure dessine la cuisine posée contre le mur regardé (meubles, plans de travail, crédences, appareils) et y reporte les prises, sorties de câble et raccordements d'eau, par-dessus les meubles ; sa cotation ajoute les largeurs de modules (`module_widths`, sous le sol pour la rangée basse et les colonnes, au-dessus des meubles hauts), les hauteurs du plan de travail, de la crédence et des meubles hauts (`fitting_heights`) et la hauteur de chaque point de service depuis le sol (`service_height`). Calculés à la lecture : ils suivent chaque déplacement.
 - Erreurs : `doc_not_found`, `level_not_found`, `invalid_input`
 - Story : S10.4
 
@@ -7015,7 +7024,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
-| `ids` | tableau de texte ou `null` | non | Identifiants imposés des élévations créées (rejeu) ; par défaut de nouveaux. |
+| `ids` | tableau de texte ou `null` | non | Identifiants imposés des élévations créées (rejeu) ; ceux qui manquent sont nouveaux. |
 | `level_id` | texte | oui |  |
 
 Sortie :
@@ -7023,7 +7032,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `created` | tableau de texte | oui | Élévations créées par la commande. |
-| `view_ids` | tableau de texte | oui | Élévations des murs de cuisine, dans l'ordre des murs du niveau : créées, ou déjà présentes pour ce mur et ce côté. |
+| `view_ids` | tableau de texte | oui | Élévations des murs de cuisine, une par pièce qui y a des meubles, dans l'ordre des murs du niveau : créées, ou déjà présentes pour ce mur, ce côté et cette pièce. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
 
@@ -7145,7 +7154,7 @@ Schéma : [`commands/kitchen.run.create.schema.json`](commands/kitchen.run.creat
 
 **write** : Liste les besoins électriques et en eau des appareils de cuisine sans point correspondant, crée en option les points manquants et les prises de plan de travail, et signale les points cachés par un meuble haut ou dans une découpe.
 
-- En bref : entrée `{doc, level_id, create?, worktop_outlets?, ids?}` ; compare les besoins des appareils (`needs` de `data/kitchen/appliances.json`) aux appareils électriques (S08.1) et sanitaires (S09.1) du niveau à moins de `services.match_distance` (1000 mm) de l'appareil ; un point couvre un besoin (un bloc de n prises en couvre n) ; une prise commandée couvre un besoin de prise, une prise 32 A un besoin de plaque. Avec `create: true`, crée les points manquants : point électrique au dos de l'appareil, accroché au mur proche, à la hauteur du besoin (`elec.place`) ; appareil sanitaire du type demandé à la place et à la taille de l'appareil (`plumb.fixture.place`) ; et, avec `worktop_outlets: n`, des prises à `services.worktop_outlet_height` (1100 mm) réparties le long des bords des plans de travail contre les murs, jusqu'à n prises (les prises déjà au-dessus du plan comptent). Sortie `{missing: [{appliance_id, appliance_kind, need: {kind: "electrical", device, height}|{kind: "water", fixture}}], created, conflicts: [{kind: "behind_wall_cabinet"|"in_cutout", object_id, obstacle_id, cutout_id?}]}` : besoins restés sans point après la commande ; point derrière un meuble haut (dans son emprise et sa hauteur) ou dans une découpe (dans son rectangle, à `services.cutout_band` près de la hauteur du plan). Une seule entrée d'historique ; les appareils existants ne sont jamais modifiés. Le nombre réglementaire de prises est contrôlé par S08.4.
+- En bref : entrée `{doc, level_id, create?, worktop_outlets?, ids?}` ; compare les besoins des appareils (`needs` de `data/kitchen/appliances.json`) aux appareils électriques (S08.1) et sanitaires (S09.1) du niveau à moins de `services.match_distance` (1000 mm) de l'appareil ; un point couvre un besoin (un bloc de n prises en couvre n) ; une prise commandée couvre un besoin de prise, une prise 32 A un besoin de plaque. Avec `create: true`, crée les points manquants : point électrique au dos de l'appareil, accroché au mur proche, à la hauteur du besoin (`elec.place`) ; appareil sanitaire du type demandé à la place, à l'orientation et à la taille de l'appareil, accroché au mur de son dos (`plumb.fixture.place`) ; aucun mur pour un appareil en îlot ; et, avec `worktop_outlets: n`, des prises à `services.worktop_outlet_height` (1100 mm) réparties le long des bords des plans de travail contre les murs, jusqu'à n prises (les prises déjà au-dessus du plan comptent). Sortie `{missing: [{appliance_id, appliance_kind, need: {kind: "electrical", device, height}|{kind: "water", fixture}}], created, conflicts: [{kind: "behind_wall_cabinet"|"in_cutout", object_id, obstacle_id, cutout_id?}]}` : besoins restés sans point après la commande ; point derrière un meuble haut (dans son emprise et sa hauteur) ou dans une découpe (dans son rectangle, à `services.cutout_band` près de la hauteur du plan). Une seule entrée d'historique ; les appareils existants ne sont jamais modifiés. Le nombre réglementaire de prises est contrôlé par S08.4.
 - Erreurs : `doc_not_found`, `level_not_found`, `invalid_input` (`worktop_outlets` sans `create`)
 - Story : S10.4
 

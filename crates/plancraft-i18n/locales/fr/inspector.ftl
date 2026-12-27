@@ -103,6 +103,7 @@ inspector-field-shutter = Volet roulant
 inspector-field-suspension = Suspension sous plafond (mm)
 inspector-field-thickness_end = Épaisseur à la fin (mm)
 inspector-field-wall_id = Mur d'accroche
+inspector-field-wall_offset = Endroit du mur (mm)
 inspector-value-start = Début du mur
 inspector-value-end = Fin du mur
 inspector-value-hinge = Côté des paumelles

@@ -22,7 +22,8 @@
 //! Sans aucun appareil ni tableau dessiné, il n'y a rien à contrôler : un seul conseil le dit
 //! (`not_drawn`), au lieu d'un écart par pièce. De même, un conseil nomme ce qui n'a pas pu être
 //! contrôlé : pièce sans usage (`usage_undefined`), logement équipé sans tableau
-//! (`panel_not_drawn`), points d'utilisation sans circuit (`unassigned_points`).
+//! (`panel_not_drawn`), points d'utilisation sans circuit (`unassigned_points`),
+//! volets au compte incertain (`shutter_points`, `shutter_points_max`).
 
 use std::collections::BTreeMap;
 
@@ -74,7 +75,8 @@ pub struct Finding {
     /// `sockets`, `worktop_sockets`, `lights`, `controls`, `dedicated_circuit`,
     /// `cooking_circuits`, `appliance_circuits`, `kitchen_circuit`, `points_per_circuit`,
     /// `section`, `breaker`, `rcd_count`, `circuits_per_rcd`, `rcd_type`, `lighting_circuits`,
-    /// `not_drawn`, `usage_undefined`, `panel_not_drawn`, `unassigned_points`.
+    /// `not_drawn`, `usage_undefined`, `panel_not_drawn`, `unassigned_points`,
+    /// `shutter_points`, `shutter_points_max`.
     pub key: String,
     /// `error`, `warning` (à vérifier sur place ou sur la clause) ou `advice`.
     pub severity: Severity,
@@ -266,7 +268,8 @@ pub(crate) fn is_light(k: ElecKind) -> bool {
 }
 
 pub(crate) fn is_control(k: ElecKind) -> bool {
-    crate::elec_link::role(k).is_some()
+    // Une commande de volet n'allume rien.
+    crate::elec_link::role(k).is_some_and(|r| r != crate::elec_link::Role::Shutter)
 }
 
 /// Prises comptées pour un bloc de `quantity` socles selon l'édition (REQ-09) : un socle par
@@ -661,6 +664,18 @@ fn check_circuits(p: &Project, panels: &[&ElecPanel], r: &Resolved<'_>, rep: &mu
                 if c.breaker_a > b + 1e-9 {
                     push("breaker", c.breaker_a, b);
                 }
+            }
+            // Volets au compte incertain : au-delà du maximum, un avertissement et non une erreur.
+            if lc.points_uncertain && !lc.overloaded {
+                let counted = f64::from(lc.points);
+                let (key, severity, limit) = match lc.max_points {
+                    Some(m) if lc.points > m => {
+                        ("shutter_points_max", Severity::Warning, f64::from(m))
+                    }
+                    _ => ("shutter_points", Severity::Advice, counted),
+                };
+                rep.push(r, key, severity, &name, counted, limit)
+                    .at_circuit(panel, c);
             }
         }
     }

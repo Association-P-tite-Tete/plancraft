@@ -44,6 +44,14 @@
             "minLength": 1,
             "type": "string"
           },
+          "room_id": {
+            "description": "Élévation intérieure : pièce d'où le mur est regardé, quand il en borde plusieurs du même\ncôté. Absente, ou si elle ne borde plus ce mur : la pièce au milieu du mur.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "scale": {
             "description": "Dénominateur de l'échelle (50 pour 1:50).",
             "format": "uint32",

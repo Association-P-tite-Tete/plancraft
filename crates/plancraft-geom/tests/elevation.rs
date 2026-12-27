@@ -79,6 +79,7 @@ fn facade(az: f64, depth: Option<f64>) -> Elevation {
         azimuth: Some(az),
         wall_id: None,
         side: None,
+        room_id: None,
         depth,
         scale: 50,
     }
@@ -204,6 +205,7 @@ fn interieure_mur_sud_depuis_la_piece() {
         azimuth: None,
         wall_id: Some(id(10)),
         side: Some(WallSide::Left),
+        room_id: None,
         depth: None,
         scale: 50,
     };

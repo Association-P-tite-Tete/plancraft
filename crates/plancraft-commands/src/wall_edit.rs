@@ -557,6 +557,27 @@ impl Mutation<Workspace> for WallSplit {
         let level = &mut p.levels[li];
         level.walls[wi] = a;
         level.walls.insert(wi + 1, b);
+        // Élévation d'une pièce que seul le second morceau borde encore.
+        let moved: Vec<ProjectId> = p
+            .elevations
+            .iter()
+            .filter(|e| e.wall_id == Some(w.id))
+            .filter(|e| {
+                let level = &p.levels[li];
+                let sees = |wall: &plancraft_model::Wall| {
+                    let (Some(side), Some(room)) = (e.side, e.room_id) else {
+                        return false;
+                    };
+                    plancraft_geom::elevation::room_on_wall(p, level, wall, side, room).is_some()
+                };
+                !sees(&level.walls[wi]) && sees(&level.walls[wi + 1])
+            })
+            .map(|e| e.id)
+            .collect();
+        for e in p.elevations.iter_mut().filter(|e| moved.contains(&e.id)) {
+            e.wall_id = Some(b_id);
+        }
+        let level = &mut p.levels[li];
         for an in anchors(level)
             .into_iter()
             .filter(|an| an.wall_id == w.id && an.offset > cut)

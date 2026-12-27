@@ -1929,6 +1929,19 @@
     "height_mm": 900,
     "operation": "balcony"
    }
+  },
+  {
+   "since": 81,
+   "id": "eli",
+   "command": "elevation.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "kind": "interior",
+    "wall_id": "$ref:w.wall_ids.0",
+    "side": "left",
+    "room_id": "$ref:r.updated.0",
+    "name": "Mur du séjour"
+   }
   }
  ]
 }
