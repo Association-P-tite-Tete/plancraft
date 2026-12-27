@@ -1301,3 +1301,53 @@ fn coupe_a_travers_une_fenetre_de_toit() {
         1
     );
 }
+
+/// #562 : façade vue dans l'alignement de douze lucarnes de largeurs différentes. Leurs joues et
+/// leurs toits se superposent à un cheveu près ; retirés tous à la fois d'une face, ils faisaient
+/// durer le calcul des minutes. Le dessin ne garde que ce qui se voit.
+#[test]
+fn facade_en_enfilade_de_lucarnes() {
+    let c = [[0.0, 0.0], [18e3, 0.0], [18e3, 6e3], [0.0, 6e3]];
+    let mut p = project(ring(&c));
+    let mut r = roof(RoofShape::Gable);
+    r.pitch_deg = 36.0;
+    for i in 0..12u32 {
+        let (k, side) = (f64::from(i / 2), i % 2);
+        let at = [2000.0 + 2600.0 * k, if side == 0 { 800.0 } else { 5200.0 }];
+        let width = 1100.0 + 15.0 * f64::from(i);
+        let mut d = dormer(DormerKind::Gable, side * 2, at, width, 700.0);
+        d.id = id(900 + u128::from(i));
+        d.slope_deg = Some(36.0);
+        r.dormers.push(d);
+    }
+    let g = compute(&p, &p.levels[0], &r).unwrap();
+    assert_eq!(g.dormers.len(), 12);
+    p.levels[0].roofs.push(r);
+    let e = plancraft_model::Elevation {
+        id: id(100),
+        name: "Ouest".into(),
+        kind: plancraft_model::ElevationKind::Facade,
+        azimuth: Some(270.0),
+        wall_id: None,
+        side: None,
+        depth: None,
+        scale: 50,
+    };
+    let d = plancraft_geom::elevation::drawing(&p, &e, "fr").unwrap();
+    let polygons: Vec<_> = d.fills.iter().flat_map(|f| &f.polygons).collect();
+    let points: usize = polygons.iter().map(|x| x.len()).sum();
+    assert!(
+        polygons.len() <= 40 && points <= 200,
+        "{} {points}",
+        polygons.len()
+    );
+    // Rien n'est peint deux fois : les surfaces vues font la silhouette.
+    let areas: f64 = polygons
+        .iter()
+        .map(|x| plancraft_geom::signed_area(x))
+        .sum();
+    let flat: Vec<Vec<Point>> = polygons.into_iter().cloned().collect();
+    let whole = plancraft_geom::elevation::union(&flat);
+    let whole: f64 = whole.iter().map(|x| plancraft_geom::signed_area(x)).sum();
+    assert!((areas - whole).abs() < 1e-3 * whole, "{areas} {whole}");
+}

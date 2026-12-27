@@ -484,6 +484,11 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
         (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
     };
     use plancraft_geom::roof_skeleton::ArcKind;
+    // Lignes du toit des lucarnes, bords compris (#728).
+    let own: Vec<(ArcKind, f64)> = roofed()
+        .flat_map(|d| d.lines.iter().cloned().chain(g.dormer_borders(d)))
+        .map(|(k, [a, b])| (k, len3(&a, &b)))
+        .collect();
     for (kind, name) in [
         (ArcKind::Ridge, "ridge"),
         (ArcKind::Hip, "hip"),
@@ -492,21 +497,14 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
         (ArcKind::Eave, "eave"),
     ] {
         // Un égout s'arrête aux lucarnes qui l'interrompent.
-        let l = if kind == ArcKind::Eave {
+        let main = if kind == ArcKind::Eave {
             g.eave_runs().iter().flatten().sum::<f64>()
         } else {
-            g.lines
-                .iter()
-                .filter(|a| a.kind == kind)
-                .map(|a| len3(&a.a, &a.b))
-                .chain(
-                    roofed()
-                        .flat_map(|d| &d.lines)
-                        .filter(|(k, _)| *k == kind)
-                        .map(|(_, [a, b])| len3(a, b)),
-                )
-                .sum::<f64>()
-        } / 1000.0;
+            let lines = g.lines.iter().filter(|a| a.kind == kind);
+            lines.map(|a| len3(&a.a, &a.b)).sum()
+        };
+        let dormers = own.iter().filter(|(k, _)| *k == kind);
+        let l = (main + dormers.map(|(_, l)| l).sum::<f64>()) / 1000.0;
         if l > 0.0 {
             out.extend(roof_line(
                 c,
