@@ -5,7 +5,8 @@
     "climate_zone_unknown",
     "command_not_found",
     "doc_not_found",
-    "invalid_input"
+    "invalid_input",
+    "rule_missing_for_country"
   ],
   "input": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -43,7 +44,7 @@
             "type": "number"
           },
           "key": {
-            "description": "`wall_r`, `low_floor_r`, `attic_floor_r`, `flat_roof_r` (R trop faible), `window_uw`, `door_ud` (U trop fort), `window_sw` (Sw trop fort).",
+            "description": "`wall_r`, `low_floor_r`, `attic_floor_r`, `flat_roof_r` (R trop faible), `window_uw`, `door_ud` (U trop fort), `window_sw` (Sw trop fort, protection déployée).",
             "type": "string"
           },
           "object_id": {
@@ -122,6 +123,21 @@
             "const": "roof_window",
             "description": "Fenêtre de toit : la règle fournie ne dit pas si elle la vise.",
             "type": "string"
+          },
+          {
+            "const": "unheated_side",
+            "description": "Menuiserie vers un local non chauffé : les exigences visent celles qui donnent dehors.",
+            "type": "string"
+          },
+          {
+            "const": "door",
+            "description": "Porte extérieure dont rien ne dit qu'elle est l'entrée d'une maison individuelle.",
+            "type": "string"
+          },
+          {
+            "const": "professional_sw",
+            "description": "Baie d'un local professionnel : le Sw exigé dépend de l'exposition et des masques.",
+            "type": "string"
           }
         ]
       },
@@ -184,7 +200,7 @@
         "type": "array"
       },
       "warnings": {
-        "description": "`rule_unverified` pour chaque règle appliquée non vérifiée ; `existing_building_only` pour un\nprojet au profil neuf ; `rule_missing_for_country` (parois ou menuiseries non contrôlées,\nfaute de règle) ; `thermal_room_open` et `thermal_room_unclosed` (pièces ouvertes) et\n`thermal_resistance_thickness`, comme dans `thermal.report`.",
+        "description": "`rule_unverified` pour chaque règle appliquée non vérifiée ; `existing_building_only` pour un\nprojet au profil neuf ; `thermal_altitude_unknown` en H3 sans altitude du chantier\n(exigences de basse altitude appliquées) ;\n`thermal_existing_insulation` (parois existantes isolées sous le minimum, non contrôlées) ; `rule_missing_for_country` (parois ou menuiseries non contrôlées,\nfaute de règle) ; `thermal_room_open` et `thermal_room_unclosed` (pièces ouvertes) et\n`thermal_resistance_thickness`, comme dans `thermal.report`.",
         "items": {
           "$ref": "#/$defs/Warning"
         },
