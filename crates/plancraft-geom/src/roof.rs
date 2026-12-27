@@ -2063,10 +2063,25 @@ fn rise(
             (q[0] - frame.origin[0]) * frame.d[0] + (q[1] - frame.origin[1]) * frame.d[1]
         };
         let out = |x: &f64| if end > 0.0 { x - end } else { -x };
+        // Façade continuée par un autre mur aligné : c'est lui qui va jusqu'au coin.
+        let continued = |x: f64| {
+            level.walls.iter().filter(|o| o.id != w.id).any(|o| {
+                along_eave(p, o, e).is_some_and(|(_, f)| {
+                    let depth = |q: Point| {
+                        (q[0] - frame.origin[0]) * frame.n[0]
+                            + (q[1] - frame.origin[1]) * frame.n[1]
+                    };
+                    let (lo, hi) = (depth(f.at(0.0, f.lo)), depth(f.at(0.0, f.hi)));
+                    let (a, b) = (t(o.start), t(o.end));
+                    a.max(b).min(end.max(x)) - a.min(b).max(end.min(x)) > 1.0
+                        && lo.max(hi).min(frame.hi) - lo.min(hi).max(frame.lo) > 1.0
+                })
+            })
+        };
         let near = [t(e.a), t(e.b)];
         let mut reached = near
             .iter()
-            .filter(|x| (1.0..=2.0 * thickness).contains(&out(x)));
+            .filter(|x| (1.0..=2.0 * thickness).contains(&out(x)) && !continued(**x));
         // Un simple bout de mur n'est pas rentré : la façade peut continuer dans un autre mur.
         reached.next().map_or((end, 0.0), |x| (*x, 1.0))
     };

@@ -961,7 +961,7 @@ fn identifiant_deja_pris() {
     let refused = |t: &mut T, name: &str, input: Value, path: &str| {
         let e = t.exec(name, input).unwrap_err();
         assert_eq!(e.code, "invalid_input", "{name} {path}");
-        assert_eq!(e.path, path, "{name}");
+        assert_eq!(e.path, path, "{name} {e:?}");
         assert_eq!(t.project(), &before, "{name}");
     };
     let dormer = json!({"roof_id": roof, "plane_id": 0, "kind": "gable", "position": [5000, 300], "width_mm": 1200, "height_mm": 900, "placement": "hanging", "bay": T::bay()["bay"]});
@@ -985,6 +985,45 @@ fn identifiant_deja_pris() {
         json!({"level_id": l0, "kind": "socket", "point": [5000, 250], "device_id": wall}),
         "/device_id",
     );
+    // Dans une séquence, à toutes les écritures d'un identifiant, et pour une variante.
+    let id = roof.as_str().unwrap();
+    for written in [
+        id.to_owned(),
+        id.to_uppercase(),
+        id.replace('-', ""),
+        format!("urn:uuid:{id}"),
+        format!("{{{id}}}"),
+    ] {
+        let mut v = walls.clone();
+        v["wall_ids"] = json!([free, written]);
+        refused(&mut t, "wall.create", v.clone(), "/wall_ids/1");
+        v["doc"] = json!(t.doc);
+        refused(
+            &mut t,
+            "command.sequence",
+            json!({"steps": [{"command": "wall.create", "input": v}]}),
+            "/steps/0/input/wall_ids/1",
+        );
+    }
+    refused(
+        &mut t,
+        "variant.create",
+        json!({"name": "B", "variant_id": wall}),
+        "/variant_id",
+    );
+    // Un objet supprimé puis recréé sous son identifiant dans la même séquence est légitime.
+    let mut v = walls.clone();
+    v["points"] = json!([[3000, 200], [3000, 9800]]);
+    v["wall_ids"] = json!([free]);
+    v["doc"] = json!(t.doc);
+    let gone = json!({"doc": t.doc, "wall_id": free});
+    let steps = json!({"steps": [
+        {"command": "wall.create", "input": v},
+        {"command": "wall.delete", "input": gone},
+        {"command": "wall.create", "input": v},
+        {"command": "wall.delete", "input": gone},
+    ]});
+    t.run("command.sequence", steps);
     // Libre : accepté, annulé, rétabli.
     let mut v = dormer;
     v["dormer_id"] = json!(free);
@@ -1052,5 +1091,34 @@ fn prolongement_jusqu_au_coin() {
         let ends = r.span().map(|s| s + start);
         assert!(ends.iter().any(|e| (e - corner).abs() < 0.1), "{ends:?}");
         assert!((ends[1] - ends[0] - 1200.0).abs() < 0.1, "{ends:?}");
+    }
+}
+
+/// Façade en deux murs alignés près du coin (#699) : celui du bout va seul jusqu'au coin, et rien
+/// n'est compté deux fois.
+#[test]
+fn facade_coupee_pres_du_coin() {
+    let area = |cut: Option<f64>| {
+        let mut t = T::empty();
+        let l0 = t.level().id;
+        let mut points = vec![[100.0, 100.0]];
+        points.extend(cut.map(|x| [x, 100.0]));
+        points.extend([[9900.0, 100.0], [9900.0, 9900.0], [100.0, 9900.0]]);
+        t.run("wall.create", json!({"level_id": l0, "points": points, "closed": true, "thickness": 200, "height": 2500}));
+        t.roof = t.run("roof.generate", json!({"level_id": l0, "shape": "gable", "pitch_deg": 45, "ridge_direction_deg": 0, "eave_overhang": 400, "thickness": 250, "verge_overhang": 0}))["roof_id"].clone();
+        t.create(json!({"position": [9400, 300]})).unwrap();
+        let g = t.geometry();
+        let pieces = g.rises.iter().flat_map(|r| &r.pieces);
+        pieces
+            .map(|x| plancraft_geom::wall_roof::area(&x.outline))
+            .sum::<f64>()
+    };
+    let whole = area(None);
+    for cut in [9700.0, 9600.0, 9300.0] {
+        let split = area(Some(cut));
+        assert!(
+            (split - whole).abs() < whole * 0.01,
+            "{cut} : {split} contre {whole}"
+        );
     }
 }

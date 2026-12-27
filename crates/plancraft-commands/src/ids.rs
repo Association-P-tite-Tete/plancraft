@@ -6,6 +6,8 @@
 //! les objets du projet qui portent les identifiants de l'entrée : la commande qui en ajoute un en
 //! double est refusée. Un doublon déjà présent dans un ancien projet ne bloque rien.
 
+use std::collections::HashMap;
+
 use plancraft_model::{Project, ProjectId};
 use serde::ser::{self, Serialize};
 use serde_json::Value;
@@ -19,8 +21,11 @@ pub(crate) fn of_input(input: &Value) -> Vec<(String, String)> {
     fn walk(v: &Value, path: &mut String, out: &mut Vec<(String, String)>) {
         let len = path.len();
         match v {
-            Value::String(s) if s.len() == 36 && ProjectId::parse_str(s).is_ok() => {
-                out.push((path.clone(), s.to_lowercase()));
+            // Toute écriture d'un identifiant est ramenée à celle du projet.
+            Value::String(s) => {
+                if let Ok(id) = ProjectId::parse_str(s) {
+                    out.push((path.clone(), id.to_string()));
+                }
             }
             Value::Array(items) => {
                 for (k, x) in items.iter().enumerate() {
@@ -76,23 +81,26 @@ pub(crate) fn guard(
 
 /// Nombre d'objets du projet qui portent chacun des identifiants `ids`.
 fn count(p: &Project, ids: &[&str]) -> Vec<usize> {
-    let mut found = vec![0; ids.len()];
+    let mut found: HashMap<&str, usize> = ids.iter().map(|id| (*id, 0)).collect();
+    for v in &p.variants.list {
+        if let Some(n) = found.get_mut(v.id.to_string().as_str()) {
+            *n += 1;
+        }
+    }
     let scan = Scan {
-        ids,
         found: &mut found,
         id: false,
         root: true,
     };
     // Le parcours n'écrit rien : il n'échoue pas.
     let _ = p.serialize(scan);
-    found
+    ids.iter().map(|id| found[id]).collect()
 }
 
 /// Parcours du projet par sa sérialisation, sans rien allouer : seuls comptent les textes des
 /// champs `id`.
-struct Scan<'a> {
-    ids: &'a [&'a str],
-    found: &'a mut Vec<usize>,
+struct Scan<'a, 'i> {
+    found: &'a mut HashMap<&'i str, usize>,
     /// Valeur d'un champ `id`.
     id: bool,
     /// Le projet lui-même.
@@ -100,13 +108,12 @@ struct Scan<'a> {
 }
 
 /// Champs du projet où un objet est repris avec son identifiant (états des variantes) ou qui n'en
-/// contiennent pas.
+/// contiennent pas. Les variantes elles-mêmes sont comptées à part.
 const SKIPPED: [&str; 3] = ["variants", "assets", "extensions"];
 
-impl Scan<'_> {
-    fn child(&mut self, id: bool) -> Scan<'_> {
+impl<'i> Scan<'_, 'i> {
+    fn child(&mut self, id: bool) -> Scan<'_, 'i> {
         Scan {
-            ids: self.ids,
             found: self.found,
             id,
             root: false,
@@ -114,8 +121,8 @@ impl Scan<'_> {
     }
     fn text(self, s: &str) {
         if self.id {
-            for (n, id) in self.found.iter_mut().zip(self.ids) {
-                *n += usize::from(*id == s);
+            if let Some(n) = self.found.get_mut(s) {
+                *n += 1;
             }
         }
     }
@@ -147,7 +154,7 @@ macro_rules! ignored {
     };
 }
 
-impl ser::Serializer for Scan<'_> {
+impl ser::Serializer for Scan<'_, '_> {
     type Ok = ();
     type Error = Never;
     type SerializeSeq = Self;
@@ -232,7 +239,7 @@ impl ser::Serializer for Scan<'_> {
 
 macro_rules! items {
     ($($trait:ident::$method:ident),*) => {
-        $(impl ser::$trait for Scan<'_> {
+        $(impl ser::$trait for Scan<'_, '_> {
             type Ok = ();
             type Error = Never;
             fn $method<T: Serialize + ?Sized>(&mut self, v: &T) -> Result<(), Never> {
@@ -253,7 +260,7 @@ items!(
 
 macro_rules! fields {
     ($($trait:ident),*) => {
-        $(impl ser::$trait for Scan<'_> {
+        $(impl ser::$trait for Scan<'_, '_> {
             type Ok = ();
             type Error = Never;
             fn serialize_field<T: Serialize + ?Sized>(
@@ -271,7 +278,7 @@ macro_rules! fields {
 }
 fields!(SerializeStruct, SerializeStructVariant);
 
-impl ser::SerializeMap for Scan<'_> {
+impl ser::SerializeMap for Scan<'_, '_> {
     type Ok = ();
     type Error = Never;
     fn serialize_key<T: Serialize + ?Sized>(&mut self, _: &T) -> Result<(), Never> {

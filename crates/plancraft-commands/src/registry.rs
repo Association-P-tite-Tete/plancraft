@@ -93,6 +93,9 @@ pub type Guard<C> = fn(&str, &C, &C) -> Result<(), CommandError>;
 /// et d'après ([`crate::ids`]).
 pub(crate) type IdGuard<C> = fn(&str, &[(String, String)], &C, &C) -> Result<(), CommandError>;
 
+/// Contrôle à passer après une commande, avec les identifiants de son entrée.
+type Imposed<C> = (IdGuard<C>, Vec<(String, String)>);
+
 /// Suite d'une commande modifiante réussie, dans la même opération d'historique : reçoit le
 /// contexte d'avant et celui d'après (modifiable) et l'inverse de la commande ; rend l'inverse
 /// complet (par exemple la détection des pièces après une commande de mur, S05.1).
@@ -301,8 +304,7 @@ impl<C: Clone + 'static> Registry<C> {
             }),
             Run::Mutation(run) => {
                 let mut work = ctx.clone();
-                let id_guard = self.id_guard.filter(|_| record.is_some());
-                let imposed = id_guard.map(|g| (g, crate::ids::of_input(&input)));
+                let imposed = self.imposed(&input, record);
                 let (output, mut inverse, recorded) = run(input, &mut work)?;
                 if let Some((guard, ids)) = imposed {
                     guard(entry.name, &ids, ctx, &work)?;
@@ -330,7 +332,22 @@ impl<C: Clone + 'static> Registry<C> {
                     inverse: Some(inverse),
                 })
             }
-            Run::Meta(kind, run) => self.run_meta(*kind, ctx, |work| run(self, input, work)),
+            // Les étapes d'une séquence ne sont pas contrôlées une à une : elles servent aussi à
+            // annuler et à rejouer. Le contrôle porte sur la séquence demandée, à sa fin.
+            Run::Meta(kind, run) => {
+                let imposed = self
+                    .imposed(&input, record)
+                    .filter(|_| *kind == Kind::Write);
+                self.run_meta(*kind, ctx, |work| {
+                    let Some((guard, ids)) = imposed else {
+                        return run(self, input, work);
+                    };
+                    let before = work.clone();
+                    let output = run(self, input, work)?;
+                    guard(entry.name, &ids, &before, work)?;
+                    Ok(output)
+                })
+            }
             Run::MetaFrom(kind, run) => {
                 self.run_meta(*kind, ctx, |work| run(self, input, work, record))
             }
@@ -344,6 +361,13 @@ impl<C: Clone + 'static> Registry<C> {
                 })
             }
         }
+    }
+
+    /// Contrôle des identifiants de l'entrée d'une commande demandée, ni annulée ni rejouée.
+    fn imposed(&self, input: &Value, record: Option<Origin>) -> Option<Imposed<C>> {
+        let guard = self.id_guard.filter(|_| record.is_some())?;
+        let ids = crate::ids::of_input(input);
+        (!ids.is_empty()).then_some((guard, ids))
     }
 
     /// Commande méta : sur une copie jetée (lecture) ou remise en place si elle réussit.
