@@ -1185,7 +1185,7 @@ impl CommandInfo for ThermalRestore {
     const ERRORS: &'static [&'static str] = &["doc_not_found"];
 }
 
-fn restore(doc: String, before: Thermal) -> Inverse {
+pub(crate) fn restore(doc: String, before: Thermal) -> Inverse {
     Inverse::new(
         ThermalRestore::NAME,
         RestoreInput {

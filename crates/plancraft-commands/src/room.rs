@@ -124,17 +124,33 @@ fn default_name(language: &str, n: u32) -> String {
     crate::i18n::translate(language, "room-default-name", &params)
 }
 
-/// Pièce redessinée plus petite par étapes : le local fermé, encore sans nom ni usage, a été découpé
-/// dans la pièce ouverte (ils se touchent sans l'épaisseur d'un mur), puis les murs du reste sont
-/// partis. Il reprend l'identité de la pièce et le reste disparaît.
-fn inherit(level: &mut Level, types: &[WallType], language: &str, out: &mut DetectOutput) {
+/// Une donnée du projet cite la pièce `id` : revêtement, faux plafond, calepinage, équipement… Son
+/// état chauffé ne compte pas s'il est celui de `room`, d'où il vient (S19.3/REQ-05).
+fn cited(p: &Project, id: ProjectId, room: ProjectId) -> bool {
+    let mut rest = p.clone();
+    for level in &mut rest.levels {
+        level.rooms.retain(|r| r.id != id);
+    }
+    let heated = &mut rest.thermal.heated_rooms;
+    if heated.get(&id) == heated.get(&room) {
+        heated.remove(&id);
+    }
+    // Un projet illisible compte comme cité : rien ne se perd.
+    serde_json::to_string(&rest).map_or(true, |text| text.contains(&id.to_string()))
+}
+
+/// Pièce redessinée plus petite par étapes : le local fermé, encore sans rien de saisi, a été
+/// découpé dans la pièce ouverte (ils se touchent sans l'épaisseur d'un mur), puis les murs du reste
+/// sont partis. Il reprend l'identité de la pièce et le reste disparaît.
+fn inherit(p: &mut Project, i: usize, out: &mut DetectOutput) {
+    let level = &p.levels[i];
     if level.rooms.iter().all(|r| r.state == RoomState::Closed) {
         return;
     }
+    let (types, language) = (&p.wall_types, p.language.as_str());
     let walls = solids(level, types);
     let unnamed = |r: &Room| {
         r.state == RoomState::Closed
-            && r.usage.is_none()
             && r.color.is_none()
             && r.ceiling.is_none()
             && r.label_point.is_none()
@@ -157,12 +173,15 @@ fn inherit(level: &mut Level, types: &[WallType], language: &str, out: &mut Dete
         .collect();
     for mut room in gone {
         let rest = region_area(&room.polygon);
-        let heir = level
+        let heir = p.levels[i]
             .rooms
             .iter()
             .filter(|r| free.contains(&r.id) && touches(&room.polygon, &r.polygon))
+            // Coupé dans un garage ou une cave, il en a déjà l'usage.
+            .filter(|r| r.usage.is_none() || r.usage == room.usage)
             .map(|r| (region_area(&r.polygon), r))
             .filter(|(a, _)| *a >= (a + rest) * HEIR_SHARE)
+            .filter(|(_, r)| !cited(p, r.id, room.id))
             .max_by(|a, b| a.0.total_cmp(&b.0));
         let Some((_, heir)) = heir else { continue };
         let heir_id = heir.id;
@@ -170,6 +189,8 @@ fn inherit(level: &mut Level, types: &[WallType], language: &str, out: &mut Dete
         room.state = RoomState::Closed;
         crate::room_label::keep_inside(&mut room);
         free.retain(|x| *x != heir_id);
+        p.thermal.heated_rooms.remove(&heir_id);
+        let level = &mut p.levels[i];
         level.rooms.retain(|r| r.id != heir_id);
         out.created.retain(|x| *x != heir_id);
         out.updated.retain(|x| *x != heir_id);
@@ -280,7 +301,6 @@ pub fn detect_level(level: &mut Level, types: &[WallType], language: &str) -> De
         });
         out.created.push(id);
     }
-    inherit(level, types, language, &mut out);
     out
 }
 
@@ -313,8 +333,10 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
         let types = p.wall_types.clone();
         let language = p.language.clone();
         let types_changed = old.is_none_or(|o| o.wall_types != p.wall_types);
+        let heated_before = p.thermal.heated_rooms.clone();
         let mut created = Vec::new();
-        for level in p.levels.iter_mut() {
+        for i in 0..p.levels.len() {
+            let level = &mut p.levels[i];
             let prev = old.and_then(|o| o.levels.iter().find(|l| l.id == level.id));
             let level_slab_empty = level
                 .slabs
@@ -329,7 +351,10 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
             }
             let rooms_before = (level.rooms.clone(), level.room_counter);
             let slabs_before = level.slabs.clone();
-            created.extend(detect_level(level, &types, &language).created);
+            let mut found = detect_level(level, &types, &language);
+            inherit(p, i, &mut found);
+            created.extend(found.created);
+            let level = &mut p.levels[i];
             // Planchers liés au niveau ou aux pièces (S04.1/REQ-01, REQ-10).
             crate::slab::sync_level(level, &types);
             let Some(prev) = prev else {
@@ -360,9 +385,16 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
                 target_doc = Some(name.clone());
             }
         }
+        let freed = p.thermal.heated_rooms != heated_before;
         // Pièce coupée en deux : la nouvelle part garde l'état chauffé ou non (S19.3/REQ-05).
         if let Some(step) = old.and_then(|o| crate::thermal::inherit(name, o, p, &created)) {
             steps.push(step);
+            target_doc = Some(name.clone());
+        }
+        // État chauffé d'un local qui a repris l'identité de sa pièce.
+        if let Some(old) = old.filter(|_| freed) {
+            let before = old.thermal.clone();
+            steps.push(crate::thermal::restore(name.clone(), before));
             target_doc = Some(name.clone());
         }
     }
