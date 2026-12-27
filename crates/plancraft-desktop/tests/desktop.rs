@@ -1460,9 +1460,10 @@ fn s25_10_reprise_apres_arret_brutal() {
             json!({ "doc": doc, "level_id": level, "points": [[0, 0], [4000, 0]], "thickness": 200 }),
         )
         .unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(1100));
-        let tick = d.execute("autosave.tick", json!({})).unwrap();
-        assert_eq!(tick["written"], json!([doc]));
+        // Écrite par la minuterie de l'application, sans appel de commande.
+        wait_for("récupération écrite", || {
+            !recovery_files(&dir).is_empty()
+        });
         // Arrêt brutal : ni end_session ni fermeture.
     }
     let saved = std::fs::read(&path).unwrap();

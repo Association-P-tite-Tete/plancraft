@@ -85,6 +85,15 @@ impl Env for SimEnv {
         if self.data_broken.load(Ordering::SeqCst) {
             return Err(broken(key));
         }
+        // Arrêt brutal possible entre deux écritures : une récupération sans sa fiche ne serait
+        // jamais proposée.
+        if let Some(id) = key
+            .strip_prefix("projects/")
+            .and_then(|k| k.strip_suffix("/recovery.plancraft"))
+        {
+            let sheet = format!("recoveries/{id}.json");
+            assert!(self.data.lock().unwrap().contains_key(&sheet), "{key}");
+        }
         self.data
             .lock()
             .unwrap()
