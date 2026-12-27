@@ -691,3 +691,33 @@ fn s15_8_ouvertures() {
         reference(&img, "s15-8-facade-sud");
     }
 }
+
+/// S15.9 : deux colonnes de deux fenêtres posées en une commande, un seul objet en 3D.
+#[test]
+fn s15_9_groupe() {
+    let mut t = T::new("gable");
+    let roof = t.roof.clone();
+    let id = t.ok(
+        "roof_window.place",
+        json!({"roof_id": roof, "plane_id": 0, "position": [4000, 1700], "width_mm": 780, "height_mm": 980, "operation": "pivot", "columns": 2, "rows": 2}),
+    )["window_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let s3 = scene_3d(t.project(), &View3d::default());
+    let glass = s3
+        .parts
+        .iter()
+        .filter(|p| p.object_id.to_string() == id && p.category == "glass")
+        .count();
+    assert_eq!(glass, 1);
+    let cam = Camera3 {
+        position: [7500.0, -5_000.0, 5_500.0],
+        target: [4000.0, 1700.0, 3300.0],
+        fov_deg: 45.0,
+    };
+    if let Some(mut r) = gpu::open(Adapter::Auto) {
+        let img = r.render_3d_with(t.project(), &View3d::default(), &cam, [640, 480], false);
+        reference(&img, "s15-9-3d");
+    }
+}

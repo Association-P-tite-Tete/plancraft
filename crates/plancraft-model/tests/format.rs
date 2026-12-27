@@ -2198,6 +2198,7 @@ fn s15_1_toitures_par_pans_v49() {
             height: 980.0,
             operation: Default::default(),
             open_deg: None,
+            grid: None,
         }],
         ..simple
     };
@@ -2868,4 +2869,26 @@ fn s19_2_ventilation_v77() {
     assert!(d.get("grille").is_none());
     let back: Project = serde_json::from_value(v).unwrap();
     assert_eq!(back, p);
+}
+
+/// S15.9 : groupe de fenêtres de toit (format v78), relu à l'identique ; un fichier v77 n'a rien à
+/// réécrire, et une fenêtre seule n'écrit rien de plus.
+#[test]
+fn s15_9_groupe_v78() {
+    use plancraft_model::RoofWindow;
+    let old = json!({
+        "id": "01a24f84-4c00-7000-8000-000000000001", "plane": 0,
+        "position": [1000.0, 1000.0], "width": 780.0, "height": 980.0,
+    });
+    let w: RoofWindow = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(w.grid, None);
+    assert_eq!(serde_json::to_value(&w).unwrap(), old);
+    let mut new = old.clone();
+    new["grid"] = json!({"columns": 2, "rows": 3, "gap": 120.0});
+    let w: RoofWindow = serde_json::from_value(new.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&w).unwrap(), new);
+    new["grid"]["other"] = json!(1);
+    assert!(serde_json::from_value::<RoofWindow>(new).is_err());
+    let v77 = json!({"levels": []});
+    assert_eq!(plancraft_model::v77_to_v78(v77.clone()).unwrap(), v77);
 }

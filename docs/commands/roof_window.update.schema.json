@@ -35,9 +35,31 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
+      "columns": {
+        "description": "Fenêtres identiques côte à côte le long de l'égout, de 1 (défaut) à 10.",
+        "format": "uint32",
+        "maximum": 10,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "doc": {
         "description": "Document visé.",
         "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "gap_mm": {
+        "description": "Écart entre deux cadres du groupe, dans le plan du pan, de 0 à 10 000 mm ; 100 par défaut.\nRefusé sur une fenêtre seule.",
+        "format": "double",
+        "maximum": 10000.0,
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       },
       "height_mm": {
@@ -92,6 +114,17 @@
         "minItems": 2,
         "type": [
           "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "rows": {
+        "description": "Fenêtres identiques superposées dans la pente, de 1 (défaut) à 10.",
+        "format": "uint32",
+        "maximum": 10,
+        "minimum": 1,
+        "type": [
+          "integer",
           "null"
         ],
         "x-plancraft-mode": "simple"

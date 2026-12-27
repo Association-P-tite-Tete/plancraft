@@ -105,7 +105,10 @@ fn walls_of(p: &Project, level: &Level) -> Region {
 /// Fenêtre de toit du projet, avec ce qu'il faut pour la rattacher à une pièce.
 #[derive(Debug)]
 pub(crate) struct RoofLight {
+    /// Commun aux fenêtres d'un même groupe.
     pub id: ProjectId,
+    /// Rang dans `roof_lights`, propre à chaque fenêtre.
+    pub rank: usize,
     pub roof_id: ProjectId,
     /// Altitude du niveau de sa toiture.
     elevation: f64,
@@ -130,18 +133,19 @@ pub(crate) fn roof_lights(p: &Project) -> Vec<RoofLight> {
         for g in plancraft_geom::roof::level_roofs(p, level) {
             let sizes = level.roofs.iter().filter(|r| r.id == g.roof_id);
             for w in sizes.flat_map(|r| &r.windows) {
-                let Some(x) = g.windows.iter().find(|x| x.id == w.id) else {
-                    continue;
-                };
-                let (low, high) = (x.footprint[0], x.footprint[3]);
-                out.push(RoofLight {
-                    id: w.id,
-                    roof_id: g.roof_id,
-                    elevation: level.elevation,
-                    footprint: vec![x.footprint.clone()],
-                    area_mm2: w.width * w.height,
-                    down: [low[0] - high[0], low[1] - high[1]],
-                });
+                // Les fenêtres d'un groupe (S15.9) éclairent chacune leur pièce.
+                for x in g.windows.iter().filter(|x| x.id == w.id) {
+                    let (low, high) = (x.footprint[0], x.footprint[3]);
+                    out.push(RoofLight {
+                        id: w.id,
+                        rank: out.len(),
+                        roof_id: g.roof_id,
+                        elevation: level.elevation,
+                        footprint: vec![x.footprint.clone()],
+                        area_mm2: w.width * w.height,
+                        down: [low[0] - high[0], low[1] - high[1]],
+                    });
+                }
             }
         }
     }

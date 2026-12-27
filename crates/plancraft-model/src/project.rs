@@ -1487,6 +1487,24 @@ pub struct RoofWindow {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.0, max = 45.0))]
     pub open_deg: Option<f64>,
+    /// Fenêtres identiques groupées autour de `position` ; absent : une seule (S15.9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grid: Option<RoofWindowGrid>,
+}
+
+/// Groupe de fenêtres de toit identiques et alignées (S15.9).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RoofWindowGrid {
+    /// Fenêtres côte à côte, le long de l'égout.
+    #[schemars(range(min = 1, max = 10))]
+    pub columns: u32,
+    /// Fenêtres superposées, dans la pente.
+    #[schemars(range(min = 1, max = 10))]
+    pub rows: u32,
+    /// Écart entre deux cadres, mesuré dans le plan du pan, en mm.
+    #[schemars(range(min = 0.0, max = 10000.0))]
+    pub gap: f64,
 }
 
 /// Système de charpente (S15.2).

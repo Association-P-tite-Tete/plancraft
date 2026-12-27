@@ -183,3 +183,5 @@ inspector-value-landscape = Landscape
 inspector-field-placement = Placement
 inspector-field-operation = Opening type
 inspector-field-open_deg = Opening (degrees)
+inspector-field-columns = Side by side
+inspector-field-gap_mm = Gap between windows (mm)

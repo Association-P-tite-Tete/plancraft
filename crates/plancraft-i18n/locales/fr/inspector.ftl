@@ -183,3 +183,5 @@ inspector-value-landscape = Paysage
 inspector-field-placement = Pose
 inspector-field-operation = Type d'ouverture
 inspector-field-open_deg = Ouverture (degrés)
+inspector-field-columns = Côte à côte
+inspector-field-gap_mm = Écart entre fenêtres (mm)

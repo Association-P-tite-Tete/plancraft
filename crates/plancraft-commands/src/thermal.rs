@@ -896,9 +896,9 @@ pub fn report(p: &Project, level_id: Option<ProjectId>) -> ReportOutput {
     warnings.extend(open.into_iter().filter(|(l, _)| shown(*l)).map(|x| x.1));
     let lights = crate::thermal_floor::roof_lights(p);
     // Fenêtre de toit → pièce chauffée qu'elle éclaire le plus, avec la surface en plan.
-    let mut lit: BTreeMap<ProjectId, (f64, &RoofLight, ProjectId, ProjectId)> = BTreeMap::new();
+    let mut lit: BTreeMap<usize, (f64, &RoofLight, ProjectId, ProjectId)> = BTreeMap::new();
     // Fenêtre de toit, pièce chauffée et surface en plan déduite de sa toiture.
-    let mut pierced: Vec<(ProjectId, ProjectId, f64)> = Vec::new();
+    let mut pierced: Vec<(usize, ProjectId, f64)> = Vec::new();
     for level in p
         .levels
         .iter()
@@ -911,8 +911,8 @@ pub fn report(p: &Project, level_id: Option<ProjectId>) -> ReportOutput {
         }));
         let found = crate::thermal_floor::floors(p, level, &lights);
         for (light, room, a) in found.lights {
-            pierced.push((light.id, room, a));
-            let e = lit.entry(light.id).or_insert((a, light, level.id, room));
+            pierced.push((light.rank, room, a));
+            let e = lit.entry(light.rank).or_insert((a, light, level.id, room));
             if a > e.0 {
                 *e = (a, light, level.id, room);
             }
@@ -1120,11 +1120,13 @@ pub fn report(p: &Project, level_id: Option<ProjectId>) -> ReportOutput {
             windows.push(line);
         }
     }
+    // Une ligne par pièce : les fenêtres d'un groupe qui l'éclairent s'y additionnent (S15.9).
+    let mut roof_lines: Vec<ReportWindow> = Vec::new();
     for (_, (a, light, level_id, room_id)) in lit {
         // Le reste donne sur des combles ou une pièce non chauffée : sans ligne de menuiserie, sa
         // surface revient à la toiture.
         if a < light.plan_area() * LIT_SHARE {
-            for (_, room, a) in pierced.iter().filter(|x| x.0 == light.id) {
+            for (_, room, a) in pierced.iter().filter(|x| x.0 == light.rank) {
                 let roof = floors
                     .iter_mut()
                     .find(|f| f.room_id == *room && f.kind == FloorKind::Roof);
@@ -1134,23 +1136,31 @@ pub fn report(p: &Project, level_id: Option<ProjectId>) -> ReportOutput {
             }
             continue;
         }
+        let same = |l: &ReportWindow| l.opening_id == light.id;
+        if let Some(l) = roof_lines
+            .iter_mut()
+            .find(|l| same(l) && l.room_id == room_id)
+        {
+            l.area_mm2 += light.area_mm2;
+            continue;
+        }
         let t = p
             .thermal
             .openings
             .get(&light.id)
             .cloned()
             .unwrap_or_default();
-        if t.uw.is_none() {
+        if t.uw.is_none() && !roof_lines.iter().any(same) {
             warnings.push(missing("opening_id", light.id));
         }
-        windows.push(ReportWindow {
+        roof_lines.push(ReportWindow {
             opening_id: light.id,
             wall_id: None,
             roof_id: Some(light.roof_id),
             kind: None,
             level_id,
             room_id,
-            area_mm2: light.area_mm2.round(),
+            area_mm2: light.area_mm2,
             boundary: Boundary::Exterior,
             orientation_deg: azimuth(p, light.down),
             uw: t.uw,
@@ -1158,6 +1168,10 @@ pub fn report(p: &Project, level_id: Option<ProjectId>) -> ReportOutput {
             thermal_data_missing: t.uw.is_none(),
         });
     }
+    windows.extend(roof_lines.into_iter().map(|mut l| {
+        l.area_mm2 = l.area_mm2.round();
+        l
+    }));
     let layers = walls
         .iter()
         .flat_map(|w: &ReportWall| &w.layers)

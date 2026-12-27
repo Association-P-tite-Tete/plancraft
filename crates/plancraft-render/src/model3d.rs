@@ -1577,10 +1577,11 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             parts.extend([walls, roof, glass]);
         }
         // Fenêtres de toit (S15.8/REQ-04) : cadre, ouvrant et vitrage.
-        for w in &g.windows {
-            let mut frame = Part::new(w.id, level.id, "frame", None);
-            let mut glass = Part::new(w.id, level.id, "glass", None);
-            for (part, face) in &w.faces {
+        // Les fenêtres d'un groupe (S15.9) ne font qu'un objet.
+        for group in g.windows.chunk_by(|a, b| a.id == b.id) {
+            let mut frame = Part::new(group[0].id, level.id, "frame", None);
+            let mut glass = Part::new(group[0].id, level.id, "glass", None);
+            for (part, face) in group.iter().flat_map(|w| &w.faces) {
                 match part {
                     WindowPart::Glass => polygon(&mut glass, face),
                     WindowPart::Frame | WindowPart::Sash => polygon(&mut frame, face),

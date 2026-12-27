@@ -277,6 +277,122 @@ fn req09_req10_refus() {
     );
 }
 
+impl T {
+    /// Emprises des fenêtres calculées, dans le plan du pan (pente à 45°) : `[x0, x1, v0, v1]`.
+    fn panes(&self) -> Vec<[f64; 4]> {
+        let v = std::f64::consts::SQRT_2;
+        self.geometry()
+            .windows
+            .iter()
+            .map(|w| {
+                let lo = |k: usize| w.footprint.iter().map(|q| q[k]).fold(f64::MAX, f64::min);
+                let hi = |k: usize| w.footprint.iter().map(|q| q[k]).fold(f64::MIN, f64::max);
+                [lo(0), hi(0), lo(1) * v, hi(1) * v]
+            })
+            .collect()
+    }
+    fn pan_area(&mut self) -> f64 {
+        let out = self.run("takeoff.compute", json!({"categories": ["roofing"]}));
+        out["totals"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["kind"] == "pan")
+            .unwrap()["quantity"]
+            .as_f64()
+            .unwrap()
+    }
+}
+
+/// S15.9/REQ-01 à REQ-04 : quatre fenêtres alignées autour de la position, écart de 100 mm par
+/// défaut, une ouverture percée par fenêtre.
+#[test]
+fn s15_9_req01_a_req04_groupe() {
+    let mut t = T::new();
+    let gross = t.pan_area();
+    let id = t.place(json!({"columns": 2, "rows": 2})).unwrap()["window_id"].clone();
+    let p = t.panes();
+    assert_eq!(p.len(), 4);
+    let near = |a: f64, b: f64| assert!((a - b).abs() < 0.01, "{a} contre {b}");
+    near(p[1][0] - p[0][1], 100.0);
+    near(p[2][2] - p[0][3], 100.0);
+    near(p[0][2], p[1][2]);
+    near(p[0][0], p[2][0]);
+    near((p[0][0] + p[3][1]) / 2.0, 5000.0);
+    near((p[0][2] + p[3][3]) / 2.0, 2500.0 * std::f64::consts::SQRT_2);
+    let net = t.pan_area();
+    assert!(
+        (gross - net - 4.0 * 0.78 * 0.98).abs() < 0.011,
+        "{gross} {net}"
+    );
+    let list = t.run("roof.list", json!({}));
+    let grid = &list["roofs"][0]["computed"]["windows"][3]["grid"];
+    assert_eq!(grid, &json!({"columns": 2, "rows": 2, "gap": 100.0}));
+    t.run(
+        "roof_window.update",
+        json!({"window_id": id, "gap_mm": 140}),
+    );
+    let p = t.panes();
+    near(p[1][0] - p[0][1], 140.0);
+    near(p[2][2] - p[0][3], 140.0);
+}
+
+/// S15.9/REQ-05, REQ-06 : le groupe se compte, se déplace et se supprime d'un bloc ; ramené à une
+/// fenêtre, il n'écrit plus rien dans le projet.
+#[test]
+fn s15_9_req05_req06_un_seul_objet() {
+    let mut t = T::new();
+    let id = t.place(json!({"columns": 2, "rows": 2})).unwrap()["window_id"].clone();
+    let out = t.run("takeoff.compute", json!({"categories": ["roof_window"]}));
+    assert_eq!(out["totals"].as_array().unwrap().len(), 1);
+    assert_eq!(out["totals"][0]["quantity"], 4.0);
+    let before = t.panes();
+    t.run(
+        "roof_window.update",
+        json!({"window_id": id, "position": [6000, 2500]}),
+    );
+    for (a, b) in before.iter().zip(t.panes()) {
+        assert!((b[0] - a[0] - 1000.0).abs() < 1e-6 && (b[2] - a[2]).abs() < 1e-6);
+    }
+    t.run("history.undo", json!({}));
+    assert_eq!(t.panes(), before);
+    t.run(
+        "roof_window.update",
+        json!({"window_id": id, "columns": 1, "rows": 1}),
+    );
+    assert_eq!(t.window().grid, None);
+    t.run("roof_window.update", json!({"window_id": id, "columns": 3}));
+    assert_eq!(t.panes().len(), 3);
+    t.run("roof_window.delete", json!({"window_id": id}));
+    assert!(t.panes().is_empty());
+    t.run("history.undo", json!({}));
+    assert_eq!(t.panes().len(), 3);
+}
+
+/// S15.9/REQ-07, REQ-08 : le groupe entier est refusé, projet inchangé.
+#[test]
+fn s15_9_req07_req08_refus() {
+    let mut t = T::new();
+    let before = t.project().clone();
+    let e = t
+        .place(json!({"columns": 5, "position": [1500, 2500]}))
+        .unwrap_err();
+    assert_eq!(e.code, "opening_out_of_plane");
+    for v in [
+        json!({"columns": 0}),
+        json!({"columns": 11}),
+        json!({"rows": 0}),
+        json!({"rows": 11}),
+        json!({"columns": 2, "gap_mm": -1}),
+        json!({"columns": 2, "gap_mm": 10_001}),
+        // Écart sans groupe : dit, pas perdu.
+        json!({"gap_mm": 140}),
+    ] {
+        assert_eq!(t.place(v).unwrap_err().code, "invalid_input");
+    }
+    assert_eq!(t.project(), &before);
+}
+
 /// Pose, réglages, murs déplacés, puis suppression : chaque état se remet à l'identique, une
 /// opération après l'autre ou en groupe.
 #[test]

@@ -1800,6 +1800,24 @@
     "undercut_mm": 15,
     "grille": true
    }
+  },
+  {
+   "since": 78,
+   "id": "rwg",
+   "command": "roof_window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "plane_id": 2,
+    "position": [
+     6300,
+     4600
+    ],
+    "width_mm": 500,
+    "height_mm": 600,
+    "columns": 2,
+    "gap_mm": 120
+   }
   }
  ]
 }
