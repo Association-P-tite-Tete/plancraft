@@ -934,6 +934,22 @@ impl Desktop {
         self.open_file(json!({ "path": path }))
     }
 
+    /// Ce que contient le fichier `path`, sans l'ouvrir ni quitter le projet affiché : format, et
+    /// s'il contient un projet lisible, son identifiant et sa date d'enregistrement. La page s'en sert pour demander avant
+    /// de remplacer le projet et pour reconnaître la copie d'un autre projet de même nom.
+    pub fn probe(&self, path: &str) -> Result<Value, UiError> {
+        let ws = self.ws();
+        let format =
+            plancraft_commands::open_any::detect_path(&ws, path).map_err(|e| self.error(&e))?;
+        let project = (format == "plancraft")
+            .then(|| ws.env().read_file(path).ok())
+            .flatten()
+            .and_then(|b| plancraft_model::read_archive(&b).ok())
+            .map(|a| (a.project.id.to_string(), a.manifest.saved_at.0));
+        let (project, saved_at) = project.unzip();
+        Ok(json!({ "format": format, "project": project, "saved_at": saved_at }))
+    }
+
     /// `file.open_any` avec l'entrée `input`, dans le projet affiché.
     pub(crate) fn open_file(&mut self, mut input: Value) -> Result<Value, UiError> {
         if let Some(doc) = &self.doc {

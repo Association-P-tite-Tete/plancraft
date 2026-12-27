@@ -106,6 +106,38 @@ fn req03_ouvrir_modifier_enregistrer() {
     assert_eq!(e.code, "file_not_found");
 }
 
+/// S14.2 : le projet n'est dit enregistré qu'une fois son fichier écrit par la page, dans l'état
+/// où il a été écrit.
+#[test]
+fn enregistre_une_fois_le_fichier_ecrit() {
+    let mut app = App::new("fr");
+    app.call("ui_action", &json!({ "name": "new" })).unwrap();
+    let doc = app.desktop().doc().unwrap().to_owned();
+    let level = app.call("ui_state", &json!({})).unwrap()["levels"]["active"].clone();
+    let wall = json!({ "name": "wall.create", "input": {
+        "doc": doc, "level_id": level, "points": [[0, 0], [4000, 0]], "thickness": 200 } });
+    let status = |app: &mut App| {
+        let s = app.call("ui_state", &json!({})).unwrap()["status"].clone();
+        (s["modified"].clone(), s["path"].clone())
+    };
+    app.call("web_execute", &wall).unwrap();
+    let path = "/Maison.plancraft";
+    let copy = app.call("web_save_copy", &json!({ "path": path })).unwrap();
+    assert!(app.file(path).is_some());
+    assert_eq!(status(&mut app), (json!(true), json!(null)));
+
+    let done = json!({ "doc": doc, "path": path, "revision": copy["revision"] });
+    app.call("web_saved", &done).unwrap();
+    assert_eq!(status(&mut app), (json!(false), json!(path)));
+
+    // Modifié pendant l'écriture : reste à enregistrer.
+    let copy = app.call("web_save_copy", &json!({ "path": path })).unwrap();
+    app.call("web_execute", &wall).unwrap();
+    let done = json!({ "doc": doc, "path": path, "revision": copy["revision"] });
+    app.call("web_saved", &done).unwrap();
+    assert_eq!(status(&mut app), (json!(true), json!(path)));
+}
+
 /// S15.10 : l'outil actif se règle dans le navigateur comme au bureau, refus compris.
 #[test]
 fn s15_10_reglage_de_l_outil() {

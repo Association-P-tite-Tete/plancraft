@@ -22,6 +22,8 @@ const READS = new Set([
   "ui_task_start",
   "ui_task_status",
   "ui_task_cancel",
+  "web_probe",
+  "web_project_id",
 ]);
 
 /** Actions des boutons qui demandent un fichier : traitées par la page. */

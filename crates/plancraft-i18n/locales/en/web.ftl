@@ -10,5 +10,6 @@ web-view = Plan view
 web-error-argument = Missing or invalid argument: { $name }
 web-error-call = Unknown call: { $name }
 web-error-export = The export stopped: { $detail }
+web-error-save = The project is not saved: { $detail }
 web-error-task = The computation stopped: { $detail }
 web-close = Close

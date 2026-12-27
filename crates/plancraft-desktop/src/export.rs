@@ -331,8 +331,9 @@ impl Desktop {
         Ok(())
     }
 
-    /// Identifiant du projet affiché (clé des options retenues).
-    fn project_id(&self) -> Option<String> {
+    /// Identifiant du projet affiché, le même d'un enregistrement à l'autre (clé des options
+    /// retenues).
+    pub fn project_id(&self) -> Option<String> {
         let doc = self.doc.as_ref()?;
         Some(self.ws().doc(doc).ok()?.project.id.to_string())
     }
