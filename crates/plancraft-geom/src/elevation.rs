@@ -745,6 +745,7 @@ pub(crate) fn roofs(
                     DormerPart::Wall => wall,
                     DormerPart::Roof => roof,
                     DormerPart::Glass => glazed,
+                    DormerPart::Floor | DormerPart::Rail => None,
                 };
                 solid_face(f, frame, id, surface, faces, &mut Vec::new());
             }

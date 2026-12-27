@@ -1445,6 +1445,43 @@ pub enum DormerPlacement {
     Roof,
     /// Pendante : façade au nu extérieur du mur de façade, qui monte jusqu'à elle.
     Hanging,
+    /// Rentrante : terrasse creusée dans le pan, façade au fond (S15.13). La forme et la hauteur
+    /// de la lucarne sont sans effet.
+    Recessed,
+}
+
+/// Terrasse d'une lucarne rentrante (S15.13) : elle part de la position de la lucarne, côté
+/// égout, et monte vers le haut du pan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Recess {
+    /// Profondeur en plan, en mm.
+    #[schemars(range(min = 1.0))]
+    pub depth: f64,
+    /// Dessus du sol au-dessus du plancher du niveau, en mm.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub floor: f64,
+    /// Hauteur du garde-corps au-dessus du sol, en mm ; absente : pas de garde-corps.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1.0))]
+    pub guard_height: Option<f64>,
+    /// Baie de la façade du fond, au milieu ; absente : un vitrage simple.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bay: Option<RecessBay>,
+}
+
+/// Baie de la façade du fond d'une lucarne rentrante, en mm (S15.13).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RecessBay {
+    #[schemars(range(min = 1.0))]
+    pub width: f64,
+    #[schemars(range(min = 1.0))]
+    pub height: f64,
+    /// Allège depuis le sol de la terrasse ; 0 pour une porte-fenêtre.
+    #[serde(default, skip_serializing_if = "is_default")]
+    #[schemars(range(min = 0.0))]
+    pub sill: f64,
 }
 
 /// Lucarne (S15.1) : façade verticale parallèle à l'égout du pan, posée sur le pan.
@@ -1467,7 +1504,7 @@ pub struct Dormer {
     /// (à fronton), un tiers de celle du pan (rampante, trapèze), 15° (chien-assis). Sans objet pour les autres formes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slope_deg: Option<f64>,
-    /// Sur le pan, ou pendante (S15.6).
+    /// Sur le pan, pendante (S15.6) ou rentrante (S15.13).
     #[serde(default, skip_serializing_if = "is_default")]
     pub placement: DormerPlacement,
     /// Baie du mur créée avec la lucarne pendante (S15.6) : elle la suit et disparaît avec elle.
@@ -1484,6 +1521,9 @@ pub struct Dormer {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.0))]
     pub rise: Option<f64>,
+    /// Terrasse d'une lucarne rentrante (S15.13).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recess: Option<Recess>,
 }
 
 /// Ouverture d'une fenêtre de toit (S15.8).
@@ -1497,6 +1537,10 @@ pub enum RoofWindowOperation {
     Pivot,
     /// À projection : l'ouvrant tourne autour de son bord haut.
     TopHung,
+    /// Verrière : un seul vitrage fixe, en travées séparées par des montants (S15.14).
+    GlazedRoof,
+    /// Fenêtre balcon : partie haute à projection, partie basse relevée en garde-corps (S15.14).
+    Balcony,
 }
 
 /// Fenêtre de toit (S15.1) : châssis dans le plan du pan.
@@ -1521,9 +1565,14 @@ pub struct RoofWindow {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.0, max = 45.0))]
     pub open_deg: Option<f64>,
-    /// Fenêtres identiques groupées autour de `position` ; absent : une seule (S15.9).
+    /// Fenêtres identiques groupées autour de `position` ; absent : une seule (S15.9). Pour une
+    /// verrière, les colonnes sont ses travées.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grid: Option<RoofWindowGrid>,
+    /// Largeur des montants d'une verrière, en mm (S15.14) ; absente : 50.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1.0))]
+    pub mullion: Option<f64>,
 }
 
 /// Groupe de fenêtres de toit identiques et alignées (S15.9).

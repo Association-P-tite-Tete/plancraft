@@ -447,3 +447,38 @@ fn s15_11_s15_12_dans_les_metres() {
         assert!((own[0] - area).abs() < 0.011, "{kind} {own:?}");
     }
 }
+
+/// S15.13/REQ-07 : terrasse 2 × 1,5 m sur un pan à 45°, sol à 1 m : ouverture de 3 m² en plan
+/// déduite, sol de 3 m², deux joues entre le sol et la sous-face du pan, garde-corps de 2 m.
+#[test]
+fn s15_13_dans_les_metres() {
+    let mut t = T::new();
+    let roof = t.roof.clone();
+    let before = get(&t.totals("roofing", json!([])), "pan", "m2");
+    let d = t.run(
+        "dormer.create",
+        json!({"roof_id": roof, "plane_id": 0, "kind": "hip", "position": [5000, 1000], "width_mm": 2000, "height_mm": 1000,
+            "placement": "recessed", "depth_mm": 1500, "floor_mm": 1000, "guard_height_mm": 1000}),
+    )["dormer_id"]
+        .clone();
+    let rules = json!([{"category": "roofing", "deduct_openings_over_m2": 0.5}]);
+    let v = t.totals("roofing", rules);
+    assert!((before - get(&v, "pan", "m2") - 3.0 * 2f64.sqrt()).abs() < 0.011);
+    let v = t.totals("roof_terrace", json!([]));
+    assert_eq!(get(&v, "floor", "m2"), 3.0);
+    // Sous-face du pan au bord bas de l'ouverture, d'après la toiture.
+    let low = {
+        let p = &t.ws.docs[&t.doc].project;
+        let g = plancraft_geom::roof::level_roofs(p, &p.levels[0]).remove(0);
+        g.underside_at([5000.0, 1000.0]).unwrap() - 1000.0
+    };
+    let cheeks = 2.0 * 1.5 * (low / 1000.0 + 0.75);
+    assert!((get(&v, "cheek", "m2") - cheeks).abs() < 0.006);
+    let v = t.totals("railing", json!([]));
+    assert_eq!(get(&v, "terrace", "ml"), 2.0);
+    t.run(
+        "dormer.update",
+        json!({"dormer_id": d, "guard_height_mm": 0}),
+    );
+    assert!(t.totals("railing", json!([])).is_empty());
+}

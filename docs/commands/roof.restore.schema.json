@@ -72,7 +72,7 @@
           },
           "placement": {
             "$ref": "#/$defs/DormerPlacement",
-            "description": "Sur le pan, ou pendante (S15.6)."
+            "description": "Sur le pan, pendante (S15.6) ou rentrante (S15.13)."
           },
           "plane": {
             "description": "Pan percé : rang du côté de la toiture qui le porte.",
@@ -89,6 +89,17 @@
             "maxItems": 2,
             "minItems": 2,
             "type": "array"
+          },
+          "recess": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Recess"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Terrasse d'une lucarne rentrante (S15.13)."
           },
           "rise": {
             "description": "Flèche du toit d'une lucarne bombée, en mm (S15.12) ; absente : un quart de la largeur.",
@@ -190,6 +201,11 @@
           {
             "const": "hanging",
             "description": "Pendante : façade au nu extérieur du mur de façade, qui monte jusqu'à elle.",
+            "type": "string"
+          },
+          {
+            "const": "recessed",
+            "description": "Rentrante : terrasse creusée dans le pan, façade au fond (S15.13). La forme et la hauteur\nde la lucarne sont sans effet.",
             "type": "string"
           }
         ]
@@ -582,6 +598,74 @@
           }
         ]
       },
+      "Recess": {
+        "additionalProperties": false,
+        "description": "Terrasse d'une lucarne rentrante (S15.13) : elle part de la position de la lucarne, côté\négout, et monte vers le haut du pan.",
+        "properties": {
+          "bay": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RecessBay"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Baie de la façade du fond, au milieu ; absente : un vitrage simple."
+          },
+          "depth": {
+            "description": "Profondeur en plan, en mm.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "floor": {
+            "description": "Dessus du sol au-dessus du plancher du niveau, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "guard_height": {
+            "description": "Hauteur du garde-corps au-dessus du sol, en mm ; absente : pas de garde-corps.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "depth"
+        ],
+        "type": "object"
+      },
+      "RecessBay": {
+        "additionalProperties": false,
+        "description": "Baie de la façade du fond d'une lucarne rentrante, en mm (S15.13).",
+        "properties": {
+          "height": {
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "sill": {
+            "description": "Allège depuis le sol de la terrasse ; 0 pour une porte-fenêtre.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "width": {
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "width",
+          "height"
+        ],
+        "type": "object"
+      },
       "Roof": {
         "additionalProperties": false,
         "description": "Toiture simple d'un niveau (S15.4) : elle couvre le contour extérieur des murs du niveau\n(ou son rectangle englobant orienté s'il n'est pas rectangulaire). Longueurs en mm.",
@@ -763,7 +847,7 @@
                 "type": "null"
               }
             ],
-            "description": "Fenêtres identiques groupées autour de `position` ; absent : une seule (S15.9)."
+            "description": "Fenêtres identiques groupées autour de `position` ; absent : une seule (S15.9). Pour une\nverrière, les colonnes sont ses travées."
           },
           "height": {
             "description": "Hauteur dans la pente, en mm.",
@@ -774,6 +858,15 @@
           "id": {
             "format": "uuid",
             "type": "string"
+          },
+          "mullion": {
+            "description": "Largeur des montants d'une verrière, en mm (S15.14) ; absente : 50.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "open_deg": {
             "description": "Angle de l'ouvrant dessiné ouvert, en degrés ; absent : fermé (S15.8).",
@@ -870,6 +963,16 @@
           {
             "const": "top_hung",
             "description": "À projection : l'ouvrant tourne autour de son bord haut.",
+            "type": "string"
+          },
+          {
+            "const": "glazed_roof",
+            "description": "Verrière : un seul vitrage fixe, en travées séparées par des montants (S15.14).",
+            "type": "string"
+          },
+          {
+            "const": "balcony",
+            "description": "Fenêtre balcon : partie haute à projection, partie basse relevée en garde-corps (S15.14).",
             "type": "string"
           }
         ]

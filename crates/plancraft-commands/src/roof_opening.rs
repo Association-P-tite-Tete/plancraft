@@ -88,7 +88,7 @@ impl CommandInfo for RoofOpeningTypes {
     const SUMMARY_KEY: &'static str = "roof-opening-types-summary";
     const EXAMPLES: &'static [Example] = &[Example {
         input: "{}",
-        output: r#"{"dormers":[{"height_mm":1000.0,"icon":"dormer-gable","kind":"gable","name_key":"dormer-kind-gable","width_mm":1200.0},{"height_mm":1000.0,"icon":"dormer-hip","kind":"hip","name_key":"dormer-kind-hip","width_mm":1200.0},{"height_mm":900.0,"icon":"dormer-shed","kind":"shed","name_key":"dormer-kind-shed","width_mm":1800.0},{"height_mm":700.0,"icon":"dormer-reverse","kind":"reverse","name_key":"dormer-kind-reverse","width_mm":1000.0},{"height_mm":1000.0,"icon":"dormer-half-hip","kind":"half_hip","name_key":"dormer-kind-half-hip","width_mm":1200.0},{"height_mm":900.0,"icon":"dormer-trapezoid","kind":"trapezoid","name_key":"dormer-kind-trapezoid","width_mm":1200.0},{"height_mm":1200.0,"icon":"dormer-pediment","kind":"pediment","name_key":"dormer-kind-pediment","width_mm":1200.0},{"height_mm":900.0,"icon":"dormer-arched","kind":"arched","name_key":"dormer-kind-arched","width_mm":1200.0},{"height_mm":600.0,"icon":"dormer-oculus","kind":"oculus","name_key":"dormer-kind-oculus","width_mm":600.0},{"height_mm":400.0,"icon":"dormer-vent","kind":"vent","name_key":"dormer-kind-vent","width_mm":600.0}],"placements":[{"icon":"dormer-on-roof","name_key":"dormer-placement-roof","placement":"roof"},{"action_key":"dormer-placement-wall-action","icon":"dormer-on-wall","name_key":"dormer-placement-wall","placement":"wall"},{"icon":"dormer-on-hanging","name_key":"dormer-placement-hanging","placement":"hanging"}],"windows":[{"height_mm":980.0,"icon":"roof-window-pivot","name_key":"roof-window-operation-pivot","operation":"pivot","width_mm":780.0},{"height_mm":980.0,"icon":"roof-window-top-hung","name_key":"roof-window-operation-top-hung","operation":"top_hung","width_mm":780.0},{"height_mm":980.0,"icon":"roof-window-fixed","name_key":"roof-window-operation-fixed","operation":"fixed","width_mm":780.0}]}"#,
+        output: r#"{"dormers":[{"height_mm":1000.0,"icon":"dormer-gable","kind":"gable","name_key":"dormer-kind-gable","width_mm":1200.0},{"height_mm":1000.0,"icon":"dormer-hip","kind":"hip","name_key":"dormer-kind-hip","width_mm":1200.0},{"height_mm":900.0,"icon":"dormer-shed","kind":"shed","name_key":"dormer-kind-shed","width_mm":1800.0},{"height_mm":700.0,"icon":"dormer-reverse","kind":"reverse","name_key":"dormer-kind-reverse","width_mm":1000.0},{"height_mm":1000.0,"icon":"dormer-half-hip","kind":"half_hip","name_key":"dormer-kind-half-hip","width_mm":1200.0},{"height_mm":900.0,"icon":"dormer-trapezoid","kind":"trapezoid","name_key":"dormer-kind-trapezoid","width_mm":1200.0},{"height_mm":1200.0,"icon":"dormer-pediment","kind":"pediment","name_key":"dormer-kind-pediment","width_mm":1200.0},{"height_mm":900.0,"icon":"dormer-arched","kind":"arched","name_key":"dormer-kind-arched","width_mm":1200.0},{"height_mm":600.0,"icon":"dormer-oculus","kind":"oculus","name_key":"dormer-kind-oculus","width_mm":600.0},{"height_mm":400.0,"icon":"dormer-vent","kind":"vent","name_key":"dormer-kind-vent","width_mm":600.0}],"placements":[{"icon":"dormer-on-roof","name_key":"dormer-placement-roof","placement":"roof"},{"action_key":"dormer-placement-wall-action","icon":"dormer-on-wall","name_key":"dormer-placement-wall","placement":"wall"},{"icon":"dormer-on-hanging","name_key":"dormer-placement-hanging","placement":"hanging"},{"icon":"dormer-on-recessed","name_key":"dormer-placement-recessed","placement":"recessed"}],"windows":[{"height_mm":980.0,"icon":"roof-window-pivot","name_key":"roof-window-operation-pivot","operation":"pivot","width_mm":780.0},{"height_mm":980.0,"icon":"roof-window-top-hung","name_key":"roof-window-operation-top-hung","operation":"top_hung","width_mm":780.0},{"height_mm":980.0,"icon":"roof-window-fixed","name_key":"roof-window-operation-fixed","operation":"fixed","width_mm":780.0},{"height_mm":1800.0,"icon":"roof-window-glazed-roof","name_key":"roof-window-operation-glazed-roof","operation":"glazed_roof","width_mm":3000.0},{"height_mm":2500.0,"icon":"roof-window-balcony","name_key":"roof-window-operation-balcony","operation":"balcony","width_mm":940.0}]}"#,
     }];
 }
 
@@ -97,7 +97,7 @@ impl Query<Workspace> for RoofOpeningTypes {
         use DormerKind::{
             Arched, Gable, HalfHip, Hip, Oculus, Pediment, Reverse, Shed, Trapezoid, Vent,
         };
-        use RoofWindowOperation::{Fixed, Pivot, TopHung};
+        use RoofWindowOperation::{Balcony, Fixed, GlazedRoof, Pivot, TopHung};
         Ok(TypesOutput {
             dormers: [
                 (Gable, 1200.0, 1000.0),
@@ -123,6 +123,7 @@ impl Query<Workspace> for RoofOpeningTypes {
                 PlacementChoice::Roof,
                 PlacementChoice::Wall,
                 PlacementChoice::Hanging,
+                PlacementChoice::Recessed,
             ]
             .map(|placement| DormerPlacementType {
                 placement,
@@ -132,15 +133,21 @@ impl Query<Workspace> for RoofOpeningTypes {
                     .then(|| "dormer-placement-wall-action".into()),
             })
             .into(),
-            windows: [Pivot, TopHung, Fixed]
-                .map(|operation| WindowType {
-                    operation,
-                    name_key: format!("roof-window-operation-{}", slug(&operation)),
-                    icon: format!("roof-window-{}", slug(&operation)),
-                    width_mm: 780.0,
-                    height_mm: 980.0,
-                })
-                .into(),
+            windows: [
+                (Pivot, 780.0, 980.0),
+                (TopHung, 780.0, 980.0),
+                (Fixed, 780.0, 980.0),
+                (GlazedRoof, 3000.0, 1800.0),
+                (Balcony, 940.0, 2500.0),
+            ]
+            .map(|(operation, width_mm, height_mm)| WindowType {
+                operation,
+                name_key: format!("roof-window-operation-{}", slug(&operation)),
+                icon: format!("roof-window-{}", slug(&operation)),
+                width_mm,
+                height_mm,
+            })
+            .into(),
         })
     }
 }
@@ -224,6 +231,9 @@ fn dormer_properties(p: &Project, level: &Level, r: &Roof, d: &Dormer) -> Value 
         "front_overhang_mm": d.front_overhang.unwrap_or(roof::FRONT_OVERHANG),
         "pediment": d.pediment.unwrap_or_default(),
         "rise_mm": d.rise.unwrap_or(d.width / 4.0),
+        "depth_mm": d.recess.as_ref().map(|r| r.depth),
+        "floor_mm": d.recess.as_ref().map(|r| r.floor),
+        "guard_height_mm": d.recess.as_ref().map(|r| r.guard_height.unwrap_or(0.0)),
     })
 }
 
@@ -240,7 +250,8 @@ fn window_properties(w: &RoofWindow) -> Value {
         "open_deg": w.open_deg.unwrap_or(0.0),
         "columns": grid.0,
         "rows": grid.1,
-        "gap_mm": grid.2,
+        "gap_mm": grid.2.filter(|_| w.operation != RoofWindowOperation::GlazedRoof),
+        "mullion_mm": w.mullion.unwrap_or(roof::WINDOW_MULLION),
     })
 }
 
@@ -248,9 +259,19 @@ fn window_properties(w: &RoofWindow) -> Value {
 /// l'inspecteur ne montre pas ceux que la commande refuserait ou ignorerait, ni le pan, que
 /// personne ne choisit par son identifiant.
 pub fn applies(command: &str, field: &str, object: &Value) -> bool {
+    let recessed = object["placement"] == "recessed";
     match (command, field) {
         ("dormer.update" | "roof_window.update", "plane_id") => false,
-        ("roof_window.update", "open_deg") => object["operation"] != "fixed",
+        ("roof_window.update", "open_deg") => {
+            object["operation"] != "fixed" && object["operation"] != "glazed_roof"
+        }
+        ("roof_window.update", "rows") => {
+            object["operation"] != "glazed_roof" && object["operation"] != "balcony"
+        }
+        ("roof_window.update", "mullion_mm") => object["operation"] == "glazed_roof",
+        ("dormer.update", "depth_mm" | "floor_mm" | "guard_height_mm") => recessed,
+        // Une terrasse creusée n'a ni toit ni façade à elle.
+        ("dormer.update", _) if recessed => matches!(field, "position" | "width_mm" | "placement"),
         ("dormer.update", "front_overhang_mm") => object["kind"] == "half_hip",
         ("dormer.update", "pediment") => object["kind"] == "pediment",
         ("dormer.update", "rise_mm") => object["kind"] == "arched",
@@ -373,6 +394,7 @@ fn slide(
     let li = project.levels.iter().position(|l| l.id == level_id)?;
     let level = &project.levels[li];
     let fresh = ProjectId::from_u128(0);
+    let mut aimed: [f64; 2] = serde_json::from_value(input["position"].clone()).ok()?;
     // Objet posé en un point : ses emprises, ou rien s'il est impossible.
     type Place<'a> = Box<dyn Fn([f64; 2]) -> Option<Vec<Vec<[f64; 2]>>> + 'a>;
     let pan_of = |plane: u32| g.pans.iter().find(|x| x.edge == plane as usize);
@@ -385,12 +407,25 @@ fn slide(
             let choice = i.placement.unwrap_or_default();
             let snapped = matches!(choice, PlacementChoice::Wall | PlacementChoice::Hanging);
             let (width, plane) = (d.width, d.plane);
+            let depth = d.recess.as_ref().map(|r| r.depth);
             // Profondeur la plus longue d'une lucarne : sa hauteur et son toit jusqu'au pan.
             let slope = pan.slope_deg.to_radians().tan().max(0.05);
-            let reach = (d.height + d.width) / slope;
+            let reach = depth.unwrap_or((d.height + d.width) / slope);
+            let mut walls = Vec::new();
+            if let Some(r) = &d.recess {
+                walls = roof::outer_walls(project, level, &g.outline);
+                // Visée sur un mur ou sur le débord : la terrasse part de sa face intérieure.
+                let floor = level.elevation + r.floor;
+                let tall = walls.iter().filter(|w| w.top > floor);
+                aimed = tall.fold(aimed, |q, w| w.inside(q));
+            }
             let place = move |at: [f64; 2]| {
                 let mut d = d.clone();
                 d.position = at;
+                if d.recess.is_some() {
+                    let t = roof::recess(&d, level.elevation, pan, e, &walls)?;
+                    return Some(vec![t.footprint]);
+                }
                 if snapped {
                     d = roof::hanging(project, level, &d, pan, e)?.0;
                 }
@@ -403,9 +438,12 @@ fn slide(
             let w = i.draft(fresh);
             let pan = pan_of(w.plane)?;
             let e = g.outline.get(pan.edge)?;
-            let (n, m, gap) = w.grid.map_or((1.0, 1.0, 0.0), |g| {
-                (f64::from(g.columns), f64::from(g.rows), g.gap)
-            });
+            let (n, m, gap) = w
+                .grid
+                .filter(|_| w.operation != RoofWindowOperation::GlazedRoof)
+                .map_or((1.0, 1.0, 0.0), |g| {
+                    (f64::from(g.columns), f64::from(g.rows), g.gap)
+                });
             let (width, height) = (n * (w.width + gap) - gap, m * (w.height + gap) - gap);
             let plane = w.plane;
             let base = roof::window_footprints(&w, pan, e);
@@ -419,17 +457,20 @@ fn slide(
             (Box::new(place), false, width, height, plane)
         };
     let (dir, inward) = g.outline.get(plane as usize)?.frame();
-    let aimed: [f64; 2] = serde_json::from_value(input["position"].clone()).ok()?;
     let reach = [width / 2.0, if along_only { 0.0 } else { height }];
     let tries: f64 = reach.iter().map(|r| 2.0 * r / SLIDE_STEP + 1.0).product();
     let step = SLIDE_STEP * (tries / SLIDE_TRIES).sqrt().max(1.0);
-    let steps = |reach: f64| {
+    // Pas réguliers, et les deux bouts : l'objet posé juste à côté du point visé.
+    let steps = |reach: f64| -> Vec<f64> {
         let n = (reach / step).floor() as i32;
-        -n..=n
+        let inner = (-n..=n).map(|k| f64::from(k) * step);
+        let ends = [-reach, reach].into_iter().filter(|_| reach > 0.0);
+        inner.chain(ends).collect()
     };
+    let across = steps(reach[1]);
     let mut offsets: Vec<[f64; 2]> = steps(reach[0])
-        .flat_map(|s| steps(reach[1]).map(move |u| [s, u]))
-        .map(|k| k.map(|v| f64::from(v) * step))
+        .into_iter()
+        .flat_map(|s| across.iter().map(move |u| [s, *u]))
         .collect();
     offsets.sort_by(|a, b| a[0].hypot(a[1]).total_cmp(&b[0].hypot(b[1])));
     // Le point visé reste dans le rectangle de l'emprise, à `margin` près, dans le repère du pan.
@@ -514,7 +555,11 @@ fn rectangle(
     let slope = g.outline[edge].slope_deg.to_radians();
     let size = |k: &str| params.get(k).and_then(Value::as_f64).unwrap_or(0.0);
     let (half, height) = (size("width_mm") / 2.0, size("height_mm"));
-    let (u0, u1) = if command == "dormer.create" {
+    let recessed = params.get("placement").is_some_and(|p| p == "recessed");
+    let (u0, u1) = if recessed {
+        let depth = params.get("depth_mm").and_then(Value::as_f64);
+        (0.0, depth.unwrap_or(crate::roof::DEFAULT_TERRACE_DEPTH))
+    } else if command == "dormer.create" {
         (0.0, height / slope.tan().max(0.1))
     } else {
         let half = height * slope.cos() / 2.0;

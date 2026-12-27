@@ -199,6 +199,10 @@ inspector-field-pediment = Pediment
 inspector-value-triangular = Triangular
 inspector-value-segmental = Curved
 inspector-field-rise_mm = Arch height (mm)
+inspector-field-depth_mm = Depth (mm)
+inspector-field-floor_mm = Terrace floor (mm)
+inspector-field-guard_height_mm = Guard rail (mm)
+inspector-field-mullion_mm = Glazing bar width (mm)
 
 # Heating, ventilation and thermal (S24.20)
 inspector-field-type = Type
