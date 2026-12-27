@@ -76,10 +76,6 @@ def run(diff, cfg, denylist):
     return rep
 
 
-def diff_of_pr(repo, number):
-    return diff_from_api(gh_paginate(f"repos/{repo}/pulls/{number}/files"))
-
-
 def denylist_from_env(cfg):
     return parse_denylist(os.environ.get(cfg["cleanroom"]["denylist_env"], ""))
 
@@ -89,7 +85,8 @@ def main():
     if "--all" in sys.argv[1:]:
         diff = diff_from_tree()
     else:
-        diff = diff_of_pr(os.environ["GITHUB_REPOSITORY"], os.environ["PR_NUMBER"])
+        repo, n = os.environ["GITHUB_REPOSITORY"], os.environ["PR_NUMBER"]
+        diff = diff_from_api(gh_paginate(f"repos/{repo}/pulls/{n}/files"))
     return run(diff, cfg, denylist_from_env(cfg)).publish()
 
 

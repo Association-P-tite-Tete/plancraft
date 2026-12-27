@@ -2,10 +2,13 @@
 # web). Une poussée faite avec GITHUB_TOKEN ne lance pas pull_request_target : denylist-check.yml ne
 # tourne pas et la PR reste bloquée. Ici, la fin de la CI déclenche la même vérification, publiée sur
 # la tête de la PR sous le même nom. Sans effet si la tête n'est pas un commit du robot ou si elle a
-# déjà ce contrôle.
+# déjà ce résultat.
+# Statut de commit et non contrôle (check run) : GitHub déconseille de créer un contrôle avec
+# GITHUB_TOKEN, il se rattache à une suite quelconque et peut redevenir « Expected ». Un statut et un
+# contrôle de même nom doivent réussir tous les deux : ce statut ne masque pas un échec.
 # workflow_run : le workflow et le code exécutés sont ceux de main. Ne jamais récupérer ni exécuter
 # le code de la PR ici : le diff est lu par l'API GitHub.
-# Pas de boucle : ce workflow ne pousse rien, et un contrôle créé avec GITHUB_TOKEN ne lance rien.
+# Pas de boucle : ce workflow ne pousse rien, et un statut créé avec GITHUB_TOKEN ne lance rien.
 # Forks : exclus, le robot n'y pousse jamais ; denylist-check.yml les contrôle.
 name: Noms interdits (commit du robot)
 on:
@@ -21,10 +24,10 @@ concurrency:
 
 jobs:
   robot:
-    # Nom différent du contrôle requis : ce job s'affiche sur main, le contrôle publié sur la PR.
+    # Nom différent du contrôle requis : ce job s'affiche sur main, le statut publié sur la PR.
     name: Contrôle du commit du robot
     if: >-
-      github.event.workflow_run.event != 'push'
+      github.event.workflow_run.event == 'pull_request'
       && github.event.workflow_run.head_repository.full_name == github.repository
       && github.event.workflow_run.head_branch != github.event.repository.default_branch
     runs-on: ubuntu-latest
@@ -32,8 +35,9 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-      # Écriture : publier le contrôle sur la tête de la PR.
-      checks: write
+      checks: read
+      # Écriture : publier le résultat sur la tête de la PR.
+      statuses: write
     steps:
       - uses: actions/checkout@v4
         with:
