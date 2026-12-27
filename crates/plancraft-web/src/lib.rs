@@ -213,10 +213,16 @@ impl App {
             }
             // Appel générique d'un panneau (S24.2/REQ-04, REQ-05) : même entrée, même sortie et
             // mêmes erreurs que la coquille du bureau.
-            "ui_call" => d.ui_call(
-                text(args, "command")?,
-                args.get("args").cloned().unwrap_or(Value::Null),
-            )?,
+            "ui_call" => {
+                // Seuls les fichiers de cet appel sont rendus par `web_written`.
+                self.env.take_written();
+                d.ui_call(
+                    text(args, "command")?,
+                    args.get("args").cloned().unwrap_or(Value::Null),
+                )?
+            }
+            // Fichiers écrits par le dernier `ui_call` (tableau, dossier…) : la page les télécharge.
+            "web_written" => json!(self.env.take_written()),
             "ui_sheet_place" => {
                 d.sheet_place_ui(
                     args.get("kind").and_then(Value::as_str),

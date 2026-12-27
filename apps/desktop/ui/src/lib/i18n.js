@@ -39,6 +39,7 @@ const KINDS = {
   slab_opening: "slab-opening-usage-",
   "plumb.pipe": "plumb-connection-",
   "site.feature": "tool-site-",
+  schedule: "schedule-category-",
 };
 const ALL_KINDS = [...new Set(Object.values(KINDS).flat())];
 

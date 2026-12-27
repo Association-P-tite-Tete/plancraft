@@ -59,7 +59,7 @@ Les gestes et les touches à connaître pour dessiner plus vite. Sur Mac, Cmd re
 | Ctrl+, | préférences |
 | F1 | aide de l'outil ou du panneau |
 
-Dans l'application de bureau seulement : Ctrl+N crée un projet, Ctrl+W ferme le projet, Ctrl+0 cadre
-tout le plan, Ctrl+Tab passe à la vue suivante.
+Dans l'application de bureau seulement : Ctrl+N crée un projet, Ctrl+0 cadre tout le plan, Ctrl+Tab passe
+à la vue suivante. Ctrl+W ferme la vue affichée ; quand il ne reste que le plan, il ferme le projet.
 
 Dessiner sans souris : voir [utiliser le clavier seul](demarrer.md#utiliser-le-clavier-seul).

@@ -113,10 +113,10 @@ pub fn fills(gesture: Gesture, host: Option<&str>, schema: &Value) -> Result<Vec
                 return Ok(vec![target]);
             }
             let id = format!("{host}_id");
-            // Position le long de l'hôte facultative : une élévation ne prend que le mur.
+            // Position le long de l'hôte, ou côté visé (doublage, élévation), facultatifs.
             has(&id).then(|| {
                 let mut v = vec![id];
-                if let Some(f) = ["offset", "at"].into_iter().find(|f| has(f)) {
+                if let Some(f) = ["offset", "at", "side"].into_iter().find(|f| has(f)) {
                     v.push(f.to_owned());
                 }
                 v
@@ -312,13 +312,19 @@ pub const TOOLS: &[ToolSpec] = &[
         ),
         r#"{"distance": 100.0}"#,
     ),
-    tool(
-        "lining",
-        "lining.create",
-        "structure",
-        "lining",
-        30,
-        Advanced,
+    with(
+        on(
+            tool(
+                "lining",
+                "lining.create",
+                "structure",
+                "lining",
+                30,
+                Advanced,
+            ),
+            "wall",
+        ),
+        r#"{"mode": "glued", "insulation": 100.0, "board": 12.5}"#,
     ),
     by(
         tool("slab", "slab.create", "structure", "slab", 40, Advanced),
@@ -479,7 +485,10 @@ pub const TOOLS: &[ToolSpec] = &[
         tool("text", "annotation.text", "rooms", "text", 20, Simple),
         Point,
     ),
-    tool("table", "schedule.create", "rooms", "table", 30, Advanced),
+    with(
+        tool("table", "schedule.create", "rooms", "table", 30, Advanced),
+        r#"{"category": "rooms"}"#,
+    ),
     // Matériaux (S24.14) : pinceau et pipette sur la face visée (hôte `face`).
     key(
         on(
@@ -835,7 +844,7 @@ pub const TOOLS: &[ToolSpec] = &[
             ),
             Point,
         ),
-        r#"{"kind": "sink", "width": 800.0, "depth": 450.0}"#,
+        r#"{"kind": "sink"}"#,
     ),
     tool(
         "backsplash",
@@ -857,7 +866,7 @@ pub const TOOLS: &[ToolSpec] = &[
             ),
             Point,
         ),
-        r#"{"kind": "hob"}"#,
+        r#"{"kind": "hob", "attach": true}"#,
     ),
     // Toiture (S24.23) : lucarne et fenêtre de toit posées d'un clic sur un pan ; types et
     // dimensions de `roof_opening.types` (S15.10).
@@ -1003,7 +1012,10 @@ pub const TOOLS: &[ToolSpec] = &[
         r#"{"kind": "interior", "side": "left"}"#,
     ),
     // Mise en page
-    tool("sheet", "sheet.create", "layout", "sheet", 10, Advanced),
+    with(
+        tool("sheet", "sheet.create", "layout", "sheet", 10, Advanced),
+        r#"{"format": "A3", "orientation": "landscape"}"#,
+    ),
     // Terrain (S24.15) : contour de la parcelle saisi à la main (cadastre hors ligne), puis
     // éléments du site posés d'un clic (une clôture : ligne brisée).
     by(

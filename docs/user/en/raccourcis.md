@@ -59,7 +59,7 @@ The gestures and keys to know to draw faster. On a Mac, Cmd replaces Ctrl.
 | Ctrl+, | preferences |
 | F1 | help for the tool or the panel |
 
-In the desktop application only: Ctrl+N creates a project, Ctrl+W closes the project, Ctrl+0 frames the
-whole plan, Ctrl+Tab goes to the next view.
+In the desktop application only: Ctrl+N creates a project, Ctrl+0 frames the whole plan, Ctrl+Tab goes to
+the next view. Ctrl+W closes the view on screen; once only the plan is left, it closes the project.
 
 Drawing without a mouse: see [use the keyboard only](demarrer.md#use-the-keyboard-only).

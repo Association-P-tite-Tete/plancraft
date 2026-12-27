@@ -34,7 +34,7 @@ const DIALOGS = new Set(["export", "print"]);
  * @param {{ redraw(): void, file(action: string): Promise<unknown>, openRecent?(path: string): Promise<unknown>,
  *   dialog?(name: string | null): void, exportFile?(request: object): object, cancelExport?(): void,
  *   print?(sheetIds: string[] | null): unknown, startTask?(command: string, args: object): object,
- *   cancelTask?(): void }} page
+ *   cancelTask?(): void, download?(path: string): void }} page
  */
 export function webBackend(app, page) {
   const listeners = new Set();
@@ -109,7 +109,11 @@ export function webBackend(app, page) {
     // panneaux, sinon un panneau qui relit sur rafraîchissement bouclerait.
     const writes = name === "ui_call" ? raw("web_writes", { command: args?.command }) : !READS.has(name);
     try {
-      return raw(name, args);
+      const out = raw(name, args);
+      // Fichier écrit par un panneau (métrés, tantièmes, dossier) : le navigateur n'a pas de
+      // disque, la page le propose au téléchargement comme un export du menu.
+      if (name === "ui_call" && page.download) for (const path of raw("web_written")) page.download(path);
+      return out;
     } finally {
       if (writes) changed();
     }

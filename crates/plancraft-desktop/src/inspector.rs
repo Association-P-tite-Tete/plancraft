@@ -203,9 +203,12 @@ fn is_point(prop: &Value) -> bool {
             .any(|t| t == "number")
 }
 
-/// Liste fermée : `enum`, ou `oneOf`/`anyOf` de constantes.
+/// Valeurs proposées d'un texte que la commande contrôle elle-même, avec son propre refus.
+const CHOICES: &str = "x-plancraft-choices";
+
+/// Liste fermée : `enum`, valeurs proposées, ou `oneOf`/`anyOf` de constantes.
 fn choices(prop: &Value, defs: &Value) -> Vec<Choice> {
-    if let Some(values) = prop["enum"].as_array() {
+    if let Some(values) = prop["enum"].as_array().or(prop[CHOICES].as_array()) {
         return values
             .iter()
             .filter(|v| !v.is_null())
@@ -271,6 +274,18 @@ const CLEARED_BY_NULL: &[(&str, &str)] = &[
     ("defect.update", "wall_id"),
     ("dimension.update", "override_text"),
 ];
+
+/// Le champ se règle dans l'inspecteur : la place d'un meuble de cuisine le long du mur demande
+/// trois champs à la fois, et les meubles d'un plan de travail se choisissent dans la vue.
+pub fn settable(command: &str, field: &str, object: &Value) -> bool {
+    match (command, field) {
+        ("kitchen.cabinet.update", "wall_id" | "side" | "offset") => false,
+        // Adossé, le meuble prend l'orientation du mur.
+        ("kitchen.cabinet.update", "rotation_deg") => object["wall"].is_null(),
+        ("kitchen.worktop.update", "cabinet_ids") => false,
+        _ => true,
+    }
+}
 
 /// Entrée de `*.update` pour une nouvelle valeur d'un champ.
 pub fn update_input(doc: &str, form: &Form, field: &str, value: Value) -> Value {

@@ -369,7 +369,7 @@ fn appli_cote_posee_se_choisit() {
 
     // Un outil qui touche la cote vise le mur qu'elle mesure.
     draw(&mut d);
-    d.set_tool("lining").unwrap();
+    d.set_tool("wall-offset").unwrap();
     click(&mut d, on_line);
     let s = d.execute("selection.get", json!({ "doc": doc })).unwrap();
     assert_eq!(s["object_ids"], json!([w]), "{s}");
