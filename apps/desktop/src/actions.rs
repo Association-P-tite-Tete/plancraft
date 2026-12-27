@@ -78,6 +78,14 @@ pub fn run(app: &AppHandle, name: &str) {
         }
         "save" => save(app, |_| {}),
         "save_as" => save_as(app, |_| {}),
+        // Ctrl+W : l'onglet de la vue ; le projet seulement s'il ne reste que le plan.
+        "close_tab" => {
+            let r = s.desktop().close_tab();
+            match r {
+                Ok(true) => run(app, "close"),
+                r => report(app, r),
+            }
+        }
         "close" => {
             let app2 = app.clone();
             confirm_close(app, move || {

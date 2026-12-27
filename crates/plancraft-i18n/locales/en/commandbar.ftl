@@ -27,3 +27,4 @@ commandbar-apply-hint = Select, then apply (Enter)
 commandbar-place-hint = Click in the view to place
 commandbar-needs-point = Click in the view where it should go.
 commandbar-needs-object = Select first: { $object }.
+commandbar-needs-field = Fill in first: { $field }.

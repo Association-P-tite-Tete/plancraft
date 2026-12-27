@@ -17,6 +17,8 @@ const MIME = {
   ".stl": "model/stl",
   ".3mf": "model/3mf",
   ".usdz": "model/vnd.usdz+zip",
+  ".csv": "text/csv",
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 };
 
 /** Propose le fichier `bytes` au téléchargement sous `name`. */
@@ -136,5 +138,11 @@ export function pagePrinter(app, raw, { doc = document, openWorker = null, modul
     return frame;
   }
 
-  return { exportFile, cancelExport, print };
+  /** Télécharge un fichier écrit dans la mémoire du cœur, sous son nom sans dossier. */
+  function downloadFile(path) {
+    const bytes = app.file(path);
+    if (bytes) download(bytes, path.split(/[\\/]/).pop(), doc);
+  }
+
+  return { exportFile, cancelExport, print, downloadFile };
 }

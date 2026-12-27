@@ -17,6 +17,8 @@ pub struct WebEnv {
     /// Projets gardés dans le stockage privé de l'origine, par nom (S25.1/REQ-13) : la page
     /// tient cette liste à jour ; un récent `/<nom>` existe s'il y est.
     stored: Mutex<Vec<String>>,
+    /// Fichiers écrits par des commandes et pas encore repris par la page.
+    written: Mutex<Vec<String>>,
 }
 
 fn not_found(path: &str) -> IoError {
@@ -45,6 +47,11 @@ impl WebEnv {
     /// Contenu d'un fichier, retiré de la mémoire.
     pub fn take(&self, path: &str) -> Option<Vec<u8>> {
         self.files().remove(path)
+    }
+
+    /// Chemins des fichiers écrits depuis le dernier appel, dans l'ordre et sans doublon.
+    pub fn take_written(&self) -> Vec<String> {
+        std::mem::take(&mut *self.written.lock().unwrap_or_else(|e| e.into_inner()))
     }
 
     /// Entrées du stockage de l'application (`data:`) utiles à une commande d'export : tout sauf
@@ -103,6 +110,10 @@ impl Env for WebEnv {
 
     fn write_file_atomic(&self, path: &str, bytes: &[u8]) -> Result<(), IoError> {
         self.put(path, bytes.to_vec());
+        let mut written = self.written.lock().unwrap_or_else(|e| e.into_inner());
+        if !written.iter().any(|w| w == path) {
+            written.push(path.to_owned());
+        }
         Ok(())
     }
 

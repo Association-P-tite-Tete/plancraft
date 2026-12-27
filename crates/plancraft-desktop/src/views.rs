@@ -227,8 +227,18 @@ impl Desktop {
         self.execute("ui.views.open", json!({ "doc": doc, "view": view }))
     }
 
+    /// Fermer l'onglet (Ctrl+W, menu Fichier) : ferme l'onglet actif, sauf le plan. Rend `true`
+    /// s'il ne reste que le plan : c'est alors le projet qui se ferme, après confirmation.
+    pub fn close_tab(&mut self) -> Result<bool, UiError> {
+        if self.view_tabs().is_none_or(|t| t.tabs.len() == 1) {
+            return Ok(true);
+        }
+        self.view_shortcut("close")?;
+        Ok(false)
+    }
+
     /// Raccourci des onglets (S24.3) : `next` (Ctrl+Tab) active l'onglet suivant, `close`
-    /// (Ctrl+W) ferme l'onglet actif sauf le plan, `split` (Ctrl+\\) partage ou non la zone.
+    /// ferme l'onglet actif sauf le plan, `split` (Ctrl+\\) partage ou non la zone.
     pub fn view_shortcut(&mut self, action: &str) -> Result<(), UiError> {
         let Some(t) = self.view_tabs() else {
             return Ok(());

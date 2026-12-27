@@ -149,13 +149,20 @@
         "description": "Avertissement d'un plan de travail.",
         "properties": {
           "code": {
-            "description": "`worktop_too_long`, `cutout_too_close_to_edge` ou `cutout_outside_worktop`.",
+            "description": "`worktop_too_long`, `cutout_too_close_to_edge`, `cutout_outside_worktop` ou\n`cutout_reduced`.",
             "type": "string"
           },
           "cutout_id": {
             "format": "uuid",
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "depth": {
+            "format": "double",
+            "type": [
+              "number",
               "null"
             ]
           },
@@ -185,6 +192,29 @@
           },
           "min": {
             "description": "Distance minimale réglée, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "usual_depth": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "usual_width": {
+            "description": "Largeur et profondeur courantes de cette découpe, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "width": {
+            "description": "Découpe réduite faute de place : largeur et profondeur percées, en mm.",
             "format": "double",
             "type": [
               "number",

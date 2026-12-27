@@ -349,7 +349,8 @@ impl Desktop {
                 if !near(from) {
                     return Ok(());
                 }
-                if shift && matches!(self.tool, Tool::Select) && self.drag.is_none() {
+                let picks = matches!(self.tool, Tool::Select) || self.applies_to_selection();
+                if shift && picks && self.drag.is_none() {
                     return self.toggle_at(px);
                 }
                 self.pointer(Pointer::Click(px))

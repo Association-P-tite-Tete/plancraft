@@ -156,3 +156,31 @@ test("Ctrl+P ouvre le dialogue Imprimer de PlanCraft", async ({ page }) => {
   await expect(dialog.locator("[data-print-scale]")).toHaveCount(canPrint ? 1 : 0);
   await expect(dialog.locator("[data-action=print]")).toHaveCount(canPrint ? 1 : 0);
 });
+
+test("#604 : les tableaux et le dossier annoncés par un panneau sont téléchargés", async ({ page }) => {
+  await start(page);
+  await page.evaluate(async () => {
+    const p = window.plancraft;
+    const { active } = p.backend.raw("ui_state").levels;
+    const call = (command, args) => p.backend.call("ui_call", { command, args });
+    await call("wall.create", { level_id: active, points: [[0, 0], [5000, 0], [5000, 4000], [0, 4000]], thickness: 200, closed: true });
+    await call("ui.layout.set", { slots: { left: [], right: ["takeoff", "dossier"], bottom: [] } });
+  });
+  const dir = mkdtempSync(join(tmpdir(), "plancraft-panel-"));
+  const saved = async (button, name) => {
+    const [download] = await Promise.all([page.waitForEvent("download"), button.click()]);
+    expect(download.suggestedFilename()).toBe(name);
+    await download.saveAs(join(dir, name));
+    return readFileSync(join(dir, name)).subarray(0, 4).toString("latin1");
+  };
+  const tab = (id) => page.locator(`[data-panel-tab="${id}"] .pick`);
+  await tab("takeoff").click();
+  const takeoff = page.locator(".takeoff-panel");
+  await takeoff.locator("[data-export-format]").selectOption("xlsx");
+  expect(await saved(takeoff.locator("[data-export]"), "metres.xlsx")).toBe("PK\u0003\u0004");
+  await tab("dossier").click();
+  const dossier = page.locator("[data-dossier-panel]");
+  // Le dossier donné n'existe pas dans le navigateur : seul le nom du fichier est gardé.
+  await dossier.locator("[data-dossier-path]").fill("/ventes/dossier.pdf");
+  expect(await saved(dossier.locator("[data-dossier-generate]"), "dossier.pdf")).toBe("%PDF");
+});

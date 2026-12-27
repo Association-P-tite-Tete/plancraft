@@ -836,7 +836,7 @@
         {
           "available": true,
           "command": "kitchen.cabinet.place",
-          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez la plaque.",
+          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez l'évier et les appareils.",
           "help_id": "guide.kitchen",
           "icon": "cabinet",
           "id": "cabinet",
@@ -846,7 +846,7 @@
         {
           "available": true,
           "command": "kitchen.worktop.create",
-          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez la plaque.",
+          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez l'évier et les appareils.",
           "help_id": "guide.kitchen",
           "icon": "worktop",
           "id": "worktop",
@@ -856,7 +856,7 @@
         {
           "available": true,
           "command": "kitchen.cutout.add",
-          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez la plaque.",
+          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez l'évier et les appareils.",
           "help_id": "guide.kitchen",
           "icon": "cutout",
           "id": "cutout",
@@ -866,7 +866,7 @@
         {
           "available": true,
           "command": "kitchen.backsplash.create",
-          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez la plaque.",
+          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez l'évier et les appareils.",
           "help_id": "guide.kitchen",
           "icon": "backsplash",
           "id": "backsplash",
@@ -876,7 +876,7 @@
         {
           "available": true,
           "command": "kitchen.appliance.place",
-          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez la plaque.",
+          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez l'évier et les appareils.",
           "help_id": "guide.kitchen",
           "icon": "kitchen",
           "id": "kitchen",
@@ -1415,7 +1415,7 @@
         {
           "available": true,
           "command": "kitchen.cabinet.place",
-          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez la plaque.",
+          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez l'évier et les appareils.",
           "help_id": "guide.kitchen",
           "icon": "cabinet",
           "id": "cabinet",
@@ -1425,7 +1425,7 @@
         {
           "available": true,
           "command": "kitchen.worktop.create",
-          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez la plaque.",
+          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez l'évier et les appareils.",
           "help_id": "guide.kitchen",
           "icon": "worktop",
           "id": "worktop",
@@ -1435,7 +1435,7 @@
         {
           "available": true,
           "command": "kitchen.cutout.add",
-          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez la plaque.",
+          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez l'évier et les appareils.",
           "help_id": "guide.kitchen",
           "icon": "cutout",
           "id": "cutout",
@@ -1445,7 +1445,7 @@
         {
           "available": true,
           "command": "kitchen.backsplash.create",
-          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez la plaque.",
+          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez l'évier et les appareils.",
           "help_id": "guide.kitchen",
           "icon": "backsplash",
           "id": "backsplash",
@@ -1455,7 +1455,7 @@
         {
           "available": true,
           "command": "kitchen.appliance.place",
-          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez la plaque.",
+          "help": "Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez l'évier et les appareils.",
           "help_id": "guide.kitchen",
           "icon": "kitchen",
           "id": "kitchen",
