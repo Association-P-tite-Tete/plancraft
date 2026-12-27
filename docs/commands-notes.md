@@ -3837,6 +3837,12 @@ immobiles) : faîtages, arêtiers et noues en découlent.
 - Erreurs : `doc_not_found`, `roof_not_found`, `no_exterior_walls`, `invalid_input`
 - Story : S15.4
 
+## roof.check
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{kind, value?, object_ids, dormer_id?, level_id}]}` ; `opening_above_wall` : ouverture qui dépasse de `value` mm le haut de son mur (`object_ids` : l'ouverture), coffre extérieur et linteau comptés comme à la pose ; le haut du mur compte son pignon, la toiture qu'il suit et la lucarne pendante qui le prolonge ; `dormer_wall_missing` : lucarne pendante `dormer_id` sans mur de façade sous elle (`object_ids` : la toiture) ; repris par `checks.run`
+- L'ouverture n'est jamais supprimée : la lucarne ne l'a pas créée
+- Erreurs : `doc_not_found`, `level_not_found`
+
 ## roof.delete
 
 - En bref : entrée `{doc, roof_id}` ; sortie `{}` ; les murs pignons reprennent leur hauteur ; inverse : `roof.restore`
@@ -3852,7 +3858,7 @@ immobiles) : faîtages, arêtiers et noues en découlent.
 ## roof.list
 
 - En bref : entrée `{doc, level_id?}` ; sortie `{roofs: [{roof_id, level_id, roof, computed?, error?}]}` ; `computed` = `{rectangle, edges: [{segment, kind, slope_deg, eave_overhang, verge_overhang}], pans: [{plane_id, slope_deg, pieces: [{outline, heights}]}], lines: [{kind, a, b}], dormers: [{id, footprint}], windows: [{id, footprint}], ridge, eave_z, vertical_thickness, gables: [{wall_id, base, top}], ceiling_planes, warnings}` ; `error` = `no_exterior_walls` quand les murs extérieurs ont disparu
-- `lines.kind` : `ridge` (faîtage), `hip` (arêtier), `valley` (noue), `rake` (rive), `eave` (égout) ; avertissements `dormer_out_of_plane` et `opening_out_of_plane` quand une lucarne ou une fenêtre sort de son pan après un changement (elle n'est plus dessinée)
+- `lines.kind` : `ridge` (faîtage), `hip` (arêtier), `valley` (noue), `rake` (rive), `eave` (égout) ; avertissements `dormer_out_of_plane` et `opening_out_of_plane` quand une lucarne ou une fenêtre sort de son pan après un changement (elle n'est plus dessinée) ; `dormer_wall_missing` quand une lucarne pendante n'a plus de mur de façade sous elle (elle reste dessinée)
 - `ceiling_planes` se passe tel quel à `ceiling.set` (`planes`) pour dériver le plafond rampant des combles de la sous-face (S04.4)
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S15.4, S15.1

@@ -312,6 +312,7 @@
     "recovery.list",
     "recovery.open",
     "revision_table.place",
+    "roof.check",
     "roof.delete",
     "roof.edge.set",
     "roof.generate",
