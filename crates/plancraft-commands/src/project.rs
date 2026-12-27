@@ -60,6 +60,12 @@ pub trait Env: Send + Sync {
     fn data_list(&self, prefix: &str) -> Result<Vec<(String, u64)>, IoError> {
         Err(IoError::unsupported(prefix))
     }
+    /// Déplace une entrée vers une clé libre. Un hôte à fichiers le fait sans la lire : une entrée
+    /// dont la lecture est refusée se déplace quand même.
+    fn data_rename(&self, from: &str, to: &str) -> Result<(), IoError> {
+        self.data_write(to, &self.data_read(from)?)?;
+        self.data_delete(from)
+    }
     /// Supprime une entrée ; une entrée absente n'est pas une erreur.
     fn data_delete(&self, key: &str) -> Result<(), IoError> {
         Err(IoError::unsupported(key))
@@ -304,9 +310,18 @@ impl Env for SystemEnv {
         let path = self.data_path(key)?;
         let shown = path.display().to_string();
         if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| crate::fs::io_error(&shown, &e))?;
+            crate::fs::create_dir_synced(dir).map_err(|e| crate::fs::io_error(&shown, &e))?;
         }
         crate::fs::write_atomic(&path, bytes).map_err(|e| crate::fs::io_error(&shown, &e))
+    }
+
+    fn data_rename(&self, from: &str, to: &str) -> Result<(), IoError> {
+        let (from, to) = (self.data_path(from)?, self.data_path(to)?);
+        let shown = to.display().to_string();
+        if let Some(dir) = to.parent() {
+            crate::fs::create_dir_synced(dir).map_err(|e| crate::fs::io_error(&shown, &e))?;
+        }
+        crate::fs::rename_synced(&from, &to).map_err(|e| crate::fs::io_error(&shown, &e))
     }
 
     fn data_read(&self, key: &str) -> Result<Vec<u8>, IoError> {

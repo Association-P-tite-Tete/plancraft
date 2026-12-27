@@ -57,6 +57,16 @@ struct IndexEntry {
     path: Option<String>,
 }
 
+/// Lit la fiche d'une récupération ; vide si elle manque ou si son contenu est abîmé. Une lecture
+/// refusée est une erreur : la prendre pour une fiche vide ferait oublier le fichier d'origine.
+fn read_entry(env: &dyn Env, id: ProjectId) -> Result<IndexEntry, IoError> {
+    match env.data_read(&index_key(id)) {
+        Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_default()),
+        Err(e) if e.code == "file_not_found" => Ok(IndexEntry::default()),
+        Err(e) => Err(e),
+    }
+}
+
 /// Écrit la fiche d'une récupération (appelé par la sauvegarde automatique, avant elle).
 pub(crate) fn note_recovery(
     env: &dyn Env,
@@ -130,18 +140,18 @@ impl CommandInfo for RecoveryList {
     type Output = ListOutput;
     const NAME: &'static str = "recovery.list";
     const SUMMARY_KEY: &'static str = "recovery-list-summary";
+    const ERRORS: &'static [&'static str] = &["io_error"];
 }
 impl Query<Workspace> for RecoveryList {
     fn run(&self, _: ListInput, ws: &Workspace) -> Result<ListOutput, CommandError> {
         let env = ws.env();
         let mut items = Vec::new();
-        for (key, _) in env.data_list(INDEX_DIR).unwrap_or_default() {
+        // Dossier des fiches refusé : une liste vide ferait croire qu'il n'y a rien à reprendre.
+        let sheets = env
+            .data_list(INDEX_DIR)
+            .map_err(IoError::into_command_error)?;
+        for (key, _) in sheets {
             let Some(id) = indexed(&key) else { continue };
-            let entry: IndexEntry = env
-                .data_read(&key)
-                .ok()
-                .and_then(|b| serde_json::from_slice(&b).ok())
-                .unwrap_or_default();
             let archive = match env.data_read(&recovery_key(id)) {
                 Ok(bytes) => read_archive(&bytes).ok(),
                 // Fiche sans récupération (arrêt entre les deux écritures) : ignorée, jamais
@@ -150,6 +160,9 @@ impl Query<Workspace> for RecoveryList {
                 // Présente mais refusée par le stockage : signalée comme illisible (REQ-10).
                 Err(_) => None,
             };
+            let entry = read_entry(env, id);
+            let unreadable = archive.is_none() || entry.is_err();
+            let entry = entry.unwrap_or_default();
             let saved_at = archive.as_ref().map(|a| a.manifest.saved_at.clone());
             let file_saved = entry
                 .path
@@ -170,7 +183,7 @@ impl Query<Workspace> for RecoveryList {
                 path: entry.path,
                 saved_at,
                 newer_than_file,
-                unreadable: archive.is_none(),
+                unreadable,
             });
         }
         items.sort_by(|a, b| b.saved_at.cmp(&a.saved_at));
@@ -212,12 +225,7 @@ impl Session<Workspace> for RecoveryOpen {
         // Illisible (REQ-10) : rien n'est retiré, le dossier est donné pour l'ouvrir à la main.
         let (mut document, warnings, _, _) =
             load_document(&bytes, &key).map_err(|e| unreadable(id, &e.code))?;
-        let entry: IndexEntry = ws
-            .env()
-            .data_read(&index_key(id))
-            .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default();
+        let entry = read_entry(ws.env(), id).map_err(|e| unreadable(id, e.code))?;
         // Lié au chemin d'origine, sans l'écrire (REQ-04) : « Enregistrer » le fera.
         document.path = entry.path;
         let doc = ws.insert(document);
@@ -252,17 +260,11 @@ impl CommandInfo for RecoveryDiscard {
 impl Session<Workspace> for RecoveryDiscard {
     fn run(&self, input: DiscardInput, ws: &mut Workspace) -> Result<DiscardOutput, CommandError> {
         let id = input.project_id;
-        let bytes = ws
-            .env()
-            .data_read(&recovery_key(id))
-            .map_err(|e| match e.code {
-                "file_not_found" => not_found(id),
-                _ => e.into_command_error(),
-            })?;
         // Archive datée (REQ-05), sans rétention : une récupération abandonnée n'est jamais
         // effacée directement.
-        let archived_as = crate::autosave::store_archive(ws.env(), id, &bytes)
-            .map_err(|e| e.into_command_error())?;
+        let archived_as = crate::autosave::archive_recovery(ws.env(), id)
+            .map_err(IoError::into_command_error)?
+            .ok_or_else(|| not_found(id))?;
         crate::autosave::forget_recovery(ws, id);
         Ok(DiscardOutput { archived_as })
     }

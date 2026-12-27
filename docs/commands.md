@@ -469,7 +469,7 @@ Schéma : [`commands/archive.list.schema.json`](commands/archive.list.schema.jso
 
 **session** : Ouvre une archive datée ou la sauvegarde de récupération comme nouveau document.
 
-- En bref : entrée `{doc, archive_id}` (`recovery` pour la récupération) ; sortie `{doc, warnings}` : nouveau document ; une archive datée s'ouvre sans fichier, la récupération reprend le fichier du projet
+- En bref : entrée `{doc, archive_id}` (`recovery` pour la récupération) ; sortie `{doc, warnings}` : nouveau document ; une archive datée s'ouvre sans fichier, la récupération reprend le fichier du projet ; `io_error` si le stockage refuse la lecture
 - Story : S01.7
 
 Entrée :
@@ -486,7 +486,7 @@ Sortie :
 | `doc` | texte | oui | Nouveau document ouvert depuis l'archive. |
 | `warnings` | tableau de Warning | oui |  |
 
-Erreurs : `archive_not_found`, `command_not_found`, `doc_not_found`, `file_corrupted`, `invalid_input`, `invalid_project`, `schema_too_new`.
+Erreurs : `archive_not_found`, `command_not_found`, `doc_not_found`, `file_corrupted`, `invalid_input`, `invalid_project`, `io_error`, `schema_too_new`.
 
 Schéma : [`commands/archive.restore.schema.json`](commands/archive.restore.schema.json)
 
@@ -11791,7 +11791,7 @@ Récupérations écrites par la sauvegarde automatique, proposées au démarrage
 
 **session** : Abandonne une récupération : elle est rangée dans les archives datées du projet.
 
-- En bref : entrée `{project_id}` ; sortie `{archived_as}` ; la récupération devient une archive datée du projet (sans rétention), jamais effacée ; `archive.restore` la rouvre ; `recovery_not_found` ; `io_error` si le stockage refuse de la lire, elle reste en place
+- En bref : entrée `{project_id}` ; sortie `{archived_as}` ; la récupération devient une archive datée du projet (sans rétention), jamais effacée ; `archive.restore` la rouvre ; `recovery_not_found` ; une récupération que le stockage refuse de lire y est déplacée telle quelle ; `io_error` si le déplacement échoue aussi, elle reste en place
 - Story : S25.10
 
 Entrée :
@@ -11814,7 +11814,7 @@ Schéma : [`commands/recovery.discard.schema.json`](commands/recovery.discard.sc
 
 **read** : Liste les récupérations de projets et dit si la session précédente s'est mal terminée.
 
-- En bref : entrée `{}` ; sortie `{items: [{project_id, name, path?, saved_at?, newer_than_file, unreadable?}], unclean_exit}` ; une fiche `recoveries/<project_id>.json` (chemin d'origine) accompagne chaque récupération, écrite avant elle ; sans récupération, elle est ignorée ; une récupération que le stockage refuse de lire est rendue `unreadable` ; `unclean_exit` : marque de session trouvée au démarrage ; lecture seule
+- En bref : entrée `{}` ; sortie `{items: [{project_id, name, path?, saved_at?, newer_than_file, unreadable?}], unclean_exit}` ; une fiche `recoveries/<project_id>.json` (chemin d'origine) accompagne chaque récupération, écrite avant elle ; sans récupération, elle est ignorée ; une récupération que le stockage refuse de lire est rendue `unreadable`, comme celle dont la fiche est refusée ; `io_error` si le dossier des fiches est refusé ; `unclean_exit` : marque de session trouvée au démarrage ; lecture seule
 - Story : S25.10
 
 Entrée :
@@ -11828,7 +11828,7 @@ Sortie :
 | `items` | tableau de RecoveryItem | oui |  |
 | `unclean_exit` | booléen | oui | La session précédente ne s'est pas terminée normalement (marque de session trouvée). |
 
-Erreurs : `command_not_found`, `invalid_input`.
+Erreurs : `command_not_found`, `invalid_input`, `io_error`.
 
 Schéma : [`commands/recovery.list.schema.json`](commands/recovery.list.schema.json)
 

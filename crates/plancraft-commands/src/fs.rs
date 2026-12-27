@@ -37,11 +37,13 @@ pub fn write_atomic_with(
     result
 }
 
-/// Écrit aussi le dossier sur le disque : sans cela, une coupure de courant peut faire perdre le
-/// renommage. Le fichier est déjà en place : un système qui refuse n'est pas une erreur.
-fn sync_parent(target: &Path) {
+/// Écrit sur le disque le dossier qui contient `path` : sans cela, une coupure de courant peut faire
+/// perdre une création ou un renommage. L'entrée est déjà en place : un système qui refuse n'est pas
+/// une erreur. Sans effet sous Windows, où la bibliothèque standard n'ouvre pas un dossier : le
+/// dernier renommage peut s'y perdre, l'ancien fichier reste alors entier.
+fn sync_parent(path: &Path) {
     #[cfg(unix)]
-    if let Some(dir) = target.parent() {
+    if let Some(dir) = path.parent() {
         let dir = if dir.as_os_str().is_empty() {
             Path::new(".")
         } else {
@@ -49,9 +51,33 @@ fn sync_parent(target: &Path) {
         };
         let _ = std::fs::File::open(dir).and_then(|d| d.sync_all());
     }
-    // Windows n'ouvre pas un dossier comme un fichier ; NTFS journalise le renommage.
     #[cfg(not(unix))]
-    let _ = target;
+    let _ = path;
+}
+
+/// Crée `dir` et ses parents manquants, chacun synchronisé dans son propre dossier.
+pub fn create_dir_synced(dir: &Path) -> io::Result<()> {
+    if dir.as_os_str().is_empty() || dir.is_dir() {
+        return Ok(());
+    }
+    if let Some(parent) = dir.parent() {
+        create_dir_synced(parent)?;
+    }
+    match std::fs::create_dir(dir) {
+        // Créé entre-temps par une autre écriture.
+        Err(_) if dir.is_dir() => {}
+        r => r?,
+    }
+    sync_parent(dir);
+    Ok(())
+}
+
+/// Déplace un fichier dans le même stockage sans le lire, dossiers synchronisés.
+pub fn rename_synced(from: &Path, to: &Path) -> io::Result<()> {
+    std::fs::rename(from, to)?;
+    sync_parent(to);
+    sync_parent(from);
+    Ok(())
 }
 
 fn temp_path(target: &Path) -> PathBuf {

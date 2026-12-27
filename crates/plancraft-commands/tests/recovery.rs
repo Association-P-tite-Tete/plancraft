@@ -24,6 +24,9 @@ struct SimEnv {
     refused: Mutex<Option<&'static str>>,
     /// Récupération présente, lecture refusée.
     recovery_unread: AtomicBool,
+    rename_refused: AtomicBool,
+    sheets_unread: AtomicBool,
+    list_refused: AtomicBool,
 }
 
 impl SimEnv {
@@ -95,6 +98,9 @@ impl Env for SimEnv {
         if self.recovery_unread.load(Ordering::SeqCst) && key.ends_with("recovery.plancraft") {
             return Err(broken(key));
         }
+        if self.sheets_unread.load(Ordering::SeqCst) && key.starts_with("recoveries/") {
+            return Err(broken(key));
+        }
         let data = self.data.lock().unwrap();
         data.get(key).cloned().ok_or_else(|| IoError {
             code: "file_not_found",
@@ -102,7 +108,19 @@ impl Env for SimEnv {
             detail: String::new(),
         })
     }
+    fn data_rename(&self, from: &str, to: &str) -> Result<(), IoError> {
+        if self.rename_refused.load(Ordering::SeqCst) {
+            return Err(broken(from));
+        }
+        let mut data = self.data.lock().unwrap();
+        let bytes = data.remove(from).unwrap();
+        data.insert(to.to_owned(), bytes);
+        Ok(())
+    }
     fn data_list(&self, prefix: &str) -> Result<Vec<(String, u64)>, IoError> {
+        if self.list_refused.load(Ordering::SeqCst) {
+            return Err(broken(prefix));
+        }
         let dir = format!("{}/", prefix.trim_end_matches('/'));
         Ok(self
             .data
@@ -255,23 +273,34 @@ fn fiche_seule_ignoree() {
 #[test]
 fn dossier_absent_un_moment() {
     let mut t = T::new();
-    let key = format!("projects/{}/recovery.plancraft", crashed(&mut t));
-    let bytes = t.env.data.lock().unwrap().remove(&key).unwrap();
+    let folder = format!("projects/{}/", crashed(&mut t));
+    let is_in = |k: &String| k.starts_with(&folder);
+    let gone: Vec<_> = {
+        let mut data = t.env.data.lock().unwrap();
+        let keys: Vec<String> = data.keys().filter(|k| is_in(k)).cloned().collect();
+        keys.into_iter()
+            .map(|k| data.remove_entry(&k).unwrap())
+            .collect()
+    };
     begin_session(&mut t.ws);
     let list = |t: &mut T| t.run("recovery.list", json!({}))["items"].clone();
     assert_eq!(list(&mut t), json!([]));
-    t.env.data.lock().unwrap().insert(key, bytes);
+    t.env.data.lock().unwrap().extend(gone);
     t.restart();
     begin_session(&mut t.ws);
-    assert_eq!(list(&mut t).as_array().unwrap().len(), 1);
+    let items = list(&mut t);
+    assert_eq!(items.as_array().unwrap().len(), 1);
+    assert_eq!(items[0]["path"], "maison.plancraft");
 }
 
-/// Lecture refusée un moment : la récupération est signalée illisible, pas donnée pour absente,
-/// et rien n'est retiré.
+/// Lecture refusée : la récupération est signalée illisible, pas donnée pour absente ; rien ne bouge
+/// tant qu'elle n'est pas abandonnée, et l'abandonner la range sans la lire.
 #[test]
-fn lecture_refusee_un_moment() {
+fn lecture_refusee() {
     let mut t = T::new();
     let id = crashed(&mut t);
+    let key = format!("projects/{id}/recovery.plancraft");
+    let bytes = t.env.data_read(&key).unwrap();
     let before = t.env.data_keys();
     t.env.recovery_unread.store(true, Ordering::SeqCst);
     let items = t.run("recovery.list", json!({}))["items"].clone();
@@ -279,11 +308,44 @@ fn lecture_refusee_un_moment() {
     let input = json!({"project_id": id});
     let e = t.exec("recovery.open", input.clone()).unwrap_err();
     assert_eq!(e.code, "recovery_unreadable");
+    t.env.rename_refused.store(true, Ordering::SeqCst);
     let e = t.exec("recovery.discard", input.clone()).unwrap_err();
     assert_eq!(e.code, "io_error");
     assert_eq!(t.env.data_keys(), before);
-    t.env.recovery_unread.store(false, Ordering::SeqCst);
-    t.run("recovery.open", input);
+    t.env.rename_refused.store(false, Ordering::SeqCst);
+    let out = t.run("recovery.discard", input);
+    let archive = out["archived_as"].as_str().unwrap();
+    let archived = format!("projects/{id}/archives/{archive}.plancraft");
+    assert_eq!(t.env.data_read(&archived).unwrap(), bytes);
+    assert_eq!(sheets(&t), 0);
+}
+
+/// Fiche refusée à la lecture : le fichier d'origine n'est pas oublié, la reprise attend.
+#[test]
+fn fiche_illisible_un_moment() {
+    let mut t = T::new();
+    let id = crashed(&mut t);
+    let input = json!({"project_id": id});
+    t.env.sheets_unread.store(true, Ordering::SeqCst);
+    let items = t.run("recovery.list", json!({}))["items"].clone();
+    assert_eq!(items[0]["name"], "Maison");
+    assert_eq!(items[0]["unreadable"], true);
+    let e = t.exec("recovery.open", input.clone()).unwrap_err();
+    assert_eq!(e.code, "recovery_unreadable");
+    t.env.sheets_unread.store(false, Ordering::SeqCst);
+    let doc = t.run("recovery.open", input)["doc"].clone();
+    let path = &t.ws.docs[doc.as_str().unwrap()].path;
+    assert_eq!(path.as_deref(), Some("maison.plancraft"));
+}
+
+/// Dossier des fiches refusé : une erreur, pas une liste vide.
+#[test]
+fn liste_refusee() {
+    let mut t = T::new();
+    crashed(&mut t);
+    t.env.list_refused.store(true, Ordering::SeqCst);
+    let e = t.exec("recovery.list", json!({})).unwrap_err();
+    assert_eq!(e.code, "io_error");
 }
 
 /// Arrêt pendant une réécriture : nom et date proposés sont ceux de la récupération en place.

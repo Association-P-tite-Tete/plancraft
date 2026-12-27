@@ -80,7 +80,9 @@ fn saved_at(bytes: &[u8]) -> Option<Timestamp> {
     read_archive(bytes).ok().map(|a| a.manifest.saved_at)
 }
 
-/// Date de la récupération du projet si elle est plus récente que `file_saved_at` (REQ-03).
+/// Date de la récupération du projet si elle est plus récente que `file_saved_at` (REQ-03). Lecture
+/// refusée : rien n'est annoncé ici, car un hôte sans stockage répond de même ; `recovery.list` la
+/// signale, et la sauvegarde suivante la range dans les archives.
 pub(crate) fn recovery_newer_than(
     ws: &Workspace,
     project: &Project,
@@ -140,20 +142,36 @@ fn owner(ws: &Workspace, doc: &str) -> Option<(ProjectId, bool)> {
     Some((d.project.id, d.save_state.owns_recovery))
 }
 
-/// Range la récupération présente, s'il y en a une, dans les archives. Présente mais illisible pour
-/// l'instant, c'est une erreur : l'appelant ne doit ni la remplacer ni la retirer.
-fn archive_recovery(env: &dyn Env, id: ProjectId) -> Result<(), IoError> {
-    match env.data_read(&recovery_key(id)) {
-        Ok(previous) => store_archive(env, id, &previous).map(|_| ()),
-        Err(e) if e.code == "file_not_found" => Ok(()),
-        Err(e) => Err(e),
+/// Range la récupération présente dans les archives et rend l'identifiant de l'archive ; `None`
+/// s'il n'y en a pas. Une récupération que le stockage refuse de lire y est déplacée telle quelle :
+/// rien n'est perdu, et elle n'empêche pas les sauvegardes suivantes. Après une erreur, l'appelant
+/// ne doit ni la remplacer ni la retirer.
+pub(crate) fn archive_recovery(env: &dyn Env, id: ProjectId) -> Result<Option<String>, IoError> {
+    let key = recovery_key(id);
+    match env.data_read(&key) {
+        Ok(previous) => store_archive(env, id, &previous).map(Some),
+        Err(e) if e.code == "file_not_found" => Ok(None),
+        Err(_) => {
+            let archive_id = free_archive_id(env, &list(env, id)?);
+            env.data_rename(&key, &archive_key(id, &archive_id))?;
+            Ok(Some(archive_id))
+        }
     }
+}
+
+/// Identifiant libre : instant en ms sur 15 chiffres (tri chronologique).
+fn free_archive_id(env: &dyn Env, existing: &[(String, u64)]) -> String {
+    let mut ms = env.now_millis().max(0);
+    while existing.iter().any(|(a, _)| *a == format!("{ms:015}")) {
+        ms += 1;
+    }
+    format!("{ms:015}")
 }
 
 /// Range `bytes` comme nouvelle archive datée du projet, sans rétention (récupération
 /// abandonnée, S25.10/REQ-05) ; rend son identifiant, celui de l'archive existante si le même
 /// contenu y est déjà.
-pub(crate) fn store_archive(env: &dyn Env, id: ProjectId, bytes: &[u8]) -> Result<String, IoError> {
+fn store_archive(env: &dyn Env, id: ProjectId, bytes: &[u8]) -> Result<String, IoError> {
     let existing = list(env, id)?;
     let same = |(a, size): &&(String, u64)| {
         *size == bytes.len() as u64 && env.data_read(&archive_key(id, a)).is_ok_and(|b| b == bytes)
@@ -161,11 +179,7 @@ pub(crate) fn store_archive(env: &dyn Env, id: ProjectId, bytes: &[u8]) -> Resul
     if let Some((archive_id, _)) = existing.iter().find(same) {
         return Ok(archive_id.clone());
     }
-    let mut ms = env.now_millis().max(0);
-    while existing.iter().any(|(a, _)| *a == format!("{ms:015}")) {
-        ms += 1;
-    }
-    let archive_id = format!("{ms:015}");
+    let archive_id = free_archive_id(env, &existing);
     env.data_write(&archive_key(id, &archive_id), bytes)?;
     Ok(archive_id)
 }
@@ -185,12 +199,7 @@ pub(crate) fn archive_previous(ws: &Workspace, id: ProjectId, path: &str) -> Res
         Err(e) => return Err(warning("archive_failed", &e)),
     };
     let existing = list(env, id).map_err(|e| warning("archive_failed", &e))?;
-    // Identifiant : instant en ms sur 15 chiffres (tri chronologique), unique.
-    let mut ms = env.now_millis().max(0);
-    while existing.iter().any(|(a, _)| *a == format!("{ms:015}")) {
-        ms += 1;
-    }
-    let archive_id = format!("{ms:015}");
+    let archive_id = free_archive_id(env, &existing);
     env.data_write(&archive_key(id, &archive_id), &previous)
         .map_err(|e| warning("archive_failed", &e))?;
     let mut all = existing;
@@ -536,6 +545,7 @@ impl CommandInfo for ArchiveRestore {
     const ERRORS: &'static [&'static str] = &[
         "doc_not_found",
         "archive_not_found",
+        "io_error",
         "file_corrupted",
         "schema_too_new",
         "invalid_project",
@@ -555,10 +565,10 @@ impl Session<Workspace> for ArchiveRestore {
         } else {
             return Err(not_found(&input.archive_id));
         };
-        let bytes = ws
-            .env()
-            .data_read(&key)
-            .map_err(|_| not_found(&input.archive_id))?;
+        let bytes = ws.env().data_read(&key).map_err(|e| match e.code {
+            "file_not_found" => not_found(&input.archive_id),
+            _ => e.into_command_error(),
+        })?;
         let (mut document, warnings, _, _) = load_document(&bytes, &key)?;
         // La récupération reprend le travail sur le même fichier ; une archive datée s'ouvre
         // sans fichier, pour ne pas écraser la version courante par mégarde.

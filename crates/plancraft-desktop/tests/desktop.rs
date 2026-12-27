@@ -1438,6 +1438,9 @@ fn s01_7_echec_affiche_puis_efface() {
         d.execute("autosave.configure", json!({ "enabled": enabled }))
             .unwrap();
         assert_eq!(d.status().autosave_warning.is_some(), enabled);
+        // Et la minuterie, qui passe chaque seconde, ne change pas la réponse.
+        std::thread::sleep(std::time::Duration::from_millis(2500));
+        assert_eq!(d.status().autosave_warning.is_some(), enabled);
     }
     std::fs::remove_file(&projects).unwrap();
     wait_for("avertissement parti", || {

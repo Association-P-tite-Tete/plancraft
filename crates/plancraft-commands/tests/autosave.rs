@@ -21,6 +21,7 @@ struct SimEnv {
     recovery_broken: AtomicBool,
     /// Récupération présente, lecture refusée.
     recovery_unread: AtomicBool,
+    rename_refused: AtomicBool,
 }
 
 impl SimEnv {
@@ -112,6 +113,15 @@ impl Env for SimEnv {
             path: key.to_owned(),
             detail: String::new(),
         })
+    }
+    fn data_rename(&self, from: &str, to: &str) -> Result<(), IoError> {
+        if self.rename_refused.load(Ordering::SeqCst) {
+            return Err(broken(from));
+        }
+        let mut data = self.data.lock().unwrap();
+        let bytes = data.remove(from).unwrap();
+        data.insert(to.to_owned(), bytes);
+        Ok(())
     }
     fn data_list(&self, prefix: &str) -> Result<Vec<(String, u64)>, IoError> {
         let dir = format!("{}/", prefix.trim_end_matches('/'));
@@ -462,37 +472,94 @@ fn ecriture_refusee_une_seule_archive() {
     assert_eq!(t.keys("/archives/"), 1);
 }
 
-/// Récupération ignorée que le disque refuse de lire un moment : ni la sauvegarde automatique ni
-/// l'enregistrement ne la remplacent ou ne la retirent ; elle va en archive dès qu'elle se lit.
+impl T {
+    fn entry(&self, part: &str) -> Option<Vec<u8>> {
+        let data = self.env.data.lock().unwrap();
+        let found = data.iter().find(|(k, _)| k.contains(part));
+        found.map(|(_, b)| b.clone())
+    }
+
+    fn archived(&self, bytes: &[u8]) -> bool {
+        let data = self.env.data.lock().unwrap();
+        data.iter()
+            .any(|(k, b)| k.contains("/archives/") && b == bytes)
+    }
+}
+
+/// Récupération ignorée illisible pour toujours : déplacée telle quelle dans les archives, elle
+/// n'arrête ni la sauvegarde automatique ni l'enregistrement.
 #[test]
-fn recuperation_ignoree_illisible_un_moment() {
+fn recuperation_ignoree_illisible_pour_toujours() {
     let mut t = T::new();
     t.ignored_recovery();
-    let recovery = |t: &T| {
-        let data = t.env.data.lock().unwrap();
-        let mut found = data
-            .iter()
-            .filter(|(k, _)| k.ends_with("/recovery.plancraft"));
-        found.next().unwrap().1.clone()
+    t.env.recovery_unread.store(true, Ordering::SeqCst);
+    let before = t.entry("/recovery.plancraft").unwrap();
+    let doc = t.open();
+    for n in 2..5 {
+        t.modify(&doc, n);
+        t.env.advance(1500);
+        assert_eq!(t.tick()["written"], json!([doc]));
+    }
+    assert!(t.archived(&before));
+    assert_eq!(t.keys("/archives/"), 1);
+    assert_eq!(t.keys("recovery.plancraft"), 1);
+
+    // Même chose en enregistrant avant le premier intervalle.
+    let mut t = T::new();
+    t.ignored_recovery();
+    t.env.recovery_unread.store(true, Ordering::SeqCst);
+    let before = t.entry("/recovery.plancraft").unwrap();
+    let doc = t.open();
+    t.modify(&doc, 2);
+    t.run("project.save", json!({"doc": doc}));
+    assert!(t.archived(&before));
+    assert_eq!(t.keys("recovery.plancraft"), 0);
+    assert_eq!(t.keys("recoveries/"), 0);
+}
+
+/// Ni lue ni déplacée : la récupération et sa fiche restent en place, l'échec est signalé, et
+/// l'essai suivant range l'ancienne puis écrit la nouvelle.
+#[test]
+fn recuperation_ignoree_refusee_un_moment() {
+    let mut t = T::new();
+    t.ignored_recovery();
+    let place = |t: &T| (t.entry("/recovery.plancraft"), t.entry("recoveries/"));
+    let before = place(&t);
+    let refuse = |t: &T, on: bool| {
+        t.env.recovery_unread.store(on, Ordering::SeqCst);
+        t.env.rename_refused.store(on, Ordering::SeqCst);
     };
-    let before = recovery(&t);
     let doc = t.open();
     t.modify(&doc, 2);
     t.env.advance(1500);
-    t.env.recovery_unread.store(true, Ordering::SeqCst);
+    refuse(&t, true);
     let out = t.tick();
     assert_eq!(out["written"], json!([]));
     assert_eq!(out["warnings"][0]["code"], "autosave_failed");
+    assert_eq!(place(&t), before);
     t.run("project.save", json!({"doc": doc}));
-    assert_eq!(recovery(&t), before);
-    t.env.recovery_unread.store(false, Ordering::SeqCst);
+    assert_eq!(place(&t), before);
+    let ignored = before.0.unwrap();
+    assert!(!t.archived(&ignored));
+    refuse(&t, false);
     t.modify(&doc, 3);
     t.env.advance(1500);
     assert_eq!(t.tick()["written"], json!([doc]));
-    let data = t.env.data.lock().unwrap();
-    assert!(data
-        .iter()
-        .any(|(k, b)| k.contains("/archives/") && *b == before));
+    assert!(t.archived(&ignored));
+}
+
+/// Lecture refusée : `archive.restore` ne la donne pas pour absente.
+#[test]
+fn restauration_refusee_n_est_pas_une_absence() {
+    let mut t = T::new();
+    t.ignored_recovery();
+    let doc = t.open();
+    let input = json!({"doc": doc, "archive_id": "recovery"});
+    t.env.recovery_unread.store(true, Ordering::SeqCst);
+    let e = t.exec("archive.restore", input.clone()).unwrap_err();
+    assert_eq!(e.code, "io_error");
+    t.env.recovery_unread.store(false, Ordering::SeqCst);
+    t.run("archive.restore", input);
 }
 
 /// Horloge reculée d'une heure : la sauvegarde continue.
@@ -886,6 +953,16 @@ fn stockage_systeme_liste_et_supprime() {
     env.data_delete("projects/x/a.plancraft").unwrap();
     env.data_delete("projects/x/absent").unwrap();
     assert_eq!(env.data_read("projects/x/b.plancraft").unwrap(), b"de");
+    // Lecture impossible (ici, un dossier à la place du fichier) : déplacé sans être lu.
+    std::fs::create_dir_all(dir.join("projects/x/recovery.plancraft")).unwrap();
+    let e = env.data_read("projects/x/recovery.plancraft").unwrap_err();
+    assert_eq!(e.code, "io_error");
+    let moved = "projects/x/archives/1.plancraft";
+    env.data_rename("projects/x/recovery.plancraft", moved)
+        .unwrap();
+    let e = env.data_read("projects/x/recovery.plancraft").unwrap_err();
+    assert_eq!(e.code, "file_not_found");
+    assert!(dir.join(moved).is_dir());
     for bad in ["../evasion", "/abs", "a/../b", "c:\\x"] {
         assert!(env.data_write(bad, b"x").is_err(), "{bad}");
     }
