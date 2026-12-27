@@ -17,6 +17,8 @@ struct SimEnv {
     files: Mutex<BTreeMap<String, Vec<u8>>>,
     data: Mutex<BTreeMap<String, Vec<u8>>>,
     data_broken: AtomicBool,
+    data_panics: AtomicBool,
+    recovery_broken: AtomicBool,
 }
 
 impl SimEnv {
@@ -73,6 +75,13 @@ impl Env for SimEnv {
         Ok(())
     }
     fn data_write(&self, key: &str, bytes: &[u8]) -> Result<(), IoError> {
+        assert!(
+            !self.data_panics.load(Ordering::SeqCst),
+            "écriture interrompue"
+        );
+        if self.recovery_broken.load(Ordering::SeqCst) && key.ends_with("recovery.plancraft") {
+            return Err(broken(key));
+        }
         if self.data_broken.load(Ordering::SeqCst) {
             return Err(broken(key));
         }
@@ -212,6 +221,257 @@ fn req01_valeurs_par_defaut() {
         .exec("autosave.configure", json!({"interval_s": 0}))
         .unwrap_err();
     assert_eq!(e.code, "invalid_input");
+}
+
+/// L'application écrit sans retenir l'espace de travail : ce qui se passe pendant l'écriture ne
+/// perd rien et ne laisse pas de récupération périmée.
+#[test]
+fn ecriture_hors_de_l_espace_de_travail() {
+    use plancraft_commands::autosave::due;
+    let mut t = T::new();
+    t.run("autosave.configure", json!({"interval_s": 10}));
+    let doc = t.saved_project();
+    t.modify(&doc, 1);
+    t.env.advance(10_000);
+    // Modifié pendant l'écriture : écrit de nouveau, un intervalle après l'instantané.
+    let snapshot = due(&t.ws).remove(0);
+    t.env.advance(3_000);
+    t.modify(&doc, 2);
+    snapshot.write().unwrap();
+    snapshot.finish(&mut t.ws);
+    assert_eq!(recovery_keys(&t.env).len(), 1);
+    assert!(due(&t.ws).is_empty());
+    t.env.advance(7_000);
+    let snapshot = due(&t.ws).remove(0);
+    // Enregistré pendant l'écriture : la récupération ne reste pas.
+    t.run(
+        "project.save",
+        json!({"doc": doc, "path": "maison.plancraft"}),
+    );
+    snapshot.write().unwrap();
+    snapshot.finish(&mut t.ws);
+    assert!(recovery_keys(&t.env).is_empty());
+    assert!(due(&t.ws).is_empty());
+    // Enregistré puis modifié pendant l'écriture : la copie est plus ancienne que le fichier, elle
+    // part ; l'intervalle suivant en écrit une à jour.
+    t.modify(&doc, 4);
+    t.env.advance(10_000);
+    let snapshot = due(&t.ws).remove(0);
+    t.run(
+        "project.save",
+        json!({"doc": doc, "path": "maison.plancraft"}),
+    );
+    t.modify(&doc, 5);
+    snapshot.write().unwrap();
+    snapshot.finish(&mut t.ws);
+    assert!(recovery_keys(&t.env).is_empty());
+    t.env.advance(9_999);
+    assert!(due(&t.ws).is_empty());
+    t.env.advance(1);
+    assert_eq!(t.tick()["written"], json!([doc]));
+    // Fermé pendant l'écriture : de même.
+    t.modify(&doc, 3);
+    t.env.advance(10_000);
+    let snapshot = due(&t.ws).remove(0);
+    t.run("project.close", json!({"doc": doc}));
+    snapshot.write().unwrap();
+    snapshot.finish(&mut t.ws);
+    assert!(recovery_keys(&t.env).is_empty());
+}
+
+/// Un geste fait de plusieurs opérations est attendu, sans retenir la sauvegarde pour toujours.
+#[test]
+fn groupe_ouvert_attendu() {
+    let mut t = T::new();
+    t.run("autosave.configure", json!({"interval_s": 10}));
+    let doc = t.saved_project();
+    t.run(
+        "history.begin_group",
+        json!({"doc": doc, "label": "Déplacer"}),
+    );
+    t.modify(&doc, 1);
+    t.env.advance(11_000);
+    assert_eq!(t.tick()["written"], json!([]));
+    t.env.advance(9_000);
+    assert_eq!(t.tick()["written"], json!([doc]), "groupe jamais fermé");
+    t.modify(&doc, 2);
+    t.env.advance(11_000);
+    assert_eq!(t.tick()["written"], json!([]));
+    t.run("history.end_group", json!({"doc": doc}));
+    assert_eq!(t.tick()["written"], json!([doc]));
+}
+
+/// Une récupération laissée de côté n'est pas perdue quand le projet, rouvert depuis son
+/// fichier, est sauvegardé à son tour ; reprise, elle est remplacée.
+#[test]
+fn recuperation_non_reprise_gardee_en_archive() {
+    let mut t = T::new();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let doc = t.saved_project();
+    t.modify(&doc, 1);
+    t.env.advance(1500);
+    t.tick();
+    t.restart();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let doc = t.run("project.open", json!({"path": "maison.plancraft"}))["doc"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    for n in 2..4 {
+        t.modify(&doc, n);
+        t.env.advance(1500);
+        assert_eq!(t.tick()["written"], json!([doc]));
+    }
+    let archives = |t: &T| {
+        t.env
+            .data_keys()
+            .iter()
+            .filter(|k| k.contains("/archives/"))
+            .count()
+    };
+    assert_eq!(archives(&t), 1);
+    let id = t.ws.docs[&doc].project.id;
+    t.restart();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let doc = t.run("recovery.open", json!({"project_id": id}))["doc"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    t.env.advance(1500);
+    assert_eq!(t.tick()["written"], json!([doc]));
+    assert_eq!(archives(&t), 1);
+}
+
+impl T {
+    fn keys(&self, part: &str) -> usize {
+        let keys = self.env.data_keys();
+        keys.iter().filter(|k| k.contains(part)).count()
+    }
+
+    fn open(&mut self) -> String {
+        let out = self.run("project.open", json!({"path": "maison.plancraft"}));
+        out["doc"].as_str().unwrap().to_owned()
+    }
+
+    /// Récupération d'une session arrêtée net, que la nouvelle session n'a pas reprise.
+    fn ignored_recovery(&mut self) {
+        self.run("autosave.configure", json!({"interval_s": 1}));
+        let doc = self.saved_project();
+        self.modify(&doc, 1);
+        self.env.advance(1500);
+        self.tick();
+        self.restart();
+        self.run("autosave.configure", json!({"interval_s": 1}));
+        assert_eq!(self.keys("recovery.plancraft"), 1);
+    }
+}
+
+/// Récupération ignorée : fermer le projet sans y toucher la laisse en place.
+#[test]
+fn recuperation_ignoree_gardee_a_la_fermeture() {
+    let mut t = T::new();
+    t.ignored_recovery();
+    let doc = t.open();
+    t.run("project.close", json!({"doc": doc}));
+    assert_eq!(t.keys("recovery.plancraft"), 1);
+    let doc = t.open();
+    t.modify(&doc, 2);
+    t.run("project.close", json!({"doc": doc}));
+    assert_eq!(t.keys("recovery.plancraft"), 1, "modifié puis refusé");
+}
+
+/// Enregistrer avant le premier intervalle range la récupération ignorée dans les archives.
+#[test]
+fn recuperation_ignoree_archivee_a_l_enregistrement() {
+    let mut t = T::new();
+    t.ignored_recovery();
+    let id = t.run("recovery.list", json!({}))["items"][0]["project_id"].clone();
+    let key = format!("projects/{}/recovery.plancraft", id.as_str().unwrap());
+    let bytes = t.env.data.lock().unwrap()[&key].clone();
+    let doc = t.open();
+    t.modify(&doc, 2);
+    t.run("project.save", json!({"doc": doc}));
+    assert_eq!(t.keys("recovery.plancraft"), 0);
+    let data = t.env.data.lock().unwrap();
+    let kept = |(k, b): (&String, &Vec<u8>)| k.contains("/archives/") && *b == bytes;
+    assert!(data.iter().any(kept), "travail ignoré gardé en archive");
+}
+
+/// Deux documents du même projet : fermer ou enregistrer l'un garde la récupération de l'autre.
+#[test]
+fn recuperation_d_un_autre_document_du_meme_projet() {
+    let mut t = T::new();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let first = t.saved_project();
+    t.modify(&first, 1);
+    t.env.advance(1500);
+    assert_eq!(t.tick()["written"], json!([first]));
+    let second = t.open();
+    t.run("project.save", json!({"doc": second}));
+    assert_eq!(t.keys("recovery.plancraft"), 1, "autre enregistré");
+    t.run("project.close", json!({"doc": second}));
+    assert_eq!(t.keys("recovery.plancraft"), 1, "autre fermé");
+    t.run("project.close", json!({"doc": first}));
+    assert_eq!(t.keys("recovery.plancraft"), 0, "le dernier fermé");
+}
+
+/// Fermé pendant l'écriture : l'instantané est retiré, la récupération ignorée qu'il a
+/// remplacée reste en archive.
+#[test]
+fn ferme_pendant_l_ecriture_garde_la_recuperation_ignoree() {
+    let mut t = T::new();
+    t.ignored_recovery();
+    let doc = t.open();
+    t.modify(&doc, 2);
+    t.env.advance(1500);
+    let snapshot = plancraft_commands::autosave::due(&t.ws).remove(0);
+    snapshot.write().unwrap();
+    t.run("project.close", json!({"doc": doc}));
+    snapshot.finish(&mut t.ws);
+    assert_eq!(t.keys("recovery.plancraft"), 0);
+    assert_eq!(t.keys("/archives/"), 1);
+}
+
+/// Archive acceptée mais récupération refusée : une seule copie, quel que soit le nombre
+/// d'essais.
+#[test]
+fn ecriture_refusee_une_seule_archive() {
+    let mut t = T::new();
+    t.ignored_recovery();
+    let doc = t.open();
+    t.modify(&doc, 2);
+    t.env.recovery_broken.store(true, Ordering::SeqCst);
+    for _ in 0..20 {
+        t.env.advance(1500);
+        assert_eq!(t.tick()["written"], json!([]));
+    }
+    assert_eq!(t.keys("/archives/"), 1);
+}
+
+/// Horloge reculée d'une heure : la sauvegarde continue.
+#[test]
+fn horloge_reculee() {
+    let mut t = T::new();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let doc = t.saved_project();
+    t.modify(&doc, 1);
+    t.env.advance(-3_600_000);
+    assert_eq!(t.tick()["written"], json!([doc]));
+}
+
+/// Écriture interrompue par une panique : un avertissement, puis l'essai suivant réussit.
+#[test]
+fn panique_pendant_l_ecriture() {
+    let mut t = T::new();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let doc = t.saved_project();
+    t.modify(&doc, 1);
+    t.env.advance(1500);
+    let snapshot = plancraft_commands::autosave::due(&t.ws).remove(0);
+    t.env.data_panics.store(true, Ordering::SeqCst);
+    assert_eq!(snapshot.write().unwrap_err().code, "autosave_failed");
+    t.env.data_panics.store(false, Ordering::SeqCst);
+    assert_eq!(t.tick()["written"], json!([doc]));
 }
 
 #[test]

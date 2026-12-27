@@ -8,6 +8,8 @@
 //! - Un seul document par fenêtre.
 
 pub mod annotate;
+#[cfg(not(target_arch = "wasm32"))]
+mod autosave;
 pub mod commandbar;
 pub mod elec_ui;
 pub mod energy_ui;
@@ -363,6 +365,9 @@ pub struct Status {
     /// Glisser-déposer en cours (S25.9) : clé du texte de la zone de dépôt (`drop-open` ou
     /// `drop-import`), absent hors survol.
     pub dropping: Option<&'static str>,
+    /// Récupération qui n'a pas pu être écrite (S01.7/REQ-10) : texte de l'avertissement.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub autosave_warning: Option<String>,
 }
 
 /// L'application : espace de travail, document affiché, outil, journal, rendu.
@@ -464,6 +469,13 @@ pub struct Desktop {
     export: Arc<export::ExportJob>,
     /// Tâche longue d'un panneau (S24.15).
     task: Arc<task::TaskJob>,
+    /// Minuterie de la sauvegarde automatique (S01.7), de `begin_session` à `end_session`.
+    #[cfg(not(target_arch = "wasm32"))]
+    autosave: Option<autosave::Timer>,
+    #[cfg(not(target_arch = "wasm32"))]
+    autosave_failure: autosave::Failure,
+    /// Tenu pendant un passage de la minuterie : ce qui touche aux récupérations l'attend.
+    autosave_pass: std::sync::Arc<std::sync::Mutex<()>>,
 }
 
 /// Traits dessinés par-dessus la vue (lignes brisées).
@@ -598,6 +610,11 @@ impl Desktop {
             help: Default::default(),
             export: Arc::default(),
             task: Arc::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            autosave: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            autosave_failure: Default::default(),
+            autosave_pass: Default::default(),
             lang,
             shift: false,
             stair_check: None,
@@ -863,14 +880,22 @@ impl Desktop {
         self.show(out["doc"].as_str().unwrap_or_default())
     }
 
-    /// Démarrage de l'application (S25.10/REQ-02) : pose la marque de session ; rend `true`
-    /// si la session précédente ne s'est pas terminée normalement.
+    /// Démarrage de l'application (S25.10/REQ-02) : pose la marque de session et lance la
+    /// sauvegarde automatique (S01.7) ; rend `true` si la session précédente ne s'est pas
+    /// terminée normalement.
     pub fn begin_session(&mut self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        self.start_autosave();
         plancraft_commands::recovery::begin_session(&mut self.ws())
     }
 
-    /// Fermeture normale de l'application : retire la marque de session.
-    pub fn end_session(&self) {
+    /// Fermeture normale de l'application : arrête la sauvegarde automatique, écriture en cours
+    /// comprise, puis retire la marque de session.
+    pub fn end_session(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.autosave = None;
+        }
         plancraft_commands::recovery::end_session(&self.ws());
     }
 
@@ -890,13 +915,32 @@ impl Desktop {
     /// Restaurer (REQ-04) : la récupération devient le projet affiché, modifié, lié à son
     /// fichier d'origine.
     pub fn restore_recovery(&mut self, project_id: &str) -> Result<String, UiError> {
+        let _ = self.settle_sun();
+        let pass = self.autosave_pass.clone();
+        let _pass = pass.lock().unwrap_or_else(|e| e.into_inner());
         let out = self.execute("recovery.open", json!({ "project_id": project_id }))?;
-        self.show(out["doc"].as_str().unwrap_or_default())
+        let doc = out["doc"].as_str().unwrap_or_default().to_owned();
+        // Projet déjà affiché : son travail non enregistré est gardé.
+        if let Some(old) = &self.doc {
+            let mut ws = self.ws();
+            if let Err(w) = plancraft_commands::autosave::set_aside(&mut ws, old) {
+                ws.docs.remove(&doc);
+                return Err(UiError {
+                    message: i18n::translate(&self.lang, &w.message_key, &w.params),
+                    code: w.code,
+                    path: None,
+                });
+            }
+        }
+        self.doc = None;
+        self.show(&doc)
     }
 
     /// Comparer à l'enregistré (REQ-03) : écart entre la récupération et son fichier
     /// (`model.compare`), sans rien ouvrir ni retirer. `None` sans fichier d'origine.
     pub fn compare_recovery(&mut self, project_id: &str) -> Result<Option<Value>, UiError> {
+        let pass = self.autosave_pass.clone();
+        let _pass = pass.lock().unwrap_or_else(|e| e.into_inner());
         let out = self.execute("recovery.open", json!({ "project_id": project_id }))?;
         let doc = out["doc"].as_str().unwrap_or_default().to_owned();
         let path = self.ws().doc(&doc).ok().and_then(|d| d.path.clone());
@@ -4685,6 +4729,10 @@ impl Desktop {
         // Calculés avant la construction : le verrou pris pour le thème vit jusqu'à la fin de
         // l'expression.
         let phases = self.phases();
+        #[cfg(not(target_arch = "wasm32"))]
+        let autosave_warning = self.autosave_warning();
+        #[cfg(target_arch = "wasm32")]
+        let autosave_warning = None;
         let tool_state = match self.tool {
             Tool::Select => None,
             Tool::Wall(_)
@@ -4739,6 +4787,7 @@ impl Desktop {
             phases,
             tool_state,
             dropping: self.dropping,
+            autosave_warning,
         }
     }
 

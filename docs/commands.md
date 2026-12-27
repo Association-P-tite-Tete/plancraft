@@ -744,7 +744,7 @@ Schéma : [`commands/autosave.configure.schema.json`](commands/autosave.configur
 
 **session** : Écrit la sauvegarde de récupération des projets modifiés dont l'intervalle est écoulé.
 
-- En bref : entrée `{}` ; appelée par la minuterie de l'application ; sortie `{written: [doc], warnings}` : récupération écrite pour chaque document modifié depuis au moins l'intervalle ; `autosave_failed` en avertissement, le travail continue
+- En bref : entrée `{}` ; appelée par la minuterie du serveur MCP ; l'application de bureau a la sienne, qui fait le même travail sans arrêter le dessin ; un groupe d'opérations ouvert est attendu, un intervalle de plus au maximum ; sortie `{written: [doc], warnings}` : récupération écrite pour chaque document modifié depuis au moins l'intervalle ; `autosave_failed` en avertissement, le travail continue
 - Story : S01.7
 
 Entrée :
@@ -10870,7 +10870,7 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 
 **session** : Ferme le document et libère son identifiant.
 
-- En bref : entrée `{doc}` ; sortie `{}` ; l'identifiant est ensuite refusé ; la récupération du projet est retirée
+- En bref : entrée `{doc}` ; sortie `{}` ; l'identifiant est ensuite refusé ; la récupération écrite ou reprise par ce document est retirée, pas celle d'une session précédente ni d'un autre document
 - Story : S01.2
 
 Entrée :
@@ -11120,7 +11120,7 @@ Schéma : [`commands/project.restore_locale.schema.json`](commands/project.resto
 
 **session** : Enregistre le document dans un fichier .plancraft (écriture sûre).
 
-- En bref : entrée `{doc, path?}` (défaut : fichier du document) ; sortie `{path, bytes, warnings}` ; écriture dans un fichier temporaire puis renommage ; la version précédente du fichier devient une archive datée (`archive_failed` en avertissement si impossible) ; la récupération du projet est retirée
+- En bref : entrée `{doc, path?}` (défaut : fichier du document) ; sortie `{path, bytes, warnings}` ; écriture dans un fichier temporaire puis renommage ; la version précédente du fichier devient une archive datée (`archive_failed` en avertissement si impossible) ; la récupération du projet est retirée, après passage en archive si elle vient d'une session précédente non reprise
 - S25.1 : l'archive reçoit `thumbnail.png`, vignette du plan (rez-de-chaussée) de 256 × 192 pixels, et le projet passe en tête des projets récents (`recent.list`) ; `project.open` fait de même avec la vignette de l'archive
 - Story : S01.2, S25.1
 
@@ -11779,7 +11779,7 @@ Schéma : [`commands/recent.list.schema.json`](commands/recent.list.schema.json)
 
 ## Reprise après plantage (`recovery.*`)
 
-Récupérations écrites par `autosave.tick`, proposées au démarrage après un arrêt non propre (marque `session.lock` du stockage de l'application). Seule `recovery.list` est un outil MCP.
+Récupérations écrites par la sauvegarde automatique, proposées au démarrage après un arrêt non propre (marque `session.lock` du stockage de l'application). Seule `recovery.list` est un outil MCP.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
