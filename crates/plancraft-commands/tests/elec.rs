@@ -3,11 +3,18 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
-use plancraft_commands::{registry, CommandError, Env, Registry, Workspace};
+use plancraft_commands::{registry, CommandError, Env, IoError, Registry, Workspace};
 use serde_json::{json, Value};
 
 struct TestEnv(AtomicU64);
 impl Env for TestEnv {
+    fn read_file(&self, path: &str) -> Result<Vec<u8>, IoError> {
+        std::fs::read(path).map_err(|e| IoError {
+            code: "io_error",
+            path: path.to_owned(),
+            detail: e.to_string(),
+        })
+    }
     fn now_millis(&self) -> i64 {
         1_796_651_100_000
     }
@@ -644,4 +651,603 @@ fn niveau_et_description() {
     assert!(t.devices(json!({})).is_empty());
     t.run("history.undo", json!({}));
     assert_eq!(t.devices(json!({})).len(), 1);
+}
+
+/// Mur doublé : l'appareil, l'objet et le meuble se posent sur la face finie, devant le doublage.
+/// Ils suivent l'ajout et le retrait du doublage, et la vue d'avant travaux montre le mur nu.
+#[test]
+fn mur_double() {
+    let mut t = T::new();
+    let (l0, bottom) = (t.l0.clone(), t.bottom.clone());
+    let before = t.place("socket", [1000.0, 50.0])["device_id"].clone();
+    t.run(
+        "library.place",
+        json!({"level_id": l0, "item_id": "washbasin", "point": [2000, 250]}),
+    );
+    t.run(
+        "kitchen.cabinet.place",
+        json!({"level_id": l0, "kind": "base", "width_mm": 600, "point": [4000, 300]}),
+    );
+    t.run(
+        "hvac.place",
+        json!({"type": "radiator", "host": {"wall_id": bottom}, "position": [1500, 100]}),
+    );
+    let backs = |t: &T, p: &plancraft_model::Project| {
+        let l = &p.levels[0];
+        let (o, c) = (&l.objects[0], &l.cabinets[0]);
+        assert!(o.wall.is_some() && c.wall.is_some(), "{}", t.doc);
+        [o.point[1] - o.size[1] / 2.0, c.point[1] - c.depth / 2.0]
+    };
+    let project = |t: &T| t.ws.docs[&t.doc].project.clone();
+    let near = |a: [f64; 2], y: f64| a.iter().all(|v| (v - y).abs() < 1e-6);
+    assert!(near(backs(&t, &project(&t)), 0.0));
+
+    // Pas de doublage au-delà de 4500 mm du début du mur.
+    let lining = t.run(
+        "lining.create",
+        json!({"wall_id": bottom, "side": "left", "mode": "glued", "insulation": 100, "board": 12.5, "from": 0, "to": 4500}),
+    )["lining_id"]
+        .clone();
+    assert!(close(&t.device(&before)["point"], 1000.0, 112.5));
+    assert!(near(backs(&t, &project(&t)), 112.5));
+    assert_eq!(project(&t).levels[0].hvac[0].point, [1500.0, 112.5]);
+    let after = t.place("socket", [1500.0, 300.0]);
+    assert!(close(&after["point"], 1500.0, 112.5), "{after}");
+    assert_eq!(after["room_id"], json!(t.living));
+    let bare = t.place("socket", [4700.0, 50.0]);
+    assert!(close(&bare["point"], 4700.0, 0.0), "{bare}");
+
+    // Vue existante : le doublage est neuf, la prise revient sur le mur nu.
+    t.run(
+        "phase.set",
+        json!({"object_ids": [bottom], "created": "existing"}),
+    );
+    t.run(
+        "phase.set",
+        json!({"object_ids": [lining], "created": "new"}),
+    );
+    let p = project(&t);
+    let v =
+        plancraft_commands::phase::visible_project(&p, Some(plancraft_model::ViewPhase::Existing));
+    assert!(v.levels[0].walls.iter().all(|w| w.linings.is_empty()));
+    assert!(near(backs(&t, &v), 0.0));
+    assert_eq!(v.levels[0].electrical_devices[0].point, [1000.0, 0.0]);
+    assert_eq!(v.levels[0].hvac[0].point, [1500.0, 0.0]);
+
+    t.run("lining.delete", json!({"lining_id": lining}));
+    assert!(close(&t.device(&before)["point"], 1000.0, 0.0));
+    assert!(near(backs(&t, &project(&t)), 0.0));
+    t.run("history.undo", json!({}));
+    assert!(close(&t.device(&before)["point"], 1000.0, 112.5));
+}
+
+/// Positions en y de ce qui s'adosse au mur du bas : prise, lavabo, meuble, découpe, appareil posé.
+fn depths(p: &plancraft_model::Project) -> [f64; 5] {
+    let l = &p.levels[0];
+    [
+        l.electrical_devices[0].point[1],
+        l.objects[0].point[1],
+        l.cabinets[0].point[1],
+        l.worktops[0].cutouts[0].center[1],
+        l.appliances[0].point[1],
+    ]
+}
+
+impl T {
+    /// Prise, lavabo et meuble d'évier contre le mur du bas.
+    fn bottom_wall(&mut self) {
+        let l0 = self.l0.clone();
+        self.place("socket", [1000.0, 50.0]);
+        self.run(
+            "library.place",
+            json!({"level_id": l0, "item_id": "washbasin", "point": [2000, 250]}),
+        );
+        let cabinet = self.run(
+            "kitchen.cabinet.place",
+            json!({"level_id": l0, "kind": "base", "width_mm": 800, "point": [4000, 300]}),
+        )["cabinet_id"]
+            .clone();
+        let top = self.run("kitchen.worktop.create", json!({"cabinet_ids": [cabinet]}))
+            ["worktop_id"]
+            .clone();
+        self.run(
+            "kitchen.appliance.place",
+            json!({"kind": "sink", "worktop_id": top}),
+        );
+    }
+    fn line_bottom(&mut self) -> Value {
+        let bottom = self.bottom.clone();
+        self.run(
+            "lining.create",
+            json!({"wall_id": bottom, "side": "left", "mode": "glued", "insulation": 100, "board": 12.5}),
+        )["lining_id"]
+            .clone()
+    }
+    fn project(&self) -> plancraft_model::Project {
+        self.ws.docs[&self.doc].project.clone()
+    }
+    fn misplaced(&mut self) -> u64 {
+        self.run("lining.check", json!({}))["issues"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["value"].as_u64().unwrap())
+            .sum()
+    }
+}
+
+fn shifted(a: [f64; 5], by: f64) -> [f64; 5] {
+    a.map(|v| v + by)
+}
+
+fn same(a: [f64; 5], b: [f64; 5]) -> bool {
+    a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-6)
+}
+
+/// La découpe et l'évier suivent leur meuble : doublage ajouté, retiré, mur déplacé, annulation.
+#[test]
+fn evier_suit_son_meuble() {
+    let mut t = T::new();
+    t.bottom_wall();
+    let bare = depths(&t.project());
+    let levels = t.project().levels;
+    let lining = t.line_bottom();
+    assert!(same(depths(&t.project()), shifted(bare, 112.5)));
+    // L'annulation remet le niveau à l'identique, éléments portés compris.
+    t.run("history.undo", json!({}));
+    assert_eq!(t.project().levels, levels);
+    t.run("history.redo", json!({}));
+    assert!(same(depths(&t.project()), shifted(bare, 112.5)));
+    let lined = t.project().levels;
+    t.run("lining.delete", json!({"lining_id": lining}));
+    assert!(same(depths(&t.project()), bare));
+    t.run("history.undo", json!({}));
+    assert_eq!(t.project().levels, lined);
+    t.run("history.redo", json!({}));
+    assert!(same(depths(&t.project()), bare));
+    let bottom = t.bottom.clone();
+    t.run("edit.move", json!({"ids": [bottom], "vector": [0, -200]}));
+    assert!(same(depths(&t.project()), shifted(bare, -200.0)));
+    t.run("history.undo", json!({}));
+    assert!(same(depths(&t.project()), bare));
+    assert_eq!(t.misplaced(), 0);
+}
+
+/// Toute la cuisine déplacée ou tournée avec ses murs : l'évier et sa découpe bougent une fois.
+/// Sans les murs, la découpe suit aussi son meuble.
+#[test]
+fn evier_deplace_une_fois() {
+    for lined in [false, true] {
+        let mut t = T::new();
+        t.bottom_wall();
+        if lined {
+            t.line_bottom();
+        }
+        let start = t.project();
+        let l = start.levels[0].clone();
+        let kitchen = |l: &plancraft_model::Level| {
+            let ids = l.cabinets.iter().map(|c| c.id);
+            json!(ids
+                .chain(l.appliances.iter().map(|a| a.id))
+                .collect::<Vec<_>>())
+        };
+        let mut every = kitchen(&l).as_array().unwrap().clone();
+        every.extend(l.walls.iter().map(|w| json!(w.id)));
+        let walls: Vec<Value> = l.walls.iter().map(|w| json!(w.id)).collect();
+        let kit = kitchen(&l);
+        // Meuble, évier et découpe : même transformation pour les trois.
+        let check = |t: &T, f: &dyn Fn([f64; 2]) -> [f64; 2], turn: f64, tag: &str| {
+            let n = &t.project().levels[0];
+            let near = |a: [f64; 2], b: [f64; 2]| {
+                assert!(
+                    (a[0] - b[0]).hypot(a[1] - b[1]) < 1e-3,
+                    "{tag}, doublé {lined} : {a:?} au lieu de {b:?}"
+                );
+            };
+            near(n.cabinets[0].point, f(l.cabinets[0].point));
+            near(n.appliances[0].point, f(l.appliances[0].point));
+            near(
+                n.worktops[0].cutouts[0].center,
+                f(l.worktops[0].cutouts[0].center),
+            );
+            let want = (l.appliances[0].rotation_deg + turn).rem_euclid(360.0);
+            assert!((n.appliances[0].rotation_deg - want).abs() < 1e-6, "{tag}");
+        };
+        let shift = |q: [f64; 2]| [q[0] + 1000.0, q[1] + 500.0];
+        let slide = |q: [f64; 2]| [q[0] + 100.0, q[1]];
+        let quarter = |q: [f64; 2]| [-q[1], q[0]];
+        type Step<'a> = (&'a str, Value, &'a dyn Fn([f64; 2]) -> [f64; 2], f64);
+        let cases: [Step<'_>; 5] = [
+            (
+                "edit.move",
+                json!({"ids": every, "vector": [1000, 500]}),
+                &shift,
+                0.0,
+            ),
+            (
+                "edit.move",
+                json!({"ids": walls, "vector": [1000, 500]}),
+                &shift,
+                0.0,
+            ),
+            (
+                "edit.move",
+                json!({"ids": kit, "vector": [100, 0]}),
+                &slide,
+                0.0,
+            ),
+            (
+                "edit.rotate",
+                json!({"ids": every, "center": [0, 0], "angle_deg": 90}),
+                &quarter,
+                90.0,
+            ),
+            (
+                "edit.rotate",
+                json!({"ids": walls, "center": [0, 0], "angle_deg": 90}),
+                &quarter,
+                90.0,
+            ),
+        ];
+        for (name, input, f, turn) in cases {
+            let tag = format!("{name} {input}");
+            t.run(name, input);
+            check(&t, f, turn, &tag);
+            assert_eq!(t.misplaced(), 0, "{tag}");
+            let done = t.project().levels;
+            t.run("history.undo", json!({}));
+            assert_eq!(t.project().levels, start.levels, "{tag}");
+            t.run("history.redo", json!({}));
+            assert_eq!(t.project().levels, done, "{tag}");
+            t.run("history.undo", json!({}));
+        }
+    }
+}
+
+/// Un élément à cheval sur la fin d'un doublage partiel se pose devant la plaque, dès la pose et
+/// quand le doublage arrive ; bord à bord, il reste sur le mur nu.
+#[test]
+fn fin_de_doublage() {
+    let mut t = T::new();
+    let (l0, bottom) = (t.l0.clone(), t.bottom.clone());
+    let start = t.project().levels[0]
+        .walls
+        .iter()
+        .find(|w| json!(w.id) == bottom)
+        .unwrap()
+        .start[0];
+    let put = |t: &mut T, x: f64| {
+        t.run(
+            "library.place",
+            json!({"level_id": l0, "item_id": "washbasin", "point": [x, 250]}),
+        );
+        t.run(
+            "hvac.place",
+            json!({"type": "radiator", "host": {"wall_id": bottom}, "position": [x, 100]}),
+        );
+        let l = &t.project().levels[0];
+        let (o, e) = (l.objects.last().unwrap(), l.hvac.last().unwrap());
+        (o.size[0], e.size[0])
+    };
+    let backs = |t: &T| {
+        let l = &t.project().levels[0];
+        let o = l.objects.iter().map(|o| o.point[1] - o.size[1] / 2.0);
+        (
+            o.collect::<Vec<_>>(),
+            l.hvac.iter().map(|e| e.point[1]).collect::<Vec<_>>(),
+        )
+    };
+    let near = |a: &[f64], b: &[f64]| {
+        assert!(
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-6),
+            "{a:?} au lieu de {b:?}"
+        )
+    };
+    let (o, e) = put(&mut t, 2000.0);
+    // Fin du doublage entre le bord et le milieu de l'élément le plus étroit.
+    let end = 2000.0 - o.min(e) / 4.0;
+    let lining = t.run(
+        "lining.create",
+        json!({"wall_id": bottom, "side": "left", "mode": "glued", "insulation": 100, "board": 12.5, "from": 0, "to": end - start}),
+    )["lining_id"]
+        .clone();
+    near(&backs(&t).0, &[112.5]);
+    near(&backs(&t).1, &[112.5]);
+    t.run("history.undo", json!({}));
+    near(&backs(&t).0, &[0.0]);
+    t.run("history.redo", json!({}));
+    put(&mut t, end + o.max(e) / 4.0);
+    near(&backs(&t).0, &[112.5; 2]);
+    near(&backs(&t).1, &[112.5; 2]);
+    assert_eq!(t.misplaced(), 0);
+    t.run("lining.delete", json!({"lining_id": lining}));
+    near(&backs(&t).0, &[0.0; 2]);
+    near(&backs(&t).1, &[0.0; 2]);
+    // Un radiateur étroit sur le mur nu, élargi jusqu'au doublage, passe devant la plaque.
+    let narrow = t.run(
+        "lining.create",
+        json!({"wall_id": bottom, "side": "left", "mode": "glued", "insulation": 100, "board": 12.5, "from": 0, "to": 1000.0 - start}),
+    )["lining_id"]
+        .clone();
+    let id = t.run(
+        "hvac.place",
+        json!({"type": "radiator", "host": {"wall_id": bottom}, "position": [1300, 100], "size": [400, 100, 600]}),
+    )["equipment_id"]
+        .clone();
+    let last = |t: &T| t.project().levels[0].hvac.last().unwrap().point;
+    assert_eq!(last(&t), [1300.0, 0.0]);
+    let wide = json!({"equipment_id": id, "size": [800, 100, 600]});
+    t.run("hvac.update", wide);
+    assert_eq!(last(&t), [1300.0, 112.5]);
+    t.run("history.undo", json!({}));
+    assert_eq!(last(&t), [1300.0, 0.0]);
+    t.run("history.redo", json!({}));
+    let slim = json!({"equipment_id": id, "size": [400, 100, 600]});
+    t.run("hvac.update", slim);
+    assert_eq!(last(&t), [1300.0, 0.0]);
+    t.run("lining.delete", json!({"lining_id": narrow}));
+    // Un meuble dont le bord touche la fin du doublage n'est pas devant lui.
+    t.run(
+        "kitchen.cabinet.place",
+        json!({"level_id": l0, "kind": "base", "width_mm": 600, "point": [3800, 300], "wall_id": bottom}),
+    );
+    for (to, y) in [(3500.0, 300.0), (3520.0, 412.5)] {
+        let id = t.run(
+            "lining.create",
+            json!({"wall_id": bottom, "side": "left", "mode": "glued", "insulation": 100, "board": 12.5, "from": 3000.0 - start, "to": to - start}),
+        )["lining_id"]
+            .clone();
+        let c = t.project().levels[0].cabinets[0].clone();
+        assert!(
+            (c.point[1] - y - (c.depth - 600.0) / 2.0).abs() < 1e-6,
+            "{to} : {c:?}"
+        );
+        t.run("lining.delete", json!({"lining_id": id}));
+    }
+}
+
+/// Une plaque décentrée garde sa place dans son meuble quand on déplace celui-ci par `kitchen.cabinet.update`,
+/// et change de côté avec lui dans un miroir des murs.
+#[test]
+fn plaque_suit_modification_et_miroir() {
+    let mut t = T::new();
+    t.bottom_wall();
+    let cabinet = json!(t.project().levels[0].cabinets[0].id);
+    // Plaque décentrée de 100 mm vers la droite de la pièce.
+    let sink = json!(t.project().levels[0].appliances[0].id);
+    let center = t.project().levels[0].cabinets[0].point[0];
+    t.run("kitchen.appliance.delete", json!({"appliance_id": sink}));
+    let top = json!(t.project().levels[0].worktops[0].id);
+    t.run(
+        "kitchen.appliance.place",
+        json!({"kind": "hob", "worktop_id": top, "point": [center + 100.0, 310]}),
+    );
+    let start = t.project().levels;
+    let at = |t: &T| {
+        let l = &t.project().levels[0];
+        let (c, a, x) = (&l.cabinets[0], &l.appliances[0], &l.worktops[0].cutouts[0]);
+        let gap = |q: [f64; 2]| (q[0] - c.point[0], q[1] - c.point[1]);
+        (c.point, gap(a.point), gap(x.center), a.rotation_deg)
+    };
+    let close = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1) < 1e-3;
+    let (from, sink, cut, _) = at(&t);
+    assert!(sink.0.abs() > 50.0, "{sink:?}");
+    let input = json!({"cabinet_id": cabinet, "point": [center - 500.0, 300]});
+    t.run("kitchen.cabinet.update", input);
+    let (to, s, c, _) = at(&t);
+    assert!((to[0] - from[0] + 500.0).abs() < 1e-6, "{to:?}");
+    assert!(close(s, sink) && close(c, cut), "{s:?} {c:?}");
+    let done = t.project().levels;
+    t.run("history.undo", json!({}));
+    assert_eq!(t.project().levels, start);
+    t.run("history.redo", json!({}));
+    assert_eq!(t.project().levels, done);
+    t.run("history.undo", json!({}));
+
+    let walls: Vec<Value> = start[0].walls.iter().map(|w| json!(w.id)).collect();
+    // Miroir gauche-droite, puis haut-bas (le meuble se retourne).
+    for (axis, sign) in [
+        (json!([[0, 0], [0, 100]]), [-1.0, 1.0]),
+        (json!([[0, 0], [100, 0]]), [1.0, -1.0]),
+    ] {
+        t.run(
+            "edit.mirror",
+            json!({"ids": walls, "axis": axis, "copy": false}),
+        );
+        let (to, s, c, _) = at(&t);
+        assert!(
+            (to[0] - from[0] * sign[0]).hypot(to[1] - from[1] * sign[1]) < 1e-3,
+            "{to:?}"
+        );
+        assert!(close(s, (sink.0 * sign[0], sink.1 * sign[1])), "{s:?}");
+        assert!(close(c, (cut.0 * sign[0], cut.1 * sign[1])), "{c:?}");
+        let done = t.project().levels;
+        t.run("history.undo", json!({}));
+        assert_eq!(t.project().levels, start);
+        t.run("history.redo", json!({}));
+        assert_eq!(t.project().levels, done);
+        t.run("history.undo", json!({}));
+    }
+}
+
+/// Évier centré sur le joint de deux meubles : un miroir l'emporte du bon côté, un second le
+/// ramène à sa place.
+#[test]
+fn evier_sur_le_joint_en_miroir() {
+    for lined in [false, true] {
+        let mut t = T::new();
+        let l0 = t.l0.clone();
+        let bottom = t.bottom.clone();
+        let ids: Vec<Value> = [3400.0, 4000.0, 4600.0]
+            .iter()
+            .map(|x| {
+                t.run(
+                    "kitchen.cabinet.place",
+                    json!({"level_id": l0, "kind": "base", "width_mm": 600, "point": [x, 300], "wall_id": bottom}),
+                )["cabinet_id"]
+                    .clone()
+            })
+            .collect();
+        let top =
+            t.run("kitchen.worktop.create", json!({"cabinet_ids": ids}))["worktop_id"].clone();
+        let c = t.project().levels[0].cabinets[1].clone();
+        let joint = c.point[0] + c.width / 2.0;
+        t.run(
+            "kitchen.appliance.place",
+            json!({"kind": "sink", "worktop_id": top, "point": [joint, 320]}),
+        );
+        if lined {
+            t.line_bottom();
+        }
+        let start = t.project().levels;
+        let at = |t: &T| {
+            let l = &t.project().levels[0];
+            [l.appliances[0].point, l.worktops[0].cutouts[0].center]
+        };
+        let near = |a: [[f64; 2]; 2], b: [[f64; 2]; 2]| {
+            let far = |(a, b): (&[f64; 2], &[f64; 2])| (a[0] - b[0]).hypot(a[1] - b[1]);
+            assert!(
+                a.iter().zip(&b).all(|x| far(x) < 1e-3),
+                "{a:?} au lieu de {b:?}"
+            );
+        };
+        let first = at(&t);
+        let walls: Vec<Value> = start[0].walls.iter().map(|w| json!(w.id)).collect();
+        let mirror = json!({"ids": walls, "axis": [[0, 0], [0, 100]], "copy": false});
+        t.run("edit.mirror", mirror.clone());
+        near(at(&t), first.map(|q| [-q[0], q[1]]));
+        assert_eq!(t.misplaced(), 0);
+        t.run("edit.mirror", mirror);
+        near(at(&t), first);
+        t.run("history.undo", json!({}));
+        t.run("history.undo", json!({}));
+        assert_eq!(t.project().levels, start);
+    }
+}
+
+/// Projet enregistré quand la pose ignorait les doublages : rien ne change à l'ouverture, un
+/// avertissement et `lining.check` le disent, `lining.refit` repose tout et s'annule.
+#[test]
+fn mur_double_ancien_fichier() {
+    let mut t = T::new();
+    t.bottom_wall();
+    let bare = depths(&t.project());
+    t.line_bottom();
+    let mut p = t.project();
+    let l = &mut p.levels[0];
+    l.electrical_devices[0].point[1] = bare[0];
+    l.objects[0].point[1] = bare[1];
+    l.cabinets[0].point[1] = bare[2];
+    l.worktops[0].cutouts[0].center[1] = bare[3];
+    l.appliances[0].point[1] = bare[4];
+    let bytes = plancraft_model::write_archive(
+        &p,
+        &Default::default(),
+        &Default::default(),
+        "essai",
+        plancraft_model::Timestamp("2026-12-07T10:25:00Z".into()),
+    );
+    let path = std::env::temp_dir().join(format!("mur-double-{}.plancraft", std::process::id()));
+    std::fs::write(&path, bytes).unwrap();
+    let out = t
+        .reg
+        .execute("project.open", json!({"path": path}), &mut t.ws);
+    std::fs::remove_file(&path).unwrap();
+    let out = out.unwrap().output;
+    assert_eq!(out["warnings"][0]["code"], "poses_off_face", "{out}");
+    assert_eq!(out["warnings"][0]["params"]["count"], 3);
+    t.doc = out["doc"].as_str().unwrap().to_owned();
+    assert_eq!(depths(&t.project()), bare);
+    // La pièce de la prise est trouvée quand même.
+    assert_eq!(t.devices(json!({}))[0]["room_id"], json!(t.living));
+    assert_eq!(t.misplaced(), 3);
+    // Un autre mur qui change ne les fait pas sauter.
+    let partition = t.partition.clone();
+    t.run(
+        "wall.update",
+        json!({"wall_id": partition, "thickness": 120}),
+    );
+    assert_eq!(depths(&t.project()), bare);
+    // Déplacer leur mur les repose ; l'annuler remet chacun où il était, l'avertissement compris.
+    let bottom = t.bottom.clone();
+    t.run("edit.move", json!({"ids": [bottom], "vector": [0, -200]}));
+    assert_eq!(t.misplaced(), 0);
+    t.run("history.undo", json!({}));
+    assert_eq!(depths(&t.project()), bare);
+    let found = t.run("checks.run", json!({"sources": ["lining.check"]}))["findings"].clone();
+    assert_eq!(found[0]["message_key"], "checks-lining-off-face");
+    assert_eq!(found[0]["object_ids"].as_array().unwrap().len(), 3);
+
+    let out = t.run("lining.refit", json!({}));
+    assert_eq!(out["moved"].as_array().unwrap().len(), 3);
+    assert!(same(depths(&t.project()), shifted(bare, 112.5)));
+    assert_eq!(t.misplaced(), 0);
+    t.run("history.undo", json!({}));
+    assert_eq!(depths(&t.project()), bare);
+    t.run("history.redo", json!({}));
+    assert_eq!(t.run("lining.refit", json!({}))["moved"], json!([]));
+}
+
+/// Variantes : un élément propre à une variante, alors que le doublage change dans la principale,
+/// est signalé et se repose, dans les deux sens ; l'autre variante ne bouge pas.
+#[test]
+fn mur_double_variantes() {
+    for lined_first in [false, true] {
+        let mut t = T::new();
+        t.bottom_wall();
+        let bare = depths(&t.project());
+        let main = t.project().id;
+        let lining = lined_first.then(|| t.line_bottom());
+        let c = t.run("variant.create", json!({"name": "C"}))["variant_id"].clone();
+        t.run("variant.switch", json!({"variant_id": c}));
+        let id = t.devices(json!({}))[0]["device_id"].clone();
+        t.run(
+            "elec.update",
+            json!({"device_id": id, "point": [1200, 120]}),
+        );
+        t.run("variant.switch", json!({"variant_id": main}));
+        match lining {
+            Some(l) => {
+                t.run("lining.delete", json!({"lining_id": l}));
+            }
+            None => {
+                t.line_bottom();
+            }
+        }
+        let shown = depths(&t.project());
+        assert_eq!(t.misplaced(), 0);
+        t.run("variant.switch", json!({"variant_id": c}));
+        assert_eq!(t.misplaced(), 1, "doublé d'abord : {lined_first}");
+        t.run("lining.refit", json!({}));
+        assert_eq!(t.misplaced(), 0);
+        let y = if lined_first { 0.0 } else { 112.5 };
+        assert_eq!(t.devices(json!({}))[0]["point"], json!([1200.0, y]));
+        t.run("variant.switch", json!({"variant_id": main}));
+        assert_eq!(depths(&t.project()), shown);
+        assert!(same(shown, shifted(bare, y)));
+    }
+}
+
+/// Le projet d'exemple n'a rien à reposer, et le contrôle comme la correction refusent un niveau
+/// inconnu.
+#[test]
+fn exemple_bien_pose() {
+    let mut t = T::new();
+    let out = t
+        .reg
+        .execute("sample.open", json!({"sample": "townhouse"}), &mut t.ws)
+        .unwrap()
+        .output;
+    assert!(
+        !out.to_string().contains("poses_off_face"),
+        "{}",
+        out["warnings"]
+    );
+    t.doc = out["doc"].as_str().unwrap().to_owned();
+    assert_eq!(t.run("lining.check", json!({}))["issues"], json!([]));
+    for name in ["lining.check", "lining.refit"] {
+        let input = json!({"doc": t.doc, "level_id": t.living});
+        let e = t.reg.execute(name, input, &mut t.ws).unwrap_err();
+        assert_eq!(e.code, "level_not_found");
+    }
 }

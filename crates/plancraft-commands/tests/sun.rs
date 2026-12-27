@@ -74,11 +74,13 @@ fn s06_8_req01_position() {
         json!({"lat": 47.32, "lon": 5.04, "timezone": "Europe/Paris"})
     );
     assert_eq!(t.site()["location"]["timezone"], "Europe/Paris");
+    assert_eq!(t.site()["timezone_manual"], false);
     let out = t.ok(
         "site.set_location",
         json!({"lat": 45.5, "lon": -73.57, "timezone": "America/Toronto"}),
     );
     assert_eq!(out["timezone"], "America/Toronto");
+    assert_eq!(t.site()["timezone_manual"], true);
     t.ok("history.undo", json!({}));
     assert_eq!(t.site()["location"]["lat"], 47.32);
     t.ok("history.undo", json!({}));

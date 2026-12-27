@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Relie une commande (interrupteur, va-et-vient, permutateur, bouton-poussoir, variateur) aux points lumineux ou prises commandées qu'elle pilote ; des va-et-vient sur un même point forment un montage va-et-vient, des boutons-poussoirs un montage télérupteur.",
+  "description": "Relie une commande (interrupteur, va-et-vient, permutateur, bouton-poussoir, variateur) aux points lumineux ou prises commandées qu'elle pilote, ou une commande de volet aux sorties de câble de ses volets ; des va-et-vient sur un même point forment un montage va-et-vient, des boutons-poussoirs un montage télérupteur.",
   "errors": [
     "command_not_found",
     "device_not_found",
@@ -13,7 +13,7 @@
     "additionalProperties": false,
     "properties": {
       "control_id": {
-        "description": "Commande (interrupteur, va-et-vient, permutateur, bouton-poussoir, variateur…).",
+        "description": "Commande (interrupteur, va-et-vient, permutateur, bouton-poussoir, variateur, commande de\nvolet…).",
         "format": "uuid",
         "type": "string",
         "x-plancraft-mode": "simple"
@@ -36,7 +36,7 @@
         "x-plancraft-mode": "simple"
       },
       "target_ids": {
-        "description": "Points commandés (points lumineux, prises commandées).",
+        "description": "Points commandés (points lumineux, prises commandées ; pour une commande de volet, sorties\nde câble des volets).",
         "items": {
           "format": "uuid",
           "type": "string"

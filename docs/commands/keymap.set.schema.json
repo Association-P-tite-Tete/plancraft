@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne un autre raccourci clavier à un outil ou à une entrée de menu, ou le retire ; un raccourci déjà pris ou réservé est refusé.",
+  "errors": [
+    "action_not_found",
+    "command_not_found",
+    "invalid_input",
+    "shortcut_conflict",
+    "shortcut_reserved",
+    "storage_failed"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "action": {
+        "description": "Action : `tool:<outil>` ou `menu:<entrée>`, lue par `keymap.get`.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "shortcut": {
+        "description": "Nouveau raccourci (`M`, `F2`, `CmdOrCtrl+Shift+S`) ; `null` : l'action n'en a plus.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "action"
+    ],
+    "title": "SetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "action": {
+        "type": "string"
+      },
+      "effective": {
+        "description": "Raccourci en vigueur, dans sa forme unique ; `null` : aucun.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "action"
+    ],
+    "title": "SetOutput",
+    "type": "object"
+  },
+  "title": "keymap.set"
+}

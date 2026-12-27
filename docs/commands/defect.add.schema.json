@@ -10,7 +10,8 @@
     "invalid_input",
     "io_error",
     "level_not_found",
-    "unsupported_image"
+    "unsupported_image",
+    "wall_not_found"
   ],
   "input": {
     "$defs": {
@@ -64,6 +65,14 @@
           "type": "string"
         },
         "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "asset_names": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "Nom de fichier des photos de `asset_ids`, par ressource (rejeu).",
+        "type": "object",
         "x-plancraft-mode": "simple"
       },
       "comment": {
@@ -131,6 +140,15 @@
           "null"
         ],
         "x-plancraft-mode": "simple"
+      },
+      "wall_id": {
+        "description": "Mur auquel rattacher le désordre : il le suivra. Absent : le mur le plus proche, à moins\nde 200 mm ; `null` : aucun, le désordre garde sa position.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -164,6 +182,14 @@
           "type": "string"
         },
         "type": "array"
+      },
+      "wall_id": {
+        "description": "Mur auquel le désordre est rattaché ; absent : désordre libre.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
       }
     },
     "required": [

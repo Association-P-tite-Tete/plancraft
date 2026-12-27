@@ -41,6 +41,13 @@ pub fn update_command(category: &str) -> Option<&'static str> {
         "electrical" => "elec.update",
         "furniture" | "plumbing" => "object.update",
         "pipe" => "plumb.pipe.update",
+        "defect" => "defect.update",
+        "dormer" => "dormer.update",
+        "roof_window" => "roof_window.update",
+        "cabinet" => "kitchen.cabinet.update",
+        "worktop" => "kitchen.worktop.update",
+        "hvac" => "hvac.update",
+        "dimension" => "dimension.update",
         _ => return None,
     })
 }
@@ -58,7 +65,8 @@ pub fn current(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
 pub struct SetInput {
     /// Document visé.
     pub doc: String,
-    /// Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils).
+    /// Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils),
+    /// lucarnes, fenêtres de toit, repères de désordre, cotes et repères d'altitude posés en plan.
     pub object_ids: Vec<ProjectId>,
     /// `replace` (par défaut), `add`, `remove` ou `toggle`.
     #[serde(default)]
@@ -113,6 +121,11 @@ impl CommandInfo for SelectionSet {
 
 impl Session<Workspace> for SelectionSet {
     fn run(&self, input: SetInput, ws: &mut Workspace) -> Result<SelectionOutput, CommandError> {
+        ws.doc(&input.doc)?;
+        // Un choix, même vide, oublie la sélection mise de côté par un métier masqué (S24.21).
+        if let Some(t) = ws.ui_views.get_mut(&input.doc) {
+            t.set_aside = Default::default();
+        }
         let d = ws.doc_mut(&input.doc)?;
         // Tous les objets vérifiés avant tout changement.
         for (i, id) in input.object_ids.iter().enumerate() {

@@ -504,6 +504,12 @@ pub struct Workspace {
     rules: Option<Arc<plancraft_rules::Referential>>,
     /// Mode de validation et réponses de la commande en cours (S02.7).
     confirmation: crate::confirm::Confirmation,
+    /// Opérations de l'historique en cours de rétablissement ou de rejeu : déjà acceptées, elles
+    /// ne repassent pas un contrôle ajouté depuis.
+    replaying: bool,
+    /// Annulation en cours : chaque étape remet une part d'un état déjà accepté, l'état n'est
+    /// complet qu'à la dernière.
+    undoing: bool,
     /// Presse-papiers de session (S01.9) : dernier extrait copié par `edit.copy`, jamais
     /// enregistré.
     pub clipboard: Option<crate::edit::Extract>,
@@ -534,6 +540,8 @@ impl Workspace {
             progress: None,
             rules: None,
             confirmation: crate::confirm::Confirmation::default(),
+            replaying: false,
+            undoing: false,
             clipboard: None,
             previewer: None,
             assistant: None,
@@ -568,6 +576,32 @@ impl Workspace {
     /// Règle la validation des commandes suivantes (S02.7) : mode et réponses par point.
     pub fn set_confirmation(&mut self, confirmation: crate::confirm::Confirmation) {
         self.confirmation = confirmation;
+    }
+
+    /// La commande en cours vient de l'historique (rétablir, rejouer).
+    pub fn replaying(&self) -> bool {
+        self.replaying
+    }
+
+    /// La commande en cours annule une opération.
+    pub fn undoing(&self) -> bool {
+        self.undoing
+    }
+
+    /// Exécute `f` comme une annulation.
+    pub(crate) fn as_undo<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+        let before = std::mem::replace(&mut self.undoing, true);
+        let out = f(self);
+        self.undoing = before;
+        out
+    }
+
+    /// Exécute `f` comme un rétablissement ou un rejeu.
+    pub(crate) fn as_replay<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+        let before = std::mem::replace(&mut self.replaying, true);
+        let out = f(self);
+        self.replaying = before;
+        out
     }
 
     /// Réglage de validation en cours.
@@ -842,6 +876,7 @@ fn add_levels(ws: &Workspace, p: &mut Project, want: &NewLevels) {
         l.sketch_blocks.clear();
         l.worktops.clear();
         l.appliances.clear();
+        l.hvac.clear();
         l
     };
     let lang = plancraft_model::primary_language(&p.language).to_owned();
@@ -946,13 +981,20 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::sh3d::register(reg)?;
     crate::surface::register(reg)?;
     crate::lot::register(reg)?;
+    crate::shares::register(reg)?;
     crate::carrez::register(reg)?;
     crate::planning_area::register(reg)?;
+    crate::decency::register(reg)?;
     crate::slab_opening::register(reg)?;
     crate::stair::register(reg)?;
     crate::elec::register(reg)?;
     crate::elec_link::register(reg)?;
+    crate::elec_route::register(reg)?;
     crate::elec_circuit::register(reg)?;
+    crate::hvac::register(reg)?;
+    crate::thermal::register(reg)?;
+    crate::thermal_check::register(reg)?;
+    crate::ventilation::register(reg)?;
     crate::library::register(reg)?;
     crate::object::register(reg)?;
     crate::replace::register(reg)?;
@@ -960,15 +1002,19 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::pipe::register(reg)?;
     crate::kitchen::register(reg)?;
     crate::roof::register(reg)?;
+    crate::roof_opening::register(reg)?;
     crate::framing::register(reg)?;
     crate::imported::register_commands(reg)?;
     crate::mode::register(reg)?;
     crate::ui_layout::register(reg)?;
     crate::snap::register(reg)?;
     crate::ui_views::register(reg)?;
+    crate::visibility::register(reg)?;
+    crate::tree::register(reg)?;
     crate::theme::register(reg)?;
     crate::language::register(reg)?;
     crate::prefs::register(reg)?;
+    crate::keymap::register(reg)?;
     crate::recent::register(reg)?;
     crate::icon::register(reg)?;
     crate::block::register(reg)?;
@@ -979,6 +1025,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::regulatory::register(reg)?;
     crate::elevation::register(reg)?;
     crate::section::register(reg)?;
+    crate::structure_ui::register(reg)?;
     crate::sheet::register(reg)?;
     crate::titleblock::register(reg)?;
     crate::defect::register(reg)?;
@@ -1009,6 +1056,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::edit::register(reg)?;
     crate::edit_move::register(reg)?;
     crate::active_tool::register(reg)?;
+    crate::checks::register(reg)?;
     crate::history::register(reg)?;
     crate::audit::register(reg)?;
     crate::help::register(reg)

@@ -252,7 +252,7 @@
         "x-plancraft-mode": "simple"
       },
       "view_id": {
-        "description": "Vue 3D d'où viennent la caméra (si `camera` est absent) et les niveaux montrés (si\n`level_ids` est absent) ; `3d` par défaut.",
+        "description": "Vue 3D d'où viennent la caméra (si `camera` est absent) et les niveaux montrés (si\n`level_ids` est absent) ; sans `camera`, une toiture masquée dans cette vue le reste.\n`3d` par défaut.",
         "type": [
           "string",
           "null"

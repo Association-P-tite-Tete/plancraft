@@ -43,7 +43,8 @@ pub struct OpenInput {
 pub struct OpenOutput {
     /// Identifiant du document ouvert, à redonner à chaque commande sur ce projet.
     pub doc: String,
-    /// Avertissements : une entrée `asset_missing` par ressource absente (S01.2/REQ-08).
+    /// Avertissements : une entrée `asset_missing` par ressource absente (S01.2/REQ-08), `poses_off_face`
+    /// si des éléments adossés à un mur ne sont pas sur sa face finie (`lining.check`).
     pub warnings: Vec<Warning>,
 }
 
@@ -108,7 +109,7 @@ pub(crate) fn load_document(bytes: &[u8], label: &str) -> Result<Loaded, Command
         ArchiveError::Corrupted(detail) => corrupted(detail),
         ArchiveError::Format(f) => format_error(f),
     })?;
-    let warnings = opened
+    let mut warnings: Vec<Warning> = opened
         .missing_assets
         .iter()
         .map(|id| {
@@ -124,6 +125,7 @@ pub(crate) fn load_document(bytes: &[u8], label: &str) -> Result<Loaded, Command
             }
         })
         .collect();
+    warnings.extend(crate::lining_pose::warning(&opened.project));
     let history = History::from_files(
         &opened.project,
         opened.extra.get(HISTORY_BASE_FILE).map(Vec::as_slice),
@@ -392,6 +394,41 @@ impl Mutation<Workspace> for AssetAdd {
     }
 }
 
+/// Vrai si un élément du projet, dans une de ses variantes, se sert de la ressource `id`.
+pub(crate) fn asset_used(p: &plancraft_model::Project, id: &str) -> bool {
+    fn cites(v: &serde_json::Value, id: &str) -> bool {
+        match v {
+            serde_json::Value::String(s) => s == id,
+            serde_json::Value::Array(a) => a.iter().any(|v| cites(v, id)),
+            serde_json::Value::Object(m) => m.iter().any(|(k, v)| k == id || cites(v, id)),
+            _ => false,
+        }
+    }
+    let Ok(serde_json::Value::Object(mut m)) = serde_json::to_value(p) else {
+        return true;
+    };
+    m.remove("assets");
+    m.values().any(|v| cites(v, id))
+}
+
+/// Étape d'annulation `inverse` d'un import, suivie du retrait des ressources `added` qu'il a
+/// ajoutées au projet.
+pub(crate) fn and_remove(doc: &str, inverse: Inverse, added: Vec<String>) -> Inverse {
+    if added.is_empty() {
+        return inverse;
+    }
+    let mut steps = vec![inverse];
+    steps.extend(added.into_iter().map(|asset_id| {
+        let doc = doc.to_owned();
+        Inverse::new(AssetRemove::NAME, RemoveInput { doc, asset_id })
+    }));
+    let doc = doc.to_owned();
+    Inverse::new(
+        crate::room::CommandSequence::NAME,
+        crate::room::SequenceInput { doc, steps },
+    )
+}
+
 // --- asset.remove ----------------------------------------------------------------------------
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -413,17 +450,27 @@ impl CommandInfo for AssetRemove {
 }
 impl Mutation<Workspace> for AssetRemove {
     fn run(&self, input: RemoveInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
+        let undoing = ws.undoing();
         let d = ws.doc_mut(&input.doc)?;
-        // asset_in_use : texture d'un matériau du projet (S06.7) ou photo d'un désordre (S21.3).
-        if d.project
-            .materials
-            .iter()
-            .any(|m| m.texture_asset.as_deref() == Some(input.asset_id.as_str()))
-            || d.project
-                .defects
-                .iter()
-                .any(|x| x.photos.contains(&input.asset_id))
-        {
+        // Historique d'avant : la ressource a déjà pu partir avec un fond de plan. L'annulation
+        // de son ajout n'a alors plus rien à faire.
+        if undoing && !d.project.assets.contains_key(&input.asset_id) {
+            let asset = AddInput {
+                doc: input.doc,
+                path: None,
+                base64: None,
+                blob: Some(input.asset_id),
+                media_type: "image/png".into(),
+                name: None,
+            };
+            return Ok(Done {
+                output: Nothing {},
+                inverse: Inverse::new(AssetAdd::NAME, asset),
+            });
+        }
+        // asset_in_use : texture d'un matériau du projet (S06.7), photo d'un désordre (S21.3),
+        // fond de plan, capture d'un signalement…
+        if !undoing && asset_used(&d.project, &input.asset_id) {
             return Err(CommandError::new("asset_in_use")
                 .param("asset_id", input.asset_id.clone())
                 .at("/asset_id"));
@@ -456,5 +503,6 @@ pub(crate) fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError
     reg.register_session(ProjectClose)?;
     reg.register_mutation(AssetAdd)?;
     reg.register_mutation(AssetRemove)?;
+    crate::asset_thumbnail::register(reg)?;
     crate::open_any::register(reg)
 }

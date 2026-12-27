@@ -296,12 +296,6 @@
       "story": "S03.4"
     },
     {
-      "name": "dormer.create",
-      "check": "example",
-      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
-      "story": "S15.1"
-    },
-    {
       "name": "dormer.delete",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
@@ -1358,6 +1352,12 @@
       "story": "S25.2"
     },
     {
+      "name": "pricebook.freeze",
+      "check": "example",
+      "reason": "Copie des prix de la bibliothèque de l'utilisateur, absente de l'espace des exemples : seule l'erreur nothing_to_freeze y serait rejouable (voir crates/plancraft-commands/tests/pricebook_freeze.rs).",
+      "story": "S24.12"
+    },
+    {
       "name": "pricebook.import",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
@@ -1470,6 +1470,18 @@
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S13.2"
+    },
+    {
+      "name": "railing.delete",
+      "check": "example",
+      "reason": "Demande un garde-corps déjà posé, absent du projet des exemples ; testée dans crates/plancraft-commands/tests/railing.rs.",
+      "story": "S03.8"
+    },
+    {
+      "name": "railing.update",
+      "check": "example",
+      "reason": "Demande un garde-corps déjà posé, absent du projet des exemples ; testée dans crates/plancraft-commands/tests/railing.rs.",
+      "story": "S03.8"
     },
     {
       "name": "recovery.discard",
@@ -1754,6 +1766,12 @@
       "story": "S14.1"
     },
     {
+      "name": "shares.export",
+      "check": "example",
+      "reason": "Écrit un tableur sur le disque : l'espace des exemples n'a pas de fichiers (voir crates/plancraft-commands/tests/shares.rs).",
+      "story": "S05.8"
+    },
+    {
       "name": "sheet.delete",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
@@ -1980,6 +1998,12 @@
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S04.3"
+    },
+    {
+      "name": "structure.room_outline",
+      "check": "example",
+      "reason": "Demande une pièce fermée, absente du projet des exemples ; testée dans crates/plancraft-commands/tests/structure_ui.rs.",
+      "story": "S24.5"
     },
     {
       "name": "sun.set",
@@ -2318,10 +2342,22 @@
       "story": "S21.3"
     },
     {
+      "name": "wall.attach_to_roof",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.10"
+    },
+    {
       "name": "wall.delete",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S03.1"
+    },
+    {
+      "name": "wall.detach_from_roof",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.10"
     },
     {
       "name": "wall.edit_restore",
@@ -2388,6 +2424,18 @@
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S03.1"
+    },
+    {
+      "name": "wall.roof_links.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.10"
+    },
+    {
+      "name": "wall.roof_outline",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.10"
     },
     {
       "name": "wall.set_type",

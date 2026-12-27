@@ -39,7 +39,9 @@ pub use format::{
     v3_to_v4, v40_to_v41, v41_to_v42, v42_to_v43, v43_to_v44, v44_to_v45, v45_to_v46, v46_to_v47,
     v47_to_v48, v48_to_v49, v49_to_v50, v4_to_v5, v50_to_v51, v51_to_v52, v52_to_v53, v53_to_v54,
     v54_to_v55, v55_to_v56, v56_to_v57, v57_to_v58, v58_to_v59, v59_to_v60, v5_to_v6, v60_to_v61,
-    v61_to_v62, v62_to_v63, v63_to_v64, v64_to_v65, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10,
+    v61_to_v62, v62_to_v63, v63_to_v64, v64_to_v65, v65_to_v66, v66_to_v67, v67_to_v68, v68_to_v69,
+    v69_to_v70, v6_to_v7, v70_to_v71, v71_to_v72, v72_to_v73, v73_to_v74, v74_to_v75, v75_to_v76,
+    v76_to_v77, v77_to_v78, v78_to_v79, v79_to_v80, v7_to_v8, v80_to_v81, v8_to_v9, v9_to_v10,
 };
 pub use locale::{
     jurisdiction_country, primary_language, LocaleDefaults, LocaleField, LocaleProfile, PaperSize,
@@ -47,29 +49,33 @@ pub use locale::{
 };
 pub use price::{Price, PriceUnit};
 pub use project::{
-    builtin_views, clear_height, country_defaults, default_layers, derived_id, Address, Anchor,
-    AnchorRef, Appliance, ApplianceKind, Arch, AreaUnit, Asset, AutoDimensions, Backsplash, Band,
-    Boxing, BoxingAgainst, BuiltinView, Cabinet, CabinetFront, CabinetKind, Ceiling, CeilingPlane,
-    CircuitUsage, Client, CoreReference, CreatedPhase, Cutout, CutoutKind, Designer,
-    DimensionArrow, DimensionOrientation, DimensionStyle, DimensionUnit, DisplayUnits, Dormer,
-    DormerKind, DrawingLayer, DropCeiling, ElecAnchor, ElecCircuit, ElecDevice, ElecKind, ElecLink,
-    ElecPanel, Elevation, ElevationKind, Extensions, Finishes, FloorLayout, FloorType, Framing,
-    FramingSections, FramingSystem, FrontKind, FrontOpening, GeoReference, Guard, HingeSide,
-    ImportedItem, Issue, IssueCamera, IssueComment, IssueViewpoint, Layer, LayerCategory,
+    builtin_views, clear_height, country_defaults, default_layers, derived_id, Address,
+    AirTransfer, Anchor, AnchorRef, Appliance, ApplianceKind, Arch, AreaUnit, Asset,
+    AutoDimensions, Backsplash, Band, Boxing, BoxingAgainst, BuiltinView, Cabinet, CabinetFront,
+    CabinetKind, Ceiling, CeilingPlane, CircuitUsage, Client, CoreReference, CreatedPhase, Cutout,
+    CutoutKind, Designer, DimensionArrow, DimensionOrientation, DimensionStyle, DimensionUnit,
+    DisplayUnits, Dormer, DormerKind, DormerPlacement, DrawingLayer, DropCeiling, ElecAnchor,
+    ElecCircuit, ElecDevice, ElecKind, ElecLink, ElecPanel, Elevation, ElevationKind, Extensions,
+    Finishes, FloorLayout, FloorType, Framing, FramingSections, FramingSystem, FrontKind,
+    FrontOpening, GeoReference, Guard, HingeSide, HvacEquipment, HvacKind, HvacMount, ImportedItem,
+    InfillKind, Issue, IssueCamera, IssueComment, IssueViewpoint, Layer, LayerCategory,
     LayerFunction, LayoutPattern, LeaderAnnotation, LeaderTarget, Legend, LengthUnit, Level,
     LevelKind, LevelMark, Lining, LiningMode, Lintel, Location, Lot, LotKind, ManualDimension,
-    ManualDimensionKind, MaterialLicense, Niche, ObjectPhase, Opening, OpeningKind, PanelEquipment,
-    PanelEquipmentKind, Parcel, ParcelSource, PhaseHatch, PhaseLine, PhaseState, PhaseStyle, Pipe,
-    PipeNetwork, PlacedObject, Preferences, Project, ProjectId, ProjectInfo, ProjectMaterial,
-    RcdType, ReferenceBuilding, Regulatory, RegulatoryProfile, Roof, RoofEdge, RoofEdgeKind,
-    RoofShape, RoofWindow, Room, RoomState, RoomUsage, SavedView, Section, Shutter, ShutterBox,
+    ManualDimensionKind, MaterialLicense, MaterialThermal, Niche, ObjectPhase, Opening,
+    OpeningKind, OpeningThermal, PanelEquipment, PanelEquipmentKind, Parcel, ParcelSource,
+    PedimentShape, PhaseHatch, PhaseLine, PhaseState, PhaseStyle, Pipe, PipeNetwork, PlacedObject,
+    Preferences, Project, ProjectId, ProjectInfo, ProjectMaterial, Railing, RailingInfill,
+    RailingKind, RcdType, Recess, RecessBay, ReferenceBuilding, Regulatory, RegulatoryProfile,
+    Roof, RoofAttachment, RoofEdge, RoofEdgeKind, RoofShape, RoofWindow, RoofWindowGrid,
+    RoofWindowOperation, Room, RoomState, RoomUsage, SavedView, Section, Shutter, ShutterBox,
     ShutterKind, Site, SiteFeature, SiteFeatureKind, SitePlan, SketchBlock, Slab, SlabBasis,
     SlabOpening, SlabOpeningUsage, Stair, StairShape, SunSetting, TakeoffShape, TextAlign,
-    TextAnnotation, TimberSection, Timestamp, Underlay, VectorLayer, VectorPath, VectorUnderlay,
-    ViewAnnotations, ViewDimensions, ViewPhase, Wall, WallAlignment, WallCategory, WallFinishZone,
-    WallLayer, WallShape, WallSide, WallType, WindowSetting, Worktop, ZoneSegment,
-    DEFAULT_DROP_CEILING_THICKNESS, DEFAULT_FLOOR_THICKNESS, DEFAULT_MIN_CUT, DEFAULT_VIEW_SCALE,
-    DEFAULT_WALL_THICKNESS, MIN_POCKET_WALL, PERSONAL_FIELDS,
+    TextAnnotation, TextureTransform, Thermal, TimberSection, Timestamp, Underlay, VectorLayer,
+    VectorPath, VectorUnderlay, Ventilation, ViewAnnotations, ViewDimensions, ViewPhase, Wall,
+    WallAlignment, WallCategory, WallFinishZone, WallLayer, WallShape, WallSide, WallType,
+    Weighting, WindowSetting, Worktop, ZoneSegment, DEFAULT_DROP_CEILING_THICKNESS,
+    DEFAULT_FLOOR_THICKNESS, DEFAULT_MIN_CUT, DEFAULT_VIEW_SCALE, DEFAULT_WALL_THICKNESS,
+    MIN_POCKET_WALL, PERSONAL_FIELDS,
 };
 pub use room_label::{RoomLabelField, RoomLabelFont, RoomLabelStyle, DEFAULT_ROOM_LABEL_MM};
 pub use schedule::{
@@ -77,6 +83,6 @@ pub use schedule::{
 };
 pub use sheet::{
     Orientation, PaperFormat, Revision, RevisionScheme, RevisionTable, Sheet, SheetTitleblock,
-    Viewport, DEFAULT_SHEET_MARGIN,
+    ViewNetwork, Viewport, DEFAULT_SHEET_MARGIN,
 };
 pub use time::format_utc_millis;

@@ -334,10 +334,15 @@ impl Mutation<Workspace> for WallUpdate {
         input: UpdateInput,
         ws: &mut Workspace,
     ) -> Result<Done<WallOutput>, CommandError> {
+        // L'annulation remet un état déjà accepté, et la lucarne qui porte une baie n'est remise
+        // qu'après le mur (S15.6) : baies et niches ne se remesurent pas.
+        let undoing = ws.undoing();
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let (li, wi) =
             locate(p, input.wall_id).ok_or_else(|| wall_not_found(input.wall_id, "/wall_id"))?;
         let types = p.wall_types.clone();
+        let rises = crate::wall_roof::rises(p, &p.levels[li], input.wall_id);
+        let elevation = p.levels[li].elevation;
         let w = &mut p.levels[li].walls[wi];
         // Mur typé : son épaisseur est celle du type (S03.2/REQ-06).
         if input.thickness.is_some() && w.walltype_id.is_some() {
@@ -359,7 +364,7 @@ impl Mutation<Workspace> for WallUpdate {
         // Les ouvertures gardent leur distance au départ : elles doivent tenir dans le mur
         // modifié (S03.4/REQ-11), et un galandage dans son épaisseur.
         let len = (end[0] - start[0]).hypot(end[1] - start[1]);
-        for o in &w.openings {
+        for o in w.openings.iter().filter(|_| !undoing) {
             crate::opening::out_of_wall(o, len).map_err(|e| {
                 e.at(if input.end.is_some() {
                     "/end"
@@ -367,10 +372,14 @@ impl Mutation<Workspace> for WallUpdate {
                     "/start"
                 })
             })?;
-            crate::opening::too_high(o, input.height.unwrap_or(w.height))
-                .map_err(|e| e.at("/height"))?;
-            crate::opening::above_wall(o, w, input.height.unwrap_or(w.height))
-                .map_err(|e| e.at("/height"))?;
+            // Une baie qui monte dans une lucarne pendante dépasse le haut du mur (S15.6).
+            let own = input.height.unwrap_or(w.height);
+            let height = match crate::wall_roof::height_over(elevation, w, &rises, o.span()) {
+                h if h > w.height => own.max(h),
+                _ => own,
+            };
+            crate::opening::too_high(o, height).map_err(|e| e.at("/height"))?;
+            crate::opening::above_wall(o, w, height).map_err(|e| e.at("/height"))?;
             if o.kind == plancraft_model::OpeningKind::Pocket
                 && input.thickness.unwrap_or(w.thickness) < plancraft_model::MIN_POCKET_WALL
             {
@@ -387,7 +396,7 @@ impl Mutation<Workspace> for WallUpdate {
             after.end = end;
             after.thickness = input.thickness.unwrap_or(w.thickness);
             after.height = input.height.unwrap_or(w.height);
-            for n in &w.niches {
+            for n in w.niches.iter().filter(|_| !undoing) {
                 crate::niche::fits(&after, &types, n).map_err(|e| {
                     e.at(if input.thickness.is_some() {
                         "/thickness"
@@ -415,6 +424,9 @@ impl Mutation<Workspace> for WallUpdate {
                 }
             }
         }
+        // Désordres rattachés (S24.19) : la direction de prise de vue tourne avec le mur.
+        let old = [before.start, before.end];
+        crate::defect::turn_views(&mut p.defects, input.wall_id, old, [start, end]);
         Ok(Done {
             output: WallOutput {
                 wall_id: input.wall_id,
@@ -749,5 +761,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(WallRestore)?;
     crate::wall_edit::register(reg)?;
     reg.register_query(WallList)?;
-    crate::finish_zone::register(reg)
+    crate::finish_zone::register(reg)?;
+    // Murs qui suivent la toiture (S03.10).
+    crate::wall_roof::register(reg)
 }

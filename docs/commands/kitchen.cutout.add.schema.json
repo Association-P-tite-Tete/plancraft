@@ -4,6 +4,7 @@
   "errors": [
     "command_not_found",
     "cutout_outside_worktop",
+    "cutout_overlap",
     "doc_not_found",
     "invalid_input",
     "worktop_not_found"
@@ -44,9 +45,12 @@
         "x-plancraft-mode": "simple"
       },
       "depth": {
-        "description": "Profondeur en travers du plan, en mm.",
+        "description": "Profondeur en travers du plan, en mm ; sans valeur, comme la largeur.",
         "format": "double",
-        "type": "number",
+        "type": [
+          "number",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       },
       "doc": {
@@ -68,9 +72,12 @@
         "x-plancraft-mode": "simple"
       },
       "width": {
-        "description": "Largeur le long du plan, en mm.",
+        "description": "Largeur le long du plan, en mm ; sans valeur, celle du type, réduite pour tenir dans le\nplan.",
         "format": "double",
-        "type": "number",
+        "type": [
+          "number",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       },
       "worktop_id": {
@@ -83,9 +90,7 @@
       "doc",
       "worktop_id",
       "kind",
-      "center",
-      "width",
-      "depth"
+      "center"
     ],
     "title": "CutoutInput",
     "type": "object",
@@ -98,13 +103,20 @@
         "description": "Avertissement d'un plan de travail.",
         "properties": {
           "code": {
-            "description": "`worktop_too_long`, `cutout_too_close_to_edge` ou `cutout_outside_worktop`.",
+            "description": "`worktop_too_long`, `cutout_too_close_to_edge`, `cutout_outside_worktop` ou\n`cutout_reduced`.",
             "type": "string"
           },
           "cutout_id": {
             "format": "uuid",
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "depth": {
+            "format": "double",
+            "type": [
+              "number",
               "null"
             ]
           },
@@ -140,6 +152,29 @@
               "null"
             ]
           },
+          "usual_depth": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "usual_width": {
+            "description": "Largeur et profondeur courantes de cette découpe, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "width": {
+            "description": "Découpe réduite faute de place : largeur et profondeur percées, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "worktop_id": {
             "format": "uuid",
             "type": "string"
@@ -158,6 +193,10 @@
         "format": "uuid",
         "type": "string"
       },
+      "depth": {
+        "format": "double",
+        "type": "number"
+      },
       "polygon": {
         "description": "Coins de la découpe en mm du niveau.",
         "items": {
@@ -172,15 +211,22 @@
         "type": "array"
       },
       "warnings": {
-        "description": "`cutout_too_close_to_edge` si la découpe est plus près du bord que le minimum réglé.",
+        "description": "`cutout_too_close_to_edge` si la découpe est plus près du bord que le minimum réglé,\n`cutout_reduced` si elle a été réduite pour tenir.",
         "items": {
           "$ref": "#/$defs/WorktopWarning"
         },
         "type": "array"
+      },
+      "width": {
+        "description": "Taille percée, en mm.",
+        "format": "double",
+        "type": "number"
       }
     },
     "required": [
       "cutout_id",
+      "width",
+      "depth",
       "polygon",
       "warnings"
     ],

@@ -518,6 +518,14 @@
             "minLength": 1,
             "type": "string"
           },
+          "room_id": {
+            "description": "Élévation intérieure : pièce d'où le mur est regardé, quand il en borde plusieurs du même\ncôté. Absente, ou si elle ne borde plus ce mur : la pièce au milieu du mur.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "scale": {
             "description": "Dénominateur de l'échelle (50 pour 1:50).",
             "format": "uint32",
@@ -609,6 +617,16 @@
             },
             "description": "Par pièce : son sol, son plafond et les faces des murs qui la bordent.",
             "type": "object"
+          },
+          "textures": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/TextureTransform"
+              },
+              "type": "object"
+            },
+            "description": "Réglage du motif de texture par face d'objet (S06.9) : échelle, rotation, décalage.",
+            "type": "object"
           }
         },
         "type": "object"
@@ -642,6 +660,183 @@
           {
             "const": "end",
             "description": "Bord le plus proche de la fin du mur.",
+            "type": "string"
+          }
+        ]
+      },
+      "HvacEquipment": {
+        "additionalProperties": false,
+        "description": "Équipement de chauffage ou de ventilation (S19.1) : position, taille, support et\ncaractéristiques. La pièce se déduit de la position à chaque lecture.",
+        "properties": {
+          "airflow_m3h": {
+            "description": "Débit d'air en m³/h (ventilation).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "elevation": {
+            "description": "Hauteur du dessous de l'équipement au-dessus du sol fini, en mm (au plafond : calculée\ndepuis la hauteur sous plafond).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/HvacKind"
+          },
+          "mount": {
+            "$ref": "#/$defs/HvacMount"
+          },
+          "point": {
+            "description": "Centre de l'emprise en plan, en mm dans le repère du niveau (au mur : sur la face, au\nmilieu du dos de l'équipement).",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "power_w": {
+            "description": "Puissance en W (émetteurs, générateurs).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "rotation_deg": {
+            "description": "Orientation en degrés, sens trigonométrique : à 0°, le devant regarde vers +y ; un\néquipement accroché suit la face de son mur.",
+            "format": "double",
+            "type": "number"
+          },
+          "size": {
+            "description": "Largeur, profondeur et hauteur, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "volume_l": {
+            "description": "Volume en litres (ballon).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "wall": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ElecAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Accroche à une face de mur (support `wall`)."
+          },
+          "zone": {
+            "description": "Contour d'une zone de plancher chauffant, en mm.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "mount",
+          "point",
+          "size"
+        ],
+        "type": "object"
+      },
+      "HvacKind": {
+        "description": "Type d'équipement de chauffage ou de ventilation (S19.1/REQ-02).",
+        "oneOf": [
+          {
+            "const": "radiator",
+            "description": "Radiateur (électrique ou à eau), sèche-serviettes.",
+            "type": "string"
+          },
+          {
+            "const": "underfloor_heating",
+            "description": "Plancher chauffant : zone au sol.",
+            "type": "string"
+          },
+          {
+            "const": "heat_pump_indoor",
+            "description": "Unité intérieure de pompe à chaleur (murale, console ou module hydraulique).",
+            "type": "string"
+          },
+          {
+            "const": "heat_pump_outdoor",
+            "description": "Unité extérieure de pompe à chaleur.",
+            "type": "string"
+          },
+          {
+            "const": "boiler",
+            "description": "Chaudière.",
+            "type": "string"
+          },
+          {
+            "const": "water_tank",
+            "description": "Ballon d'eau chaude (chauffe-eau, ballon thermodynamique).",
+            "type": "string"
+          },
+          {
+            "const": "ventilation_unit",
+            "description": "Caisson de ventilation mécanique contrôlée.",
+            "type": "string"
+          },
+          {
+            "const": "extract_vent",
+            "description": "Bouche d'extraction d'air.",
+            "type": "string"
+          },
+          {
+            "const": "air_inlet",
+            "description": "Entrée d'air (en menuiserie ou en mur).",
+            "type": "string"
+          }
+        ]
+      },
+      "HvacMount": {
+        "description": "Support d'un équipement (S19.1/REQ-01).",
+        "oneOf": [
+          {
+            "const": "wall",
+            "description": "Accroché à une face de mur (`wall`).",
+            "type": "string"
+          },
+          {
+            "const": "floor",
+            "description": "Posé au sol.",
+            "type": "string"
+          },
+          {
+            "const": "ceiling",
+            "description": "Fixé au plafond.",
             "type": "string"
           }
         ]
@@ -1100,6 +1295,37 @@
           }
         ]
       },
+      "TextureTransform": {
+        "additionalProperties": false,
+        "description": "Placement du motif de texture sur une face (S06.9/REQ-04, REQ-05). Les coordonnées de\ntexture sont en mm monde sur le plan de la face ; le motif est tourné de `rotation_deg`,\ndécalé de `offset_mm`, puis répété tous les `scale_mm` (absent : côté du motif du matériau).",
+        "properties": {
+          "offset_mm": {
+            "description": "Décalage du motif `[u, v]`, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "rotation_deg": {
+            "description": "Rotation du motif, en degrés (sens trigonométrique sur la face).",
+            "format": "double",
+            "type": "number"
+          },
+          "scale_mm": {
+            "description": "Côté du motif, en mm ; absent : celui du matériau.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "Wall": {
         "additionalProperties": false,
         "description": "Mur droit (S03.1). Seuls ses paramètres sont enregistrés : contour et raccords avec les murs\nvoisins sont calculés (`plancraft-geom`).",
@@ -1403,6 +1629,17 @@
       },
       "finishes": {
         "$ref": "#/$defs/Finishes",
+        "x-plancraft-mode": "simple"
+      },
+      "hvac": {
+        "description": "Équipements de chauffage et de ventilation du niveau (S19.1) ; absents d'un historique\nplus ancien, ils restent alors tels quels.",
+        "items": {
+          "$ref": "#/$defs/HvacEquipment"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       },
       "level_id": {

@@ -3,7 +3,7 @@
 use plancraft_geom::framing::{compute, default_section, MemberKind};
 use plancraft_model::{
     Framing, FramingSections, FramingSystem, Project, ProjectId, Roof, RoofShape, RoofWindow,
-    TimberSection, Wall, WallAlignment,
+    RoofWindowGrid, TimberSection, Wall, WallAlignment,
 };
 
 type Point = [f64; 2];
@@ -193,11 +193,15 @@ fn req05_volume() {
 fn req06_chevetres() {
     let mut r = roof(RoofShape::Gable);
     r.windows.push(RoofWindow {
+        mullion: None,
         id: id(400),
         plane: 0,
         position: [5000.0, 2000.0],
         width: 780.0,
         height: 980.0,
+        operation: Default::default(),
+        open_deg: None,
+        grid: None,
     });
     let m = members(&r, &framing(FramingSystem::Traditional));
     assert_eq!(count(&m, MemberKind::Trimmer), 2);
@@ -214,5 +218,36 @@ fn req06_chevetres() {
     for t in m.members.iter().filter(|x| x.kind == MemberKind::Trimmer) {
         let (x0, x1) = (t.a[0].min(t.b[0]), t.a[0].max(t.b[0]));
         assert!(x0 <= 4610.0 && x1 >= 5390.0, "{x0} {x1}");
+    }
+}
+
+/// S15.9 : deux fenêtres proches partagent leurs chevêtres ; écartées, elles ont chacune les leurs.
+#[test]
+fn s15_9_chevetres_du_groupe() {
+    for (gap, expected) in [(100.0, 2), (1500.0, 4)] {
+        let mut r = roof(RoofShape::Gable);
+        r.windows.push(RoofWindow {
+            mullion: None,
+            id: id(400),
+            plane: 0,
+            position: [5000.0, 2000.0],
+            width: 780.0,
+            height: 980.0,
+            operation: Default::default(),
+            open_deg: None,
+            grid: Some(RoofWindowGrid {
+                columns: 2,
+                rows: 1,
+                gap,
+            }),
+        });
+        let m = members(&r, &framing(FramingSystem::Traditional));
+        assert_eq!(count(&m, MemberKind::Trimmer), expected, "{gap}");
+        if expected == 2 {
+            for t in m.members.iter().filter(|x| x.kind == MemberKind::Trimmer) {
+                let (x0, x1) = (t.a[0].min(t.b[0]), t.a[0].max(t.b[0]));
+                assert!(x0 <= 4170.0 && x1 >= 5830.0, "{x0} {x1}");
+            }
+        }
     }
 }

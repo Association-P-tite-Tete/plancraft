@@ -192,6 +192,11 @@ pub struct Project {
     /// dans un seul lot.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lots: Vec<Lot>,
+    /// Pondération des surfaces (S05.8) : coefficients propres au projet par usage de pièce et
+    /// coefficients de situation par lot ; ce qui n'y est pas vient des valeurs indicatives
+    /// fournies (`data/lots/weighting.json`).
+    #[serde(default, skip_serializing_if = "Weighting::is_empty")]
+    pub weighting: Weighting,
     /// Diagnostics immobiliers (S21.1).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diagnostics: Vec<crate::Diagnostic>,
@@ -252,6 +257,12 @@ pub struct Project {
     /// Réglages d'accrochage (S24.18) : modes actifs, pas de grille et d'angle.
     #[serde(default, skip_serializing_if = "crate::snap::SnapSettings::is_default")]
     pub snap: crate::snap::SnapSettings,
+    /// Données thermiques (S19.3) : conductivités des matériaux, menuiseries, pièces chauffées.
+    #[serde(default, skip_serializing_if = "Thermal::is_empty")]
+    pub thermal: Thermal,
+    /// Données de ventilation (S19.2) : passages de transit d'air des portes.
+    #[serde(default, skip_serializing_if = "Ventilation::is_empty")]
+    pub ventilation: Ventilation,
     /// Données d'outils tiers, conservées sans être interprétées.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub extensions: Extensions,
@@ -1092,10 +1103,18 @@ pub struct Level {
     /// Meubles de cuisine du niveau (S10.1) : caissons paramétriques et fileurs.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cabinets: Vec<Cabinet>,
+    /// Garde-corps, rampes et clôtures du niveau (S03.8) : tracé et paramètres ; poteaux et
+    /// barreaux sont répartis à la lecture.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub railings: Vec<Railing>,
     /// Toitures posées sur les murs extérieurs du niveau (S15.4) : paramètres seuls ; pans,
     /// débords et pignons sont recalculés depuis les murs à chaque lecture.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub roofs: Vec<Roof>,
+    /// Murs du niveau qui suivent une toiture (S03.10) : haut découpé ou élevé jusqu'à la
+    /// sous-face des pans, recalculé à chaque lecture.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roof_attachments: Vec<RoofAttachment>,
     /// Blocs de pièces de l'esquisse (S13.6) : contours intérieurs, à convertir en murs et
     /// pièces par `sketch.convert`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1119,6 +1138,9 @@ pub struct Level {
     /// Coffrages et retombées du niveau (S04.6).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub boxings: Vec<Boxing>,
+    /// Équipements de chauffage et de ventilation du niveau (S19.1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hvac: Vec<HvacEquipment>,
 }
 
 /// Morceau d'une zone de revêtement sur une face de mur (S03.9/REQ-02).
@@ -1340,6 +1362,15 @@ pub struct Roof {
     pub framing: Option<Framing>,
 }
 
+/// Mur attaché à une toiture (S03.10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RoofAttachment {
+    pub wall_id: ProjectId,
+    /// Toiture suivie (sur ce niveau ou un autre).
+    pub roof_id: ProjectId,
+}
+
 /// Type d'un côté de toiture (S15.1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -1378,6 +1409,79 @@ pub enum DormerKind {
     Shed,
     /// Chien-assis : toit à un pan en pente inverse de celle du toit.
     Reverse,
+    /// Capucine : toit à trois pans, une croupe au-dessus de la façade (S15.7).
+    Hip,
+    /// Normande : deux versants et une demi-croupe qui déborde de la façade (S15.11).
+    HalfHip,
+    /// Trapèze : toit à un pan entre deux joues inclinées, couvertes comme lui (S15.11).
+    Trapezoid,
+    /// À fronton : façade maçonnée qui monte plus haut que ses deux versants (S15.11).
+    Pediment,
+    /// Bombée : toit en arc de cercle au-dessus d'une façade verticale (S15.12).
+    Arched,
+    /// Œil-de-bœuf : baie ronde ou ovale, aux dimensions de la lucarne (S15.12).
+    Oculus,
+    /// Outeau : petite ouverture triangulaire sans vitrage, sous deux versants (S15.12).
+    Vent,
+}
+
+/// Fronton d'une lucarne (S15.11).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PedimentShape {
+    /// Triangulaire.
+    #[default]
+    Triangular,
+    /// Cintré : en arc de cercle.
+    Segmental,
+}
+
+/// Pose d'une lucarne (S15.6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DormerPlacement {
+    /// Posée sur le pan, à sa position.
+    #[default]
+    Roof,
+    /// Pendante : façade au nu extérieur du mur de façade, qui monte jusqu'à elle.
+    Hanging,
+    /// Rentrante : terrasse creusée dans le pan, façade au fond (S15.13). La forme et la hauteur
+    /// de la lucarne sont sans effet.
+    Recessed,
+}
+
+/// Terrasse d'une lucarne rentrante (S15.13) : elle part de la position de la lucarne, côté
+/// égout, et monte vers le haut du pan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Recess {
+    /// Profondeur en plan, en mm.
+    #[schemars(range(min = 1.0))]
+    pub depth: f64,
+    /// Dessus du sol au-dessus du plancher du niveau, en mm.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub floor: f64,
+    /// Hauteur du garde-corps au-dessus du sol, en mm ; absente : pas de garde-corps.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1.0))]
+    pub guard_height: Option<f64>,
+    /// Baie de la façade du fond, au milieu ; absente : un vitrage simple.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bay: Option<RecessBay>,
+}
+
+/// Baie de la façade du fond d'une lucarne rentrante, en mm (S15.13).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RecessBay {
+    #[schemars(range(min = 1.0))]
+    pub width: f64,
+    #[schemars(range(min = 1.0))]
+    pub height: f64,
+    /// Allège depuis le sol de la terrasse ; 0 pour une porte-fenêtre.
+    #[serde(default, skip_serializing_if = "is_default")]
+    #[schemars(range(min = 0.0))]
+    pub sill: f64,
 }
 
 /// Lucarne (S15.1) : façade verticale parallèle à l'égout du pan, posée sur le pan.
@@ -1396,10 +1500,47 @@ pub struct Dormer {
     /// Hauteur de la façade au-dessus du pan, en mm.
     #[schemars(range(min = 1.0))]
     pub height: f64,
-    /// Pente du toit de la lucarne, en degrés ; absente : 45° (jacobine), un tiers de celle du
-    /// pan (rampante), 15° (chien-assis).
+    /// Pente du toit de la lucarne, en degrés ; absente : 45° (jacobine, capucine, normande), 30°
+    /// (à fronton), un tiers de celle du pan (rampante, trapèze), 15° (chien-assis). Sans objet pour les autres formes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slope_deg: Option<f64>,
+    /// Sur le pan, pendante (S15.6) ou rentrante (S15.13).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub placement: DormerPlacement,
+    /// Baie du mur créée avec la lucarne pendante (S15.6) : elle la suit et disparaît avec elle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opening_id: Option<ProjectId>,
+    /// Débord du toit d'une normande devant sa façade, en mm (S15.11) ; absent : 300.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub front_overhang: Option<f64>,
+    /// Forme du fronton (S15.11) ; absente : triangulaire.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pediment: Option<PedimentShape>,
+    /// Flèche du toit d'une lucarne bombée, en mm (S15.12) ; absente : un quart de la largeur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub rise: Option<f64>,
+    /// Terrasse d'une lucarne rentrante (S15.13).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recess: Option<Recess>,
+}
+
+/// Ouverture d'une fenêtre de toit (S15.8).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RoofWindowOperation {
+    /// Fixe : ne s'ouvre pas.
+    #[default]
+    Fixed,
+    /// À rotation : l'ouvrant tourne autour de son axe à mi-hauteur.
+    Pivot,
+    /// À projection : l'ouvrant tourne autour de son bord haut.
+    TopHung,
+    /// Verrière : un seul vitrage fixe, en travées séparées par des montants (S15.14).
+    GlazedRoof,
+    /// Fenêtre balcon : partie haute à projection, partie basse relevée en garde-corps (S15.14).
+    Balcony,
 }
 
 /// Fenêtre de toit (S15.1) : châssis dans le plan du pan.
@@ -1417,6 +1558,36 @@ pub struct RoofWindow {
     /// Hauteur dans la pente, en mm.
     #[schemars(range(min = 1.0))]
     pub height: f64,
+    /// Façon de s'ouvrir (S15.8).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub operation: RoofWindowOperation,
+    /// Angle de l'ouvrant dessiné ouvert, en degrés ; absent : fermé (S15.8).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 45.0))]
+    pub open_deg: Option<f64>,
+    /// Fenêtres identiques groupées autour de `position` ; absent : une seule (S15.9). Pour une
+    /// verrière, les colonnes sont ses travées.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grid: Option<RoofWindowGrid>,
+    /// Largeur des montants d'une verrière, en mm (S15.14) ; absente : 50.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1.0))]
+    pub mullion: Option<f64>,
+}
+
+/// Groupe de fenêtres de toit identiques et alignées (S15.9).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RoofWindowGrid {
+    /// Fenêtres côte à côte, le long de l'égout.
+    #[schemars(range(min = 1, max = 10))]
+    pub columns: u32,
+    /// Fenêtres superposées, dans la pente.
+    #[schemars(range(min = 1, max = 10))]
+    pub rows: u32,
+    /// Écart entre deux cadres, mesuré dans le plan du pan, en mm.
+    #[schemars(range(min = 0.0, max = 10000.0))]
+    pub gap: f64,
 }
 
 /// Système de charpente (S15.2).
@@ -1645,6 +1816,23 @@ impl Underlay {
         ]
     }
 
+    /// Pixel `[u, v]` de l'image au point `at` du projet (mm) : inverse de [`Self::to_project`].
+    pub fn to_px(&self, at: [f64; 2]) -> [f64; 2] {
+        let (s, c) = self.rotation_deg.to_radians().sin_cos();
+        let (x, y) = (at[0] - self.offset[0], at[1] - self.offset[1]);
+        [
+            (c * x + s * y) / self.mm_per_px,
+            (s * x - c * y) / self.mm_per_px,
+        ]
+    }
+
+    /// Le point `at` du projet (mm) est sur l'image.
+    pub fn covers(&self, at: [f64; 2]) -> bool {
+        let [u, v] = self.to_px(at);
+        (0.0..=f64::from(self.width_px)).contains(&u)
+            && (0.0..=f64::from(self.height_px)).contains(&v)
+    }
+
     /// Coins de l'image dans le projet : haut gauche, haut droit, bas droit, bas gauche.
     pub fn corners(&self) -> [[f64; 2]; 4] {
         let (w, h) = (f64::from(self.width_px), f64::from(self.height_px));
@@ -1746,6 +1934,73 @@ pub struct Guard {
     /// Hauteur en mm, prise dans le référentiel de règles à la pose (REQ-07).
     #[schemars(extend("exclusiveMinimum" = 0))]
     pub height: f64,
+}
+
+/// Type de garde-corps (S03.8/REQ-07).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RailingKind {
+    /// Garde-corps : protège d'une chute, contrôlé par les règles du référentiel.
+    Guard,
+    /// Rampe d'escalier : suit la volée ; vides contrôlés.
+    Handrail,
+    /// Clôture posée sur le terrain, hors contrôle de garde-corps.
+    Fence,
+}
+
+/// Remplissage entre poteaux (S03.8/REQ-02).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum InfillKind {
+    /// Barreaux verticaux.
+    Balusters,
+    /// Lisses horizontales.
+    Rails,
+    /// Panneau plein (verre, tôle, bois).
+    Panel,
+}
+
+/// Remplissage : un espacement maximal ou un nombre d'éléments, jamais les deux (REQ-03, REQ-04).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RailingInfill {
+    #[serde(rename = "type")]
+    pub kind: InfillKind,
+    /// Entraxe maximal des barreaux (ou des lisses) en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub spacing: Option<f64>,
+    /// Nombre de barreaux (ou de lisses) imposé, répartis à espacement égal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1))]
+    pub count: Option<u32>,
+    /// Section d'un barreau ou d'une lisse en mm ; absente : 20 mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub bar: Option<f64>,
+}
+
+/// Garde-corps, rampe ou clôture le long d'un tracé (S03.8).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Railing {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    /// Tracé `[[x, y]…]` en mm dans le repère du niveau, au moins deux points.
+    #[schemars(length(min = 2))]
+    pub points: Vec<[f64; 2]>,
+    pub kind: RailingKind,
+    /// Hauteur en mm, du sol (ou du nez de marche) au-dessus de la main courante.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub height: f64,
+    pub infill: RailingInfill,
+    /// Entraxe maximal des poteaux en mm ; absent : poteaux aux sommets du tracé seulement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub post_spacing: Option<f64>,
+    /// Escalier porteur (REQ-05) : la main courante suit la pente de sa volée.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_id: Option<ProjectId>,
 }
 
 /// Trémie : ouverture dans les planchers d'un niveau (S04.2).
@@ -2118,6 +2373,87 @@ pub struct Pipe {
     /// Matériau (texte libre : `PVC`, `PER`, `multicouche`, `cuivre`…).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub material: Option<String>,
+}
+
+/// Type d'équipement de chauffage ou de ventilation (S19.1/REQ-02).
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum HvacKind {
+    /// Radiateur (électrique ou à eau), sèche-serviettes.
+    Radiator,
+    /// Plancher chauffant : zone au sol.
+    UnderfloorHeating,
+    /// Unité intérieure de pompe à chaleur (murale, console ou module hydraulique).
+    HeatPumpIndoor,
+    /// Unité extérieure de pompe à chaleur.
+    HeatPumpOutdoor,
+    /// Chaudière.
+    Boiler,
+    /// Ballon d'eau chaude (chauffe-eau, ballon thermodynamique).
+    WaterTank,
+    /// Caisson de ventilation mécanique contrôlée.
+    VentilationUnit,
+    /// Bouche d'extraction d'air.
+    ExtractVent,
+    /// Entrée d'air (en menuiserie ou en mur).
+    AirInlet,
+}
+
+/// Support d'un équipement (S19.1/REQ-01).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HvacMount {
+    /// Accroché à une face de mur (`wall`).
+    Wall,
+    /// Posé au sol.
+    Floor,
+    /// Fixé au plafond.
+    Ceiling,
+}
+
+/// Équipement de chauffage ou de ventilation (S19.1) : position, taille, support et
+/// caractéristiques. La pièce se déduit de la position à chaque lecture.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct HvacEquipment {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    pub kind: HvacKind,
+    pub mount: HvacMount,
+    /// Centre de l'emprise en plan, en mm dans le repère du niveau (au mur : sur la face, au
+    /// milieu du dos de l'équipement).
+    pub point: [f64; 2],
+    /// Orientation en degrés, sens trigonométrique : à 0°, le devant regarde vers +y ; un
+    /// équipement accroché suit la face de son mur.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub rotation_deg: f64,
+    /// Hauteur du dessous de l'équipement au-dessus du sol fini, en mm (au plafond : calculée
+    /// depuis la hauteur sous plafond).
+    #[serde(default, skip_serializing_if = "is_default")]
+    #[schemars(range(min = 0.0))]
+    pub elevation: f64,
+    /// Largeur, profondeur et hauteur, en mm.
+    pub size: [f64; 3],
+    /// Accroche à une face de mur (support `wall`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall: Option<ElecAnchor>,
+    /// Contour d'une zone de plancher chauffant, en mm.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub zone: Vec<[f64; 2]>,
+    /// Puissance en W (émetteurs, générateurs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub power_w: Option<f64>,
+    /// Débit d'air en m³/h (ventilation).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub airflow_m3h: Option<f64>,
+    /// Volume en litres (ballon).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub volume_l: Option<f64>,
 }
 
 /// Type d'un meuble de cuisine (S10.1).
@@ -2507,7 +2843,9 @@ pub fn derived_id(base: ProjectId, n: u32, tag: &[u8]) -> ProjectId {
 }
 
 /// Usage d'une pièce (S05.1/REQ-07) ; libellés traduits par `room-usage-<usage>`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum RoomUsage {
     Living,
@@ -2586,6 +2924,25 @@ pub struct Room {
     /// Lot auquel la pièce est rattachée (S05.5) ; absent : pièce sans lot.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lot_id: Option<ProjectId>,
+}
+
+/// Pondération des surfaces d'un projet (S05.8).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Weighting {
+    /// Coefficient par usage de pièce (cave 0,5…), qui remplace la valeur fournie.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub room_types: BTreeMap<RoomUsage, f64>,
+    /// Coefficient de situation par lot (étage, orientation, vue), 1 par défaut.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub lots: BTreeMap<ProjectId, f64>,
+}
+
+impl Weighting {
+    /// Aucun coefficient propre au projet.
+    pub fn is_empty(&self) -> bool {
+        self.room_types.is_empty() && self.lots.is_empty()
+    }
 }
 
 /// Nature d'un lot (S05.5/REQ-02) : logement, local professionnel, cave, garage, stationnement,
@@ -2774,6 +3131,8 @@ impl Project {
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
                 roofs: Vec::new(),
+                railings: Vec::new(),
+                roof_attachments: Vec::new(),
                 sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
@@ -2781,6 +3140,7 @@ impl Project {
                 wall_finish_zones: Vec::new(),
                 drop_ceilings: Vec::new(),
                 boxings: Vec::new(),
+                hvac: Vec::new(),
             }],
             info: ProjectInfo::default(),
             site: Site::default(),
@@ -2795,6 +3155,7 @@ impl Project {
             phases: BTreeMap::new(),
             phase_styles: BTreeMap::new(),
             lots: Vec::new(),
+            weighting: Weighting::default(),
             diagnostics: Vec::new(),
             electrical_links: Vec::new(),
             electrical_panels: Vec::new(),
@@ -2810,6 +3171,8 @@ impl Project {
             defects: Vec::new(),
             description: None,
             snap: Default::default(),
+            thermal: Thermal::default(),
+            ventilation: Ventilation::default(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }
@@ -3306,6 +3669,10 @@ pub struct Elevation {
     /// Élévation intérieure : côté du mur d'où il est regardé, dans le sens du tracé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub side: Option<WallSide>,
+    /// Élévation intérieure : pièce d'où le mur est regardé, quand il en borde plusieurs du même
+    /// côté. Absente, ou si elle ne borde plus ce mur : la pièce au milieu du mur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room_id: Option<ProjectId>,
     /// Profondeur de vue en mm depuis le plan de vue ; absente : sans limite (REQ-09).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(extend("exclusiveMinimum" = 0))]
@@ -4033,6 +4400,98 @@ pub struct MaterialLicense {
     pub source_url: String,
 }
 
+/// Caractéristiques thermiques d'un matériau de couche (S19.3/REQ-01) : conductivité, ou
+/// résistance fournie, qui prime. Sans épaisseur donnée, la résistance vaut pour toute épaisseur de
+/// la couche (bloc, lame d'air) ; avec, pour cette épaisseur seulement (isolant).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MaterialThermal {
+    /// Conductivité thermique λ, en W/(m·K).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub lambda_w_mk: Option<f64>,
+    /// Résistance thermique de la couche, en m²·K/W.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub r_m2k_w: Option<f64>,
+    /// Épaisseur de la couche pour laquelle la résistance est donnée, en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub r_thickness_mm: Option<f64>,
+}
+
+/// Caractéristiques thermiques d'une menuiserie (S19.3/REQ-04).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OpeningThermal {
+    /// Coefficient de transmission thermique Uw, en W/(m²·K).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub uw: Option<f64>,
+    /// Facteur solaire Sw, de 0 à 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub sw: Option<f64>,
+}
+
+/// Données thermiques du projet (S19.3).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Thermal {
+    /// Par identifiant de matériau (bibliothèque ou projet).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub materials: BTreeMap<String, MaterialThermal>,
+    /// Par identifiant d'ouverture ou de fenêtre de toit.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub openings: BTreeMap<ProjectId, OpeningThermal>,
+    /// Pièces dont l'état chauffé est donné, par identifiant ; les autres suivent leur usage
+    /// (garage, cave, combles, véranda : non chauffés) ou, sans usage, leur niveau (cave,
+    /// sous-sol, combles : non chauffés).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub heated_rooms: BTreeMap<ProjectId, bool>,
+}
+
+impl Thermal {
+    pub fn is_empty(&self) -> bool {
+        self.materials.is_empty() && self.openings.is_empty() && self.heated_rooms.is_empty()
+    }
+}
+
+/// Passage de transit d'air d'une porte intérieure (S19.2/REQ-05) : détalonnage ou grille.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AirTransfer {
+    /// Hauteur du détalonnage sous le vantail, en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub undercut_mm: Option<f64>,
+    /// Grille de transfert dans le vantail ou au-dessus de la porte.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub grille: bool,
+}
+
+impl AirTransfer {
+    /// La porte laisse passer l'air.
+    pub fn passes_air(&self) -> bool {
+        self.grille || self.undercut_mm.is_some_and(|u| u > 0.0)
+    }
+}
+
+/// Données de ventilation du projet (S19.2).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Ventilation {
+    /// Par identifiant de porte.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub doors: BTreeMap<ProjectId, AirTransfer>,
+}
+
+impl Ventilation {
+    pub fn is_empty(&self) -> bool {
+        self.doors.is_empty()
+    }
+}
+
 /// Matériau propre au projet (S06.7/REQ-07).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -4067,7 +4526,7 @@ pub struct ProjectMaterial {
 
 /// Affectations de finitions (S06.7/REQ-03, REQ-04), du moins au plus précis. Les matériaux
 /// sont désignés par leur identifiant (bibliothèque ou projet).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Finishes {
     /// Matériau de tout le projet.
@@ -4086,6 +4545,9 @@ pub struct Finishes {
     /// d'une pièce, `top`/`bottom` d'un plancher).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub faces: BTreeMap<ProjectId, BTreeMap<String, String>>,
+    /// Réglage du motif de texture par face d'objet (S06.9) : échelle, rotation, décalage.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub textures: BTreeMap<ProjectId, BTreeMap<String, TextureTransform>>,
 }
 
 impl Finishes {
@@ -4095,5 +4557,28 @@ impl Finishes {
             && self.rooms.is_empty()
             && self.objects.is_empty()
             && self.faces.is_empty()
+            && self.textures.is_empty()
     }
+}
+
+/// Placement du motif de texture sur une face (S06.9/REQ-04, REQ-05). Les coordonnées de
+/// texture sont en mm monde sur le plan de la face ; le motif est tourné de `rotation_deg`,
+/// décalé de `offset_mm`, puis répété tous les `scale_mm` (absent : côté du motif du matériau).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TextureTransform {
+    /// Côté du motif, en mm ; absent : celui du matériau.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub scale_mm: Option<f64>,
+    /// Rotation du motif, en degrés (sens trigonométrique sur la face).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub rotation_deg: f64,
+    /// Décalage du motif `[u, v]`, en mm.
+    #[serde(default, skip_serializing_if = "is_origin")]
+    pub offset_mm: [f64; 2],
+}
+
+fn is_origin(v: &[f64; 2]) -> bool {
+    v[0] == 0.0 && v[1] == 0.0
 }

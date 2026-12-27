@@ -5,3 +5,4 @@ pricebook-set-summary = Crée ou modifie un prix du bordereau de l'utilisateur o
 pricebook-import-summary = Importe un bordereau CSV : crée ou met à jour les prix par code et donne les lignes refusées.
 pricebook-list-summary = Liste les prix du bordereau de l'utilisateur ou du projet.
 pricebook-restore-summary = Remet un bordereau tel quel (annulation des commandes de prix).
+pricebook-freeze-summary = Fige les prix : copie dans le projet, datés du jour, les prix de la bibliothèque des codes utilisés par l'estimation, en une seule opération annulable.

@@ -714,6 +714,11 @@ fn s06_2_req10_pick_par_commande() {
     assert_eq!(out["object_id"], json!(t.walls[0]));
     assert_eq!(out["part"], "wall");
     assert!((out["point"][1].as_f64().unwrap() + 100.0).abs() < 1.0);
+    // Face visée, celle que prend `material.apply` (S24.14) : dehors, à droite du tracé.
+    assert_eq!(
+        out["face"],
+        json!({"object_id": t.walls[0], "face": "right"})
+    );
     // Ciel : rien.
     let out = t
         .reg
@@ -724,5 +729,5 @@ fn s06_2_req10_pick_par_commande() {
         )
         .unwrap()
         .output;
-    assert!(out.get("object_id").is_none());
+    assert!(out.get("object_id").is_none() && out.get("face").is_none());
 }

@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 
 use plancraft_geom::WallFrame;
 use plancraft_model::{
-    ElecAnchor, ElecDevice, ElecKind, ElecLink, Level, Project, ProjectId, WallSide, WallType,
+    ElecAnchor, ElecDevice, ElecKind, ElecLink, Level, Project, ProjectId, Wall, WallSide, WallType,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -231,8 +231,36 @@ pub fn facing_deg(dir: [f64; 2]) -> f64 {
     (a + 360.0) % 360.0
 }
 
-/// Face de mur la plus proche du point `p` (celles du mur `wall_id` s'il est donné) : distance,
-/// accroche et pied de la perpendiculaire sur la face.
+/// Point de la face finie `side` du mur `w` à la position `t` : devant le doublage s'il y en a un.
+/// C'est là que se posent les appareils, les objets et les meubles.
+pub(crate) fn finished_point(w: &Wall, f: &WallFrame, side: WallSide, t: f64) -> [f64; 2] {
+    finished_under(w, f, side, t, 0.0)
+}
+
+/// [`finished_point`] d'un élément large de `width` centré en `t` : devant le plus épais des
+/// doublages qu'il couvre, même en partie.
+pub(crate) fn finished_under(
+    w: &Wall,
+    f: &WallFrame,
+    side: WallSide,
+    t: f64,
+    width: f64,
+) -> [f64; 2] {
+    let (q, dir) = (f.at(t, f.face(side)), facing(f, side));
+    let (lo, hi) = (t - width / 2.0 + COVERED, t + width / 2.0 - COVERED);
+    let depth = w
+        .linings
+        .iter()
+        .filter(|l| {
+            l.side == side && l.from.unwrap_or(0.0) < hi && lo < l.to.unwrap_or(f64::INFINITY)
+        })
+        .map(|l| l.thickness())
+        .fold(lining_depth(w, side, t), f64::max);
+    [q[0] + dir[0] * depth, q[1] + dir[1] * depth]
+}
+
+/// Face de mur la plus proche du point `p` (celles du mur `wall_id` s'il est donné), doublage
+/// compris : distance, accroche et pied de la perpendiculaire sur la face finie.
 pub fn nearest_face(
     level: &Level,
     types: &[WallType],
@@ -250,7 +278,10 @@ pub fn nearest_face(
         let t_raw = dx * f.d[0] + dy * f.d[1];
         let s = dx * f.n[0] + dy * f.n[1];
         let t = t_raw.clamp(0.0, w.length());
-        for (side, o) in [(WallSide::Right, f.lo), (WallSide::Left, f.hi)] {
+        for (side, o) in [
+            (WallSide::Right, f.lo - lining_depth(w, WallSide::Right, t)),
+            (WallSide::Left, f.hi + lining_depth(w, WallSide::Left, t)),
+        ] {
             let dist = (t_raw - t).hypot(s - o);
             if best.as_ref().is_none_or(|b| dist < b.0) {
                 let anchor = ElecAnchor {
@@ -320,14 +351,33 @@ pub fn ceiling_device_height(level: &Level, flat: f64, p: [f64; 2], suspension: 
     (ceiling_at(level, flat, p) - suspension).max(0.0)
 }
 
+/// Recouvrement, en mm, à partir duquel un élément est devant un doublage : bord à bord, il ne
+/// l'est pas.
+const COVERED: f64 = 1.0;
+
+/// Épaisseur du doublage posé sur la face `side` à la position `t` du mur, en mm ; 0 sans
+/// doublage. La pièce commence devant lui, pas à la face du mur.
+pub(crate) fn lining_depth(w: &Wall, side: WallSide, t: f64) -> f64 {
+    w.linings
+        .iter()
+        .filter(|l| {
+            l.side == side && l.from.unwrap_or(0.0) <= t && t <= l.to.unwrap_or(f64::INFINITY)
+        })
+        .map(|l| l.thickness())
+        .fold(0.0, f64::max)
+}
+
 /// Pièce qui contient l'appareil (REQ-08) ; un appareil accroché se cherche juste devant sa
 /// face.
 pub fn room_of(level: &Level, types: &[WallType], d: &ElecDevice) -> Option<ProjectId> {
     let (p, dir) = placement(level, types, d);
-    let probe = if d.wall.is_some() {
-        [p[0] + dir[0] * ROOM_PROBE, p[1] + dir[1] * ROOM_PROBE]
-    } else {
-        p
+    let probe = match &d.wall {
+        Some(a) => {
+            // Depuis la face actuelle : un appareil resté dans l'isolant garde sa pièce.
+            let q = anchored_point(level, types, a).unwrap_or(p);
+            [q[0] + dir[0] * ROOM_PROBE, q[1] + dir[1] * ROOM_PROBE]
+        }
+        None => p,
     };
     level
         .rooms
@@ -338,10 +388,32 @@ pub fn room_of(level: &Level, types: &[WallType], d: &ElecDevice) -> Option<Proj
 
 /// Point de pose d'un appareil accroché, d'après la position actuelle de son mur ; `None` si le
 /// mur a disparu.
-fn anchored_point(level: &Level, types: &[WallType], a: &ElecAnchor) -> Option<[f64; 2]> {
+pub(crate) fn anchored_point(
+    level: &Level,
+    types: &[WallType],
+    a: &ElecAnchor,
+) -> Option<[f64; 2]> {
     let w = level.walls.iter().find(|w| w.id == a.wall_id)?;
     let f = WallFrame::of(w, types);
-    Some(f.at(a.offset.clamp(0.0, w.length()), f.face(a.side)))
+    Some(finished_point(
+        w,
+        &f,
+        a.side,
+        a.offset.clamp(0.0, w.length()),
+    ))
+}
+
+/// Le mur de l'accroche a-t-il changé ou disparu depuis `prev` ? Un élément dont le mur n'a pas
+/// bougé garde sa place, même si un autre mur du niveau change.
+pub(crate) fn wall_changed(
+    prev: Option<&Level>,
+    level: &Level,
+    types_changed: bool,
+    a: &ElecAnchor,
+) -> bool {
+    let of = |l: &'_ Level| l.walls.iter().find(|w| w.id == a.wall_id).cloned();
+    let now = of(level);
+    types_changed || now.is_none() || prev.is_none_or(|pl| of(pl) != now)
 }
 
 /// Suite de toute commande modifiante (REQ-09) : les appareils accrochés aux murs qui ont bougé
@@ -365,7 +437,6 @@ pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, I
                 continue;
             }
             let prev = old.and_then(|o| o.levels.iter().find(|l| l.id == level.id));
-            let walls_moved = prev.is_none_or(|pl| types_changed || pl.walls != level.walls);
             let mut devices = level.electrical_devices.clone();
             for d in devices.iter_mut() {
                 if entry(d.kind).mounting == Mounting::Ceiling {
@@ -376,7 +447,7 @@ pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, I
                     continue;
                 }
                 let Some(a) = &d.wall else { continue };
-                if !walls_moved {
+                if !wall_changed(prev, level, types_changed, a) {
                     continue;
                 }
                 match anchored_point(level, &types, a) {
@@ -423,7 +494,11 @@ fn outside_room(id: ProjectId) -> Warning {
     }
 }
 
-fn restore_inverse(doc: String, level_id: ProjectId, devices: Vec<ElecDevice>) -> Inverse {
+pub(crate) fn restore_inverse(
+    doc: String,
+    level_id: ProjectId,
+    devices: Vec<ElecDevice>,
+) -> Inverse {
     Inverse::new(
         ElecRestore::NAME,
         RestoreInput {
@@ -497,7 +572,7 @@ fn hanging_height(
 
 /// Hauteur et suspension d'un appareil (REQ-05) : au plafond, la hauteur se calcule (une
 /// hauteur donnée est refusée) ; au mur, la hauteur donnée ou celle du type, sans suspension.
-fn heights(
+pub(crate) fn heights(
     command: &str,
     p: &Project,
     level: &Level,
@@ -576,7 +651,7 @@ pub struct PlaceOutput {
     /// Pied de la ligne d'attache sur la face proposée (`snap: suggested`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub suggested_point: Option<[f64; 2]>,
-    /// Point posé (sur la face du mur pour un appareil accroché).
+    /// Point posé (sur la face finie du mur, doublage compris, pour un appareil accroché).
     pub point: [f64; 2],
     /// Hauteur de pose en mm (au plafond : plafond au point, moins la suspension).
     pub height: f64,
@@ -753,10 +828,11 @@ impl Mutation<Workspace> for ElecUpdate {
         if kind_changed {
             // S08.2 : le nouveau type doit pouvoir tenir les liaisons de l'appareil.
             for k in p.electrical_links.iter() {
+                let kind = |id| crate::elec_link::device(p, id).map(|x| x.kind);
                 let ok = if k.control_id == d.id {
-                    crate::elec_link::role(d.kind).is_some()
+                    kind(k.target_id).is_none_or(|t| crate::elec_link::drives(d.kind, t))
                 } else if k.target_id == d.id {
-                    crate::elec_link::is_target(d.kind)
+                    kind(k.control_id).is_none_or(|c| crate::elec_link::drives(c, d.kind))
                 } else {
                     true
                 };

@@ -5,12 +5,14 @@
 //! et des packs chargés à chaud dans la session. La date de référence est celle du jour (horloge
 //! de l'hôte), sauf pour `rules.check` qui lit les règles à la date de référence du projet et
 //! selon son profil réglementaire (S18.9). Tout résultat qui
-//! utilise une règle non vérifiée porte `rule_unverified`.
+//! utilise une règle non vérifiée porte `rule_unverified`. `rules.check` dit aussi combien de règles
+//! il a comparées au projet et lesquelles il n'évalue pas : une liste d'écarts vide ne vaut pas
+//! « conforme ».
 
 use std::collections::BTreeMap;
 
 use plancraft_rules::{
-    is_jurisdiction, CheckReport, Pack, Parameter, Resolved, RuleError, RuleWarning, Source, Status,
+    is_jurisdiction, Pack, Parameter, Resolved, RuleError, RuleWarning, RulesReport, Source, Status,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -244,6 +246,7 @@ impl Query<Workspace> for RulesGet {
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(extend("x-plancraft-check" = {"output": "findings"}))]
 pub struct CheckInput {
     /// Document visé.
     pub doc: String,
@@ -255,22 +258,17 @@ pub struct CheckInput {
 pub struct RulesCheck;
 impl CommandInfo for RulesCheck {
     type Input = CheckInput;
-    type Output = CheckReport;
+    type Output = RulesReport;
     const NAME: &'static str = "rules.check";
     const SUMMARY_KEY: &'static str = "rules-check-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found"];
 }
 
 impl Query<Workspace> for RulesCheck {
-    fn run(&self, input: CheckInput, ws: &Workspace) -> Result<CheckReport, CommandError> {
+    fn run(&self, input: CheckInput, ws: &Workspace) -> Result<RulesReport, CommandError> {
         let p = &ws.doc(&input.doc)?.project;
         // Date de référence et profil du projet (S18.9) ; sans profil, `profile_missing`.
-        let mut report = plancraft_rules::check(
-            ws.referential(),
-            p,
-            input.domains.as_deref(),
-            p.reference_date(),
-        );
+        let mut report = crate::rule_measure::check(p, ws.referential(), input.domains.as_deref())?;
         report
             .warnings
             .splice(0..0, plancraft_rules::profile_warning(p));

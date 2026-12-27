@@ -5,6 +5,7 @@
     "command_not_found",
     "doc_not_found",
     "invalid_input",
+    "layer_locked",
     "view_not_found"
   ],
   "input": {
@@ -12,7 +13,7 @@
     "additionalProperties": false,
     "properties": {
       "categories": {
-        "description": "Catégories retenues (`electrical`, `plumbing`) ; absentes : toutes.",
+        "description": "Catégories retenues (`electrical`, `plumbing`, `materials`) ; absentes : toutes.",
         "items": {
           "type": "string"
         },
@@ -84,8 +85,15 @@
         "description": "Entrée d'une légende : un type de symbole présent dans la vue.",
         "properties": {
           "category": {
-            "description": "Catégorie du symbole (`electrical`, `plumbing`).",
+            "description": "Catégorie du symbole (`electrical`, `plumbing`, `materials` pour les parements des façades).",
             "type": "string"
+          },
+          "color": {
+            "description": "Couleur `#rrggbb` d'un parement de façade.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "count": {
             "description": "Nombre de symboles de ce type dans la vue (REQ-07).",

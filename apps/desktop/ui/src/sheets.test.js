@@ -19,7 +19,7 @@ function sheet(n, over = {}) {
 
 const SHEETS = [
   sheet(1, {
-    viewports: [{ viewport_id: "V1", view_id: "RDC", view_name: "RDC", kind: "view", rect_mm: [20, 20, 200, 150], scale: "1:50", scale_override: null, clipped: true, center: null, center_fixed: false, window: null }],
+    viewports: [{ viewport_id: "V1", view_id: "RDC", view_name: "RDC", kind: "view", rect_mm: [20, 20, 200, 150], scale: "1:50", scale_override: null, clipped: true, hidden_names: ["Cuisine côté évier"], center: null, center_fixed: false, window: null }],
     titleblock: { titleblock_id: "compact", fields: [
       { name: "date", label: "Date", value: "2026-12-19", free: false },
       { name: "scale", label: "Échelle", value: "1:50", free: false },
@@ -110,6 +110,7 @@ describe("panneau Feuilles (S24.11)", () => {
     await fireEvent.change(select);
     expect(calls("viewport.update")).toEqual([{ viewport_id: "V1", scale: 50 }]);
     expect(container.querySelector("[data-viewport-clipped]")).toBeTruthy();
+    expect(container.querySelector("[data-names-hidden]").textContent).toContain("Cuisine côté évier");
   });
 
   it("REQ-11, REQ-12 : un seul champ libre envoyé, champs automatiques en lecture seule", async () => {

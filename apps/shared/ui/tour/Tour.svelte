@@ -121,7 +121,7 @@
   /* Trou autour de l'élément visé : l'ombre portée assombrit tout le reste. */
   .hole {
     position: absolute;
-    border-radius: var(--radius-md, 6px);
+    border-radius: var(--radius-medium);
     box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.45);
     pointer-events: none;
   }
@@ -131,9 +131,9 @@
     top: 30%;
     max-width: 22rem;
     padding: var(--space-md, 12px);
-    border-radius: var(--radius-md, 6px);
-    background: var(--surface-raised, #fff);
-    color: var(--ink, #1b1b1b);
+    border-radius: var(--radius-medium);
+    background: var(--surface-panel);
+    color: var(--ink);
     box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
   }
   .bubble h2 {

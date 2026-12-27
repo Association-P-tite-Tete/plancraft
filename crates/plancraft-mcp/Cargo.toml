@@ -9,9 +9,9 @@ description = "Serveur MCP de PlanCraft (spécification 2026-07-28 seule) : les 
 [dependencies]
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
 base64 = "0.22.1"
-plancraft-commands = { version = "0.0.1", path = "../plancraft-commands" }
-plancraft-model = { version = "0.0.1", path = "../plancraft-model" }
-plancraft-render = { version = "0.0.1", path = "../plancraft-render" }
+plancraft-commands = { version = "0.0.2", path = "../plancraft-commands" }
+plancraft-model = { version = "0.0.2", path = "../plancraft-model" }
+plancraft-render = { version = "0.0.2", path = "../plancraft-render" }
 # Autorisation du mode distant (S02.9) : signatures des jetons, PKCE, clés de l'émetteur.
 ring = "0.17.14"
 # Spécification 2026-07-28 seule (spike S00.11) : ni client, ni SSE côté client. L'élicitation

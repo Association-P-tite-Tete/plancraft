@@ -28,6 +28,7 @@ use serde_json::Value;
 
 use crate::file::Nothing;
 use crate::project::Workspace;
+use crate::room::{CommandSequence, SequenceInput};
 use crate::wall::{invalid, level_not_found};
 use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry};
 
@@ -283,9 +284,9 @@ fn on_face(
     level: &Level,
     types: &[WallType],
     a: &ElecAnchor,
-    depth: f64,
+    size: [f64; 2],
 ) -> Option<([f64; 2], f64)> {
-    crate::object::on_face(level, types, a, depth)
+    crate::object::on_face(level, types, a, size)
 }
 
 /// Intervalle du meuble le long du tracé de son mur.
@@ -308,7 +309,7 @@ fn locate(
 ) {
     let anchor = anchor.or_else(|| {
         let point = point?;
-        crate::object::attach(level, types, point, c.depth, None).map(|(a, _, _)| a)
+        crate::object::attach(level, types, point, [c.width, c.depth], None).map(|(a, _, _)| a)
     });
     match anchor {
         Some(mut a) => {
@@ -332,7 +333,7 @@ fn locate(
                 }
             }
             a.offset += best.unwrap_or(0.0);
-            match on_face(level, types, &a, c.depth) {
+            match on_face(level, types, &a, [c.width, c.depth]) {
                 Some((center, rotation)) => {
                     c.point = center;
                     c.rotation_deg = rotation;
@@ -548,7 +549,7 @@ pub struct RestoreInput {
     pub cabinets: Vec<Cabinet>,
 }
 
-fn restore(doc: String, level_id: ProjectId, cabinets: Vec<Cabinet>) -> Inverse {
+pub(crate) fn restore(doc: String, level_id: ProjectId, cabinets: Vec<Cabinet>) -> Inverse {
     Inverse::new(
         KitchenRestore::NAME,
         RestoreInput {
@@ -576,25 +577,41 @@ pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, I
             if prev.is_some_and(|pl| !types_changed && pl.walls == level.walls) {
                 continue;
             }
-            let mut cabinets = level.cabinets.clone();
-            for c in cabinets.iter_mut() {
-                let Some(a) = &c.wall else { continue };
-                match on_face(level, &types, a, c.depth) {
-                    Some((center, rotation)) => {
-                        c.point = center;
-                        c.rotation_deg = rotation;
-                    }
-                    None => c.wall = None,
-                }
+            let moved: Vec<ProjectId> = level
+                .cabinets
+                .iter()
+                .filter(|c| {
+                    c.wall
+                        .as_ref()
+                        .is_some_and(|a| crate::elec::wall_changed(prev, level, types_changed, a))
+                })
+                .map(|c| c.id)
+                .collect();
+            let old = (
+                level.cabinets.clone(),
+                level.worktops.clone(),
+                level.appliances.clone(),
+            );
+            crate::lining_pose::settle_cabinets(level, &types, |id| moved.contains(&id));
+            let Some(prev) = prev else { continue };
+            let mut push = |step| steps.push((name.clone(), step));
+            if level.cabinets != old.0 {
+                push(restore(name.clone(), prev.id, prev.cabinets.clone()));
             }
-            if cabinets == level.cabinets {
-                continue;
-            }
-            level.cabinets = cabinets;
-            if let Some(prev) = prev {
-                steps.push((
+            // Découpes et appareils posés qui ont suivi leur meuble.
+            if level.worktops != old.1 {
+                push(crate::worktop::restore(
                     name.clone(),
-                    restore(name.clone(), prev.id, prev.cabinets.clone()),
+                    prev.id,
+                    prev.worktops.clone(),
+                ));
+            }
+            if level.appliances != old.2 {
+                push(crate::appliance::restore(
+                    name.clone(),
+                    prev.id,
+                    prev.appliances.clone(),
+                    None,
                 ));
             }
         }
@@ -930,10 +947,24 @@ impl Mutation<Workspace> for KitchenCabinetUpdate {
             c.wall.clone()
         };
         locate(level, &p.wall_types, &mut c, anchor, input.point, Some(ci));
-        p.levels[li].cabinets[ci] = c;
+        let level = &mut p.levels[li];
+        let old = (level.worktops.clone(), level.appliances.clone());
+        level.cabinets[ci] = c;
+        // L'évier, sa découpe et l'électroménager suivent leur meuble.
+        crate::lining_pose::carry(level, &before);
+        let inverse = if (&level.worktops, &level.appliances) == (&old.0, &old.1) {
+            restore(input.doc, level_id, before)
+        } else {
+            let steps = vec![
+                restore(input.doc.clone(), level_id, before),
+                crate::appliance::restore(input.doc.clone(), level_id, old.1, Some(old.0)),
+            ];
+            let doc = input.doc;
+            Inverse::new(CommandSequence::NAME, SequenceInput { doc, steps })
+        };
         Ok(Done {
             output: output(p, li, ci),
-            inverse: restore(input.doc, level_id, before),
+            inverse,
         })
     }
 }
@@ -1125,8 +1156,9 @@ impl Mutation<Workspace> for KitchenRunCreate {
                 side: input.side,
             };
             at += width;
-            let (point, rotation_deg) = on_face(&p.levels[li], &p.wall_types, &a, r.depth)
-                .ok_or_else(|| invalid(Self::NAME, "/wall_id"))?;
+            let (point, rotation_deg) =
+                on_face(&p.levels[li], &p.wall_types, &a, [*width, r.depth])
+                    .ok_or_else(|| invalid(Self::NAME, "/wall_id"))?;
             p.levels[li].cabinets.push(Cabinet {
                 id: *id,
                 kind: *kind,

@@ -1,0 +1,290 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie le tracé, le type, la hauteur ou le remplissage d'un garde-corps.",
+  "errors": [
+    "command_not_found",
+    "conflicting_infill",
+    "doc_not_found",
+    "invalid_input",
+    "invalid_path",
+    "railing_not_found",
+    "stair_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "InfillKind": {
+        "description": "Remplissage entre poteaux (S03.8/REQ-02).",
+        "oneOf": [
+          {
+            "const": "balusters",
+            "description": "Barreaux verticaux.",
+            "type": "string"
+          },
+          {
+            "const": "rails",
+            "description": "Lisses horizontales.",
+            "type": "string"
+          },
+          {
+            "const": "panel",
+            "description": "Panneau plein (verre, tôle, bois).",
+            "type": "string"
+          }
+        ]
+      },
+      "RailingInfill": {
+        "additionalProperties": false,
+        "description": "Remplissage : un espacement maximal ou un nombre d'éléments, jamais les deux (REQ-03, REQ-04).",
+        "properties": {
+          "bar": {
+            "description": "Section d'un barreau ou d'une lisse en mm ; absente : 20 mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "count": {
+            "description": "Nombre de barreaux (ou de lisses) imposé, répartis à espacement égal.",
+            "format": "uint32",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "spacing": {
+            "description": "Entraxe maximal des barreaux (ou des lisses) en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": {
+            "$ref": "#/$defs/InfillKind"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object"
+      },
+      "RailingKind": {
+        "description": "Type de garde-corps (S03.8/REQ-07).",
+        "oneOf": [
+          {
+            "const": "guard",
+            "description": "Garde-corps : protège d'une chute, contrôlé par les règles du référentiel.",
+            "type": "string"
+          },
+          {
+            "const": "handrail",
+            "description": "Rampe d'escalier : suit la volée ; vides contrôlés.",
+            "type": "string"
+          },
+          {
+            "const": "fence",
+            "description": "Clôture posée sur le terrain, hors contrôle de garde-corps.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "height_mm": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "host_id": {
+        "description": "Escalier porteur ; `null` : détaché.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "infill": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/RailingInfill"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "kind": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/RailingKind"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "points": {
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "post_spacing_mm": {
+        "description": "Entraxe maximal des poteaux ; `null` : poteaux aux sommets seulement.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "railing_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "railing_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "Layout": {
+        "description": "Garde-corps calculé : poteaux, barreaux, main courante.",
+        "properties": {
+          "base": {
+            "description": "Pied du garde-corps à chaque point du tracé `[x, y, z]` (z absolu, en mm).",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "gap": {
+            "description": "Vide le plus grand entre éléments du remplissage (entraxe moins section) en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "handrail": {
+            "description": "Dessus de la main courante à chaque point du tracé `[x, y, z]`.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "infill": {
+            "description": "Barreaux `[x, y]` (remplissage par barreaux), ou hauteurs des lisses au-dessus du pied\n(remplissage par lisses, `[0, z]`).",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "length": {
+            "description": "Longueur développée en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "posts": {
+            "description": "Poteaux `[x, y]` en mm.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "spacing": {
+            "description": "Entraxe le plus grand du remplissage en mm ; absent pour un panneau.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "length",
+          "posts",
+          "infill",
+          "base",
+          "handrail"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "layout": {
+        "$ref": "#/$defs/Layout"
+      },
+      "railing_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "railing_id",
+      "layout"
+    ],
+    "title": "RailingOutput",
+    "type": "object"
+  },
+  "title": "railing.update"
+}

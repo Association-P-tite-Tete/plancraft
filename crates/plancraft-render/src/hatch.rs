@@ -68,6 +68,11 @@ pub fn lines(polygon: &[Point], angle_deg: f64, spacing: f64) -> Vec<[Point; 2]>
             (a.min(p[1]), b.max(p[1]))
         });
     let mut out = Vec::new();
+    // Polygone démesuré : sans hachures, elles épuiseraient la mémoire.
+    let count = (ymax - ymin) / spacing;
+    if !count.is_finite() || count > crate::mesh::MAX_PATTERNS {
+        return out;
+    }
     let mut k = (ymin / spacing).ceil();
     let n = local.len();
     while k * spacing <= ymax {

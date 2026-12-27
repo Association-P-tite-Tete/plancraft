@@ -236,8 +236,17 @@ pub fn snap(p: Point, input: &SnapInput<'_>) -> Snapped {
     // Aucune accroche : direction contrainte, sinon point le plus proche d'une face.
     if m.angle {
         if let Some(o) = input.origin {
+            let q = constrain_angle(o, p, input.settings.angle_deg);
+            // Face à portée : le tracé contraint s'arrête dessus, sans jour ni débord.
+            let far = [o[0] + 2.0 * (q[0] - o[0]), o[1] + 2.0 * (q[1] - o[1])];
+            let stop = near
+                .iter()
+                .filter_map(|(a, b)| intersect(o, far, *a, *b))
+                .map(|x| (dist(q, x), x))
+                .filter(|(d, _)| *d <= 2.0 * tol)
+                .min_by(|x, y| x.0.total_cmp(&y.0));
             return Snapped {
-                point: constrain_angle(o, p, input.settings.angle_deg),
+                point: stop.map_or(q, |(_, x)| x),
                 kind: Some(SnapKind::Angle),
             };
         }

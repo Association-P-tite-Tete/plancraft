@@ -1,26 +1,48 @@
 ---
 title: Cuisine
 help_id: guide.kitchen
-order: 9
+order: 14
 ---
 
-## Meubles
+Alignez les meubles bas contre un mur, couvrez-les d'un plan de travail, puis posez l'évier et les appareils.
 
-Posez les meubles bas, hauts et colonnes avec `kitchen.cabinet.place`, ou une rangée entière le
-long d'un mur avec `kitchen.run.create`. Largeur, hauteur et façades se règlent avec
-`kitchen.cabinet.update`.
+## Poser les meubles
+
+1. Ouvrez **{{t:trade-kitchen-bath}}** et choisissez **{{t:tool-cabinet}}**.
+2. Dans la barre du bas, choisissez le type (bas, haut, colonne) et la largeur.
+3. Cliquez près d'un mur : le meuble s'y adosse.
+4. Cliquez à côté pour le suivant : il se colle au premier.
+
+Pour changer un meuble posé, cliquez-le avec l'outil Sélection : son type et ses mesures se règlent dans
+**{{t:panel-inspector-name}}**.
 
 ![Cuisine](/guide/captures/fr/cuisine.png)
 
-## Plan de travail et électroménager
+## Plan de travail
 
-- `kitchen.worktop.create` pose le plan de travail sur les meubles bas ; `kitchen.cutout.add`
-  y découpe l'évier ou la plaque.
-- `kitchen.appliance.place` pose four, plaque, lave-vaisselle, réfrigérateur.
+1. Choisissez **{{t:tool-worktop}}**.
+2. Cliquez le premier meuble bas, puis les autres en tenant Maj.
+3. Cliquez **{{t:commandbar-apply}}** : un seul plan de travail les couvre.
 
-## Vérifier et présenter
+## Évier, plaque, four et réfrigérateur
 
-`kitchen.check` contrôle les besoins (prises, eau, évacuation) de chaque appareil ;
-`kitchen.elevations` produit les élévations murales cotées de la cuisine.
+1. Choisissez **{{t:tool-kitchen}}**.
+2. Dans la barre du bas, choisissez le type d'appareil.
+3. Cliquez à l'endroit voulu.
 
-Voir aussi : [plomberie](plomberie.md), [électricité](electricite.md).
+La plaque et l'évier percent le plan de travail, au milieu du meuble cliqué. Le four et le
+lave-vaisselle entrent dans le meuble. Le réfrigérateur se met dos au mur ou dans une colonne.
+
+Si la place manque, la plaque ou l'évier est réduit et la barre du bas l'indique : prenez un meuble
+plus large pour garder la taille courante. Deux découpes ne se posent jamais au même endroit.
+
+## Ce qui passe par l'assistant
+
+Certains réglages n'ont pas encore de bouton : un [assistant](assistant.md) les fait pour vous.
+
+- Une rangée de meubles posée d'un coup : `kitchen.run.create`.
+- Le contrôle des passages et des distances : `kitchen.check`.
+- Les élévations cotées des murs : `kitchen.elevations`.
+
+Voir aussi : [plomberie](plomberie.md), [électricité](electricite.md),
+[meubles et objets](bibliotheque.md).

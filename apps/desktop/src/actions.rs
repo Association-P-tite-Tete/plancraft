@@ -76,8 +76,17 @@ pub fn run(app: &AppHandle, name: &str) {
             let r = s.desktop().help(None);
             report(app, r);
         }
+        "cheatsheet" => cheatsheet(app),
         "save" => save(app, |_| {}),
         "save_as" => save_as(app, |_| {}),
+        // Ctrl+W : l'onglet de la vue ; le projet seulement s'il ne reste que le plan.
+        "close_tab" => {
+            let r = s.desktop().close_tab();
+            match r {
+                Ok(true) => run(app, "close"),
+                r => report(app, r),
+            }
+        }
         "close" => {
             let app2 = app.clone();
             confirm_close(app, move || {
@@ -122,8 +131,8 @@ pub fn run(app: &AppHandle, name: &str) {
                     tauri::WebviewUrl::App("index.html#prefs".into()),
                 )
                 .title(s.t("prefs-title"))
-                .inner_size(560.0, 640.0)
-                .build();
+                .inner_size(560.0, 640.0);
+                let r = crate::below_title_bar(r).build();
                 if let Err(e) = r {
                     eprintln!("plancraft : fenêtre Préférences : {e}");
                 }
@@ -138,6 +147,12 @@ pub fn run(app: &AppHandle, name: &str) {
             let r = s.desktop().set_language(&n["language:".len()..]);
             s.sync_language();
             report(app, r);
+        }
+        // Image HD de la vue 3D (S24.24) : dialogue Exporter réglé sur elle.
+        "export_3d" => {
+            let r = s.desktop().prepare_hd_image();
+            report(app, r);
+            crate::export::open_dialog(app, "export");
         }
         // Dialogue Exporter et imprimer (S24.16).
         "export" | "print" => crate::export::open_dialog(app, name),
@@ -183,6 +198,32 @@ fn save(app: &AppHandle, done: impl FnOnce(bool) + Send + 'static) {
     let ok = r.is_ok();
     report(app, r);
     done(ok);
+}
+
+/// Aide-mémoire des raccourcis (S25.3) : le fichier est demandé, puis montré.
+fn cheatsheet(app: &AppHandle) {
+    let s = shell(app);
+    let app2 = app.clone();
+    app.dialog()
+        .file()
+        .add_filter("PDF", &["pdf"])
+        .set_file_name(format!("{}.pdf", s.t("keymap-cheatsheet-file")))
+        .save_file(move |path| {
+            let Some(mut p) = path.and_then(|p| p.into_path().ok()) else {
+                return;
+            };
+            if p.extension().is_none() {
+                p.set_extension("pdf");
+            }
+            let path = p.to_string_lossy().into_owned();
+            let r = shell(&app2)
+                .desktop()
+                .execute("keymap.cheatsheet", serde_json::json!({ "path": path }));
+            match r {
+                Ok(_) => open_external(&path),
+                Err(e) => show_error(&app2, &e),
+            }
+        });
 }
 
 fn save_as(app: &AppHandle, done: impl FnOnce(bool) + Send + 'static) {
@@ -467,8 +508,8 @@ fn open_compare(app: &AppHandle) {
         )
         .title(title)
         .inner_size(1200.0, 640.0)
-        .min_inner_size(640.0, 400.0)
-        .build();
+        .min_inner_size(640.0, 400.0);
+        let r = crate::below_title_bar(r).build();
         if let Err(e) = r {
             eprintln!("fenêtre de comparaison : {e}");
         }

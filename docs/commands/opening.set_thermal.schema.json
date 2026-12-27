@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Enregistre le coefficient Uw et le facteur solaire Sw de fenêtres ou de portes-fenêtres.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "opening_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "opening_ids": {
+        "description": "Fenêtres, portes-fenêtres, portes et fenêtres de toit ; une ouverture libre n'a pas de menuiserie.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "minItems": 1,
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "sw": {
+        "description": "Sw, de 0 à 1 ; absent : gardé ; `null` : effacé.",
+        "format": "double",
+        "maximum": 1.0,
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "uw": {
+        "description": "Uw en W/(m²·K), de 0,05 à 20 ; absent : gardé ; `null` : effacé.",
+        "format": "double",
+        "maximum": 20.0,
+        "minimum": 0.05,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "opening_ids"
+    ],
+    "title": "SetOpeningInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "opening.set_thermal"
+}

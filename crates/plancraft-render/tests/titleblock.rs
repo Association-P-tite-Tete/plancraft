@@ -241,7 +241,7 @@ fn req03_req08_image_et_logo() {
     // 2 px par mm : 840 × 594. Cartouche x 230..410, y 10..70 mm → px x 460..820, y 454..574.
     let size = [840, 594];
     let p = t.ws.docs[&t.doc].project.clone();
-    let img = render_sheet_with_logo(&mut g, &p, &t.get_sheet(&a), size, None).unwrap();
+    let img = render_sheet_with_logo(&mut *g, &p, &t.get_sheet(&a), size, None).unwrap();
     assert!(
         dark_in(&img, 545..815, 460..570) > 200,
         "textes du cartouche"
@@ -265,7 +265,7 @@ fn req03_req08_image_et_logo() {
         json!({"designer": {"company_name": "Atelier Exemple", "logo_asset_id": logo}}),
     );
     let p = t.ws.docs[&t.doc].project.clone();
-    let with = render_sheet_with_logo(&mut g, &p, &t.get_sheet(&a), size, Some(&png)).unwrap();
+    let with = render_sheet_with_logo(&mut *g, &p, &t.get_sheet(&a), size, Some(&png)).unwrap();
     assert!(
         red_in(&with, 462..538, 456..572) > 1000,
         "logo dans sa zone"

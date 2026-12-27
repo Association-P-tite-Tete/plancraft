@@ -149,6 +149,43 @@
         ],
         "type": "object"
       },
+      "Backsplash": {
+        "additionalProperties": false,
+        "description": "Crédence d'un plan de travail (S10.2) : panneau contre les murs, du dessus du plan jusqu'à\n`height` (à défaut jusqu'aux meubles hauts).",
+        "properties": {
+          "height": {
+            "description": "Hauteur en mm ; absente : jusqu'au dessous des meubles hauts.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "material_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thickness": {
+            "description": "Épaisseur en mm.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "thickness"
+        ],
+        "type": "object"
+      },
       "Cabinet": {
         "additionalProperties": false,
         "description": "Meuble de cuisine (S10.1) : caisson paramétrique. Repère local : origine au centre de\nl'emprise, au sol ; +y = devant (façades).",
@@ -386,6 +423,62 @@
             "type": "string"
           }
         ]
+      },
+      "Cutout": {
+        "additionalProperties": false,
+        "description": "Découpe rectangulaire d'un plan de travail (S10.2) : `width` le long du plan, `depth` en\ntravers.",
+        "properties": {
+          "center": {
+            "description": "Centre en plan, en mm dans le repère du niveau.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "depth": {
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/CutoutKind"
+          },
+          "rotation_deg": {
+            "description": "Orientation en degrés (celle du meuble sous la découpe à défaut).",
+            "format": "double",
+            "type": "number"
+          },
+          "width": {
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "center",
+          "width",
+          "depth"
+        ],
+        "type": "object"
+      },
+      "CutoutKind": {
+        "description": "Type d'une découpe de plan de travail (S10.2).",
+        "enum": [
+          "sink",
+          "hob",
+          "other"
+        ],
+        "type": "string"
       },
       "DrawingLayer": {
         "additionalProperties": false,
@@ -769,6 +862,16 @@
             },
             "description": "Par pièce : son sol, son plafond et les faces des murs qui la bordent.",
             "type": "object"
+          },
+          "textures": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/TextureTransform"
+              },
+              "type": "object"
+            },
+            "description": "Réglage du motif de texture par face d'objet (S06.9) : échelle, rotation, décalage.",
+            "type": "object"
           }
         },
         "type": "object"
@@ -829,6 +932,183 @@
           {
             "const": "end",
             "description": "Bord le plus proche de la fin du mur.",
+            "type": "string"
+          }
+        ]
+      },
+      "HvacEquipment": {
+        "additionalProperties": false,
+        "description": "Équipement de chauffage ou de ventilation (S19.1) : position, taille, support et\ncaractéristiques. La pièce se déduit de la position à chaque lecture.",
+        "properties": {
+          "airflow_m3h": {
+            "description": "Débit d'air en m³/h (ventilation).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "elevation": {
+            "description": "Hauteur du dessous de l'équipement au-dessus du sol fini, en mm (au plafond : calculée\ndepuis la hauteur sous plafond).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/HvacKind"
+          },
+          "mount": {
+            "$ref": "#/$defs/HvacMount"
+          },
+          "point": {
+            "description": "Centre de l'emprise en plan, en mm dans le repère du niveau (au mur : sur la face, au\nmilieu du dos de l'équipement).",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "power_w": {
+            "description": "Puissance en W (émetteurs, générateurs).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "rotation_deg": {
+            "description": "Orientation en degrés, sens trigonométrique : à 0°, le devant regarde vers +y ; un\néquipement accroché suit la face de son mur.",
+            "format": "double",
+            "type": "number"
+          },
+          "size": {
+            "description": "Largeur, profondeur et hauteur, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "volume_l": {
+            "description": "Volume en litres (ballon).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "wall": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ElecAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Accroche à une face de mur (support `wall`)."
+          },
+          "zone": {
+            "description": "Contour d'une zone de plancher chauffant, en mm.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "mount",
+          "point",
+          "size"
+        ],
+        "type": "object"
+      },
+      "HvacKind": {
+        "description": "Type d'équipement de chauffage ou de ventilation (S19.1/REQ-02).",
+        "oneOf": [
+          {
+            "const": "radiator",
+            "description": "Radiateur (électrique ou à eau), sèche-serviettes.",
+            "type": "string"
+          },
+          {
+            "const": "underfloor_heating",
+            "description": "Plancher chauffant : zone au sol.",
+            "type": "string"
+          },
+          {
+            "const": "heat_pump_indoor",
+            "description": "Unité intérieure de pompe à chaleur (murale, console ou module hydraulique).",
+            "type": "string"
+          },
+          {
+            "const": "heat_pump_outdoor",
+            "description": "Unité extérieure de pompe à chaleur.",
+            "type": "string"
+          },
+          {
+            "const": "boiler",
+            "description": "Chaudière.",
+            "type": "string"
+          },
+          {
+            "const": "water_tank",
+            "description": "Ballon d'eau chaude (chauffe-eau, ballon thermodynamique).",
+            "type": "string"
+          },
+          {
+            "const": "ventilation_unit",
+            "description": "Caisson de ventilation mécanique contrôlée.",
+            "type": "string"
+          },
+          {
+            "const": "extract_vent",
+            "description": "Bouche d'extraction d'air.",
+            "type": "string"
+          },
+          {
+            "const": "air_inlet",
+            "description": "Entrée d'air (en menuiserie ou en mur).",
+            "type": "string"
+          }
+        ]
+      },
+      "HvacMount": {
+        "description": "Support d'un équipement (S19.1/REQ-01).",
+        "oneOf": [
+          {
+            "const": "wall",
+            "description": "Accroché à une face de mur (`wall`).",
+            "type": "string"
+          },
+          {
+            "const": "floor",
+            "description": "Posé au sol.",
+            "type": "string"
+          },
+          {
+            "const": "ceiling",
+            "description": "Fixé au plafond.",
             "type": "string"
           }
         ]
@@ -1938,6 +2218,37 @@
           }
         ]
       },
+      "TextureTransform": {
+        "additionalProperties": false,
+        "description": "Placement du motif de texture sur une face (S06.9/REQ-04, REQ-05). Les coordonnées de\ntexture sont en mm monde sur le plan de la face ; le motif est tourné de `rotation_deg`,\ndécalé de `offset_mm`, puis répété tous les `scale_mm` (absent : côté du motif du matériau).",
+        "properties": {
+          "offset_mm": {
+            "description": "Décalage du motif `[u, v]`, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "rotation_deg": {
+            "description": "Rotation du motif, en degrés (sens trigonométrique sur la face).",
+            "format": "double",
+            "type": "number"
+          },
+          "scale_mm": {
+            "description": "Côté du motif, en mm ; absent : celui du matériau.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "Wall": {
         "additionalProperties": false,
         "description": "Mur droit (S03.1). Seuls ses paramètres sont enregistrés : contour et raccords avec les murs\nvoisins sont calculés (`plancraft-geom`).",
@@ -2175,6 +2486,96 @@
             "type": "string"
           }
         ]
+      },
+      "Worktop": {
+        "additionalProperties": false,
+        "description": "Plan de travail de cuisine (S10.2) : il couvre des meubles bas du niveau. Seuls ses réglages\nsont enregistrés ; son contour (union des emprises des meubles couverts, débords compris, murs\ndéduits) et ses joints se calculent à la lecture, et suivent donc les meubles.",
+        "properties": {
+          "backsplash": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Backsplash"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Crédence posée le long des bords du plan contre les murs."
+          },
+          "cabinet_ids": {
+            "description": "Meubles bas couverts.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "cutouts": {
+            "description": "Découpes (évier, plaque…).",
+            "items": {
+              "$ref": "#/$defs/Cutout"
+            },
+            "type": "array"
+          },
+          "front_overhang": {
+            "description": "Débord avant, au-delà des façades, en mm.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "material_id": {
+            "description": "Matériau (catalogue des plans de travail ou des matériaux).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_length": {
+            "description": "Longueur maximale d'un morceau, en mm ; à défaut celle du matériau.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "min_cutout_edge": {
+            "description": "Distance minimale entre une découpe et le bord, en mm ; à défaut celle du catalogue.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "side_overhangs": {
+            "description": "Débords latéraux aux extrémités libres (gauche, droite vues de face), en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "thickness": {
+            "description": "Épaisseur en mm.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "cabinet_ids",
+          "thickness"
+        ],
+        "type": "object"
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2219,6 +2620,16 @@
       },
       "finishes": {
         "$ref": "#/$defs/Finishes",
+        "x-plancraft-mode": "simple"
+      },
+      "hvac": {
+        "items": {
+          "$ref": "#/$defs/HvacEquipment"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       },
       "layers": {
@@ -2320,6 +2731,17 @@
           "$ref": "#/$defs/Wall"
         },
         "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "worktops": {
+        "description": "Plans de travail : leurs découpes suivent un meuble déplacé.",
+        "items": {
+          "$ref": "#/$defs/Worktop"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       }
     },

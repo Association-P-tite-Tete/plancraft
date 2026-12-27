@@ -61,17 +61,18 @@ pub(crate) fn facing(f: &WallFrame, side: plancraft_model::WallSide) -> [f64; 2]
     }
 }
 
-/// Centre et orientation d'un objet de profondeur `depth` adossé à la face `a`, d'après la
+/// Centre et orientation d'un objet de taille `[width, depth]` adossé à la face `a`, d'après la
 /// position actuelle du mur ; `None` si le mur a disparu.
 pub(crate) fn on_face(
     level: &Level,
     types: &[WallType],
     a: &ElecAnchor,
-    depth: f64,
+    [width, depth]: [f64; 2],
 ) -> Option<([f64; 2], f64)> {
     let w = level.walls.iter().find(|w| w.id == a.wall_id)?;
     let f = WallFrame::of(w, types);
-    let q = f.at(a.offset.clamp(0.0, w.length()), f.face(a.side));
+    let t = a.offset.clamp(0.0, w.length());
+    let q = crate::elec::finished_under(w, &f, a.side, t, width);
     let dir = facing(&f, a.side);
     Some((
         [q[0] + dir[0] * depth / 2.0, q[1] + dir[1] * depth / 2.0],
@@ -86,14 +87,14 @@ pub fn attach(
     level: &Level,
     types: &[WallType],
     point: [f64; 2],
-    depth: f64,
+    size: [f64; 2],
     wall_id: Option<ProjectId>,
 ) -> Option<(ElecAnchor, [f64; 2], f64)> {
     let (dist, a, _) = crate::elec::nearest_face(level, types, point, wall_id)?;
-    if wall_id.is_none() && dist > depth / 2.0 + SNAP_ATTACH_DISTANCE {
+    if wall_id.is_none() && dist > size[1] / 2.0 + SNAP_ATTACH_DISTANCE {
         return None;
     }
-    let (center, rotation) = on_face(level, types, &a, depth)?;
+    let (center, rotation) = on_face(level, types, &a, size)?;
     Some((a, center, rotation))
 }
 
@@ -127,7 +128,7 @@ pub(crate) fn locate(
         }
     }
     if backs_to_wall(item) {
-        if let Some((a, c, r)) = attach(level, types, point, o.size[1], wall_id) {
+        if let Some((a, c, r)) = attach(level, types, point, [o.size[0], o.size[1]], wall_id) {
             o.point = c;
             o.rotation_deg = r;
             o.wall = Some(a);
@@ -168,7 +169,10 @@ pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, I
             let mut objects = level.objects.clone();
             for o in objects.iter_mut() {
                 let Some(a) = &o.wall else { continue };
-                match on_face(level, &types, a, o.size[1]) {
+                if !crate::elec::wall_changed(prev, level, types_changed, a) {
+                    continue;
+                }
+                match on_face(level, &types, a, [o.size[0], o.size[1]]) {
                     Some((c, r)) => {
                         o.point = c;
                         o.rotation_deg = r;
@@ -603,7 +607,7 @@ pub(crate) fn resize(
     if let Some((c, r)) = o
         .wall
         .as_ref()
-        .and_then(|a| on_face(level, types, a, size[1]))
+        .and_then(|a| on_face(level, types, a, [size[0], size[1]]))
     {
         o.point = c;
         o.rotation_deg = r;

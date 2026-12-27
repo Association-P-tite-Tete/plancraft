@@ -88,6 +88,89 @@ pub fn height_range(region: &Region, ceiling: Option<&Ceiling>, flat: f64) -> (f
     (min, max.max(min))
 }
 
+/// Aire signée et moments du premier ordre (∫x, ∫y) d'un anneau.
+fn moments(ring: &[Point]) -> (f64, f64, f64) {
+    let (mut a, mut mx, mut my) = (0.0, 0.0, 0.0);
+    let n = ring.len();
+    for i in 0..n {
+        let (p, q) = (ring[i], ring[(i + 1) % n]);
+        let c = p[0] * q[1] - q[0] * p[1];
+        a += c;
+        mx += (p[0] + q[0]) * c;
+        my += (p[1] + q[1]) * c;
+    }
+    (a / 2.0, mx / 6.0, my / 6.0)
+}
+
+/// Intégrale signée (selon le sens de l'anneau) d'une fonction affine sur un anneau.
+fn integral(ring: &[Point], f: impl Fn(Point) -> f64) -> f64 {
+    if ring.len() < 3 {
+        return 0.0;
+    }
+    let (a, mx, my) = moments(ring);
+    let c = f([0.0, 0.0]);
+    let gx = f([1.0, 0.0]) - c;
+    let gy = f([0.0, 1.0]) - c;
+    gx * mx + gy * my + c * a
+}
+
+/// Intégrale signée de la hauteur sous plafond sur un anneau : sur chaque cellule où un pan (ou
+/// la partie plate) est le plus bas, la hauteur est affine.
+fn ring_volume(ring: &[Point], c: &Ceiling) -> f64 {
+    let mut v = 0.0;
+    for (i, pi) in c.planes.iter().enumerate() {
+        let mut cell = ring.to_vec();
+        for (j, pj) in c.planes.iter().enumerate() {
+            if i != j && cell.len() >= 3 {
+                // Départage des égalités par l'indice : chaque point dans une seule cellule.
+                let tie = if j < i { 1e-9 } else { 0.0 };
+                cell = clip(&cell, |p| pi.height_at(p) - pj.height_at(p) + tie);
+            }
+        }
+        if let Some(m) = c.max_height {
+            if cell.len() >= 3 {
+                cell = clip(&cell, |p| pi.height_at(p) - m);
+            }
+        }
+        v += integral(&cell, |p| pi.height_at(p));
+    }
+    if let Some(m) = c.max_height {
+        let mut cell = ring.to_vec();
+        for pi in &c.planes {
+            if cell.len() >= 3 {
+                cell = clip(&cell, |p| m - pi.height_at(p) + 1e-9);
+            }
+        }
+        v += integral(&cell, |_| m);
+    }
+    v
+}
+
+/// Volume sous plafond d'une région, en mm³ (S05.4) : intégrale exacte de la hauteur sous
+/// plafond (pans rampants compris), pas surface × hauteur maximale. Anneaux pair-impair : un
+/// anneau contenu dans un nombre impair d'autres anneaux est un trou.
+pub fn volume(region: &Region, ceiling: Option<&Ceiling>, flat: f64) -> f64 {
+    let mut v = 0.0;
+    for (k, ring) in region.iter().enumerate() {
+        let Some(first) = ring.first() else {
+            continue;
+        };
+        let depth = region
+            .iter()
+            .enumerate()
+            .filter(|(j, other)| *j != k && contains(&vec![(*other).clone()], *first))
+            .count();
+        let sign = if depth % 2 == 0 { 1.0 } else { -1.0 };
+        let orient = moments(ring).0.signum();
+        let raw = match ceiling {
+            None => moments(ring).0 * flat,
+            Some(c) => ring_volume(ring, c),
+        };
+        v += sign * orient * raw;
+    }
+    v
+}
+
 /// Partie de la région où la hauteur sous plafond est **sous** `threshold` (REQ-07, REQ-09) :
 /// anneaux remplis pair-impair, vide si aucune.
 pub fn below(region: &Region, ceiling: Option<&Ceiling>, flat: f64, threshold: f64) -> Region {

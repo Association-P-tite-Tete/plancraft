@@ -60,8 +60,41 @@
   },
   "kind": "read",
   "output": {
+    "$defs": {
+      "PickFace": {
+        "description": "Face d'un objet sous le pixel : une pièce pour le dessus d'un plancher qu'elle couvre, le mur\nporteur pour un doublage.",
+        "properties": {
+          "face": {
+            "description": "Face nommée : `left`, `right`, `floor`, `ceiling`, `top`, `bottom` ; absente : l'objet\nentier.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "object_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "object_id"
+        ],
+        "type": "object"
+      }
+    },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
+      "face": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/PickFace"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Face touchée, pour `material.pick` et `material.apply` (S24.14)."
+      },
       "object_id": {
         "description": "Objet touché, le même identifiant que dans la vue plan ; absent : rien (ciel, sol).",
         "format": "uuid",

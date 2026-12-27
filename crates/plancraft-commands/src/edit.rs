@@ -19,8 +19,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use plancraft_geom::rooms::{overlap_area, region_area};
 use plancraft_geom::transform::{round, Transform};
 use plancraft_model::{
-    Appliance, Cabinet, DrawingLayer, ElecDevice, ElecLink, Finishes, Pipe, PlacedObject, Project,
-    ProjectId, ProjectMaterial, Room, RoomState, Slab, SlabOpening, Stair, Wall, WallType,
+    Appliance, Cabinet, DrawingLayer, ElecDevice, ElecLink, Finishes, HvacEquipment, Pipe,
+    PlacedObject, Project, ProjectId, ProjectMaterial, Room, RoomState, Slab, SlabOpening, Stair,
+    Wall, WallType, Worktop,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -75,6 +76,9 @@ pub struct Extract {
     pub objects: Vec<PlacedObject>,
     #[serde(default)]
     pub devices: Vec<ElecDevice>,
+    /// Équipements de chauffage et de ventilation (S19.1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hvac: Vec<HvacEquipment>,
     /// Liaisons de commande entre deux appareils copiés (REQ-12).
     #[serde(default)]
     pub links: Vec<ElecLink>,
@@ -101,6 +105,7 @@ impl Extract {
             .sum::<usize>()
             + self.objects.len()
             + self.devices.len()
+            + self.hvac.len()
     }
 
     /// Identifiants à tirer pour une pose : éléments, baies, niches, doublages et liaisons.
@@ -112,6 +117,7 @@ impl Extract {
             + self.objects.len()
             + self.devices.len()
             + self.links.len()
+            + self.hvac.len()
     }
 
     fn points(&self) -> Vec<[f64; 2]> {
@@ -120,6 +126,7 @@ impl Extract {
             .flat_map(|w| [w.start, w.end])
             .chain(self.objects.iter().map(|o| o.point))
             .chain(self.devices.iter().map(|d| d.point))
+            .chain(self.hvac.iter().map(|e| e.point))
             .collect()
     }
 
@@ -130,6 +137,7 @@ impl Extract {
             ("niche", self.walls.iter().map(|w| w.niches.len()).sum()),
             ("object", self.objects.len()),
             ("device", self.devices.len()),
+            ("hvac", self.hvac.len()),
         ]
         .into_iter()
         .filter(|(_, n)| *n > 0)
@@ -176,6 +184,7 @@ fn level_of(p: &Project, ids: &[ProjectId], field: &str, cmd: &str) -> Result<us
             l.walls.iter().any(|w| w.id == *id)
                 || l.objects.iter().any(|o| o.id == *id)
                 || l.electrical_devices.iter().any(|d| d.id == *id)
+                || l.hvac.iter().any(|e| e.id == *id)
         });
         let li = match found {
             Some(li) => li,
@@ -283,6 +292,13 @@ pub fn extract(
             .filter(|(id, _)| all.contains(id))
             .map(|(a, b)| (*a, b.clone()))
             .collect(),
+        textures: p
+            .finishes
+            .textures
+            .iter()
+            .filter(|(id, _)| all.contains(id))
+            .map(|(a, b)| (*a, b.clone()))
+            .collect(),
         ..Finishes::default()
     };
     // Références.
@@ -320,6 +336,12 @@ pub fn extract(
         walls,
         objects,
         devices,
+        hvac: level
+            .hvac
+            .iter()
+            .filter(|e| set.contains(&e.id))
+            .cloned()
+            .collect(),
         links,
         object_layers,
         finishes,
@@ -462,7 +484,7 @@ fn place(
         walls.push(c);
     }
     // Accroche au mur d'un élément copié : au mur copié, ou libre (REQ-10, REQ-11).
-    let anchor = |a: &plancraft_model::ElecAnchor| {
+    let anchor = |map: &BTreeMap<ProjectId, ProjectId>, a: &plancraft_model::ElecAnchor| {
         map.get(&a.wall_id).map(|id| plancraft_model::ElecAnchor {
             wall_id: *id,
             offset: t.along(lengths[&a.wall_id], a.offset),
@@ -475,7 +497,7 @@ fn place(
         c.id = next();
         c.point = t.point(o.point);
         c.rotation_deg = t.rotation_deg(o.rotation_deg);
-        c.wall = o.wall.as_ref().and_then(anchor);
+        c.wall = o.wall.as_ref().and_then(|a| anchor(&map, a));
         if o.wall.is_some() && c.wall.is_none() {
             out.detached.push(c.id);
         }
@@ -488,7 +510,7 @@ fn place(
         c.id = next();
         c.point = t.point(d.point);
         c.rotation_deg = t.rotation_deg(d.rotation_deg);
-        c.wall = d.wall.as_ref().and_then(anchor);
+        c.wall = d.wall.as_ref().and_then(|a| anchor(&map, a));
         if d.wall.is_some() && c.wall.is_none() {
             out.detached.push(c.id);
         }
@@ -510,6 +532,20 @@ fn place(
             target_id: map[&l.target_id],
         })
         .collect();
+    // Identifiants tirés après ceux des liaisons.
+    let mut hvac = Vec::new();
+    for e in &ex.hvac {
+        let mut c = e.clone();
+        c.id = next();
+        crate::hvac::transform(&mut c, t);
+        c.wall = e.wall.as_ref().and_then(|a| anchor(&map, a));
+        if e.wall.is_some() && c.wall.is_none() {
+            out.detached.push(c.id);
+        }
+        out.created.push(c.id);
+        map.insert(e.id, c.id);
+        hvac.push(c);
+    }
     for (old, layer) in &ex.object_layers {
         if let Some(new) = map.get(old) {
             p.object_layers.insert(*new, *layer);
@@ -525,6 +561,11 @@ fn place(
             p.finishes.faces.insert(*new, m.clone());
         }
     }
+    for (old, t) in &ex.finishes.textures {
+        if let Some(new) = map.get(old) {
+            p.finishes.textures.insert(*new, t.clone());
+        }
+    }
     p.electrical_links.extend(links);
     let level = &mut p.levels[li];
     level.walls.extend(walls);
@@ -532,6 +573,7 @@ fn place(
     level
         .electrical_devices
         .extend(devices.into_iter().map(|(_, c)| c));
+    level.hvac.extend(hvac);
 }
 
 /// Identifiants d'une pose : ceux notés dans l'historique au rejeu, sinon de nouveaux.
@@ -572,6 +614,9 @@ pub struct RestoreInput {
     /// Présents seulement pour l'annulation de `edit.move` et `edit.rotate` (S24.17).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub appliances: Option<Vec<Appliance>>,
+    /// Plans de travail : leurs découpes suivent un meuble déplacé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worktops: Option<Vec<Worktop>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stairs: Option<Vec<Stair>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -580,6 +625,8 @@ pub struct RestoreInput {
     pub slab_openings: Option<Vec<SlabOpening>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pipes: Option<Vec<Pipe>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hvac: Option<Vec<HvacEquipment>>,
 }
 
 pub(crate) fn snapshot(doc: &str, p: &Project, li: usize) -> RestoreInput {
@@ -600,11 +647,23 @@ pub(crate) fn snapshot(doc: &str, p: &Project, li: usize) -> RestoreInput {
         materials: p.materials.clone(),
         layers: p.layers.clone(),
         appliances: None,
+        worktops: None,
         stairs: None,
         slabs: None,
         slab_openings: None,
         pipes: None,
+        hvac: (!l.hvac.is_empty()).then(|| l.hvac.clone()),
     }
+}
+
+/// Annulation d'une pose de `ex` : des équipements posés sur un niveau qui n'en avait pas doivent
+/// en repartir.
+fn before_place(doc: &str, p: &Project, li: usize, ex: &Extract) -> RestoreInput {
+    let mut back = snapshot(doc, p, li);
+    if !ex.hvac.is_empty() {
+        back.hvac = Some(p.levels[li].hvac.clone());
+    }
+    back
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -638,10 +697,12 @@ impl Mutation<Workspace> for EditRestore {
             back.map(|b| std::mem::replace(now, b))
         }
         back.appliances = swap(&mut l.appliances, input.appliances);
+        back.worktops = swap(&mut l.worktops, input.worktops);
         back.stairs = swap(&mut l.stairs, input.stairs);
         back.slabs = swap(&mut l.slabs, input.slabs);
         back.slab_openings = swap(&mut l.slab_openings, input.slab_openings);
         back.pipes = swap(&mut l.pipes, input.pipes);
+        back.hvac = swap(&mut l.hvac, input.hvac);
         l.walls = input.walls;
         l.rooms = input.rooms;
         l.room_counter = input.room_counter;
@@ -810,7 +871,7 @@ fn paste_into(
         return Err(invalid(cmd, "/level_id"));
     }
     let li = target_level(p, level_id, ex.level_id)?;
-    let inverse = Inverse::new(EditRestore::NAME, snapshot(doc, p, li));
+    let inverse = Inverse::new(EditRestore::NAME, before_place(doc, p, li, ex));
     let mut out = Placed::default();
     let mut it = ids.clone().into_iter();
     let t = Transform::translation(offset);
@@ -1055,6 +1116,17 @@ pub(crate) fn transform_in_place(
             fix(a);
         }
     }
+    // Désordres rattachés (S24.19) : la direction de prise de vue tourne avec le mur.
+    for d in p.defects.iter_mut() {
+        let Some(a) = d.wall.as_mut().filter(|a| lengths.contains_key(&a.wall_id)) else {
+            continue;
+        };
+        fix(a);
+        d.view_dir_deg = d.view_dir_deg.map(|v| {
+            // `rotation_deg` prend le devant (-sin r, cos r), à 90° de la direction.
+            (t.rotation_deg(v - 90.0) + 90.0).rem_euclid(360.0)
+        });
+    }
     let facings: BTreeMap<ProjectId, f64> = level
         .electrical_devices
         .iter()
@@ -1070,6 +1142,24 @@ pub(crate) fn transform_in_place(
         if let Some(a) = d.wall.as_mut() {
             fix(a);
         }
+    }
+    for e in level.hvac.iter_mut() {
+        if let Some(a) = e.wall.as_mut() {
+            fix(a);
+        }
+    }
+    for e in level.hvac.iter_mut().filter(|e| ids.contains(&e.id)) {
+        changed.push(e.id);
+        if e.wall
+            .as_ref()
+            .is_some_and(|a| lengths.contains_key(&a.wall_id))
+        {
+            continue; // suit son mur
+        }
+        if e.wall.take().is_some() {
+            detached.push(e.id);
+        }
+        crate::hvac::transform(e, t);
     }
     for o in level.objects.iter_mut().filter(|o| ids.contains(&o.id)) {
         changed.push(o.id);
@@ -1132,7 +1222,7 @@ impl Mutation<Workspace> for EditMirror {
             .iter()
             .position(|l| l.id == ex.level_id)
             .expect("niveau de l'extrait");
-        let inverse = Inverse::new(EditRestore::NAME, snapshot(&input.doc, p, li));
+        let mut back = before_place(&input.doc, p, li, &ex);
         let output = if input.copy {
             let mut out = Placed::default();
             let mut it = ids.clone().into_iter();
@@ -1146,7 +1236,16 @@ impl Mutation<Workspace> for EditMirror {
             }
         } else {
             let set: BTreeSet<ProjectId> = input.ids.iter().copied().collect();
+            let l = &p.levels[li];
+            let fitted = !l.appliances.is_empty() || !l.worktops.is_empty();
+            if fitted {
+                back.appliances = Some(l.appliances.clone());
+                back.worktops = Some(l.worktops.clone());
+            }
             let (changed, detached) = transform_in_place(p, li, &set, &t);
+            if fitted {
+                crate::lining_pose::mirror_cabinets(&mut p.levels[li], &p.wall_types, &set);
+            }
             MirrorOutput {
                 created: Vec::new(),
                 changed,
@@ -1154,7 +1253,10 @@ impl Mutation<Workspace> for EditMirror {
                 new_ids: Vec::new(),
             }
         };
-        Ok(Done { output, inverse })
+        Ok(Done {
+            output,
+            inverse: Inverse::new(EditRestore::NAME, back),
+        })
     }
 
     fn recorded_input(&self, input: &Value, output: &MirrorOutput) -> Value {
@@ -1269,7 +1371,7 @@ impl Mutation<Workspace> for EditArray {
             .iter()
             .position(|l| l.id == ex.level_id)
             .expect("niveau de l'extrait");
-        let inverse = Inverse::new(EditRestore::NAME, snapshot(&input.doc, p, li));
+        let inverse = Inverse::new(EditRestore::NAME, before_place(&input.doc, p, li, &ex));
         let mut out = Placed::default();
         let mut it = ids.clone().into_iter();
         let mut transforms = Vec::new();

@@ -47,7 +47,51 @@ export function viewKey(e) {
   return NAMED.has(e.key) || [...e.key].length === 1 ? e.key : null;
 }
 
-/** Touches qu'un bouton ou une liste au focus garde pour lui. */
-export function keptByControl(e) {
-  return e.key === "Enter" || e.key === " " || /^Arrow/.test(e.key);
+/** Éléments qui cherchent dans leur contenu la lettre tapée. */
+const TYPE_AHEAD = '[role="listbox"], [role="menu"], [role="menubar"], [role="tree"], [role="combobox"]';
+
+/** Touches que l'élément au focus garde pour lui : une liste garde aussi les lettres. */
+export function keptByControl(e, focused = null) {
+  if (e.key === "Enter" || e.key === " " || /^Arrow/.test(e.key)) return true;
+  return [...e.key].length === 1 && !!focused?.closest?.(TYPE_AHEAD);
 }
+
+/** Clavier Apple : Cmd remplace Ctrl. */
+const isMac = () => /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? "");
+
+/**
+ * Raccourci tapé, écrit comme dans les réglages (S25.3) : `M`, `F2`, `CmdOrCtrl+Shift+S` ; `null`
+ * pour une touche de modification seule ou avec Alt, qui compose des signes sur certains claviers.
+ */
+export function shortcutOf(e) {
+  if (e.altKey || !e.key || ["Control", "Shift", "Alt", "AltGraph", "Meta", "CapsLock", "Dead"].includes(e.key)) return null;
+  const mod = e.ctrlKey || e.metaKey;
+  const single = [...e.key].length === 1;
+  const letter = single && /\p{L}/u.test(e.key);
+  // Maj sert à produire un chiffre ou un signe sur certains claviers, et ne change pas une lettre.
+  const shift = e.shiftKey && (single ? mod && letter : true);
+  return `${mod ? "CmdOrCtrl+" : ""}${shift ? "Shift+" : ""}${letter ? e.key.toUpperCase() : e.key === " " ? "Space" : e.key}`;
+}
+
+/** Un raccourci à plusieurs touches ou une touche de fonction libre : seul un outil peut l'avoir pris.
+ *  Les mêmes que `combo_key` au bureau, admis par `keymap.set` (`tool_shortcuts.json`). */
+export function isCombo(shortcut) {
+  return !!shortcut && (/^CmdOrCtrl\+(Shift\+)?[A-Z]$/.test(shortcut) || /^(CmdOrCtrl\+)?(Shift\+)?F(2|3|4|5|7|8|11|12)$/.test(shortcut));
+}
+
+const KEY_NAMES = { Shift: "keymap-key-shift", Delete: "keymap-key-delete", Escape: "keymap-key-escape" };
+
+/** Raccourci pour l'utilisateur : Cmd sur un clavier Apple, Ctrl ailleurs, noms traduits. */
+export function shortcutLabel(shortcut, t = (k) => k, mac = isMac()) {
+  return shortcut
+    .split("+")
+    .map((k) => (k === "CmdOrCtrl" ? (mac ? "Cmd" : "Ctrl") : KEY_NAMES[k] ? t(KEY_NAMES[k]) : k))
+    .join("+");
+}
+
+/** Texte d'une commande, où un raccourci garde son écriture (`CmdOrCtrl+Shift+S`), pour l'utilisateur. */
+export const shortcutText = (text, t, mac = isMac()) =>
+  ["CmdOrCtrl", "Shift"].reduce((s, k) => s.replaceAll(`${k}+`, `${shortcutLabel(k, t, mac)}+`), text);
+
+/** Clavier de l'aide-mémoire. */
+export const platform = () => (isMac() ? "mac" : "other");

@@ -140,10 +140,20 @@ impl Mesh {
     }
 }
 
-/// Découpe une ligne brisée en tirets `on` / `off` (mm du projet).
+/// Nombre de motifs (tirets, hachures) d'un tracé au-delà duquel il n'est plus détaillé : une
+/// ligne démesurée épuiserait la mémoire. À l'échelle 1:50, plus d'un kilomètre.
+pub(crate) const MAX_PATTERNS: f64 = 20_000.0;
+
+/// Découpe une ligne brisée en tirets `on` / `off` (mm du projet). Trait plein pour une ligne
+/// démesurée ([`MAX_PATTERNS`]).
 pub fn dashes(points: &[Point], on: f64, off: f64) -> Vec<Vec<Point>> {
     let mut out = Vec::new();
-    if on <= 0.0 || points.len() < 2 {
+    let length: f64 = points
+        .windows(2)
+        .map(|w| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]))
+        .sum();
+    let patterns = length / (on + off.max(0.0));
+    if on <= 0.0 || points.len() < 2 || !patterns.is_finite() || patterns > MAX_PATTERNS {
         return vec![points.to_vec()];
     }
     let mut drawing = true;
@@ -196,6 +206,26 @@ pub fn light(c: [u8; 4]) -> bool {
 pub fn tint(c: [u8; 4]) -> [u8; 4] {
     let l = |v: u8| (255.0 - (255.0 - f64::from(v)) * 0.3).round() as u8;
     [l(c[0]), l(c[1]), l(c[2]), 255]
+}
+
+/// Catégorie d'un parement de façade, suivie de sa couleur (`cladding@material-a8553a`).
+pub const CLADDING: &str = "cladding";
+const CLADDING_COLOR: &str = "material-";
+
+/// Catégorie d'un parement de couleur `#rrggbb`.
+pub fn cladding_category(color: &str) -> String {
+    format!(
+        "{CLADDING}@{CLADDING_COLOR}{}",
+        color.trim_start_matches('#')
+    )
+}
+
+/// Couleur d'un parement, éclaircie d'un tiers pour laisser lire les traits.
+pub fn cladding_fill(category: &str) -> Option<[u8; 4]> {
+    let hex = category.split_once('@')?.1.strip_prefix(CLADDING_COLOR)?;
+    let c = plancraft_commands::phase::parse_color(&format!("#{hex}"))?;
+    let l = |v: u8| (255.0 - (255.0 - f64::from(v)) * 0.65).round() as u8;
+    Some([l(c[0]), l(c[1]), l(c[2]), 255])
 }
 
 /// Surface de dessin : le même code de dessin des éléments ([`paint_item`]) sert l'écran (pavage
@@ -298,6 +328,9 @@ pub fn paint_item(
         if l.hatch == PhaseHatch::Solid {
             cat.fill = cat.fill.map(|_| tint(l.color));
         }
+    }
+    if let Some(c) = cladding_fill(&item.category) {
+        cat.fill = cat.fill.map(|_| c);
     }
     if let Shape::Polygon(poly) = &item.shape {
         if let Some(fill) = cat.fill {

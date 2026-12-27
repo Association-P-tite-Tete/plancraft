@@ -6,7 +6,94 @@ use crate::Project;
 
 /// Version courante du schéma de `project.json`. Tout champ ajouté l'incrémente, avec une
 /// migration testée dans [`MIGRATIONS`] (INV-9).
-pub const SCHEMA_VERSION: u32 = 65;
+pub const SCHEMA_VERSION: u32 = 81;
+
+/// Version 80 → 81 (#514) : pièce d'où une élévation intérieure regarde son mur (`room_id`),
+/// facultative ; un fichier v80 n'a rien à réécrire.
+pub fn v80_to_v81(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 79 → 80 (S15.13, S15.14) : terrasse creusée d'une lucarne rentrante, verrière à travées et fenêtre balcon ; un fichier v79 n'a rien à réécrire.
+pub fn v79_to_v80(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 78 → 79 (S15.11, S15.12) : formes de lucarne normande, trapèze, à fronton, bombée, œil-de-bœuf et outeau, débord devant la façade, fronton et flèche ; un fichier v78 n'a rien à réécrire.
+pub fn v78_to_v79(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 77 → 78 (S15.9) : groupe de fenêtres de toit (`grid`), facultatif ; un fichier v77 n'a rien à réécrire.
+pub fn v77_to_v78(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 76 → 77 (S19.2) : passages de transit d'air des portes (`ventilation`), champ
+/// facultatif ; un fichier v76 n'a rien à réécrire.
+pub fn v76_to_v77(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 75 → 76 (S15.8) : ouverture d'une fenêtre de toit (`operation`, `open_deg`),
+/// champs facultatifs ; un fichier v75 n'a rien à réécrire.
+pub fn v75_to_v76(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 74 → 75 (S19.3) : données thermiques (`thermal`), champ facultatif ; un fichier v74
+/// n'a rien à réécrire.
+pub fn v74_to_v75(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 73 → 74 (S15.6) : pose (`placement`) et baie (`opening_id`) d'une lucarne, champs
+/// facultatifs ; un fichier v73 n'a rien à réécrire.
+pub fn v73_to_v74(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 72 → 73 (S19.1) : équipements de chauffage et de ventilation (`levels[].hvac`),
+/// champ facultatif ; un fichier v72 n'a rien à réécrire.
+pub fn v72_to_v73(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 71 → 72 (S15.7) : lucarne capucine (`kind: "hip"`), valeur de plus ; un fichier v71
+/// n'a rien à réécrire.
+pub fn v71_to_v72(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 70 → 71 (S06.9) : placement des textures par face (`finishes.textures`), champ
+/// facultatif ; un fichier v70 n'a rien à réécrire.
+pub fn v70_to_v71(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 69 → 70 (S24.19) : désordres rattachés à un mur (`wall`, `wall_gap`), champs
+/// facultatifs ; un désordre d'un fichier v69 reste libre et garde sa position.
+pub fn v69_to_v70(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 68 → 69 (S05.8) : pondération des surfaces (`weighting`), champ facultatif ; un
+/// fichier v68 n'a rien à réécrire.
+pub fn v68_to_v69(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 66 → 67 (S03.8) : garde-corps des niveaux (`railings`) ; champ facultatif, rien à
+/// réécrire.
+pub fn v66_to_v67(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 65 → 66 (S03.10) : murs qui suivent une toiture (`roof_attachments` des niveaux) ;
+/// champ facultatif, rien à réécrire.
+pub fn v65_to_v66(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
 
 /// Version 63 → 64 (S03.7) : forme des murs anciens (`Wall.shape` : épaisseur variable, faux
 /// aplombs), champ facultatif ; un fichier v63 n'a rien à réécrire.
@@ -97,6 +184,12 @@ pub fn v53_to_v54(value: Value) -> Result<Value, FormatError> {
 /// Version 64 → 65 (S06.8) : position géographique (`site.location`) et instant
 /// d'ensoleillement (`site.sun`) ; champs facultatifs, rien à réécrire.
 pub fn v64_to_v65(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 67 → 68 (S08.7) : réseaux dessinés sur une vue posée (`sheets.viewports.networks`) ;
+/// champ facultatif, rien à réécrire.
+pub fn v67_to_v68(value: Value) -> Result<Value, FormatError> {
     Ok(value)
 }
 
@@ -446,7 +539,9 @@ pub const MIGRATIONS: &[Migration] = &[
     v34_to_v35, v35_to_v36, v36_to_v37, v37_to_v38, v38_to_v39, v39_to_v40, v40_to_v41, v41_to_v42,
     v42_to_v43, v43_to_v44, v44_to_v45, v45_to_v46, v46_to_v47, v47_to_v48, v48_to_v49, v49_to_v50,
     v50_to_v51, v51_to_v52, v52_to_v53, v53_to_v54, v54_to_v55, v55_to_v56, v56_to_v57, v57_to_v58,
-    v58_to_v59, v59_to_v60, v60_to_v61, v61_to_v62, v62_to_v63, v63_to_v64, v64_to_v65,
+    v58_to_v59, v59_to_v60, v60_to_v61, v61_to_v62, v62_to_v63, v63_to_v64, v64_to_v65, v65_to_v66,
+    v66_to_v67, v67_to_v68, v68_to_v69, v69_to_v70, v70_to_v71, v71_to_v72, v72_to_v73, v73_to_v74,
+    v74_to_v75, v75_to_v76, v76_to_v77, v77_to_v78, v78_to_v79, v79_to_v80, v80_to_v81,
 ];
 
 /// Version 1 → 2 (S01.4) : chaque niveau reçoit un type et une épaisseur de plancher, et

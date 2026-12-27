@@ -13,7 +13,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use plancraft_geom::transform::{round, Transform};
-use plancraft_model::{ElecAnchor, Level, Project, ProjectId, SlabBasis, Wall};
+use plancraft_model::{ElecAnchor, Level, Project, ProjectId, RoomState, SlabBasis, Wall};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -43,6 +43,8 @@ enum Kind {
     Object,
     Device,
     Appliance,
+    /// Équipement de chauffage ou de ventilation (S19.1).
+    Hvac,
     Worktop,
     Cabinet,
     Stair,
@@ -51,6 +53,9 @@ enum Kind {
     },
     SlabOpening,
     Pipe,
+    /// Avant la toiture qui les porte.
+    Dormer,
+    RoofWindow,
     Roof,
     Room,
     /// En dernier : `edit.delete` retire les murs après ce qu'ils portent.
@@ -103,6 +108,7 @@ fn find(p: &Project, id: ProjectId) -> Option<Found> {
                 Kind::Device,
             ),
             (l.appliances.iter().any(|x| x.id == id), Kind::Appliance),
+            (l.hvac.iter().any(|x| x.id == id), Kind::Hvac),
             (l.worktops.iter().any(|x| x.id == id), Kind::Worktop),
             (l.cabinets.iter().any(|x| x.id == id), Kind::Cabinet),
             (l.stairs.iter().any(|x| x.id == id), Kind::Stair),
@@ -111,6 +117,14 @@ fn find(p: &Project, id: ProjectId) -> Option<Found> {
                 Kind::SlabOpening,
             ),
             (l.pipes.iter().any(|x| x.id == id), Kind::Pipe),
+            (
+                l.roofs.iter().any(|r| r.dormers.iter().any(|x| x.id == id)),
+                Kind::Dormer,
+            ),
+            (
+                l.roofs.iter().any(|r| r.windows.iter().any(|x| x.id == id)),
+                Kind::RoofWindow,
+            ),
             (l.roofs.iter().any(|x| x.id == id), Kind::Roof),
             (l.rooms.iter().any(|x| x.id == id), Kind::Room),
         ]
@@ -127,6 +141,7 @@ fn moves_with(p: &Project, id: ProjectId, f: Found, set: &BTreeSet<ProjectId>) -
         | Kind::Niche
         | Kind::Object
         | Kind::Device
+        | Kind::Hvac
         | Kind::Cabinet
         | Kind::Stair
         | Kind::SlabOpening
@@ -146,7 +161,7 @@ fn moves_with(p: &Project, id: ProjectId, f: Found, set: &BTreeSet<ProjectId>) -
                     })
             })
         }
-        Kind::Worktop | Kind::Roof | Kind::Room => false,
+        Kind::Worktop | Kind::Dormer | Kind::RoofWindow | Kind::Roof | Kind::Room => false,
     }
 }
 
@@ -180,15 +195,17 @@ pub fn rotatable(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
 }
 
 /// Éléments de `ids` que `edit.copy`, `edit.duplicate`, `edit.mirror` et `edit.array` acceptent
-/// ensemble : murs et leurs parties, objets, appareils.
+/// ensemble : murs et leurs parties, objets, appareils, équipements de chauffage.
 pub fn copyable(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
     let set: BTreeSet<ProjectId> = ids.iter().copied().collect();
     movable(p, ids)
         .into_iter()
         .filter(|id| {
             find(p, *id).is_some_and(|f| {
-                matches!(f.kind, Kind::Wall | Kind::Object | Kind::Device)
-                    || f.host.is_some_and(|w| set.contains(&w))
+                matches!(
+                    f.kind,
+                    Kind::Wall | Kind::Object | Kind::Device | Kind::Hvac
+                ) || f.host.is_some_and(|w| set.contains(&w))
             })
         })
         .collect()
@@ -217,11 +234,19 @@ pub fn selectable(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
     movable(p, &open)
 }
 
-/// Éléments de `ids` que `edit.delete` accepte : tous sauf les pièces.
+/// Vrai pour une pièce encore fermée par ses murs : elle se redétecterait aussitôt supprimée.
+fn is_closed_room(p: &Project, id: ProjectId) -> bool {
+    p.levels
+        .iter()
+        .flat_map(|l| &l.rooms)
+        .any(|r| r.id == id && r.state == RoomState::Closed)
+}
+
+/// Éléments de `ids` que `edit.delete` accepte : tous sauf les pièces fermées.
 pub fn deletable(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
     ids.iter()
         .copied()
-        .filter(|id| find(p, *id).is_some_and(|f| f.kind != Kind::Room))
+        .filter(|id| find(p, *id).is_some() && !is_closed_room(p, *id))
         .collect()
 }
 
@@ -278,10 +303,12 @@ fn full_snapshot(doc: &str, p: &Project, li: usize) -> RestoreInput {
     let l = &p.levels[li];
     RestoreInput {
         appliances: Some(l.appliances.clone()),
+        worktops: Some(l.worktops.clone()),
         stairs: Some(l.stairs.clone()),
         slabs: Some(l.slabs.clone()),
         slab_openings: Some(l.slab_openings.clone()),
         pipes: Some(l.pipes.clone()),
+        hvac: Some(l.hvac.clone()),
         ..snapshot(doc, p, li)
     }
 }
@@ -296,6 +323,8 @@ fn slide_openings(
     cmd: &str,
 ) -> Result<(), CommandError> {
     let types = p.wall_types.clone();
+    let rises = plancraft_geom::roof::level_rises(p, &p.levels[li]);
+    let elevation = p.levels[li].elevation;
     for w in p.levels[li].walls.iter_mut() {
         let len = w.length();
         if len < 1e-6 {
@@ -324,7 +353,8 @@ fn slide_openings(
         }
         for (k, o) in w.openings.iter().enumerate() {
             if alone.contains(&o.id) {
-                crate::opening::check(cmd, w, o, Some(k)).map_err(|e| e.at("/vector"))?;
+                let height = crate::wall_roof::height_over(elevation, w, &rises, o.span());
+                crate::opening::check(cmd, w, o, Some(k), height).map_err(|e| e.at("/vector"))?;
             }
         }
         for n in &w.niches {
@@ -374,7 +404,8 @@ fn apply(
                     .iter()
                     .map(|d| (d.id, &d.wall, d.rotation_deg)),
             )
-            .chain(l.cabinets.iter().map(|c| (c.id, &c.wall, c.rotation_deg)));
+            .chain(l.cabinets.iter().map(|c| (c.id, &c.wall, c.rotation_deg)))
+            .chain(l.hvac.iter().map(|e| (e.id, &e.wall, e.rotation_deg)));
         for (id, wall, rotation) in anchored.filter(|(id, ..)| set.contains(id)) {
             let Some(a) = wall.as_ref().filter(|a| !set.contains(&a.wall_id)) else {
                 continue;
@@ -396,7 +427,22 @@ fn apply(
             ((deg + angle_deg) * 1000.0).round().rem_euclid(360_000.0) / 1000.0
         }
     };
+    let types = p.wall_types.clone();
     let l = &mut p.levels[li];
+    let cabinets = l.cabinets.clone();
+    // Un appareil porté par un meuble qui bouge le suit, comme sa découpe, avec ce meuble : ici
+    // (`carry`) ou après la commande si le meuble suit son mur. Les autres bougent seuls.
+    let own: BTreeSet<ProjectId> = l
+        .appliances
+        .iter()
+        .filter(|a| set.contains(&a.id))
+        .filter(|a| {
+            crate::lining_pose::host(a, &cabinets, &l.worktops).is_none_or(|c| {
+                !set.contains(&c.id) && c.wall.as_ref().is_none_or(|w| !set.contains(&w.wall_id))
+            })
+        })
+        .map(|a| a.id)
+        .collect();
     for c in l.cabinets.iter_mut().filter(|c| set.contains(&c.id)) {
         if c.wall.as_ref().is_some_and(|a| set.contains(&a.wall_id)) {
             continue; // suit son mur
@@ -407,7 +453,7 @@ fn apply(
         c.point = t.point(c.point);
         c.rotation_deg = turn(c.rotation_deg);
     }
-    for a in l.appliances.iter_mut().filter(|a| set.contains(&a.id)) {
+    for a in l.appliances.iter_mut().filter(|a| own.contains(&a.id)) {
         a.point = t.point(a.point);
         a.rotation_deg = turn(a.rotation_deg);
     }
@@ -447,6 +493,15 @@ fn apply(
             (c.wall, c.rotation_deg) = (Some(a.clone()), *r);
         }
     }
+    crate::lining_pose::carry(l, &cabinets);
+    for e in l.hvac.iter_mut() {
+        if let Some((a, r)) = kept.get(&e.id) {
+            (e.wall, e.rotation_deg) = (Some(a.clone()), *r);
+        }
+    }
+    // Ce qui est accroché à un mur déplacé le suit après la commande (`follow_walls`).
+    let slid: BTreeSet<ProjectId> = kept.keys().copied().collect();
+    crate::hvac::settle(l, &types, Some(&slid));
     detached.retain(|id| !kept.contains_key(id));
     Ok(detached)
 }
@@ -480,8 +535,8 @@ pub struct MoveInput {
     pub ids: Vec<ProjectId>,
     /// Déplacement en plan, en mm. Une baie choisie sans son mur glisse le long du mur.
     pub vector: [f64; 2],
-    /// Niveau d'arrivée, si les éléments changent de niveau : murs, objets et appareils
-    /// seulement.
+    /// Niveau d'arrivée, si les éléments changent de niveau : murs, objets, appareils et
+    /// équipements de chauffage et de ventilation seulement.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level_id: Option<ProjectId>,
 }
@@ -525,10 +580,18 @@ fn change_level(p: &mut Project, from: usize, to: usize, set: &BTreeSet<ProjectI
     let walls = take(&mut l.walls, |w| set.contains(&w.id));
     let objects = take(&mut l.objects, |o| follows(&o.id, &o.wall));
     let devices = take(&mut l.electrical_devices, |d| follows(&d.id, &d.wall));
+    let hvac = take(&mut l.hvac, |e| follows(&e.id, &e.wall));
     let l = &mut p.levels[to];
     l.walls.extend(walls);
     l.objects.extend(objects);
     l.electrical_devices.extend(devices);
+    l.hvac.extend(hvac);
+    let id = l.id;
+    for d in p.defects.iter_mut() {
+        if d.wall.as_ref().is_some_and(|a| set.contains(&a.wall_id)) {
+            d.level_id = id;
+        }
+    }
 }
 
 impl Mutation<Workspace> for EditMove {
@@ -557,8 +620,10 @@ impl Mutation<Workspace> for EditMove {
             detached = apply(p, li, &items, &motion, Self::NAME)?;
         } else {
             let portable = |f: &Found| {
-                matches!(f.kind, Kind::Wall | Kind::Object | Kind::Device)
-                    || f.host.is_some_and(|w| set.contains(&w))
+                matches!(
+                    f.kind,
+                    Kind::Wall | Kind::Object | Kind::Device | Kind::Hvac
+                ) || f.host.is_some_and(|w| set.contains(&w))
             };
             if !items.iter().all(|(_, f)| portable(f)) {
                 return Err(invalid(Self::NAME, "/level_id"));
@@ -580,7 +645,8 @@ impl Mutation<Workspace> for EditMove {
                 .objects
                 .iter_mut()
                 .map(|o| (o.id, &mut o.wall))
-                .chain(l.electrical_devices.iter_mut().map(|d| (d.id, &mut d.wall)));
+                .chain(l.electrical_devices.iter_mut().map(|d| (d.id, &mut d.wall)))
+                .chain(l.hvac.iter_mut().map(|e| (e.id, &mut e.wall)));
             for (id, wall) in anchors.filter(|(id, _)| set.contains(id)) {
                 if wall.as_ref().is_some_and(|a| !set.contains(&a.wall_id)) {
                     *wall = None;
@@ -682,7 +748,8 @@ impl Mutation<Workspace> for EditRotate {
 #[serde(deny_unknown_fields)]
 pub struct DeleteInput {
     pub doc: String,
-    /// Éléments à supprimer, de tous les niveaux ; tous sauf les pièces, qui se redétectent.
+    /// Éléments à supprimer, de tous les niveaux ; tous sauf les pièces encore fermées, qui se
+    /// redétectent.
     pub ids: Vec<ProjectId>,
 }
 
@@ -715,12 +782,10 @@ impl Mutation<Workspace> for EditDelete {
         input: DeleteInput,
         ws: &mut Workspace,
     ) -> Result<Done<DeleteOutput>, CommandError> {
-        let items = resolve(&ws.doc(&input.doc)?.project, &input.ids, Self::NAME)?;
-        for (id, f) in &items {
-            if f.kind == Kind::Room {
-                let i = input.ids.iter().position(|x| x == id).unwrap_or_default();
-                return Err(invalid(Self::NAME, &format!("/ids/{i}")));
-            }
+        let p = &ws.doc(&input.doc)?.project;
+        let items = resolve(p, &input.ids, Self::NAME)?;
+        if let Some(i) = input.ids.iter().position(|id| is_closed_room(p, *id)) {
+            return Err(invalid(Self::NAME, &format!("/ids/{i}")));
         }
         let set: BTreeSet<ProjectId> = items.iter().map(|(id, _)| *id).collect();
         // Une baie, une niche ou un doublage part avec son mur.
@@ -754,6 +819,81 @@ impl Mutation<Workspace> for EditDelete {
             inverse: in_sequence(input.doc, steps),
         })
     }
+}
+
+/// Retire une pièce ouverte, dont les murs ont disparu : son calepinage, son état chauffé, ses
+/// matériaux et son calque partent avec elle ; son plancher et ses faux plafonds gardent leur
+/// contour et deviennent libres.
+fn delete_room(doc: String, id: ProjectId, ws: &mut Workspace) -> Result<Inverse, CommandError> {
+    let mut steps = Vec::new();
+    let laid = |l: &Level| l.floor_layouts.iter().any(|f| f.room_id == id);
+    if ws.doc(&doc)?.project.levels.iter().any(laid) {
+        let i = crate::floor_layout::ClearInput {
+            doc: doc.clone(),
+            room_id: id,
+        };
+        steps.push(crate::floor_layout::LayoutClear.run(i, ws)?.inverse);
+    }
+    let p = &ws.doc(&doc)?.project;
+    if p.thermal.heated_rooms.contains_key(&id) {
+        steps.push(crate::thermal::restore(doc.clone(), p.thermal.clone()));
+    }
+    let f = &p.finishes;
+    if f.rooms.contains_key(&id) || f.faces.contains_key(&id) || f.textures.contains_key(&id) {
+        steps.push(crate::material::restore(ws, &doc)?);
+    }
+    if p.object_layers.contains_key(&id) {
+        steps.push(crate::layer::restore(ws, &doc)?);
+    }
+    let p = &mut ws.doc_mut(&doc)?.project;
+    p.thermal.heated_rooms.remove(&id);
+    p.finishes.rooms.remove(&id);
+    p.finishes.faces.remove(&id);
+    p.finishes.textures.remove(&id);
+    p.object_layers.remove(&id);
+    for l in &mut p.levels {
+        let Some(contour) = l.rooms.iter().find(|r| r.id == id).map(|r| &r.polygon) else {
+            continue;
+        };
+        for (k, c) in l.drop_ceilings.iter_mut().enumerate() {
+            if c.room_id != Some(id) {
+                continue;
+            }
+            steps.push(crate::dropceiling::restore_inverse(
+                &doc,
+                l.id,
+                k,
+                c.clone(),
+            ));
+            c.polygon = contour.clone();
+            c.room_id = None;
+        }
+        let own = SlabBasis::Room { room_id: id };
+        if l.slabs.iter().any(|s| s.basis == own) {
+            steps.push(Inverse::new(
+                crate::slab::SlabRestore::NAME,
+                crate::slab::RestoreInput {
+                    doc: doc.clone(),
+                    level_id: l.id,
+                    slabs: l.slabs.clone(),
+                },
+            ));
+            for s in l.slabs.iter_mut().filter(|s| s.basis == own) {
+                s.basis = SlabBasis::Free;
+            }
+        }
+        steps.push(Inverse::new(
+            crate::room::RoomRestore::NAME,
+            crate::room::RestoreInput {
+                doc: doc.clone(),
+                level_id: l.id,
+                rooms: l.rooms.clone(),
+                room_counter: l.room_counter,
+            },
+        ));
+        l.rooms.retain(|r| r.id != id);
+    }
+    Ok(in_sequence(doc, steps))
 }
 
 /// Supprime l'élément `id` par la commande de sa sorte ; rend son inverse.
@@ -798,6 +938,13 @@ fn delete_one(
             };
             crate::appliance::ApplianceDelete.run(i, ws)?.inverse
         }
+        Kind::Hvac => {
+            let i = crate::hvac::DeleteInput {
+                doc,
+                equipment_id: id,
+            };
+            crate::hvac::HvacDelete.run(i, ws)?.inverse
+        }
         Kind::Worktop => {
             let i = crate::worktop::DeleteInput {
                 doc,
@@ -831,10 +978,19 @@ fn delete_one(
             let i = crate::pipe::DeleteInput { doc, pipe_id: id };
             crate::pipe::PlumbPipeDelete.run(i, ws)?.inverse
         }
+        Kind::Dormer => {
+            let i = crate::roof::DormerDeleteInput { doc, dormer_id: id };
+            crate::roof::DormerDelete.run(i, ws)?.inverse
+        }
+        Kind::RoofWindow => {
+            let i = crate::roof::WindowDeleteInput { doc, window_id: id };
+            crate::roof::RoofWindowDelete.run(i, ws)?.inverse
+        }
         Kind::Roof => {
             let i = crate::roof::DeleteInput { doc, roof_id: id };
             crate::roof::RoofDelete.run(i, ws)?.inverse
         }
-        Kind::Wall | Kind::Room => unreachable!("traités par edit.delete"),
+        Kind::Room => delete_room(doc, id, ws)?,
+        Kind::Wall => unreachable!("traité par edit.delete"),
     })
 }

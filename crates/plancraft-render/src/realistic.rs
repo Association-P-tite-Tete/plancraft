@@ -121,7 +121,8 @@ pub struct RealisticInput {
     /// Document visé.
     pub doc: String,
     /// Vue 3D d'où viennent la caméra (si `camera` est absent) et les niveaux montrés (si
-    /// `level_ids` est absent) ; `3d` par défaut.
+    /// `level_ids` est absent) ; sans `camera`, une toiture masquée dans cette vue le reste.
+    /// `3d` par défaut.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -199,7 +200,16 @@ fn pattern(id: &str, family: &str) -> Pattern {
             width: 0.14,
             length: 1.4,
         },
-        "carpet_grey" => Pattern::Fabric,
+        "carpet_grey" | "carpet_beige" => Pattern::Fabric,
+        "roof_flat_tile" => Pattern::Shingles {
+            width: 0.165,
+            height: 0.11,
+        },
+        "roof_slate" => Pattern::Shingles {
+            width: 0.22,
+            height: 0.11,
+        },
+        "slate_floor" => Pattern::Tiles { size: 0.4 },
         "resilient_flooring" => Pattern::None,
         "wall_tile_white" => Pattern::Tiles { size: 0.2 },
         "terracotta_tile" => Pattern::Tiles { size: 0.3 },
@@ -209,12 +219,15 @@ fn pattern(id: &str, family: &str) -> Pattern {
         "polished_concrete" => Pattern::Concrete,
         _ => match family {
             "tile" => Pattern::Tiles { size: 0.45 },
+            "render" => Pattern::Roughcast,
+            "brick" => Pattern::Brick,
             "wood" => Pattern::Wood,
-            "flooring" => Pattern::Planks {
+            "flooring" | "parquet" => Pattern::Planks {
                 width: 0.14,
                 length: 1.4,
             },
             "stone" => Pattern::Stone,
+            "roofing" => Pattern::RoofTiles,
             "masonry" | "concrete" => Pattern::Concrete,
             "plaster" | "paint" => Pattern::Plaster,
             _ => Pattern::None,
@@ -233,7 +246,8 @@ fn by_category(category: &str) -> (Pattern, f32, f32) {
         "ridge" => (Pattern::Roughcast, 0.85, 0.0),
         "sill" => (Pattern::Concrete, 0.8, 0.0),
         "frame" | "entrance" | "fascia" => (Pattern::None, 0.35, 0.0),
-        "guardrail" => (Pattern::None, 0.35, 0.8),
+        "guardrail" | "railing" => (Pattern::None, 0.35, 0.8),
+        "hvac" => (Pattern::None, 0.4, 0.0),
         "roof" => (Pattern::RoofTiles, 0.85, 0.0),
         "furniture" => (Pattern::None, 0.45, 0.0),
         _ => (Pattern::None, 0.8, 0.0),
@@ -297,13 +311,21 @@ impl Palette {
                 .map(|m| m.family.clone())
                 .or_else(|| plancraft_commands::walltype::material(id).map(|m| m.family.clone()))
         });
-        let i = self.add(l.key.clone(), |pal| {
-            let (mut motif, mut roughness, mut metallic) = by_category(part.category);
-            if let (Some(id), Some(f)) = (id, &family) {
-                // La couverture garde ses tuiles, quelle que soit sa couleur.
-                if part.category != "roof" {
-                    motif = pattern(id, f);
-                }
+        let (mut motif, mut roughness, mut metallic) = by_category(part.category);
+        if let (Some(id), Some(f)) = (id, &family) {
+            motif = match (part.category, f.as_str()) {
+                // Une couverture sans matériau de couverture garde ses tuiles, à sa couleur.
+                (_, "glass") => Pattern::None,
+                ("roof", "roofing" | "metal" | "stone" | "wood") => pattern(id, f),
+                ("roof", _) => motif,
+                // Calepinage : chaque lame ou carreau est déjà un morceau, sans joint à dessiner.
+                ("floor_layout", "tile" | "stone") => Pattern::Concrete,
+                ("floor_layout", "wood" | "flooring" | "parquet") => Pattern::Wood,
+                _ => pattern(id, f),
+            };
+        }
+        let i = self.add(format!("{}:{motif:?}", l.key), |pal| {
+            if let (Some(_), Some(f)) = (id, &family) {
                 roughness = l.material.roughness;
                 metallic = f32::from(u8::from(f == "metal")) * 0.9;
             }
@@ -319,7 +341,9 @@ impl Palette {
                 base: tint(part).unwrap_or_else(|| rgb(l.material.base_color)),
                 roughness,
                 metallic,
-                glass: part.category == "glass" || l.material.base_color[3] < 0.35,
+                glass: part.category == "glass"
+                    || family.as_deref() == Some("glass")
+                    || l.material.base_color[3] < 0.35,
                 pattern: if texture.is_some() {
                     Pattern::None
                 } else {
@@ -330,6 +354,12 @@ impl Palette {
             }
         });
         (i, scale)
+    }
+
+    /// Proportions (largeur / hauteur) de l'image d'une matière ; aucune sans image.
+    fn textures_of(&self, material: usize) -> Option<f32> {
+        let t = &self.textures[self.materials[material].texture?];
+        Some(t.width as f32 / t.height.max(1) as f32)
     }
 
     fn texture(&mut self, key: &str, bytes: &[u8]) -> Option<usize> {
@@ -346,6 +376,30 @@ impl Palette {
         });
         self.texture_keys.insert(key.to_owned(), t);
         t
+    }
+}
+
+/// Place le motif d'un morceau comme dans la vue 3D (S06.9) : décalage, rotation et taille
+/// réglés par la personne. `aspect` : proportions de l'image plaquée ; aucune pour une matière à
+/// motif calculé, dont les coordonnées sont alors en mètres.
+fn place_motif(part: &mut Part, scale_mm: Option<f64>, aspect: Option<f32>) {
+    let placed = part.uvs.len() == part.positions.len();
+    match (&part.texture, aspect) {
+        // Les coordonnées comptent les motifs, `v` vers le haut ; l'image se lit vers le bas.
+        (Some(_), Some(k)) if placed => {
+            for q in &mut part.uvs {
+                q[1] *= -k;
+            }
+        }
+        (Some(t), None) if placed => {
+            let side = (t.side_mm / 1000.0) as f32;
+            for q in &mut part.uvs {
+                *q = q.map(|x| x * side);
+            }
+        }
+        (None, Some(_)) if placed => {}
+        (_, Some(_)) => part.uvs = scale_mm.map_or_else(Vec::new, |mm| planar_uvs(part, mm)),
+        _ => part.uvs.clear(),
     }
 }
 
@@ -521,12 +575,17 @@ pub struct Options {
     pub lamps: bool,
     pub surroundings: bool,
     pub ground: bool,
+    /// Toitures, lucarnes et fenêtres de toit montrées.
+    pub roof: bool,
+    /// Position de l'œil, en mm ; absente : vue de dessus.
+    pub eye: Option<P3>,
 }
 
 /// Scène du moteur, et altitude au-dessus de tout, en mètres.
 pub fn scene(p: &Project, assets: &Assets, o: &Options) -> (Scene, f32) {
     let view = View3d {
         visible_levels: o.levels.clone(),
+        show_roof: o.roof,
         ..View3d::default()
     };
     let shown = || p.levels.iter().filter(|l| view.shows(l.id));
@@ -559,6 +618,7 @@ pub fn scene(p: &Project, assets: &Assets, o: &Options) -> (Scene, f32) {
         roughness: 1.0,
         ..Material::default()
     });
+    let covers: Vec<Cover> = parts.iter().filter_map(Cover::of).collect();
     let mut lamps = Vec::new();
     let mut high = 0.0f64;
     for (i, part) in parts.iter_mut().enumerate() {
@@ -585,9 +645,7 @@ pub fn scene(p: &Project, assets: &Assets, o: &Options) -> (Scene, f32) {
             }
         }
         let (mut material, scale) = pal.of(p, assets, part);
-        if let Some(mm) = scale.filter(|_| pal.materials[material].texture.is_some()) {
-            part.uvs = planar_uvs(part, mm);
-        }
+        place_motif(part, scale, pal.textures_of(material));
         if let Some(z) = z_cut {
             let segments = cut(part, z);
             // Une vitre et une pellicule de finition n'ont pas d'épaisseur à boucher.
@@ -637,6 +695,9 @@ pub fn scene(p: &Project, assets: &Assets, o: &Options) -> (Scene, f32) {
                 positions: part.positions.iter().map(|q| metres(*q)).collect(),
                 triangles: part.triangles.clone(),
                 uvs: part.uvs.clone(),
+                one_sided: part.category == "ceiling" && see_through(part, &covers, o.eye),
+                // Un plafond plus haut que la toiture de sa pièce ne lui fait pas d'ombre.
+                shade: part.category == "ceiling" && covered(part, &covers),
                 ..Mesh::default()
             }
         };
@@ -646,6 +707,53 @@ pub fn scene(p: &Project, assets: &Assets, o: &Options) -> (Scene, f32) {
     sky.trees = o.surroundings && o.ground;
     let scene = Scene::new(meshes, pal.materials, pal.textures, lamps, sky);
     (scene, (high / 1000.0) as f32 + 1.0)
+}
+
+/// Emprise et dessus d'un plancher ou d'une toiture.
+struct Cover {
+    lo: Point,
+    hi: Point,
+    top: f64,
+}
+
+impl Cover {
+    fn of(part: &Part) -> Option<Self> {
+        if !matches!(part.category, "slab" | "roof") || part.is_empty() {
+            return None;
+        }
+        let [lo, hi] = part.bbox();
+        Some(Self {
+            lo: [lo[0], lo[1]],
+            hi: [hi[0], hi[1]],
+            top: hi[2],
+        })
+    }
+}
+
+/// Un plafond ne se voit que d'en dessous, comme dans la vue 3D : de dehors, une pièce sans
+/// toiture montre son intérieur. Il arrête pourtant la lumière quand l'œil est dans une pièce que
+/// rien ne couvre encore, sinon elle serait éclairée comme une cour.
+fn see_through(part: &Part, covers: &[Cover], eye: Option<P3>) -> bool {
+    let [lo, hi] = part.bbox();
+    let indoors = eye.is_some_and(|e| {
+        e[2] < hi[2]
+            && e[2] > lo[2] - 6000.0
+            && within([e[0], e[1]], [lo[0], lo[1]], [hi[0], hi[1]])
+    });
+    !indoors || covered(part, covers)
+}
+
+fn within(q: Point, a: Point, b: Point) -> bool {
+    q[0] >= a[0] && q[0] <= b[0] && q[1] >= a[1] && q[1] <= b[1]
+}
+
+/// Un plancher ou une toiture passe-t-il au-dessus de ce plafond, ou juste dessous ?
+fn covered(part: &Part, covers: &[Cover]) -> bool {
+    let [lo, hi] = part.bbox();
+    let middle = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0];
+    covers
+        .iter()
+        .any(|c| c.top > hi[2] - 1000.0 && within(middle, c.lo, c.hi))
 }
 
 /// Terrain : pelouse jusqu'à l'horizon, ou sol neutre ; percé sous la maison, pour qu'une trémie
@@ -791,6 +899,7 @@ impl Query<Workspace> for RenderRealistic {
         }
         ws.progress(0, Self::SUMMARY_KEY)?;
         plancraft_commands::imported::cache(d);
+        let own_camera = input.camera.is_some();
         let transparent = input.background == Background::Transparent;
         let (scene, high) = scene(
             p,
@@ -802,6 +911,13 @@ impl Query<Workspace> for RenderRealistic {
                 lamps: input.lamps,
                 surroundings: input.surroundings.unwrap_or(true),
                 ground: !transparent,
+                // Sans caméra demandée, l'image reprend ce que montre la vue 3D.
+                roof: own_camera || v.show_roof,
+                eye: match &input.camera {
+                    Some(RealisticCamera::Top { .. }) => None,
+                    Some(RealisticCamera::Eye { eye, .. }) => Some(*eye),
+                    None => Some(v.camera(p).position),
+                },
             },
         );
         let camera = match input.camera {
@@ -854,5 +970,54 @@ impl Query<Workspace> for RenderRealistic {
             samples,
             ai_generated: false,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use plancraft_commands::material::{TextureInfo, TextureSource};
+
+    fn square(category: &'static str, z: f64) -> Part {
+        let id = ProjectId::nil();
+        let mut part = Part::new(id, id, category, None);
+        let r = ring_region(&[[0.0, 0.0], [4000.0, 0.0], [4000.0, 4000.0], [0.0, 4000.0]]);
+        part.prism(&r, z, z + 100.0);
+        part
+    }
+
+    /// S06.11/REQ-05 : le motif calculé prend le placement réglé (taille, rotation, décalage), en
+    /// mètres ; l'image plaquée garde ses proportions et se lit vers le bas.
+    #[test]
+    fn a_motif_keeps_its_placement() {
+        let mut part = square("finish", 0.0);
+        part.texture = Some(TextureInfo {
+            texture_id: "brick_red".into(),
+            source: TextureSource::Builtin,
+            side_mm: 900.0,
+            family: None,
+            license: plancraft_commands::material::builtin_license(),
+        });
+        part.uvs = vec![[2.0, 1.0]; part.positions.len()];
+        let mut image = part.clone();
+        place_motif(&mut part, None, None);
+        assert_eq!(part.uvs[0], [1.8, 0.9]);
+        place_motif(&mut image, None, Some(2.0));
+        assert_eq!(image.uvs[0], [2.0, -2.0]);
+    }
+
+    /// Un plafond ne cache pas l'intérieur vu de dehors, mais ferme la pièce où est l'œil quand
+    /// rien ne la couvre encore.
+    #[test]
+    fn a_ceiling_closes_an_uncovered_room_from_inside_only() {
+        let ceiling = square("ceiling", 2500.0);
+        let roof = Cover::of(&square("roof", 2700.0)).unwrap();
+        let floor = Cover::of(&square("slab", -200.0)).unwrap();
+        let inside = Some([2000.0, 2000.0, 1600.0]);
+        let outside = Some([9000.0, 2000.0, 6000.0]);
+        assert!(!see_through(&ceiling, &[floor], inside));
+        assert!(see_through(&ceiling, &[], outside));
+        assert!(see_through(&ceiling, &[], None));
+        assert!(see_through(&ceiling, &[roof], inside));
     }
 }

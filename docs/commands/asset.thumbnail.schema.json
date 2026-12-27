@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Rend la vignette d'une image du projet (PNG dont le grand côté fait 64, 128 ou 256 px), redressée.",
+  "errors": [
+    "asset_not_found",
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "unsupported_image"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "asset_id": {
+        "description": "Image du projet : empreinte de la ressource.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "size_px": {
+        "description": "Grand côté de la vignette en pixels : 64, 128 (défaut) ou 256.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "asset_id"
+    ],
+    "title": "ThumbnailInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "asset_id": {
+        "type": "string"
+      },
+      "height": {
+        "description": "Hauteur de la vignette, en pixels.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "png_base64": {
+        "description": "Image PNG en base64, aux proportions de l'original et redressée (orientation EXIF).",
+        "type": "string"
+      },
+      "width": {
+        "description": "Largeur de la vignette, en pixels.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "asset_id",
+      "png_base64",
+      "width",
+      "height"
+    ],
+    "title": "ThumbnailOutput",
+    "type": "object"
+  },
+  "title": "asset.thumbnail"
+}

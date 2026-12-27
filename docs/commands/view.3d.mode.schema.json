@@ -6,6 +6,7 @@
     "doc_not_found",
     "invalid_input",
     "level_not_found",
+    "location_missing",
     "view_not_found"
   ],
   "input": {
@@ -29,6 +30,15 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
+      "cut_height_mm": {
+        "description": "Altitude de coupe, en mm : ce qui la dépasse n'est pas dessiné ; `null` : pas de coupe.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "doc": {
         "description": "Document visé.",
         "type": "string",
@@ -57,6 +67,32 @@
         ],
         "default": null,
         "description": "`orbit` (rotation autour du point visé) ou `walk` (visite à hauteur d'œil).",
+        "x-plancraft-mode": "simple"
+      },
+      "shadows": {
+        "default": null,
+        "description": "Dessiner les ombres portées.",
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "show_roof": {
+        "default": null,
+        "description": "Dessiner les toitures, lucarnes et fenêtres de toit.",
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "sun_preview": {
+        "description": "Aperçu du soleil à cet instant (heure locale `AAAA-MM-JJTHH:MM`), sans l'enregistrer ;\n`null` : soleil du projet (`sun.set`).",
+        "type": [
+          "string",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       },
       "view_id": {

@@ -155,6 +155,98 @@ fn req02_quatre_facades() {
         .is_empty());
 }
 
+/// #605 : la façade se désigne par un mur ou par une direction, pas les deux, et l'un des deux.
+#[test]
+fn t605_facade_par_un_mur_ou_une_direction() {
+    let mut t = T::new();
+    // Mur sud, tracé vers l'est : la façade regarde vers le sud, dehors.
+    let v = t.ok(
+        "elevation.create",
+        json!({"kind": "facade", "wall_id": t.walls[0]}),
+    );
+    assert_eq!(t.drawing(&v["view_ids"][0])["name"], "Façade sud");
+    for (input, path) in [
+        (
+            json!({"kind": "facade", "wall_id": t.walls[0], "direction": "north"}),
+            "/wall_id",
+        ),
+        (json!({"kind": "facade"}), "/direction"),
+        (
+            json!({"kind": "facade", "wall_id": t.walls[0], "room_id": t.walls[1]}),
+            "/room_id",
+        ),
+        (
+            json!({"kind": "facade", "wall_id": t.walls[0], "wall_offset": 1000}),
+            "/wall_offset",
+        ),
+    ] {
+        let e = t.run("elevation.create", input).unwrap_err();
+        assert_eq!(e.code, "invalid_input");
+        assert_eq!(e.message_key, "error-facade-target");
+        assert_eq!(e.path, path);
+    }
+}
+
+/// #605 : ni un garage en face, ni l'aile d'en face ne retournent la façade.
+#[test]
+fn t605_facade_vers_le_dehors_malgre_les_murs_d_en_face() {
+    let mut t = T::new();
+    let level = t.ws.docs[&t.doc].project.levels[0].id.to_string();
+    let facade = |t: &mut T, wall: &str| {
+        let v = t.ok(
+            "elevation.create",
+            json!({"kind": "facade", "wall_id": wall}),
+        );
+        t.drawing(&v["view_ids"][0])["name"].clone()
+    };
+    // Garage isolé, 3 m au sud.
+    t.ok(
+        "wall.create",
+        json!({"level_id": level, "points": [[2000, -9000], [6000, -9000], [6000, -3000], [2000, -3000]], "closed": true}),
+    );
+    let south = t.walls[0].clone();
+    assert_eq!(facade(&mut t, &south), "Façade sud");
+
+    // Maison en U ouverte au nord : les murs de la cour regardent la cour.
+    let u = t.ok(
+        "wall.create",
+        json!({"level_id": level, "closed": true, "points": [
+            [20000, 0], [32000, 0], [32000, 10000], [28000, 10000],
+            [28000, 4000], [24000, 4000], [24000, 10000], [20000, 10000],
+        ]}),
+    );
+    let court = |i: usize| u["wall_ids"][i].as_str().unwrap().to_owned();
+    assert_eq!(facade(&mut t, &court(3)), "Façade ouest");
+    assert_eq!(facade(&mut t, &court(5)), "Façade est");
+    assert_eq!(facade(&mut t, &court(4)), "Façade nord");
+    // Pièces détectées : même réponse.
+    t.ok("room.detect", json!({"level_id": level}));
+    assert_eq!(facade(&mut t, &court(3)), "Façade ouest 2");
+    assert_eq!(facade(&mut t, &south), "Façade sud 2");
+}
+
+/// #605 : une cloison au milieu exact du mur et une clôture en face ne retournent pas la façade.
+#[test]
+fn t605_facade_avec_une_cloison_au_milieu_et_une_cloture() {
+    let mut t = T::new();
+    let level = t.ws.docs[&t.doc].project.levels[0].id.to_string();
+    for points in [
+        json!([[4000, 0], [4000, 6000]]),
+        json!([[-3000, 9000], [11000, 9000]]),
+    ] {
+        t.ok(
+            "wall.create",
+            json!({"level_id": level, "points": points, "thickness": 100}),
+        );
+    }
+    t.ok("room.detect", json!({"level_id": level}));
+    let v = t.ok(
+        "elevation.create",
+        json!({"kind": "facade", "wall_id": t.walls[2]}),
+    );
+    assert_eq!(t.drawing(&v["view_ids"][0])["name"], "Façade nord");
+}
+
 #[test]
 fn req03_interieure_depuis_la_piece() {
     let mut t = T::new();
@@ -342,4 +434,158 @@ fn nom_deja_pris_et_rejeu() {
         .map(|e| e["name"].as_str().unwrap().to_owned())
         .collect();
     assert_eq!(names, ["Façade sud", "Façade sud 2"]);
+}
+
+/// Maison du banc coiffée d'un toit à deux pans, avec une cave sous le rez-de-chaussée.
+fn roofed() -> (T, String) {
+    let mut t = T::new();
+    let ground = t.ws.docs[&t.doc].project.levels[0].id.to_string();
+    t.ok(
+        "roof.generate",
+        json!({"level_id": ground, "shape": "gable", "pitch_deg": 35, "eave_overhang": 400, "verge_overhang": 200}),
+    );
+    let cellar = t.ok(
+        "level.create",
+        json!({"name": "Cave", "kind": "basement", "elevation": -2400, "storey_height": 2400, "floor_thickness": 200}),
+    )["level_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let walls = t.ok(
+        "wall.create",
+        json!({"level_id": cellar, "points": [[0, 0], [8000, 0], [8000, 6000], [0, 6000]], "closed": true, "thickness": 200}),
+    );
+    let south = walls["wall_ids"][0].as_str().unwrap().to_owned();
+    (t, south)
+}
+
+fn facade(t: &mut T, direction: &str) -> plancraft_geom::elevation::Drawing {
+    let id = t.ok(
+        "elevation.create",
+        json!({"kind": "facade", "direction": direction}),
+    )["view_ids"][0]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let p = &t.ws.docs[&t.doc].project;
+    let e = p
+        .elevations
+        .iter()
+        .find(|e| e.id.to_string() == id)
+        .unwrap();
+    plancraft_commands::elevation::drawing(p, e).unwrap()
+}
+
+#[test]
+fn facade_egout_et_faitage() {
+    let (mut t, _) = roofed();
+    let d = facade(&mut t, "south");
+    let texts: Vec<&str> = d.texts.iter().map(|x| x.text.as_str()).collect();
+    let has = |start: &str| texts.iter().any(|x| x.starts_with(start));
+    assert!(has("Égout +") && has("Faîtage +"), "{texts:?}");
+    let p = &t.ws.docs[&t.doc].project;
+    let (eave, ridge) = plancraft_geom::elevation::roof_heights(p)[0];
+    // Du nu des murs à l'axe : 3 m et 40 cm de débord, à 35°.
+    let rise = 3500.0 * 35f64.to_radians().tan();
+    assert!((ridge - eave - rise).abs() < 100.0, "{eave} {ridge} {rise}");
+}
+
+#[test]
+fn facade_cave_masquee_sauf_porte() {
+    let (mut t, south) = roofed();
+    let low = |d: &plancraft_geom::elevation::Drawing| {
+        d.lines
+            .iter()
+            .filter(|l| l.a[1].min(l.b[1]) < -10.0)
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    assert!(low(&facade(&mut t, "south")).is_empty());
+    // Une porte sous le sol : la partie enterrée se dessine en tirets, sans couleur.
+    t.ok(
+        "door.place",
+        json!({"wall_id": south, "offset": 1000, "width": 900, "height": 2000, "kind": "swing"}),
+    );
+    let d = facade(&mut t, "south");
+    let buried = low(&d);
+    assert!(!buried.is_empty());
+    assert!(buried
+        .iter()
+        .all(|l| l.kind != plancraft_geom::elevation::LineKind::Visible));
+    assert!(d
+        .fills
+        .iter()
+        .flat_map(|f| f.polygons.iter().flatten())
+        .all(|q| q[1] > -1.0));
+}
+
+#[test]
+fn facade_parements_et_legende() {
+    let (mut t, _) = roofed();
+    let d = facade(&mut t, "south");
+    let keys = |t: &T, d: &plancraft_geom::elevation::Drawing| {
+        let p = &t.ws.docs[&t.doc].project;
+        plancraft_commands::elevation::claddings(p, d)
+            .into_iter()
+            .map(|c| (c.key, c.color))
+            .collect::<Vec<_>>()
+    };
+    let mut found: Vec<String> = keys(&t, &d).into_iter().map(|k| k.0).collect();
+    found.sort();
+    assert_eq!(found, ["glass", "roof", "wall"]);
+    // Surface des murs vus : façade de 8,2 × la hauteur vue sous l'égout, fenêtre déduite, donc
+    // jamais plus que la façade entière.
+    let p = &t.ws.docs[&t.doc].project;
+    let area: f64 = plancraft_commands::elevation::claddings(p, &d)
+        .iter()
+        .filter(|c| c.key == "wall")
+        .flat_map(|c| &c.polygons)
+        .map(|r| {
+            (0..r.len())
+                .map(|i| {
+                    let (a, b) = (r[i], r[(i + 1) % r.len()]);
+                    (a[0] * b[1] - b[0] * a[1]) / 2.0
+                })
+                .sum::<f64>()
+                .abs()
+        })
+        .sum();
+    assert!(area > 8200.0 * 1500.0 && area < 8200.0 * 2700.0, "{area}");
+    // Matériau posé sur le toit : son nom et sa couleur dans la légende de la feuille.
+    let m = t.ok(
+        "material.create",
+        json!({"name": "Tuile rouge", "family": "tile", "color": "#b5533c"}),
+    )["material_id"]
+        .clone();
+    let roof = p_roof(&t);
+    t.ok(
+        "material.apply",
+        json!({"target": {"kind": "object", "id": roof}, "material_id": m}),
+    );
+    let sheet = t.ok(
+        "sheet.create",
+        json!({"name": "Façades", "format": "A3", "orientation": "landscape"}),
+    )["sheet_id"]
+        .clone();
+    let view = t.ws.docs[&t.doc].project.elevations[0].id.to_string();
+    t.ok(
+        "viewport.add",
+        json!({"sheet_id": sheet, "view_id": view, "rect_mm": [20, 60, 300, 200], "scale": "1:50"}),
+    );
+    let out = t.ok(
+        "legend.create",
+        json!({"view_id": sheet, "categories": ["materials"], "point": [330, 200]}),
+    );
+    let entries = out["entries"].as_array().unwrap();
+    assert_eq!(entries.len(), 3, "{entries:?}");
+    let tile = entries
+        .iter()
+        .find(|e| e["label"] == "Tuile rouge")
+        .unwrap();
+    assert_eq!(tile["color"], "#b5533c");
+    assert_eq!(tile["category"], "materials");
+}
+
+fn p_roof(t: &T) -> String {
+    t.ws.docs[&t.doc].project.levels[0].roofs[0].id.to_string()
 }

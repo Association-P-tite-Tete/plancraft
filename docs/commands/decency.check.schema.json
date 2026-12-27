@@ -1,0 +1,290 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Contrôle, logement par logement, qu'une pièce principale atteint les seuils de surface et de hauteur, ou de volume, de la règle de décence du pays (règle locale plus stricte comprise), avec la valeur mesurée et le seuil de chaque critère.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "lot_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "ReportPhase": {
+        "description": "Phase du rapport (REQ-13).",
+        "oneOf": [
+          {
+            "const": "existing",
+            "description": "État des lieux : existant, démolis compris, sans le neuf.",
+            "type": "string"
+          },
+          {
+            "const": "projected",
+            "description": "État projeté : existant conservé et neuf, sans les démolis ni les provisoires.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "lot_id": {
+        "description": "Un seul lot ; absent : tous les logements.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "phase": {
+        "$ref": "#/$defs/ReportPhase",
+        "default": "projected",
+        "description": "État contrôlé : projeté (par défaut) ou existant.",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "CheckInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Criterion": {
+        "description": "Critère mesuré sur une pièce (REQ-04).",
+        "properties": {
+          "key": {
+            "description": "`area` (m²), `ceiling_height` (mm) ou `volume` (m³).",
+            "type": "string"
+          },
+          "measured": {
+            "format": "double",
+            "type": "number"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "threshold": {
+            "format": "double",
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "unit",
+          "measured",
+          "threshold",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "DecencyRoom": {
+        "properties": {
+          "criteria": {
+            "items": {
+              "$ref": "#/$defs/Criterion"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ok": {
+            "description": "Surface et hauteur atteintes, ou volume atteint.",
+            "type": "boolean"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room_id",
+          "name",
+          "criteria",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "Dwelling": {
+        "properties": {
+          "lot_id": {
+            "description": "Lot du logement ; absent quand le projet n'est pas divisé.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "main_room_id": {
+            "description": "Pièce principale retenue : la plus grande qui atteint les seuils.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ok": {
+            "description": "Une pièce principale au moins atteint les seuils.",
+            "type": "boolean"
+          },
+          "rooms": {
+            "description": "Pièces principales candidates, la plus grande d'abord.",
+            "items": {
+              "$ref": "#/$defs/DecencyRoom"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "ok",
+          "rooms"
+        ],
+        "type": "object"
+      },
+      "RuleSource": {
+        "description": "Pack qui a fourni une version de la règle.",
+        "properties": {
+          "jurisdiction": {
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "rule_id",
+          "jurisdiction",
+          "verified"
+        ],
+        "type": "object"
+      },
+      "Thresholds": {
+        "description": "Seuils retenus (les plus stricts de la chaîne de packs).",
+        "properties": {
+          "min_area": {
+            "description": "m².",
+            "format": "double",
+            "type": "number"
+          },
+          "min_ceiling_height": {
+            "description": "mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "min_volume": {
+            "description": "m³.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "min_area",
+          "min_ceiling_height",
+          "min_volume"
+        ],
+        "type": "object"
+      },
+      "Warning": {
+        "properties": {
+          "code": {
+            "description": "`rule_unverified`, `rule_missing_for_country`, `profile_not_rental`, `local_rules_to_check`\n(aucune règle locale dans les packs), `individual_leases_not_covered` ; par pièce :\n`height_assumed` (pas de plafond défini : hauteur du niveau) et `room_not_closed` (pièce\nprincipale possible, ignorée).",
+            "type": "string"
+          },
+          "name": {
+            "description": "Nom de la pièce.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rule_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "dwellings": {
+        "items": {
+          "$ref": "#/$defs/Dwelling"
+        },
+        "type": "array"
+      },
+      "rule_ids": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "sources": {
+        "items": {
+          "$ref": "#/$defs/RuleSource"
+        },
+        "type": "array"
+      },
+      "thresholds": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Thresholds"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Absents sans règle de décence pour le pays."
+      },
+      "warnings": {
+        "items": {
+          "$ref": "#/$defs/Warning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "rule_ids",
+      "sources",
+      "dwellings",
+      "warnings"
+    ],
+    "title": "CheckOutput",
+    "type": "object"
+  },
+  "title": "decency.check"
+}

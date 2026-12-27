@@ -36,6 +36,15 @@ fn location_missing() -> CommandError {
     CommandError::new("location_missing").at("/doc")
 }
 
+/// Position arrondie au millionième de degré (environ 0,1 m), fuseau horaire déduit.
+pub fn location_at(lat: f64, lon: f64) -> Location {
+    Location {
+        lat: (lat * 1e6).round() / 1e6,
+        lon: (lon * 1e6).round() / 1e6,
+        timezone: default_timezone(lat, lon),
+    }
+}
+
 /// Fuseau horaire par défaut d'un lieu : France métropolitaine et outre-mer par leur zone IANA,
 /// ailleurs le fuseau théorique de la longitude (`Etc/GMT±n`, sans heure d'été). Le fuseau
 /// réel d'un autre pays se donne explicitement.
@@ -102,6 +111,19 @@ pub fn zone(location: &Location) -> Tz {
 pub fn position_at(location: &Location, datetime: &str) -> Option<SunPosition> {
     let t = instant(datetime, &zone(location))?;
     Some(geom::position(t, location.lat, location.lon))
+}
+
+/// Heure locale normalisée de la saisie `datetime` au lieu du projet, avec les refus de
+/// `sun.set` ; `path` : champ de la commande `command` mis en cause.
+pub fn local_instant(
+    site: &Site,
+    datetime: &str,
+    command: &str,
+    path: &str,
+) -> Result<String, CommandError> {
+    let location = site.location.as_ref().ok_or_else(location_missing)?;
+    local_text(datetime.trim(), &zone(location))
+        .ok_or_else(|| invalid(command, path, "expected_local_datetime"))
 }
 
 /// Position du soleil réglée sur le terrain (`site.location` et `site.sun`), sinon `None`.
@@ -173,11 +195,7 @@ impl Mutation<Workspace> for SetLocation {
                 .ok_or_else(|| invalid_location("timezone"))?,
             None => default_timezone(input.lat, input.lon),
         };
-        // Un millionième de degré : environ 0,1 m.
-        let (lat, lon) = (
-            (input.lat * 1e6).round() / 1e6,
-            (input.lon * 1e6).round() / 1e6,
-        );
+        let Location { lat, lon, .. } = location_at(input.lat, input.lon);
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let before = p.site.clone();
         p.site.location = Some(Location {
@@ -241,10 +259,8 @@ impl Mutation<Workspace> for SunSet {
         ws: &mut Workspace,
     ) -> Result<Done<SunSetOutput>, CommandError> {
         let p = &mut ws.doc_mut(&input.doc)?.project;
+        let datetime = local_instant(&p.site, &input.datetime, Self::NAME, "/datetime")?;
         let location = p.site.location.clone().ok_or_else(location_missing)?;
-        let tz = zone(&location);
-        let datetime = local_text(input.datetime.trim(), &tz)
-            .ok_or_else(|| invalid(Self::NAME, "/datetime", "expected_local_datetime"))?;
         let pos = position_at(&location, &datetime).expect("heure normalisée");
         let before = p.site.clone();
         p.site.sun = Some(SunSetting {

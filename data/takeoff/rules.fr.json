@@ -11,6 +11,7 @@
     {"category": "boxing", "unit": "ml", "trade": "drywall"},
     {"category": "boxing_face", "unit": "m2", "trade": "drywall"},
     {"category": "skirting", "unit": "ml", "trade": "flooring", "deduct_door_widths": true},
+    {"category": "railing", "unit": "ml", "trade": "joinery"},
     {"category": "slab", "unit": "m3", "trade": "structure"},
     {"category": "door", "unit": "u", "trade": "joinery"},
     {"category": "window", "unit": "u", "trade": "joinery"},
@@ -24,11 +25,15 @@
     {"category": "plumbing_fixture", "unit": "u", "trade": "plumbing"},
     {"category": "electrical_cable", "unit": "ml", "trade": "electrical"},
     {"category": "electrical_protection", "unit": "u", "trade": "electrical"},
+    {"category": "hvac", "unit": "u", "trade": "hvac"},
+    {"category": "underfloor_heating", "unit": "m2", "trade": "hvac"},
     {"category": "finish", "unit": "m2", "trade": "finishes"},
     {"category": "finish_zone", "unit": "m2", "trade": "finishes", "deduct_openings_over_m2": 0.5},
     {"category": "partial_demolition", "unit": "m3", "trade": "demolition"},
     {"category": "infill", "unit": "m3", "trade": "structure"},
     {"category": "roofing", "unit": "m2", "trade": "roofing"},
+    {"category": "roof_window", "unit": "u", "trade": "roofing"},
+    {"category": "roof_terrace", "unit": "m2", "trade": "roofing"},
     {"category": "flashing", "unit": "ml", "trade": "roofing", "downpipe_every_m": 12},
     {"category": "framing", "unit": "ml", "trade": "framing"}
   ]

@@ -11,6 +11,7 @@ app-new-project-name = New project
 app-file-filter = PlanCraft project
 app-file-filter-all = Projects, plans, images and 3D models
 app-error-title = Error
+app-export = Export
 app-toolbar = Tools
 
 # Interface language (S22.2)

@@ -9,6 +9,8 @@
 
 pub mod annotate;
 pub mod commandbar;
+pub mod elec_ui;
+pub mod energy_ui;
 pub mod export;
 pub mod gesture;
 pub mod handles;
@@ -20,13 +22,20 @@ pub mod keyboard;
 pub mod lang;
 pub mod layout;
 pub mod log;
+pub mod model_import;
 pub mod openings;
 pub mod palette;
 pub mod phase;
+pub mod plumb_ui;
 pub mod proposal;
+pub mod renovation;
 pub mod replace;
+pub mod roof_ui;
 pub mod selection;
 pub mod sheet_editor;
+pub mod structure;
+mod sun;
+pub mod task;
 pub mod views;
 
 use std::collections::BTreeMap;
@@ -35,6 +44,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use plancraft_commands::active_tool::{self, ActiveTool};
 use plancraft_commands::selection::SelectionOutput;
+use plancraft_commands::visibility::{self, Trade};
 use plancraft_commands::{i18n, CommandError, Env, Origin, Registry, Workspace};
 #[cfg(not(target_arch = "wasm32"))]
 use plancraft_mcp::bridge::{self, Bridge};
@@ -44,11 +54,11 @@ use plancraft_model::ProjectId;
 use plancraft_render::gpu::Adapter;
 use plancraft_render::grid::AnchorMark;
 use plancraft_render::interactive::{self, PlanFrame};
-use plancraft_render::tools::{wall_snap_targets, ToolEvent, WallTool};
+use plancraft_render::tools::{wall_snap_targets, SnapTarget, ToolEvent, WallTool};
 #[cfg(not(target_arch = "wasm32"))]
 use plancraft_render::Image;
 use plancraft_render::PlanRenderer;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::inspector::Form;
@@ -73,6 +83,9 @@ pub const UI_PREFIXES: &[&str] = &[
     "status-",
     "log-",
     "panel-",
+    "material-panel-",
+    "material-brush-",
+    "material-texture-",
     "levels-",
     "layers-",
     "views-",
@@ -83,33 +96,102 @@ pub const UI_PREFIXES: &[&str] = &[
     "gesture-",
     "prefs-",
     "home-",
+    "keymap-",
     "newproject-",
     "opening-hint-",
     "opening-handle-",
     "edit-hint-",
     "variant-",
+    "structure-",
     "dimension-hint-",
+    "renovation-",
     "replace_all-",
     "web-",
     "recovery-",
     "crash-",
     "drop-",
+    "model-import-",
     "diagnostic-type-",
     "diagnostic-status-",
     "diagnostic-usage-",
     "dossier-section-",
+    // Panneau Désordres (S24.19).
+    "defect-panel-",
+    "defect-photo-",
+    "defect-severity-",
+    // Panneau Tableau (S24.8) : types d'appareils, usages des circuits.
+    "elec-kind-",
+    "elec-circuit-usage-",
+    "elec-panel-equipment-",
+    // Messages de `elec.check` dans le panneau Conformité (S08.4).
+    "elec-check-finding-",
+    "room-usage-",
+    "opening-kind-",
+    // Types par petits dessins (S15.10).
+    "dormer-kind-",
+    "dormer-placement-",
+    "roof-window-operation-",
+    "roof-type-",
+    // Listes de la barre de commande : toit, lucarne, trémie, raccord.
+    "roof-shape-",
+    "slab-opening-usage-",
+    "plumb-connection-",
+    "plumb-fixture-kind-",
+    "lot-kind-",
+    "defect-kind-",
+    "kitchen-appliance-kind-",
+    "kitchen-cabinet-kind-",
+    "schedule-category-",
+    "finding-",
+    "profile-",
+    "checks-",
+    "takeoff-category-",
+    "warning-",
     "assistant-",
     "proposal-banner-",
     "a11y-",
+    // Panneau Objets (S24.22).
+    "outline-",
     "export-dialog-",
     "export-format-",
     "export-option-",
     "export-value-",
     "print-dialog-",
+    "site-panel-",
+    "site-north",
+    "site-altitude-",
+    // Panneau Aide (S25.4).
+    "help-panel-",
+    "energy-",
+    "hvac-type-",
 ];
 
+/// Repères de construction d'un niveau, pour l'accrochage des outils (S24.18).
+fn level_guides(
+    p: &plancraft_model::Project,
+    level: ProjectId,
+) -> Vec<plancraft_render::snap::GuideLine> {
+    p.levels
+        .iter()
+        .filter(|l| l.id == level)
+        .flat_map(|l| &l.guides)
+        .map(|g| plancraft_render::snap::GuideLine {
+            from: g.from,
+            direction: g.direction,
+        })
+        .collect()
+}
+
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
-const QUIET: &[&str] = &["view.pan", "view.zoom", "view.fit", "ui.layout.set"];
+const QUIET: &[&str] = &[
+    "view.pan",
+    "view.zoom",
+    "view.fit",
+    "view.3d.mode",
+    "view.3d.walk",
+    "view.show_level",
+    "ui.layout.set",
+];
 
 /// Distance d'accrochage et de fermeture de l'outil Mur, en pixels d'écran.
 const SNAP_PX: f64 = 8.0;
@@ -127,7 +209,7 @@ pub const ROTATE_STEP_DEG: f64 = 90.0;
 pub const HANDLE_PX: f64 = 6.0;
 
 /// Erreur rendue à l'interface : code stable et message traduit.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UiError {
     pub code: String,
     pub message: String,
@@ -146,6 +228,8 @@ pub enum Tool {
     /// Outil conduit par le geste qu'il déclare au registre (S24.1) : point, hôte, segment,
     /// polyligne, contour, rectangle.
     Gesture(Box<gesture::GestureTool>),
+    /// Outil Liaison (S24.8/REQ-05) : une commande puis les points qu'elle pilote, Entrée.
+    Link(elec_ui::LinkTool),
     /// Cote ou annotation posée à la souris (S24.10) : accroches visées, texte en place.
     Annotate(Box<annotate::AnnotateTool>),
 }
@@ -171,6 +255,7 @@ impl Tool {
             Tool::Place(_) => "place",
             Tool::Apply(t) => t.id,
             Tool::Gesture(t) => t.id,
+            Tool::Link(_) => elec_ui::LINK_TOOL,
             Tool::Annotate(t) => t.id,
         }
     }
@@ -219,9 +304,21 @@ pub enum Pointer {
     Click([f64; 2]),
 }
 
+/// Raccourci d'une entrée de menu (S25.3).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct MenuShortcut {
+    /// Entrée de menu, sans préfixe.
+    pub action: String,
+    pub shortcut: String,
+    /// Choisi par l'utilisateur : le navigateur ne lui oppose pas ses propres raccourcis.
+    pub changed: bool,
+}
+
 /// Barre d'état.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Status {
+    /// Identifiant du document ouvert : il change à chaque projet ouvert, même de même nom.
+    pub doc: Option<String>,
     /// Projet ouvert (nom), ou rien.
     pub project: Option<String>,
     pub path: Option<String>,
@@ -254,6 +351,8 @@ pub struct Status {
     /// Rail des métiers et palettes, générés depuis les outils du registre et filtrés par le
     /// mode (S14.9).
     pub palette: Vec<palette::Trade>,
+    /// Raccourcis en vigueur des menus, pour les coquilles sans menu natif (S25.3).
+    pub shortcuts: Vec<MenuShortcut>,
     /// Barre de commande : outil actif, paramètres, commande (S14.10).
     pub command_bar: Option<commandbar::CommandBar>,
     /// Légende des phases et phase de la vue plan (S14.12) ; absente sans projet.
@@ -301,19 +400,28 @@ pub struct Desktop {
     env: Arc<dyn Env>,
     /// Nature de chaque commande (`read`, `write`, `session`…), lue une fois au démarrage.
     kinds: BTreeMap<String, String>,
+    /// Soleil réglé dans la bande et pas encore écrit (S24.24/REQ-07).
+    sun: sun::Pending,
     /// Outil actif partagé tel que l'application l'a vu en dernier (S14.10) : un autre état
     /// dans l'espace de travail vient de `tool.set` d'un assistant ou de la CLI.
     shared_seen: Option<ActiveTool>,
+    /// Dernier matériau choisi pour le Pinceau (S24.14) : repris quand l'outil est activé sans
+    /// matériau (barre d'outils, touche B).
+    last_material: Option<String>,
     /// Poignée en cours de glissement (S24.1/REQ-19).
     drag: Option<handles::Drag>,
     /// Bouton gauche enfoncé (S24.17).
     press: Option<selection::Press>,
     /// Repère déplacé aux flèches, en mm (S14.14) ; absent quand la souris a la main.
     keyboard_cursor: Option<[f64; 2]>,
+    /// Raccourcis en vigueur (S25.3), relus après chaque changement des préférences.
+    keymap: Vec<plancraft_commands::keymap::Action>,
     /// Rectangle de sélection en cours (S24.17).
     marquee: Option<plancraft_render::selection_box::SelectionBox>,
     /// Contours de la sélection au début du glissement d'une poignée (S24.17/REQ-09).
     ghost: Strokes,
+    /// Élément visé par l'outil Démolir (S24.19).
+    demolition: Option<selection::Overlaid>,
     /// Alt maintenu : accrochages suspendus (S24.18/REQ-07).
     snap_suspended: bool,
     /// Vue où se posent cotes et annotations (S24.10/REQ-13).
@@ -329,18 +437,33 @@ pub struct Desktop {
     created: Option<(String, Option<String>)>,
     /// Aperçu coté de l'ouverture proposée par un outil du métier Ouvertures (S24.4).
     opening_preview: Option<openings::Preview>,
+    /// Emprise de la lucarne ou de la fenêtre de toit visée (S15.10).
+    roof_preview: Option<roof_ui::Preview>,
+    /// Pointeur dont la pose sur un toit reste à essayer (S15.10).
+    roof_aim: Option<roof_ui::Pending>,
     /// Fichiers survolés pendant un glisser-déposer (S25.9) : clé du texte de la zone de dépôt.
     dropping: Option<&'static str>,
     /// Page demandée au panneau Aide par F1 (S25.4).
     help: help::HelpRequest,
+    /// Touche Maj enfoncée, donnée par la coquille (S24.5 : Maj+clic reprend un contour).
+    shift: bool,
+    /// Contrôle de l'escalier en aperçu (S24.5/REQ-08) : sortie de `stair.create` et `checks`.
+    stair_check: Option<Value>,
+    /// Avertissements de la dernière pose (découpe réduite ou trop près du bord) et son outil,
+    /// montrés dans la barre jusqu'à la pose suivante.
+    pose_note: Option<(String, String)>,
     /// Demande à l'assistant intégré (S14.13), partagée avec le fil qui l'attend.
     ask: Arc<Mutex<proposal::Ask>>,
+    /// Objets 3D déposés qui attendent leur licence, dans l'ordre du dépôt.
+    models: std::collections::VecDeque<String>,
     /// Aperçu de la proposition montrée.
     outline: Option<proposal::Cached>,
     /// Proposition dont la validation a échoué et objets en conflit (S14.13/REQ-09).
     conflicts: Option<(String, std::collections::BTreeSet<ProjectId>)>,
     /// Export en cours ou dernier export du dialogue Exporter (S24.16).
     export: Arc<export::ExportJob>,
+    /// Tâche longue d'un panneau (S24.15).
+    task: Arc<task::TaskJob>,
 }
 
 /// Traits dessinés par-dessus la vue (lignes brisées).
@@ -355,6 +478,18 @@ pub struct Overlay {
     pub preview: Vec<[f64; 2]>,
     pub selection_rgba: [u8; 4],
     pub preview_rgba: [u8; 4],
+    /// Défauts du réseau de plomberie (S24.9/REQ-10, REQ-11), en pixels, libellé traduit.
+    pub issues: Vec<OverlayIssue>,
+    pub issues_rgba: [u8; 4],
+    /// Pastilles des sanitaires raccordés (S24.9/REQ-09), en pixels.
+    pub connected: Vec<[f64; 2]>,
+    pub connected_rgba: [u8; 4],
+    /// Liaisons électriques en arcs, outil Liaison actif (S24.8/REQ-07).
+    pub links: Vec<Vec<[f64; 2]>>,
+    pub links_rgba: [u8; 4],
+    /// Accroche proposée d'un appareil, à tracer en tireté (S24.8/REQ-03) ; vide sans
+    /// proposition.
+    pub suggestion: Vec<[f64; 2]>,
     /// Aperçu de la proposition en attente (S14.13/REQ-01).
     pub proposal: ProposalOverlay,
     /// Aperçu coté d'une ouverture (S24.4) : traits et couleur.
@@ -385,6 +520,30 @@ pub struct Mark {
     pub points: Vec<[f64; 2]>,
     pub width: f64,
     pub rgba: [u8; 4],
+}
+
+/// Défaut d'un segment de réseau tracé par-dessus la vue.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct OverlayIssue {
+    pub points: Vec<[f64; 2]>,
+    pub label: String,
+    /// Contre-pente : couleur d'erreur, trait épais.
+    pub error: bool,
+}
+
+/// Outil Pinceau (S24.14).
+const BRUSH: &str = "brush";
+
+/// Mise à l'échelle d'un fond de plan : deux clics, puis la longueur réelle.
+const UNDERLAY_SCALE: &str = "underlay.scale";
+
+/// Matériau `m` donné au Pinceau `at` activé sans matériau ; `null` (retrait) est gardé.
+fn fill_brush(at: &mut ActiveTool, m: String) {
+    if at.tool == BRUSH {
+        at.params
+            .entry("material_id")
+            .or_insert_with(|| Value::String(m));
+    }
 }
 
 impl Desktop {
@@ -422,19 +581,27 @@ impl Desktop {
         // Préférences relues avant d'afficher la fenêtre (S25.2/REQ-04, REQ-10).
         plancraft_commands::prefs::apply_startup(&mut workspace);
         let lang = plancraft_commands::language::current(&workspace);
+        let keymap = plancraft_commands::keymap::actions(&registry, &workspace);
         Self {
             registry: Arc::new(registry),
             workspace: Arc::new(Mutex::new(workspace)),
             env,
             kinds,
+            sun: Default::default(),
             summaries,
             hover: Vec::new(),
             created: None,
             opening_preview: None,
+            roof_preview: None,
+            roof_aim: None,
             dropping: None,
             help: Default::default(),
             export: Arc::default(),
+            task: Arc::default(),
             lang,
+            shift: false,
+            stair_check: None,
+            pose_note: None,
             doc: None,
             log: Arc::default(),
             generation: Arc::default(),
@@ -454,13 +621,17 @@ impl Desktop {
             canvas: None,
             frame: None,
             shared_seen: None,
+            last_material: None,
             drag: None,
             press: None,
             marquee: None,
             keyboard_cursor: None,
+            keymap,
             ghost: Vec::new(),
+            demolition: None,
             snap_suspended: false,
             ask: Arc::default(),
+            models: Default::default(),
             outline: None,
             conflicts: None,
             annotation_view: PLAN_VIEW.to_owned(),
@@ -519,6 +690,7 @@ impl Desktop {
     /// sauvegarde automatique et langue appliquées (S25.2/REQ-04, REQ-12).
     pub fn apply_preferences(&mut self) {
         plancraft_commands::prefs::apply_startup(&mut self.ws());
+        self.sync_keymap();
         self.sync_language();
     }
 
@@ -561,6 +733,11 @@ impl Desktop {
 
     /// Exécute une commande du registre avec l'origine `ui` et la note au journal.
     pub fn execute(&mut self, name: &str, input: Value) -> Result<Value, UiError> {
+        if self.settles_sun(name) {
+            // Un refus (projet fermé, lieu retiré) n'empêche pas la commande demandée.
+            let _ = self.settle_sun();
+        }
+        let walk = input["mode"] == "walk";
         let result = {
             let mut ws = self.ws();
             self.registry
@@ -576,14 +753,93 @@ impl Desktop {
                 .push(name, LogOrigin::Ui, error);
         }
         if !read && result.is_ok() {
+            // L'élément visé par Démolir a pu changer ou disparaître (annulation, autre projet) :
+            // remontré au prochain mouvement (S24.19).
+            self.demolition = None;
             // Onglets ouverts, fermés ou vues supprimées : la zone de dessin se redécoupe.
             self.relayout();
+        }
+        // Outil déjà en main : ses accroches suivent ce qui est montré (S24.21/REQ-05).
+        if name == "view.visibility.set" && result.is_ok() {
+            self.retarget();
+        }
+        // Entrée en visite : les flèches vont à la 3D, même en vue partagée (S24.24/REQ-05).
+        if name == "view.3d.mode" && walk && result.is_ok() {
+            self.last_pane = Some(plancraft_commands::ui_views::ViewKind::View3d);
         }
         // Langue à chaud, par sa commande ou par les préférences (S22.2, S25.2/REQ-11).
         if matches!(name, "app.language.set" | "prefs.set" | "prefs.reset") && result.is_ok() {
             self.sync_language();
         }
+        // Raccourcis à chaud : palette, clavier et menus (S25.3/REQ-07).
+        if matches!(name, "keymap.set" | "keymap.reset") && result.is_ok() {
+            self.sync_keymap();
+        }
         result.map_err(|e| self.error(&e))
+    }
+
+    fn sync_keymap(&mut self) {
+        let keymap = plancraft_commands::keymap::actions(&self.registry, &self.ws());
+        self.keymap = keymap;
+    }
+
+    /// Raccourci en vigueur de l'entrée de menu `action` (S25.3).
+    pub fn menu_shortcut(&self, action: &str) -> Option<&str> {
+        self.keymap
+            .iter()
+            .find(|a| a.id.strip_prefix(plancraft_commands::keymap::MENU) == Some(action))
+            .and_then(|a| a.effective.as_deref())
+    }
+
+    fn menu_shortcuts(&self) -> Vec<MenuShortcut> {
+        self.keymap
+            .iter()
+            .filter_map(|a| {
+                Some(MenuShortcut {
+                    action: a
+                        .id
+                        .strip_prefix(plancraft_commands::keymap::MENU)?
+                        .to_owned(),
+                    shortcut: a.effective.clone()?,
+                    changed: a.effective != a.default,
+                })
+            })
+            .collect()
+    }
+
+    /// Accroches de l'outil en main, relues d'après ce qui est montré (S24.21/REQ-05).
+    pub(crate) fn retarget(&mut self) {
+        if let Some(targets) = self.active_level().map(|l| self.snap_targets(l)) {
+            match &mut self.tool {
+                Tool::Wall(t) => t.snap_targets = targets,
+                Tool::Gesture(t) => t.snap_targets = targets,
+                _ => {}
+            }
+        }
+    }
+
+    /// Exécute la commande de pose de l'outil `tool` ; son métier, masqué entre-temps, est montré
+    /// de nouveau : rien ne se pose sans se voir (S24.21/REQ-06). Un matériau ne crée pas
+    /// d'objet, il ne montre rien.
+    fn pose(&mut self, tool: &str, command: &str, input: Value) -> Result<Value, UiError> {
+        self.pose_note = None;
+        let out = self.execute(command, input)?;
+        if command.starts_with("kitchen.") {
+            let text: Vec<String> = out["warnings"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|w| {
+                    let key = format!("warning-{}", w["code"].as_str()?.replace('_', "-"));
+                    Some(i18n::translate(&self.lang, &key, w.as_object()?))
+                })
+                .collect();
+            self.pose_note = (!text.is_empty()).then(|| (tool.to_owned(), text.join(" ")));
+        }
+        if !command.starts_with("material.") {
+            self.reveal_tool(tool)?;
+        }
+        Ok(out)
     }
 
     fn doc_or_err(&self) -> Result<String, UiError> {
@@ -669,8 +925,33 @@ impl Desktop {
     /// Ouvre ou importe un fichier par `file.open_any` (S25.9/REQ-05, REQ-07, REQ-08) : un
     /// projet est affiché (le même s'il l'est déjà, REQ-04), un import va dans le projet
     /// affiché, ou dans un projet créé pour lui.
+    ///
+    /// Un objet 3D attend sa licence dans une fiche : `{"action": "license"}`, rien n'est importé.
     pub fn open_any(&mut self, path: &str) -> Result<Value, UiError> {
-        let mut input = json!({ "path": path });
+        if self.queue_model(path) {
+            return Ok(json!({ "action": "license" }));
+        }
+        self.open_file(json!({ "path": path }))
+    }
+
+    /// Ce que contient le fichier `path`, sans l'ouvrir ni quitter le projet affiché : format, et
+    /// s'il contient un projet lisible, son identifiant et sa date d'enregistrement. La page s'en sert pour demander avant
+    /// de remplacer le projet et pour reconnaître la copie d'un autre projet de même nom.
+    pub fn probe(&self, path: &str) -> Result<Value, UiError> {
+        let ws = self.ws();
+        let format =
+            plancraft_commands::open_any::detect_path(&ws, path).map_err(|e| self.error(&e))?;
+        let project = (format == "plancraft")
+            .then(|| ws.env().read_file(path).ok())
+            .flatten()
+            .and_then(|b| plancraft_model::read_archive(&b).ok())
+            .map(|a| (a.project.id.to_string(), a.manifest.saved_at.0));
+        let (project, saved_at) = project.unzip();
+        Ok(json!({ "format": format, "project": project, "saved_at": saved_at }))
+    }
+
+    /// `file.open_any` avec l'entrée `input`, dans le projet affiché.
+    pub(crate) fn open_file(&mut self, mut input: Value) -> Result<Value, UiError> {
         if let Some(doc) = &self.doc {
             input["doc"] = doc.clone().into();
         }
@@ -679,7 +960,19 @@ impl Desktop {
         if self.doc.as_deref() != Some(doc.as_str()) {
             self.show(&doc)?;
         }
+        // Image ou PDF : posé à une échelle provisoire, d'où l'outil qui la règle tout de suite.
+        if out["command"] == "underlay.import" {
+            self.fit_plan();
+            let _ = self.set_tool("underlay-scale");
+        }
         Ok(out)
+    }
+
+    /// Plan entier dans la vue.
+    fn fit_plan(&mut self) {
+        if let Some(doc) = self.doc.clone() {
+            let _ = self.execute("view.fit", json!({ "doc": doc, "view_id": PLAN_VIEW }));
+        }
     }
 
     fn show(&mut self, doc: &str) -> Result<String, UiError> {
@@ -713,6 +1006,7 @@ impl Desktop {
             .doc(doc)
             .map(|d| d.save_state.modified())
             .unwrap_or(false)
+            || self.sun_unwritten()
     }
 
     /// Le projet a-t-il un fichier (sinon « Enregistrer » demande un chemin).
@@ -733,6 +1027,7 @@ impl Desktop {
 
     pub fn undo(&mut self) -> Result<Value, UiError> {
         let doc = self.doc_or_err()?;
+        let _ = self.settle_sun();
         if self.undo_creation_first(&doc)? {
             return Ok(json!({ "undone": [], "closed": true }));
         }
@@ -751,6 +1046,38 @@ impl Desktop {
         let doc = self.doc_or_err()?;
         let mut list = self.execute("level.list", json!({ "doc": doc }))?;
         list["active"] = json!(self.active_level());
+        // L'inspecteur explique le toit choisi, qui n'a pas de formulaire.
+        let selected = self.selected_ids();
+        let mut notices = json!(self
+            .project_of_doc(plancraft_commands::roof::notices)
+            .unwrap_or_default());
+        for n in notices.as_array_mut().into_iter().flatten() {
+            n["selected"] = json!(json!([n["roof_id"]]) == json!(selected));
+        }
+        let undrawn = match selected.as_slice() {
+            [id] => self
+                .project_of_doc(|p| plancraft_commands::roof_opening::undrawn(p, *id))
+                .flatten(),
+            _ => None,
+        };
+        // Plan de toiture (S24.23) : proposé si le projet a un toit, affiché ou non.
+        list["roof"] = json!({
+            "available": self.project_of_doc(|p| plancraft_commands::view::covered_level(p).is_some()),
+            "shown": self.roof_plan(),
+            "notices": notices,
+        });
+        // Lucarne ou fenêtre de toit choisie qui ne tient plus dans son pan.
+        if let Some(kind) = undrawn {
+            list["roof"]["undrawn"] = json!(kind);
+        }
+        // Éléments restés dans un doublage : la barre d'état mène au contrôle qui les repose.
+        list["off_face"] = json!(self
+            .project_of_doc(plancraft_commands::lining_pose::count)
+            .unwrap_or_default());
+        // Ouvertures restées au-dessus de leur mur après le départ de leur lucarne.
+        list["above_wall"] = json!(self
+            .project_of_doc(plancraft_commands::roof_check::count_above_wall)
+            .unwrap_or_default());
         Ok(list)
     }
 
@@ -807,11 +1134,106 @@ impl Desktop {
             .active_level(p)
     }
 
+    /// Le plan de toiture est affiché (S24.23).
+    pub(crate) fn roof_plan(&self) -> bool {
+        let Some(doc) = &self.doc else {
+            return false;
+        };
+        let ws = self.ws();
+        let Ok(d) = ws.doc(doc) else {
+            return false;
+        };
+        plancraft_commands::view::view(&ws, doc, PLAN_VIEW).is_ok_and(|v| v.shows_roofs(&d.project))
+    }
+
+    /// Montre tous les toits vus de dessus (S24.23), jusqu'au choix d'un niveau.
+    pub fn show_roof_plan(&mut self) -> Result<(), UiError> {
+        let doc = self.doc_or_err()?;
+        self.execute(
+            "view.show_level",
+            json!({ "doc": doc, "view_id": PLAN_VIEW }),
+        )?;
+        self.sync_tool();
+        Ok(())
+    }
+
+    /// L'outil `name` pose autre chose qu'un toit : le plan de toiture ne montrerait pas l'objet
+    /// posé (S24.23/REQ-06). Un outil sans métier (sélection, symétrie, réseau) y reste.
+    fn off_roof(&self, name: &str) -> bool {
+        name == "place"
+            || name.starts_with("place:")
+            || name.starts_with("block:")
+            || palette::tool(&self.registry, name).is_some_and(|(_, t)| t.trade != "roof")
+    }
+
+    /// Revient du plan de toiture au niveau qu'il couvre.
+    fn leave_roof_plan(&mut self) -> Result<(), UiError> {
+        match self.active_level() {
+            Some(level) if self.roof_plan() => self.set_level(level),
+            _ => Ok(()),
+        }
+    }
+
+    /// Choix du sélecteur de niveau : un identifiant de niveau, ou `roof` pour la toiture.
+    pub fn choose_level(&mut self, choice: &str) -> Result<(), UiError> {
+        if choice == "roof" {
+            return self.show_roof_plan();
+        }
+        let id = choice
+            .parse()
+            .map_err(|_| self.ui_error("level_not_found", "app-no-level", json!({})))?;
+        self.set_level(id)
+    }
+
+    /// Toit et pan sous un point du plan, par `roof.pick` : tous les toits dans le plan de
+    /// toiture, ceux du niveau affiché sinon. Un toit masqué, seul ou avec son métier, est ignoré
+    /// (S24.21/REQ-05) ; le plan de toiture dessine tous les métiers.
+    pub(crate) fn roof_at(&mut self, world: [f64; 2]) -> Option<(ProjectId, u32)> {
+        self.roof_hit(world).map(|h| (h.roof, h.plane))
+    }
+
+    fn roof_hit(&mut self, world: [f64; 2]) -> Option<roof_ui::Hit> {
+        let doc = self.doc.clone()?;
+        let mut input = json!({ "doc": doc, "point": world });
+        let mut hidden = visibility::hidden(&self.ws(), &doc, PLAN_VIEW);
+        if self.roof_plan() {
+            hidden.trades.clear();
+        } else {
+            input["level_id"] = json!(self.active_level()?);
+        }
+        let hit = self.execute("roof.pick", input).ok()?;
+        let roof: ProjectId = serde_json::from_value(hit["roof_id"].clone()).ok()?;
+        if !hidden.is_empty() && self.project_of_doc(|p| hidden.masked(p).contains(&roof))? {
+            return None;
+        }
+        Some(roof_ui::Hit {
+            roof,
+            plane: hit["plane_index"].as_u64()? as u32,
+            opening: serde_json::from_value(hit["opening_id"].clone()).ok(),
+        })
+    }
+
+    /// Lucarne ou fenêtre de toit (S24.23/REQ-06) : le pan cliqué la porte. Faux hors d'un toit.
+    fn on_roof(&mut self, command: &str, params: &mut serde_json::Map<String, Value>) -> bool {
+        if !matches!(command, "dormer.create" | "roof_window.place") {
+            return true;
+        }
+        let at = params
+            .get("position")
+            .and_then(|p| serde_json::from_value(p.clone()).ok());
+        let Some((roof, plane)) = at.and_then(|p| self.roof_at(p)) else {
+            return false;
+        };
+        params.insert("roof_id".into(), json!(roof));
+        params.insert("plane_id".into(), json!(plane));
+        true
+    }
+
     /// Change le niveau affiché.
     pub fn set_level(&mut self, level_id: ProjectId) -> Result<(), UiError> {
         let doc = self.doc_or_err()?;
         self.execute(
-            "view.plan.set",
+            "view.show_level",
             json!({ "doc": doc, "view_id": PLAN_VIEW, "level_id": level_id }),
         )?;
         self.restart_tool();
@@ -921,9 +1343,20 @@ impl Desktop {
         &self.tool
     }
 
-    /// Choisit l'outil : `select`, `wall` ou `place:<objet>` (objet de la bibliothèque).
+    /// Choisit l'outil : `select`, `wall` ou `place:<objet>` (objet de la bibliothèque). Un
+    /// métier masqué dans le plan est montré de nouveau (S24.21/REQ-06).
     pub fn set_tool(&mut self, name: &str) -> Result<(), UiError> {
+        self.pick_tool(name)?;
+        if self.off_roof(name) {
+            self.leave_roof_plan()?;
+        }
+        self.reveal_tool(name)
+    }
+
+    fn pick_tool(&mut self, name: &str) -> Result<(), UiError> {
         self.opening_preview = None;
+        self.forget_roof_preview();
+        self.demolition = None;
         let key = if name.starts_with("place:") {
             "place"
         } else {
@@ -1016,6 +1449,10 @@ impl Desktop {
                 self.tune(&mut t);
                 Tool::Wall(Box::new(t))
             }
+            elec_ui::LINK_TOOL => {
+                self.doc_or_err()?;
+                Tool::Link(elec_ui::LinkTool::default())
+            }
             _ if annotate::Kind::of(name).is_some() => {
                 self.doc_or_err()?;
                 let id = plancraft_commands::tools::TOOLS
@@ -1047,7 +1484,32 @@ impl Desktop {
         let shared = (name == active_tool::SELECT || palette::tool(&self.registry, name).is_some())
             .then_some(name);
         self.share_tool(shared.or(Some(active_tool::SELECT)));
+        self.share_stair_levels();
         Ok(())
+    }
+
+    /// Niveaux par défaut de l'escalier (S24.5/REQ-07) recopiés dans l'outil actif partagé :
+    /// la barre de commande et `tool.get` les montrent, un réglage de la barre les garde.
+    fn share_stair_levels(&mut self) {
+        let Tool::Gesture(t) = &self.tool else {
+            return;
+        };
+        if t.command != "stair.create" {
+            return;
+        }
+        let params = t.params.clone();
+        let shared = {
+            let mut ws = self.ws();
+            if let Some(at) = ws.active_tool.as_mut() {
+                for k in ["from_level_id", "to_level_id"] {
+                    if let Some(v) = params.get(k) {
+                        at.params.entry(k).or_insert_with(|| v.clone());
+                    }
+                }
+            }
+            ws.active_tool.clone()
+        };
+        self.shared_seen = shared;
     }
 
     /// Outil `name` conduit par son geste (S24.1) : geste, hôte et champs remplis déclarés au
@@ -1077,9 +1539,49 @@ impl Desktop {
         t.dims = dims;
         t.host = host;
         t.params = self.shared_params(name);
+        // S24.8/REQ-04 : une longueur tapée avant le clic règle la hauteur de l'appareil.
+        if command == elec_ui::PLACE {
+            t.typed_field = elec_ui::kind(&t.params).map(elec_ui::typed_field);
+        }
+        if command == UNDERLAY_SCALE {
+            t.measured_field = Some("distance_mm");
+        }
+        // S24.5/REQ-07 : escalier du niveau actif au niveau immédiatement supérieur.
+        if command == "stair.create" {
+            if let Some(level) = self.active_level() {
+                let doc = self.doc.clone().unwrap_or_default();
+                let upper = self
+                    .ws()
+                    .doc(&doc)
+                    .ok()
+                    .and_then(|d| structure::upper_level(&d.project, level));
+                t.params
+                    .entry("from_level_id")
+                    .or_insert_with(|| json!(level));
+                if let Some(u) = upper {
+                    t.params.entry("to_level_id").or_insert_with(|| json!(u));
+                }
+            }
+        }
         t.unit = self.length_unit();
         self.aim(&mut t);
         Ok(Some(t))
+    }
+
+    /// Cibles d'accrochage du niveau `level` ; aucune quand les murs sont masqués à l'écran
+    /// (S24.21/REQ-05).
+    pub(crate) fn snap_targets(&self, level: ProjectId) -> Vec<SnapTarget> {
+        let Some(doc) = &self.doc else {
+            return Vec::new();
+        };
+        let ws = self.ws();
+        let hidden = visibility::hidden(&ws, doc, PLAN_VIEW);
+        if hidden.trades.contains(&Trade::Structure) {
+            return Vec::new();
+        }
+        ws.doc(doc)
+            .map(|d| wall_snap_targets(&hidden.visible_project(&d.project), level))
+            .unwrap_or_default()
     }
 
     /// Accrochages d'un outil conduit par son geste : murs, réglages et repères du niveau actif.
@@ -1087,41 +1589,40 @@ impl Desktop {
         let k = self.view().map(|v| v.px_per_mm()).unwrap_or(1.0);
         t.snap_tolerance = SNAP_PX / k;
         t.close_tolerance = SNAP_PX / k;
+        let targets = self.active_level().map(|l| self.snap_targets(l));
+        let targets = targets.unwrap_or_default();
         if let (Some(level), Ok(d)) = (
             self.active_level(),
             self.ws().doc(&self.doc.clone().unwrap_or_default()),
         ) {
-            t.snap_targets = wall_snap_targets(&d.project, level);
+            t.snap_targets = targets;
             // S24.18 : réglages d'accrochage du projet et repères du niveau.
             t.snap_settings = Some(d.project.snap.clone());
-            t.guides = d
-                .project
-                .levels
-                .iter()
-                .find(|l| l.id == level)
-                .map(|l| {
-                    l.guides
-                        .iter()
-                        .map(|g| plancraft_render::snap::GuideLine {
-                            from: g.from,
-                            direction: g.direction,
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
+            t.guides = level_guides(&d.project, level);
         }
-        t.suspended = self.snap_suspended;
+        // Un désordre se pose au point cliqué, jamais ramené sur l'axe d'un mur (S24.19/REQ-07) ;
+        // les bouts d'une cote d'un fond de plan suivent l'image, pas le dessin.
+        t.suspended =
+            self.snap_suspended || t.command == renovation::DEFECT || t.command == UNDERLAY_SCALE;
     }
 
     /// Hôte de la catégorie `host` sous le pixel `px` : identifiant et position le long de son
     /// axe, en mm depuis son départ (S24.1/REQ-04).
     fn host_hit(&mut self, px: [f64; 2], world: [f64; 2], host: &str) -> Option<gesture::HostHit> {
+        if host == "face" {
+            return self.face_hit(px, world);
+        }
         let id = self.pick(px)?;
         let doc = self.doc.clone()?;
         let ws = self.ws();
         let d = ws.doc(&doc).ok()?;
         let o = plancraft_commands::describe::find_object(&d.project, id)?;
-        if o.category != host {
+        // Une cloison porte une porte, une prise ou une coupe comme tout autre mur.
+        let category = match o.category {
+            "partition" => "wall",
+            c => c,
+        };
+        if category != host {
             return None;
         }
         let w = d
@@ -1139,7 +1640,69 @@ impl Desktop {
         Some(gesture::HostHit {
             id,
             offset: t.clamp(0.0, len),
+            face: Some(gesture::wall_face(w, &d.project.wall_types, world)),
         })
+    }
+
+    /// Face visée en vue plan par le pinceau ou la pipette (S24.14) : côté gauche ou droit d'un
+    /// mur selon le côté du tracé où tombe le clic, sol de la pièce sous le clic, dessus d'un
+    /// plancher sans pièce, sinon l'objet entier ; rien hors de tout objet et de toute pièce
+    /// (REQ-04). En 3D, la face vient de `view.3d.pick` ([`Self::face_click_3d`]).
+    fn face_hit(&mut self, px: [f64; 2], world: [f64; 2]) -> Option<gesture::HostHit> {
+        let picked = self.pick(px);
+        let level = self.active_level();
+        let doc = self.doc.clone()?;
+        let ws = self.ws();
+        let p = &ws.doc(&doc).ok()?.project;
+        let hit = |id, face| gesture::HostHit {
+            id,
+            offset: 0.0,
+            face,
+        };
+        let mut slab = None;
+        if let Some(id) = picked {
+            if let Some(w) = p
+                .levels
+                .iter()
+                .flat_map(|l| l.walls.iter())
+                .find(|w| w.id == id)
+            {
+                return Some(hit(id, Some(gesture::wall_face(w, &p.wall_types, world))));
+            }
+            let o = plancraft_commands::describe::find_object(p, id)?;
+            match o.category {
+                "room" => {}
+                "slab" => slab = Some(hit(id, Some("top"))),
+                _ => return Some(hit(id, None)),
+            }
+        }
+        let hidden = visibility::hidden(&ws, &doc, PLAN_VIEW);
+        let l = p.levels.iter().find(|l| Some(l.id) == level)?;
+        l.rooms
+            .iter()
+            .filter(|r| !hidden.trades.contains(&Trade::Rooms) && !hidden.objects.contains(&r.id))
+            .find(|r| plancraft_geom::ceiling::contains(&r.polygon, world))
+            .map(|r| hit(r.id, Some("floor")))
+            .or(slab)
+    }
+
+    /// Clic dans la vue 3D avec un outil d'hôte `face` (S24.14) : la face rendue par
+    /// `view.3d.pick` passe au geste comme en plan. `false` : pas un outil de face.
+    pub(crate) fn face_click_3d(&mut self, picked: &Value) -> Result<bool, UiError> {
+        if !matches!(&self.tool, Tool::Gesture(t) if t.host == Some("face")) {
+            return Ok(false);
+        }
+        let id = |v: &Value| v.as_str().and_then(|s| s.parse::<ProjectId>().ok());
+        let hit = id(&picked["face"]["object_id"]).map(|id| gesture::HostHit {
+            id,
+            offset: 0.0,
+            face: picked["face"]["face"]
+                .as_str()
+                .and_then(plancraft_render::material::face_name),
+        });
+        let object = hit.as_ref().map(|h| h.id);
+        self.gesture_input(gesture::Input::Click([0.0, 0.0], hit), object)?;
+        Ok(true)
     }
 
     /// Commande de pose d'ouverture de l'outil actif, s'il en est une (S24.4).
@@ -1243,7 +1806,8 @@ impl Desktop {
         if let Some(e) = &preview.error {
             return Err(self.error(e));
         }
-        self.execute(command, preview.input.clone())?;
+        let tool = self.tool.name();
+        self.pose(tool, command, preview.input.clone())?;
         if let Tool::Gesture(t) = &mut self.tool {
             t.done();
         }
@@ -1312,40 +1876,250 @@ impl Desktop {
             }
             gesture::Step::Call(fills) => {
                 params.extend(fills);
-                let call = ApplyTool {
-                    id,
-                    command,
-                    params,
-                };
-                let out = self
-                    .apply_input(&call, None, hit)
-                    .and_then(|input| self.execute(command, input));
-                if let Ok(v) = &out {
-                    let v = v.clone();
-                    self.open_created(command, &v);
-                    if let Tool::Gesture(t) = &mut self.tool {
-                        t.done();
-                    }
-                    if selection::is_edit_tool(id) {
-                        // Symétrie ou réseau du menu contextuel (S24.17) : un seul appel.
-                        self.select_tool();
-                        let doc = self.doc_or_err()?;
-                        return self.select_created(&doc, &v);
-                    }
-                    // Nouveaux objets : nouvelles cibles d'accrochage.
-                    if let Ok(Some(fresh)) = self.gesture_tool(id) {
-                        if let Tool::Gesture(t) = &mut self.tool {
-                            t.snap_targets = fresh.snap_targets;
-                            t.snap_settings = fresh.snap_settings;
-                            t.guides = fresh.guides;
-                        }
+                // S24.9 : sanitaire dos au mur et tourné ; réseau en 3D (pente, raccords).
+                if let Tool::Gesture(t) = &self.tool {
+                    let (rotation, extra) = (t.rotation_deg, t.extra.clone());
+                    self.plumb_input(command, &mut params, rotation, &extra);
+                }
+                // S24.8/REQ-02 : appareil mural cliqué près d'un mur, accroché à ce mur.
+                if command == elec_ui::PLACE && !params.contains_key("wall_id") {
+                    if let Some(wall) = self.elec_attach(&params) {
+                        params.insert("wall_id".into(), json!(wall));
                     }
                 }
-                out.map(|_| ())
+                // S24.19/REQ-07 : désordre rattaché au mur cliqué.
+                if command == renovation::DEFECT && !params.contains_key("wall_id") {
+                    if let Some(wall) = hit.filter(|w| self.beside_wall(*w, &params)) {
+                        params.insert("wall_id".into(), json!(wall));
+                    }
+                }
+                if !self.on_roof(command, &mut params) {
+                    self.publish_gesture();
+                    return Err(self.ui_error("no_roof_here", "roof-tool-no-roof", json!({})));
+                }
+                match (command == "material.apply")
+                    .then(|| self.brush_refusal(&params))
+                    .flatten()
+                {
+                    Some(key) => Err(self.ui_error(&key.replace('-', "_"), key, json!({}))),
+                    None => self.run_gesture_call(id, command, params, hit),
+                }
             }
         };
         self.publish_gesture();
         result
+    }
+
+    /// Appel unique de la commande d'un geste abouti (REQ-15), puis le geste repart de zéro.
+    fn run_gesture_call(
+        &mut self,
+        id: &'static str,
+        command: &'static str,
+        params: serde_json::Map<String, Value>,
+        hit: Option<ProjectId>,
+    ) -> Result<(), UiError> {
+        let call = ApplyTool {
+            id,
+            command,
+            params,
+        };
+        let out = self
+            .apply_input(&call, None, hit)
+            .and_then(|input| self.pose(id, command, input));
+        if let Ok(v) = &out {
+            let v = v.clone();
+            // S24.14/REQ-05 : la pipette passe au pinceau avec le matériau lu, que le panneau
+            // Matériaux montre comme matériau courant.
+            if let ("material.pick", Some(m)) = (command, v["material_id"].as_str()) {
+                self.execute(
+                    "tool.set",
+                    json!({ "tool": "brush", "params": { "material_id": m } }),
+                )?;
+                self.sync_tool();
+                return Ok(());
+            }
+            if command == "material.pick" {
+                if let Tool::Gesture(t) = &mut self.tool {
+                    t.done();
+                }
+                let key = "material-pick-none";
+                return Err(self.ui_error("material_pick_none", key, json!({})));
+            }
+            self.open_created(command, &v);
+            self.stair_check = None;
+            if let Tool::Gesture(t) = &mut self.tool {
+                t.done();
+            }
+            // Fond mis à l'échelle : l'outil a fini, la vue montre le plan à sa vraie taille.
+            if command == UNDERLAY_SCALE {
+                self.select_tool();
+                self.fit_plan();
+                return Ok(());
+            }
+            if selection::is_edit_tool(id) {
+                // Symétrie ou réseau du menu contextuel (S24.17) : un seul appel.
+                self.select_tool();
+                let doc = self.doc_or_err()?;
+                return self.select_created(&doc, &v);
+            }
+            // Désordre posé : choisi, pour préciser type, gravité et commentaire (S24.19).
+            if command == renovation::DEFECT {
+                let doc = self.doc_or_err()?;
+                self.execute(
+                    "selection.set",
+                    json!({ "doc": doc, "object_ids": [v["defect_id"]] }),
+                )?;
+            }
+            // Nouveaux objets : nouvelles cibles d'accrochage.
+            if let Ok(Some(fresh)) = self.gesture_tool(id) {
+                if let Tool::Gesture(t) = &mut self.tool {
+                    t.snap_targets = fresh.snap_targets;
+                    t.snap_settings = fresh.snap_settings;
+                    t.guides = fresh.guides;
+                }
+            }
+        }
+        out.map(|_| ())
+    }
+
+    /// Touche Maj enfoncée ou relâchée, donnée par la coquille (S24.5).
+    pub fn set_shift(&mut self, on: bool) {
+        self.shift = on;
+    }
+
+    /// Maj+clic avec un outil à contour du métier Structure (S24.5/REQ-02, REQ-03) : le contour
+    /// de la pièce fermée sous le point devient le polygone de l'outil, en une opération ; hors
+    /// d'une pièce, `structure-no-room` sans appel. `false` : pas un outil à contour.
+    fn outline_click(&mut self, world: [f64; 2]) -> Result<bool, UiError> {
+        let (id, command, fills, gesture) = match &self.tool {
+            Tool::Gesture(t)
+                if structure::OUTLINE_COMMANDS.contains(&t.command)
+                    || t.command == structure::EDGE_COMMAND =>
+            {
+                (t.id, t.command, t.fills.clone(), t.gesture)
+            }
+            _ => return Ok(false),
+        };
+        let doc = self.doc_or_err()?;
+        let Some(level) = self.active_level() else {
+            return Ok(false);
+        };
+        if command == structure::EDGE_COMMAND {
+            // REQ-13 : le bord de trémie sous le clic devient le tracé.
+            let k = self.view().map(|v| v.px_per_mm()).unwrap_or(1.0);
+            let edge = self
+                .ws()
+                .doc(&doc)
+                .ok()
+                .and_then(|d| structure::opening_edge(&d.project, level, world, SNAP_PX / k));
+            let Some(edge) = edge else {
+                return Err(self.ui_error(
+                    "structure_no_opening_edge",
+                    "structure-no-opening-edge",
+                    json!({}),
+                ));
+            };
+            let points: Vec<Vec<f64>> = edge.iter().map(|p| p.to_vec()).collect();
+            return self.outline_call(id, command, &fills, gesture, &points);
+        }
+        let out = {
+            let mut ws = self.ws();
+            self.registry.execute(
+                "structure.room_outline",
+                json!({ "doc": doc, "level_id": level, "point": world }),
+                &mut ws,
+            )
+        };
+        let ring: Vec<[f64; 2]> = match out {
+            Ok(o) => serde_json::from_value(o.output["polygon"].clone()).unwrap_or_default(),
+            Err(e) if e.code == "structure_no_room" => {
+                return Err(self.ui_error("structure_no_room", "structure-no-room", json!({})));
+            }
+            Err(e) => return Err(self.error(&e)),
+        };
+        let points: Vec<Vec<f64>> = structure::counter_clockwise(ring)
+            .iter()
+            .map(|p| p.to_vec())
+            .collect();
+        self.outline_call(id, command, &fills, gesture, &points)
+    }
+
+    /// Pose de l'outil sur un contour repris, en une opération.
+    fn outline_call(
+        &mut self,
+        id: &'static str,
+        command: &'static str,
+        fills: &[String],
+        gesture: plancraft_commands::tools::Gesture,
+        points: &[Vec<f64>],
+    ) -> Result<bool, UiError> {
+        let mut params = match &self.tool {
+            Tool::Gesture(t) => t.params.clone(),
+            _ => serde_json::Map::new(),
+        };
+        params.extend(gesture::fill(fills, gesture, points, None));
+        self.run_gesture_call(id, command, params, None)?;
+        self.publish_gesture();
+        Ok(true)
+    }
+
+    /// Contrôle de l'escalier en aperçu (S24.5/REQ-08) : sortie de `stair.create` (hauteur de
+    /// marche, giron…) et `checks` de `stair.check`, calculés sans rien poser.
+    pub fn stair_check(&self) -> Option<&Value> {
+        self.stair_check.as_ref()
+    }
+
+    /// Texte de la barre de commande pour l'escalier en aperçu : marche, giron, confort.
+    pub fn stair_summary(&self) -> Option<String> {
+        let c = self.stair_check.as_ref()?;
+        let unit = self.length_unit();
+        let len = |v: Option<f64>| {
+            v.map(|v| plancraft_commands::view::format_length(v, unit, &self.lang))
+                .unwrap_or_else(|| "–".into())
+        };
+        let mut args = serde_json::Map::new();
+        args.insert("riser".to_owned(), len(c["riser_height"].as_f64()).into());
+        args.insert("going".to_owned(), len(c["going"].as_f64()).into());
+        args.insert(
+            "blondel".to_owned(),
+            len(structure::value(c, "blondel")).into(),
+        );
+        Some(i18n::translate(&self.lang, "structure-stair-check", &args))
+    }
+
+    /// Recalcule le contrôle de l'escalier en aperçu : premier point posé, curseur comme
+    /// direction de montée (REQ-08).
+    fn update_stair_check(&mut self) {
+        let (id, command, params, fills, points) = match &self.tool {
+            Tool::Gesture(t) if t.command == "stair.create" && t.points().len() == 1 => {
+                let pts: Vec<Vec<f64>> = t.preview().iter().map(|p| p.to_vec()).collect();
+                (t.id, t.command, t.params.clone(), t.fills.clone(), pts)
+            }
+            _ => {
+                self.stair_check = None;
+                return;
+            }
+        };
+        if points.len() < 2 || points[0] == points[1] {
+            self.stair_check = None;
+            return;
+        }
+        let mut params = params;
+        params.extend(gesture::fill(
+            &fills,
+            plancraft_commands::tools::Gesture::Segment,
+            &points,
+            None,
+        ));
+        let call = ApplyTool {
+            id,
+            command,
+            params,
+        };
+        self.stair_check = self.apply_input(&call, None, None).ok().and_then(|input| {
+            let ws = self.ws();
+            plancraft_commands::structure_ui::stair_preview(&ws, &input).ok()
+        });
     }
 
     /// Vue où se posent cotes et annotations (S24.10/REQ-13) : plan par défaut, coupe ou
@@ -1373,7 +2147,7 @@ impl Desktop {
             let found = self.execute(
                 "dimension.anchor_at",
                 json!({ "doc": doc, "view_id": PLAN_VIEW, "point": world,
-                        "tolerance_mm": ANCHOR_PX / k }),
+                        "tolerance_mm": ANCHOR_PX / k, "screen_filters": true }),
             )?;
             let at = serde_json::from_value(found["point"].clone()).unwrap_or(world);
             let id: Option<ProjectId> =
@@ -1492,10 +2266,16 @@ impl Desktop {
         };
         let found = {
             let ws = self.ws();
+            // Cotes et textes masqués : rien à éditer (S24.21/REQ-05).
+            let hidden = visibility::hidden(&ws, &doc, &view_id);
+            if hidden.trades.contains(&Trade::Dimensions) {
+                return Ok(false);
+            }
             let target = plancraft_commands::dimension::target(&ws, &doc, &view_id).ok();
             let key = target.map(|t| t.id()).or_else(|| view_id.parse().ok());
             ws.doc(&doc).ok().zip(key).and_then(|(d, key)| {
-                annotate::editable_at(&d.project, key, target, scale, at, EDIT_PX / k)
+                let shown = hidden.visible_project(&d.project);
+                annotate::editable_at(&shown, key, target, scale, at, EDIT_PX / k)
             })
         };
         self.editing = found.map(|(target, text)| annotate::Editing { target, text, px });
@@ -1528,7 +2308,7 @@ impl Desktop {
         let found = self.execute(
             "dimension.anchor_at",
             json!({ "doc": doc, "view_id": PLAN_VIEW, "point": world,
-                    "tolerance_mm": ANCHOR_PX / k }),
+                    "tolerance_mm": ANCHOR_PX / k, "screen_filters": true }),
         )?;
         let point = serde_json::from_value(found["point"].clone()).unwrap_or(world);
         let anchor = found["anchor"].as_object().and_then(|a| {
@@ -1561,7 +2341,8 @@ impl Desktop {
             }
             annotate::Step::Call(mut m) => {
                 m.insert("doc".into(), json!(self.doc_or_err()?));
-                self.execute(command, Value::Object(m)).map(|_| ())
+                let tool = self.tool.name();
+                self.pose(tool, command, Value::Object(m)).map(|_| ())
             }
         }
     }
@@ -1675,19 +2456,75 @@ impl Desktop {
     /// Retient l'outil `name` comme outil actif partagé (S14.10), avec ses paramètres en cours
     /// s'il l'est déjà ; `None` : outil propre à l'interface (pose d'un objet).
     fn share_tool(&mut self, name: Option<&str>) {
+        self.keep_material();
         let shared = {
             let mut ws = self.ws();
-            let shared = name.and_then(|n| {
+            let mut shared = name.and_then(|n| {
                 ws.active_tool
                     .as_ref()
                     .filter(|t| t.tool == n)
                     .cloned()
                     .or_else(|| active_tool::build(&self.registry, n, None).ok())
             });
+            // Outil Pinceau choisi (palette, touche B) : il quitte le retrait (S24.14).
+            if let Some(at) = shared.as_mut().filter(|at| at.tool == BRUSH) {
+                if at.params.get("material_id").is_some_and(Value::is_null) {
+                    at.params.remove("material_id");
+                }
+            }
+            if let (Some(at), Some(m)) = (shared.as_mut(), self.known_material(&ws)) {
+                fill_brush(at, m);
+            }
             ws.active_tool = shared.clone();
             shared
         };
         self.shared_seen = shared;
+        let shared = self.shared_seen.as_ref().filter(|t| t.tool == BRUSH);
+        if let (Some(at), Tool::Gesture(t)) = (shared, &mut self.tool) {
+            t.params = at.params.clone();
+        }
+    }
+
+    /// Retient le matériau du Pinceau actif (S24.14).
+    fn keep_material(&mut self) {
+        let m = self
+            .ws()
+            .active_tool
+            .as_ref()
+            .filter(|t| t.tool == BRUSH)
+            .and_then(|t| t.params.get("material_id")?.as_str().map(str::to_owned));
+        if m.is_some() {
+            self.last_material = m;
+        }
+    }
+
+    /// Dernier matériau du Pinceau, s'il existe dans le projet affiché.
+    fn known_material(&self, ws: &Workspace) -> Option<String> {
+        let p = &ws.doc(self.doc.as_ref()?).ok()?.project;
+        self.last_material
+            .clone()
+            .filter(|m| plancraft_commands::material::exists(p, m))
+    }
+
+    /// Refus d'un coup de pinceau qui n'aurait pas d'effet attendu (S24.14) : aucun matériau
+    /// choisi (`null`, lui, retire), ou retrait d'une face sans matériau propre.
+    fn brush_refusal(&self, params: &serde_json::Map<String, Value>) -> Option<&'static str> {
+        use plancraft_commands::material::{effective, holder, Source};
+        match params.get("material_id") {
+            None => return Some("material-brush-no-material"),
+            Some(Value::Null) => {}
+            Some(_) => return None,
+        }
+        let target = &params.get("target")?;
+        let id = target["id"].as_str()?.parse::<ProjectId>().ok()?;
+        let ws = self.ws();
+        let p = &ws.doc(self.doc.as_ref()?).ok()?.project;
+        let face = target["face"].as_str();
+        match (effective(p, holder(p, id)?, face).1, face) {
+            (Source::Face, _) | (Source::Object, None) => None,
+            (Source::Construction, _) => Some("material-brush-nothing"),
+            _ => Some("material-brush-inherited"),
+        }
     }
 
     /// Paramètres partagés de l'outil `name` : ceux en cours s'il est l'outil actif, sinon ses
@@ -1714,21 +2551,34 @@ impl Desktop {
     pub fn sync_tool(&mut self) {
         let shared = self.ws().active_tool.clone();
         if shared == self.shared_seen {
+            // Outil déjà en main quand le plan de toiture s'affiche : lâché (S24.23/REQ-06).
+            if self.off_roof(self.tool.name()) && self.roof_plan() {
+                let _ = self.set_tool(active_tool::SELECT);
+            }
             return;
         }
         self.shared_seen = shared.clone();
-        let Some(at) = shared else {
+        let Some(mut at) = shared else {
             return;
         };
-        if at.tool != self.tool.name() && self.set_tool(&at.tool).is_err() {
-            self.tool = Tool::Select;
+        self.keep_material();
+        let known = self.known_material(&self.ws());
+        if let Some(m) = known {
+            fill_brush(&mut at, m);
+        }
+        if at.tool != self.tool.name() {
+            if self.set_tool(&at.tool).is_err() {
+                self.tool = Tool::Select;
+            }
+        } else if self.off_roof(&at.tool) {
+            let _ = self.leave_roof_plan();
         }
         match &mut self.tool {
             Tool::Wall(t) => t.params = at.params.clone(),
             Tool::Apply(t) => t.params = at.params.clone(),
             Tool::Gesture(t) => t.params = at.params.clone(),
             Tool::Annotate(t) => t.set_params(at.params.clone()),
-            Tool::Select | Tool::Place(_) => {}
+            Tool::Select | Tool::Place(_) | Tool::Link(_) => {}
         }
         // `set_tool` a pu retenir l'outil sans ses paramètres : l'état reçu fait foi.
         self.ws().active_tool = Some(at.clone());
@@ -1777,6 +2627,14 @@ impl Desktop {
             },
             None => (Vec::new(), 0),
         };
+        let mut fields = fields;
+        // Au clavier, un mur choisi remplace le clic : son côté se règle alors dans la barre.
+        let by_selection = self.selected_wall().is_some();
+        fields.retain(|f| {
+            !commandbar::settled(&at.tool).contains(&f.name.as_str())
+                || (by_selection && f.name == "side" && at.tool != "facade")
+        });
+        fields.extend(self.plumb_fields());
         let lengths: Vec<String> = fields
             .iter()
             .filter(|f| commandbar::is_length(f))
@@ -1795,16 +2653,27 @@ impl Desktop {
             .collect();
         let apply = match &self.tool {
             Tool::Apply(t) => Some(!self.needs_point(t.command)),
+            Tool::Gesture(_) if by_selection => Some(true),
             _ => None,
         };
         let (drawing, typed) = match &self.tool {
             Tool::Wall(t) => (!t.points().is_empty(), t.typed().to_owned()),
             Tool::Gesture(t) => (!t.points().is_empty(), t.typed().to_owned()),
+            Tool::Link(t) => (!t.is_empty(), String::new()),
             // Pas de longueur à taper pendant la pose d'une cote ou d'un texte.
             Tool::Annotate(_) => (false, String::new()),
             Tool::Select | Tool::Place(_) | Tool::Apply(_) => (false, String::new()),
         };
         let hint = match &self.tool {
+            // S24.5 : un outil à contour rappelle Maj+clic avant le premier point.
+            Tool::Gesture(t)
+                if t.points().is_empty() && structure::OUTLINE_COMMANDS.contains(&t.command) =>
+            {
+                Some("structure-hint-shift".to_owned())
+            }
+            Tool::Gesture(t) if t.points().is_empty() && t.command == structure::EDGE_COMMAND => {
+                Some("structure-hint-shift-edge".to_owned())
+            }
             Tool::Gesture(t) if selection::is_edit_tool(t.id) => Some(format!(
                 "{}-{}",
                 t.id.replacen("edit-", "edit-hint-", 1),
@@ -1820,9 +2689,32 @@ impl Desktop {
                 .to_owned(),
             ),
             Tool::Gesture(t) => Some(t.hint().to_owned()),
+            Tool::Link(_) => Some("gesture-hint-elec-link".to_owned()),
             Tool::Annotate(t) => Some(t.hint().to_owned()),
+            Tool::Apply(t) => self.apply_hint(t.command).map(str::to_owned),
             _ => None,
         };
+        let defaults = self.wall_defaults(at.command.as_deref());
+        let placeholders = fields
+            .iter()
+            .filter(|f| f.value.is_null())
+            .filter_map(|f| {
+                let default = defaults.iter().find(|(n, _)| *n == f.name).map(|(_, v)| *v);
+                let text = commandbar::placeholder(f, default, unit, &self.lang)?;
+                Some((f.name.clone(), text))
+            })
+            .collect();
+        let help = fields
+            .iter()
+            .filter(|f| lengths.contains(&f.name))
+            .map(|f| {
+                let text = commandbar::length_help(&f.description, unit, &self.lang);
+                (f.name.clone(), text)
+            })
+            .collect();
+        let posed = self.pose_note.as_ref().filter(|(tool, _)| *tool == at.tool);
+        let note = self.stair_summary().or(posed.map(|(_, text)| text.clone()));
+        let warning = posed.is_some() || self.stair_check.as_ref().is_some_and(structure::warns);
         Some(commandbar::CommandBar {
             icon: declared.map(|(_, t)| t.icon.clone()),
             trade: declared.map(|(_, t)| t.trade.clone()),
@@ -1831,12 +2723,45 @@ impl Desktop {
             fields,
             lengths,
             display,
+            placeholders,
+            help,
             hidden,
             drawing,
             typed,
             apply,
             hint,
+            note,
+            warning,
         })
+    }
+
+    /// Épaisseur et hauteur (mm) qu'un mur ou une cloison prend si le champ reste vide : préférence
+    /// du projet et hauteur d'étage du niveau affiché, comme `wall.create`.
+    fn wall_defaults(&self, command: Option<&str>) -> Vec<(&'static str, f64)> {
+        if !matches!(command, Some("wall.create" | "partition.create")) {
+            return Vec::new();
+        }
+        let active = self.active_level();
+        self.project_of_doc(|p| {
+            let level = p.levels.iter().find(|l| Some(l.id) == active);
+            let height = level.map(|l| ("height", l.storey_height));
+            std::iter::once(("thickness", p.preferences.wall_thickness))
+                .chain(height)
+                .collect()
+        })
+        .unwrap_or_default()
+    }
+
+    /// Saisie refusée d'un réglage : son nom et ce qui est attendu, en une phrase courte.
+    pub(crate) fn refused(
+        &self,
+        command: &str,
+        f: &inspector::Field,
+        value: &Value,
+        length: bool,
+    ) -> Option<UiError> {
+        commandbar::refusal(command, f, value, length, self.length_unit(), &self.lang)
+            .map(|(key, params)| self.ui_error("invalid_input", key, params))
     }
 
     /// Change un paramètre de l'outil actif depuis sa pastille (S14.10/REQ-03, REQ-04) : la
@@ -1845,6 +2770,9 @@ impl Desktop {
     /// traduite ; `null` rend la valeur de l'outil.
     pub fn set_tool_param(&mut self, name: &str, value: Value) -> Result<(), UiError> {
         self.sync_tool();
+        if self.set_plumb_param(name, &value)? {
+            return Ok(());
+        }
         let Some(at) = self.ws().active_tool.clone() else {
             return Err(self.ui_error("tool_not_found", "commandbar-no-tool", json!({})));
         };
@@ -1852,7 +2780,21 @@ impl Desktop {
             .command_bar()
             .and_then(|b| b.fields.into_iter().find(|f| f.name == name));
         let mut params = at.params.clone();
-        match commandbar::convert(field.as_ref(), value, self.length_unit()) {
+        let value = commandbar::convert(field.as_ref(), value, self.length_unit());
+        let typed = value.clone();
+        let nested = commandbar::split(name).filter(|_| field.is_some());
+        match value {
+            value if nested.is_some() => {
+                let defaults = palette::tool(&self.registry, &at.tool)
+                    .map(|(_, t)| t.defaults.clone())
+                    .unwrap_or_default();
+                commandbar::set_nested(
+                    &mut params,
+                    &defaults,
+                    nested.expect("champ composé"),
+                    value,
+                );
+            }
             Some(v) => {
                 params.insert(name.to_owned(), v);
             }
@@ -1860,17 +2802,27 @@ impl Desktop {
                 params.remove(name);
             }
         }
-        let out = self.execute("tool.set", json!({ "tool": at.tool, "params": params }))?;
+        let command = palette::tool(&self.registry, &at.tool).map_or("", |(name, _)| name);
+        let out = self
+            .execute("tool.set", json!({ "tool": at.tool, "params": params }))
+            .map_err(|e| match (&field, &typed) {
+                (Some(f), Some(v)) if e.code == "invalid_input" => self
+                    .refused(command, f, v, commandbar::is_length(f))
+                    .unwrap_or(e),
+                _ => e,
+            })?;
         let params = out["params"].as_object().cloned().unwrap_or_default();
         match &mut self.tool {
             Tool::Wall(t) => t.params = params,
             Tool::Apply(t) => t.params = params,
             Tool::Gesture(t) => t.params = params,
             Tool::Annotate(t) => t.set_params(params),
-            Tool::Select | Tool::Place(_) => {}
+            Tool::Select | Tool::Place(_) | Tool::Link(_) => {}
         }
         let seen = self.ws().active_tool.clone();
         self.shared_seen = seen;
+        self.keep_material();
+        self.refresh_roof_preview();
         Ok(())
     }
 
@@ -1885,14 +2837,186 @@ impl Desktop {
             .any(|r| r == "center" || r == "point")
     }
 
+    /// L'outil agit sur la sélection : un clic la remplace, Maj+clic y ajoute un objet.
+    pub(crate) fn applies_to_selection(&self) -> bool {
+        matches!(&self.tool, Tool::Apply(t)
+            if t.command != renovation::DEMOLISH && !self.needs_point(t.command))
+    }
+
+    /// Indication d'un outil qui agit sur la sélection : un objet à cliquer, ou plusieurs.
+    fn apply_hint(&self, command: &str) -> Option<&'static str> {
+        let schema = self.registry.input_schema(command).ok()?;
+        let required = schema["required"].as_array()?;
+        let asks = |suffix: &str| {
+            required
+                .iter()
+                .filter_map(Value::as_str)
+                .any(|n| n.ends_with(suffix) && !matches!(n, "level_id" | "view_id"))
+        };
+        if command == renovation::DEMOLISH {
+            return None;
+        }
+        if asks("_ids") {
+            return Some("gesture-hint-apply-many");
+        }
+        asks("_id").then_some("gesture-hint-apply")
+    }
+
+    /// Mur choisi avant un outil qui lit d'ordinaire le mur et son côté dans le clic : au clavier,
+    /// Appliquer le prend.
+    fn selected_wall(&self) -> Option<ProjectId> {
+        let Tool::Gesture(t) = &self.tool else {
+            return None;
+        };
+        if !t.reads_side() {
+            return None;
+        }
+        let ws = self.ws();
+        let d = ws.doc(self.doc.as_deref()?).ok()?;
+        d.selection.iter().copied().find(|id| {
+            let walls = d.project.levels.iter().flat_map(|l| &l.walls);
+            walls.into_iter().any(|w| w.id == *id)
+        })
+    }
+
     /// Exécute l'outil actif sans point (touche Entrée ou bouton Appliquer de la barre).
     pub fn apply_tool(&mut self) -> Result<(), UiError> {
         self.sync_tool();
+        if let (Tool::Gesture(t), Some(wall)) = (&self.tool, self.selected_wall()) {
+            let (id, command, mut params) = (t.id, t.command, t.params.clone());
+            params.insert("wall_id".into(), json!(wall));
+            return self.run_gesture_call(id, command, params, Some(wall));
+        }
         let Tool::Apply(t) = &self.tool else {
             return Err(self.ui_error("tool_not_found", "commandbar-no-tool", json!({})));
         };
         let t = t.clone();
+        if t.command == renovation::DEMOLISH {
+            let ids: Vec<ProjectId> = self
+                .selection()
+                .map(|s| s.selection.iter().map(|o| o.id).collect())
+                .unwrap_or_default();
+            return self.demolish(&ids);
+        }
         self.run_apply(&t, None, None)
+    }
+
+    /// Outil Démolir (S24.19/REQ-01 à REQ-03) : `phase.demolish` sur les éléments existants
+    /// de `ids`, en une opération ; un élément neuf visé seul est refusé sans rien changer.
+    pub fn demolish(&mut self, ids: &[ProjectId]) -> Result<(), UiError> {
+        let doc = self.doc_or_err()?;
+        if ids.is_empty() {
+            return Err(self.ui_error(
+                "selection_required",
+                "renovation-demolish-nothing",
+                json!({}),
+            ));
+        }
+        let targets = self
+            .project_of_doc(|p| {
+                let ids = renovation::phased(p, ids);
+                renovation::demolishable(p, &ids)
+            })
+            .unwrap_or_else(|| Ok(Vec::new()));
+        match targets {
+            // Pièce, cote ou repère visé : rien à démolir.
+            Ok(ids) if ids.is_empty() => Err(self.ui_error(
+                "selection_required",
+                "renovation-demolish-nothing",
+                json!({}),
+            )),
+            Ok(ids) => self
+                .execute(
+                    renovation::DEMOLISH,
+                    json!({ "doc": doc, "object_ids": ids }),
+                )
+                .map(|_| ()),
+            Err(renovation::Refused::Demolished) => Err(self.ui_error(
+                "phase_not_applicable",
+                "renovation-demolish-done",
+                json!({}),
+            )),
+            Err(renovation::Refused::New(id)) => Err(self.ui_error(
+                "phase_not_applicable",
+                "renovation-demolish-new",
+                json!({ "object_id": id.to_string() }),
+            )),
+        }
+    }
+
+    /// Le mur `wall` est-il en face du point où l'outil Désordre pose son repère ?
+    fn beside_wall(&self, wall: ProjectId, params: &serde_json::Map<String, Value>) -> bool {
+        let at = params
+            .get("position")
+            .and_then(|v| serde_json::from_value::<[f64; 2]>(v.clone()).ok());
+        let (Some(at), Some(level)) = (at, self.active_level()) else {
+            return false;
+        };
+        self.project_of_doc(|p| plancraft_commands::defect::beside(p, level, wall, at))
+            .unwrap_or(false)
+    }
+
+    /// Élément existant sous le pixel, montré dans le style « à démolir » avant le clic.
+    fn aim_demolition(&mut self, px: [f64; 2]) {
+        let Some(id) = self.pick(px) else {
+            self.demolition = None;
+            return;
+        };
+        let rgba = self
+            .project_of_doc(|p| renovation::aimed_color(p, id))
+            .flatten();
+        self.demolition = rgba
+            .zip(self.frame.as_ref())
+            .map(|(rgba, f)| selection::Overlaid {
+                strokes: f.outlines(&[id]),
+                width: 4.0,
+                rgba,
+            });
+    }
+
+    /// Curseur hachuré, tant que l'outil Démolir est actif, dans la couleur « à démolir » du code
+    /// graphique.
+    pub fn demolish_cursor(&self, px_per_mm: f64) -> Option<selection::Overlaid> {
+        if !matches!(&self.tool, Tool::Apply(t) if t.command == renovation::DEMOLISH) {
+            return None;
+        }
+        let rgba = self.project_of_doc(|p| {
+            plancraft_commands::phase::code(p)[&plancraft_model::PhaseState::Demolished].rgba()
+        })?;
+        Some(selection::Overlaid {
+            strokes: renovation::hatched_cursor(self.cursor?, px_per_mm),
+            width: 1.5,
+            rgba,
+        })
+    }
+
+    /// Tracé de l'élément que l'outil Démolir prendrait au prochain clic.
+    pub fn aimed_demolition(&self) -> Option<&selection::Overlaid> {
+        self.demolition.as_ref()
+    }
+
+    /// Menu contextuel Marquer comme existant ou comme neuf (S24.19/REQ-06) : `phase.set` sur
+    /// la sélection.
+    pub fn mark_phase(&mut self, created: &str) -> Result<(), UiError> {
+        let doc = self.doc_or_err()?;
+        if renovation::parse_phase(created).is_none() {
+            return Err(self.ui_error("invalid_input", "renovation-phase-invalid", json!({})));
+        }
+        let ids: Vec<ProjectId> = self
+            .selection()
+            .map(|s| s.selection.iter().map(|o| o.id).collect())
+            .unwrap_or_default();
+        let ids = self
+            .project_of_doc(|p| renovation::phased(p, &ids))
+            .unwrap_or_default();
+        if ids.is_empty() {
+            return Err(self.ui_error("selection_required", "renovation-mark-nothing", json!({})));
+        }
+        self.execute(
+            "phase.set",
+            json!({ "doc": doc, "object_ids": ids, "created": created }),
+        )
+        .map(|_| ())
     }
 
     /// Entrée de la commande de l'outil : paramètres, puis contexte tiré du schéma.
@@ -1933,6 +3057,7 @@ impl Desktop {
                 input.insert("level_id".into(), json!(level));
             }
         }
+        energy_ui::on_level(t.command, &mut input, self.active_level());
         for name in &required {
             if input.contains_key(name) {
                 continue;
@@ -1972,17 +3097,28 @@ impl Desktop {
                     ));
                 }
                 None => {
-                    let cat = name.trim_end_matches("_ids").trim_end_matches("_id");
-                    let object = i18n::translate(
-                        &self.lang,
-                        &format!("inspector-category-{cat}"),
-                        &Default::default(),
-                    );
-                    return Err(self.ui_error(
-                        "selection_required",
-                        "commandbar-needs-object",
-                        json!({ "object": object }),
-                    ));
+                    let id = name.strip_suffix("_ids").or(name.strip_suffix("_id"));
+                    return Err(match id {
+                        Some(cat) => self.ui_error(
+                            "selection_required",
+                            "commandbar-needs-object",
+                            json!({ "object": commandbar::object_name(cat, &self.lang) }),
+                        ),
+                        None => {
+                            let about = schema["properties"][name]["description"].as_str();
+                            let field = commandbar::field_name(
+                                t.command,
+                                name,
+                                about.unwrap_or(name),
+                                &self.lang,
+                            );
+                            self.ui_error(
+                                "invalid_input",
+                                "commandbar-needs-field",
+                                json!({ "field": field }),
+                            )
+                        }
+                    });
                 }
             }
         }
@@ -1997,7 +3133,7 @@ impl Desktop {
         hit: Option<ProjectId>,
     ) -> Result<(), UiError> {
         let input = self.apply_input(t, at, hit)?;
-        let out = self.execute(t.command, input)?;
+        let out = self.pose(t.id, t.command, input)?;
         if at.is_none() {
             let created = out.as_object().and_then(|o| {
                 o.iter()
@@ -2019,6 +3155,23 @@ impl Desktop {
     /// projet, appliquée au segment en cours dans la direction du curseur.
     pub fn type_length(&mut self, text: &str) -> Result<(), UiError> {
         if let Tool::Gesture(t) = &self.tool {
+            if t.points().is_empty() && t.takes_value() {
+                // S24.8/REQ-04 : valeur retenue pour le prochain clic, sans le provoquer.
+                if plancraft_render::tools::parse_length(text, t.unit).is_none() {
+                    return Err(self.ui_error(
+                        "invalid_length",
+                        "commandbar-invalid-length",
+                        json!({ "text": text }),
+                    ));
+                }
+                for _ in 0..t.typed().chars().count() {
+                    self.gesture_input(gesture::Input::Backspace, None)?;
+                }
+                for c in text.chars() {
+                    self.gesture_input(gesture::Input::Char(c), None)?;
+                }
+                return Ok(());
+            }
             if t.points().is_empty() {
                 return Err(self.ui_error("no_segment", "commandbar-no-segment", json!({})));
             }
@@ -2064,10 +3217,15 @@ impl Desktop {
         let k = self.view().map(|v| v.px_per_mm()).unwrap_or(1.0);
         t.snap_tolerance = SNAP_PX / k;
         t.close_tolerance = SNAP_PX / k;
+        let targets = self.snap_targets(t.level_id);
         let ws = self.ws();
         if let Ok(d) = ws.doc(&t.doc) {
-            t.snap_targets = wall_snap_targets(&d.project, t.level_id);
+            t.snap_targets = targets;
+            // S24.18 : réglages d'accrochage du projet et repères du niveau.
+            t.snap_settings = Some(d.project.snap.clone());
+            t.guides = level_guides(&d.project, t.level_id);
         }
+        t.suspended = self.snap_suspended;
     }
 
     fn restart_tool(&mut self) {
@@ -2093,8 +3251,12 @@ impl Desktop {
     }
 
     /// Poignées de la sélection : celles de l'ouverture choisie seule (S24.4/REQ-08), sinon
-    /// celles de l'ensemble (S24.17 : déplacer, tourner, étirer un mur).
+    /// celles de l'ensemble (S24.17 : déplacer, tourner, étirer un mur). Aucune si un des objets
+    /// est à un autre niveau que celui du plan : elles déplaceraient ce qui ne se voit pas.
     pub fn selection_handles(&self) -> Vec<handles::Handle> {
+        if self.selected_elsewhere() {
+            return Vec::new();
+        }
         let group = self.edit_handles();
         if !group.is_empty() {
             return group;
@@ -2114,6 +3276,25 @@ impl Desktop {
             .unwrap_or_default()
     }
 
+    /// Un objet choisi est à un autre niveau que celui du plan (S24.22, arbre par pièce). Le plan
+    /// de toiture montre les toits de tous les niveaux (S24.23).
+    fn selected_elsewhere(&self) -> bool {
+        let (ids, shown) = (self.selected_ids(), self.active_level());
+        let roofs = self.roof_plan();
+        !ids.is_empty()
+            && self
+                .project_of_doc(|p| {
+                    let roof = |id| p.levels.iter().any(|l| l.roofs.iter().any(|r| r.id == id));
+                    visibility::objects(p).iter().any(|(id, level, _)| {
+                        ids.contains(id)
+                            && level.is_some()
+                            && *level != shown
+                            && !(roofs && roof(*id))
+                    })
+                })
+                .unwrap_or(false)
+    }
+
     /// Bascule la grille (`grid`) ou l'accrochage d'angle, par `snap.set` (annulable).
     fn toggle_snap(&mut self, grid: bool) -> Result<(), UiError> {
         let doc = self.doc_or_err()?;
@@ -2126,11 +3307,14 @@ impl Desktop {
             json!({ "doc": doc, "modes": { "angle": on } })
         };
         self.execute("snap.set", input)?;
-        if let Tool::Gesture(t) = &mut self.tool {
-            let ws = self.workspace.lock().unwrap_or_else(|e| e.into_inner());
-            if let Ok(d) = ws.doc(&doc) {
-                t.snap_settings = Some(d.project.snap.clone());
-            }
+        let settings = {
+            let ws = self.ws();
+            ws.doc(&doc).ok().map(|d| d.project.snap.clone())
+        };
+        match &mut self.tool {
+            Tool::Gesture(t) => t.snap_settings = settings,
+            Tool::Wall(t) => t.snap_settings = settings,
+            _ => {}
         }
         Ok(())
     }
@@ -2138,8 +3322,10 @@ impl Desktop {
     /// Alt enfoncé (`true`) ou relâché : suspend les accrochages du geste (S24.18/REQ-07).
     pub fn set_snap_suspended(&mut self, on: bool) {
         self.snap_suspended = on;
-        if let Tool::Gesture(t) = &mut self.tool {
-            t.suspended = on;
+        match &mut self.tool {
+            Tool::Gesture(t) => t.suspended = on,
+            Tool::Wall(t) => t.suspended = on,
+            _ => {}
         }
     }
 
@@ -2147,6 +3333,7 @@ impl Desktop {
     pub fn snapped(&self) -> Option<(plancraft_render::snap::SnapKind, [f64; 2])> {
         match &self.tool {
             Tool::Gesture(t) => t.snapped().map(|k| (k, t.cursor())),
+            Tool::Wall(t) => t.snapped(),
             _ => None,
         }
     }
@@ -2183,6 +3370,8 @@ impl Desktop {
 
     /// Évènement de pointage, de la souris ou du repère clavier (S14.14).
     pub(crate) fn pointer_at(&mut self, event: Pointer) -> Result<(), UiError> {
+        // Outil choisi par `tool.set` (panneau Matériaux, assistant) : il conduit ce clic.
+        self.sync_tool();
         let px = match event {
             Pointer::Move(p) | Pointer::Click(p) => p,
         };
@@ -2214,9 +3403,22 @@ impl Desktop {
                 }
             };
         }
+        let keyboard = self.keyboard_cursor.is_some();
+        match &mut self.tool {
+            Tool::Wall(t) => t.free_angle = keyboard,
+            Tool::Gesture(t) => t.free_angle = keyboard,
+            _ => {}
+        }
+        if self.shift && matches!(event, Pointer::Click(_)) && self.outline_click(world)? {
+            return Ok(());
+        }
         if matches!(event, Pointer::Click(_)) && self.opening_command().is_some() {
             self.update_opening_preview(Some(px), world);
             return self.place_opening();
+        }
+        if matches!(event, Pointer::Click(_)) && self.roof_command().is_some() {
+            self.track_roof(world);
+            return self.place_on_roof();
         }
         match (&mut self.tool, event) {
             (Tool::Select, Pointer::Click(_)) => {
@@ -2236,7 +3438,21 @@ impl Desktop {
                     json!({ "doc": doc, "object_ids": ids, "mode": "replace" }),
                 )?;
             }
+            (Tool::Apply(t), Pointer::Move(_)) if t.command == renovation::DEMOLISH => {
+                self.aim_demolition(px);
+            }
             (Tool::Select | Tool::Apply(_), Pointer::Move(_)) => {}
+            (Tool::Apply(t), Pointer::Click(_)) if t.command == renovation::DEMOLISH => {
+                // Démolir : un clic sur un élément le démolit (S24.19/REQ-01).
+                self.demolition = None;
+                match self.pick(px) {
+                    Some(id) => self.demolish(&[id])?,
+                    None => {
+                        let doc = self.doc_or_err()?;
+                        self.execute("selection.set", json!({ "doc": doc, "object_ids": [] }))?;
+                    }
+                }
+            }
             (Tool::Apply(t), Pointer::Click(_)) => {
                 let t = t.clone();
                 if self.needs_point(t.command) {
@@ -2261,19 +3477,50 @@ impl Desktop {
                 self.tool_event(ev)?;
             }
             (Tool::Gesture(_), Pointer::Move(_)) => {
+                let world = self.plumb_snap(world);
                 self.gesture_input(gesture::Input::Move(world), None)?;
+                self.update_stair_check();
                 if self.opening_command().is_some() {
                     self.update_opening_preview(Some(px), world);
                 }
+                if self.roof_command().is_some() {
+                    self.track_roof(world);
+                }
+            }
+            (Tool::Gesture(t), Pointer::Click(_))
+                if t.command == "stair.create" && !t.params.contains_key("to_level_id") =>
+            {
+                // S24.5/REQ-14 : pas de niveau au-dessus, pas d'escalier.
+                return Err(self.ui_error(
+                    "structure_no_upper_level",
+                    "structure-no-upper-level",
+                    json!({}),
+                ));
             }
             (Tool::Gesture(t), Pointer::Click(_)) => {
                 let host = t.host;
+                let world = self.plumb_snap(world);
                 let hit = self.pick(px);
                 let host_hit = match host {
                     Some(h) => self.host_hit(px, world, h),
                     None => None,
                 };
                 self.gesture_input(gesture::Input::Click(world, host_hit), hit)?;
+            }
+            (Tool::Link(_), Pointer::Move(_)) => {}
+            (Tool::Link(_), Pointer::Click(_)) => {
+                if let Some(id) = self.pick(px) {
+                    let doc = self.doc_or_err()?;
+                    let device = self
+                        .ws()
+                        .doc(&doc)
+                        .is_ok_and(|d| elec_ui::is_device(&d.project, id));
+                    if device {
+                        if let Tool::Link(t) = &mut self.tool {
+                            t.click(id);
+                        }
+                    }
+                }
             }
             (Tool::Annotate(_), _) => {
                 self.annotate_plan(px, world, matches!(event, Pointer::Click(_)))?;
@@ -2296,7 +3543,8 @@ impl Desktop {
             path: None,
         })?;
         if let Some(block_id) = t.block_id {
-            let out = self.execute(
+            let out = self.pose(
+                &format!("block:{block_id}"),
                 "block.place",
                 json!({ "doc": doc, "block_id": block_id, "level_id": level, "point": world,
                         "rotation_deg": t.rotation_deg }),
@@ -2316,7 +3564,7 @@ impl Desktop {
             "rotation_deg": t.rotation_deg,
         });
         self.apply_defaults("library.place", &mut input);
-        let out = self.execute("library.place", input)?;
+        let out = self.pose(&format!("place:{}", t.item_id), "library.place", input)?;
         self.execute(
             "selection.set",
             json!({ "doc": doc, "object_ids": [out["object_id"]], "mode": "replace" }),
@@ -2470,7 +3718,11 @@ impl Desktop {
             }
             return Ok(());
         }
-        if self.sheet_key(key) {
+        // Raccourci à plusieurs touches (S25.3) : seul un outil peut l'avoir pris.
+        if keyboard::is_combo(key) {
+            return self.tool_shortcut(key).map(|_| ());
+        }
+        if self.sheet_key(key) || self.walk_key(key)? {
             return Ok(());
         }
         if self.keyboard_key(key)? {
@@ -2494,6 +3746,9 @@ impl Desktop {
             }
             return Ok(());
         }
+        if self.tool_shortcut(key)? {
+            return Ok(());
+        }
         if let Tool::Place(t) = &mut self.tool {
             match key {
                 "Escape" => self.select_tool(),
@@ -2512,6 +3767,31 @@ impl Desktop {
                 }
                 _ => Ok(()),
             };
+        }
+        if let Tool::Link(t) = &mut self.tool {
+            match key {
+                "Enter" => return self.link_finish(),
+                "Escape" if t.is_empty() => self.select_tool(),
+                "Escape" => *t = elec_ui::LinkTool::default(),
+                "Backspace" => t.back(),
+                _ => {}
+            }
+            return Ok(());
+        }
+        if key == "Enter" && self.selected_wall().is_some() {
+            return self.apply_tool();
+        }
+        if let Tool::Gesture(t) = &mut self.tool {
+            // S24.9/REQ-03 : R tourne le sanitaire posé.
+            if t.command == plumb_ui::FIXTURE && matches!(key, "r" | "R") {
+                let step = if key == "r" {
+                    plumb_ui::ROTATE_STEP_DEG
+                } else {
+                    360.0 - plumb_ui::ROTATE_STEP_DEG
+                };
+                t.rotation_deg = (t.rotation_deg + step) % 360.0;
+                return Ok(());
+            }
         }
         if let Tool::Annotate(t) = &self.tool {
             if key == "Escape" && t.points().is_empty() && t.asking().is_none() {
@@ -2571,7 +3851,8 @@ impl Desktop {
             | Tool::Place(_)
             | Tool::Apply(_)
             | Tool::Gesture(_)
-            | Tool::Annotate(_) => Ok(()),
+            | Tool::Annotate(_)
+            | Tool::Link(_) => Ok(()),
             Tool::Wall(_) => self.tool_event(ev),
         }
     }
@@ -2583,7 +3864,8 @@ impl Desktop {
         let call = t.handle(ev);
         if let Some(mut call) = call {
             self.apply_defaults(call.command, &mut call.input);
-            self.execute(call.command, call.input)?;
+            let tool = self.tool.name();
+            self.pose(tool, call.command, call.input)?;
             // Nouveaux murs : nouvelles cibles d'accrochage.
             if let Tool::Wall(mut t) = std::mem::replace(&mut self.tool, Tool::Select) {
                 self.tune(&mut t);
@@ -2619,33 +3901,44 @@ impl Desktop {
     }
 
     /// Toiture sous le point (S15.5/REQ-01) quand le clic ne touche qu'une pièce ou rien : la
-    /// toiture couvre les pièces vues de dessus, murs et objets gardent la priorité.
+    /// toiture couvre les pièces vues de dessus, murs et objets gardent la priorité. Une lucarne ou
+    /// une fenêtre de toit sous le point passe avant sa toiture (S15.10/REQ-08).
     fn roof_or(&mut self, world: [f64; 2], hit: Option<ProjectId>) -> Option<ProjectId> {
-        let (Some(doc), Some(level)) = (self.doc.clone(), self.active_level()) else {
+        let Some(doc) = self.doc.clone() else {
             return hit;
         };
-        let is_room = |ws: &Workspace, id: ProjectId| {
+        let covered = |ws: &Workspace, id: ProjectId| {
             ws.doc(&doc).is_ok_and(|d| {
-                d.project
-                    .levels
-                    .iter()
-                    .any(|l| l.rooms.iter().any(|r| r.id == id))
+                d.project.levels.iter().any(|l| {
+                    l.rooms.iter().any(|r| r.id == id) || l.roofs.iter().any(|r| r.id == id)
+                })
             })
         };
-        if hit.is_some_and(|id| !is_room(&self.ws(), id)) {
+        if hit.is_some_and(|id| !covered(&self.ws(), id)) {
             return hit;
         }
-        let roof = self
-            .execute(
-                "roof.pick",
-                json!({ "doc": doc, "level_id": level, "point": world }),
-            )
-            .ok()
-            .and_then(|o| serde_json::from_value::<ProjectId>(o["roof_id"].clone()).ok());
-        roof.or(hit)
+        self.roof_hit(world)
+            .map(|h| h.opening.unwrap_or(h.roof))
+            .or(hit)
     }
 
+    /// Objet sous le pixel, pour un outil : une cote posée renvoie au premier objet qu'elle
+    /// mesure, sinon un trait d'attache empêcherait de viser le mur qu'il touche.
     fn pick(&mut self, px: [f64; 2]) -> Option<ProjectId> {
+        let hit = self.pick_drawn(px)?;
+        let measured = self.project_of_doc(|p| {
+            let mut all = p.dimensions.values().flat_map(|vd| &vd.manual);
+            let d = all.find(|d| d.id == hit)?;
+            Some(d.anchors.iter().find_map(|a| a.object_id))
+        });
+        match measured.flatten() {
+            Some(object) => object,
+            None => Some(hit),
+        }
+    }
+
+    /// Objet dessiné sous le pixel, cotes posées comprises.
+    fn pick_drawn(&mut self, px: [f64; 2]) -> Option<ProjectId> {
         let frame = self.frame.take()?;
         // Pixel de la zone de dessin → pixel de la vue plan (S24.3).
         let px = [px[0] - self.plan_offset[0], px[1] - self.plan_offset[1]];
@@ -2713,13 +4006,30 @@ impl Desktop {
         let viewport = self.viewport;
         let mut selection = self.selected_ids();
         selection.extend(self.hover.iter().copied());
+        if let Tool::Link(t) = &self.tool {
+            selection.extend(t.picked());
+        }
         let preview = match &self.tool {
             Tool::Wall(t) => t.preview(),
             Tool::Place(t) => t.preview(),
             Tool::Gesture(t) => t.preview(),
             Tool::Annotate(t) => t.preview(),
-            Tool::Select | Tool::Apply(_) => Vec::new(),
+            Tool::Select | Tool::Apply(_) | Tool::Link(_) => Vec::new(),
         };
+        let links = self.link_arcs();
+        let suggestion = self.elec_suggestion();
+        let preview = if preview.is_empty() {
+            self.fixture_preview()
+        } else {
+            preview
+        };
+        // S24.5/REQ-09 : escalier hors règle, aperçu en avertissement (pose possible).
+        let preview_color = if self.stair_check.as_ref().is_some_and(structure::warns) {
+            structure::warn_rgba()
+        } else {
+            self.preview_color()
+        };
+        let plumb = self.plumb_view().unwrap_or_default();
         let ws = self.workspace.clone();
         let ws = ws.lock().unwrap_or_else(|e| e.into_inner());
         if let Err(e) = self.renderer() {
@@ -2760,12 +4070,24 @@ impl Desktop {
             frame.draw_grid(snap.grid_mm);
         }
         frame.draw_guides(&guides);
+        frame.draw_strokes(&links, 2.0, elec_ui::link_rgba());
+        for issue in &plumb.issues {
+            let width = if issue.error { 5.0 } else { 3.0 };
+            frame.draw_strokes(
+                std::slice::from_ref(&issue.points),
+                width,
+                plumb_ui::issue_rgba(),
+            );
+        }
+        for c in &plumb.connected {
+            frame.draw_dot(*c, 5.0, plumb_ui::mark_rgba());
+        }
         frame.draw_selection(&selection);
         for line in self.roof_overlay_lines(&frame) {
             interactive::draw_polyline(&mut frame.image, &line, 2.0, interactive::selection_rgba());
         }
         if preview.len() >= 2 {
-            frame.draw_preview(&preview);
+            frame.draw_preview_with(&preview, preview_color);
         }
         let proposed = self.proposal_drawing(&frame);
         for line in &proposed.lines {
@@ -2781,11 +4103,17 @@ impl Desktop {
         if let Some((strokes, rgba)) = self.opening_strokes(frame.view.px_per_mm()) {
             frame.draw_strokes(&strokes, 2.0, rgba);
         }
+        if let Some((strokes, rgba)) = self.roof_strokes() {
+            frame.draw_strokes(&strokes, 2.0, rgba);
+        }
         for o in self.selection_overlay(frame.view.px_per_mm()) {
             frame.draw_strokes(&o.strokes, o.width, o.rgba);
         }
         if let Some((kind, p)) = self.snapped() {
             frame.draw_snap_marker(kind, p);
+        }
+        if let Some(s) = suggestion {
+            frame.draw_dashed(&s, interactive::preview_rgba());
         }
         if let Some((mark, p)) = self.aimed() {
             frame.draw_anchor_mark(mark, p);
@@ -2815,14 +4143,32 @@ impl Desktop {
             return Ok(None);
         };
         let viewport = self.viewport;
-        let selection = self.selected_ids();
+        let mut selection = self.selected_ids();
+        selection.extend(self.hover.iter().copied());
+        if let Tool::Link(t) = &self.tool {
+            selection.extend(t.picked());
+        }
         let preview = match &self.tool {
             Tool::Wall(t) => t.preview(),
             Tool::Place(t) => t.preview(),
             Tool::Gesture(t) => t.preview(),
             Tool::Annotate(t) => t.preview(),
-            Tool::Select | Tool::Apply(_) => Vec::new(),
+            Tool::Select | Tool::Apply(_) | Tool::Link(_) => Vec::new(),
         };
+        let links = self.link_arcs();
+        let suggestion = self.elec_suggestion();
+        let preview = if preview.is_empty() {
+            self.fixture_preview()
+        } else {
+            preview
+        };
+        // S24.5/REQ-09 : escalier hors règle, aperçu en avertissement (pose possible).
+        let preview_color = if self.stair_check.as_ref().is_some_and(structure::warns) {
+            structure::warn_rgba()
+        } else {
+            self.preview_color()
+        };
+        let plumb = self.plumb_view().unwrap_or_default();
         let mut canvas = self.canvas.take().ok_or_else(|| UiError {
             code: "render_unavailable".into(),
             message: i18n::translate(&self.lang, "error-render-unavailable", &Default::default()),
@@ -2843,6 +4189,7 @@ impl Desktop {
         let frame = result?;
         let opening = self
             .opening_strokes(frame.view.px_per_mm())
+            .or_else(|| self.roof_strokes())
             .unwrap_or_else(|| (Vec::new(), [0; 4]));
         let marks = self.selection_overlay(frame.view.px_per_mm());
         // Accroche visée par un outil de cote : traits en pixels de l'écran.
@@ -2887,7 +4234,22 @@ impl Desktop {
                 Vec::new()
             },
             selection_rgba: interactive::selection_rgba(),
-            preview_rgba: interactive::preview_rgba(),
+            preview_rgba: preview_color,
+            issues: plumb
+                .issues
+                .iter()
+                .map(|i| OverlayIssue {
+                    points: screen(&i.points),
+                    label: i.label.clone(),
+                    error: i.error,
+                })
+                .collect(),
+            issues_rgba: plumb_ui::issue_rgba(),
+            connected: screen(&plumb.connected),
+            connected_rgba: plumb_ui::mark_rgba(),
+            links: links.iter().map(|l| screen(l)).collect(),
+            links_rgba: elec_ui::link_rgba(),
+            suggestion: suggestion.map(|s| screen(&s)).unwrap_or_default(),
             opening: opening.0.iter().map(|l| screen(l)).collect(),
             opening_rgba: opening.1,
             marks: marks
@@ -2924,6 +4286,9 @@ impl Desktop {
     /// Poignées de la toiture sélectionnée (S15.5/REQ-05), au contrat du moteur de poignées :
     /// à passer à [`Desktop::begin_handle`].
     pub fn roof_handles(&mut self) -> Vec<handles::Handle> {
+        if self.selected_elsewhere() {
+            return Vec::new();
+        }
         let (Some((roof, _)), Some(doc)) = (self.selected_roof(), self.doc.clone()) else {
             return Vec::new();
         };
@@ -2937,8 +4302,11 @@ impl Desktop {
     /// (S15.5/REQ-03, REQ-04), puis les poignées : losange pour la pente, carré pour un débord,
     /// cercle pour le faîtage.
     fn roof_overlay_lines(&mut self, frame: &PlanFrame) -> Vec<Vec<[f64; 2]>> {
-        let Some((roof, level)) = self.selected_roof() else {
+        if self.selected_elsewhere() {
             return Vec::new();
+        }
+        let Some((roof, level)) = self.selected_roof() else {
+            return self.selected_openings(frame);
         };
         let mut out: Vec<Vec<[f64; 2]>> = {
             let ws = self.ws();
@@ -3038,6 +4406,21 @@ impl Desktop {
         self.execute("object.replace_all", input)
     }
 
+    /// Nombre d'objets choisis et empreinte de la sélection, sans mesurer les objets : lus à
+    /// chaque état envoyé à l'interface. Tant que l'empreinte ne change pas, `selection.get`
+    /// rend la même réponse.
+    pub fn selection_state(&self) -> (usize, String) {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let ws = self.ws();
+        let Some(d) = self.doc.as_deref().and_then(|doc| ws.doc(doc).ok()) else {
+            return (0, String::new());
+        };
+        let mut h = DefaultHasher::new();
+        (d.selection.as_slice(), d.save_state.revision).hash(&mut h);
+        let count = plancraft_commands::selection::current(&d.project, &d.selection).len();
+        (count, format!("{:x}", h.finish()))
+    }
+
     pub fn selection(&mut self) -> Result<SelectionOutput, UiError> {
         let doc = self.doc_or_err()?;
         let out = {
@@ -3085,14 +4468,28 @@ impl Desktop {
         let mode = self.mode();
         let profile = plancraft_commands::mode::profile(mode);
         let defaults = profile.defaults.get(command.as_str());
-        let (fields, hidden): (Vec<_>, Vec<_>) = inspector::fields(&schema, &object["properties"])
-            .into_iter()
-            .partition(|f| {
-                plancraft_commands::mode::shows(
-                    mode,
-                    plancraft_commands::mode::property_mark(command, &f.name),
-                )
-            });
+        let mut fields = inspector::fields(&schema, &object["properties"]);
+        if command == energy_ui::UPDATE {
+            fields = energy_ui::equipment_fields(&schema, fields, &object["properties"]);
+        }
+        // Angle ou rayon : pas d'orientation à choisir, `dimension.update` la refuse.
+        if command == "dimension.update" && object["properties"]["kind"] != "linear" {
+            fields.retain(|f| f.name != "orientation");
+        }
+        if let Ok(d) = self.ws().doc(&doc) {
+            inspector::name_levels(&mut fields, &d.project.levels, &object["level_id"]);
+            inspector::name_floor_types(&mut fields, &d.project.floor_types, &self.lang);
+        }
+        fields.retain(|f| {
+            plancraft_commands::roof_opening::applies(command, &f.name, &object["properties"])
+                && inspector::settable(command, &f.name, &object["properties"])
+        });
+        let (fields, hidden): (Vec<_>, Vec<_>) = fields.into_iter().partition(|f| {
+            plancraft_commands::mode::shows(
+                mode,
+                plancraft_commands::mode::property_mark(command, &f.name),
+            )
+        });
         // Repère (REQ-09) : une propriété masquée a une valeur autre que celle du profil.
         let advanced_hint = hidden
             .iter()
@@ -3105,6 +4502,7 @@ impl Desktop {
             command: command.clone(),
             id_field: inspector::id_field(&schema).unwrap_or_default(),
             fields,
+            sections: self.energy_sections(&doc, first.id, mode),
             advanced_hint,
         }))
     }
@@ -3117,8 +4515,16 @@ impl Desktop {
             message: i18n::translate(&self.lang, "inspector-empty", &Default::default()),
             path: None,
         })?;
-        let input = inspector::update_input(&doc, &form, field, value);
-        self.execute(&form.command, input)
+        let (command, input) = inspector::property_input(&doc, &form, field, value.clone());
+        // Une section montre et saisit ses longueurs en mm : son refus aussi.
+        let length = |f: &inspector::Field| !field.contains('/') && commandbar::is_length(f);
+        self.execute(&command, input).map_err(|e| {
+            // Valeur que le schéma refuse : le nom du réglage et sa borne, pas « /width_mm ».
+            let f = inspector::field_of(&form, field);
+            f.filter(|_| e.code == "invalid_input")
+                .and_then(|f| self.refused(&command, f, &value, length(f)))
+                .unwrap_or(e)
+        })
     }
 
     /// Légende des phases du projet affiché et phase de la vue plan (S14.12/REQ-01, REQ-03).
@@ -3193,8 +4599,13 @@ impl Desktop {
             .unwrap_or_default()
     }
 
-    /// Résumé traduit d'une commande, pour le journal.
+    /// Résumé traduit d'une action faite, pour le journal : « Mur créé » (S24.25/REQ-08), à
+    /// défaut le début du résumé de sa commande.
     fn command_summary(&self, command: &str) -> String {
+        let done = journal::done_key(command);
+        if i18n::has_key(&self.lang, &done) {
+            return i18n::translate(&self.lang, &done, &Default::default());
+        }
         match self.summaries.get(command) {
             Some(key) => {
                 journal::short_summary(&i18n::translate(&self.lang, key, &Default::default()))
@@ -3235,6 +4646,12 @@ impl Desktop {
         self.hover.clone()
     }
 
+    /// Surligne les objets `ids` dans la vue (survol d'un circuit du panneau Tableau,
+    /// S24.8/REQ-13) ; vide : plus rien.
+    pub fn hover_ids(&mut self, ids: Vec<ProjectId>) {
+        self.hover = ids;
+    }
+
     /// Objets surlignés par le survol du journal.
     pub fn hovered(&self) -> &[ProjectId] {
         &self.hover
@@ -3251,6 +4668,7 @@ impl Desktop {
             | Tool::Place(_)
             | Tool::Apply(_)
             | Tool::Gesture(_)
+            | Tool::Link(_)
             | Tool::Annotate(_) => self.created_state(),
         };
         let v = self.view();
@@ -3266,6 +4684,7 @@ impl Desktop {
         };
         let command_bar = self.command_bar();
         Status {
+            doc: self.doc.clone(),
             project,
             path,
             modified: self.modified(),
@@ -3277,7 +4696,11 @@ impl Desktop {
             drawing_length: match &self.tool {
                 Tool::Wall(t) => t.current_length(),
                 Tool::Gesture(t) => t.current_length(),
-                Tool::Select | Tool::Place(_) | Tool::Apply(_) | Tool::Annotate(_) => None,
+                Tool::Select
+                | Tool::Place(_)
+                | Tool::Apply(_)
+                | Tool::Annotate(_)
+                | Tool::Link(_) => None,
             },
             inline_text: self.inline_text(),
             assistants: self.assistants.load(Ordering::SeqCst),
@@ -3286,7 +4709,8 @@ impl Desktop {
             history_applied: self.history_applied(),
             mode: self.mode().name(),
             tools: plancraft_commands::mode::profile(self.mode()).tools,
-            palette: palette::palette(&self.registry, self.mode(), &self.lang),
+            palette: palette::palette(&self.registry, &self.keymap, self.mode(), &self.lang),
+            shortcuts: self.menu_shortcuts(),
             theme: plancraft_commands::theme::current(&self.ws()).name(),
             command_bar,
             phases,
@@ -3383,7 +4807,8 @@ impl Desktop {
             generation.fetch_add(1, Ordering::SeqCst);
         });
         let server = PlanCraftServer::with_shared(self.workspace.clone(), &self.lang)
-            .with_observer(observer);
+            .with_observer(observer)
+            .with_before(self.settle_before());
         let assistants = self.assistants.clone();
         let generation = self.generation.clone();
         let on_change = Arc::new(move |n: usize| {
@@ -3425,6 +4850,9 @@ pub fn ui_strings(lang: &str) -> BTreeMap<String, String> {
     if let Some(m) = plancraft_i18n::messages(lang) {
         out.extend(m);
     }
-    out.retain(|k, _| UI_PREFIXES.iter().any(|p| k.starts_with(p)));
+    // Les résumés du journal arrivent avec ses lignes.
+    out.retain(|k, _| {
+        UI_PREFIXES.iter().any(|p| k.starts_with(p)) && !k.starts_with(journal::DONE)
+    });
     out
 }

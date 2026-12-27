@@ -31,7 +31,7 @@ describe("sélecteur de variante (S13.3/REQ-05)", () => {
   it("reste caché sans autre variante que la principale", async () => {
     const one = { variants: [variantsFixture.variants[0]] };
     const { container } = mount("toolbar", { variants: one });
-    await waitFor(() => expect(container.querySelector("[data-level]")).toBeTruthy());
+    await waitFor(() => expect(container.querySelector("[data-levels]")).toBeTruthy());
     expect(container.querySelector("[data-variant]")).toBeNull();
   });
 });
@@ -66,6 +66,14 @@ describe("comparaison côte à côte (S13.3/REQ-05)", () => {
     await waitFor(() => expect(container.querySelector("[data-count]")).toBeTruthy());
     expect(container.querySelector("[data-count]").textContent).toContain("1 choisie");
     expect(container.querySelectorAll("[data-variant-card]").length).toBe(0);
+  });
+
+  it("la comparaison défile elle-même : la page du bureau ne défile pas (app.css)", async () => {
+    const { container } = mount("compare");
+    await waitFor(() => expect(container.querySelector("[data-compare]")).toBeTruthy());
+    const style = getComputedStyle(container.querySelector("[data-compare]"));
+    expect(style.overflowY).toBe("auto");
+    expect(style.minHeight).toMatch(/^0/);
   });
 
   it("choisit d'office la courante puis les autres, quatre au plus", () => {

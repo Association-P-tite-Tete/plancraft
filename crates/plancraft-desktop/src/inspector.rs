@@ -2,6 +2,7 @@
 //! commande `*.update` du type de l'objet, les valeurs de `object.get`. Aucun formulaire n'est
 //! écrit par type : un nouveau champ de `*.update` apparaît seul dans l'inspecteur.
 
+use plancraft_model::{FloorType, Level};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
@@ -49,6 +50,26 @@ pub struct Field {
     pub editable: bool,
 }
 
+/// Réglages d'un objet portés par une autre commande que son `*.update` (S24.20) : données
+/// thermiques, passage d'air.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Section {
+    /// Identifiant dans le formulaire : `<commande>`, suivi de `#<matériau>` pour une couche.
+    pub id: String,
+    pub command: String,
+    /// Clé de traduction du titre.
+    pub title: &'static str,
+    /// Nom montré après le titre (matériau d'une couche).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Clé d'une phrase sous le titre : portée de la saisie.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<&'static str>,
+    /// Entrée de la commande, sans le document ni la valeur modifiée.
+    pub input: Map<String, Value>,
+    pub fields: Vec<Field>,
+}
+
 /// Formulaire d'un objet.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Form {
@@ -59,6 +80,8 @@ pub struct Form {
     /// Propriété de l'entrée qui désigne l'objet (`wall_id`…).
     pub id_field: String,
     pub fields: Vec<Field>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub sections: Vec<Section>,
     /// Une propriété avancée, masquée en mode simple, a une valeur particulière (S14.3/REQ-09).
     pub advanced_hint: bool,
     /// État de phase de l'objet (`kept`, `demolished`, `new`) ; absent pour un objet sans
@@ -78,7 +101,9 @@ pub fn id_field(schema: &Value) -> Option<String> {
 
 /// Champs de l'entrée `schema` d'une commande `*.update`, avec les valeurs de `properties`.
 pub fn fields(schema: &Value, properties: &Value) -> Vec<Field> {
-    let id = id_field(schema);
+    // Une commande de création n'a pas forcément d'identifiant : sa première propriété
+    // obligatoire peut être un réglage (hauteur d'un faux plafond).
+    let id = id_field(schema).filter(|n| n.ends_with("id"));
     let mut out = all_fields(schema, properties);
     out.retain(|f| Some(&f.name) != id.as_ref());
     out
@@ -101,9 +126,52 @@ pub fn all_fields(schema: &Value, properties: &Value) -> Vec<Field> {
     out
 }
 
+/// Sous-champs `objet.propriété` d'un champ composé dont la valeur est un objet, d'après son
+/// schéma ; `None` : champ simple, ou objet que rien ne remplit.
+pub fn nested(schema: &Value, f: &Field) -> Option<Vec<Field>> {
+    if f.kind != FieldKind::Complex {
+        return None;
+    }
+    let values = f.value.as_object()?;
+    let defs = schema.get("$defs").cloned().unwrap_or(Value::Null);
+    let prop = resolve(&schema["properties"][&f.name], &defs);
+    let props = prop["properties"].as_object()?;
+    Some(
+        props
+            .iter()
+            .map(|(k, p)| field(&format!("{}.{k}", f.name), p, &defs, values.get(k)))
+            .collect(),
+    )
+}
+
+/// Description lisible par tous : sans les renvois aux exigences du projet (« (REQ-02) »,
+/// « (S24.9) »).
+fn readable(description: &str) -> String {
+    let reference = |group: &str| {
+        group.contains("REQ-")
+            || group
+                .strip_prefix('S')
+                .is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()) && r.contains('.'))
+    };
+    let mut out = String::new();
+    let mut rest = description;
+    while let Some(open) = rest.find('(') {
+        let Some(close) = rest[open..].find(')').map(|i| open + i) else {
+            break;
+        };
+        if reference(&rest[open + 1..close]) {
+            out.push_str(rest[..open].trim_end());
+        } else {
+            out.push_str(&rest[..=close]);
+        }
+        rest = &rest[close + 1..];
+    }
+    out + rest
+}
+
 fn field(name: &str, prop: &Value, defs: &Value, value: Option<&Value>) -> Field {
     let prop = resolve(prop, defs);
-    let description = prop["description"].as_str().unwrap_or_default().to_owned();
+    let description = readable(prop["description"].as_str().unwrap_or_default());
     let choices = choices(&prop, defs);
     let types = types(&prop, defs);
     let kind = if !choices.is_empty() {
@@ -182,9 +250,12 @@ fn is_point(prop: &Value) -> bool {
             .any(|t| t == "number")
 }
 
-/// Liste fermée : `enum`, ou `oneOf`/`anyOf` de constantes.
+/// Valeurs proposées d'un texte que la commande contrôle elle-même, avec son propre refus.
+const CHOICES: &str = "x-plancraft-choices";
+
+/// Liste fermée : `enum`, valeurs proposées, ou `oneOf`/`anyOf` de constantes.
 fn choices(prop: &Value, defs: &Value) -> Vec<Choice> {
-    if let Some(values) = prop["enum"].as_array() {
+    if let Some(values) = prop["enum"].as_array().or(prop[CHOICES].as_array()) {
         return values
             .iter()
             .filter(|v| !v.is_null())
@@ -221,11 +292,123 @@ fn choices(prop: &Value, defs: &Value) -> Vec<Choice> {
     out
 }
 
+/// Champ qui désigne un niveau : liste des niveaux du projet par leur nom, pas un identifiant à
+/// saisir. `own` : niveau de l'objet ; un escalier n'arrive qu'à un niveau plus haut.
+pub fn name_levels(fields: &mut [Field], levels: &[Level], own: &Value) {
+    let floor = levels
+        .iter()
+        .find(|l| l.id.to_string() == own.as_str().unwrap_or_default())
+        .map(|l| l.elevation);
+    for f in fields
+        .iter_mut()
+        .filter(|f| f.kind == FieldKind::Text && f.name.ends_with("level_id"))
+    {
+        f.kind = FieldKind::Choice;
+        f.choices = levels
+            .iter()
+            .filter(|l| f.name != "to_level_id" || floor.is_none_or(|z| l.elevation > z))
+            .map(|l| Choice {
+                value: l.id.to_string().into(),
+                description: l.name.clone(),
+            })
+            .collect();
+    }
+}
+
+/// Champ qui désigne un type de plancher : liste des types du projet par leur nom.
+pub fn name_floor_types(fields: &mut [Field], types: &[FloorType], lang: &str) {
+    for f in fields.iter_mut().filter(|f| f.name == "floortype_id") {
+        f.kind = FieldKind::Choice;
+        f.choices = types
+            .iter()
+            .map(|t| Choice {
+                value: t.id.to_string().into(),
+                description: match &t.name_key {
+                    Some(k) => plancraft_commands::i18n::translate(lang, k, &Map::new()),
+                    None => t.name.clone(),
+                },
+            })
+            .collect();
+    }
+}
+
+/// Champs dont `null` efface la valeur. Partout ailleurs `null` veut dire « inchangé » : un
+/// champ vidé part tel quel, la commande l'efface ou dit pourquoi elle le refuse.
+const CLEARED_BY_NULL: &[(&str, &str)] = &[
+    ("defect.update", "wall_id"),
+    ("dimension.update", "override_text"),
+];
+
+/// Le champ se règle dans l'inspecteur : la place d'un meuble de cuisine le long du mur demande
+/// trois champs à la fois, et les meubles d'un plan de travail se choisissent dans la vue.
+pub fn settable(command: &str, field: &str, object: &Value) -> bool {
+    match (command, field) {
+        ("kitchen.cabinet.update", "wall_id" | "side" | "offset") => false,
+        // Adossé, le meuble prend l'orientation du mur.
+        ("kitchen.cabinet.update", "rotation_deg") => object["wall"].is_null(),
+        ("kitchen.worktop.update", "cabinet_ids") => false,
+        _ => true,
+    }
+}
+
 /// Entrée de `*.update` pour une nouvelle valeur d'un champ.
 pub fn update_input(doc: &str, form: &Form, field: &str, value: Value) -> Value {
+    let emptied = value.as_str().is_some_and(|s| s.trim().is_empty());
+    let value = match emptied && CLEARED_BY_NULL.contains(&(form.command.as_str(), field)) {
+        true => Value::Null,
+        false => value,
+    };
     let mut input = Map::new();
     input.insert("doc".into(), doc.into());
     input.insert(form.id_field.clone(), form.object_id.clone().into());
     input.insert(field.to_owned(), value);
     Value::Object(input)
+}
+
+/// Champ modifié : de l'objet, ou d'une section (`<section>/<champ>`).
+pub fn field_of<'a>(form: &'a Form, field: &str) -> Option<&'a Field> {
+    let (fields, name) = field
+        .rsplit_once('/')
+        .and_then(|(id, name)| {
+            let s = form.sections.iter().find(|s| s.id == id)?;
+            Some((&s.fields, name))
+        })
+        .unwrap_or((&form.fields, field));
+    fields.iter().find(|f| f.name == name)
+}
+
+/// Commande et entrée pour une nouvelle valeur de `field` : une propriété de `*.update`, un
+/// sous-champ `objet.propriété`, ou `<section>/<champ>` d'une section.
+pub fn property_input(doc: &str, form: &Form, field: &str, value: Value) -> (String, Value) {
+    if let Some((id, name)) = field.rsplit_once('/') {
+        if let Some(s) = form.sections.iter().find(|s| s.id == id) {
+            let mut input = s.input.clone();
+            input.insert("doc".into(), doc.into());
+            input.insert(name.to_owned(), value);
+            return (s.command.clone(), Value::Object(input));
+        }
+    }
+    if let Some((object, name)) = field.split_once('.') {
+        let mut inner = Map::new();
+        inner.insert(name.to_owned(), value);
+        let input = update_input(doc, form, object, Value::Object(inner));
+        return (form.command.clone(), input);
+    }
+    (form.command.clone(), update_input(doc, form, field, value))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn descriptions_sans_renvoi_interne() {
+        assert_eq!(
+            readable(
+                "Façade : les quatre façades (REQ-02), selon les axes (en mm). Vrai (S24.9/REQ-01)"
+            ),
+            "Façade : les quatre façades, selon les axes (en mm). Vrai"
+        );
+        assert_eq!(readable("Largeur (en mm"), "Largeur (en mm");
+    }
 }

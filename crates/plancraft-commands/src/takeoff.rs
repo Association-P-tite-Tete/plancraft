@@ -356,12 +356,40 @@ fn ring_area(r: &[[f64; 2]]) -> f64 {
     plancraft_geom::signed_area(r).abs()
 }
 
+/// Aire d'une face plane dans l'espace, en mm².
+fn face_area(f: &[[f64; 3]]) -> f64 {
+    let mut n = [0.0; 3];
+    for k in 0..f.len() {
+        let (a, b) = (f[k], f[(k + 1) % f.len()]);
+        n[0] += a[1] * b[2] - a[2] * b[1];
+        n[1] += a[2] * b[0] - a[0] * b[2];
+        n[2] += a[0] * b[1] - a[1] * b[0];
+    }
+    (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt() / 2.0
+}
+
 fn fmt_mm(v: f64) -> String {
     if (v - v.round()).abs() < 1e-9 {
         format!("{}", v.round() as i64)
     } else {
         format!("{v}")
     }
+}
+
+/// Longueur en dessous de laquelle, en mm, un tronçon de gouttière coupé par une lucarne n'a pas
+/// sa propre descente : il se raccorde au tronçon voisin.
+const MIN_DRAINED_RUN: f64 = 3000.0;
+
+/// Longueurs de gouttière qui partagent leurs descentes, le long d'un même égout.
+fn drained_runs(runs: &[f64]) -> Vec<f64> {
+    let mut out: Vec<f64> = Vec::new();
+    for &run in runs {
+        match out.last_mut() {
+            Some(last) if *last < MIN_DRAINED_RUN || run < MIN_DRAINED_RUN => *last += run,
+            _ => out.push(run),
+        }
+    }
+    out
 }
 
 /// Lignes d'une toiture (S15.3) : surface rampante de chaque pan, ouvertures déduites, et
@@ -376,25 +404,26 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
     let id = r.id;
     // Couverture : surface rampante nette de chaque pan.
     let threshold = c.rule("roofing").and_then(|x| x.deduct_openings_over_m2);
+    let deducted = |a: f64| threshold.is_none_or(|t| a > t);
     let mut net_total = 0.0;
+    let mut pierced = Vec::new();
     for pan in &g.pans {
         let cos = pan.slope_deg.to_radians().cos();
         let gross: f64 = pan.pieces.iter().map(|x| ring_area(x)).sum::<f64>() / cos / 1e6;
-        let openings: f64 = g
-            .dormers
-            .iter()
-            .filter(|d| d.plane == pan.edge)
-            .map(|d| &d.footprint)
-            .chain(
-                g.windows
-                    .iter()
-                    .filter(|w| w.plane == pan.edge)
-                    .map(|w| &w.footprint),
-            )
-            .map(|fp| ring_area(fp) / cos / 1e6)
-            .filter(|a| threshold.is_none_or(|t| *a > t))
-            .sum();
-        let net = gross - openings;
+        let mut net = gross;
+        for d in g.dormers.iter().filter(|d| d.plane == pan.edge) {
+            let a = d.openings().map(|x| pan.covered_area(x)).sum::<f64>() / cos / 1e6;
+            if deducted(a) {
+                net -= a;
+                pierced.push(d.id);
+            }
+        }
+        for w in g.windows.iter().filter(|w| w.plane == pan.edge) {
+            let a = pan.covered_area(&w.footprint) / cos / 1e6;
+            if deducted(a) {
+                net -= a;
+            }
+        }
         net_total += net;
         out.extend(roof_line(
             c,
@@ -403,6 +432,34 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
             &format!("pan{}", pan.edge),
             "pan".into(),
             net,
+            "m2",
+            id,
+        ));
+    }
+    // Toit des lucarnes (S15.7/REQ-06, S15.11/REQ-06, S15.12/REQ-06) : surface développée
+    // de ses pans, sauf si le percement, sous le seuil, reste compté dans le pan.
+    let roofed = || {
+        r.dormers
+            .iter()
+            .filter(|d| d.recess.is_none())
+            .filter_map(|d| g.dormers.iter().find(|x| x.id == d.id))
+    };
+    for d in roofed().filter(|d| pierced.contains(&d.id)) {
+        let area: f64 = d
+            .faces
+            .iter()
+            .filter(|(k, _)| *k == plancraft_geom::roof::DormerPart::Roof)
+            .map(|(_, f)| face_area(f))
+            .sum::<f64>()
+            / 1e6;
+        net_total += area;
+        out.extend(roof_line(
+            c,
+            level,
+            "roofing",
+            &format!("dormer{}", d.id),
+            "pan".into(),
+            area,
             "m2",
             id,
         ));
@@ -422,11 +479,16 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
         ));
     }
     // Linéaires, sur la pente.
-    let len3 = |a: &plancraft_geom::roof_skeleton::Arc| {
-        let d = [a.b[0] - a.a[0], a.b[1] - a.a[1], a.b[2] - a.a[2]];
+    let len3 = |a: &[f64; 3], b: &[f64; 3]| {
+        let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
         (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
     };
     use plancraft_geom::roof_skeleton::ArcKind;
+    // Lignes du toit des lucarnes, bords compris (#728).
+    let own: Vec<(ArcKind, f64)> = roofed()
+        .flat_map(|d| d.lines.iter().cloned().chain(g.dormer_borders(d)))
+        .map(|(k, [a, b])| (k, len3(&a, &b)))
+        .collect();
     for (kind, name) in [
         (ArcKind::Ridge, "ridge"),
         (ArcKind::Hip, "hip"),
@@ -434,13 +496,15 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
         (ArcKind::Rake, "rake"),
         (ArcKind::Eave, "eave"),
     ] {
-        let l: f64 = g
-            .lines
-            .iter()
-            .filter(|a| a.kind == kind)
-            .map(len3)
-            .sum::<f64>()
-            / 1000.0;
+        // Un égout s'arrête aux lucarnes qui l'interrompent.
+        let main = if kind == ArcKind::Eave {
+            g.eave_runs().iter().flatten().sum::<f64>()
+        } else {
+            let lines = g.lines.iter().filter(|a| a.kind == kind);
+            lines.map(|a| len3(&a.a, &a.b)).sum()
+        };
+        let dormers = own.iter().filter(|(k, _)| *k == kind);
+        let l = (main + dormers.map(|(_, l)| l).sum::<f64>()) / 1000.0;
         if l > 0.0 {
             out.extend(roof_line(
                 c,
@@ -454,13 +518,72 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
             ));
         }
     }
-    // Zinguerie : gouttières le long des égouts, descentes par tranche d'égout.
+    // Terrasses creusées dans le toit (S15.13/REQ-07) : sol, deux joues et garde-corps.
+    for d in g.dormers.iter() {
+        let Some(x) = r.dormers.iter().find(|x| x.id == d.id) else {
+            continue;
+        };
+        let Some(terrace) = &x.recess else {
+            continue;
+        };
+        let floor = d
+            .faces
+            .iter()
+            .find(|(k, _)| *k == plancraft_geom::roof::DormerPart::Floor);
+        let pan = g.pans.iter().find(|pan| pan.edge == d.plane);
+        let (Some((_, floor)), Some(pan)) = (floor, pan) else {
+            continue;
+        };
+        // Les joues montent du sol à la sous-face du pan, sur toute la profondeur.
+        let rises = floor.iter().map(|q| pan.top([q[0], q[1]]) - pan.vt - q[2]);
+        let cheeks = rises.sum::<f64>() / 2.0 * terrace.depth;
+        for (kind, mm2) in [("floor", face_area(floor)), ("cheek", cheeks)] {
+            out.extend(roof_line(
+                c,
+                level,
+                "roof_terrace",
+                kind,
+                kind.to_owned(),
+                mm2 / 1e6,
+                "m2",
+                d.id,
+            ));
+        }
+        if terrace.guard_height.is_some() {
+            let ml = x.width / 1000.0;
+            let kind = "terrace".to_owned();
+            out.extend(roof_line(c, level, "railing", "", kind, ml, "ml", d.id));
+        }
+    }
+    // Fenêtres de toit (S15.8/REQ-08), par type et par dimensions ; chaque fenêtre d'un groupe
+    // compte (S15.9/REQ-06).
+    for w in &r.windows {
+        let count = g.windows.iter().filter(|x| x.id == w.id).count();
+        if count == 0 {
+            continue;
+        }
+        let line = roof_line(
+            c,
+            level,
+            "roof_window",
+            "",
+            snake(&w.operation).unwrap_or_default(),
+            count as f64,
+            "u",
+            w.id,
+        );
+        out.extend(line.map(|l| Line {
+            label: Some(format!("{} × {}", fmt_mm(w.width), fmt_mm(w.height))),
+            ..l
+        }));
+    }
+    // Zinguerie : gouttières le long des égouts, interrompues par les lucarnes à cheval ;
+    // descentes par tranche de gouttière, un petit tronçon s'écoulant par son voisin.
     let eaves: Vec<f64> = g
-        .lines
+        .eave_runs()
         .iter()
-        .filter(|a| a.kind == ArcKind::Eave)
-        .map(|a| len3(a) / 1000.0)
-        .filter(|l| *l > 1e-6)
+        .flat_map(|runs| drained_runs(runs))
+        .map(|l| l / 1000.0)
         .collect();
     if !eaves.is_empty() {
         out.extend(roof_line(
@@ -530,28 +653,34 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
     out
 }
 
-/// Surface d'une ouverture dans la hauteur du mur, en m².
-fn opening_area(w: &Wall, o: &plancraft_model::Opening) -> f64 {
+/// Surface d'une ouverture dans la hauteur `height` du mur à son droit, en m².
+pub(crate) fn opening_area(o: &plancraft_model::Opening, height: f64) -> f64 {
     if o.arch.is_some() {
         // Haut cintré (S03.6) : rectangle sous les naissances plus le segment de l'arc.
         return o.face_area() / 1e6;
     }
-    let h = (o.head_height().min(w.height) - o.sill.max(0.0)).max(0.0);
+    let h = (o.head_height().min(height) - o.sill.max(0.0)).max(0.0);
     o.width * h / 1e6
 }
 
-/// Surface des vides à déduire sur `[t1, t2]` le long du mur (vides au-delà du seuil).
-fn deducted(w: &Wall, span: [f64; 2], threshold: Option<f64>) -> f64 {
+/// Surface des vides à déduire sur `[t1, t2]` le long du mur (vides au-delà du seuil), `height`
+/// donnant la hauteur du mur au droit d'une baie.
+fn deducted(
+    w: &Wall,
+    span: [f64; 2],
+    threshold: Option<f64>,
+    height: &dyn Fn(&plancraft_model::Opening) -> f64,
+) -> f64 {
     let Some(min) = threshold else {
         return 0.0;
     };
     w.openings
         .iter()
-        .filter(|o| opening_area(w, o) > min + 1e-9)
+        .filter(|o| opening_area(o, height(o)) > min + 1e-9)
         .map(|o| {
             let [s, e] = o.span();
             let overlap = (e.min(span[1]) - s.max(span[0])).max(0.0);
-            opening_area(w, o) * overlap / o.width.max(f64::MIN_POSITIVE)
+            opening_area(o, height(o)) * overlap / o.width.max(f64::MIN_POSITIVE)
         })
         .sum()
 }
@@ -566,7 +695,14 @@ fn wall_lines(c: &Ctx<'_>, level: &Level, w: &Wall) -> Vec<Line> {
         _ => "wall_layer",
     };
     let threshold = c.rule(category).and_then(|r| r.deduct_openings_over_m2);
-    let face = (len * w.height / 1e6 - deducted(w, [0.0, len], threshold)).max(0.0);
+    // Contour découpé ou élevé par la toiture pour un mur attaché (S03.10/REQ-05).
+    let gross = crate::wall_roof::face_area(p, level, w) / 1e6;
+    // Une baie qui monte dans une lucarne pendante perce aussi le mur prolongé (S15.6/REQ-05).
+    let rises = crate::wall_roof::rises(p, level, w.id);
+    let raised = |o: &plancraft_model::Opening| {
+        crate::wall_roof::height_over(level.elevation, w, &rises, o.span())
+    };
+    let face = (gross - deducted(w, [0.0, len], threshold, &raised)).max(0.0);
     for (i, b) in w.bands(&p.wall_types).iter().enumerate() {
         out.extend(c.line(
             level,
@@ -583,8 +719,9 @@ fn wall_lines(c: &Ctx<'_>, level: &Level, w: &Wall) -> Vec<Line> {
     let lthreshold = c.rule("lining").and_then(|r| r.deduct_openings_over_m2);
     for l in &w.linings {
         let span = [l.from.unwrap_or(0.0).max(0.0), l.to.unwrap_or(len).min(len)];
-        let area = ((span[1] - span[0]).max(0.0) * w.height / 1e6 - deducted(w, span, lthreshold))
-            .max(0.0);
+        let area = ((span[1] - span[0]).max(0.0) * w.height / 1e6
+            - deducted(w, span, lthreshold, &|_| w.height))
+        .max(0.0);
         let room = material::room_facing(p, level, w, l.side);
         for (k, (m, _)) in l.layers().iter().enumerate() {
             if *m == "air" {
@@ -828,6 +965,30 @@ fn rooms_hash(level: &Level) -> u64 {
     h.finish()
 }
 
+/// Toitures dont dépendent des murs du niveau, avec les murs qui les portent : celles que suivent
+/// des murs attachés (S03.10), où qu'elles soient, et celles qui ont une lucarne pendante (S15.6).
+/// `None` si aucun mur n'en dépend.
+fn wall_roofs_hash(p: &Project, level: &Level) -> Option<u64> {
+    let mut h = DefaultHasher::new();
+    let mut any = false;
+    for l in &p.levels {
+        let used = |r: &&plancraft_model::Roof| {
+            level.roof_attachments.iter().any(|a| a.roof_id == r.id)
+                || (l.id == level.id
+                    && r.dormers
+                        .iter()
+                        .any(|d| d.placement == plancraft_model::DormerPlacement::Hanging))
+        };
+        let roofs: Vec<_> = l.roofs.iter().filter(used).collect();
+        if !roofs.is_empty() {
+            any = true;
+            hash_of(&(l.elevation, roofs, &l.walls), &mut h);
+        }
+    }
+    hash_of(&level.roof_attachments, &mut h);
+    any.then(|| h.finish())
+}
+
 /// Toutes les lignes du projet, par le cache.
 pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
     let c = Ctx { p, rules };
@@ -864,12 +1025,14 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
     for level in &p.levels {
         let rooms = rooms_hash(level);
         let plan = walls_plan_hash(level);
+        let wall_roofs = wall_roofs_hash(p, level);
         let lvl = |h: &mut DefaultHasher| hash_of(&(level.id, level.elevation), h);
         for w in &level.walls {
             let k = key(&|h| {
                 lvl(h);
                 hash_of(w, h);
                 rooms.hash(h);
+                wall_roofs.hash(h);
                 hash_of(&p.lots, h);
             });
             cached(w.id, k, &|| wall_lines(&c, level, w), &mut out);
@@ -1031,6 +1194,33 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
                 &mut out,
             );
         }
+        // Équipements de chauffage et de ventilation (S19.1/REQ-06) : un par type dans la
+        // catégorie `hvac`, la zone d'un plancher chauffant en m².
+        for e in &level.hvac {
+            let k = key(&|h| {
+                lvl(h);
+                hash_of(e, h);
+                hash_of(&level.walls, h);
+                rooms.hash(h);
+                hash_of(&p.lots, h);
+            });
+            cached(
+                e.id,
+                k,
+                &|| {
+                    let room = crate::hvac::room_of(level, &p.wall_types, e);
+                    let (category, qty) = if e.zone.is_empty() {
+                        ("hvac", 1.0)
+                    } else {
+                        ("underfloor_heating", crate::hvac::area(&e.zone) / 1e6)
+                    };
+                    c.line(level, category, "", snake(&e.kind), None, qty, room, e.id)
+                        .into_iter()
+                        .collect()
+                },
+                &mut out,
+            );
+        }
         for sh in &level.takeoff_shapes {
             let k = key(&|h| {
                 lvl(h);
@@ -1066,6 +1256,7 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
     }
     out.extend(finish_zone_lines(&c));
     out.extend(floor_layout_lines(&c));
+    out.extend(railing_lines(&c));
     out
 }
 
@@ -1161,6 +1352,42 @@ fn finish_zone_lines(c: &Ctx<'_>) -> Vec<Line> {
                 room,
                 z.id,
             ));
+        }
+    }
+    out
+}
+
+/// Lignes des garde-corps (S03.8/REQ-08) : longueur développée en ml et poteaux en unités.
+fn railing_lines(c: &Ctx<'_>) -> Vec<Line> {
+    use crate::railing::CATEGORY;
+    let Some(rule) = c.rule(CATEGORY) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for level in &c.p.levels {
+        for r in &level.railings {
+            let l = crate::railing::layout(c.p, level, r);
+            let kind = serde_json::to_value(r.kind)
+                .ok()
+                .and_then(|v| v.as_str().map(str::to_owned));
+            let line = |part: &str, quantity: f64, unit: &str| Line {
+                line_id: format!("{CATEGORY}:{}{part}", r.id),
+                category: CATEGORY.to_owned(),
+                trade: rule.trade.clone(),
+                description_key: format!("takeoff-category-railing{}", part.replace(':', "-")),
+                label: None,
+                kind: kind.clone(),
+                material_id: None,
+                quantity: round(quantity, unit),
+                unit: unit.to_owned(),
+                room_id: None,
+                lot_id: c.lot(level, None),
+                level_id: level.id,
+                phase: c.phase(r.id),
+                object_ids: vec![r.id],
+            };
+            out.push(line("", l.length / 1000.0, "ml"));
+            out.push(line(":posts", l.posts.len() as f64, "u"));
         }
     }
     out
@@ -1443,4 +1670,19 @@ impl Query<Workspace> for TakeoffRules {
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_query(TakeoffCompute)?;
     reg.register_query(TakeoffRules)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::drained_runs;
+
+    /// Un petit tronçon de gouttière coupé par une lucarne se raccorde à son voisin.
+    #[test]
+    fn descentes_des_petits_troncons() {
+        assert_eq!(drained_runs(&[4400.0, 4400.0]), [4400.0, 4400.0]);
+        assert_eq!(drained_runs(&[5000.0, 900.0, 1200.0]), [7100.0]);
+        assert_eq!(drained_runs(&[700.0, 5000.0, 6000.0]), [5700.0, 6000.0]);
+        assert_eq!(drained_runs(&[700.0, 800.0]), [1500.0]);
+        assert!(drained_runs(&[]).is_empty());
+    }
 }

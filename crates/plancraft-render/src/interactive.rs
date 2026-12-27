@@ -9,8 +9,9 @@ use plancraft_commands::{CommandError, Workspace};
 use plancraft_model::ProjectId;
 
 use crate::command::{plan_drawing_as_set, RenderInput};
+use crate::dimension::{DIMENSION_END, DIMENSION_START};
 use crate::index::SpatialIndex;
-use crate::scene::{Point, Scene};
+use crate::scene::{Item, Point, Scene};
 use crate::{Image, PlanRenderer};
 use plancraft_commands::view::PlanView;
 
@@ -100,11 +101,22 @@ impl PlanFrame {
 
     /// Trace l'aperçu d'un outil (points en mm) par-dessus l'image.
     pub fn draw_preview(&mut self, points: &[Point]) {
+        self.draw_preview_with(points, preview_rgba());
+    }
+
+    /// Comme [`PlanFrame::draw_preview`], dans la couleur `rgba` (avertissement, S24.5).
+    pub fn draw_preview_with(&mut self, points: &[Point], rgba: [u8; 4]) {
         let px: Vec<[f64; 2]> = points.iter().map(|p| self.view.to_screen(*p)).collect();
-        draw_polyline(&mut self.image, &px, 2.0, preview_rgba());
+        draw_polyline(&mut self.image, &px, 2.0, rgba);
         for p in &px {
-            draw_disc(&mut self.image, *p, 3.0, preview_rgba());
+            draw_disc(&mut self.image, *p, 3.0, rgba);
         }
+    }
+
+    /// Pastille de rayon `r` pixels au point `p` (mm) : raccordement d'un sanitaire (S24.9).
+    pub fn draw_dot(&mut self, p: Point, r: f64, rgba: [u8; 4]) {
+        let c = self.view.to_screen(p);
+        draw_disc(&mut self.image, c, r, rgba);
     }
 
     /// Trace une ligne (points en mm) en tireté par-dessus l'image (S14.13/REQ-01).
@@ -142,10 +154,37 @@ impl PlanFrame {
 
 /// Contours dessinés des objets `ids` du niveau `level`, en mm.
 fn scene_outlines(scene: &Scene, level: Option<ProjectId>, ids: &[ProjectId]) -> Vec<Vec<Point>> {
+    let shown = |it: &&Item| ids.contains(&it.object_id) && Some(it.level_id) == level;
+    // Une cote automatique porte l'identifiant du premier objet qu'elle mesure : elle ne se
+    // surligne pas avec lui (#648). Cotes posées, repères d'altitude et notes ont le leur et se
+    // surlignent. Bornes de cote et textes posés n'ont pas de trait.
+    let label = |it: &Item| {
+        it.category.starts_with("dimension") || it.category == "text" || it.text.is_some()
+    };
+    let own: BTreeSet<ProjectId> = scene
+        .items
+        .iter()
+        .filter(shown)
+        .filter(|it| !label(it))
+        .map(|it| it.object_id)
+        .collect();
+    // Surligné, le texte d'une cote serait illisible : ses traits suffisent à la montrer.
+    let lines: BTreeSet<ProjectId> = scene
+        .items
+        .iter()
+        .filter(shown)
+        .filter(|it| it.category == "dimension")
+        .map(|it| it.object_id)
+        .collect();
     scene
         .items
         .iter()
-        .filter(|it| ids.contains(&it.object_id) && Some(it.level_id) == level)
+        .filter(shown)
+        .filter(|it| !(label(it) && own.contains(&it.object_id)))
+        .filter(|it| !(it.category == "text" && lines.contains(&it.object_id)))
+        .filter(|it| {
+            it.text.is_none() && ![DIMENSION_START, DIMENSION_END].contains(&it.category.as_str())
+        })
         .map(|it| {
             let mut pts = it.shape.points().to_vec();
             if matches!(it.shape, crate::scene::Shape::Polygon(_)) {
@@ -169,6 +208,7 @@ fn plan_input(doc: &str, view_id: &str, viewport: [u32; 2]) -> RenderInput {
         width: Some(viewport[0]),
         height: Some(viewport[1]),
         labels: false,
+        screen_filters: true,
     }
 }
 
@@ -185,13 +225,28 @@ pub fn plan_frame(
     let input = plan_input(doc, view_id, viewport);
     let viewport = [viewport[0].max(1), viewport[1].max(1)];
     let d = plan_drawing_as_set(ws, &input, viewport)?;
-    let image = renderer.render_full(&d.scene, &d.view, d.level, d.ghost, &d.underlays);
+    let image = renderer.render_still(&d.scene, &d.view, d.level, d.ghost, &d.underlays);
     Ok(PlanFrame {
         image,
         view: d.view,
         level: d.level,
         scene: d.scene,
     })
+}
+
+/// Image de la vue 3D `view_id` du document, la même que `view.render`, sans passer par un PNG :
+/// l'écran la redessine à chaque pas du curseur du soleil (#674).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn view3d_image(
+    renderer: &mut PlanRenderer,
+    ws: &Workspace,
+    doc: &str,
+    view_id: &str,
+    viewport: [u32; 2],
+) -> Result<Image, CommandError> {
+    let d = ws.doc(doc)?;
+    let view = plancraft_commands::view3d::view3d(ws, doc, view_id)?;
+    Ok(renderer.render_3d_assets(&d.project, view, &d.assets, viewport))
 }
 
 /// Dessine la vue plan `view_id` du document dans le canevas du navigateur (S14.2/REQ-05) ;
@@ -261,7 +316,11 @@ pub fn proposal_outline(
     };
     let (changed, removed) = (ids(changed), ids(removed));
     let proposed = proposed_workspace(ws, doc, proposal)?;
-    let input = plan_input(doc, view_id, viewport);
+    // Un objet proposé se voit même si son métier est masqué (S24.21).
+    let input = RenderInput {
+        screen_filters: false,
+        ..plan_input(doc, view_id, viewport)
+    };
     let viewport = [viewport[0].max(1), viewport[1].max(1)];
     let drawing = plan_drawing_as_set(&proposed, &input, viewport)?;
     let lines = scene_outlines(&drawing.scene, drawing.level, &changed);
@@ -413,6 +472,57 @@ pub fn draw_disc(img: &mut Image, c: [f64; 2], r: f64, rgba: [u8; 4]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #674 : seules les étiquettes montrées sont placées, celles du niveau fantôme comprises.
+    #[test]
+    fn etiquettes_du_niveau_et_de_son_fantome() {
+        let reg = crate::command::registry();
+        let env = std::sync::Arc::new(plancraft_commands::SystemEnv::default());
+        let mut ws = plancraft_commands::Workspace::new(env);
+        let mut run = |name: &str, input: serde_json::Value| {
+            reg.execute(name, input, &mut ws)
+                .unwrap_or_else(|e| panic!("{name} : {e:?}"))
+                .output
+        };
+        let doc = run("sample.open", serde_json::json!({"sample": "townhouse"}))["doc"].clone();
+        run(
+            "view.set_ghost_level",
+            serde_json::json!({"doc": doc, "view_id": "plan", "ghost_level_id": "below"}),
+        );
+        let doc = doc.as_str().unwrap().to_owned();
+        let p = ws.docs[&doc].project.clone();
+        let named = |name: &str| p.levels.iter().find(|l| l.name == name).unwrap();
+        let (etage, rdc) = (named("Étage"), named("Rez-de-chaussée"));
+        let input = serde_json::json!({"doc": doc, "view_id": "plan", "level_id": etage.id});
+        reg.execute("view.show_level", input, &mut ws).unwrap();
+        let f =
+            plan_drawing_as_set(&ws, &plan_input(&doc, "plan", [900, 700]), [900, 700]).unwrap();
+        assert_eq!(f.level, Some(etage.id));
+        // Les cotes d'une pièce portent aussi son identifiant : sa surface est dans l'étiquette.
+        let labelled = |level: ProjectId, room: &plancraft_model::Room| {
+            f.scene.items.iter().any(|i| {
+                let area = i.text.as_deref().is_some_and(|t| t.ends_with(" m²"));
+                area && i.level_id == level && i.object_id == room.id
+            })
+        };
+        for l in [etage, rdc] {
+            assert!(!l.rooms.is_empty());
+            for room in &l.rooms {
+                assert!(labelled(l.id, room), "{} : {}", l.name, room.name);
+            }
+        }
+        for l in p
+            .levels
+            .iter()
+            .filter(|l| ![etage.id, rdc.id].contains(&l.id))
+        {
+            assert!(
+                l.rooms.iter().all(|room| !labelled(l.id, room)),
+                "{}",
+                l.name
+            );
+        }
+    }
 
     #[test]
     fn tirete_continu_d_un_segment_a_l_autre() {
