@@ -474,6 +474,8 @@ pub struct Desktop {
     autosave: Option<autosave::Timer>,
     #[cfg(not(target_arch = "wasm32"))]
     autosave_failure: autosave::Failure,
+    /// Tenu pendant un passage de la minuterie : ce qui touche aux récupérations l'attend.
+    autosave_pass: std::sync::Arc<std::sync::Mutex<()>>,
 }
 
 /// Traits dessinés par-dessus la vue (lignes brisées).
@@ -612,6 +614,7 @@ impl Desktop {
             autosave: None,
             #[cfg(not(target_arch = "wasm32"))]
             autosave_failure: Default::default(),
+            autosave_pass: Default::default(),
             lang,
             shift: false,
             stair_check: None,
@@ -912,13 +915,32 @@ impl Desktop {
     /// Restaurer (REQ-04) : la récupération devient le projet affiché, modifié, lié à son
     /// fichier d'origine.
     pub fn restore_recovery(&mut self, project_id: &str) -> Result<String, UiError> {
+        let _ = self.settle_sun();
+        let pass = self.autosave_pass.clone();
+        let _pass = pass.lock().unwrap_or_else(|e| e.into_inner());
         let out = self.execute("recovery.open", json!({ "project_id": project_id }))?;
-        self.show(out["doc"].as_str().unwrap_or_default())
+        let doc = out["doc"].as_str().unwrap_or_default().to_owned();
+        // Projet déjà affiché : son travail non enregistré est gardé.
+        if let Some(old) = &self.doc {
+            let mut ws = self.ws();
+            if let Err(w) = plancraft_commands::autosave::set_aside(&mut ws, old) {
+                ws.docs.remove(&doc);
+                return Err(UiError {
+                    message: i18n::translate(&self.lang, &w.message_key, &w.params),
+                    code: w.code,
+                    path: None,
+                });
+            }
+        }
+        self.doc = None;
+        self.show(&doc)
     }
 
     /// Comparer à l'enregistré (REQ-03) : écart entre la récupération et son fichier
     /// (`model.compare`), sans rien ouvrir ni retirer. `None` sans fichier d'origine.
     pub fn compare_recovery(&mut self, project_id: &str) -> Result<Option<Value>, UiError> {
+        let pass = self.autosave_pass.clone();
+        let _pass = pass.lock().unwrap_or_else(|e| e.into_inner());
         let out = self.execute("recovery.open", json!({ "project_id": project_id }))?;
         let doc = out["doc"].as_str().unwrap_or_default().to_owned();
         let path = self.ws().doc(&doc).ok().and_then(|d| d.path.clone());

@@ -206,7 +206,7 @@ impl Session<Workspace> for ProjectSave {
         ws.env()
             .write_file_atomic(&path, &archive)
             .map_err(|e| e.into_command_error())?;
-        crate::autosave::forget_recovery(ws, project_id);
+        crate::autosave::saved(ws, &input.doc);
         crate::recent::touch(ws, &path, &name, Some(&thumbnail));
         let d = ws.doc_mut(&input.doc)?;
         d.path = Some(path.clone());
@@ -239,10 +239,10 @@ impl CommandInfo for ProjectClose {
 }
 impl Session<Workspace> for ProjectClose {
     fn run(&self, input: DocInput, ws: &mut Workspace) -> Result<Nothing, CommandError> {
-        let project_id = ws.doc(&input.doc)?.project.id;
+        ws.doc(&input.doc)?;
+        // Fermeture normale : la récupération de ce document ne sert plus (S01.7).
+        crate::autosave::closing(ws, &input.doc);
         ws.docs.remove(&input.doc);
-        // Fermeture normale : la récupération ne sert plus (S01.7).
-        crate::autosave::forget_recovery(ws, project_id);
         Ok(Nothing {})
     }
 }

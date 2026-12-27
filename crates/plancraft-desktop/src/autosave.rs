@@ -3,6 +3,7 @@
 //! commandes ; l'archive est compressée et écrite sans retenir l'espace de travail, pour ne pas
 //! arrêter le dessin.
 
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, TryLockError};
 use std::thread::JoinHandle;
@@ -42,7 +43,7 @@ impl Desktop {
         }
         let (stop, stopped) = channel::<()>();
         let (workspace, failure) = (self.workspace.clone(), self.autosave_failure.clone());
-        let changed = self.generation_counter();
+        let (changed, pass) = (self.generation_counter(), self.autosave_pass.clone());
         let thread = std::thread::spawn(move || {
             let mut pause: Option<Instant> = None;
             while let Err(RecvTimeoutError::Timeout) = stopped.recv_timeout(POLL) {
@@ -52,7 +53,12 @@ impl Desktop {
                 let shown = || failure.lock().unwrap_or_else(|e| e.into_inner());
                 let before = shown().clone();
                 // Rien d'essayé : l'avertissement affiché reste vrai.
-                let Some(after) = tick(&workspace, before.as_ref()) else {
+                let after = {
+                    let _pass = pass.lock().unwrap_or_else(|e| e.into_inner());
+                    // Un passage interrompu n'arrête pas la minuterie.
+                    catch_unwind(AssertUnwindSafe(|| tick(&workspace, before.as_ref())))
+                };
+                let Ok(Some(after)) = after else {
                     continue;
                 };
                 // Stockage indisponible : nouvel essai après un intervalle.

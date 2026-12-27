@@ -2888,6 +2888,7 @@ dependencies = [
  "portable-atomic",
  "portable-atomic-util",
  "serde_core",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -4160,6 +4161,7 @@ version = "0.0.2"
 dependencies = [
  "gdkx11",
  "gtk",
+ "jiff",
  "plancraft-commands",
  "plancraft-desktop",
  "plancraft-mcp",

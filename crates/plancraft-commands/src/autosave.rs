@@ -90,16 +90,75 @@ pub(crate) fn recovery_newer_than(
     saved_at(&bytes).filter(|at| at > file_saved_at)
 }
 
-/// Supprime la récupération du projet (enregistré ou fermé normalement) et sa fiche (S25.10).
-pub(crate) fn forget_recovery(ws: &Workspace, id: ProjectId) {
+/// Supprime la récupération du projet et sa fiche (S25.10). Un document ouvert du même projet,
+/// encore modifié, en refait une.
+pub(crate) fn forget_recovery(ws: &mut Workspace, id: ProjectId) {
     let _ = ws.env().data_delete(&recovery_key(id));
     crate::recovery::forget(ws, id);
+    for d in ws.docs.values_mut().filter(|d| d.project.id == id) {
+        let s = &mut d.save_state;
+        s.owns_recovery = false;
+        if s.modified() {
+            s.recovered_revision = s.saved_revision;
+        }
+    }
+}
+
+/// Autre document ouvert du même projet, avec du travail non enregistré : la récupération peut
+/// être la sienne.
+fn shared(ws: &Workspace, doc: &str, id: ProjectId) -> bool {
+    ws.docs
+        .iter()
+        .any(|(other, d)| other != doc && d.project.id == id && d.save_state.modified())
+}
+
+/// Document enregistré : sa récupération ne sert plus. Celle d'une session précédente, que
+/// l'utilisateur n'a pas reprise, est d'abord rangée dans les archives : plus ancienne que le
+/// fichier, elle ne serait plus proposée.
+pub(crate) fn saved(ws: &mut Workspace, doc: &str) {
+    let Some((id, owns)) = owner(ws, doc) else {
+        return;
+    };
+    if shared(ws, doc, id) || (!owns && archive_recovery(ws.env(), id).is_err()) {
+        return;
+    }
+    forget_recovery(ws, id);
+}
+
+/// Document sur le point d'être fermé normalement : sa récupération est retirée, jamais celle
+/// d'une session précédente ni d'un autre document.
+pub(crate) fn closing(ws: &mut Workspace, doc: &str) {
+    if let Some((id, true)) = owner(ws, doc) {
+        if !shared(ws, doc, id) {
+            forget_recovery(ws, id);
+        }
+    }
+}
+
+fn owner(ws: &Workspace, doc: &str) -> Option<(ProjectId, bool)> {
+    let d = ws.docs.get(doc)?;
+    Some((d.project.id, d.save_state.owns_recovery))
+}
+
+/// Range la récupération présente, s'il y en a une, dans les archives.
+fn archive_recovery(env: &dyn Env, id: ProjectId) -> Result<(), IoError> {
+    match env.data_read(&recovery_key(id)) {
+        Ok(previous) => store_archive(env, id, &previous).map(|_| ()),
+        Err(_) => Ok(()),
+    }
 }
 
 /// Range `bytes` comme nouvelle archive datée du projet, sans rétention (récupération
-/// abandonnée, S25.10/REQ-05) ; rend son identifiant.
+/// abandonnée, S25.10/REQ-05) ; rend son identifiant, celui de l'archive existante si le même
+/// contenu y est déjà.
 pub(crate) fn store_archive(env: &dyn Env, id: ProjectId, bytes: &[u8]) -> Result<String, IoError> {
     let existing = list(env, id)?;
+    let same = |(a, size): &&(String, u64)| {
+        *size == bytes.len() as u64 && env.data_read(&archive_key(id, a)).is_ok_and(|b| b == bytes)
+    };
+    if let Some((archive_id, _)) = existing.iter().find(same) {
+        return Ok(archive_id.clone());
+    }
     let mut ms = env.now_millis().max(0);
     while existing.iter().any(|(a, _)| *a == format!("{ms:015}")) {
         ms += 1;
@@ -272,52 +331,96 @@ pub fn due(ws: &Workspace) -> Vec<Snapshot> {
             let wait = interval_ms * if d.history.grouping() { 2 } else { 1 };
             s.modified()
                 && s.revision != s.recovered_revision
-                && taken_ms - s.dirty_since_ms >= wait
+                // Horloge reculée depuis : l'attente n'a plus de sens, on écrit.
+                && !(0..wait).contains(&(taken_ms - s.dirty_since_ms))
         })
-        .map(|(doc, d)| Snapshot {
-            doc: doc.clone(),
+        .map(|(doc, d)| Snapshot::of(ws, doc, d))
+        .collect()
+}
+
+/// Retire le document `doc` pour faire place à un autre, sans perdre son travail non enregistré :
+/// il sera proposé au prochain démarrage. Si l'autre est le même projet, dont la récupération est
+/// déjà prise, il va dans les archives. En cas d'échec, le document reste ouvert.
+pub fn set_aside(ws: &mut Workspace, doc: &str) -> Result<(), Warning> {
+    let Some(d) = ws.docs.get(doc) else {
+        return Ok(());
+    };
+    if d.save_state.modified() {
+        let snapshot = Snapshot::of(ws, doc, d);
+        if shared(ws, doc, d.project.id) {
+            let bytes = snapshot.bytes()?;
+            store_archive(ws.env(), d.project.id, &bytes)
+                .map_err(|e| snapshot.failed(e.path, e.detail))?;
+        } else {
+            snapshot.write()?;
+        }
+    } else {
+        closing(ws, doc);
+    }
+    ws.docs.remove(doc);
+    Ok(())
+}
+
+impl Snapshot {
+    fn of(ws: &Workspace, doc: &str, d: &crate::project::Document) -> Self {
+        Self {
+            doc: doc.to_owned(),
             project: d.project.clone(),
             assets: d.assets.clone(),
             history: d.history.clone(),
             path: d.path.clone(),
             revision: d.save_state.revision,
             saved_revision: d.save_state.saved_revision,
-            taken_ms,
+            taken_ms: ws.env().now_millis(),
             foreign: !d.save_state.owns_recovery,
             env: ws.shared_env(),
-        })
-        .collect()
-}
+        }
+    }
 
-impl Snapshot {
-    /// Écrit la récupération et sa fiche (S25.10) ; `autosave_failed` si le stockage refuse.
-    pub fn write(&self) -> Result<(), Warning> {
-        let failed = |path: String, detail: String| {
-            let e = IoError {
-                code: "io_error",
-                path,
-                detail,
-            };
-            let mut w = warning("autosave_failed", &e);
-            w.params.insert("doc".into(), self.doc.clone().into());
-            w
+    fn failed(&self, path: String, detail: String) -> Warning {
+        let e = IoError {
+            code: "io_error",
+            path,
+            detail,
         };
-        let (env, id) = (self.env.as_ref(), self.project.id);
-        let key = recovery_key(id);
+        let mut w = warning("autosave_failed", &e);
+        w.params.insert("doc".into(), self.doc.clone().into());
+        w
+    }
+
+    /// Archive du projet, historique compris.
+    fn bytes(&self) -> Result<Vec<u8>, Warning> {
         let extra = self
             .history
-            .to_files(&self.project, &self.assets, env)
-            .map_err(|e| failed(key.clone(), e.code))?;
+            .to_files(&self.project, &self.assets, self.env.as_ref())
+            .map_err(|e| self.failed(recovery_key(self.project.id), e.code))?;
         let at = Timestamp(format_utc_millis(self.taken_ms));
-        let bytes = write_archive(&self.project, &self.assets, &extra, APPLICATION, at);
+        Ok(write_archive(
+            &self.project,
+            &self.assets,
+            &extra,
+            APPLICATION,
+            at,
+        ))
+    }
+
+    /// Écrit la récupération et sa fiche (S25.10) ; `autosave_failed` si le stockage refuse ou si
+    /// l'écriture s'interrompt : la minuterie continue.
+    pub fn write(&self) -> Result<(), Warning> {
+        let key = recovery_key(self.project.id);
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.write_to(&key)))
+            .unwrap_or_else(|_| Err(self.failed(key, "panic".to_owned())))
+    }
+
+    fn write_to(&self, key: &str) -> Result<(), Warning> {
+        let (env, id) = (self.env.as_ref(), self.project.id);
+        let bytes = self.bytes()?;
         if self.foreign {
             // Récupération que l'utilisateur n'a pas reprise : gardée comme archive datée.
-            if let Ok(previous) = env.data_read(&key) {
-                store_archive(env, id, &previous).map_err(|e| failed(e.path, e.detail))?;
-            }
+            archive_recovery(env, id).map_err(|e| self.failed(e.path, e.detail))?;
         }
-        env.data_write(&key, &bytes)
-            .map_err(|e| failed(e.path, e.detail))?;
+        env.data_write(key, &bytes)
+            .map_err(|e| self.failed(e.path, e.detail))?;
         crate::recovery::note_recovery(env, id, self.path.as_deref());
         Ok(())
     }
@@ -339,14 +442,9 @@ impl Snapshot {
                 }
             }
         }
+        // Le fichier contient cet instantané : le retirer n'emporte le travail de personne d'autre.
         if !current {
             forget_recovery(ws, self.project.id);
-            // Autre document ouvert du même projet : sa copie est partie aussi, il la refait.
-            for d in ws.docs.values_mut() {
-                if d.project.id == self.project.id && d.save_state.modified() {
-                    d.save_state.recovered_revision = d.save_state.saved_revision;
-                }
-            }
         }
     }
 }

@@ -1367,6 +1367,46 @@ fn s01_7_attend_la_fin_de_l_operation() {
     });
 }
 
+/// Restaurer un projet, puis un autre : le travail du premier reste proposé. Restaurer un projet
+/// déjà affiché et modifié garde les deux travaux.
+#[test]
+fn s01_7_restaurer_deux_projets_de_suite() {
+    let dir = Dir::new("deux");
+    for name in ["Maison", "Garage"] {
+        let mut d = app(&dir);
+        d.begin_session();
+        d.execute("autosave.configure", json!({ "interval_s": 1 }))
+            .unwrap();
+        d.new_project(name).unwrap();
+        let n = recovery_files(&dir).len();
+        add_wall(&mut d);
+        wait_for("récupération écrite", || recovery_files(&dir).len() > n);
+        // Arrêt sans fermer le projet.
+        d.end_session();
+    }
+    let mut d = app(&dir);
+    let items = d.recoveries().unwrap();
+    assert_eq!(items.len(), 2);
+    for i in &items {
+        d.restore_recovery(i["project_id"].as_str().unwrap())
+            .unwrap();
+        assert_eq!(recovery_files(&dir).len(), 2);
+    }
+    add_wall(&mut d);
+    d.restore_recovery(items[1]["project_id"].as_str().unwrap())
+        .unwrap();
+    assert_eq!(recovery_files(&dir).len(), 2);
+    let doc = d.doc().unwrap().to_owned();
+    let list = d.execute("archive.list", json!({ "doc": doc })).unwrap();
+    assert_eq!(list["archives"].as_array().unwrap().len(), 1);
+    // Fermé normalement, comme en quittant : ce projet n'est plus proposé, l'autre si.
+    d.close().unwrap();
+    drop(d);
+    let left = app(&dir).recoveries().unwrap();
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0]["project_id"], items[0]["project_id"]);
+}
+
 /// S01.7/REQ-10 : stockage refusé, la barre d'état le dit, le travail continue, puis
 /// l'avertissement part dès que l'écriture passe.
 #[test]

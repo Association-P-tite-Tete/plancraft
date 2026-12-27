@@ -10870,7 +10870,7 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 
 **session** : Ferme le document et libère son identifiant.
 
-- En bref : entrée `{doc}` ; sortie `{}` ; l'identifiant est ensuite refusé ; la récupération du projet est retirée
+- En bref : entrée `{doc}` ; sortie `{}` ; l'identifiant est ensuite refusé ; la récupération écrite ou reprise par ce document est retirée, pas celle d'une session précédente ni d'un autre document
 - Story : S01.2
 
 Entrée :
@@ -11120,7 +11120,7 @@ Schéma : [`commands/project.restore_locale.schema.json`](commands/project.resto
 
 **session** : Enregistre le document dans un fichier .plancraft (écriture sûre).
 
-- En bref : entrée `{doc, path?}` (défaut : fichier du document) ; sortie `{path, bytes, warnings}` ; écriture dans un fichier temporaire puis renommage ; la version précédente du fichier devient une archive datée (`archive_failed` en avertissement si impossible) ; la récupération du projet est retirée
+- En bref : entrée `{doc, path?}` (défaut : fichier du document) ; sortie `{path, bytes, warnings}` ; écriture dans un fichier temporaire puis renommage ; la version précédente du fichier devient une archive datée (`archive_failed` en avertissement si impossible) ; la récupération du projet est retirée, après passage en archive si elle vient d'une session précédente non reprise
 - S25.1 : l'archive reçoit `thumbnail.png`, vignette du plan (rez-de-chaussée) de 256 × 192 pixels, et le projet passe en tête des projets récents (`recent.list`) ; `project.open` fait de même avec la vignette de l'archive
 - Story : S01.2, S25.1
 
