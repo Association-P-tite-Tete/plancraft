@@ -996,3 +996,61 @@ fn identifiant_deja_pris() {
     // Modifier un objet existant n'est pas une création.
     t.run("wall.update", json!({"wall_id": wall, "height": 2600}));
 }
+
+/// Toit raide, mur épais et lucarne basse (#699) : le mur prolongé reste sous le pan derrière la
+/// lucarne, et garde toute sa hauteur en façade.
+#[test]
+fn mur_epais_sous_le_pan() {
+    for (kind, turned) in [
+        ("gable", false),
+        ("shed", true),
+        ("reverse", false),
+        ("hip", true),
+    ] {
+        let mut t = T::empty();
+        let l0 = t.level().id;
+        let mut points = vec![[200, 200], [9800, 200], [9800, 9800], [200, 9800]];
+        if turned {
+            points.reverse();
+        }
+        t.run("wall.create", json!({"level_id": l0, "points": points, "closed": true, "thickness": 400, "height": 2500}));
+        t.roof = t.run("roof.generate", json!({"level_id": l0, "shape": "gable", "pitch_deg": 60, "ridge_direction_deg": 0, "eave_overhang": 400, "thickness": 250}))["roof_id"].clone();
+        t.create(json!({"kind": kind, "height_mm": 500})).unwrap();
+        let g = t.geometry();
+        let pan = g.pan(0).unwrap();
+        let r = &g.rises[0];
+        let mut front = false;
+        for piece in &r.pieces {
+            for q in &piece.outline {
+                for o in [piece.frame.lo, piece.frame.hi] {
+                    let at = piece.frame.at(q[0], o);
+                    // Sous la lucarne, le mur peut dépasser le pan ; derrière elle, il est dessous.
+                    if at[1] * 3.0_f64.sqrt() > 500.0 + 1.0 && kind != "shed" {
+                        let under = pan.top(at) - pan.vt;
+                        assert!(q[1] <= under, "{kind} {at:?} : {} contre {under}", q[1]);
+                    }
+                    front |= at[1].abs() < 0.1 && q[1] > r.foot + 300.0;
+                }
+            }
+        }
+        assert!(front, "{kind}");
+        // Les bandes ne se recouvrent pas et tiennent dans le mur.
+        let depth = r.pieces.iter().map(|x| x.frame.hi - x.frame.lo);
+        assert!(depth.clone().all(|e| e > 1.0 && e <= 400.0 + 1e-6));
+    }
+}
+
+/// Lucarne au ras d'un coin (#699) : le prolongement va jusqu'à la face extérieure du mur d'angle.
+#[test]
+fn prolongement_jusqu_au_coin() {
+    for (x, corner) in [(600.0, 0.0), (9400.0, 10_000.0)] {
+        let mut t = T::new();
+        t.create(json!({"position": [x, 300.0]})).unwrap();
+        let g = t.geometry();
+        let r = &g.rises[0];
+        let start = t.wall().start[0];
+        let ends = r.span().map(|s| s + start);
+        assert!(ends.iter().any(|e| (e - corner).abs() < 0.1), "{ends:?}");
+        assert!((ends[1] - ends[0] - 1200.0).abs() < 0.1, "{ends:?}");
+    }
+}
