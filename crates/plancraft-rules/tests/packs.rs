@@ -447,17 +447,40 @@ fn s18_10_ventilation_gaz_detecteur() {
     ] {
         let rule = fr.rule(id).unwrap_or_else(|| panic!("{id}"));
         assert!(rule.cases.len() >= 3, "{id}");
+        // Tableaux des articles 3 et 4 comparés de nouveau au texte officiel.
+        let read = match id {
+            "fr.ventilation.extract_rates" | "fr.ventilation.reduced_rates" => "2026-12-27",
+            _ => "2026-12-19",
+        };
         for v in &rule.versions {
             assert!(v.source.url.is_some(), "{id}");
-            assert_eq!(v.source.consulted_on.as_deref(), Some("2026-12-19"), "{id}");
+            assert_eq!(v.source.consulted_on.as_deref(), Some(read), "{id}");
             assert_eq!(v.status, Status::Verified, "{id}");
         }
     }
     let t3 = r.get("fr.ventilation.extract_rates", "2026-12-19").unwrap();
     assert_eq!(t3.number("kitchen_3"), Some(105.0));
     assert_eq!(t3.number("bathroom_3"), Some(30.0));
+    // Les 21 cases de l'article 4 (total, cuisine, total modulé), recopiées sans lire la règle ; le
+    // texte s'arrête à 7 pièces, la règle aussi.
     let red = r.get("fr.ventilation.reduced_rates", "2026-12-19").unwrap();
-    assert_eq!(red.number("total_min_4"), Some(90.0));
+    let table = [
+        ("total_min", [35.0, 60.0, 75.0, 90.0, 105.0, 120.0, 135.0]),
+        ("kitchen_min", [20.0, 30.0, 45.0, 45.0, 45.0, 45.0, 45.0]),
+        (
+            "modulated_total_min",
+            [10.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0],
+        ),
+    ];
+    for (name, values) in table {
+        for (i, v) in values.into_iter().enumerate() {
+            let key = format!("{name}_{}", i + 1);
+            assert_eq!(red.number(&key), Some(v), "{key}");
+        }
+        for beyond in ["8", "7_plus"] {
+            assert_eq!(red.number(&format!("{name}_{beyond}")), None);
+        }
+    }
     assert!(r.get("fr.safety.smoke_detector", "2015-03-07").is_err());
     let sd = r.get("fr.safety.smoke_detector", "2021-07-01").unwrap();
     assert_eq!(sd.version.source.article, "R142-2");
