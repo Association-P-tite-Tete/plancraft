@@ -2895,3 +2895,36 @@ fn s15_9_groupe_v78() {
     let v77 = json!({"levels": []});
     assert_eq!(plancraft_model::v77_to_v78(v77.clone()).unwrap(), v77);
 }
+
+/// S15.11 et S15.12 : six formes de lucarne (format v79), relues à l'identique ; un fichier v78 n'a
+/// rien à réécrire, et une lucarne d'avant n'écrit rien de plus.
+#[test]
+fn s15_11_formes_de_lucarne_v79() {
+    use plancraft_model::{Dormer, DormerKind, PedimentShape};
+    let old = json!({
+        "id": "01a24f84-4c00-7000-8000-000000000001", "plane": 0, "kind": "gable",
+        "position": [1000.0, 1000.0], "width": 1200.0, "height": 900.0,
+    });
+    let d: Dormer = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!((d.front_overhang, d.pediment, d.rise), (None, None, None));
+    assert_eq!(serde_json::to_value(&d).unwrap(), old);
+    for (kind, name) in [
+        (DormerKind::HalfHip, "half_hip"),
+        (DormerKind::Trapezoid, "trapezoid"),
+        (DormerKind::Pediment, "pediment"),
+        (DormerKind::Arched, "arched"),
+        (DormerKind::Oculus, "oculus"),
+        (DormerKind::Vent, "vent"),
+    ] {
+        let mut new = old.clone();
+        new["kind"] = json!(name);
+        new["front_overhang"] = json!(200.0);
+        new["pediment"] = json!("segmental");
+        new["rise"] = json!(100.0);
+        let d: Dormer = serde_json::from_value(new.clone()).unwrap();
+        assert_eq!((d.kind, d.pediment), (kind, Some(PedimentShape::Segmental)));
+        assert_eq!(serde_json::to_value(&d).unwrap(), new);
+    }
+    let v78 = json!({"levels": []});
+    assert_eq!(plancraft_model::v78_to_v79(v78.clone()).unwrap(), v78);
+}
