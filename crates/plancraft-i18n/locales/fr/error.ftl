@@ -190,6 +190,7 @@ error-dormer-out-of-plane = Cette lucarne sort de son pan de toiture ou passe pa
 error-facade-wall-not-found = Aucun mur de façade ne longe l'égout sous la lucarne : posez-la au-dessus d'un mur extérieur.
 error-bay-out-of-dormer = La baie est plus large ou plus haute que cette lucarne.
 error-opening-out-of-plane = Cette fenêtre de toit sort de son pan de toiture ou passe par-dessus un creux : changez ses dimensions ou placez-la ailleurs.
+error-roof-opening-overlap = Une lucarne ou une fenêtre de toit occupe déjà cet endroit.
 error-framing-not-found = La charpente « { $framing_id } » n'existe pas.
 error-worktop-not-found = Le plan de travail « { $worktop_id } » n'existe pas.
 error-cutout-not-found = La découpe « { $cutout_id } » n'existe pas.

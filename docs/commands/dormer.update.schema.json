@@ -12,7 +12,8 @@
     "invalid_slope",
     "no_exterior_walls",
     "opening_out_of_wall",
-    "opening_overlap"
+    "opening_overlap",
+    "roof_opening_overlap"
   ],
   "input": {
     "$defs": {

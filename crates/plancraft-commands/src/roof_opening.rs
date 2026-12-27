@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 use crate::describe::{bbox_of, props, ObjectRef};
-use crate::roof::PlacementChoice;
+use crate::roof::{DormerCreateInput, PlacementChoice, WindowPlaceInput};
 use crate::{CommandError, CommandInfo, Document, Example, Mutation, Query, Registry, Workspace};
 
 /// Commandes de pose sur un pan que [`aim`] sait essayer.
@@ -276,6 +276,9 @@ pub struct Aim {
 /// Vise le pan `plane` de la toiture `roof_id`, sous `point`, avec les réglages `params` de l'outil, champs de la
 /// commande ; `None` si ce pan n'existe pas. La pose est essayée
 /// à blanc : l'aperçu a exactement les refus de la commande (REQ-06, REQ-07).
+///
+/// Un objet qui ne tient pas juste au point visé glisse sur le pan jusqu'à la place libre la plus
+/// proche, tant que son emprise couvre encore ce point ; ses dimensions ne changent pas.
 pub fn aim(
     ws: &Workspace,
     doc: &str,
@@ -299,8 +302,21 @@ pub fn aim(
     input.insert("roof_id".into(), json!(roof_id));
     input.insert("plane_id".into(), json!(plane));
     input.insert("position".into(), json!(position));
-    let input = Value::Object(input);
-    let (outlines, error) = match try_place(ws, command, &input) {
+    let mut input = Value::Object(input);
+    let mut tried = try_place(ws, command, &input);
+    if tried
+        .as_ref()
+        .is_err_and(|e| DOES_NOT_FIT.contains(&&*e.code))
+    {
+        if let Some(near) = slide(project, level.id, g, command, &input) {
+            let mut moved = input.clone();
+            moved["position"] = json!(near);
+            if let Ok(o) = try_place(ws, command, &moved) {
+                (input, tried) = (moved, Ok(o));
+            }
+        }
+    }
+    let (outlines, error) = match tried {
         Ok(o) => (o, None),
         Err(e) => (vec![rectangle(g, edge, position, command, params)], Some(e)),
     };
@@ -308,6 +324,108 @@ pub fn aim(
         input,
         outlines,
         error,
+    })
+}
+
+/// Refus de place, qu'un déplacement peut lever.
+const DOES_NOT_FIT: &[&str] = &[
+    "dormer_out_of_plane",
+    "opening_out_of_plane",
+    "roof_opening_overlap",
+];
+
+/// Pas de la recherche d'une place voisine, en mm.
+const SLIDE_STEP: f64 = 50.0;
+
+/// Place libre la plus proche du point visé, à moins d'une emprise ; `None` s'il n'y en a pas.
+fn slide(
+    project: &Project,
+    level_id: ProjectId,
+    g: &RoofGeometry,
+    command: &str,
+    input: &Value,
+) -> Option<[f64; 2]> {
+    let li = project.levels.iter().position(|l| l.id == level_id)?;
+    let level = &project.levels[li];
+    let fresh = ProjectId::from_u128(0);
+    // Objet posé en un point : ses emprises, ou rien s'il sort du pan.
+    type Place<'a> = Box<dyn Fn([f64; 2]) -> Option<Vec<Vec<[f64; 2]>>> + 'a>;
+    let pan_of = |plane: u32| g.pans.iter().find(|x| x.edge == plane as usize);
+    let (place, along_only, width, height, plane): (Place, bool, f64, f64, u32) =
+        if command == "dormer.create" {
+            let i: DormerCreateInput = serde_json::from_value(input.clone()).ok()?;
+            let d = i.draft(fresh).ok()?;
+            let pan = pan_of(d.plane)?;
+            let e = g.outline.get(pan.edge)?;
+            let choice = i.placement.unwrap_or_default();
+            let snapped = matches!(choice, PlacementChoice::Wall | PlacementChoice::Hanging);
+            let (width, plane) = (d.width, d.plane);
+            // Profondeur la plus longue d'une lucarne : sa hauteur et son toit jusqu'au pan.
+            let slope = pan.slope_deg.to_radians().tan().max(0.05);
+            let reach = (d.height + d.width) / slope;
+            let place = move |at: [f64; 2]| {
+                let mut d = d.clone();
+                d.position = at;
+                if snapped {
+                    d = roof::hanging(project, level, &d, pan, e)?.0;
+                }
+                let g = roof::dormer(&d, pan, e)?;
+                Some(g.openings().cloned().collect())
+            };
+            (Box::new(place), snapped, width, reach, plane)
+        } else {
+            let i: WindowPlaceInput = serde_json::from_value(input.clone()).ok()?;
+            let w = i.draft(fresh);
+            let pan = pan_of(w.plane)?;
+            let e = g.outline.get(pan.edge)?;
+            let (n, m, gap) = w.grid.map_or((1.0, 1.0, 0.0), |g| {
+                (f64::from(g.columns), f64::from(g.rows), g.gap)
+            });
+            let (width, height) = (n * (w.width + gap) - gap, m * (w.height + gap) - gap);
+            let plane = w.plane;
+            let place = move |at: [f64; 2]| {
+                let mut w = w.clone();
+                w.position = at;
+                let group = roof::window_group(&w, pan, e)?;
+                Some(group.into_iter().map(|x| x.footprint).collect())
+            };
+            (Box::new(place), false, width, height, plane)
+        };
+    let (dir, inward) = g.outline.get(plane as usize)?.frame();
+    let aimed: [f64; 2] = serde_json::from_value(input["position"].clone()).ok()?;
+    let steps = |reach: f64| {
+        let n = (reach / SLIDE_STEP).clamp(0.0, 200.0) as i32;
+        -n..=n
+    };
+    let mut offsets: Vec<[f64; 2]> = steps(width / 2.0)
+        .flat_map(|s| steps(if along_only { 0.0 } else { height }).map(move |u| [s, u]))
+        .map(|k| k.map(|v| f64::from(v) * SLIDE_STEP))
+        .collect();
+    offsets.sort_by(|a, b| a[0].hypot(a[1]).total_cmp(&b[0].hypot(b[1])));
+    // Le point visé reste dans le rectangle de l'emprise, mesuré dans le repère du pan.
+    let covers = |outlines: &[Vec<[f64; 2]>]| {
+        let axis = if along_only {
+            &[dir][..]
+        } else {
+            &[dir, inward][..]
+        };
+        axis.iter().all(|a| {
+            let at = outlines
+                .iter()
+                .flatten()
+                .map(|q| (q[0] - aimed[0]) * a[0] + (q[1] - aimed[1]) * a[1]);
+            let (lo, hi) = at.fold((f64::MAX, f64::MIN), |r, v| (r.0.min(v), r.1.max(v)));
+            lo <= 1e-6 && hi >= -1e-6
+        })
+    };
+    let free = |outlines: &[Vec<[f64; 2]>]| {
+        let mut taken = g.holes();
+        !taken.any(|(_, h)| outlines.iter().any(|o| roof::footprints_overlap(o, h)))
+    };
+    offsets.into_iter().find_map(|[s, u]| {
+        let at = [0, 1].map(|k| aimed[k] + dir[k] * s + inward[k] * u);
+        let at = at.map(|v| (v * 100.0).round() / 100.0);
+        place(at).filter(|o| covers(o) && free(o)).map(|_| at)
     })
 }
 

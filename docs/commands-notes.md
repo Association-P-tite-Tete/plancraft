@@ -3886,13 +3886,13 @@ refusé (`invalid_input`).
 ## dormer.create
 
 - En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse"|"hip", position: [x, y], width_mm, height_mm, slope_deg?, placement?: "roof"|"wall"|"hanging", bay?: {kind: "window"|"door", width_mm, height_mm, sill_mm?, opening_id?}, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse), `hip` capucine (deux versants et une croupe au-dessus de la façade, 45°) ; toutes comptées dans les métrés de couverture ; `placement: "wall"` ramène la façade sur la face extérieure du mur de façade, sans couper l'égout tant qu'aucune baie du mur ne monte dans la lucarne ; sortie `{dormer_id, opening_id?}` ; inverse : `roof.restore`
-- Erreurs : `doc_not_found`, `roof_not_found`, `dormer_out_of_plane` (emprise hors du pan ou toit qui ne rejoint pas le pan), `facade_wall_not_found` (aucun mur de façade sous la lucarne pendante ou à l'aplomb du mur), `bay_out_of_dormer` (baie plus large ou plus haute que la lucarne), `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
+- Erreurs : `doc_not_found`, `roof_not_found`, `dormer_out_of_plane` (emprise hors du pan ou toit qui ne rejoint pas le pan), `roof_opening_overlap` (place déjà prise par une autre lucarne ou fenêtre de toit), `facade_wall_not_found` (aucun mur de façade sous la lucarne pendante ou à l'aplomb du mur), `bay_out_of_dormer` (baie plus large ou plus haute que la lucarne), `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
 - Story : S15.1
 
 ## dormer.update
 
 - En bref : entrée `{doc, dormer_id, plane_id?, kind?, position?, width_mm?, height_mm?, slope_deg?, placement?}` ; `placement` prend les mêmes valeurs qu'à la création ; `placement: "roof"` ou `"wall"` retire du mur la baie d'une lucarne pendante ; `slope_deg: null` rend la pente d'office du type, et changer `kind` sans donner `slope_deg` la rend aussi (`slope_reset: true` si une pente réglée est ainsi effacée) ; sortie `{dormer_id, slope_reset?}` ; inverse : `roof.restore`
-- Erreurs : `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `facade_wall_not_found`, `bay_out_of_dormer`, `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
+- Erreurs : `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `roof_opening_overlap` (place déjà prise par une autre lucarne ou fenêtre de toit), `facade_wall_not_found`, `bay_out_of_dormer`, `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
 - Story : S15.1
 
 ## dormer.delete
@@ -3950,14 +3950,14 @@ Fenêtres posées dans la pente d'un pan, qu'elles percent (S15.1).
 ## roof_window.place
 
 - En bref : entrée `{doc, roof_id, plane_id, position: [x, y], width_mm, height_mm, operation?, open_deg?, columns?, rows?, gap_mm?, window_id?}` ; `operation` = `fixed` (défaut), `pivot` (à rotation, axe à mi-hauteur) ou `top_hung` (à projection, axe en haut) ; `open_deg` = ouvrant dessiné ouvert, de 0 à 45°, refusé sur une fenêtre fixe ; `columns` et `rows` (1 à 10) = fenêtres identiques côte à côte et superposées, séparées de `gap_mm` (100 par défaut, 10 000 au plus, refusé sur une fenêtre seule) et traitées comme un seul objet ; `position` = centre en plan, du groupe entier s'il y en a un, largeur le long de l'égout, hauteur dans la pente (emprise en plan : hauteur × cos de la pente) ; sortie `{window_id}` ; inverse : `roof.restore`
-- Erreurs : `doc_not_found`, `roof_not_found`, `opening_out_of_plane`, `no_exterior_walls`, `invalid_input`
+- Erreurs : `doc_not_found`, `roof_not_found`, `opening_out_of_plane`, `roof_opening_overlap` (place déjà prise par une autre lucarne ou fenêtre de toit), `no_exterior_walls`, `invalid_input`
 - Story : S15.1, S15.8, S15.9
 
 ## roof_window.update
 
 - En bref : entrée `{doc, window_id, plane_id?, position?, width_mm?, height_mm?, operation?, open_deg?, columns?, rows?, gap_mm?}` (champs de `roof_window.place`, absents : inchangés) ; `open_deg: 0` ou `operation: "fixed"` referme la fenêtre ; sortie `{window_id}` ; inverse : `roof.restore`
 - L'angle d'ouverture sert au dessin : ni les surfaces ni les métrés n'en dépendent
-- Erreurs : `doc_not_found`, `window_not_found`, `opening_out_of_plane`, `no_exterior_walls`, `invalid_input`
+- Erreurs : `doc_not_found`, `window_not_found`, `opening_out_of_plane`, `roof_opening_overlap` (place déjà prise par une autre lucarne ou fenêtre de toit), `no_exterior_walls`, `invalid_input`
 - Story : S15.8, S15.9
 
 ## roof_window.delete

@@ -706,3 +706,61 @@ fn rien_par_dessus_le_creux_d_un_pan() {
         assert_eq!(g.dormers.len(), usize::from(fits), "lucarne {x} {y}");
     }
 }
+
+/// S15.7/REQ-04 : quelle que soit la forme, le pan est percé d'exactement
+/// l'aire de l'emprise, y compris aux dimensions qui rapprochent deux sommets.
+#[test]
+fn percement_exact_toutes_formes() {
+    let p = project(rect());
+    let plan = |f: &plancraft_geom::roof::RoofFacet| {
+        let ring: Vec<Point> = f.pts.iter().map(|q| [q[0], q[1]]).collect();
+        plancraft_geom::signed_area(&ring).abs()
+    };
+    let mut seen = std::collections::BTreeMap::new();
+    for kind in [
+        DormerKind::Gable,
+        DormerKind::Shed,
+        DormerKind::Reverse,
+        DormerKind::Hip,
+    ] {
+        for pitch in [
+            35.0_f64,
+            45.0,
+            60.0,
+            1.8_f64.atan().to_degrees(),
+            70.0,
+            75.0,
+        ] {
+            for slope in [None, Some(10.0), Some(30.0), Some(45.0), Some(60.0)] {
+                for width in [600.0, 1000.0, 1200.0, 1500.0] {
+                    for height in [300.0, 500.0, 600.0, 750.0, 1000.0, 1500.0] {
+                        let mut r = roof(RoofShape::Gable);
+                        r.pitch_deg = pitch;
+                        let mut x = dormer(kind, 0, [5000.0, 800.0], width, height);
+                        x.slope_deg = slope;
+                        r.dormers.push(x);
+                        let g = compute(&p, &p.levels[0], &r).unwrap();
+                        let Some(d) = g.dormers.first() else { continue };
+                        *seen.entry(format!("{kind:?}")).or_insert(0) += 1;
+                        let hole: f64 = d
+                            .openings()
+                            .map(|x| plancraft_geom::signed_area(x).abs())
+                            .sum();
+                        let gone = g.surface.iter().map(plan).sum::<f64>()
+                            - g.facets.iter().map(plan).sum::<f64>();
+                        assert!(
+                            (gone - hole).abs() < 1.0,
+                            "{kind:?} pente {pitch}, {slope:?}, {width} × {height} : \
+                             {gone} contre {hole}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+    // Chaque forme a vraiment été essayée.
+    assert!(
+        seen.len() == 4 && seen.values().all(|n| *n > 100),
+        "{seen:?}"
+    );
+}

@@ -1536,6 +1536,7 @@ impl CommandInfo for DormerCreate {
         "doc_not_found",
         "roof_not_found",
         "dormer_out_of_plane",
+        "roof_opening_overlap",
         "facade_wall_not_found",
         "bay_out_of_dormer",
         "opening_out_of_wall",
@@ -1559,14 +1560,46 @@ fn put_dormer(
     li: usize,
     ri: usize,
     d: Dormer,
+    strict: bool,
 ) -> Result<Inverse, CommandError> {
     let inverse = restore_inverse(doc, &p.levels[li]);
-    p.levels[li] = with_dormer(p, li, ri, d)?;
+    p.levels[li] = with_dormer(p, li, ri, d, strict)?;
     Ok(inverse)
 }
 
+/// Refuse l'objet `id` de la toiture calculée `g` s'il recouvre une lucarne ou une fenêtre de toit
+/// qu'il ne recouvrait pas déjà avant la commande. `strict` est faux pendant un rejeu : l'historique
+/// d'un projet d'avant ce contrôle doit se rejouer.
+fn check_overlap(
+    p: &Project,
+    (li, ri): (usize, usize),
+    g: &RoofGeometry,
+    id: ProjectId,
+    strict: bool,
+) -> Result<(), CommandError> {
+    let now = g.overlapped(id);
+    if !strict || now.is_empty() {
+        return Ok(());
+    }
+    let level = &p.levels[li];
+    let before = geometry(p, level, &level.roofs[ri])?.overlapped(id);
+    match now.iter().find(|x| !before.contains(x)) {
+        Some(other) => {
+            let e = CommandError::new("roof_opening_overlap").at("/position");
+            Err(e.param("other_id", other.to_string()))
+        }
+        None => Ok(()),
+    }
+}
+
 /// Niveau `li` avec la lucarne `d` sur sa toiture `ri`.
-fn with_dormer(p: &Project, li: usize, ri: usize, d: Dormer) -> Result<Level, CommandError> {
+fn with_dormer(
+    p: &Project,
+    li: usize,
+    ri: usize,
+    d: Dormer,
+    strict: bool,
+) -> Result<Level, CommandError> {
     let mut level = p.levels[li].clone();
     let r = &mut level.roofs[ri];
     let id = d.id;
@@ -1578,6 +1611,7 @@ fn with_dormer(p: &Project, li: usize, ri: usize, d: Dormer) -> Result<Level, Co
     if !g.dormers.iter().any(|x| x.id == id) {
         return Err(CommandError::new("dormer_out_of_plane").param("dormer_id", id.to_string()));
     }
+    check_overlap(p, (li, ri), &g, id, strict)?;
     Ok(level)
 }
 
@@ -1618,7 +1652,7 @@ fn hang(p: &Project, li: usize, ri: usize, d: &mut Dormer) -> Result<Facade, Com
 /// Pose la lucarne pendante `d` avec sa baie `o`, dans son mur `facade` (S15.6/REQ-02,
 /// REQ-07) ; la baie doit tenir dans la lucarne (REQ-10).
 fn put_hanging(
-    command: &str,
+    (command, strict): (&str, bool),
     p: &mut Project,
     doc: String,
     (li, ri): (usize, usize),
@@ -1632,7 +1666,7 @@ fn put_hanging(
     touched.push(p.levels[li].walls[wall].id);
     let inverse = restore_with_walls(doc, &p.levels[li], &touched);
     let id = d.id;
-    let mut level = with_dormer(p, li, ri, d)?;
+    let mut level = with_dormer(p, li, ri, d, strict)?;
     for w in &mut level.walls {
         w.openings.retain(|x| x.id != o.id);
     }
@@ -1697,24 +1731,44 @@ fn bay(p: &Project, li: usize, f: &Facade, d: &Dormer, b: &BayInput, id: Project
     }
 }
 
+impl DormerCreateInput {
+    /// Lucarne demandée, contrôlée sans sa toiture : `position` est encore le point visé.
+    pub(crate) fn draft(&self, id: ProjectId) -> Result<Dormer, CommandError> {
+        let input = self;
+        check_size(DormerCreate::NAME, input.width_mm, input.height_mm)?;
+        check_slope(input.slope_deg, "/slope_deg")?;
+        let placement = input.placement.unwrap_or_default().stored();
+        if input.bay.is_some() && placement != DormerPlacement::Hanging {
+            return Err(invalid(DormerCreate::NAME, "/bay"));
+        }
+        // Une porte-fenêtre part du plancher : une allège serait ignorée sans le dire.
+        let door = input.bay.as_ref().filter(|b| b.kind == BayKind::Door);
+        if door.and_then(|b| b.sill_mm).is_some_and(|z| z != 0.0) {
+            return Err(invalid(DormerCreate::NAME, "/bay/sill_mm"));
+        }
+        Ok(Dormer {
+            id,
+            plane: input.plane_id,
+            kind: input.kind,
+            position: input.position,
+            width: input.width_mm,
+            height: input.height_mm,
+            slope_deg: input.slope_deg,
+            placement,
+            opening_id: None,
+        })
+    }
+}
+
 impl Mutation<Workspace> for DormerCreate {
     fn run(
         &self,
         input: DormerCreateInput,
         ws: &mut Workspace,
     ) -> Result<Done<DormerOutput>, CommandError> {
-        check_size(Self::NAME, input.width_mm, input.height_mm)?;
-        check_slope(input.slope_deg, "/slope_deg")?;
         let choice = input.placement.unwrap_or_default();
         let placement = choice.stored();
-        if input.bay.is_some() && placement != DormerPlacement::Hanging {
-            return Err(invalid(Self::NAME, "/bay"));
-        }
-        // Une porte-fenêtre part du plancher : une allège serait ignorée sans le dire.
-        let door = input.bay.as_ref().filter(|b| b.kind == BayKind::Door);
-        if door.and_then(|b| b.sill_mm).is_some_and(|z| z != 0.0) {
-            return Err(invalid(Self::NAME, "/bay/sill_mm"));
-        }
+        let strict = !ws.replaying();
         let fresh = ws.new_id();
         let fresh_bay = input
             .bay
@@ -1729,17 +1783,8 @@ impl Mutation<Workspace> for DormerCreate {
         if fresh_bay.is_some_and(|b| b == id || crate::opening::find(p, b).is_some()) {
             return Err(invalid(Self::NAME, "/bay/opening_id"));
         }
-        let mut d = Dormer {
-            id,
-            plane: input.plane_id,
-            kind: input.kind,
-            position: input.position,
-            width: input.width_mm,
-            height: input.height_mm,
-            slope_deg: input.slope_deg,
-            placement,
-            opening_id: fresh_bay,
-        };
+        let mut d = input.draft(id)?;
+        d.opening_id = fresh_bay;
         if choice == PlacementChoice::Wall {
             hang(p, li, ri, &mut d)?;
         }
@@ -1750,9 +1795,9 @@ impl Mutation<Workspace> for DormerCreate {
         let inverse = match (facade, input.bay, fresh_bay) {
             (Some(f), Some(b), Some(bay_id)) => {
                 let o = bay(p, li, &f, &d, &b, bay_id);
-                put_hanging(Self::NAME, p, input.doc, (li, ri), d, &f, o)?
+                put_hanging((Self::NAME, strict), p, input.doc, (li, ri), d, &f, o)?
             }
-            _ => put_dormer(p, input.doc, li, ri, d)?,
+            _ => put_dormer(p, input.doc, li, ri, d, strict)?,
         };
         Ok(Done {
             output: DormerOutput {
@@ -1817,6 +1862,7 @@ impl CommandInfo for DormerUpdate {
         "doc_not_found",
         "dormer_not_found",
         "dormer_out_of_plane",
+        "roof_opening_overlap",
         "facade_wall_not_found",
         "bay_out_of_dormer",
         "opening_out_of_wall",
@@ -1836,6 +1882,7 @@ impl Mutation<Workspace> for DormerUpdate {
         check_slope(input.slope_deg.flatten(), "/slope_deg")?;
         // Un historique d'avant cette règle gardait la pente : son rejeu aussi.
         let replaying = ws.replaying();
+        let strict = !replaying;
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let (li, ri, di) =
             find_dormer(p, input.dormer_id).ok_or_else(|| dormer_not_found(input.dormer_id))?;
@@ -1866,7 +1913,7 @@ impl Mutation<Workspace> for DormerUpdate {
             let inverse = restore_with_walls(input.doc, &p.levels[li], &bays);
             let gone = d.clone();
             d.opening_id = None;
-            let mut level = with_dormer(p, li, ri, d)?;
+            let mut level = with_dormer(p, li, ri, d, strict)?;
             remove_bays(&mut level, std::slice::from_ref(&gone));
             p.levels[li] = level;
             inverse
@@ -1882,11 +1929,11 @@ impl Mutation<Workspace> for DormerUpdate {
                         Some(f) => o.offset + to.at - f.at,
                         None => to.at - o.width / 2.0,
                     };
-                    put_hanging(Self::NAME, p, input.doc, (li, ri), d, &to, o)?
+                    put_hanging((Self::NAME, strict), p, input.doc, (li, ri), d, &to, o)?
                 }
                 None => {
                     d.opening_id = None;
-                    put_dormer(p, input.doc, li, ri, d)?
+                    put_dormer(p, input.doc, li, ri, d, strict)?
                 }
             }
         };
@@ -2005,40 +2052,44 @@ impl CommandInfo for RoofWindowPlace {
         "doc_not_found",
         "roof_not_found",
         "opening_out_of_plane",
+        "roof_opening_overlap",
         "no_exterior_walls",
         "invalid_input",
     ];
 }
 
-/// Groupe `old` (une seule fenêtre s'il est absent) avec les réglages donnés ; un écart donné à une
-/// fenêtre seule est refusé plutôt que perdu.
+/// Groupe `old` (une seule fenêtre s'il est absent) avec les réglages donnés.
 fn grid(
-    command: &str,
     old: Option<RoofWindowGrid>,
     columns: Option<u32>,
     rows: Option<u32>,
     gap_mm: Option<f64>,
-) -> Result<RoofWindowGrid, CommandError> {
+) -> RoofWindowGrid {
     let old = old.unwrap_or(RoofWindowGrid {
         columns: 1,
         rows: 1,
         gap: WINDOW_GAP,
     });
-    let new = RoofWindowGrid {
+    RoofWindowGrid {
         columns: columns.unwrap_or(old.columns),
         rows: rows.unwrap_or(old.rows),
         gap: gap_mm.unwrap_or(old.gap),
-    };
-    if gap_mm.is_some() && (new.columns, new.rows) == (1, 1) {
+    }
+}
+
+/// Un écart donné à une fenêtre seule est refusé plutôt que perdu.
+fn check_gap(command: &str, w: &RoofWindow, gap_mm: Option<f64>) -> Result<(), CommandError> {
+    let group = w.grid.is_some_and(|g| (g.columns, g.rows) != (1, 1));
+    if gap_mm.is_some() && !group {
         return Err(invalid(command, "/gap_mm"));
     }
-    Ok(new)
+    Ok(())
 }
 
 /// Pose la fenêtre `w` (nouvelle ou modifiée) sur la toiture `(li, ri)` ; refusée si elle sort de
 /// son pan ou si son angle d'ouverture n'a pas de sens.
 fn put_window(
-    command: &str,
+    (command, strict): (&str, bool),
     p: &mut Project,
     doc: String,
     li: usize,
@@ -2076,8 +2127,26 @@ fn put_window(
     if !g.windows.iter().any(|w| w.id == id) {
         return Err(CommandError::new("opening_out_of_plane").param("opening_id", id.to_string()));
     }
+    check_overlap(p, (li, ri), &g, id, strict)?;
     let (_, inverse) = replace(p, doc, li, ri, r)?;
     Ok(inverse)
+}
+
+impl WindowPlaceInput {
+    /// Fenêtre demandée, avant tout contrôle.
+    pub(crate) fn draft(&self, id: ProjectId) -> RoofWindow {
+        let input = self;
+        RoofWindow {
+            id,
+            plane: input.plane_id,
+            position: input.position,
+            width: input.width_mm,
+            height: input.height_mm,
+            operation: input.operation.unwrap_or_default(),
+            open_deg: input.open_deg,
+            grid: Some(grid(None, input.columns, input.rows, input.gap_mm)),
+        }
+    }
 }
 
 impl Mutation<Workspace> for RoofWindowPlace {
@@ -2086,6 +2155,7 @@ impl Mutation<Workspace> for RoofWindowPlace {
         input: WindowPlaceInput,
         ws: &mut Workspace,
     ) -> Result<Done<WindowOutput>, CommandError> {
+        let strict = !ws.replaying();
         let fresh = ws.new_id();
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let (li, ri) = find(p, input.roof_id).ok_or_else(|| roof_not_found(input.roof_id))?;
@@ -2093,23 +2163,9 @@ impl Mutation<Workspace> for RoofWindowPlace {
         if id_taken(p, id) {
             return Err(invalid(Self::NAME, "/window_id"));
         }
-        let w = RoofWindow {
-            id,
-            plane: input.plane_id,
-            position: input.position,
-            width: input.width_mm,
-            height: input.height_mm,
-            operation: input.operation.unwrap_or_default(),
-            open_deg: input.open_deg,
-            grid: Some(grid(
-                Self::NAME,
-                None,
-                input.columns,
-                input.rows,
-                input.gap_mm,
-            )?),
-        };
-        let inverse = put_window(Self::NAME, p, input.doc, li, ri, w)?;
+        let w = input.draft(id);
+        check_gap(Self::NAME, &w, input.gap_mm)?;
+        let inverse = put_window((Self::NAME, strict), p, input.doc, li, ri, w)?;
         Ok(Done {
             output: WindowOutput { window_id: id },
             inverse,
@@ -2179,6 +2235,7 @@ impl CommandInfo for RoofWindowUpdate {
         "doc_not_found",
         "window_not_found",
         "opening_out_of_plane",
+        "roof_opening_overlap",
         "no_exterior_walls",
         "invalid_input",
     ];
@@ -2190,6 +2247,7 @@ impl Mutation<Workspace> for RoofWindowUpdate {
         input: WindowUpdateInput,
         ws: &mut Workspace,
     ) -> Result<Done<WindowOutput>, CommandError> {
+        let strict = !ws.replaying();
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let (li, ri, wi) = find_window(p, input.window_id).ok_or_else(|| {
             CommandError::new("window_not_found")
@@ -2207,14 +2265,9 @@ impl Mutation<Workspace> for RoofWindowUpdate {
             .open_deg
             .filter(|_| w.operation != RoofWindowOperation::Fixed);
         w.open_deg = input.open_deg.or(kept);
-        w.grid = Some(grid(
-            Self::NAME,
-            w.grid,
-            input.columns,
-            input.rows,
-            input.gap_mm,
-        )?);
-        let inverse = put_window(Self::NAME, p, input.doc, li, ri, w)?;
+        w.grid = Some(grid(w.grid, input.columns, input.rows, input.gap_mm));
+        check_gap(Self::NAME, &w, input.gap_mm)?;
+        let inverse = put_window((Self::NAME, strict), p, input.doc, li, ri, w)?;
         Ok(Done {
             output: WindowOutput {
                 window_id: input.window_id,

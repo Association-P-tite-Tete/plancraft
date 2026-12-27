@@ -2336,9 +2336,43 @@ pub fn dormer(d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> Option
     })
 }
 
+/// Vrai si deux emprises convexes se recouvrent ; se toucher ne compte pas.
+pub fn footprints_overlap(a: &[Point], b: &[Point]) -> bool {
+    let mut rest: Vec<P3> = a.iter().map(|q| [q[0], q[1], 0.0]).collect();
+    let ccw = signed_area(b) > 0.0;
+    for k in 0..b.len() {
+        rest = clip_half(&rest, b[k], b[(k + 1) % b.len()], ccw);
+        if rest.len() < 3 {
+            return false;
+        }
+    }
+    // Un joint d'arrondi le long d'un bord commun reste sous 1 cm².
+    plan_area3(&rest).abs() > 100.0
+}
+
+impl RoofGeometry {
+    /// Percements des lucarnes et des fenêtres de toit : objet et emprise en plan.
+    pub fn holes(&self) -> impl Iterator<Item = (ProjectId, &Vec<Point>)> {
+        let dormers = self.dormers.iter();
+        let dormers = dormers.flat_map(|d| d.openings().map(move |o| (d.id, o)));
+        dormers.chain(self.windows.iter().map(|w| (w.id, &w.footprint)))
+    }
+
+    /// Lucarnes et fenêtres de toit que recouvre l'objet `id` de cette toiture.
+    pub fn overlapped(&self, id: ProjectId) -> Vec<ProjectId> {
+        let own: Vec<_> = self.holes().filter(|(x, _)| *x == id).collect();
+        let mut out: Vec<ProjectId> = (self.holes())
+            .filter(|(x, o)| *x != id && own.iter().any(|(_, a)| footprints_overlap(a, o)))
+            .map(|(x, _)| x)
+            .collect();
+        out.dedup();
+        out
+    }
+}
+
 /// Géométries des fenêtres du groupe posé autour de `w.position` (S15.9), rang par rang depuis le
 /// bas ; `None` si l'une d'elles sort du pan. Une fenêtre seule est un groupe d'un élément.
-fn window_group(
+pub fn window_group(
     w: &plancraft_model::RoofWindow,
     pan: &Pan,
     e: &OutlineEdge,
